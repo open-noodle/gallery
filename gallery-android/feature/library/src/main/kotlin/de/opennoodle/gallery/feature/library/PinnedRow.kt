@@ -128,22 +128,24 @@ internal class OwnPins(private val model: LibraryModel) : PinFaces {
 
 /**
  * The pinned row: what the user chose, and a place to pin more. A long press, or TalkBack's actions, move a pin or take it
- * away. A pin whose page is gone is not shown and keeps its place.
+ * away. A pin whose page is gone is not shown and keeps its place. [faces]: the pins it draws, those that can be shown and have no widget
+ * of their own on the page (#1425); [allPlaced]: every pin has one.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun PinnedRow(model: LibraryModel, pictures: LibraryPictures, others: List<PinFaces>, open: (Route) -> Unit, wide: Boolean) {
-  val own = remember(model) { OwnPins(model) }
-  val sources = remember(own, others) { listOf(own) + others }
+internal fun PinnedRow(
+  model: LibraryModel, pictures: LibraryPictures, sources: List<PinFaces>, faces: List<Pair<Route, PinFace>>, allPlaced: Boolean,
+  open: (Route) -> Unit, wide: Boolean, large: Boolean = false,
+) {
   val pins by model.pins.collectAsStateWithLifecycle()
   val haptics = LocalHaptics.current
   var editing by rememberSaveable { mutableStateOf<String?>(null) }
   var adding by rememberSaveable { mutableStateOf(false) }
 
-  val faces = pins.mapNotNull { route -> key(route) { sources.firstNotNullOfOrNull { it.face(route) } }?.let { route to it } }
   val candidates = sources.flatMap { it.candidates() }.filter { it.first !in pins }
   val canAdd = candidates.isNotEmpty() && pins.size < Pins.MOST
-  if (faces.isEmpty() && !canAdd) return
+  // Every pin has a widget of its own on the page: no row. Pins none of which can be shown keep it, with its "+".
+  if (faces.isEmpty() && (!canAdd || allPlaced)) return
 
   // Moves count among the pins that are shown; the others keep their places around them.
   fun move(route: Route, toward: Int) {
@@ -157,16 +159,18 @@ internal fun PinnedRow(model: LibraryModel, pictures: LibraryPictures, others: L
     haptics.play(Haptic.Tick)
   }
 
-  val width = if (wide) 128.dp else 104.dp
-  val height = if (wide) 156.dp else 128.dp
+  // At medium size (#1425, iOS `isLarge`) the cards are twice the size.
+  val twice = if (large) 2 else 1
+  val width = (if (wide) 128.dp else 104.dp) * twice
+  val height = (if (wide) 156.dp else 128.dp) * twice
   ShelfTitle(tr(S.library_pinned))
   LazyRow(Modifier.testTag("pinned"), contentPadding = PaddingValues(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
     items(faces, { it.first.toString() }) { (route, face) ->
       val index = faces.indexOfFirst { it.first == route }
       PinCard(
-        route, face, pictures, width, height,
+        route, face, pictures, width, height, large,
         onOpen = { open(route) },
-        onEdit = { editing = Pins.write(listOf(route)).single() },
+        onEdit = { editing = model.text(route) },
         actions = buildList {
           if (index > 0) add(CustomAccessibilityAction(tr(S.library_move_earlier)) { move(route, -1); true })
           if (index < faces.lastIndex) add(CustomAccessibilityAction(tr(S.library_move_later)) { move(route, 1); true })
@@ -211,7 +215,7 @@ internal fun PinnedRow(model: LibraryModel, pictures: LibraryPictures, others: L
 /** What may be pinned, by name, in sections by kind, each with its cover, and a search over the names (the iOS app's `PinSheet`). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun PinSheet(
+internal fun PinSheet(
   candidates: List<Pair<Route, String>>, sources: List<PinFaces>, pictures: LibraryPictures, onDismiss: () -> Unit, onPin: (Route) -> Unit,
 ) {
   var query by rememberSaveable { mutableStateOf("") }
@@ -270,6 +274,7 @@ private fun PinCard(
   pictures: LibraryPictures,
   width: androidx.compose.ui.unit.Dp,
   height: androidx.compose.ui.unit.Dp,
+  large: Boolean,
   onOpen: () -> Unit,
   onEdit: () -> Unit,
   actions: List<CustomAccessibilityAction>,
@@ -294,7 +299,8 @@ private fun PinCard(
       if (face.photo == null && face.icon != null) Icon(face.icon, null, Modifier.size(32.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     Text(
-      face.label, Modifier.padding(start = 4.dp, top = 7.dp), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold,
+      face.label, Modifier.padding(start = 4.dp, top = 7.dp), style = if (large) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.bodyMedium,
+      fontWeight = FontWeight.SemiBold,
       maxLines = 1, overflow = TextOverflow.Ellipsis,
     )
   }

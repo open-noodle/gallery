@@ -127,13 +127,13 @@ public struct ShellView: View {
         }
         .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { statusTop = $0 }
         // On the first page only: deeper pages have their own bar.
-        .overlayPreferenceValue(HeaderItemsKey.self, alignment: .top) { wanted in
+        .overlayPreferenceValue(HeaderItemsKey.self, alignment: .top) { items in
           if !tab.hasOwnHeader && (model.paths[tab.place] ?? []).isEmpty {
             // While a search is open here, its count stands in place of the tab's name.
             if model.search?.place == tab.place.rawValue, let search = stage.grid(of: tab.place.rawValue)?.searchHeader {
               search(.title).transition(.opacity)
             } else {
-              HeaderRow(title: tr(tab.place.title), items: wanted).transition(.opacity)
+              HeaderRow(title: tr(tab.place.title), items: items.isWanted, extra: items.extra).transition(.opacity)
             }
           }
         }
@@ -263,13 +263,14 @@ private struct SearchBack: ViewModifier {
 
 private struct ShellToolbar: ViewModifier {
   let avatar: Bool
+  var extra: HeaderExtra?
   @Environment(ShellContext.self) private var shell
 
   func body(content: Content) -> some View {
     if avatar {
       // The shell draws these over the page, where the Photos tab's title has them: the bar puts its items elsewhere on
       // each phone, and scales their symbols.
-      content.preference(key: HeaderItemsKey.self, value: true)
+      content.preference(key: HeaderItemsKey.self, value: HeaderItems(isWanted: true, extra: extra))
     } else {
       content.toolbar {
         // An item without anything in it would be an empty piece of glass.
@@ -280,10 +281,26 @@ private struct ShellToolbar: ViewModifier {
   }
 }
 
-/// A page's first page asks for the account's picture and its marks where the Photos tab has them.
+/// A page's first page asks for the account's picture and its marks where the Photos tab has them, and may stand buttons of its
+/// own beside them (the Collections page's Edit, #1425).
 struct HeaderItemsKey: PreferenceKey {
-  static let defaultValue = false
-  static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
+  static var defaultValue: HeaderItems { HeaderItems() }
+  static func reduce(value: inout HeaderItems, nextValue: () -> HeaderItems) {
+    let next = nextValue()
+    value = HeaderItems(isWanted: value.isWanted || next.isWanted, extra: value.extra ?? next.extra)
+  }
+}
+
+struct HeaderItems {
+  var isWanted = false
+  var extra: HeaderExtra?
+}
+
+/// Buttons a page stands in the header, before the account's picture.
+public struct HeaderExtra {
+  let view: @MainActor () -> AnyView
+
+  public init(_ view: @escaping @MainActor () -> AnyView) { self.view = view }
 }
 
 /// The marks and the picture at the top trailing corner, laid out as the Photos tab's title lays out what stands beside it.
@@ -293,6 +310,7 @@ struct HeaderItemsKey: PreferenceKey {
 private struct HeaderRow: View {
   let title: String
   let items: Bool
+  var extra: HeaderExtra?
 
   var body: some View {
     HStack(alignment: .center, spacing: 10) {
@@ -305,6 +323,7 @@ private struct HeaderRow: View {
       if items {
         OfflineMark()
         CastBarButton()
+        if let extra { extra.view() }
         AvatarButton()
       }
     }
@@ -348,5 +367,8 @@ extension View {
   /// The header's items on a page with the system's own bar. The account's picture only where the account is at home: the
   /// Photos tab draws its own, and the Library asks for it; Spaces, Albums and the others have their own buttons there.
   public func shellToolbar(avatar: Bool = false) -> some View { modifier(ShellToolbar(avatar: avatar)) }
+
+  /// The same, with the page's own buttons beside the account's picture.
+  public func shellToolbar(avatar: Bool, extra: HeaderExtra?) -> some View { modifier(ShellToolbar(avatar: avatar, extra: extra)) }
 }
 #endif

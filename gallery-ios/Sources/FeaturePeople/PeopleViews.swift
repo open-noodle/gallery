@@ -429,6 +429,78 @@ public struct PeopleShelf: View {
   }
 }
 
+/// People on the Collections page at a size that is cells of its grid (#1425), in the shelf's look: its title, then the shelf's
+/// people in its order as the shelf draws them, a round face with the name under it. Small, two at the shelf's size; large, two
+/// rows of four, larger; extra large, four rows of three, larger still. Fewer people take fewer, larger places. Each face opens its person, the title the page.
+public struct PeopleWidget: View {
+  let model: PeopleModel
+  let size: WidgetSize
+  let all: () -> Void
+  @Environment(\.strings) private var strings
+
+  public init(_ model: PeopleModel, size: WidgetSize, all: @escaping () -> Void) {
+    self.model = model
+    self.size = size
+    self.all = all
+  }
+
+  /// How many, in how many columns and rows, at each size.
+  public static func fit(_ size: WidgetSize) -> SectionFit {
+    switch size {
+    case .small: SectionFit(columns: 2, rows: 1)
+    case .xlarge: SectionFit(columns: 3, rows: 4)
+    default: SectionFit(columns: 4, rows: 2)
+    }
+  }
+
+  /// The name under a face, and the space between them (`FaceCell`).
+  static let words: CGFloat = 22
+
+  /// The largest a face is drawn: one person is not a poster.
+  static let largestFace: CGFloat = 160
+
+  /// The shape a face and its name look best in, width over height.
+  static let aspect = 0.8
+
+  /// A face at its largest with its name, as the width of a place of `aspect` (`TileFit` compares widths): past it, a place
+  /// draws the face no larger.
+  static let largest = Double(largestFace + words) * aspect
+
+  public var body: some View {
+    let fit = Self.fit(size)
+    let people = Array(model.list.people.prefix(fit.most))
+    SectionWidget(strings(S.people), more: all) {
+      if people.isEmpty {
+        SectionEmpty("person.crop.circle")
+      } else {
+        WidgetTiles(
+          count: people.count, columns: fit.columns, rows: fit.rows, spacing: 12, aspect: Self.aspect, stretch: false,
+          largest: Self.largest
+        ) { i, place in
+          // At least the shelf's face, where it fits; no larger than a face reads well.
+          let side = max(0, min(place.width - 8, place.height - Self.words, Self.largestFace))
+          face(people[i], side: side)
+        }
+      }
+    }
+    .accessibilityElement(children: .contain)
+    .accessibilityIdentifier("people-widget")
+    .task { model.appear() }
+  }
+
+  private func face(_ person: Person, side: CGFloat) -> some View {
+    Button { model.book.hooks.open?(person.ref) } label: {
+      FaceCell(person.hasName ? person.name : "", side: side) { FaceView(model.book.faces, person: person, side: side) }
+        // Centred in its place: a row with room to spare above and below sits in the middle of the card, not at its top.
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .contentShape(.rect)
+    }
+    .buttonStyle(.plain)
+    .accessibilityLabel(PeopleText(strings: strings).label(person))
+    .accessibilityIdentifier("person")
+  }
+}
+
 /// Who is on a photo, in its details. Read-only on somebody else's photo. Tapping the person the viewer was opened
 /// from goes back instead of opening them again.
 public struct PhotoPeopleStrip: View {

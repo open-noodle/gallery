@@ -3,6 +3,7 @@ package de.opennoodle.gallery.feature.people
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -65,6 +66,18 @@ fun PeopleShelf(state: PeopleState, faces: FacePictures, onOpen: (PersonRef) -> 
     LazyRow(Modifier.testTag("people-row"), contentPadding = PaddingValues(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
       items(people.take(SHELF), { key(it.ref) }) { Dot(it, face, faces, state.rules.isOnline, onOpen) }
     }
+  }
+}
+
+/**
+ * A person as the Collections page's people widget draws them (#1425): the shelf's face and name, the face as large as its place
+ * allows, at most 160. The widget's arrangement counts on these numbers (`WidgetShapes.PERSON_LARGEST`).
+ */
+@Composable
+fun PersonInPlace(person: Person, faces: FacePictures, isOnline: Boolean, onOpen: (PersonRef) -> Unit, modifier: Modifier) {
+  BoxWithConstraints(modifier, Alignment.Center) {
+    val side = minOf(maxWidth - 8.dp, maxHeight - 24.dp, 160.dp).coerceAtLeast(24.dp)
+    Dot(person, side, faces, isOnline, onOpen)
   }
 }
 

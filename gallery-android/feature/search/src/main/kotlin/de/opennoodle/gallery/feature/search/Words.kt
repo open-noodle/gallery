@@ -255,6 +255,7 @@ internal class Words(private val s: Strings) {
     WidgetSize.Row -> S.search_widget_size_row
     WidgetSize.Medium -> S.search_widget_size_medium
     WidgetSize.Large -> S.search_widget_size_large
+    WidgetSize.ExtraLarge -> S.search_widget_size_xlarge
   }
 
   /** "People, position 3 of 11", after a move. */

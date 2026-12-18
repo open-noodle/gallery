@@ -27,7 +27,7 @@ public final class MarkerIndex: @unchecked Sendable {
   public static let radius = 44.0
   /// MapLibre counts zoom in tiles of 512 points.
   static let tile = 512.0
-  static let deepest = 20
+  public static let deepest = 20
   static let kept = 4
   static let homeZoom = 6.0
   /// Mercator ends here.

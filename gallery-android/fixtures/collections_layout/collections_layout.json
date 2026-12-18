@@ -1,0 +1,3325 @@
+{
+  "format": 1,
+  "suite": "collections_layout",
+  "source": "gallery-ios/Tests/FeatureLibraryTests/{CollectionsLayoutTests,CollectionsLayoutStorageTests}.swift, gallery-ios/Tests/CoreAPITests/AppSettingsTests.swift, gallery-ios/Tests/FeatureLibraryTests/PinWidgetTests.swift, gallery-ios/Tests/UITimelineTests/TileFitTests.swift",
+  "notes": "The Collections page's layout (#1425), written from the iOS build's test assertions; there is no exporter. Pin texts are placeholders (P1...): each app encodes its pages its own way, and the layout only compares them with libraryPins. 'bar' lists the sections whose place the bar shows; 'platform' marks a step for one app, whose rule for untouched Albums and Spaces differs (iOS: each while the bar lacks it; Android: only the lead shelf). See fixtures/README.md.",
+  "datasets": {
+    "defaults": [
+      "pinned:row",
+      "albums:medium",
+      "spaces:medium",
+      "favorites:tile",
+      "videos:tile",
+      "recentlyAdded:tile",
+      "people:medium",
+      "places:medium",
+      "memories:medium"
+    ],
+    "defaultsWithoutSpaces": [
+      "pinned:row",
+      "albums:medium",
+      "favorites:tile",
+      "videos:tile",
+      "recentlyAdded:tile",
+      "people:medium",
+      "places:medium",
+      "memories:medium"
+    ]
+  },
+  "cases": [
+    {
+      "id": "gallery-ios/Tests/FeatureLibraryTests/CollectionsLayoutTests.swift > theCatalogueIsTodaysSectionsWithTheirSizes",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "catalogue",
+          "input": {},
+          "expected": {
+            "sections": [
+              "pinned",
+              "albums",
+              "spaces",
+              "favorites",
+              "videos",
+              "recentlyAdded",
+              "people",
+              "places",
+              "memories"
+            ],
+            "widgets": {
+              "pinned": {
+                "sizes": [
+                  "row",
+                  "medium"
+                ],
+                "default": "row",
+                "bands": [
+                  "row",
+                  "medium"
+                ],
+                "removal": "hide",
+                "introduced": "shown"
+              },
+              "albums": {
+                "sizes": [
+                  "small",
+                  "medium",
+                  "large",
+                  "xlarge"
+                ],
+                "default": "medium",
+                "bands": [
+                  "medium"
+                ],
+                "removal": "hide",
+                "introduced": "shown"
+              },
+              "spaces": {
+                "sizes": [
+                  "small",
+                  "medium",
+                  "large",
+                  "xlarge"
+                ],
+                "default": "medium",
+                "bands": [
+                  "medium"
+                ],
+                "removal": "hide",
+                "introduced": "shown"
+              },
+              "favorites": {
+                "sizes": [
+                  "tile",
+                  "strip",
+                  "small",
+                  "medium"
+                ],
+                "default": "tile",
+                "bands": [],
+                "removal": "hide",
+                "introduced": "shown"
+              },
+              "videos": {
+                "sizes": [
+                  "tile",
+                  "strip",
+                  "small",
+                  "medium"
+                ],
+                "default": "tile",
+                "bands": [],
+                "removal": "hide",
+                "introduced": "shown"
+              },
+              "recentlyAdded": {
+                "sizes": [
+                  "tile",
+                  "strip",
+                  "small",
+                  "medium"
+                ],
+                "default": "tile",
+                "bands": [],
+                "removal": "hide",
+                "introduced": "shown"
+              },
+              "people": {
+                "sizes": [
+                  "small",
+                  "medium",
+                  "large",
+                  "xlarge"
+                ],
+                "default": "medium",
+                "bands": [
+                  "medium"
+                ],
+                "removal": "hide",
+                "introduced": "shown"
+              },
+              "places": {
+                "sizes": [
+                  "small",
+                  "medium",
+                  "large",
+                  "xlarge"
+                ],
+                "default": "medium",
+                "bands": [
+                  "medium"
+                ],
+                "removal": "hide",
+                "introduced": "shown"
+              },
+              "memories": {
+                "sizes": [
+                  "small",
+                  "medium",
+                  "large",
+                  "xlarge"
+                ],
+                "default": "medium",
+                "bands": [
+                  "medium"
+                ],
+                "removal": "hide",
+                "introduced": "shown"
+              },
+              "pin:": {
+                "sizes": [
+                  "tile",
+                  "strip",
+                  "small",
+                  "medium",
+                  "large"
+                ],
+                "default": "tile",
+                "bands": [],
+                "removal": "remove",
+                "introduced": "shown"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/FeatureLibraryTests/CollectionsLayoutTests.swift > idsAreTheSectionNameOrPinAndItsText",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "ids",
+          "input": {
+            "raw": [
+              "albums",
+              "pin:P1",
+              "pin:a:b",
+              "pin:",
+              "lens",
+              "Albums",
+              "pinned"
+            ]
+          },
+          "expected": {
+            "ids": [
+              "section albums",
+              "pin P1",
+              "pin a:b",
+              null,
+              null,
+              null,
+              "section pinned"
+            ]
+          }
+        }
+      ],
+      "note": "Real pin texts are each app's own encoding of a page; here they are placeholders."
+    },
+    {
+      "id": "gallery-ios/Tests/FeatureLibraryTests/CollectionsLayoutTests.swift > theUntouchedPageIsTodays",
+      "tags": [
+        "native-differs"
+      ],
+      "steps": [
+        {
+          "fn": "layout",
+          "input": {
+            "text": null,
+            "pins": [
+              "P1"
+            ],
+            "hasSpaces": true,
+            "bar": [],
+            "platform": "ios",
+            "ops": [
+              {
+                "op": "drawn"
+              },
+              {
+                "op": "hiddenIds"
+              },
+              {
+                "op": "touched"
+              },
+              {
+                "op": "toStore"
+              },
+              {
+                "op": "readable"
+              },
+              {
+                "op": "rowPins"
+              },
+              {
+                "op": "packed"
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              {
+                "dataset": "defaults"
+              },
+              [],
+              [],
+              null,
+              true,
+              [
+                "P1"
+              ],
+              [
+                "pinned 0,0 4x1 band",
+                "albums 1,0 4x1 band",
+                "spaces 2,0 4x1 band",
+                "favorites 3,0 1x1",
+                "videos 3,1 1x1",
+                "recentlyAdded 3,2 1x1",
+                "people 4,0 4x1 band",
+                "places 5,0 4x1 band",
+                "memories 6,0 4x1 band"
+              ]
+            ]
+          }
+        },
+        {
+          "fn": "layout",
+          "input": {
+            "text": null,
+            "pins": [
+              "P1"
+            ],
+            "hasSpaces": true,
+            "bar": [],
+            "platform": "android",
+            "ops": [
+              {
+                "op": "drawn"
+              },
+              {
+                "op": "hiddenIds"
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              {
+                "dataset": "defaultsWithoutSpaces"
+              },
+              [
+                "spaces"
+              ]
+            ]
+          }
+        }
+      ],
+      "note": "Android shows only the lead shelf (leadShelf): Albums while the bar lacks it, else Spaces."
+    },
+    {
+      "id": "gallery-ios/Tests/FeatureLibraryTests/CollectionsLayoutTests.swift > spacesWithoutTheCapabilityLeavesNoGapAndKeepsItsPlace",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "layout",
+          "input": {
+            "text": null,
+            "pins": [
+              "P1"
+            ],
+            "hasSpaces": false,
+            "bar": [],
+            "ops": [
+              {
+                "op": "drawn"
+              },
+              {
+                "op": "hiddenIds"
+              },
+              {
+                "op": "packedRows"
+              },
+              {
+                "op": "hide",
+                "id": "places"
+              },
+              {
+                "op": "storedIds"
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              {
+                "dataset": "defaultsWithoutSpaces"
+              },
+              [],
+              [
+                0,
+                1,
+                2,
+                2,
+                2,
+                3,
+                4,
+                5
+              ],
+              null,
+              [
+                "pinned",
+                "albums",
+                "spaces",
+                "favorites",
+                "videos",
+                "recentlyAdded",
+                "people",
+                "memories"
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/FeatureLibraryTests/CollectionsLayoutTests.swift > untouchedAlbumsAndSpacesFollowTheBar",
+      "tags": [
+        "native-differs"
+      ],
+      "steps": [
+        {
+          "fn": "layout",
+          "input": {
+            "text": null,
+            "pins": [
+              "P1"
+            ],
+            "hasSpaces": true,
+            "bar": [
+              "albums"
+            ],
+            "platform": "ios",
+            "ops": [
+              {
+                "op": "drawn"
+              },
+              {
+                "op": "hiddenIds"
+              },
+              {
+                "op": "setBar",
+                "bar": [
+                  "albums",
+                  "spaces"
+                ]
+              },
+              {
+                "op": "drawn"
+              },
+              {
+                "op": "setBar",
+                "bar": []
+              },
+              {
+                "op": "drawn"
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              [
+                "pinned:row",
+                "spaces:medium",
+                "favorites:tile",
+                "videos:tile",
+                "recentlyAdded:tile",
+                "people:medium",
+                "places:medium",
+                "memories:medium"
+              ],
+              [
+                "albums"
+              ],
+              null,
+              [
+                "pinned:row",
+                "favorites:tile",
+                "videos:tile",
+                "recentlyAdded:tile",
+                "people:medium",
+                "places:medium",
+                "memories:medium"
+              ],
+              null,
+              {
+                "dataset": "defaults"
+              }
+            ]
+          }
+        },
+        {
+          "fn": "layout",
+          "input": {
+            "text": null,
+            "pins": [
+              "P1"
+            ],
+            "hasSpaces": true,
+            "bar": [
+              "albums"
+            ],
+            "platform": "android",
+            "ops": [
+              {
+                "op": "drawn"
+              },
+              {
+                "op": "hiddenIds"
+              },
+              {
+                "op": "setBar",
+                "bar": [
+                  "albums",
+                  "spaces"
+                ]
+              },
+              {
+                "op": "drawn"
+              },
+              {
+                "op": "setBar",
+                "bar": []
+              },
+              {
+                "op": "drawn"
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              [
+                "pinned:row",
+                "spaces:medium",
+                "favorites:tile",
+                "videos:tile",
+                "recentlyAdded:tile",
+                "people:medium",
+                "places:medium",
+                "memories:medium"
+              ],
+              [
+                "albums"
+              ],
+              null,
+              [
+                "pinned:row",
+                "favorites:tile",
+                "videos:tile",
+                "recentlyAdded:tile",
+                "people:medium",
+                "places:medium",
+                "memories:medium"
+              ],
+              null,
+              {
+                "dataset": "defaultsWithoutSpaces"
+              }
+            ]
+          }
+        }
+      ],
+      "note": "With Albums in the bar, Android's lead shelf is Spaces, so both apps draw Spaces; with neither in the bar, Android draws Albums alone."
+    },
+    {
+      "id": "gallery-ios/Tests/FeatureLibraryTests/CollectionsLayoutTests.swift > albumsAndSpacesTheBarHoldsCanBeAdded",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "layout",
+          "input": {
+            "text": null,
+            "pins": [
+              "P1"
+            ],
+            "hasSpaces": true,
+            "bar": [
+              "albums",
+              "spaces"
+            ],
+            "ops": [
+              {
+                "op": "hiddenIds"
+              },
+              {
+                "op": "restore",
+                "id": "albums"
+              },
+              {
+                "op": "touched"
+              },
+              {
+                "op": "drawn"
+              },
+              {
+                "op": "hiddenIds"
+              },
+              {
+                "op": "hide",
+                "id": "albums"
+              },
+              {
+                "op": "touched"
+              },
+              {
+                "op": "drawnHas",
+                "entry": "albums:medium"
+              },
+              {
+                "op": "reset"
+              },
+              {
+                "op": "touched"
+              },
+              {
+                "op": "drawnCount"
+              },
+              {
+                "op": "hiddenIds"
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              [
+                "albums",
+                "spaces"
+              ],
+              null,
+              [
+                "albums"
+              ],
+              {
+                "dataset": "defaultsWithoutSpaces"
+              },
+              [
+                "spaces"
+              ],
+              null,
+              [
+                "albums"
+              ],
+              false,
+              null,
+              [],
+              7,
+              [
+                "albums",
+                "spaces"
+              ]
+            ]
+          }
+        },
+        {
+          "fn": "layout",
+          "input": {
+            "text": null,
+            "pins": [
+              "P1"
+            ],
+            "hasSpaces": false,
+            "bar": [
+              "albums",
+              "spaces"
+            ],
+            "ops": [
+              {
+                "op": "hiddenIds"
+              },
+              {
+                "op": "drawnHas",
+                "entry": "spaces:medium"
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              [
+                "albums"
+              ],
+              false
+            ]
+          }
+        }
+      ],
+      "note": "Untouched Albums and Spaces the bar holds are off the page and listed in Hidden, to be added. Added, one is touched and drawn where its entry stands; hidden again it stays touched and listed; Reset gives it back to the bar. Spaces on a server without them is neither drawn nor listed. Android's step is owed: its rule for which untouched section the bar holds differs (the lead shelf)."
+    },
+    {
+      "id": "gallery-ios/Tests/FeatureLibraryTests/CollectionsLayoutTests.swift > hidingOrShowingAlbumsTouchesIt",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "layout",
+          "input": {
+            "text": null,
+            "pins": [
+              "P1"
+            ],
+            "hasSpaces": true,
+            "bar": [],
+            "ops": [
+              {
+                "op": "hide",
+                "id": "albums"
+              },
+              {
+                "op": "touched"
+              },
+              {
+                "op": "setBar",
+                "bar": [
+                  "albums"
+                ]
+              },
+              {
+                "op": "hiddenIds"
+              },
+              {
+                "op": "restore",
+                "id": "albums"
+              },
+              {
+                "op": "drawnHas",
+                "entry": "albums:medium"
+              },
+              {
+                "op": "touched"
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              null,
+              [
+                "albums"
+              ],
+              null,
+              [
+                "albums"
+              ],
+              null,
+              true,
+              [
+                "albums"
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/FeatureLibraryTests/CollectionsLayoutTests.swift > resizingTouchesAndMovingDoesNot",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "layout",
+          "input": {
+            "text": null,
+            "pins": [
+              "P1"
+            ],
+            "hasSpaces": true,
+            "bar": [
+              "albums"
+            ],
+            "ops": [
+              {
+                "op": "move",
+                "id": "people",
+                "to": 0
+              },
+              {
+                "op": "touched"
+              },
+              {
+                "op": "resize",
+                "id": "spaces",
+                "size": "small"
+              },
+              {
+                "op": "touched"
+              },
+              {
+                "op": "setBar",
+                "bar": [
+                  "spaces"
+                ]
+              },
+              {
+                "op": "drawnHas",
+                "entry": "spaces:small"
+              },
+              {
+                "op": "setBar",
+                "bar": [
+                  "albums"
+                ]
+              },
+              {
+                "op": "drawnHas",
+                "entry": "albums:medium"
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              null,
+              [],
+              null,
+              [
+                "spaces"
+              ],
+              null,
+              true,
+              null,
+              false
+            ]
+          }
+        }
+      ],
+      "note": "With Albums in the bar both apps draw Spaces untouched (iOS's rule, and Android's lead shelf), so the case holds for both."
+    },
+    {
+      "id": "gallery-ios/Tests/FeatureLibraryTests/CollectionsLayoutTests.swift > resetClearsTouched",
+      "tags": [
+        "native-differs"
+      ],
+      "steps": [
+        {
+          "fn": "layout",
+          "input": {
+            "text": null,
+            "pins": [
+              "P1"
+            ],
+            "hasSpaces": true,
+            "bar": [],
+            "platform": "ios",
+            "ops": [
+              {
+                "op": "hide",
+                "id": "albums"
+              },
+              {
+                "op": "resize",
+                "id": "spaces",
+                "size": "large"
+              },
+              {
+                "op": "reset"
+              },
+              {
+                "op": "touched"
+              },
+              {
+                "op": "drawn"
+              },
+              {
+                "op": "setBar",
+                "bar": [
+                  "albums",
+                  "spaces"
+                ]
+              },
+              {
+                "op": "drawnCount"
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              null,
+              null,
+              null,
+              [],
+              {
+                "dataset": "defaults"
+              },
+              null,
+              7
+            ]
+          }
+        },
+        {
+          "fn": "layout",
+          "input": {
+            "text": null,
+            "pins": [
+              "P1"
+            ],
+            "hasSpaces": true,
+            "bar": [],
+            "platform": "android",
+            "ops": [
+              {
+                "op": "hide",
+                "id": "albums"
+              },
+              {
+                "op": "resize",
+                "id": "spaces",
+                "size": "large"
+              },
+              {
+                "op": "reset"
+              },
+              {
+                "op": "touched"
+              },
+              {
+                "op": "drawn"
+              },
+              {
+                "op": "setBar",
+                "bar": [
+                  "albums",
+                  "spaces"
+                ]
+              },
+              {
+                "op": "drawnCount"
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              null,
+              null,
+              null,
+              [],
+              {
+                "dataset": "defaultsWithoutSpaces"
+              },
+              null,
+              7
+            ]
+          }
+        }
+      ],
+      "note": "On Android Spaces is not drawn untouched (Albums leads), so its resize does nothing and only Albums is touched before Reset."
+    },
+    {
+      "id": "gallery-ios/Tests/FeatureLibraryTests/CollectionsLayoutTests.swift > whatIsWrittenIsReadBack",
+      "tags": [
+        "native-differs"
+      ],
+      "steps": [
+        {
+          "fn": "layout",
+          "input": {
+            "text": null,
+            "pins": [
+              "P1",
+              "{\"album\":{\"_0\":\"a/b\"}}"
+            ],
+            "hasSpaces": true,
+            "bar": [],
+            "platform": "ios",
+            "ops": [
+              {
+                "op": "hide",
+                "id": "places"
+              },
+              {
+                "op": "place",
+                "pin": "{\"album\":{\"_0\":\"a/b\"}}",
+                "at": 1
+              },
+              {
+                "op": "text"
+              },
+              {
+                "op": "toStore"
+              },
+              {
+                "op": "roundTrips"
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              null,
+              null,
+              "{\"hidden\":[\"places\"],\"touched\":[],\"v\":1,\"widgets\":[{\"id\":\"pinned\",\"size\":\"row\"},{\"id\":\"pin:{\\\"album\\\":{\\\"_0\\\":\\\"a/b\\\"}}\",\"size\":\"tile\"},{\"id\":\"albums\",\"size\":\"medium\"},{\"id\":\"spaces\",\"size\":\"medium\"},{\"id\":\"favorites\",\"size\":\"tile\"},{\"id\":\"videos\",\"size\":\"tile\"},{\"id\":\"recentlyAdded\",\"size\":\"tile\"},{\"id\":\"people\",\"size\":\"medium\"},{\"id\":\"memories\",\"size\":\"medium\"}]}",
+              "{\"hidden\":[\"places\"],\"touched\":[],\"v\":1,\"widgets\":[{\"id\":\"pinned\",\"size\":\"row\"},{\"id\":\"pin:{\\\"album\\\":{\\\"_0\\\":\\\"a/b\\\"}}\",\"size\":\"tile\"},{\"id\":\"albums\",\"size\":\"medium\"},{\"id\":\"spaces\",\"size\":\"medium\"},{\"id\":\"favorites\",\"size\":\"tile\"},{\"id\":\"videos\",\"size\":\"tile\"},{\"id\":\"recentlyAdded\",\"size\":\"tile\"},{\"id\":\"people\",\"size\":\"medium\"},{\"id\":\"memories\",\"size\":\"medium\"}]}",
+              true
+            ]
+          }
+        },
+        {
+          "fn": "layout",
+          "input": {
+            "text": null,
+            "pins": [
+              "P1"
+            ],
+            "hasSpaces": true,
+            "bar": [],
+            "ops": [
+              {
+                "op": "hide",
+                "id": "places"
+              },
+              {
+                "op": "text"
+              },
+              {
+                "op": "roundTrips"
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              null,
+              "{\"hidden\":[\"places\"],\"touched\":[],\"v\":1,\"widgets\":[{\"id\":\"pinned\",\"size\":\"row\"},{\"id\":\"albums\",\"size\":\"medium\"},{\"id\":\"spaces\",\"size\":\"medium\"},{\"id\":\"favorites\",\"size\":\"tile\"},{\"id\":\"videos\",\"size\":\"tile\"},{\"id\":\"recentlyAdded\",\"size\":\"tile\"},{\"id\":\"people\",\"size\":\"medium\"},{\"id\":\"memories\",\"size\":\"medium\"}]}",
+              true
+            ]
+          }
+        }
+      ],
+      "note": "Pin texts are each app's own, so the text with a pin is compared on iOS only; the text without one is the same on both."
+    },
+    {
+      "id": "gallery-ios/Tests/FeatureLibraryTests/CollectionsLayoutTests.swift > unreadableTextIsTheDefaultAndKeptUntilAnEdit",
+      "tags": [
+        "native-differs"
+      ],
+      "steps": [
+        {
+          "fn": "layout",
+          "input": {
+            "text": "{\"v\":1,\"widgets\":[{\"id\":\"people\"",
+            "pins": [
+              "P1"
+            ],
+            "hasSpaces": true,
+            "bar": [],
+            "platform": "ios",
+            "ops": [
+              {
+                "op": "readable"
+              },
+              {
+                "op": "drawnCount"
+              },
+              {
+                "op": "toStore"
+              },
+              {
+                "op": "hide",
+                "id": "memories"
+              },
+              {
+                "op": "toStoreIsText"
+              },
+              {
+                "op": "roundTrips"
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              false,
+              9,
+              "{\"v\":1,\"widgets\":[{\"id\":\"people\"",
+              null,
+              true,
+              true
+            ]
+          }
+        },
+        {
+          "fn": "layout",
+          "input": {
+            "text": "{\"v\":2,\"widgets\":[],\"hidden\":[],\"touched\":[]}",
+            "pins": [
+              "P1"
+            ],
+            "hasSpaces": true,
+            "bar": [],
+            "platform": "ios",
+            "ops": [
+              {
+                "op": "readable"
+              },
+              {
+                "op": "drawnCount"
+              },
+              {
+                "op": "toStore"
+              },
+              {
+                "op": "hide",
+                "id": "memories"
+              },
+              {
+                "op": "toStoreIsText"
+              },
+              {
+                "op": "roundTrips"
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              false,
+              9,
+              "{\"v\":2,\"widgets\":[],\"hidden\":[],\"touched\":[]}",
+              null,
+              true,
+              true
+            ]
+          }
+        },
+        {
+          "fn": "layout",
+          "input": {
+            "text": "{\"v\":1,\"widgets\":[{\"id\":\"people\"",
+            "pins": [
+              "P1"
+            ],
+            "hasSpaces": true,
+            "bar": [],
+            "platform": "android",
+            "ops": [
+              {
+                "op": "readable"
+              },
+              {
+                "op": "drawnCount"
+              },
+              {
+                "op": "toStore"
+              },
+              {
+                "op": "hide",
+                "id": "memories"
+              },
+              {
+                "op": "toStoreIsText"
+              },
+              {
+                "op": "roundTrips"
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              false,
+              8,
+              "{\"v\":1,\"widgets\":[{\"id\":\"people\"",
+              null,
+              true,
+              true
+            ]
+          }
+        },
+        {
+          "fn": "layout",
+          "input": {
+            "text": "{\"v\":2,\"widgets\":[],\"hidden\":[],\"touched\":[]}",
+            "pins": [
+              "P1"
+            ],
+            "hasSpaces": true,
+            "bar": [],
+            "platform": "android",
+            "ops": [
+              {
+                "op": "readable"
+              },
+              {
+                "op": "drawnCount"
+              },
+              {
+                "op": "toStore"
+              },
+              {
+                "op": "hide",
+                "id": "memories"
+              },
+              {
+                "op": "toStoreIsText"
+              },
+              {
+                "op": "roundTrips"
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              false,
+              8,
+              "{\"v\":2,\"widgets\":[],\"hidden\":[],\"touched\":[]}",
+              null,
+              true,
+              true
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/FeatureLibraryTests/CollectionsLayoutTests.swift > unknownIdsStayWhereTheyAre",
+      "tags": [
+        "native-differs"
+      ],
+      "steps": [
+        {
+          "fn": "layout",
+          "input": {
+            "text": "{\"hidden\":[\"weather\"],\"touched\":[\"albums\",\"lens\"],\"v\":1,\"widgets\":[{\"id\":\"pinned\",\"size\":\"row\"},{\"id\":\"lens\",\"size\":\"giant\"},{\"id\":\"albums\",\"size\":\"medium\"},{\"id\":\"spaces\",\"size\":\"medium\"},{\"id\":\"quick\",\"size\":\"row\"},{\"id\":\"people\",\"size\":\"medium\"},{\"id\":\"places\",\"size\":\"medium\"},{\"id\":\"memories\",\"size\":\"medium\"}]}",
+            "pins": [
+              "P1"
+            ],
+            "hasSpaces": true,
+            "bar": [],
+            "platform": "ios",
+            "ops": [
+              {
+                "op": "drawn"
+              },
+              {
+                "op": "hiddenIds"
+              },
+              {
+                "op": "move",
+                "id": "memories",
+                "to": 0
+              },
+              {
+                "op": "stored"
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              {
+                "dataset": "defaults"
+              },
+              [],
+              null,
+              {
+                "widgets": [
+                  [
+                    "memories",
+                    "medium"
+                  ],
+                  [
+                    "pinned",
+                    "row"
+                  ],
+                  [
+                    "lens",
+                    "giant"
+                  ],
+                  [
+                    "albums",
+                    "medium"
+                  ],
+                  [
+                    "spaces",
+                    "medium"
+                  ],
+                  [
+                    "favorites",
+                    "tile"
+                  ],
+                  [
+                    "videos",
+                    "tile"
+                  ],
+                  [
+                    "recentlyAdded",
+                    "tile"
+                  ],
+                  [
+                    "people",
+                    "medium"
+                  ],
+                  [
+                    "places",
+                    "medium"
+                  ]
+                ],
+                "hidden": [
+                  "weather"
+                ],
+                "touched": [
+                  "albums",
+                  "lens"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "fn": "layout",
+          "input": {
+            "text": "{\"hidden\":[\"weather\"],\"touched\":[\"albums\",\"lens\"],\"v\":1,\"widgets\":[{\"id\":\"pinned\",\"size\":\"row\"},{\"id\":\"lens\",\"size\":\"giant\"},{\"id\":\"albums\",\"size\":\"medium\"},{\"id\":\"spaces\",\"size\":\"medium\"},{\"id\":\"quick\",\"size\":\"row\"},{\"id\":\"people\",\"size\":\"medium\"},{\"id\":\"places\",\"size\":\"medium\"},{\"id\":\"memories\",\"size\":\"medium\"}]}",
+            "pins": [
+              "P1"
+            ],
+            "hasSpaces": true,
+            "bar": [],
+            "platform": "android",
+            "ops": [
+              {
+                "op": "drawn"
+              },
+              {
+                "op": "hiddenIds"
+              },
+              {
+                "op": "move",
+                "id": "memories",
+                "to": 0
+              },
+              {
+                "op": "stored"
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              {
+                "dataset": "defaultsWithoutSpaces"
+              },
+              [
+                "spaces"
+              ],
+              null,
+              {
+                "widgets": [
+                  [
+                    "memories",
+                    "medium"
+                  ],
+                  [
+                    "pinned",
+                    "row"
+                  ],
+                  [
+                    "lens",
+                    "giant"
+                  ],
+                  [
+                    "albums",
+                    "medium"
+                  ],
+                  [
+                    "spaces",
+                    "medium"
+                  ],
+                  [
+                    "favorites",
+                    "tile"
+                  ],
+                  [
+                    "videos",
+                    "tile"
+                  ],
+                  [
+                    "recentlyAdded",
+                    "tile"
+                  ],
+                  [
+                    "people",
+                    "medium"
+                  ],
+                  [
+                    "places",
+                    "medium"
+                  ]
+                ],
+                "hidden": [
+                  "weather"
+                ],
+                "touched": [
+                  "albums",
+                  "lens"
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "note": "Albums is touched in the text, so both draw it; Android's untouched Spaces stays off."
+    },
+    {
+      "id": "gallery-ios/Tests/FeatureLibraryTests/CollectionsLayoutTests.swift > aStoredQuickRowBecomesItsThreeLists",
+      "tags": [
+        "native-differs"
+      ],
+      "steps": [
+        {
+          "fn": "layout",
+          "input": {
+            "text": "{\"hidden\":[],\"touched\":[],\"v\":1,\"widgets\":[{\"id\":\"pinned\",\"size\":\"row\"},{\"id\":\"quick\",\"size\":\"row\"},{\"id\":\"albums\",\"size\":\"medium\"}]}",
+            "pins": [
+              "P1"
+            ],
+            "hasSpaces": true,
+            "bar": [],
+            "platform": "ios",
+            "ops": [
+              {
+                "op": "drawn"
+              },
+              {
+                "op": "toStore"
+              },
+              {
+                "op": "hide",
+                "id": "videos"
+              },
+              {
+                "op": "stored"
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              [
+                "pinned:row",
+                "favorites:tile",
+                "videos:tile",
+                "recentlyAdded:tile",
+                "albums:medium",
+                "spaces:medium",
+                "people:medium",
+                "places:medium",
+                "memories:medium"
+              ],
+              "{\"hidden\":[],\"touched\":[],\"v\":1,\"widgets\":[{\"id\":\"pinned\",\"size\":\"row\"},{\"id\":\"quick\",\"size\":\"row\"},{\"id\":\"albums\",\"size\":\"medium\"}]}",
+              null,
+              {
+                "widgets": [
+                  [
+                    "pinned",
+                    "row"
+                  ],
+                  [
+                    "favorites",
+                    "tile"
+                  ],
+                  [
+                    "recentlyAdded",
+                    "tile"
+                  ],
+                  [
+                    "albums",
+                    "medium"
+                  ],
+                  [
+                    "spaces",
+                    "medium"
+                  ],
+                  [
+                    "people",
+                    "medium"
+                  ],
+                  [
+                    "places",
+                    "medium"
+                  ],
+                  [
+                    "memories",
+                    "medium"
+                  ]
+                ],
+                "hidden": [
+                  "videos"
+                ],
+                "touched": []
+              }
+            ]
+          }
+        },
+        {
+          "fn": "layout",
+          "input": {
+            "text": "{\"hidden\":[\"quick\"],\"touched\":[],\"v\":1,\"widgets\":[{\"id\":\"pinned\",\"size\":\"row\"},{\"id\":\"albums\",\"size\":\"medium\"}]}",
+            "pins": [
+              "P1"
+            ],
+            "hasSpaces": true,
+            "bar": [],
+            "platform": "ios",
+            "ops": [
+              {
+                "op": "hiddenIds"
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              [
+                "favorites",
+                "videos",
+                "recentlyAdded"
+              ]
+            ]
+          }
+        },
+        {
+          "fn": "layout",
+          "input": {
+            "text": "{\"hidden\":[],\"touched\":[],\"v\":1,\"widgets\":[{\"id\":\"pinned\",\"size\":\"row\"},{\"id\":\"quick\",\"size\":\"row\"},{\"id\":\"albums\",\"size\":\"medium\"}]}",
+            "pins": [
+              "P1"
+            ],
+            "hasSpaces": true,
+            "bar": [],
+            "ops": [
+              {
+                "op": "drawn"
+              },
+              {
+                "op": "toStore"
+              },
+              {
+                "op": "hide",
+                "id": "videos"
+              },
+              {
+                "op": "stored"
+              }
+            ],
+            "platform": "android"
+          },
+          "expected": {
+            "results": [
+              [
+                "pinned:row",
+                "favorites:tile",
+                "videos:tile",
+                "recentlyAdded:tile",
+                "albums:medium",
+                "people:medium",
+                "places:medium",
+                "memories:medium"
+              ],
+              "{\"hidden\":[],\"touched\":[],\"v\":1,\"widgets\":[{\"id\":\"pinned\",\"size\":\"row\"},{\"id\":\"quick\",\"size\":\"row\"},{\"id\":\"albums\",\"size\":\"medium\"}]}",
+              null,
+              {
+                "widgets": [
+                  [
+                    "pinned",
+                    "row"
+                  ],
+                  [
+                    "favorites",
+                    "tile"
+                  ],
+                  [
+                    "recentlyAdded",
+                    "tile"
+                  ],
+                  [
+                    "albums",
+                    "medium"
+                  ],
+                  [
+                    "spaces",
+                    "medium"
+                  ],
+                  [
+                    "people",
+                    "medium"
+                  ],
+                  [
+                    "places",
+                    "medium"
+                  ],
+                  [
+                    "memories",
+                    "medium"
+                  ]
+                ],
+                "hidden": [
+                  "videos"
+                ],
+                "touched": []
+              }
+            ]
+          }
+        },
+        {
+          "fn": "layout",
+          "input": {
+            "text": "{\"hidden\":[\"quick\"],\"touched\":[],\"v\":1,\"widgets\":[{\"id\":\"pinned\",\"size\":\"row\"},{\"id\":\"albums\",\"size\":\"medium\"}]}",
+            "pins": [
+              "P1"
+            ],
+            "hasSpaces": true,
+            "bar": [],
+            "ops": [
+              {
+                "op": "hiddenIds"
+              }
+            ],
+            "platform": "android"
+          },
+          "expected": {
+            "results": [
+              [
+                "favorites",
+                "videos",
+                "recentlyAdded",
+                "spaces"
+              ]
+            ]
+          }
+        }
+      ],
+      "note": "Favorites, Videos and Recently added were one section, 'quick', until #1425's feedback; a stored 'quick' is read as the three, where it stood. Android draws the lead shelf alone, so not Spaces."
+    },
+    {
+      "id": "gallery-ios/Tests/FeatureLibraryTests/CollectionsLayoutTests.swift > aSectionTheTextLacksFollowsIntroduced",
+      "tags": [
+        "native-differs"
+      ],
+      "steps": [
+        {
+          "fn": "layout",
+          "input": {
+            "text": "{\"hidden\":[],\"touched\":[],\"v\":1,\"widgets\":[{\"id\":\"people\",\"size\":\"small\"},{\"id\":\"pinned\",\"size\":\"row\"}]}",
+            "pins": [
+              "P1"
+            ],
+            "hasSpaces": true,
+            "bar": [],
+            "platform": "ios",
+            "ops": [
+              {
+                "op": "drawn"
+              },
+              {
+                "op": "isNew"
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              [
+                "people:small",
+                "pinned:row",
+                "albums:medium",
+                "spaces:medium",
+                "favorites:tile",
+                "videos:tile",
+                "recentlyAdded:tile",
+                "places:medium",
+                "memories:medium"
+              ],
+              []
+            ]
+          }
+        },
+        {
+          "fn": "layout",
+          "input": {
+            "text": "{\"hidden\":[],\"touched\":[],\"v\":1,\"widgets\":[{\"id\":\"people\",\"size\":\"small\"},{\"id\":\"pinned\",\"size\":\"row\"}]}",
+            "pins": [
+              "P1"
+            ],
+            "hasSpaces": true,
+            "bar": [
+              "spaces"
+            ],
+            "introducedHidden": [
+              "memories"
+            ],
+            "ops": [
+              {
+                "op": "drawnHas",
+                "entry": "memories:medium"
+              },
+              {
+                "op": "hiddenIds"
+              },
+              {
+                "op": "isNew"
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              false,
+              [
+                "memories",
+                "spaces"
+              ],
+              [
+                "memories"
+              ]
+            ]
+          }
+        },
+        {
+          "fn": "layout",
+          "input": {
+            "text": "{\"hidden\":[],\"touched\":[],\"v\":1,\"widgets\":[{\"id\":\"people\",\"size\":\"small\"},{\"id\":\"pinned\",\"size\":\"row\"}]}",
+            "pins": [
+              "P1"
+            ],
+            "hasSpaces": true,
+            "bar": [],
+            "platform": "android",
+            "ops": [
+              {
+                "op": "drawn"
+              },
+              {
+                "op": "isNew"
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              [
+                "people:small",
+                "pinned:row",
+                "albums:medium",
+                "favorites:tile",
+                "videos:tile",
+                "recentlyAdded:tile",
+                "places:medium",
+                "memories:medium"
+              ],
+              []
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/FeatureLibraryTests/CollectionsLayoutTests.swift > aPinWithoutAWidgetSitsInTheRow",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "layout",
+          "input": {
+            "text": "{\"hidden\":[],\"touched\":[],\"v\":1,\"widgets\":[{\"id\":\"pinned\",\"size\":\"row\"},{\"id\":\"pin:P2\",\"size\":\"small\"},{\"id\":\"albums\",\"size\":\"medium\"}]}",
+            "pins": [
+              "P1",
+              "P2",
+              "P3"
+            ],
+            "hasSpaces": true,
+            "bar": [],
+            "ops": [
+              {
+                "op": "rowPins"
+              },
+              {
+                "op": "drawnFirst",
+                "count": 3
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              [
+                "P1",
+                "P3"
+              ],
+              [
+                "pinned:row",
+                "pin:P2:small",
+                "albums:medium"
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/FeatureLibraryTests/CollectionsLayoutTests.swift > aWidgetOfAPinThatIsGoneIsDroppedAtTheNextWrite",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "layout",
+          "input": {
+            "text": "{\"hidden\":[],\"touched\":[],\"v\":1,\"widgets\":[{\"id\":\"pinned\",\"size\":\"row\"},{\"id\":\"pin:P9\",\"size\":\"small\"},{\"id\":\"albums\",\"size\":\"medium\"}]}",
+            "pins": [
+              "P1"
+            ],
+            "hasSpaces": true,
+            "bar": [],
+            "ops": [
+              {
+                "op": "drawnHasPin"
+              },
+              {
+                "op": "toStore"
+              },
+              {
+                "op": "hide",
+                "id": "videos"
+              },
+              {
+                "op": "storedIds"
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              false,
+              "{\"hidden\":[],\"touched\":[],\"v\":1,\"widgets\":[{\"id\":\"pinned\",\"size\":\"row\"},{\"id\":\"pin:P9\",\"size\":\"small\"},{\"id\":\"albums\",\"size\":\"medium\"}]}",
+              null,
+              [
+                "pinned",
+                "albums",
+                "spaces",
+                "favorites",
+                "recentlyAdded",
+                "people",
+                "places",
+                "memories"
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/FeatureLibraryTests/CollectionsLayoutTests.swift > placingAPinMakesATileAtTheIndex",
+      "tags": [
+        "native-differs"
+      ],
+      "steps": [
+        {
+          "fn": "layout",
+          "input": {
+            "text": null,
+            "pins": [
+              "P1",
+              "P2",
+              "P3"
+            ],
+            "hasSpaces": true,
+            "bar": [],
+            "platform": "ios",
+            "ops": [
+              {
+                "op": "place",
+                "pin": "P2",
+                "at": 2
+              },
+              {
+                "op": "drawnFirst",
+                "count": 4
+              },
+              {
+                "op": "rowPins"
+              },
+              {
+                "op": "edited"
+              },
+              {
+                "op": "place",
+                "pin": "P7",
+                "at": 0
+              },
+              {
+                "op": "storedHas",
+                "id": "pin:P7"
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              null,
+              [
+                "pinned:row",
+                "albums:medium",
+                "pin:P2:tile",
+                "spaces:medium"
+              ],
+              [
+                "P1",
+                "P3"
+              ],
+              true,
+              null,
+              false
+            ]
+          }
+        },
+        {
+          "fn": "layout",
+          "input": {
+            "text": null,
+            "pins": [
+              "P1",
+              "P2",
+              "P3"
+            ],
+            "hasSpaces": true,
+            "bar": [],
+            "platform": "android",
+            "ops": [
+              {
+                "op": "place",
+                "pin": "P2",
+                "at": 2
+              },
+              {
+                "op": "drawnFirst",
+                "count": 4
+              },
+              {
+                "op": "rowPins"
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              null,
+              [
+                "pinned:row",
+                "albums:medium",
+                "pin:P2:tile",
+                "favorites:tile"
+              ],
+              [
+                "P1",
+                "P3"
+              ]
+            ]
+          }
+        }
+      ],
+      "note": "Index 2 among what is drawn: on Android Spaces is not drawn, so Quick follows."
+    },
+    {
+      "id": "gallery-ios/Tests/FeatureLibraryTests/CollectionsLayoutTests.swift > puttingAPinBackMovesItWithinThePins",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "layout",
+          "input": {
+            "text": null,
+            "pins": [
+              "P1",
+              "P2",
+              "P3",
+              "P4"
+            ],
+            "hasSpaces": true,
+            "bar": [],
+            "ops": [
+              {
+                "op": "place",
+                "pin": "P3",
+                "at": 1
+              },
+              {
+                "op": "place",
+                "pin": "P2",
+                "at": 1
+              },
+              {
+                "op": "putBack",
+                "pin": "P3",
+                "at": 0
+              },
+              {
+                "op": "storedHas",
+                "id": "pin:P3"
+              },
+              {
+                "op": "rowPins"
+              },
+              {
+                "op": "putBack",
+                "pin": "P2",
+                "at": 9
+              },
+              {
+                "op": "rowPins"
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              null,
+              null,
+              [
+                "P3",
+                "P1",
+                "P2",
+                "P4"
+              ],
+              false,
+              [
+                "P3",
+                "P1",
+                "P4"
+              ],
+              [
+                "P3",
+                "P1",
+                "P4",
+                "P2"
+              ],
+              [
+                "P3",
+                "P1",
+                "P4",
+                "P2"
+              ]
+            ]
+          }
+        }
+      ],
+      "note": "putBack answers the new libraryPins, and the steps after it use them."
+    },
+    {
+      "id": "gallery-ios/Tests/FeatureLibraryTests/CollectionsLayoutTests.swift > aPinPinnedWhileTheRowIsHiddenLandsAtTheStart",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "layout",
+          "input": {
+            "text": null,
+            "pins": [
+              "P1"
+            ],
+            "hasSpaces": true,
+            "bar": [],
+            "ops": [
+              {
+                "op": "pin",
+                "pin": "P2"
+              },
+              {
+                "op": "edited"
+              },
+              {
+                "op": "rowPins"
+              },
+              {
+                "op": "hide",
+                "id": "pinned"
+              },
+              {
+                "op": "pin",
+                "pin": "P3"
+              },
+              {
+                "op": "drawnFirst",
+                "count": 1
+              },
+              {
+                "op": "rowPins"
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              null,
+              false,
+              [
+                "P1",
+                "P2"
+              ],
+              null,
+              null,
+              [
+                "pin:P3:tile"
+              ],
+              [
+                "P1",
+                "P2"
+              ]
+            ]
+          }
+        }
+      ],
+      "note": "pin appends to libraryPins, as pinning anywhere does, then applies the layout's rule."
+    },
+    {
+      "id": "gallery-ios/Tests/FeatureLibraryTests/CollectionsLayoutTests.swift > resetPutsEveryPinBackInTheRow",
+      "tags": [
+        "native-differs"
+      ],
+      "steps": [
+        {
+          "fn": "layout",
+          "input": {
+            "text": null,
+            "pins": [
+              "P1",
+              "P2",
+              "P3"
+            ],
+            "hasSpaces": true,
+            "bar": [],
+            "platform": "ios",
+            "ops": [
+              {
+                "op": "place",
+                "pin": "P3",
+                "at": 0
+              },
+              {
+                "op": "place",
+                "pin": "P1",
+                "at": 3
+              },
+              {
+                "op": "resize",
+                "id": "pin:P1",
+                "size": "large"
+              },
+              {
+                "op": "hide",
+                "id": "people"
+              },
+              {
+                "op": "reset"
+              },
+              {
+                "op": "drawn"
+              },
+              {
+                "op": "rowPins"
+              },
+              {
+                "op": "drawnHasPin"
+              },
+              {
+                "op": "edited"
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              null,
+              null,
+              null,
+              null,
+              null,
+              {
+                "dataset": "defaults"
+              },
+              [
+                "P1",
+                "P2",
+                "P3"
+              ],
+              false,
+              true
+            ]
+          }
+        },
+        {
+          "fn": "layout",
+          "input": {
+            "text": null,
+            "pins": [
+              "P1",
+              "P2",
+              "P3"
+            ],
+            "hasSpaces": true,
+            "bar": [],
+            "platform": "android",
+            "ops": [
+              {
+                "op": "place",
+                "pin": "P3",
+                "at": 0
+              },
+              {
+                "op": "place",
+                "pin": "P1",
+                "at": 3
+              },
+              {
+                "op": "hide",
+                "id": "people"
+              },
+              {
+                "op": "reset"
+              },
+              {
+                "op": "drawn"
+              },
+              {
+                "op": "rowPins"
+              },
+              {
+                "op": "drawnHasPin"
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              null,
+              null,
+              null,
+              null,
+              {
+                "dataset": "defaultsWithoutSpaces"
+              },
+              [
+                "P1",
+                "P2",
+                "P3"
+              ],
+              false
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/FeatureLibraryTests/CollectionsLayoutTests.swift > unpinningRemovesThePinAndItsWidget",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "layout",
+          "input": {
+            "text": null,
+            "pins": [
+              "P1",
+              "P2"
+            ],
+            "hasSpaces": false,
+            "bar": [],
+            "ops": [
+              {
+                "op": "place",
+                "pin": "P2",
+                "at": 1
+              },
+              {
+                "op": "unpin",
+                "pin": "P2"
+              },
+              {
+                "op": "storedHas",
+                "id": "pin:P2"
+              },
+              {
+                "op": "hiddenIds"
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              null,
+              [
+                "P1"
+              ],
+              false,
+              []
+            ]
+          }
+        },
+        {
+          "fn": "layout",
+          "input": {
+            "text": null,
+            "pins": [
+              "P1",
+              "P2"
+            ],
+            "hasSpaces": true,
+            "bar": [],
+            "ops": [
+              {
+                "op": "unpin",
+                "pin": "P1"
+              },
+              {
+                "op": "edited"
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              [
+                "P2"
+              ],
+              false
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/FeatureLibraryTests/CollectionsLayoutStorageTests.swift > twelvePinsAndNoLayoutReadAsTodaysPage",
+      "tags": [
+        "native-differs"
+      ],
+      "steps": [
+        {
+          "fn": "layout",
+          "input": {
+            "text": null,
+            "pins": [
+              "P1",
+              "P2",
+              "P3",
+              "P4",
+              "P5",
+              "P6",
+              "P7",
+              "P8",
+              "P9",
+              "P10",
+              "P11",
+              "P12"
+            ],
+            "hasSpaces": true,
+            "bar": [],
+            "platform": "ios",
+            "ops": [
+              {
+                "op": "rowPins"
+              },
+              {
+                "op": "drawn"
+              },
+              {
+                "op": "toStore"
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              [
+                "P1",
+                "P2",
+                "P3",
+                "P4",
+                "P5",
+                "P6",
+                "P7",
+                "P8",
+                "P9",
+                "P10",
+                "P11",
+                "P12"
+              ],
+              {
+                "dataset": "defaults"
+              },
+              null
+            ]
+          }
+        },
+        {
+          "fn": "layout",
+          "input": {
+            "text": null,
+            "pins": [
+              "P1",
+              "P2",
+              "P3",
+              "P4",
+              "P5",
+              "P6",
+              "P7",
+              "P8",
+              "P9",
+              "P10",
+              "P11",
+              "P12"
+            ],
+            "hasSpaces": true,
+            "bar": [],
+            "platform": "android",
+            "ops": [
+              {
+                "op": "rowPins"
+              },
+              {
+                "op": "drawn"
+              },
+              {
+                "op": "toStore"
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              [
+                "P1",
+                "P2",
+                "P3",
+                "P4",
+                "P5",
+                "P6",
+                "P7",
+                "P8",
+                "P9",
+                "P10",
+                "P11",
+                "P12"
+              ],
+              {
+                "dataset": "defaultsWithoutSpaces"
+              },
+              null
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/FeatureLibraryTests/CollectionsLayoutStorageTests.swift > aLayoutSurvivesARestart",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "layout",
+          "input": {
+            "text": null,
+            "pins": [
+              "P1",
+              "P2"
+            ],
+            "hasSpaces": false,
+            "bar": [],
+            "ops": [
+              {
+                "op": "place",
+                "pin": "P2",
+                "at": 1
+              },
+              {
+                "op": "resize",
+                "id": "pin:P2",
+                "size": "medium"
+              },
+              {
+                "op": "hide",
+                "id": "places"
+              },
+              {
+                "op": "move",
+                "id": "people",
+                "to": 0
+              },
+              {
+                "op": "roundTrips"
+              },
+              {
+                "op": "drawnFirst",
+                "count": 3
+              },
+              {
+                "op": "hiddenIds"
+              },
+              {
+                "op": "rowPins"
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              null,
+              null,
+              null,
+              null,
+              true,
+              [
+                "people:medium",
+                "pinned:row",
+                "pin:P2:medium"
+              ],
+              [
+                "places"
+              ],
+              [
+                "P1"
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreAPITests/AppSettingsTests.swift > whatOneAccountArrangedIsTheDefaultForAnother",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "layoutOf",
+          "input": {
+            "libraryLayout": "mine",
+            "owner": "bob"
+          },
+          "expected": {
+            "text": "mine"
+          }
+        },
+        {
+          "fn": "layoutOf",
+          "input": {
+            "libraryLayout": "mine",
+            "libraryLayoutOf": "alice",
+            "owner": "alice"
+          },
+          "expected": {
+            "text": "mine"
+          }
+        },
+        {
+          "fn": "layoutOf",
+          "input": {
+            "libraryLayout": "mine",
+            "libraryLayoutOf": "alice",
+            "owner": "bob"
+          },
+          "expected": {
+            "text": null
+          }
+        }
+      ],
+      "note": "A missing libraryLayoutOf is a layout kept before whose it was, read by anyone, as libraryPinsOf."
+    },
+    {
+      "id": "[fixture-only] an edit that changes nothing does not touch",
+      "tags": [],
+      "note": "Albums resized to the size it has, moved to where it is, hidden twice, and a pin of the row put back where it is: nothing is touched that was not, and Albums is touched once. None of the edits before the first hide marks the layout edited, so the untouched page still stores nothing; the hide does.",
+      "steps": [
+        {
+          "fn": "layout",
+          "input": {
+            "text": null,
+            "pins": [
+              "P1",
+              "P2"
+            ],
+            "hasSpaces": true,
+            "bar": [],
+            "ops": [
+              {
+                "op": "resize",
+                "id": "albums",
+                "size": "medium"
+              },
+              {
+                "op": "touched"
+              },
+              {
+                "op": "move",
+                "id": "albums",
+                "to": 1
+              },
+              {
+                "op": "touched"
+              },
+              {
+                "op": "putBack",
+                "pin": "P1",
+                "at": 0
+              },
+              {
+                "op": "touched"
+              },
+              {
+                "op": "edited"
+              },
+              {
+                "op": "toStore"
+              },
+              {
+                "op": "hide",
+                "id": "albums"
+              },
+              {
+                "op": "edited"
+              },
+              {
+                "op": "hide",
+                "id": "albums"
+              },
+              {
+                "op": "stored"
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              null,
+              [],
+              null,
+              [],
+              [
+                "P1",
+                "P2"
+              ],
+              [],
+              false,
+              null,
+              null,
+              true,
+              null,
+              {
+                "widgets": [
+                  [
+                    "pinned",
+                    "row"
+                  ],
+                  [
+                    "spaces",
+                    "medium"
+                  ],
+                  [
+                    "favorites",
+                    "tile"
+                  ],
+                  [
+                    "videos",
+                    "tile"
+                  ],
+                  [
+                    "recentlyAdded",
+                    "tile"
+                  ],
+                  [
+                    "people",
+                    "medium"
+                  ],
+                  [
+                    "places",
+                    "medium"
+                  ],
+                  [
+                    "memories",
+                    "medium"
+                  ]
+                ],
+                "hidden": [
+                  "albums"
+                ],
+                "touched": [
+                  "albums"
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "[fixture-only] a reset that changes only touched is written",
+      "tags": [],
+      "note": "A stored layout with today's widgets and Albums touched: Reset leaves the widgets and Hidden as they are, and clears touched, so it is an edit and is written, or the next launch would read Albums as touched again.",
+      "steps": [
+        {
+          "fn": "layout",
+          "input": {
+            "text": "{\"hidden\":[],\"touched\":[\"albums\"],\"v\":1,\"widgets\":[{\"id\":\"pinned\",\"size\":\"row\"},{\"id\":\"albums\",\"size\":\"medium\"},{\"id\":\"spaces\",\"size\":\"medium\"},{\"id\":\"quick\",\"size\":\"row\"},{\"id\":\"people\",\"size\":\"medium\"},{\"id\":\"places\",\"size\":\"medium\"},{\"id\":\"memories\",\"size\":\"medium\"}]}",
+            "pins": [
+              "P1"
+            ],
+            "hasSpaces": true,
+            "bar": [],
+            "ops": [
+              {
+                "op": "edited"
+              },
+              {
+                "op": "touched"
+              },
+              {
+                "op": "reset"
+              },
+              {
+                "op": "touched"
+              },
+              {
+                "op": "edited"
+              },
+              {
+                "op": "toStoreIsText"
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              false,
+              [
+                "albums"
+              ],
+              null,
+              [],
+              true,
+              true
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/FeatureLibraryTests/CollectionsLayoutTests.swift > aSectionIntroducedHiddenStaysOffTheDefaultPage",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "layout",
+          "input": {
+            "text": null,
+            "pins": [
+              "P1"
+            ],
+            "hasSpaces": false,
+            "bar": [],
+            "introducedHidden": [
+              "memories"
+            ],
+            "ops": [
+              {
+                "op": "drawnHas",
+                "entry": "memories:medium"
+              },
+              {
+                "op": "hiddenIds"
+              },
+              {
+                "op": "isNew"
+              },
+              {
+                "op": "restore",
+                "id": "memories"
+              },
+              {
+                "op": "drawnHas",
+                "entry": "memories:medium"
+              },
+              {
+                "op": "reset"
+              },
+              {
+                "op": "drawnHas",
+                "entry": "memories:medium"
+              },
+              {
+                "op": "hiddenIds"
+              },
+              {
+                "op": "stored"
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              false,
+              [
+                "memories"
+              ],
+              [],
+              null,
+              true,
+              null,
+              false,
+              [
+                "memories"
+              ],
+              {
+                "widgets": [
+                  [
+                    "pinned",
+                    "row"
+                  ],
+                  [
+                    "albums",
+                    "medium"
+                  ],
+                  [
+                    "spaces",
+                    "medium"
+                  ],
+                  [
+                    "favorites",
+                    "tile"
+                  ],
+                  [
+                    "videos",
+                    "tile"
+                  ],
+                  [
+                    "recentlyAdded",
+                    "tile"
+                  ],
+                  [
+                    "people",
+                    "medium"
+                  ],
+                  [
+                    "places",
+                    "medium"
+                  ]
+                ],
+                "hidden": [
+                  "memories"
+                ],
+                "touched": []
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "[fixture-only] a section the bar holds that was in Hidden is added at the end",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "layout",
+          "input": {
+            "text": "{\"hidden\":[\"albums\"],\"touched\":[],\"v\":1,\"widgets\":[{\"id\":\"pinned\",\"size\":\"row\"},{\"id\":\"spaces\",\"size\":\"medium\"},{\"id\":\"favorites\",\"size\":\"tile\"},{\"id\":\"videos\",\"size\":\"tile\"},{\"id\":\"recentlyAdded\",\"size\":\"tile\"},{\"id\":\"people\",\"size\":\"medium\"},{\"id\":\"places\",\"size\":\"medium\"},{\"id\":\"memories\",\"size\":\"medium\"}]}",
+            "pins": [
+              "P1"
+            ],
+            "hasSpaces": true,
+            "bar": [
+              "albums",
+              "spaces"
+            ],
+            "ops": [
+              {
+                "op": "hiddenIds"
+              },
+              {
+                "op": "restore",
+                "id": "albums"
+              },
+              {
+                "op": "touched"
+              },
+              {
+                "op": "drawn"
+              },
+              {
+                "op": "hiddenIds"
+              },
+              {
+                "op": "edited"
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              [
+                "albums",
+                "spaces"
+              ],
+              null,
+              [
+                "albums"
+              ],
+              [
+                "pinned:row",
+                "favorites:tile",
+                "videos:tile",
+                "recentlyAdded:tile",
+                "people:medium",
+                "places:medium",
+                "memories:medium",
+                "albums:medium"
+              ],
+              [
+                "spaces"
+              ],
+              true
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/FeatureLibraryTests/CollectionsEditingTests.swift > aPinIsNotPutBackInAHiddenRow",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "layout",
+          "input": {
+            "text": null,
+            "pins": [
+              "P1",
+              "P2"
+            ],
+            "hasSpaces": false,
+            "bar": [],
+            "ops": [
+              {
+                "op": "place",
+                "pin": "P2",
+                "at": 1
+              },
+              {
+                "op": "hide",
+                "id": "pinned"
+              },
+              {
+                "op": "putBack",
+                "pin": "P2",
+                "at": 0
+              },
+              {
+                "op": "storedHas",
+                "id": "pin:P2"
+              },
+              {
+                "op": "drawnFirst",
+                "count": 1
+              },
+              {
+                "op": "rowPins"
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              null,
+              null,
+              [
+                "P1",
+                "P2"
+              ],
+              true,
+              [
+                "pin:P2:tile"
+              ],
+              [
+                "P1"
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/FeatureLibraryTests/PinWidgetTests.swift > theContextHidesAPinItsPageDoesNotShow",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "layout",
+          "input": {
+            "text": "{\"hidden\":[],\"touched\":[],\"v\":1,\"widgets\":[{\"id\":\"pinned\",\"size\":\"row\"},{\"id\":\"pin:P2\",\"size\":\"small\"},{\"id\":\"albums\",\"size\":\"medium\"}]}",
+            "pins": [
+              "P1",
+              "P2"
+            ],
+            "hasSpaces": false,
+            "bar": [],
+            "ops": [
+              {
+                "op": "drawnFirst",
+                "count": 3
+              },
+              {
+                "op": "setPinsNotShown",
+                "pins": [
+                  "P2"
+                ]
+              },
+              {
+                "op": "drawnHasPin"
+              },
+              {
+                "op": "hiddenIds"
+              },
+              {
+                "op": "rowPins"
+              },
+              {
+                "op": "move",
+                "id": "people",
+                "to": 0
+              },
+              {
+                "op": "storedIds"
+              },
+              {
+                "op": "setPinsNotShown",
+                "pins": []
+              },
+              {
+                "op": "drawnFirst",
+                "count": 3
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              [
+                "pinned:row",
+                "pin:P2:small",
+                "albums:medium"
+              ],
+              null,
+              false,
+              [],
+              [
+                "P1"
+              ],
+              null,
+              [
+                "people",
+                "pinned",
+                "pin:P2",
+                "albums",
+                "spaces",
+                "favorites",
+                "videos",
+                "recentlyAdded",
+                "places",
+                "memories"
+              ],
+              null,
+              [
+                "people:medium",
+                "pinned:row",
+                "pin:P2:small"
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/UITimelineTests/TileFitTests.swift > fewFacesGrowIntoTheCard",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "tileFit",
+          "input": {
+            "count": 4,
+            "columns": 4,
+            "rows": 3,
+            "width": 335,
+            "height": 205,
+            "gap": 8,
+            "aspect": 0.8,
+            "stretch": false
+          },
+          "expected": {
+            "rows": [
+              2,
+              2
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/UITimelineTests/TileFitTests.swift > aFullCardKeepsItsGrid",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "tileFit",
+          "input": {
+            "count": 12,
+            "columns": 4,
+            "rows": 3,
+            "width": 335,
+            "height": 205,
+            "gap": 8,
+            "aspect": 0.8,
+            "stretch": false
+          },
+          "expected": {
+            "rows": [
+              4,
+              4,
+              4
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/UITimelineTests/TileFitTests.swift > fourCoversFillTwoByTwo",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "tileFit",
+          "input": {
+            "count": 4,
+            "columns": 3,
+            "rows": 2,
+            "width": 335,
+            "height": 205,
+            "gap": 8,
+            "aspect": 1.3333333333333333,
+            "stretch": true
+          },
+          "expected": {
+            "rows": [
+              2,
+              2
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/UITimelineTests/TileFitTests.swift > fourCoversOnAWideCardNeverStretchOne",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "tileFit",
+          "input": {
+            "count": 4,
+            "columns": 3,
+            "rows": 2,
+            "width": 491,
+            "height": 218,
+            "gap": 12,
+            "aspect": 1.3,
+            "stretch": true
+          },
+          "expected": {
+            "rows": [
+              2,
+              2
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/UITimelineTests/TileFitTests.swift > twoCoversStandSideBySide",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "tileFit",
+          "input": {
+            "count": 2,
+            "columns": 3,
+            "rows": 2,
+            "width": 335,
+            "height": 205,
+            "gap": 8,
+            "aspect": 1.3333333333333333,
+            "stretch": true
+          },
+          "expected": {
+            "rows": [
+              2
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/UITimelineTests/TileFitTests.swift > anOddLastItemTakesItsRow",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "tileFit",
+          "input": {
+            "count": 3,
+            "columns": 2,
+            "rows": 2,
+            "width": 335,
+            "height": 205,
+            "gap": 8,
+            "aspect": 0.75,
+            "stretch": true
+          },
+          "expected": {
+            "rows": [
+              2,
+              1
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/UITimelineTests/TileFitTests.swift > oneItemIsTheWholeCard",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "tileFit",
+          "input": {
+            "count": 1,
+            "columns": 4,
+            "rows": 3,
+            "width": 335,
+            "height": 205,
+            "gap": 8,
+            "aspect": 0.8,
+            "stretch": false
+          },
+          "expected": {
+            "rows": [
+              1
+            ]
+          }
+        },
+        {
+          "fn": "tileFit",
+          "input": {
+            "count": 1,
+            "columns": 3,
+            "rows": 2,
+            "width": 335,
+            "height": 205,
+            "gap": 8,
+            "aspect": 1.3333333333333333,
+            "stretch": true
+          },
+          "expected": {
+            "rows": [
+              1
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/UITimelineTests/TileFitTests.swift > moreThanTheCardHoldsIsItsGrid",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "tileFit",
+          "input": {
+            "count": 20,
+            "columns": 3,
+            "rows": 2,
+            "width": 335,
+            "height": 205,
+            "gap": 8,
+            "aspect": 1.3333333333333333,
+            "stretch": true
+          },
+          "expected": {
+            "rows": [
+              3,
+              3
+            ]
+          }
+        },
+        {
+          "fn": "tileFit",
+          "input": {
+            "count": 0,
+            "columns": 3,
+            "rows": 2,
+            "width": 335,
+            "height": 205,
+            "gap": 8,
+            "aspect": 1.3333333333333333,
+            "stretch": true
+          },
+          "expected": {
+            "rows": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/UITimelineTests/TileFitTests.swift > facesAtTheirLargestShareTheCardInRows",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "tileFit",
+          "input": {
+            "count": 4,
+            "columns": 4,
+            "rows": 2,
+            "width": 996,
+            "height": 412,
+            "gap": 12,
+            "aspect": 0.8,
+            "stretch": false,
+            "largest": 145.6
+          },
+          "expected": {
+            "rows": [
+              2,
+              2
+            ]
+          }
+        },
+        {
+          "fn": "tileFit",
+          "input": {
+            "count": 4,
+            "columns": 4,
+            "rows": 2,
+            "width": 996,
+            "height": 412,
+            "gap": 12,
+            "aspect": 0.8,
+            "stretch": false
+          },
+          "expected": {
+            "rows": [
+              4
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/UITimelineTests/TileFitTests.swift > facesShortOfTheirLargestKeepTheLargerRow",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "tileFit",
+          "input": {
+            "count": 4,
+            "columns": 4,
+            "rows": 2,
+            "width": 493.5,
+            "height": 218.5,
+            "gap": 12,
+            "aspect": 0.8,
+            "stretch": false,
+            "largest": 145.6
+          },
+          "expected": {
+            "rows": [
+              4
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/UITimelineTests/TileFitTests.swift > threeFacesAtTheirLargestLeaveNoPlaceEmpty",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "tileFit",
+          "input": {
+            "count": 3,
+            "columns": 3,
+            "rows": 4,
+            "width": 366,
+            "height": 614.7,
+            "gap": 12,
+            "aspect": 0.8,
+            "stretch": false,
+            "largest": 145.6
+          },
+          "expected": {
+            "rows": [
+              1,
+              1,
+              1
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

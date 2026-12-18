@@ -18,6 +18,15 @@ public final class MemoryLaneView: UIView, UIScrollViewDelegate, MemoryPlaces {
   private let open: ([Memory], Int, any MemoryPlaces) -> Void
   private var isPlaced = false
   private var emptied: RemoteId?
+  /// Laid out as rows of cards that fill it, the first memories (each row's count in `rows`), instead of a lane: the
+  /// Collections page's Memories widget (#1425).
+  private var tiles: Tiles?
+
+  struct Tiles: Equatable {
+    var rows: [Int]
+    let gap: CGFloat
+    let corner: CGFloat
+  }
 
   /// Follows `model` for as long as it is there.
   public convenience init(_ model: MemoriesModel, isRightToLeft: Bool? = nil) {
@@ -25,6 +34,16 @@ public final class MemoryLaneView: UIView, UIScrollViewDelegate, MemoryPlaces {
       model.ports.pictures, model.words, strings: model.ports.strings, isRightToLeft: isRightToLeft ?? model.ports.strings.locale.isRightToLeft
     ) { [weak model] list, index, places in model?.open(list, at: index, from: places) }
     follow(model)
+  }
+
+  /// The first memories as rows of cards that fill it (`rows`: how many each row holds), `gap` apart, with corners of
+  /// `corner`: no lane to scroll.
+  public convenience init(_ model: MemoriesModel, rows: [Int], gap: CGFloat, corner: CGFloat) {
+    self.init(model)
+    tiles = Tiles(rows: rows, gap: gap, corner: corner)
+    scroll.isScrollEnabled = false
+    scroll.clipsToBounds = true
+    set(list, force: true)
   }
 
   init(
@@ -61,8 +80,8 @@ public final class MemoryLaneView: UIView, UIScrollViewDelegate, MemoryPlaces {
     }
   }
 
-  func set(_ new: [Memory]) {
-    if new == list { return }
+  func set(_ new: [Memory], force: Bool = false) {
+    if new == list, !force { return }
     let known = Dictionary(zip(list.map(\.id), cards)) { first, _ in first }
     list = new
     cards.forEach { $0.removeFromSuperview() }
@@ -70,6 +89,7 @@ public final class MemoryLaneView: UIView, UIScrollViewDelegate, MemoryPlaces {
       let title = words.title(memory)
       // One that is there already keeps its picture and its place under a finger.
       let card = known[memory.id] ?? Card()
+      if let tiles { card.corner = tiles.corner }
       card.set(memory, title: title, label: words.label(memory, title), cake: words.hasCake(memory), pictures)
       card.alpha = memory.id == emptied ? 0 : 1
       card.act = { [weak self] in self?.tapped(index) }
@@ -91,6 +111,10 @@ public final class MemoryLaneView: UIView, UIScrollViewDelegate, MemoryPlaces {
     super.layoutSubviews()
     let offset = scroll.contentOffset.x, was = scroll.frame.width
     scroll.frame = bounds
+    if let tiles {
+      placeTiles(tiles)
+      return
+    }
     let width = bounds.width > MemoryShape.wideLane ? MemoryShape.wideCard : MemoryShape.card, gap = MemoryShape.cardGap
     let height = bounds.height - MemoryShape.cardBelow
     let total = Double(cards.count) * (width + gap) - gap + 2 * MemoryShape.edge
@@ -111,10 +135,42 @@ public final class MemoryLaneView: UIView, UIScrollViewDelegate, MemoryPlaces {
     drift()
   }
 
+  /// How many cards each row holds, as the widget's room changes.
+  public func setRows(_ rows: [Int]) {
+    guard let tiles, tiles.rows != rows else { return }
+    self.tiles?.rows = rows
+    setNeedsLayout()
+  }
+
+  /// The rows of `tiles`: each of the first cards in its place, sharing its row's width, the rest away.
+  private func placeTiles(_ tiles: Tiles) {
+    scroll.contentSize = bounds.size
+    scroll.contentOffset = .zero
+    let lines = max(tiles.rows.count, 1)
+    let height = (bounds.height - CGFloat(lines - 1) * tiles.gap) / CGFloat(lines)
+    var index = 0
+    for (row, count) in tiles.rows.enumerated() {
+      let width = (bounds.width - CGFloat(count - 1) * tiles.gap) / CGFloat(count)
+      for column in 0..<count where index < cards.count {
+        let x = CGFloat(column) * (width + tiles.gap)
+        let frame = CGRect(
+          x: isRightToLeft ? bounds.width - x - width : x, y: CGFloat(row) * (height + tiles.gap), width: width, height: height)
+        let card = cards[index]
+        card.isHidden = false
+        card.bounds.size = frame.size
+        card.center = CGPoint(x: frame.midX, y: frame.midY)
+        card.drift = 0
+        index += 1
+      }
+    }
+    for card in cards[min(index, cards.count)...] { card.isHidden = true }
+    isPlaced = bounds.width > 0
+  }
+
   public func scrollViewDidScroll(_: UIScrollView) { drift() }
 
   private func drift() {
-    guard bounds.width > 0 else { return }
+    guard bounds.width > 0, tiles == nil else { return }
     let middle = scroll.contentOffset.x + bounds.width / 2
     for card in cards { card.drift = MotionPolicy.system.reduced ? 0 : min(max((card.center.x - middle) / bounds.width, -1), 1) }
   }
@@ -158,6 +214,9 @@ public final class MemoryLaneView: UIView, UIScrollViewDelegate, MemoryPlaces {
     private var photo: MemoryPhoto?
     private var pictures: MemoryPictures?
     private var task: Task<Void, Never>?
+
+    /// Its corners: the lane's, or a widget's.
+    var corner = MemoryShape.cardCorner { didSet { box.layer.cornerRadius = corner } }
 
     /// From -1 to 1 across the lane.
     var drift = 0.0 { didSet { image.transform = CGAffineTransform(translationX: -drift * MemoryShape.cardDrift, y: 0) } }

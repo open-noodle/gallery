@@ -17,6 +17,8 @@ gallery-android/fixtures/
   search_fuzzy/search_fuzzy.json         fuzzy matching and list search, from the iOS build's tests (below)
   search_typing/search_typing.json       the typing panel's list, Return and the widgets' suggestions, from the iOS build's tests
   search_scope/search_scope.json         the people translation and the scope stack (move, back, Library), from the iOS build's tests
+  widget_grid/widget_grid.json           the widget grid's engine (Filters and Collections pages), from the iOS build's tests (below)
+  collections_layout/collections_layout.json  the Collections page's layout and pins, from the iOS build's tests (below)
 mobile/test/gallery/native_fixtures/     the Dart exporters (they are tests)
 ```
 
@@ -59,7 +61,7 @@ clock): record twice and the diff is empty.
 - **Tags**: `fork` marks behaviour that exists only in Gallery (the list of what another core would need).
   `flutter-only` marks an expectation that holds for the Flutter app only. `native-differs` marks a deliberate difference.
   `native-undefined` marks Dart behaviour the native apps do not define.
-- `{"dataset": "name"}` inside an input stands for `datasets[name]`.
+- `{"dataset": "name"}` inside an input or an expected value stands for `datasets[name]`.
 - Dates: ISO-8601 UTC (`2026-01-05T00:00:00.000Z`), except the naive local calendar dates of `scroll_drain` (`yyyy-MM-ddTHH:mm:ss`,
   no zone, only year, month and day are compared). Enums are their Dart `name`. A missing key is an absent optional value; an
   explicit `null` is a present null (`collection_sort` spaces).
@@ -247,6 +249,62 @@ way back. `set` edits the filters (`addPerson`, `minRating`, `date`) and answers
 `stop` answers the last stop of the way back (`place`, `depth`, `scope`, `anchor`, `dropped`). `roundTrip` saves the session and reads
 it back: `{same, trail}`.
 
+## Widget grid and Collections layout (`widget_grid`, `collections_layout`, shared with iOS)
+
+Written, like the search files, from the assertions of the iOS build's tests, one case per Swift test, with no exporter (#1425):
+`widget_grid` from `gallery-ios/Tests/CoreModelTests/WidgetGridLayoutTests.swift` and the band-free geometry recorded before the grid
+was extracted (`SearchLayoutGoldenTests.gridGeometryIsAsBefore`), `collections_layout` from
+`gallery-ios/Tests/FeatureLibraryTests/CollectionsLayout{,Storage}Tests.swift` and `AppSettingsTests`. iOS replays both
+(`WidgetGridFixtureTests`, `CollectionsLayoutFixtureTests`). Android replays `widget_grid` in `testing:fixtures`
+(`WidgetGridFixtureTest`, against `core:model`'s `grid`), and `collections_layout` in `feature:library` (`CollectionsLayoutFixtureTest`, beside the model, with its `platform: android` steps and the steps for both). A property over random layouts (`withoutBandsThePackerIsUnchanged`) stays a test in each app. Cases whose id starts `[fixture-only]` have no Swift test behind them: one pins the packed order of a stored list (a later widget that fills a hole beside an earlier one comes first), one that an edit which changes nothing touches nothing. Whether such an edit marks the layout edited is each app's own (iOS marks it; Android returns the layout as it was), so no case asks.
+
+**`widget_grid`.** Ids come from the `catalogue` dataset: `a`, `c`, `e` are cells (`tile strip small medium`, default `tile`), `b`
+and `d` bands at `row` (`small row`, default `row`), and `pin:<any text>` a cell widget removed rather than hidden (`tile strip
+small`). An entry is `[id, size]`; a placed widget `"id row,column CxR"`, with ` band` after a band. Grids are `[width, columns,
+cell, gap]`. Numbers compare to 1e-9.
+
+| `fn` | input | expected |
+| --- | --- | --- |
+| `pack` | `entries`, `columns` | `{placed}` |
+| `layout` | `widgets` (stored `[id, size]`), `hidden`, `ops` | `{results}`, one per op |
+| `drawnSize` | `id`, `stored` | `{size}` |
+| `spans` | `columns` | `{spans}`, one `CxR` per size in `tile strip small row medium large` order |
+| `rowTops` | `grid`, `rowHeights` | `{tops}` |
+| `frames` | `grid`, `rowHeights`, `items` (placed widgets) | `{frames: [[x, y, width, height]]}` |
+| `landedCentres` | `grid`, `entries`, `lifted`, `bandHeights` (`{id: height}`) | `{centres: [[x, y]]}` |
+| `geometry` | `grid`, `entries`, `lifted` (indexes) | `{values}`: `frame <id>` `[x, y, w, h, cx, cy]`, `landed <k>` flat `[x, y, ...]`, `pitch` |
+| `spacingTops` | `spacing` (`{cell, gap, bandGap, lead, inset}`, the Collections page's `GridSpacing`), `heights`, `isBand` (per row) | `{tops}` |
+| `spacingColumns` | `spacing`, `width`, `cells` (`[column, columns, of]`) | `{cells: [[x, width]], bandX, bandWidth}` |
+
+`layout` ops (each may give `columns`, default 4): queries `drawn` (`id:size`), `ids`, `stored`, `hidden`, `hiddenIds`, `edited`,
+`packed`, `inPackedOrder` (stored ids, layout unchanged), `position` (`[index, count]` or null), `nextSize`; moves answering true
+when the order changed: `moveEarlier`, `moveLater`, `moveToStart`, `moveToEnd`; edits answering null: `move` (`id`, `to`),
+`resize` (`id`, `size`), `hide`, `restore`, `insert` (`id`, `size`, `at`), `remove`, `arrange` (`order`: entries), `reset`
+(`defaults`: entries, and `defaultsHidden`: the ids the defaults keep in Hidden).
+
+**`collections_layout`.** Ids are the stored names (`pinned albums spaces quick people places memories`, `pin:<text>`). Pin texts
+are placeholders (`P1`…); real ones are each app's encoding of a page and are not compared across apps. Steps marked `platform`
+run in that app only; their case is tagged `native-differs`, because an untouched Albums or Spaces follows each app's rule: iOS
+draws each while the bar lacks its place, Android only the lead shelf (Albums while the bar lacks it, else Spaces). Both list in
+Hidden an untouched one their rule keeps off the page, and adding it touches it (the owner's rule): where the bar shows both, or the
+server has no Spaces, the two apps answer alike, and such steps are shared.
+
+| `fn` | input | expected |
+| --- | --- | --- |
+| `catalogue` | | `{sections, widgets}`: per id (and `pin:`) `sizes`, `default`, `bands`, `removal`, `introduced` |
+| `ids` | `raw` | `{ids}`: `section <name>`, `pin <text>` or null |
+| `layoutOf` | `libraryLayout`, `libraryLayoutOf`, `owner` | `{text}` that account reads (null: the untouched page) |
+| `layout` | `text` (stored `libraryLayout` or null), `pins` (`libraryPins`), `hasSpaces`, `bar` (sections whose place the bar shows), optional `platform`, `introducedHidden`, `ops` | `{results}` |
+| `tileFit` | `count`, `columns`, `rows` (the most), `width`, `height`, `gap`, `aspect`, `stretch`, optional `largest` (the largest a kept item is drawn, in the score's units; absent: no cap) | `{rows}`: how many items each row holds (`TileFit.rows`) |
+
+`layout` queries: `drawn`, `drawnCount`, `drawnFirst` (`count`), `drawnHas` (`entry`), `drawnHasPin`, `hiddenIds`, `isNew`
+(catalogue order), `touched`, `rowPins`, `readable`, `edited`, `toStore`, `toStoreIsText`, `text`, `stored` (`{widgets, hidden,
+touched}`), `storedIds`, `storedHas` (`id`), `packed`, `packedRows`, `roundTrips` (reading `toStore` back with the same pins gives the
+same lists). Edits answer null: `setBar`, `setPinsNotShown` (`pins` whose page is not here, as a deleted album's), `hide`, `restore`, `resize`, `move`, `reset`, `place` (`pin`, `at`), `pin` (appends to the
+pins, then the layout's rule for a pin added while the row is hidden); `putBack` (`pin`, `at`) and `unpin` (`pin`) answer the new
+`libraryPins`, which the following ops use. The datasets `defaults` and `defaultsWithoutSpaces` are the untouched page's drawn
+list, with and without Spaces; an expected value names them as `{"dataset": …}`, so that a section added later changes one list.
+
 ## Kotlin runner
 
 `gallery-android/testing/fixtures` (`:testing:fixtures`, test support, plain JVM, seen by other modules only through `testImplementation`):
@@ -271,6 +329,9 @@ it back: `{same, trail}`.
   exercise.
 
 - `album_sort` runs in `core:api` (`AlbumSortFixtureTest`, one JUnit test per case), beside `sortAlbums`.
+
+- `collections_layout` runs in `feature:library` (`CollectionsLayoutFixtureTest`), beside the Collections page's model; its steps marked
+  `platform: ios` are skipped there.
 
 - The action matrix and the viewer's table run in `core:api` (`ActionFixtureTest`, `ViewerFixtureTest`), row by row, with device deletion
   allowed, as the Flutter app has it. What differs while it is off is `EligibilityTest`'s.

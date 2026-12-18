@@ -124,9 +124,11 @@ internal fun ViewerChrome(
   val scope = rememberCoroutineScope()
   val haptics = LocalHaptics.current
   val actions = stage.actions
-  // The album or space the photos are of, for what its cover may be.
+  // The album or space the photos are of, for what its cover may be; none away from its page, which those entries work on.
   val within = stage.opened?.scope
-  val place by remember(actions, within) { within?.let(actions::placeOf) ?: kotlinx.coroutines.flow.flowOf(null) }.collectAsStateWithLifecycle(null)
+  val onPage = stage.opened?.aside != true
+  val place by remember(actions, within, onPage) { within?.takeIf { onPage }?.let(actions::placeOf) ?: kotlinx.coroutines.flow.flowOf(null) }
+    .collectAsStateWithLifecycle(null)
   val context = actions.context(photo, origin, place)
   var message by remember { mutableStateOf<Message?>(null) }
   val toasts = remember { SnackbarHostState() }

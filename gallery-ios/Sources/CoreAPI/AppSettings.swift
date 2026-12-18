@@ -93,6 +93,10 @@ public struct AppSettings: Hashable, Sendable {
   /// The Filters page's widgets and the quick filters, as `SearchLayout` writes them: one per device,
   /// for every account. Nil: never arranged.
   public var searchLayout: String?
+  /// The Collections page's widgets and the pins placed on it, as `CollectionsLayout` writes them. Nil: never arranged.
+  public var libraryLayout: String?
+  /// Whose `libraryLayout` it is: another account that signs in here has the untouched page.
+  public var libraryLayoutOf: String?
   /// The search pickers' sorts and People's kind (`SearchSheetPrefs`), as Flutter keeps them (StoreKey 90003-90005). Nil: the
   /// default.
   public var searchPeopleSort: String?
@@ -108,6 +112,11 @@ public struct AppSettings: Hashable, Sendable {
 
   /// `libraryPins` for [owner]: nil, the default, when they are another account's.
   public func pins(of owner: String) -> [String]? { libraryPinsOf == nil || libraryPinsOf == owner ? libraryPins : nil }
+
+  /// `libraryLayout` for [owner]: nil, the untouched page, when it is another account's.
+  public func libraryLayout(of owner: String) -> String? {
+    libraryLayoutOf == nil || libraryLayoutOf == owner ? libraryLayout : nil
+  }
 }
 
 extension AppSettings: Codable {
@@ -118,7 +127,7 @@ extension AppSettings: Codable {
     case spaceAlbumSort, spaceAlbumSortReverse, cleanupPrefs
     case loadOriginal, tapToNavigate, autoplay, loopVideos, originalVideo, dataSaver, videosStartMuted, liveText, viewsHDR
     case slideshowRepeat, slideshowSeconds, slideshowLook, slideshowDirection
-    case troubleshooting, whatsNewSeen, libraryPins, libraryPinsOf, searchLayout, searchPeopleSort, searchPlacesSort, searchPeopleType
+    case troubleshooting, whatsNewSeen, libraryPins, libraryPinsOf, libraryLayout, libraryLayoutOf, searchLayout, searchPeopleSort, searchPlacesSort, searchPeopleType
     case signInAddress, freeUp
   }
 
@@ -169,6 +178,8 @@ extension AppSettings: Codable {
     whatsNewSeen = read(.whatsNewSeen, standard.whatsNewSeen)
     libraryPins = read(.libraryPins, standard.libraryPins)
     libraryPinsOf = read(.libraryPinsOf, standard.libraryPinsOf)
+    libraryLayout = read(.libraryLayout, standard.libraryLayout)
+    libraryLayoutOf = read(.libraryLayoutOf, standard.libraryLayoutOf)
     searchLayout = read(.searchLayout, standard.searchLayout)
     searchPeopleSort = read(.searchPeopleSort, standard.searchPeopleSort)
     searchPlacesSort = read(.searchPlacesSort, standard.searchPlacesSort)
@@ -221,6 +232,8 @@ extension AppSettings: Codable {
     try box.encodeIfPresent(whatsNewSeen, forKey: .whatsNewSeen)
     try box.encodeIfPresent(libraryPins, forKey: .libraryPins)
     try box.encodeIfPresent(libraryPinsOf, forKey: .libraryPinsOf)
+    try box.encodeIfPresent(libraryLayout, forKey: .libraryLayout)
+    try box.encodeIfPresent(libraryLayoutOf, forKey: .libraryLayoutOf)
     try box.encodeIfPresent(searchLayout, forKey: .searchLayout)
     try box.encodeIfPresent(searchPeopleSort, forKey: .searchPeopleSort)
     try box.encodeIfPresent(searchPlacesSort, forKey: .searchPlacesSort)

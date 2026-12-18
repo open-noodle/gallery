@@ -37,12 +37,15 @@ public struct PinFace: Hashable, Sendable {
   public var cover: RowKey?
   public var color: UInt32
   public var symbol: String
+  /// How many photos its page has, where that is known without reading them.
+  public var count: Int?
 
-  public init(_ label: String, cover: RowKey? = nil, color: UInt32 = 0, symbol: String) {
+  public init(_ label: String, cover: RowKey? = nil, color: UInt32 = 0, symbol: String, count: Int? = nil) {
     self.label = label
     self.cover = cover
     self.color = color
     self.symbol = symbol
+    self.count = count
   }
 }
 
@@ -56,6 +59,12 @@ public struct PinFace: Hashable, Sendable {
   public var partners: () async -> [Partner] = { [] }
   public var pins: () -> [String]? = { nil }
   public var setPins: ([String]?) -> Void = { _ in }
+  /// `libraryLayout`, the Collections page's arrangement, for this account; nil while never arranged.
+  public var layout: () -> String? = { nil }
+  public var setLayout: (String?) -> Void = { _ in }
+  /// Whether an untouched Albums or Spaces section is shown: on iOS while the bar does not show its place
+  /// (`CollectionsContext.shownBesideBar`). The page passes the bar's places in.
+  public var untouchedShown: @Sendable (CollectionsSection) -> Bool = { _ in true }
   public var capabilities: () -> Capabilities = { .unknown }
   /// Days before the trash empties itself; nil while the server has not said.
   public var trashDays: () -> Int? = { nil }
@@ -65,6 +74,10 @@ public struct PinFace: Hashable, Sendable {
   /// What other features know of pages they own (albums, spaces): their face in the pinned row, and what may be pinned.
   public var faces: (Route) -> PinFace? = { _ in nil }
   public var candidates: () -> [(Route, String)] = { [] }
+  /// The photos of a pinned page, from where that page reads them; nil for a page with none here.
+  public var photos: (Route) -> (any TimelineSource)? = { _ in nil }
+  /// The viewer over the Collections page, on the photo at `at` of a pinned page's photos, swiping through them.
+  public var openPhoto: @MainActor (Route, IndexSnapshot, Int) -> Void = { _, _, _ in }
   /// Reads what `candidates` lists, while the pin sheet is open: with Spaces in the bar, the Library has no spaces shelf to
   /// read them, and the sheet offered none.
   public var readCandidates: @MainActor () async -> Void = {}
@@ -94,14 +107,44 @@ public protocol LibraryTrash: Sendable {
   public private(set) var deviceAlbums: [DeviceAlbum]?
   public private(set) var partners: [Partner] = []
   public private(set) var pins: [Route]
+  /// `libraryPins` as stored: the pins' texts as they were written, and those this app cannot read (another version's), kept.
+  @ObservationIgnored private var stored: [String]
+  /// The text each pin was stored as: its id in the layout's `pin:` widgets.
+  @ObservationIgnored private var texts: [Route: String]
+  /// The Collections page's arrangement (`libraryLayout`): which sections show where, and the pins placed on the page.
+  public private(set) var layout: CollectionsLayout
 
   public init(_ services: LibraryServices) {
     self.services = services
-    pins = Pins.read(services.pins())
+    let saved = services.pins(), pins = Pins.read(saved), stored = saved ?? Pins.write(Pins.standard), texts = Pins.texts(stored)
+    self.pins = pins
+    self.stored = stored
+    self.texts = texts
+    layout = CollectionsLayout.read(services.layout(), pins: pins.map { texts[$0] ?? Pins.write([$0]).first ?? "" })
   }
 
-  /// The lists the Library opens, in the order of its tiles (Android's `quickLists`).
-  public static let quick: [LibraryList] = [.favorites, .videos, .recentlyAdded]
+  /// A pin's text: as it was stored, else as this app writes it.
+  public func text(_ route: Route) -> String { texts[route] ?? Pins.write([route]).first ?? "" }
+
+  /// The pins' texts, in their order.
+  public var pinTexts: [String] { pins.map(text) }
+
+  /// What the page draws against: the pins as `libraryPins` writes them, Spaces where the server has them, and the bar's rule.
+  /// A pin whose page is not here (a deleted album) is not drawn, as in the row, and keeps its place.
+  public var layoutContext: CollectionsContext {
+    let shown = Set(shownPins.map { text($0.0) })
+    return CollectionsContext(
+      pins: pinTexts, hasSpaces: services.capabilities().contains(.sharedSpaces), untouchedShown: services.untouchedShown,
+      pinShown: { shown.contains($0) }
+    )
+  }
+
+  /// Keeps `layout` and writes it as `libraryLayout` (the page's editor saves through this).
+  public func setLayout(_ layout: CollectionsLayout) {
+    let was = self.layout
+    self.layout = layout
+    if layout.toStore != was.toStore || layout.isEdited != was.isEdited { services.setLayout(layout.toStore) }
+  }
 
   /// The trash is there where the server keeps one. Unknown is absent.
   public func isOffered(_ list: LibraryList) -> Bool { list != .trash || services.capabilities().contains(.trash) }
@@ -110,7 +153,12 @@ public protocol LibraryTrash: Sendable {
 
   /// While the Library is seen: every list's count and cover, the device's albums and the partners.
   public func run() async {
-    pins = Pins.read(services.pins())
+    let saved = services.pins()
+    pins = Pins.read(saved)
+    stored = saved ?? Pins.write(Pins.standard)
+    texts = Pins.texts(stored)
+    layout = CollectionsLayout.read(services.layout(), pins: pinTexts)
+    keepPhotos()
     let partners = await services.partners()
     self.partners = partners.sorted { $0.user.name.localizedStandardCompare($1.user.name) == .orderedAscending }
     var readers: [Task<Void, Never>] = LibraryList.allCases.map { list in
@@ -159,10 +207,11 @@ public protocol LibraryTrash: Sendable {
     case let .photoList(list):
       guard isOffered(list) else { return nil }
       let summary = summaries[list]
-      return PinFace(s(Self.title(list)), cover: summary?.cover, color: summary?.color ?? 0, symbol: Self.symbol(list))
+      return PinFace(
+        s(Self.title(list)), cover: summary?.cover, color: summary?.color ?? 0, symbol: Self.symbol(list), count: summary?.count)
     case let .deviceAlbum(id):
       guard let album = deviceAlbums?.first(where: { $0.id == id }) else { return nil }
-      return PinFace(Self.name(album, s), symbol: "iphone")
+      return PinFace(Self.name(album, s), symbol: "iphone", count: album.count)
     case let .partner(id):
       guard let partner = partners.first(where: { $0.id == id }) else { return nil }
       return PinFace(s(S.partner_list_user_photos, ["user": .text(partner.user.name)]), symbol: "person.2")
@@ -172,6 +221,21 @@ public protocol LibraryTrash: Sendable {
 
   /// The pins that show, in their order.
   public var shownPins: [(Route, PinFace)] { pins.compactMap { route in face(route).map { (route, $0) } } }
+
+  /// What the Pinned row draws: the shown pins that have no widget of their own on the page, in `libraryPins`' order.
+  public var rowPins: [(Route, PinFace)] {
+    let row = Set(layout.rowPins(layoutContext))
+    return shownPins.filter { row.contains(text($0.0)) }
+  }
+
+  /// Whether the Pinned row is drawn: always in edit mode, where pins are dropped on it; otherwise while it has a pin to show,
+  /// or its "+" (something may be pinned here), unless every pin has a widget of its own on the page. A pin whose page is not
+  /// here still sits in the row, unseen: the row and its "+" stay, as before #1425.
+  public func drawsPinnedRow(isEditing: Bool) -> Bool {
+    if isEditing || !rowPins.isEmpty { return true }
+    let everyPinPlaced = !pins.isEmpty && layout.rowPins(layoutContext).isEmpty
+    return canPin && !services.isReadOnly() && !everyPinPlaced
+  }
 
   /// What may be pinned and is not, by name.
   public var candidates: [(Route, String)] {
@@ -187,9 +251,39 @@ public protocol LibraryTrash: Sendable {
   /// What may be pinned whose name holds `query`, in sections: the Library's pages, albums, spaces, then the rest.
   public func candidates(matching query: String) -> [(PinGroup, [(Route, String)])] { PinGroup.sections(candidates, matching: query) }
 
-  public func pin(_ route: Route) { edit { Pins.add($0, route) } }
+  /// At the end of the row; with the Pinned row hidden, a tile at the start of the page instead, so it is never out of sight.
+  public func pin(_ route: Route) {
+    let was = pins
+    edit { Pins.add($0, route) }
+    guard pins != was else { return }
+    var next = layout
+    next.pinned(text(route), layoutContext)
+    if next.isSameArrangement(as: layout) == false { setLayout(next) }
+  }
 
-  public func unpin(_ route: Route) { edit { Pins.remove($0, route) } }
+  /// Off the row, and its widget off the page if it has one.
+  public func unpin(_ route: Route) {
+    var next = layout
+    _ = next.unpin(text(route), layoutContext)
+    if next.isSameArrangement(as: layout) == false { setLayout(next) }
+    edit { Pins.remove($0, route) }
+  }
+
+  /// The pins in this order, as `libraryPins` writes them (the Collections page's edit mode and its undo).
+  public func setPins(_ texts: [String]) {
+    for (route, text) in Pins.texts(texts) where self.texts[route] == nil { self.texts[route] = text }
+    edit { _ in Pins.read(texts) }
+  }
+
+  /// The texts of the pins the row draws, in order.
+  public var rowTexts: [String] { rowPins.map { text($0.0) } }
+
+  /// The widgets the page draws, Hidden aside: the editor works among these.
+  public var shownWidgets: Set<CollectionsWidgetID> {
+    let c = layoutContext, isShown = layout.isShown(c)
+    let all = CollectionsSection.allCases.map { CollectionsWidgetID.section($0) } + c.pins.map { .pin($0) }
+    return Set(all.filter(isShown))
+  }
 
   /// One place among those shown, earlier (-1) or later (1).
   public func step(_ route: Route, _ toward: Int) { edit { Pins.step($0, shown: self.shownPins.map(\.0), route, toward: toward) } }
@@ -198,8 +292,80 @@ public protocol LibraryTrash: Sendable {
     let next = change(pins)
     guard next != pins else { return }
     pins = next
-    services.setPins(Pins.write(next))
+    stored = Pins.write(next, over: stored, texts: texts)
+    services.setPins(stored)
     services.feel(.tick)
+    keepPhotos()
+  }
+
+  // MARK: pins with a widget of their own
+
+  /// The photos of a pinned page whose mosaic was seen, in its page's order; nil while they are read, and for a page with none
+  /// here. The whole index is kept, for the viewer to swipe through; the mosaic asks for the few pictures it shows.
+  public func pinPhotos(_ route: Route) -> IndexSnapshot? { photos[route] }
+
+  /// How many photos a pin's page has: what its face says, else its photos once read.
+  public func pinCount(_ route: Route) -> Int? { face(route)?.count ?? photos[route]?.count }
+
+  private var photos: [Route: IndexSnapshot] = [:]
+  /// One source per pin, opened the first time its mosaic is seen and kept while it is pinned: seen again, it goes on where it
+  /// was, with its photos there at once. Only medium and large pins read one, twelve at most, and the three lists' sections.
+  @ObservationIgnored private var photoSources: [Route: any TimelineSource] = [:]
+  /// The reader of each index being seen, and how many views see it: a widget and its lifted copy share one.
+  @ObservationIgnored private var photoReaders: [Route: (task: Task<Void, Never>, views: Int)] = [:]
+
+  /// While a pin's mosaic is seen, until the view's task ends: its page's photos, as they change.
+  public func readPhotos(_ route: Route) async {
+    guard startReading(route) else { return }
+    while !Task.isCancelled { try? await Task.sleep(for: .seconds(3600)) }
+    stopReading(route)
+  }
+
+  private func startReading(_ route: Route) -> Bool {
+    if let reader = photoReaders[route] {
+      photoReaders[route] = (reader.task, reader.views + 1)
+      return true
+    }
+    let source: any TimelineSource
+    if let kept = photoSources[route] {
+      source = kept
+    } else if let made = services.photos(route) {
+      photoSources[route] = made
+      source = made
+    } else {
+      return false
+    }
+    let task = Task { [weak self] in
+      for await state in source.states() {
+        guard let self else { return }
+        switch state {
+        case .loading: continue
+        case .failed: if photos[route] != nil { photos[route] = nil }
+        case let .ready(snapshot): if photos[route] !== snapshot { photos[route] = snapshot }
+        }
+      }
+    }
+    photoReaders[route] = (task, 1)
+    return true
+  }
+
+  private func stopReading(_ route: Route) {
+    guard let reader = photoReaders[route] else { return }
+    guard reader.views <= 1 else {
+      photoReaders[route] = (reader.task, reader.views - 1)
+      return
+    }
+    reader.task.cancel()
+    photoReaders[route] = nil
+    keepPhotos()
+  }
+
+  /// Lets go of the photos and sources of pages that are neither pinned nor one of the three lists' sections, once nothing
+  /// reads them: an unpinned album's index is not kept.
+  private func keepPhotos() {
+    let kept = Set(pins).union(CollectionsSection.quickLists.compactMap(\.list).map { Route.photoList($0) }).union(photoReaders.keys)
+    photoSources = photoSources.filter { kept.contains($0.key) }
+    if photos.keys.contains(where: { !kept.contains($0) }) { photos = photos.filter { kept.contains($0.key) } }
   }
 
   // MARK: the trash

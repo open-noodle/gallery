@@ -6,6 +6,7 @@ import UIDesign
 import UIKit
 import UIMotion
 import UITimeline
+import UIWidgetGrid
 
 /// The Filters page: every filter as a widget on a grid of four columns (more on a wide screen), where
 /// `SearchLayout`'s packer puts it. Values inside a widget apply at once; anywhere else on it opens its picker over the page; a toggle toggles. It opens
@@ -22,7 +23,7 @@ struct FiltersPage: View {
   @State private var sheet: SearchSheet?
   @State private var isEditing: Bool
   @State private var editor: LayoutEditor
-  @State private var gestures = EditGestures()
+  @State private var gestures = EditGestures<SearchWidgetID>(metrics: .filters(cell: Approved.Search.cell))
   /// The quick filter + list is open.
   @State private var addsQuick = false
   /// An add the full bar refused: the note says why, in red.
@@ -56,8 +57,8 @@ struct FiltersPage: View {
           if isEditing { quickSection(states).transition(.opacity) }
           grid(entries, packed, states, columns).zIndex(1)
           if isEditing {
-            hiddenSection(states)
-            resetRow
+            GridHiddenSection(editor: editor, words: .filters) { states[$0] != nil }
+            GridResetRow(asks: $asksReset, words: .filters)
           }
         }
         .padding(.horizontal, 16)
@@ -72,8 +73,12 @@ struct FiltersPage: View {
       .onScrollGeometryChange(for: ScrollGeometry.self, of: { $0 }) { _, now in gestures.scroll = now }
       .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { width = $0 }
       .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }) { gestures.scrollFrame = $0 }
-      .overlay(alignment: .topLeading) { lifted(states) }
-      .overlay(alignment: .bottom) { sizeLabel(columns) }
+      .overlay(alignment: .topLeading) {
+        GridLifted(gestures: gestures) { entry in
+          states[entry.id].map { state in WidgetCard(model: model, entry: entry, state: state, isEditing: true) { _ in } }
+        }
+      }
+      .overlay(alignment: .bottom) { GridSizeLabel(gestures: gestures, columns: columns, words: .filters) }
       .animation(policy.fade(Motion.quick), value: gestures.sizeLabel)
       .accessibilityIdentifier("filters-page")
       .pageColor()
@@ -88,20 +93,13 @@ struct FiltersPage: View {
     .sheet(item: $sheet) { shown in
       if case let .picker(id) = shown { PickerSheet(model: model, widget: id.descriptor) { sheet = nil } }
     }
-    .confirmationDialog(tr(S.search_edit_reset_message), isPresented: $asksReset, titleVisibility: .visible) {
-      Button(tr(S.search_edit_reset_layout), role: .destructive) {
-        Haptics.shared.play(.confirm)
-        withAnimation(policy.move(Motion.snappy)) { editor.reset() }
-      }
-      .accessibilityIdentifier("filters-reset-confirm")
-      Button(tr(S.cancel), role: .cancel) {}
-    }
+    .gridResetConfirmation(isPresented: $asksReset, editor: editor, words: .filters)
     .onChange(of: Set(states.keys), initial: true) { _, now in editor.shown = now }
     .onChange(of: columns, initial: true) { _, now in
       editor.columns = now
       gestures.columns = now
     }
-    .onChange(of: cell, initial: true) { _, now in gestures.cell = now }
+    .onChange(of: cell, initial: true) { _, now in gestures.metrics = .filters(cell: now) }
     .onChange(of: policy, initial: true) { _, now in gestures.policy = now }
     .onAppear {
       editor.undo = undoManager
@@ -172,163 +170,28 @@ struct FiltersPage: View {
   private func grid(
     _ entries: [WidgetEntry], _ packed: [PackedWidget], _ states: [SearchWidgetID: SearchWidgetState], _ columns: Int
   ) -> some View {
-    ZStack(alignment: .topLeading) {
-      WidgetGrid(columns: columns, cell: cell, gap: Approved.Search.gap, packed: packed) {
-        ForEach(Array(entries.enumerated()), id: \.element.id) { index, entry in
-          if let state = states[entry.id] { card(entry, state, index, columns) }
-        }
-      }
-      // The − and the handles above every widget, the handles on top: where two touch areas overlap, the handle wins.
-      if isEditing {
-        WidgetGrid(columns: columns, cell: cell, gap: Approved.Search.gap, packed: packed) {
-          ForEach(Array(entries.enumerated()), id: \.element.id) { index, entry in badge(entry, index, isHandle: false, columns) }
-        }
-        WidgetGrid(columns: columns, cell: cell, gap: Approved.Search.gap, packed: packed) {
-          ForEach(Array(entries.enumerated()), id: \.element.id) { index, entry in badge(entry, index, isHandle: true, columns) }
-        }
-      }
+    GridCards(
+      entries: entries, packed: packed, columns: columns, metrics: .filters(cell: cell), isEditing: isEditing, editor: editor, gestures: gestures,
+      words: .filters, enter: enter
+    ) { entry, isEditing in
+      states[entry.id].map { state in WidgetCard(model: model, entry: entry, state: state, isEditing: isEditing) { sheet = .picker($0) } }
+    } menu: { entry in
+      menu(entry)
+    } actions: { _ in
+      EmptyView()
     }
-    .animation(policy.move(Motion.snappy), value: packed)
-    .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }) { gestures.grid = $0 }
-  }
-
-  private func card(_ entry: WidgetEntry, _ state: SearchWidgetState, _ index: Int, _ columns: Int) -> some View {
-    let isLifted = gestures.lift?.id == entry.id
-    return WidgetCard(model: model, entry: entry, state: state, isEditing: isEditing) { sheet = .picker($0) }
-      .opacity(isLifted ? 0 : 1)
-      // The gap: where the widget will land.
-      .overlay { if isLifted { DashedOutline(corner: Corner.large) } }
-      .overlay {
-        if gestures.resize?.id == entry.id {
-          RoundedRectangle(cornerRadius: Corner.large, style: .continuous).strokeBorder(.tint, lineWidth: 2)
-        }
-      }
-      .modifier(Jiggle(isOn: isEditing && !isLifted, phase: index.isMultiple(of: 2)))
-      .gesture(HoldTracker(hold: Approved.Search.hold, slop: Approved.Search.slop, isEnabled: isEditing) { phase, at in
-        lifting(entry.id, phase, at)
-      })
-      .contextMenu { if !isEditing { menu(entry) } }
-      .modifier(EditingWords(isEditing: isEditing, entry: entry, columns: columns, editor: editor))
-  }
-
-  private func lifting(_ id: SearchWidgetID, _ phase: UIGestureRecognizer.State, _ at: CGPoint) {
-    switch phase {
-    case .began: gestures.began(gestures.entries(editor.layout.drawn { editor.shown.contains($0) }), id, at: at)
-    case .changed: gestures.moved(to: at)
-    case .ended: gestures.drop()
-    case .cancelled, .failed: gestures.cancel()
-    default: break
-    }
-  }
-
-  /// A widget's − or its handle, at its corner, jiggling with it. In edit mode the widget's contents stand clear of the −
-  /// (`WidgetCard.editInset`).
-  @ViewBuilder private func badge(_ entry: WidgetEntry, _ index: Int, isHandle: Bool, _ columns: Int) -> some View {
-    let widget = entry.id.descriptor, isLifted = gestures.lift?.id == entry.id
-    let offset = Approved.Search.badgeTouch / 2 - Self.badgeInside
-    Color.clear
-      .overlay(alignment: isHandle ? .bottomTrailing : .topLeading) {
-        if isLifted {
-          EmptyView()
-        } else if isHandle {
-          if widget.sizes.count > 1 {
-            EditBadge(isHandle: true)
-              .offset(x: offset, y: offset)
-              .gesture(HoldTracker(hold: 0, slop: .greatestFiniteMagnitude, isEnabled: true) { phase, at in
-                handle(entry, phase, at)
-              })
-              .accessibilityElement()
-              .accessibilityLabel("\(SearchWords.key(widget.name, tr)), \(tr(S.size))")
-              .accessibilityValue(entry.size.spoken(columns: columns, tr))
-              .accessibilityAdjustableAction { direction in
-                let sizes = widget.sizes
-                guard let at = sizes.firstIndex(of: entry.size) else { return }
-                let next = direction == .increment ? min(at + 1, sizes.count - 1) : max(at - 1, 0)
-                guard next != at else { return }
-                editor.resize(entry.id, to: sizes[next])
-                AccessibilityNotification.Announcement(sizes[next].spoken(columns: columns, tr)).post()
-              }
-              .accessibilityIdentifier("resize-\(widget.id.rawValue)")
-          }
-        } else {
-          Button {
-            Haptics.shared.play(.tick)
-            withAnimation(policy.move(Motion.snappy)) { editor.hide(entry.id) }
-          } label: {
-            EditBadge(isHandle: false)
-          }
-          .buttonStyle(.plain)
-          .offset(x: -offset, y: -offset)
-          .accessibilityLabel("\(tr(S.search_edit_hide)) \(SearchWords.key(widget.name, tr))")
-          .accessibilityIdentifier("hide-\(widget.id.rawValue)")
-        }
-      }
-      .modifier(Jiggle(isOn: isEditing && !isLifted, phase: index.isMultiple(of: 2)))
   }
 
   /// How far a badge's centre stands inside the widget's corner.
-  static let badgeInside: CGFloat = 5
+  static let badgeInside = GridBadge.inside
 
-  private func handle(_ entry: WidgetEntry, _ phase: UIGestureRecognizer.State, _ at: CGPoint) {
-    switch phase {
-    case .began: gestures.grabbed(entry.id, size: entry.size, at: at)
-    case .changed: gestures.handleMoved(to: at)
-    case .ended: gestures.released()
-    case .cancelled, .failed: gestures.cancel()
-    default: break
-    }
-  }
-
-  /// The lifted copy: larger, tilted and shadowed, under the finger; it keeps its accent fill.
-  @ViewBuilder private func lifted(_ states: [SearchWidgetID: SearchWidgetState]) -> some View {
-    if let lift = gestures.lift, let state = states[lift.id], let entry = lift.order.first(where: { $0.id == lift.id }) {
-      WidgetCard(model: model, entry: entry, state: state, isEditing: true) { _ in }
-        .frame(width: lift.size.width, height: lift.size.height)
-        .scaleEffect(lift.landing ? 1 : Approved.Search.lift)
-        .rotationEffect(.degrees(lift.landing || policy.reduced ? 0 : Approved.Search.liftTilt))
-        .shadow(color: .black.opacity(lift.landing ? 0 : 0.28), radius: 18, y: 10)
-        .offset(x: lift.finger.x - lift.grab.x - gestures.scrollFrame.minX, y: lift.finger.y - lift.grab.y - gestures.scrollFrame.minY)
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
-    }
-  }
-
-  /// "Medium · 4×2" at the bottom while a handle is dragged.
-  @ViewBuilder private func sizeLabel(_ columns: Int) -> some View {
-    if let size = gestures.sizeLabel {
-      Text(size.label(columns: columns, tr))
-        .hintCapsule()
-        .padding(.bottom, Approved.Search.bottom + 26)
-        .transition(.opacity)
-        .accessibilityIdentifier("filters-size-label")
-    }
-  }
-
-  /// A widget's long-press menu.
+  /// A widget's long-press menu: the grid's, with the quick bar's item before Hide.
   @ViewBuilder private func menu(_ entry: WidgetEntry) -> some View {
-    let widget = entry.id.descriptor
-    Button(tr(S.search_edit_filters), systemImage: "pencil") { enter() }
-    if widget.sizes.count > 1 {
-      Menu(tr(S.size)) {
-        ForEach(widget.sizes, id: \.self) { size in
-          Button {
-            editor.resize(entry.id, to: size)
-          } label: {
-            if size == entry.size {
-              Label(SearchWords.key(size.nameKey, tr), systemImage: "checkmark")
-            } else {
-              Text(SearchWords.key(size.nameKey, tr))
-            }
-          }
-        }
-      }
-    }
     if editor.layout.quickIds.contains(entry.id) {
       Button(tr(S.search_edit_remove_from_bar), systemImage: "minus.circle") { editor.removeQuick(entry.id) }
     } else {
       Button(tr(S.search_edit_add_to_bar), systemImage: "plus.circle") { addQuick(entry.id) }.disabled(editor.isQuickFull)
     }
-    Button(tr(S.search_edit_hide), systemImage: "eye.slash") { editor.hide(entry.id) }
   }
 
   // MARK: Quick filters, Hidden, Reset
@@ -372,89 +235,10 @@ struct FiltersPage: View {
     .onChange(of: editor.isQuickFull) { _, full in if !full { refused = false } }
   }
 
-  private func hiddenSection(_ states: [SearchWidgetID: SearchWidgetState]) -> some View {
-    let hidden = editor.layout.hiddenIds { states[$0] != nil }
-    return VStack(alignment: .leading, spacing: 8) {
-      if !hidden.isEmpty {
-        title(S.search_edit_hidden)
-        VStack(spacing: 0) {
-          ForEach(hidden, id: \.self) { id in
-            AddRow {
-              Haptics.shared.play(.tick)
-              withAnimation(policy.move(Motion.snappy)) { editor.restore(id) }
-            } label: {
-              HStack {
-                row(id)
-                if editor.layout.isNew.contains(id) {
-                  Text(tr(S.search_edit_new)).font(.caption.weight(.semibold)).foregroundStyle(.tint)
-                    .padding(.horizontal, 6).padding(.vertical, 2)
-                    .background(.tint.opacity(0.15), in: .capsule)
-                }
-              }
-            }
-            .padding(.vertical, 10)
-            .accessibilityLabel(SearchWords.key(id.descriptor.name, tr))
-            .accessibilityHint(tr(S.add))
-            .accessibilityIdentifier("restore-\(id.rawValue)")
-          }
-        }
-        .padding(.horizontal, 14)
-        .background(.background.secondary, in: .rect(cornerRadius: Corner.large))
-      }
-    }
-    .padding(.top, 20)
-  }
-
-  private var resetRow: some View {
-    Button(role: .destructive) {
-      asksReset = true
-    } label: {
-      Text(tr(S.search_edit_reset_layout_ask)).frame(maxWidth: .infinity).padding(.vertical, 12)
-    }
-    .buttonStyle(.plain)
-    .foregroundStyle(.red)
-    .background(.background.secondary, in: .rect(cornerRadius: Corner.large))
-    .padding(.top, 20)
-    .accessibilityIdentifier("filters-reset")
-  }
-
-  private func title(_ key: StringKey) -> some View {
-    Text(tr(key)).font(.footnote.weight(.semibold)).foregroundStyle(.secondary).textCase(.uppercase).padding(.horizontal, 4)
-      .accessibilityAddTraits(.isHeader)
-  }
+  private func title(_ key: StringKey) -> some View { GridTitle(key) }
 
   private func row(_ id: SearchWidgetID) -> some View {
     Label(SearchWords.key(id.descriptor.name, tr), systemImage: id.descriptor.icon)
-  }
-}
-
-/// In edit mode a widget is one element for VoiceOver, Switch Control and Full Keyboard Access: its name and size, and the
-/// moves and Hide as actions, each move announced.
-private struct EditingWords: ViewModifier {
-  let isEditing: Bool
-  let entry: WidgetEntry
-  let columns: Int
-  let editor: LayoutEditor
-  @Environment(\.strings) private var tr
-
-  func body(content: Content) -> some View {
-    if isEditing {
-      let widget = entry.id.descriptor
-      content
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(SearchWords.key(widget.name, tr))
-        .accessibilityValue(entry.size.spoken(columns: columns, tr))
-        .accessibilityActions {
-          Button(tr(S.library_move_earlier)) { LayoutEditor.announce(editor.moveEarlier(entry.id), widget, tr) }
-          Button(tr(S.library_move_later)) { LayoutEditor.announce(editor.moveLater(entry.id), widget, tr) }
-          Button(tr(S.search_edit_move_to_start)) { LayoutEditor.announce(editor.moveToStart(entry.id), widget, tr) }
-          Button(tr(S.search_edit_move_to_end)) { LayoutEditor.announce(editor.moveToEnd(entry.id), widget, tr) }
-          Button(tr(S.search_edit_hide)) { editor.hide(entry.id) }
-        }
-        .accessibilityIdentifier("widget-\(widget.id.rawValue)")
-    } else {
-      content
-    }
   }
 }
 
@@ -527,7 +311,7 @@ private struct QuickEditRow: View {
           Haptics.shared.play(.tick)
           editor.removeQuick(id)
         } label: {
-          EditBadge(isHandle: false)
+          EditBadge(isHandle: false, feel: GridMetrics.Feel.approved)
         }
         .buttonStyle(.plain)
         .offset(x: -Approved.Search.badgeTouch / 2 + 4, y: -Approved.Search.badgeTouch / 2 + 4)
@@ -535,7 +319,7 @@ private struct QuickEditRow: View {
         .accessibilityIdentifier("quick-remove-\(id.rawValue)")
       }
     }
-    .modifier(Jiggle(isOn: !isLifted, phase: index.isMultiple(of: 2)))
+    .modifier(Jiggle(isOn: !isLifted, phase: index.isMultiple(of: 2), feel: GridMetrics.Feel.approved))
     .contentShape(.circle)
     .onTapGesture {}
     .gesture(HoldTracker(hold: Approved.Search.hold, slop: Approved.Search.slop, isEnabled: true) { phase, at in
@@ -595,29 +379,6 @@ private struct QuickEditRow: View {
       if let to = lift.order.firstIndex(of: id), to != lift.start { editor.moveQuick(id, to: to) }
     case .cancelled, .failed: lift = nil
     default: break
-    }
-  }
-}
-
-/// The page's grid: each widget at its packed cell, `cell` points high with `gap` between, the columns sharing the width.
-struct WidgetGrid: Layout {
-  let columns: Int
-  let cell: CGFloat
-  let gap: CGFloat
-  let packed: [PackedWidget]
-
-  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-    let rows = packed.map { $0.row + $0.rows }.max() ?? 0
-    return CGSize(width: proposal.width ?? 360, height: rows == 0 ? 0 : CGFloat(rows) * cell + CGFloat(rows - 1) * gap)
-  }
-
-  func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-    let pitch = (bounds.width - CGFloat(columns - 1) * gap) / CGFloat(columns)
-    for (view, p) in zip(subviews, packed) {
-      let size = CGSize(
-        width: CGFloat(p.columns) * pitch + CGFloat(p.columns - 1) * gap, height: CGFloat(p.rows) * cell + CGFloat(p.rows - 1) * gap)
-      let at = CGPoint(x: bounds.minX + CGFloat(p.column) * (pitch + gap), y: bounds.minY + CGFloat(p.row) * (cell + gap))
-      view.place(at: at, proposal: ProposedViewSize(size))
     }
   }
 }
@@ -719,5 +480,11 @@ struct WidgetContent {
   static func content(_ c: WidgetContext) -> AnyView {
     views.content(c.widget, c.size) { _ in WidgetContent { AnyView(GenericWidget(c: $0)) } }.draw(c)
   }
+}
+
+extension GridMetrics {
+  /// The Filters page's grid: `cell` (its height at the standard text size, scaled with the footnote style) and its gap, with
+  /// the approved feel.
+  static func filters(cell: CGFloat) -> GridMetrics { GridMetrics(cell: cell, gap: Approved.Search.gap, feel: .approved) }
 }
 #endif

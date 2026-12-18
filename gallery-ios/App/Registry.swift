@@ -113,26 +113,6 @@ enum Registry {
     ]
   }
 
-  /// The shelves, with the pinned row first: pinned, Albums and Spaces when the bar does not show them, the quick
-  /// tiles, people, places with the map, memories. Free up space is a page of backup's, so it has no row here.
-  fileprivate static func shelves(_ main: MainModel) -> [LibraryShelf] {
-    let f = main.features!, nav = main.nav, library = f.libraryModel, thumbs = main.pictures.thumbs
-    let hasSpaces = main.core.facts.state.value.capabilities.contains(.sharedSpaces)
-    return [
-      LibraryShelf { AnyView(PinnedRow(library, thumbs: thumbs) { nav.open($0) }) },
-      LibraryShelf(place: .albums) {
-        AnyView(AlbumsShelf(f.albums, all: { nav.open(.albums) }) { nav.open(.album($0)) })
-      },
-    ] + (hasSpaces ? [
-      LibraryShelf(place: .spaces) { AnyView(SpacesShelf(f.spaces, all: { nav.open(.spaces) }) { nav.open(.space($0)) }) }
-    ] : []) + [
-      LibraryShelf { AnyView(QuickTiles(library, thumbs: thumbs) { nav.open($0) }) },
-      LibraryShelf { AnyView(PeopleShelf(f.peopleShelf) { nav.open(.people()) }) },
-      LibraryShelf { AnyView(PlacesOnShelf(places: f.places, nav: nav, strings: main.strings)) },
-      LibraryShelf { AnyView(MemoriesShelf(f.memories) { nav.open(.memories) }) },
-    ]
-  }
-
   static func destinations(_ main: MainModel) -> [ShellDestination] {
     let f = main.features!, nav = main.nav
     return [
@@ -306,14 +286,23 @@ private struct LibraryTab: View {
   let main: MainModel
 
   var body: some View {
-    LibraryScreen(main.nav, rows: Registry.libraryRows(main), shelves: Registry.shelves(main))
+    let editing = main.features.collectionsEditing, views = Registry.collectionsViews(main), thumbs = main.pictures.thumbs
+    let nav = main.nav
+    LibraryScreen(
+      main.nav, rows: Registry.libraryRows(main),
+      editing: LibraryEditing(
+        isEditing: { editing.isEditing }, leave: { editing.leave() }, header: HeaderExtra { AnyView(CollectionsHeaderButtons(editing)) },
+        scroll: { AnyView($0.modifier(CollectionsScroll(editing, views: views, thumbs: thumbs) { nav.open($0) })) })
+    ) {
+      AnyView(CollectionsGrid(main.features.libraryModel, editing: editing, views: views, thumbs: thumbs) { nav.open($0) })
+    }
       .task { await main.features.cleanupEntry.refresh() }
       .task { await main.features.libraryModel.run() }
   }
 }
 
 /// Places with the way to the map, where the viewer has photos with a place.
-private struct PlacesOnShelf: View {
+struct PlacesOnShelf: View {
   let places: PlacesModel
   let nav: ShellModel
   let strings: Strings
