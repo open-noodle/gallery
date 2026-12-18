@@ -614,9 +614,7 @@ DELETE FROM "session_sync_checkpoint"
     'SharedSpaceAssetFaceBackfillV1', 'SharedSpaceAssetFaceCreateV1', 'SharedSpaceAssetFaceUpdateV1',
     'SharedSpacePersonAliasDeleteV1', 'SharedSpacePersonAliasV1', 'SharedSpacePersonBackfillV1',
     'SharedSpacePersonDeleteV1', 'SharedSpacePersonFaceBackfillV1', 'SharedSpacePersonFaceDeleteV1',
-    'SharedSpacePersonFaceV1', 'SharedSpacePersonV1',
-    -- Post-tag upstream values (`upstream.version` 3.4.2 cannot decode them).
-    'AlbumV3', 'SyncPendingResetV1'
+    'SharedSpacePersonFaceV1', 'SharedSpacePersonV1'
  );
 
 -- -----------------------------------------------------------------------------
@@ -1134,96 +1132,19 @@ BEGIN
   END IF;
 END $$;
 
--- Post-tag upstream migrations this branch carries (`upstream.version` is 3.4.2; v3.4.2 ships
--- everything up to 1792568637987-AddAssetOwnerIdUpdateIdIndex). Each rollback mirrors the
--- migration's own down(), newest first.
-
--- 1797515777101-RemoveAssetReplacePermission: drops `asset.replace` from API keys (immich-34157); down()
--- is empty. A key that held it keeps working on 3.4.2 without it. Nothing to undo.
-
--- 1797014469784-CreateAssetUploadTable: resumable uploads (immich-34070). An upload still in
--- progress is lost; its partial file stays in the upload folder. The config it adds (`upload`,
--- `nightlyTasks.removeStaleUploads`) would only draw 3.4.2's unknown-key warning, but goes too.
-DROP TABLE IF EXISTS "asset_upload";
-UPDATE "system_metadata"
-   SET "value" = "value" #- '{upload}' #- '{nightlyTasks,removeStaleUploads}'
- WHERE "key" = 'system-config';
-
--- 1797011494026-AddAssetVideoTimeBaseNum.
-ALTER TABLE "asset_video" DROP COLUMN IF EXISTS "timeBaseNum";
-
--- 1796659651844-MarkSetupCompleteForExistingInstances: the `setup` system_metadata row, which 3.4.2
--- does not know (it decides setup by whether an admin exists).
-DELETE FROM "system_metadata" WHERE "key" = 'setup';
-
--- 1796389612254-RemoveBackupsBetaConfig: removes system-config backup.beta; down() is empty, and
--- 3.4.2 reads the missing key as its default. Nothing to undo.
-
--- 1796382226277-InlineVectors: toast_tuple_target on the two embedding tables.
-ALTER TABLE "smart_search" RESET (toast_tuple_target);
-ALTER TABLE "face_search" RESET (toast_tuple_target);
-
--- 1796376249454-KeepClipModelForExistingInstances: pins system-config clip.modelName to
--- ViT-B-32__openai, which is 3.4.2's default, so the stored value is left in place.
-
--- 1796321788275-AddAlbumIsPinnedColumn.
-ALTER TABLE "album" DROP COLUMN IF EXISTS "isPinned";
-
--- 1796032388298-ChangeKeyframeTimesAndVideoBitrateToBigint. A value past the integer range
--- (a keyframe timestamp in a video of several hours) fails the cast and rolls the whole
--- revert back, as upstream's own down() would.
-ALTER TABLE "asset_keyframe"
-  ALTER COLUMN "pts" TYPE integer[],
-  ALTER COLUMN "accDuration" TYPE integer[],
-  ALTER COLUMN "ownDuration" TYPE integer[],
-  ALTER COLUMN "totalDuration" TYPE integer;
-ALTER TABLE "asset_video" ALTER COLUMN "bitrate" TYPE integer;
-
--- 1795654396198-AssetOriginalPathByteOrder.
-DROP INDEX IF EXISTS "asset_libraryId_originalPath_idx";
-ALTER TABLE "asset" ALTER COLUMN "originalPath" TYPE character varying COLLATE "default";
-CREATE INDEX IF NOT EXISTS "asset_originalPath_libraryId_idx" ON "asset" ("originalPath", "libraryId");
-
--- 1795463242422-AddAuthChallengeCodeChallenge.
-ALTER TABLE "auth_challenge" DROP COLUMN IF EXISTS "codeChallenge";
-
--- 1795460399401-AddSessionSyncCheckpointIsPendingReset: the asset_ocr TRUNCATE trigger, its
--- function, the column and both migration_overrides rows.
-DROP TRIGGER IF EXISTS "asset_ocr_set_is_pending_reset" ON "asset_ocr";
-DROP FUNCTION IF EXISTS asset_ocr_set_is_pending_reset;
-ALTER TABLE "session_sync_checkpoint" DROP COLUMN IF EXISTS "isPendingReset";
-DELETE FROM "migration_overrides"
- WHERE "name" IN ('function_asset_ocr_set_is_pending_reset', 'trigger_asset_ocr_set_is_pending_reset');
-
--- 1795125596774-AddAssetVideoIsFragmented.
-ALTER TABLE "asset_video" DROP COLUMN IF EXISTS "isFragmented";
-
--- FUTO Backups keeps its own ledger, futo_backups_kysely_migrations. Immich v3.4.2 bundles
--- @futo-org/backups-orchestrator-api 1.18.1, whose newest migration is 1794844179560-RepositoryName;
--- this branch bundles 1.34.1, which adds the six below. v3.4.2 finds their rows without files and
--- refuses to start FUTO Backups ("corrupted migrations"). Each rollback mirrors the package's own
--- down(), newest first; the tables exist only where FUTO Backups has run.
-ALTER TABLE IF EXISTS "futo_backups_repositories" DROP COLUMN IF EXISTS "excludePatterns";
-ALTER TABLE IF EXISTS "futo_backups_repositories" DROP COLUMN IF EXISTS "excludePaths";
-ALTER TABLE IF EXISTS "futo_backups_repositories" DROP COLUMN IF EXISTS "restoreOnly";
-ALTER TABLE IF EXISTS "futo_backups_repositories" DROP COLUMN IF EXISTS "password";
-DROP TABLE IF EXISTS "futo_backups_api_keys";
-DROP TABLE IF EXISTS "futo_backups_restic_endpoints";
-DO $$
-BEGIN
-  IF to_regclass('public.futo_backups_kysely_migrations') IS NOT NULL THEN
-    DELETE FROM public."futo_backups_kysely_migrations"
-     WHERE "name" IN (
-       '1796153668193-ResticEndpoints',
-       '1796157911273-ApiKeys',
-       '1796228579000-ResticEndpointRepositoryUnique',
-       '1796244588000-RepositoryPassword',
-       '1796330988000-RepositoryRestoreOnly',
-       '1796331000000-RepositoryExcludes'
-     );
-  END IF;
-END $$;
-
+-- Post-tag upstream migrations this branch carries: none. `upstream.version` is 4.0.0, which
+-- ships every upstream migration in this tree, and FUTO Backups 1.39.1 as this branch does.
+--
+-- The 3.4.2 -> 4.0.0 bump removed thirteen entries, now shipped by the tag:
+-- 1795125596774-AddAssetVideoIsFragmented, 1795460399401-AddSessionSyncCheckpointIsPendingReset,
+-- 1795463242422-AddAuthChallengeCodeChallenge, 1795654396198-AssetOriginalPathByteOrder,
+-- 1796032388298-ChangeKeyframeTimesAndVideoBitrateToBigint, 1796321788275-AddAlbumIsPinnedColumn,
+-- 1796376249454-KeepClipModelForExistingInstances, 1796382226277-InlineVectors,
+-- 1796389612254-RemoveBackupsBetaConfig, 1796659651844-MarkSetupCompleteForExistingInstances,
+-- 1797011494026-AddAssetVideoTimeBaseNum, 1797014469784-CreateAssetUploadTable and
+-- 1797515777101-RemoveAssetReplacePermission (with their schema rollbacks), the six FUTO Backups
+-- orchestrator migrations 1.18.1 lacked (1796153668193-ResticEndpoints .. 1796331000000-RepositoryExcludes),
+-- and the AlbumV3 / SyncPendingResetV1 checkpoint values.
 -- The 3.4.0 -> 3.4.1 bump removed nothing: 3.4.1 adds no migrations.
 -- The 3.4.0-rc.3 -> 3.4.0 bump removed nothing: 3.4.0 adds no migrations.
 -- The 3.4.0-rc.2 -> 3.4.0-rc.3 bump removed nothing: rc.3 adds no migrations.
@@ -1413,23 +1334,10 @@ DELETE FROM "kysely_migrations"
    -- "corrupted migrations: previously executed migration
    -- 1776735180298-ChangeDurationToInteger is missing". The 1777667825574 row matches
    -- the upstream file, so it stays.
-   '1776735180298-ChangeDurationToInteger',
+   '1776735180298-ChangeDurationToInteger'
 
-   -- Post-tag upstream migrations pulled in by rebase, paired with schema rollbacks in step 7
-   -- and kept timestamp-sorted (`upstream.version` is 3.4.2).
-   '1795125596774-AddAssetVideoIsFragmented',
-   '1795460399401-AddSessionSyncCheckpointIsPendingReset',
-   '1795463242422-AddAuthChallengeCodeChallenge',
-   '1795654396198-AssetOriginalPathByteOrder',
-   '1796032388298-ChangeKeyframeTimesAndVideoBitrateToBigint',
-   '1796321788275-AddAlbumIsPinnedColumn',
-   '1796376249454-KeepClipModelForExistingInstances',
-   '1796382226277-InlineVectors',
-   '1796389612254-RemoveBackupsBetaConfig',
-   '1796659651844-MarkSetupCompleteForExistingInstances',
-   '1797011494026-AddAssetVideoTimeBaseNum',
-   '1797014469784-CreateAssetUploadTable',
-   '1797515777101-RemoveAssetReplacePermission'
+   -- Post-tag upstream migrations pulled in by rebase go here, paired with schema rollbacks in
+   -- step 7 and kept timestamp-sorted. None at `upstream.version` 4.0.0.
  );
 
 -- Gallery builds since the ledger split record fork migrations in their own table instead. The
