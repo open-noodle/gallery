@@ -499,3 +499,17 @@ logs `duplicate key ... plugin_name_uq` at boot (seen on staging; same on `upstr
 Staging: `rolling-v40-rc9` (from `1027be6a458`; `rc7`/`rc8` were already taken), dump
 `staging-pre-rolling-v40-rc9-2026-12-18.dump`.
 
+
+## Base moved to v4.0.0, FUTO Backups hidden (2026-12-18)
+
+- **Base** (`4df94dfcfc3`): `upstream.version` 4.0.0, now that Immich published the v4.0.0 release. The package versions
+  follow (rule 7), as do the iOS app's `ImmichVersion`, AGENTS.md, README and the switching guides. Stock clients
+  are told 4.0.0. `revert-to-immich.sql` loses every post-tag entry: the thirteen upstream migrations from
+  `1795125596774` to `1797515777101`, the six FUTO Backups orchestrator migrations (v4.0.0 bundles 1.39.1 like this
+  branch) and the `AlbumV3` / `SyncPendingResetV1` checkpoint values.
+- **FUTO Backups** (`55f23b928e3`, owner decision): v4.0.0 shows it unconditionally (immich-33864, immich-33978).
+  `web/src/lib/gallery/futo-backups.ts` switches it off: no admin nav button, sidebar reminder or restore choice,
+  and `/admin/backups` (with `/link?target=backups`) redirects to Maintenance. The server module stays, inert until
+  configured. Upstream's FUTO e2e spec is skipped. `futo-backups.spec.ts` fails all four cases with the switch on.
+- **Release notes owe**: the Postgres 19 `-upgrade` image step for self-hosters who re-download `docker-compose.yml`
+  (the plain image refuses to start on an older data directory), and the ML `v2` model download on first use.
