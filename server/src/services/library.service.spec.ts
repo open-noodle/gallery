@@ -891,7 +891,7 @@ describe(LibraryService.name, () => {
   });
 
   describe('handleAssetRemoval', () => {
-    it('should remove an asset by path when found', async () => {
+    it('should mark an asset offline by path when found', async () => {
       const library = factory.library();
       const asset = AssetFactory.create({ libraryId: library.id, isExternal: true });
 
@@ -902,7 +902,8 @@ describe(LibraryService.name, () => {
       );
 
       expect(mocks.asset.getByLibraryIdAndOriginalPath).toHaveBeenCalledWith(library.id, asset.originalPath);
-      expect(mocks.asset.remove).toHaveBeenCalledWith(asset);
+      expect(mocks.asset.setOffline).toHaveBeenCalledWith([asset.id], expect.any(Date));
+      expect(mocks.asset.remove).not.toHaveBeenCalled();
     });
 
     it('should handle when asset is not found for a path', async () => {
@@ -915,7 +916,7 @@ describe(LibraryService.name, () => {
       );
 
       expect(mocks.asset.getByLibraryIdAndOriginalPath).toHaveBeenCalledWith(library.id, '/data/missing.jpg');
-      expect(mocks.asset.remove).not.toHaveBeenCalled();
+      expect(mocks.asset.setOffline).not.toHaveBeenCalled();
     });
 
     it('should handle multiple paths', async () => {
@@ -932,7 +933,7 @@ describe(LibraryService.name, () => {
         }),
       ).resolves.toBe(JobStatus.Success);
 
-      expect(mocks.asset.remove).toHaveBeenCalledTimes(2);
+      expect(mocks.asset.setOffline).toHaveBeenCalledTimes(2);
     });
   });
 

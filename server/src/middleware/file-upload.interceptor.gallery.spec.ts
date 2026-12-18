@@ -14,7 +14,11 @@ describe(`${FileUploadInterceptor.name} upload guard`, () => {
   const upload = (chunks: Buffer[], headers: Record<string, string> = {}) => {
     const onUploadError = vi.fn().mockResolvedValue(undefined);
     const assetService = { getUploadFolder: () => '/upload', getUploadFilename: () => 'file.jpg', onUploadError };
-    const storage = { createWriteStream: () => new Writable({ write: (_chunk, _encoding, done) => done() }) };
+    const storage = {
+      createWriteStream: () => new Writable({ write: (_chunk, _encoding, done) => done() }),
+      // immich-34162: an empty upload's file is removed before the 400
+      unlink: () => Promise.resolve(),
+    };
     const logger = { setContext: () => {} };
     const sut = new FileUploadInterceptor({} as never, assetService as never, storage as never, logger as never);
 

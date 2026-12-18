@@ -328,7 +328,7 @@ describe(DataSaverVideoService.name, () => {
         '/tmp/staged/data/library/owner-1/IMG_0001.MOV',
         expect.stringMatching(/\/encoded-video\/owner-1\/.*\/asset-1_ds\.mp4$/),
         expect.objectContaining({
-          outputOptions: expect.arrayContaining(['-c:v', 'hevc', '-maxrate', '1500k']),
+          outputOptions: expect.arrayContaining(['-c:v', 'libx265', '-maxrate', '1500k']),
           twoPass: false,
         }),
       );
@@ -425,7 +425,7 @@ describe(DataSaverVideoService.name, () => {
 
       expect(mocks.media.transcode).toHaveBeenCalledTimes(3);
       const software = mocks.media.transcode.mock.calls[2][2];
-      expect(software.outputOptions).toEqual(expect.arrayContaining(['-c:v', 'hevc']));
+      expect(software.outputOptions).toEqual(expect.arrayContaining(['-c:v', 'libx265']));
       expect(software.outputOptions.join(' ')).not.toMatch(/nvenc/);
     });
   });
