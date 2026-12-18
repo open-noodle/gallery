@@ -17746,6 +17746,15 @@
             }
           },
           {
+            "description": "With isFavorite=true: also the photos favorited by members who share their favorites with a space the caller belongs to (that space only, with spaceId)",
+            "in": "query",
+            "name": "withSharedFavorites",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "description": "Include shared spaces the user is a member of",
             "in": "query",
             "name": "withSharedSpaces",
@@ -18811,6 +18820,15 @@
               "format": "date-time",
               "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
               "type": "string"
+            }
+          },
+          {
+            "description": "With isFavorite=true: also the photos favorited by members who share their favorites with a space the caller belongs to (that space only, with spaceId)",
+            "in": "query",
+            "name": "withSharedFavorites",
+            "required": false,
+            "schema": {
+              "type": "boolean"
             }
           },
           {
@@ -27316,6 +27334,15 @@
             }
           },
           {
+            "description": "With isFavorite=true: also the photos favorited by members who share their favorites with a space the caller belongs to (that space only, with spaceId)",
+            "in": "query",
+            "name": "withSharedFavorites",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "description": "Include assets from shared spaces where the user has timeline enabled",
             "in": "query",
             "name": "withSharedSpaces",
@@ -27786,6 +27813,15 @@
             }
           },
           {
+            "description": "With isFavorite=true: also the photos favorited by members who share their favorites with a space the caller belongs to (that space only, with spaceId)",
+            "in": "query",
+            "name": "withSharedFavorites",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "description": "Include assets from shared spaces where the user has timeline enabled",
             "in": "query",
             "name": "withSharedSpaces",
@@ -28241,6 +28277,15 @@
             "description": "Include assets shared by partners",
             "in": "query",
             "name": "withPartners",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "With isFavorite=true: also the photos favorited by members who share their favorites with a space the caller belongs to (that space only, with spaceId)",
+            "in": "query",
+            "name": "withSharedFavorites",
             "required": false,
             "schema": {
               "type": "boolean"
@@ -38596,6 +38641,10 @@
             "description": "Whether any favourite exists in the filtered set, ignoring isFavorite",
             "type": "boolean"
           },
+          "hasSharedFavorites": {
+            "description": "Whether any favourite a member shares with a space the caller belongs to exists in the filtered set, ignoring isFavorite",
+            "type": "boolean"
+          },
           "hasUnnamedPeople": {
             "description": "Whether unnamed people exist in the filtered set",
             "type": "boolean"
@@ -40915,6 +40964,10 @@
           },
           "withPeople": {
             "description": "Include people data in response",
+            "type": "boolean"
+          },
+          "withSharedFavorites": {
+            "description": "With isFavorite=true: also the photos favorited by members who share their favorites with a space the caller belongs to (that space only, with spaceId)",
             "type": "boolean"
           },
           "withSharedSpaces": {
@@ -44327,6 +44380,10 @@
             "description": "Include people data in response",
             "type": "boolean"
           },
+          "withSharedFavorites": {
+            "description": "With isFavorite=true: also the photos favorited by members who share their favorites with a space the caller belongs to (that space only, with spaceId)",
+            "type": "boolean"
+          },
           "withSharedSpaces": {
             "description": "Include shared spaces the user is a member of",
             "type": "boolean"
@@ -47244,6 +47301,10 @@
       },
       "SharedSpaceMemberPreferencesDto": {
         "properties": {
+          "shareFavorites": {
+            "description": "Show my favorites on the space's photos to the other members",
+            "type": "boolean"
+          },
           "sharePersonMetadata": {
             "description": "Share person names and birth dates with this space",
             "type": "boolean"
@@ -47304,6 +47365,10 @@
           "role": {
             "$ref": "#/components/schemas/SharedSpaceRole",
             "description": "Member role"
+          },
+          "shareFavorites": {
+            "description": "Show this member's favorites on the space's photos to the other members",
+            "type": "boolean"
           },
           "sharePersonMetadata": {
             "description": "Share person names and birth dates with this space",
@@ -48606,6 +48671,10 @@
           },
           "withExif": {
             "description": "Include EXIF data in response",
+            "type": "boolean"
+          },
+          "withSharedFavorites": {
+            "description": "With isFavorite=true: also the photos favorited by members who share their favorites with a space the caller belongs to (that space only, with spaceId)",
             "type": "boolean"
           },
           "withSharedSpaces": {
@@ -50021,6 +50090,10 @@
               }
             ],
             "x-immich-state": "Deprecated"
+          },
+          "withSharedFavorites": {
+            "description": "With isFavorite=true: also the photos favorited by members who share their favorites with a space the caller belongs to (that space only, with spaceId)",
+            "type": "boolean"
           },
           "withSharedSpaces": {
             "description": "Include shared spaces the user is a member of",
