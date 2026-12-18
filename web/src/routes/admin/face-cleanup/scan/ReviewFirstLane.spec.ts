@@ -115,6 +115,32 @@ describe('ReviewFirstLane', () => {
     expect(page.getByTestId('review-row-r2').query()).not.toBeInTheDocument();
   });
 
+  it('search matches person and suspected-owner names without regard to diacritics', async () => {
+    await render(ReviewFirstLane, {
+      props: {
+        people: [
+          rev({ personId: 'r1', personName: 'Róza' }),
+          rev({ personId: 'r2', personName: 'Běta' }),
+          rev({
+            personId: 'r3',
+            personName: null,
+            suspectedOwners: [{ ...rev({ personId: 'x' }).suspectedOwners[0], ownerName: 'Šárka' }],
+          }),
+        ],
+        users,
+        onDismiss: vi.fn(),
+      },
+    });
+    await userEvent.fill(page.getByTestId('review-search').element(), 'ROZA');
+    expect(page.getByTestId('review-row-r1').element()).toBeInTheDocument();
+    expect(page.getByTestId('review-row-r2').query()).not.toBeInTheDocument();
+    expect(page.getByTestId('review-row-r3').query()).not.toBeInTheDocument();
+
+    await userEvent.fill(page.getByTestId('review-search').element(), 'sarka');
+    expect(page.getByTestId('review-row-r3').element()).toBeInTheDocument();
+    expect(page.getByTestId('review-row-r1').query()).not.toBeInTheDocument();
+  });
+
   it('marks a bad-target row as a weak/uncertain destination', async () => {
     await render(ReviewFirstLane, {
       props: { people: [rev({ personId: 'r1', reviewReasons: ['bad-target'] })], users, onDismiss: vi.fn() },
