@@ -96,7 +96,7 @@ WITH
         $3::boolean
         OR person."isHidden" = false
       )
-      AND person.name ILIKE $4
+      AND f_unaccent ("person"."name") ILIKE f_unaccent ($4)
       AND (
         NOT EXISTS (
           SELECT
@@ -180,11 +180,13 @@ WITH
         $8::boolean
         OR shared_space_person."isHidden" = false
       )
-      AND COALESCE(
-        NULLIF(shared_space_person_alias.alias, ''),
-        shared_space_person.name,
-        ''
-      ) ILIKE $9
+      AND f_unaccent (
+        COALESCE(
+          NULLIF(shared_space_person_alias.alias, ''),
+          shared_space_person.name,
+          ''
+        )
+      ) ILIKE f_unaccent ($9)
       AND EXISTS (
         SELECT
           1
@@ -557,7 +559,7 @@ WITH
       )
       AND (
         $13 = ''
-        OR name ILIKE $14
+        OR f_unaccent ("name") ILIKE f_unaccent ($14)
       )
   ),
   -- Pets are exempt from the minimumFaceCount gate below: pet clustering already applied its
@@ -1777,7 +1779,7 @@ WITH
       )
       AND (
         $13 = ''
-        OR name ILIKE $14
+        OR f_unaccent ("name") ILIKE f_unaccent ($14)
       )
   ),
   -- Pets are exempt from the minimumFaceCount gate below: pet clustering already applied its
@@ -2168,7 +2170,7 @@ WITH
       )
       AND (
         $13 = ''
-        OR name ILIKE $14
+        OR f_unaccent ("name") ILIKE f_unaccent ($14)
       )
   ),
   -- Pets are exempt from the minimumFaceCount gate below: pet clustering already applied its

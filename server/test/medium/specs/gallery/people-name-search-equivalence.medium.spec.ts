@@ -254,6 +254,13 @@ const TERMS = [
   ' an',
   'ann ',
   'é',
+  // Marks fold through f_unaccent on both queries (specs/2026-12-16-people-filter-unaccent-design.md).
+  'ánn',
+  'ÁNNÁ',
+  // unaccent turns these into `%`, `_` and `\`, so alone they must stay on the general query.
+  '％',
+  '＿',
+  '＼',
 ];
 
 describe('people name search, name first (#1234)', () => {
@@ -355,6 +362,9 @@ describe('people name search, name first (#1234)', () => {
     expect(has(await searchByName(sut, owner.id, 'a_nn'), ids.underscore.identityId)).toBe(true);
     expect(has(await searchByName(sut, owner.id, String.raw`\%`), ids.percent.identityId)).toBe(true);
 
+    // Marks on either side do not matter.
+    expect(has(await searchByName(sut, owner.id, 'ánná álphá'), ids.annaAlpha.identityId)).toBe(true);
+
     // Counts are the visible assets of the identity.
     const annaRows = await searchByName(sut, owner.id, 'anna alpha');
     const anna = annaRows.find((row) => row.identityId === ids.annaAlpha.identityId);
@@ -362,25 +372,24 @@ describe('people name search, name first (#1234)', () => {
   });
 
   it('keeps blank and pattern-only terms on the general query', async () => {
-    for (const searchName of ['', ' '.repeat(3), '%', '_']) {
-      const rows = await sut.getAccessiblePeopleIdentityPage({
-        userId: world.actors.owner.id,
-        withHidden: false,
-        limit: 50,
-        offset: 0,
-        minimumFaceCount: 3,
-        searchName,
-      });
-      const general = await (sut as any).queryAccessiblePeoplePage({
-        userId: world.actors.owner.id,
-        withHidden: false,
-        limit: 50,
-        offset: 0,
-        minimumFaceCount: 3,
-        searchName,
-        withTotals: false,
-      });
-      expect(normalise(rows)).toEqual(normalise(general));
+    // A limit past the whole world, so the blank-name row (4 faces, sorted last) is on the page: at threshold 5 the
+    // general query drops it and the name-first query, which skips the face-count gate, would not.
+    // `unaccent` turns `％ ＿ ＼` into pattern characters and deletes combining marks, so terms made only of them
+    // must stay here too.
+    const terms = ['', ' '.repeat(3), '%', '_', '％', '＿', '＼', '\u{301}', ' \u{301}\u{308} ', '%\u{20DD}'];
+    for (const searchName of terms) {
+      for (const minimumFaceCount of [3, 5]) {
+        const query = { userId: world.actors.owner.id, withHidden: false, limit: 500, offset: 0, minimumFaceCount };
+        const rows = await sut.getAccessiblePeopleIdentityPage({ ...query, searchName });
+        const general = await (sut as any).queryAccessiblePeoplePage({ ...query, searchName, withTotals: false });
+        expect(normalise(rows), `${JSON.stringify(searchName)} min=${minimumFaceCount}`).toEqual(normalise(general));
+        // Every term here matches the blank name, except `＼`: it folds to `\`, which escapes the closing `%`.
+        const matchesBlank = searchName !== '＼';
+        expect(
+          has(rows, world.ids.blankName.identityId),
+          `blank ${JSON.stringify(searchName)} min=${minimumFaceCount}`,
+        ).toBe(matchesBlank && minimumFaceCount === 3);
+      }
     }
   });
 });
