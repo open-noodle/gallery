@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { galleryShowsFutoBackups } from '#lib/gallery/futo-backups.ts';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import { Route } from '#lib/route.ts';
   import { hideBackupsReminder } from '#lib/stores/preferences.store.ts';
@@ -11,7 +12,7 @@
 <div class="ms-4 mt-auto overflow-hidden rounded-lg">
   <StorageSpace />
 
-  {#if authManager.user.isAdmin && !$hideBackupsReminder}
+  {#if galleryShowsFutoBackups && authManager.user.isAdmin && !$hideBackupsReminder}
     <ImmichBackupsSidebarItem href={Route.backups()} />
   {/if}
 </div>
