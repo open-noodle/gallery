@@ -1138,6 +1138,9 @@ END $$;
 -- everything up to 1792568637987-AddAssetOwnerIdUpdateIdIndex). Each rollback mirrors the
 -- migration's own down(), newest first.
 
+-- 1797515777101-RemoveAssetReplacePermission: drops `asset.replace` from API keys (immich-34157); down()
+-- is empty. A key that held it keeps working on 3.4.2 without it. Nothing to undo.
+
 -- 1797014469784-CreateAssetUploadTable: resumable uploads (immich-34070). An upload still in
 -- progress is lost; its partial file stays in the upload folder. The config it adds (`upload`,
 -- `nightlyTasks.removeStaleUploads`) would only draw 3.4.2's unknown-key warning, but goes too.
@@ -1425,7 +1428,8 @@ DELETE FROM "kysely_migrations"
    '1796389612254-RemoveBackupsBetaConfig',
    '1796659651844-MarkSetupCompleteForExistingInstances',
    '1797011494026-AddAssetVideoTimeBaseNum',
-   '1797014469784-CreateAssetUploadTable'
+   '1797014469784-CreateAssetUploadTable',
+   '1797515777101-RemoveAssetReplacePermission'
  );
 
 -- Gallery builds since the ledger split record fork migrations in their own table instead. The

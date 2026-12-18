@@ -51,7 +51,6 @@
     { "match": "mobile/test/modules/utils/openapi_patching_test.dart", "slice": 2, "status": "na", "reason": "Generated Dart OpenAPI client patches" },
     { "match": "mobile/test/openapi_patches_coverage.dart", "slice": 2, "status": "na", "reason": "Generated Dart OpenAPI client patches" },
     { "match": "mobile/test/services/local_files_manager.service_test.dart", "slice": 33, "status": "na", "reason": "Not carried: the unused LocalFilesManagerPlugin" },
-    { "match": "mobile/test/gallery/passkeys_test.dart", "slice": 5, "status": "na", "reason": "Not carried: passkeys" },
     { "match": "mobile/test/data/server/passkey_test.dart", "slice": 5, "status": "na", "reason": "Not carried: passkeys" },
     { "match": "mobile/test/data/store/passkey_store_test.dart", "slice": 5, "status": "na", "reason": "Not carried: passkeys" },
     { "match": "mobile/test/gallery/motion/**", "slice": 12, "reason": "" },

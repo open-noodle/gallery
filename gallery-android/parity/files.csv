@@ -85,7 +85,6 @@ mobile/test/gallery/native_fixtures/sync/sync_fixture_test.dart,b9ad4d103681,pur
 mobile/test/gallery/native_fixtures/sync/sync_mutation_test.dart,2fa37b2a0d7e,pure,4,na,Fixture exporter: it records what the Dart code does so the native app can replay it; it tests no behaviour of its own,
 mobile/test/gallery/networking/external_endpoints_test.dart,17c754d97b66,pure,29,changed,"A host without a scheme is taken as https, as at sign-in; an address without a host is refused",kotlin_test: AddressSwitcherTest
 mobile/test/gallery/networking/external_network_preference_test.dart,97f4d5e29f17,database,29,changed,"An address is edited in a dialog and its state is the port's, not the row's; headers belong to their address and are not resent","kotlin_test: AddressSwitcherTest, NetworkingTest"
-mobile/test/gallery/passkeys_test.dart,63b560cf005a,pure,5,na,Not carried: passkeys,
 mobile/test/gallery/remove_from_spaces_action_test.dart,37675504ff36,widget,18,todo,,the Photos bar of slice 16 offers it; removableSpaces and SpaceRemoval are there
 mobile/test/gallery/search/filters_sheet_e2e_test.dart,812d0c3df9ff,widget,21,ported,,"kotlin_test: SearchEndToEndTest, SearchHeadTest; the mode-filters-* recordings are not replayed"
 mobile/test/gallery/search/filters_sheet_test.dart,56d046e3c97b,widget,21,ported,,"kotlin_test: SearchHeadTest, SectionsTest"
