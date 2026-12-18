@@ -513,3 +513,15 @@ Staging: `rolling-v40-rc9` (from `1027be6a458`; `rc7`/`rc8` were already taken),
   configured. Upstream's FUTO e2e spec is skipped. `futo-backups.spec.ts` fails all four cases with the switch on.
 - **Release notes owe**: the Postgres 19 `-upgrade` image step for self-hosters who re-download `docker-compose.yml`
   (the plain image refuses to start on an older data directory), and the ML `v2` model download on first use.
+
+## Passkeys off, fork sync #1453 (2026-12-18)
+
+- **Passkeys off** (owner decision): the native apps have no passkey login yet. As Immich did in v3.4 (immich-33133),
+  `server/src/gallery/utils/passkeys.ts` forces `passkey.enabled` off after every config layer; the login button,
+  passkey list, endpoints and Flutter app follow the flag, and the admin form is hidden
+  (`web/src/lib/gallery/passkeys.ts`). Upstream's passkey specs keep running with the policy mocked
+  (`server/test/gallery/passkeys.setup.ts`). No instance had a passkey registered.
+- **#1453** (people filters without diacritics): picked cleanly; SQL docs and spec regenerate unchanged; its medium spec
+  dropped two `Number()` coercions for rolling's lint.
+- **Personal**: `rolling-v40-rc11` (13 upstream migrations, vector reindex 9 s, counts unchanged, SigLIP2 kept), dump
+  `personal-pre-rolling-v40-rc11-2026-12-18.dump`.
