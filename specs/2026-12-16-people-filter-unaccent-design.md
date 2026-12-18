@@ -41,12 +41,24 @@ the server returned her:
 `getByName` does. The escaping is unchanged: `shared-space` and `face-repair` still escape `%`, `_`
 and `\` before the pattern reaches `f_unaccent`, and `face-identity` still lets them act as wildcards
 (pinned by `people-name-search-equivalence.medium.spec.ts`). `f_unaccent(person.name)` is the
-expression `idx_person_name_trigram` indexes.
+expression `idx_person_name_trigram` indexes. Cost: `f_unaccent` on both sides adds about 0.45 µs per
+compared row (200,000 rows: 68 ms with a plain `ILIKE`, 155 ms with the fold, PostgreSQL 14 with
+VectorChord 0.4.3), small beside the name-first page times in
+`specs/2026-12-01-people-name-search-performance-design.md`. With an empty term the general query's
+`'' = ''` test comes first in the `OR`, which Postgres folds or short-circuits, so the unfiltered
+People page does not pay it.
 
 `unaccent` turns six characters into pattern characters (`∖ ﹨ ＼` into `\`, `﹪ ％` into `%`, `＿`
-into `_`). `isNameFirstSearchTerm` counts them as pattern characters, so a term made only of them
-keeps the general query, as `%` alone does. Otherwise it would take the name-first path, match blank
-names there, and skip the face-count gate the two paths must agree on.
+into `_`) and deletes the combining marks (U+0300-U+0362 and some of U+20DD-U+20E4), so a term of
+only marks becomes `'%%'`. `isNameFirstSearchTerm` treats all of them like `%`: a term made only of
+spaces, pattern characters and marks (any `\p{M}`, the safe superset) keeps the general query.
+Otherwise it would take the name-first path, match blank names there, and skip the face-count gate
+the two paths must agree on.
+
+The fold also makes the rename merge check work as written. `PeoplePage`, the person page and
+`findSpacePersonNamed` already compare the server's candidates with `normalizeSearchString` equality
+("case- and accent-insensitive"), as upstream does, but the server never returned `Róza` for `Roza`.
+Renaming someone `Roza` now offers to merge with an existing `Róza`, as upstream Immich does.
 
 **Web.** Each spot compares `normalizeSearchString(name)` with `normalizeSearchString(query)` from
 `web/src/lib/utils/string-utils.ts` (NFD, strip combining marks, lowercase, trim). The album lists,
@@ -94,9 +106,12 @@ Server:
   query; the space and face-repair searches still escape `%` and `_`.
 - `people-name-search-equivalence.medium.spec.ts`: marked terms (`ánn`, `ÁNNÁ`) and `％ ＿ ＼` join the
   term matrix, so the name-first and general queries still return the same rows.
+- `people-name-search-equivalence.medium.spec.ts`, "keeps blank and pattern-only terms on the
+  general query": `％ ＿ ＼` and mark-only terms route to the general query, compared with a limit past
+  the whole world at face thresholds 3 and 5, so the blank-name row is on the page.
 - `face-identity.repository.spec.ts` (unit): `isNameFirstSearchTerm` keeps the six `unaccent`
-  pattern characters on the general path.
+  pattern characters and mark-only terms on the general path.
 
 Each new assertion is red before the change and green after, except the new matrix terms, which
-guard the two queries staying equal and pass either way. The `isNameFirstSearchTerm` change is red only
-in the unit spec: in the medium matrix the blank-name row it guards sorts past the first page.
+guard the two queries staying equal and pass either way. Removing the full-width characters or `\p{M}`
+from `isNameFirstSearchTerm` turns both the unit spec and the medium routing test red.

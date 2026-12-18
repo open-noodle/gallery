@@ -257,10 +257,11 @@ It needs one character that every name matching `f_unaccent(name) ILIKE '%' || f
 contain and that `BTRIM` cannot remove. Then every match is a named profile, so the page query's face-count gate
 always passes and its count order term never applies. A term made only of spaces and the pattern characters `%`,
 `_` and `\` (which can match a blank name) keeps the general path. So do the characters `unaccent` turns into a
-pattern character (`∖ ﹨ ＼` into `\`, `﹪ ％` into `%`, `＿` into `_`).
+pattern character (`∖ ﹨ ＼` into `\`, `﹪ ％` into `%`, `＿` into `_`) and the combining marks, which it deletes
+(U+0300-U+0362 and some of U+20DD-U+20E4; every mark is kept off this path, which only ever costs speed).
 */
 export const isNameFirstSearchTerm = (term: string | undefined): term is string =>
-  /[^ %_\\\u{2216}\u{FE68}\u{FE6A}\u{FF05}\u{FF3C}\u{FF3F}]/u.test(term ?? '');
+  /[^ %_\\\u{2216}\u{FE68}\u{FE6A}\u{FF05}\u{FF3C}\u{FF3F}\p{M}]/u.test(term ?? '');
 
 /**
 A typed person name matches regardless of diacritics, as upstream's `PersonRepository.getByName` does:

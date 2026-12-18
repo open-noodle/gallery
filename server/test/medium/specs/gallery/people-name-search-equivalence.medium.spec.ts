@@ -372,25 +372,24 @@ describe('people name search, name first (#1234)', () => {
   });
 
   it('keeps blank and pattern-only terms on the general query', async () => {
-    for (const searchName of ['', ' '.repeat(3), '%', '_', '％', '＿', '＼']) {
-      const rows = await sut.getAccessiblePeopleIdentityPage({
-        userId: world.actors.owner.id,
-        withHidden: false,
-        limit: 50,
-        offset: 0,
-        minimumFaceCount: 3,
-        searchName,
-      });
-      const general = await (sut as any).queryAccessiblePeoplePage({
-        userId: world.actors.owner.id,
-        withHidden: false,
-        limit: 50,
-        offset: 0,
-        minimumFaceCount: 3,
-        searchName,
-        withTotals: false,
-      });
-      expect(normalise(rows)).toEqual(normalise(general));
+    // A limit past the whole world, so the blank-name row (4 faces, sorted last) is on the page: at threshold 5 the
+    // general query drops it and the name-first query, which skips the face-count gate, would not.
+    // `unaccent` turns `％ ＿ ＼` into pattern characters and deletes combining marks, so terms made only of them
+    // must stay here too.
+    const terms = ['', ' '.repeat(3), '%', '_', '％', '＿', '＼', '\u{301}', ' \u{301}\u{308} ', '%\u{20DD}'];
+    for (const searchName of terms) {
+      for (const minimumFaceCount of [3, 5]) {
+        const query = { userId: world.actors.owner.id, withHidden: false, limit: 500, offset: 0, minimumFaceCount };
+        const rows = await sut.getAccessiblePeopleIdentityPage({ ...query, searchName });
+        const general = await (sut as any).queryAccessiblePeoplePage({ ...query, searchName, withTotals: false });
+        expect(normalise(rows), `${JSON.stringify(searchName)} min=${minimumFaceCount}`).toEqual(normalise(general));
+        // Every term here matches the blank name, except `＼`: it folds to `\`, which escapes the closing `%`.
+        const matchesBlank = searchName !== '＼';
+        expect(
+          has(rows, world.ids.blankName.identityId),
+          `blank ${JSON.stringify(searchName)} min=${minimumFaceCount}`,
+        ).toBe(matchesBlank && minimumFaceCount === 3);
+      }
     }
   });
 });

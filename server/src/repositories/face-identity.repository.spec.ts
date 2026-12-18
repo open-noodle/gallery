@@ -265,14 +265,27 @@ const identityPage = (searchName?: string) => ({
 const blank = (length: number) => ' '.repeat(length);
 
 describe('isNameFirstSearchTerm', () => {
-  it.each(['a', 'an', ' a', 'a ', 'Ann Lee', '%a', 'a_', String.raw`\a`, 'é', '0', '\t', '％a'])(
-    'accepts %j',
-    (term) => {
-      expect(isNameFirstSearchTerm(term)).toBe(true);
-    },
-  );
+  it.each([
+    'a',
+    'an',
+    ' a',
+    'a ',
+    'Ann Lee',
+    '%a',
+    'a_',
+    String.raw`\a`,
+    'é',
+    '0',
+    '\t',
+    '％a',
+    'e\u{301}',
+    '\u{301}a',
+  ])('accepts %j', (term) => {
+    expect(isNameFirstSearchTerm(term)).toBe(true);
+  });
 
-  // The names are compared through f_unaccent, which turns `∖ ﹨ ＼` into `\`, `﹪ ％` into `%` and `＿` into `_`.
+  // The names are compared through f_unaccent, which turns `∖ ﹨ ＼` into `\`, `﹪ ％` into `%` and `＿` into `_`,
+  // and deletes combining marks.
   it.each([
     undefined,
     '',
@@ -290,6 +303,9 @@ describe('isNameFirstSearchTerm', () => {
     '\u{FF3C}',
     '\u{FF3F}',
     ' ％＿＼ ',
+    '\u{301}',
+    ' \u{301}\u{308} ',
+    '%\u{20DD}',
   ])('keeps %j on the general path', (term) => {
     expect(isNameFirstSearchTerm(term)).toBe(false);
   });
