@@ -408,3 +408,76 @@ error and the apps (and Flutter) recover on the next sync. Candidate upstream re
 
 **Owed:** pinning UI (pin action, pinned-first order) in both native apps; iOS has no equivalent of
 immich-33320's unsupported-file skip; both parity ledgers are out of sync with the new Dart tests (warning).
+
+## Chunk 12: `v4.0.0` (`release/v4.0`, 34 commits from rc.2, up to `5442733f593`)
+
+Upstream tagged `v4.0.0` on `release/v4.0` (`5442733f593`), through `v4.0.0-rc.3` (`94d600700f8`). Local tag `v4.0.0` in
+this repository is Gallery's own (`102bc6b01b7`, 2026-03): name the upstream commit by SHA. Backup
+`backup/rolling-v40-pre-v400` (`120f7f628e8`). Method A: merge, verify, replay with `-X theirs`, reconcile to the merge
+tree (`bde728f2aff`).
+
+| Commit | Change | Fork impact |
+| --- | --- | --- |
+| immich-34118 | native passkey code removed (Swift, Kotlin, pigeon `PasskeyHostApi`); a request without `Origin` is refused | the fork's passkey shim goes, see below |
+| immich-34123 | pgvector accepted up to `<2` | docs wording only |
+| immich-34131, immich-34154 | ignore exiftool JSON tags, then reverted in favour of exiftool 13.69 | #1450 (`main`'s backport of 34131) is not picked |
+| immich-34137, immich-34176 | FUTO backups 1.36.0, then 1.39.1 | lockfile lines |
+| immich-34150, 34151, 34158 | mobile: big originals out of the image cache, decoded one at a time on iOS; timeline rebuilt when its service changes | none (Flutter app; native apps are separate) |
+| immich-34157 | migration `1797515777101-RemoveAssetReplacePermission` (data-only, empty `down()`) | revert script lists it |
+| immich-34162 | an empty upload's file is removed before the 400 | fork upload-guard spec mock gains `unlink` |
+| immich-34163, 34169, 34172, 34178 | workflow number precision, panorama heading, workflow delete prompt, timeline clickable after the viewer | none |
+| immich-34165 | a file removed while the library is watched marks its asset offline instead of deleting it | fork's `handleAssetRemoval` unit cases follow |
+| immich-34170 | helmet 9 | none |
+| immich-34177 | login logs device details at debug | none |
+| immich-34179 | SMTP verify error carries the cause | fork spec shape kept, upstream message taken |
+| immich-34180, 34189, 34190, 34195 | PG19 (`19-vectorchord1.5.0`) is the compose default; `-upgrade` image in dev/prod; `./cache` mounted at `/cache` | compose files keep the fork delta; `/cache` unused by server code yet |
+| immich-34186 | edited RAW thumbnails cropped at full size | none |
+| immich-34187 | software encoders named (`libx264`, `libx265`, ...) | Data Saver spec expects `libx265` |
+| immich-34191 | a duplicate group is not merged into itself | none |
+| immich-34193 | DB backup owner rewrite for long role names | spec imports merged |
+| immich-34161, 34199, 34201 | base image, node 26.15.1 | none |
+| (version) | `chore: version v4.0.0-rc.3`, `v4.0.0` | package versions stay at the 3.4.2 base |
+
+Product gate: fixes, bumps and chores, no fork surface reshaped. Taken in full.
+
+Conflicts (merge): the twelve version files, kept at 3.4.2 hunk by hunk so the dependency bumps in the same files
+survive; `pnpm-lock.yaml` (six FUTO lines where the fork's peer strings differ: the fork line with 1.39.1;
+`pnpm install --frozen-lockfile` passes, no `version: file:`); `docker/example.env` (fork); `postgres-standalone.md`
+(Gallery wording, `< 2`); `database-backup.service.spec.ts` (fork's `buffer` beside upstream's `text` and `pipeline`;
+the fork does not use `StorageCore` there); `notification-admin.service.spec.ts` (fork's factory shape, upstream's new
+error text); `platform.provider.dart` (upstream's). The other 25 auto-merged files the fork also changes keep exactly
+their previous fork delta, and across all 60 upstream-touched files the delta changed only where listed here.
+
+- **Passkeys**: `mobile/lib/gallery/passkeys.dart` reported the native passkey API unsupported, because a native prompt
+  needs an associated domain Gallery does not have. That API no longer exists; mobile passkeys now run only through the
+  server's own `/auth/passkey` page in the browser and return on `app.immich`, which Gallery registers. Following the
+  standing decision (passkeys as upstream ships them), the shim, its test and its two parity-ledger rows are removed.
+  `platform.provider.dart` and both iOS entitlement files are now identical to upstream.
+- **Revert**: `1797515777101-RemoveAssetReplacePermission` added to the step-8 DELETE list and commented in step 7
+  (nothing to undo; 3.4.2 runs without the permission).
+
+## Fork sync 2026-12-18: `main` from #1436 to #1452 (`origin/main` `66e86feed9d`)
+
+Eleven commits cherry-picked, oldest first. Not picked: **#1438** (empty here; rolling already carries its fixes as
+`62b7966d56f`, `8b22cd90a20`, `e553b1fa1ab`, `829965f5c4a`) and **#1450** (superseded upstream, above). Conflicts: #1429
+(iOS parity ledger rows: #1429's, without the passkey row); #1440 (`index.spec.ts` comment, `main`'s wording); #1439
+(`PeoplePage.svelte` import: #1439's, without `clearQueryParam`, which rolling moved to a gallery util; the OpenAPI
+spec, regenerated: `sortBy` on the three `/people` routes; the SDK already matched).
+
+## Zero-conflict breaks found locally
+
+Three fork unit specs failed against v4.0.0 code with no conflict (`8d245bf68cb`, test-only): the library
+`handleAssetRemoval` cases (immich-34165), the upload-guard storage mock (immich-34162), the Data Saver encoder name
+(immich-34187).
+
+## Verification (local, chunk 12 + fork sync)
+
+Server build and `tsc`; SDK build; web `tsc` and svelte-check (0); e2e `tsc`; OpenAPI regenerated (`sortBy` only), TS SDK
+(no drift), Dart client; every upstream and fork migration run on **PostgreSQL 19** (upstream's new default image), SQL docs
+(0 drift), schema (`migrations:generate`: no changes); server unit 8,880 pass, the 27 failures all in native-addon files
+(image decode, local stub); medium: access and RBAC oracles, face-identity repository, the new migration spec, schema specs
+(revert, FK registry) green; the library medium spec fails 17 exclusion-pattern scans on macOS, the same 17 on the
+pre-cycle tree (walkrs on darwin), so CI only; mobile codegen by hand (mise cannot install tools here), `dart analyze`
+clean, the six upstream-touched test files plus `native_fixtures/` and `data/store/` green; `merge.mjs --check`,
+`fork-patches-check`, `ci-invariants-check`, `commit-autolink-check`, `.github` and docs prettier. Not run locally: ML
+(no ML change), native apps (#1429, #1445..#1452: CI), web medium Playwright (#1439: CI), Docker images.
