@@ -11062,12 +11062,12 @@
         ],
         "x-immich-history": [
           {
-            "version": "v1",
-            "state": "Added"
+            "state": "Added",
+            "version": "v1"
           },
           {
-            "version": "v1",
-            "state": "Beta"
+            "state": "Beta",
+            "version": "v1"
           }
         ],
         "x-immich-permission": "userPreference.update",
@@ -11108,12 +11108,12 @@
         ],
         "x-immich-history": [
           {
-            "version": "v1",
-            "state": "Added"
+            "state": "Added",
+            "version": "v1"
           },
           {
-            "version": "v1",
-            "state": "Beta"
+            "state": "Beta",
+            "version": "v1"
           }
         ],
         "x-immich-permission": "userPreference.read",
@@ -11162,12 +11162,12 @@
         ],
         "x-immich-history": [
           {
-            "version": "v1",
-            "state": "Added"
+            "state": "Added",
+            "version": "v1"
           },
           {
-            "version": "v1",
-            "state": "Beta"
+            "state": "Beta",
+            "version": "v1"
           }
         ],
         "x-immich-permission": "userPreference.update",
@@ -41336,6 +41336,9 @@
               "type": "string"
             },
             "description": "Kind to new value. Kinds left out keep their value. An unknown kind or a value the kind does not allow rejects the whole request.",
+            "propertyNames": {
+              "type": "string"
+            },
             "type": "object"
           }
         },
@@ -47509,9 +47512,11 @@
             "description": "Mute my notifications for this space until this time (null: unmute)",
             "example": "2024-01-01T00:00:00.000Z",
             "format": "date-time",
-            "nullable": true,
-            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
-            "type": "string"
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "notifyNewAssets": {
             "description": "Notify me of new photos in this space",
@@ -47562,8 +47567,10 @@
           "notifyMutedUntil": {
             "description": "Until when this member’s notifications for the space are muted (null: not muted). Present only on the caller’s own row.",
             "format": "date-time",
-            "nullable": true,
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "notifyNewAssets": {
             "description": "Whether this member is notified of new photos in the space. Present only on the caller’s own row.",
