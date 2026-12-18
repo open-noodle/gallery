@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { normalizeSearchString } from '#lib/utils/string-utils.ts';
   import { Icon } from '@immich/ui';
   import { mdiMagnify } from '@mdi/js';
   import { t } from 'svelte-i18n';
@@ -42,15 +43,16 @@
       }),
   );
 
+  let normalizedQuery = $derived(normalizeSearchString(searchQuery));
   let filteredPeople = $derived(
-    searchQuery.trim() ? people.filter((p) => p.name.toLowerCase().includes(searchQuery.trim().toLowerCase())) : people,
+    normalizedQuery ? people.filter((p) => normalizeSearchString(p.name).includes(normalizedQuery)) : people,
   );
 
   // Selected people are hoisted out of the truncated head for the same reason tags-filter hoists
   // selected tags: with the head only five rows long, a person filter applied from anywhere but this
   // list (a contextual filter clicked in the viewer, a shared link, typed search) was invisible here.
   let visiblePeople = $derived.by(() => {
-    if (searchQuery.trim() || showAll) {
+    if (normalizedQuery || showAll) {
       return filteredPeople;
     }
 
