@@ -87,7 +87,9 @@ class Timeline extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final columnCount = ref.watch(appConfigProvider.select((config) => config.timeline.tilesPerRow));
-    final timelineService = ref.watch(timelineServiceProvider);
+    // gallery-fork: rebuild when the timeline's users change (immich-34158), not on every new service:
+    // the Years/Months/All switch builds a new service and must keep the timeline and its scroll position.
+    final timelineUsers = ref.watch(timelineUsersProvider).valueOrNull;
     return LayoutBuilder(
       builder: (_, constraints) {
         final sliverTimeline = _SliverTimeline(
@@ -105,7 +107,7 @@ class Timeline extends ConsumerWidget {
           spaceId: spaceId,
         );
         return ProviderScope(
-          key: ObjectKey(timelineService),
+          key: ValueKey(timelineUsers?.join(',')),
           overrides: [
             // overrideWithValue keeps the scoped args in sync with the latest constraints on rebuilds,
             // a function override would stay locked to the first frame's constraints for the whole session
