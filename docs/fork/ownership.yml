@@ -20,8 +20,12 @@ fork_surface:
       # fork tests of upstream code, beside the upstream spec (AGENTS.md rule 6)
       - server/src/**/*.gallery.spec.ts
       - server/test/medium/specs/gallery/**
+      # fork test setup (test/gallery/passkeys.setup.ts, registered in the vitest configs)
+      - server/test/gallery/**
     web:
       - web/src/lib/gallery/**
+      # FUTO Backups is hidden: its pages redirect (web/src/lib/gallery/futo-backups.ts)
+      - web/src/routes/admin/backups/+layout.ts
       - web/src/**/*.gallery.spec.ts
       # the i18n overlay; web and mobile both read it, i18n/*.json stay upstream's
       - i18n/gallery/**

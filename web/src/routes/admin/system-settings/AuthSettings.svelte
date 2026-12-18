@@ -6,6 +6,7 @@
   import SystemConfigButtonRow from '#lib/components/shared-components/settings/SystemConfigButtonRow.svelte';
   import { SettingInputFieldType } from '#lib/constants.ts';
   import FormatMessage from '#lib/elements/FormatMessage.svelte';
+  import { galleryShowsPasskeySettings } from '#lib/gallery/passkeys.ts';
   import AuthDisableLoginConfirmModal from '#lib/modals/AuthDisableLoginConfirmModal.svelte';
   import { unlinkAllOAuthAccountsAdminMutation } from '#lib/queries/auth-admin.query.ts';
   import { createPreloadedQuery, executeMutation } from '#lib/queries/client.ts';
@@ -317,6 +318,8 @@
           </div>
         </SettingAccordion>
 
+        <!-- prettier-ignore -->
+        {#if galleryShowsPasskeySettings}<!-- gallery-fork: passkeys are off, see #lib/gallery/passkeys.ts -->
         <SettingAccordion
           key="passkey"
           title={$t('admin.passkey_settings')}
@@ -383,6 +386,7 @@
             </div>
           </div>
         </SettingAccordion>
+        {/if}
 
         <SettingAccordion
           key="password"

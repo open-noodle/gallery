@@ -10,6 +10,7 @@ import {
   foldLegacyFaceSuggestionConfig,
   migrateLegacyPetDetectionModel,
 } from 'src/gallery/utils/config-migrations.js';
+import { applyGalleryPasskeyPolicy } from 'src/gallery/utils/passkeys.js';
 import { ConfigRepository } from 'src/repositories/config.repository.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
 import { SystemMetadataRepository } from 'src/repositories/system-metadata.repository.js';
@@ -197,6 +198,8 @@ const buildConfig = async (repos: RepoDeps) => {
   if (!config.ffmpeg.acceptedAudioCodecs.includes(config.ffmpeg.targetAudioCodec)) {
     config.ffmpeg.acceptedAudioCodecs.push(config.ffmpeg.targetAudioCodec);
   }
+
+  applyGalleryPasskeyPolicy(config);
 
   return { config, fields };
 };

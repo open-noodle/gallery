@@ -13,6 +13,8 @@ export default defineConfig({
     name: 'server:medium',
     root: serverRoot,
     globals: true,
+    // gallery-fork: upstream's passkey specs run with Gallery's passkey switch on (test/gallery/passkeys.setup.ts)
+    setupFiles: ['test/gallery/passkeys.setup.ts'],
     include: ['test/medium/**/*.spec.ts'],
     globalSetup: ['test/medium/globalSetup.ts'],
     // Metadata extraction falls back to the server's zone (#1147), so pin it
