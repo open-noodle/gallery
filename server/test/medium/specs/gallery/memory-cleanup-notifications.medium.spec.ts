@@ -28,6 +28,7 @@ import { JobRepository } from 'src/repositories/job.repository.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
 import { MemoryRepository } from 'src/repositories/memory.repository.js';
 import { NotificationRepository } from 'src/repositories/notification.repository.js';
+import { ResourceRepository } from 'src/repositories/resource.repository.js';
 import { SessionRepository } from 'src/repositories/session.repository.js';
 import { SystemMetadataRepository } from 'src/repositories/system-metadata.repository.js';
 import { UserRepository } from 'src/repositories/user.repository.js';
@@ -68,7 +69,7 @@ const setup = () => {
       SystemMetadataRepository,
       UserRepository,
     ],
-    mock: [EventRepository, JobRepository, LoggingRepository, WebsocketRepository],
+    mock: [ResourceRepository, EventRepository, JobRepository, LoggingRepository, WebsocketRepository],
   });
   return {
     sut,

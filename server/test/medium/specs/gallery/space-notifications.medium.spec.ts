@@ -28,6 +28,7 @@ import { LibraryRepository } from 'src/repositories/library.repository.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
 import { NotificationRepository } from 'src/repositories/notification.repository.js';
 import { PartnerRepository } from 'src/repositories/partner.repository.js';
+import { ResourceRepository } from 'src/repositories/resource.repository.js';
 import { SharedSpaceRepository } from 'src/repositories/shared-space.repository.js';
 import { StorageRepository } from 'src/repositories/storage.repository.js';
 import { SystemMetadataRepository } from 'src/repositories/system-metadata.repository.js';
@@ -69,7 +70,14 @@ const setup = () => {
       SystemMetadataRepository,
       UserRepository,
     ],
-    mock: [EventRepository, JobRepository, LoggingRepository, StorageRepository, WebsocketRepository],
+    mock: [
+      ResourceRepository,
+      EventRepository,
+      JobRepository,
+      LoggingRepository,
+      StorageRepository,
+      WebsocketRepository,
+    ],
   });
   ctx.getMock(JobRepository).queue.mockResolvedValue(void 0);
   ctx.getMock(JobRepository).queueAll.mockResolvedValue(void 0);
