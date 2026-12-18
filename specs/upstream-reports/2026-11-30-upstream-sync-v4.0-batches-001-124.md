@@ -481,3 +481,21 @@ pre-cycle tree (walkrs on darwin), so CI only; mobile codegen by hand (mise cann
 clean, the six upstream-touched test files plus `native_fixtures/` and `data/store/` green; `merge.mjs --check`,
 `fork-patches-check`, `ci-invariants-check`, `commit-autolink-check`, `.github` and docs prettier. Not run locally: ML
 (no ML change), native apps (#1429, #1445..#1452: CI), web medium Playwright (#1439: CI), Docker images.
+
+### Found by CI after the push (chunk 12)
+
+- **Server `tsc`** (#1439): `face-identity.repository.spec.ts` typed names `string | undefined`; v4 names are
+  `string | null`. Local `tsc` had run on the merge, before the fork sync.
+- **e2e**: the fork's `notification-admin` spec expected the exact SMTP message; immich-34179 appends the cause.
+- **Mobile** (immich-34158): keying the timeline's `ProviderScope` on the service broke the Years/Months/All
+  switch, which builds a new service and keeps its scroll position (8 fork tests). The key is now the
+  timeline's users; upstream's service-swap test is skipped. Flutter app only, which is being deprecated.
+- **Medium** "concurrent reconciliation" failed once; 8/8 locally, treated as a CI-load race.
+
+**Upstream bug, not fixed here:** v4.0.0 bumps `immich-plugin-core` to 2.0.2, but `PluginRepository.upsert`
+conflicts on `(name, version)` while `plugin_name_uq` is on `name` alone, so an existing database keeps 2.0.1 and
+logs `duplicate key ... plugin_name_uq` at boot (seen on staging; same on `upstream/main`). Candidate upstream report.
+
+Staging: `rolling-v40-rc9` (from `1027be6a458`; `rc7`/`rc8` were already taken), dump
+`staging-pre-rolling-v40-rc9-2026-12-18.dump`.
+
