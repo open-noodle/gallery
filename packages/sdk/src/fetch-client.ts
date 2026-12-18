@@ -543,7 +543,7 @@ export type AdminConfigServerDto = {
     /** External domain */
     externalDomain: string;
     /** Let users create family trees and share them */
-    familyTrees?: boolean;
+    familyTrees: boolean;
     /** Login page message */
     loginPageMessage: string;
     /** Allow a people merge to combine two of another user's people, or two people in a shared space the actor cannot edit, into one (a destructive collapse). Re-points that only move a single person to another identity are always allowed. When off, such combining merges are blocked; when on, each still requires an explicit confirmation. */
@@ -2695,7 +2695,7 @@ export type FamilyParentResponseDto = {
     childId: string;
     /** Whether drawn as a main parent */
     isMain: boolean;
-    kind: (FamilyParentKind) | null;
+    kind: FamilyParentKind | null;
     /** Parent */
     parentId: string;
     /** Row version, for editors */
@@ -2776,7 +2776,7 @@ export type FamilyTreeResponseDto = {
 };
 export type FamilySelfResponseDto = {
     /** The person you are, when you can still see them */
-    profile: (FamilyTreeProfile) | null;
+    profile: FamilyTreeProfile | null;
 };
 export type ScopedPersonProfileRefDto = {
     /** Scoped profile ID */
@@ -2833,7 +2833,7 @@ export type FamilyOperationDto = {
     keepPlace?: boolean;
     /** Keep replaced main parents as extra parents */
     keepReplaced?: boolean;
-    kind?: (FamilyParentKind) | null;
+    kind?: FamilyParentKind | null;
     /** Keep the copy in step with its source */
     link?: boolean;
     /** The person the operation is about (the child, for a parent) */
