@@ -12,7 +12,6 @@ Mutation-checked: see the list at the end of the file.
 import { METHOD_METADATA } from '@nestjs/common/constants';
 import { Kysely } from 'kysely';
 import { randomUUID } from 'node:crypto';
-import sharp from 'sharp';
 import { FamilyTreeController } from 'src/gallery/controllers/family-tree.controller.js';
 import type { FamilyOperationDto } from 'src/gallery/dtos/family-tree.dto.js';
 import { FamilyTreeRole, FamilyOperationType as Op, SharedSpaceRole } from 'src/gallery/enum.js';
@@ -34,6 +33,7 @@ import {
   type FamilyCtx,
   type TestUser,
 } from 'test/gallery/family-tree.js';
+import { solidPng } from 'test/gallery/solid-png.js';
 import { getKyselyDB } from 'test/utils.js';
 
 /** Effective role on the tree, and role in the space it is linked to (S1). */
@@ -346,9 +346,7 @@ const edit = ({ role }: Cell) => (role === 'none' ? '404' : role === 'viewer' ? 
 const own = ({ role }: Cell) => (role === 'none' ? '404' : role === 'owner' ? 'ok' : '403');
 const always = () => 'ok';
 
-const portrait = await sharp({ create: { width: 8, height: 8, channels: 3, background: '#888' } })
-  .png()
-  .toBuffer();
+const portrait = solidPng(8, 8, '#888');
 const response = () => ({ set: vitest.fn().mockReturnThis(), send: vitest.fn() }) as never;
 const auth = (world: World) => authOf(world.actor);
 

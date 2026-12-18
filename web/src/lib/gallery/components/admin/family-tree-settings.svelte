@@ -5,15 +5,14 @@
 
   interface Props {
     server: AdminConfigServerDto;
-    disabled: boolean;
   }
 
-  let { server = $bindable(), disabled }: Props = $props();
+  let { server = $bindable() }: Props = $props();
 </script>
 
 <SettingSwitch
+  key="server.familyTrees"
   title={$t('admin.server_family_trees')}
   subtitle={$t('admin.server_family_trees_description')}
-  {disabled}
   bind:checked={server.familyTrees}
 />

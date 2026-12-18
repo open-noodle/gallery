@@ -65,8 +65,10 @@
         size="small"
         variant="ghost"
         color="secondary"
-        onclick={() => void link()}>{$t('family_link_tree')}</Button
+        onclick={() => void link()}
       >
+        {$t('family_link_tree')}
+      </Button>
       <Button leadingIcon={mdiPlus} size="small" shape="round" onclick={() => void create()}>
         {$t('family_new_tree')}
       </Button>

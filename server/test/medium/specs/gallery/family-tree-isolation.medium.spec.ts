@@ -10,7 +10,6 @@ Mutation-checked: copying without the source role check, and looking a change up
 */
 import { Kysely } from 'kysely';
 import { randomUUID } from 'node:crypto';
-import sharp from 'sharp';
 import type { FamilyOperationDto } from 'src/gallery/dtos/family-tree.dto.js';
 import { FamilyParentKind, FamilyTreeRole, FamilyOperationType as Op, SharedSpaceRole } from 'src/gallery/enum.js';
 import { FamilyTreeRepository } from 'src/gallery/repositories/family-tree.repository.js';
@@ -35,6 +34,7 @@ import {
   type FamilyCtx,
   type TestUser,
 } from 'test/gallery/family-tree.js';
+import { solidPng } from 'test/gallery/solid-png.js';
 import { getKyselyDB } from 'test/utils.js';
 
 let database: Kysely<DB>;
@@ -66,9 +66,7 @@ const world = async () => {
     ],
   });
   const graph = await ctx.get(FamilyTreeRepository).loadGraph(b.id);
-  const image = await sharp({ create: { width: 8, height: 8, channels: 3, background: '#789' } })
-    .png()
-    .toBuffer();
+  const image = solidPng(8, 8, '#789');
   return {
     ctx,
     alice,
@@ -537,9 +535,7 @@ describe('family tree disclosure', () => {
     const open = await newTree(ctx, bobUser, ['shown']);
     const service = familyService(ctx);
     const graph = await ctx.get(FamilyTreeRepository).loadGraph(closed.id);
-    const file = await sharp({ create: { width: 8, height: 8, channels: 3, background: 'red' } })
-      .png()
-      .toBuffer();
+    const file = solidPng(8, 8, '#f00');
     await service.setPortrait(
       authOf(alice),
       closed.id,

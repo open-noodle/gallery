@@ -567,8 +567,10 @@
             size="small"
             variant="ghost"
             color="secondary"
-            onclick={() => void shareTree()}>{$t('share')}</Button
+            onclick={() => void shareTree()}
           >
+            {$t('share')}
+          </Button>
         </span>
       {/if}
       {#if manager.canEdit}
@@ -809,8 +811,10 @@
                               version: edge.version,
                             })),
                           $t('family_parents_removed', { values: { child: short(childId) } }),
-                        )}>{$t('family_remove_all')}</Button
+                        )}
                     >
+                      {$t('family_remove_all')}
+                    </Button>
                   {/if}
                 {:else if popover.type === 'couple'}
                   {const edge = $derived(couplePartnership)}
@@ -865,8 +869,10 @@
                                 memberId: edge.memberAId,
                                 otherMemberId: edge.memberBId,
                               },
-                            ])}>{$t('family_together_again')}</Button
+                            ])}
                         >
+                          {$t('family_together_again')}
+                        </Button>
                       {/if}
                       <Button
                         size="small"
@@ -880,8 +886,10 @@
                             $t('family_partnership_removed', {
                               values: { one: short(edge.memberAId), two: short(edge.memberBId) },
                             }),
-                          )}>{$t('family_remove_partnership')}</Button
+                          )}
                       >
+                        {$t('family_remove_partnership')}
+                      </Button>
                     </div>
                   {/if}
                 {:else if popover.type === 'remove'}
@@ -901,8 +909,10 @@
                       shape="round"
                       variant="ghost"
                       color="danger"
-                      onclick={() => void remove(id, false)}>{$t('family_separate_branches')}</Button
+                      onclick={() => void remove(id, false)}
                     >
+                      {$t('family_separate_branches')}
+                    </Button>
                   </div>
                 {:else if popover.type === 'find'}
                   <Input
@@ -986,11 +996,13 @@
                             memberId: childId,
                             otherMemberId: memberId,
                           })),
-                        )}>{$t('yes')}</Button
+                        )}
                     >
-                    <Button size="small" shape="round" fullWidth variant="outline" color="secondary" onclick={close}
-                      >{$t('no')}</Button
-                    >
+                      {$t('yes')}
+                    </Button>
+                    <Button size="small" shape="round" fullWidth variant="outline" color="secondary" onclick={close}>
+                      {$t('no')}
+                    </Button>
                   </div>
                 {:else if popover.step.type === 'other-parent'}
                   {const { childId, memberId, options } = $derived(popover.step)}
@@ -1051,8 +1063,10 @@
                               version: parentsOf(graph, childId).find((edge) => edge.parentId === parentId)?.version,
                               kind: kind as FamilyParentKind,
                             },
-                          ])}>{$t(`family_parent_${kind}`)}</Button
+                          ])}
                       >
+                        {$t(`family_parent_${kind}`)}
+                      </Button>
                     {/each}
                     <Button size="tiny" shape="round" variant="ghost" color="secondary" onclick={close}>
                       {$t('family_just_parent')}
