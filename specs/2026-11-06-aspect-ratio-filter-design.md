@@ -122,15 +122,17 @@ expression (see Testing).
 
 | Order | API value | en | de | Rule |
 | --- | --- | --- | --- | --- |
-| 1 | `landscape` | Landscape | Quer | width > height, not square, L < 2S |
+| 1 | `landscape` | Landscape | Quer | width > height, not square, 2L < 5S |
 | 2 | `square` | Square | Quadratisch | 50 L <= 51 S |
-| 3 | `portrait` | Portrait | Hoch | height > width, not square, L < 2S |
-| 4 | `panorama-wide` | Panorama | Panorama | width > height, L >= 2S |
-| 5 | `panorama-tall` | Tall panorama | Panorama hoch | height > width, L >= 2S |
+| 3 | `portrait` | Portrait | Hoch | height > width, not square, 2L < 5S |
+| 4 | `panorama-wide` | Panorama | Panorama | width > height, 2L >= 5S |
+| 5 | `panorama-tall` | Tall panorama | Panorama hoch | height > width, 2L >= 5S |
 
-Panorama means shape: 360 degree images (2:1) are Panorama, phone screenshots from 9:18 to 9:21 are Tall panorama. The
-2.0 boundary equals the Library Cleanup screenshot rule (`specs/2026-09-23-library-cleanup-design.md`, `isScreenshot`).
-Thresholds are fixed before the first release, because changing them means rebuilding the index.
+Panorama means shape: an image whose long side is at least 2.5 times its short side, in either orientation. The first
+release used 2:1, which put every phone screenshot (18:9 to about 22:9, the widest foldable screens about 2.45:1) into
+Tall panorama. `1802000000000-RaiseAspectClassPanoramaThreshold` raised the boundary to 2.5:1 for both orientations, one
+symmetric rule just above every current phone screen (see "Panorama boundary" below). Images at exactly 2:1, such as
+equirectangular 360 degree photos, are now Landscape. Changing the boundary means rebuilding the index.
 
 Known limitations, both inherited from the stored dimensions:
 
@@ -156,8 +158,8 @@ New dependency-free module `server/src/gallery/utils/aspect-class-sql.ts`, on th
   WHEN "width" <= 0 OR "height" <= 0 THEN NULL
   WHEN 50 * GREATEST("width"::bigint, "height"::bigint)
     <= 51 * LEAST("width"::bigint, "height"::bigint) THEN 'square'
-  WHEN GREATEST("width"::bigint, "height"::bigint)
-    >= 2 * LEAST("width"::bigint, "height"::bigint)
+  WHEN 2 * GREATEST("width"::bigint, "height"::bigint)
+    >= 5 * LEAST("width"::bigint, "height"::bigint)
     THEN CASE WHEN "width" > "height" THEN 'panorama-wide' ELSE 'panorama-tall' END
   WHEN "width" > "height" THEN 'landscape'
   ELSE 'portrait'
@@ -185,6 +187,28 @@ File `server/src/schema/migrations-gallery/1800800000000-AddAssetAspectClassInde
 - Registered in `migrations-gallery/ORDER`.
 - `scripts/revert-to-immich.sql`: `DROP INDEX IF EXISTS` next to line 811 (step 4), the override name next to line 938
   (step 6), the migration name next to line 1233 (step 8).
+
+#### Panorama boundary
+
+File `server/src/schema/migrations-gallery/1802000000000-RaiseAspectClassPanoramaThreshold.ts`, numbered with a gap above
+the newest fork migration on main (`1801400000000-AddSpacePersonMetadataAuthor`).
+
+- Why: a reviewer of the first release found phone screenshots in Tall panorama. Phone screens range from 18:9 (2.0:1)
+  to about 22:9; the widest found are foldables, for example a 2640 x 1080 main screen (about 2.44:1) and a 968 x 2376
+  cover screen (about 2.45:1). 2.5:1 sits just above all of them. Keeping 2:1 for the wide side only was offered as a
+  variant, so that 2:1 360 degree photos stay Panorama; the symmetric rule was proposed because it is simpler to explain
+  and the filter describes shape, not content.
+- `up()`: `DROP INDEX IF EXISTS`, `CREATE INDEX` with `2 * L >= 5 * S`, the `index_asset_aspectClass_idx` override row
+  rewritten to the new statement (insert or update), then `ANALYZE "asset"`.
+- `down()`: the same steps with the expression of `1800800000000`, so a rollback restores the exact earlier index and
+  override. The class lives only in the index and derives from upstream columns, so no data moves either way.
+- Both expressions are written out in the migration, so later edits of `aspect-class-sql.ts` cannot change what it
+  builds. `server/src/gallery/utils/aspect-class-sql.spec.ts` checks that `up()` builds exactly the helper's expression
+  and that `down()` builds exactly the index and override of `1800800000000`.
+- Registered in `migrations-gallery/ORDER` and in the step 8 name list of `scripts/revert-to-immich.sql`. The index and
+  its override keep their names, so the revert's `DROP INDEX` and override delete already cover them.
+- Cost: one index rebuild, the same work as `1800800000000` (built in 386 ms on a restored copy of a large library, see
+  Options considered); writes to `asset` wait for it.
 
 `ANALYZE` is needed because expression statistics exist only after an analyze, and on a large, quiet library autovacuum
 may not run one soon. Both measurement runs analyzed after building the index, so the migration matches what was measured.
