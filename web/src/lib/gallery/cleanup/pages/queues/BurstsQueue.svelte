@@ -54,9 +54,15 @@
     ),
   );
 
+  /**
+  Loads pages until at least one brings something, since the server can end a page early and empty
+  at its scan cap; the footer loads nothing on its own here, so the user never has to ask twice.
+  */
   const load = async () => {
     try {
-      await pager.loadMore();
+      while ((await pager.loadMore()) === 0 && !pager.done && !pager.failed && !pager.loading) {
+        // An empty page that carries a cursor: go on to the next one.
+      }
     } catch (error) {
       handleError(error, $t('errors.failed_to_load_assets'));
     }
@@ -377,4 +383,5 @@
   />
 {/if}
 
-<QueueFooter {pager} empty={pager.groups.length === 0} onLoadMore={() => void load()} />
+<!-- The page actions above commit every group loaded, so pages load only on request (#1380). -->
+<QueueFooter {pager} empty={pager.groups.length === 0} manual onLoadMore={() => void load()} />

@@ -1,0 +1,83 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/users"
+  },
+  "response": {
+    "status": 200,
+    "body": [
+      {
+        "id": "00000000-0000-4000-8000-000000000003",
+        "email": "eve@test.local",
+        "name": "Eve",
+        "profileImagePath": "",
+        "avatarColor": "blue",
+        "profileChangedAt": "2026-12-01T18:34:57.854Z"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000002",
+        "email": "ben@test.local",
+        "name": "Ben",
+        "profileImagePath": "",
+        "avatarColor": "yellow",
+        "profileChangedAt": "2026-12-01T18:34:57.749Z"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "email": "me@test.local",
+        "name": "Me",
+        "profileImagePath": "",
+        "avatarColor": "red",
+        "profileChangedAt": "2026-12-01T18:34:57.597Z"
+      },
+      {
+        "id": "00000000-0000-4000-8000-00000000000f",
+        "email": "eve@test.local",
+        "name": "Eve",
+        "profileImagePath": "",
+        "avatarColor": "amber",
+        "profileChangedAt": "2026-12-01T18:34:31.092Z"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000010",
+        "email": "ben@test.local",
+        "name": "Ben",
+        "profileImagePath": "",
+        "avatarColor": "green",
+        "profileChangedAt": "2026-12-01T18:34:30.994Z"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000011",
+        "email": "me@test.local",
+        "name": "Me",
+        "profileImagePath": "",
+        "avatarColor": "green",
+        "profileChangedAt": "2026-12-01T18:34:30.895Z"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000012",
+        "email": "carol@test.local",
+        "name": "Carol",
+        "profileImagePath": "",
+        "avatarColor": "primary",
+        "profileChangedAt": "2026-12-01T18:09:47.754Z"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000013",
+        "email": "bob@test.local",
+        "name": "Bob",
+        "profileImagePath": "",
+        "avatarColor": "gray",
+        "profileChangedAt": "2026-12-01T18:09:47.685Z"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000014",
+        "email": "alice@test.local",
+        "name": "Alice",
+        "profileImagePath": "",
+        "avatarColor": "pink",
+        "profileChangedAt": "2026-12-01T18:09:47.536Z"
+      }
+    ]
+  }
+}

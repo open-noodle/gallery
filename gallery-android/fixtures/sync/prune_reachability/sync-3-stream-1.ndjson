@@ -1,0 +1,2 @@
+{"type":"SharedSpaceToAssetDeleteV1","data":{"spaceId":"space-1","assetId":"asset-space"},"ack":"SharedSpaceToAssetDeleteV1|1"}
+{"type":"SyncCompleteV1","data":{},"ack":"SyncCompleteV1|2"}

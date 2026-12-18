@@ -2492,7 +2492,8 @@ describe('FacePersonVerdictRepository', () => {
       await sut.deleteOrphanedVerdicts();
 
       expect(await remainingCount()).toBe(0);
-    });
+      // Seeds 5 000 assets and faces: about 0.4 s locally, but close to the 5 s default on loaded CI runners.
+    }, 30_000);
   });
 
   // Slice 11 (F23, folded in from Slice 12's server-side gap): listNegativeVerdicts is unscoped by design (the

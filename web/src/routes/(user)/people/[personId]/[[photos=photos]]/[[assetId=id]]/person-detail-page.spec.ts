@@ -357,6 +357,43 @@ describe('Person detail page', () => {
     );
   });
 
+  // #1366: the rename waits for the merge lookup, and a failed lookup still saves the name.
+  it('keeps the name field busy until the merge lookup returns, then saves', async () => {
+    let finishLookup!: (people: PersonResponseDto[]) => void;
+    sdkMock.searchPerson.mockReturnValue(new Promise((resolve) => (finishLookup = resolve)));
+    sdkMock.updatePerson.mockResolvedValue(makePerson({ name: 'Bob' }));
+
+    await renderPage();
+    await userEvent.click(page.getByTitle('edit_name'));
+    await userEvent.fill(page.getByPlaceholder('name_or_nickname'), 'Bob');
+    await userEvent.click(page.getByRole('button', { name: 'done' }));
+
+    await expect.element(page.getByRole('button', { name: 'done' })).toBeDisabled();
+    expect(sdkMock.updatePerson).not.toHaveBeenCalled();
+
+    finishLookup([]);
+    await vi.waitFor(() =>
+      expect(sdkMock.updatePerson).toHaveBeenCalledWith({ id: 'person-1', personUpdateDto: { name: 'Bob' } }),
+    );
+  });
+
+  it('saves the new name when the merge lookup fails', async () => {
+    sdkMock.searchPerson.mockRejectedValue(new Error('timeout'));
+    sdkMock.updatePerson.mockResolvedValue(makePerson({ name: 'Bob' }));
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    await renderPage();
+    await userEvent.click(page.getByTitle('edit_name'));
+    await userEvent.fill(page.getByPlaceholder('name_or_nickname'), 'Bob');
+    await userEvent.click(page.getByRole('button', { name: 'done' }));
+
+    await vi.waitFor(() =>
+      expect(sdkMock.updatePerson).toHaveBeenCalledWith({ id: 'person-1', personUpdateDto: { name: 'Bob' } }),
+    );
+    expect(log).toHaveBeenCalled();
+    log.mockRestore();
+  });
+
   it('searches merge candidates with shared spaces enabled', async () => {
     await renderPage();
 
@@ -529,6 +566,20 @@ describe('Person detail page', () => {
     await expect.element(page.getByText('select_representative_face')).not.toBeInTheDocument();
   });
 
+  it('does not invite a space viewer to name a person they cannot edit', async () => {
+    mockSpaceRoles({ 'viewer-space-detail': SharedSpaceRole.Viewer });
+    await renderPage({
+      person: makePerson({
+        name: '',
+        primaryProfile: { type: Type.SpacePerson, id: 'space-person-1', spaceId: 'viewer-space-detail' },
+      }),
+    });
+
+    await vi.waitFor(() => expect(queryClient.getQueryData(spacesQueryKey)).toBeDefined());
+    await expect.element(page.getByText('add_a_name')).not.toBeInTheDocument();
+    await expect.element(page.getByText('person', { exact: true })).toBeInTheDocument();
+  });
+
   it('hides the merge option for a space-primary person the actor cannot edit', async () => {
     mockSpaceRoles({ 'viewer-space-detail-merge-gate': SharedSpaceRole.Viewer });
     await renderPage({
@@ -603,9 +654,12 @@ describe('Person detail page', () => {
     await userEvent.click(page.getByTitle('edit_name'));
     await userEvent.type(page.getByPlaceholder('name_or_nickname'), 'Norg');
 
-    expect(sdkMock.searchPerson).toHaveBeenCalledWith(
-      expect.objectContaining({ name: 'N', withSharedSpaces: true }),
-      expect.anything(),
+    // The search waits for the typing pause (#1366), so it sends the whole typed name once.
+    await vi.waitFor(() =>
+      expect(sdkMock.searchPerson).toHaveBeenCalledWith(
+        expect.objectContaining({ name: 'Norg', withSharedSpaces: true }),
+        expect.anything(),
+      ),
     );
     const suggestion = await page.getByRole('img', { name: 'Norgy' }).findElement();
     expect(suggestion.getAttribute('src')).toContain(

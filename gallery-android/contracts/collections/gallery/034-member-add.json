@@ -1,0 +1,24 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/api/shared-spaces/00000000-0000-4000-8000-00000000000c/members",
+    "body": {
+      "userId": "00000000-0000-4000-8000-000000000002",
+      "role": "viewer"
+    }
+  },
+  "response": {
+    "status": 201,
+    "body": {
+      "userId": "00000000-0000-4000-8000-000000000002",
+      "name": "Ben",
+      "email": "ben@test.local",
+      "role": "viewer",
+      "joinedAt": "2026-12-01T18:34:56.904Z",
+      "profileImagePath": "",
+      "profileChangedAt": "2026-12-01T18:34:48.413Z",
+      "showInTimeline": true,
+      "sharePersonMetadata": true
+    }
+  }
+}

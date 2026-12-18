@@ -473,7 +473,10 @@ describe(SearchRepository.name, () => {
       const sql = compileFilteredAssetIds(suggestions, { isNotInAlbum: true });
 
       expect(sql).toContain('"album_asset"');
-      expect(sql).toContain('not exists');
+      // #1162: no album the caller can see: neither shared with them nor linked to one of their spaces.
+      expect(sql).toMatch(/not \(\s*exists/);
+      expect(sql).toContain('"album_user"');
+      expect(sql).toContain('"shared_space_member"');
       expect(sql).toContain('"album_asset"."assetId" = "asset"."id"');
     });
 
@@ -612,9 +615,9 @@ describe(SearchRepository.name, () => {
       await repository.getFilterSuggestions([userId], { ...allDimensions });
 
       // countries, cameraMakes, tags, people, ratings, mediaTypes, hasFavorites, then the two
-      // album-membership probes (filed / unfiled) — in construction order.
+      // album-membership probes (filed / unfiled) and the aspect class probe — in construction order.
       const [countries, ...rest] = options();
-      expect(rest).toHaveLength(8);
+      expect(rest).toHaveLength(9);
 
       expect(countries.state).toBeUndefined();
       expect(countries.lensModel).toBe('RF24-105mm F4 L IS USM');

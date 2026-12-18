@@ -1,0 +1,15 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/api/shared-spaces/00000000-0000-4000-8000-00000000000c/album-folders",
+    "body": {
+      "name": "Trips"
+    }
+  },
+  "response": {
+    "status": 400,
+    "body": {
+      "message": "A folder with that name already exists here"
+    }
+  }
+}

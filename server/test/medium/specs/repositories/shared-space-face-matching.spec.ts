@@ -329,7 +329,7 @@ describe('SharedSpaceRepository - face matching pipeline', () => {
       // Verify shared_space_person_face row is gone (CASCADE)
       const rows = await ctx.database
         .selectFrom('shared_space_person_face')
-        .selectAll()
+        .select(['personId', 'assetFaceId'])
         .where('assetFaceId', '=', faceId)
         .execute();
       expect(rows).toHaveLength(0);
@@ -1321,7 +1321,7 @@ describe('SharedSpaceRepository - face matching pipeline', () => {
       // Verify via DB: face1 now points to SP2
       const faceRow = await ctx.database
         .selectFrom('shared_space_person_face')
-        .selectAll()
+        .select(['personId', 'assetFaceId'])
         .where('assetFaceId', '=', face1)
         .executeTakeFirst();
       expect(faceRow!.personId).toBe(sp2.id);

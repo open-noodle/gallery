@@ -51,7 +51,7 @@ export class CleanupQueuePager {
   failed = $state(false);
   #cursor: string | undefined;
   #generation = 0;
-  #inFlight: Promise<void> | undefined;
+  #inFlight: Promise<number> | undefined;
 
   constructor(
     private readonly queue: CleanupListQueue,
@@ -71,15 +71,16 @@ export class CleanupQueuePager {
   }
 
   /**
-  Loads the next page. Throws on failure, after setting `failed`. A call made while a page is already
+  Loads the next page and resolves to the number of items and groups it added (0 for a page that
+  lands after a reset). Throws on failure, after setting `failed`. A call made while a page is already
   loading waits for that page rather than returning at once, so a caller can tell whether more arrived.
   */
-  loadMore(): Promise<void> {
+  loadMore(): Promise<number> {
     if (this.loading && this.#inFlight) {
       return this.#inFlight;
     }
     if (this.done) {
-      return Promise.resolve();
+      return Promise.resolve(0);
     }
     const request = this.#loadNext().finally(() => {
       if (this.#inFlight === request) {
@@ -90,7 +91,7 @@ export class CleanupQueuePager {
     return request;
   }
 
-  async #loadNext() {
+  async #loadNext(): Promise<number> {
     const generation = this.#generation;
     this.loading = true;
     this.failed = false;
@@ -110,13 +111,14 @@ export class CleanupQueuePager {
       throw error;
     }
     if (generation !== this.#generation) {
-      return;
+      return 0;
     }
     this.items.push(...page.items);
     this.groups.push(...page.groups);
     this.#cursor = page.nextCursor ?? undefined;
     this.done = page.nextCursor === null;
     this.loading = false;
+    return page.items.length + page.groups.length;
   }
 
   /** Drops items by id and returns them with their positions, so `restoreItems` can put them back. */

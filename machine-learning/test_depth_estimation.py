@@ -1,4 +1,6 @@
 import base64
+from concurrent.futures import ThreadPoolExecutor
+from threading import Event
 from typing import cast
 from unittest import mock
 
@@ -15,12 +17,13 @@ import immich_ml.main as ml_main
 from immich_ml.config import settings
 from immich_ml.models.constants import get_model_source
 from immich_ml.models.depth_estimation import DepthEstimator
-from immich_ml.models.depth_estimation.depth import CANVASES
+from immich_ml.models.depth_estimation.depth import CANVASES, depth_settings
 from immich_ml.schemas import (
     DepthEstimationOptions,
     ModelSource,
     Shape,
 )
+from immich_ml.sessions.ort import GraphSpec, OrtSession
 
 
 def _graph_session(batches: tuple[int, ...] = (2, 1)) -> mock.Mock:
@@ -182,6 +185,135 @@ class TestDepthEstimation:
 
         assert estimator.model_path == estimator.model_dir / "model.onnx"
         assert estimator.ignore_patterns == ["*.armnn", "*.rknn", "*/model_int8.onnx"]
+
+    @pytest.mark.parametrize(
+        ("provider", "openvino_devices", "keeps_one_canvas"),
+        [
+            ("OpenVINOExecutionProvider", ["GPU.0", "CPU"], True),
+            ("OpenVINOExecutionProvider", ["CPU"], False),
+            ("CUDAExecutionProvider", [], False),
+            ("nv_tensorrt_rtx", [], False),
+            ("MIGraphXExecutionProvider", [], False),
+            ("CoreMLExecutionProvider", [], False),
+        ],
+    )
+    def test_canvas_retention_by_provider(
+        self,
+        mocker: MockerFixture,
+        ort_pybind: mock.Mock,
+        provider: str,
+        openvino_devices: list[str],
+        keeps_one_canvas: bool,
+    ) -> None:
+        def graph(spec: GraphSpec) -> mock.Mock:
+            built = mock.Mock()
+            built.get_inputs.return_value = [mock.Mock()]
+            built.run.return_value = [self._disc(spec.pins["height"], spec.pins["width"], 100)[None]]
+            return built
+
+        ort_pybind.get_available_openvino_device_ids.return_value = openvino_devices
+        estimator = self._estimator(mocker, cpu_only=False)
+        build = mocker.patch("immich_ml.sessions.ort.OrtGraph", side_effect=graph)
+        session = OrtSession("model.onnx", estimator.shape_policy, providers=[provider])
+        estimator.session = session
+        landscape, wide = Image.new("RGB", (4032, 3024)), Image.new("RGB", (1920, 1080))
+
+        for image in (landscape, wide, wide):
+            estimator.predict(image, options=DepthEstimationOptions())
+
+        expected = {Shape(batch=1, height=518, width=924)}
+        if not keeps_one_canvas:
+            expected.add(Shape(batch=1, height=518, width=686))
+        assert set(session.graphs) == expected
+        assert build.call_count == 2  # the repeated canvas reused its open graph
+
+    @pytest.mark.parametrize(
+        ("provider", "openvino_devices", "can_overlap"),
+        [
+            ("OpenVINOExecutionProvider", ["GPU.0", "CPU"], False),
+            ("OpenVINOExecutionProvider", ["CPU"], True),
+            ("CUDAExecutionProvider", [], True),
+        ],
+    )
+    def test_concurrent_canvases_by_provider(
+        self,
+        mocker: MockerFixture,
+        ort_pybind: mock.Mock,
+        provider: str,
+        openvino_devices: list[str],
+        can_overlap: bool,
+    ) -> None:
+        first_running, release_first = Event(), Event()
+        second_requested, second_running = Event(), Event()
+        first_shape = Shape(batch=1, height=518, width=686)
+        second_shape = Shape(batch=1, height=686, width=518)
+        first_blob = np.zeros((1, 3, 518, 686), dtype=np.float32)
+        second_blob = np.zeros((1, 3, 686, 518), dtype=np.float32)
+
+        def run_first() -> list[NDArray[np.float32]]:
+            first_running.set()
+            assert release_first.wait(timeout=10)
+            return [first_blob]
+
+        def run_second() -> list[NDArray[np.float32]]:
+            second_running.set()
+            return [second_blob]
+
+        def graph(spec: GraphSpec) -> mock.Mock:
+            built = mock.Mock()
+            built.get_inputs.return_value = [mock.Mock()]
+            run = run_first if spec.pins == first_shape.pins else run_second
+            built.run.side_effect = lambda *_: run()
+            return built
+
+        ort_pybind.get_available_openvino_device_ids.return_value = openvino_devices
+        estimator = self._estimator(mocker, cpu_only=False)
+        session = OrtSession("model.onnx", estimator.shape_policy, providers=[provider])
+        estimator.session = session
+        mocker.patch("immich_ml.sessions.ort.OrtGraph", side_effect=graph)
+
+        def request_second() -> NDArray[np.float32]:
+            second_requested.set()
+            return estimator._infer(second_shape, second_blob)
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            first = pool.submit(estimator._infer, first_shape, first_blob)
+            try:
+                assert first_running.wait(timeout=5)
+                second = pool.submit(request_second)
+                assert second_requested.wait(timeout=5)
+                assert second_running.wait(timeout=5 if can_overlap else 0.5) is can_overlap
+                if not can_overlap:
+                    assert set(session.graphs) == {first_shape}
+            finally:
+                release_first.set()
+            assert first.result(timeout=5) is first_blob
+            assert second.result(timeout=5) is second_blob
+
+    def test_cpu_setting_runs_the_int8_copy_on_the_cpu(self, mocker: MockerFixture) -> None:
+        mocker.patch.object(depth_settings, "cpu", True)
+        estimator = self._estimator(mocker, cpu_only=False)
+        make = mocker.patch("immich_ml.models.depth_estimation.depth.OrtSession")
+
+        estimator._make_session()
+
+        assert estimator.model_path == estimator.model_dir / "model_int8.onnx"
+        assert make.call_args.kwargs["providers"] == ["CPUExecutionProvider"]
+
+    def test_load_logs_the_file_precision_and_provider(self, mocker: MockerFixture) -> None:
+        estimator = self._estimator(mocker, cpu_only=False)
+        mocker.patch(
+            "immich_ml.models.depth_estimation.depth.GalleryHostedModel._load",
+            return_value=OrtSession("model.onnx", estimator.shape_policy, providers=["OpenVINOExecutionProvider"]),
+        )
+        log = mocker.patch("immich_ml.models.depth_estimation.depth.log")
+
+        estimator._load()
+
+        log.info.assert_called_once_with(
+            "Depth model 'depth-anything-v2-small' runs model.onnx (fp32) on OpenVINOExecutionProvider, "
+            "one of 7 canvases"
+        )
 
     def test_download_targets_expected_repo(self, mocker: MockerFixture) -> None:
         mocker.patch("immich_ml.models.depth_estimation.depth._cpu_only", return_value=True)

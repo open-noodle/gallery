@@ -453,6 +453,8 @@ const sharedSpacePersonFactory = (data: Partial<SharedSpacePerson> = {}): Shared
   isHidden: false,
   type: 'person',
   birthDate: null,
+  nameSetById: null,
+  birthDateSetById: null,
   birthDateSource: 'none',
   birthDateSourceProfileId: null,
   birthDateSourceProfileType: null,
@@ -480,6 +482,7 @@ const sharedSpacePersonAliasFactory = (data: Partial<SharedSpacePersonAlias> = {
   personId: newUuid(),
   userId: newUuid(),
   alias: 'Alias Name',
+  updateId: newUuidV7(),
   ...data,
 });
 

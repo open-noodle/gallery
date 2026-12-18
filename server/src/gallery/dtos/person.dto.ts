@@ -65,6 +65,12 @@ export const GalleryPersonUpdateExtension = {
 };
 
 /** PersonSearchSchema */
+export const PeopleListSortBySchema = z
+  .enum(['name', 'photoCount'])
+  .describe('People list order')
+  .meta({ id: 'PeopleListSortBy' });
+export type PeopleListSortBy = z.infer<typeof PeopleListSortBySchema>;
+
 export const GalleryPersonSearchExtension = {
   withSharedSpaces: stringToBool
     .optional()
@@ -77,6 +83,11 @@ export const GalleryPersonSearchExtension = {
         'recognition identified, and the People-page minimumFaces threshold is waived. Species buckets, which ' +
         'the detector produces without an embedding, are never listed. Omit for the unfiltered list.',
     ),
+  sortBy: PeopleListSortBySchema.optional().describe(
+    'Order of the list with `withSharedSpaces`, applied before paging. `name` (the default) lists named people ' +
+      'A–Z; `photoCount` lists them by visible photo count, most first. Favorites come first and unnamed people ' +
+      'last in both.',
+  ),
 };
 
 export const ScopedPrimaryProfileSchema = z
@@ -168,6 +179,15 @@ const PersonFaceSuggestionResponseSchema = z
     boundingBoxY1: z.int().describe('Bounding box Y1 coordinate'),
     boundingBoxY2: z.int().describe('Bounding box Y2 coordinate'),
     fileCreatedAt: z.string().meta({ format: 'date-time' }).optional().describe('Asset creation date'),
+    videoFrameTime: z
+      .number()
+      .meta({ format: 'double' })
+      .min(0)
+      .nullable()
+      .optional()
+      .describe(
+        "When the frame the bounding box refers to was seen, in seconds on the player's timeline, for a face found by sampling a video; GET /faces/{id}/frame serves it. Null when that moment is outside the current trim; absent for a face whose bounding box refers to the asset's preview",
+      ),
   })
   .meta({ id: 'PersonFaceSuggestionResponseDto' });
 

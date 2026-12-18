@@ -8,6 +8,7 @@ import { authManager } from '#lib/managers/auth-manager.svelte.ts';
 import { queryClient } from '#lib/queries/client.ts';
 import { factory } from '#test/unit/factories.ts';
 import {
+  PeopleListSortBy,
   RepresentativeFaceSource,
   SharedSpaceRole,
   Type,
@@ -358,7 +359,38 @@ describe('Global people page', () => {
       page: 1,
       size: PEOPLE_PAGE_SIZE,
       $type: undefined,
+      sortBy: PeopleListSortBy.PhotoCount,
     });
+  });
+
+  // #1417: the order is applied by the server before it pages. Switching it has to start over from
+  // page 1, or the grid keeps the first page of the old order and appends the new order after it.
+  it('reloads the first page in the new order when the sort changes', async () => {
+    await renderPage([
+      makePerson({ id: 'named-z', name: 'Zoe', numberOfAssets: 99 }),
+      makePerson({ id: 'named-a', name: 'Alice', numberOfAssets: 1 }),
+    ]);
+    sdkMock.getAllPeople.mockResolvedValue({
+      people: [makePerson({ id: 'named-a', name: 'Alice', numberOfAssets: 1 })],
+      total: 1,
+      hidden: 0,
+      hasNextPage: false,
+    });
+
+    await userEvent.click(page.getByRole('button', { name: 'sort_people_most_photos' }));
+    await userEvent.click(page.getByRole('button', { name: 'name' }));
+
+    await vi.waitFor(() => {
+      expect(sdkMock.getAllPeople).toHaveBeenLastCalledWith({
+        withHidden: true,
+        withSharedSpaces: true,
+        page: 1,
+        size: PEOPLE_PAGE_SIZE,
+        $type: undefined,
+        sortBy: PeopleListSortBy.Name,
+      });
+    });
+    await vi.waitFor(() => expect(nameValues()).toEqual(['Alice']));
   });
 
   it('falls back to the default order when the stored preference is corrupt', async () => {
@@ -823,8 +855,32 @@ describe('Global people page', () => {
     await expect.element(page.getByText('Shared Alice')).toBeInTheDocument();
   });
 
-  it('keeps personal actions off shared-space-only rows', async () => {
-    mockSpaceRole('space-1', SharedSpaceRole.Editor);
+  it.each([SharedSpaceRole.Editor, SharedSpaceRole.Viewer])(
+    'offers only favorite on shared-space-only rows, whatever the space role (%s)',
+    async (role) => {
+      mockSpaceRole('space-1', role);
+      await renderPage([
+        makePerson({
+          id: 'space-person-1',
+          name: 'Shared Alice',
+          isFavorite: undefined,
+          primaryProfile: { type: Type.SpacePerson, id: 'space-person-1', spaceId: 'space-1' },
+        }),
+      ]);
+
+      await userEvent.hover(page.getByRole('group'));
+      await userEvent.click(page.getByLabelText('show_person_options'));
+
+      await expect.element(page.getByText('to_favorite')).toBeInTheDocument();
+      await expect.element(page.getByText('hide_person')).not.toBeInTheDocument();
+      await expect.element(page.getByText('set_date_of_birth')).not.toBeInTheDocument();
+      await expect.element(page.getByText('merge_people')).not.toBeInTheDocument();
+    },
+  );
+
+  it('favorites a shared-space-only row through the space endpoint', async () => {
+    mockSpaceRole('space-1', SharedSpaceRole.Viewer);
+    sdkMock.favoriteSpacePerson.mockResolvedValue(undefined as never);
     await renderPage([
       makePerson({
         id: 'space-person-1',
@@ -835,11 +891,16 @@ describe('Global people page', () => {
     ]);
 
     await userEvent.hover(page.getByRole('group'));
+    await userEvent.click(page.getByLabelText('show_person_options'));
+    await userEvent.click(page.getByText('to_favorite'));
 
-    await expect.element(await getInputByValue('Shared Alice')).toHaveAttribute('placeholder', 'add_a_name');
-    await expect.element(page.getByLabelText('show_person_options')).not.toBeInTheDocument();
-    await expect.element(page.getByText('to_favorite')).not.toBeInTheDocument();
-    await expect.element(page.getByText('hide_person')).not.toBeInTheDocument();
+    await vi.waitFor(() =>
+      expect(sdkMock.favoriteSpacePerson).toHaveBeenCalledExactlyOnceWith({
+        id: 'space-1',
+        personId: 'space-person-1',
+      }),
+    );
+    expect(sdkMock.updatePerson).not.toHaveBeenCalled();
   });
 
   it('requests the next page at the shared size and merges the rows across the boundary', async () => {
@@ -864,6 +925,7 @@ describe('Global people page', () => {
         withSharedSpaces: true,
         page: 2,
         size: PEOPLE_PAGE_SIZE,
+        sortBy: PeopleListSortBy.PhotoCount,
       });
     });
 
@@ -907,6 +969,60 @@ describe('Global people page', () => {
     expect(nameInputs()).toHaveLength(4);
   });
 
+  // A next page requested in the old order can answer after the order changed. Its rows belong to
+  // the old order and its page number to the old paging: applying it would append stale rows and
+  // skip page 2 of the new order.
+  it('drops a next page that answers after the sort changed', async () => {
+    let answerStalePage!: (value: Awaited<ReturnType<typeof sdkMock.getAllPeople>>) => void;
+    sdkMock.getAllPeople
+      .mockImplementationOnce(() => new Promise((resolve) => (answerStalePage = resolve)))
+      .mockResolvedValueOnce({
+        // As long as the page it replaces, so only the grid's list key tells it the list changed.
+        people: [
+          makePerson({ id: 'p3', name: 'Carol', numberOfAssets: 3 }),
+          makePerson({ id: 'p5', name: 'Erin', numberOfAssets: 1 }),
+        ],
+        total: 4,
+        hidden: 0,
+        hasNextPage: true,
+      })
+      .mockResolvedValueOnce({
+        people: [makePerson({ id: 'p4', name: 'Dave', numberOfAssets: 2 })],
+        total: 4,
+        hidden: 0,
+        hasNextPage: false,
+      });
+
+    const { intersect } = await renderPaginatedPage();
+    await intersect();
+    await vi.waitFor(() => expect(sdkMock.getAllPeople).toHaveBeenCalledTimes(1));
+
+    await userEvent.click(page.getByRole('button', { name: 'sort_people_most_photos' }));
+    await userEvent.click(page.getByRole('button', { name: 'name' }));
+    await getInputByValue('Carol');
+
+    answerStalePage({
+      people: [makePerson({ id: 'stale', name: 'Stale', numberOfAssets: 9 })],
+      total: 4,
+      hidden: 0,
+      hasNextPage: true,
+    });
+
+    // No new intersection: the sentinel never left the view. The grid has to check it again by
+    // itself once the new page 1 has landed.
+    await getInputByValue('Dave');
+    expect(sdkMock.getAllPeople).toHaveBeenLastCalledWith({
+      withHidden: true,
+      withSharedSpaces: true,
+      page: 2,
+      size: PEOPLE_PAGE_SIZE,
+      $type: undefined,
+      sortBy: PeopleListSortBy.Name,
+    });
+    expect(sdkMock.getAllPeople).toHaveBeenCalledTimes(3);
+    expect(nameValues()).toEqual(['Carol', 'Dave', 'Erin']);
+  });
+
   it('releases the in-flight guard so scrolling keeps paging past the second page', async () => {
     // The guard must gate concurrent requests for the SAME page without wedging the cascade.
     sdkMock.getAllPeople
@@ -935,6 +1051,7 @@ describe('Global people page', () => {
       withSharedSpaces: true,
       page: 3,
       size: PEOPLE_PAGE_SIZE,
+      sortBy: PeopleListSortBy.PhotoCount,
     });
     expect(nameInputs()).toHaveLength(4);
   });

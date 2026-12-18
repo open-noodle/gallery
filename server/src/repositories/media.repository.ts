@@ -24,6 +24,7 @@ import {
   LogLevel,
   RawExtractedFormat,
 } from 'src/enum.js';
+import { writeAtomically } from 'src/gallery/utils/atomic-write.js';
 import { applyImageAdjust } from 'src/gallery/utils/image-adjust.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
 import type {
@@ -181,7 +182,7 @@ export class MediaRepository {
 
   async generateThumbnail(image: Bitmap, options: GenerateThumbnailOptions, output: string): Promise<void> {
     const transformed = await this.transform(image, options);
-    await this.tag(transformed, options.colorspace)
+    const encoded = await this.tag(transformed, options.colorspace)
       .toFormat(options.format, {
         quality: options.quality,
         // this is default in libvips (except the threshold is 90), but we need to set it manually in sharp
@@ -189,7 +190,9 @@ export class MediaRepository {
         progressive: options.progressive,
         decodingTier: options.decodingTier,
       })
-      .toFile(output);
+      .toBuffer();
+    // Gallery: written beside `output` and renamed over it, so a job still decoding the old file keeps its bytes.
+    await writeAtomically(output, (path) => fs.writeFile(path, encoded));
   }
 
   private getImageDecodingPipeline(input: string | Buffer, options: DecodeToBufferOptions) {

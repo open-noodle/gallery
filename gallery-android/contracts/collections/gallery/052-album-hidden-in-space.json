@@ -1,0 +1,12 @@
+{
+  "request": {
+    "method": "PATCH",
+    "path": "/api/shared-spaces/00000000-0000-4000-8000-00000000000c/albums/00000000-0000-4000-8000-000000000009",
+    "body": {
+      "showInTimeline": false
+    }
+  },
+  "response": {
+    "status": 204
+  }
+}

@@ -1,4 +1,5 @@
 import {
+  AfterDeleteTrigger,
   Check,
   Column,
   CreateDateColumn,
@@ -11,12 +12,22 @@ import {
   type Generated,
 } from '@immich/sql-tools';
 import { UpdateIdColumn, UpdatedAtTrigger } from 'src/decorators.js';
+import { shared_space_person_delete_audit } from 'src/schema/functions.js';
 import { AssetFaceTable } from 'src/schema/tables/asset-face.table.js';
 import { FaceIdentityTable } from 'src/schema/tables/face-identity.table.js';
 import { SharedSpaceTable } from 'src/schema/tables/shared-space.table.js';
+import { UserTable } from 'src/schema/tables/user.table.js';
 
 @Table('shared_space_person')
 @UpdatedAtTrigger('shared_space_person_updatedAt')
+// Space people sync (specs/2026-12-04-space-people-sync-design.md): a person deleted while its space still exists is
+// audited for the delete stream; a cascade from the space's own delete is not.
+@AfterDeleteTrigger({
+  name: 'shared_space_person_delete_audit',
+  scope: 'statement',
+  function: shared_space_person_delete_audit,
+  referencingOldTableAs: 'old',
+})
 @Index({ name: 'shared_space_person_spaceId_idx', columns: ['spaceId'] })
 @Index({
   name: 'shared_space_person_space_name_idx',
@@ -83,6 +94,10 @@ export class SharedSpacePersonTable {
   @Column({ type: 'timestamp with time zone', nullable: true })
   nameSourceUpdatedAt!: Timestamp | null;
 
+  // Who typed a manual name. A value crosses to another space only while this user is a member there (#1317).
+  @ForeignKeyColumn(() => UserTable, { onDelete: 'SET NULL', nullable: true, index: false })
+  nameSetById!: string | null;
+
   @Column({ type: 'character varying', default: 'none' })
   birthDateSource!: Generated<string>;
 
@@ -94,6 +109,9 @@ export class SharedSpacePersonTable {
 
   @Column({ type: 'timestamp with time zone', nullable: true })
   birthDateSourceUpdatedAt!: Timestamp | null;
+
+  @ForeignKeyColumn(() => UserTable, { onDelete: 'SET NULL', nullable: true, index: false })
+  birthDateSetById!: string | null;
 
   @CreateDateColumn()
   createdAt!: Generated<Timestamp>;

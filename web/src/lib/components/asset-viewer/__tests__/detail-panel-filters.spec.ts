@@ -2,7 +2,13 @@ import { reactivePageMock as mockPage } from '#lib/gallery/__mocks__/reactive-pa
 import { buildContextualFilterUrl } from '#lib/utils/filter-target.ts';
 import { factory } from '#test/unit/factories.ts';
 import { renderWithTooltips } from '#test/unit/helpers.ts';
-import { AssetTypeEnum, AssetVisibility, type AlbumResponseDto, type AssetResponseDto } from '@immich/sdk';
+import {
+  AlbumUserRole,
+  AssetTypeEnum,
+  AssetVisibility,
+  type AlbumResponseDto,
+  type AssetResponseDto,
+} from '@immich/sdk';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import DetailPanel from '../DetailPanel.svelte';
@@ -603,5 +609,102 @@ describe('DetailPanel embedded map: open in map view', () => {
 
     await expect.element(page.getByTestId('map-stub')).toBeInTheDocument();
     await expect.element(page.getByTestId('map-stub-open-in-map-view')).not.toBeInTheDocument();
+  });
+});
+
+// #874: a space album can hold several people's photos while `albumUsers` lists only its owner
+// (space contributors are not album members, and a space-only reader gets the list cut to the owner).
+describe('DetailPanel shared-by filter on a space album (#874)', () => {
+  const albumOwner = { ...OWNER, id: 'album-owner', name: 'Alice', email: '' } as AssetResponseDto['owner'];
+  const spaceAlbum = (extra: Partial<AlbumResponseDto> = {}) =>
+    ({
+      id: 'album-1',
+      albumName: 'Trip',
+      albumUsers: [{ role: 'owner', user: albumOwner }],
+      ...extra,
+    }) as unknown as AlbumResponseDto;
+
+  it('offers the owner filter on a contributor’s photo', async () => {
+    mockPage.reset('https://gallery.test/albums/album-1/photos/asset-1');
+    const asset = buildAsset({ ownerId: 'owner-2', owner: OWNER });
+
+    await renderWithTooltips(DetailPanel, { asset, currentAlbum: spaceAlbum() });
+
+    await page.getByLabelText('filter_by_owner: Bob').click();
+    const expected = buildContextualFilterUrl(mockPage.url, { ownerId: 'owner-2' });
+    expect(gotoMock).toHaveBeenCalledWith(expected);
+    expect(page.getByText('shared_by').elements()).toHaveLength(1);
+  });
+
+  it('shows nothing on the album owner’s own photo when nothing says others contributed', async () => {
+    mockPage.reset('https://gallery.test/albums/album-1/photos/asset-1');
+    const asset = buildAsset({ ownerId: 'album-owner', owner: albumOwner });
+
+    await renderWithTooltips(DetailPanel, { asset, currentAlbum: spaceAlbum() });
+
+    await expect.element(page.getByLabelText(/^filter_by_owner/)).not.toBeInTheDocument();
+    await expect.element(page.getByText('shared_by')).not.toBeInTheDocument();
+  });
+
+  it('offers it on the album owner’s own photo when contributorCounts names a second owner', async () => {
+    mockPage.reset('https://gallery.test/albums/album-1/photos/asset-1');
+    const asset = buildAsset({ ownerId: 'album-owner', owner: albumOwner });
+    const currentAlbum = spaceAlbum({
+      contributorCounts: [
+        { userId: 'album-owner', assetCount: 3 },
+        { userId: 'owner-2', assetCount: 1 },
+      ],
+    });
+
+    await renderWithTooltips(DetailPanel, { asset, currentAlbum });
+
+    await expect.element(page.getByLabelText('filter_by_owner: Alice')).toBeInTheDocument();
+  });
+
+  it('never doubles upstream’s row on an album with members', async () => {
+    mockPage.reset('https://gallery.test/albums/album-1/photos/asset-1');
+    const asset = buildAsset({ ownerId: 'owner-2', owner: OWNER });
+
+    await renderWithTooltips(DetailPanel, { asset, currentAlbum });
+
+    await expect.element(page.getByLabelText('filter_by_owner: Bob')).toBeInTheDocument();
+    expect(page.getByText('shared_by').elements()).toHaveLength(1);
+    await expect.element(page.getByTestId('space-album-shared-by')).not.toBeInTheDocument();
+  });
+
+  it('shows no row on an ordinary album of the viewer’s own, as upstream (no space links)', async () => {
+    mockPage.reset('https://gallery.test/albums/album-1/photos/asset-1');
+    const viewer = { ...OWNER, id: 'owner-1', name: 'Me', email: '' } as NonNullable<AssetResponseDto['owner']>;
+    const asset = buildAsset({ ownerId: 'owner-2', owner: OWNER });
+    const currentAlbum = spaceAlbum({ albumUsers: [{ role: AlbumUserRole.Owner, user: viewer }] });
+
+    await renderWithTooltips(DetailPanel, { assetFaces: [], asset, currentAlbum });
+
+    await expect.element(page.getByTestId('space-album-shared-by')).not.toBeInTheDocument();
+    await expect.element(page.getByText('shared_by')).not.toBeInTheDocument();
+  });
+
+  it('offers it to the album owner when the album is linked to a space', async () => {
+    mockPage.reset('https://gallery.test/albums/album-1/photos/asset-1');
+    const viewer = { ...OWNER, id: 'owner-1', name: 'Me', email: '' } as NonNullable<AssetResponseDto['owner']>;
+    const asset = buildAsset({ ownerId: 'owner-2', owner: OWNER });
+    const currentAlbum = spaceAlbum({
+      albumUsers: [{ role: AlbumUserRole.Owner, user: viewer }],
+      sharedSpaceLinks: [{ spaceId: 'space-1', spaceName: 'Family', linkedById: null, showInTimeline: true }],
+    });
+
+    await renderWithTooltips(DetailPanel, { assetFaces: [], asset, currentAlbum });
+
+    await expect.element(page.getByLabelText('filter_by_owner: Bob')).toBeInTheDocument();
+  });
+
+  it('E2: a shared link (no albumUsers) shows no row', async () => {
+    authManagerMock.isSharedLink = true;
+    mockPage.reset('https://gallery.test/share/abc/photos/asset-1');
+    const asset = buildAsset({ ownerId: 'owner-2', owner: OWNER });
+
+    await renderWithTooltips(DetailPanel, { asset, currentAlbum: spaceAlbum({ albumUsers: [] }) });
+
+    await expect.element(page.getByTestId('space-album-shared-by')).not.toBeInTheDocument();
   });
 });

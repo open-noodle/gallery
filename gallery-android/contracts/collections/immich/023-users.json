@@ -1,0 +1,59 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/users"
+  },
+  "response": {
+    "status": 200,
+    "body": [
+      {
+        "id": "00000000-0000-4000-8000-000000000003",
+        "email": "eve@test.local",
+        "name": "Eve",
+        "profileImagePath": "",
+        "avatarColor": "yellow",
+        "profileChangedAt": "2026-12-01T18:35:07.453Z"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000002",
+        "email": "ben@test.local",
+        "name": "Ben",
+        "profileImagePath": "",
+        "avatarColor": "blue",
+        "profileChangedAt": "2026-12-01T18:35:07.308Z"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "email": "me@test.local",
+        "name": "Me",
+        "profileImagePath": "",
+        "avatarColor": "amber",
+        "profileChangedAt": "2026-12-01T18:35:07.188Z"
+      },
+      {
+        "id": "00000000-0000-4000-8000-00000000000c",
+        "email": "carol@test.local",
+        "name": "Carol",
+        "profileImagePath": "",
+        "avatarColor": "primary",
+        "profileChangedAt": "2026-12-01T18:10:05.409Z"
+      },
+      {
+        "id": "00000000-0000-4000-8000-00000000000d",
+        "email": "bob@test.local",
+        "name": "Bob",
+        "profileImagePath": "",
+        "avatarColor": "gray",
+        "profileChangedAt": "2026-12-01T18:10:05.335Z"
+      },
+      {
+        "id": "00000000-0000-4000-8000-00000000000e",
+        "email": "alice@test.local",
+        "name": "Alice",
+        "profileImagePath": "",
+        "avatarColor": "pink",
+        "profileChangedAt": "2026-12-01T18:10:05.157Z"
+      }
+    ]
+  }
+}

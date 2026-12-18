@@ -1,0 +1,23 @@
+{
+  "request": {
+    "method": "PATCH",
+    "path": "/api/shared-spaces/00000000-0000-4000-8000-00000000000c/members/me/timeline",
+    "body": {
+      "showInTimeline": false
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "userId": "00000000-0000-4000-8000-000000000001",
+      "name": "Me",
+      "email": "me@test.local",
+      "role": "owner",
+      "joinedAt": "2026-12-01T18:35:06.445Z",
+      "profileImagePath": "",
+      "profileChangedAt": "2026-12-01T18:34:57.597Z",
+      "showInTimeline": false,
+      "sharePersonMetadata": true
+    }
+  }
+}

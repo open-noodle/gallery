@@ -1123,7 +1123,25 @@ void main() {
   // This proves reachability only: a handler wired to the wrong repository method still passes.
   group("SyncStreamService - handler exhaustiveness", () {
     // Checkpoint events carry no data to store.
-    const intentionallyUnhandled = {SyncEntityType.syncAckV1};
+    const intentionallyUnhandled = {
+      SyncEntityType.syncAckV1,
+      // Native apps only: the Flutter app never requests the space people streams.
+      SyncEntityType.sharedSpacePersonV1,
+      SyncEntityType.sharedSpacePersonBackfillV1,
+      SyncEntityType.sharedSpacePersonDeleteV1,
+      SyncEntityType.sharedSpaceAssetFaceCreateV1,
+      SyncEntityType.sharedSpaceAssetFaceUpdateV1,
+      SyncEntityType.sharedSpaceAssetFaceBackfillV1,
+      SyncEntityType.sharedSpacePersonFaceV1,
+      SyncEntityType.sharedSpacePersonFaceBackfillV1,
+      SyncEntityType.sharedSpacePersonFaceDeleteV1,
+      SyncEntityType.sharedSpacePersonAliasV1,
+      SyncEntityType.sharedSpacePersonAliasDeleteV1,
+      SyncEntityType.faceIdentityFavoriteV1,
+      SyncEntityType.faceIdentityFavoriteDeleteV1,
+      SyncEntityType.personIdentityV1,
+      SyncEntityType.personIdentityDeleteV1,
+    };
 
     test("every SyncEntityType reaches a repository method", () async {
       final calls = <Symbol>[];

@@ -1,0 +1,13 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/view/folder",
+    "query": {
+      "path": "data/upload/00000000-0000-4000-8000-000000000001/16"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": []
+  }
+}

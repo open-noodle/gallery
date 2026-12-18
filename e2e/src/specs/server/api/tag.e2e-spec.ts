@@ -118,7 +118,8 @@ describe('/tags', () => {
       ]);
       const { status, body } = await request(app).get('/tags').set('Authorization', `Bearer ${admin.accessToken}`);
       expect(body).toHaveLength(3);
-      expect(body).toEqual([tagA, tagB, tagC]);
+      // GET /tags names each tag's owner (Gallery #915).
+      expect(body).toEqual([tagA, tagB, tagC].map((tag) => ({ ...tag, ownerId: admin.userId })));
       expect(status).toEqual(200);
     });
 
@@ -187,7 +188,7 @@ describe('/tags', () => {
         .send({ tagIds: [tagA.id, tagB.id, tagC.id], assetIds: [assetA.id, assetB.id] })
         .set('Authorization', `Bearer ${user.accessToken}`);
       expect(status).toBe(200);
-      expect(body).toEqual({ count: 3 });
+      expect(body).toMatchObject({ count: 3 });
     });
 
     it('should skip tags that are not owned by the user', async () => {
@@ -203,7 +204,7 @@ describe('/tags', () => {
         .send({ tagIds: [tagA.id, tagB.id, tagC.id], assetIds: [assetA.id, assetB.id] })
         .set('Authorization', `Bearer ${user.accessToken}`);
       expect(status).toBe(200);
-      expect(body).toEqual({ count: 4 });
+      expect(body).toMatchObject({ count: 4 });
     });
 
     it('should bulk tag assets', async () => {
@@ -219,7 +220,7 @@ describe('/tags', () => {
         .send({ tagIds: [tagA.id, tagB.id, tagC.id], assetIds: [assetA.id, assetB.id] })
         .set('Authorization', `Bearer ${user.accessToken}`);
       expect(status).toBe(200);
-      expect(body).toEqual({ count: 6 });
+      expect(body).toMatchObject({ count: 6 });
     });
   });
 
@@ -311,7 +312,7 @@ describe('/tags', () => {
       expect(status).toBe(204);
       const tags = await getAllTags({ headers: asBearerAuth(user.accessToken) });
       expect(tags.length).toBe(1);
-      expect(tags[0]).toEqual(tagA);
+      expect(tags[0]).toEqual({ ...tagA, ownerId: user.userId });
     });
   });
 

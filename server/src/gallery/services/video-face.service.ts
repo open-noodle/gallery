@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { OnEvent } from 'src/decorators.js';
 import type { AuthDto } from 'src/dtos/auth.dto.js';
-import { JobName, Permission } from 'src/enum.js';
+import { CacheControl, JobName, Permission } from 'src/enum.js';
 import type {
   VideoFaceMergeResponseDto,
   VideoFaceSightingMoveResponseDto,
@@ -19,6 +19,7 @@ import {
   addSightings,
   detectionAt,
   findSightingAt,
+  frameTimeForPlayer,
   liveSightings,
   removeSightingAt,
   restoreSightingAt,
@@ -100,6 +101,20 @@ export class VideoFaceService extends BaseService {
     }
 
     return this.backendMedia.generateFaceThumbnailResponse(face, sourcePath);
+  }
+
+  /**
+  The whole frame a sampled video face's box refers to, to judge the face in its surroundings (#1363). Not found for a
+  face with no frame of its own, whose box refers to the asset's preview, or once the moment is trimmed away.
+  */
+  async getFaceFrame(auth: AuthDto, id: string): Promise<ImmichMediaResponse> {
+    await this.getReadableFace(auth, id, Permission.AssetView);
+    const stored = await this.videoFaceRepository.getSightings(id);
+    if (!stored || frameTimeForPlayer({ ...stored, frameTimeSeconds: stored.timeSeconds }) === null) {
+      throw new NotFoundException();
+    }
+
+    return this.backendMedia.serveFromBackend(stored.framePath, 'image/jpeg', CacheControl.PrivateWithCache);
   }
 
   /** Every moment the face's person was seen, on the player's timeline. Empty for a face not sampled from a video. */
@@ -481,7 +496,11 @@ export class VideoFaceService extends BaseService {
   }
 
   /** A face on a live asset the caller can read, under the same access check as `GET /faces`. */
-  private async getReadableFace(auth: AuthDto, id: string) {
+  private async getReadableFace(
+    auth: AuthDto,
+    id: string,
+    permission: Permission.AssetRead | Permission.AssetView = Permission.AssetRead,
+  ) {
     let face;
     try {
       face = await this.galleryPersonRepository.getFaceByIdOnLiveAsset(id);
@@ -489,7 +508,7 @@ export class VideoFaceService extends BaseService {
       throw new NotFoundException();
     }
 
-    await this.requireAccess({ auth, permission: Permission.AssetRead, ids: [face.assetId] });
+    await this.requireAccess({ auth, permission, ids: [face.assetId] });
     return face;
   }
 }

@@ -1,6 +1,7 @@
 import { createZodDto } from 'nestjs-zod';
 import z from 'zod';
 import { DataSaverVideoServerFeatures } from 'src/gallery/dtos/data-saver-video.dto.js';
+import { RawUploadServerFeatures } from 'src/gallery/dtos/raw-upload.dto.js';
 import { SpatialSceneServerFeatures } from 'src/gallery/dtos/spatial-scene.dto.js';
 
 // Fork server config and feature fields and the fork-only ML health response, merged into src/dtos/server.dto.ts with
@@ -41,6 +42,7 @@ export const GalleryServerFeaturesExtension = {
     ),
   ...SpatialSceneServerFeatures,
   ...DataSaverVideoServerFeatures,
+  ...RawUploadServerFeatures,
 };
 
 const ServerMlHealthResponseSchema = z

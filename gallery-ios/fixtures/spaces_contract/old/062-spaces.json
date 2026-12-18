@@ -1,0 +1,99 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/shared-spaces"
+  },
+  "response": {
+    "status": 200,
+    "body": [
+      {
+        "id": "00000000-0000-4000-8000-00000000000d",
+        "name": "Short",
+        "description": "lived",
+        "createdById": "00000000-0000-4000-8000-000000000001",
+        "createdAt": "2026-12-01T18:35:06.452Z",
+        "updatedAt": "2026-12-01T18:35:06.454Z",
+        "thumbnailAssetId": null,
+        "thumbnailCropY": null,
+        "color": "primary",
+        "faceRecognitionEnabled": true,
+        "petsEnabled": true,
+        "lastActivityAt": null,
+        "memberCount": 1,
+        "assetCount": 0,
+        "albumCount": 0,
+        "recentAssetIds": [],
+        "recentAssetThumbhashes": [],
+        "members": [
+          {
+            "userId": "00000000-0000-4000-8000-000000000001",
+            "name": "Me",
+            "email": "me@test.local",
+            "role": "owner",
+            "joinedAt": "2026-12-01T18:35:06.454Z",
+            "profileImagePath": "",
+            "profileChangedAt": "2026-12-01T18:34:57.597Z",
+            "showInTimeline": true,
+            "sharePersonMetadata": true
+          }
+        ],
+        "newAssetCount": 0,
+        "lastContributor": null
+      },
+      {
+        "id": "00000000-0000-4000-8000-00000000000c",
+        "name": "The family",
+        "description": "",
+        "createdById": "00000000-0000-4000-8000-000000000001",
+        "createdAt": "2026-12-01T18:35:06.442Z",
+        "updatedAt": "2026-12-01T18:35:06.782Z",
+        "thumbnailAssetId": null,
+        "thumbnailCropY": null,
+        "color": "green",
+        "faceRecognitionEnabled": true,
+        "petsEnabled": true,
+        "lastActivityAt": "2026-12-01T18:35:06.782Z",
+        "memberCount": 2,
+        "assetCount": 2,
+        "albumCount": 2,
+        "recentAssetIds": [
+          "00000000-0000-4000-8000-000000000007",
+          "00000000-0000-4000-8000-000000000004"
+        ],
+        "recentAssetThumbhashes": [
+          "YzgGHwSKx0h0dkiPZwhlpnphxpkJklcA",
+          "n+cFJwigG32Yd5h5eWZ7iWaJ1GP8P5kM"
+        ],
+        "members": [
+          {
+            "userId": "00000000-0000-4000-8000-000000000001",
+            "name": "Me",
+            "email": "me@test.local",
+            "role": "owner",
+            "joinedAt": "2026-12-01T18:35:06.445Z",
+            "profileImagePath": "",
+            "profileChangedAt": "2026-12-01T18:34:57.597Z",
+            "showInTimeline": false,
+            "sharePersonMetadata": true
+          },
+          {
+            "userId": "00000000-0000-4000-8000-000000000002",
+            "name": "Ben",
+            "email": "ben@test.local",
+            "role": "editor",
+            "joinedAt": "2026-12-01T18:35:06.560Z",
+            "profileImagePath": "",
+            "profileChangedAt": "2026-12-01T18:34:57.749Z",
+            "showInTimeline": true,
+            "sharePersonMetadata": true
+          }
+        ],
+        "newAssetCount": 1,
+        "lastContributor": {
+          "id": "00000000-0000-4000-8000-000000000002",
+          "name": "Ben"
+        }
+      }
+    ]
+  }
+}

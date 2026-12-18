@@ -3,7 +3,7 @@ import { sql, type Kysely, type SelectQueryBuilder, type SqlBool } from 'kysely'
 import { InjectKysely } from 'nestjs-kysely';
 import { isDeepStrictEqual } from 'node:util';
 import { DummyValue, GenerateSql } from 'src/decorators.js';
-import { AssetType, AssetVisibility, VectorIndex } from 'src/enum.js';
+import { AssetAspectClass, AssetType, AssetVisibility, VectorIndex } from 'src/enum.js';
 import { SearchOptionsDimension, searchOptionsDimensions } from 'src/gallery/dtos/search.dto.js';
 import {
   FilterSuggestionPerson,
@@ -11,15 +11,22 @@ import {
   getFilteredIdentityPeople,
   getFilteredIdentityPeopleWithCounts,
 } from 'src/gallery/repositories/filter-suggestion.repository.js';
+import { ASPECT_CLASSES } from 'src/gallery/utils/aspect-class-sql.js';
 import { personIdentityId, personIsPet } from 'src/gallery/utils/person-sidecar.js';
 import { SEARCH_OPTIONS_PROBE, isSearchOptionsProbeTimeout } from 'src/gallery/utils/search-options-probe.js';
 import { isActiveDistanceThreshold } from 'src/gallery/utils/smart-search.js';
 import { withTimeBucketAssetFilters } from 'src/gallery/utils/time-bucket-filter.js';
+import { inViewerAlbum } from 'src/gallery/utils/viewer-albums.js';
 import { TimeBucketOptions } from 'src/repositories/asset.repository.js';
 import { probes } from 'src/repositories/database.repository.js';
 import { AssetSearchBuilderOptions, SmartSearchOptions } from 'src/repositories/search.repository.js';
 import { DB } from 'src/schema/index.js';
-import { AssetFilter, searchAssetBuilderWithLocalTaken, withAssetFilter } from 'src/utils/asset-filter.js';
+import {
+  AssetFilter,
+  aspectClassCondition,
+  searchAssetBuilderWithLocalTaken,
+  withAssetFilter,
+} from 'src/utils/asset-filter.js';
 import { anyUuid, asUuid, hasPeople, hasTags, searchAssetBuilderLegacy, truncatedDate } from 'src/utils/database.js';
 import { favoriteExistsFor } from 'src/utils/favorite.js';
 import { without } from 'src/utils/filter-suggestions.js';
@@ -38,7 +45,8 @@ type SmartFacetExclude =
   | 'rating'
   | 'media'
   | 'favorites'
-  | 'albums';
+  | 'albums'
+  | 'aspect';
 
 const smartFacetFilterExcludes: Partial<Record<SmartFacetExclude, (keyof AssetFilter)[]>> = {
   time: ['takenAfter', 'takenBefore'],
@@ -47,6 +55,7 @@ const smartFacetFilterExcludes: Partial<Record<SmartFacetExclude, (keyof AssetFi
   camera: ['make', 'model'],
   cameraModel: ['model'],
   rating: ['rating'],
+  aspect: ['aspectClasses'],
 };
 
 /** Query mode: what `/search/smart` hands `searchAssetBuilderLegacy` (scope included), plus the embedding it ranks by. */
@@ -309,6 +318,7 @@ export interface SmartSearchFacetsResult {
   hasFavorites: boolean;
   hasAssetsInAlbum: boolean;
   hasAssetsNotInAlbum: boolean;
+  aspectClasses?: AssetAspectClass[];
 }
 
 @Injectable()
@@ -352,6 +362,7 @@ export class SmartFacetRepository {
       const mediaTypes = await this.getSmartFacetMediaTypes(trx, options);
       const hasFavorites = await this.getSmartFacetHasFavorites(trx, options);
       const albumMembership = await this.getSmartFacetAlbumMembership(trx, options);
+      const aspectClasses = await this.getSmartFacetAspectClasses(trx, options);
 
       return {
         total,
@@ -367,6 +378,7 @@ export class SmartFacetRepository {
         hasUnnamedPeople: peopleResult.hasUnnamedPeople,
         hasFavorites,
         ...albumMembership,
+        aspectClasses,
       };
     });
   }
@@ -668,7 +680,7 @@ export class SmartFacetRepository {
       scope: scope('albums'),
       build: (scoped) =>
         scoped.select(one).where((eb) => {
-          const inAlbum = eb.exists(eb.selectFrom('album_asset').whereRef('album_asset.assetId', '=', 'asset.id'));
+          const inAlbum = inViewerAlbum(eb, options.callerId);
           return filed ? inAlbum : eb.not(inAlbum);
         }),
     });
@@ -995,12 +1007,11 @@ export class SmartFacetRepository {
         ),
       )
       .$if(exclude !== 'albums' && !!options.isNotInAlbum && !options.albumIds?.length, (qb) =>
-        qb.where((eb) =>
-          eb.not(eb.exists(eb.selectFrom('album_asset').whereRef('album_asset.assetId', '=', 'asset.id'))),
-        ),
+        // #1162: albums the caller can see, not any album.
+        qb.where((eb) => eb.not(inViewerAlbum(eb, facetCallerId))),
       )
       .$if(exclude !== 'albums' && !!options.isInAlbum && !options.albumIds?.length, (qb) =>
-        qb.where((eb) => eb.exists(eb.selectFrom('album_asset').whereRef('album_asset.assetId', '=', 'asset.id'))),
+        qb.where((eb) => inViewerAlbum(eb, facetCallerId)),
       )
       .$if(exclude !== 'people' && !!options.personIds?.length, (qb) => hasPeople(qb, options.personIds!))
       .$if(exclude !== 'people' && !!options.identityIds?.length, (qb) =>
@@ -1230,6 +1241,20 @@ export class SmartFacetRepository {
     return rows.map((row) => row.rating!);
   }
 
+  /** One probe per class, as in filter suggestions: each stops at its first match, where a DISTINCT reads the whole set. */
+  private async getSmartFacetAspectClasses(
+    trx: Kysely<DB>,
+    options: SmartSearchFacetsOptions,
+  ): Promise<AssetAspectClass[]> {
+    const filteredIds = this.buildSmartFacetFilteredAssetIds(trx, options, 'aspect');
+    const present = await trx
+      .selectNoFrom((eb) =>
+        ASPECT_CLASSES.map((value) => eb.exists(filteredIds.where(aspectClassCondition([value]))).as(value)),
+      )
+      .executeTakeFirst();
+    return ASPECT_CLASSES.filter((value) => present?.[value]);
+  }
+
   private async getSmartFacetMediaTypes(trx: Kysely<DB>, options: SmartSearchFacetsOptions): Promise<AssetType[]> {
     const rows = await trx
       .selectFrom('asset')
@@ -1293,7 +1318,7 @@ export class SmartFacetRepository {
         .select('asset.id')
         .where('asset.id', 'in', this.buildSmartFacetFilteredAssetIds(trx, options, 'albums'))
         .where((eb) => {
-          const inAlbum = eb.exists(eb.selectFrom('album_asset').whereRef('album_asset.assetId', '=', 'asset.id'));
+          const inAlbum = inViewerAlbum(eb, options.authUserId ?? options.callerId);
           return filed ? inAlbum : eb.not(inAlbum);
         })
         .limit(1)

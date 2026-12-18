@@ -49,6 +49,24 @@ export class GalleryFaceController {
     await sendFile(res, next, () => this.service.getFaceThumbnail(auth, id), this.logger);
   }
 
+  @Get(':id/frame')
+  @FileResponse()
+  @Authenticated({ permission: Permission.FaceRead })
+  @Endpoint({
+    summary: 'Get face video frame',
+    description:
+      'Retrieve the whole frame the box of a video face sampled across the whole video refers to. Not found for any other face, or when the frame is outside the current trim.',
+    history: new HistoryBuilder().added('v2').stable('v2'),
+  })
+  async getAssetFaceFrame(
+    @Res() res: Response,
+    @Next() next: NextFunction,
+    @Auth() auth: AuthDto,
+    @Param() { id }: UUIDParamDto,
+  ) {
+    await sendFile(res, next, () => this.service.getFaceFrame(auth, id), this.logger);
+  }
+
   @Get(':id/sightings')
   @Authenticated({ permission: Permission.FaceRead })
   @Endpoint({

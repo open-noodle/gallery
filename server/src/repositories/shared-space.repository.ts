@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Insertable, Kysely, NotNull, Transaction, expressionBuilder, sql, type Updateable } from 'kysely';
+import { Insertable, Kysely, NotNull, RawBuilder, Transaction, expressionBuilder, sql, type Updateable } from 'kysely';
 import { InjectKysely } from 'nestjs-kysely';
 import { ChunkedArray, ChunkedSet, DummyValue, GenerateSql } from 'src/decorators.js';
 import {
@@ -14,6 +14,7 @@ import {
   spaceWriterRoles,
 } from 'src/enum.js';
 import type { PeopleFaceStatistics } from 'src/gallery/repositories/gallery-person.repository.js';
+import { identityFavorite } from 'src/gallery/utils/identity-favorite.js';
 import { personIdentityId, personIsPet, personSpecies, personType } from 'src/gallery/utils/person-sidecar.js';
 import { spaceTrashRoles, visibleForSpaceTrash } from 'src/gallery/utils/space-trash.js';
 import { probes } from 'src/repositories/database.repository.js';
@@ -27,7 +28,7 @@ import { SharedSpacePersonAliasTable } from 'src/schema/tables/shared-space-pers
 import { SharedSpacePersonFaceTable } from 'src/schema/tables/shared-space-person-face.table.js';
 import { SharedSpacePersonTable } from 'src/schema/tables/shared-space-person.table.js';
 import { SharedSpaceTable } from 'src/schema/tables/shared-space.table.js';
-import { assetFilterConditions, assetFilterKeys, withAssetFilter } from 'src/utils/asset-filter.js';
+import { AssetFilter, assetFilterConditions, assetFilterKeys, withAssetFilter } from 'src/utils/asset-filter.js';
 import { anyUuid, asUuid, retryOnDeadlock, searchAssetBuilderLegacy } from 'src/utils/database.js';
 import { reviewableAssetVisibility } from 'src/utils/face-review.js';
 import { retargetVerdictSpacePersonId } from 'src/utils/face-verdict-merge.js';
@@ -168,6 +169,11 @@ type SpacePersonWithEmbedding = {
   faceCount: number;
   representativeFaceId: string | null;
   representativeFaceSource?: string | null;
+  nameSource?: string;
+  nameSourceProfileType?: string | null;
+  nameSourceProfileId?: string | null;
+  nameSourceUpdatedAt?: Date | null;
+  nameSetById?: string | null;
   embedding: string;
 };
 
@@ -210,6 +216,14 @@ export type SpaceAssetFace = {
   spacePersonName: string | null;
   isEditorDrawn: boolean;
 };
+
+/** True while the author of a space person's value is a member of the space and shares person names there. */
+const authorSharesHere = (spaceId: string, authorId: RawBuilder<unknown>) => sql<boolean>`EXISTS (
+  SELECT 1 FROM shared_space_member AS author
+  WHERE author."spaceId" = ${spaceId}
+    AND author."userId" = ${authorId}
+    AND author."sharePersonMetadata" = true
+)`;
 
 @Injectable()
 export class SharedSpaceRepository {
@@ -2328,7 +2342,7 @@ export class SharedSpaceRepository {
   @GenerateSql({
     params: [{ userIds: [DummyValue.UUID], visibility: AssetVisibility.Timeline }],
   })
-  getFilteredMapMarkers(options: AssetSearchBuilderOptions) {
+  getFilteredMapMarkers(options: AssetSearchBuilderOptions & Pick<AssetFilter, 'aspectClasses'>) {
     // The map answers the filter panel like the timeline does, so the panel's taken, place, camera
     // and rating filters come from the shared asset filter; scope and the remaining filters (text,
     // type, favourites, tags, people, albums) stay with upstream search. The filter's asset_exif
@@ -2470,6 +2484,7 @@ export class SharedSpaceRepository {
       takenBefore?: Date;
       minimumFaceCount?: number;
       type?: string;
+      viewerUserId?: string;
     },
   ) {
     const escapedName = options.name
@@ -2579,6 +2594,12 @@ export class SharedSpaceRepository {
           ),
         )
         .orderBy('shared_space_person.isHidden', 'asc')
+        .$if(!!options.viewerUserId, (qb) =>
+          qb.orderBy(
+            identityFavorite(options.viewerUserId!, sql.ref<string | null>('shared_space_person.identityId')),
+            (om) => om.desc(),
+          ),
+        )
         .orderBy(sql`NULLIF(BTRIM(shared_space_person.name), '')`, (om) => om.asc().nullsLast())
         .orderBy(
           sql`CASE WHEN NULLIF(BTRIM(shared_space_person.name), '') IS NULL THEN "shared_space_person"."assetCount" END`,
@@ -3296,23 +3317,26 @@ export class SharedSpaceRepository {
           .on('target_member.userId', '=', anyUuid(assetAdderIds))
           .on('target_member.sharePersonMetadata', '=', true),
       )
-      .leftJoin('shared_space_person_alias as source_alias', (join) =>
-        join
-          .onRef('source_alias.personId', '=', 'source_person.id')
-          .onRef('source_alias.userId', '=', 'source_member.userId'),
-      )
       .select([
         'source_person.id as personId',
         sql<'space-person'>`'space-person'`.as('sourceProfileType'),
         'source_person.id as sourceProfileId',
         'target_member.userId as userId',
         'target_member.role',
-        'source_person.birthDate',
         'source_person.type',
         'source_person.updatedAt',
       ])
       .select((eb) => [
-        sql<string>`COALESCE(NULLIF("source_alias"."alias", ''), "source_person"."name", '')`.as('name'),
+        // Only a value someone typed, while its author is a member here who shares person names (#1317). A personal
+        // alias never crosses, and an inherited copy is no source, so two spaces cannot keep a stale value alive.
+        sql<string>`CASE WHEN "source_person"."nameSource" = 'manual' AND ${authorSharesHere(input.spaceId, sql.ref('source_person.nameSetById'))} THEN COALESCE("source_person"."name", '') ELSE '' END`.as(
+          'name',
+        ),
+        sql<
+          string | null
+        >`CASE WHEN "source_person"."birthDateSource" = 'manual' AND ${authorSharesHere(input.spaceId, sql.ref('source_person.birthDateSetById'))} THEN "source_person"."birthDate" END`.as(
+          'birthDate',
+        ),
         sql<string | null>`NULL`.as('species'),
         eb.ref('source_person.faceCount').$castTo<number>().as('supportingFaceCount'),
         sql<boolean>`true`.as('isAssetAdder'),
@@ -4467,6 +4491,11 @@ export class SharedSpaceRepository {
         'shared_space_person.faceCount',
         'shared_space_person.representativeFaceId',
         'shared_space_person.representativeFaceSource',
+        'shared_space_person.nameSource',
+        'shared_space_person.nameSourceProfileType',
+        'shared_space_person.nameSourceProfileId',
+        'shared_space_person.nameSourceUpdatedAt',
+        'shared_space_person.nameSetById',
         'face_search.embedding',
       ])
       .where('shared_space_person.spaceId', '=', spaceId)

@@ -1,0 +1,68 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/view/folder",
+    "query": {
+      "path": "/data/upload/00000000-0000-4000-8000-000000000001/16/b7"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": [
+      {
+        "id": "00000000-0000-4000-8000-000000000003",
+        "createdAt": "2026-12-03T00:57:17.930Z",
+        "ownerId": "00000000-0000-4000-8000-000000000001",
+        "libraryId": null,
+        "type": "IMAGE",
+        "originalPath": "/data/upload/00000000-0000-4000-8000-000000000001/16/b7/00000000-0000-4000-8000-000000000006.png",
+        "originalFileName": "p61.png",
+        "originalMimeType": "image/png",
+        "thumbhash": "3scFFwiW1/aFeZiIiOWJuKebxWCbT1EM",
+        "fileCreatedAt": "2024-03-01T10:00:00.000Z",
+        "fileModifiedAt": "2024-03-01T10:00:00.000Z",
+        "localDateTime": "2024-03-01T10:00:00.000Z",
+        "updatedAt": "2026-12-03T00:57:18.041Z",
+        "isFavorite": false,
+        "isArchived": false,
+        "isTrashed": false,
+        "visibility": "timeline",
+        "duration": null,
+        "exifInfo": {
+          "make": null,
+          "model": null,
+          "exifImageWidth": 8,
+          "exifImageHeight": 8,
+          "fileSizeInByte": 268,
+          "orientation": null,
+          "dateTimeOriginal": "2024-03-01T10:00:00+00:00",
+          "modifyDate": "2024-03-01T10:00:00+00:00",
+          "timeZone": null,
+          "lensModel": null,
+          "fNumber": null,
+          "focalLength": null,
+          "iso": null,
+          "exposureTime": null,
+          "latitude": null,
+          "longitude": null,
+          "city": null,
+          "state": null,
+          "country": null,
+          "description": "",
+          "projectionType": null,
+          "rating": null
+        },
+        "livePhotoVideoId": null,
+        "people": [],
+        "checksum": "Nm17Q/OjROeBuV+M8BTLdKTog0Y=",
+        "isOffline": false,
+        "hasMetadata": true,
+        "duplicateId": null,
+        "resized": true,
+        "width": 8,
+        "height": 8,
+        "isEdited": false
+      }
+    ]
+  }
+}

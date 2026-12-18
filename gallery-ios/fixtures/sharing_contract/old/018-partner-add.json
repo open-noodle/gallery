@@ -1,0 +1,21 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/api/partners",
+    "body": {
+      "sharedWithId": "00000000-0000-4000-8000-000000000002"
+    }
+  },
+  "response": {
+    "status": 201,
+    "body": {
+      "id": "00000000-0000-4000-8000-000000000002",
+      "email": "ben@test.local",
+      "name": "Ben",
+      "profileImagePath": "",
+      "avatarColor": "red",
+      "profileChangedAt": "2026-12-01T19:28:47.461705+00:00",
+      "inTimeline": false
+    }
+  }
+}

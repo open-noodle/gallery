@@ -454,20 +454,93 @@ describe('bursts queue', () => {
     expect(page.getByTestId('cleanup-burst-g2').query()).toBeNull();
   });
 
-  describe('when the server ends a page early at its scan cap', () => {
-    // The footer sentinel stays in view, as it does when the page above it is short or empty.
-    class AlwaysVisible {
-      constructor(private readonly callback: IntersectionObserverCallback) {}
-      observe(target: Element) {
-        this.callback(
-          [{ isIntersecting: true, target } as IntersectionObserverEntry],
-          this as unknown as IntersectionObserver,
-        );
-      }
-      disconnect() {}
-      unobserve() {}
+  // Anything observed reports itself in view, as the footer does when the page above it is short or
+  // when the user scrolls to the bottom of the list.
+  class AlwaysVisible {
+    constructor(private readonly callback: IntersectionObserverCallback) {}
+    observe(target: Element) {
+      this.callback(
+        [{ isIntersecting: true, target } as IntersectionObserverEntry],
+        this as unknown as IntersectionObserver,
+      );
     }
+    disconnect() {}
+    unobserve() {}
+  }
 
+  describe('page actions act only on the groups the user has loaded on purpose', () => {
+    beforeEach(() => {
+      vi.stubGlobal('IntersectionObserver', AlwaysVisible);
+    });
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    const twoPages = () =>
+      mocks.sdk.getCleanupQueue
+        .mockResolvedValueOnce({ items: [], groups: [group('g1', ['a', 'b'], 'a')], nextCursor: 'c1' })
+        .mockResolvedValueOnce({ items: [], groups: [group('g2', ['d', 'e'], 'e')], nextCursor: null });
+
+    it('does not load the next page when the bottom of the list comes into view', async () => {
+      twoPages();
+      await renderWrapped(BurstsQueue, { title: 'cleanup_queue_bursts' });
+      await expect.element(page.getByTestId('cleanup-burst-g1')).toBeInTheDocument();
+      await expect.element(page.getByTestId('cleanup-queue-load-more')).toBeInTheDocument();
+
+      // Give a sentinel-driven load the chance to show up before asserting there was none.
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(mocks.sdk.getCleanupQueue).toHaveBeenCalledTimes(1);
+      expect(page.getByTestId('cleanup-burst-g2').query()).toBeNull();
+    });
+
+    it('accepts the suggestions of the loaded groups only, not of a page it never showed', async () => {
+      twoPages();
+      await renderWrapped(BurstsQueue, { title: 'cleanup_queue_bursts' });
+      await expect.element(page.getByTestId('cleanup-burst-g1')).toBeInTheDocument();
+      await new Promise((resolve) => setTimeout(resolve, 50));
+
+      await userEvent.click(page.getByTestId('cleanup-bursts-accept-suggestions'));
+
+      expect(mocks.sdk.commitCleanup).toHaveBeenCalledTimes(1);
+      expect(mocks.sdk.commitCleanup).toHaveBeenCalledWith({
+        cleanupCommitDto: { queue: CleanupQueue.Bursts, trashIds: ['b'], keepIds: ['a'] },
+      });
+    });
+
+    it('adds the next page with "Load more", and the page actions then cover it', async () => {
+      twoPages();
+      await renderWrapped(BurstsQueue, { title: 'cleanup_queue_bursts' });
+      await expect.element(page.getByTestId('cleanup-burst-g1')).toBeInTheDocument();
+
+      await userEvent.click(page.getByTestId('cleanup-queue-load-more'));
+      await expect.element(page.getByTestId('cleanup-burst-g2')).toBeInTheDocument();
+      expect(mocks.sdk.getCleanupQueue).toHaveBeenNthCalledWith(2, expect.objectContaining({ cursor: 'c1' }));
+      expect(page.getByTestId('cleanup-queue-load-more').query()).toBeNull();
+
+      await userEvent.click(page.getByTestId('cleanup-bursts-keep-all-on-page'));
+      expect(mocks.sdk.commitCleanup).toHaveBeenCalledWith({
+        cleanupCommitDto: { queue: CleanupQueue.Bursts, keepIds: ['a', 'b', 'd', 'e'] },
+      });
+    });
+
+    it('"Load more" goes on through empty pages that carry a cursor until a group arrives', async () => {
+      mocks.sdk.getCleanupQueue
+        .mockResolvedValueOnce({ items: [], groups: [group('g1', ['a', 'b'], 'a')], nextCursor: 'c1' })
+        .mockResolvedValueOnce({ items: [], groups: [], nextCursor: 'c2' })
+        .mockResolvedValueOnce({ items: [], groups: [group('g2', ['d', 'e'], 'e')], nextCursor: 'c3' });
+      await renderWrapped(BurstsQueue, { title: 'cleanup_queue_bursts' });
+      await expect.element(page.getByTestId('cleanup-burst-g1')).toBeInTheDocument();
+
+      await userEvent.click(page.getByTestId('cleanup-queue-load-more'));
+
+      await expect.element(page.getByTestId('cleanup-burst-g2')).toBeInTheDocument();
+      expect(mocks.sdk.getCleanupQueue).toHaveBeenCalledTimes(3);
+      await expect.element(page.getByTestId('cleanup-queue-load-more')).toBeInTheDocument();
+    });
+  });
+
+  describe('when the server ends a page early at its scan cap', () => {
     beforeEach(() => {
       vi.stubGlobal('IntersectionObserver', AlwaysVisible);
     });

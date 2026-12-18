@@ -113,6 +113,8 @@ const NON_DECL = new Set([
   // misattributing the enclosing membership/retention fn and defeating its VIS_ALLOWLIST entry.
   'spaceAlbumAssetExists',
   'spaceContributedAssetExists',
+  // Same reason: `inSharedAlbum(viewerId, 'asset.id'),` as the first element of `eb.or([...])` (viewer-albums.ts).
+  'inSharedAlbum',
   // SQL keywords that appear as the first token in raw sql`` template literal lines
   // and would otherwise be misidentified as TypeScript function names by DECL.
   'AND',
@@ -309,6 +311,10 @@ const VIS_ALLOWLIST: Record<string, string> = {
   'shared-space.repository.ts::getLinkedAlbumsContainingAssets':
     "resolves linked-album id/name for the caller's OWN selected assetIds (remove-from-space message); returns album metadata only, no asset content",
   'shared-space.repository.ts::getSpacesLinkedToAlbum': 'returns space-album link metadata (ids/flags), not asset rows',
+  // Space people sync (specs/2026-12-04-space-people-sync-design.md): person rows and person-face links carry ids and
+  // person fields only; the faces themselves go through SharedSpaceAssetFaceSync, which is gated.
+  'space-people-sync.repository.ts::getUpserts':
+    'space person rows and { spaceId, personId, assetFaceId } links; no asset data',
   // #1041: resolves WHICH spaces/albums/libraries the caller has hidden from their own timeline.
   // Returns id lists used to build a subtraction predicate; it never selects from `asset`, so
   // there is no asset content for a visibility gate to protect. The gate belongs on the timeline
@@ -392,6 +398,10 @@ const VIS_ALLOWLIST: Record<string, string> = {
   // — Sync scope helper: accessibleLibraries builds a UNION of library ids (owned +
   //   space-linked) used as a subquery scope. It returns library ids, never asset rows;
   //   the asset streams that USE it (LibraryAssetSync/ExifSync) carry the visibility gate.
+  // #1162: an album-membership test on an asset row the caller has already scoped and gated; it narrows the
+  // caller's set and returns no rows of its own.
+  'viewer-albums.ts::inViewerAlbum':
+    'membership predicate on the caller\'s already-gated asset row ("Has no album"); returns no asset rows',
   'gallery-sync.repository.ts::accessibleLibraries':
     'returns library ids only (UNION of owned + space-linked), not asset rows',
 
