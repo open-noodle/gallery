@@ -23,12 +23,14 @@ import de.opennoodle.gallery.ui.design.strings.tr
  * more and its settings were opened instead.
  */
 @Composable
-internal fun rememberLocalNetworkRequest(core: AppCore, activity: Activity, onAnswer: (Boolean?) -> Unit): () -> Unit {
+internal fun rememberLocalNetworkRequest(activity: Activity, onAnswer: (Boolean?) -> Unit): () -> Unit {
   val answered by rememberUpdatedState(onAnswer)
-  var began by remember { mutableStateOf(0L) }
+  // Null while nothing is asked. A second request would be refused at once, which looks like a question that is not put any more.
+  var began by remember { mutableStateOf<Long?>(null) }
   val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-    core.localNetworkAnswered()
-    if (!granted && answeredByItself(began, activity, AndroidHealth.LOCAL_NETWORK)) {
+    val since = began ?: 0
+    began = null
+    if (!granted && answeredByItself(since, activity, AndroidHealth.LOCAL_NETWORK)) {
       activity.openSettings(SettingsLinks.app(activity.packageName))
       answered(null)
     } else {
@@ -37,32 +39,30 @@ internal fun rememberLocalNetworkRequest(core: AppCore, activity: Activity, onAn
   }
   return remember(ask) {
     {
-      began = SystemClock.elapsedRealtime()
-      ask.launch(AndroidHealth.LOCAL_NETWORK)
+      if (began == null) {
+        began = SystemClock.elapsedRealtime()
+        ask.launch(AndroidHealth.LOCAL_NETWORK)
+      }
     }
   }
 }
 
 /**
  * For whoever signed in without being asked: with a version that did not ask, with the Flutter app, before Android 17, or at an address
- * that is not the one for home. Once; after a no the backup page says what is missing.
+ * that is not the one for home. Once, and again for a new address for home.
  */
 @Composable
 internal fun LocalNetworkQuestion(core: AppCore, activity: Activity) {
   val needed by core.usesLocalNetwork.collectAsStateWithLifecycle(false)
-  var asked by remember(core) { mutableStateOf(core.health.localNetworkAsked) }
-  val request = rememberLocalNetworkRequest(core, activity) { }
+  val asked by core.health.localNetworkAsked.collectAsStateWithLifecycle()
+  val request = rememberLocalNetworkRequest(activity) { core.localNetworkAnswered() }
   if (!needed || asked || AndroidHealth.mayReachLocalNetwork(activity)) return
-  val done = {
-    core.health.localNetworkAsked = true
-    asked = true
-  }
   Confirm(
     tr(S.connect_local_network_title), tr(S.connect_local_network_ask), tr(S.`continue`),
     onConfirm = {
-      done()
+      core.health.localNetworkAsked(true)
       request()
     },
-    onDismiss = done,
+    onDismiss = { core.health.localNetworkAsked(true) },
   )
 }

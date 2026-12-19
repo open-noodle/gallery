@@ -405,7 +405,10 @@ private fun Connect(main: MainState, connect: ConnectModel, model: MainViewModel
   val state by connect.state.collectAsStateWithLifecycle()
   OnBack(BackLayer.Page, state.step != Step.Address || state.question is Question.PlainHttp || state.question == Question.LocalNetwork) { connect.back() }
   // Sent to Android's settings, the user starts the search again when back.
-  val askLocalNetwork = rememberLocalNetworkRequest(core, activity) { granted -> if (granted == null) connect.dismiss() else connect.answer(granted) }
+  val askLocalNetwork = rememberLocalNetworkRequest(activity) { granted ->
+    core.localNetworkAnswered()
+    if (granted == null) connect.dismiss() else connect.answer(granted)
+  }
   val actions = remember(connect, model, askLocalNetwork) {
     object : ConnectActions {
       override fun setAddress(text: String) = connect.setAddress(text)
