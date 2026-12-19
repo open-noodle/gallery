@@ -237,7 +237,7 @@ fi
 # One per substitution class, so a failure says which kind broke.
 eq ru version_announcement_closing "Твой друг Pierre"      'ru sign-off: Cyrillic transliteration swapped, sentence intact'
 eq ko version_announcement_closing "당신의 친구, Pierre"     'ko sign-off: subject particle consumed with the name (Alex가)'
-eq lv version_announcement_closing "Tavs draugs, Pierre"   'lv sign-off: declined Latin form swapped (Alekss)'
+eq lv version_announcement_closing "Jūsu draugs Pierre"    'lv sign-off: declined Latin form swapped (Alekss)'
 eq th version_announcement_closing "เพื่อนของคุณ Pierre"      'th sign-off: Thai transliteration swapped'
 eq ja version_announcement_closing "あなたの友人、Pierre"     'ja sign-off: bare Latin name in a CJK sentence'
 eq af version_announcement_closing "Jou vriend, Pierre"    'af sign-off: override fixes upstream half-English "Jou friend"'

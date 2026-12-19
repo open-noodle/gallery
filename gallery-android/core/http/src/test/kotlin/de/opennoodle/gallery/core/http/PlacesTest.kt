@@ -175,6 +175,17 @@ class PlacesTest {
   }
 
   @Test
+  fun `a public address is on the local network where this device's own subnet has it`() {
+    val address = InetAddress.getByName("2001:db8:1:2::5")
+    val places = Places(network, Dns { listOf(address) })
+    val url = "https://photos.example.org/api".toHttpUrl()
+    assertEquals(false, places.isLocal(url))
+    network.onLink = address
+    assertEquals(true, places.isLocal(url))
+    assertEquals("which says nothing about what may be sent to it", false, places.isPrivate("http://photos.example.org/api".toHttpUrl()))
+  }
+
+  @Test
   fun `a server is on the local network by its name or by what its name means, with https too, and this device is not`() {
     val lanDns = Places(network, Dns { listOf(InetAddress.getByAddress(it, byteArrayOf(10, 0, 0, 5))) })
     val noDns = Places(network, Dns { throw java.net.UnknownHostException(it) })

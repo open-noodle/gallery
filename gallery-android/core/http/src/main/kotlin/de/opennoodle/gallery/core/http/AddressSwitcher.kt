@@ -240,6 +240,13 @@ class AddressSwitcher(
     }
   }
 
+  override suspend fun lookAgain() {
+    asked.trySend(Unit)
+    val local = now.local ?: return
+    // Also one that is being asked: it began before, and will have had no answer.
+    if (results.value[local.id].let { it == AddressCheck.Unreachable || it == AddressCheck.Checking }) check(local.id, null)
+  }
+
   override suspend fun disclose() {
     change { it.copy(disclosed = true) }
     asked.trySend(Unit)

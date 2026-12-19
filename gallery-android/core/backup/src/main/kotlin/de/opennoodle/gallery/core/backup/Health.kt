@@ -58,8 +58,11 @@ fun notificationAccess(sdk: Int, enabled: Boolean, granted: Boolean, asked: Bool
   else -> NotificationAccess.OnlyInSettings
 }
 
-/** Android 17 asks apps that target it before they may reach the local network. */
-fun needsLocalNetworkPermission(sdk: Int, target: Int, serverIsLocal: Boolean) = sdk >= 37 && target >= 37 && serverIsLocal
+/**
+ * Android 17 keeps an app from the local network until the user allows it. One that targets less is let through only while its
+ * manifest does not name the permission, and ours does, so what we target does not matter (#1456).
+ */
+fun needsLocalNetworkPermission(sdk: Int, serverIsLocal: Boolean) = sdk >= 37 && serverIsLocal
 
 /** What a notification says about progress: as much as is known, and never more than there was to do. */
 class ProgressCounter {

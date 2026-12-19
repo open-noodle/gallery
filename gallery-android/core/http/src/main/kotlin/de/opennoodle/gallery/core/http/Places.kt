@@ -23,6 +23,9 @@ interface NetworkState {
 
   /** The same on every visit to the same network, as far as that can be told, and current when asked; null without one. */
   fun fingerprint(): String?
+
+  /** In a subnet this device is in itself, whatever kind of address it is: at home public IPv6 ones are, too. */
+  fun isOnLink(address: InetAddress): Boolean = false
 }
 
 /**
@@ -44,7 +47,7 @@ class Places(private val network: NetworkState, private val dns: Dns) {
 
   /** On the network the device is on rather than behind it, whatever proves who answers. This device itself is not. Asks a name server. */
   fun isLocal(url: HttpUrl): Boolean = !url.isLoopback && try {
-    if (isPrivateHost(url.host)) true else dns.lookup(url.host).any(::isPrivate)
+    isPrivateHost(url.host) || dns.lookup(url.host).any { isPrivate(it) || network.isOnLink(it) }
   } catch (_: IOException) {
     false
   }

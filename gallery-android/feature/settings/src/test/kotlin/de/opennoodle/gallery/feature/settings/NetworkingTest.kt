@@ -361,4 +361,17 @@ class NetworkingTest {
     }
     compose.onNodeWithTag("dialog-text").assertTextContains("c.example")
   }
+
+  @Test
+  fun `a local address without an answer names the permission where Android keeps the app from the network, and no other does`() {
+    state = state.copy(localNetworkAllowed = false)
+    show(
+      AddressSettings(enabled = true, disclosed = true, local = KnownAddress(1, "http://nas.lan"), external = listOf(KnownAddress(2, "https://photos.example.org"))),
+      WifiAccess(true, true), mapOf(1 to AddressCheck.Unreachable, 2 to AddressCheck.Unreachable),
+    )
+    compose.onAllNodesWithText("The app may not use the local network", substring = true).assertCountEquals(1)
+    state = state.copy(localNetworkAllowed = true)
+    compose.waitForIdle()
+    compose.onAllNodesWithText("The app may not use the local network", substring = true).assertCountEquals(0)
+  }
 }

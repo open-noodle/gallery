@@ -1309,6 +1309,8 @@
   "connect_immich": "To jest serwer {name}",
   "connect_immich_text": "Zdjęcia, albumy i kopia zapasowa działają. Przestrzenie i inne rzeczy, które mają tylko serwery Gallery, są ukryte.",
   "connect_local_network": "Aplikacja nie może korzystać z sieci lokalnej, więc nie może połączyć się z tym serwerem. Zezwól na to w ustawieniach urządzenia i spróbuj ponownie.",
+  "connect_local_network_ask": "Twój serwer jest w sieci lokalnej. Android pyta, zanim aplikacja będzie mogła połączyć się z urządzeniami w tej sieci, i nazywa je urządzeniami w pobliżu. Gallery używa tego, aby łączyć się z Twoim serwerem oraz strumieniować na telewizor, gdy tego chcesz.",
+  "connect_local_network_title": "Zezwól na dostęp do sieci domowej",
   "connect_more": "Więcej opcji",
   "connect_needs_attention": "Połączenie wymaga Twojej uwagi",
   "connect_no_answer": "Brak odpowiedzi od {server}",

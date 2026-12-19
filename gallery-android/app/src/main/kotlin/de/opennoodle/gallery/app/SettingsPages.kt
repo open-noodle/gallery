@@ -22,6 +22,7 @@ import androidx.compose.runtime.setValue
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import de.opennoodle.gallery.app.background.AndroidHealth
 import de.opennoodle.gallery.core.api.AddressCheck
 import de.opennoodle.gallery.core.api.AppSettings
 import de.opennoodle.gallery.core.api.LogLevel
@@ -73,9 +74,11 @@ private fun Networking(graph: AppGraph, core: AppCore, model: MainViewModel, act
   val addresses by core.addresses.settings.collectAsStateWithLifecycle()
   val checks by core.addresses.checks.collectAsStateWithLifecycle()
   var access by remember { mutableStateOf(core.wifi.access()) }
+  var localNetworkAllowed by remember { mutableStateOf(AndroidHealth.mayReachLocalNetwork(activity)) }
   var nameFailed by rememberSaveable { mutableStateOf(false) }
   LifecycleResumeEffect(core) {
     access = core.wifi.access()
+    localNetworkAllowed = AndroidHealth.mayReachLocalNetwork(activity)
     onPauseOrDispose { }
   }
   val actions = remember(core, activity) {
@@ -99,7 +102,11 @@ private fun Networking(graph: AppGraph, core: AppCore, model: MainViewModel, act
 
       override fun isAddress(text: String) = core.addresses.addressOf(text) != null
       override fun savable(text: String) = core.addresses.savable(text)
-      override fun setLocal(text: String?) = go { core.addresses.setLocal(text)?.let { core.addresses.check(it) } }
+      override fun setLocal(text: String?) = go {
+        // A no from before was not about this address.
+        if (text != null) core.health.localNetworkAsked(false)
+        core.addresses.setLocal(text)?.let { core.addresses.check(it) }
+      }
       override fun addExternal(text: String) = go { core.addresses.addExternal(text)?.let { core.addresses.check(it) } }
       override fun changeExternal(id: Int, text: String) = go { if (core.addresses.changeExternal(id, text)) core.addresses.check(id) }
       override fun removeExternal(id: Int) = go { core.addresses.removeExternal(id) }
@@ -112,7 +119,7 @@ private fun Networking(graph: AppGraph, core: AppCore, model: MainViewModel, act
       override fun useCurrent() = go { nameFailed = !core.addresses.useCurrent() }
     }
   }
-  NetworkingScreen(NetworkingState(link, addresses, checks, access, nameFailed), actions, onBack)
+  NetworkingScreen(NetworkingState(link, addresses, checks, access, nameFailed, localNetworkAllowed), actions, onBack)
 }
 
 private fun Activity.settings(action: String, own: Boolean = false) = try {

@@ -53,6 +53,7 @@ class ConnectModelTest {
     override val awaitsBrowser = MutableStateFlow<Boolean?>(false)
     var changeError: AppError? = null
     var secrets = false
+    var local = false
     var refreshed: FoundServer? = null
     var onCall: suspend () -> Unit = {}
 
@@ -61,6 +62,7 @@ class ConnectModelTest {
     override fun isAddress(text: String) = "ftp:" !in text
     override fun exposesSecrets(text: String) = secrets && text.startsWith("http:")
 
+    override suspend fun isLocal(text: String) = local
     override suspend fun find(text: String) = found.also { calls += "find $text"; onCall() }
     override suspend fun refresh(server: FoundServer) = (refreshed ?: server).also { calls += "refresh"; onCall() }
     override suspend fun findDemo() = found.also { calls += "findDemo" }
@@ -86,9 +88,11 @@ class ConnectModelTest {
   private val fake = Fake()
   private val saved = SavedStateHandle()
 
+  private var localNetworkAllowed = true
+
   private fun TestScope.model(saved: SavedStateHandle = this@ConnectModelTest.saved) = ConnectModel(
     saved, CompletableDeferred(fake), SPEAKS, CoroutineScope(backgroundScope.coroutineContext + UnconfinedTestDispatcher(testScheduler)),
-  )
+  ) { localNetworkAllowed }
 
   private fun TestScope.atLogin(server: FoundServer = https): ConnectModel {
     fake.found = FindResult.Found(server)
@@ -131,6 +135,67 @@ class ConnectModelTest {
       model.find()
       assertEquals(Problem.Find(reason), model.now.problem)
       assertEquals(Step.Address, model.now.step)
+    }
+  }
+
+  private fun TestScope.atHome() = model().apply {
+    fake.local = true
+    localNetworkAllowed = false
+    setAddress("192.168.1.4:2283")
+    find()
+  }
+
+  @Test
+  fun `a server on the local network is searched for after the user was asked about it`() = runTest {
+    val model = atHome()
+    assertEquals(Question.LocalNetwork, model.now.question)
+    assertEquals("nothing before the answer", emptyList<String>(), fake.calls)
+    localNetworkAllowed = true
+    fake.found = FindResult.Found(http)
+    model.answer(true)
+    assertEquals(listOf("find 192.168.1.4:2283"), fake.calls)
+    assertTrue(model.now.step is Step.Login)
+    assertNull(model.now.question)
+  }
+
+  @Test
+  fun `refused, it is searched for all the same, and no answer says why`() = runTest {
+    val model = atHome()
+    model.answer(false)
+    assertEquals(listOf("find 192.168.1.4:2283"), fake.calls)
+    assertEquals(Problem.LocalNetwork, model.now.problem)
+    model.find()
+    assertEquals("asked again by the next try", Question.LocalNetwork, model.now.question)
+    fake.found = FindResult.Failed(FindResult.Reason.Handshake)
+    model.answer(false)
+    assertEquals("another reason is said as it is", Problem.Find(FindResult.Reason.Handshake), model.now.problem)
+    model.find()
+    fake.found = FindResult.Found(http)
+    model.answer(false)
+    assertTrue("a VPN may lead there", model.now.step is Step.Login)
+  }
+
+  @Test
+  fun `closing the question searches for nothing`() = runTest {
+    val model = atHome()
+    model.dismiss()
+    assertNull(model.now.question)
+    model.find()
+    assertTrue(model.back())
+    assertNull(model.now.question)
+    assertEquals(emptyList<String>(), fake.calls)
+  }
+
+  @Test
+  fun `nobody is asked about a server elsewhere, or where Android allows it`() = runTest {
+    for ((local, allowed) in listOf(false to false, true to true, false to true)) {
+      fake.local = local
+      localNetworkAllowed = allowed
+      val model = model()
+      model.setAddress("photos.test")
+      model.find()
+      assertNull("$local $allowed", model.now.question)
+      assertEquals(Problem.Find(FindResult.Reason.Unreachable), model.now.problem)
     }
   }
 

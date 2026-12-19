@@ -100,6 +100,11 @@ class ServerSignIn(
     return !url.isHttps && (url.username.isNotEmpty() || headers(url).isNotEmpty())
   }
 
+  override suspend fun isLocal(text: String): Boolean {
+    val url = ServerAddress.parse(text)?.url ?: return false
+    return runInterruptible(Dispatchers.IO) { places.isLocal(url) }
+  }
+
   override suspend fun find(text: String): FindResult {
     val address = ServerAddress.parse(text) ?: return FindResult.Failed(FindResult.Reason.InvalidAddress)
     redactor.remember(address.url)
