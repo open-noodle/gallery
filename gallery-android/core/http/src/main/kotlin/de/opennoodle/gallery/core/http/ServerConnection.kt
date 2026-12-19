@@ -68,7 +68,7 @@ class ServerConnection(
     .callTimeout(Duration.ofMillis(waits.probe)).build()
 
   /** Finds other addresses of the server. Its connections say which network they are of, and may be used again. */
-  internal val discovery = Discovery(plain, cookies, waits, headers)
+  internal val discovery = Discovery(plain, cookies, waits, Trace.to(log), headers)
   private val uploads = AtomicInteger()
   private val reachability = Reachability(scope, foreground, now, busy = { uploads.get() > 0 }, waits, target = { reachabilityKey() }) { probe() }
   private val trouble = MutableStateFlow<Trouble?>(null)

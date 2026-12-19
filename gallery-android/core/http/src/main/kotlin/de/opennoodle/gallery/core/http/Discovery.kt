@@ -1,6 +1,7 @@
 package de.opennoodle.gallery.core.http
 
 import de.opennoodle.gallery.core.api.CustomHeader
+import de.opennoodle.gallery.core.api.LogLevel
 import kotlinx.serialization.json.JsonObject
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -35,6 +36,8 @@ class Discovery(
   base: OkHttpClient,
   private val cookies: ProxyCookies? = null,
   waits: ServerWaits = ServerWaits(),
+  /** What each question cost and what came back. Null keeps the search silent; see [Trace]. */
+  private val trace: Trace? = null,
   private val headers: (HttpUrl) -> List<CustomHeader>,
 ) {
   private val client = base.newBuilder().callTimeout(Duration.ofMillis(waits.discovery)).build()
@@ -44,11 +47,18 @@ class Discovery(
    * answers there is found as plain http, and the sign-in form warns before anything secret goes to it.
    */
   suspend fun resolve(address: ServerAddress): Discovered {
+    val began = System.nanoTime()
     val found = search(address.url)
-    val plain = address.withoutTls ?: return found
-    if (found != Discovered.Handshake && found != Discovered.Unreachable) return found
+    val plain = address.withoutTls ?: return found.also { traced(began, address, it, "https") }
+    if (found != Discovered.Handshake && found != Discovered.Unreachable) return found.also { traced(began, address, it, "https") }
     val there = search(plain)
+    // Two questions, and which of them found the server is the whole of what #1456 could not tell.
+    traced(began, address, there, "http after $found")
     return if (there is Discovered.Found || there is Discovered.Elsewhere) there else found
+  }
+
+  private fun traced(began: Long, address: ServerAddress, found: Discovered, after: String) {
+    trace?.accept("resolve ${address.url.inAscii()} -> $found after ${(System.nanoTime() - began) / 1_000_000} ms ($after)")
   }
 
   private suspend fun search(url: HttpUrl): Discovered {
@@ -83,7 +93,12 @@ class Discovery(
       }
     }
   } catch (e: IOException) {
-    if (e is TooLarge) Discovered.NotAServer else if (e.isTlsFailure()) Discovered.Handshake else Discovered.Unreachable
+    // The exception is the only thing that says why a question failed, and `Discovered` is four words. Without this a
+    // report reads `SocketException: Socket closed`, which is what the platform's socket layer leaves when our own
+    // deadline cancels the call: it names neither the deadline nor the address it was spent on (#1456).
+    val verdict = if (e is TooLarge) Discovered.NotAServer else if (e.isTlsFailure()) Discovered.Handshake else Discovered.Unreachable
+    trace?.accept("$base failed: ${e.causes()}")
+    verdict
   }
 
   private fun elsewhere(base: HttpUrl, to: HttpUrl): Discovered =
@@ -148,5 +163,19 @@ class Discovery(
   internal companion object {
     const val LIMIT = 5_000L
     private const val LONGEST = 2_000
+  }
+}
+
+/**
+ * Where a discovery says what it did. A search asks up to three questions and returns one of four words, so a report of
+ * "unreachable after 5 s" says nothing about which question, on which address, or why it failed; that is what #1456 ran
+ * out of. Every line goes through the [Redactor], so a host, a port and a token never reach the file.
+ */
+fun interface Trace {
+  fun accept(line: String)
+
+  companion object {
+    /** To [FileLog] at [LogLevel.Info], under the tag a reader can find the http lines with. */
+    fun to(log: FileLog): Trace = Trace { log.write(LogLevel.Info, "discover", it) }
   }
 }

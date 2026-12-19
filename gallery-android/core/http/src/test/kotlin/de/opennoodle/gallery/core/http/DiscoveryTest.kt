@@ -10,6 +10,7 @@ import okhttp3.tls.HandshakeCertificates
 import okhttp3.tls.HeldCertificate
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -227,5 +228,64 @@ class DiscoveryTest {
     server.answers["/.well-known/immich"] = { FakeServer.trickle("""{"api":{"endpoint":"/api"}}""") }
     val found = runBlocking { Discovery(client, waits = ServerWaits(discovery = 300)) { headers }.resolve(ServerAddress(server.url("/"))) }
     assertEquals(Discovered.Unreachable, found)
+  }
+
+  /**
+   * What a search says about itself (#1456). It asks up to three questions and returns one of four words, so a report of
+   * "unreachable after 5 s" cannot be told from a server that is down, a deadline we set ourselves, or the https question
+   * a scheme-less address spends first. These say which question, on which address, and why it failed.
+   */
+  @Test
+  fun `a search says which question it asked, on which address, and what came back`() {
+    val said = mutableListOf<String>()
+    val trace = Discovery(client, waits = patient, trace = { said += it }, headers = { headers })
+
+    server.answers["/.well-known/immich"] = { json("""{"api":{"endpoint":"/api"}}""") }
+    // Typed with a scheme: one question, one line.
+    runBlocking { trace.resolve(ServerAddress.parse("http://${server.web.hostName}:${server.web.port}")!!) }
+    assertTrue(said.toString(), said.single().startsWith("resolve ") && "Found" in said.single() && "http" in said.single())
+
+    // A scheme-less address asks https first and plain http after, and the line has to show that it did.
+    said.clear()
+    val both = ServerAddress.parse("${server.web.hostName}:${server.web.port}")!!
+    val found = runBlocking { trace.resolve(both) }
+    assertEquals(Discovered.Found(server.url("/api")), found)
+    // The https question failed and is named, then the whole search says plain http found it after that failure.
+    // Which failure it was depends on the port (a refused connect, or a handshake this server does not do), so the line
+    // is read for what it says rather than for one branch: both are named, and the search names the one it fell through.
+    assertTrue(said.toString(), said.any { "failed" in it && "https" in it })
+    val whole = said.single { it.startsWith("resolve ") }
+    assertTrue(whole, "http after " in whole && "Found" in whole)
+  }
+
+  @Test
+  fun `a failure says why, not only that it was unreachable`() {
+    val said = mutableListOf<String>()
+    val trace = Discovery(client, waits = patient, trace = { said += it }, headers = { headers })
+    server.answers["/.well-known/immich"] = { FakeServer.silent }
+
+    val found = runBlocking { trace.resolve(ServerAddress(server.url("/"))) }
+    assertEquals(Discovered.Unreachable, found)
+    // One line per failed question, then the line for the whole search: which question, and what it cost.
+    val failed = said.filter { "failed" in it }
+    val whole = said.single { it.startsWith("resolve ") }
+    // The two things `Unreachable` alone does not carry: the address the question went to, and the reason.
+    assertTrue(failed.toString(), failed.single().contains(server.web.hostName))
+    assertTrue(failed.toString(), failed.single().let { "Timeout" in it || "Canceled" in it || "Socket closed" in it })
+    // And the whole search, so a reader can see it was one question and not three.
+    assertTrue(whole, "Unreachable" in whole && "https" in whole)
+  }
+
+  /** The lines go to a file a user may post, so nothing of the address may survive. */
+  @Test
+  fun `what a search says is redacted like every other line`() {
+    val log = FileLog({ folder.root }, Redactor())
+    val traced = Discovery(patientClient(log), waits = patient, headers = { headers }, trace = Trace.to(log))
+    server.answers["/.well-known/immich"] = { FakeServer.silent }
+    runBlocking { traced.resolve(ServerAddress.parse("me:hunter2@${server.web.hostName}:${server.web.port}")!!) }
+
+    val text = log.tail(50).joinToString("\n")
+    assertTrue(text, "discover" in text)
+    for (secret in listOf("hunter2", server.web.hostName, "${server.web.port}")) assertFalse("$secret in $text", secret in text)
   }
 }

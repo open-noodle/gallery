@@ -10,6 +10,7 @@ import de.opennoodle.gallery.core.http.FileSessionStore
 import de.opennoodle.gallery.core.http.HttpTransport
 import de.opennoodle.gallery.core.http.NetworkSettings
 import de.opennoodle.gallery.core.http.NetworkState
+import de.opennoodle.gallery.core.http.Trace
 import de.opennoodle.gallery.core.http.Redactor
 import de.opennoodle.gallery.core.http.RequestScope
 import de.opennoodle.gallery.core.http.ServerAddress
@@ -69,6 +70,8 @@ class ServerSignIn(
   private val demoServer: String = SignIn.DEMO,
   private val now: () -> Long = System::currentTimeMillis,
   private val waits: ServerWaits = ServerWaits(),
+  /** What the search for the address did, which otherwise ends in one word; see [Trace]. */
+  private val trace: Trace? = null,
 ) : SignIn {
   /** One attempt. Sealed on disk, because the app may be killed while the browser is in front of it. */
   @Serializable
@@ -85,7 +88,7 @@ class ServerSignIn(
   private val places = Places(network, base.dns)
   private val client = base.newBuilder().socketFactory(places.sockets).callTimeout(Duration.ofMillis(waits.signIn)).build()
   // Its connections are used again for what comes after it, where they have to say which network they are of.
-  private val discovery = Discovery(client, cookies, waits, ::headers)
+  private val discovery = Discovery(client, cookies, waits, trace, ::headers)
   private val random = SecureRandom()
   private val isOffline = { !network.isConnected() }
 

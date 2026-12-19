@@ -119,6 +119,7 @@ import de.opennoodle.gallery.core.http.ServerAddress
 import de.opennoodle.gallery.core.http.ServerConnection
 import de.opennoodle.gallery.core.http.SessionManager
 import de.opennoodle.gallery.core.http.StoredNetwork
+import de.opennoodle.gallery.core.http.Trace
 import de.opennoodle.gallery.core.http.clearAddresses
 import de.opennoodle.gallery.core.http.galleryHttpClient
 import de.opennoodle.gallery.core.http.origin
@@ -378,6 +379,7 @@ class AppCore(
   val signIn: SignIn = ServerSignIn(
     scope, sessions, store, base, stored, network, redactor, cookies,
     SealedFile(folder.resolve("oauth"), cipher, ServerSignIn.PendingOAuth.serializer(), problem("oauth")),
+    trace = Trace.to(log),
   )
   val appLog: AppLog = LogBook(log, stored, scope, logDisk) { aboutDevice(app) }
 

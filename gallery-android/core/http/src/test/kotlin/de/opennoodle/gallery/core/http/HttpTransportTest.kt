@@ -157,4 +157,63 @@ class HttpTransportTest {
     assertTrue(text, "W http: GET /api/x failed after" in text)
     for (secret in listOf("share-key", "hunter2", "secret text", server.hostName, "${server.port}")) assertFalse("$secret in $text", secret in text)
   }
+
+  /**
+   * The log has to say why a request failed, down to the cause that explains it (#1456). A failure arrives wrapped: a
+   * call's deadline closes the socket and leaves `SocketException: Socket closed` on top, and naming only that reports our
+   * own cancellation as though the server had hung up. The reporter's one line could not be told from a real network
+   * failure, which is why the issue could not be read.
+   */
+  @Test
+  fun `a wrapped failure is logged down to the reason that explains it`() {
+    val wrapped = java.net.SocketException("Socket closed").apply {
+      initCause(java.net.SocketTimeoutException("timeout").apply { initCause(java.io.IOException("underlying")) })
+    }
+    assertEquals("SocketException: Socket closed: SocketTimeoutException: timeout: IOException: underlying", wrapped.causes())
+
+    // And it reaches the log through a request that really failed, not only through the helper.
+    answer(200)
+    val failing = client.newBuilder().addInterceptor { throw wrapped }.build()
+    runCatching { failing.newCall(okhttp3.Request.Builder().url(server.url("/api/x")).build()).execute() }
+    val text = ByteArrayOutputStream().also { log.export(it) }.toString(Charsets.UTF_8)
+    assertTrue(text, "SocketTimeoutException: timeout" in text)
+    assertTrue(text, "IOException: underlying" in text)
+    // Still one line, and still redacted.
+    assertEquals(text, 1, text.lines().count { it.isNotEmpty() })
+  }
+
+  @Test
+  fun `a cause chain that turns back on itself, or never ends, still makes one line`() {
+    val first = java.io.IOException("first")
+    val second = java.io.IOException("second").apply { initCause(first) }
+    first.initCause(second)
+    assertEquals("IOException: first: IOException: second", first.causes())
+
+    var deep: Throwable = java.io.IOException("bottom")
+    repeat(50) { deep = java.io.IOException("layer $it").apply { initCause(deep) } }
+    val text = deep.causes()
+    assertEquals(text, CAUSE_LIMIT, text.split("IOException").size - 1)
+    assertTrue(text, "bottom" !in text)
+  }
+
+  /** OkHttp wraps a platform failure in an exception carrying the same sentence; a line that says it twice reads as two. */
+  @Test
+  fun `a wrapper that only repeats its cause is not said twice`() {
+    val platform = java.net.ConnectException("failed to connect to /192.168.1.5 (port 2283): ECONNREFUSED")
+    val wrapped = java.net.ConnectException("Failed to connect to /192.168.1.5:2283").apply { initCause(platform) }
+    assertEquals(
+      "ConnectException: Failed to connect to /192.168.1.5:2283: ConnectException: failed to connect to /192.168.1.5 (port 2283): ECONNREFUSED",
+      wrapped.causes(),
+    )
+    // And when the two sentences are the same one, it is said once.
+    val same = java.net.ConnectException("ECONNREFUSED").apply { initCause(java.net.ConnectException("ECONNREFUSED")) }
+    assertEquals("ConnectException: ECONNREFUSED", same.causes())
+  }
+
+  @Test
+  fun `an exception with no message is logged by its name alone`() {
+    assertEquals("IOException", java.io.IOException().causes())
+    // A cause with no message adds its name, not an empty tail.
+    assertEquals("IOException: IOException", java.io.IOException().apply { initCause(java.io.IOException()) }.causes())
+  }
 }
