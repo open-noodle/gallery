@@ -175,15 +175,15 @@ class ConnectModel(
         allow(text)
         find()
       }
-      if (!localNetworkAllowed() && signIn.isLocal(text)) return@start ask(Question.LocalNetwork) { start(Busy.Find) { search(it, text) } }
-      search(signIn, text)
+      if (!localNetworkAllowed() && signIn.isLocal(text)) return@start ask(Question.LocalNetwork) { start(Busy.Find) { search(it, text, local = true) } }
+      search(signIn, text, local = false)
     }
   }
 
   /** Also after a no: a VPN may lead there all the same. */
-  private suspend fun search(signIn: SignIn, text: String) {
+  private suspend fun search(signIn: SignIn, text: String, local: Boolean) {
     val result = signIn.find(text)
-    val kept = result == FindResult.Failed(FindResult.Reason.Unreachable) && !localNetworkAllowed() && signIn.isLocal(text)
+    val kept = result == FindResult.Failed(FindResult.Reason.Unreachable) && local && !localNetworkAllowed()
     if (kept) problem(Problem.LocalNetwork) else found(result)
   }
 

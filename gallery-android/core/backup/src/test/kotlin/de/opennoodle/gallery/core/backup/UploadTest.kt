@@ -368,7 +368,7 @@ class UploadTest : BackupTest() {
     cloud.before = { page(200) }
     assertEquals(Stop.Blocked(GlobalReason.LocalNetworkNotAllowed), backUp().stop)
     cloud.before = { null }
-    connection.check()
+    // It asks by itself: a VPN may lead there now.
     assertDone(1, backUp())
   }
 

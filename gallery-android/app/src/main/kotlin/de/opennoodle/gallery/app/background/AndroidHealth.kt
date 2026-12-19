@@ -35,10 +35,15 @@ class AndroidHealth(private val context: Context, private val localNetworkAllowe
     refresh()
   }
 
-  /** Asked once by itself; whoever said no is asked again only by what needs it. */
-  var localNetworkAsked: Boolean
-    get() = flags.getBoolean(LOCAL_ASKED, false)
-    set(value) = flags.edit { putBoolean(LOCAL_ASKED, value) }
+  private val localAsked = MutableStateFlow(flags.getBoolean(LOCAL_ASKED, false))
+
+  /** Once by itself; whoever said no is asked again only for something new that needs it. */
+  val localNetworkAsked: StateFlow<Boolean> = localAsked
+
+  fun localNetworkAsked(yes: Boolean) {
+    flags.edit { putBoolean(LOCAL_ASKED, yes) }
+    localAsked.value = yes
+  }
 
   @Volatile private var mayExplain = false
 

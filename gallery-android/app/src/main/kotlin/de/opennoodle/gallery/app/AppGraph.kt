@@ -207,6 +207,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -631,17 +632,20 @@ class AppCore(
   val networkKind: StateFlow<NetworkKind> = conditions.network
   val health = AndroidHealth(app, conditions.localNetworkAllowed)
 
+  /** Where the server is, in which network. */
+  private val whereabouts = combine(connection.link.map { it?.address }.distinctUntilChanged(), network.changes.onStart { emit(Unit) }) { _, _ -> }
+
   /** The server, or the address of it for home, is on the local network. */
-  val usesLocalNetwork: Flow<Boolean> = combine(
-    connection.link.map { it?.address }.distinctUntilChanged(), addresses.settings.map { it.enabled && it.local != null }.distinctUntilChanged(),
-  ) { _, hasHome -> hasHome || connection.isLocal() }
+  val usesLocalNetwork: Flow<Boolean> =
+    combine(whereabouts, addresses.settings.map { it.enabled && it.local != null }.distinctUntilChanged()) { _, hasHome -> hasHome || connection.isLocal() }
 
   /** Android asked the user about the local network: what could not be reached before is tried now. */
   fun localNetworkAnswered() {
-    health.localNetworkAsked = true
+    health.localNetworkAsked(true)
     conditions.checkLocalNetwork()
     health.refresh()
     scope.launch { connection.check() }
+    scope.launch { addresses.lookAgain() }
   }
 
   val background = BackgroundBackup(
@@ -678,7 +682,7 @@ class AppCore(
       notifications.channels()
       notifications.follow(scope, backup, background, chosen, foreground.state)
     }
-    scope.launch { connection.link.map { it?.address }.distinctUntilChanged().collect { conditions.checkLocalNetwork(connection.isLocal()) } }
+    scope.launch { whereabouts.collect { conditions.checkLocalNetwork(connection.isLocal()) } }
     // Nobody announces that a permission or a restriction changed.
     scope.launch {
       merge(foreground.resumes, background.running.map { }).collect {
