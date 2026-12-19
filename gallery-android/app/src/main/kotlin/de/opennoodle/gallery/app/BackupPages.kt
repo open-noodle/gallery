@@ -308,7 +308,7 @@ fun rememberPermissions(core: AppCore, activity: Activity, disclosed: Boolean = 
 }
 
 /** Sooner than anybody reads a question: there was none. */
-private fun answeredByItself(began: Long, activity: Activity, permission: String) =
+internal fun answeredByItself(began: Long, activity: Activity, permission: String) =
   SystemClock.elapsedRealtime() - began < 400 && !activity.shouldShowRequestPermissionRationale(permission)
 
 private fun AppCore.account(): AccountKey? = (sessions.state.value as? SessionState.Active)?.session?.account

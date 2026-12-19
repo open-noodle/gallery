@@ -270,7 +270,7 @@ class AppCore(
   private val redactor: Redactor,
   private val network: NetworkState,
   foreground: AppForeground,
-  conditions: AndroidBackupConditions,
+  private val conditions: AndroidBackupConditions,
   strings: () -> Strings,
   notifications: BackupNotifications,
   questions: SystemQuestions,
@@ -630,6 +630,20 @@ class AppCore(
 
   val networkKind: StateFlow<NetworkKind> = conditions.network
   val health = AndroidHealth(app, conditions.localNetworkAllowed)
+
+  /** The server, or the address of it for home, is on the local network. */
+  val usesLocalNetwork: Flow<Boolean> = combine(
+    connection.link.map { it?.address }.distinctUntilChanged(), addresses.settings.map { it.enabled && it.local != null }.distinctUntilChanged(),
+  ) { _, hasHome -> hasHome || connection.isLocal() }
+
+  /** Android asked the user about the local network: what could not be reached before is tried now. */
+  fun localNetworkAnswered() {
+    health.localNetworkAsked = true
+    conditions.checkLocalNetwork()
+    health.refresh()
+    scope.launch { connection.check() }
+  }
+
   val background = BackgroundBackup(
     scope, backup, sessions, device, sync, conditions, AndroidJobs(app) { text, error -> log.write(LogLevel.Warning, "background", text, error) },
     object : BackupNotifier {

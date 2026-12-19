@@ -1309,6 +1309,8 @@
   "connect_immich": "Este es un servidor de {name}",
   "connect_immich_text": "Fotos, álbumes y copia de seguridad funcionan. Los Spaces y lo que solo tienen los servidores de Gallery están ocultos.",
   "connect_local_network": "La aplicación no puede usar la red local y por eso no puede conectarse a este servidor. Permítelo en los ajustes del dispositivo e inténtalo de nuevo.",
+  "connect_local_network_ask": "Tu servidor está en tu red local. Android pregunta antes de que una aplicación pueda acceder a los dispositivos que hay en ella, y los llama dispositivos cercanos. Gallery lo usa para conectarse a tu servidor y para transmitir a un televisor cuando tú lo elijas.",
+  "connect_local_network_title": "Permite el acceso a tu red doméstica",
   "connect_more": "Más opciones",
   "connect_needs_attention": "La conexión requiere tu atención",
   "connect_no_answer": "{server} no responde",

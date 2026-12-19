@@ -359,6 +359,19 @@ class UploadTest : BackupTest() {
     assertDone(1, run())
   }
 
+  @Test
+  fun `a local network that is not allowed is in the way only of a server that does not answer`() = app {
+    phone.add("a.jpg")
+    setUp(me)
+    syncs()
+    conditions.localNetworkAllowed.value = false
+    cloud.before = { page(200) }
+    assertEquals(Stop.Blocked(GlobalReason.LocalNetworkNotAllowed), backUp().stop)
+    cloud.before = { null }
+    connection.check()
+    assertDone(1, backUp())
+  }
+
   /** While a photo is on its way [change] happens. */
   private suspend fun App.assertStops(reason: GlobalReason, change: suspend App.() -> Unit) = coroutineScope {
     index()

@@ -28,10 +28,8 @@ class HealthTest {
   }
 
   @Test
-  fun `the local network is asked for on Android 17, by an app that targets it, for a server that is there`() {
-    for (sdk in 30..38) for (target in 36..38) for (local in BOTH) {
-      assertEquals(sdk >= 37 && target >= 37 && local, needsLocalNetworkPermission(sdk, target, local))
-    }
+  fun `the local network is asked for on Android 17, whatever the app targets, for a server that is there`() {
+    for (sdk in 30..38) for (local in BOTH) assertEquals("$sdk $local", sdk >= 37 && local, needsLocalNetworkPermission(sdk, local))
   }
 
   @Test

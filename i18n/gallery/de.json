@@ -1311,6 +1311,8 @@
   "connect_immich": "Das ist ein Server von {name}",
   "connect_immich_text": "Fotos, Alben und Sicherung funktionieren. Spaces und anderes, was nur Gallery-Server haben, ist ausgeblendet.",
   "connect_local_network": "Die App darf das lokale Netzwerk nicht nutzen und erreicht diesen Server deshalb nicht. Erlaube es in den Einstellungen des Geräts und versuche es erneut.",
+  "connect_local_network_ask": "Dein Server ist in deinem lokalen Netzwerk. Android fragt, bevor eine App Geräte dort erreichen darf, und nennt sie Geräte in der Nähe. Gallery nutzt das, um sich mit deinem Server zu verbinden und um auf einen Fernseher zu streamen, wenn du das möchtest.",
+  "connect_local_network_title": "Zugriff auf dein Heimnetzwerk erlauben",
   "connect_more": "Mehr Optionen",
   "connect_needs_attention": "Die Verbindung braucht deine Aufmerksamkeit",
   "connect_no_answer": "Keine Antwort von {server}",

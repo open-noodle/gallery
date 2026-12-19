@@ -147,8 +147,9 @@ fun AppContent(
   val page: DrawPage = { shown, beside -> Destination(shown, beside, graph, core, model, connect, settings, activity) }
   Box(modifier.fillMaxSize()) {
     if (session == null) {
-      Pages(main.navigation, model::navigate, page, Modifier) { Connect(main, connect, model, core) }
+      Pages(main.navigation, model::navigate, page, Modifier) { Connect(main, connect, model, core, activity) }
     } else {
+      LocalNetworkQuestion(core, activity)
       key(session) { SignedIn(session, graph, core, model, main.navigation, settings, page, activity, Modifier) }
     }
     LinkNotices(model, Modifier.align(Alignment.BottomCenter))
@@ -399,11 +400,13 @@ internal val APP_VERSIONS =
   AppVersions(checkNotNull(ServerVersion.parse(BuildConfig.GALLERY_VERSION)), checkNotNull(ServerVersion.parse(BuildConfig.IMMICH_VERSION)))
 
 @Composable
-private fun Connect(main: MainState, connect: ConnectModel, model: MainViewModel, core: AppCore) {
+private fun Connect(main: MainState, connect: ConnectModel, model: MainViewModel, core: AppCore, activity: Activity) {
   val offline by remember(core) { core.networkKind.map { it == NetworkKind.None } }.collectAsStateWithLifecycle(false)
   val state by connect.state.collectAsStateWithLifecycle()
-  OnBack(BackLayer.Page, state.step != Step.Address || state.question is Question.PlainHttp) { connect.back() }
-  val actions = remember(connect, model) {
+  OnBack(BackLayer.Page, state.step != Step.Address || state.question is Question.PlainHttp || state.question == Question.LocalNetwork) { connect.back() }
+  // Sent to Android's settings, the user starts the search again when back.
+  val askLocalNetwork = rememberLocalNetworkRequest(core, activity) { granted -> if (granted == null) connect.dismiss() else connect.answer(granted) }
+  val actions = remember(connect, model, askLocalNetwork) {
     object : ConnectActions {
       override fun setAddress(text: String) = connect.setAddress(text)
       override fun find() = connect.find()
@@ -419,6 +422,7 @@ private fun Connect(main: MainState, connect: ConnectModel, model: MainViewModel
         connect.back()
       }
       override fun openSettings() = model.navigate { it.push(Route.Settings) }
+      override fun askLocalNetwork() = askLocalNetwork()
     }
   }
   val name = androidx.compose.ui.res.stringResource(R.string.app_name)

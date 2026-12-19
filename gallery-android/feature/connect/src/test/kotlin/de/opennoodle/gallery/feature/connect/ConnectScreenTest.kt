@@ -84,6 +84,8 @@ internal val States: Map<String, Pair<ConnectFrame, ConnectState>> = buildMap {
   put("handshake", state(problem = Problem.Find(FindResult.Reason.Handshake)))
   put("not-a-server", state(problem = Problem.Find(FindResult.Reason.NotAServer)))
   put("plain-http", state(question = Question.PlainHttp("http://192.168.1.4:2283")).copy(address = "http://192.168.1.4:2283"))
+  put("local-network", state(question = Question.LocalNetwork).copy(address = "http://192.168.1.4:2283"))
+  put("local-network-refused", state(problem = Problem.LocalNetwork).copy(address = "http://192.168.1.4:2283"))
   put("password", state(login()))
   put("oauth", state(login(oauth = "Sign in with Family Login")))
   put("oauth-only", state(login(password = false, oauth = "Sign in with Family Login"), busy = Busy.OAuth))
@@ -132,6 +134,7 @@ internal class Actions : ConnectActions {
   override fun dismiss() { done += "dismiss" }
   override fun back() { done += "back" }
   override fun openSettings() { done += "settings" }
+  override fun askLocalNetwork() { done += "local network" }
 }
 
 /** How it looks. */
@@ -223,6 +226,22 @@ class ConnectScreenTest {
     node("other").performClick()
     node("confirm").performClick()
     assertEquals(listOf("dismiss", "address https://192.168.1.4:2283", "find", "answer true"), actions.done)
+  }
+
+  @Test
+  fun `before Android asks for the local network it is said why, and closing that asks nothing`() {
+    show("local-network")
+    compose.onNodeWithText("Your server is on your local network", substring = true).assertExists()
+    node("other").performClick()
+    assertEquals(listOf("dismiss"), actions.done)
+    node("confirm").performClick()
+    assertEquals(listOf("dismiss", "local network"), actions.done)
+  }
+
+  @Test
+  fun `no answer from a network the app is kept from names the permission`() {
+    show("local-network-refused")
+    compose.onNodeWithText("The app may not use the local network", substring = true).assertExists()
   }
 
   @Test
