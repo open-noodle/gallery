@@ -128,6 +128,9 @@ interface ConnectActions {
   fun dismiss()
   fun back()
   fun openSettings()
+
+  /** Has Android ask for the local network; its answer goes to the model. */
+  fun askLocalNetwork()
 }
 
 private val Step.order: Int
@@ -235,6 +238,9 @@ private fun Questions(state: ConnectState, actions: ConnectActions) {
       tr(S.connect_same_server), tr(S.connect_same_server_text, "user" to question.user, "address" to question.address),
       tr(S.connect_same_server_yes), { actions.answer(true) }, actions::dismiss,
       tr(S.connect_same_server_no), { actions.answer(false) },
+    )
+    Question.LocalNetwork -> Confirm(
+      tr(S.connect_local_network_title), tr(S.connect_local_network_ask), tr(S.`continue`), actions::askLocalNetwork, actions::dismiss,
     )
     // The same question, and the same answers, as in the networking settings.
     is Question.PlainHttp -> {
@@ -427,6 +433,7 @@ private fun Problem(state: ConnectState, actions: ConnectActions) {
     when {
       reason == FindResult.Reason.Unreachable || problem == Problem.Unreachable && host.isNotEmpty() ->
         AnswerCard(Icons.CloudOff, colors.error, tr(S.connect_no_answer, "server" to host), tr(S.connect_no_answer_text), place)
+      problem == Problem.LocalNetwork -> AnswerCard(Icons.CloudOff, colors.error, tr(S.connect_no_answer, "server" to host), text, place)
       reason == FindResult.Reason.Handshake -> AnswerCard(StatusIcons.Lock, colors.caution, tr(S.connect_handshake_title), tr(S.connect_handshake), place) {
         QuietButton(tr(S.connect_certificate), "certificate", onClick = actions::openSettings)
       }
@@ -447,6 +454,7 @@ private fun words(problem: Problem): String = when (problem) {
   }
   is Problem.Refused -> problem.message ?: tr(S.login_form_failed_login)
   Problem.Unreachable -> tr(S.login_form_server_error)
+  Problem.LocalNetwork -> tr(S.connect_local_network)
   Problem.WrongPassword -> tr(S.login_form_failed_login)
   Problem.Demo -> tr(S.login_form_failed_demo_login)
   Problem.OAuthOff -> tr(S.login_form_failed_get_oauth_server_disable)

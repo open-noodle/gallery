@@ -42,6 +42,7 @@ import de.opennoodle.gallery.ui.design.theme.GalleryTheme
 import de.opennoodle.gallery.ui.motion.LocalHaptics
 import de.opennoodle.gallery.ui.motion.ProvideMotionPolicy
 import de.opennoodle.gallery.ui.motion.rememberHaptics
+import de.opennoodle.gallery.app.background.AndroidHealth
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -65,6 +66,7 @@ class MainActivity : ComponentActivity() {
           createSavedStateHandle(),
           graph.scope.async { graph.core.await().signIn },
           APP_VERSIONS,
+          localNetworkAllowed = { AndroidHealth.mayReachLocalNetwork(application) },
         )
       }
     }

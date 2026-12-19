@@ -14,6 +14,7 @@ import de.opennoodle.gallery.core.backup.BackgroundHealth
 import de.opennoodle.gallery.core.backup.BackgroundHealthPort
 import de.opennoodle.gallery.core.backup.NotificationAccess
 import de.opennoodle.gallery.core.backup.StandbyBucket
+import de.opennoodle.gallery.core.backup.needsLocalNetworkPermission
 import de.opennoodle.gallery.core.backup.notificationAccess
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -33,6 +34,11 @@ class AndroidHealth(private val context: Context, private val localNetworkAllowe
     flags.edit { putBoolean(ASKED, true) }
     refresh()
   }
+
+  /** Asked once by itself; whoever said no is asked again only by what needs it. */
+  var localNetworkAsked: Boolean
+    get() = flags.getBoolean(LOCAL_ASKED, false)
+    set(value) = flags.edit { putBoolean(LOCAL_ASKED, value) }
 
   @Volatile private var mayExplain = false
 
@@ -59,11 +65,15 @@ class AndroidHealth(private val context: Context, private val localNetworkAllowe
 
   companion object {
     private const val ASKED = "notifications asked"
+    private const val LOCAL_ASKED = "local network asked"
 
     /** Asked for from Android 13 on. */
     const val NOTIFICATIONS = "android.permission.POST_NOTIFICATIONS"
 
     /** Not in the SDK this compiles against. */
     const val LOCAL_NETWORK = "android.permission.ACCESS_LOCAL_NETWORK"
+
+    fun mayReachLocalNetwork(context: Context): Boolean =
+      !needsLocalNetworkPermission(Build.VERSION.SDK_INT, serverIsLocal = true) || context.checkSelfPermission(LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED
   }
 }

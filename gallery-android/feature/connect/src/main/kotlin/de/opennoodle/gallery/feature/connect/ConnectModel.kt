@@ -34,6 +34,9 @@ sealed interface Question {
   /** Null when nothing was typed yet but an address. */
   data class PlainHttp(val server: String) : Question
 
+  /** Said before Android asks whether the app may reach the local network, where the server is. */
+  data object LocalNetwork : Question
+
   data class Redirect(val from: String, val to: String) : Question
 
   /** [user] signed in at another address before. */
@@ -47,6 +50,9 @@ sealed interface Problem {
   /** The server refused; [message] is its own wording. */
   data class Refused(val message: String?) : Problem
   data object Unreachable : Problem
+
+  /** No answer, from a server on a network that Android keeps the app from. */
+  data object LocalNetwork : Problem
   data object WrongPassword : Problem
   data object Demo : Problem
   data object OAuthOff : Problem
@@ -111,6 +117,8 @@ class ConnectModel(
   /** For the warning. */
   private val speaks: AppVersions,
   scope: CoroutineScope? = null,
+  /** Android lets the app reach the local network. */
+  private val localNetworkAllowed: () -> Boolean = { true },
 ) : ViewModel() {
   private val scope = scope ?: viewModelScope
 
@@ -167,8 +175,16 @@ class ConnectModel(
         allow(text)
         find()
       }
-      found(signIn.find(text))
+      if (!localNetworkAllowed() && signIn.isLocal(text)) return@start ask(Question.LocalNetwork) { start(Busy.Find) { search(it, text) } }
+      search(signIn, text)
     }
+  }
+
+  /** Also after a no: a VPN may lead there all the same. */
+  private suspend fun search(signIn: SignIn, text: String) {
+    val result = signIn.find(text)
+    val kept = result == FindResult.Failed(FindResult.Reason.Unreachable) && !localNetworkAllowed() && signIn.isLocal(text)
+    if (kept) problem(Problem.LocalNetwork) else found(result)
   }
 
   fun password(password: String) {
@@ -250,7 +266,7 @@ class ConnectModel(
   /** False on the first step, where back leaves the app. */
   fun back(): Boolean {
     // What was asked is no question any more.
-    if (current.value.question is Question.PlainHttp) {
+    if (current.value.question is Question.PlainHttp || current.value.question == Question.LocalNetwork) {
       dismiss()
       return true
     }
@@ -272,6 +288,7 @@ class ConnectModel(
     return true
   }
 
+  /** To [Question.LocalNetwork] the answer is Android's, and the search goes on after either. */
   fun answer(yes: Boolean) {
     val question = current.value.question ?: return
     current.update { it.copy(question = null) }
@@ -281,6 +298,7 @@ class ConnectModel(
       account = null
       return start(Busy.Password) { finish(it.answerSameServer(given, yes), Problem.NotSaved) }
     }
+    if (question == Question.LocalNetwork) return then?.invoke() ?: Unit
     if (!yes) return
     when (question) {
       is Question.PlainHttp -> then?.invoke()
@@ -288,7 +306,7 @@ class ConnectModel(
         setAddress(question.to)
         find()
       }
-      is Question.SameServer -> Unit
+      Question.LocalNetwork, is Question.SameServer -> Unit
     }
   }
 

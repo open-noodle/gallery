@@ -115,6 +115,9 @@ interface SignIn {
   /** The address would carry the proxy's password or custom headers without encryption. */
   fun exposesSecrets(text: String): Boolean
 
+  /** The address is on the network this phone is on, which Android 17 asks the user about. May ask a name server. */
+  suspend fun isLocal(text: String): Boolean
+
   suspend fun find(text: String): FindResult
 
   /** Reads again what could not be read. */
