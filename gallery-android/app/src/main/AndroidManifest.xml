@@ -9,7 +9,10 @@
   <uses-permission android:name="android.permission.RUN_USER_INITIATED_JOBS" />
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE" android:maxSdkVersion="33" />
   <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-  <!-- A server at home, for an app that targets Android 17: not asked before that. -->
+  <!--
+    A server at home. To name it is to have to ask for it from Android 17 on, whatever we target (LocalNetwork.kt). Taking it out again
+    would not free the phones that had it: Android keeps it revoked through the update (#1456).
+  -->
   <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
 
   <!-- The photos of this phone. ACCESS_MEDIA_LOCATION is for their bytes as they are: without it they can be neither hashed nor backed up. -->

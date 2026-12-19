@@ -292,7 +292,7 @@ class BackupEngine(
       }
       for (request in journal.manual(account)) show(request)
       // What did not answer may answer now: a run is often begun because of that.
-      if (reason(UploadKind.Shared) == GlobalReason.ServerUnreachable) probe()
+      if (reason(UploadKind.Shared) in UNANSWERED) probe()
       if (roomOf != account) {
         room = null
         roomOf = account
@@ -503,7 +503,7 @@ class BackupEngine(
 
     /** One connection that broke is no reason to stop if the server answers on another. */
     private suspend fun stillThere(): Boolean {
-      if (reason(UploadKind.Shared) == GlobalReason.ServerUnreachable) probe()
+      if (reason(UploadKind.Shared) in UNANSWERED) probe()
       val reason = reason(UploadKind.Shared) ?: return true
       stopping(Stop.Blocked(reason))
       return false
@@ -919,6 +919,9 @@ class BackupEngine(
   }
 
   private companion object {
+    /** A server that does not answer, or was not asked: without the permission for the local network a VPN may still lead to it. */
+    private val UNANSWERED = setOf(GlobalReason.ServerUnreachable, GlobalReason.LocalNetworkNotAllowed)
+
     /** When to look again for what sync has not brought yet. */
     const val CONFIRM = 60_000L
 

@@ -1313,6 +1313,8 @@
   "connect_immich": "这是 {name} 服务器",
   "connect_immich_text": "照片、相册和备份可以使用。Space 等仅 Gallery 服务器才有的功能已隐藏。",
   "connect_local_network": "应用未获准使用本地网络，因此无法连接此服务器。请在设备设置中允许，然后重试。",
+  "connect_local_network_ask": "您的服务器位于本地网络中。应用访问其中的设备前，Android 会先询问，并将它们称为附近的设备。Gallery 使用此权限连接您的服务器，并在您选择时投屏到电视。",
+  "connect_local_network_title": "允许访问您的家庭网络",
   "connect_more": "更多选项",
   "connect_needs_attention": "连接需要你的处理",
   "connect_no_answer": "{server} 没有响应",

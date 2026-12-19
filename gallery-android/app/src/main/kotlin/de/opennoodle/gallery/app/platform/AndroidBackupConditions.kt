@@ -4,17 +4,14 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkCapabilities.NET_CAPABILITY_NOT_METERED
 import android.os.BatteryManager
-import android.os.Build
 import de.opennoodle.gallery.app.background.AndroidHealth
 import de.opennoodle.gallery.core.backup.BackupConditions
 import de.opennoodle.gallery.core.backup.NetworkKind
-import de.opennoodle.gallery.core.backup.needsLocalNetworkPermission
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -41,8 +38,7 @@ class AndroidBackupConditions(private val context: Context, override val foregro
   /** Also when the permission may have changed, which nobody announces. */
   fun checkLocalNetwork(serverIsLocal: Boolean = this.serverIsLocal) {
     this.serverIsLocal = serverIsLocal
-    val needed = needsLocalNetworkPermission(Build.VERSION.SDK_INT, context.applicationInfo.targetSdkVersion, serverIsLocal)
-    local.value = !needed || context.checkSelfPermission(AndroidHealth.LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED
+    local.value = !serverIsLocal || AndroidHealth.mayReachLocalNetwork(context)
   }
 
   /** Data saver or sleep: the network is there, and not for us. */

@@ -54,6 +54,9 @@ internal class FakeNetwork(@Volatile var place: String? = "home") : NetworkState
   override fun isConnected() = place != null
   override fun fingerprint() = place
 
+  @Volatile var onLink: java.net.InetAddress? = null
+  override fun isOnLink(address: java.net.InetAddress) = address == onLink
+
   /** Returns when those who listen have taken it in. */
   fun moveTo(place: String?) {
     this.place = place

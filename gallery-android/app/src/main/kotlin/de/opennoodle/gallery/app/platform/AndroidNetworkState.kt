@@ -10,6 +10,7 @@ import de.opennoodle.gallery.core.http.NetworkState
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import java.net.InetAddress
 
 class AndroidNetworkState(context: Context) : NetworkState {
   private val manager = context.getSystemService(ConnectivityManager::class.java)
@@ -61,6 +62,11 @@ class AndroidNetworkState(context: Context) : NetworkState {
     val active = manager.activeNetwork ?: return null
     val facts = facts(active) ?: return null
     return NetworkFacts.fingerprint(facts, if (facts.isVpn) below() else emptyList())
+  }
+
+  override fun isOnLink(address: InetAddress): Boolean {
+    val facts = manager.activeNetwork?.let(::facts) ?: return false
+    return (if (facts.isVpn) below() + facts else listOf(facts)).any { it.hasOnLink(address) }
   }
 
   /** Where a VPN runs over. */

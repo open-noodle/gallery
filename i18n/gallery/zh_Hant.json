@@ -1322,6 +1322,8 @@
   "connect_immich": "這是 {name} 伺服器",
   "connect_immich_text": "相片、相簿和備份可以使用。Space 等僅 Gallery 伺服器才有的功能已隱藏。",
   "connect_local_network": "應用程式未獲准使用區域網路，因此無法連線至此伺服器。請在裝置設定中允許，然後再試一次。",
+  "connect_local_network_ask": "您的伺服器位於區域網路中。應用程式存取其中的裝置前，Android 會先詢問，並將它們稱為鄰近裝置。Gallery 使用此權限連線至您的伺服器，並在您選擇時投放到電視。",
+  "connect_local_network_title": "允許存取您的家用網路",
   "connect_more": "更多選項",
   "connect_needs_attention": "連線需要你的處理",
   "connect_no_answer": "{server} 沒有回應",

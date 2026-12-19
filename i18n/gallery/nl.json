@@ -1310,6 +1310,8 @@
   "connect_immich": "Dit is een server van {name}",
   "connect_immich_text": "Foto's, albums en back-up werken. Spaces en andere dingen die alleen Gallery-servers hebben, zijn verborgen.",
   "connect_local_network": "De app mag het lokale netwerk niet gebruiken en kan deze server daardoor niet bereiken. Sta het toe in de instellingen van het apparaat en probeer het opnieuw.",
+  "connect_local_network_ask": "Je server staat op je lokale netwerk. Android vraagt het voordat een app apparaten daar mag bereiken, en noemt ze apparaten in de buurt. Gallery gebruikt dit om verbinding te maken met je server, en om naar een tv te casten als je daarvoor kiest.",
+  "connect_local_network_title": "Toegang tot je thuisnetwerk toestaan",
   "connect_more": "Meer opties",
   "connect_needs_attention": "De verbinding vraagt je aandacht",
   "connect_no_answer": "Geen antwoord van {server}",

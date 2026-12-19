@@ -78,6 +78,14 @@ class SignInTest {
 
   private fun rig() = (rig ?: Rig(folder.root, "${web.url("/")}", hosts = { listOf(java.net.InetAddress.getByName("127.0.0.1")) }, clock = { now }, waits = waits)).also { rig = it }
 
+  @Test
+  fun `an address is local by its number, its name or what a name server says, and this phone is not`() = runBlocking<Unit> {
+    val signIn = Rig(folder.newFolder(), "${web.url("/")}", hosts = { listOf(java.net.InetAddress.getByName(if (it == "photos.home.test") "192.168.1.4" else "8.8.8.8")) })
+      .also { rig = it }.signIn
+    for (text in listOf("192.168.1.4:2283", "http://10.0.2.2", "nas.local", "nas", "https://photos.home.test")) assertEquals(text, true, signIn.isLocal(text))
+    for (text in listOf("photos.test", "https://8.8.8.8", "127.0.0.1:2283", "localhost", "ftp://nas.local")) assertEquals(text, false, signIn.isLocal(text))
+  }
+
   private fun restart(): Rig {
     rig?.close()
     rig = null

@@ -62,4 +62,14 @@ class NetworkFactsTest {
   fun `without a VPN only the network in use counts`() {
     assertEquals(of(home), of(home, phone))
   }
+
+  @Test
+  fun `an address is on the link when it is in a subnet of the phone's own, and a phone network has none`() {
+    fun at(text: String) = java.net.InetAddress.getByName(text)
+    val home = NetworkFacts(setOf(NetworkFacts.Kind.Wifi), addresses = listOf(at("192.168.1.20") to 23, at("2001:db8:1:2::20") to 64))
+    val expected = mapOf("192.168.1.4" to true, "192.168.0.4" to true, "192.168.2.4" to false, "2001:db8:1:2:ffff::5" to true, "2001:db8:1:3::5" to false, "8.8.8.8" to false)
+    for ((text, on) in expected) org.junit.Assert.assertEquals(text, on, home.hasOnLink(at(text)))
+    org.junit.Assert.assertEquals(false, home.copy(kinds = setOf(NetworkFacts.Kind.Cellular)).hasOnLink(at("2001:db8:1:2::5")))
+    org.junit.Assert.assertEquals("a prefix of nothing is not everything", false, home.copy(addresses = listOf(at("10.0.0.1") to 0)).hasOnLink(at("8.8.8.8")))
+  }
 }

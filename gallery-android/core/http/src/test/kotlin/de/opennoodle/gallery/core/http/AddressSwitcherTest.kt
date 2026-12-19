@@ -727,4 +727,19 @@ class AddressSwitcherTest {
     assertEquals(StoredAddresses(), settings.state.value.addresses)
     assertEquals("https://x", settings.state.value.lastServer)
   }
+
+  @Test
+  fun `a local address that had no answer is asked again once the user has let the app to the network`() {
+    start()
+    on()
+    lan.answers["/.well-known/immich"] = { page(503) }
+    lan.answers["/api/server/ping"] = { page(503) }
+    val id = local("${lan.url}")
+    assertEquals(AddressCheck.Unreachable, check(id))
+    lan.answers.remove("/.well-known/immich")
+    lan.answers["/api/server/ping"] = { json("""{"res":"pong"}""") }
+    runBlocking { switcher.lookAgain() }
+    assertEquals(AddressCheck.Works, check(id))
+    eventually("at home") { endpoint == lan.endpoint }
+  }
 }

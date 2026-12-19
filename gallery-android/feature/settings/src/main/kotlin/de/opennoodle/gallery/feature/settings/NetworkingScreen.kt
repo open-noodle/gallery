@@ -84,6 +84,8 @@ data class NetworkingState(
   val access: WifiAccess,
   /** The name of the Wi-Fi could not be read when it was asked for. */
   val nameFailed: Boolean = false,
+  /** Android lets the app reach the local network. */
+  val localNetworkAllowed: Boolean = true,
 )
 
 interface NetworkingActions {
@@ -142,7 +144,7 @@ fun NetworkingScreen(state: NetworkingState, actions: NetworkingActions, onBack:
       if (local == null) {
         Value(Icons.Server, tr(S.server_endpoint), tr(S.login_form_endpoint_hint), on, "local-address") { open = LOCAL }
       } else {
-        Address(local, checks[local.id], on, Modifier.testTag("local-address"), { open = LOCAL }) {
+        Address(local, checks[local.id], on, Modifier.testTag("local-address"), { open = LOCAL }, allowed = state.localNetworkAllowed) {
           asking = local.id
           actions.check(local.id, null)
         }
@@ -242,7 +244,8 @@ private fun textOf(check: AddressCheck): String = tr(
 
 @Composable
 private fun Address(
-  one: KnownAddress, known: AddressCheck?, enabled: Boolean, modifier: Modifier, onEdit: () -> Unit, trailing: @Composable () -> Unit = { }, onCheck: () -> Unit,
+  one: KnownAddress, known: AddressCheck?, enabled: Boolean, modifier: Modifier, onEdit: () -> Unit, trailing: @Composable () -> Unit = { }, allowed: Boolean = true,
+  onCheck: () -> Unit,
 ) {
   val check = known ?: AddressCheck.Unchecked
   val colors = MaterialTheme.colorScheme
@@ -261,7 +264,7 @@ private fun Address(
     Column(Modifier.weight(1f)) {
       Text(one.address, style = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Ltr))
       Text(
-        textOf(check), Modifier.testTag("check-result:${one.id}").semantics { liveRegion = LiveRegionMode.Polite },
+        if (check == AddressCheck.Unreachable && !allowed) tr(S.connect_local_network) else textOf(check), Modifier.testTag("check-result:${one.id}").semantics { liveRegion = LiveRegionMode.Polite },
         style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant,
       )
       if (check !is AddressCheck.Checking) QuietButton(tr(S.settings_address_check), "check:${one.id}", Modifier.offset(x = (-12).dp), enabled, onCheck)

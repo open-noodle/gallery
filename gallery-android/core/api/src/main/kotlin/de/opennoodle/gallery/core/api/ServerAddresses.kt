@@ -56,6 +56,9 @@ interface ServerAddresses {
   /** By [KnownAddress.id]; none is [AddressCheck.Unchecked]. Of this process. */
   val checks: StateFlow<Map<Int, AddressCheck>>
 
+  /** What kept the local address out of reach may be gone: it is asked again, and the best one is looked for. */
+  suspend fun lookAgain()
+
   /** Turning it on looks for the best address at once, if the user agreed. Off goes back to where the user signed in. */
   suspend fun setEnabled(on: Boolean)
 

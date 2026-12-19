@@ -2,6 +2,7 @@ package de.opennoodle.gallery.core.backup
 
 import de.opennoodle.gallery.core.api.DeviceCatalogPort
 import de.opennoodle.gallery.core.api.DeviceFileType
+import de.opennoodle.gallery.core.api.ServerState
 import de.opennoodle.gallery.core.api.SessionPort
 import de.opennoodle.gallery.core.api.SyncStatusPort
 import de.opennoodle.gallery.core.http.ServerConnection
@@ -81,7 +82,8 @@ internal class Gates(
       enabled = settings.enabled,
       access = device.access.value,
       journalWritable = journalWritable.value,
-      localNetworkAllowed = conditions.localNetworkAllowed.value,
+      // A server that answers is reached some other way, by a VPN for one.
+      localNetworkAllowed = conditions.localNetworkAllowed.value || connection.link.value?.state == ServerState.Reachable,
       link = connection.link.value,
       network = conditions.network.value,
       rules = settings.rules,

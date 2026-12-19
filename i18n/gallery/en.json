@@ -1309,6 +1309,8 @@
   "connect_immich": "This is a server of {name}",
   "connect_immich_text": "Photos, albums and backup work. Spaces and other things that only Gallery servers have are hidden.",
   "connect_local_network": "The app may not use the local network, so it cannot reach this server. Allow it in the device's settings and try again.",
+  "connect_local_network_ask": "Your server is on your local network. Android asks before an app may reach devices there, and calls them nearby devices. Gallery uses this to connect to your server, and to cast to a TV when you choose to.",
+  "connect_local_network_title": "Allow access to your home network",
   "connect_more": "More options",
   "connect_needs_attention": "The connection needs your attention",
   "connect_no_answer": "No answer from {server}",

@@ -24,6 +24,12 @@ data class NetworkFacts(
 
   val isVpn: Boolean get() = Kind.Vpn in kinds
 
+  /** In the subnet of one of this network's own addresses. A phone network's are nobody's home. */
+  fun hasOnLink(address: InetAddress): Boolean = Kind.Cellular !in kinds && addresses.any { (own, length) ->
+    val (a, b) = own.address to address.address
+    a.size == b.size && length in 1..a.size * 8 && (0 until length).all { i -> (a[i / 8].toInt() xor b[i / 8].toInt()) shr (7 - i % 8) and 1 == 0 }
+  }
+
   private fun details(): List<String> = buildList {
     gateways.filter(::isStable).forEach { add("gw ${it.hostAddress}") }
     nameServers.filter(::isStable).forEach { add("dns ${it.hostAddress}") }

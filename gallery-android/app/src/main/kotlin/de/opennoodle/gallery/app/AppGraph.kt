@@ -207,6 +207,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -270,7 +271,7 @@ class AppCore(
   private val redactor: Redactor,
   private val network: NetworkState,
   foreground: AppForeground,
-  conditions: AndroidBackupConditions,
+  private val conditions: AndroidBackupConditions,
   strings: () -> Strings,
   notifications: BackupNotifications,
   questions: SystemQuestions,
@@ -630,6 +631,23 @@ class AppCore(
 
   val networkKind: StateFlow<NetworkKind> = conditions.network
   val health = AndroidHealth(app, conditions.localNetworkAllowed)
+
+  /** Where the server is, in which network. */
+  private val whereabouts = combine(connection.link.map { it?.address }.distinctUntilChanged(), network.changes.onStart { emit(Unit) }) { _, _ -> }
+
+  /** The server, or the address of it for home, is on the local network. */
+  val usesLocalNetwork: Flow<Boolean> =
+    combine(whereabouts, addresses.settings.map { it.enabled && it.local != null }.distinctUntilChanged()) { _, hasHome -> hasHome || connection.isLocal() }
+
+  /** Android asked the user about the local network: what could not be reached before is tried now. */
+  fun localNetworkAnswered() {
+    health.localNetworkAsked(true)
+    conditions.checkLocalNetwork()
+    health.refresh()
+    scope.launch { connection.check() }
+    scope.launch { addresses.lookAgain() }
+  }
+
   val background = BackgroundBackup(
     scope, backup, sessions, device, sync, conditions, AndroidJobs(app) { text, error -> log.write(LogLevel.Warning, "background", text, error) },
     object : BackupNotifier {
@@ -664,7 +682,7 @@ class AppCore(
       notifications.channels()
       notifications.follow(scope, backup, background, chosen, foreground.state)
     }
-    scope.launch { connection.link.map { it?.address }.distinctUntilChanged().collect { conditions.checkLocalNetwork(connection.isLocal()) } }
+    scope.launch { whereabouts.collect { conditions.checkLocalNetwork(connection.isLocal()) } }
     // Nobody announces that a permission or a restriction changed.
     scope.launch {
       merge(foreground.resumes, background.running.map { }).collect {
