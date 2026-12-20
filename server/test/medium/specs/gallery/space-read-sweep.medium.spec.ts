@@ -8,7 +8,8 @@ reports it. `small` is a member of one 98-asset Space, so any of its rows that i
 
 Each read runs twice with the plan Postgres makes for its parameters (`custom`) and twice with the one it can settle on
 once a long-running server has cached it (`generic`); the second run counts. Run nothing else meanwhile. Timings
-depend on the machine, so the sweep asserts none: it only fails when a read throws for a reason other than its limit.
+depend on the machine, so the only one it asserts is a limit no read should come near: it fails when a statement runs
+into LIMIT_MS, or when a read throws.
 */
 import { Kysely, KyselyPlugin, sql } from 'kysely';
 import { appendFileSync, writeFileSync } from 'node:fs';
@@ -418,9 +419,7 @@ describe.skipIf(!REPORT)('space read sweep', () => {
               const { message } = error as Error;
               const limited = message.includes('statement timeout');
               cell = limited ? `>${LIMIT_MS}` : `error: ${message}`;
-              if (!limited) {
-                broken.push(`${size} ${plan} ${label}: ${message}`);
-              }
+              broken.push(`${size} ${plan} ${label}: ${limited ? `over ${LIMIT_MS} ms` : message}`);
               break;
             }
           }
