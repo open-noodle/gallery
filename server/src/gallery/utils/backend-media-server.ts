@@ -8,12 +8,14 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { DiskStorageBackend, isDiskPath } from 'src/backends/disk-storage.backend.js';
 import { FACE_THUMBNAIL_SIZE, THUMBNAIL_DECODING_TIER } from 'src/constants.js';
-import { ThumbnailPathEntity } from 'src/cores/storage.core.js';
+import { StorageCore, ThumbnailPathEntity } from 'src/cores/storage.core.js';
 import { AssetFace } from 'src/database.js';
 import { SystemConfig } from 'src/dtos/config.dto.js';
 import { AssetEditAction, type CropParameters } from 'src/dtos/editing.dto.js';
-import { AssetFileType, AssetType, CacheControl, ImageFormat, ImmichHeader, JobName, StorageFolder } from 'src/enum.js';
+import { AssetFileType, AssetType, CacheControl, ImageFormat, ImmichHeader, StorageFolder } from 'src/enum.js';
+import type { GalleryAssetRepository } from 'src/gallery/repositories/gallery-asset.repository.js';
 import type { VideoFaceRepository } from 'src/gallery/repositories/video-face.repository.js';
+import { toS3Key } from 'src/gallery/utils/s3-key.js';
 import {
   getRelativeImagePath,
   getRelativeNestedPath,
@@ -28,6 +30,7 @@ import type { BoundingBox } from 'src/repositories/machine-learning.repository.j
 import { MediaRepository } from 'src/repositories/media.repository.js';
 import { StorageRepository } from 'src/repositories/storage.repository.js';
 import type { GenerateThumbnailOptions, ImageDimensions, UploadFile } from 'src/types.js';
+import { getAssetFiles } from 'src/utils/asset.util.js';
 import {
   ContentDisposition,
   ImmichFileResponse,
@@ -72,6 +75,7 @@ type FaceThumbnailBounds = {
 
 type BackendMediaServerDependencies = {
   assetRepository: AssetRepository;
+  galleryAssetRepository: GalleryAssetRepository;
   jobRepository: JobRepository;
   logger: LoggingRepository;
   mediaRepository: MediaRepository;
@@ -343,10 +347,21 @@ export class BackendMediaServer {
   }
 
   /**
-  Moves a just-created upload (and its sidecar) to an S3 write backend: uploads each file, points the asset and its
-  sidecar row at the key and queues the local file's deletion. A failure here deletes what it uploaded and rethrows,
-  so the caller removes the asset row and the local files. On success `file` and `sidecarFile` name the keys, so a
-  later failure in the caller queues the uploaded objects (not the already-queued local files) for deletion.
+  Moves a just-created upload (and its sidecar) to an S3 write backend. It uploads both files, saves both rows at the
+  keys in one transaction that changes them only while they still name the local files, and then unlinks the local
+  files itself. A queued deletion could run long after a storage migration to disk had adopted the local file again.
+  Nothing is undone once the transaction has committed: an unlink that fails is logged and that file stays on disk.
+  On success `file` and `sidecarFile` name the keys, so a later failure in the caller queues the uploaded objects.
+
+  A failure before the commit (an upload that failed, or rows another writer changed first) changes no row and deletes
+  no local file, and is rethrown: the asset is where its row says. The objects sent so far are then deleted only where
+  no other job can come to name them. When the original's key is the key a storage migration to S3 computes for its
+  local file (a resumable upload, named by the asset's id), that migration adopts an object it finds there, so every
+  object stays and is logged. Otherwise (a multipart upload, named by the upload's uuid) an object is deleted once a
+  fresh read of the asset shows that no row names it.
+
+  A save that throws has an unknown outcome, since it may have committed: nothing is deleted, in the bucket or on
+  disk, both keys and both local paths are logged, and the error is rethrown.
   */
   async moveUploadToBackend(
     asset: { id: string; ownerId: string },
@@ -358,61 +373,110 @@ export class BackendMediaServer {
       return;
     }
 
-    const { assetRepository, jobRepository } = this.deps;
-    const backendFiles: string[] = [];
+    const { galleryAssetRepository, logger } = this.deps;
+    const key = getRelativeNestedPath(
+      StorageFolder.Upload,
+      asset.ownerId,
+      `${asset.id}${getFilenameExtension(file.originalPath)}`,
+    );
+    const sidecar = sidecarFile && {
+      from: sidecarFile.originalPath,
+      to: getRelativeNestedPath(StorageFolder.Upload, asset.ownerId, `${asset.id}.xmp`),
+    };
+
+    // an upload that reports an error may still have stored the object, so each one counts as sent once it is started
+    const sent: string[] = [];
     try {
-      const relativeKey = getRelativeNestedPath(
-        StorageFolder.Upload,
-        asset.ownerId,
-        `${asset.id}${getFilenameExtension(file.originalPath)}`,
-      );
-      const stream = createReadStream(file.originalPath);
-      await writeBackend.put(relativeKey, stream, {
+      sent.push(key);
+      await writeBackend.put(key, createReadStream(file.originalPath), {
         contentType: mimeTypes.lookup(file.originalPath),
       });
-      backendFiles.push(relativeKey);
-      await assetRepository.update({ id: asset.id, originalPath: relativeKey });
-      // Clean up the temp local file
-      await jobRepository.queue({ name: JobName.FileDelete, data: { files: [file.originalPath] } });
-
-      if (sidecarFile) {
-        const sidecarKey = getRelativeNestedPath(StorageFolder.Upload, asset.ownerId, `${asset.id}.xmp`);
-        await writeBackend.put(sidecarKey, createReadStream(sidecarFile.originalPath));
-        backendFiles.push(sidecarKey);
-        await assetRepository.upsertFile({
-          assetId: asset.id,
-          path: sidecarKey,
-          type: AssetFileType.Sidecar,
-        });
-        await jobRepository.queue({
-          name: JobName.FileDelete,
-          data: { files: [sidecarFile.originalPath] },
-        });
+      if (sidecar) {
+        sent.push(sidecar.to);
+        await writeBackend.put(sidecar.to, createReadStream(sidecar.from));
       }
-    } catch (error: Error | any) {
-      for (const key of backendFiles) {
-        try {
-          await writeBackend.delete(key);
-        } catch (deleteError: Error | any) {
-          this.deps.logger.error(
-            `Failed to delete incomplete upload file ${key} for asset ${asset.id}: ${deleteError}`,
-            deleteError?.stack,
-          );
-        }
-      }
+    } catch (error) {
+      await this.discardUnsavedUpload(writeBackend, asset.id, file.originalPath, key, sent);
       throw error;
     }
 
-    file.originalPath = backendFiles[0];
-    if (sidecarFile) {
-      sidecarFile.originalPath = backendFiles[1];
+    let saved: boolean;
+    try {
+      saved = await galleryAssetRepository.saveUploadMove({ id: asset.id, from: file.originalPath, to: key }, sidecar);
+    } catch (error: Error | any) {
+      const paths = [file.originalPath, sidecar?.from, key, sidecar?.to].filter(Boolean).join(', ');
+      logger.error(`Saving the move of upload ${asset.id} had an unknown outcome, keeping ${paths}: ${error}`);
+      throw error;
+    }
+    if (!saved) {
+      await this.discardUnsavedUpload(writeBackend, asset.id, file.originalPath, key, sent);
+      throw new Error(
+        `Asset ${asset.id} was changed by another writer while its upload was moved to the storage backend`,
+      );
+    }
+
+    for (const localPath of [file.originalPath, sidecar?.from]) {
+      if (!localPath) {
+        continue;
+      }
+      try {
+        await this.deps.storageRepository.unlink(localPath);
+      } catch (error: Error | any) {
+        logger.error(`Failed to delete ${localPath} after moving upload ${asset.id} to the storage backend: ${error}`);
+      }
+    }
+
+    file.originalPath = key;
+    if (sidecarFile && sidecar) {
+      sidecarFile.originalPath = sidecar.to;
+    }
+  }
+
+  /** After a move that saved nothing: deletes each object it sent that no other job can come to name (see above). */
+  private async discardUnsavedUpload(
+    writeBackend: StorageBackend,
+    assetId: string,
+    localPath: string,
+    key: string,
+    sent: string[],
+  ) {
+    const { assetRepository, logger } = this.deps;
+    if (toS3Key(localPath, StorageCore.getMediaLocation()) === key) {
+      logger.warn(`Keeping ${sent.join(', ')} of upload ${assetId}: a storage migration to S3 adopts it from there`);
+      return;
+    }
+
+    let named: Set<string | undefined>;
+    try {
+      const current = await assetRepository.getById(assetId, { files: true });
+      named = new Set(current ? [current.originalPath, getAssetFiles(current.files ?? []).sidecarFile?.path] : []);
+    } catch (error: Error | any) {
+      logger.error(`Keeping ${sent.join(', ')} of upload ${assetId}: its rows could not be read: ${error}`);
+      return;
+    }
+
+    for (const object of sent) {
+      if (named.has(object)) {
+        logger.warn(`Keeping ${object} of upload ${assetId}: a row of the asset names it`);
+        continue;
+      }
+      try {
+        await writeBackend.delete(object);
+      } catch (error: Error | any) {
+        logger.error(`Failed to delete ${object} of the unsaved upload ${assetId}: ${error}`);
+      }
     }
   }
 
   /**
   Resumable uploads (immich-34070) finish on disk in the upload folder, as multipart uploads do, but after the asset
   row exists. Move them to the write backend the same way. A sidecar sits next to the file as `<path>.xmp`. A failed
-  move leaves the asset on disk, where it is still served, rather than failing an upload the client already finished.
+  move is logged rather than failing an upload the client already finished, and the asset is where its row says: on
+  disk, unless another writer moved it, or a save whose outcome was unknown had in fact committed. The objects it sent
+  stay in the bucket. The original's object is at the key a storage migration to S3 computes for the local file, so
+  that migration adopts it. The sidecar's key (`<id>.xmp`) is not the key that migration computes for the local
+  `<path>.xmp` (`<id><ext>.xmp`), so a kept sidecar object is found only by the sidecar check's `<dir>/<name>.xmp`
+  candidate, beside the original's key.
   */
   async moveResumableUploadToBackend(asset: { id: string; ownerId: string }, path: string) {
     if (!(await this.getRemoteWriteBackend())) {
