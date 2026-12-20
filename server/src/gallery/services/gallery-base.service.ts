@@ -16,6 +16,7 @@ import type { AssetRepository } from 'src/repositories/asset.repository.js';
 import type { CryptoRepository } from 'src/repositories/crypto.repository.js';
 import type { DatabaseRepository } from 'src/repositories/database.repository.js';
 import type { JobRepository } from 'src/repositories/job.repository.js';
+import type { LockRepository } from 'src/repositories/lock.repository.js';
 import type { LoggingRepository } from 'src/repositories/logging.repository.js';
 import type { MachineLearningRepository } from 'src/repositories/machine-learning.repository.js';
 import type { MediaRepository } from 'src/repositories/media.repository.js';
@@ -41,6 +42,7 @@ export abstract class GalleryBaseService {
   protected abstract cryptoRepository: CryptoRepository;
   protected abstract databaseRepository: DatabaseRepository;
   protected abstract jobRepository: JobRepository;
+  protected abstract lockRepository: LockRepository;
   protected abstract machineLearningRepository: MachineLearningRepository;
   protected abstract mediaRepository: MediaRepository;
   protected abstract personRepository: PersonRepository;
@@ -129,6 +131,7 @@ export abstract class GalleryBaseService {
       assetRepository: this.assetRepository,
       galleryAssetRepository: this.galleryAssetRepository,
       jobRepository: this.jobRepository,
+      lockRepository: this.lockRepository,
       logger: this.logger,
       mediaRepository: this.mediaRepository,
       storageRepository: this.storageRepository,
