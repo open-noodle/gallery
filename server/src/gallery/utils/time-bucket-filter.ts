@@ -3,6 +3,7 @@ import { AssetStatus, TimeBucketSize } from 'src/enum.js';
 import { withAlbumStackCollapse } from 'src/gallery/utils/album-stack-collapse.js';
 import { withOwnArchiveOnly } from 'src/gallery/utils/favorites-scope.js';
 import { withLibraryView } from 'src/gallery/utils/library-view.js';
+import type { PersonPageOptions } from 'src/gallery/utils/timeline-scope.js';
 import { inViewerAlbum } from 'src/gallery/utils/viewer-albums.js';
 import { getBoundingCircle, withBoundingBox, type TimeBucketOptions } from 'src/repositories/asset.repository.js';
 import { DB } from 'src/schema/index.js';
@@ -92,7 +93,7 @@ function ownerArmWithHiddenSubtraction(
 
 export function withTimeBucketAssetFilters<O>(
   qb: SelectQueryBuilder<DB, 'asset', O>,
-  options: TimeBucketOptions,
+  options: TimeBucketOptions & PersonPageOptions,
   // Upstream (immich-30739) widens the owner check for person-scoped timelines so a viewer also sees
   // the person's faces on assets shared with them through an album. The fork normalises upstream's
   // single `personId` to `personIds` in timeline.service (see "Normalize deprecated single-value
@@ -228,7 +229,7 @@ export function withTimeBucketAssetFilters<O>(
       // `withSharedSpaces: false`) there is no sibling arm, so the rescue is built inline from
       // `visibleSpaceIds`. immich-30739's person-scoped shared-album widening (keyed on `personIds`,
       // see `viewerId` above) is an independent admission path, so it ORs with the owner arm. The
-      // shared arm's album gate is the viewer's own per-user hide ('personal'), not the space flag.
+      // person page follows the same album gate as the People counts.
       .$if(!!options.userIds, (qb) =>
         qb.where((eb) => {
           const viewer = options.callerId ?? options.userIds![0];
@@ -244,7 +245,7 @@ export function withTimeBucketAssetFilters<O>(
             options.personIds?.length && viewerId ? eb.or([ownerArm, inSharedAlbum(viewerId, 'asset.id')]) : ownerArm,
             options.timelineSpaceIds && {
               scope: { spaceIds: options.timelineSpaceIds },
-              albumTimelineGate: 'personal',
+              albumTimelineGate: options.isPersonPage ? 'space-tab' : 'personal',
               viewerId: viewer,
             },
           );
