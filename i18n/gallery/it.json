@@ -2411,7 +2411,7 @@
   "timeline_tile_not_backed_up": "Backup non ancora eseguito",
   "timeline_tile_stack": "Gruppo di {count}",
   "timeline_tile_upload_failed": "Caricamento non riuscito",
-  "timeline_unreachable_subtitle": "Le tue foto arriveranno appena risponde di nuovo. Nel frattempo qui compaiono le foto di questo telefono.",
+  "timeline_unreachable_subtitle": "Le tue foto arriveranno appena risponde di nuovo.",
   "timeline_unreachable_title": "Il server non è raggiungibile",
   "timeline_zoom_in": "Foto più grandi",
   "timeline_zoom_out": "Foto più piccole",

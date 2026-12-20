@@ -131,7 +131,7 @@ private struct Benchmark {
     let shapes = [
       ("Flutter's, matches included", "\(columns) WHERE \(matched) AND \(chosen("bench_member", "selected")) AND NOT \(chosen("bench_member", "excluded")) \(order)"),
       ("Flutter's, albums only", "\(columns) WHERE \(chosen("bench_member", "selected")) AND NOT \(chosen("bench_member", "excluded")) AND ?1 \(order)"),
-      ("asked per photo, Recents derived", "\(columns) WHERE \(shownOnDevice("d").replacingOccurrences(of: "?2", with: "1")) AND ?1 \(order)"),
+      ("asked per photo, Recents derived", "\(columns) WHERE \(selectedForBackup.replacingOccurrences(of: "?2", with: "1")) AND ?1 \(order)"),
       ("nothing asked", "\(columns) WHERE ?1 \(order)"),
     ]
     for (name, sql) in shapes {
@@ -144,7 +144,7 @@ private struct Benchmark {
         }
       }
     }
-    for (name, sql) in [("excluded", MainTimeline.excludedRows), ("shared", MainTimeline.sharedRows)] {
+    for (name, sql) in [("excluded", MainTimeline.excludedRows), ("selected", MainTimeline.selectedRows)] {
       try await measure("device half, \(name) photos as a set", 7) {
         try await db.read { s in
           var set = RowSet()

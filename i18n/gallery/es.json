@@ -2411,7 +2411,7 @@
   "timeline_tile_not_backed_up": "Aún sin copia de seguridad",
   "timeline_tile_stack": "Pila de {count}",
   "timeline_tile_upload_failed": "Error al subir",
-  "timeline_unreachable_subtitle": "Tus fotos llegarán en cuanto vuelva a responder. Mientras tanto, aquí aparecen las fotos de este teléfono.",
+  "timeline_unreachable_subtitle": "Tus fotos llegarán en cuanto vuelva a responder.",
   "timeline_unreachable_title": "No se puede conectar con el servidor",
   "timeline_zoom_in": "Fotos más grandes",
   "timeline_zoom_out": "Fotos más pequeñas",

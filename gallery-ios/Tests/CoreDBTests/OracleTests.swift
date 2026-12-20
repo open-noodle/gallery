@@ -26,8 +26,8 @@ struct SplitMix64: RandomNumberGenerator {
 }
 
 /// The Flutter app's own queries, taken from its .drift files as they are, over views that give our tables its names. Many small
-/// random worlds; the timelines, which ask the same questions in another shape, have to get the same answers. The two deliberate
-/// differences are made here: the library shows as if Recents were selected (D14), and the same bytes are one photo.
+/// random worlds; the timelines, which ask the same questions in another shape, have to get the same answers. The one deliberate
+/// difference is made here: the same bytes are one photo.
 struct OracleTests {
   private static let mobile = URL(fileURLWithPath: #filePath)
     .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
@@ -62,7 +62,7 @@ struct OracleTests {
       is_favorite, checksum, 0 AS orientation, cloud_id AS i_cloud_id, latitude, longitude, adjusted_at AS adjustment_time, playback_style,
       date(group_day * 86400, 'unixepoch') AS group_date FROM device_asset;
     CREATE TEMP VIEW local_album_entity AS SELECT a.id, CASE
-        WHEN a.kind = 'library' THEN 0 WHEN c.selection = 'selected' THEN 0 WHEN c.selection = 'excluded' THEN 2 ELSE 1 END AS backup_selection
+        WHEN c.selection = 'selected' THEN 0 WHEN c.selection = 'excluded' AND a.kind <> 'library' THEN 2 ELSE 1 END AS backup_selection
       FROM device_album a LEFT JOIN device_album_choice c ON c.album_id = a.id;
     CREATE TEMP VIEW local_album_asset_entity AS
       SELECT d.id AS asset_id, a.id AS album_id FROM device_album_asset m JOIN device_asset d USING (row_key) JOIN device_album a USING (album_key)
@@ -190,15 +190,20 @@ struct OracleTests {
   }
 
   @Test func theWorldsShowSomething() async throws {
-    var sizes: [Int] = []
+    var sizes: [Int] = [], devices = 0
     for seed in 1...20 {
       try await world { w in
         try await fill(w, UInt64(seed))
-        for view in LibraryView.allCases { sizes.append(try await w.snapshot(view).count) }
+        for view in LibraryView.allCases {
+          let snapshot = try await w.snapshot(view)
+          sizes.append(snapshot.count)
+          devices += snapshot.flags.count { !TileFlags(rawValue: $0).contains(.onServer) }
+        }
       }
     }
     // Worlds that show nothing would agree about anything.
-    #expect(sizes.reduce(0, +) / sizes.count > 10, "\(sizes)")
+    #expect(sizes.reduce(0, +) / sizes.count > 5, "\(sizes)")
+    #expect(devices > 100)
   }
 
   /// Upstream's own query, in the order it has: without spaces and with every cover here the two are the same timeline.
@@ -303,13 +308,6 @@ struct OracleTests {
       try await fill(w, UInt64(seed))
       try await w.completeSync()
       let sql = try flutter(w)
-      // Here Recents is what was chosen.
-      try sql.script("""
-        DROP VIEW local_album_entity;
-        CREATE TEMP VIEW local_album_entity AS SELECT a.id, CASE
-          WHEN c.selection = 'selected' THEN 0 WHEN c.selection = 'excluded' AND a.kind <> 'library' THEN 2 ELSE 1 END AS backup_selection
-        FROM device_album a LEFT JOIN device_album_choice c ON c.album_id = a.id
-        """)
       let scope = """
         FROM local_asset_entity lae
         WHERE EXISTS (SELECT 1 FROM local_album_asset_entity laa INNER JOIN local_album_entity la on laa.album_id = la.id

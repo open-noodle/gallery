@@ -116,7 +116,7 @@ struct SpaceTimelineTests {
       }
       #expect(try await plan(MainTimeline.copies).first?.hasPrefix("SEARCH d USING COVERING INDEX device_asset_checksum") == true)
       // Only the albums that were chosen are walked.
-      for sql in [MainTimeline.excludedRows, MainTimeline.sharedRows] {
+      for sql in [MainTimeline.excludedRows, MainTimeline.selectedRows] {
         let steps = try await plan(sql)
         #expect(steps.allSatisfy { $0.hasPrefix("SEARCH") } && steps.last?.contains("PRIMARY KEY (album_key=?)") == true, "\(steps)")
       }
@@ -386,6 +386,7 @@ struct SpaceTimelineTests {
 
   @Test func theLibraryViewAppliesOnEveryPath() async throws {
     try await world { w in
+      try await w.selectRecents()
       try await w.partner("partner")
       try await w.member("shown")
       try await w.member("hidden", shown: false)

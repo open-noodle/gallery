@@ -327,6 +327,12 @@ private func hashJob(_ row: Row) -> HashJob {
 // A time the clock has not come near is no reason to wait: it was set back.
 private let isDue = "(f.retry_at IS NULL OR f.retry_at <= ?3 OR f.retry_at > ?3 + \(longestWait))"
 
+/// What is hashed for the account (?2): more than shows, so that a server photo is known to be on the device whatever is selected
+/// for backup. The library, but for what is in an excluded album, and iCloud shared albums only when selected.
+private let isHashed = """
+  (NOT \(isIn("d", "excluded")) AND (d.is_shared = 0 OR \(isIn("d", "selected"))))
+  """
+
 private func queueStatements(_ queue: HashQueue) -> [String] {
   func statement(_ condition: String) -> String {
     """
@@ -340,7 +346,7 @@ private func queueStatements(_ queue: HashQueue) -> [String] {
   switch queue {
   case .local:
     return states.flatMap { state in
-      [selectedForBackup, "NOT \(selectedForBackup) AND \(shownOnDevice("d"))"].map {
+      [selectedForBackup, "NOT \(selectedForBackup) AND \(isHashed)"].map {
         statement("d.state = '\(state)' AND \(isDue) AND \($0)")
       }
     }
@@ -353,16 +359,16 @@ private func queueStatements(_ queue: HashQueue) -> [String] {
         """)
     }
   case .inherited:
-    return [statement("d.inherited = 1 AND \(isDue) AND \(shownOnDevice("d"))")]
+    return [statement("d.inherited = 1 AND \(isDue) AND \(isHashed)")]
   }
 }
 
 private let nextRetryStatement = """
   SELECT min(f.retry_at) FROM device_hash_failure f JOIN device_asset d ON d.row_key = f.row_key
-  WHERE d.available = 1 AND \(shownOnDevice("d")) AND f.retry_at > ?3
+  WHERE d.available = 1 AND \(isHashed) AND f.retry_at > ?3
   """
 
-/// What shows for the account (?2), by sets: for all photos at once.
+/// What is hashed for the account (?2), as `isHashed`, by sets: for all photos at once.
 private let hashCountsStatement = """
   SELECT d.state, d.in_cloud, d.inherited, f.reason, count(*)
   FROM device_asset d LEFT JOIN device_hash_failure f ON f.row_key = d.row_key

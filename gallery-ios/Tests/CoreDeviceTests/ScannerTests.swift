@@ -210,6 +210,22 @@ struct ScannerTests {
     }
   }
 
+  /// Or its photos would leave the timeline and the backup with the album that was selected.
+  @Test func norAreTheAlbumsOfALibraryThatIsSuddenlyEmpty() async throws {
+    try await rig { r in
+      _ = r.phone.album("trip", [r.phone.add("1.jpg")])
+      try await r.scanned()
+      let before = try await r.albums()
+      #expect(before.values.contains(["1.jpg"]), "\(before)")
+      r.phone.change { $0.isEmpty = true }
+      try await r.scanned(full: true)
+      #expect(try await r.albums() == before)
+      r.phone.change { $0.isEmpty = false }
+      try await r.scanned()
+      #expect(try await r.albums() == before)
+    }
+  }
+
   @Test func theLastPhotoOfALibraryGoesWhenItsDeletionIsKnown() async throws {
     try await rig { r in
       let id = r.phone.add("1.jpg")

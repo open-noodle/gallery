@@ -196,6 +196,7 @@ struct DeviceRowsTests {
 
   @Test func aPhotoOfANewPhoneTakesTheServersChecksumByItsICloudIdAndJoinsItsRow() async throws {
     try await world { w in
+      try await w.selectRecents()
       try await w.asset("remote", checksum: "same")
       try await cloud(w)
       let row = try await scan(w)
@@ -257,6 +258,7 @@ struct DeviceRowsTests {
 
   @Test func anInheritedHashThatWasWrongIsThePreviousOne() async throws {
     try await world { w in
+      try await w.selectRecents()
       try await w.asset("remote", checksum: "same")
       try await cloud(w)
       let row = try await scan(w)

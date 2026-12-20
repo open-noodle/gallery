@@ -244,6 +244,7 @@ struct PatchTests {
   /// The trash of the server, and a copy on this device: until device deletion is allowed the copy stays, and stays hidden.
   @Test func aDeviceCopyStaysHiddenBehindAPhotoThatIsArchivedLockedOrInTheTrash() async throws {
     try await world { w in
+      try await w.selectRecents()
       try await w.asset("a")
       try await w.photo("a")
       for visibility in ["archive", "locked"] {

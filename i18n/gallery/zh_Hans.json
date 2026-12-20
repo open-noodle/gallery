@@ -2429,7 +2429,7 @@
   "timeline_tile_not_backed_up": "尚未备份",
   "timeline_tile_stack": "{count} 张的堆叠",
   "timeline_tile_upload_failed": "上传失败",
-  "timeline_unreachable_subtitle": "服务器恢复响应后会显示您的照片。在此期间会显示此手机上的照片。",
+  "timeline_unreachable_subtitle": "服务器恢复响应后会显示您的照片。",
   "timeline_unreachable_title": "无法连接服务器",
   "timeline_zoom_in": "放大照片",
   "timeline_zoom_out": "缩小照片",

@@ -2423,7 +2423,7 @@
   "timeline_tile_not_backed_up": "尚未備份",
   "timeline_tile_stack": "{count} 張的堆疊",
   "timeline_tile_upload_failed": "上傳失敗",
-  "timeline_unreachable_subtitle": "伺服器恢復回應後會顯示您的相片。在此期間會顯示此手機上的相片。",
+  "timeline_unreachable_subtitle": "伺服器恢復回應後會顯示您的相片。",
   "timeline_unreachable_title": "無法連線至伺服器",
   "timeline_zoom_in": "放大相片",
   "timeline_zoom_out": "縮小相片",

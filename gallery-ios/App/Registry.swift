@@ -239,17 +239,17 @@ enum Registry {
   }
 
   /// An album of the photo library, whatever was chosen for backup.
-  private static func deviceAlbum(_ main: MainModel, _ id: String) -> some View {
+  static func deviceAlbum(_ main: MainModel, _ id: String, name: String? = nil, place: String = ShellPlace.library.rawValue) -> some View {
     let f = main.features!, timelines = main.core.library.timelines
-    let name = f.libraryModel.deviceAlbums?.first { $0.id == id }.map { $0.name.isEmpty ? main.strings(S.on_this_device) : $0.name }
+    let named = name ?? f.libraryModel.deviceAlbums?.first { $0.id == id }?.name ?? ""
     // Under a line of its own the grid starts below the bar (see `LibraryListChrome`).
     return VStack(spacing: 0) {
       Color.clear.frame(height: 1).accessibilityHidden(true)
-      ListPhotosGrid({ timelines.open(.deviceAlbum(id)) }, main.pictures, place: ShellPlace.library.rawValue) { key, rect, _, grid in
+      ListPhotosGrid({ timelines.open(.deviceAlbum(id)) }, main.pictures, place: place) { key, rect, _, grid in
         f.show(key, rect, over: grid, opening: ViewerOpening(ActionPlace(.deviceAlbum)))
       }
     }
-    .navigationTitle(name ?? main.strings(S.on_this_device))
+    .navigationTitle(named.isEmpty ? main.strings(S.on_this_device) : named)
     .inlineTitle()
   }
 

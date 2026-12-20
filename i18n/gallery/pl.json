@@ -2415,7 +2415,7 @@
   "timeline_tile_not_backed_up": "Jeszcze bez kopii zapasowej",
   "timeline_tile_stack": "Stos: {count}",
   "timeline_tile_upload_failed": "Przesyłanie nie powiodło się",
-  "timeline_unreachable_subtitle": "Zdjęcia pojawią się, gdy serwer znów odpowie. Do tego czasu widać tu zdjęcia z tego telefonu.",
+  "timeline_unreachable_subtitle": "Zdjęcia pojawią się, gdy serwer znów odpowie.",
   "timeline_unreachable_title": "Serwer jest nieosiągalny",
   "timeline_zoom_in": "Większe zdjęcia",
   "timeline_zoom_out": "Mniejsze zdjęcia",

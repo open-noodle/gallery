@@ -102,8 +102,13 @@ public actor DeviceScanner {
     // Vanished since they were listed.
     visible.subtract(try await read(new, total: new.count))
 
-    for album in albums where album.kind == .user || album.kind == .smart {
-      members[album.id] = try await library.members(of: album.id)
+    // A library that is suddenly empty is more likely one that could not be read. Nothing is lost by waiting: the first photo
+    // in it settles what the others are. Until then they stay in their albums, which say what shows and what is backed up.
+    let keeps = access == .full && ownCount == 0 && known.values.contains { !$0.isShared }
+    if !keeps {
+      for album in albums where album.kind == .user || album.kind == .smart {
+        members[album.id] = try await library.members(of: album.id)
+      }
     }
     try await store.putAlbums(albums.map { update($0, members[$0.id], isPartial: access != .full) })
 
@@ -112,9 +117,6 @@ public actor DeviceScanner {
     let gone = Set(known.keys).subtracting(visible)
     if access == .full {
       end.albums = Set(albums.map(\.id))
-      // A library that is suddenly empty is more likely one that could not be read. Nothing is lost by waiting: the first photo
-      // in it settles what the others are.
-      let keeps = ownCount == 0
       end.unavailable = gone.filter { keeps && known[$0]?.isShared == false }
       end.removed = gone.subtracting(end.unavailable)
       // The history will not tell again what was kept now.

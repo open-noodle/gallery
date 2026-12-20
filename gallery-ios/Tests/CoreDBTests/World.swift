@@ -145,6 +145,9 @@ final class World: Sendable {
     }
   }
 
+  /// Every photo that is not shared is selected for backup, and so shows in the timeline.
+  func selectRecents() async throws { try await album("Recents", .selected, kind: .library) }
+
   func photoRow(
     _ name: String, at: String = noon, type: DeviceAssetType = .image, style: PlaybackStyle = .image, shared: Bool = false,
     extension: String = ".jpg", adjusted: String? = nil, favorite: Bool = false

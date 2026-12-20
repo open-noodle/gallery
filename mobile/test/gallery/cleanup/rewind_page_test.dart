@@ -335,19 +335,20 @@ void main() {
   });
 
   group('celebration', () {
+    bool shown(String key) => find.byKey(Key(key)).evaluate().isNotEmpty;
+
     Future<void> finishDay(WidgetTester tester) async {
       await keep(tester);
       await trash(tester);
       await tapKey(tester, 'cleanup-session-done');
       await tester.tap(find.byKey(const Key('cleanup-finish-keep-rest')));
-      // Fake time only from here, to watch the order.
-      for (var i = 0; i < 6; i++) {
+      // Fake time only from here, to watch the order. The day is saved in real time, however long this machine takes.
+      for (var i = 0; i < 1000 && !shown('cleanup-day-done'); i++) {
         await tester.pump();
         await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 5)));
       }
+      await tester.pump();
     }
-
-    bool shown(String key) => find.byKey(Key(key)).evaluate().isNotEmpty;
 
     testWidgets('plays once, in order: flight, ring and counts, haptic and confetti, streak, buttons', (tester) async {
       await open(tester);

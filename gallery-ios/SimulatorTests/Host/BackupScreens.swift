@@ -16,7 +16,7 @@ struct BackupScreens: View {
   }
 
   var body: some View {
-    BackupScreen(model, links: BackupLinks(openAlbum: { _ in }, openPhoto: { _ in }))
+    BackupScreen(model, links: BackupLinks(albumPage: { AnyView(Text($1).navigationTitle($1)) }, openPhoto: { _ in }))
   }
 }
 
