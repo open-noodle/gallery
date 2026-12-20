@@ -1,0 +1,77 @@
+# Times every Space read on servers of 127k and 400k assets, nightly: too slow for every pull request, and too dependent
+# on the runner to compare its timings. It fails when a read throws or takes longer than the sweep's limit (#1466); the
+# summary lists the slowest reads. See server/test/medium/specs/gallery/space-read-sweep.medium.spec.ts.
+name: Gallery Space Sweep
+on:
+  workflow_dispatch:
+    inputs:
+      only:
+        description: 'Only reads whose viewer and name match this expression, such as ^small'
+        default: ''
+        type: string
+  schedule:
+    - cron: '43 3 * * *'
+  # A change to the sweep itself runs it.
+  pull_request:
+    paths:
+      - '.github/workflows/gallery-space-sweep.yml'
+      - 'server/test/medium/specs/gallery/space-read-sweep.*'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  sweep:
+    name: Space read sweep (${{ matrix.assets }} assets)
+    if: github.repository == 'open-noodle/gallery'
+    runs-on: ubuntu-latest
+    container:
+      image: ghcr.io/immich-app/base-server-dev:202612172100@sha256:b875868fe826e9259ebd17e71865b53e4853a4e956f1fe2c41c67245d23536b0
+    timeout-minutes: 200
+    strategy:
+      fail-fast: false
+      matrix:
+        assets: [127000, 400000]
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: ./server
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: 'recursive'
+          token: ${{ github.token }}
+
+      - name: Setup Mise
+        uses: immich-app/devtools/actions/use-mise@e92a4508ccceb1df90266909c3d6a11346af1ca3 # use-mise-action-v3.2.5
+        with:
+          github_token: ${{ github.token }}
+
+      # The steps of ci-medium, with one spec.
+      - name: Build
+        run: mise run :install && mise run //:plugins && mise run //native:node:build && mise run //packages/plugin-core:build
+
+      - name: Sweep
+        env:
+          SPACE_SWEEP: space-sweep.tsv
+          SPACE_SWEEP_ASSETS: ${{ matrix.assets }}
+          SPACE_SWEEP_ONLY: ${{ inputs.only }}
+        run: mise run :test-medium --run test/medium/specs/gallery/space-read-sweep.medium.spec.ts
+
+      - name: Summary
+        if: ${{ !cancelled() }}
+        run: if [ -f space-sweep.tsv.md ]; then cat space-sweep.tsv.md >> "$GITHUB_STEP_SUMMARY"; fi
+
+      - name: Upload timings
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: space-sweep-${{ matrix.assets }}
+          path: server/space-sweep.tsv
+          if-no-files-found: ignore
