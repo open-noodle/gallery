@@ -78,3 +78,116 @@ describe('StorageMigrationRepository.hasS3Originals', () => {
     await expect(sut.hasS3Originals()).resolves.toBe(false);
   });
 });
+
+const seed = async () => {
+  const { ctx, sut } = setup();
+  const { user } = await ctx.newUser();
+  const { library } = await ctx.newLibrary({ ownerId: user.id });
+  const { asset: uploaded } = await ctx.newAsset({
+    ownerId: user.id,
+    originalPath: `/data/upload/${user.id}/ab/cd/up.jpg`,
+  });
+  const { asset: external } = await ctx.newAsset({
+    ownerId: user.id,
+    libraryId: library.id,
+    isExternal: true,
+    originalPath: '/mnt/photos/2024/IMG_1.jpg',
+  });
+  await ctx.newExif({ assetId: uploaded.id, fileSizeInByte: 100 });
+  await ctx.newExif({ assetId: external.id, fileSizeInByte: 1000 });
+  await ctx.newAssetFile({
+    assetId: uploaded.id,
+    type: AssetFileType.Sidecar,
+    path: `/data/upload/${user.id}/ab/cd/up.jpg.xmp`,
+    isEdited: false,
+  });
+  // the sidecar of an external asset sits in the external folder
+  await ctx.newAssetFile({
+    assetId: external.id,
+    type: AssetFileType.Sidecar,
+    path: '/mnt/photos/2024/IMG_1.jpg.xmp',
+    isEdited: false,
+  });
+  return { sut, uploaded, external };
+};
+
+// The fork keeps external libraries on disk, so a migration to S3 must never see them; a migration to disk still sees rows an earlier run moved.
+describe('StorageMigrationRepository external libraries', () => {
+  beforeEach(async () => {
+    await defaultDatabase.deleteFrom('asset_file').execute();
+    await defaultDatabase.deleteFrom('asset').execute();
+  });
+
+  it('streamOriginals(toS3) leaves out an external library original', async () => {
+    const { sut, uploaded } = await seed();
+
+    const rows = await Array.fromAsync(sut.streamOriginals('toS3'));
+
+    expect(rows.map(({ id }) => id)).toEqual([uploaded.id]);
+  });
+
+  it('streamAssetFiles(toS3, [Sidecar]) leaves out the sidecar of an external library asset', async () => {
+    const { sut, uploaded } = await seed();
+
+    const rows = await Array.fromAsync(sut.streamAssetFiles('toS3', [AssetFileType.Sidecar]));
+
+    expect(rows.map(({ assetId }) => assetId)).toEqual([uploaded.id]);
+  });
+
+  it('toDisk still sees an external asset an earlier run moved to S3', async () => {
+    const { ctx, sut } = setup();
+    const { user } = await ctx.newUser();
+    const { library } = await ctx.newLibrary({ ownerId: user.id });
+    const { asset } = await ctx.newAsset({
+      ownerId: user.id,
+      libraryId: library.id,
+      isExternal: true,
+      originalPath: 'mnt/photos/2024/IMG_1.jpg',
+    });
+    await ctx.newAssetFile({
+      assetId: asset.id,
+      type: AssetFileType.Sidecar,
+      path: 'mnt/photos/2024/IMG_1.jpg.xmp',
+      isEdited: false,
+    });
+
+    const originals = await Array.fromAsync(sut.streamOriginals('toDisk'));
+    const sidecars = await Array.fromAsync(sut.streamAssetFiles('toDisk', [AssetFileType.Sidecar]));
+    const counts = await sut.getFileCounts('toDisk');
+
+    expect(originals.map(({ id }) => id)).toEqual([asset.id]);
+    expect(sidecars.map(({ assetId }) => assetId)).toEqual([asset.id]);
+    expect(counts.originals).toBe(1);
+    expect(counts.sidecars).toBe(1);
+  });
+
+  it('isExternalAssetFile is true for an external asset and its files, false for anything else', async () => {
+    const { sut, uploaded, external } = await seed();
+    const externalFile = await defaultDatabase
+      .selectFrom('asset_file')
+      .select('id')
+      .where('assetId', '=', external.id)
+      .executeTakeFirstOrThrow();
+    const uploadedFile = await defaultDatabase
+      .selectFrom('asset_file')
+      .select('id')
+      .where('assetId', '=', uploaded.id)
+      .executeTakeFirstOrThrow();
+
+    await expect(sut.isExternalAssetFile('asset', external.id)).resolves.toBe(true);
+    await expect(sut.isExternalAssetFile('assetFile', externalFile.id)).resolves.toBe(true);
+    await expect(sut.isExternalAssetFile('asset', uploaded.id)).resolves.toBe(false);
+    await expect(sut.isExternalAssetFile('assetFile', uploadedFile.id)).resolves.toBe(false);
+    await expect(sut.isExternalAssetFile('person', external.id)).resolves.toBe(false);
+  });
+
+  it('counts and estimates only what the streams return', async () => {
+    const { sut } = await seed();
+
+    const counts = await sut.getFileCounts('toS3');
+
+    expect(counts.originals).toBe(1);
+    expect(counts.sidecars).toBe(1);
+    await expect(sut.getOriginalsSizeEstimate('toS3')).resolves.toBe(100);
+  });
+});
