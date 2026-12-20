@@ -47,7 +47,7 @@
                 {$t('super_administration.space_summary', {
                   values: {
                     owner: space.ownerName ?? $t('super_administration.removed_account'),
-                    count: Number(space.memberCount),
+                    count: space.memberCount,
                   },
                 })}
                 {#if space.isMember}
