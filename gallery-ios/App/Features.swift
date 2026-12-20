@@ -126,7 +126,7 @@ import UITimeline
       let accent = Accent.named(look.value.accent.rawValue)
       return AnyView(
         view.environment(\.strings, strings).environment(\.locale, strings.locale.locale).environment(\.accent, accent).tint(accent.color)
-          .environment(shell)
+          .environment(shell).modifier(AppPhase())
       )
     }
     toastWindow = ToastWindow(toasts, strings: strings)
@@ -776,10 +776,12 @@ import UITimeline
 
   /// Backup's screens bring their own navigation stack, so they come as a sheet.
   func showBackup() {
-    let core = core, shell = main.shell, sheets = sheets
+    let core = core, main = main, shell = main.shell, sheets = sheets
     sheets.present(AnyView(BackupScreen(backup, links: BackupLinks(
-      // The device's albums and photos have no page of their own yet.
-      openAlbum: { _ in }, openPhoto: { _ in },
+      // A grid of its own: the shell's tabs do not know of it.
+      albumPage: { AnyView(Registry.deviceAlbum(main, $0, name: $1, place: "backup").environment(main.stage)) },
+      // A single photo of the device has no page of its own yet.
+      openPhoto: { _ in },
       signIn: { Task { await core.signIn.signOut() } },
       approveNetwork: {
         sheets.dismiss()

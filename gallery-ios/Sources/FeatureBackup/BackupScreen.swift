@@ -17,11 +17,14 @@ public enum BackupRoute: Hashable, Sendable {
   case freeUp
   /// What the app may see of this device's photos, and how to change it.
   case photoAccess
+  /// The photos of an album of this device.
+  case album(id: String, name: String)
 }
 
 /// What the app does for these screens: show an album's or a photo's place elsewhere.
 public struct BackupLinks {
-  let openAlbum: (DeviceAlbum) -> Void
+  /// The photos of an album of this device, by its id and name: pushed here, so that Back leads to the choice.
+  let albumPage: (String, String) -> AnyView
   let openPhoto: (StandingPhoto) -> Void
   let signIn: () -> Void
   let approveNetwork: () -> Void
@@ -31,13 +34,13 @@ public struct BackupLinks {
   let close: (() -> Void)?
 
   public init(
-    openAlbum: @escaping (DeviceAlbum) -> Void, openPhoto: @escaping (StandingPhoto) -> Void,
+    albumPage: @escaping (String, String) -> AnyView, openPhoto: @escaping (StandingPhoto) -> Void,
     signIn: @escaping () -> Void = {}, approveNetwork: @escaping () -> Void = {}, say: @escaping (String) -> Void = { _ in },
     close: (() -> Void)? = nil
   ) {
     self.close = close
     self.say = say
-    self.openAlbum = openAlbum
+    self.albumPage = albumPage
     self.openPhoto = openPhoto
     self.signIn = signIn
     self.approveNetwork = approveNetwork
@@ -84,7 +87,9 @@ public struct BackupScreen: View {
   @ViewBuilder private func destination(_ route: BackupRoute) -> some View {
     switch route {
     case .albums:
-      AlbumSelectionScreen(model.ports.catalog, AlbumSelectionModel(model.ports.catalog, model.account ?? none), openAlbum: links.openAlbum)
+      AlbumSelectionScreen(model.ports.catalog, AlbumSelectionModel(model.ports.catalog, model.account ?? none)) {
+        path.append(.album(id: $0.id, name: $0.name))
+      }
         // New choices get their server albums, as when Flutter's page is left.
         .onDisappear { Task { await model.albumsChosen() } }
     case .options: OptionsScreen(model: model)
@@ -96,6 +101,7 @@ public struct BackupScreen: View {
     case .noMotion: NoMotionScreen(model: model, openPhoto: links.openPhoto, say: links.say)
     case .freeUp: FreeUpScreen(model: model)
     case .photoAccess: PhotoAccessScreen(model.ports.catalog)
+    case let .album(id, name): links.albumPage(id, name)
     }
   }
 

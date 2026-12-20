@@ -116,6 +116,21 @@ extension GridPictures: @retroactive GridPicturing, @retroactive SpacePicturing 
   }
 }
 
+/// The app's phase for views in a hosting controller of their own. They are outside the scene, where `scenePhase` is always
+/// `background`: a grid there would never read its photos.
+struct AppPhase: ViewModifier {
+  @State private var phase = ScenePhase.active
+
+  func body(content: Content) -> some View {
+    content
+      .environment(\.scenePhase, phase)
+      .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in phase = .background }
+      .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in phase = .inactive }
+      .onReceive(NotificationCenter.default.publisher(for: UIApplication.willResignActiveNotification)) { _ in phase = .inactive }
+      .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in phase = .active }
+  }
+}
+
 /// An album's likes and comments, once the album is read: who the viewer is in it decides what they may say.
 struct AlbumActivity: View {
   let features: Features
