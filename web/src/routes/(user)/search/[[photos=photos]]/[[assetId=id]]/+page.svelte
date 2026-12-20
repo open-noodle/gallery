@@ -12,6 +12,7 @@
   import { QueryParameter } from '#lib/constants.ts';
   import ArchiveAction from '#lib/gallery/actions/ArchiveAction.svelte';
   import FavoriteAction from '#lib/gallery/actions/FavoriteAction.svelte';
+  import { useEditableSelection } from '#lib/gallery/asset-viewer/editable-selection.svelte.ts';
   import SearchLegacyNotice from '#lib/gallery/search/SearchLegacyNotice.svelte';
   import { parseSearchTerms } from '#lib/gallery/search/parse-search-terms.ts';
   import {
@@ -20,7 +21,12 @@
     registerSearchSelection,
     sharedSpacesDefault,
   } from '#lib/gallery/search/search-page.ts';
+  import RemoveFromSpaceButton from '#lib/gallery/space-remove/RemoveFromSpaceButton.svelte';
+  import ChangeDate from '#lib/gallery/timeline/actions/ChangeDateAction.svelte';
+  import ChangeDescription from '#lib/gallery/timeline/actions/ChangeDescriptionAction.svelte';
+  import ChangeLocation from '#lib/gallery/timeline/actions/ChangeLocationAction.svelte';
   import { assetMultiSelectManager } from '#lib/managers/asset-multi-select-manager.svelte.ts';
+  import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import type { TimelineAsset, Viewport } from '#lib/managers/timeline-manager/types.ts';
   import { createInfiniteQuery, createPreloadedQuery, queryClient } from '#lib/queries/client.ts';
   import { getUserConfigQuery } from '#lib/queries/config-user.query.ts';
@@ -46,6 +52,14 @@
   import { t } from 'svelte-i18n';
   import { afterNavigate, goto } from '$app/navigation';
   import { page } from '$app/state';
+
+  let shareSpaceId = $state<string>();
+  const editableSelection = useEditableSelection(
+    () => assetMultiSelectManager,
+    () => ({ userId: authManager.authenticated ? authManager.user.id : undefined }),
+  );
+  const editableSelectedAssetIds = $derived(editableSelection.ids);
+  const canEditSelection = $derived(assetMultiSelectManager.isAllUserOwned || !!editableSelectedAssetIds?.length);
 
   const query = createPreloadedQuery(getUserConfigQuery);
   const config = $derived(query.data);
@@ -358,7 +372,7 @@
     {#if assetMultiSelectManager.selectionActive}
       <div class="fixed inset-s-0 top-0 z-2 w-full">
         <AssetSelectControlBar>
-          {const Actions = $derived(getAssetBulkActions($t))}
+          {const Actions = $derived(getAssetBulkActions($t, undefined, { editableSelectedAssetIds, shareSpaceId }))}
           <CommandPaletteDefaultProvider name={$t('assets')} actions={Object.values(Actions)} />
 
           <ActionButton action={Actions.CreateSharedLink} />
@@ -371,26 +385,29 @@
             onclick={handleSelectAll}
           />
           <ActionButton action={Actions.AddToAlbum} />
+          <RemoveFromSpaceButton onLeaveTimeline={removeResults} onTrash={removeResults} bind:shareSpaceId />
           <FavoriteAction removeFavorite={assetMultiSelectManager.isAllFavorite} {onFavorite} />
 
-          {#if assetMultiSelectManager.isAllUserOwned}
+          {#if canEditSelection}
             <ButtonContextMenu icon={mdiDotsVertical} title={$t('menu')}>
               <ActionMenuItem action={Actions.AddToAlbum} />
               <DownloadAction menuItem />
-              <RotateAction />
-              <ActionMenuItem action={Actions.ChangeDate} />
-              <ActionMenuItem action={Actions.ChangeDescription} />
-              <ActionMenuItem action={Actions.ChangeLocation} />
-              <ArchiveAction menuItem unarchive={assetMultiSelectManager.isAllArchived} {onArchive} />
-              <SetVisibilityAction menuItem onVisibilitySet={handleSetVisibility} />
+              <RotateAction {editableSelectedAssetIds} />
+              <ChangeDate menuItem {editableSelectedAssetIds} />
+              <ChangeDescription menuItem {editableSelectedAssetIds} />
+              <ChangeLocation menuItem {editableSelectedAssetIds} />
               <ActionMenuItem action={Actions.Tag} />
+              {#if assetMultiSelectManager.isAllUserOwned}
+                <ArchiveAction menuItem unarchive={assetMultiSelectManager.isAllArchived} {onArchive} />
+                <SetVisibilityAction menuItem onVisibilitySet={handleSetVisibility} />
 
-              <DeleteAssetsAction menuItem onAssetDelete={removeResults} onUndoDelete={reloadResults} />
+                <DeleteAssetsAction menuItem onAssetDelete={removeResults} onUndoDelete={reloadResults} />
 
-              <hr />
-              <ActionMenuItem action={Actions.RegenerateThumbnailJob} />
-              <ActionMenuItem action={Actions.RefreshMetadataJob} />
-              <ActionMenuItem action={Actions.TranscodeVideoJob} />
+                <hr />
+                <ActionMenuItem action={Actions.RegenerateThumbnailJob} />
+                <ActionMenuItem action={Actions.RefreshMetadataJob} />
+                <ActionMenuItem action={Actions.TranscodeVideoJob} />
+              {/if}
             </ButtonContextMenu>
           {:else}
             <DownloadAction />

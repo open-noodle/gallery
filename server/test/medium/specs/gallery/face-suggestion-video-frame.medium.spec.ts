@@ -105,7 +105,15 @@ describe('suggestions of video faces', () => {
 // The whole frame is the video's content, so it goes to whoever may view the video, and only while the trim keeps it.
 describe('VideoFaceService.getFaceFrame access', () => {
   const spaceRoles = Object.values(SharedSpaceRole).map((role) => `space:${role}`);
-  const viewers = new Set(['owner', 'partner', 'album', 'space:owner', 'space:editor', 'space:viewer']);
+  const viewers = new Set([
+    'owner',
+    'partner',
+    'album',
+    'space:owner',
+    'space:contributor',
+    'space:editor',
+    'space:viewer',
+  ]);
   const actors = ['owner', 'partner', 'album', ...spaceRoles, 'stranger', 'admin'];
   const expected = (actor: string) => viewers.has(actor);
 

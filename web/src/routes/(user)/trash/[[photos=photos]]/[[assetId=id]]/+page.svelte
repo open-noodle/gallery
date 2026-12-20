@@ -10,7 +10,8 @@
   import { timelineGroupingProps } from '#lib/gallery/filtered-timeline/timeline-grouping.svelte.ts';
   import { assetMultiSelectManager } from '#lib/managers/asset-multi-select-manager.svelte.ts';
   import { TimelineManager } from '#lib/managers/timeline-manager/timeline-manager.svelte.ts';
-  import { createPreloadedQuery } from '#lib/queries/client.ts';
+  import { getAssetStatisticsQuery } from '#lib/queries/asset.query.ts';
+  import { createPreloadedQuery, createQuery } from '#lib/queries/client.ts';
   import { getUserConfigQuery } from '#lib/queries/config-user.query.ts';
   import { Route } from '#lib/route.ts';
   import { getTrashActions } from '#lib/services/trash.service.ts';
@@ -37,7 +38,13 @@
     handlePromiseError(goto(Route.photos()));
   }
 
-  const { Empty, RestoreAll } = $derived(getTrashActions($t, timelineManager?.assetCount ?? 0));
+  const trashCount = $derived(timelineManager?.assetCount ?? 0);
+  const ownTrash = createQuery(() => {
+    const options = getAssetStatisticsQuery({ isTrashed: true });
+    return { ...options, queryKey: [...options.queryKey, String(trashCount)], enabled: trashCount > 0 };
+  });
+  const ownTrashCount = $derived(trashCount > 0 ? (ownTrash.data?.total ?? 0) : 0);
+  const { Empty, RestoreAll } = $derived(getTrashActions($t, ownTrashCount, ownTrashCount === trashCount));
 </script>
 
 {#if config.trash.enabled}
@@ -70,7 +77,9 @@
 {#if assetMultiSelectManager.selectionActive}
   <AssetSelectControlBar>
     <SelectAllAction {timelineManager} assetInteraction={assetMultiSelectManager} />
-    <DeleteAssetsAction force onAssetDelete={(assetIds) => timelineManager.removeAssets(assetIds)} />
-    <RestoreAction onRestore={(assetIds) => timelineManager.removeAssets(assetIds)} />
+    {#if assetMultiSelectManager.isAllUserOwned}
+      <DeleteAssetsAction force onAssetDelete={(assetIds) => timelineManager.removeAssets(assetIds)} />
+      <RestoreAction onRestore={(assetIds) => timelineManager.removeAssets(assetIds)} />
+    {/if}
   </AssetSelectControlBar>
 {/if}

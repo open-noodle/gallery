@@ -1,9 +1,9 @@
 import { eventManager } from '#lib/managers/event-manager.svelte.ts';
-import { queryClient } from '#lib/queries/client.ts';
+import { asMutation, queryClient } from '#lib/queries/client.ts';
 import { QueryKeys } from '#lib/queries/query-keys.ts';
 import { handleError } from '#lib/utils/handle-error.ts';
 import { getFormatter } from '#lib/utils/i18n.ts';
-import { getAllSpaces, getSharedSpaceAlbums, getSpaceMapMarkers } from '@immich/sdk';
+import { getAllSpaces, getSharedSpaceAlbums, getSpaceMapMarkers, trashAssets } from '@immich/sdk';
 import { queryOptions } from '@tanstack/svelte-query';
 
 /**
@@ -12,6 +12,13 @@ viewer's role from `members`). Replaces the fork's `userInteraction.recentSpaces
 upstream made for its recent albums (album.query.ts). While a refetch runs, the last list stays up.
 */
 export const spacesQueryKey = ['shared-spaces'];
+
+export const trashSpaceAssetsMutation = () =>
+  asMutation(trashAssets, {
+    onSuccess: (_, [{ sharedSpaceAssetTrashDto }]) =>
+      eventManager.emit('AssetsDelete', sharedSpaceAssetTrashDto.assetIds),
+    meta: { error: { toast: 'errors.unable_to_delete_assets' } },
+  });
 
 export const getAllSpacesQuery = () =>
   queryOptions({

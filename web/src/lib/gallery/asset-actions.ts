@@ -1,4 +1,5 @@
 import { ProjectionType } from '#lib/constants.ts';
+import { trashSpaceAssetsMutation } from '#lib/gallery/spaces/space.query.ts';
 import { getEditableAssetsWithWarning } from '#lib/gallery/utils/editable-assets.ts';
 import { assetMultiSelectManager } from '#lib/managers/asset-multi-select-manager.svelte.ts';
 import { assetViewerManager } from '#lib/managers/asset-viewer-manager.svelte.ts';
@@ -7,6 +8,7 @@ import { eventManager } from '#lib/managers/event-manager.svelte.ts';
 import AssetAddToCollectionModal from '#lib/modals/AssetAddToCollectionModal.svelte';
 import AssetTagModal from '#lib/modals/AssetTagModal.svelte';
 import SharedLinkCreateModal from '#lib/modals/SharedLinkCreateModal.svelte';
+import { executeMutation } from '#lib/queries/client.ts';
 import { waitForWebsocketEvent } from '#lib/stores/websocket.ts';
 import { getSharedLink } from '#lib/utils.ts';
 import { canEditAsset } from '#lib/utils/asset-editability.ts';
@@ -62,7 +64,7 @@ export type GalleryAssetActionOptions = {
   The shared space this asset is being viewed through, when the viewer sits on a space
   surface. Drives the add-to-album gating below; absent everywhere else.
   */
-  space?: { id: string; canWrite: boolean };
+  space?: { id: string; canWrite: boolean; canDeleteFromSpace?: boolean };
 };
 
 export const getGalleryAssetBulkActions = <
@@ -180,6 +182,7 @@ const handleRemoveFromAlbum = async (
 
 type UpstreamAssetActions = Record<
   | 'Share'
+  | 'Trash'
   | 'Favorite'
   | 'Unfavorite'
   | 'Rate'
@@ -202,14 +205,28 @@ export const getGalleryAssetActions = <T extends UpstreamAssetActions>(
   const authUser = authManager.authenticated ? authManager.user : undefined;
   const isOwner = !!(authUser && authUser.id === asset.ownerId);
 
-  // Server-side `Permission.AssetShare` is owner ∪ partner only, so album or space membership grants
-  // no share access. Gating on `authUser` alone offered a shared-album/space viewer a button that
-  // `POST /shared-links` then rejected with "Not found or no asset.share access" (#871).
-  //
-  // `|| !asset.ownerId`: a `showMetadata: false` shared link returns SanitizedAssetResponseDto, which
-  // omits `ownerId` altogether, so ownership is unknowable client-side there — treat unknown as
-  // shareable rather than hiding the button from the owner of the asset they linked.
-  const canShare = !!authUser && (isOwner || !asset.ownerId);
+  const shareSpaceId = !isOwner && space?.canWrite ? space.id : undefined;
+  const canShare = !!authUser && (isOwner || !asset.ownerId || !!shareSpaceId);
+
+  const Trash: ActionItem =
+    !isOwner && space?.canDeleteFromSpace && authUser && !sharedLink && !asset.isTrashed
+      ? {
+          ...upstream.Trash,
+          $if: () => true,
+          shortcuts: [{ key: 'Delete' }],
+          onAction: () =>
+            executeMutation(
+              trashSpaceAssetsMutation,
+              [{ id: space.id, sharedSpaceAssetTrashDto: { assetIds: [asset.id] } }],
+              {
+                onSuccess: () => {
+                  assetViewerManager.emit('AssetLeave', { asset, reason: 'trash' });
+                  toastManager.primary($t('assets_trashed_count', { values: { count: 1 } }));
+                },
+              },
+            ),
+        }
+      : upstream.Trash;
 
   // #889: an asset the caller does not own reaches an album only through the #764 contribution
   // path, which the server accepts solely for albums linked to a space where the caller is
@@ -223,6 +240,10 @@ export const getGalleryAssetActions = <T extends UpstreamAssetActions>(
   const Share: ActionItem = {
     ...upstream.Share,
     $if: () => canShare && !asset.isTrashed && asset.visibility !== AssetVisibility.Locked,
+    ...(shareSpaceId && {
+      onAction: () =>
+        modalManager.show(SharedLinkCreateModal, { assetIds: [asset.id], spaceId: shareSpaceId, contributedCount: 1 }),
+    }),
   };
 
   const Favorite: ActionItem = {
@@ -311,6 +332,7 @@ export const getGalleryAssetActions = <T extends UpstreamAssetActions>(
   return {
     ...rest,
     Share,
+    Trash,
     Favorite,
     Unfavorite,
     Rate,

@@ -1,7 +1,7 @@
 /**
 Spatial Scene per-photo actions: ACTOR × SETTING × OPERATION matrix.
 
-The access oracle reaches `checkAccess` only, while these actions also grant a space Owner or Editor of the photo
+The access oracle reaches `checkAccess` only, while these actions also grant a space Owner, Contributor or Editor of the photo
 through `requireAssetEditAccess` (the grant Refresh faces and the other viewer job actions use), and refuse while
 Spatial Scene is off. This file is the RBAC guarantee for both gates
 (specs/2026-10-29-spatial-scene-design.md, "Per-photo actions").
@@ -58,6 +58,7 @@ beforeAll(async () => {
 /** Every SharedSpaceRole maps to an actor who holds it without owning the photo; a new role fails the lookup. */
 const ACTOR_FOR_ROLE: Record<SharedSpaceRole, Actor> = {
   [SharedSpaceRole.Owner]: 'space-owner',
+  [SharedSpaceRole.Contributor]: 'space-contributor',
   [SharedSpaceRole.Editor]: 'space-editor',
   [SharedSpaceRole.Viewer]: 'space-viewer',
 };
@@ -69,7 +70,7 @@ const EXTRA_ACTORS = [
   'non-member',
   'non-member-admin',
 ] as const;
-type Actor = 'space-owner' | 'space-editor' | 'space-viewer' | (typeof EXTRA_ACTORS)[number];
+type Actor = 'space-owner' | 'space-contributor' | 'space-editor' | 'space-viewer' | (typeof EXTRA_ACTORS)[number];
 const ACTORS: Actor[] = [...EXTRA_ACTORS, ...Object.values(SharedSpaceRole).map((role) => ACTOR_FOR_ROLE[role])];
 
 const SETTINGS = [false, true];
@@ -89,8 +90,13 @@ const opLabel = (op: Op) => (op.kind === 'refresh' ? 'refreshDepthMap' : `setOff
 
 type Outcome = 'ok' | 'no-access' | 'disabled';
 
-/** The photo's owner, and an Owner or Editor of a space holding it; nobody else, and never a shared link. */
-const MAY_EDIT: ReadonlySet<Actor> = new Set<Actor>(['asset-owner', 'space-owner', 'space-editor']);
+/** The photo's owner, and an Owner, Contributor or Editor of a space holding it; never a shared link. */
+const MAY_EDIT: ReadonlySet<Actor> = new Set<Actor>([
+  'asset-owner',
+  'space-owner',
+  'space-contributor',
+  'space-editor',
+]);
 
 /** Access is checked before the setting, so a refused actor learns nothing about it. */
 const expectedOutcome = (actor: Actor, enabled: boolean): Outcome => {
@@ -139,6 +145,7 @@ const setup = async () => {
 
   const { user: owner } = await ctx.newUser();
   const { user: spaceOwner } = await ctx.newUser();
+  const { user: spaceContributor } = await ctx.newUser();
   const { user: spaceEditor } = await ctx.newUser();
   const { user: spaceViewer } = await ctx.newUser();
   const { user: partner } = await ctx.newUser();
@@ -152,6 +159,7 @@ const setup = async () => {
   const { space } = await ctx.newSharedSpace({ createdById: owner.id });
   await ctx.newSharedSpaceMember({ spaceId: space.id, userId: owner.id, role: SharedSpaceRole.Owner });
   await ctx.newSharedSpaceMember({ spaceId: space.id, userId: spaceOwner.id, role: SharedSpaceRole.Owner });
+  await ctx.newSharedSpaceMember({ spaceId: space.id, userId: spaceContributor.id, role: SharedSpaceRole.Contributor });
   await ctx.newSharedSpaceMember({ spaceId: space.id, userId: spaceEditor.id, role: SharedSpaceRole.Editor });
   await ctx.newSharedSpaceMember({ spaceId: space.id, userId: spaceViewer.id, role: SharedSpaceRole.Viewer });
   await ctx.newSharedSpaceAsset({ spaceId: space.id, assetId: asset.id, addedById: owner.id });
@@ -172,6 +180,7 @@ const setup = async () => {
   const auths: Record<Actor, ReturnType<typeof factory.auth>> = {
     'asset-owner': user(owner),
     'space-owner': user(spaceOwner),
+    'space-contributor': user(spaceContributor),
     'space-editor': user(spaceEditor),
     'space-viewer': user(spaceViewer),
     partner: user(partner),

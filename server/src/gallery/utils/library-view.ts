@@ -15,6 +15,8 @@ export type TimelineScopeOptions = LibraryViewOptions & {
   rows (`spaceAssetIdIn`, #1466). Set by `galleryTimeBucketOptions`.
   */
   wholeScope?: boolean;
+  /** A trash request of the caller's own: also the photos they moved to the trash through a space. */
+  spaceTrashActorId?: string;
 };
 
 /** #1038: the view narrows the caller's own photos: on the timeline, their own `userId` (album and space pages send none). */

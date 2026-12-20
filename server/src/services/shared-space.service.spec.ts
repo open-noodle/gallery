@@ -3758,6 +3758,53 @@ describe(SharedSpaceService.name, () => {
     });
   });
 
+  describe('trashAssets', () => {
+    it('should reject editors without mutating assets', async () => {
+      const auth = factory.auth();
+      const spaceId = newUuid();
+      mocks.sharedSpace.getMember.mockResolvedValue(
+        makeMemberResult({ spaceId, userId: auth.user.id, role: SharedSpaceRole.Editor }),
+      );
+
+      await expect(sut.trashAssets(auth, spaceId, { assetIds: [newUuid()] })).rejects.toBeInstanceOf(
+        ForbiddenException,
+      );
+      expect(mocks.sharedSpace.trashSpaceAssets).not.toHaveBeenCalled();
+      expect(mocks.event.emit).not.toHaveBeenCalled();
+    });
+
+    it('should trash all selected assets visible in the space for contributors', async () => {
+      const auth = factory.auth();
+      const spaceId = newUuid();
+      const assetIds = [newUuid(), newUuid()];
+      mocks.sharedSpace.getMember.mockResolvedValue(
+        makeMemberResult({ spaceId, userId: auth.user.id, role: SharedSpaceRole.Contributor }),
+      );
+      mocks.sharedSpace.trashSpaceAssets.mockResolvedValue(true);
+
+      await sut.trashAssets(auth, spaceId, { assetIds });
+
+      expect(mocks.sharedSpace.trashSpaceAssets).toHaveBeenCalledWith(spaceId, auth.user.id, assetIds);
+      expect(mocks.event.emit).toHaveBeenCalledWith('AssetTrashAll', { assetIds, userId: auth.user.id });
+    });
+
+    it('should validate all assets before trashing any of them', async () => {
+      const auth = factory.auth();
+      const spaceId = newUuid();
+      const visibleAssetId = newUuid();
+      const hiddenAssetId = newUuid();
+      mocks.sharedSpace.getMember.mockResolvedValue(
+        makeMemberResult({ spaceId, userId: auth.user.id, role: SharedSpaceRole.Contributor }),
+      );
+      mocks.sharedSpace.trashSpaceAssets.mockResolvedValue(false);
+
+      await expect(sut.trashAssets(auth, spaceId, { assetIds: [visibleAssetId, hiddenAssetId] })).rejects.toThrow(
+        'not visible in this space',
+      );
+      expect(mocks.event.emit).not.toHaveBeenCalled();
+    });
+  });
+
   describe('getMapMarkers', () => {
     it('should require shared space read access', async () => {
       const auth = factory.auth();
