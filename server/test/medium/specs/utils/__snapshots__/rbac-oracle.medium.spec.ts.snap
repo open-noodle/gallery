@@ -11426,13 +11426,15 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
         "aspectClasses": [],
         "cameraMakes": [
           "albumSpaceAsset",
+          "contributedAsset",
         ],
         "countries": [
           "albumSpaceAsset",
+          "contributedAsset",
         ],
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": false,
-        "hasFavorites": false,
+        "hasFavorites": true,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -11443,6 +11445,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
       },
       "makes": [
         "albumSpaceAsset",
+        "contributedAsset",
       ],
       "tags": [
         "tagEditor",
@@ -11819,13 +11822,15 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
         "aspectClasses": [],
         "cameraMakes": [
           "albumSpaceAsset",
+          "contributedAsset",
         ],
         "countries": [
           "albumSpaceAsset",
+          "contributedAsset",
         ],
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": false,
-        "hasFavorites": false,
+        "hasFavorites": true,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -11836,6 +11841,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
       },
       "makes": [
         "albumSpaceAsset",
+        "contributedAsset",
       ],
       "tags": [
         "tagEditor",
@@ -12349,13 +12355,15 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
         "aspectClasses": [],
         "cameraMakes": [
           "albumSpaceAsset",
+          "contributedAsset",
         ],
         "countries": [
           "albumSpaceAsset",
+          "contributedAsset",
         ],
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": false,
-        "hasFavorites": false,
+        "hasFavorites": true,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -12366,6 +12374,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
       },
       "makes": [
         "albumSpaceAsset",
+        "contributedAsset",
       ],
       "tags": [
         "tagEditor",
@@ -12597,9 +12606,11 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
         "aspectClasses": [],
         "cameraMakes": [
           "albumSpaceAsset",
+          "contributedAsset",
         ],
         "countries": [
           "albumSpaceAsset",
+          "contributedAsset",
         ],
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": false,
@@ -12614,6 +12625,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
       },
       "makes": [
         "albumSpaceAsset",
+        "contributedAsset",
       ],
       "tags": [
         "tagEditor",
@@ -13066,9 +13078,11 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
         "aspectClasses": [],
         "cameraMakes": [
           "albumSpaceAsset",
+          "contributedAsset",
         ],
         "countries": [
           "albumSpaceAsset",
+          "contributedAsset",
         ],
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": false,
@@ -13083,6 +13097,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
       },
       "makes": [
         "albumSpaceAsset",
+        "contributedAsset",
       ],
       "tags": [
         "tagEditor",
@@ -13207,9 +13222,11 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
         "aspectClasses": [],
         "cameraMakes": [
           "albumSpaceAsset",
+          "contributedAsset",
         ],
         "countries": [
           "albumSpaceAsset",
+          "contributedAsset",
         ],
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": false,
@@ -13224,6 +13241,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
       },
       "makes": [
         "albumSpaceAsset",
+        "contributedAsset",
       ],
       "tags": [],
     },
@@ -13581,13 +13599,15 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
         "aspectClasses": [],
         "cameraMakes": [
           "albumSpaceAsset",
+          "contributedAsset",
         ],
         "countries": [
           "albumSpaceAsset",
+          "contributedAsset",
         ],
         "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": false,
-        "hasFavorites": false,
+        "hasFavorites": true,
         "hasUnnamedPeople": false,
         "mediaTypes": [
           "IMAGE",
@@ -13598,6 +13618,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
       },
       "makes": [
         "albumSpaceAsset",
+        "contributedAsset",
       ],
       "tags": [
         "tagEditor",
