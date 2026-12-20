@@ -98,7 +98,7 @@ export const galleryTimeBucketOptions = async (
   service: Pick<GalleryBaseService, 'resolveViewerScope'>,
   sharedSpaceRepository: SharedSpaceRepository,
   auth: AuthDto,
-  dto: Partial<TimeBucketDto>,
+  dto: Partial<TimeBucketDto> & { timeBucket?: string; timeBuckets?: string[] },
 ) => {
   // #752 P0-2: album browse — resolve the viewer's live member-spaces linking this album so the
   // repository unions member-gated contributions. Shared with the album archive (#1048) so the
@@ -111,6 +111,8 @@ export const galleryTimeBucketOptions = async (
     ...(await service.resolveViewerScope(auth, 'timeline', { ...dto })),
     bucketSize: dto.bucketSize ?? TimeBucketSize.Month,
     albumSpaceIds,
+    // One bucket or the covers of a few: their dates narrow the query before the space scope does.
+    wholeScope: dto.timeBucket === undefined && dto.timeBuckets === undefined,
     // #1041: the REQUESTING user's own id, distinct from `userIds` (which also carries partner ids).
     // See TimeBucketOptions.callerId — the hidden-scope subtraction attaches ONLY here.
     callerId: dto.userId ? auth.user.id : undefined,

@@ -8,6 +8,15 @@ import type { ViewerSurface } from 'src/utils/viewer-scope.js';
 
 export type LibraryViewOptions = { libraryView?: LibraryView };
 
+/** Options of the fork's timeline scope, mixed into upstream's `TimeBucketOptions`. */
+export type TimelineScopeOptions = LibraryViewOptions & {
+  /**
+  The query reads the whole timeline, not the dates of some buckets, so a space scope starts from the spaces' own
+  rows (`spaceAssetIdIn`, #1466). Set by `galleryTimeBucketOptions`.
+  */
+  wholeScope?: boolean;
+};
+
 /** #1038: the view narrows the caller's own photos: on the timeline, their own `userId` (album and space pages send none). */
 export const checkLibraryView = (
   auth: AuthDto,
@@ -31,9 +40,9 @@ them through a space on their timeline, their own photos included.
 */
 export const withLibraryView = <O>(
   qb: SelectQueryBuilder<DB, 'asset', O>,
-  options: LibraryViewOptions & { callerId?: string; timelineSpaceIds?: string[] },
+  options: TimelineScopeOptions & { callerId?: string; timelineSpaceIds?: string[] },
 ) => {
-  const { libraryView, callerId, timelineSpaceIds } = options;
+  const { libraryView, callerId, timelineSpaceIds, wholeScope } = options;
   if (!libraryView) {
     return qb;
   }
@@ -47,6 +56,7 @@ export const withLibraryView = <O>(
         scope: { spaceIds: timelineSpaceIds ?? [] },
         albumTimelineGate: 'personal',
         viewerId: callerId,
+        wholeScope,
       }),
     );
   }

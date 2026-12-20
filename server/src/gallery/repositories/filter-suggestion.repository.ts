@@ -12,7 +12,7 @@ import { anyUuid, asUuid, hasPeople } from 'src/utils/database.js';
 import { favoriteExistsFor } from 'src/utils/favorite.js';
 import { without } from 'src/utils/filter-suggestions.js';
 import { hasSpacePeople } from 'src/utils/people-filter.js';
-import { spaceAssetPathBranches, spaceVisibilityGate } from 'src/utils/shared-space-album-scope.js';
+import { spaceAssetIdIn, spaceAssetPathBranches, spaceVisibilityGate } from 'src/utils/shared-space-album-scope.js';
 
 export interface SuggestionScopeOptions {
   albumId?: string;
@@ -628,14 +628,7 @@ export class FilterSuggestionRepository {
         .$if(!!options?.spaceId && !options?.timelineSpaceIds && !options?.albumId, (qb) =>
           qb.where((eb) =>
             eb.and([
-              eb.or(
-                spaceAssetPathBranches(eb, {
-                  correlateAssetId: 'asset.id',
-                  correlateLibraryId: 'asset.libraryId',
-                  scope: { spaceId: options!.spaceId! },
-                  albumTimelineGate: 'space-tab',
-                }),
-              ),
+              spaceAssetIdIn(eb, { scope: { spaceId: options!.spaceId! }, albumTimelineGate: 'space-tab' }),
               // M3: the caller's own assets bypass the space-visibility gate (own-M3);
               // every other member's asset must be Archive or Timeline.
               eb.or([eb('asset.ownerId', '=', anyUuid(userIds)), spaceVisibilityGate(eb)]),
@@ -650,14 +643,7 @@ export class FilterSuggestionRepository {
               // Other members' assets: Timeline only + showInTimeline=true album path.
               eb.and([
                 eb('asset.visibility', '=', AssetVisibility.Timeline),
-                eb.or(
-                  spaceAssetPathBranches(eb, {
-                    correlateAssetId: 'asset.id',
-                    correlateLibraryId: 'asset.libraryId',
-                    scope: { spaceIds: options!.timelineSpaceIds! },
-                    albumTimelineGate: 'space-tab',
-                  }),
-                ),
+                spaceAssetIdIn(eb, { scope: { spaceIds: options!.timelineSpaceIds! }, albumTimelineGate: 'space-tab' }),
               ]),
             ]),
           ),

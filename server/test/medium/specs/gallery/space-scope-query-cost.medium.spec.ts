@@ -1,0 +1,228 @@
+import { CompiledQuery, Kysely, KyselyPlugin, RootOperationNode, sql } from 'kysely';
+import type { AuthDto } from 'src/dtos/auth.dto.js';
+import { AssetVisibility, LibraryView, SharedSpaceRole, TimeBucketSize } from 'src/enum.js';
+import { FilterSuggestionRepository } from 'src/gallery/repositories/filter-suggestion.repository.js';
+import { AccessRepository } from 'src/repositories/access.repository.js';
+import { AssetRepository } from 'src/repositories/asset.repository.js';
+import { FaceIdentityRepository } from 'src/repositories/face-identity.repository.js';
+import { LoggingRepository } from 'src/repositories/logging.repository.js';
+import { PartnerRepository } from 'src/repositories/partner.repository.js';
+import { SharedSpaceRepository } from 'src/repositories/shared-space.repository.js';
+import { DB } from 'src/schema/index.js';
+import { BaseService } from 'src/services/base.service.js';
+import { SearchService } from 'src/services/search.service.js';
+import { TimelineService } from 'src/services/timeline.service.js';
+import { newMediumService } from 'test/medium.factory.js';
+import { factory } from 'test/small.factory.js';
+import { getKyselyDB } from 'test/utils.js';
+
+// #1466: a whole-space read must cost what the space holds, not what the server holds. It used to test every asset on
+// the server against the space's paths, and with a cached generic plan rebuilt the space's membership for each one.
+
+/** Assets neither the viewer nor their space reaches. With many fewer, a full scan is the right plan for a LIMIT 1 probe. */
+const UNRELATED_ASSETS = 20_000;
+/** Far above the handful of assets in scope (times the joins that read them), far below the server's. */
+const MAX_ASSET_ROWS = 200;
+
+type PlanNode = {
+  'Relation Name'?: string;
+  'Actual Rows': number;
+  'Actual Loops': number;
+  'Rows Removed by Filter'?: number;
+  Plans?: PlanNode[];
+};
+
+const assetRowsRead = (node: PlanNode): number => {
+  const rows = node['Relation Name'] === 'asset' ? node['Actual Rows'] + (node['Rows Removed by Filter'] ?? 0) : 0;
+  let total = rows * node['Actual Loops'];
+  for (const child of node.Plans ?? []) {
+    total += assetRowsRead(child);
+  }
+  return total;
+};
+
+/** Keeps the statements that ran. A subquery passes through transformQuery too, but only a statement has a result. */
+class StatementRecorder implements KyselyPlugin {
+  private nodes = new WeakMap<object, RootOperationNode>();
+  readonly statements: RootOperationNode[] = [];
+
+  transformQuery({ node, queryId }: Parameters<KyselyPlugin['transformQuery']>[0]) {
+    this.nodes.set(queryId, node);
+    return node;
+  }
+
+  transformResult({ result, queryId }: Parameters<KyselyPlugin['transformResult']>[0]) {
+    const node = this.nodes.get(queryId);
+    if (node) {
+      this.statements.push(node);
+    }
+    return Promise.resolve(result);
+  }
+}
+
+const repositories = [
+  AccessRepository,
+  AssetRepository,
+  FaceIdentityRepository,
+  FilterSuggestionRepository,
+  PartnerRepository,
+  SharedSpaceRepository,
+];
+
+/**
+With the viewer's own assets in scope, one pass over the server's assets is a fair plan, so row counts prove nothing. What
+made this slow was testing each of them against the space's paths: the planner only goes wrong on a large server with a
+cached plan, so check the query's shape. The linked-library path appears in no statement but the scoped ones.
+*/
+const expectSpaceIdsCollectedOnce = (statements: string[]) => {
+  const scoped = statements.filter((statement) => statement.includes('"shared_space_library"'));
+  expect(scoped.length).toBeGreaterThan(0);
+  for (const statement of scoped) {
+    expect(statement).toContain('in (select unnest(array(');
+  }
+};
+
+const day = (date: number) => ({ timeBucket: `2024-01-0${date}`, count: 1 });
+
+describe('space scope query cost (#1466)', () => {
+  let db: Kysely<DB>;
+  let auth: AuthDto;
+  let viewerId: string;
+  let spaceId: string;
+
+  beforeAll(async () => {
+    db = await getKyselyDB();
+    const { ctx } = newMediumService(BaseService, { database: db, real: [], mock: [LoggingRepository] });
+    const { user: viewer } = await ctx.newUser();
+    const { user: owner } = await ctx.newUser();
+    const { user: contributor } = await ctx.newUser();
+    viewerId = viewer.id;
+    auth = factory.auth({ user: { id: viewerId } });
+
+    await sql`
+      INSERT INTO asset ("ownerId", type, "originalPath", "fileCreatedAt", "fileModifiedAt", "localDateTime", checksum,
+        "checksumAlgorithm", "originalFileName", visibility)
+      SELECT ${owner.id}::uuid, 'IMAGE', '/unrelated/' || i, taken, taken, taken, decode(md5(i::text), 'hex'), 'sha1',
+        i || '.jpg', 'timeline'
+      FROM (
+        SELECT i, '2020-01-01T00:00:00Z'::timestamptz + i * interval '1 hour' AS taken
+        FROM generate_series(1, ${UNRELATED_ASSETS}::int) AS i
+      ) AS series
+    `.execute(db);
+    await sql`INSERT INTO asset_exif ("assetId", country, make) SELECT id, 'Nowhere', 'Unrelated' FROM asset`.execute(
+      db,
+    );
+
+    const add = async (ownerId: string, make: string, day: number, dto: object = {}) => {
+      const taken = new Date(Date.UTC(2024, 0, day));
+      const { asset } = await ctx.newAsset({ ownerId, localDateTime: taken, fileCreatedAt: taken, ...dto });
+      await ctx.newExif({ assetId: asset.id, make });
+      return asset.id;
+    };
+
+    const { space } = await ctx.newSharedSpace({ createdById: owner.id });
+    spaceId = space.id;
+    await ctx.newSharedSpaceMember({ spaceId, userId: owner.id, role: SharedSpaceRole.Owner });
+    await ctx.newSharedSpaceMember({ spaceId, userId: viewerId, role: SharedSpaceRole.Viewer });
+
+    // Day 1: the direct pool. Day 2: a linked library. Day 3: a linked album. Day 4: a contribution to that album.
+    const direct = await add(owner.id, 'Direct', 1);
+    await ctx.newSharedSpaceAsset({ spaceId, assetId: direct });
+    const { library } = await ctx.newLibrary({ ownerId: owner.id });
+    await add(owner.id, 'Library', 2, { libraryId: library.id });
+    await ctx.newSharedSpaceLibrary({ spaceId, libraryId: library.id });
+    // The direct asset is in the album too: one photo, two paths.
+    const { album } = await ctx.newAlbum({ ownerId: owner.id }, [await add(owner.id, 'Album', 3), direct]);
+    await ctx.newSharedSpaceAlbum({ spaceId, albumId: album.id });
+    const contributed = await add(contributor.id, 'Contributed', 4);
+    await ctx.newAlbumSpaceAsset({ albumId: album.id, assetId: contributed, spaceId });
+
+    // Never in the space's answers: another member's hidden asset, a trashed one, an album the space keeps off its tab.
+    const hidden = await add(owner.id, 'Hidden', 5, { visibility: AssetVisibility.Hidden });
+    const trashed = await add(owner.id, 'Trashed', 6, { deletedAt: new Date() });
+    for (const assetId of [hidden, trashed]) {
+      await ctx.newSharedSpaceAsset({ spaceId, assetId });
+    }
+    const { album: offTab } = await ctx.newAlbum({ ownerId: owner.id }, [await add(owner.id, 'OffTab', 7)]);
+    await ctx.newSharedSpaceAlbum({ spaceId, albumId: offTab.id, showInTimeline: false });
+
+    await add(viewerId, 'Own', 8);
+
+    await sql`ANALYZE`.execute(db);
+  }, 60_000);
+
+  /** Runs `read`, then explains each statement it ran. Returns the most asset rows any of them read, and their SQL. */
+  const measure = async <T>(read: (services: { timeline: TimelineService; search: SearchService }) => Promise<T>) => {
+    const recorder = new StatementRecorder();
+    const { ctx, sut: timeline } = newMediumService(TimelineService, {
+      database: db.withPlugin(recorder),
+      real: repositories,
+      mock: [LoggingRepository],
+    });
+    const result = await read({ timeline, search: ctx.getService(SearchService) });
+
+    let assetRows = 0;
+    const statements: string[] = [];
+    for (const node of recorder.statements) {
+      const query = db.getExecutor().compileQuery(node, { queryId: 'explain' });
+      const { rows } = await db.executeQuery<{ 'QUERY PLAN': Array<{ Plan: PlanNode }> }>(
+        CompiledQuery.raw(`EXPLAIN (ANALYZE, FORMAT JSON) ${query.sql}`, [...query.parameters]),
+      );
+      const plan = rows[0]['QUERY PLAN'][0].Plan;
+      assetRows = Math.max(assetRows, assetRowsRead(plan));
+      statements.push(query.sql);
+    }
+    expect(recorder.statements.length).toBeGreaterThan(0);
+    return { result, assetRows, statements };
+  };
+
+  const both = () => ({
+    userId: viewerId,
+    withSharedSpaces: true,
+    visibility: AssetVisibility.Timeline,
+    withStacked: true,
+    bucketSize: TimeBucketSize.Day,
+  });
+
+  it('counts the space timeline from the assets of the space', async () => {
+    const { result, assetRows } = await measure(({ timeline }) =>
+      timeline.getTimeBuckets(auth, { spaceId, bucketSize: TimeBucketSize.Day, withStacked: true }),
+    );
+
+    expect(result).toEqual([day(4), day(3), day(2), day(1)]);
+    expect(assetRows).toBeLessThan(MAX_ASSET_ROWS);
+  });
+
+  it('counts the Both timeline without testing every asset against the space', async () => {
+    const { result, statements } = await measure(({ timeline }) => timeline.getTimeBuckets(auth, both()));
+
+    // The album kept off the space's tab is still on the personal timeline: only the viewer can hide it there.
+    expect(result).toEqual([day(8), day(7), day(4), day(3), day(2), day(1)]);
+    expectSpaceIdsCollectedOnce(statements);
+  });
+
+  it('counts the Spaces view from the assets of the space', async () => {
+    const { result, assetRows } = await measure(({ timeline }) =>
+      timeline.getTimeBuckets(auth, { ...both(), libraryView: LibraryView.Spaces }),
+    );
+
+    expect(result).toEqual([day(7), day(4), day(3), day(2), day(1)]);
+    expect(assetRows).toBeLessThan(MAX_ASSET_ROWS);
+  });
+
+  it('builds the filter suggestions of a space from the assets of the space', async () => {
+    const { result, assetRows } = await measure(({ search }) => search.getFilterSuggestions(auth, { spaceId }));
+
+    expect(result.cameraMakes).toEqual(['Album', 'Contributed', 'Direct', 'Library']);
+    expect(assetRows).toBeLessThan(MAX_ASSET_ROWS);
+  });
+
+  it('builds the filter suggestions of the Both timeline without testing every asset against the space', async () => {
+    const { result, statements } = await measure(({ search }) =>
+      search.getFilterSuggestions(auth, { withSharedSpaces: true }),
+    );
+
+    expect(result.cameraMakes).toEqual(['Album', 'Contributed', 'Direct', 'Library', 'Own']);
+    expectSpaceIdsCollectedOnce(statements);
+  });
+});
