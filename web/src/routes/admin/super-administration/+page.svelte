@@ -9,7 +9,7 @@
 
   const queryClient = useQueryClient();
   const status = createQuery(() => getSuperAdministrationStatusQuery(authManager.user.id));
-  const recheck = () => queryClient.invalidateQueries({ queryKey: ['gallery-super-administration-status'] });
+  const recheck = () => queryClient.invalidateQueries({ queryKey: ['gallery', 'super-administration', 'status'] });
 </script>
 
 <AdminPageLayout breadcrumbs={[{ title: $t('super_administration.title') }]}>

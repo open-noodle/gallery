@@ -46,6 +46,7 @@ SharedSpaceLinkedAlbumDto _albumDto(String id, String name) => SharedSpaceLinked
   hasSharedLink: false,
   hiddenFromMyTimeline: false,
   isActivityEnabled: true,
+  isPinned: false,
   linkedAt: _linkedAt,
   ownerId: 'bob',
   shared: false,

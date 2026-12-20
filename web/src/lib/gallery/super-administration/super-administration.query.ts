@@ -38,7 +38,8 @@ const readStatus = (status: { available?: boolean; configured?: boolean }): Supe
 // An older server has no such route: the 404 reads as "not a super-administrator", so every control stays hidden.
 export const getSuperAdministrationStatusQuery = (userId: string) =>
   queryOptions({
-    queryKey: ['gallery-super-administration-status', userId],
+    // Starts with its API path, so upstream's resource events reach it (query-keys.gallery.spec.ts).
+    queryKey: ['gallery', 'super-administration', 'status', userId],
     retry: false,
     staleTime: 30_000,
     async queryFn({ signal }): Promise<SuperAdministrationStatus> {

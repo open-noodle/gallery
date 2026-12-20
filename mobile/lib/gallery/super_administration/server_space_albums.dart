@@ -18,7 +18,7 @@ DateTime? _utcDay(DateTime? value) {
 SpaceAlbum spaceAlbumFromDto(SharedSpaceLinkedAlbumDto dto) => SpaceAlbum(
   id: dto.id,
   name: dto.albumName,
-  description: dto.description.isEmpty ? null : dto.description,
+  description: (dto.description?.isEmpty ?? true) ? null : dto.description,
   thumbnailAssetId: dto.albumThumbnailAssetId,
   showInTimeline: dto.showInTimeline,
   folderId: dto.folderId,
