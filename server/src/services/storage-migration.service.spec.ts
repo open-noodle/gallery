@@ -1,4 +1,4 @@
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
@@ -433,7 +433,7 @@ describe(StorageMigrationService.name, () => {
     });
 
     it.each([
-      { label: 'an external library path', sourcePath: '/mnt/photos/2024/IMG_1.jpg' },
+      { label: 'a path on another mount', sourcePath: '/mnt/photos/2024/IMG_1.jpg' },
       { label: 'a sibling of the media location', sourcePath: '/usr/src/app/upload2/library/user/file.jpg' },
     ])(
       'should key $label outside the media location by its whole path without the leading /',
@@ -445,6 +445,7 @@ describe(StorageMigrationService.name, () => {
         mockDiskBackend.get.mockResolvedValue({ stream: mockStream });
         mockS3Backend.put.mockResolvedValue(void 0);
         mocks.storageMigration.updateAssetOriginalPath.mockResolvedValue(true);
+        mocks.storageMigration.isExternalAssetFile.mockResolvedValue(false);
         mocks.storageMigration.createLogEntry.mockResolvedValue({} as any);
 
         const result = await sut.handleMigration({ ...baseJob, sourcePath });
@@ -959,6 +960,82 @@ describe(StorageMigrationService.name, () => {
       expect(result).toEqual({ rolledBack: 0, failed: 1, total: 1 });
       expect(mocks.storageMigration.deleteLogEntriesByBatch).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe(`${StorageMigrationService.name} external libraries`, () => {
+  let sut: StorageMigrationService;
+  let mocks: ServiceMocks;
+  let mediaLocation: string;
+  let externalFolder: string;
+  let bucket: Map<string, Buffer>;
+
+  beforeEach(async () => {
+    ({ sut, mocks } = newTestService(StorageMigrationService));
+    mediaLocation = await mkdtemp(join(tmpdir(), 'gallery-migration-media-'));
+    externalFolder = await mkdtemp(join(tmpdir(), 'gallery-migration-external-'));
+    bucket = new Map();
+    vi.spyOn(StorageCore, 'getMediaLocation').mockReturnValue(mediaLocation);
+    vi.spyOn(StorageService, 'getDiskBackend').mockReturnValue(
+      new DiskStorageBackend(
+        mediaLocation,
+        // eslint-disable-next-line no-sparse-arrays
+        new StorageRepository(automock(LoggingRepository, { args: [, { getEnv: () => ({}) }], strict: false })),
+      ),
+    );
+    // an in-memory bucket
+    const s3 = {
+      exists: (key: string) => Promise.resolve(bucket.has(key)),
+      stat: (key: string) => Promise.resolve({ size: bucket.get(key)!.length }),
+      put: async (key: string, stream: Readable) => {
+        bucket.set(key, Buffer.concat(await stream.toArray()));
+      },
+      delete: (key: string) => {
+        bucket.delete(key);
+        return Promise.resolve();
+      },
+    };
+    vi.spyOn(StorageService, 'getS3Backend').mockReturnValue(
+      s3 as unknown as ReturnType<typeof StorageService.getS3Backend>,
+    );
+  });
+
+  afterEach(async () => {
+    vi.restoreAllMocks();
+    await rm(mediaLocation, { recursive: true, force: true });
+    await rm(externalFolder, { recursive: true, force: true });
+  });
+
+  it('should never copy, re-point or delete an external library original, even with deleteSource', async () => {
+    // the user's own photo, in a folder the library scan watches and Gallery does not own
+    const externalPath = join(externalFolder, 'IMG_1.jpg');
+    await writeFile(externalPath, 'the user own photo');
+    // what the row holds: the asset row of an external library asset (isExternal) carries an absolute path
+    let row = externalPath;
+    mocks.storageMigration.updateAssetOriginalPath.mockImplementation((_id, oldPath, newPath) => {
+      if (row !== oldPath) {
+        return Promise.resolve(false);
+      }
+      row = newPath;
+      return Promise.resolve(true);
+    });
+    mocks.storageMigration.createLogEntry.mockResolvedValue({} as any);
+    mocks.storageMigration.isExternalAssetFile.mockResolvedValue(true);
+
+    await sut.handleMigration({
+      entityType: 'asset',
+      entityId: 'external-asset',
+      fileType: 'original',
+      sourcePath: externalPath,
+      batchId: 'batch-1',
+      direction: 'toS3',
+      deleteSource: true,
+    });
+
+    // external libraries stay on disk
+    expect.soft(bucket.size).toBe(0);
+    expect.soft(row).toBe(externalPath);
+    await expect.soft(readFile(externalPath, 'utf8')).resolves.toBe('the user own photo');
   });
 });
 

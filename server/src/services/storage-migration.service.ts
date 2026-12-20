@@ -300,6 +300,17 @@ export class StorageMigrationService extends BaseService {
       const targetBackend = this.resolveTargetBackend(direction);
       const targetPath = this.computeTargetPath(sourcePath, direction);
 
+      // A file outside the media location may belong to an external library, which stays on disk: a job queued
+      // before external files were left out of the queue must not copy it, re-point its row or delete the source
+      if (
+        direction === 'toS3' &&
+        toS3Key(sourcePath, StorageCore.getMediaLocation()) === null &&
+        (await this.storageMigrationRepository.isExternalAssetFile(entityType, entityId))
+      ) {
+        this.logger.log(`Skipping a file of an external library: ${sourcePath}`);
+        return JobStatus.Skipped;
+      }
+
       // Check source exists
       const sourceExists = await sourceBackend.exists(sourcePath);
       if (!sourceExists) {
@@ -434,8 +445,8 @@ export class StorageMigrationService extends BaseService {
   private computeTargetPath(sourcePath: string, direction: StorageMigrationDirection): string {
     const mediaLocation = StorageCore.getMediaLocation();
     if (direction === 'toS3') {
-      // e.g. /usr/src/app/upload/library/user/file.jpg -> library/user/file.jpg. A path outside the media location (an
-      // external library) has no key of its own: it keeps the whole path without its leading slash, as it always has
+      // e.g. /usr/src/app/upload/library/user/file.jpg -> library/user/file.jpg. A path outside the media location has
+      // no key of its own: it keeps the whole path without its leading slash, as it always has
       return toS3Key(sourcePath, mediaLocation) ?? sourcePath.slice(1);
     }
 
