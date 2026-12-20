@@ -12,10 +12,21 @@ import { anyUuid, asUuid, hasPeople } from 'src/utils/database.js';
 import { favoriteExistsFor } from 'src/utils/favorite.js';
 import { without } from 'src/utils/filter-suggestions.js';
 import { hasSpacePeople } from 'src/utils/people-filter.js';
-import { spaceAssetPathBranches, spaceAssetReached, spaceVisibilityGate } from 'src/utils/shared-space-album-scope.js';
+import {
+  albumMembership,
+  spaceAssetPathBranches,
+  spaceAssetReached,
+  spaceContributedAssetExists,
+  spaceVisibilityGate,
+} from 'src/utils/shared-space-album-scope.js';
 
 export interface SuggestionScopeOptions {
   albumId?: string;
+  /**
+  The caller's live member-spaces that link `albumId` (`getAlbumSpaceIds`). Photos contributed to the album through one of
+  them are part of the album for the caller, as on the album page.
+  */
+  albumSpaceIds?: string[];
   spaceId?: string;
   timelineSpaceIds?: string[];
   /**
@@ -581,13 +592,38 @@ export class FilterSuggestionRepository {
         .$if(!!options?.albumId, (qb) =>
           qb.where((eb) =>
             eb.and([
-              eb.exists(
-                eb
-                  .selectFrom('album_asset')
-                  .whereRef('album_asset.assetId', '=', 'asset.id')
-                  .where('album_asset.albumId', '=', asUuid(options!.albumId!)),
-              ),
+              options!.albumSpaceIds?.length
+                ? eb(
+                    'asset.id',
+                    'in',
+                    eb
+                      .selectFrom(
+                        albumMembership(eb, [options!.albumId!], { spaceIds: options!.albumSpaceIds }).as(
+                          'album_members',
+                        ),
+                      )
+                      .select('album_members.assetId'),
+                  )
+                : eb.exists(
+                    eb
+                      .selectFrom('album_asset')
+                      .whereRef('album_asset.assetId', '=', 'asset.id')
+                      .where('album_asset.albumId', '=', asUuid(options!.albumId!)),
+                  ),
               eb.or([
+                // Contributed through a space the caller is a live member of.
+                ...(options?.albumSpaceIds?.length
+                  ? [
+                      eb.and([
+                        spaceVisibilityGate(eb),
+                        spaceContributedAssetExists(eb, {
+                          correlateAssetId: 'asset.id',
+                          scope: { spaceIds: options.albumSpaceIds },
+                          albumTimelineGate: 'none',
+                        }),
+                      ]),
+                    ]
+                  : []),
                 // I1: unlike the plain-asset search path, getFilterSuggestions calls into
                 // applySuggestionScope with no upstream visibility resolution — so "caller's own
                 // assets follow the resolved visibility applied upstream" does NOT hold here. Gate
@@ -810,8 +846,12 @@ export class FilterSuggestionRepository {
       return getFilteredIdentityPeople(filteredIds, userIds[0], options.timelineSpaceIds, this.db);
     }
 
-    // Global: return person records
-    const peopleRows = await this.buildFilteredGlobalPeopleQuery(filteredIds).execute();
+    // Global: return person records. Not for contributed photos: their names are the contributor's own, and a space's
+    // people are only resolved for the spaces on the caller's timeline.
+    const globalIds = options.albumSpaceIds?.length
+      ? this.buildFilteredAssetIds(userIds, { ...options, albumSpaceIds: undefined })
+      : filteredIds;
+    const peopleRows = await this.buildFilteredGlobalPeopleQuery(globalIds).execute();
     const people = peopleRows.map((person) => ({
       ...person,
       primaryProfile: { type: 'user-person' as const, id: person.id },
@@ -826,7 +866,7 @@ export class FilterSuggestionRepository {
           eb
             .selectFrom('asset_face')
             .whereRef('asset_face.personGroupId', '=', 'person.personGroupId')
-            .where('asset_face.assetId', 'in', filteredIds),
+            .where('asset_face.assetId', 'in', globalIds),
         ),
       )
       .limit(1)
