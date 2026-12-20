@@ -100,9 +100,11 @@ func backupItem(_ row: Row) -> BackupItem {
 
 /// In an album the account (?2) selected, and in none it excluded. Recents holds every photo that is not shared. Asked per photo,
 /// for a page; `selectedForBackupAsSets` is the same for all of them, where building two sets first is a third of the work.
-let selectedForBackup = scope { isIn("d", $0) }
+let selectedForBackup = isSelectedForBackup("d")
 
-let selectedForBackupAsSets = scope { selection in
+func isSelectedForBackup(_ row: String) -> String { scope(row) { isIn(row, $0) } }
+
+let selectedForBackupAsSets = scope("d") { selection in
   """
   d.row_key IN (
     SELECT m.row_key FROM device_album_choice c CROSS JOIN device_album a ON a.id = c.album_id
@@ -111,10 +113,10 @@ let selectedForBackupAsSets = scope { selection in
   """
 }
 
-private func scope(_ isIn: (String) -> String) -> String {
+private func scope(_ row: String, _ isIn: (String) -> String) -> String {
   """
   (
-    d.is_shared = 0 AND (
+    \(row).is_shared = 0 AND (
       SELECT count(*) FROM device_album_choice c JOIN device_album a ON a.id = c.album_id
       WHERE c.account = ?2 AND c.selection = 'selected' AND a.kind = 'library'
     ) > 0

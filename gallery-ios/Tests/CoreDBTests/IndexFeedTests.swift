@@ -142,6 +142,7 @@ struct IndexFeedTests {
 
   @Test func aPatchIsExactlyWhatABuildWouldShow() async throws {
     try await world { w in
+      try await w.selectRecents()
       let feed = IndexFeed(w.db, MainTimeline(account: w.session.account), Pace(rest: 0, least: .zero))
       try await w.space("space", color: "red")
       try await w.member("space")

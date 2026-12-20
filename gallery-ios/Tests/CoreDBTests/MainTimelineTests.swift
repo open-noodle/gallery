@@ -28,6 +28,7 @@ struct MainTimelineTests {
   /// The nearest level shows each photo at its own shape: height over width comes with the timeline, from the index alone.
   @Test func eachPhotoComesWithItsShape() async throws {
     try await world { w in
+      try await w.selectRecents()
       try await w.asset("wide", at: "2026-04-26T12:00:00Z")
       try await w.asset("tall", at: "2026-04-26T11:00:00Z")
       try await w.asset("broken", at: "2026-04-26T09:00:00Z")
@@ -59,6 +60,7 @@ struct MainTimelineTests {
 
   @Test func devicePhotosAreAmongTheServersByTheDayTheyShowUnder() async throws {
     try await world { w in
+      try await w.selectRecents()
       try await w.asset("remote", at: "2024-04-26T03:00:00Z", local: "2024-04-26T10:00:00Z")
       try await w.asset("older", at: "2024-04-25T03:00:00Z", local: "2024-04-25T10:00:00Z")
       try await w.photo("device", at: "2024-04-26T12:00:00Z")
@@ -78,6 +80,7 @@ struct MainTimelineTests {
 
   @Test func ofTheSameInstantTheLastStoredComesFirstOnTheServerAndOnTheDeviceAlike() async throws {
     try await world { w in
+      try await w.selectRecents()
       try await w.asset("first")
       try await w.photo("second")
       try await w.asset("third")
@@ -90,6 +93,7 @@ struct MainTimelineTests {
 
   @Test func aDevicePhotoNeverShowsBesideTheServersCopy() async throws {
     try await world { w in
+      try await w.selectRecents()
       try await w.partner("partner")
       try await w.asset("mine", at: "2025-05-01T12:00:00Z")
       try await w.asset("partner's", owner: "partner", at: "2025-06-01T12:00:00Z")
@@ -103,6 +107,7 @@ struct MainTimelineTests {
 
   @Test func aPartnersCopyStandsForTheDevicePhotoAnyoneElsesDoesNot() async throws {
     try await world { w in
+      try await w.selectRecents()
       try await w.partner("partner")
       try await w.partner("shy partner", inTimeline: false)
       try await w.asset("partner's", owner: "partner", checksum: "p")
@@ -130,6 +135,7 @@ struct MainTimelineTests {
 
   @Test func nothingButTheTimelineIsDisplayedAndEverythingMatches() async throws {
     try await world { w in
+      try await w.selectRecents()
       for visibility in ["archive", "hidden", "locked"] {
         try await w.asset(visibility, visibility: visibility)
         try await w.photo("\(visibility) on device", checksum: "bytes of \(visibility)")
@@ -163,20 +169,38 @@ struct MainTimelineTests {
     }
   }
 
-  // D14 on iOS: everything in the library but what is in an excluded album; iCloud shared albums only when selected.
+  // As in the Flutter app: a photo that is only on the device shows when it is selected for backup, in an album that is selected
+  // and in none that is excluded. Recents holds every photo that is not shared.
 
-  @Test func theLibraryShowsWithoutABackupChoiceOrAnAccount() async throws {
+  @Test func nothingOfTheDeviceShowsUntilAnAlbumIsSelected() async throws {
     try await world { w in
       try await w.album("Recents", kind: .library)
-      try await w.album("Trip")
+      try await w.album("Screenshots")
+      try await w.asset("on the server")
       try await w.photo("photo")
-      try await w.photo("trip", in: "Trip")
-      #expect(try await w.timeline().sorted() == ["photo", "trip"])
-      #expect(try await w.timeline(of: nil).sorted() == ["photo", "trip"])
-      for choice in [AlbumSelection.none, .selected] {
-        try await w.album("Trip", choice)
-        #expect(try await w.timeline().sorted() == ["photo", "trip"], "\(choice)")
+      try await w.photo("screenshot", in: "Screenshots")
+      for choice in [nil, AlbumSelection.none, .excluded] {
+        try await w.album("Recents", choice, kind: .library)
+        for view in [LibraryView.both, .personal] { #expect(try await w.timeline(view) == ["on the server"], "\(view), \(String(describing: choice))") }
       }
+      #expect(try await w.timeline(of: nil) == [])
+    }
+  }
+
+  @Test func onlyThePhotosOfSelectedAlbumsShow() async throws {
+    try await world { w in
+      try await w.album("Recents", kind: .library)
+      try await w.album("Trip", .selected)
+      try await w.album("Screenshots", AlbumSelection.none)
+      try await w.photo("in no album")
+      try await w.photo("trip", in: "Trip")
+      try await w.photo("screenshot", in: "Screenshots")
+      try await w.photo("screenshot of the trip", in: "Trip", "Screenshots")
+      for view in [LibraryView.both, .personal] {
+        #expect(try await w.timeline(view).sorted() == ["screenshot of the trip", "trip"], "\(view)")
+      }
+      try await w.album("Recents", .selected, kind: .library)
+      #expect(try await w.timeline().count == 4)
     }
   }
 
@@ -192,7 +216,6 @@ struct MainTimelineTests {
       try await w.photo("in both", in: "Kept", "Out")
       try await w.photo("in three", in: "Out too", "Kept", "Out")
       #expect(try await w.timeline().sorted() == ["in kept", "in none"])
-      #expect(try await w.timeline(of: nil).count == 5)
       try await w.album("Out", AlbumSelection.none)
       #expect(try await w.timeline().sorted() == ["in both", "in kept", "in none", "in out"])
     }
@@ -201,7 +224,8 @@ struct MainTimelineTests {
   @Test func recentsCannotBeExcluded() async throws {
     try await world { w in
       try await w.album("Recents", .excluded, kind: .library)
-      try await w.photo("photo")
+      try await w.album("Kept", .selected)
+      try await w.photo("photo", in: "Kept")
       #expect(try await w.timeline() == ["photo"])
     }
   }
@@ -224,15 +248,15 @@ struct MainTimelineTests {
 
   @Test func choicesBelongToTheirAccountAndOutliveTheirAlbum() async throws {
     try await world { w in
-      try await w.album("Out", .excluded)
-      try await w.photo("photo", in: "Out")
-      #expect(try await w.timeline() == [])
-      #expect(try await w.timeline(of: AccountKey(userId: w.session.account.userId, local: "another sign-in")) == ["photo"])
-      try await w.db.write { try $0.deleteDeviceAlbum(id: "Out") }
+      try await w.album("Trip", .selected)
+      try await w.photo("photo", in: "Trip")
       #expect(try await w.timeline() == ["photo"])
-      try await w.album("Out")
-      try await w.photo("photo", in: "Out")
+      #expect(try await w.timeline(of: AccountKey(userId: w.session.account.userId, local: "another sign-in")) == [])
+      try await w.db.write { try $0.deleteDeviceAlbum(id: "Trip") }
       #expect(try await w.timeline() == [])
+      try await w.album("Trip")
+      try await w.photo("photo", in: "Trip")
+      #expect(try await w.timeline() == ["photo"])
     }
   }
 
@@ -240,6 +264,7 @@ struct MainTimelineTests {
     try await world { w in
       try await w.album("Out", .excluded)
       try await w.album("Family", kind: .shared)
+      try await w.album("Recents", .selected, kind: .library)
       try await w.photo("not shown", in: "Out", checksum: "same")
       try await w.photo("not shown either", in: "Family", checksum: "same", shared: true)
       try await w.photo("original", checksum: "same")
@@ -250,8 +275,19 @@ struct MainTimelineTests {
     }
   }
 
+  /// The stored-first copy stands for the others only if it shows itself.
+  @Test func aCopyInNoSelectedAlbumDoesNotHideTheOneThatIs() async throws {
+    try await world { w in
+      try await w.album("Trip", .selected)
+      try await w.photo("not selected", checksum: "same")
+      try await w.photo("selected", in: "Trip", checksum: "same")
+      #expect(try await w.timeline() == ["selected"])
+    }
+  }
+
   @Test func anUnhashedPhotoTheServerHasShowsUntilItIsHashed() async throws {
     try await world { w in
+      try await w.selectRecents()
       try await w.asset("remote", checksum: "same")
       try await w.photo("device", checksum: .some(nil))
       #expect(try await w.timeline() == ["device", "remote"])
@@ -262,6 +298,7 @@ struct MainTimelineTests {
 
   @Test func aPhotoThatCannotBeReachedKeepsItsPlace() async throws {
     try await world { w in
+      try await w.selectRecents()
       let row = try await w.photo("photo")
       try await w.db.write { try $0.markUnavailable(row) }
       #expect(try await w.timeline() == ["photo"])
@@ -270,6 +307,7 @@ struct MainTimelineTests {
 
   @Test func spacesOnlyHasNoDevicePhotos() async throws {
     try await world { w in
+      try await w.selectRecents()
       try await w.photo("device")
       try await w.member("space")
       try await w.asset("theirs", owner: "peer")
@@ -296,6 +334,7 @@ struct MainTimelineTests {
 
   @Test func flagsSayWhatATileDraws() async throws {
     try await world { w in
+      try await w.selectRecents()
       try await w.asset("photo")
       try await w.asset("video", type: "video", duration: 1000)
       try await w.asset("motion", livePhoto: "movie", duration: 1000)
@@ -325,6 +364,7 @@ struct MainTimelineTests {
 
   @Test func aPhotoInAnExcludedAlbumStillMakesItsServerRowOneThatIsOnTheDevice() async throws {
     try await world { w in
+      try await w.selectRecents()
       try await w.asset("merged", checksum: "m")
       try await w.album("Out", .excluded)
       try await w.photo("copy", in: "Out", checksum: "m")
@@ -355,6 +395,7 @@ struct MainTimelineTests {
 
   @Test func aFavoritePatchesACopyAndSharesTheRest() async throws {
     try await world { w in
+      try await w.selectRecents()
       try await w.asset("a")
       try await w.asset("b")
       try await w.space("space", color: "red")
@@ -421,6 +462,7 @@ struct MainTimelineTests {
 
   @Test func daysAreTakenAgainWhenTheZoneChangesForPhotosThatHaveOnlyAnInstant() async throws {
     try await world { w in
+      try await w.selectRecents()
       try await w.db.write { try $0.refreshDays(zone: w.zone) }
       try await w.asset("instant", at: "2024-01-01T23:30:00Z", local: .some(nil))
       try await w.asset("wall clock", at: "2024-01-01T23:30:00Z", local: "2024-01-03T01:30:00Z")

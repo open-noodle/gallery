@@ -3,7 +3,7 @@ import Foundation
 
 /// What a timeline shows.
 public enum TimelineScope: Hashable, Sendable {
-  /// The Photos tab. Before anyone signed in, the photos of this device.
+  /// The Photos tab: what is on the server, and of this device what is selected for backup.
   case main(LibraryView)
   case album(RemoteId)
   case space(RemoteId)

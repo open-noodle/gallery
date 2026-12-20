@@ -2413,7 +2413,7 @@
   "timeline_tile_not_backed_up": "Nog geen back-up",
   "timeline_tile_stack": "Stapel van {count}",
   "timeline_tile_upload_failed": "Uploaden mislukt",
-  "timeline_unreachable_subtitle": "Je foto’s komen zodra hij weer antwoordt. Intussen verschijnen hier de foto’s van deze telefoon.",
+  "timeline_unreachable_subtitle": "Je foto’s komen zodra hij weer antwoordt.",
   "timeline_unreachable_title": "De server is niet bereikbaar",
   "timeline_zoom_in": "Grotere foto’s",
   "timeline_zoom_out": "Kleinere foto’s",

@@ -2414,7 +2414,7 @@
   "timeline_tile_not_backed_up": "Noch nicht gesichert",
   "timeline_tile_stack": "Stapel aus {count}",
   "timeline_tile_upload_failed": "Hochladen fehlgeschlagen",
-  "timeline_unreachable_subtitle": "Deine Fotos kommen, sobald er wieder antwortet. Bis dahin erscheinen hier die Fotos dieses Telefons.",
+  "timeline_unreachable_subtitle": "Deine Fotos kommen, sobald er wieder antwortet.",
   "timeline_unreachable_title": "Der Server ist nicht erreichbar",
   "timeline_zoom_in": "Größere Fotos",
   "timeline_zoom_out": "Kleinere Fotos",

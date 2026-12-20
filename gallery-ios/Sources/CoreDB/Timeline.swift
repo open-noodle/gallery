@@ -31,7 +31,7 @@ extension DatabaseTimeline {
 }
 
 /// The main timeline: `spaceMergedAsset` of mobile/lib/data/db/main/query/shared_space_timeline.drift, whose notes on the partner
-/// trap, the library view and the #1041 hide apply. `account` is nil before anyone signed in, when only the device shows.
+/// trap, the library view and the #1041 hide apply. `account` is nil before anyone signed in, when nothing shows: no album is selected yet.
 ///
 /// The Drift query asks, per asset and in time order, which of its space paths show: several lookups per asset at random places
 /// of indexes on 16-byte ids. Here each leg is a query of its own in the order of those ids, which walks two indexes side by
@@ -48,8 +48,8 @@ public struct MainTimeline: DatabaseTimeline {
 
   public var statements: [String] {
     [
-      Self.remote, Self.device, Self.copies, Self.excludedRows, Self.sharedRows, Self.directPaths, Self.albumPaths,
-      Self.libraryPaths, Self.spaces,
+      Self.remote, Self.device, Self.copies, Self.excludedRows, Self.selectedRows, Self.recentsSelected,
+      Self.directPaths, Self.albumPaths, Self.libraryPaths, Self.spaces,
     ]
   }
 
@@ -158,12 +158,18 @@ public struct MainTimeline: DatabaseTimeline {
     WHERE c.account = ?1 AND c.selection = 'excluded'
     """
 
-  /// Photos of the iCloud shared albums the account (?1) selected.
-  static let sharedRows = """
+  /// Photos in an album the account (?1) selected. Recents lists none: see `recentsSelected`.
+  static let selectedRows = """
     SELECT m.row_key FROM device_album_choice c
-    CROSS JOIN device_album a ON a.id = c.album_id AND a.kind = 'shared'
+    CROSS JOIN device_album a ON a.id = c.album_id
     CROSS JOIN device_album_asset m ON m.album_key = a.album_key
     WHERE c.account = ?1 AND c.selection = 'selected'
+    """
+
+  /// Whether the account (?1) selected Recents, which holds every photo that is not shared.
+  static let recentsSelected = """
+    SELECT count(*) FROM device_album_choice c CROSS JOIN device_album a ON a.id = c.album_id
+    WHERE c.account = ?1 AND c.selection = 'selected' AND a.kind = 'library'
     """
 
   /// Device photos with the bytes of a server row, with that row, and the second of two photos with the same bytes, in the
@@ -171,7 +177,7 @@ public struct MainTimeline: DatabaseTimeline {
   /// whatever its visibility, or the device copy of a locked photo would show; of two photos the first stored one shows.
   static let copies = """
     SELECT d.row_key, r.row_key, r.owner_id = ?1 OR r.owner_id IN \(owners) OR EXISTS (
-      SELECT 1 FROM device_asset e WHERE e.checksum = d.checksum AND e.row_key < d.row_key AND \(shownOnDevice("e"))
+      SELECT 1 FROM device_asset e WHERE e.checksum = d.checksum AND e.row_key < d.row_key AND \(isSelectedForBackup("e"))
     )
     FROM device_asset d INDEXED BY device_asset_checksum
     LEFT JOIN remote_asset r ON r.checksum = d.checksum
@@ -182,14 +188,6 @@ public struct MainTimeline: DatabaseTimeline {
     SELECT (d.row_key << 1) | d.is_shared, d.tile, d.created_at, d.shape FROM device_asset d
     ORDER BY d.group_day DESC, d.created_at DESC, d.row_key DESC
     """
-}
-
-/// The photo library shows, but for what is in an album the account (?2) excluded, and for iCloud shared albums it did not
-/// select.
-func shownOnDevice(_ row: String) -> String {
-  """
-  NOT \(isIn(row, "excluded")) AND (\(row).is_shared = 0 OR \(isIn(row, "selected")))
-  """
 }
 
 /// Whether a device photo is listed in an album the account (?2) chose so. Recents lists nothing.
@@ -294,7 +292,8 @@ struct SpaceBadges {
   }
 }
 
-/// The device photos that show, in order, and the server rows that some photo is a copy of.
+/// The device photos that show, in order: those selected for backup (`selectedForBackup`), as in the Flutter app. And the server
+/// rows that some photo is a copy of.
 private struct DevicePhotos {
   private(set) var copied = RowSet()
   private(set) var keys: [Int64] = []
@@ -313,12 +312,14 @@ private struct DevicePhotos {
     }
     if view == .spaces { return }
     try sql.each(MainTimeline.excludedRows, [id]) { covered.insert($0.long(0)) }
-    var shared = RowSet()
-    try sql.each(MainTimeline.sharedRows, [id]) { shared.insert($0.long(0)) }
+    var selected = RowSet()
+    try sql.each(MainTimeline.selectedRows, [id]) { selected.insert($0.long(0)) }
+    let hasRecents = try sql.single(MainTimeline.recentsSelected, id) { $0.long(0) > 0 } ?? false
     try sql.each(MainTimeline.device, []) {
       let packed = $0.long(0)
       let key = packed >> 1
-      if covered.contains(key) || packed & 1 != 0 && !shared.contains(key) { return }
+      let isInRecents = packed & 1 == 0
+      if covered.contains(key) || !(hasRecents && isInRecents || selected.contains(key)) { return }
       keys.append(key)
       tiles.append(Tile($0.long(1)))
       created.append($0.long(2))
