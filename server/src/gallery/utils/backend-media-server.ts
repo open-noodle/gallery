@@ -25,6 +25,7 @@ import { widenSmallFace } from 'src/gallery/utils/video-faces.js';
 import { RangeNotSatisfiableError, ServeStrategy, StorageBackend } from 'src/interfaces/storage-backend.interface.js';
 import { AssetRepository } from 'src/repositories/asset.repository.js';
 import { JobRepository } from 'src/repositories/job.repository.js';
+import type { LockRepository } from 'src/repositories/lock.repository.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
 import type { BoundingBox } from 'src/repositories/machine-learning.repository.js';
 import { MediaRepository } from 'src/repositories/media.repository.js';
@@ -77,6 +78,7 @@ type BackendMediaServerDependencies = {
   assetRepository: AssetRepository;
   galleryAssetRepository: GalleryAssetRepository;
   jobRepository: JobRepository;
+  lockRepository: LockRepository;
   logger: LoggingRepository;
   mediaRepository: MediaRepository;
   storageRepository: StorageRepository;
@@ -246,6 +248,11 @@ export class BackendMediaServer {
   Runs `write` on the sidecar at `sidecarPath`: in place on disk; for an S3 key against a local temp file that is
   then uploaded. An existing S3 sidecar is downloaded first so its contents are kept; otherwise `write` creates a
   fresh XMP at the temp path.
+
+  Writes of one S3 key run one at a time. Two jobs writing an asset's sidecar at once would otherwise both start from
+  the same object (or from none), and the later upload would drop what the earlier one wrote. The lock is not shared
+  with the other writers of a sidecar key (a storage-template move inside S3, a storage migration): a copy of theirs
+  that lands between the check below and the upload is still overwritten.
   */
   async writeSidecar(sidecarPath: string, write: (localPath: string) => Promise<unknown>): Promise<void> {
     if (isDiskPath(sidecarPath)) {
@@ -253,7 +260,8 @@ export class BackendMediaServer {
       return;
     }
 
-    const { storageRepository } = this.deps;
+    const { lockRepository, storageRepository } = this.deps;
+    await using _lock = await lockRepository.lock(`sidecar:${sidecarPath}`);
     const backend = await this.backendFor(sidecarPath);
     const sidecarExists = await backend.exists(sidecarPath);
     let localSidecar: { localPath: string; cleanup: () => Promise<void> };
