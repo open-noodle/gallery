@@ -24,7 +24,7 @@ import {
   albumMembership,
   hiddenFromOwnTimeline,
   ownedOrSharedWithViewer,
-  spaceAssetPathBranches,
+  spaceAssetReached,
   spaceVisibilityGate,
   timelineHiddenScopeIsEmpty,
   type TimelineRescue,
@@ -179,13 +179,10 @@ export function withTimeBucketAssetFilters<O>(
           // assets. Mirrors searchAssetBuilder. `userIds` may be undefined (pure spaceId browse):
           // then the `own` term is absent and the gate is purely other-members-Archive/Timeline.
           eb.and([
-            eb.or(
-              spaceAssetPathBranches(eb, {
-                correlateAssetId: 'asset.id',
-                correlateLibraryId: 'asset.libraryId',
-                scope: { spaceId: options.spaceId! },
-                albumTimelineGate: 'space-tab',
-              }),
+            spaceAssetReached(
+              eb,
+              { scope: { spaceId: options.spaceId! }, albumTimelineGate: 'space-tab' },
+              options.wholeScope,
             ),
             eb.or([
               ...(options.userIds ? [eb('asset.ownerId', '=', anyUuid(options.userIds))] : []),
@@ -246,6 +243,7 @@ export function withTimeBucketAssetFilters<O>(
               scope: { spaceIds: options.timelineSpaceIds },
               albumTimelineGate: 'personal',
               viewerId: viewer,
+              wholeScope: options.wholeScope,
             },
           );
         }),

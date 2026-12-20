@@ -12,7 +12,7 @@ import { anyUuid, asUuid, hasPeople } from 'src/utils/database.js';
 import { favoriteExistsFor } from 'src/utils/favorite.js';
 import { without } from 'src/utils/filter-suggestions.js';
 import { hasSpacePeople } from 'src/utils/people-filter.js';
-import { spaceAssetPathBranches, spaceVisibilityGate } from 'src/utils/shared-space-album-scope.js';
+import { spaceAssetPathBranches, spaceAssetReached, spaceVisibilityGate } from 'src/utils/shared-space-album-scope.js';
 
 export interface SuggestionScopeOptions {
   albumId?: string;
@@ -445,7 +445,7 @@ export class FilterSuggestionRepository {
       .innerJoin('asset', 'tag_asset.assetId', 'asset.id')
       .$if(!!visibility, (qb) =>
         visibility === 'not-locked'
-          ? qb.where('asset.visibility', '!=', AssetVisibility.Locked)
+          ? qb.where('asset.visibility', '!=', sql.lit(AssetVisibility.Locked))
           : qb.where('asset.visibility', '=', visibility!),
       )
       .where('asset.deletedAt', 'is', null)
@@ -486,6 +486,7 @@ export class FilterSuggestionRepository {
       )
       .$call((qb) => withAssetFilter(qb, { takenAfter: options?.takenAfter, takenBefore: options?.takenBefore }))
       .orderBy('tag.value')
+      .orderBy('tag.id')
       .execute();
   }
 
@@ -557,8 +558,13 @@ export class FilterSuggestionRepository {
   private applySuggestionScope<T extends SelectQueryBuilder<DB, any, any>>(
     qb: T,
     userIds: string[],
-    options?: ExifSuggestionScopeOptions,
+    options?: ExifSuggestionScopeOptions & FilterSuggestionFilterOptions,
+    stopsEarly = false,
   ) {
+    // Chosen people or the caller's favorites leave a few assets to test, and a list that stops at its first match
+    // tests few too; any other list reads most of its scope.
+    const wholeScope =
+      !stopsEarly && !options?.personIds?.length && !options?.identityIds?.length && options?.isFavorite !== true;
     return (
       qb
         // Album scope. An asset feeds the album's filter facets only when it (a) belongs
@@ -628,13 +634,10 @@ export class FilterSuggestionRepository {
         .$if(!!options?.spaceId && !options?.timelineSpaceIds && !options?.albumId, (qb) =>
           qb.where((eb) =>
             eb.and([
-              eb.or(
-                spaceAssetPathBranches(eb, {
-                  correlateAssetId: 'asset.id',
-                  correlateLibraryId: 'asset.libraryId',
-                  scope: { spaceId: options!.spaceId! },
-                  albumTimelineGate: 'space-tab',
-                }),
+              spaceAssetReached(
+                eb,
+                { scope: { spaceId: options!.spaceId! }, albumTimelineGate: 'space-tab' },
+                wholeScope,
               ),
               // M3: the caller's own assets bypass the space-visibility gate (own-M3);
               // every other member's asset must be Archive or Timeline.
@@ -650,13 +653,10 @@ export class FilterSuggestionRepository {
               // Other members' assets: Timeline only + showInTimeline=true album path.
               eb.and([
                 eb('asset.visibility', '=', AssetVisibility.Timeline),
-                eb.or(
-                  spaceAssetPathBranches(eb, {
-                    correlateAssetId: 'asset.id',
-                    correlateLibraryId: 'asset.libraryId',
-                    scope: { spaceIds: options!.timelineSpaceIds! },
-                    albumTimelineGate: 'space-tab',
-                  }),
+                spaceAssetReached(
+                  eb,
+                  { scope: { spaceIds: options!.timelineSpaceIds! }, albumTimelineGate: 'space-tab' },
+                  wholeScope,
                 ),
               ]),
             ]),
@@ -665,7 +665,14 @@ export class FilterSuggestionRepository {
     );
   }
 
-  private buildFilteredAssetIds(userIds: string[], options: FilterSuggestionsOptions) {
+  /**
+  `stopsEarly`: the caller only looks for a first match among rows the space itself holds (a space person's faces).
+  Not for the look for a favorite: a caller with 20k favorites and none in the space has every one of them tested.
+
+  "Not locked" is a literal, not a parameter: a cached plan cannot see a parameter's value, may expect the condition to
+  leave one asset, and then compares every asset on the server with every other row it joins.
+  */
+  private buildFilteredAssetIds(userIds: string[], options: FilterSuggestionsOptions, stopsEarly = false) {
     const visibility = options.visibility;
 
     return this.applySuggestionScope(
@@ -674,12 +681,13 @@ export class FilterSuggestionRepository {
         .select('asset.id')
         .$if(!!visibility, (qb) =>
           visibility === 'not-locked'
-            ? qb.where('asset.visibility', '!=', AssetVisibility.Locked)
+            ? qb.where('asset.visibility', '!=', sql.lit(AssetVisibility.Locked))
             : qb.where('asset.visibility', '=', visibility!),
         )
         .where('asset.deletedAt', 'is', null),
       userIds,
       options,
+      stopsEarly,
     )
       .$if(!!options.forceEmptyResult, (qb) => qb.where(sql<SqlBool>`false`))
       .$if(!!options.isNotInAlbum && !options.albumId, (qb) =>
@@ -770,6 +778,7 @@ export class FilterSuggestionRepository {
       .innerJoin('tag_asset', 'tag.id', 'tag_asset.tagId')
       .where('tag_asset.assetId', 'in', filteredIds)
       .orderBy('tag.value')
+      .orderBy('tag.id')
       .execute();
   }
 
@@ -777,7 +786,8 @@ export class FilterSuggestionRepository {
     userIds: string[],
     options: FilterSuggestionsOptions,
   ): Promise<{ people: FilterSuggestionPerson[]; hasUnnamedPeople: boolean }> {
-    const filteredIds = this.buildFilteredAssetIds(userIds, options);
+    // A space's people are checked one by one, each up to its first matching face.
+    const filteredIds = this.buildFilteredAssetIds(userIds, options, !!options.spaceId);
 
     // When spaceId is set, return shared_space_person records (space-specific IDs and names)
     if (options.spaceId) {
@@ -940,11 +950,17 @@ export class FilterSuggestionRepository {
     userIds: string[],
     options: FilterSuggestionsOptions,
   ): Promise<{ hasAssetsInAlbum: boolean; hasAssetsNotInAlbum: boolean }> {
+    // Every photo of an album is in an album, so the look for one that is not reads the whole scope. As
+    // `asset.id in (filtered ids)` it went through every asset on the server instead of those of the album.
+    const scoped = () =>
+      options.albumId
+        ? this.buildFilteredAssetIds(userIds, options)
+        : this.db
+            .selectFrom('asset')
+            .select('asset.id')
+            .where('asset.id', 'in', this.buildFilteredAssetIds(userIds, options));
     const probe = (filed: boolean) =>
-      this.db
-        .selectFrom('asset')
-        .select('asset.id')
-        .where('asset.id', 'in', this.buildFilteredAssetIds(userIds, options))
+      scoped()
         .where((eb) => {
           const inAlbum = inViewerAlbum(eb, userIds[0]);
           return filed ? inAlbum : eb.not(inAlbum);

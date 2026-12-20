@@ -450,9 +450,9 @@ export function spaceAssetPathBranches(
 }
 
 /**
-The ids of the assets one space reaches, as a row source `(assetId)`: the same four paths
+The ids of the assets one or more spaces reach, as a row source `(assetId)`: the same four paths
 {@link spaceAssetPathBranches} tests (direct pool, linked library, linked album, cross-owner
-contribution) read from the space's own rows. UNION removes an asset reached by several paths.
+contribution) read from the spaces' own rows. UNION removes an asset reached by several paths.
 
 Use it for a whole-space count or top-N. The EXISTS arms tested on an outer `asset` scan cost one
 probe per asset on the server, so a 7-asset space cost as much as one holding every photo (#1298).
@@ -460,27 +460,67 @@ The caller joins `asset` and applies the asset gates (trash, offline, visibility
 */
 export function spaceAssetIdSource(
   eb: ExpressionBuilder<DB, keyof DB>,
-  options: { spaceId: string } & Pick<SpacePathBranchOptions, 'albumTimelineGate' | 'viewerId'>,
+  options: { scope: { spaceId: string } | { spaceIds: string[] } } & Pick<
+    SpacePathBranchOptions,
+    'albumTimelineGate' | 'viewerId'
+  >,
 ) {
-  const { spaceId, ...gate } = options;
-  const scope = { spaceId };
+  const { scope } = options;
+  const inScope = (column: string) =>
+    sql<SqlBool>`${sql.ref(column)} = ${'spaceId' in scope ? asUuid(scope.spaceId) : anyUuid(scope.spaceIds)}`;
   return eb
     .selectFrom('shared_space_asset')
     .select('shared_space_asset.assetId as assetId')
-    .where('shared_space_asset.spaceId', '=', asUuid(spaceId))
+    .where(inScope('shared_space_asset.spaceId'))
     .union(
       eb
         .selectFrom('shared_space_library')
         .innerJoin('asset', 'asset.libraryId', 'shared_space_library.libraryId')
         .select('asset.id as assetId')
-        .where('shared_space_library.spaceId', '=', asUuid(spaceId)),
+        .where(inScope('shared_space_library.spaceId')),
     )
-    .union(spaceAlbumArm(eb, 'album_asset', { scope, ...gate }).select('album_asset.assetId as assetId'))
-    .union(spaceAlbumArm(eb, 'album_space_asset', { scope, ...gate }).select('album_space_asset.assetId as assetId'));
+    .union(spaceAlbumArm(eb, 'album_asset', options).select('album_asset.assetId as assetId'))
+    .union(spaceAlbumArm(eb, 'album_space_asset', options).select('album_space_asset.assetId as assetId'));
+}
+
+/**
+`asset.id` is one of {@link spaceAssetIdSource}: the same answer as `eb.or(spaceAssetPathBranches(...))`, for a
+read over everything the spaces hold (#1466). Keep the EXISTS arms where another condition already narrows the
+query to a few assets (one time bucket, a person, the viewer's favorites): collecting a large space's ids costs more
+than probing those.
+
+The ids are collected once, into an array, and read back with unnest, on purpose. Alone, the planner looks them up by
+primary key; under an OR with the viewer's own assets it probes a hash of them. The two shorter forms both fail on a
+large space: for `asset.id IN (subquery)` the planner may run the subquery again for every asset on the server, as it
+does with the EXISTS arms once their plan is cached, and `asset.id = ANY(array)` may walk the array for every asset.
+*/
+export function spaceAssetIdIn(
+  eb: ExpressionBuilder<DB, keyof DB>,
+  options: Parameters<typeof spaceAssetIdSource>[1],
+): Expression<SqlBool> {
+  return sql<SqlBool>`${sql.ref('asset.id')} in (select unnest(array(${spaceAssetIdSource(eb, options)})))`;
+}
+
+/** The assets the spaces reach: {@link spaceAssetIdIn} when the query reads most of them, else the EXISTS arms. */
+export function spaceAssetReached(
+  eb: ExpressionBuilder<DB, keyof DB>,
+  options: Parameters<typeof spaceAssetIdSource>[1],
+  wholeScope: boolean | undefined,
+): Expression<SqlBool> {
+  return wholeScope
+    ? spaceAssetIdIn(eb, options)
+    : eb.or(
+        spaceAssetPathBranches(eb, { correlateAssetId: 'asset.id', correlateLibraryId: 'asset.libraryId', ...options }),
+      );
 }
 
 /** How a viewer's shared spaces enter a query: which spaces, and the album arm's gate. */
-export type ViewerSpaces = Pick<SpacePathBranchOptions, 'scope' | 'albumTimelineGate' | 'viewerId'>;
+export type ViewerSpaces = Pick<SpacePathBranchOptions, 'albumTimelineGate' | 'viewerId'> &
+  (
+    | { scope: SpaceScope; wholeScope?: false }
+    /** The query reads everything in scope, so collect the spaces' assets first: see {@link spaceAssetIdIn}. */
+    | { scope: { spaceIds: string[] }; wholeScope: boolean | undefined }
+  );
 
 /**
 Another member's asset that reaches the viewer through a path of `spaces`. It must be shareable
@@ -490,9 +530,15 @@ export function sharedWithViewer(eb: ExpressionBuilder<DB, keyof DB>, spaces: Vi
   return eb.and([
     spaceVisibilityGate(eb),
     eb('asset.deletedAt', 'is', null),
-    eb.or(
-      spaceAssetPathBranches(eb, { correlateAssetId: 'asset.id', correlateLibraryId: 'asset.libraryId', ...spaces }),
-    ),
+    spaces.wholeScope
+      ? spaceAssetIdIn(eb, spaces)
+      : eb.or(
+          spaceAssetPathBranches(eb, {
+            correlateAssetId: 'asset.id',
+            correlateLibraryId: 'asset.libraryId',
+            ...spaces,
+          }),
+        ),
   ]);
 }
 
