@@ -296,6 +296,10 @@ export class StorageMigrationService extends BaseService {
     const { entityType, entityId, fileType, sourcePath, batchId, direction, deleteSource } = job;
 
     try {
+      // An original waits for the asset's lock, which a resumable upload holds while it moves the file to S3 at the key
+      // computed here and then deletes the local file, the target a migration to disk computes. Other files take none.
+      const isOriginal = entityType === 'asset' && fileType === 'original';
+      await using _lock = isOriginal ? await this.lockRepository.lock(entityId) : undefined;
       const sourceBackend = this.resolveSourceBackend(direction);
       const targetBackend = this.resolveTargetBackend(direction);
       const targetPath = this.computeTargetPath(sourcePath, direction);

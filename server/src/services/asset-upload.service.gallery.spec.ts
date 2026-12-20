@@ -1,3 +1,4 @@
+import { PassThrough, Writable } from 'node:stream';
 import { DiskStorageBackend } from 'src/backends/disk-storage.backend.js';
 import { AssetMediaStatus } from 'src/dtos/asset-media-response.dto.js';
 import { storageBackends } from 'src/gallery/utils/storage-backends.js';
@@ -147,5 +148,53 @@ describe(`${AssetUploadService.name}.getUploadStatus on a completed upload (gall
     expect(res.headers['Upload-Complete']).toBe('?1');
     expect(res.headers['Upload-Offset']).toBe(String(SIZE));
     expect(res.headers['Upload-Length']).toBe(String(SIZE));
+  });
+});
+
+// Gallery: the storage migration takes the same asset lock for an original, so the move to S3 has to run under it.
+describe(`${AssetUploadService.name}.resumeUpload moves the upload under its lock (gallery)`, () => {
+  it('takes the asset lock, runs the move, then releases the lock', async () => {
+    const { sut, mocks } = newTestService(AssetUploadService);
+    const assetId = factory.uuid();
+    const checksum = Buffer.from('checksum');
+    const size = 5;
+    const order: string[] = [];
+    const dispose = vi.fn(() => {
+      order.push('dispose');
+      return Promise.resolve();
+    });
+    mocks.lock.lock.mockImplementation(() => {
+      order.push('lock');
+      return Promise.resolve({ [Symbol.asyncDispose]: dispose });
+    });
+    mocks.assetUpload.get.mockResolvedValue({
+      path: `/data/upload/user/${assetId}.jpg`,
+      size,
+      checksum,
+      fileModifiedAt: new Date(),
+      createdAt: new Date(),
+    } as any);
+    vi.spyOn(sut['backendMedia'], 'stat').mockResolvedValue({ size: 0 });
+    mocks.storage.createWriteStream.mockImplementation(
+      () => new Writable({ write: (_chunk, _encoding, callback) => callback() }) as any,
+    );
+    mocks.crypto.hashFile.mockResolvedValue(checksum);
+    mocks.assetUpload.complete.mockResolvedValue({ duplicateId: null, motionId: null, albumUserIds: undefined });
+    vi.spyOn(sut['backendMedia'], 'moveResumableUploadToBackend').mockImplementation(() => {
+      order.push('move');
+      return Promise.resolve();
+    });
+    const req = new PassThrough();
+    (req as any).setTimeout = vi.fn();
+    req.end(Buffer.alloc(size));
+
+    await sut.resumeUpload(AuthFactory.create(), req as any, fakeResponse(), assetId, {
+      uploadOffset: 0,
+      uploadComplete: true,
+      contentLength: size,
+    } as any);
+
+    expect(mocks.lock.lock).toHaveBeenCalledWith(assetId);
+    expect(order).toEqual(['lock', 'move', 'dispose']);
   });
 });
