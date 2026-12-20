@@ -34,6 +34,7 @@ import {
 export type ViewerSurface = 'timeline' | 'search' | 'map' | 'filtered-map' | 'memories' | 'folders';
 
 export type ViewerScopeRequest = LibraryViewOptions & {
+  isPersonPage?: boolean;
   userId?: string;
   withSharedSpaces?: boolean;
   withSharedAlbums?: boolean;
@@ -156,6 +157,7 @@ Independent of `withSharedSpaces`, which is a merge switch, not a surface (E12).
 */
 const isPersonalTimeline = (request: ViewerScopeRequest) =>
   !!request.userId &&
+  !request.isPersonPage &&
   !request.isTrashed &&
   request.isFavorite === undefined &&
   request.visibility !== AssetVisibility.Archive &&
