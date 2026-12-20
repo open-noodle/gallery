@@ -334,8 +334,11 @@ export class BackendMediaServer {
     const relativeKey = getRelativeProfileImagePath(userId, basename(profileImagePath));
     const stream = createReadStream(profileImagePath);
     await writeBackend.put(relativeKey, stream, { contentType: mimeTypes.lookup(profileImagePath) });
-    // After S3 upload, drop the local generated file and store the relative key.
-    await this.deps.jobRepository.queue({ name: JobName.FileDelete, data: { files: [profileImagePath] } });
+    // After S3 upload, drop the local generated file and store the relative key. The file goes now, not through a
+    // queued job: the key maps back to this path for a migration to disk, which a job still waiting would then undo.
+    await this.deps.storageRepository.unlink(profileImagePath).catch(() => {
+      /* ignore */
+    });
     return relativeKey;
   }
 

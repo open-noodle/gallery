@@ -527,7 +527,7 @@ export class MediaService extends BaseService {
     const finalPath = await this.backendMedia.persistFile(thumbnailPath, relativeKey, `image/${format}`);
 
     await this.personRepository.update({ ownerId, personGroupId, thumbnailPath: finalPath });
-    if (data.thumbnailPath && data.thumbnailPath !== finalPath) {
+    if (data.thumbnailPath && data.thumbnailPath !== thumbnailPath && data.thumbnailPath !== finalPath) {
       await this.jobRepository.queue({ name: JobName.FileDelete, data: { files: [data.thumbnailPath] } });
     }
 
