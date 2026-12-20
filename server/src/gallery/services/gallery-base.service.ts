@@ -9,6 +9,7 @@ import { BackendMediaServer } from 'src/gallery/utils/backend-media-server.js';
 import { PersonViewerReads } from 'src/gallery/utils/person-viewer-reads.js';
 import { computePhysicalUsage } from 'src/gallery/utils/storage-usage.js';
 import { VideoFaceDetector } from 'src/gallery/utils/video-face-detector.js';
+import { findWorkFilesInUse } from 'src/gallery/utils/work-files.js';
 import type { AccessRepository } from 'src/repositories/access.repository.js';
 import type { AlbumRepository } from 'src/repositories/album.repository.js';
 import type { AssetRepository } from 'src/repositories/asset.repository.js';
@@ -169,14 +170,16 @@ export abstract class GalleryBaseService {
 
   /**
   Fork files the thumbnail folder holds beside upstream's asset files, for IntegrityService's untracked-files scan:
-  Spatial Scene depth maps and the best frames of video faces.
+  Spatial Scene depth maps and the best frames of video faces. In every scanned folder, also the files a job is still
+  writing beside its output (a video trim, a thumbnail), which no row names.
   */
   protected async getGalleryThumbnailFolderPaths(paths: string[]): Promise<{ path: string }[]> {
-    const [depthMaps, videoFaceFrames] = await Promise.all([
+    const [depthMaps, videoFaceFrames, workFiles] = await Promise.all([
       this.spatialSceneRepository.getPathsByPaths(paths),
       this.videoFaceRepository.getPathsByPaths(paths),
+      findWorkFilesInUse(paths, (path) => this.storageRepository.stat(path)),
     ]);
-    return [...depthMaps, ...videoFaceFrames];
+    return [...depthMaps, ...videoFaceFrames, ...workFiles.map((path) => ({ path }))];
   }
 
   /** Fork: what this viewer may see on a surface — see src/utils/viewer-scope.ts. */
