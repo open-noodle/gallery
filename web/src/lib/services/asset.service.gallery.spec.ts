@@ -470,3 +470,38 @@ describe('bulk favorite actions are not limited to owned assets (#763)', () => {
     expect(clear).toHaveBeenCalled();
   });
 });
+
+describe('viewer archive and trash for a super-administrator (canManage)', () => {
+  beforeEach(() => {
+    resetAuth();
+    setSharedLink(undefined);
+    authManager.setPreferences(factory.preferences());
+    authManager.setUser(factory.user({ id: 'super-admin' }));
+  });
+
+  afterEach(() => resetAuth());
+
+  it("offers trash and archive on another user's asset the server marks manageable, never permanent delete", () => {
+    const actions = getAssetActions(() => '', factory.asset({ ownerId: 'owner', canManage: true, isArchived: false }));
+
+    expect(actions.Trash.$if?.()).toBe(true);
+    expect(actions.Archive.$if?.()).toBe(true);
+    expect(actions.Unarchive.$if?.()).toBe(false);
+    expect(actions.PermanentlyDelete.$if?.()).toBe(false);
+  });
+
+  it('offers unarchive on an archived asset the server marks manageable', () => {
+    const actions = getAssetActions(() => '', factory.asset({ ownerId: 'owner', canManage: true, isArchived: true }));
+
+    expect(actions.Unarchive.$if?.()).toBe(true);
+    expect(actions.Archive.$if?.()).toBe(false);
+  });
+
+  it("keeps them hidden on another user's asset without canManage, as an older server sends it", () => {
+    const actions = getAssetActions(() => '', factory.asset({ ownerId: 'owner', isArchived: false }));
+
+    expect(actions.Trash.$if?.()).toBe(false);
+    expect(actions.Archive.$if?.()).toBe(false);
+    expect(actions.PermanentlyDelete.$if?.()).toBe(false);
+  });
+});
