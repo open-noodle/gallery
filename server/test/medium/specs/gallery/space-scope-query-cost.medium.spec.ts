@@ -296,7 +296,7 @@ describe('space scope query cost (#1466)', () => {
     );
 
     expect(result).toMatchObject({
-      cameraMakes: ['Album', 'Direct'],
+      cameraMakes: ['Album', 'Contributed', 'Direct'],
       hasAssetsInAlbum: true,
       hasAssetsNotInAlbum: false,
     });

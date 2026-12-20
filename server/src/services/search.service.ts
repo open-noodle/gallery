@@ -36,6 +36,7 @@ import { assertGallerySearchScope } from 'src/gallery/utils/search-scope.js';
 import { AssetSearchScope } from 'src/repositories/search.repository.js';
 import { BaseService } from 'src/services/base.service.js';
 import { requireElevatedPermission } from 'src/utils/access.js';
+import { getAlbumSpaceIds } from 'src/utils/album-space-ids.js';
 import { getMyPartnerIds } from 'src/utils/asset.util.js';
 import { favoriteViewerId, rejectSharedLinkFavoriteFilter } from 'src/utils/favorite.js';
 import { isSmartSearchEnabled } from 'src/utils/misc.js';
@@ -355,7 +356,11 @@ export class SearchService extends BaseService {
 
     // The search surface's not-locked default covers suggestions too, so they list the same asset set
     // search would return (LOW #7).
-    const resolvedDto = { ...dto, ...(await this.resolveViewerScope(auth, 'search', dto)) };
+    const resolvedDto = {
+      ...dto,
+      ...(await this.resolveViewerScope(auth, 'search', dto)),
+      albumSpaceIds: await this.getAlbumSpaceIds(auth, dto.albumId),
+    };
     const suggestions = await this.getSuggestions(userIds, resolvedDto);
     if (dto.includeNull) {
       suggestions.push(null);
@@ -403,8 +408,14 @@ export class SearchService extends BaseService {
     const resolvedDto = {
       ...dto,
       ...(await this.resolveViewerScope(auth, 'search', { ...dto, withFavoriteSpaces: true })),
+      albumSpaceIds: await this.getAlbumSpaceIds(auth, dto.albumId),
     };
     return await this.filterSuggestionRepository.getFilterSuggestions(userIds, resolvedDto);
+  }
+
+  /** The album page shows photos contributed through these spaces, so its filters cover them too. */
+  private async getAlbumSpaceIds(auth: AuthDto, albumId?: string) {
+    return albumId ? await getAlbumSpaceIds({ auth, albumId, repository: this.sharedSpaceRepository }) : undefined;
   }
 
   private getSuggestions(

@@ -493,6 +493,8 @@ describe(SearchService.name, () => {
     describe('album access (albumId)', () => {
       it('checks album access and passes albumId to getSearchSuggestions', async () => {
         const albumId = newUuid();
+        const albumSpaceIds = [newUuid()];
+        mocks.sharedSpace.getMemberSpaceIdsLinkingAlbum.mockResolvedValue(albumSpaceIds);
         mocks.access.album.checkOwnerAccess.mockResolvedValue(new Set());
         mocks.access.album.checkSharedAlbumAccess.mockResolvedValue(new Set([albumId]));
         mocks.filterSuggestion.getCountries.mockResolvedValue(['Germany']);
@@ -507,7 +509,7 @@ describe(SearchService.name, () => {
         expect(mocks.access.album.checkSharedAlbumAccess).toHaveBeenCalled();
         expect(mocks.filterSuggestion.getCountries).toHaveBeenCalledWith(
           [authStub.user1.user.id],
-          expect.objectContaining({ albumId }),
+          expect.objectContaining({ albumId, albumSpaceIds }),
         );
       });
 
@@ -1988,6 +1990,8 @@ describe(SearchService.name, () => {
 
     it('checks album access and passes albumId to getFilterSuggestions', async () => {
       const albumId = newUuid();
+      const albumSpaceIds = [newUuid()];
+      mocks.sharedSpace.getMemberSpaceIdsLinkingAlbum.mockResolvedValue(albumSpaceIds);
       const auth = AuthFactory.create();
       mocks.access.album.checkOwnerAccess.mockResolvedValue(new Set());
       mocks.access.album.checkSharedAlbumAccess.mockResolvedValue(new Set([albumId]));
@@ -2011,7 +2015,7 @@ describe(SearchService.name, () => {
       expect(mocks.access.album.checkSharedAlbumAccess).toHaveBeenCalled();
       expect(mocks.filterSuggestion.getFilterSuggestions).toHaveBeenCalledWith(
         [auth.user.id],
-        expect.objectContaining({ albumId }),
+        expect.objectContaining({ albumId, albumSpaceIds }),
       );
     });
 
