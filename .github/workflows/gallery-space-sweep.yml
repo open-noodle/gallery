@@ -1,5 +1,5 @@
 # Times every Space read on a server of 127k assets, nightly: too slow for every pull request, and too dependent on the
-# runner to compare its timings. It fails when a read throws or runs into the sweep's 10 s limit (#1466); the summary
+# runner to compare its timings. It fails when a read throws or takes longer than the sweep's limit (#1466); the summary
 # lists the slowest reads. See server/test/medium/specs/gallery/space-read-sweep.medium.spec.ts.
 name: Gallery Space Sweep
 on:

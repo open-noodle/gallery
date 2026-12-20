@@ -12,8 +12,8 @@ as .md. The Gallery Space Sweep workflow runs all of it nightly.
 
 Each read runs twice with the plan Postgres makes for its parameters (`custom`) and twice with the one it can settle on
 once a long-running server has cached it (`generic`); the second run counts. Run nothing else meanwhile. Timings
-depend on the machine, so the only one it asserts is a limit no read should come near: it fails when a statement runs
-into LIMIT_MS, or when a read throws.
+depend on the machine, so it compares none with an earlier run. It fails when a read throws, takes longer than
+READ_LIMIT_MS (or its own limit in KNOWN_SLOW) twice in a row, or has a statement that runs into STATEMENT_LIMIT_MS.
 */
 import { Kysely, KyselyPlugin, sql } from 'kysely';
 import { appendFileSync, writeFileSync } from 'node:fs';
@@ -26,7 +26,13 @@ import { getKyselyDB } from 'test/utils.js';
 
 const REPORT = process.env.SPACE_SWEEP;
 const ONLY = new RegExp(process.env.SPACE_SWEEP_ONLY ?? '');
-const LIMIT_MS = 10_000;
+const STATEMENT_LIMIT_MS = 10_000;
+/** For a CI runner, where a read takes 2 to 5 times as long as on a recent Mac. */
+const READ_LIMIT_MS = 6000;
+/** Reads already slow when the limit was set. Remove an entry once its read is fixed; do not add one for a new read. */
+const KNOWN_SLOW: Record<string, number> = {
+  'album: filter suggestions': 9000,
+};
 const PLANS = { custom: 'force_custom_plan', generic: 'force_generic_plan' };
 
 type Row = { viewer: string; plan: string; label: string; cell: string | number };
@@ -85,7 +91,9 @@ describe.skipIf(!REPORT)('space read sweep', () => {
     for (const [plan, mode] of Object.entries(PLANS)) {
       // Session defaults of this throwaway database; JIT is off on every Gallery server.
       await sql`ALTER DATABASE ${sql.id(rows[0].name)} SET jit = off`.execute(db);
-      await sql`ALTER DATABASE ${sql.id(rows[0].name)} SET statement_timeout = ${sql.lit(LIMIT_MS)}`.execute(db);
+      await sql`ALTER DATABASE ${sql.id(rows[0].name)} SET statement_timeout = ${sql.lit(STATEMENT_LIMIT_MS)}`.execute(
+        db,
+      );
       await sql`ALTER DATABASE ${sql.id(rows[0].name)} SET plan_cache_mode = ${sql.lit(mode)}`.execute(db);
       const measured = new Kysely<DB>(getKyselyConfig({ connectionType: 'url', url: url.href }));
       const timer = new StatementTimer();
@@ -96,8 +104,10 @@ describe.skipIf(!REPORT)('space read sweep', () => {
           if (!ONLY.test(`${size} ${label}`)) {
             continue;
           }
+          const limit = KNOWN_SLOW[label] ?? READ_LIMIT_MS;
           let cell: string | number = 0;
-          for (let run = 0; run < 2; run++) {
+          // A third run only when the second is over the limit: one slow moment of the machine is no finding.
+          for (let run = 0; run < 2 || (run === 2 && cell > limit); run++) {
             timer.slowest = 0;
             const start = performance.now();
             try {
@@ -106,10 +116,15 @@ describe.skipIf(!REPORT)('space read sweep', () => {
             } catch (error) {
               const { message } = error as Error;
               const limited = message.includes('statement timeout');
-              cell = limited ? `>${LIMIT_MS}` : `error: ${message}`;
-              broken.push(`${size} ${plan} ${label}: ${limited ? `over ${LIMIT_MS} ms` : message}`);
+              cell = limited ? `>${STATEMENT_LIMIT_MS}` : `error: ${message}`;
+              broken.push(
+                `${size} ${plan} ${label}: ${limited ? `a statement over ${STATEMENT_LIMIT_MS} ms` : message}`,
+              );
               break;
             }
+          }
+          if (typeof cell === 'number' && cell > limit) {
+            broken.push(`${size} ${plan} ${label}: ${cell} ms, over its limit of ${limit} ms`);
           }
           line([size, plan, label, cell, Math.round(timer.slowest)]);
           measurements.push({ viewer: size, plan, label, cell });

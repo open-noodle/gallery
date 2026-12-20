@@ -176,14 +176,19 @@ export const seedSweep = async (db: Kysely<DB>): Promise<Record<string, World>> 
   }
   const viewerIds = viewers.values().toArray();
 
-  // The viewers own 1 asset in 100 each, the owner the rest, one an hour back from now.
+  // The viewers own 1 asset in 100 each, the owner the rest, one an hour back from now. Of the owner's, 8 in 100 are
+  // hidden (the video half of a live photo), 3 archived and 1 locked: with one visibility for all, Postgres misjudges
+  // any condition on it, and the sweep would measure that instead.
   await sql`
     INSERT INTO asset ("ownerId", type, "originalPath", "fileCreatedAt", "fileModifiedAt", "localDateTime", checksum,
       "checksumAlgorithm", "originalFileName", visibility, width, height)
     SELECT coalesce((${sql.val(viewerIds)}::uuid[])[i % 100], ${owner.id}::uuid),
-      CASE WHEN i % 10 = 0 THEN 'VIDEO' ELSE 'IMAGE' END,
+      CASE WHEN i % 10 = 0 OR i % 100 IN (11, 22, 33, 44, 55, 66, 77, 88) THEN 'VIDEO' ELSE 'IMAGE' END,
       '/sweep/' || i / 1000 || '/' || i || '.jpg', taken, taken, taken, decode(md5(i::text), 'hex'), 'sha1',
-      'IMG_' || i || '.jpg', 'timeline', CASE WHEN i % 50 = 0 THEN 1200 WHEN i % 3 = 0 THEN 225 ELSE 400 END, 300
+      'IMG_' || i || '.jpg',
+      (CASE WHEN i % 100 IN (11, 22, 33, 44, 55, 66, 77, 88) THEN 'hidden' WHEN i % 100 IN (25, 50, 75) THEN 'archive'
+        WHEN i % 100 = 99 THEN 'locked' ELSE 'timeline' END)::asset_visibility_enum,
+      CASE WHEN i % 50 = 0 THEN 1200 WHEN i % 3 = 0 THEN 225 ELSE 400 END, 300
     FROM (
       SELECT i, now() - i * interval '1 hour' AS taken FROM generate_series(1, ${SERVER_ASSETS}::int) AS i
     ) AS series
@@ -196,10 +201,12 @@ export const seedSweep = async (db: Kysely<DB>): Promise<Record<string, World>> 
     FROM (SELECT id, row_number() OVER (ORDER BY checksum) AS n FROM asset) AS numbered
   `.execute(db);
 
-  // The owner's photos in a fixed random order, so any range of it is spread over the timeline.
+  // The owner's photos in a fixed random order, so any range of it is spread over the timeline. Not the hidden and locked
+  // ones, which no album or Space pool holds.
   await sql`
     CREATE TABLE sweep_owned AS
-    SELECT id, row_number() OVER (ORDER BY checksum) AS n FROM asset WHERE "ownerId" = ${owner.id}::uuid
+    SELECT id, row_number() OVER (ORDER BY checksum) AS n FROM asset
+    WHERE "ownerId" = ${owner.id}::uuid AND visibility IN ('timeline', 'archive')
   `.execute(db);
   await sql`CREATE INDEX ON sweep_owned (n)`.execute(db);
   await sql`ANALYZE sweep_owned`.execute(db);
@@ -303,7 +310,12 @@ export const seedSweep = async (db: Kysely<DB>): Promise<Record<string, World>> 
         const { library } = await ctx.newLibrary({ ownerId: owner.id });
         await sql`
           UPDATE asset SET "libraryId" = ${library.id}::uuid
-          FROM ${owned(100_000, assets)} AS assets WHERE assets.id = asset.id
+          FROM ${owned(90_000, assets)} AS assets WHERE assets.id = asset.id
+        `.execute(db);
+        // A library brings its hidden assets along; the Space must not show them.
+        await sql`
+          UPDATE asset SET "libraryId" = ${library.id}::uuid
+          WHERE id IN (SELECT id FROM asset WHERE visibility = 'hidden' ORDER BY checksum LIMIT 500)
         `.execute(db);
         await ctx.newSharedSpaceLibrary({ spaceId, libraryId: library.id });
       }
@@ -370,7 +382,7 @@ export const seedSweep = async (db: Kysely<DB>): Promise<Record<string, World>> 
     const { album } = await ctx.newAlbum({ ownerId: owner.id, albumName: `other ${n}` });
     await sql`
       INSERT INTO album_asset ("albumId", "assetId")
-      SELECT ${album.id}::uuid, id FROM asset WHERE abs(hashtext(id::text)) % 200 = ${n}::int
+      SELECT ${album.id}::uuid, id FROM asset WHERE visibility IN ('timeline', 'archive') AND abs(hashtext(id::text)) % 200 = ${n}::int
     `.execute(db);
   }
   await sql`DROP TABLE sweep_owned`.execute(db);
