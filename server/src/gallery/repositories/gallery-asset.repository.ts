@@ -3,6 +3,7 @@ import { Kysely, sql, type Transaction } from 'kysely';
 import { InjectKysely } from 'nestjs-kysely';
 import { DummyValue, GenerateSql } from 'src/decorators.js';
 import { AssetFileType, AssetOrder, AssetOrderBy, AssetStatus, TimeBucketSize } from 'src/enum.js';
+import { isStaleAssetForeignKeyConstraint } from 'src/gallery/utils/database.js';
 import { addBucketInterval, withTimeBucketAssetFilters } from 'src/gallery/utils/time-bucket-filter.js';
 import type { TimeBucketOptions } from 'src/repositories/asset.repository.js';
 import { DB } from 'src/schema/index.js';
@@ -203,6 +204,64 @@ export class GalleryAssetRepository {
       .where('asset_file.type', '=', AssetFileType.EncodedVideo)
       .where('asset_file.isEdited', '=', true)
       .executeTakeFirst();
+  }
+
+  /**
+  The sidecar check's save: points the asset's sidecar row at `foundPath` (none when null) only while the row is still
+  the one the check read (`readPath`, or no row when null). Another job may have saved a newer sidecar path since the
+  check read the asset (an upload moved to S3, a storage-template move); that save is kept. Returns whether a row
+  changed.
+  */
+  // No @GenerateSql: undecorated repository methods are not documented; several already are.
+  async saveSidecarCheck({
+    assetId,
+    readPath,
+    foundPath,
+  }: {
+    assetId: string;
+    readPath: string | null;
+    foundPath: string | null;
+  }): Promise<boolean> {
+    if (readPath === foundPath) {
+      return false;
+    }
+
+    if (readPath === null) {
+      try {
+        const result = await this.db
+          .insertInto('asset_file')
+          .values({ assetId, type: AssetFileType.Sidecar, path: foundPath!, isEdited: false })
+          .onConflict((oc) => oc.columns(['assetId', 'type', 'isEdited']).doNothing())
+          .executeTakeFirst();
+        return Number(result.numInsertedOrUpdatedRows ?? 0) > 0;
+      } catch (error) {
+        // the asset was deleted since the check read it
+        if (isStaleAssetForeignKeyConstraint(error)) {
+          return false;
+        }
+        throw error;
+      }
+    }
+
+    const result = await (foundPath === null
+      ? this.db
+          .deleteFrom('asset_file')
+          .where('assetId', '=', asUuid(assetId))
+          .where('type', '=', AssetFileType.Sidecar)
+          .where('isEdited', '=', false)
+          .where('path', '=', readPath)
+          .executeTakeFirst()
+          .then(({ numDeletedRows }) => numDeletedRows)
+      : this.db
+          .updateTable('asset_file')
+          .set({ path: foundPath })
+          .where('assetId', '=', asUuid(assetId))
+          .where('type', '=', AssetFileType.Sidecar)
+          .where('isEdited', '=', false)
+          .where('path', '=', readPath)
+          .executeTakeFirst()
+          .then(({ numUpdatedRows }) => numUpdatedRows));
+    return Number(result) > 0;
   }
 
   // Gallery-fork: derivative files are stored by ownerId with no library dimension, so the

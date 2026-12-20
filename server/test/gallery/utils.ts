@@ -1,4 +1,5 @@
 import { Mocked } from 'vitest';
+import { AssetFileType } from 'src/enum.js';
 import { CleanupRepository } from 'src/gallery/repositories/cleanup.repository.js';
 import { DataSaverVideoRepository } from 'src/gallery/repositories/data-saver-video.repository.js';
 import { FaceSearchRepository } from 'src/gallery/repositories/face-search.repository.js';
@@ -21,6 +22,7 @@ import { StorageUsageRepository } from 'src/gallery/repositories/storage-usage.r
 import { VideoFaceRepository } from 'src/gallery/repositories/video-face.repository.js';
 import { VideoTrimRepository } from 'src/gallery/repositories/video-trim.repository.js';
 import { AssetFavoriteRepository } from 'src/repositories/asset-favorite.repository.js';
+import { AssetRepository } from 'src/repositories/asset.repository.js';
 import { ClassificationRepository } from 'src/repositories/classification.repository.js';
 import { FaceIdentityRepository } from 'src/repositories/face-identity.repository.js';
 import { FacePersonVerdictRepository } from 'src/repositories/face-person-verdict.repository.js';
@@ -125,10 +127,21 @@ export const getGalleryMocks = (loggerMock: { setContext: () => void }) => {
 };
 
 export const newGalleryRepositories = (
-  mocks: { [K in keyof GalleryServiceOverrides]: Mocked<RepositoryInterface<GalleryServiceOverrides[K]>> },
+  mocks: { [K in keyof GalleryServiceOverrides]: Mocked<RepositoryInterface<GalleryServiceOverrides[K]>> } & {
+    asset: Mocked<Pick<AssetRepository, 'deleteFile' | 'upsertFile'>>;
+  },
   overrides: Partial<GalleryServiceOverrides>,
-) =>
-  new GalleryRepositories(
+) => {
+  // The sidecar check saves through this fork method; upstream's metadata.service.spec.ts asserts the save on
+  // upstream's deleteFile / upsertFile, so by default the mock passes it on to those.
+  mocks.galleryAsset.saveSidecarCheck.mockImplementation(async ({ assetId, foundPath }) => {
+    await (foundPath === null
+      ? mocks.asset.deleteFile({ assetId, type: AssetFileType.Sidecar })
+      : mocks.asset.upsertFile({ assetId, type: AssetFileType.Sidecar, path: foundPath }));
+    return true;
+  });
+
+  return new GalleryRepositories(
     overrides.assetFavorite || (mocks.assetFavorite as As<AssetFavoriteRepository>),
     overrides.classification || (mocks.classification as As<ClassificationRepository>),
     overrides.faceIdentity || (mocks.faceIdentity as As<FaceIdentityRepository>),
@@ -160,3 +173,4 @@ export const newGalleryRepositories = (
     overrides.videoFace || (mocks.videoFace as As<VideoFaceRepository>),
     overrides.personCover || (mocks.personCover as As<PersonCoverRepository>),
   );
+};

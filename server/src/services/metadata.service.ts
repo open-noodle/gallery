@@ -500,9 +500,11 @@ export class MetadataService extends BaseService {
       return JobStatus.Skipped;
     }
 
-    await (sidecarPath === null
-      ? this.assetRepository.deleteFile({ assetId: asset.id, type: AssetFileType.Sidecar })
-      : this.assetRepository.upsertFile({ assetId: asset.id, type: AssetFileType.Sidecar, path: sidecarPath }));
+    await this.galleryAssetRepository.saveSidecarCheck({
+      assetId: asset.id,
+      readPath: sidecarFile?.path ?? null,
+      foundPath: sidecarPath,
+    });
 
     return JobStatus.Success;
   }
