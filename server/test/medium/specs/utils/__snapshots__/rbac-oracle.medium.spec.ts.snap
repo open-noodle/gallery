@@ -6004,6 +6004,8 @@ exports[`viewer-scope RBAC oracle > map markers 1`] = `
           "ownAsset",
         ],
         "space": [
+          "albumSpaceAsset",
+          "contributedAsset",
           "editorAsset",
           "libraryAsset",
           "petAsset",
@@ -6022,6 +6024,8 @@ exports[`viewer-scope RBAC oracle > map markers 1`] = `
           "ownAsset",
         ],
         "space": [
+          "albumSpaceAsset",
+          "contributedAsset",
           "editorAsset",
           "libraryAsset",
           "petAsset",
@@ -6053,6 +6057,8 @@ exports[`viewer-scope RBAC oracle > map markers 1`] = `
       "default": {
         "ownAlbum": "error:BadRequestException",
         "space": [
+          "albumSpaceAsset",
+          "contributedAsset",
           "editorAsset",
           "libraryAsset",
           "petAsset",
@@ -6075,6 +6081,8 @@ exports[`viewer-scope RBAC oracle > map markers 1`] = `
       "default": {
         "ownAlbum": "error:BadRequestException",
         "space": [
+          "albumSpaceAsset",
+          "contributedAsset",
           "editorAsset",
           "libraryAsset",
           "petAsset",
@@ -6090,6 +6098,8 @@ exports[`viewer-scope RBAC oracle > map markers 1`] = `
       "default": {
         "ownAlbum": "error:BadRequestException",
         "space": [
+          "albumSpaceAsset",
+          "contributedAsset",
           "editorAsset",
           "libraryAsset",
           "petAsset",
@@ -6108,6 +6118,8 @@ exports[`viewer-scope RBAC oracle > map markers 1`] = `
           "ownAsset",
         ],
         "space": [
+          "albumSpaceAsset",
+          "contributedAsset",
           "editorAsset",
           "libraryAsset",
           "petAsset",

@@ -12,6 +12,7 @@
   import ArchiveAction from '#lib/gallery/actions/ArchiveAction.svelte';
   import FavoriteAction from '#lib/gallery/actions/FavoriteAction.svelte';
   import type { OnArchive, OnFavorite } from '#lib/gallery/actions/on-archive.ts';
+  import { useEditableSelection } from '#lib/gallery/asset-viewer/editable-selection.svelte.ts';
   import AlbumStackBulkActions from '#lib/gallery/stack/AlbumStackBulkActions.svelte';
   import ChangeDate from '#lib/gallery/timeline/actions/ChangeDateAction.svelte';
   import ChangeDescription from '#lib/gallery/timeline/actions/ChangeDescriptionAction.svelte';
@@ -28,7 +29,6 @@
   import { TimelineManager } from '#lib/managers/timeline-manager/timeline-manager.svelte.ts';
   import { getAssetBulkActions } from '#lib/services/asset.service.ts';
   import type { OnDelete, OnSetVisibility, OnUndoDelete } from '#lib/utils/actions.ts';
-  import { resolveEditableAssetIds } from '#lib/utils/asset-editability.ts';
   import {
     AlbumUserRole,
     type AlbumResponseDto,
@@ -64,7 +64,12 @@
     editable-subset fallback (`canEditAsset`'s space derivation) when `POST /assets/editable`
     is unreachable — absent it, the fallback narrows to the owned subset, same as pre-#734.
     */
-    space?: { id: string; canWrite: boolean; members?: SharedSpaceMemberResponseDto[] };
+    space?: {
+      id: string;
+      canWrite: boolean;
+      canDeleteFromSpace?: boolean;
+      members?: SharedSpaceMemberResponseDto[];
+    };
     downloadFilename?: string;
     /** Remove-from-album / remove-from-space result handler. */
     onRemove?: (assetIds: string[]) => void;
@@ -133,53 +138,20 @@
       isOwner: false,
       isMember: true,
       canWrite: space.canWrite,
+      canDeleteFromSpace: space.canDeleteFromSpace ?? false,
       raw: {} as SharedSpaceResponseDto,
       members: space.members ?? [],
     };
   });
 
-  // #734: which of the selection the caller may edit. `undefined` means unresolved — the
-  // canEditMetadata-gated actions below stay hidden until it resolves, rather than popping in
-  // late (there's no `disabled` affordance on MenuOption to render a pending state instead).
-  // An all-owned selection resolves synchronously, without a request.
-  let editableSelectedAssetIds = $state<string[] | undefined>(undefined);
-
-  $effect(() => {
-    const assets = assetInteraction.assets;
-    const isAllUserOwned = assetInteraction.isAllUserOwned;
-    const uid = currentUserId;
-    const spaceForFallback = space ? { canWrite: space.canWrite, members: space.members ?? [] } : null;
-
-    if (assets.length === 0) {
-      editableSelectedAssetIds = undefined;
-      return;
-    }
-
-    if (isAllUserOwned) {
-      editableSelectedAssetIds = assets.map((asset) => asset.id);
-      return;
-    }
-
-    // A new (non-all-owned) selection is unresolved until the debounced request lands, or the
-    // request rejects and the canEditAsset fallback runs.
-    editableSelectedAssetIds = undefined;
-    const requestedIds = assets.map((asset) => asset.id);
-
-    const timeoutId = setTimeout(() => {
-      void resolveEditableAssetIds(assets, { userId: uid ?? undefined, space: spaceForFallback }).then((ids) => {
-        // W-14: the selection may have changed while the request was in flight — apply the
-        // response only if it hasn't.
-        const currentIds = new Set(assetInteraction.assets.map((asset) => asset.id));
-        const selectionUnchanged =
-          currentIds.size === requestedIds.length && requestedIds.every((id) => currentIds.has(id));
-        if (selectionUnchanged) {
-          editableSelectedAssetIds = ids;
-        }
-      });
-    }, 250);
-
-    return () => clearTimeout(timeoutId);
-  });
+  const editableSelection = useEditableSelection(
+    () => assetInteraction,
+    () => ({
+      userId: currentUserId ?? undefined,
+      space: space ? { canWrite: space.canWrite, members: space.members ?? [] } : null,
+    }),
+  );
+  const editableSelectedAssetIds = $derived(editableSelection.ids);
 
   const selectionCtx = $derived.by((): SelectionCommandContext | null => {
     if (!assetInteraction.selectionActive) {
@@ -288,8 +260,11 @@
       {#if caps.canRemoveFromAlbum && album}
         <ActionMenuItem action={Actions.RemoveFromAlbum} />
       {/if}
-      {#if caps.canDelete && onAssetDelete}
+      {#if caps.canDelete && !caps.canTrashFromSpace && onAssetDelete}
         <DeleteAssets menuItem {onAssetDelete} {onUndoDelete} />
+      {/if}
+      {#if caps.canTrashFromSpace && space && onAssetDelete}
+        <DeleteAssets menuItem spaceId={space.id} {onAssetDelete} />
       {/if}
     </ButtonContextMenu>
   </AssetSelectControlBar>

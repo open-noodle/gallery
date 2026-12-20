@@ -1,4 +1,5 @@
 import { animateRemoval } from '#lib/gallery/motion/index.ts';
+import { trashSpaceAssetsMutation } from '#lib/gallery/spaces/space.query.ts';
 import { TimelineManager } from '#lib/managers/timeline-manager/timeline-manager.svelte.ts';
 import type { TimelineAsset } from '#lib/managers/timeline-manager/types.ts';
 import { deleteAssetsMutation } from '#lib/queries/asset.query.ts';
@@ -21,27 +22,35 @@ export const deleteAssets = async (
   onAssetDelete: OnDelete,
   assets: TimelineAsset[],
   onUndoDelete: OnUndoDelete | undefined = undefined,
+  spaceId: string | undefined = undefined,
 ) => {
   const $t = get(t);
   const ids = assets.map((a) => a.id);
-  await executeMutation(deleteAssetsMutation, [{ assetBulkDeleteDto: { ids, force } }], {
-    onSuccess: () => {
-      animateRemoval(ids, force ? 'delete' : 'trash');
-      onAssetDelete(ids);
-      toastManager.primary(
-        {
-          description: force
-            ? $t('assets_permanently_deleted_count', { values: { count: ids.length } })
-            : $t('assets_trashed_count', { values: { count: ids.length } }),
-          button:
-            onUndoDelete && !force
-              ? { label: $t('undo'), color: 'secondary', onclick: () => undoDeleteAssets(onUndoDelete, assets) }
-              : undefined,
-        },
-        { timeout: 5000 },
-      );
-    },
-  });
+  const onSuccess = (): void => {
+    animateRemoval(ids, force ? 'delete' : 'trash');
+    onAssetDelete(ids);
+    toastManager.primary(
+      {
+        description: force
+          ? $t('assets_permanently_deleted_count', { values: { count: ids.length } })
+          : $t('assets_trashed_count', { values: { count: ids.length } }),
+        button:
+          onUndoDelete && !force && !spaceId
+            ? { label: $t('undo'), color: 'secondary', onclick: () => undoDeleteAssets(onUndoDelete, assets) }
+            : undefined,
+      },
+      { timeout: 5000 },
+    );
+  };
+  if (spaceId) {
+    if (force) {
+      throw new Error('Space assets can only be moved to trash');
+    }
+    return executeMutation(trashSpaceAssetsMutation, [{ id: spaceId, sharedSpaceAssetTrashDto: { assetIds: ids } }], {
+      onSuccess,
+    });
+  }
+  return executeMutation(deleteAssetsMutation, [{ assetBulkDeleteDto: { ids, force } }], { onSuccess });
 };
 
 const undoDeleteAssets = (onUndoDelete: OnUndoDelete, assets: TimelineAsset[]) =>

@@ -3,9 +3,9 @@
 exports[`Spatial Scene per-photo actions: actor × setting × operation > allows exactly the truth table, and a refused call writes and queues nothing 1`] = `
 {
   "counts": {
-    "disabled": 12,
+    "disabled": 16,
     "no-access": 48,
-    "ok": 12,
+    "ok": 16,
   },
   "grid": {
     "album-editor|enabled=false|refreshDepthMap": "no-access",
@@ -56,6 +56,14 @@ exports[`Spatial Scene per-photo actions: actor × setting × operation > allows
     "shared-link|enabled=true|setOffer(false)": "no-access",
     "shared-link|enabled=true|setOffer(null)": "no-access",
     "shared-link|enabled=true|setOffer(true)": "no-access",
+    "space-contributor|enabled=false|refreshDepthMap": "disabled",
+    "space-contributor|enabled=false|setOffer(false)": "disabled",
+    "space-contributor|enabled=false|setOffer(null)": "disabled",
+    "space-contributor|enabled=false|setOffer(true)": "disabled",
+    "space-contributor|enabled=true|refreshDepthMap": "ok",
+    "space-contributor|enabled=true|setOffer(false)": "ok",
+    "space-contributor|enabled=true|setOffer(null)": "ok",
+    "space-contributor|enabled=true|setOffer(true)": "ok",
     "space-editor|enabled=false|refreshDepthMap": "disabled",
     "space-editor|enabled=false|setOffer(false)": "disabled",
     "space-editor|enabled=false|setOffer(null)": "disabled",

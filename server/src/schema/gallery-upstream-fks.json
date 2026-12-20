@@ -48,7 +48,8 @@
         "cleanup_decision_assetId_fkey",
         "shared_space_asset_assetId_fkey",
         "shared_space_face_match_backfill_target_assetId_fkey",
-        "shared_space_thumbnailAssetId_fkey"
+        "shared_space_thumbnailAssetId_fkey",
+        "shared_space_trash_assetId_fkey"
       ]
     },
     "library_pkey": {
@@ -122,6 +123,7 @@
         "shared_space_person_alias_userId_fkey",
         "shared_space_person_birthDateSetById_fkey",
         "shared_space_person_nameSetById_fkey",
+        "shared_space_trash_userId_fkey",
         "user_group_createdById_fkey",
         "user_group_member_userId_fkey"
       ]

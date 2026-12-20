@@ -4,9 +4,15 @@ import { ASPECT_CLASSES } from 'src/gallery/utils/aspect-class-sql.js';
 // Wholly fork-defined enums. src/enum.ts re-exports this module, so import them from 'src/enum.js' as usual.
 export enum SharedSpaceRole {
   Owner = 'owner',
+  Contributor = 'contributor',
   Editor = 'editor',
   Viewer = 'viewer',
 }
+
+export const spaceWriterRoles = [SharedSpaceRole.Owner, SharedSpaceRole.Contributor, SharedSpaceRole.Editor];
+
+export const canWriteSpace = (role: string | null | undefined): boolean =>
+  spaceWriterRoles.some((writer) => writer === role);
 
 export enum SharedSpaceActivityType {
   AssetAdd = 'asset_add',

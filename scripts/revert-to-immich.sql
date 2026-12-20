@@ -743,6 +743,7 @@ DROP TABLE IF EXISTS "asset_duplicate_checksum" CASCADE;
 
 -- Per-user favorites overlay (#763). asset."isFavorite" is restored and
 -- backfilled from this table in step 1b above before it is dropped here.
+DROP TABLE IF EXISTS "shared_space_trash" CASCADE;
 DROP TABLE IF EXISTS "asset_favorite_audit" CASCADE;
 DROP TABLE IF EXISTS "asset_favorite" CASCADE;
 
@@ -1304,6 +1305,8 @@ DELETE FROM "kysely_migrations"
   '1799900000000-AddAssetDataSaverVideoTable',
   '1800000000000-AddAssetFaceVideoFrameTable',
   '1800100000000-AddVideoPetsSampledAt',
+  '1800100000000-AddSharedSpaceTrashTable',
+  '1800200000000-AddSharedSpaceTrashTable',
   '1800800000000-AddAssetAspectClassIndex',
   '1801000000000-AddAssetSpatialSceneOfferTable',
   '1801100000000-AddFaceIdentityFavoriteTable',
@@ -1417,7 +1420,7 @@ BEGIN
        'face_person_verdict', 'face_repair_scan', 'face_repair_decline',
        'face_repair_scan_flagged_face', 'face_repair_lock',
        'pet_search',
-       'asset_favorite_audit', 'asset_favorite',
+       'asset_favorite_audit', 'asset_favorite', 'shared_space_trash',
        'shared_space_person_audit', 'shared_space_person_face_audit', 'shared_space_person_alias_audit',
        'face_identity_favorite_audit', 'person_identity_audit',
        'asset_job_status_gallery',

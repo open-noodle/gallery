@@ -149,7 +149,7 @@ const expected = (actor: Actor, { hidden, spaceProfile, privateCover }: Setting)
     picker: 'shared-face-only',
     faceThumbnail: 'served',
     statistics: { assets: 1 },
-    // Only a space owner or editor may change the cover, and then gets back what the space shows, as from a read.
+    // Space owners, contributors and editors may change the cover and get back the visible space profile.
     coverWrite: actor === SharedSpaceRole.Viewer ? 'denied' : { ...published, isFavorite: false, thumbnailPath: '' },
   };
 };
