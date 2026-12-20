@@ -278,4 +278,64 @@ export class GalleryAssetRepository {
 
     return new Set(rows.map((row) => row.id));
   }
+
+  /**
+  The upload move's save, in one transaction: points the asset's `originalPath` at `asset.to` while it is still
+  `asset.from`, then, with a sidecar, the asset's sidecar row (not an edited one) at `sidecar.to` while it is still
+  `sidecar.from`, inserting the row when the asset has none. Saves nothing and returns false when the asset is gone,
+  its path has changed, or its sidecar row names another path; every other error is thrown.
+  */
+  // No @GenerateSql: undecorated repository methods are not documented; several already are.
+  async saveUploadMove(
+    asset: { id: string; from: string; to: string },
+    sidecar?: { from: string; to: string },
+  ): Promise<boolean> {
+    try {
+      await this.db.transaction().execute(async (tx) => {
+        const moved = await tx
+          .updateTable('asset')
+          .set({ originalPath: asset.to })
+          .where('id', '=', asUuid(asset.id))
+          .where('originalPath', '=', asset.from)
+          .executeTakeFirst();
+        if (Number(moved.numUpdatedRows) === 0) {
+          throw new UploadMoveNotSaved();
+        }
+        if (!sidecar) {
+          return;
+        }
+
+        const updated = await tx
+          .updateTable('asset_file')
+          .set({ path: sidecar.to })
+          .where('assetId', '=', asUuid(asset.id))
+          .where('type', '=', AssetFileType.Sidecar)
+          .where('isEdited', '=', false)
+          .where('path', '=', sidecar.from)
+          .executeTakeFirst();
+        if (Number(updated.numUpdatedRows) > 0) {
+          return;
+        }
+
+        // the asset row is locked by the update above, so it cannot be deleted before this insert
+        const inserted = await tx
+          .insertInto('asset_file')
+          .values({ assetId: asset.id, type: AssetFileType.Sidecar, path: sidecar.to, isEdited: false })
+          .onConflict((oc) => oc.columns(['assetId', 'type', 'isEdited']).doNothing())
+          .executeTakeFirst();
+        if (Number(inserted.numInsertedOrUpdatedRows ?? 0) === 0) {
+          throw new UploadMoveNotSaved();
+        }
+      });
+      return true;
+    } catch (error) {
+      if (error instanceof UploadMoveNotSaved) {
+        return false;
+      }
+      throw error;
+    }
+  }
 }
+
+/** Rolls back `saveUploadMove`'s transaction when a statement changes no row. */
+class UploadMoveNotSaved extends Error {}

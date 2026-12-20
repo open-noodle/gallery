@@ -127,6 +127,7 @@ export abstract class GalleryBaseService {
     });
     this.backendMedia = new BackendMediaServer({
       assetRepository: this.assetRepository,
+      galleryAssetRepository: this.galleryAssetRepository,
       jobRepository: this.jobRepository,
       logger: this.logger,
       mediaRepository: this.mediaRepository,

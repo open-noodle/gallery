@@ -1101,3 +1101,99 @@ describe(`${StorageMigrationService.name} start while jobs wait`, () => {
     await expect(sut.start(options)).resolves.toHaveProperty('batchId');
   });
 });
+
+describe(`${StorageMigrationService.name} upload lock`, () => {
+  let sut: StorageMigrationService;
+  let mocks: ServiceMocks;
+  let order: string[];
+  let source: { exists: Mock<(path: string) => Promise<boolean>> };
+  let target: { exists: Mock<(path: string) => Promise<boolean>> };
+  let dispose: Mock<() => Promise<void>>;
+
+  const job = {
+    entityType: 'asset' as 'asset' | 'assetFile' | 'person',
+    entityId: 'asset-1',
+    fileType: 'original' as string | null,
+    sourcePath: '/usr/src/app/upload/upload/user-1/as/se/asset-1.jpg',
+    batchId: 'batch-1',
+    direction: 'toS3' as 'toS3' | 'toDisk',
+    deleteSource: true,
+  };
+
+  beforeEach(() => {
+    ({ sut, mocks } = newTestService(StorageMigrationService));
+    order = [];
+    // the source is gone, so a job ends right after its first check
+    source = {
+      exists: vi.fn(() => {
+        order.push('exists');
+        return Promise.resolve(false);
+      }),
+    };
+    target = { exists: vi.fn() };
+    dispose = vi.fn(() => {
+      order.push('dispose');
+      return Promise.resolve();
+    });
+    mocks.lock.lock.mockImplementation(() => {
+      order.push('lock');
+      return Promise.resolve({ [Symbol.asyncDispose]: dispose });
+    });
+    vi.spyOn(StorageCore, 'getMediaLocation').mockReturnValue('/usr/src/app/upload');
+    vi.spyOn(StorageService, 'getDiskBackend').mockImplementation(
+      () => (job.direction === 'toS3' ? source : target) as unknown as ReturnType<typeof StorageService.getDiskBackend>,
+    );
+    vi.spyOn(StorageService, 'getS3Backend').mockImplementation(
+      () => (job.direction === 'toS3' ? target : source) as unknown as ReturnType<typeof StorageService.getS3Backend>,
+    );
+  });
+
+  afterEach(() => {
+    job.direction = 'toS3';
+    vi.restoreAllMocks();
+  });
+
+  it.each(['toS3', 'toDisk'] as const)(
+    'takes the asset lock for an original before its first check and releases it at the end (%s)',
+    async (direction) => {
+      job.direction = direction;
+      const sourcePath = direction === 'toS3' ? job.sourcePath : 'upload/user-1/as/se/asset-1.jpg';
+
+      await expect(sut.handleMigration({ ...job, direction, sourcePath })).resolves.toBe(JobStatus.Skipped);
+
+      expect(mocks.lock.lock).toHaveBeenCalledWith('asset-1');
+      expect(order).toEqual(['lock', 'exists', 'dispose']);
+    },
+  );
+
+  it('releases the lock when the file fails', async () => {
+    source.exists.mockImplementation(() => {
+      order.push('exists');
+      return Promise.reject(new Error('disk unavailable'));
+    });
+
+    await expect(sut.handleMigration(job)).resolves.toBe(JobStatus.Failed);
+
+    expect(order).toEqual(['lock', 'exists', 'dispose']);
+  });
+
+  it('fails the file without checking it when the lock cannot be taken', async () => {
+    mocks.lock.lock.mockRejectedValue(new Error('redis unavailable'));
+
+    await expect(sut.handleMigration(job)).resolves.toBe(JobStatus.Failed);
+
+    expect(source.exists).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { entityType: 'asset' as const, fileType: 'encodedVideo' },
+    { entityType: 'asset' as const, fileType: 'depthMap' },
+    { entityType: 'assetFile' as const, fileType: AssetFileType.Sidecar },
+    { entityType: 'person' as const, fileType: null },
+  ])('takes no lock for any other file ($entityType $fileType)', async ({ entityType, fileType }) => {
+    await expect(sut.handleMigration({ ...job, entityType, fileType })).resolves.toBe(JobStatus.Skipped);
+
+    expect(mocks.lock.lock).not.toHaveBeenCalled();
+    expect(order).toEqual(['exists']);
+  });
+});
