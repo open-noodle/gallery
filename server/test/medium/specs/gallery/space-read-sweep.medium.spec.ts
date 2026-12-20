@@ -8,34 +8,32 @@ reports it. The viewers and their Spaces are in space-read-sweep.fixtures.ts, th
     test/medium/specs/gallery/space-read-sweep.medium.spec.ts
 
 SPACE_SWEEP_ONLY='^small space: buckets' keeps the reads whose viewer and name match. A summary goes next to the report,
-as .md. The Gallery Space Sweep workflow runs all of it nightly.
+as .md. SPACE_SWEEP_ASSETS=400000 measures a larger server. The Gallery Space Sweep workflow runs all of it nightly, at
+both sizes.
 
 Each read runs twice with the plan Postgres makes for its parameters (`custom`) and twice with the one it can settle on
 once a long-running server has cached it (`generic`); the second run counts. Run nothing else meanwhile. Timings
 depend on the machine, so it compares none with an earlier run. It fails when a read throws, takes longer than
-READ_LIMIT_MS (or its own limit in KNOWN_SLOW) in the second run and in a third, or has a statement that runs into STATEMENT_LIMIT_MS.
+READ_LIMIT_MS in the second run and in a third, or has a statement that runs into STATEMENT_LIMIT_MS.
 */
 import { Kysely, KyselyPlugin, sql } from 'kysely';
 import { appendFileSync, writeFileSync } from 'node:fs';
 import { DB } from 'src/schema/index.js';
 import { getKyselyConfig } from 'src/utils/database.js';
 import { SyncTestContext } from 'test/medium.factory.js';
-import { newSweepContext, seedSweep } from 'test/medium/specs/gallery/space-read-sweep.fixtures.js';
+import {
+  DEFAULT_ASSETS,
+  SERVER_ASSETS,
+  newSweepContext,
+  seedSweep,
+} from 'test/medium/specs/gallery/space-read-sweep.fixtures.js';
 import { sweepReads } from 'test/medium/specs/gallery/space-read-sweep.reads.js';
 import { getKyselyDB } from 'test/utils.js';
 
 const REPORT = process.env.SPACE_SWEEP;
 const ONLY = new RegExp(process.env.SPACE_SWEEP_ONLY ?? '');
-const STATEMENT_LIMIT_MS = 10_000;
-/** For a CI runner, where a read takes 2 to 5 times as long as on a recent Mac. */
-const READ_LIMIT_MS = 6000;
-/**
-Reads already slow when the limit was set. Remove an entry once its read is fixed; do not add one for a new read.
-The one here turns on the statistics Postgres happens to sample: 4.5 s in one run on CI, 0.05 s in one on a Mac.
-*/
-const KNOWN_SLOW: Record<string, number> = {
-  'album: filter suggestions': 9000,
-};
+// For a CI runner, where a read takes about twice as long as on a recent Mac.
+const [READ_LIMIT_MS, STATEMENT_LIMIT_MS] = SERVER_ASSETS > DEFAULT_ASSETS ? [15_000, 30_000] : [6000, 10_000];
 const PLANS = { custom: 'force_custom_plan', generic: 'force_generic_plan' };
 
 type Row = { viewer: string; plan: string; label: string; cell: string | number };
@@ -63,7 +61,7 @@ const summary = (rows: Row[], broken: string[]) => {
     .toSorted((a, b) => b.cell - a.cell)
     .slice(0, 50);
   return [
-    `## Space read sweep: ${rows.length} measurements, ${broken.length} failed`,
+    `## Space read sweep, ${SERVER_ASSETS} assets: ${rows.length} measurements, ${broken.length} failed`,
     '',
     ...broken.map((entry) => `- ${entry}`),
     '',
@@ -107,10 +105,9 @@ describe.skipIf(!REPORT)('space read sweep', () => {
           if (!ONLY.test(`${size} ${label}`)) {
             continue;
           }
-          const limit = KNOWN_SLOW[label] ?? READ_LIMIT_MS;
           let cell: string | number = 0;
           // A third run only when the second is over the limit: one slow moment of the machine is no finding.
-          for (let run = 0; run < 2 || (run === 2 && cell > limit); run++) {
+          for (let run = 0; run < 2 || (run === 2 && cell > READ_LIMIT_MS); run++) {
             timer.slowest = 0;
             const start = performance.now();
             try {
@@ -126,8 +123,8 @@ describe.skipIf(!REPORT)('space read sweep', () => {
               break;
             }
           }
-          if (typeof cell === 'number' && cell > limit) {
-            broken.push(`${size} ${plan} ${label}: ${cell} ms, over its limit of ${limit} ms`);
+          if (typeof cell === 'number' && cell > READ_LIMIT_MS) {
+            broken.push(`${size} ${plan} ${label}: ${cell} ms, over the limit of ${READ_LIMIT_MS} ms`);
           }
           line([size, plan, label, cell, Math.round(timer.slowest)]);
           measurements.push({ viewer: size, plan, label, cell });
@@ -137,5 +134,5 @@ describe.skipIf(!REPORT)('space read sweep', () => {
     }
     writeFileSync(`${REPORT!}.md`, summary(measurements, broken));
     expect(broken).toEqual([]);
-  }, 3_600_000);
+  }, 10_800_000);
 });

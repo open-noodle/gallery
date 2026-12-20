@@ -44,9 +44,11 @@ import { BaseService } from 'src/services/base.service.js';
 import { SyncTestContext, newMediumService } from 'test/medium.factory.js';
 import { factory } from 'test/small.factory.js';
 
-// The server the Space read sweep measures: 127k assets, and one viewer per way a Space can be expensive.
+// The server the Space read sweep measures: 127k assets or SPACE_SWEEP_ASSETS, and one viewer
+// per way a Space can be expensive.
 
-const SERVER_ASSETS = 127_000;
+export const DEFAULT_ASSETS = 127_000;
+export const SERVER_ASSETS = Number(process.env.SPACE_SWEEP_ASSETS || DEFAULT_ASSETS);
 const OTHER_FAVORITES = 20_000;
 
 type Path = 'album' | 'direct' | 'library' | 'contributed';
@@ -56,7 +58,8 @@ type WorldOptions = { assets: number; path: Path; otherSpaces?: number; otherFav
 const WORLDS = {
   small: { assets: 98, path: 'album' },
   medium: { assets: 5000, path: 'album' },
-  large: { assets: 60_000, path: 'album' },
+  // Grows with the server: 60k of 127k.
+  large: { assets: Math.round((SERVER_ASSETS * 60) / 127_000) * 1000, path: 'album' },
   // The other three ways an asset reaches a Space.
   direct: { assets: 5000, path: 'direct' },
   library: { assets: 5000, path: 'library' },
@@ -176,7 +179,7 @@ export const seedSweep = async (db: Kysely<DB>): Promise<Record<string, World>> 
   }
   const viewerIds = viewers.values().toArray();
 
-  // The viewers own 1 asset in 100 each, the owner the rest, one an hour back from now. Of the owner's, 8 in 100 are
+  // The viewers own 1 asset in 100 each, the owner the rest, spread over the last 14.5 years (one an hour for 127k). Of the owner's, 8 in 100 are
   // hidden (the video half of a live photo), 3 archived and 1 locked: with one visibility for all, Postgres misjudges
   // any condition on it, and the sweep would measure that instead.
   await sql`
@@ -190,7 +193,7 @@ export const seedSweep = async (db: Kysely<DB>): Promise<Record<string, World>> 
         WHEN i % 100 = 99 THEN 'locked' ELSE 'timeline' END)::asset_visibility_enum,
       CASE WHEN i % 50 = 0 THEN 1200 WHEN i % 3 = 0 THEN 225 ELSE 400 END, 300
     FROM (
-      SELECT i, now() - i * interval '1 hour' AS taken FROM generate_series(1, ${SERVER_ASSETS}::int) AS i
+      SELECT i, now() - i * ${DEFAULT_ASSETS / SERVER_ASSETS}::float8 * interval '1 hour' AS taken FROM generate_series(1, ${SERVER_ASSETS}::int) AS i
     ) AS series
   `.execute(db);
   await sql`
