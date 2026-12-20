@@ -335,6 +335,46 @@ export class GalleryAssetRepository {
       throw error;
     }
   }
+
+  /**
+  Removes the asset row that a metadata extraction created for a motion photo's video when the video's file was then
+  not stored, and takes back the `usage` it counted for the owner, in one transaction. The row goes only while it
+  still names `path`; the foreign key sets the `livePhotoVideoId` of the still photo to null. Returns whether a row
+  was removed.
+  */
+  // No @GenerateSql: undecorated repository methods are not documented; several already are.
+  removeUnwrittenMotionVideo({
+    id,
+    path,
+    ownerId,
+    usage,
+  }: {
+    id: string;
+    path: string;
+    ownerId: string;
+    usage: number;
+  }): Promise<boolean> {
+    return this.db.transaction().execute(async (tx) => {
+      const removed = await tx
+        .deleteFrom('asset')
+        .where('id', '=', asUuid(id))
+        .where('originalPath', '=', path)
+        .executeTakeFirst();
+      if (Number(removed.numDeletedRows) === 0) {
+        return false;
+      }
+
+      if (usage > 0) {
+        await tx
+          .updateTable('user')
+          .set({ quotaUsageInBytes: sql`"quotaUsageInBytes" - ${usage}`, updatedAt: new Date() })
+          .where('id', '=', asUuid(ownerId))
+          .where('deletedAt', 'is', null)
+          .execute();
+      }
+      return true;
+    });
+  }
 }
 
 /** Rolls back `saveUploadMove`'s transaction when a statement changes no row. */

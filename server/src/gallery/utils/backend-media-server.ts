@@ -245,6 +245,68 @@ export class BackendMediaServer {
   }
 
   /**
+  Stores the video extracted from a motion photo at its asset row's path unless something is already there, and
+  returns whether it wrote. A row that this extraction created (`created`) must not go on naming a file that was
+  never stored. When its write fails and the whole video is not at the path either, the row is removed, which unlinks
+  the still photo, the usage counted for it is taken back, and what was written of the file is deleted. The write's
+  error is thrown again in every case, so the caller reports it as before. A row that was there before this
+  extraction is left as it is, and so is everything when the write failed because the file had just appeared
+  (`EEXIST`): another extraction of the same video shares the row and is writing the file.
+  */
+  async writeMotionVideo(
+    still: { ownerId: string; isExternal: boolean },
+    motion: { id: string; originalPath: string },
+    video: Buffer,
+    created: boolean,
+  ): Promise<boolean> {
+    try {
+      return await this.writeFileIfMissing(motion.originalPath, video, 'video/mp4');
+    } catch (error: Error | any) {
+      if (created && error?.code !== 'EEXIST') {
+        await this.removeUnwrittenMotionVideo(still, motion, video.byteLength);
+      }
+      throw error;
+    }
+  }
+
+  /** Removes what an extraction created for a motion video whose write failed (see above). It never throws. */
+  private async removeUnwrittenMotionVideo(
+    still: { ownerId: string; isExternal: boolean },
+    motion: { id: string; originalPath: string },
+    size: number,
+  ): Promise<void> {
+    const { galleryAssetRepository, logger } = this.deps;
+    const path = motion.originalPath;
+    try {
+      // another extraction of the same video shares the row and may have written the file: then the row is right
+      const isStored = await this.stat(path)
+        .then((file) => file.size === size)
+        .catch(() => false);
+      if (isStored) {
+        return;
+      }
+
+      const usage = still.isExternal ? 0 : size;
+      const isRemoved = await galleryAssetRepository.removeUnwrittenMotionVideo({
+        id: motion.id,
+        path,
+        ownerId: still.ownerId,
+        usage,
+      });
+      if (!isRemoved) {
+        return;
+      }
+      logger.warn(`Removed asset ${motion.id}: its motion video could not be stored at ${path}`);
+
+      // a failed write can leave part of the file, which no row names now
+      const backend = await this.backendFor(path);
+      await backend.delete(path).catch(() => {});
+    } catch (error: Error | any) {
+      logger.error(`Failed to remove asset ${motion.id}, whose motion video could not be stored at ${path}: ${error}`);
+    }
+  }
+
+  /**
   Runs `write` on the sidecar at `sidecarPath`: in place on disk; for an S3 key against a local temp file that is
   then uploaded. An existing S3 sidecar is downloaded first so its contents are kept; otherwise `write` creates a
   fresh XMP at the temp path.

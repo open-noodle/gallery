@@ -849,7 +849,7 @@ export class MetadataService extends BaseService {
       }
 
       // write extracted motion video to disk, especially if the encoded-video folder has been deleted
-      const isWritten = await this.backendMedia.writeFileIfMissing(motionAsset.originalPath, video, 'video/mp4');
+      const isWritten = await this.backendMedia.writeMotionVideo(asset, motionAsset, video, isNewMotionAsset);
       if (isWritten) {
         this.logger.log(`Wrote motion photo video to ${motionAsset.originalPath}`);
 
