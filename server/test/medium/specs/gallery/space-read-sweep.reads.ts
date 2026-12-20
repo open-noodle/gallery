@@ -62,13 +62,13 @@ const filters = ({ tagId, ownerId }: World): Record<string, Filter> => ({
   'a rating': { rating: 5 },
   videos: { type: AssetType.Video },
   panoramas: { aspectClasses: ['panorama-wide'] },
-  'the last year': { after: new Date(Date.now() - YEAR) },
+  'the last three years': { after: new Date(Date.now() - 3 * YEAR) },
   'photos in albums': { isInAlbum: true },
   'photos in no album': { isNotInAlbum: true },
   'a contributor': { ownerId },
   'a person and a tag': { people: 1, tagIds: [tagId] },
   'a country, make and rating': { country: 'country 3', make: 'make 3', rating: 4 },
-  'the last year and a person': { after: new Date(Date.now() - YEAR), people: 1 },
+  'the last three years and a person': { after: new Date(Date.now() - 3 * YEAR), people: 1 },
   'nothing that matches': { country: 'nowhere' },
 });
 

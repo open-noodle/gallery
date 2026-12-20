@@ -13,7 +13,7 @@ as .md. The Gallery Space Sweep workflow runs all of it nightly.
 Each read runs twice with the plan Postgres makes for its parameters (`custom`) and twice with the one it can settle on
 once a long-running server has cached it (`generic`); the second run counts. Run nothing else meanwhile. Timings
 depend on the machine, so it compares none with an earlier run. It fails when a read throws, takes longer than
-READ_LIMIT_MS (or its own limit in KNOWN_SLOW) twice in a row, or has a statement that runs into STATEMENT_LIMIT_MS.
+READ_LIMIT_MS (or its own limit in KNOWN_SLOW) in the second run and in a third, or has a statement that runs into STATEMENT_LIMIT_MS.
 */
 import { Kysely, KyselyPlugin, sql } from 'kysely';
 import { appendFileSync, writeFileSync } from 'node:fs';
@@ -29,7 +29,10 @@ const ONLY = new RegExp(process.env.SPACE_SWEEP_ONLY ?? '');
 const STATEMENT_LIMIT_MS = 10_000;
 /** For a CI runner, where a read takes 2 to 5 times as long as on a recent Mac. */
 const READ_LIMIT_MS = 6000;
-/** Reads already slow when the limit was set. Remove an entry once its read is fixed; do not add one for a new read. */
+/**
+Reads already slow when the limit was set. Remove an entry once its read is fixed; do not add one for a new read.
+The one here turns on the statistics Postgres happens to sample: 4.5 s in one run on CI, 0.05 s in one on a Mac.
+*/
 const KNOWN_SLOW: Record<string, number> = {
   'album: filter suggestions': 9000,
 };

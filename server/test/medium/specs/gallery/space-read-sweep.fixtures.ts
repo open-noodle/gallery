@@ -213,7 +213,7 @@ export const seedSweep = async (db: Kysely<DB>): Promise<Record<string, World>> 
   const owned = (from: number, count: number) =>
     sql`(SELECT id, n FROM sweep_owned WHERE n > ${from}::int AND n <= ${from + count}::int)`;
 
-  // 300 people with a face on every third asset, each joined to an identity.
+  // 300 people with a face on every third asset, a second one on every ninth, each joined to an identity.
   await sql`INSERT INTO face_identity SELECT FROM generate_series(1, 300)`.execute(db);
   const identities = await db.selectFrom('face_identity').select('id').execute();
   for (const [index, identity] of identities.entries()) {
@@ -231,6 +231,12 @@ export const seedSweep = async (db: Kysely<DB>): Promise<Record<string, World>> 
     INNER JOIN (SELECT "personGroupId", row_number() OVER () AS n FROM person_identity) AS people
       ON people.n = assets.n / 3 % 300 + 1
     WHERE assets.n % 3 = 0
+    UNION ALL
+    SELECT assets.id, people."personGroupId"
+    FROM sweep_owned AS assets
+    INNER JOIN (SELECT "personGroupId", row_number() OVER () AS n FROM person_identity) AS people
+      ON people.n = (assets.n / 3 + 1) % 300 + 1
+    WHERE assets.n % 9 = 0
   `.execute(db);
   await sql`
     INSERT INTO face_identity_face ("assetFaceId", "identityId")
@@ -351,13 +357,19 @@ export const seedSweep = async (db: Kysely<DB>): Promise<Record<string, World>> 
       SELECT ${viewerId}::uuid, favorites."assetId" FROM (${favorites}) AS favorites
     `.execute(db);
 
-    const people = await db
-      .selectFrom('shared_space_person')
-      .select('id')
-      .where('spaceId', '=', spaceId)
-      .orderBy('name')
-      .limit(2)
-      .execute();
+    // Two people who share a photo of the Space.
+    const { rows: people } = await sql<{ id: string; otherId: string }>`
+      SELECT one.id, other.id AS "otherId"
+      FROM shared_space_person AS one
+      INNER JOIN shared_space_person_face AS one_face ON one_face."personId" = one.id
+      INNER JOIN asset_face AS face ON face.id = one_face."assetFaceId"
+      INNER JOIN asset ON asset.id = face."assetId" AND asset.visibility = 'timeline'
+      INNER JOIN asset_face AS beside ON beside."assetId" = face."assetId"
+      INNER JOIN shared_space_person_face AS other_face ON other_face."assetFaceId" = beside.id
+      INNER JOIN shared_space_person AS other ON other.id = other_face."personId" AND other."spaceId" = one."spaceId"
+      WHERE one."spaceId" = ${spaceId}::uuid AND one.id < other.id
+      GROUP BY one.id, other.id ORDER BY count(*) DESC, one.id, other.id LIMIT 1
+    `.execute(db);
     const { rows: spaceAssets } = await sql<{ id: string }>`
       SELECT "assetId" AS id FROM (${spaceAssetIds(spaceId)}) AS assets
       ORDER BY EXISTS (SELECT FROM asset_face WHERE asset_face."assetId" = assets."assetId") DESC, "assetId" LIMIT 1000
@@ -368,7 +380,7 @@ export const seedSweep = async (db: Kysely<DB>): Promise<Record<string, World>> 
       spaceId,
       albumId,
       personId: people[0].id,
-      otherPersonId: people[1].id,
+      otherPersonId: people[0].otherId,
       tagId,
       assetIds: spaceAssets.map(({ id }) => id),
       ...bucket,
@@ -376,6 +388,10 @@ export const seedSweep = async (db: Kysely<DB>): Promise<Record<string, World>> 
   }
   // The member who owns nearly every photo on the server, in the largest Space.
   worlds.owner = { ...worlds.large, ...(await newSessions(sync, owner.id)) };
+  await sql`
+    INSERT INTO asset_favorite ("userId", "assetId")
+    SELECT ${owner.id}::uuid, "assetId" FROM (${spaceAssetIds(worlds.large.spaceId)}) AS assets LIMIT 20
+  `.execute(db);
 
   // The rest of the server's albums: the planner's guess for the Space's albums depends on them.
   for (let n = 0; n < 200; n++) {
