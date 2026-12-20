@@ -94,8 +94,10 @@ export class StorageMigrationService extends BaseService {
       throw new BadRequestException('No files to migrate');
     }
 
-    const isActive = await this.jobRepository.isActive(QueueName.StorageBackendMigration);
-    if (isActive) {
+    // A batch is in progress while any of its jobs is active, waiting or delayed. Between two jobs, behind a busy
+    // worker or on a paused queue (whose jobs count as waiting) none is active.
+    const { active, waiting, delayed } = await this.jobRepository.getJobCounts(QueueName.StorageBackendMigration);
+    if (active > 0 || waiting > 0 || delayed > 0) {
       throw new BadRequestException('A storage migration is already in progress');
     }
 

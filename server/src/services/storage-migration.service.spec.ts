@@ -134,10 +134,11 @@ describe(StorageMigrationService.name, () => {
       personThumbnails: 0,
       profileImages: 0,
     };
+    const idleQueue = { active: 0, completed: 0, failed: 0, delayed: 0, waiting: 0 };
 
-    it('should validate backend config, check no active migration, queue orchestrator, and return batchId', async () => {
+    it('should validate backend config, check no migration in progress, queue orchestrator, and return batchId', async () => {
       mocks.config.getEnv.mockReturnValue(mockEnvData({ storage: { backend: 's3' } }));
-      mocks.job.isActive.mockResolvedValue(false);
+      mocks.job.getJobCounts.mockResolvedValue(idleQueue);
       mockS3Backend.exists.mockResolvedValue(true);
       mocks.storageMigration.getFileCounts.mockResolvedValue(nonZeroFileCounts);
 
@@ -145,7 +146,7 @@ describe(StorageMigrationService.name, () => {
 
       expect(result).toHaveProperty('batchId');
       expect(typeof result.batchId).toBe('string');
-      expect(mocks.job.isActive).toHaveBeenCalledWith(QueueName.StorageBackendMigration);
+      expect(mocks.job.getJobCounts).toHaveBeenCalledWith(QueueName.StorageBackendMigration);
       expect(mocks.job.queue).toHaveBeenCalledWith(
         expect.objectContaining({
           name: JobName.StorageBackendMigrationQueueAll,
@@ -176,7 +177,7 @@ describe(StorageMigrationService.name, () => {
 
     it('should throw if migration already active', async () => {
       mocks.config.getEnv.mockReturnValue(mockEnvData({ storage: { backend: 's3' } }));
-      mocks.job.isActive.mockResolvedValue(true);
+      mocks.job.getJobCounts.mockResolvedValue({ ...idleQueue, active: 1 });
       mockS3Backend.exists.mockResolvedValue(true);
       mocks.storageMigration.getFileCounts.mockResolvedValue(nonZeroFileCounts);
 
@@ -958,5 +959,68 @@ describe(StorageMigrationService.name, () => {
       expect(result).toEqual({ rolledBack: 0, failed: 1, total: 1 });
       expect(mocks.storageMigration.deleteLogEntriesByBatch).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe(`${StorageMigrationService.name} start while jobs wait`, () => {
+  let sut: StorageMigrationService;
+  let mocks: ServiceMocks;
+
+  const options = {
+    direction: 'toS3' as const,
+    deleteSource: false,
+    fileTypes: {
+      originals: true,
+      thumbnails: true,
+      previews: true,
+      fullsize: true,
+      encodedVideos: true,
+      sidecars: true,
+      personThumbnails: true,
+      profileImages: true,
+    },
+    concurrency: 4,
+  };
+  const idle = { active: 0, completed: 0, failed: 0, delayed: 0, waiting: 0 };
+
+  beforeEach(() => {
+    ({ sut, mocks } = newTestService(StorageMigrationService));
+    vi.spyOn(StorageService, 'getS3Backend').mockReturnValue({
+      exists: vi.fn().mockResolvedValue(true),
+    } as unknown as ReturnType<typeof StorageService.getS3Backend>);
+    mocks.config.getEnv.mockReturnValue(mockEnvData({ storage: { backend: 's3' } }));
+    mocks.storageMigration.getFileCounts.mockResolvedValue({
+      originals: 10,
+      thumbnails: 0,
+      previews: 0,
+      fullsize: 0,
+      sidecars: 0,
+      encodedVideos: 0,
+      personThumbnails: 0,
+      profileImages: 0,
+    });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it.each([
+    // between two jobs, behind a busy worker and on a paused queue (BullMQ counts its jobs as waiting) no job is active
+    { state: 'waiting jobs', counts: { ...idle, waiting: 500 } },
+    { state: 'delayed jobs, as with a retry delay', counts: { ...idle, delayed: 3 } },
+    { state: 'the queued QueueAll job itself, not yet picked up', counts: { ...idle, waiting: 1 } },
+    { state: 'an active job', counts: { ...idle, active: 1 } },
+  ])('should refuse a second start with $state', async ({ counts }) => {
+    mocks.job.getJobCounts.mockResolvedValue(counts);
+
+    await expect(sut.start(options)).rejects.toThrow('A storage migration is already in progress');
+    expect(mocks.job.queue).not.toHaveBeenCalled();
+  });
+
+  it('should accept a start on a queue that only holds finished jobs', async () => {
+    mocks.job.getJobCounts.mockResolvedValue({ ...idle, completed: 12, failed: 3 });
+
+    await expect(sut.start(options)).resolves.toHaveProperty('batchId');
   });
 });
