@@ -558,9 +558,12 @@ export class FilterSuggestionRepository {
     qb: T,
     userIds: string[],
     options?: ExifSuggestionScopeOptions & FilterSuggestionFilterOptions,
+    stopsEarly = false,
   ) {
-    // Chosen people or the caller's favorites leave a few assets to test; any other list reads most of its scope.
-    const wholeScope = !options?.personIds?.length && !options?.identityIds?.length && options?.isFavorite !== true;
+    // Chosen people or the caller's favorites leave a few assets to test, and a list that stops at its first match
+    // tests few too; any other list reads most of its scope.
+    const wholeScope =
+      !stopsEarly && !options?.personIds?.length && !options?.identityIds?.length && options?.isFavorite !== true;
     return (
       qb
         // Album scope. An asset feeds the album's filter facets only when it (a) belongs
@@ -661,7 +664,11 @@ export class FilterSuggestionRepository {
     );
   }
 
-  private buildFilteredAssetIds(userIds: string[], options: FilterSuggestionsOptions) {
+  /**
+  `stopsEarly`: the caller only looks for a first match among rows the space itself holds (a space person's faces).
+  Not for the look for a favorite: a caller with 20k favorites and none in the space has every one of them tested.
+  */
+  private buildFilteredAssetIds(userIds: string[], options: FilterSuggestionsOptions, stopsEarly = false) {
     const visibility = options.visibility;
 
     return this.applySuggestionScope(
@@ -676,6 +683,7 @@ export class FilterSuggestionRepository {
         .where('asset.deletedAt', 'is', null),
       userIds,
       options,
+      stopsEarly,
     )
       .$if(!!options.forceEmptyResult, (qb) => qb.where(sql<SqlBool>`false`))
       .$if(!!options.isNotInAlbum && !options.albumId, (qb) =>
@@ -773,7 +781,8 @@ export class FilterSuggestionRepository {
     userIds: string[],
     options: FilterSuggestionsOptions,
   ): Promise<{ people: FilterSuggestionPerson[]; hasUnnamedPeople: boolean }> {
-    const filteredIds = this.buildFilteredAssetIds(userIds, options);
+    // A space's people are checked one by one, each up to its first matching face.
+    const filteredIds = this.buildFilteredAssetIds(userIds, options, !!options.spaceId);
 
     // When spaceId is set, return shared_space_person records (space-specific IDs and names)
     if (options.spaceId) {

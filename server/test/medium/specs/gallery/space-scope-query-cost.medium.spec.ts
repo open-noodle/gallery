@@ -237,11 +237,28 @@ describe('space scope query cost (#1466)', () => {
     expect(statements.filter((statement) => statement.includes('unnest(array('))).toEqual([]);
   });
 
-  it.each([
-    ['favorites', () => ({ isFavorite: true })],
-    ['a person', () => ({ personIds: [newUuid()] })],
-  ])('collects the space only for the suggestion list that ignores the filter by %s', async (_, filter) => {
-    const { statements } = await measure(({ search }) => search.getFilterSuggestions(auth, { spaceId, ...filter() }));
+  it('does not collect the space for the suggestions left by a person', async () => {
+    const { statements } = await measure(({ search }) =>
+      search.getFilterSuggestions(auth, { spaceId, personIds: [newUuid()] }),
+    );
+
+    expect(statements.filter((statement) => statement.includes('unnest(array('))).toEqual([]);
+  });
+
+  // Each person is checked up to the first matching face, so the list never needs the whole space.
+  it('does not collect the space to list its people', async () => {
+    const { statements } = await measure(({ search }) => search.getFilterSuggestions(auth, { spaceId }));
+    const people = statements.filter((statement) => statement.includes('from "shared_space_person"'));
+
+    expect(people).toHaveLength(1);
+    expect(people[0]).not.toContain('unnest(array(');
+  });
+
+  // With favorites chosen, only the look for a favorite ignores that filter.
+  it('collects the space once for the suggestions left by favorites', async () => {
+    const { statements } = await measure(({ search }) =>
+      search.getFilterSuggestions(auth, { spaceId, isFavorite: true }),
+    );
 
     expect(statements.filter((statement) => statement.includes('unnest(array('))).toHaveLength(1);
   });
