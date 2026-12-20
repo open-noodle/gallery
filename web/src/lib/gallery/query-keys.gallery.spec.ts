@@ -1,6 +1,7 @@
 import { getFilteredAlbumMapMarkersQuery } from '#lib/gallery/album/album-map.query.ts';
 import { getAllSpacesQuery, getSpaceAlbumsQuery, getSpaceMapMarkersQuery } from '#lib/gallery/spaces/space.query.ts';
 import { getAlbumStackStripIdsQuery } from '#lib/gallery/stack/album-stack-strip.ts';
+import { getSuperAdministrationStatusQuery } from '#lib/gallery/super-administration/super-administration.query.ts';
 
 /**
 Upstream's resource events refetch every query on the branch of a changed API path (resource-manager.svelte.ts), so a
@@ -18,6 +19,10 @@ const queries: Record<string, { query: { queryKey: readonly unknown[] }; follows
     follows: `/albums/${id}/map-markers`,
   },
   getAlbumStackStripIdsQuery: { query: getAlbumStackStripIdsQuery(id, 'album-id'), follows: `/stacks/${id}` },
+  getSuperAdministrationStatusQuery: {
+    query: getSuperAdministrationStatusQuery(id),
+    follows: '/gallery/super-administration/status',
+  },
 };
 
 const queryModules = import.meta.glob<Record<string, unknown>>(['./**/*.query.ts', './stack/album-stack-strip.ts'], {
