@@ -464,14 +464,10 @@ describe(UserService.name, () => {
 
         await sut.createProfileImage(factory.auth({ user }), file);
 
-        // After the thumbnail-pipeline refactor, the S3 branch emits two FileDelete jobs:
-        // 1) cleanup of the locally generated thumbnail after it is uploaded to S3,
-        // 2) cleanup of the original upload + previous profile image.
+        // The locally generated thumbnail is removed once it is uploaded to S3, not through a job; the one
+        // FileDelete job cleans up the original upload + previous profile image.
         const generatedThumbnailPath = `/data/profile/${user.id}/random-uuid.webp`;
-        expect(mocks.job.queue).toHaveBeenCalledWith({
-          name: JobName.FileDelete,
-          data: { files: [generatedThumbnailPath] },
-        });
+        expect(mocks.storage.unlink).toHaveBeenCalledWith(generatedThumbnailPath);
         expect(mocks.job.queue).toHaveBeenCalledWith({
           name: JobName.FileDelete,
           data: { files: [file.path, '/data/profile/user-id/old.jpg'] },
@@ -489,10 +485,7 @@ describe(UserService.name, () => {
         await sut.createProfileImage(factory.auth({ user }), file);
 
         const generatedThumbnailPath = `/data/profile/${user.id}/random-uuid.webp`;
-        expect(mocks.job.queue).toHaveBeenCalledWith({
-          name: JobName.FileDelete,
-          data: { files: [generatedThumbnailPath] },
-        });
+        expect(mocks.storage.unlink).toHaveBeenCalledWith(generatedThumbnailPath);
         expect(mocks.job.queue).toHaveBeenCalledWith({
           name: JobName.FileDelete,
           data: { files: [file.path, oldRelativeKey] },
