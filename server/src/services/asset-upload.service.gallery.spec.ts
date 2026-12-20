@@ -1,4 +1,7 @@
+import { DiskStorageBackend } from 'src/backends/disk-storage.backend.js';
 import { AssetMediaStatus } from 'src/dtos/asset-media-response.dto.js';
+import { storageBackends } from 'src/gallery/utils/storage-backends.js';
+import { StorageRepository } from 'src/repositories/storage.repository.js';
 import { AssetUploadService } from 'src/services/asset-upload.service.js';
 import { AuthFactory } from 'test/factories/auth.factory.js';
 import { factory } from 'test/small.factory.js';
@@ -47,5 +50,102 @@ describe(`${AssetUploadService.name} (gallery)`, () => {
     await sut.onComplete(AuthFactory.create(), assetId, `/upload/${assetId}.jpg`, checksum, checksum, new Date());
 
     expect(move).not.toHaveBeenCalled();
+  });
+});
+
+const fakeResponse = () => {
+  const headers: Record<string, string> = {};
+  const res: any = { statusCode: undefined as number | undefined, headers };
+  res.setHeader = (name: string, value: string) => {
+    headers[name] = value;
+    return res;
+  };
+  res.status = (code: number) => {
+    res.statusCode = code;
+    return res;
+  };
+  res.send = () => res;
+  return res;
+};
+
+const completed = (path: string) => ({
+  path,
+  size: null,
+  checksum: Buffer.from('checksum'),
+  fileModifiedAt: new Date(),
+  createdAt: new Date(),
+});
+
+// Gallery: HEAD/GET on a completed resumable upload whose file went to S3 must report the object's size, not 0.
+describe(`${AssetUploadService.name}.getUploadStatus on a completed upload (gallery)`, () => {
+  let sut: AssetUploadService;
+  let mocks: ServiceMocks;
+  let previousS3Backend: unknown;
+  let previousWriteBackendType: unknown;
+
+  const SIZE = 1234;
+  const s3Key = 'upload/user-id/ab/cd/asset-id.jpg';
+
+  beforeAll(() => {
+    (storageBackends as any).diskBackend = new DiskStorageBackend('/data', {} as StorageRepository);
+  });
+
+  beforeEach(() => {
+    ({ sut, mocks } = newTestService(AssetUploadService));
+    previousS3Backend = (storageBackends as any).s3Backend;
+    previousWriteBackendType = (storageBackends as any).writeBackendType;
+  });
+
+  afterEach(() => {
+    (storageBackends as any).s3Backend = previousS3Backend;
+    (storageBackends as any).writeBackendType = previousWriteBackendType;
+  });
+
+  it('answers the object size for a completed upload stored in S3', async () => {
+    (storageBackends as any).s3Backend = { stat: vi.fn().mockResolvedValue({ size: SIZE }) };
+    (storageBackends as any).writeBackendType = 's3';
+    mocks.assetUpload.get.mockResolvedValue(completed(s3Key));
+    mocks.storage.stat.mockRejectedValue(Object.assign(new Error('ENOENT'), { code: 'ENOENT' }));
+    const res = fakeResponse();
+
+    await sut.getUploadStatus(AuthFactory.create(), res, factory.uuid());
+
+    expect(res.headers['Upload-Complete']).toBe('?1');
+    expect(res.headers['Upload-Offset']).toBe(String(SIZE));
+    expect(res.headers['Upload-Length']).toBe(String(SIZE));
+  });
+
+  it('answers 0 when the S3 object is gone, as for a local file that is gone', async () => {
+    const notFound = Object.assign(new Error('NotFound'), { $metadata: { httpStatusCode: 404 } });
+    (storageBackends as any).s3Backend = { stat: vi.fn().mockRejectedValue(notFound) };
+    (storageBackends as any).writeBackendType = 's3';
+    mocks.assetUpload.get.mockResolvedValue(completed(s3Key));
+    const res = fakeResponse();
+
+    await sut.getUploadStatus(AuthFactory.create(), res, factory.uuid());
+
+    expect(res.headers['Upload-Offset']).toBe('0');
+  });
+
+  it('lets any other S3 failure through instead of answering 0', async () => {
+    (storageBackends as any).s3Backend = { stat: vi.fn().mockRejectedValue(new Error('AccessDenied')) };
+    (storageBackends as any).writeBackendType = 's3';
+    mocks.assetUpload.get.mockResolvedValue(completed(s3Key));
+
+    await expect(sut.getUploadStatus(AuthFactory.create(), fakeResponse(), factory.uuid())).rejects.toThrow(
+      'AccessDenied',
+    );
+  });
+
+  it('answers the file size for a completed upload on disk (control)', async () => {
+    mocks.assetUpload.get.mockResolvedValue(completed('/data/upload/user-id/ab/cd/asset-id.jpg'));
+    mocks.storage.stat.mockResolvedValue({ size: SIZE } as any);
+    const res = fakeResponse();
+
+    await sut.getUploadStatus(AuthFactory.create(), res, factory.uuid());
+
+    expect(res.headers['Upload-Complete']).toBe('?1');
+    expect(res.headers['Upload-Offset']).toBe(String(SIZE));
+    expect(res.headers['Upload-Length']).toBe(String(SIZE));
   });
 });
