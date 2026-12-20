@@ -445,7 +445,7 @@ export class FilterSuggestionRepository {
       .innerJoin('asset', 'tag_asset.assetId', 'asset.id')
       .$if(!!visibility, (qb) =>
         visibility === 'not-locked'
-          ? qb.where('asset.visibility', '!=', AssetVisibility.Locked)
+          ? qb.where('asset.visibility', '!=', sql.lit(AssetVisibility.Locked))
           : qb.where('asset.visibility', '=', visibility!),
       )
       .where('asset.deletedAt', 'is', null)
@@ -667,6 +667,9 @@ export class FilterSuggestionRepository {
   /**
   `stopsEarly`: the caller only looks for a first match among rows the space itself holds (a space person's faces).
   Not for the look for a favorite: a caller with 20k favorites and none in the space has every one of them tested.
+
+  "Not locked" is a literal, not a parameter: a cached plan cannot see a parameter's value, may expect the condition to
+  leave one asset, and then compares every asset on the server with every other row it joins.
   */
   private buildFilteredAssetIds(userIds: string[], options: FilterSuggestionsOptions, stopsEarly = false) {
     const visibility = options.visibility;
@@ -677,7 +680,7 @@ export class FilterSuggestionRepository {
         .select('asset.id')
         .$if(!!visibility, (qb) =>
           visibility === 'not-locked'
-            ? qb.where('asset.visibility', '!=', AssetVisibility.Locked)
+            ? qb.where('asset.visibility', '!=', sql.lit(AssetVisibility.Locked))
             : qb.where('asset.visibility', '=', visibility!),
         )
         .where('asset.deletedAt', 'is', null),

@@ -262,4 +262,28 @@ describe('space scope query cost (#1466)', () => {
 
     expect(statements.filter((statement) => statement.includes('unnest(array('))).toHaveLength(1);
   });
+
+  // With the value as a parameter, a cached plan cannot tell that "not locked" keeps nearly every asset. Where all assets
+  // share one visibility it expects a single row, and joins the rest of the query as if there were one.
+  describe.each([
+    ['a space', () => ({ spaceId }), ['Library']],
+    ['the Both timeline', () => ({ withSharedSpaces: true }), ['Library', 'Own']],
+  ])('album filter of %s', (_, scope, unfiled) => {
+    it.each([
+      ['in an album', { isInAlbum: true }, ['Album', 'Contributed', 'Direct']],
+      ['in no album', { isNotInAlbum: true }, unfiled],
+    ])('lists the suggestions of photos %s, with "not locked" visible to a cached plan', async (_, filter, makes) => {
+      const { result, statements } = await measure(({ search }) =>
+        search.getFilterSuggestions(auth, { ...scope(), ...filter }),
+      );
+
+      expect(result.cameraMakes).toEqual(makes);
+      const scoped = statements.filter((statement) => statement.includes('"asset"."visibility" !='));
+      expect(scoped.length).toBeGreaterThan(0);
+      for (const statement of scoped) {
+        expect(statement).toContain(`"asset"."visibility" != 'locked'`);
+        expect(statement).not.toContain('"asset"."visibility" != $');
+      }
+    });
+  });
 });
