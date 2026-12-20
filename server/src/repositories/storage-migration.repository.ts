@@ -26,12 +26,16 @@ export class StorageMigrationRepository {
   // --- Streaming queries ---
 
   streamOriginals(direction: StorageMigrationDirection) {
-    return this.db
-      .selectFrom('asset')
-      .select(['id', 'originalPath'])
-      .$if(direction === 'toS3', (qb) => qb.where('originalPath', 'like', '/%'))
-      .$if(direction === 'toDisk', (qb) => qb.where('originalPath', 'not like', '/%'))
-      .stream();
+    return (
+      this.db
+        .selectFrom('asset')
+        .select(['id', 'originalPath'])
+        // an external library's files stay where the library has them; only a switch back to disk may see rows an
+        // earlier run already moved
+        .$if(direction === 'toS3', (qb) => qb.where('isExternal', '=', false).where('originalPath', 'like', '/%'))
+        .$if(direction === 'toDisk', (qb) => qb.where('originalPath', 'not like', '/%'))
+        .stream()
+    );
   }
 
   streamAssetFiles(direction: StorageMigrationDirection, fileTypes: AssetFileType[]) {
@@ -40,7 +44,14 @@ export class StorageMigrationRepository {
       .innerJoin('asset', 'asset.id', 'asset_file.assetId')
       .select(['asset_file.id', 'asset_file.assetId', 'asset_file.path', 'asset_file.type'])
       .where('asset_file.type', 'in', fileTypes)
-      .$if(direction === 'toS3', (qb) => qb.where('asset_file.path', 'like', '/%'))
+      .$if(direction === 'toS3', (qb) =>
+        qb
+          .where('asset_file.path', 'like', '/%')
+          // the sidecar of an external asset sits in the library's folder
+          .where((eb) =>
+            eb.not(eb.and([eb('asset_file.type', '=', AssetFileType.Sidecar), eb('asset.isExternal', '=', true)])),
+          ),
+      )
       .$if(direction === 'toDisk', (qb) => qb.where('asset_file.path', 'not like', '/%'))
       .stream();
   }
@@ -160,7 +171,9 @@ export class StorageMigrationRepository {
       .selectFrom('asset')
       .innerJoin('asset_exif', 'asset_exif.assetId', 'asset.id')
       .select((eb) => eb.fn.coalesce(eb.fn.sum<number>('asset_exif.fileSizeInByte'), eb.lit(0)).as('totalSize'))
-      .$if(direction === 'toS3', (qb) => qb.where('asset.originalPath', 'like', '/%'))
+      .$if(direction === 'toS3', (qb) =>
+        qb.where('asset.isExternal', '=', false).where('asset.originalPath', 'like', '/%'),
+      )
       .$if(direction === 'toDisk', (qb) => qb.where('asset.originalPath', 'not like', '/%'))
       .executeTakeFirstOrThrow();
 
@@ -177,17 +190,28 @@ export class StorageMigrationRepository {
           .selectFrom('asset')
           .select((eb) => eb.fn.countAll<number>().as('count'))
           .where('originalPath', pathFilter, pathPattern)
+          .$if(direction === 'toS3', (qb) => qb.where('isExternal', '=', false))
           .executeTakeFirstOrThrow(),
 
         this.db
           .selectFrom('asset_file')
+          .innerJoin('asset', 'asset.id', 'asset_file.assetId')
           .select((eb) => [
-            eb.fn.countAll<number>().filterWhere('type', '=', AssetFileType.Thumbnail).as('thumbnails'),
-            eb.fn.countAll<number>().filterWhere('type', '=', AssetFileType.Preview).as('previews'),
-            eb.fn.countAll<number>().filterWhere('type', '=', AssetFileType.FullSize).as('fullsize'),
-            eb.fn.countAll<number>().filterWhere('type', '=', AssetFileType.Sidecar).as('sidecars'),
+            eb.fn.countAll<number>().filterWhere('asset_file.type', '=', AssetFileType.Thumbnail).as('thumbnails'),
+            eb.fn.countAll<number>().filterWhere('asset_file.type', '=', AssetFileType.Preview).as('previews'),
+            eb.fn.countAll<number>().filterWhere('asset_file.type', '=', AssetFileType.FullSize).as('fullsize'),
+            eb.fn
+              .countAll<number>()
+              .filterWhere((fb) =>
+                fb.and([
+                  fb('asset_file.type', '=', AssetFileType.Sidecar),
+                  // the sidecar of an external asset is not migrated to S3
+                  ...(direction === 'toS3' ? [fb('asset.isExternal', '=', false)] : []),
+                ]),
+              )
+              .as('sidecars'),
           ])
-          .where('path', pathFilter, pathPattern)
+          .where('asset_file.path', pathFilter, pathPattern)
           .executeTakeFirstOrThrow(),
 
         this.db
@@ -242,6 +266,28 @@ export class StorageMigrationRepository {
       personThumbnails: personThumbnails.count + videoFaceFrames.count,
       profileImages: profileImages.count,
     };
+  }
+
+  /** whether the asset, or the asset a file belongs to, is an external library asset; false for any other entity */
+  async isExternalAssetFile(entityType: string, entityId: string): Promise<boolean> {
+    if (entityType === 'asset') {
+      const row = await this.db
+        .selectFrom('asset')
+        .select('asset.isExternal')
+        .where('asset.id', '=', entityId)
+        .executeTakeFirst();
+      return !!row?.isExternal;
+    }
+    if (entityType === 'assetFile') {
+      const row = await this.db
+        .selectFrom('asset_file')
+        .innerJoin('asset', 'asset.id', 'asset_file.assetId')
+        .select('asset.isExternal')
+        .where('asset_file.id', '=', entityId)
+        .executeTakeFirst();
+      return !!row?.isExternal;
+    }
+    return false;
   }
 
   // --- Optimistic update methods ---
