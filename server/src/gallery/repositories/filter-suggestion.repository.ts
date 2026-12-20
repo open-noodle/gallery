@@ -950,11 +950,17 @@ export class FilterSuggestionRepository {
     userIds: string[],
     options: FilterSuggestionsOptions,
   ): Promise<{ hasAssetsInAlbum: boolean; hasAssetsNotInAlbum: boolean }> {
+    // Every photo of an album is in an album, so the look for one that is not reads the whole scope. As
+    // `asset.id in (filtered ids)` it went through every asset on the server instead of those of the album.
+    const scoped = () =>
+      options.albumId
+        ? this.buildFilteredAssetIds(userIds, options)
+        : this.db
+            .selectFrom('asset')
+            .select('asset.id')
+            .where('asset.id', 'in', this.buildFilteredAssetIds(userIds, options));
     const probe = (filed: boolean) =>
-      this.db
-        .selectFrom('asset')
-        .select('asset.id')
-        .where('asset.id', 'in', this.buildFilteredAssetIds(userIds, options))
+      scoped()
         .where((eb) => {
           const inAlbum = inViewerAlbum(eb, userIds[0]);
           return filed ? inAlbum : eb.not(inAlbum);

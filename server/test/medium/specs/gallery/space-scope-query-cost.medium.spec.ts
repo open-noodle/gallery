@@ -89,6 +89,7 @@ describe('space scope query cost (#1466)', () => {
   let auth: AuthDto;
   let viewerId: string;
   let spaceId: string;
+  let albumId: string;
 
   beforeAll(async () => {
     db = await getKyselyDB();
@@ -133,7 +134,8 @@ describe('space scope query cost (#1466)', () => {
     await ctx.newSharedSpaceLibrary({ spaceId, libraryId: library.id });
     // The direct asset is in the album too: one photo, two paths.
     const { album } = await ctx.newAlbum({ ownerId: owner.id }, [await add(owner.id, 'Album', 3), direct]);
-    await ctx.newSharedSpaceAlbum({ spaceId, albumId: album.id });
+    albumId = album.id;
+    await ctx.newSharedSpaceAlbum({ spaceId, albumId });
     const contributed = await add(contributor.id, 'Contributed', 4);
     await ctx.newAlbumSpaceAsset({ albumId: album.id, assetId: contributed, spaceId });
 
@@ -285,5 +287,28 @@ describe('space scope query cost (#1466)', () => {
         expect(statement).not.toContain('"asset"."visibility" != $');
       }
     });
+  });
+
+  // Every photo of an album is in an album, so the look for one that is not never stops early.
+  it('looks for unfiled photos of an album among the photos of the album', async () => {
+    const { result, assetRows, statements } = await measure(({ search }) =>
+      search.getFilterSuggestions(auth, { albumId }),
+    );
+
+    expect(result).toMatchObject({
+      cameraMakes: ['Album', 'Direct'],
+      hasAssetsInAlbum: true,
+      hasAssetsNotInAlbum: false,
+    });
+    expect(assetRows).toBeLessThan(MAX_ASSET_ROWS);
+    // The plan that tests every asset on the server only wins on a large one, so check the shape too.
+    const probes = statements.filter(
+      (statement) =>
+        statement.startsWith('select "asset"."id" from "asset"') && statement.includes('"shared_space_member"'),
+    );
+    expect(probes).toHaveLength(2);
+    for (const probe of probes) {
+      expect(probe).not.toContain('"asset"."id" in (select "asset"."id" from "asset"');
+    }
   });
 });
