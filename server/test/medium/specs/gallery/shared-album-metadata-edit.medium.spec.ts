@@ -11,6 +11,7 @@ import { ConfigRepository } from 'src/repositories/config.repository.js';
 import { EventRepository } from 'src/repositories/event.repository.js';
 import { JobRepository } from 'src/repositories/job.repository.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
+import { ResourceRepository } from 'src/repositories/resource.repository.js';
 import { SharedSpaceRepository } from 'src/repositories/shared-space.repository.js';
 import { StorageRepository } from 'src/repositories/storage.repository.js';
 import { SystemMetadataRepository } from 'src/repositories/system-metadata.repository.js';
@@ -99,7 +100,14 @@ describe.each([false, true])('shared-album metadata editing, album owner isAdmin
         SystemMetadataRepository,
         UserRepository,
       ],
-      mock: [EventRepository, JobRepository, LoggingRepository, StorageRepository, WebsocketRepository],
+      mock: [
+        EventRepository,
+        JobRepository,
+        LoggingRepository,
+        ResourceRepository,
+        StorageRepository,
+        WebsocketRepository,
+      ],
     });
     const jobs = ctx.getMock(JobRepository);
     jobs.queue.mockResolvedValue();

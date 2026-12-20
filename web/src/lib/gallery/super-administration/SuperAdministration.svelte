@@ -16,7 +16,7 @@
   const libraries = $derived(
     [...(users.data ?? [])]
       .filter((user) => user.id !== actorId && user.status === UserStatus.Active)
-      .sort((a, b) => a.name.localeCompare(b.name)),
+      .sort((a, b) => (a.name ?? '').localeCompare(b.name ?? '')),
   );
 </script>
 

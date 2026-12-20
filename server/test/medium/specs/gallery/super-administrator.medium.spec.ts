@@ -24,6 +24,7 @@ import { MapRepository } from 'src/repositories/map.repository.js';
 import { OcrRepository } from 'src/repositories/ocr.repository.js';
 import { PartnerRepository } from 'src/repositories/partner.repository.js';
 import { PersonRepository } from 'src/repositories/person.repository.js';
+import { ResourceRepository } from 'src/repositories/resource.repository.js';
 import { SharedLinkAssetRepository } from 'src/repositories/shared-link-asset.repository.js';
 import { SharedSpaceRepository } from 'src/repositories/shared-space.repository.js';
 import { StackRepository } from 'src/repositories/stack.repository.js';
@@ -81,6 +82,7 @@ const newContext = () => {
       LoggingRepository,
       MapRepository,
       OcrRepository,
+      ResourceRepository,
       StorageRepository,
       WebsocketRepository,
     ],
@@ -797,7 +799,7 @@ describe('super-administrator account protection', () => {
               ConfigRepository,
               SystemMetadataRepository,
             ],
-            mock: [EventRepository, JobRepository, LoggingRepository],
+            mock: [EventRepository, JobRepository, LoggingRepository, ResourceRepository],
           });
           ctx.getMock(EventRepository).emit.mockResolvedValue();
           ctx.getMock(JobRepository).queue.mockResolvedValue();

@@ -4,7 +4,6 @@
   import BottomInfo from '#lib/components/shared-components/side-bar/BottomInfo.svelte';
   import { galleryShowsFutoBackups } from '#lib/gallery/futo-backups.ts';
   import SuperAdministrationNav from '#lib/gallery/super-administration/SuperAdministrationNav.svelte';
-  import { featureFlagsManager } from '#lib/managers/feature-flags-manager.svelte.ts';
   import { Route } from '#lib/route.ts';
   import { sidebarStore } from '#lib/stores/sidebar.svelte.ts';
   import type { HeaderButtonActionItem } from '#lib/types.ts';
