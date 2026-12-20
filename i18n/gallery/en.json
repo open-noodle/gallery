@@ -2417,7 +2417,7 @@
   "timeline_tile_not_backed_up": "Not backed up yet",
   "timeline_tile_stack": "Stack of {count}",
   "timeline_tile_upload_failed": "Upload failed",
-  "timeline_unreachable_subtitle": "Your photos come as soon as it answers again. Photos of this phone show here meanwhile.",
+  "timeline_unreachable_subtitle": "Your photos come as soon as it answers again.",
   "timeline_unreachable_title": "The server cannot be reached",
   "timeline_zoom_in": "Larger photos",
   "timeline_zoom_out": "Smaller photos",

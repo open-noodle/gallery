@@ -80,7 +80,8 @@ public enum HashFailure: String, CaseIterable, Sendable {
 
 public enum HashPhase: String, CaseIterable, Sendable { case signedOut, noAccess, running, upToDate }
 
-/// Photos that show: all but those in excluded albums and in iCloud shared albums that are not selected.
+/// Photos that are hashed, whether they show or not: all but those in excluded albums and in iCloud shared albums that are not
+/// selected.
 public struct HashCounts: Hashable, Sendable {
   public var hashed = 0
   /// Of `hashed`: by a checksum that came by iCloud id and not from the bytes.

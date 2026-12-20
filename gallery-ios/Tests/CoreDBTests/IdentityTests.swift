@@ -18,6 +18,7 @@ struct IdentityTests {
 
   @Test func anUploadedPhotoKeepsTheKeyAndThePlaceItHadOnTheDevice() async throws {
     try await world { w in
+      try await w.selectRecents()
       try await w.photo("newer", at: "2024-01-01T12:00:02Z")
       try await w.photo("photo", at: "2024-01-01T12:00:01Z")
       try await w.photo("older", at: "2024-01-01T12:00:00Z")
@@ -30,6 +31,7 @@ struct IdentityTests {
 
   @Test func andAmongPhotosOfTheSameMillisecond() async throws {
     try await world { w in
+      try await w.selectRecents()
       for name in ["first", "photo", "last"] { try await w.photo(name) }
       let before = try await w.snapshot().keysLow
       try await w.asset("photo on the server", checksum: "bytes of photo")
@@ -40,6 +42,7 @@ struct IdentityTests {
 
   @Test func andKeepsItWhenItIsSyncedAgainFavoritedOrTrashedAndBack() async throws {
     try await world { w in
+      try await w.selectRecents()
       try await w.photo("photo")
       let before = try await key(w, "photo")
       try await w.asset("remote", checksum: "bytes of photo")
@@ -52,8 +55,9 @@ struct IdentityTests {
 
   @Test func aPhotoDeletedOnTheServerIsItsDevicePhotoAgain() async throws {
     try await world { w in
+      try await w.selectRecents()
       try await w.photo("photo")
-      let before = try await key(w, "photo")
+      let before = try #require(try await key(w, "photo"))
       try await w.asset("remote", checksum: "bytes of photo")
       try await w.deleteAsset("remote")
       #expect(try await key(w, "photo") == before)
@@ -62,10 +66,12 @@ struct IdentityTests {
 
   @Test func aPhotoThatTurnsOutToBeOneTheServerAlreadyShowsJoinsThatRow() async throws {
     try await world { w in
+      try await w.selectRecents()
       try await w.asset("remote", checksum: "same")
       let before = try await key(w, "remote")
       let row = try await w.photo("device", checksum: .some(nil))
       try await w.setChecksum("device", "same")
+      #expect(try await w.timeline() == ["remote"])
       #expect(try await key(w, "remote") == before)
       #expect(before != row)
     }
@@ -73,6 +79,7 @@ struct IdentityTests {
 
   @Test func aPartnersIdenticalPhotoIsAnotherPhoto() async throws {
     try await world { w in
+      try await w.selectRecents()
       try await w.partner("partner")
       try await w.photo("photo")
       let before = try await key(w, "photo")
@@ -86,6 +93,7 @@ struct IdentityTests {
 
   @Test func onlyOneOfTwoServerCopiesContinuesADevicePhoto() async throws {
     try await world { w in
+      try await w.selectRecents()
       try await w.photo("photo")
       try await w.asset("uploaded", checksum: "bytes of photo")
       try await w.asset("in a library", checksum: "bytes of photo", library: "library")
@@ -96,6 +104,7 @@ struct IdentityTests {
 
   @Test func anEditedPhotoIsANewOneBesideTheOneItWas() async throws {
     try await world { w in
+      try await w.selectRecents()
       try await w.album("Trip")
       try await w.photo("photo", in: "Trip")
       let before = try await key(w, "photo")
@@ -116,6 +125,7 @@ struct IdentityTests {
 
   @Test func aPhotoFoundToHoldOtherBytesIsANewOneToo() async throws {
     try await world { w in
+      try await w.selectRecents()
       let row = try await w.photo("photo")
       try await w.asset("remote", checksum: "bytes of photo")
       try await w.setChecksum("photo", "other bytes")
@@ -127,6 +137,7 @@ struct IdentityTests {
 
   @Test func anEditBeforeTheUploadIsTheSamePhoto() async throws {
     try await world { w in
+      try await w.selectRecents()
       let row = try await w.photo("photo")
       try await w.setChecksum("photo", "edited")
       #expect(try await w.snapshot().keysLow == [row])

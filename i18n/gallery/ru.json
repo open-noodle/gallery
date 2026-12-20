@@ -2412,7 +2412,7 @@
   "timeline_tile_not_backed_up": "Ещё не сохранено",
   "timeline_tile_stack": "Группа из {count}",
   "timeline_tile_upload_failed": "Не удалось загрузить",
-  "timeline_unreachable_subtitle": "Ваши фото появятся, как только он ответит. Пока здесь показаны фото с этого телефона.",
+  "timeline_unreachable_subtitle": "Ваши фото появятся, как только он ответит.",
   "timeline_unreachable_title": "Сервер недоступен",
   "timeline_zoom_in": "Крупнее",
   "timeline_zoom_out": "Мельче",

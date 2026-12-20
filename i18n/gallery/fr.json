@@ -2413,7 +2413,7 @@
   "timeline_tile_not_backed_up": "Pas encore sauvegardée",
   "timeline_tile_stack": "Pile de {count}",
   "timeline_tile_upload_failed": "Échec de l’envoi",
-  "timeline_unreachable_subtitle": "Vos photos arriveront dès qu’il répondra. En attendant, les photos de ce téléphone apparaissent ici.",
+  "timeline_unreachable_subtitle": "Vos photos arriveront dès qu’il répondra.",
   "timeline_unreachable_title": "Le serveur est injoignable",
   "timeline_zoom_in": "Photos plus grandes",
   "timeline_zoom_out": "Photos plus petites",

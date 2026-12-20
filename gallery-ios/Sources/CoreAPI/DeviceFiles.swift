@@ -190,7 +190,7 @@ public protocol DeviceIndexStore: Sendable {
 
   func kinds(_ albums: Set<String>) async throws -> [String: DeviceAlbumKind]
 
-  /// Photos that show for `account`, without `except` and what must wait past `now`.
+  /// Photos to hash for `account` (`HashCounts`), without `except` and what must wait past `now`.
   func hashQueue(_ account: AccountKey, _ queue: HashQueue, now: Int64, limit: Int, except: Set<Int64>) async throws -> [HashJob]
 
   /// When the next photo that has to wait may be tried.

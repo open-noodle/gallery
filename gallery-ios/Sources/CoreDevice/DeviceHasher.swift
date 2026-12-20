@@ -10,7 +10,7 @@ public struct HashProgress: Hashable, Sendable {
   public init() {}
 }
 
-/// Hashes the photos that show, those selected for backup first and then the newest, until it is cancelled. Works without a
+/// Hashes the photos of the library (`HashCounts` says which), those selected for backup first and then the newest, until it is cancelled. Works without a
 /// server and with backup off.
 ///
 /// A result is stored only for the version that was asked for, and only when the photo was the same before the first byte and
