@@ -93,6 +93,18 @@ export const galleryTimeBucketChecks = async (access: AccessRepository, auth: Au
   }
 };
 
+/**
+Whether the query reads most of its scope. Not when something else already narrows it to a few assets: the dates of one
+bucket or of the covers, the faces of the chosen people, or the caller's favorites. Those cost a couple of milliseconds
+when each asset is tested against the space, and over 100 ms when a large space's assets are collected first.
+*/
+const readsWholeScope = (dto: Partial<TimeBucketDto> & { timeBucket?: string; timeBuckets?: string[] }) =>
+  dto.timeBucket === undefined &&
+  dto.timeBuckets === undefined &&
+  !dto.personIds?.length &&
+  !dto.spacePersonIds?.length &&
+  dto.isFavorite !== true;
+
 /** The fork's time-bucket options, spread after upstream's `{ ...options, userIds }`. */
 export const galleryTimeBucketOptions = async (
   service: Pick<GalleryBaseService, 'resolveViewerScope'>,
@@ -111,8 +123,7 @@ export const galleryTimeBucketOptions = async (
     ...(await service.resolveViewerScope(auth, 'timeline', { ...dto })),
     bucketSize: dto.bucketSize ?? TimeBucketSize.Month,
     albumSpaceIds,
-    // One bucket or the covers of a few: their dates narrow the query before the space scope does.
-    wholeScope: dto.timeBucket === undefined && dto.timeBuckets === undefined,
+    wholeScope: readsWholeScope(dto),
     // #1041: the REQUESTING user's own id, distinct from `userIds` (which also carries partner ids).
     // See TimeBucketOptions.callerId — the hidden-scope subtraction attaches ONLY here.
     callerId: dto.userId ? auth.user.id : undefined,

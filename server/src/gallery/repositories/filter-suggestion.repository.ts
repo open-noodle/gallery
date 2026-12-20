@@ -12,7 +12,7 @@ import { anyUuid, asUuid, hasPeople } from 'src/utils/database.js';
 import { favoriteExistsFor } from 'src/utils/favorite.js';
 import { without } from 'src/utils/filter-suggestions.js';
 import { hasSpacePeople } from 'src/utils/people-filter.js';
-import { spaceAssetIdIn, spaceAssetPathBranches, spaceVisibilityGate } from 'src/utils/shared-space-album-scope.js';
+import { spaceAssetPathBranches, spaceAssetReached, spaceVisibilityGate } from 'src/utils/shared-space-album-scope.js';
 
 export interface SuggestionScopeOptions {
   albumId?: string;
@@ -557,8 +557,10 @@ export class FilterSuggestionRepository {
   private applySuggestionScope<T extends SelectQueryBuilder<DB, any, any>>(
     qb: T,
     userIds: string[],
-    options?: ExifSuggestionScopeOptions,
+    options?: ExifSuggestionScopeOptions & FilterSuggestionFilterOptions,
   ) {
+    // Chosen people or the caller's favorites leave a few assets to test; any other list reads most of its scope.
+    const wholeScope = !options?.personIds?.length && !options?.identityIds?.length && options?.isFavorite !== true;
     return (
       qb
         // Album scope. An asset feeds the album's filter facets only when it (a) belongs
@@ -628,7 +630,11 @@ export class FilterSuggestionRepository {
         .$if(!!options?.spaceId && !options?.timelineSpaceIds && !options?.albumId, (qb) =>
           qb.where((eb) =>
             eb.and([
-              spaceAssetIdIn(eb, { scope: { spaceId: options!.spaceId! }, albumTimelineGate: 'space-tab' }),
+              spaceAssetReached(
+                eb,
+                { scope: { spaceId: options!.spaceId! }, albumTimelineGate: 'space-tab' },
+                wholeScope,
+              ),
               // M3: the caller's own assets bypass the space-visibility gate (own-M3);
               // every other member's asset must be Archive or Timeline.
               eb.or([eb('asset.ownerId', '=', anyUuid(userIds)), spaceVisibilityGate(eb)]),
@@ -643,7 +649,11 @@ export class FilterSuggestionRepository {
               // Other members' assets: Timeline only + showInTimeline=true album path.
               eb.and([
                 eb('asset.visibility', '=', AssetVisibility.Timeline),
-                spaceAssetIdIn(eb, { scope: { spaceIds: options!.timelineSpaceIds! }, albumTimelineGate: 'space-tab' }),
+                spaceAssetReached(
+                  eb,
+                  { scope: { spaceIds: options!.timelineSpaceIds! }, albumTimelineGate: 'space-tab' },
+                  wholeScope,
+                ),
               ]),
             ]),
           ),

@@ -13,7 +13,7 @@ import { BaseService } from 'src/services/base.service.js';
 import { SearchService } from 'src/services/search.service.js';
 import { TimelineService } from 'src/services/timeline.service.js';
 import { newMediumService } from 'test/medium.factory.js';
-import { factory } from 'test/small.factory.js';
+import { factory, newUuid } from 'test/small.factory.js';
 import { getKyselyDB } from 'test/utils.js';
 
 // #1466: a whole-space read must cost what the space holds, not what the server holds. It used to test every asset on
@@ -224,5 +224,25 @@ describe('space scope query cost (#1466)', () => {
 
     expect(result.cameraMakes).toEqual(['Album', 'Contributed', 'Direct', 'Library', 'Own']);
     expectSpaceIdsCollectedOnce(statements);
+  });
+
+  // A person's faces or the viewer's favorites leave a few assets to test. Collecting a 60k-asset space first made these
+  // reads 10 to 80 times slower.
+  it.each([
+    ['favorites', () => ({ isFavorite: true })],
+    ['a person', () => ({ spacePersonIds: [newUuid()] })],
+  ])('does not collect the space for a timeline of %s', async (_, filter) => {
+    const { statements } = await measure(({ timeline }) => timeline.getTimeBuckets(auth, { spaceId, ...filter() }));
+
+    expect(statements.filter((statement) => statement.includes('unnest(array('))).toEqual([]);
+  });
+
+  it.each([
+    ['favorites', () => ({ isFavorite: true })],
+    ['a person', () => ({ personIds: [newUuid()] })],
+  ])('collects the space only for the suggestion list that ignores the filter by %s', async (_, filter) => {
+    const { statements } = await measure(({ search }) => search.getFilterSuggestions(auth, { spaceId, ...filter() }));
+
+    expect(statements.filter((statement) => statement.includes('unnest(array('))).toHaveLength(1);
   });
 });

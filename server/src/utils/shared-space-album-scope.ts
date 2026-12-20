@@ -486,7 +486,8 @@ export function spaceAssetIdSource(
 /**
 `asset.id` is one of {@link spaceAssetIdSource}: the same answer as `eb.or(spaceAssetPathBranches(...))`, for a
 read over everything the spaces hold (#1466). Keep the EXISTS arms where another condition already narrows the
-query to a few assets (one time bucket, one asset): collecting a large space's ids costs more than probing those.
+query to a few assets (one time bucket, a person, the viewer's favorites): collecting a large space's ids costs more
+than probing those.
 
 The ids are collected once, into an array, and read back with unnest, on purpose. Alone, the planner looks them up by
 primary key; under an OR with the viewer's own assets it probes a hash of them. The two shorter forms both fail on a
@@ -498,6 +499,19 @@ export function spaceAssetIdIn(
   options: Parameters<typeof spaceAssetIdSource>[1],
 ): Expression<SqlBool> {
   return sql<SqlBool>`${sql.ref('asset.id')} in (select unnest(array(${spaceAssetIdSource(eb, options)})))`;
+}
+
+/** The assets the spaces reach: {@link spaceAssetIdIn} when the query reads most of them, else the EXISTS arms. */
+export function spaceAssetReached(
+  eb: ExpressionBuilder<DB, keyof DB>,
+  options: Parameters<typeof spaceAssetIdSource>[1],
+  wholeScope: boolean | undefined,
+): Expression<SqlBool> {
+  return wholeScope
+    ? spaceAssetIdIn(eb, options)
+    : eb.or(
+        spaceAssetPathBranches(eb, { correlateAssetId: 'asset.id', correlateLibraryId: 'asset.libraryId', ...options }),
+      );
 }
 
 /** How a viewer's shared spaces enter a query: which spaces, and the album arm's gate. */
