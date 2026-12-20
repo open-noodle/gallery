@@ -200,6 +200,22 @@ export class BackendMediaServer {
   }
 
   /**
+  The size of what is stored at `path`, on the disk or under an S3 key. Nothing there rejects with an `ENOENT` error
+  on either backend, the one upstream's callers already handle for a local file.
+  */
+  async stat(path: string): Promise<{ size: number }> {
+    const backend = await this.backendFor(path);
+    try {
+      return await backend.stat(path);
+    } catch (error: any) {
+      if (error?.name === 'NotFound' || error?.$metadata?.httpStatusCode === 404) {
+        throw Object.assign(new Error(`ENOENT: nothing is stored at '${path}'`, { cause: error }), { code: 'ENOENT' });
+      }
+      throw error;
+    }
+  }
+
+  /**
   Writes `data` to `path` unless something is already there, on the disk (creating its folder) or the S3 backend.
   Returns whether it wrote.
   */
