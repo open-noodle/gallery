@@ -29,7 +29,7 @@ import {
   TimeBucketSize,
 } from 'src/enum.js';
 import { albumStackBadge } from 'src/gallery/utils/album-stack-collapse.js';
-import type { LibraryViewOptions } from 'src/gallery/utils/library-view.js';
+import type { TimelineScopeOptions } from 'src/gallery/utils/library-view.js';
 import { projectedDuration } from 'src/gallery/utils/projected-duration.js';
 import { stackHasSeveralLiveAssets } from 'src/gallery/utils/stack-badge.js';
 import { withTimeBucketAssetFilters } from 'src/gallery/utils/time-bucket-filter.js';
@@ -142,7 +142,7 @@ interface AssetBuilderOptions {
   takenBefore?: string;
 }
 
-export interface TimeBucketOptions extends AssetBuilderOptions, LibraryViewOptions {
+export interface TimeBucketOptions extends AssetBuilderOptions, TimelineScopeOptions {
   order?: AssetOrder;
   orderBy?: AssetOrderBy;
   bucketSize?: TimeBucketSize;

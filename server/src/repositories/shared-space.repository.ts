@@ -718,7 +718,8 @@ export class SharedSpaceRepository {
     return this.db
       .with(
         (wb) => wb('space_asset_id').materialized(),
-        () => spaceAssetIdSource(expressionBuilder<DB, keyof DB>(), { spaceId, albumTimelineGate: 'space-tab' }),
+        () =>
+          spaceAssetIdSource(expressionBuilder<DB, keyof DB>(), { scope: { spaceId }, albumTimelineGate: 'space-tab' }),
       )
       .selectFrom('space_asset_id')
       .innerJoin('asset', 'asset.id', 'space_asset_id.assetId')
