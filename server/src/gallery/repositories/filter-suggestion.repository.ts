@@ -486,6 +486,7 @@ export class FilterSuggestionRepository {
       )
       .$call((qb) => withAssetFilter(qb, { takenAfter: options?.takenAfter, takenBefore: options?.takenBefore }))
       .orderBy('tag.value')
+      .orderBy('tag.id')
       .execute();
   }
 
@@ -777,6 +778,7 @@ export class FilterSuggestionRepository {
       .innerJoin('tag_asset', 'tag.id', 'tag_asset.tagId')
       .where('tag_asset.assetId', 'in', filteredIds)
       .orderBy('tag.value')
+      .orderBy('tag.id')
       .execute();
   }
 

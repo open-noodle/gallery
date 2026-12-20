@@ -112,7 +112,8 @@ where
   "asset"."deletedAt" is null
   and "asset"."ownerId" = any ($1::uuid[])
 order by
-  "tag"."value"
+  "tag"."value",
+  "tag"."id"
 
 -- FilterSuggestionRepository.getFilterSuggestions (identity-filter-suggestions)
 select distinct
@@ -366,7 +367,8 @@ where
       )
   )
 order by
-  "tag"."value"
+  "tag"."value",
+  "tag"."id"
 WITH
   filtered_assets AS (
     (
