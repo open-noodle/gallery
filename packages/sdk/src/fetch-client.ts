@@ -199,6 +199,7 @@ export type AdminConfigJobSettingsDto = {
     concurrency: number;
 };
 export type AdminConfigJobDto = {
+    assetVersions: AdminConfigJobSettingsDto;
     backgroundTask: AdminConfigJobSettingsDto;
     classification: AdminConfigJobSettingsDto;
     editor: AdminConfigJobSettingsDto;
@@ -220,7 +221,6 @@ export type AdminConfigJobDto = {
     thumbnailGeneration: AdminConfigJobSettingsDto;
     videoConversion: AdminConfigJobSettingsDto;
     workflow: AdminConfigJobSettingsDto;
-    assetVersions: AdminConfigJobSettingsDto;
 };
 export type AdminConfigLibraryScanDto = {
     /** Cron expression */
@@ -542,11 +542,12 @@ export type AdminConfigReverseGeocodingDto = {
 };
 export type AdminConfigAssetVersionsDto = {
     /** Also group exported edits (Lightroom, darktable, ...) with the photo they were made from, and show the newest one as the photo's picture: the photo stays the same photo, and the edits are kept behind it. Needs enabled. */
-    detectEdits?: boolean;
+    detectEdits: boolean;
     /** Find the files of one shot from their metadata and show them as one photo: a RAW is kept behind the camera's JPEG or HEIC of the same shot instead of beside it in the timeline. */
-    enabled?: boolean;
+    enabled: boolean;
 };
 export type AdminConfigServerDto = {
+    assetVersions: AdminConfigAssetVersionsDto;
     /** External domain */
     externalDomain: string;
     /** Login page message */
@@ -559,7 +560,6 @@ export type AdminConfigServerDto = {
     spaceEditorsCanAddMembers: boolean;
     /** Let editors of a shared space switch members between viewer and editor. A space owner can override this per space. */
     spaceEditorsCanChangeRoles: boolean;
-    assetVersions: AdminConfigAssetVersionsDto;
 };
 export type AdminConfigStorageTemplateDto = {
     /** Enabled */
@@ -2710,6 +2710,7 @@ export type QueueResponseLegacyDto = {
     queueStatus: QueueStatusLegacyDto;
 };
 export type QueuesResponseLegacyDto = {
+    assetVersions: QueueResponseLegacyDto;
     backgroundTask: QueueResponseLegacyDto;
     backupDatabase: QueueResponseLegacyDto;
     classification: QueueResponseLegacyDto;
@@ -2737,7 +2738,6 @@ export type QueuesResponseLegacyDto = {
     thumbnailGeneration: QueueResponseLegacyDto;
     videoConversion: QueueResponseLegacyDto;
     workflow: QueueResponseLegacyDto;
-    assetVersions: QueueResponseLegacyDto;
 };
 export type JobCreateDto = {
     name: ManualJobName;
@@ -4300,6 +4300,8 @@ export type ServerConfigDto = {
     userDeleteDelay: number;
 };
 export type ServerFeaturesDto = {
+    /** Whether the server supports asset versions and has them enabled. While they are off, nothing is detected and the versions already made are not listed. Absent on older servers. */
+    assetVersions?: boolean;
     /** Whether config file is available */
     configFile: boolean;
     /** Whether videos may have a Data Saver copy at /assets/{id}/video/data-saver. Absent on older servers. */
@@ -4352,8 +4354,6 @@ export type ServerFeaturesDto = {
     syncRequestTypes?: string[];
     /** Whether trash feature is enabled */
     trash: boolean;
-    /** Whether the server supports asset versions and has them enabled. While they are off, nothing is detected and the versions already made are not listed. Absent on older servers. */
-    assetVersions?: boolean;
 };
 export type LicenseKeyDto = {
     /** Activation key */
@@ -13903,6 +13903,10 @@ export enum JobName {
     PersonCoverQueueAll = "PersonCoverQueueAll",
     PersonCover = "PersonCover",
     SpacePersonCover = "SpacePersonCover",
+    AssetVersionDetectQueueAll = "AssetVersionDetectQueueAll",
+    AssetVersionDetect = "AssetVersionDetect",
+    AssetVersionCleanup = "AssetVersionCleanup",
+    AssetVersionUndo = "AssetVersionUndo",
     AssetEncodeDataSaverVideoQueueAll = "AssetEncodeDataSaverVideoQueueAll",
     AssetEncodeDataSaverVideo = "AssetEncodeDataSaverVideo",
     WorkflowAssetTrigger = "WorkflowAssetTrigger",
@@ -13936,11 +13940,7 @@ export enum JobName {
     AssetAnalyzeQualityQueueAll = "AssetAnalyzeQualityQueueAll",
     AssetAnalyzeQuality = "AssetAnalyzeQuality",
     MemoryRuleGenerate = "MemoryRuleGenerate",
-    AssetVideoTrimGenerate = "AssetVideoTrimGenerate",
-    AssetVersionDetectQueueAll = "AssetVersionDetectQueueAll",
-    AssetVersionDetect = "AssetVersionDetect",
-    AssetVersionCleanup = "AssetVersionCleanup",
-    AssetVersionUndo = "AssetVersionUndo"
+    AssetVideoTrimGenerate = "AssetVideoTrimGenerate"
 }
 export enum QueueJobStatus {
     Active = "active",

@@ -7634,9 +7634,9 @@
         "operationId": "getAssetVersions",
         "parameters": [
           {
+            "in": "path",
             "name": "id",
             "required": true,
-            "in": "path",
             "schema": {
               "format": "uuid",
               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
@@ -7644,17 +7644,17 @@
             }
           },
           {
+            "in": "query",
             "name": "key",
             "required": false,
-            "in": "query",
             "schema": {
               "type": "string"
             }
           },
           {
+            "in": "query",
             "name": "slug",
             "required": false,
-            "in": "query",
             "schema": {
               "type": "string"
             }
@@ -7689,12 +7689,12 @@
         ],
         "x-immich-history": [
           {
-            "version": "v1",
-            "state": "Added"
+            "state": "Added",
+            "version": "v1"
           },
           {
-            "version": "v1",
-            "state": "Beta"
+            "state": "Beta",
+            "version": "v1"
           }
         ],
         "x-immich-permission": "asset.read",
@@ -7707,19 +7707,19 @@
         "operationId": "downloadAssetVersion",
         "parameters": [
           {
+            "description": "Return the file as an attachment download",
+            "in": "query",
             "name": "download",
             "required": false,
-            "in": "query",
-            "description": "Return the file as an attachment download",
             "schema": {
               "type": "boolean"
             }
           },
           {
+            "description": "Asset ID of the photo",
+            "in": "path",
             "name": "id",
             "required": true,
-            "in": "path",
-            "description": "Asset ID of the photo",
             "schema": {
               "format": "uuid",
               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
@@ -7727,26 +7727,26 @@
             }
           },
           {
+            "in": "query",
             "name": "key",
             "required": false,
-            "in": "query",
             "schema": {
               "type": "string"
             }
           },
           {
+            "in": "query",
             "name": "slug",
             "required": false,
-            "in": "query",
             "schema": {
               "type": "string"
             }
           },
           {
+            "description": "Asset ID of the version",
+            "in": "path",
             "name": "versionId",
             "required": true,
-            "in": "path",
-            "description": "Asset ID of the version",
             "schema": {
               "format": "uuid",
               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
@@ -7784,12 +7784,12 @@
         ],
         "x-immich-history": [
           {
-            "version": "v1",
-            "state": "Added"
+            "state": "Added",
+            "version": "v1"
           },
           {
-            "version": "v1",
-            "state": "Beta"
+            "state": "Beta",
+            "version": "v1"
           }
         ],
         "x-immich-permission": "asset.download",
@@ -7802,10 +7802,10 @@
         "operationId": "viewAssetVersionThumbnail",
         "parameters": [
           {
+            "description": "Asset ID of the photo",
+            "in": "path",
             "name": "id",
             "required": true,
-            "in": "path",
-            "description": "Asset ID of the photo",
             "schema": {
               "format": "uuid",
               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
@@ -7813,34 +7813,34 @@
             }
           },
           {
+            "in": "query",
             "name": "key",
             "required": false,
-            "in": "query",
             "schema": {
               "type": "string"
             }
           },
           {
+            "in": "query",
             "name": "size",
             "required": false,
-            "in": "query",
             "schema": {
               "$ref": "#/components/schemas/AssetVersionImageSize"
             }
           },
           {
+            "in": "query",
             "name": "slug",
             "required": false,
-            "in": "query",
             "schema": {
               "type": "string"
             }
           },
           {
+            "description": "Asset ID of the version",
+            "in": "path",
             "name": "versionId",
             "required": true,
-            "in": "path",
-            "description": "Asset ID of the version",
             "schema": {
               "format": "uuid",
               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
@@ -7878,12 +7878,12 @@
         ],
         "x-immich-history": [
           {
-            "version": "v1",
-            "state": "Added"
+            "state": "Added",
+            "version": "v1"
           },
           {
-            "version": "v1",
-            "state": "Beta"
+            "state": "Beta",
+            "version": "v1"
           }
         ],
         "x-immich-permission": "asset.view",
@@ -31644,6 +31644,23 @@
         ],
         "type": "object"
       },
+      "AdminConfigAssetVersionsDto": {
+        "properties": {
+          "detectEdits": {
+            "description": "Also group exported edits (Lightroom, darktable, ...) with the photo they were made from, and show the newest one as the photo's picture: the photo stays the same photo, and the edits are kept behind it. Needs enabled.",
+            "type": "boolean"
+          },
+          "enabled": {
+            "description": "Find the files of one shot from their metadata and show them as one photo: a RAW is kept behind the camera's JPEG or HEIC of the same shot instead of beside it in the timeline.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "detectEdits",
+          "enabled"
+        ],
+        "type": "object"
+      },
       "AdminConfigBackupsDto": {
         "properties": {
           "database": {
@@ -32409,6 +32426,9 @@
       },
       "AdminConfigJobDto": {
         "properties": {
+          "assetVersions": {
+            "$ref": "#/components/schemas/AdminConfigJobSettingsDto"
+          },
           "backgroundTask": {
             "$ref": "#/components/schemas/AdminConfigJobSettingsDto"
           },
@@ -32471,12 +32491,10 @@
           },
           "workflow": {
             "$ref": "#/components/schemas/AdminConfigJobSettingsDto"
-          },
-          "assetVersions": {
-            "$ref": "#/components/schemas/AdminConfigJobSettingsDto"
           }
         },
         "required": [
+          "assetVersions",
           "backgroundTask",
           "classification",
           "editor",
@@ -32497,8 +32515,7 @@
           "spatialScene",
           "thumbnailGeneration",
           "videoConversion",
-          "workflow",
-          "assetVersions"
+          "workflow"
         ],
         "type": "object"
       },
@@ -33111,6 +33128,9 @@
       },
       "AdminConfigServerDto": {
         "properties": {
+          "assetVersions": {
+            "$ref": "#/components/schemas/AdminConfigAssetVersionsDto"
+          },
           "externalDomain": {
             "description": "External domain",
             "type": "string"
@@ -33134,19 +33154,16 @@
           "spaceEditorsCanChangeRoles": {
             "description": "Let editors of a shared space switch members between viewer and editor. A space owner can override this per space.",
             "type": "boolean"
-          },
-          "assetVersions": {
-            "$ref": "#/components/schemas/AdminConfigAssetVersionsDto"
           }
         },
         "required": [
+          "assetVersions",
           "externalDomain",
           "loginPageMessage",
           "mergePeopleAcrossOwners",
           "publicUsers",
           "spaceEditorsCanAddMembers",
-          "spaceEditorsCanChangeRoles",
-          "assetVersions"
+          "spaceEditorsCanChangeRoles"
         ],
         "type": "object"
       },
@@ -35841,6 +35858,145 @@
           "reject"
         ],
         "type": "string"
+      },
+      "AssetVersionImageSize": {
+        "description": "Image size",
+        "enum": [
+          "thumbnail",
+          "preview"
+        ],
+        "type": "string"
+      },
+      "AssetVersionKind": {
+        "description": "What the file is: the RAW, the camera's own JPEG or HEIC, or an edit made from them",
+        "enum": [
+          "raw",
+          "original",
+          "edit"
+        ],
+        "type": "string"
+      },
+      "AssetVersionResponseDto": {
+        "properties": {
+          "fileCreatedAt": {
+            "description": "Capture time of the version",
+            "format": "date-time",
+            "type": "string"
+          },
+          "fileModifiedAt": {
+            "description": "When the file was last written: for an edit, when it was made. The newest edit is the one shown",
+            "format": "date-time",
+            "type": "string"
+          },
+          "fileSizeInByte": {
+            "description": "File size in bytes",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "height": {
+            "description": "Height in pixels",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "id": {
+            "description": "Asset ID of the file: a hidden asset reached through its photo, or the photo itself for its own file",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+            "type": "string"
+          },
+          "isOffline": {
+            "description": "Whether its file is offline (an external library file that went missing)",
+            "type": "boolean"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/AssetVersionKind"
+          },
+          "originalFileName": {
+            "description": "File name",
+            "type": "string"
+          },
+          "originalMimeType": {
+            "description": "MIME type",
+            "type": "string"
+          },
+          "rule": {
+            "description": "The detection rule that paired it (raw:name, edit:name, edit:time); photo for the photo itself",
+            "type": "string"
+          },
+          "shown": {
+            "description": "Whether this file is the one the photo's picture comes from",
+            "type": "boolean"
+          },
+          "source": {
+            "description": "Where it came from, when known: camera, lightroom, darktable, ...",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "thumbhash": {
+            "description": "Thumbhash of the version (base64)",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "width": {
+            "description": "Width in pixels",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "fileCreatedAt",
+          "fileModifiedAt",
+          "fileSizeInByte",
+          "height",
+          "id",
+          "isOffline",
+          "kind",
+          "originalFileName",
+          "rule",
+          "shown",
+          "source",
+          "thumbhash",
+          "width"
+        ],
+        "type": "object"
+      },
+      "AssetVersionsResponseDto": {
+        "properties": {
+          "assetId": {
+            "description": "The photo",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+            "type": "string"
+          },
+          "versions": {
+            "description": "The files of the photo's shot, its own file included: edits newest first, then the original, then the RAW. Empty when the photo has no versions",
+            "items": {
+              "$ref": "#/components/schemas/AssetVersionResponseDto"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "assetId",
+          "versions"
+        ],
+        "type": "object"
       },
       "AssetVideoTrimDto": {
         "properties": {
@@ -39313,6 +39469,10 @@
           "PersonCoverQueueAll",
           "PersonCover",
           "SpacePersonCover",
+          "AssetVersionDetectQueueAll",
+          "AssetVersionDetect",
+          "AssetVersionCleanup",
+          "AssetVersionUndo",
           "AssetEncodeDataSaverVideoQueueAll",
           "AssetEncodeDataSaverVideo",
           "WorkflowAssetTrigger",
@@ -39346,11 +39506,7 @@
           "AssetAnalyzeQualityQueueAll",
           "AssetAnalyzeQuality",
           "MemoryRuleGenerate",
-          "AssetVideoTrimGenerate",
-          "AssetVersionDetectQueueAll",
-          "AssetVersionDetect",
-          "AssetVersionCleanup",
-          "AssetVersionUndo"
+          "AssetVideoTrimGenerate"
         ],
         "type": "string"
       },
@@ -43891,6 +44047,9 @@
       },
       "QueuesResponseLegacyDto": {
         "properties": {
+          "assetVersions": {
+            "$ref": "#/components/schemas/QueueResponseLegacyDto"
+          },
           "backgroundTask": {
             "$ref": "#/components/schemas/QueueResponseLegacyDto"
           },
@@ -43971,12 +44130,10 @@
           },
           "workflow": {
             "$ref": "#/components/schemas/QueueResponseLegacyDto"
-          },
-          "assetVersions": {
-            "$ref": "#/components/schemas/QueueResponseLegacyDto"
           }
         },
         "required": [
+          "assetVersions",
           "backgroundTask",
           "backupDatabase",
           "classification",
@@ -44003,8 +44160,7 @@
           "storageTemplateMigration",
           "thumbnailGeneration",
           "videoConversion",
-          "workflow",
-          "assetVersions"
+          "workflow"
         ],
         "type": "object"
       },
@@ -46166,6 +46322,10 @@
       },
       "ServerFeaturesDto": {
         "properties": {
+          "assetVersions": {
+            "description": "Whether the server supports asset versions and has them enabled. While they are off, nothing is detected and the versions already made are not listed. Absent on older servers.",
+            "type": "boolean"
+          },
           "configFile": {
             "description": "Whether config file is available",
             "type": "boolean"
@@ -46271,10 +46431,6 @@
           },
           "trash": {
             "description": "Whether trash feature is enabled",
-            "type": "boolean"
-          },
-          "assetVersions": {
-            "description": "Whether the server supports asset versions and has them enabled. While they are off, nothing is detected and the versions already made are not listed. Absent on older servers.",
             "type": "boolean"
           }
         },
@@ -56585,148 +56741,6 @@
             "description": "Workflow trigger type"
           }
         },
-        "type": "object"
-      },
-      "AdminConfigAssetVersionsDto": {
-        "properties": {
-          "detectEdits": {
-            "description": "Also group exported edits (Lightroom, darktable, ...) with the photo they were made from, and show the newest one as the photo's picture: the photo stays the same photo, and the edits are kept behind it. Needs enabled.",
-            "type": "boolean"
-          },
-          "enabled": {
-            "description": "Find the files of one shot from their metadata and show them as one photo: a RAW is kept behind the camera's JPEG or HEIC of the same shot instead of beside it in the timeline.",
-            "type": "boolean"
-          }
-        },
-        "type": "object"
-      },
-      "AssetVersionImageSize": {
-        "description": "Image size",
-        "enum": [
-          "thumbnail",
-          "preview"
-        ],
-        "type": "string"
-      },
-      "AssetVersionKind": {
-        "description": "What the file is: the RAW, the camera's own JPEG or HEIC, or an edit made from them",
-        "enum": [
-          "raw",
-          "original",
-          "edit"
-        ],
-        "type": "string"
-      },
-      "AssetVersionResponseDto": {
-        "properties": {
-          "fileCreatedAt": {
-            "description": "Capture time of the version",
-            "format": "date-time",
-            "type": "string"
-          },
-          "fileModifiedAt": {
-            "description": "When the file was last written: for an edit, when it was made. The newest edit is the one shown",
-            "format": "date-time",
-            "type": "string"
-          },
-          "fileSizeInByte": {
-            "description": "File size in bytes",
-            "maximum": 9007199254740991,
-            "minimum": -9007199254740991,
-            "nullable": true,
-            "type": "integer"
-          },
-          "height": {
-            "description": "Height in pixels",
-            "maximum": 9007199254740991,
-            "minimum": -9007199254740991,
-            "nullable": true,
-            "type": "integer"
-          },
-          "id": {
-            "description": "Asset ID of the file: a hidden asset reached through its photo, or the photo itself for its own file",
-            "format": "uuid",
-            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
-            "type": "string"
-          },
-          "isOffline": {
-            "description": "Whether its file is offline (an external library file that went missing)",
-            "type": "boolean"
-          },
-          "kind": {
-            "$ref": "#/components/schemas/AssetVersionKind"
-          },
-          "originalFileName": {
-            "description": "File name",
-            "type": "string"
-          },
-          "originalMimeType": {
-            "description": "MIME type",
-            "type": "string"
-          },
-          "rule": {
-            "description": "The detection rule that paired it (raw:name, edit:name, edit:time); photo for the photo itself",
-            "type": "string"
-          },
-          "shown": {
-            "description": "Whether this file is the one the photo's picture comes from",
-            "type": "boolean"
-          },
-          "source": {
-            "description": "Where it came from, when known: camera, lightroom, darktable, ...",
-            "nullable": true,
-            "type": "string"
-          },
-          "thumbhash": {
-            "description": "Thumbhash of the version (base64)",
-            "nullable": true,
-            "type": "string"
-          },
-          "width": {
-            "description": "Width in pixels",
-            "maximum": 9007199254740991,
-            "minimum": -9007199254740991,
-            "nullable": true,
-            "type": "integer"
-          }
-        },
-        "required": [
-          "fileCreatedAt",
-          "fileModifiedAt",
-          "fileSizeInByte",
-          "height",
-          "id",
-          "isOffline",
-          "kind",
-          "originalFileName",
-          "rule",
-          "shown",
-          "source",
-          "thumbhash",
-          "width"
-        ],
-        "type": "object"
-      },
-      "AssetVersionsResponseDto": {
-        "properties": {
-          "assetId": {
-            "description": "The photo",
-            "format": "uuid",
-            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
-            "type": "string"
-          },
-          "versions": {
-            "description": "The files of the photo's shot, its own file included: edits newest first, then the original, then the RAW. Empty when the photo has no versions",
-            "items": {
-              "$ref": "#/components/schemas/AssetVersionResponseDto"
-            },
-            "type": "array"
-          }
-        },
-        "required": [
-          "assetId",
-          "versions"
-        ],
         "type": "object"
       }
     },
