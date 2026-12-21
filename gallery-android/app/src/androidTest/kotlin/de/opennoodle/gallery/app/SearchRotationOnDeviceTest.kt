@@ -135,9 +135,26 @@ class SearchRotationOnDeviceTest {
 
     // The window is made again, as after a turn.
     val window = shownWindow()
+    val before = core.viewer
     instrumentation.runOnMainSync { window.recreate() }
+    withTimeout(10_000) { while (shownWindow() === window) delay(100) }
+    instrumentation.waitForIdleSync()
+    withTimeout(10_000) { while (core.viewer == null || core.viewer === before) delay(100) }
+    // The new window's viewer stays on its photo past the wait for a first list, after which one that found none closes.
+    val until = System.nanoTime() + 11_000_000_000L
+    while (System.nanoTime() < until) {
+      assertEquals("the new window's viewer is open on the photo that was", chosen, openedIn(core))
+      delay(500)
+    }
     assertEquals("the photo that was open, not another", "green", shownWhen("green"))
     assertSame("the same answer, not asked again", answer, core.pageTimelines.shownOn(page))
+  }
+
+  /** The row the viewer of the window shown now has open; null when it is closed. */
+  private fun openedIn(core: AppCore): RowKey? {
+    var row: RowKey? = null
+    instrumentation.runOnMainSync { row = core.viewer?.opened?.row }
+    return row
   }
 
   private suspend fun signedIn(core: AppCore, address: String, library: Library) {
