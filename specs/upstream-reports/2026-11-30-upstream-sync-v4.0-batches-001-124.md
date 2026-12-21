@@ -525,3 +525,58 @@ Staging: `rolling-v40-rc9` (from `1027be6a458`; `rc7`/`rc8` were already taken),
   dropped two `Number()` coercions for rolling's lint.
 - **Personal**: `rolling-v40-rc11` (13 upstream migrations, vector reindex 9 s, counts unchanged, SigLIP2 kept), dump
   `personal-pre-rolling-v40-rc11-2026-12-18.dump`.
+
+## Chunk 13: `v4.0.1` (`release/v4.0`, 15 commits, up to `276e3c4d6ad`)
+
+Method A. Backup: `backup/rolling-v40-pre-v401` (`c1c8c001682`). No migrations, no new sync types, product gate quiet.
+`main` has carried this branch's v4.0.0 state since 2026-12-18 (`c1c8c001682` is an ancestor of `origin/main`).
+
+| Commit | Area | Risk | Notes |
+| --- | --- | --- | --- |
+| immich-34226 plugin version upgrade | server | low | Fixes the `plugin_name_uq` boot error listed under chunk 12 |
+| immich-34232 unpin the Postgres image digest | docker | low | |
+| immich-34248 JPEG larger than 8192x8192 | docker, CI | low | New base image in every Dockerfile and `test.yml` |
+| immich-34247 returning library files come back online | server | medium | `createAll` returns new rows only; see below |
+| immich-34258 backup delay reaches the Android worker | mobile | medium | Settings migration 29, new argument |
+| immich-34305 normalize embeddings when converting to halfvec | server | medium | Applies when a vector index is rebuilt |
+| immich-34329 colour interpretation in the native addon | native, server | high | `Colour::of` and `isSRGB` removed; see below |
+| immich-34331 gamma underflow (moxcms 0.9.3) | native | low | |
+| immich-34341 VectorChord minimum 0.4 | server | medium | **Release note**: 0.3 is refused at startup |
+| immich-34340 ICC profiles in ML | ML | low | |
+| immich-34342 version warning on a failed read | mobile | low | |
+| immich-34349, immich-34357 contributor counts, `GET /albums/:id/contributions` | server, web | high | See below |
+| immich-34352 FUTO Backups 1.47.0 | deps | low | Same orchestrator migrations as 1.39.1; still hidden |
+
+### Conflicts
+
+| File | Resolution |
+| --- | --- |
+| `postgres-standalone.md` | Gallery wording, upstream's `>= 0.4` |
+| `album.dto.ts` | Upstream's deprecated `contributorCounts`, then `GalleryAlbumResponseExtension` |
+| `media.service.ts` | Upstream's `profile: image.colorspace`; Gallery's local-original path and image adjust kept |
+| `media.service.spec.ts` | Upstream's shorter fixtures, Gallery's `.tif`; the two HEIC cases expect the configured profile (P3) |
+| `pnpm-lock.yaml`, OpenAPI spec | Regenerated |
+
+### Breaks with no conflict
+
+- **Contributor ids for Space-only readers**: the new endpoint checks `AlbumRead`, which Gallery widens to members of a
+  Space the album is linked into. They do not see an album's participants, and `contributorCounts` was already kept from
+  them. `AlbumService.getContributions` now returns an empty list for them. Matrix:
+  `album-contributions-reader-matrix.medium.spec.ts` (fails with the condition removed).
+- **`gallery.rs`** used the removed `Colour::of`; it now asks `Encoding::of(..).is_pq()`.
+- **`migrateDatabaseIfNeeded`** has a fourth argument: two fork mobile tests updated.
+- **`LibraryAssetsCreate`** is no longer emitted with an empty list (upstream's new restore test).
+
+## Fork sync 2026-12-21: `main` from #1460 to #1470 (`origin/main` `7f9e991bb29`)
+
+#1460, #1465, #1467, #1469, #1470, no conflicts and no adaptations.
+
+## Verification (local, chunk 13 + fork sync)
+
+Server build, `tsc`, eslint on touched files; server unit 8,869 pass, the 27 failures all need the native addon (stubbed on
+the Mac); medium: access and RBAC oracles, album, plugin, migration, Space query cost and filter specs green; the library
+spec fails 17 cases on macOS, the same 17 on the pre-cycle code, so CI only. SQL docs 0 drift after the sync. Rust fmt,
+clippy, and the `gallery`, `image` and `colour` tests green in the base image; the asset-file tests need the
+`test-assets` submodule, so CI only. ML ruff, mypy, pytest. Web `tsc`, svelte-check, touched unit specs, album Playwright
+specs. Mobile analyze and tests. Branding apply and verify, `fork-patches-check`, `ci-invariants-check`,
+`commit-autolink-check`, `merge.mjs --check`, upstream-preflight. Not run locally: native apps, Docker images.
