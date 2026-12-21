@@ -1,0 +1,27 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`AlbumService.getContributions: reader matrix > answers every reader as the table says (plain user) 1`] = `
+{
+  "album editor": "counts",
+  "album owner": "counts",
+  "album viewer": "counts",
+  "album viewer and space viewer": "counts",
+  "non-member": "refused",
+  "space editor": "empty",
+  "space owner": "empty",
+  "space viewer": "empty",
+}
+`;
+
+exports[`AlbumService.getContributions: reader matrix > answers every reader as the table says (server admin) 1`] = `
+{
+  "album editor": "counts",
+  "album owner": "counts",
+  "album viewer": "counts",
+  "album viewer and space viewer": "counts",
+  "non-member": "refused",
+  "space editor": "empty",
+  "space owner": "empty",
+  "space viewer": "empty",
+}
+`;

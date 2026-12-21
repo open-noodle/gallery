@@ -1,6 +1,6 @@
 /**
  * Immich
- * 4.0.0
+ * 4.0.1
  * DO NOT MODIFY - This file has been generated using oazapfts.
  * See https://www.npmjs.com/package/oazapfts
  */
@@ -4705,6 +4705,7 @@ export type SharedSpaceLinkedAlbumDto = {
     albumThumbnailAssetId: string | null;
     /** Number of assets */
     assetCount: number;
+    /** Only returned when retrieving a single album. Use the album contributions endpoint instead. */
     contributorCounts?: ContributorCountResponseDto[];
     /** Creation date */
     createdAt: string;

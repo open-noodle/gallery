@@ -86,7 +86,7 @@ jobs:
     if: ${{ fromJSON(needs.pre-job.outputs.should_run).native == true }}
     runs-on: ubuntu-latest
     container:
-      image: ghcr.io/immich-app/base-server-dev:202612172100@sha256:b875868fe826e9259ebd17e71865b53e4853a4e956f1fe2c41c67245d23536b0
+      image: ghcr.io/immich-app/base-server-dev:202612190043@sha256:e71d7c0dd51e25069d7b295b698bd5a91156df4d917250debb42790c6c459d5b
     permissions:
       contents: read
     steps:
@@ -147,7 +147,7 @@ jobs:
     if: ${{ fromJSON(needs.pre-job.outputs.should_run).server == true }}
     runs-on: ubuntu-latest
     container:
-      image: ghcr.io/immich-app/base-server-dev:202612172100@sha256:b875868fe826e9259ebd17e71865b53e4853a4e956f1fe2c41c67245d23536b0
+      image: ghcr.io/immich-app/base-server-dev:202612190043@sha256:e71d7c0dd51e25069d7b295b698bd5a91156df4d917250debb42790c6c459d5b
     permissions:
       contents: read
     steps:
@@ -396,7 +396,7 @@ jobs:
     if: ${{ fromJSON(needs.pre-job.outputs.should_run).server == true }}
     runs-on: ubuntu-latest
     container:
-      image: ghcr.io/immich-app/base-server-dev:202612172100@sha256:b875868fe826e9259ebd17e71865b53e4853a4e956f1fe2c41c67245d23536b0
+      image: ghcr.io/immich-app/base-server-dev:202612190043@sha256:e71d7c0dd51e25069d7b295b698bd5a91156df4d917250debb42790c6c459d5b
     permissions:
       contents: read
     defaults:
@@ -793,7 +793,7 @@ jobs:
     name: OpenAPI Clients
     runs-on: ubuntu-latest
     container:
-      image: ghcr.io/immich-app/base-server-dev:202612172100@sha256:b875868fe826e9259ebd17e71865b53e4853a4e956f1fe2c41c67245d23536b0
+      image: ghcr.io/immich-app/base-server-dev:202612190043@sha256:e71d7c0dd51e25069d7b295b698bd5a91156df4d917250debb42790c6c459d5b
     permissions:
       contents: read
     steps:
@@ -852,7 +852,7 @@ jobs:
     name: SQL Schema Checks
     runs-on: ubuntu-latest
     container:
-      image: ghcr.io/immich-app/base-server-dev:202612172100@sha256:b875868fe826e9259ebd17e71865b53e4853a4e956f1fe2c41c67245d23536b0
+      image: ghcr.io/immich-app/base-server-dev:202612190043@sha256:e71d7c0dd51e25069d7b295b698bd5a91156df4d917250debb42790c6c459d5b
     permissions:
       contents: read
       packages: read

@@ -5,7 +5,7 @@ use rs_vips::VipsImage as Image;
 use rs_vips::enums::{BandFormat, Intent, Interpretation, Kernel};
 use rs_vips::voption::{Setter, VOption};
 
-use crate::colour::{self, Colour, Profile};
+use crate::colour::{self, Encoding, Profile};
 use crate::image::{Bitmap, Decode, Fit, Transform};
 use crate::io::{Encode, Source};
 use crate::vips::{self, Result};
@@ -140,7 +140,7 @@ fn load(path: &str, options: &str) -> Result<Image> {
 
 /// PQ codes are not an SDR grey, so an HDR image is scored tone-mapped, as it is shown on an SDR screen.
 fn tone_mapped(image: Image, path: &str) -> Result<Image> {
-    if !matches!(Colour::of(&image, Profile::Srgb)?, Colour::Pq) {
+    if !Encoding::of(&image)?.is_pq() {
         return Ok(image);
     }
     let decode = Decode {

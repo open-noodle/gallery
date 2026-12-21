@@ -1,4 +1,4 @@
-FROM ghcr.io/immich-app/base-server-dev:202612172100@sha256:b875868fe826e9259ebd17e71865b53e4853a4e956f1fe2c41c67245d23536b0 AS builder
+FROM ghcr.io/immich-app/base-server-dev:202612190043@sha256:e71d7c0dd51e25069d7b295b698bd5a91156df4d917250debb42790c6c459d5b AS builder
 ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0 \
   CI=1 \
   COREPACK_HOME=/tmp \
@@ -33,7 +33,7 @@ RUN --mount=type=cache,id=pnpm,target=/buildcache/pnpm-store pnpm --filter @immi
 COPY ./packages/plugin-sdk ./packages/plugin-sdk/
 RUN --mount=type=cache,id=pnpm,target=/buildcache/pnpm-store pnpm --filter @immich/plugin-sdk build
 
-FROM ghcr.io/immich-app/base-server-dev:202612172100@sha256:b875868fe826e9259ebd17e71865b53e4853a4e956f1fe2c41c67245d23536b0 AS rust
+FROM ghcr.io/immich-app/base-server-dev:202612190043@sha256:e71d7c0dd51e25069d7b295b698bd5a91156df4d917250debb42790c6c459d5b AS rust
 
 COPY --from=ghcr.io/jdx/mise:2026.12.0@sha256:ba22384217d0fd1272aa780aa2b227fb5d08478b1cdf3e9bc4a6558cd4fc3263 /usr/local/bin/mise /usr/local/bin/mise
 COPY ./mise.toml ./mise.lock /usr/src/app/
@@ -128,7 +128,7 @@ RUN --mount=type=cache,id=pnpm,target=/buildcache/pnpm-store \
   mise exec --no-deps --jobs=1 github:extism/js-pdk@1.6.0 -- \
     pnpm --filter @immich/plugin-sdk --filter @immich/plugin-core --filter @immich/plugin-gallery build
 
-FROM ghcr.io/immich-app/base-server-prod:202612172100@sha256:f3542eadee2f9e1d3dfc5358c4493b87339409d71d781ccaceadfbc3528dc4e1
+FROM ghcr.io/immich-app/base-server-prod:202612190043@sha256:ebb91b9309e41bace24fc3f51c313c7e904ac9af4c3a4307302ae26ab361fc4c
 
 WORKDIR /usr/src/app
 ENV NODE_ENV=production \
@@ -163,7 +163,7 @@ ENV IMMICH_SOURCE_REF=${BUILD_SOURCE_REF}
 ENV IMMICH_SOURCE_COMMIT=${BUILD_SOURCE_COMMIT}
 ENV IMMICH_SOURCE_URL=https://github.com/immich-app/immich/commit/${BUILD_SOURCE_COMMIT}
 
-COPY --from=ghcr.io/futo-org/backups/restic-proxy:v1.39.1@sha256:e795ae2d8ffd92c774d35ec6cc2a213c982be7e58969765dbf48c865ac9320a8 /usr/local/bin/restic-proxy /usr/local/bin/restic-proxy
+COPY --from=ghcr.io/futo-org/backups/restic-proxy:v1.47.0@sha256:1550f2197b216e603db0b5cd260ade10fbf99d85a97faf1ce33970aac0552109 /usr/local/bin/restic-proxy /usr/local/bin/restic-proxy
 COPY --from=ghcr.io/futo-org/restic:0.19.1-futo.3@sha256:663297c5a713409a7ea86722f069f62014325e86f4d8255325e8d3682b434757 /usr/bin/restic /usr/local/bin/restic
 
 VOLUME /data

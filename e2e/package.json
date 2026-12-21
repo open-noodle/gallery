@@ -1,6 +1,6 @@
 {
   "name": "immich-e2e",
-  "version": "4.0.0",
+  "version": "4.0.1",
   "description": "",
   "main": "index.js",
   "type": "module",
@@ -26,7 +26,7 @@
   "devDependencies": {
     "@axe-core/playwright": "^4.11.3",
     "@eslint/js": "^10.0.0",
-    "@futo-org/backups-orchestrator-ui": "1.39.1",
+    "@futo-org/backups-orchestrator-ui": "1.47.0",
     "@immich/cli": "workspace:*",
     "@immich/e2e-auth-server": "workspace:*",
     "@immich/sdk": "workspace:*",

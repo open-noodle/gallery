@@ -9,6 +9,7 @@ import 'package:immich_mobile/entities/store.entity.dart';
 import 'package:immich_mobile/gallery/utils/retired_store_keys.dart';
 import 'package:immich_mobile/infrastructure/repositories/settings.repository.dart';
 import 'package:immich_mobile/infrastructure/repositories/store.repository.dart';
+import 'package:immich_mobile/platform/background_worker_api.g.dart';
 import 'package:immich_mobile/platform/native_sync_api.g.dart';
 import 'package:immich_mobile/platform/permission_api.g.dart';
 import 'package:immich_mobile/utils/migration.dart';
@@ -51,7 +52,7 @@ void main() {
     await seed(_hiddenSections, stringValue: '["tags"]');
     await seed(_searchPreview, intValue: 1);
 
-    await migrateDatabaseIfNeeded(db, NativeSyncApi(), PermissionApi());
+    await migrateDatabaseIfNeeded(db, NativeSyncApi(), PermissionApi(), BackgroundWorkerFgHostApi());
 
     final ids = await storedIds();
     expect(ids, isNot(contains(_collapsedSections)));
@@ -71,7 +72,7 @@ void main() {
     test('an accepted disclosure stays accepted after the upgrade, and 142 is freed', () async {
       await seed(_oldDisclosure, intValue: 1);
 
-      await migrateDatabaseIfNeeded(db, NativeSyncApi(), PermissionApi());
+      await migrateDatabaseIfNeeded(db, NativeSyncApi(), PermissionApi(), BackgroundWorkerFgHostApi());
 
       expect(Store.get(StoreKey.autoEndpointLocationDisclosureAccepted, false), isTrue);
       expect(await storedIds(), isNot(contains(_oldDisclosure)));

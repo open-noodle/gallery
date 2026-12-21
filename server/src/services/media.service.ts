@@ -309,7 +309,7 @@ export class MediaService extends BaseService {
       isGenerateFullsize && (useEdits || !extracted || !mimeTypes.isWebSupportedImage(` .${extracted.format}`));
 
     const bitmap = await this.mediaRepository.decodeImage(extracted ? extracted.buffer : inputPath, {
-      profile: this.isSRGB(asset.exifInfo) ? Colorspace.Srgb : image.colorspace,
+      profile: image.colorspace,
       strict: process.env.IMMICH_PROCESS_INVALID_IMAGES !== 'true',
       size: isConvertFullsize ? undefined : image.preview.size,
       // only specify orientation to extracted images which don't have EXIF orientation data
@@ -322,7 +322,6 @@ export class MediaService extends BaseService {
       bitmap,
       convertFullsize: isConvertFullsize,
       generateFullsize: isGenerateFullsize,
-      isTransparent: bitmap.isTransparent,
     };
   }
 
@@ -333,10 +332,10 @@ export class MediaService extends BaseService {
     localOriginalPath?: string,
     adjust?: ImageAdjust,
   ) {
-    // Handle embedded preview extraction for RAW files
     const original = await this.extractOriginalImage(asset, image, useEdits, localOriginalPath);
     using bitmap = original.bitmap;
-    const { generateFullsize, convertFullsize, extracted, isTransparent } = original;
+    const { generateFullsize, convertFullsize, extracted } = original;
+    const { isTransparent } = bitmap;
 
     const previewFormat = image.preview.format;
     this.warnOnTransparencyLoss(isTransparent, previewFormat, asset.id);
@@ -360,7 +359,6 @@ export class MediaService extends BaseService {
     });
     this.storageCore.ensureFolders(previewFile.path);
 
-    // generate final images
     const baseOptions = { edits: useEdits ? asset.edits : [], adjust: useEdits ? adjust : undefined };
     const thumbnailOptions = {
       ...image.thumbnail,
@@ -816,26 +814,6 @@ export class MediaService extends BaseService {
     const name = (formatLongName ? formatLongNameMapping[formatLongName] : undefined) ?? (formatName as VideoContainer);
 
     return isFragmented || (name !== VideoContainer.Mp4 && !ffmpegConfig.acceptedContainers.includes(name));
-  }
-
-  isSRGB({
-    colorspace,
-    profileDescription,
-    bitsPerSample,
-  }: {
-    colorspace: string | null;
-    profileDescription: string | null;
-    bitsPerSample: number | null;
-  }): boolean {
-    if (colorspace || profileDescription) {
-      return [colorspace, profileDescription].some((s) => s?.toLowerCase().includes('srgb'));
-    }
-    if (bitsPerSample) {
-      // assume sRGB for 8-bit images with no color profile or colorspace metadata
-      return bitsPerSample === 8;
-    }
-    // assume sRGB for images with no relevant metadata
-    return true;
   }
 
   private parseBitrateToBps(bitrateString: string) {

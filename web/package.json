@@ -1,6 +1,6 @@
 {
   "name": "immich-web",
-  "version": "4.0.0",
+  "version": "4.0.1",
   "license": "GNU Affero General Public License version 3",
   "type": "module",
   "imports": {
@@ -35,7 +35,7 @@
     "@fontsource-variable/bricolage-grotesque": "^5.2.10",
     "@fontsource-variable/dm-sans": "^5.2.8",
     "@formatjs/icu-messageformat-parser": "^3.0.0",
-    "@futo-org/backups-orchestrator-ui": "1.39.1",
+    "@futo-org/backups-orchestrator-ui": "1.47.0",
     "@immich/justified-layout-wasm": "^0.4.3",
     "@immich/sdk": "workspace:*",
     "@immich/ui": "^0.96.0",

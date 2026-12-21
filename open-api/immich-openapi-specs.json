@@ -31007,7 +31007,7 @@
     "contact": {},
     "description": "Immich API",
     "title": "Immich",
-    "version": "4.0.0"
+    "version": "4.0.1"
   },
   "tags": [
     {
@@ -33366,6 +33366,27 @@
         "required": [
           "albums",
           "shareableAssetCount"
+        ],
+        "type": "object"
+      },
+      "AlbumContributionResponseDto": {
+        "properties": {
+          "assetCount": {
+            "description": "Number of assets the user added to the album",
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "userId": {
+            "description": "User ID",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "assetCount",
+          "userId"
         ],
         "type": "object"
       },
@@ -47074,10 +47095,22 @@
             "type": "integer"
           },
           "contributorCounts": {
+            "description": "Only returned when retrieving a single album. Use the album contributions endpoint instead.",
             "items": {
               "$ref": "#/components/schemas/ContributorCountResponseDto"
             },
-            "type": "array"
+            "type": "array",
+            "x-immich-history": [
+              {
+                "state": "Added",
+                "version": "v2.2.0"
+              },
+              {
+                "state": "Deprecated",
+                "version": "v4.0.1"
+              }
+            ],
+            "x-immich-state": "Deprecated"
           },
           "createdAt": {
             "description": "Creation date",

@@ -48,6 +48,7 @@ from immich_ml.models.facial_recognition.recognition import FaceRecognizer
 from immich_ml.models.ocr.ctc import logits, probabilities
 from immich_ml.models.ocr.detection import TextDetector
 from immich_ml.models.ocr.recognition import TextRecognizer
+from immich_ml.models.transforms import decode_pil
 from immich_ml.schemas import (
     FaceDetectionOptions,
     FaceRecognitionOptions,

@@ -58,11 +58,11 @@ Future<void> migrateDatabaseIfNeeded(
   if (version < 28) {
     await _migrateTo28(drift);
   }
-  await migrateForkStoreValues(drift);
 
   if (version < 29) {
     await _migrateTo29(backgroundWorkerApi);
   }
+  await migrateForkStoreValues(drift);
 
   if (storedVersion == null) {
     await FeatureMessageService(SettingsRepository.instance).markSeen();

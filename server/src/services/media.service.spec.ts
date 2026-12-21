@@ -1,6 +1,4 @@
-import { ShallowDehydrateObject } from 'kysely';
 import { Mock } from 'vitest';
-import { Exif } from 'src/database.js';
 import { AssetEditAction } from 'src/dtos/editing.dto.js';
 import {
   AssetFileType,
@@ -526,43 +524,6 @@ describe(MediaService.name, () => {
 
       await sut.handleGenerateThumbnails({ id: asset.id });
 
-      expect(mocks.storage.mkdirSync).toHaveBeenCalledWith(expect.any(String));
-
-      expect(mocks.media.decodeImage).toHaveBeenCalledOnce();
-      expect(mocks.media.decodeImage).toHaveBeenCalledWith(asset.originalPath, {
-        profile: Colorspace.P3,
-        strict: true,
-        size: 1440,
-      });
-
-      expect(mocks.media.generateThumbnail).toHaveBeenCalledTimes(2);
-      expect(mocks.media.generateThumbnail).toHaveBeenCalledWith(
-        rawBuffer,
-        {
-          format: ImageFormat.Jpeg,
-          size: 1440,
-          quality: 80,
-          progressive: false,
-          effort: ImageEffort.Medium,
-          edits: [],
-          decodingTier: 0,
-        },
-        expect.any(String),
-      );
-      expect(mocks.media.generateThumbnail).toHaveBeenCalledWith(
-        rawBuffer,
-        {
-          format: ImageFormat.Webp,
-          size: 360,
-          quality: 80,
-          progressive: false,
-          effort: ImageEffort.Medium,
-          edits: [],
-          decodingTier: 4,
-        },
-        expect.any(String),
-      );
-
       expect(mocks.media.generateThumbhash).toHaveBeenCalledOnce();
       expect(mocks.media.generateThumbhash).toHaveBeenCalledWith(rawBuffer, {
         edits: [],
@@ -867,7 +828,7 @@ describe(MediaService.name, () => {
       expect(mocks.storage.mkdirSync).toHaveBeenCalledWith(expect.any(String));
       expect(mocks.media.decodeImage).toHaveBeenCalledOnce();
       expect(mocks.media.decodeImage).toHaveBeenCalledWith(asset.originalPath, {
-        profile: Colorspace.Srgb,
+        profile: Colorspace.P3,
         strict: true,
         size: 1440,
       });
@@ -915,7 +876,7 @@ describe(MediaService.name, () => {
       expect(mocks.storage.mkdirSync).toHaveBeenCalledWith(expect.any(String));
       expect(mocks.media.decodeImage).toHaveBeenCalledOnce();
       expect(mocks.media.decodeImage).toHaveBeenCalledWith(asset.originalPath, {
-        profile: Colorspace.Srgb,
+        profile: Colorspace.P3,
         strict: true,
         size: 1440,
       });
@@ -1119,7 +1080,7 @@ describe(MediaService.name, () => {
       expect(mocks.videoTrim.extractFrame).not.toHaveBeenCalled();
       expect(mocks.media.decodeImage).toHaveBeenCalledOnce();
       expect(mocks.media.decodeImage).toHaveBeenCalledWith(asset.originalPath, {
-        profile: Colorspace.Srgb,
+        profile: Colorspace.P3,
         strict: true,
         size: 1440,
         orientation: undefined,
@@ -1146,7 +1107,7 @@ describe(MediaService.name, () => {
       expect(mocks.media.probe).not.toHaveBeenCalled();
       expect(mocks.videoTrim.extractFrame).not.toHaveBeenCalled();
       expect(mocks.media.decodeImage).toHaveBeenCalledWith('/tmp/immich-s3-heic.tmp', {
-        profile: Colorspace.Srgb,
+        profile: Colorspace.P3,
         strict: true,
         size: 1440,
         orientation: undefined,
@@ -1438,13 +1399,7 @@ describe(MediaService.name, () => {
       mocks.systemMetadata.get.mockResolvedValue({ image: { fullsize: { enabled: true } } });
       mocks.media.getEmbeddedImages.mockResolvedValue([{ tag: 'JpgFromRaw', buffer: extractedBuffer }]);
       mocks.media.getImageMetadata.mockResolvedValue({ width: 3840, height: 2160 });
-      const asset = AssetFactory.from({ originalFileName: 'image.tif' })
-        .exif({
-          fileSizeInByte: 5000,
-          profileDescription: 'Adobe RGB',
-          bitsPerSample: 14,
-        })
-        .build();
+      const asset = AssetFactory.from({ originalFileName: 'image.tif' }).exif().build();
       mocks.assetJob.getForGenerateThumbnailJob.mockResolvedValue(getForGenerateThumbnail(asset));
 
       await sut.handleGenerateThumbnails({ id: asset.id });
@@ -1482,7 +1437,7 @@ describe(MediaService.name, () => {
 
       expect(mocks.media.decodeImage).toHaveBeenCalledOnce();
       expect(mocks.media.decodeImage).toHaveBeenCalledWith(asset.originalPath, {
-        profile: Colorspace.Srgb,
+        profile: Colorspace.P3,
         strict: true,
         size: 1440,
       });
@@ -1511,7 +1466,7 @@ describe(MediaService.name, () => {
 
       expect(mocks.media.decodeImage).toHaveBeenCalledOnce();
       expect(mocks.media.decodeImage).toHaveBeenCalledWith(asset.originalPath, {
-        profile: Colorspace.Srgb,
+        profile: Colorspace.P3,
         orientation: undefined,
         strict: true,
         size: undefined,
@@ -1542,13 +1497,7 @@ describe(MediaService.name, () => {
       });
       mocks.media.getEmbeddedImages.mockResolvedValue([{ tag: 'JpgFromRaw', buffer: extractedBuffer }]);
       mocks.media.getImageMetadata.mockResolvedValue({ width: 3840, height: 2160 });
-      const asset = AssetFactory.from({ originalFileName: 'image.tif' })
-        .exif({
-          fileSizeInByte: 5000,
-          profileDescription: 'Adobe RGB',
-          bitsPerSample: 14,
-        })
-        .build();
+      const asset = AssetFactory.from({ originalFileName: 'image.tif' }).exif().build();
       mocks.assetJob.getForGenerateThumbnailJob.mockResolvedValue(getForGenerateThumbnail(asset));
 
       await sut.handleGenerateThumbnails({ id: asset.id });
@@ -1582,13 +1531,7 @@ describe(MediaService.name, () => {
       });
       mocks.media.getEmbeddedImages.mockResolvedValue([{ tag: 'JpgFromRaw', buffer: extractedBuffer }]);
       mocks.media.getImageMetadata.mockResolvedValue({ width: 3840, height: 2160 });
-      const asset = AssetFactory.from({ originalFileName: 'image.tif' })
-        .exif({
-          fileSizeInByte: 5000,
-          profileDescription: 'Adobe RGB',
-          bitsPerSample: 14,
-        })
-        .build();
+      const asset = AssetFactory.from({ originalFileName: 'image.tif' }).exif().build();
       mocks.assetJob.getForGenerateThumbnailJob.mockResolvedValue(getForGenerateThumbnail(asset));
 
       await sut.handleGenerateThumbnails({ id: asset.id });

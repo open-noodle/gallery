@@ -18,6 +18,7 @@ import { BulkIdErrorReason, BulkIdResponseDto, BulkIdsDto } from 'src/dtos/asset
 import { AuthDto, isMetadataHidden } from 'src/dtos/auth.dto.js';
 import { MapMarkerResponseDto } from 'src/dtos/map.dto.js';
 import { AlbumUserRole, Permission } from 'src/enum.js';
+import { hasDirectAlbumReadAccess } from 'src/gallery/utils/access-grants.js';
 import { albumListMetadataScope, albumMetadataScope } from 'src/gallery/utils/album-metadata-scope.js';
 import { getAlbumResponseOverlay } from 'src/gallery/utils/album-response-overlay.js';
 import {
@@ -138,6 +139,11 @@ export class AlbumService extends BaseService {
 
   async getContributions(auth: AuthDto, id: string): Promise<AlbumContributionResponseDto[]> {
     await this.requireAccess({ auth, permission: Permission.AlbumRead, ids: [id] });
+
+    // Same gate as contributorCounts in get(): a space-only reader sees no contributor ids or counts.
+    if (!(await hasDirectAlbumReadAccess(this.accessRepository, auth.user.id, id))) {
+      return [];
+    }
 
     return this.albumRepository.getContributorCounts(id);
   }
