@@ -1,4 +1,4 @@
-import { ownTagIds } from '#lib/gallery/utils/tag-explorer.ts';
+import { authManager } from '#lib/managers/auth-manager.svelte.ts';
 import { handleError } from '#lib/utils/handle-error.ts';
 import { getFormatter } from '#lib/utils/i18n.ts';
 import { upsertTags, type TagResponseDto } from '@immich/sdk';
@@ -84,10 +84,13 @@ export const tagWithOwnTags = async (
 };
 
 /**
-The tags `tagWithOwnTags` resolves: those another user owns, by `ownerId`. The caller's own tags and tags without
-`ownerId` are left out, so picking them tags with the picked id and needs no upsert.
+The tags `tagWithOwnTags` resolves: those another user owns, by `ownerId`. The caller's own tags, tags without
+`ownerId`, and every tag while the caller is not known are left out, so picking them tags with the picked id and needs
+no upsert.
 */
 export const othersTagsById = (tags: TagResponseDto[]): Record<string, TagResponseDto> => {
-  const ownIds = ownTagIds(tags);
-  return Object.fromEntries(tags.filter((tag) => !!tag.ownerId && !ownIds.has(tag.id)).map((tag) => [tag.id, tag]));
+  const userId = authManager.authenticated ? authManager.user.id : undefined;
+  return Object.fromEntries(
+    tags.filter((tag) => !!userId && !!tag.ownerId && tag.ownerId !== userId).map((tag) => [tag.id, tag]),
+  );
 };
