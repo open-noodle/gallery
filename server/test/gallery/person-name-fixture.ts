@@ -73,17 +73,9 @@ export const seedSharedSpaceName = async (
     .executeTakeFirstOrThrow();
 
   if (input.face === 'deleted') {
-    await db
-      .updateTable('asset_face')
-      .set({ deletedAt: new Date() })
-      .where('id', '=', input.assetFaceId)
-      .execute();
+    await db.updateTable('asset_face').set({ deletedAt: new Date() }).where('id', '=', input.assetFaceId).execute();
   } else if (input.face === 'invisible') {
-    await db
-      .updateTable('asset_face')
-      .set({ isVisible: false })
-      .where('id', '=', input.assetFaceId)
-      .execute();
+    await db.updateTable('asset_face').set({ isVisible: false }).where('id', '=', input.assetFaceId).execute();
   }
 
   await db

@@ -62,13 +62,16 @@ and no data or recognition behavior changes.
 ## Tests
 
 Medium tests against a real database cover the reported shape (`person.name = ''`, a named
-shared-space profile on the same identity with a visible face), local-name priority, the
-unnamed fallback, and the exclusion guards adversarially — a hidden profile, a profile whose
-only face is deleted or invisible, and a pet-typed profile never name a person cluster, do not
-flip the scan's `named` promotion, and do not enter the picker's name filter — across:
+shared-space profile on the same identity with a visible face), local-name priority, and the
+unnamed fallback across:
 
 - scan `withCurrentNames` / `enrichReportPersons` and the service's `getLatestScanStatus`;
 - manual-review metadata (`getPersonMetadata`);
 - Move to person picker (`searchOwnerPeople`, including searching by the shared-space name);
 - declines list (`listDeclines`);
 - resolutions list (`listNegativeVerdicts`).
+
+The exclusion guards are adversarially tested where the resolved name changes behavior — the
+scan repository and the picker: a hidden profile, a profile whose only face is deleted or
+invisible, and a pet-typed profile never name a person cluster, never flip the scan's `named`
+promotion, and never enter the picker's name filter.
