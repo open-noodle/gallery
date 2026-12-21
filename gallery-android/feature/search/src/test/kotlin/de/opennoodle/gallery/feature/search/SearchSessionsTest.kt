@@ -37,6 +37,7 @@ import de.opennoodle.gallery.core.rest.search.SearchPage
 import de.opennoodle.gallery.core.rest.search.SearchParams
 import de.opennoodle.gallery.core.rest.search.SearchScope
 import de.opennoodle.gallery.core.rest.search.SearchServer
+import de.opennoodle.gallery.core.rest.search.SearchSpaces
 import de.opennoodle.gallery.core.rest.search.SearchState
 import de.opennoodle.gallery.core.rest.search.SearchTiming
 import kotlinx.coroutines.CoroutineScope
@@ -209,5 +210,29 @@ class SearchSessionsTest {
     compose.waitForIdle()
     assertNull("signing out ends it", second.at.value)
     assertEquals(3, album.size())
+  }
+
+  @Test
+  fun `a window gone takes its moves back from the session's typing, and leaves those of a window drawn since`() {
+    compose.setContent { }
+    lateinit var search: SearchSession
+    compose.runOnIdle { search = searches.of(one) }
+    val typing = search.typing
+    fun moving() = SearchMoving(search, {}, scopeOf = { null }, library = { SearchScope.Photos() }, libraryAnchor = { null }, spaces = { SearchSpaces() })
+    val gone = moving()
+    val drawn = moving()
+    gone.wire(typing)
+    drawn.wire(typing)
+    val translate = typing.translate
+
+    gone.unwire(typing)
+    assertNotNull("the window drawn now keeps its moves", typing.back)
+    assertNotNull(typing.moveScope)
+    assertSame(translate, typing.translate)
+
+    drawn.unwire(typing)
+    assertNull("nothing of a window that is gone", typing.back)
+    assertNull(typing.moveScope)
+    assertNotSame(translate, typing.translate)
   }
 }

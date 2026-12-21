@@ -18,6 +18,7 @@ import de.opennoodle.gallery.core.model.Route
 import de.opennoodle.gallery.core.model.RowKey
 import de.opennoodle.gallery.core.rest.connect.FindResult
 import de.opennoodle.gallery.core.rest.connect.SignInResult
+import de.opennoodle.gallery.core.rest.search.TypingModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -32,6 +33,7 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeNotNull
 import org.junit.Test
 import java.io.ByteArrayOutputStream
@@ -213,6 +215,41 @@ class SearchRotationOnDeviceTest {
       startSteady()
       withTimeout(20_000) { while (core.viewer == null) delay(100) }
       keepsItsPhoto(core, rowOf(library.ids[1])) { TimelineScope.Main(core.photos.state.value.view) }
+    } finally {
+      finish()
+      core.signIn.signOut()
+    }
+  }
+
+  @Test
+  fun a_window_that_is_gone_leaves_none_of_its_moves_with_the_search_the_session_keeps(): Unit = runBlocking {
+    val address = InstrumentationRegistry.getArguments().getString("server")
+    assumeNotNull(address)
+    val library = library(address!!)
+    val core = (context.applicationContext as GalleryApp).graph.core.await()
+    signedIn(core, address, library)
+    try {
+      startSteady()
+      withTimeout(20_000) { while (core.viewer == null) delay(100) }
+      val session = core.session!!
+      var typing: TypingModel? = null
+      instrumentation.runOnMainSync { typing = core.searches.of(session).typing }
+      var wired = false
+      instrumentation.runOnMainSync { wired = typing!!.back != null }
+      assertTrue("typing moves through the window while it is drawn", wired)
+
+      val window = shownWindow()
+      instrumentation.runOnMainSync { window.finish() }
+      withTimeout(10_000) { while (!window.isDestroyed) delay(100) }
+      instrumentation.waitForIdleSync()
+      var kept = false
+      var left: List<Any?> = emptyList()
+      instrumentation.runOnMainSync {
+        kept = core.searches.of(session).typing === typing
+        left = typing!!.let { listOf(it.back, it.moveScope) }
+      }
+      assertTrue("the session still keeps its search", kept)
+      assertEquals("nothing that leads to the window that is gone", listOf(null, null), left)
     } finally {
       finish()
       core.signIn.signOut()

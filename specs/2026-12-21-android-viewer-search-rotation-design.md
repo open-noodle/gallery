@@ -60,8 +60,9 @@ Android only. The iOS app needs no change (see "iOS and Flutter").
 
 ### The search belongs to the signed-in session
 
-- A small holder in `app/`, made once by `AppCore`, gives out the session's `SearchSession`: the same instance for the same
-  `Session`, built on a child scope of `AppCore`'s scope (with a `SupervisorJob`). That scope also carries what
+- A small holder, `SearchSessions` in feature/search, made once by `AppCore` (`AppCore.searches`), gives out the session's
+  `SearchSession`: the same instance for the same `Session`, built on a child scope of `AppCore`'s scope (with a
+  `SupervisorJob`), on the main thread as the composition's scope was. That scope also carries what
   `rememberSearchSession` builds on the composition's scope today: the `online` flow, the `LiveSearchServer`, and the
   `TypingModel`.
 - When the signed-in session ends or changes, the holder ends that search (`follow(null)`) and cancels its scope, so no
@@ -69,7 +70,9 @@ Android only. The iOS app needs no change (see "iOS and Flutter").
 - What only the window has reaches the search through hooks that the composition sets while it is drawn and clears on
   dispose, as `MainViewModel.follows` already works: saving what is asked into the navigation (`MainViewModel.navigate`).
   `SearchMoving`, `WireSearchActions` and typing's hooks stay in the composition and are wired again by each new one, as they
-  are now.
+  are now. What a window lends the session's search it takes back on dispose (`SearchMoving.unwire`), so the search the
+  session keeps holds nothing of a window that is gone: its moves lead to the window's `MainViewModel`, which holds the
+  Activity.
 - The composition no longer ends the search on dispose. Ending stays where it is decided today: the
   `LaunchedEffect` that passes `navigation.search` (or null in read-only mode) to `follow()`. A window started afresh while
   the process lives has no search in its navigation, so it ends one left by an earlier window.
@@ -107,16 +110,21 @@ or newer Gallery server and a stock Immich server see the same requests as befor
 
 Each is watched failing on the current code, for the reason above, before the change.
 
-- **JVM (Robolectric), app:** a search on a page survives the composition being disposed and made again: the same model is
+- **JVM (Robolectric), feature/search:** a search on a page survives the composition being disposed and made again: the same model is
   open, the server was asked once, the page still shows the answer, and the viewer's port opens the answer for the page's
-  scope. Closing the search still ends it; a session that ends or changes ends it.
+  scope. Closing the search still ends it; a session that ends or changes ends it. A window gone takes its moves back
+  from the session's typing, and leaves those of a window drawn since.
+- **JVM, core/api:** a searched page is found by its scope while its own timeline is closed and opened again, also when
+  the search was shown before the page opened its photos; not after the search ended.
 - **JVM (Robolectric), viewer:** a restored opening on a row its list lacks closes; one on a row its list has opens on it;
   an opening by a tap on a row its list lacks keeps today's behaviour. Through a real save and restore of the window
   (`StateRestorationTester`): a viewer made again over a list with photos added before its own opens on its own; one
   opened by a tap on a row its list lacks stays on the neighbour it showed.
 - **Device (`app/src/androidTest`), against `tools/testserver.sh`:** a new account with photos on three days; the Photos
   tab searched for one day, which leaves out the newest photo; an older result opened; the Activity recreated, as
-  `SlideshowOnDeviceTest` does; the same photo is open and its list is the search's answer. The same on an album page. A
+  `SlideshowOnDeviceTest` does; the new window's viewer is open on the same photo past the wait for a first list, that
+  photo is drawn, and its list is the search's answer. The same on an album page. A window finished leaves none of its
+  moves on the typing the session keeps. A
   date search needs no machine learning, which the test server lacks, and takes the same path as a person or media type
   search.
 - The gate in `gallery-android/AGENTS.md`. No benchmark scenes: nothing in drawing, images, the database, motion or
@@ -127,8 +135,9 @@ Not tested end to end: process death. The viewer's JVM test covers the rule it r
 ## Left to the implementation
 
 - The holder's name and where `AppCore` creates it.
-- On an album, space or person page, the page's own timeline closes and opens again with the window. If the restored
-  viewer can come before it, `shownFor` misses the search; then `PageTimelines` keeps the scope of a page that shows a
-  search until the search ends. The device test on an album page settles whether this is needed.
+- On an album, space or person page, the page's own timeline closes and opens again with the window, and the restored
+  viewer comes before the next one opens: the device test on an album page showed it closing. So `PageTimelines` keeps
+  the scope of a page that shows a search, from when the search is shown or the page first opens its photos, until the
+  search ends, and `shownFor` finds the search by it.
 - A browse answer turns months back into stand-ins only above 60,000 photos read (`ResultsIndex.HELD`), so a restored
   viewer finds its photo in practice; where it does not, the rule above closes the viewer.

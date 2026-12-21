@@ -104,7 +104,11 @@ fun rememberSearchSession(core: AppCore, session: Session, model: MainViewModel)
   }
   DisposableEffect(model, moving) {
     model.follows = moving::follow
-    onDispose { model.follows = { _, after -> after } }
+    onDispose {
+      model.follows = { _, after -> after }
+      // The session keeps the search and its typing; the window's navigation goes with the window.
+      moving.unwire(search.typing)
+    }
   }
   // An album or a space opened is one of "Recently opened".
   LaunchedEffect(search) {
