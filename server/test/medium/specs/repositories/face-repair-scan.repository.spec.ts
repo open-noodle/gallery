@@ -464,6 +464,34 @@ describe(FaceRepairScanRepository.name, () => {
       expect(person.reviewReasons).toContain('named');
     });
 
+    // Oracle: the People page excludes hidden profiles, profiles with no visible face, and pet-typed
+    // profiles (for a person cluster) from its best-profile choice (face-identity.repository.ts
+    // accessible_profiles + eligible_profiles), so such a profile must not name a cluster nor
+    // promote it to review-first through the scan-time `named` classification.
+    it.each(['hidden', 'deleted', 'invisible', 'pet'] as const)(
+      'keeps a cluster unnamed and un-promoted when the only named space profile is excluded (%s)',
+      async (exclusion) => {
+        const user = mediumFactory.userInsert({ clusterGroupId: await insertClusterGroup(db) });
+        await db.insertInto('user').values(user).execute();
+        const cluster = await insertPersonWithFace(user.id, '');
+        await seedSharedSpaceName(db, {
+          personGroupId: cluster.personGroupId,
+          ownerId: user.id,
+          spacePersonName: 'Ghost Avery',
+          assetFaceId: cluster.faceId,
+          isHidden: exclusion === 'hidden',
+          type: exclusion === 'pet' ? 'pet' : 'person',
+          face: exclusion === 'deleted' || exclusion === 'invisible' ? exclusion : 'visible',
+        });
+
+        const [person] = await scanWith(cluster.personGroupId, []);
+
+        expect(person.personName).toBeNull();
+        expect(person.recommendation).toBe('confident');
+        expect(person.reviewReasons).not.toContain('named');
+      },
+    );
+
     it("reports a destination's live face count, not the number the scan recorded", async () => {
       const user = mediumFactory.userInsert({ clusterGroupId: await insertClusterGroup(db) });
       await db.insertInto('user').values(user).execute();

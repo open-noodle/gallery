@@ -6,6 +6,10 @@ import { mediumFactory } from 'test/medium.factory.js';
 Seed the reported shape: a person whose local `person.name` is empty, linked through its face
 identity to a named, visible shared-space profile backed by a visible face. Read-time name
 resolution should return `spacePersonName`.
+
+The exclusion knobs seed the shapes that must NOT lend the name (the People page's own profile
+predicates): `isHidden: true`, `type: 'pet'` on a person-typed cluster, and `face: 'deleted'` /
+`face: 'invisible'` for the backing asset face.
 */
 export const seedSharedSpaceName = async (
   db: Kysely<DB>,
@@ -15,6 +19,9 @@ export const seedSharedSpaceName = async (
     spacePersonName: string;
     assetFaceId: string;
     spaceId?: string;
+    isHidden?: boolean;
+    type?: string;
+    face?: 'visible' | 'deleted' | 'invisible';
   },
 ): Promise<{ identityId: string; spaceId: string; spacePersonId: string }> => {
   const person = await db
@@ -59,11 +66,25 @@ export const seedSharedSpaceName = async (
       spaceId,
       name: input.spacePersonName,
       identityId,
-      type: 'person',
-      isHidden: false,
+      type: input.type ?? 'person',
+      isHidden: input.isHidden ?? false,
     })
     .returning('id')
     .executeTakeFirstOrThrow();
+
+  if (input.face === 'deleted') {
+    await db
+      .updateTable('asset_face')
+      .set({ deletedAt: new Date() })
+      .where('id', '=', input.assetFaceId)
+      .execute();
+  } else if (input.face === 'invisible') {
+    await db
+      .updateTable('asset_face')
+      .set({ isVisible: false })
+      .where('id', '=', input.assetFaceId)
+      .execute();
+  }
 
   await db
     .insertInto('shared_space_person_face')

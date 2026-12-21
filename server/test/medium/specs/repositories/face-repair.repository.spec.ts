@@ -913,4 +913,35 @@ describe('FaceRepairRepository resolved person names', () => {
     const { people } = await sut.searchOwnerPeople(user.id, { page: 0, size: 20 });
     expect(people.find((row) => row.id === personGroupId)?.name).toBe('');
   });
+
+  // Oracle: the People page excludes hidden profiles, profiles with no visible face, and pet-typed
+  // profiles (for a person cluster) from its best-profile choice (face-identity.repository.ts
+  // accessible_profiles + eligible_profiles), so such a profile must not name a person in the
+  // picker, feed its name filter, or surface in the manual-review header.
+  it.each(['hidden', 'deleted', 'invisible', 'pet'] as const)(
+    'keeps an excluded (%s) space profile out of the name, the picker list, and the name filter',
+    async (exclusion) => {
+      const { sut, ctx } = setup();
+      const { user } = await ctx.newUser();
+      const { personGroupId, assetFaceId } = await seedPersonWithFace(ctx, user.id, '');
+      await seedSharedSpaceName(defaultDatabase, {
+        personGroupId,
+        ownerId: user.id,
+        spacePersonName: 'Ghost Avery',
+        assetFaceId,
+        isHidden: exclusion === 'hidden',
+        type: exclusion === 'pet' ? 'pet' : 'person',
+        face: exclusion === 'deleted' || exclusion === 'invisible' ? exclusion : 'visible',
+      });
+
+      const metadata = await sut.getPersonMetadata(personGroupId);
+      expect(metadata!.name).toBe('');
+
+      const { people } = await sut.searchOwnerPeople(user.id, { page: 0, size: 20 });
+      expect(people.find((row) => row.id === personGroupId)?.name).toBe('');
+
+      const { people: searched } = await sut.searchOwnerPeople(user.id, { query: 'ghost', page: 0, size: 20 });
+      expect(searched.map((row) => row.id)).not.toContain(personGroupId);
+    },
+  );
 });
