@@ -1,3 +1,4 @@
+import { Matcher } from '@immich/walkrs';
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import { AssetRenameTargetState, AssetStatus, ChecksumAlgorithm, JobName } from 'src/enum.js';
 import { AssetRenameService } from 'src/gallery/services/asset-rename.service.js';
@@ -70,6 +71,11 @@ describe(AssetRenameService.name, () => {
     } as never);
     mocks.crypto.hashSha1.mockImplementation((value: string | Buffer) => Buffer.from(`sha1:${value}`));
     mocks.crypto.randomUUID.mockReturnValue('probe-uuid');
+    // the real matcher, as StorageRepository.createMatcher builds it
+    mocks.storage.createMatcher.mockImplementation(
+      ({ pathsToCrawl, exclusionPatterns, includeHidden, extensions }) =>
+        new Matcher({ paths: pathsToCrawl, exclusionPatterns, includeHidden, extensions }),
+    );
     mocks.storage.checkFileExists.mockImplementation((file: string) => Promise.resolve(onDisk.has(file)));
     mocks.storage.stat.mockImplementation((file: string) =>
       Promise.resolve({ ino: inodes.get(file) ?? file.length, dev: 1 } as never),

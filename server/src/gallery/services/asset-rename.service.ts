@@ -17,7 +17,7 @@ import {
 import type { FileOperationRepository } from 'src/gallery/repositories/file-operation.repository.js';
 import { getNormalizedDotExtension, getRenameNameError } from 'src/gallery/utils/rename.js';
 import { BaseService } from 'src/services/base.service.js';
-import { createLibraryMatcher } from 'src/utils/misc.js';
+import { mimeTypes } from 'src/utils/mime-types.js';
 
 type Subject = Awaited<ReturnType<FileOperationRepository['getRenameSubjects']>>[number];
 
@@ -98,8 +98,14 @@ export class AssetRenameService extends BaseService {
     }
 
     const plans = await this.plan(still, motion, name);
-    const isIncluded = createLibraryMatcher(library);
-    const excluded = plans.find(({ newPath }) => !isIncluded(newPath));
+    // the matcher the library's own scan and watcher use, so a rename is allowed only where a scan would keep the file
+    const matcher = this.storageRepository.createMatcher({
+      pathsToCrawl: library.importPaths,
+      exclusionPatterns: library.exclusionPatterns,
+      includeHidden: false,
+      extensions: mimeTypes.getSupportedFileExtensions(),
+    });
+    const excluded = plans.find(({ newPath }) => !matcher.includes(newPath));
     if (excluded) {
       throw new BadRequestException(`${path.basename(excluded.newPath)} would be excluded from the library`);
     }
