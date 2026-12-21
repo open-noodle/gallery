@@ -80,6 +80,11 @@ Android only. The iOS app needs no change (see "iOS and Flutter").
 - Where the viewer places its first photo (`follow(snapshot, opened.row, 0)` in feature/viewer `Viewer.kt`), a restored
   opening whose result is not the same photo (`isSame == false`) closes the viewer, as an empty list does, instead of
   opening at whatever position its pager restored. The wait for a first list that is still being read stays as it is.
+- The viewer's pager is not saved with the window. A restored opening starts where its photo is in the list now, found
+  from the row the stage saved. A saved pager page would show the photo now at that position when photos came before
+  its own meanwhile (a sync or a backup while the process was gone).
+- A viewer that starts on another row than it was asked for (the neighbour of a row its list lacks, or a device file's
+  server row) saves the row it shows, so a window made again finds that photo and does not close.
 - Openings by a tap, by a link and by a widget, and the viewer following a list that changes under it, are unchanged.
 - After process death on a searched page the search is asked again, so the restored viewer finds the page's own photos and
   closes: the user is on the page, which then shows the results again. With A in place, a recreated window finds its
@@ -106,7 +111,9 @@ Each is watched failing on the current code, for the reason above, before the ch
   open, the server was asked once, the page still shows the answer, and the viewer's port opens the answer for the page's
   scope. Closing the search still ends it; a session that ends or changes ends it.
 - **JVM (Robolectric), viewer:** a restored opening on a row its list lacks closes; one on a row its list has opens on it;
-  an opening by a tap on a row its list lacks keeps today's behaviour.
+  an opening by a tap on a row its list lacks keeps today's behaviour. Through a real save and restore of the window
+  (`StateRestorationTester`): a viewer made again over a list with photos added before its own opens on its own; one
+  opened by a tap on a row its list lacks stays on the neighbour it showed.
 - **Device (`app/src/androidTest`), against `tools/testserver.sh`:** a new account with photos on three days; the Photos
   tab searched for one day, which leaves out the newest photo; an older result opened; the Activity recreated, as
   `SlideshowOnDeviceTest` does; the same photo is open and its list is the search's answer. The same on an album page. A

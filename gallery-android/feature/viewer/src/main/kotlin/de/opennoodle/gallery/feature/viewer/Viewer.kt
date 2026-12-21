@@ -206,7 +206,8 @@ private fun Viewer(stage: ViewerStage, opened: OpenPhoto, onCovers: (Boolean) ->
     LaunchedEffect(Unit) { stage.closed(visit) }
     return
   }
-  val pager = rememberPagerState(start.position) { session.snapshot?.size ?: 0 }
+  // Not saved with the window: the stage keeps which photo is open, and where it is now is found from that (#1474).
+  val pager = remember { PagerState(start.position) { session.snapshot?.size ?: 0 } }
   ViewerContent(stage, opened, session, m, pager, start.row, onCovers, modifier, immersive, details)
 }
 
@@ -245,6 +246,8 @@ private fun ViewerContent(
       stage.moved(now)
     }
   }
+  // It started on another photo than it was asked (a neighbour, or the same photo's server row): that is the one saved.
+  LaunchedEffect(Unit) { if (firstRow != opened.row) stage.moved(firstRow) }
   // The list changed under it: it follows its photo, and closes when nothing is left.
   LaunchedEffect(snapshot) {
     when (val next = follow(snapshot, row, pager.currentPage)) {
