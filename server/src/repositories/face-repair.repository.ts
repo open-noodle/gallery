@@ -1,6 +1,7 @@
 import { Kysely, Transaction, sql } from 'kysely';
 import { InjectKysely } from 'nestjs-kysely';
 import { SourceType } from 'src/enum.js';
+import { personDisplayName } from 'src/gallery/utils/person-display-name.js';
 import { DB } from 'src/schema/index.js';
 import { FaceWithPhotoContext, reviewableAssetVisibility } from 'src/utils/face-review.js';
 
@@ -49,7 +50,7 @@ export class FaceRepairRepository {
       .selectFrom('person')
       .where('person.ownerId', '=', ownerId)
       .$if(!!namePattern, (qb) =>
-        qb.where(() => sql`f_unaccent("person"."name") ILIKE f_unaccent(${namePattern}) ESCAPE '\\'`),
+        qb.where(() => sql`f_unaccent(${personDisplayName('person')}) ILIKE f_unaccent(${namePattern}) ESCAPE '\\'`),
       );
 
     const { count } = await base.select((eb) => eb.fn.countAll().as('count')).executeTakeFirstOrThrow();
@@ -62,12 +63,13 @@ export class FaceRepairRepository {
           .on('asset_face.deletedAt', 'is', null)
           .on('asset_face.isVisible', '=', true),
       )
-      .select(['person.personGroupId as id', 'person.name as name', 'person.faceAssetId as thumbnailFaceId'])
+      .select(['person.personGroupId as id', 'person.faceAssetId as thumbnailFaceId'])
+      .select(sql<string>`COALESCE(${personDisplayName('person')}, ${sql.ref('person.name')})`.as('name'))
       .select((eb) => eb.fn.count('asset_face.id').as('faceCount'))
       // grouped by the composite PRIMARY KEY — see face-repair-scan.repository.ts
       .groupBy(['person.ownerId', 'person.personGroupId'])
-      .orderBy(sql`NULLIF(BTRIM(person.name), '') is null`, 'asc')
-      .orderBy('person.name', 'asc')
+      .orderBy(sql`${personDisplayName('person')} IS NULL`, 'asc')
+      .orderBy(sql`${personDisplayName('person')}`, 'asc')
       .orderBy('person.personGroupId', 'asc')
       .limit(options.size + 1)
       .offset(options.page * options.size)
@@ -100,7 +102,7 @@ export class FaceRepairRepository {
       )
       .select([
         'person.personGroupId as id',
-        'person.name as name',
+        sql<string>`COALESCE(${personDisplayName('person')}, ${sql.ref('person.name')})`.as('name'),
         'person.ownerId as ownerId',
         'person.faceAssetId as thumbnailFaceId',
       ])

@@ -2,6 +2,7 @@ import { ExpressionBuilder, Insertable, Kysely, Selectable, sql } from 'kysely';
 import { InjectKysely } from 'nestjs-kysely';
 import { PostgresError } from 'postgres';
 import { SourceType } from 'src/enum.js';
+import { personDisplayName } from 'src/gallery/utils/person-display-name.js';
 import { DB } from 'src/schema/index.js';
 import { FaceRepairScanTable } from 'src/schema/tables/face-repair-scan.table.js';
 import { FaceWithPhotoContext, reviewableAssetVisibility } from 'src/utils/face-review.js';
@@ -234,7 +235,11 @@ export class FaceRepairScanRepository {
           .on('asset_face.deletedAt', 'is', null)
           .on('asset_face.isVisible', '=', true),
       )
-      .select(['person.personGroupId as id', 'person.name as name', 'person.faceAssetId as faceAssetId'])
+      .select([
+        'person.personGroupId as id',
+        sql<string | null>`${personDisplayName('person')}`.as('name'),
+        'person.faceAssetId as faceAssetId',
+      ])
       .select((eb) => eb.fn.count('asset_face.id').as('faceCount'))
       .where('person.personGroupId', 'in', ids)
       // group by the composite PRIMARY KEY: Postgres infers functional dependency only from a
@@ -389,7 +394,12 @@ export class FaceRepairScanRepository {
     }
     const people = await this.db
       .selectFrom('person')
-      .select(['personGroupId as id', 'ownerId', 'name', 'faceAssetId'])
+      .select([
+        'personGroupId as id',
+        'ownerId',
+        sql<string | null>`${personDisplayName('person')}`.as('name'),
+        'faceAssetId',
+      ])
       .where('personGroupId', 'in', personGroupIds)
       .execute();
     const byId = new Map(people.map((person) => [person.id, person]));

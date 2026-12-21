@@ -417,8 +417,9 @@ export const FaceRepairOwnerPersonCreatedResponseSchema = z
 export class FaceRepairOwnerPersonCreatedResponseDto extends createZodDto(FaceRepairOwnerPersonCreatedResponseSchema) {}
 
 // Slice 3 (manual face review): the manual review page has no scan to read personName/ownerId off, and the
-// user-scoped GET /people/:id does not admin-bypass for a person the admin does not own. `name` is returned
-// raw (empty string for an unnamed person) — the client applies its own display fallback.
+// user-scoped GET /people/:id does not admin-bypass for a person the admin does not own. `name` is the
+// resolved display name (local person.name, else the identity's shared-space name; empty string when
+// neither exists) — the client applies its own display fallback.
 export const FaceRepairPersonMetadataResponseSchema = z
   .object({
     id: z.string(),

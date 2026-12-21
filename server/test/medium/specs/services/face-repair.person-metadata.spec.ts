@@ -4,6 +4,7 @@ import { FaceRepairRepository } from 'src/repositories/face-repair.repository.js
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
 import { DB } from 'src/schema/index.js';
 import { FaceRepairService } from 'src/services/face-repair.service.js';
+import { seedSharedSpaceName } from 'test/gallery/person-name-fixture.js';
 import { newMediumService } from 'test/medium.factory.js';
 import { getKyselyDB } from 'test/utils.js';
 
@@ -75,6 +76,24 @@ describe('FaceRepairService.getPersonMetadata', () => {
     const result = await sut.getPersonMetadata(person.personGroupId);
 
     expect(result.name).toBe('');
+  });
+
+  it('resolves the shared-space name for a person whose local name is empty', async () => {
+    const { sut, ctx } = setup();
+    const { user } = await ctx.newUser();
+    const { person } = await ctx.newPerson({ ownerId: user.id, name: '' });
+    const { asset } = await ctx.newAsset({ ownerId: user.id });
+    const { assetFace } = await ctx.newAssetFace({ assetId: asset.id, personGroupId: person.personGroupId });
+    await seedSharedSpaceName(db, {
+      personGroupId: person.personGroupId,
+      ownerId: user.id,
+      spacePersonName: 'Avery',
+      assetFaceId: assetFace.id,
+    });
+
+    const result = await sut.getPersonMetadata(person.personGroupId);
+
+    expect(result.name).toBe('Avery');
   });
 
   it('returns faceCount 0 and thumbnailFaceId null for a person with zero faces', async () => {

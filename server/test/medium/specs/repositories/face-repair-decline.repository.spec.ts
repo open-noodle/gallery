@@ -7,6 +7,7 @@ import { LoggingRepository } from 'src/repositories/logging.repository.js';
 import { PersonRepository } from 'src/repositories/person.repository.js';
 import { DB } from 'src/schema/index.js';
 import { BaseService } from 'src/services/base.service.js';
+import { seedSharedSpaceName } from 'test/gallery/person-name-fixture.js';
 import { newMediumService } from 'test/medium.factory.js';
 import { getKyselyDB } from 'test/utils.js';
 
@@ -113,6 +114,39 @@ describe(FaceRepairDeclineRepository.name, () => {
 
     expect(await sut.removeClusterMutes({ ids: [listed[0].id] })).toBe(1);
     expect(await sut.listDeclines()).toEqual([]);
+  });
+
+  it('resolves a shared-space name for the muted person', async () => {
+    const { personP, declinedBy, faceId } = await seedFaceAndPersons(db);
+    await db.updateTable('person').set({ name: '' }).where('personGroupId', '=', personP).execute();
+    await seedSharedSpaceName(db, {
+      personGroupId: personP,
+      ownerId: declinedBy,
+      spacePersonName: 'Avery',
+      assetFaceId: faceId,
+    });
+    await sut.createClusterMutes({ persons: [{ personId: personP, suspectedOwnerIds: [] }], declinedBy });
+
+    const [listed] = await sut.listDeclines();
+
+    expect(listed.personName).toBe('Avery');
+  });
+
+  it('keeps a non-empty local name ahead of the shared-space name and leaves an unnamed person null', async () => {
+    const { personP, personQ, declinedBy, faceId } = await seedFaceAndPersons(db);
+    await db.updateTable('person').set({ name: 'Local P' }).where('personGroupId', '=', personP).execute();
+    await db.updateTable('person').set({ name: '' }).where('personGroupId', '=', personQ).execute();
+    await seedSharedSpaceName(db, {
+      personGroupId: personP,
+      ownerId: declinedBy,
+      spacePersonName: 'Shared P',
+      assetFaceId: faceId,
+    });
+    await sut.createClusterMutes({ persons: [{ personId: personP, suspectedOwnerIds: [personQ] }], declinedBy });
+
+    const [listed] = await sut.listDeclines();
+
+    expect(listed.personName).toBe('Local P');
   });
 
   it('removeClusterMutes with no ids is a no-op', async () => {

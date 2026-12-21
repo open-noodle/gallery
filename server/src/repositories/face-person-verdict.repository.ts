@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { Expression, ExpressionBuilder, Kysely, SelectQueryBuilder, SqlBool, Transaction, sql } from 'kysely';
 import { InjectKysely } from 'nestjs-kysely';
 import { DummyValue, GenerateSql } from 'src/decorators.js';
+import { personDisplayName } from 'src/gallery/utils/person-display-name.js';
 import { personIdentityId, personIsPet } from 'src/gallery/utils/person-sidecar.js';
 import { DB } from 'src/schema/index.js';
 import { FacePersonVerdictSource } from 'src/schema/tables/face-person-verdict.table.js';
@@ -467,7 +468,7 @@ export class FacePersonVerdictRepository {
         'fpv.source as source',
         'fpv.createdAt as createdAt',
         'fpv.personGroupId as personId',
-        'person.name as personName',
+        sql<string | null>`COALESCE(${personDisplayName('person')}, ${sql.ref('person.name')})`.as('personName'),
         'person.faceAssetId as personThumbnailFaceId',
         'fpv.spacePersonId as spacePersonId',
         'ssp.name as spacePersonName',

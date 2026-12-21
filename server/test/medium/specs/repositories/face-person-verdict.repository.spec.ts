@@ -9,6 +9,7 @@ import { PersonRepository } from 'src/repositories/person.repository.js';
 import { DB } from 'src/schema/index.js';
 import { FacePersonVerdictStatus } from 'src/schema/tables/face-person-verdict.table.js';
 import { BaseService } from 'src/services/base.service.js';
+import { seedSharedSpaceName } from 'test/gallery/person-name-fixture.js';
 import { mediumFactory, newMediumService } from 'test/medium.factory.js';
 import { getKyselyDB } from 'test/utils.js';
 
@@ -2558,6 +2559,42 @@ describe('FacePersonVerdictRepository', () => {
       // duplicates and no gaps.
       const allIds = [...page1.items, ...page2.items, ...page3.items].map((i) => i.assetFaceId);
       expect(allIds).toEqual(expectedOrder);
+    });
+
+    it('resolves a shared-space name for a personal-target verdict and keeps a local name first', async () => {
+      const { ctx, sut } = setup();
+      const { user } = await ctx.newUser();
+      const { person: sharedPerson } = await ctx.newPerson({ ownerId: user.id, name: '' });
+      const { person: localPerson } = await ctx.newPerson({ ownerId: user.id, name: 'Local' });
+      const { asset } = await ctx.newAsset({ ownerId: user.id });
+      const { assetFace: sharedFace } = await ctx.newAssetFace({
+        assetId: asset.id,
+        personGroupId: sharedPerson.personGroupId,
+      });
+      const { assetFace: localFace } = await ctx.newAssetFace({
+        assetId: asset.id,
+        personGroupId: localPerson.personGroupId,
+      });
+      await seedSharedSpaceName(defaultDatabase, {
+        personGroupId: sharedPerson.personGroupId,
+        ownerId: user.id,
+        spacePersonName: 'Avery',
+        assetFaceId: sharedFace.id,
+      });
+      await seedSharedSpaceName(defaultDatabase, {
+        personGroupId: localPerson.personGroupId,
+        ownerId: user.id,
+        spacePersonName: 'Shared Local',
+        assetFaceId: localFace.id,
+      });
+
+      await sut.markRejected(sharedPerson.personGroupId, sharedFace.id, { source: 'cleanup', actorId: user.id });
+      await sut.markRejected(localPerson.personGroupId, localFace.id, { source: 'cleanup', actorId: user.id });
+
+      const { items } = await sut.listNegativeVerdicts({ page: 1, size: 10 });
+
+      expect(items.find((row) => row.personId === sharedPerson.personGroupId)?.personName).toBe('Avery');
+      expect(items.find((row) => row.personId === localPerson.personGroupId)?.personName).toBe('Local');
     });
 
     it('S11.17: a space-person-targeted verdict exposes its representative face id; a personal one still exposes person.faceAssetId', async () => {

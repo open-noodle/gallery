@@ -1,5 +1,6 @@
-import { Insertable, Kysely } from 'kysely';
+import { Insertable, Kysely, sql } from 'kysely';
 import { InjectKysely } from 'nestjs-kysely';
+import { personDisplayName } from 'src/gallery/utils/person-display-name.js';
 import { DB } from 'src/schema/index.js';
 import { FaceRepairDeclineTable } from 'src/schema/tables/face-repair-decline.table.js';
 
@@ -105,7 +106,8 @@ export class FaceRepairDeclineRepository {
       ids.length > 0
         ? await this.db
             .selectFrom('person')
-            .select(['personGroupId as id', 'name', 'faceAssetId'])
+            .select(['personGroupId as id', 'faceAssetId'])
+            .select(sql<string | null>`${personDisplayName('person')}`.as('name'))
             .where('personGroupId', 'in', ids)
             .execute()
         : [];
