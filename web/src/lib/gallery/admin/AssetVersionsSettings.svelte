@@ -2,7 +2,8 @@
   import SettingAccordion from '#lib/components/shared-components/settings/SettingAccordion.svelte';
   import SettingSwitch from '#lib/components/shared-components/settings/SettingSwitch.svelte';
   import { featureFlagsManager } from '#lib/managers/feature-flags-manager.svelte.ts';
-  import { handleCreateJob } from '#lib/services/job.service.ts';
+  import { executeMutation } from '#lib/queries/client.ts';
+  import { createJobMutation } from '#lib/queries/queue.query.ts';
   import { ManualJobName, type AdminConfigServerDto } from '@immich/sdk';
   import { Button, Text, modalManager } from '@immich/ui';
   import { t } from 'svelte-i18n';
@@ -35,7 +36,7 @@
       confirmText: $t('admin.asset_versions_undo'),
     });
     if (confirmed) {
-      await handleCreateJob({ name: ManualJobName.AssetVersionUndo });
+      await executeMutation(createJobMutation, [{ jobCreateDto: { name: ManualJobName.AssetVersionUndo } }]);
     }
   };
 </script>

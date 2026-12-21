@@ -1,5 +1,6 @@
 import { reactiveProps } from '#lib/gallery/__mocks__/reactive-props.svelte.ts';
 import AssetVersionsSettings from '#lib/gallery/admin/AssetVersionsSettings.svelte';
+import { createJobMutation } from '#lib/queries/queue.query.ts';
 import { ManualJobName, type AdminConfigServerDto } from '@immich/sdk';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
@@ -10,7 +11,7 @@ const mocks = vi.hoisted(() => ({
   features: undefined as { assetVersions?: boolean } | undefined,
   confirmed: true,
   showDialog: vi.fn(),
-  handleCreateJob: vi.fn(),
+  executeMutation: vi.fn(),
 }));
 
 vi.mock('#lib/managers/feature-flags-manager.svelte.ts', () => ({
@@ -20,7 +21,10 @@ vi.mock('#lib/managers/feature-flags-manager.svelte.ts', () => ({
     },
   },
 }));
-vi.mock('#lib/services/job.service.ts', () => ({ handleCreateJob: mocks.handleCreateJob }));
+vi.mock('#lib/queries/client.ts', async (original) => ({
+  ...(await original<typeof import('#lib/queries/client.ts')>()),
+  executeMutation: mocks.executeMutation,
+}));
 vi.mock('@immich/ui', async (original) => ({
   ...(await original<typeof import('@immich/ui')>()),
   modalManager: { showDialog: mocks.showDialog },
@@ -124,7 +128,7 @@ describe('AssetVersionsSettings', () => {
     beforeEach(() => {
       mocks.features = { assetVersions: false };
       mocks.showDialog.mockReset().mockImplementation(() => Promise.resolve(mocks.confirmed));
-      mocks.handleCreateJob.mockReset();
+      mocks.executeMutation.mockReset();
       mocks.confirmed = true;
     });
 
@@ -171,7 +175,9 @@ describe('AssetVersionsSettings', () => {
         expect.objectContaining({ prompt: 'admin.asset_versions_undo_confirm' }),
       );
       await vi.waitFor(() =>
-        expect(mocks.handleCreateJob).toHaveBeenCalledWith({ name: ManualJobName.AssetVersionUndo }),
+        expect(mocks.executeMutation).toHaveBeenCalledWith(createJobMutation, [
+          { jobCreateDto: { name: ManualJobName.AssetVersionUndo } },
+        ]),
       );
     });
 
@@ -180,7 +186,7 @@ describe('AssetVersionsSettings', () => {
       await render(AssetVersionsSettings, makeProps(false));
       await undoButton().click();
       await vi.waitFor(() => expect(mocks.showDialog).toHaveBeenCalled());
-      expect(mocks.handleCreateJob).not.toHaveBeenCalled();
+      expect(mocks.executeMutation).not.toHaveBeenCalled();
     });
   });
 });

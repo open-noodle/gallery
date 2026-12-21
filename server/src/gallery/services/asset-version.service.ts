@@ -176,7 +176,8 @@ export class AssetVersionService extends BaseService {
         shown: row.id === shownId,
         originalFileName: row.originalFileName,
         originalMimeType: mimeTypes.lookup(row.originalFileName),
-        fileSizeInByte: row.fileSizeInByte === null ? null : Number(row.fileSizeInByte),
+        // a Postgres int8 can still arrive as a string, as upstream's mapExif handles it
+        fileSizeInByte: row.fileSizeInByte === null ? null : Number.parseInt(row.fileSizeInByte.toString()),
         width: row.width,
         height: row.height,
         thumbhash: row.thumbhash ? row.thumbhash.toString('base64') : null,

@@ -1,8 +1,7 @@
-import { OutputInfo } from 'sharp';
 import { AssetEditAction } from 'src/dtos/editing.dto.js';
 import { AssetFileType } from 'src/enum.js';
 import { MediaService } from 'src/services/media.service.js';
-import type { RawImageInfo } from 'src/types.js';
+import type { Bitmap } from 'src/types.js';
 import { AssetFactory } from 'test/factories/asset.factory.js';
 import { getForGenerateThumbnail } from 'test/mappers.js';
 import { factory } from 'test/small.factory.js';
@@ -10,20 +9,18 @@ import { ServiceMocks, newTestService } from 'test/utils.js';
 
 // The edit job for a photo that has versions (asset-version-look.ts): its edited files are rendered from its newest
 // edit, another file of the same shot, and stay the photo's own files.
-const rawBuffer = Buffer.from('raw image data');
+const rawBuffer = { width: 100, height: 100, isTransparent: false, [Symbol.dispose]: () => {} } as Bitmap;
 
 describe('MediaService (the picture of a photo with versions)', () => {
   let sut: MediaService;
   let mocks: ServiceMocks;
-  let rawInfo: RawImageInfo;
 
   beforeEach(() => {
     ({ sut, mocks } = newTestService(MediaService));
-    rawInfo = { width: 100, height: 100, channels: 3 };
     mocks.person.getFaces.mockResolvedValue([]);
     mocks.ocr.getByAssetId.mockResolvedValue([]);
-    mocks.media.decodeImage.mockResolvedValue({ data: rawBuffer, info: rawInfo as OutputInfo });
-    mocks.media.getImageMetadata.mockResolvedValue({ width: 100, height: 100, isTransparent: false });
+    mocks.media.decodeImage.mockResolvedValue(rawBuffer);
+    mocks.media.getImageMetadata.mockResolvedValue({ width: 100, height: 100 });
     mocks.media.generateThumbhash.mockResolvedValue(factory.buffer());
   });
 
@@ -56,7 +53,7 @@ describe('MediaService (the picture of a photo with versions)', () => {
     // written as the photo's edited preview, thumbnail and full-size image
     expect(mocks.media.generateThumbnail).toHaveBeenCalledTimes(3);
     expect(mocks.media.generateThumbnail).toHaveBeenCalledWith(
-      { data: rawBuffer, info: rawInfo },
+      rawBuffer,
       expect.objectContaining({ edits: [] }),
       expect.stringMatching(new RegExp(`${photo.id}_preview_edited`)),
     );
