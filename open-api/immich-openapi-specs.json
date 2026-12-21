@@ -7297,9 +7297,9 @@
         "operationId": "renameAsset",
         "parameters": [
           {
+            "in": "path",
             "name": "id",
             "required": true,
-            "in": "path",
             "schema": {
               "format": "uuid",
               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
@@ -7346,12 +7346,12 @@
         ],
         "x-immich-history": [
           {
-            "version": "v1",
-            "state": "Added"
+            "state": "Added",
+            "version": "v1"
           },
           {
-            "version": "v1",
-            "state": "Beta"
+            "state": "Beta",
+            "version": "v1"
           }
         ],
         "x-immich-permission": "asset.update",
@@ -7364,20 +7364,20 @@
         "operationId": "checkAssetRename",
         "parameters": [
           {
+            "description": "The new name, without its extension. The extension is kept and normalized, e.g. .JPEG becomes .jpg",
+            "in": "query",
             "name": "fileName",
             "required": true,
-            "in": "query",
-            "description": "The new name, without its extension. The extension is kept and normalized, e.g. .JPEG becomes .jpg",
             "schema": {
-              "minLength": 1,
               "maxLength": 255,
+              "minLength": 1,
               "type": "string"
             }
           },
           {
+            "in": "path",
             "name": "id",
             "required": true,
-            "in": "path",
             "schema": {
               "format": "uuid",
               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
@@ -7414,12 +7414,12 @@
         ],
         "x-immich-history": [
           {
-            "version": "v1",
-            "state": "Added"
+            "state": "Added",
+            "version": "v1"
           },
           {
-            "version": "v1",
-            "state": "Beta"
+            "state": "Beta",
+            "version": "v1"
           }
         ],
         "x-immich-permission": "asset.update",
@@ -35334,6 +35334,66 @@
         ],
         "type": "string"
       },
+      "AssetRenameCheckResponseDto": {
+        "properties": {
+          "state": {
+            "$ref": "#/components/schemas/AssetRenameTargetState"
+          }
+        },
+        "required": [
+          "state"
+        ],
+        "type": "object"
+      },
+      "AssetRenameDto": {
+        "properties": {
+          "deleteTrashed": {
+            "description": "Confirm deleting an item the user trashed that holds the new name on disk",
+            "type": "boolean"
+          },
+          "fileName": {
+            "description": "The new name, without its extension. The extension is kept and normalized, e.g. .JPEG becomes .jpg",
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          },
+          "renameOnDisk": {
+            "description": "Also rename the file on disk, with its sidecar. Only for external library assets; otherwise only the name Gallery shows changes",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "fileName"
+        ],
+        "type": "object"
+      },
+      "AssetRenameResponseDto": {
+        "properties": {
+          "originalFileName": {
+            "description": "The name Gallery shows",
+            "type": "string"
+          },
+          "originalPath": {
+            "description": "The path of the original file",
+            "type": "string"
+          }
+        },
+        "required": [
+          "originalFileName",
+          "originalPath"
+        ],
+        "type": "object"
+      },
+      "AssetRenameTargetState": {
+        "description": "What a rename on disk meets at the new name: nothing, an offline item (removed by the rename), an item the user trashed (removed only when confirmed) or a file or live item (refused)",
+        "enum": [
+          "free",
+          "offline",
+          "trashed",
+          "exists"
+        ],
+        "type": "string"
+      },
       "AssetResponseDto": {
         "properties": {
           "canEdit": {
@@ -56437,66 +56497,6 @@
           }
         },
         "type": "object"
-      },
-      "AssetRenameCheckResponseDto": {
-        "properties": {
-          "state": {
-            "$ref": "#/components/schemas/AssetRenameTargetState"
-          }
-        },
-        "required": [
-          "state"
-        ],
-        "type": "object"
-      },
-      "AssetRenameDto": {
-        "properties": {
-          "deleteTrashed": {
-            "description": "Confirm deleting an item the user trashed that holds the new name on disk",
-            "type": "boolean"
-          },
-          "fileName": {
-            "description": "The new name, without its extension. The extension is kept and normalized, e.g. .JPEG becomes .jpg",
-            "maxLength": 255,
-            "minLength": 1,
-            "type": "string"
-          },
-          "renameOnDisk": {
-            "description": "Also rename the file on disk, with its sidecar. Only for external library assets; otherwise only the name Gallery shows changes",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "fileName"
-        ],
-        "type": "object"
-      },
-      "AssetRenameResponseDto": {
-        "properties": {
-          "originalFileName": {
-            "description": "The name Gallery shows",
-            "type": "string"
-          },
-          "originalPath": {
-            "description": "The path of the original file",
-            "type": "string"
-          }
-        },
-        "required": [
-          "originalFileName",
-          "originalPath"
-        ],
-        "type": "object"
-      },
-      "AssetRenameTargetState": {
-        "description": "What a rename on disk meets at the new name: nothing, an offline item (removed by the rename), an item the user trashed (removed only when confirmed) or a file or live item (refused)",
-        "enum": [
-          "free",
-          "offline",
-          "trashed",
-          "exists"
-        ],
-        "type": "string"
       }
     },
     "securitySchemes": {
