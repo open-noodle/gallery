@@ -201,7 +201,8 @@ private fun Viewer(stage: ViewerStage, opened: OpenPhoto, onCovers: (Boolean) ->
   }
   seen[0] = true
   val start = remember { follow(snapshot, opened.row, 0) }
-  if (start !is Follow.At) {
+  // A restored opening whose photo is not in its list closes rather than show another (#1474).
+  if (start !is Follow.At || stage.isRestored && !start.isSame) {
     LaunchedEffect(Unit) { stage.closed(visit) }
     return
   }

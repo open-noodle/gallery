@@ -69,6 +69,46 @@ class ViewerScreenTest {
     compose.waitForIdle()
   }
 
+  /** The viewer as it comes back after the window was made again or the process restarted: [saved], over [photos], its grid there. */
+  private fun restore(vararg photos: de.opennoodle.gallery.core.api.AssetDetails, saved: OpenPhoto) {
+    compose.setContent {
+      val scope = rememberCoroutineScope()
+      Window {
+        val made = androidx.compose.runtime.remember { Scene(scope, casting, clips).also { scene = it } }
+        ViewerOverlay(made.stage, { made.covers = it })
+      }
+    }
+    compose.runOnIdle {
+      scene.timelines.show(*photos)
+      val places = scene.places
+      scene.stage.restore(saved)
+      scene.stage.attach(saved.scope) { places }
+    }
+    compose.waitForIdle()
+  }
+
+  @Test
+  fun `a viewer restored on a photo its list no longer has closes, and shows no other photo`() {
+    restore(photo(1), photo(2), saved = OpenPhoto(TimelineScope.Main(), RowKey(7, 7), ViewerOrigin.Main))
+    assertNull(scene.stage.opened)
+    compose.onNodeWithTag("viewer").assertDoesNotExist()
+    assertTrue("no photo was shown in its place: ${scene.places.hiddenSeen}", scene.places.hiddenSeen.filterNotNull().isEmpty())
+  }
+
+  @Test
+  fun `a viewer restored on a photo its list has opens on it`() {
+    restore(photo(1), photo(2), saved = OpenPhoto(TimelineScope.Main(), row(2), ViewerOrigin.Main))
+    compose.onNodeWithTag("viewer").assertIsDisplayed()
+    assertEquals(row(2), scene.places.hidden)
+  }
+
+  @Test
+  fun `a photo opened by a tap that its list lacks opens where it did before`() {
+    show(photo(1), photo(2), open = 7)
+    compose.onNodeWithTag("viewer").assertIsDisplayed()
+    assertEquals(row(1), scene.places.hidden)
+  }
+
   @Test
   fun `it opens out of its tile, covers what is beneath, and keeps that tile empty`() {
     show(photo(1), photo(2))
