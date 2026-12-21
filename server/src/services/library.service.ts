@@ -388,7 +388,9 @@ export class LibraryService extends BaseService {
 
     await this.queuePostSyncJobs(assetIds);
 
-    await this.eventRepository.emit('LibraryAssetsCreate', { libraryId: job.libraryId, assetIds });
+    if (assetIds.length > 0) {
+      await this.eventRepository.emit('LibraryAssetsCreate', { libraryId: job.libraryId, assetIds });
+    }
 
     return JobStatus.Success;
   }
