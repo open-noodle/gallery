@@ -580,3 +580,13 @@ clippy, and the `gallery`, `image` and `colour` tests green in the base image; t
 `test-assets` submodule, so CI only. ML ruff, mypy, pytest. Web `tsc`, svelte-check, touched unit specs, album Playwright
 specs. Mobile analyze and tests. Branding apply and verify, `fork-patches-check`, `ci-invariants-check`,
 `commit-autolink-check`, `merge.mjs --check`, upstream-preflight. Not run locally: native apps, Docker images.
+
+### CI (chunk 13)
+
+- **Test** green on `25dcf662c93`. The first run failed on the search contract: the base bump had moved the version fixtures
+  to patch 1, but the spec pins minor and patch to 0. Reverted; only a new major changes them.
+- Green on `19135ee9428` (only those fixtures differ): Static Code Analysis, RC build `rolling-v40-rc13`, Docker with OpenVINO,
+  ML, Mobile and Rebase Smoke, Storage Migration, Gallery Android, the signed Android build. Revert gate green with `rc13`
+  against stock `immich-server:v4.0.1`.
+- **No Mac runner** was available for Gallery iOS or the signed iOS build. The iOS core suite passed locally (`swift test`, slow
+  suites skipped as in CI); the signed iOS build is owed.
