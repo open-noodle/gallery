@@ -1132,9 +1132,10 @@ BEGIN
   END IF;
 END $$;
 
--- Post-tag upstream migrations this branch carries: none. `upstream.version` is 4.0.0, which
--- ships every upstream migration in this tree, and FUTO Backups 1.39.1 as this branch does.
+-- Post-tag upstream migrations this branch carries: none. `upstream.version` is 4.0.1, which
+-- ships every upstream migration in this tree, and FUTO Backups 1.47.0 as this branch does.
 --
+-- The 4.0.0 -> 4.0.1 bump removed nothing: 4.0.1 adds no migrations.
 -- The 3.4.2 -> 4.0.0 bump removed thirteen entries, now shipped by the tag:
 -- 1795125596774-AddAssetVideoIsFragmented, 1795460399401-AddSessionSyncCheckpointIsPendingReset,
 -- 1795463242422-AddAuthChallengeCodeChallenge, 1795654396198-AssetOriginalPathByteOrder,
@@ -1337,7 +1338,7 @@ DELETE FROM "kysely_migrations"
    '1776735180298-ChangeDurationToInteger'
 
    -- Post-tag upstream migrations pulled in by rebase go here, paired with schema rollbacks in
-   -- step 7 and kept timestamp-sorted. None at `upstream.version` 4.0.0.
+   -- step 7 and kept timestamp-sorted. None at `upstream.version` 4.0.1.
  );
 
 -- Gallery builds since the ledger split record fork migrations in their own table instead. The
