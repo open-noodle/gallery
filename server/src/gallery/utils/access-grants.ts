@@ -55,7 +55,7 @@ export const withGalleryGrants = async (
   }
 
   const remaining = ids.difference(allowed);
-  return remaining.size
+  return remaining.size > 0
     ? allowed.union(await access.spaceAsset.checkTrashedThroughSpaceAccess(auth.user.id, remaining))
     : allowed;
 };

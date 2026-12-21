@@ -21,11 +21,12 @@ export const useEditableSelection = (
     }
 
     const controller = new AbortController();
-    const timeoutId = setTimeout(async () => {
-      const ids = await resolveEditableAssetIds(assets, context);
-      if (!controller.signal.aborted) {
-        editableIds = ids;
-      }
+    const timeoutId = setTimeout(() => {
+      void resolveEditableAssetIds(assets, context).then((ids) => {
+        if (!controller.signal.aborted) {
+          editableIds = ids;
+        }
+      });
     }, 250);
 
     return () => {
