@@ -124,13 +124,21 @@ Each is watched failing on the current code, for the reason above, before the ch
   tab searched for one day, which leaves out the newest photo; an older result opened; the Activity recreated, as
   `SlideshowOnDeviceTest` does; the new window's viewer is open on the same photo past the wait for a first list, that
   photo is drawn, and its list is the search's answer. The same on an album page. A window finished leaves none of its
-  moves on the typing the session keeps. A
-  date search needs no machine learning, which the test server lacks, and takes the same path as a person or media type
-  search.
+  moves on the typing the session keeps. The result is opened through the viewer's stage with the result's row, as the
+  Photos tab and a person page open a tapped result. A date search needs no machine learning, which the test server
+  lacks, and takes the same path as a person or media type search.
 - The gate in `gallery-android/AGENTS.md`. No benchmark scenes: nothing in drawing, images, the database, motion or
   background work changes. No strings change.
 
 Not tested end to end: process death. The viewer's JVM test covers the rule it relies on.
+
+## Found while testing, not changed here
+
+On a searched album or space page, a tap on a result opens the first result, not the tapped one; seen on the emulator.
+The album and space pages open a photo through `Route.Asset`, and `AssetDestination` opens the viewer with the photo's
+database row, which the search's answer (keyed by server ids) does not hold. This happens without any rotation and
+before this change, so it is left to its own fix. Once the tapped result opens, this change keeps it open over a
+rotation as on the other pages.
 
 ## Left to the implementation
 
