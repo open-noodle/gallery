@@ -275,7 +275,52 @@ select
   "fpv"."source" as "source",
   "fpv"."createdAt" as "createdAt",
   "fpv"."personGroupId" as "personId",
-  "person"."name" as "personName",
+  COALESCE(
+    COALESCE(
+      NULLIF(BTRIM("person"."name"), ''),
+      (
+        SELECT
+          NULLIF(BTRIM("display_space_person"."name"), '')
+        FROM
+          "person_identity" AS "display_person_identity"
+          INNER JOIN "shared_space_person" AS "display_space_person" ON "display_space_person"."identityId" = "display_person_identity"."identityId"
+        WHERE
+          "display_person_identity"."personGroupId" = "person"."personGroupId"
+          AND "display_space_person"."isHidden" = false
+          AND "display_space_person"."type" = (
+            CASE
+              WHEN EXISTS (
+                SELECT
+                FROM
+                  "person_pet"
+                WHERE
+                  "person_pet"."personGroupId" = "person"."personGroupId"
+              ) THEN 'pet'
+              ELSE 'person'
+            END
+          )
+          AND NULLIF(BTRIM("display_space_person"."name"), '') IS NOT NULL
+          AND EXISTS (
+            SELECT
+              1
+            FROM
+              "shared_space_person_face" AS "display_space_person_face"
+              INNER JOIN "asset_face" AS "display_asset_face" ON "display_asset_face"."id" = "display_space_person_face"."assetFaceId"
+            WHERE
+              "display_space_person_face"."personId" = "display_space_person"."id"
+              AND "display_asset_face"."deletedAt" IS NULL
+              AND "display_asset_face"."isVisible" = true
+          )
+        ORDER BY
+          lower(BTRIM("display_space_person"."name")),
+          "display_space_person"."updatedAt" DESC,
+          "display_space_person"."id"
+        LIMIT
+          1
+      )
+    ),
+    "person"."name"
+  ) as "personName",
   "person"."faceAssetId" as "personThumbnailFaceId",
   "fpv"."spacePersonId" as "spacePersonId",
   "ssp"."name" as "spacePersonName",

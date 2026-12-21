@@ -67,6 +67,10 @@ decisions and lose them.
      flagged cluster (badged `also flagged`). Nothing here is touched until you open it. Open each row, decide
      each face (see [the six actions](#the-six-actions)), then press **Apply**.
 
+A cluster counts as **named** when the person has a name of their own _or_ a name set on a shared-space profile of
+the same face identity: the console resolves it the way the People page does, and the **Move to person…** picker
+searches the resolved name too. Nothing is copied — a name set in a shared space stays on that profile.
+
 The two lanes are independent: approving the auto-fix batch does not touch anything in the review lane, and vice
 versa.
 
