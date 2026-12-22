@@ -1,5 +1,6 @@
 import {
   getSupporterState,
+  isHttpError,
   redeemSupporterKey,
   supporterNotNow,
   supporterOpened,
@@ -25,13 +26,13 @@ class SupporterManager {
     return this.#loading;
   }
 
-  /** Returns the new state, or null when the key is not valid. */
-  async redeem(key: string) {
+  /** 'invalid' when the server rejects the key (400); 'failed' for any other error, when trying again may work. */
+  async redeem(key: string): Promise<SupporterStateResponseDto | 'invalid' | 'failed'> {
     try {
       this.state = await redeemSupporterKey({ supporterKeyDto: { key } });
       return this.state;
-    } catch {
-      return null;
+    } catch (error) {
+      return isHttpError(error) && error.status === 400 ? 'invalid' : 'failed';
     }
   }
 

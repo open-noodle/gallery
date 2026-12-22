@@ -2422,6 +2422,7 @@
   "supporter_gives_small": "{amount} 欧元也有帮助。5 欧元起即可成为支持者。",
   "supporter_gives_small_active": "{amount} 欧元也有帮助。5 欧元起还会增加支持者时间。",
   "supporter_have_key": "我有支持者密钥",
+  "supporter_key_failed": "暂时无法激活你的密钥。密钥仍保留在这里：请稍后再试。",
   "supporter_key_invalid": "此密钥无效。请检查是否完整复制。",
   "supporter_key_label": "支持者密钥",
   "supporter_months": "{count} 个月",

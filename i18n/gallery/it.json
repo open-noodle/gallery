@@ -2404,6 +2404,7 @@
   "supporter_gives_small": "{amount} € aiutano. Da 5 € diventi sostenitore.",
   "supporter_gives_small_active": "{amount} € aiutano. Da 5 € aggiungono anche tempo da sostenitore.",
   "supporter_have_key": "Ho una chiave da sostenitore",
+  "supporter_key_failed": "Non è stato possibile attivare la tua chiave in questo momento. È ancora qui: riprova tra poco.",
   "supporter_key_invalid": "Questa chiave non funziona. Controlla di averla copiata tutta.",
   "supporter_key_label": "Chiave da sostenitore",
   "supporter_months": "{count, plural, one {# mese} other {# mesi}}",

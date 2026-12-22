@@ -2404,6 +2404,7 @@
   "supporter_gives_small": "{amount} € ayudan. Desde 5 €, te haces colaborador.",
   "supporter_gives_small_active": "{amount} € ayudan. Desde 5 €, también añade tiempo de colaborador.",
   "supporter_have_key": "Tengo una clave de colaborador",
+  "supporter_key_failed": "No se pudo activar tu clave ahora mismo. Sigue aquí: inténtalo de nuevo en un momento.",
   "supporter_key_invalid": "Esta clave no funciona. Comprueba que la copiaste entera.",
   "supporter_key_label": "Clave de colaborador",
   "supporter_months": "{count, plural, one {# mes} other {# meses}}",

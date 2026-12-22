@@ -2410,6 +2410,7 @@
   "supporter_gives_small": "€{amount} helps. From €5, you become a supporter.",
   "supporter_gives_small_active": "€{amount} helps. From €5, it also adds supporter time.",
   "supporter_have_key": "I have a supporter key",
+  "supporter_key_failed": "Your key couldn't be activated just now. It is still here: try again in a moment.",
   "supporter_key_invalid": "This key doesn't work. Check that you copied all of it.",
   "supporter_key_label": "Supporter key",
   "supporter_months": "{count, plural, one {# month} other {# months}}",

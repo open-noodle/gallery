@@ -2406,6 +2406,7 @@
   "supporter_gives_small": "{amount} € aident. À partir de 5 €, vous devenez soutien.",
   "supporter_gives_small_active": "{amount} € aident. À partir de 5 €, cela ajoute aussi du temps de soutien.",
   "supporter_have_key": "J'ai une clé de soutien",
+  "supporter_key_failed": "Votre clé n'a pas pu être activée pour le moment. Elle est toujours là : réessayez dans un instant.",
   "supporter_key_invalid": "Cette clé ne fonctionne pas. Vérifiez que vous l'avez copiée en entier.",
   "supporter_key_label": "Clé de soutien",
   "supporter_months": "{count, plural, one {# mois} other {# mois}}",

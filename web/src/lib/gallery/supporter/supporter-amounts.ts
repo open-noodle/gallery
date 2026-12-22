@@ -32,3 +32,6 @@ export const formatSupporterDay = (day: string, locale: string | undefined) =>
 
 export const formatNames = (names: string[], locale: string | undefined) =>
   new Intl.ListFormat(locale, { style: 'long', type: 'conjunction' }).format(names);
+
+/** sessionStorage slot for a key from the URL fragment, kept until it is redeemed (survives a sign-in redirect). */
+export const PENDING_KEY = 'gallery-supporter-pending-key';

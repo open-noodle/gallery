@@ -2407,6 +2407,7 @@
   "supporter_gives_small": "{amount} € helfen. Ab 5 € wirst du Unterstützer.",
   "supporter_gives_small_active": "{amount} € helfen. Ab 5 € kommt auch Unterstützerzeit dazu.",
   "supporter_have_key": "Ich habe einen Unterstützer-Schlüssel",
+  "supporter_key_failed": "Dein Schlüssel konnte gerade nicht aktiviert werden. Er ist noch hier: Versuch es gleich noch einmal.",
   "supporter_key_invalid": "Dieser Schlüssel funktioniert nicht. Prüfe, ob du ihn vollständig kopiert hast.",
   "supporter_key_label": "Unterstützer-Schlüssel",
   "supporter_months": "{count, plural, one {# Monat} other {# Monate}}",

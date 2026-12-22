@@ -5,6 +5,7 @@
     DEFAULT_AMOUNT,
     MAX_AMOUNT,
     MIN_AMOUNT,
+    PENDING_KEY,
     addMonths,
     formatNames,
     formatSupporterDay,
@@ -33,7 +34,7 @@
   let amount = $state<number>(DEFAULT_AMOUNT);
   let other = $state(false);
   let keyText = $state('');
-  let keyError = $state(false);
+  let keyError = $state<'invalid' | 'failed' | null>(null);
   let thanksAgain = $state(false);
   let photoUrls = $state<string[]>([]);
   let returnUrl = $state('');
@@ -49,20 +50,27 @@
   const redeem = async (key: string) => {
     const before = supporterManager.state;
     const result = await supporterManager.redeem(key.trim());
-    if (!result) {
-      keyError = true;
+    if (typeof result === 'string') {
+      // Keep the key where the member can see it and try again; nothing is lost.
+      keyText = key.trim();
+      keyError = result;
       step = 'key';
       return;
     }
+    sessionStorage.removeItem(PENDING_KEY);
     thanksAgain = before?.badge !== undefined && before.badge !== 'none';
     step = 'thanks';
   };
 
   onMount(async () => {
     returnUrl = location.origin;
-    const key = readKeyFromHash(location.hash);
-    if (key) {
+    const fromHash = readKeyFromHash(location.hash);
+    if (fromHash) {
+      sessionStorage.setItem(PENDING_KEY, fromHash);
       history.replaceState(history.state, '', location.pathname + location.search);
+    }
+    const key = fromHash ?? sessionStorage.getItem(PENDING_KEY);
+    if (key) {
       await supporterManager.load();
       await redeem(key);
       return;
@@ -157,7 +165,7 @@
         <form
           onsubmit={(event) => {
             event.preventDefault();
-            keyError = false;
+            keyError = null;
             void redeem(keyText);
           }}
         >
@@ -165,13 +173,15 @@
             class="supporter-in"
             bind:value={keyText}
             aria-label={$t('supporter_key_label')}
-            aria-invalid={keyError}
+            aria-invalid={keyError === 'invalid'}
             placeholder="GS1-…"
             autocomplete="off"
             spellcheck="false"
           />
           {#if keyError}
-            <p class="supporter-error" role="alert">{$t('supporter_key_invalid')}</p>
+            <p class="supporter-error" role="alert">
+              {keyError === 'invalid' ? $t('supporter_key_invalid') : $t('supporter_key_failed')}
+            </p>
           {/if}
           <button type="submit" class="supporter-go" disabled={!keyText.trim()}>{$t('supporter_activate')}</button>
         </form>

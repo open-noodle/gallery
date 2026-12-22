@@ -2406,6 +2406,7 @@
   "supporter_gives_small": "€{amount} helpt. Vanaf €5 word je supporter.",
   "supporter_gives_small_active": "€{amount} helpt. Vanaf €5 komt er ook supportertijd bij.",
   "supporter_have_key": "Ik heb een supportersleutel",
+  "supporter_key_failed": "Je sleutel kon nu niet worden geactiveerd. Hij staat er nog: probeer het zo opnieuw.",
   "supporter_key_invalid": "Deze sleutel werkt niet. Controleer of je hem helemaal hebt gekopieerd.",
   "supporter_key_label": "Supportersleutel",
   "supporter_months": "{count, plural, one {# maand} other {# maanden}}",

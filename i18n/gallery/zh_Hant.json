@@ -2416,6 +2416,7 @@
   "supporter_gives_small": "{amount} 歐元也有幫助。5 歐元起即可成為支持者。",
   "supporter_gives_small_active": "{amount} 歐元也有幫助。5 歐元起還會增加支持者時間。",
   "supporter_have_key": "我有支持者金鑰",
+  "supporter_key_failed": "暫時無法啟用你的金鑰。金鑰仍保留在這裡：請稍後再試。",
   "supporter_key_invalid": "此金鑰無效。請檢查是否完整複製。",
   "supporter_key_label": "支持者金鑰",
   "supporter_months": "{count} 個月",

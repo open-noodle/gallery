@@ -1,5 +1,6 @@
 import SupporterCorner from '#lib/gallery/supporter/SupporterCorner.svelte';
 import SupporterPage from '#lib/gallery/supporter/SupporterPage.svelte';
+import { PENDING_KEY } from '#lib/gallery/supporter/supporter-amounts.ts';
 import { supporterManager } from '#lib/gallery/supporter/supporter-manager.svelte.ts';
 import { test } from '#test/unit/fixtures.ts';
 import type { SupporterStateResponseDto } from '@immich/sdk';
@@ -118,6 +119,37 @@ describe('SupporterPage', () => {
     expect(api.redeemSupporterKey).toHaveBeenCalledWith({ body: { key: KEY } });
     expect(location.hash).toBe('');
     await expect.element(page.getByRole('heading', { name: 'supporter_thank_you' })).toBeVisible();
+  });
+
+  test('a key kept across sign-in is redeemed after it', async ({ api, settle }) => {
+    sessionStorage.setItem(PENDING_KEY, KEY);
+    api.on({
+      ...pageState(),
+      redeemSupporterKey: () => ({
+        status: 200,
+        json: { ...base, card: 'none', badge: 'supporter', until: '2027-02-22', isMine: true },
+      }),
+    });
+    await render(SupporterPage);
+    await settle();
+    expect(api.redeemSupporterKey).toHaveBeenCalledWith({ body: { key: KEY } });
+    await expect.element(page.getByRole('heading', { name: 'supporter_thank_you' })).toBeVisible();
+    expect(sessionStorage.getItem(PENDING_KEY)).toBeNull();
+  });
+
+  test('a server error keeps the key in the field and says to try again', async ({ api, settle }) => {
+    history.replaceState(null, '', `${location.pathname}#key=${KEY}`);
+    api.on({
+      ...pageState(),
+      redeemSupporterKey: () => ({ status: 500, json: { message: 'Internal', statusCode: 500 } }),
+    });
+    await render(SupporterPage);
+    await settle();
+    expect(api.redeemSupporterKey).toHaveBeenCalledWith({ body: { key: KEY } });
+    await expect.element(page.getByRole('textbox', { name: 'supporter_key_label' })).toHaveValue(KEY);
+    await expect.element(page.getByRole('alert')).toHaveTextContent('supporter_key_failed');
+    expect(sessionStorage.getItem(PENDING_KEY)).toBe(KEY);
+    sessionStorage.removeItem(PENDING_KEY);
   });
 
   test('a pasted key is redeemed and shows thanks', async ({ api, settle }) => {

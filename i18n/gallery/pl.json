@@ -2408,6 +2408,7 @@
   "supporter_gives_small": "{amount} € pomaga. Od 5 € zostajesz wspierającym.",
   "supporter_gives_small_active": "{amount} € pomaga. Od 5 € dodaje też czas wspierania.",
   "supporter_have_key": "Mam klucz wspierającego",
+  "supporter_key_failed": "Nie udało się teraz aktywować Twojego klucza. Nadal tu jest: spróbuj ponownie za chwilę.",
   "supporter_key_invalid": "Ten klucz nie działa. Sprawdź, czy skopiowałeś go w całości.",
   "supporter_key_label": "Klucz wspierającego",
   "supporter_months": "{count, plural, one {# miesiąc} few {# miesiące} many {# miesięcy} other {# miesiąca}}",

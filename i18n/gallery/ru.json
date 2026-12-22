@@ -2405,6 +2405,7 @@
   "supporter_gives_small": "{amount} € помогают. От 5 € вы становитесь сторонником.",
   "supporter_gives_small_active": "{amount} € помогают. От 5 € это также продлевает срок поддержки.",
   "supporter_have_key": "У меня есть ключ сторонника",
+  "supporter_key_failed": "Сейчас не удалось активировать ваш ключ. Он по-прежнему здесь: попробуйте ещё раз через минуту.",
   "supporter_key_invalid": "Этот ключ не подходит. Проверьте, что скопировали его полностью.",
   "supporter_key_label": "Ключ сторонника",
   "supporter_months": "{count, plural, one {# месяц} few {# месяца} many {# месяцев} other {# месяца}}",
