@@ -18,6 +18,7 @@ import java.io.File
 
 /** Appendix B as the Flutter app's own sheets have it, every row: which actions, in which order, and whether the picker is there. */
 class ActionFixtureTest {
+  private val flutterOnlySpaceTrash: String = "deleteFromSpace"
   private val root = Json.parseToJsonElement(File(System.getProperty("gallery.fixtures"), "actions/appendix-b.json").readText()).jsonObject
 
   private val archetypes = root.getValue("archetypes").jsonObject.mapValues { (name, it) -> archetype(name, it.jsonObject) }
@@ -67,7 +68,8 @@ class ActionFixtureTest {
       // The album page's Slideshow of what is chosen is this app's: the Flutter app has none.
       val actions = offered.map { it.first }.filter { it != AssetAction.AddTo && it != AssetAction.Slideshow }.map(::wire)
       val picker = offered.any { (_, it) -> it is Eligibility.Enabled && it.verb == ActionVerb.AddTo }
-      val expected = row.getValue("offers").jsonArray.map { it.jsonPrimitive.content } to row.getValue("picker").jsonPrimitive.boolean
+      val expectedActions = row.getValue("offers").jsonArray.map { it.jsonPrimitive.content }.filterNot { it == flutterOnlySpaceTrash }
+      val expected = expectedActions to row.getValue("picker").jsonPrimitive.boolean
       if (actions to picker == expected) null else "$row\n  here: $actions $picker"
     }
     assertEquals(wrong.joinToString("\n"), 0, wrong.size)
@@ -95,6 +97,6 @@ class ActionFixtureTest {
     // neither, and its fixture never offers one.
     val known = AssetAction.entries.map(::wire).toSet() - "addTo" - "rotate" - "slideshow"
     val named = root.getValue("rows").jsonArray.flatMap { row -> (row.jsonObject.getValue("offers") as JsonArray).map { it.jsonPrimitive.content } }.toSet()
-    assertEquals(known, named)
+    assertEquals(known + flutterOnlySpaceTrash, named)
   }
 }

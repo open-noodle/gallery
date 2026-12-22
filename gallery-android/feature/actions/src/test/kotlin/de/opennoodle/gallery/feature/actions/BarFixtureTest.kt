@@ -101,6 +101,7 @@ class BarFixtureTest {
       // Flutter deletes device copies; this app does not yet, so neither that action nor a delete of the phone's files alone.
       val ownOnServer = photos.any { it.remote && it.owner == ME }
       val expected = row.getValue("offers").jsonArray.map { it.jsonPrimitive.content }
+        .filterNot { it == "deleteFromSpace" }
         .filter { it != "removeDeviceCopy" && (it != "delete" || ownOnServer) }
       val picker = offered.any { (_, it) -> it is Eligibility.Enabled && it.verb == ActionVerb.AddTo }
       if (here to picker == expected to row.getValue("picker").jsonPrimitive.boolean) null else "$row\n  here: $here $picker"

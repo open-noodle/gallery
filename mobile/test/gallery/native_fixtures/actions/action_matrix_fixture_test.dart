@@ -25,6 +25,7 @@ import 'package:immich_mobile/presentation/actions/action.widget.dart';
 import 'package:immich_mobile/presentation/actions/archive.action.dart';
 import 'package:immich_mobile/presentation/actions/asset_debug.action.dart';
 import 'package:immich_mobile/presentation/actions/delete.action.dart';
+import 'package:immich_mobile/presentation/actions/delete_from_space.action.dart';
 import 'package:immich_mobile/presentation/actions/download.action.dart';
 import 'package:immich_mobile/presentation/actions/edit_datetime.action.dart';
 import 'package:immich_mobile/presentation/actions/edit_location.action.dart';
@@ -97,6 +98,7 @@ class _StubRemoteAlbumNotifier extends RemoteAlbumNotifier {
 
 const _me = 'me';
 const _someoneElse = 'someone-else';
+const String _deleteFromSpace = 'deleteFromSpace';
 
 /// The kinds of asset a selection is made of. Each is one deterministic asset.
 final _archetypes = <String, BaseAsset>{
@@ -243,6 +245,7 @@ const _names = <Type, String>{
   AssetDebugAction: 'troubleshoot',
   RemoveFromSpacesAction: 'removeFromSpaces',
   RemoveFromSpaceAction: 'removeFromSpace',
+  DeleteFromSpaceAction: _deleteFromSpace,
   RemoveFromAlbumAction: 'removeFromAlbum',
   SetAlbumCoverAction: 'setAlbumCover',
   RestoreAction: 'restore',
@@ -353,6 +356,19 @@ void main() {
         .any((e) => (e.widget as BaseBottomSheet).slivers?.any((w) => w is CollectionPicker) ?? false);
     return {'offers': visible, 'letters': letters.join(), 'picker': picker};
   }
+
+  testWidgets('a Contributor can trash an asset owned by another Space member', (tester) async {
+    final _Surface contributor = _Surface(
+      'space_contributor',
+      'Space',
+      () => const SpaceBottomSheet(spaceId: 'space-1', currentUserRole: SharedSpaceRole.contributor),
+    );
+    final Map<String, Object?> remoteSelection = await offered(tester, contributor, ['other', 'local']);
+    expect(remoteSelection['offers'], containsAllInOrder(['removeFromSpace', _deleteFromSpace]));
+
+    final Map<String, Object?> localSelection = await offered(tester, contributor, ['local']);
+    expect(localSelection['offers'], isNot(contains(_deleteFromSpace)));
+  });
 
   testWidgets('the committed action matrix equals what the real sheets offer', (tester) async {
     final rows = <Map<String, Object?>>[];
