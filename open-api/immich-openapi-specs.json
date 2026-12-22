@@ -31895,6 +31895,13 @@
             "minimum": 0.1,
             "type": "number"
           },
+          "maxPersonDistance": {
+            "description": "Maximum distance between a face and the average of a person's faces for the face to join that person. 0 turns the check off.",
+            "format": "double",
+            "maximum": 2,
+            "minimum": 0,
+            "type": "number"
+          },
           "minFaces": {
             "description": "Minimum number of faces required for recognition",
             "maximum": 9007199254740991,
@@ -31923,6 +31930,7 @@
           "covers",
           "enabled",
           "maxDistance",
+          "maxPersonDistance",
           "minFaces",
           "minScore",
           "modelName",

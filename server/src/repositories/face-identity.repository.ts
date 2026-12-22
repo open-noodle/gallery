@@ -3216,10 +3216,23 @@ export class FaceIdentityRepository {
     `;
   }
 
-  // Returns the subset of candidate faces whose embedding is within REPAIR_FACE_MAX_PERSON_DISTANCE of the
+  /**
+  Whether a face is within `maxDistance` of the average of the person's faces, for the `maxPersonDistance` recognition
+  setting (src/gallery/utils/person-fit.ts). True when either side has no embedding to compare.
+  */
+  async isFaceNearPerson(assetFaceId: string, personGroupId: string, maxDistance: number): Promise<boolean> {
+    const near = await this.filterFacesResemblingPerson(personGroupId, [assetFaceId], maxDistance);
+    return near.length > 0;
+  }
+
+  // Returns the subset of candidate faces whose embedding is within `maxDistance` of the
   // target person's existing cluster centroid. Faces with no embedding, or a target with no embedded faces,
   // are kept (cannot assess => do not block legitimate consolidation).
-  private async filterFacesResemblingPerson(targetPersonId: string, assetFaceIds: string[]): Promise<string[]> {
+  private async filterFacesResemblingPerson(
+    targetPersonId: string,
+    assetFaceIds: string[],
+    maxDistance = REPAIR_FACE_MAX_PERSON_DISTANCE,
+  ): Promise<string[]> {
     if (assetFaceIds.length === 0) {
       return [];
     }
@@ -3247,7 +3260,7 @@ export class FaceIdentityRepository {
         AND (
           candidate_search.embedding IS NULL
           OR target_centroid.centroid IS NULL
-          OR (target_centroid.centroid <=> candidate_search.embedding::real[]::vector) <= ${sql.lit(REPAIR_FACE_MAX_PERSON_DISTANCE)}
+          OR (target_centroid.centroid <=> candidate_search.embedding::real[]::vector) <= ${maxDistance}
         )
     `.execute(this.db);
 

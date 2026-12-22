@@ -362,6 +362,8 @@
     "machine_learning_clip_max_distance_description": "智能搜索结果的最大余弦距离。数值越低，返回的结果越少但相关性越高。理想数值取决于您的资源库和 CLIP 模型。0.75 是一个合理的起点；如果搜索没有任何结果，请小幅提高阈值，直到相关照片重新出现。设为 0 即可停用（默认）。",
     "machine_learning_face_suggestions_setting": "启用人脸建议",
     "machine_learning_face_suggestions_setting_description": "在已命名人物的页面上显示可能的匹配，便于快速审核。启用后将开始扫描图库。",
+    "machine_learning_max_person_distance": "与整个人物的最大距离",
+    "machine_learning_max_person_distance_description": "只有当人脸与该人物所有人脸的平均值也足够接近，而不仅仅接近其中一张时，才会归入该人物。这样可以避免陌生人脸接连归入同一人物。建议先尝试 0.6；数值越低越严格，同一人物被拆分成两个的情况也越多。如果该人物已命名，未归入任何人物的人脸会在其页面上显示为建议。设为 0 则关闭此检查。",
     "machine_learning_person_covers_setting": "自动选择人物缩略图",
     "machine_learning_person_covers_setting_description": "为每个新人物选择一张清晰、曝光良好且较新的人脸，并随着新照片的加入保持更新。手动选择的缩略图永远不会被替换。此设置之前已有的人物会保留其缩略图，除非你以“全部”运行“人物缩略图”任务。",
     "machine_learning_pet_detection": "宠物检测",

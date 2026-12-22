@@ -44,6 +44,7 @@ import { requireThumbnailAccess } from 'src/gallery/services/gallery-people.serv
 import { requireAssetEditAccess } from 'src/gallery/utils/access-grants.js';
 import { withOwnedPersonAssetCounts } from 'src/gallery/utils/owned-person-asset-counts.js';
 import { crossOwnerMergeAuthorizer, resolveMinimumFaceCount } from 'src/gallery/utils/people-config.js';
+import { findFittingPerson } from 'src/gallery/utils/person-fit.js';
 import { updatePersonWithType } from 'src/gallery/utils/person-type.js';
 import { PersonId } from 'src/repositories/person.repository.js';
 import { Resource } from 'src/resource-paths.js';
@@ -926,7 +927,21 @@ export class PersonService extends BaseService {
         personGroupId = matchWithPerson?.personGroupId ?? undefined;
       }
 
-      if (!personGroupId && isCore) {
+      // Gallery: the face must also fit the person as a whole (src/gallery/utils/person-fit.ts).
+      const fit = await findFittingPerson(this.faceIdentityRepository, this.searchRepository, machineLearning, {
+        faceId: id,
+        personGroupId,
+        search: {
+          clusterGroupId,
+          embedding: face.faceSearch.embedding,
+          maxDistance: machineLearning.facialRecognition.maxDistance,
+          minBirthDate: new Date(face.asset.fileCreatedAt),
+          excludeOtherFacesOfVideo: face.id,
+        },
+      });
+      personGroupId = fit.personGroupId;
+
+      if (!personGroupId && isCore && fit.mayStartPerson) {
         const group = await this.personRepository.createGroup(ownerId);
         personGroupId = group.id;
         this.logger.log(`Created person group ${personGroupId} for face ${id}`);

@@ -893,6 +893,7 @@ UPDATE "system_metadata"
      #- '{machineLearning,facialRecognition,suggestionMaxDistance}'
      #- '{machineLearning,facialRecognition,video}'
      #- '{machineLearning,facialRecognition,covers}'
+     #- '{machineLearning,facialRecognition,maxPersonDistance}'
      #- '{machineLearning,spatialScene}'
      #- '{nightlyTasks,clusterNewPets}'
      #- '{server,mergePeopleAcrossOwners}'
