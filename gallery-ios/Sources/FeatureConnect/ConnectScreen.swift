@@ -173,7 +173,6 @@ private struct AddressPage: View {
       MainButton(tr(S.next), isBusy: model.busy == .find, action: model.find)
         .disabled(model.busy != nil)
         // The brand's ivory with dark words, as the prototype and Android have it: the theme's accent is not this page's.
-        .foregroundStyle(Night.ink)
         .environment(\.accent, Night.button)
         .sheen(intro, reduced: policy.reduced)
         .accessibilityIdentifier("next")
@@ -258,7 +257,6 @@ private struct LoginPage: View {
     }
     Section {
       MainButton(tr(S.login), isBusy: model.busy == .password, action: submit)
-        .foregroundStyle(Night.ink)
         .disabled(model.busy != nil || model.emailError != nil)
         .accessibilityIdentifier("login")
     }
@@ -281,7 +279,6 @@ private struct LoginPage: View {
         Button(text, action: model.oauth).frame(maxWidth: .infinity).accessibilityLabel(Said.by(login.address, text))
       } else {
         MainButton(text, isBusy: model.busy == .oauth, action: model.oauth)
-          .foregroundStyle(Night.ink)
           .accessibilityLabel(Said.by(login.address, text))
       }
     }
@@ -316,7 +313,6 @@ private struct ChangePasswordPage: View {
       }
       Section {
         MainButton(tr(S.change_password), isBusy: model.busy == .changePassword, action: submit)
-          .foregroundStyle(Night.ink)
           .disabled(!isReady)
       }
     }
