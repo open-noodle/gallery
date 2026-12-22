@@ -7,7 +7,7 @@
   import { onMount } from 'svelte';
   import { t } from 'svelte-i18n';
 
-  // The Supporter / Past supporter badge, centred under the Storage card (rendered from BottomInfo).
+  // The Supporter / Past supporter badge, a row at the foot of the Storage card (rendered inside its bubble in BottomInfo).
   const SUPPORTER_PATH = '/supporter';
   const info = $derived(supporterManager.state);
 
@@ -36,7 +36,7 @@
 </script>
 
 {#if info && info.badge !== 'none'}
-  <div class="supporter-badge-row">
+  <div class="supporter-badge-row bg-light-100">
     <a
       class="supporter-pill"
       class:supporter-was={info.badge === 'past'}
@@ -53,9 +53,8 @@
 <style>
   .supporter-badge-row {
     display: flex;
-    justify-content: center;
-    margin-top: 0.5rem;
-    padding-inline-start: 1rem;
+    margin-top: -0.25rem;
+    padding: 0 0.75rem 0.75rem;
     font-size: 0.875rem;
   }
   .supporter-pill {

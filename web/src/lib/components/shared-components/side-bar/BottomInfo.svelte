@@ -12,13 +12,12 @@
 
 <div class="ms-4 mt-auto overflow-hidden rounded-lg">
   <StorageSpace />
+  <SupporterBadge />
 
   {#if galleryShowsFutoBackups && authManager.user.isAdmin && !$hideBackupsReminder}
     <ImmichBackupsSidebarItem href={Route.backups()} />
   {/if}
 </div>
-
-<SupporterBadge />
 
 <PurchaseInfo />
 
