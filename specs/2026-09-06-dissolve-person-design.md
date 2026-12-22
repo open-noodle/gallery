@@ -38,8 +38,11 @@ Revision 1 cannot remove such a person for good:
    could bring the face back already skips it: `getAllFaces` and `searchFaces` filter
    `asset_face.deletedAt IS NULL`, so recognition never picks it up and it never serves as a neighbour that
    bridges other junk; and `handleDetectFaces` keeps it, because `getForDetectFacesJob` returns soft-deleted
-   faces, so a fresh detection at IoU > 0.5 matches the tombstone and adds no new row. `deletedAt` is
-   upstream's own soft-delete column, so stock Immich hides these faces too (layering rules 1, 2 and 4).
+   faces, so a fresh detection at IoU > 0.5 matches the tombstone and adds no new row. Videos are matched by
+   embedding instead of position: `VideoFaceRepository.getForDetect` returns hidden faces separately, and
+   `VideoFaceDetector` leaves out a track that matches one, after the visible faces have had first pick.
+   `deletedAt` is upstream's own soft-delete column, so stock Immich hides these faces too (layering rules 1,
+   2 and 4).
 2. **Accept losing the occasional real face inside a junk person.** Reviewing 11,000 faces one by one is not
    a workflow anyone will follow, and a real face inside Cluster A is not under its person's name today
    anyway. The dialog says this and points at the console's existing per-face move as the way to rescue a
@@ -175,6 +178,7 @@ Medium tests against a real database. Each must fail against revision 1's `unass
 | `no-recluster`             | A chained junk person (embeddings A≈B≈C, A far from C) next to a real person P2 whose faces sit within `maxDistance` of some junk faces. Dissolve, then run the non-forced recognition queue and every queued `FacialRecognition` job, including the deferred pass. No dissolved face gets a `personGroupId`, no new person is created, P2's face count is unchanged. |
 | `nightly-skips`            | The nightly `FacialRecognitionQueueAll` does not queue any hidden face.                                                                                                                                                                                 |
 | `redetect-keeps-tombstone` | `handleDetectFaces` on a dissolved photo with the ML stub returning the same boxes: no new `asset_face` row, the hidden face stays hidden.                                                                                                               |
+| `video-rescan`             | Re-scanning a video with a dissolved face adds no new face and queues no recognition for it; somebody else in the video is still added; a hidden face the scan does not find is kept.                                                                    |
 | `not-a-neighbour`          | A new face that is close only to hidden faces does not join anyone through them.                                                                                                                                                                        |
 | `space-cleanup`            | The Space persons holding only dissolved faces are removed; one also holding another photo's face survives with the hidden face removed from it and a representative that is not hidden; Space face matching on the photo does not re-link a hidden face. |
 | `restore`                  | Restore un-hides exactly the recorded faces, leaves faces hidden by the console's own "Not a face" alone, queues recognition once; a second restore is a 409; a recorded face hard-deleted in between is skipped and reported.                          |
