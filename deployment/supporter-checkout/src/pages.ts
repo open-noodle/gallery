@@ -39,7 +39,7 @@ ${codeLine(recoveryCode, recoverUrl)}`;
   if (!forward) {
     return layout(
       'Thank you',
-      `<h1>Thank you!</h1>\n<p>Your gift went through.</p>\n${recovery}\n<script>${copyScript}</script>`,
+      `<h1>Thank you!</h1>\n<p>Your support went through.</p>\n${recovery}\n<script>${copyScript}</script>`,
     );
   }
   // When it works the payer never sees the key: the first visit forwards at once and the Gallery activates it. A
