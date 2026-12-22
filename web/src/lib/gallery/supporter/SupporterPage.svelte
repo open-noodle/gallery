@@ -228,9 +228,6 @@
           <p class="supporter-sign">{$t('supporter_b_sign')}</p>
         {:else}
           <SupporterArt svg={flowerArt} />
-          {#if info.flower === 4}
-            <p class="supporter-cap">{$t('supporter_c_flower_yours', { values: { name } })}</p>
-          {/if}
           <h1>{$t('supporter_c_title')}</h1>
           <p class="supporter-lead">{$t('supporter_c_body')}</p>
         {/if}
@@ -382,10 +379,6 @@
   .supporter-sign {
     margin: -10px 0 26px;
     font-size: 24px;
-    font-weight: 600;
-  }
-  .supporter-cap {
-    margin: -10px 0 22px;
     font-weight: 600;
   }
   .supporter-opts {
