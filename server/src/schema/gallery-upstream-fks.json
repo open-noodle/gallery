@@ -122,6 +122,8 @@
         "shared_space_person_alias_userId_fkey",
         "shared_space_person_birthDateSetById_fkey",
         "shared_space_person_nameSetById_fkey",
+        "supporter_key_userId_fkey",
+        "supporter_view_userId_fkey",
         "user_group_createdById_fkey",
         "user_group_member_userId_fkey"
       ]

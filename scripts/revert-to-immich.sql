@@ -760,6 +760,10 @@ DROP TABLE IF EXISTS "asset_job_status_gallery" CASCADE;
 DROP TABLE IF EXISTS "asset_video_trim" CASCADE;
 DROP TABLE IF EXISTS "asset_image_adjust" CASCADE;
 
+-- Supporter keys and corner state (the keys stay in <media location>/.gallery/supporter-keys.txt).
+DROP TABLE IF EXISTS "supporter_key" CASCADE;
+DROP TABLE IF EXISTS "supporter_view" CASCADE;
+
 -- Library Cleanup (specs/2026-09-23-library-cleanup-design.md)
 DROP TABLE IF EXISTS "cleanup_decision" CASCADE;
 DROP TABLE IF EXISTS "cleanup_day_review" CASCADE;
@@ -1311,6 +1315,7 @@ DELETE FROM "kysely_migrations"
   '1801300000000-AddPersonIdentityManualLink',
   '1801400000000-AddSpacePersonMetadataAuthor',
   '1801500000000-AddSpacePeopleSync',
+  '1801600000000-AddSupporter',
   -- Pre-rename name, recorded by builds from before the ledger split: this migration was
   -- renumbered off 1793000000000 when fork PR #1060 took that timestamp, but rolling RC instances
   -- had already recorded the pre-rename name. Drop that row too, or upstream's migrator aborts
@@ -1423,6 +1428,7 @@ BEGIN
        'asset_job_status_gallery',
        'asset_video_trim',
        'asset_image_adjust',
+       'supporter_key', 'supporter_view',
        'asset_spatial_scene', 'asset_spatial_scene_offer',
        'asset_data_saver_video',
        'asset_face_video_frame',

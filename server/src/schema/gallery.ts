@@ -33,6 +33,8 @@ import { PersonIdentityAuditTable } from 'src/schema/tables/person-identity-audi
 import { PersonIdentityTable } from 'src/schema/tables/person-identity.table.js';
 import { PersonPetTable } from 'src/schema/tables/person-pet.table.js';
 import { PetSearchTable } from 'src/schema/tables/pet-search.table.js';
+import { SupporterKeyTable } from 'src/schema/tables/supporter-key.table.js';
+import { SupporterViewTable } from 'src/schema/tables/supporter-view.table.js';
 import { SharedLinkSpaceTable } from 'src/schema/tables/shared-link-space.table.js';
 import { SharedSpaceActivityTable } from 'src/schema/tables/shared-space-activity.table.js';
 import { SharedSpaceAlbumAssetAuditTable } from 'src/schema/tables/shared-space-album-asset-audit.table.js';
@@ -133,6 +135,8 @@ export const galleryTables = [
   UserGroupTable,
   UserGroupMemberTable,
   StorageMigrationLogTable,
+  SupporterKeyTable,
+  SupporterViewTable,
 ];
 
 export interface GalleryDB {
