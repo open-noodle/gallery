@@ -45,6 +45,38 @@ describe('monthsFor', () => {
   });
 });
 
+// The same fixed key is checked by the checkout that signs keys (open-noodle/platform,
+// apps/supporter-checkout/test/compat.test.ts). If this fails, keys from the checkout would not verify here:
+// change the format in both repos together.
+describe('shared test vector', () => {
+  const TEST_PRIVATE_KEY = 'MC4CAQAwBQYDK2VwBCIEICfWN+kChfFoDYaJJlIUjfjQ0zZMjL/eo0WVT34P1h84';
+  const TEST_PUBLIC_KEY = 'X+tttLh/ti8NnvdLp5nYk3RyNznBKsUB78d4EUjolI8=';
+  const VECTOR =
+    'GS1-07ZG32R66C0G40R40M30E22AGG6YFJA5KZM05FDN2C9K6VDXM379RH4Z9RMD6V3V8X8RZMY642DRCYY26JYN1ZWY2SZ68ZSFARAJ7X4TBGFVTPEEHX13A98J8ER0A';
+  const bytes = (base64: string) => Uint8Array.from(atob(base64), (c) => c.codePointAt(0)!);
+  const payload: SupporterKeyPayload = {
+    version: 1,
+    signingKeyId: 255,
+    issuedDay: day('2027-01-31'),
+    months: 6,
+    design: 'C',
+    flower: 3,
+    keyId: Uint8Array.from([1, 2, 3, 4, 5, 6, 7, 8]),
+  };
+
+  it('matches the shared test vector when signing', async () => {
+    const privateKey = await crypto.subtle.importKey('pkcs8', bytes(TEST_PRIVATE_KEY), { name: 'Ed25519' }, false, [
+      'sign',
+    ]);
+    expect(await encodeKey(payload, privateKey)).toBe(VECTOR);
+  });
+
+  it('reads the shared test vector', async () => {
+    const decoded = await decodeKey(VECTOR, { 255: await importPublicKey(bytes(TEST_PUBLIC_KEY)) });
+    expect(decoded).toEqual(payload);
+  });
+});
+
 describe('encodeKey / decodeKey', () => {
   it('round trips and has the fixed length and prefix', async () => {
     const { privateKey, publicKeys } = await makeKeys();

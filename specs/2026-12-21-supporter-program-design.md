@@ -179,7 +179,7 @@ Gallery sends nothing home, so we count payments per design only. Because each p
 
 ## Rollout (my calls)
 
-- The checkout function's code lives in this repo under `deployment/supporter-checkout/`, with a script to make a signing key pair; the owner holds the Stripe and signing secrets and deploys it.
+- The checkout function's code lives in open-noodle/platform under `apps/supporter-checkout/` (moved there 2026-12-22 with the other deploy-side services), deployed as a bunny.net standalone Edge Script at `supporter.opennoodle.de`, with a script to make a signing key pair; the owner holds the Stripe and signing secrets and deploys it. Its key module is a copy of `server/src/gallery/utils/supporter-key.ts`; a shared test vector in both repos keeps them compatible.
 - Server and web ship in one release behind the environment variable `GALLERY_SUPPORTER_ENABLED` (off by default) until the privacy page is live; then it defaults to on. demo.opennoodle.de keeps it off.
 
 ## Left to the builder

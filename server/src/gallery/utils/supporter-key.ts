@@ -1,6 +1,7 @@
 // Supporter keys (specs/2026-12-21-supporter-program-design.md, "The supporter key").
-// Shared by the Gallery server and the checkout function in deployment/supporter-checkout,
-// which bundles this file: it must import nothing and use only Web APIs (no Buffer).
+// The checkout that signs keys (open-noodle/platform, apps/supporter-checkout) keeps a copy of this file; the
+// shared test vector in supporter-key.spec.ts pins the two together, so change the format in both repos.
+// It must import nothing and use only Web APIs (no Buffer).
 
 export type SupporterDesign = 'A' | 'B' | 'C';
 export type SupporterFlower = 0 | 1 | 2 | 3 | 4;
