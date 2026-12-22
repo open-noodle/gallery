@@ -1,5 +1,5 @@
 import type { HelmetOptions } from 'helmet';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { withSupporterFormAction } from 'src/gallery/utils/helmet-supporter.js';
 
 const policy = (): HelmetOptions => ({
@@ -8,23 +8,48 @@ const policy = (): HelmetOptions => ({
 const formAction = (config: HelmetOptions) =>
   (config.contentSecurityPolicy as { directives: Record<string, string[]> }).directives['form-action'];
 
+// Any valid 32-byte Ed25519 public key, so the programme counts as configured.
+const TEST_KEYS = JSON.stringify({ 255: 'X+tttLh/ti8NnvdLp5nYk3RyNznBKsUB78d4EUjolI8=' });
+const STRIPE = 'https://checkout.stripe.com';
+
 describe('withSupporterFormAction', () => {
+  beforeEach(() => {
+    process.env.GALLERY_SUPPORTER_TEST_PUBLIC_KEYS = TEST_KEYS;
+  });
   afterEach(() => {
     delete process.env.GALLERY_SUPPORTER_ENABLED;
     delete process.env.GALLERY_SUPPORTER_URL;
+    delete process.env.GALLERY_SUPPORTER_TEST_PUBLIC_KEYS;
   });
 
   it('lets the supporter page post to the checkout origin when the programme is on', () => {
     process.env.GALLERY_SUPPORTER_ENABLED = 'true';
-    expect(formAction(withSupporterFormAction(policy()))).toEqual(["'self'", 'https://supporter.opennoodle.de']);
+    expect(formAction(withSupporterFormAction(policy()))).toEqual([
+      "'self'",
+      'https://supporter.opennoodle.de',
+      STRIPE,
+    ]);
     process.env.GALLERY_SUPPORTER_URL = 'http://supporter.test/some/path';
-    expect(formAction(withSupporterFormAction(policy()))).toEqual(["'self'", 'http://supporter.test']);
+    expect(formAction(withSupporterFormAction(policy()))).toEqual(["'self'", 'http://supporter.test', STRIPE]);
   });
 
   it("adds the origin to helmet's default form-action 'self' when the policy names none (server/helmet.json)", () => {
     process.env.GALLERY_SUPPORTER_ENABLED = 'true';
     const bare: HelmetOptions = { contentSecurityPolicy: { directives: { 'default-src': ["'self'"] } } };
-    expect(formAction(withSupporterFormAction(bare))).toEqual(["'self'", 'https://supporter.opennoodle.de']);
+    expect(formAction(withSupporterFormAction(bare))).toEqual(["'self'", 'https://supporter.opennoodle.de', STRIPE]);
+  });
+
+  // Chromium checks form-action on every redirect of a form post, and the checkout answers with a 303 to Stripe.
+  it('also allows the Stripe Checkout origin the checkout service redirects the form post to', () => {
+    process.env.GALLERY_SUPPORTER_ENABLED = 'true';
+    expect(formAction(withSupporterFormAction(policy()))).toContain(STRIPE);
+  });
+
+  it('changes nothing when the switch is on but no supporter key is configured', () => {
+    process.env.GALLERY_SUPPORTER_ENABLED = 'true';
+    delete process.env.GALLERY_SUPPORTER_TEST_PUBLIC_KEYS;
+    const config = policy();
+    expect(withSupporterFormAction(config)).toBe(config);
   });
 
   it('changes nothing when the programme is off, or there is no policy', () => {

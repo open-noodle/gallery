@@ -157,11 +157,46 @@ describe(SupporterService.name, () => {
     expect(mocks.logger.warn).toHaveBeenCalled();
   });
 
-  it('malformed test public keys are ignored, not thrown', async () => {
+  it('malformed test public keys are ignored, not thrown: with no other key the programme is simply off', async () => {
     const saved = process.env.GALLERY_SUPPORTER_TEST_PUBLIC_KEYS;
     process.env.GALLERY_SUPPORTER_TEST_PUBLIC_KEYS = '{not json';
     try {
-      await expect(sut.redeem(auth, { key: 'GS1-NOPE' })).rejects.toThrow('This is not a valid supporter key');
+      await expect(sut.redeem(auth, { key: 'GS1-NOPE' })).rejects.toBeInstanceOf(NotFoundException);
+    } finally {
+      process.env.GALLERY_SUPPORTER_TEST_PUBLIC_KEYS = saved;
+    }
+  });
+
+  it('a test public key that is valid JSON but not a key is ignored, not a 500', async () => {
+    const saved = process.env.GALLERY_SUPPORTER_TEST_PUBLIC_KEYS;
+    const good = JSON.parse(saved!) as Record<string, string>;
+    process.env.GALLERY_SUPPORTER_TEST_PUBLIC_KEYS = JSON.stringify({ ...good, 254: 'abc' });
+    try {
+      mocks.supporter.getKeys.mockResolvedValue([]);
+      await expect(sut.redeem(auth, { key: await makeKey() })).resolves.toBeDefined();
+    } finally {
+      process.env.GALLERY_SUPPORTER_TEST_PUBLIC_KEYS = saved;
+    }
+  });
+
+  it('the test variable only adds key 255: it cannot stand in for the production key id 1', async () => {
+    const saved = process.env.GALLERY_SUPPORTER_TEST_PUBLIC_KEYS;
+    const good = JSON.parse(saved!) as Record<string, string>;
+    process.env.GALLERY_SUPPORTER_TEST_PUBLIC_KEYS = JSON.stringify({ ...good, 1: good['255'] });
+    try {
+      await expect(sut.redeem(auth, { key: await makeKey({ signingKeyId: 1 }) })).rejects.toThrow(
+        'This is not a valid supporter key',
+      );
+    } finally {
+      process.env.GALLERY_SUPPORTER_TEST_PUBLIC_KEYS = saved;
+    }
+  });
+
+  it('is off (404) when switched on but no supporter key is configured, so no one is asked to pay', async () => {
+    const saved = process.env.GALLERY_SUPPORTER_TEST_PUBLIC_KEYS;
+    delete process.env.GALLERY_SUPPORTER_TEST_PUBLIC_KEYS;
+    try {
+      await expect(sut.getState(auth)).rejects.toBeInstanceOf(NotFoundException);
     } finally {
       process.env.GALLERY_SUPPORTER_TEST_PUBLIC_KEYS = saved;
     }
