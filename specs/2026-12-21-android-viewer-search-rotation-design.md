@@ -137,7 +137,7 @@ Not tested end to end: process death. The viewer's JVM test covers the rule it r
 On a searched album or space page, a tap on a result opens the first result, not the tapped one; seen on the emulator.
 The album and space pages open a photo through `Route.Asset`, and `AssetDestination` opens the viewer with the photo's
 database row, which the search's answer (keyed by server ids) does not hold. This happens without any rotation and
-before this change, so it is left to its own fix. Once the tapped result opens, this change keeps it open over a
+before this change, so it is left to its own fix (#1479). Once the tapped result opens, this change keeps it open over a
 rotation as on the other pages.
 
 ## Left to the implementation
