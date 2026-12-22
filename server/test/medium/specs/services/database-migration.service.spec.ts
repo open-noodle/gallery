@@ -6,6 +6,7 @@ import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { serverVersion } from 'src/constants.js';
 import { JobStatus } from 'src/enum.js';
+import { findDatabaseBlock, getShippedMigrations } from 'src/gallery/utils/database-compatibility.js';
 import { AccessRepository } from 'src/repositories/access.repository.js';
 import { ConfigRepository } from 'src/repositories/config.repository.js';
 import { DatabaseRepository } from 'src/repositories/database.repository.js';
@@ -299,6 +300,114 @@ describe('Database Migration Scenarios', { timeout: 60_000 }, () => {
         SELECT to_regclass('gallery_migrations') IS NOT NULL AS "exists"
       `.execute(db);
       expect(rows[0].exists).toBe(false);
+    }));
+
+  // The start of the server asks this before anything can write: extensions, vector indexes, migrations.
+  describe('findDatabaseBlock', () => {
+    const recordImmichVersion = (db: Kysely<DB>, version: string) =>
+      sql`INSERT INTO "version_history" ("version", "createdAt") VALUES (${version}, now() + interval '1 minute')`.execute(
+        db,
+      );
+
+    // Everything a start could change before or during the migrations.
+    const fingerprint = async (db: Kysely<DB>) => {
+      const { rows } = await sql<{ state: string }>`
+        SELECT json_build_object(
+          'columns', (SELECT json_agg(c ORDER BY c) FROM (
+            SELECT table_name || '.' || column_name || ':' || data_type AS c
+              FROM information_schema.columns WHERE table_schema = 'public') columns),
+          'indexes', (SELECT json_agg(indexdef ORDER BY indexdef) FROM pg_indexes WHERE schemaname = 'public'),
+          'extensions', (SELECT json_agg(extname || extversion ORDER BY extname) FROM pg_extension),
+          'migrations', (SELECT json_agg("name" || "timestamp" ORDER BY "name") FROM "kysely_migrations")
+        )::text AS state
+      `.execute(db);
+      return rows[0].state;
+    };
+
+    it('should open an empty, a stock Immich, a pre-split and a current Gallery database', () =>
+      withDatabase('migration_test_compatible', async (db) => {
+        await expect(findDatabaseBlock(db)).resolves.toBeUndefined();
+
+        await stockImmichMigrator(db).migrateToLatest();
+        await expect(findDatabaseBlock(db)).resolves.toBeUndefined();
+
+        await preSplitGalleryMigrator(db).migrateToLatest();
+        await expect(findDatabaseBlock(db)).resolves.toBeUndefined();
+
+        await createRepo(db).runMigrations();
+        await expect(findDatabaseBlock(db)).resolves.toBeUndefined();
+      }));
+
+    it('should ship exactly the migrations the migrator finds', async () => {
+      await expect(getShippedMigrations()).resolves.toEqual({
+        upstream: await fileNames(upstreamFolder),
+        gallery: await fileNames(galleryFolder),
+      });
+    });
+
+    it('should open a database that a higher Immich used without new migrations', () =>
+      withDatabase('migration_test_higher_patch', async (db) => {
+        await stockImmichMigrator(db).migrateToLatest();
+        await recordImmichVersion(db, '99.0.0');
+        await expect(findDatabaseBlock(db)).resolves.toBeUndefined();
+      }));
+
+    it('should name the newer Immich and leave its database as it was', () =>
+      withDatabase('migration_test_block_immich', async (db) => {
+        await stockImmichMigrator(db).migrateToLatest();
+        await recordImmichVersion(db, '4.99.0');
+        await insertLedgerRow(db, '1899999999999-FromANewerImmich');
+        const before = await fingerprint(db);
+
+        await expect(findDatabaseBlock(db)).resolves.toEqual({
+          reason: 'newer-immich',
+          migration: '1899999999999-FromANewerImmich',
+          hasGalleryData: false,
+          lastImmichVersion: '4.99.0',
+        });
+        expect(await fingerprint(db)).toBe(before);
+      }));
+
+    it('should recognise a Gallery database that a newer Immich ran on, and not mistake a Gallery version for Immich', () =>
+      withDatabase('migration_test_block_gallery_data', async (db) => {
+        await createRepo(db).runMigrations();
+        await insertLedgerRow(db, '1899999999999-FromANewerImmich');
+        const block = { reason: 'newer-immich', migration: '1899999999999-FromANewerImmich', hasGalleryData: true };
+
+        await recordImmichVersion(db, '5.12.0');
+        await expect(findDatabaseBlock(db)).resolves.toEqual({ ...block, lastImmichVersion: undefined });
+
+        await sql`DELETE FROM "version_history"`.execute(db);
+        await recordImmichVersion(db, '4.99.0');
+        await expect(findDatabaseBlock(db)).resolves.toEqual({ ...block, lastImmichVersion: '4.99.0' });
+      }));
+
+    it('should recognise a database from a newer Gallery', () =>
+      withDatabase('migration_test_block_newer_gallery', async (db) => {
+        await createRepo(db).runMigrations();
+        await sql`INSERT INTO "gallery_migrations" ("name", "timestamp") VALUES ('1899999999999-FromANewerGallery', '0')`.execute(
+          db,
+        );
+        await expect(findDatabaseBlock(db)).resolves.toMatchObject({
+          reason: 'newer-gallery',
+          migration: '1899999999999-FromANewerGallery',
+        });
+      }));
+  });
+
+  // What issue #1375 reported: rows recorded out of name order, which only stock Immich refuses.
+  it('should put upstream rows back in name order so stock Immich accepts them', () =>
+    withDatabase('migration_test_reorder', async (db) => {
+      await createRepo(db).runMigrations();
+      await sql`UPDATE "kysely_migrations" SET "timestamp" = '2099-01-01T00:00:00.000Z'
+        WHERE "name" = '1784647658615-AddOAuthBearerTokenToSession'`.execute(db);
+      const { error } = await stockImmichMigrator(db).migrateToLatest();
+      expect(String(error)).toContain('corrupted migrations: expected previously executed migration');
+
+      await createRepo(db).runMigrations();
+
+      await expectSplitLedgers(db);
+      await expectIdempotentBoot(db);
     }));
 
   // Scenario C7: a newer Gallery recorded a fork migration this build does not ship (a rollback that skipped the revert).
