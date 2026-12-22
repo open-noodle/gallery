@@ -285,10 +285,13 @@
     --supporter-mute: light-dark(#5f6368, #a5abb1);
     --supporter-blue: light-dark(#0b57d0, #a8c7fa);
     --supporter-pick: light-dark(#d3e3fd, #0b3a80);
-    position: relative;
+    /* Full window, over the app's own background, scrolling on its own when taller than the screen. */
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    overflow-y: auto;
     display: grid;
     place-items: center;
-    min-height: 100%;
     padding: 64px 20px 40px;
     background: var(--supporter-panel);
   }
