@@ -1,0 +1,14 @@
+[
+  {
+    "gallery": "v6.0.0-rc.1",
+    "prerelease": true,
+    "base": "v4.0.1",
+    "newestImmich": "v4.0.1"
+  },
+  {
+    "gallery": "v5.12.0",
+    "prerelease": false,
+    "base": "v3.4.2",
+    "newestImmich": "v3.4.3"
+  }
+]

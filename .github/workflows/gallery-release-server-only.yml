@@ -742,3 +742,16 @@ jobs:
           curl -fsS -X POST "https://api.bunny.net/pullzone/$PULLZONE_ID/purgeCache" \
             -H "AccessKey: $BUNNY_API_KEY" \
             -H "Content-Length: 0" -w 'purge %{http_code}\n'
+
+  refresh-docs:
+    name: Update the compatibility table in the docs
+    needs: tag
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Build the docs from main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: gh workflow run docs-build.yml --repo "$REPO" --ref main
