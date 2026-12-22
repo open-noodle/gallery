@@ -7,6 +7,7 @@ import { existsSync } from 'node:fs';
 import sirv from 'sirv';
 import { IMMICH_SERVER_START, excludePaths, serverVersion } from 'src/constants.js';
 import { withS3MediaSources } from 'src/gallery/utils/helmet-s3.js';
+import { withSupporterFormAction } from 'src/gallery/utils/helmet-supporter.js';
 import { MaintenanceWorkerService } from 'src/maintenance/maintenance-worker.service.js';
 import { WebSocketAdapter } from 'src/middleware/websocket.adapter.js';
 import { ConfigRepository } from 'src/repositories/config.repository.js';
@@ -49,7 +50,7 @@ export async function configureExpress(
   app.set('etag', 'strong');
 
   if (helmet.config) {
-    app.use(helmetMiddleware(withS3MediaSources(helmet.config, storage.s3)));
+    app.use(helmetMiddleware(withSupporterFormAction(withS3MediaSources(helmet.config, storage.s3))));
     logger.log('Initialized helmet middleware');
   }
 
