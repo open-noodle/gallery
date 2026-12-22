@@ -5,6 +5,7 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Rect
+import android.os.Build
 import android.os.SystemClock
 import android.view.InputDevice
 import android.view.MotionEvent
@@ -85,6 +86,8 @@ class VideoRotationOnDeviceTest {
 
   @Before
   fun signIn() {
+    // It turns the screen and changes a setting: never on somebody's phone.
+    assumeTrue("not an emulator", Build.HARDWARE in setOf("ranchu", "goldfish"))
     assumeTrue("somebody is signed in", core.sessions.state.value is SessionState.SignedOut)
     // Android explains the first full screen of a new emulator, over the video.
     instrumentation.uiAutomation.executeShellCommand("settings put secure immersive_mode_confirmations confirmed").close()

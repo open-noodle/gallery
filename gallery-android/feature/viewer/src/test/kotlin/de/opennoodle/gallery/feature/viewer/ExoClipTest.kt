@@ -1,6 +1,7 @@
 package de.opennoodle.gallery.feature.viewer
 
 import android.content.Context
+import android.media.AudioManager
 import android.os.Looper
 import android.view.TextureView
 import androidx.annotation.OptIn
@@ -11,6 +12,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.opennoodle.gallery.core.api.AssetKind
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -78,6 +80,36 @@ class ExoClipTest {
     clip.start(TextureView(context), second)
     assertEquals(1, second.ends)
     assertEquals(0, second.failures)
+  }
+
+  @Test
+  fun `a sound another app has for a while is not taken back by another view`() {
+    val sound = shadowOf(context.getSystemService(AudioManager::class.java))
+    clip.start(TextureView(context), Heard())
+    clip.mute(false)
+    clip.play(true)
+    until("it has the sound") { sound.lastAudioFocusRequest != null }
+    val asked = sound.lastAudioFocusRequest
+    // A call rings: the clip is silent, and goes on by itself once the sound is given back.
+    asked.listener.onAudioFocusChange(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT)
+    pass()
+    clip.detach()
+    clip.start(TextureView(context), Heard())
+    clip.mute(false)
+    clip.play(true)
+    pass()
+    assertSame("the call keeps it", asked, sound.lastAudioFocusRequest)
+    assertTrue("it is to play", clip.isPlaying)
+    // Muted it leaves other apps' sound alone, and with its sound back it asks again.
+    clip.mute(true)
+    clip.mute(false)
+    until("it asks once more") { sound.lastAudioFocusRequest !== asked }
+  }
+
+  /** Time for the player's own thread to do what it was told. */
+  private fun pass() = repeat(20) {
+    shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(20))
+    Thread.sleep(5)
   }
 
   /** On its own, so that nothing of it is left on the stack. */

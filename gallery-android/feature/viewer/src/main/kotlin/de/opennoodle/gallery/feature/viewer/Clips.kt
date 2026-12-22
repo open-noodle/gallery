@@ -44,7 +44,7 @@ interface Clip {
 
   /**
    * Its view and listener go, and it goes on as it is: nothing of a window that is made again stays with it. What happens
-   * until the next [start] is told then.
+   * until the next [start] is told then: its end, or that it failed. Whether it still plays is [isPlaying].
    */
   fun detach()
 
@@ -125,7 +125,8 @@ private class ExoClip(context: Context, private val source: MediaSource) : Clip 
 
   override fun play(on: Boolean) {
     if (on && player.playbackState == Player.STATE_ENDED) player.seekTo(0)
-    player.playWhenReady = on
+    // Told again, the player would ask for the sound again, and take it from a call that has it for a while.
+    if (player.playWhenReady != on) player.playWhenReady = on
   }
 
   override val isPlaying get() = player.playWhenReady && player.playbackState != Player.STATE_ENDED
@@ -135,6 +136,8 @@ private class ExoClip(context: Context, private val source: MediaSource) : Clip 
   }
 
   override fun mute(on: Boolean) {
+    // The same again, it would ask for the sound again too.
+    if (on == muted) return
     muted = on
     focus()
   }

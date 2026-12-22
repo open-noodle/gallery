@@ -13,7 +13,13 @@ import kotlinx.coroutines.launch
  */
 class KeptClip(private val scope: CoroutineScope) {
   /** [waits]: paused only because the app was away or something held it; it is to play. */
-  class Kept(val clip: Clip, val photo: AssetRef, val original: Boolean, val muted: Boolean, val waits: Boolean)
+  class Kept(val clip: Clip, val photo: AssetRef, val original: Boolean, val muted: Boolean, val waits: Boolean) {
+    /** The face boxed over it, where it rests at somebody's moment. */
+    internal var face: FaceBox? = null
+
+    /** It is not to be taken to the moment it was opened for: it was there, or was left for another. */
+    internal var hasArrived = false
+  }
 
   private var kept: Kept? = null
   private var limit: Job? = null
@@ -40,7 +46,8 @@ class KeptClip(private val scope: CoroutineScope) {
     return now
   }
 
-  fun isFor(row: RowKey): Boolean = kept?.photo?.row == row
+  /** What waits for the window that shows [row]; it stays kept. */
+  fun of(row: RowKey): Kept? = kept?.takeIf { it.photo.row == row }
 
   /** [photo] is the one open: another's video goes. */
   fun only(photo: AssetRef) {

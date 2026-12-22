@@ -7,7 +7,6 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -88,15 +87,15 @@ class KeptClipTest {
   @Test
   fun `it stays for its own photo, and goes where another is shown`() = runTest {
     val keeper = keeper()
-    assertFalse(keeper.isFor(film.row))
+    assertNull(keeper.of(film.row))
     keeper.put(kept())
-    assertTrue(keeper.isFor(film.row))
-    assertFalse(keeper.isFor(other.row))
+    assertSame(clip, keeper.of(film.row)?.clip)
+    assertNull(keeper.of(other.row))
     keeper.only(film)
     assertEquals(0, clip.released)
     keeper.only(other)
     assertEquals(1, clip.released)
-    assertFalse(keeper.isFor(film.row))
+    assertNull(keeper.of(film.row))
   }
 
   @Test

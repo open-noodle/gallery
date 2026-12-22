@@ -61,6 +61,7 @@ import de.opennoodle.gallery.ui.motion.Duration
 import de.opennoodle.gallery.ui.motion.LocalMotionPolicy
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlin.math.roundToInt
 
@@ -79,6 +80,9 @@ internal class Player {
 
   /** It was told to play or not on its first frame: what is asked of it now stays. */
   var isStarted by mutableStateOf(false)
+
+  /** It is not to be taken to the moment it was opened for any more ([MomentsState.hasArrived]). */
+  var hasArrived = false
 
   val hasClip get() = clip != null
 
@@ -156,11 +160,14 @@ internal fun VideoLayer(
   val seen = remember(clip) { Animatable(0f) }
   // It played when the app was left.
   var resume by remember(clip) { mutableStateOf(false) }
+  val face by rememberUpdatedState(faceBox)
   DisposableEffect(clip) {
     player.clip = clip
     player.ended = false
     if (given != null) {
       player.muted = given.muted
+      player.position = clip.position
+      player.duration = clip.duration
       player.playing = clip.isPlaying || given.waits
       player.isStarted = true
     }
@@ -173,48 +180,60 @@ internal fun VideoLayer(
       }
       val kept = stage.kept
       if (kept != null && stage.isMadeAgain() && isFilm && !failed) {
-        kept.put(KeptClip.Kept(clip, photo.ref, original, player.muted, waits))
+        kept.put(
+          KeptClip.Kept(clip, photo.ref, original, player.muted, waits).also {
+            it.face = face
+            it.hasArrived = player.hasArrived
+          },
+        )
       } else {
         clip.release()
       }
     }
   }
   fun isHeld() = m.info.value > 0f || player.held
-  val into = view.value
-  LaunchedEffect(clip, into) {
-    if (into == null) return@LaunchedEffect
-    clip.loop(isFilm && settings.loop)
-    clip.mute(player.muted)
-    clip.start(into, object : Clip.Listener {
-      override fun onFrame() {
-        frame = true
-      }
+  LaunchedEffect(clip) {
+    // Once for each view, as soon as it is there.
+    snapshotFlow { view.value }.filterNotNull().collect { into ->
+      clip.loop(isFilm && settings.loop)
+      clip.mute(player.muted)
+      clip.start(into, object : Clip.Listener {
+        override fun onFrame() {
+          frame = true
+        }
 
-      override fun onEnd() {
-        player.playing = false
-        player.ended = true
-      }
+        override fun onEnd() {
+          // A finger that passes the end may come back from it, and lets it play on.
+          if (!isHeld()) player.playing = false
+          player.ended = true
+        }
 
-      override fun onFailed() {
-        player.playing = false
-        failed = true
-      }
+        override fun onFailed() {
+          player.playing = false
+          failed = true
+        }
 
-      override fun onInterrupted() {
-        player.playing = false
-      }
-    })
-    // A view made again (the layer was laid out anew, or its window was) goes on as it was: playing, or paused where a moment put it.
-    val start = if (player.isStarted) player.playing else !isFilm || settings.autoplay
-    clip.play(start && !isHeld())
-    player.playing = start
-    player.isStarted = true
+        override fun onInterrupted() {
+          player.playing = false
+        }
+      })
+      // A view made again (the layer was laid out anew, or its window was) goes on as it was: playing, or paused where a moment put it.
+      val start = if (player.isStarted) player.playing else !isFilm || settings.autoplay
+      clip.play(start && !isHeld())
+      player.playing = start
+      player.isStarted = true
+    }
   }
   // Details hold it, and give it back.
   LaunchedEffect(clip) {
     var before = false
     snapshotFlow(::isHeld).collect { hold ->
-      if (hold) clip.play(false) else if (before && player.playing) clip.play(true)
+      if (hold) {
+        clip.play(false)
+      } else if (before && player.playing) {
+        clip.play(true)
+        player.ended = false
+      }
       before = hold
     }
   }

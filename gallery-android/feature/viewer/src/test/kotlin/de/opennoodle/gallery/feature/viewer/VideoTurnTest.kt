@@ -34,12 +34,14 @@ import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.rest.extras.MomentBox
 import de.opennoodle.gallery.core.rest.extras.MomentPerson
 import de.opennoodle.gallery.core.rest.extras.VideoMoment
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -62,6 +64,9 @@ class VideoTurnTest {
   private val time = TestScope()
   private val keeper = KeptClip(time)
   private var madeAgain = false
+
+  /** While set, the server's moments wait for it. */
+  private var slow: CompletableDeferred<Unit>? = null
   private var settings = ViewerSettings(loop = false)
   private lateinit var owner: Owner
   private lateinit var scene: Scene
@@ -80,8 +85,9 @@ class VideoTurnTest {
             Scene(scope, given = clips, kept = keeper, isMadeAgain = { madeAgain }).also {
               scene = it
               it.settings.value = settings
-              it.extras.people[row(1)] = listOf(alex)
+              for (n in 1L..2L) it.extras.people[row(n)] = listOf(alex)
               it.extras.seen[alex.person] = listOf(moment)
+              it.extras.held = slow
             }
           }
           ViewerOverlay(made.stage, { made.covers = it })
@@ -376,7 +382,7 @@ class VideoTurnTest {
     assertTrue(clips.made.single().playing)
     turn(photo(1, motion = true))
     assertReleased()
-    assertFalse(keeper.isFor(row(1)))
+    assertNull(keeper.of(row(1)))
   }
 
   @Test
@@ -423,6 +429,76 @@ class VideoTurnTest {
     assertEquals(listOf(8_500L), clip.sought)
     bars()
     compose.onAllNodesWithTag("viewer-moment").assertCountEquals(1)
+  }
+
+  @Test
+  fun `one that rests at their moment rests there after a turn, the face still boxed`() {
+    show(film, person = alex.person)
+    val clip = clips.made.single()
+    clip.position = 8_500
+    compose.onNodeWithTag("viewer-face-box").assertExists()
+    clip.asked.clear()
+    // Twice: the second window hands on what it was given.
+    repeat(2) {
+      turn(film)
+      compose.onNodeWithTag("viewer-face-box").assertExists()
+    }
+    assertEquals(listOf(8_500L), clip.sought)
+    assertFalse("${clip.asked}", "play" in clip.asked)
+    bars()
+    press("viewer-play")
+    compose.onNodeWithTag("viewer-face-box").assertDoesNotExist()
+  }
+
+  @Test
+  fun `turned before their moments came, it is still taken to theirs`() {
+    slow = CompletableDeferred()
+    show(film, person = alex.person)
+    val clip = clips.made.single()
+    assertTrue("it plays while they are read", clip.playing)
+    turn(film)
+    assertEquals(emptyList<Long>(), clip.sought)
+    compose.runOnIdle { slow!!.complete(Unit) }
+    compose.waitForIdle()
+    assertEquals(listOf(8_500L), clip.sought)
+    assertFalse(clip.playing)
+    compose.onNodeWithTag("viewer-face-box").assertExists()
+  }
+
+  @Test
+  fun `the video swiped to is not taken to a moment by a turn`() {
+    slow = CompletableDeferred()
+    show(film, second, person = alex.person)
+    compose.onNodeWithTag("viewer-pages").performTouchInput { swipeLeft() }
+    compose.waitForIdle()
+    val next = clips.made[1]
+    assertTrue(next.playing)
+    turn(film, second)
+    compose.runOnIdle { slow!!.complete(Unit) }
+    compose.waitForIdle()
+    assertEquals(2, clips.made.size)
+    assertEquals(emptyList<Long>(), next.sought)
+    assertTrue("it plays on", next.playing)
+  }
+
+  @Test
+  fun `a finger that reaches the end on its way back from it leaves it playing`() {
+    show(film)
+    bars()
+    val clip = clips.made.single()
+    compose.onNodeWithTag("viewer-seek").performTouchInput {
+      down(center)
+      repeat(5) { moveBy(androidx.compose.ui.geometry.Offset(20f, 0f)) }
+    }
+    compose.waitForIdle()
+    compose.runOnIdle { clip.end() }
+    compose.onNodeWithTag("viewer-seek").performTouchInput {
+      moveBy(androidx.compose.ui.geometry.Offset(-60f, 0f))
+      up()
+    }
+    compose.waitForIdle()
+    assertTrue(clip.playing)
+    compose.onNodeWithTag("viewer-play").assertContentDescriptionEquals("Pause")
   }
 
   @Test

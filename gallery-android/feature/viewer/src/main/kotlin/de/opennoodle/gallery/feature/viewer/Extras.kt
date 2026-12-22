@@ -350,6 +350,8 @@ internal class MomentsState(
   private val extras: ViewerExtras, private val scope: CoroutineScope, opened: RowKey?, person: RemoteId?,
   /** Taken to the moment as it opens; not where the video was there already and goes on. */
   private val goes: Boolean = true,
+  /** The box the window before had over it. */
+  boxed: FaceBox? = null,
 ) {
   /** Null: the server lists none; absent: not asked yet. */
   val people = mutableStateMapOf<RowKey, List<MomentPerson>?>()
@@ -360,12 +362,15 @@ internal class MomentsState(
     private set
   var isPanel by mutableStateOf(open != null)
     private set
-  var box by mutableStateOf<FaceBox?>(null)
+  var box by mutableStateOf(boxed)
   var said by mutableStateOf<Said?>(null)
   var failed = mutableStateMapOf<Pair<RowKey, RemoteId>, Boolean>()
 
   /** The moment a person's page asked to be taken to, once the video plays. */
   var pending by mutableStateOf(if (opened != null && person != null) opened to person else null)
+
+  /** It is not to be taken there any more: it was, or the user went on without. */
+  val hasArrived get() = !goes || pending == null
 
   private var listsNone = false
 
@@ -431,7 +436,7 @@ internal class MomentsState(
   /** Playing again, or moving away from the moment, takes the box away. */
   fun followed(row: RowKey, player: Player) {
     val shown = box ?: return
-    if (shown.row != row) return
+    if (shown.row != row || !player.hasClip) return
     if (player.playing || hasLeftMoment(player.position, shown.time)) box = null
   }
 

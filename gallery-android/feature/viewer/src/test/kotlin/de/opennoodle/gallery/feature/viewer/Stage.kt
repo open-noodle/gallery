@@ -261,6 +261,9 @@ class FakeExtras : ViewerExtras {
   val people = HashMap<RowKey, List<de.opennoodle.gallery.core.rest.extras.MomentPerson>?>()
   val seen = HashMap<RemoteId, List<de.opennoodle.gallery.core.rest.extras.VideoMoment>>()
   var depthFails = false
+
+  /** While set, moments wait for it, as those of a slow server. */
+  var held: kotlinx.coroutines.CompletableDeferred<Unit>? = null
   val asked = ArrayList<String>()
 
   private fun reach() {
@@ -299,6 +302,7 @@ class FakeExtras : ViewerExtras {
 
   override suspend fun moments(person: de.opennoodle.gallery.core.rest.extras.MomentPerson): List<de.opennoodle.gallery.core.rest.extras.VideoMoment> {
     asked += "moments ${person.name}"
+    held?.await()
     reach()
     return seen[person.person].orEmpty()
   }

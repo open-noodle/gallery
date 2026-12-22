@@ -301,6 +301,8 @@ private fun ViewerContent(
   }
   var motionPlaying by remember { mutableStateOf(false) }
   LaunchedEffect(row) { motionPlaying = false }
+  // The window before left the video that plays here (#1480): it is taken up where it is, without an opening of its own.
+  val handed = remember { stage.kept?.of(firstRow) }
   val player = remember { Player() }
   // The motion of a motion photo plays once, and then it is the photo again.
   LaunchedEffect(player) { snapshotFlow { player.ended }.collect { if (it) motionPlaying = false } }
@@ -310,9 +312,9 @@ private fun ViewerContent(
 
   // ---- Spatial Scene and people's moments in videos
   val spatial = remember { SpatialState(stage.extras, scope) }
-  // The window before left the video that plays here (#1480): it is taken up where it is, without an opening of its own.
-  val isHandedOver = remember { stage.kept?.isFor(firstRow) == true }
-  val moments = remember { MomentsState(stage.extras, scope, firstRow.takeIf { opened.person != null }, opened.person, goes = !isHandedOver) }
+  val moments = remember {
+    MomentsState(stage.extras, scope, firstRow.takeIf { opened.person != null }, opened.person, goes = handed?.hasArrived != true, boxed = handed?.face)
+  }
   DisposableEffect(spatial) { onDispose { spatial.close() } }
   LaunchedEffect(row, current, online) {
     val photo = current ?: return@LaunchedEffect
@@ -332,6 +334,7 @@ private fun ViewerContent(
   LaunchedEffect(row, player) {
     snapshotFlow { listOf(player.playing, player.position, player.isStarted, player.hasClip, moments.moments.size, moments.pending) }.collect {
       moments.arrive(row, player)
+      player.hasArrived = moments.hasArrived
       moments.followed(row, player)
     }
   }
@@ -367,7 +370,7 @@ private fun ViewerContent(
       }
     }
     m.started = true
-    if (isHandedOver) {
+    if (handed != null) {
       m.open.snapTo(1f)
       m.fade.snapTo(1f)
     } else if (policy.reduced) {

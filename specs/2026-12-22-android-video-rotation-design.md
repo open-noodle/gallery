@@ -22,7 +22,10 @@ Android only. The iOS app needs no change (see "iOS and Flutter").
 - **Given** it is muted, **then** it stays muted. Today it comes back with sound.
 - **Given** its details are open and hold it, **then** it stays held, and plays on when they close if it played before.
 - **Given** it was opened from a person's page, which takes it to that person's moment and pauses it there, **then** the new
-  window does not take it there a second time.
+  window does not take it there a second time; resting there, it keeps the box over the face. Turned before the moments
+  came, it is still taken there once they do.
+- **Given** another app has the sound for a while (a call rings), **then** the new window does not ask for it back: the video
+  goes on by itself once the sound is given back.
 - **Given** the app is left or the screen goes off, **then** the video pauses, and plays on when the app comes back if it
   played, as today. This also holds when the window is made again while the app is away.
 - **Given** the new window does not show the video (the viewer closed, the session ended, another photo is open), **then**
@@ -75,11 +78,15 @@ Activity's recreation does, and is released in `onCleared`. `ViewerStage` is giv
 
 - `VideoLayer` takes the muted, ended and playing state over into `Player`, and marks it started, so autoplay does not
   decide. A clip paused only because the app was away plays on once the window is started.
-- `MomentsState` does not go to the person's moment when the clip was handed over.
+- `MomentsState` does not go to the person's moment when the clip was handed over and had been there. The box over the face
+  and whether it had been there come with the clip.
+- `ExoClip` passes `play` and `mute` on only where they change something. Media3 asks for the sound again each time it is told,
+  also where another app has it for a while.
 - `VideoLayer` is composed only once the viewer has landed, and a restored viewer flies in from 90%. While a clip for its
   photo waits, the viewer opens in place, without that flight, and the clip shows on its first frame without its fade.
 - Until that first frame the poster shows for a moment while the sound goes on. Media3 plays on without a view, and
-  draws a paused video's picture into a new view by itself (seen on the emulator).
+  draws a paused video's picture into a new view by itself (seen on the emulator). It does not for one that ended: that one
+  shows its poster until it is played again.
 
 ## Version pairings
 
@@ -99,13 +106,15 @@ Each is watched failing before the change it covers.
 - **JVM (Robolectric), feature/viewer**, with the viewer's window made again (`StateRestorationTester`) and a fake clip:
   - a playing clip is the same one after, was neither paused nor released, and plays with autoplay off;
   - a paused, an ended, a muted and a held one each stay so;
-  - a video opened from a person's page is not taken to the moment again;
+  - a video opened from a person's page is not taken to the moment again and keeps its box; turned before the moments came it
+    is taken there; one swiped to is not;
   - a window that stops for good pauses, as today; one made again while the app is away plays on only when it is back;
   - an unclaimed clip is released: the viewer closed, another photo open, the new window stopped, 5 seconds passed;
   - a motion photo's clip and a failed one are released, not kept.
 - **JVM, app:** `MainViewModel` releases the kept clip when it is cleared.
 - **JVM, feature/viewer, the real player** on a source that needs no decoder: another view leaves it where it is, an end
-  nobody heard is told to the next listener, and once detached it holds neither the view nor the listener.
+  nobody heard is told to the next listener, a sound lent to another app is not asked for again, and once detached it holds
+  neither the view nor the listener.
 - **Device (`app/src/androidTest`)**, on an emulator, with a server of the test's own as `MemoriesOnDeviceTest` has, so
   that requests can be counted: a video with sound, the screen turned while it plays and turned back, and turned while it is
   paused. Its position moves with the clock, or stays; the new view gets a picture; the video is asked for once. Without the
@@ -129,3 +138,5 @@ Each is watched failing before the change it covers.
   `WeakHashMap` whose values hold their keys, and the view models hold the first activity through what they were made
   with (`ConnectModel.localNetworkAllowed`). A heap dump showed nothing of the video holding one.
 - An app left while the details hold a playing video plays it under them when it comes back.
+- A video that failed is opened again once the server is back, but its new player seems to get no view, as the view of the
+  first is still there. Read in the code, not tried.
