@@ -21,6 +21,7 @@ async function seedFaceAndPersons(db: Kysely<DB>) {
   });
 
   const { user } = await ctx.newUser();
+  const { user: spaceOwner } = await ctx.newUser();
   const { person: personP } = await ctx.newPerson({ ownerId: user.id });
   const { person: personQ } = await ctx.newPerson({ ownerId: user.id });
   const { asset } = await ctx.newAsset({ ownerId: user.id });
@@ -36,6 +37,7 @@ async function seedFaceAndPersons(db: Kysely<DB>) {
     personP: personP.personGroupId,
     personQ: personQ.personGroupId,
     declinedBy: user.id,
+    spaceOwner: spaceOwner.id,
   };
 }
 
@@ -107,13 +109,13 @@ describe(FaceRepairDeclineRepository.name, () => {
     const { personP, personQ, declinedBy } = await seedFaceAndPersons(db);
     await sut.createClusterMutes({ persons: [{ personId: personP, suspectedOwnerIds: [personQ] }], declinedBy });
 
-    const listed = await sut.listDeclines();
+    const listed = await sut.listDeclines(declinedBy);
     expect(listed).toHaveLength(1);
     // `personId` is the DTO-boundary name; under option M it IS the person_group id.
     expect(listed[0].personId).toBe(personP);
 
     expect(await sut.removeClusterMutes({ ids: [listed[0].id] })).toBe(1);
-    expect(await sut.listDeclines()).toEqual([]);
+    expect(await sut.listDeclines(declinedBy)).toEqual([]);
   });
 
   it('resolves a shared-space name for the muted person', async () => {
@@ -127,7 +129,7 @@ describe(FaceRepairDeclineRepository.name, () => {
     });
     await sut.createClusterMutes({ persons: [{ personId: personP, suspectedOwnerIds: [] }], declinedBy });
 
-    const [listed] = await sut.listDeclines();
+    const [listed] = await sut.listDeclines(declinedBy);
 
     expect(listed.personName).toBe('Avery');
   });
@@ -148,11 +150,33 @@ describe(FaceRepairDeclineRepository.name, () => {
       });
       await sut.createClusterMutes({ persons: [{ personId: personP, suspectedOwnerIds: [] }], declinedBy });
 
-      const [listed] = await sut.listDeclines();
+      const [listed] = await sut.listDeclines(declinedBy);
 
       expect(listed.personName).toBeNull();
     },
   );
+
+  it('keeps names from an invisible or foreign space out of the decline names', async () => {
+    const { personP, declinedBy, faceId, spaceOwner } = await seedFaceAndPersons(db);
+    await db.updateTable('person').set({ name: '' }).where('personGroupId', '=', personP).execute();
+    await seedSharedSpaceName(db, {
+      personGroupId: personP,
+      ownerId: declinedBy,
+      viewerId: declinedBy,
+      spacePersonName: 'Hidden Space Name',
+      assetFaceId: faceId,
+      spaceCreatedById: spaceOwner,
+      member: { userId: declinedBy, showInTimeline: false },
+    });
+    await sut.createClusterMutes({ persons: [{ personId: personP, suspectedOwnerIds: [] }], declinedBy });
+
+    const [invisible] = await sut.listDeclines(declinedBy);
+    expect(invisible.personName).toBeNull();
+
+    await db.deleteFrom('shared_space_member').where('userId', '=', declinedBy).execute();
+    const [foreign] = await sut.listDeclines(declinedBy);
+    expect(foreign.personName).toBeNull();
+  });
 
   it('keeps a non-empty local name ahead of the shared-space name and leaves an unnamed person null', async () => {
     const { personP, personQ, declinedBy, faceId } = await seedFaceAndPersons(db);
@@ -166,7 +190,7 @@ describe(FaceRepairDeclineRepository.name, () => {
     });
     await sut.createClusterMutes({ persons: [{ personId: personP, suspectedOwnerIds: [personQ] }], declinedBy });
 
-    const [listed] = await sut.listDeclines();
+    const [listed] = await sut.listDeclines(declinedBy);
 
     expect(listed.personName).toBe('Local P');
   });
@@ -189,7 +213,7 @@ describe(FaceRepairDeclineRepository.name, () => {
       declinedBy,
     });
 
-    const listed = await sut.listDeclines();
+    const listed = await sut.listDeclines(declinedBy);
     const rowP = listed.find((r) => r.personId === personP)!;
     const rowOther = listed.find((r) => r.personId === other.personP)!;
 
@@ -197,7 +221,7 @@ describe(FaceRepairDeclineRepository.name, () => {
     const removed = await sut.removeClusterMutes({ ids: [rowP.id, ...filler] });
 
     expect(removed).toBe(1);
-    const remaining = await sut.listDeclines();
+    const remaining = await sut.listDeclines(declinedBy);
     expect(remaining.map((r) => r.id)).toEqual([rowOther.id]); // positive control: untouched
   });
 
@@ -230,6 +254,6 @@ describe(FaceRepairDeclineRepository.name, () => {
     await db.deleteFrom('person').where('personGroupId', '=', personP).execute();
     await db.deleteFrom('person_group').where('id', '=', personP).execute();
 
-    expect(await sut.listDeclines()).toEqual([]);
+    expect(await sut.listDeclines(declinedBy)).toEqual([]);
   });
 });

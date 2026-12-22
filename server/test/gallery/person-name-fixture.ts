@@ -3,15 +3,18 @@ import { DB } from 'src/schema/index.js';
 import { mediumFactory } from 'test/medium.factory.js';
 
 /**
-Seed the reported shape for the admin identity-wide resolver: a person whose local `person.name`
-is empty, linked through its face identity to a named, visible shared-space profile backed by a
-visible face. Read-time name resolution should return `spacePersonName`.
+Seed a person whose local `person.name` is empty, linked through its face identity to a named,
+visible shared-space profile backed by a visible face, and make that profile visible to the
+admin viewer under the People-page visibility rules: a timeline-enabled membership and the
+profile's asset shared into that space.
 
-This is NOT a People-page fixture: it does not add `face_identity_face` or viewer membership by
-default. The knobs below let tests pin the admin rule's own scope and exclusion guards:
+The knobs pin the resolver's visibility guards:
+- `viewerId` is the admin caller (defaults to `ownerId`);
+- `member` overrides the default `{ userId: viewerId, showInTimeline: true }` membership; pass
+  `null` for a foreign space the viewer does not belong to;
 - `isHidden`, `type`, and `face: 'deleted' | 'invisible'` are the profile/face-row guards;
-- `member`, `spaceCreatedById`, and `alias` model viewer scope that the admin resolver ignores;
-- `assetState: 'trashed' | 'offline'` models backing-asset state the admin resolver does not check;
+- `assetState: 'trashed' | 'offline'` models backing-asset state the People-page visibility rule excludes;
+- `alias` models a viewer alias the resolver does not use;
 - `updatedAt` and `id` pin the deterministic profile ordering.
 */
 export const seedSharedSpaceName = async (
@@ -21,13 +24,14 @@ export const seedSharedSpaceName = async (
     ownerId: string;
     spacePersonName: string;
     assetFaceId: string;
+    viewerId?: string;
     id?: string;
     spaceCreatedById?: string;
     isHidden?: boolean;
     type?: string;
     face?: 'visible' | 'deleted' | 'invisible';
     assetState?: 'live' | 'trashed' | 'offline';
-    member?: { userId: string; showInTimeline?: boolean; role?: string };
+    member?: { userId: string; showInTimeline?: boolean; role?: string } | null;
     alias?: { userId: string; alias: string };
     updatedAt?: Date;
   },
@@ -37,6 +41,12 @@ export const seedSharedSpaceName = async (
     .select('ownerId')
     .where('personGroupId', '=', input.personGroupId)
     .executeTakeFirstOrThrow();
+  const face = await db
+    .selectFrom('asset_face')
+    .select('assetId')
+    .where('id', '=', input.assetFaceId)
+    .executeTakeFirstOrThrow();
+  const viewerId = input.viewerId ?? input.ownerId;
 
   const existing = await db
     .selectFrom('person_identity')
@@ -70,17 +80,18 @@ export const seedSharedSpaceName = async (
     .executeTakeFirstOrThrow();
   const spaceId = space.id;
 
-  if (input.member) {
+  const member = input.member === undefined ? { userId: viewerId, showInTimeline: true } : input.member;
+  if (member) {
     await db
       .insertInto('shared_space_member')
       .values({
         spaceId,
-        userId: input.member.userId,
-        role: input.member.role ?? 'viewer',
-        showInTimeline: input.member.showInTimeline ?? true,
+        userId: member.userId,
+        role: member.role ?? 'viewer',
+        showInTimeline: member.showInTimeline ?? true,
       })
       .onConflict((oc) =>
-        oc.columns(['spaceId', 'userId']).doUpdateSet({ showInTimeline: input.member?.showInTimeline ?? true }),
+        oc.columns(['spaceId', 'userId']).doUpdateSet({ showInTimeline: member.showInTimeline ?? true }),
       )
       .execute();
   }
@@ -117,12 +128,12 @@ export const seedSharedSpaceName = async (
     .values({ personId: spacePerson.id, assetFaceId: input.assetFaceId })
     .execute();
 
+  await db
+    .insertInto('shared_space_asset')
+    .values({ spaceId, assetId: face.assetId, addedById: input.ownerId })
+    .execute();
+
   if (input.assetState === 'trashed' || input.assetState === 'offline') {
-    const face = await db
-      .selectFrom('asset_face')
-      .select('assetId')
-      .where('id', '=', input.assetFaceId)
-      .executeTakeFirstOrThrow();
     await db
       .updateTable('asset')
       .set(input.assetState === 'trashed' ? { deletedAt: new Date() } : { isOffline: true })

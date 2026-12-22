@@ -277,13 +277,19 @@ select
   "fpv"."personGroupId" as "personId",
   COALESCE(
     COALESCE(
-      NULLIF(BTRIM("person"."name"), ''),
+      NULLIF(BTRIM("person"."name", E' \t\n\r\f\v'), ''),
       (
         SELECT
-          NULLIF(BTRIM("display_space_person"."name"), '')
+          NULLIF(
+            BTRIM("display_space_person"."name", E' \t\n\r\f\v'),
+            ''
+          )
         FROM
           "person_identity" AS "display_person_identity"
           INNER JOIN "shared_space_person" AS "display_space_person" ON "display_space_person"."identityId" = "display_person_identity"."identityId"
+          INNER JOIN "shared_space_member" AS "display_space_member" ON "display_space_member"."spaceId" = "display_space_person"."spaceId"
+          AND "display_space_member"."userId" = $1
+          AND "display_space_member"."showInTimeline" = true
         WHERE
           "display_person_identity"."personGroupId" = "person"."personGroupId"
           AND "display_space_person"."isHidden" = false
@@ -299,20 +305,89 @@ select
               ELSE 'person'
             END
           )
-          AND NULLIF(BTRIM("display_space_person"."name"), '') IS NOT NULL
+          AND NULLIF(
+            BTRIM("display_space_person"."name", E' \t\n\r\f\v'),
+            ''
+          ) IS NOT NULL
           AND EXISTS (
+            WITH
+              "timeline_spaces" AS (
+                SELECT
+                  "spaceId"
+                FROM
+                  "shared_space_member"
+                WHERE
+                  "userId" = $2
+                  AND "showInTimeline" = true
+              )
             SELECT
               1
             FROM
               "shared_space_person_face" AS "display_space_person_face"
-              INNER JOIN "asset_face" AS "display_asset_face" ON "display_asset_face"."id" = "display_space_person_face"."assetFaceId"
+              INNER JOIN "asset_face" AS "display_profile_face" ON "display_profile_face"."id" = "display_space_person_face"."assetFaceId"
+              INNER JOIN "asset" ON "asset"."id" = "display_profile_face"."assetId"
             WHERE
               "display_space_person_face"."personId" = "display_space_person"."id"
-              AND "display_asset_face"."deletedAt" IS NULL
-              AND "display_asset_face"."isVisible" = true
+              AND "display_profile_face"."deletedAt" IS NULL
+              AND "display_profile_face"."isVisible" = true
+              AND "asset"."deletedAt" IS NULL
+              AND "asset"."isOffline" = false
+              AND "asset"."visibility" = $3
+              AND (
+                asset."ownerId" = $4
+                OR EXISTS (
+                  SELECT
+                    1
+                  FROM
+                    shared_space_asset
+                    INNER JOIN timeline_spaces ON timeline_spaces."spaceId" = shared_space_asset."spaceId"
+                  WHERE
+                    shared_space_asset."assetId" = asset.id
+                )
+                OR EXISTS (
+                  SELECT
+                    1
+                  FROM
+                    shared_space_library
+                    INNER JOIN timeline_spaces ON timeline_spaces."spaceId" = shared_space_library."spaceId"
+                  WHERE
+                    shared_space_library."libraryId" = asset."libraryId"
+                )
+                OR (
+                  EXISTS (
+                    SELECT
+                      1
+                    FROM
+                      shared_space_album
+                      INNER JOIN timeline_spaces ON timeline_spaces."spaceId" = shared_space_album."spaceId"
+                      INNER JOIN album ON album.id = shared_space_album."albumId"
+                      AND album."deletedAt" IS NULL
+                      INNER JOIN album_asset ON album_asset."albumId" = shared_space_album."albumId"
+                    WHERE
+                      album_asset."assetId" = asset.id
+                      AND "shared_space_album"."showInTimeline" = true
+                  )
+                  OR EXISTS (
+                    SELECT
+                      1
+                    FROM
+                      shared_space_album
+                      INNER JOIN timeline_spaces ON timeline_spaces."spaceId" = shared_space_album."spaceId"
+                      INNER JOIN album ON album.id = shared_space_album."albumId"
+                      AND album."deletedAt" IS NULL
+                      INNER JOIN album_space_asset ON album_space_asset."albumId" = shared_space_album."albumId"
+                      AND album_space_asset."spaceId" = shared_space_album."spaceId"
+                    WHERE
+                      album_space_asset."assetId" = asset.id
+                      AND "shared_space_album"."showInTimeline" = true
+                  )
+                )
+              )
           )
         ORDER BY
-          lower(BTRIM("display_space_person"."name")),
+          lower(
+            BTRIM("display_space_person"."name", E' \t\n\r\f\v')
+          ),
           "display_space_person"."updatedAt" DESC,
           "display_space_person"."id"
         LIMIT
@@ -337,14 +412,14 @@ from
   left join "shared_space" on "shared_space"."id" = "ssp"."spaceId"
   left join "user" as "actor" on "actor"."id" = "fpv"."actorId"
 where
-  "fpv"."status" in ($1, $2)
+  "fpv"."status" in ($5, $6)
 order by
   "fpv"."createdAt" desc,
   "fpv"."id" desc
 limit
-  $3
+  $7
 offset
-  $4
+  $8
 
 -- FacePersonVerdictRepository.clearNegativeForTarget
 delete from "face_person_verdict"

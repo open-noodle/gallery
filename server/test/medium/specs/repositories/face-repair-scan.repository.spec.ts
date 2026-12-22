@@ -12,6 +12,8 @@ import { seedSharedSpaceName } from 'test/gallery/person-name-fixture.js';
 import { insertClusterGroup, insertPersonGroup, mediumFactory } from 'test/medium.factory.js';
 import { getKyselyDB } from 'test/utils.js';
 
+const VIEWER_ID = '00000000-0000-4000-a000-000000000001';
+
 const PARAMS: RepairScanParams = {
   maxDistance: 0.5,
   minFaces: 3,
@@ -102,6 +104,7 @@ describe(FaceRepairScanRepository.name, () => {
     clusterId: string,
     ownerIds: string[],
     snapshot: { faceCount?: number } = {},
+    viewerId = VIEWER_ID,
   ): Promise<RepairScanPerson[]> => {
     const scan = await sut.createScan({ requestedBy: null, params: PARAMS });
     await sut.completeScan(scan.id, {
@@ -127,7 +130,7 @@ describe(FaceRepairScanRepository.name, () => {
         },
       ],
     });
-    const refreshed = await sut.withCurrentNames((await sut.getLatestScan())!);
+    const refreshed = await sut.withCurrentNames((await sut.getLatestScan())!, viewerId);
     return refreshed.persons as unknown as RepairScanPerson[];
   };
 
@@ -407,7 +410,7 @@ describe(FaceRepairScanRepository.name, () => {
         .where('personGroupId', '=', owner.personGroupId)
         .execute();
 
-      const refreshed = await sut.withCurrentNames((await sut.getLatestScan())!);
+      const refreshed = await sut.withCurrentNames((await sut.getLatestScan())!, user.id);
       const persons = refreshed.persons as unknown as RepairScanPerson[];
 
       expect(persons[0].personName).toBe('Karina');
@@ -422,7 +425,7 @@ describe(FaceRepairScanRepository.name, () => {
     it('leaves an empty report untouched', async () => {
       const scan = await sut.createScan({ requestedBy: null, params: PARAMS });
       await sut.completeScan(scan.id, { totals: zeroTotals(), persons: [] });
-      const refreshed = await sut.withCurrentNames((await sut.getLatestScan())!);
+      const refreshed = await sut.withCurrentNames((await sut.getLatestScan())!, VIEWER_ID);
       expect(refreshed.persons).toEqual([]);
     });
 
@@ -452,11 +455,12 @@ describe(FaceRepairScanRepository.name, () => {
         assetFaceId: localOwner.faceId,
       });
 
-      const [person] = await scanWith(cluster.personGroupId, [
-        sharedOwner.personGroupId,
-        localOwner.personGroupId,
-        unnamedOwner.personGroupId,
-      ]);
+      const [person] = await scanWith(
+        cluster.personGroupId,
+        [sharedOwner.personGroupId, localOwner.personGroupId, unnamedOwner.personGroupId],
+        {},
+        user.id,
+      );
 
       expect(person.personName).toBe('Avery');
       expect(person.suspectedOwners.map((owner) => owner.ownerName)).toEqual(['Owner Avery', 'Local Owner', null]);
@@ -464,10 +468,9 @@ describe(FaceRepairScanRepository.name, () => {
       expect(person.reviewReasons).toContain('named');
     });
 
-    // Admin resolver exclusion guards: hidden profiles, profiles with no visible face, and pet-typed
-    // profiles (for a person cluster) cannot name a cluster or promote it to review-first through
-    // the scan-time `named` classification. This is the resolver's own profile predicate, not a
-    // claim of viewer People-page parity.
+    // Visibility guards: hidden profiles, profiles with no visible face, pet-typed profiles (for a
+    // person cluster), and spaces the admin cannot see cannot name a cluster or promote it to
+    // review-first through the scan-time `named` classification.
     it.each(['hidden', 'deleted', 'invisible', 'pet'] as const)(
       'keeps a cluster unnamed and un-promoted when the only named space profile is excluded (%s)',
       async (exclusion) => {
@@ -484,7 +487,7 @@ describe(FaceRepairScanRepository.name, () => {
           face: exclusion === 'deleted' || exclusion === 'invisible' ? exclusion : 'visible',
         });
 
-        const [person] = await scanWith(cluster.personGroupId, []);
+        const [person] = await scanWith(cluster.personGroupId, [], {}, user.id);
 
         expect(person.personName).toBeNull();
         expect(person.recommendation).toBe('confident');
@@ -512,7 +515,7 @@ describe(FaceRepairScanRepository.name, () => {
         updatedAt: new Date('2026-02-01T00:00:00Z'),
       });
 
-      const [first] = await scanWith(cluster.personGroupId, []);
+      const [first] = await scanWith(cluster.personGroupId, [], {}, user.id);
 
       expect(first.personName).toBe('alpha');
       expect(first.recommendation).toBe('review-first');
@@ -526,13 +529,13 @@ describe(FaceRepairScanRepository.name, () => {
         updatedAt: new Date('2026-02-03T00:00:00Z'),
       });
 
-      const [person] = await scanWith(cluster.personGroupId, []);
+      const [person] = await scanWith(cluster.personGroupId, [], {}, user.id);
 
       expect(person.personName).toBe('ALPHA');
       expect(person.recommendation).toBe('review-first');
     });
 
-    it('ignores viewer aliases and membership/showInTimeline for the scan name', async () => {
+    it('never resolves a name from an invisible or foreign space for the scan name', async () => {
       const user = mediumFactory.userInsert({ clusterGroupId: await insertClusterGroup(db) });
       const spaceOwner = mediumFactory.userInsert({ clusterGroupId: await insertClusterGroup(db) });
       await db.insertInto('user').values([user, spaceOwner]).execute();
@@ -547,13 +550,29 @@ describe(FaceRepairScanRepository.name, () => {
         alias: { userId: user.id, alias: 'Zoe' },
       });
 
-      const [person] = await scanWith(cluster.personGroupId, []);
+      const [person] = await scanWith(cluster.personGroupId, [], {}, user.id);
 
-      expect(person.personName).toBe('Avery');
+      expect(person.personName).toBeNull();
+
+      const foreignCluster = await insertPersonWithFace(user.id, '');
+      await seedSharedSpaceName(db, {
+        personGroupId: foreignCluster.personGroupId,
+        ownerId: user.id,
+        spacePersonName: 'Foreign Avery',
+        assetFaceId: foreignCluster.faceId,
+        spaceCreatedById: spaceOwner.id,
+        member: null,
+      });
+
+      const [foreignPerson] = await scanWith(foreignCluster.personGroupId, [], {}, user.id);
+
+      expect(foreignPerson.personName).toBeNull();
+      expect(foreignPerson.recommendation).toBe('confident');
+      expect(foreignPerson.reviewReasons).not.toContain('named');
     });
 
     it.each(['trashed', 'offline'] as const)(
-      'still resolves a profile whose face is on a %s asset',
+      'does not resolve a profile whose face is on a %s asset',
       async (assetState) => {
         const user = mediumFactory.userInsert({ clusterGroupId: await insertClusterGroup(db) });
         await db.insertInto('user').values(user).execute();
@@ -566,9 +585,9 @@ describe(FaceRepairScanRepository.name, () => {
           assetState,
         });
 
-        const [person] = await scanWith(cluster.personGroupId, []);
+        const [person] = await scanWith(cluster.personGroupId, [], {}, user.id);
 
-        expect(person.personName).toBe('Avery');
+        expect(person.personName).toBeNull();
       },
     );
 
@@ -604,7 +623,7 @@ describe(FaceRepairScanRepository.name, () => {
       const owner = await insertPersonWithFaces(user.id, 4, { deleted: 3, invisible: 2 });
 
       const [person] = await scanWith(cluster, [owner]);
-      const metadata = await new FaceRepairRepository(db).getPersonMetadata(owner);
+      const metadata = await new FaceRepairRepository(db).getPersonMetadata(owner, user.id);
 
       expect(person.suspectedOwners[0].ownerFaceCount).toBe(4);
       expect(person.suspectedOwners[0].ownerFaceCount).toBe(metadata!.faceCount);
@@ -622,7 +641,7 @@ describe(FaceRepairScanRepository.name, () => {
       const owner = await insertPersonWithFaces(user.id, 4, { deleted: 3, invisible: 2 });
 
       const [person] = await scanWith(cluster, [owner]);
-      const { people } = await new FaceRepairRepository(db).searchOwnerPeople(user.id, { page: 0, size: 50 });
+      const { people } = await new FaceRepairRepository(db).searchOwnerPeople(user.id, { page: 0, size: 50 }, user.id);
       const match = people.find((p) => p.id === owner);
 
       expect(person.suspectedOwners[0].ownerFaceCount).toBe(4);
@@ -748,10 +767,13 @@ describe(FaceRepairScanRepository.name, () => {
     });
 
     it('enriches persons with names + thumbnails; null name and null thumbnail survive', async () => {
-      const enriched = await sut.enrichReportPersons([
-        { personGroupId: p.id, eligible: 10, flagged: 8, flaggedFraction: 0.8, suspectedOwnerIds: [q.id] },
-        { personGroupId: unnamed.id, eligible: 4, flagged: 3, flaggedFraction: 0.75, suspectedOwnerIds: [] },
-      ]);
+      const enriched = await sut.enrichReportPersons(
+        [
+          { personGroupId: p.id, eligible: 10, flagged: 8, flaggedFraction: 0.8, suspectedOwnerIds: [q.id] },
+          { personGroupId: unnamed.id, eligible: 4, flagged: 3, flaggedFraction: 0.75, suspectedOwnerIds: [] },
+        ],
+        ownerId,
+      );
 
       const enrichedP = enriched.find((row) => row.personGroupId === p.id)!;
       expect(enrichedP.personName).toBe('Jula');
@@ -791,15 +813,18 @@ describe(FaceRepairScanRepository.name, () => {
         assetFaceId: localOwner.faceId,
       });
 
-      const [enriched] = await sut.enrichReportPersons([
-        {
-          personGroupId: cluster.personGroupId,
-          eligible: 10,
-          flagged: 8,
-          flaggedFraction: 0.8,
-          suspectedOwnerIds: [sharedOwner.personGroupId, localOwner.personGroupId, unnamedOwner.personGroupId],
-        },
-      ]);
+      const [enriched] = await sut.enrichReportPersons(
+        [
+          {
+            personGroupId: cluster.personGroupId,
+            eligible: 10,
+            flagged: 8,
+            flaggedFraction: 0.8,
+            suspectedOwnerIds: [sharedOwner.personGroupId, localOwner.personGroupId, unnamedOwner.personGroupId],
+          },
+        ],
+        user.id,
+      );
 
       expect(enriched.personName).toBe('Avery');
       expect(enriched.suspectedOwners.map((owner) => owner.ownerName)).toEqual(['Owner Avery', 'Local Owner', null]);

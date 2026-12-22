@@ -89,7 +89,7 @@ export class FaceRepairDeclineRepository {
     return mutedPersons;
   }
 
-  async listDeclines(): Promise<DeclineListRow[]> {
+  async listDeclines(viewerId: string): Promise<DeclineListRow[]> {
     const rows = await this.db
       .selectFrom('face_repair_decline')
       .select(['id', 'type', 'assetFaceId', 'suspectedOwnerId', 'personGroupId', 'createdAt'])
@@ -107,7 +107,7 @@ export class FaceRepairDeclineRepository {
         ? await this.db
             .selectFrom('person')
             .select(['personGroupId as id', 'faceAssetId'])
-            .select(sql<string | null>`${personDisplayName('person')}`.as('name'))
+            .select(sql<string | null>`${personDisplayName('person', viewerId)}`.as('name'))
             .where('personGroupId', 'in', ids)
             .execute()
         : [];

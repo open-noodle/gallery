@@ -38,6 +38,7 @@ export class FaceRepairRepository {
   async searchOwnerPeople(
     ownerId: string,
     options: { query?: string; page: number; size: number },
+    viewerId: string,
   ): Promise<{ people: OwnerPersonRow[]; total: number; hasMore: boolean }> {
     const trimmed = options.query?.trim();
     const escaped = trimmed
@@ -46,21 +47,25 @@ export class FaceRepairRepository {
       .replaceAll('_', String.raw`\_`);
     const namePattern = escaped ? `%${escaped}%` : undefined;
 
-    // Resolve each person's display name once in a CTE. The old shape evaluated personDisplayName
-    // four times per row (filter, select, and both ORDER BY keys). This still scans the owner's
-    // people for a name query, so the local-name trigram index on person.name is not used; the
-    // picker is admin-scale and the single CTE evaluation is the accepted tradeoff.
+    // Resolve each person's display name once in a MATERIALIZED CTE. The old shape evaluated
+    // personDisplayName four times per row (filter, select, and both ORDER BY keys); without
+    // MATERIALIZED Postgres inlines a single-use CTE and can re-evaluate the correlated subquery.
+    // This still scans the owner's people for a name query, so the local-name trigram index on
+    // person.name is not used; the picker is admin-scale and the single evaluation is the accepted
+    // tradeoff.
     const base = this.db
-      .with('resolved_people', (qb) =>
-        qb
-          .selectFrom('person')
-          .select([
-            'person.ownerId',
-            'person.personGroupId',
-            'person.faceAssetId',
-            sql<string | null>`${personDisplayName('person')}`.as('resolvedName'),
-          ])
-          .where('person.ownerId', '=', ownerId),
+      .with(
+        (cte) => cte('resolved_people').materialized(),
+        (qb) =>
+          qb
+            .selectFrom('person')
+            .select([
+              'person.ownerId',
+              'person.personGroupId',
+              'person.faceAssetId',
+              sql<string | null>`${personDisplayName('person', viewerId)}`.as('resolvedName'),
+            ])
+            .where('person.ownerId', '=', ownerId),
       )
       .selectFrom('resolved_people')
       .$if(!!namePattern, (qb) =>
@@ -112,7 +117,7 @@ export class FaceRepairRepository {
   // searchOwnerPeople's exact join conditions (deletedAt is null, isVisible = true) so faceCount agrees between
   // the browser grid and this review-page header — a mismatch there would read as a bug. No `@GenerateSql`:
   // this repository has none.
-  async getPersonMetadata(personGroupId: string): Promise<PersonMetadataRow | undefined> {
+  async getPersonMetadata(personGroupId: string, viewerId: string): Promise<PersonMetadataRow | undefined> {
     const row = await this.db
       .selectFrom('person')
       .leftJoin('asset_face', (join) =>
@@ -123,7 +128,7 @@ export class FaceRepairRepository {
       )
       .select([
         'person.personGroupId as id',
-        sql<string>`COALESCE(${personDisplayName('person')}, '')`.as('name'),
+        sql<string>`COALESCE(${personDisplayName('person', viewerId)}, '')`.as('name'),
         'person.ownerId as ownerId',
         'person.faceAssetId as thumbnailFaceId',
       ])

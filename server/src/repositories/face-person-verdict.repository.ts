@@ -447,11 +447,14 @@ export class FacePersonVerdictRepository {
   // 1-indexed, matching PersonFaceSuggestionPageQueryDto's convention. Ordered by createdAt DESC with `id`
   // (a UUID v7, itself roughly time-ordered but never EQUAL between rows) as a tie-break, so paging is stable
   // even across rows written in the same instant.
-  @GenerateSql({ params: [{ page: 1, size: 50 }] })
-  async listNegativeVerdicts(opts: {
-    page: number;
-    size: number;
-  }): Promise<{ total: number; items: NegativeVerdictListRow[] }> {
+  @GenerateSql({ params: [{ page: 1, size: 50, viewerId: DummyValue.UUID }] })
+  async listNegativeVerdicts(
+    opts: {
+      page: number;
+      size: number;
+    },
+    viewerId: string,
+  ): Promise<{ total: number; items: NegativeVerdictListRow[] }> {
     const base = this.db.selectFrom('face_person_verdict as fpv').where('fpv.status', 'in', ['rejected', 'ignored']);
 
     const totalRow = await base.select((eb) => eb.fn.countAll<string>().as('total')).executeTakeFirstOrThrow();
@@ -470,7 +473,7 @@ export class FacePersonVerdictRepository {
         'fpv.personGroupId as personId',
         sql<
           string | null
-        >`COALESCE(${personDisplayName('person')}, CASE WHEN "person"."personGroupId" IS NOT NULL THEN '' END)`.as(
+        >`COALESCE(${personDisplayName('person', viewerId)}, CASE WHEN "person"."personGroupId" IS NOT NULL THEN '' END)`.as(
           'personName',
         ),
         'person.faceAssetId as personThumbnailFaceId',

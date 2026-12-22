@@ -2,7 +2,7 @@ import { ExpressionBuilder, Insertable, Kysely, Selectable, sql } from 'kysely';
 import { InjectKysely } from 'nestjs-kysely';
 import { PostgresError } from 'postgres';
 import { SourceType } from 'src/enum.js';
-import { personDisplayName } from 'src/gallery/utils/person-display-name.js';
+import { personDisplayName, trimPersonDisplayName } from 'src/gallery/utils/person-display-name.js';
 import { DB } from 'src/schema/index.js';
 import { FaceRepairScanTable } from 'src/schema/tables/face-repair-scan.table.js';
 import { FaceWithPhotoContext, reviewableAssetVisibility } from 'src/utils/face-review.js';
@@ -216,7 +216,7 @@ export class FaceRepairScanRepository {
   // thumbnails at read time so the console reflects reality without forcing a full, expensive re-scan. Flagging
   // numbers stay as scanned. A cluster that has since been named is also promoted to `review-first` (reason
   // `named`) so it is never silently bulk-applied.
-  async withCurrentNames(scan: RepairScanRow): Promise<RepairScanRow> {
+  async withCurrentNames(scan: RepairScanRow, viewerId: string): Promise<RepairScanRow> {
     const persons = (scan.persons ?? []) as unknown as RepairScanPerson[];
     if (persons.length === 0) {
       return scan;
@@ -237,7 +237,7 @@ export class FaceRepairScanRepository {
       )
       .select([
         'person.personGroupId as id',
-        sql<string | null>`${personDisplayName('person')}`.as('name'),
+        sql<string | null>`${personDisplayName('person', viewerId)}`.as('name'),
         'person.faceAssetId as faceAssetId',
       ])
       .select((eb) => eb.fn.count('asset_face.id').as('faceCount'))
@@ -248,7 +248,7 @@ export class FaceRepairScanRepository {
       .groupBy(['person.ownerId', 'person.personGroupId'])
       .execute();
     const byId = new Map(rows.map((r) => [r.id, r]));
-    const nameOf = (id: string) => (byId.get(id)?.name ? byId.get(id)!.name : null);
+    const nameOf = (id: string) => trimPersonDisplayName(byId.get(id)?.name) || null;
     const thumbOf = (id: string) => byId.get(id)?.faceAssetId ?? null;
     // count() is bigint, which the driver returns as a STRING. Every other face count in this service converts
     // (getPersonMetadata:108); leaving it a string fails z.number() and breaks {count, number} in the web.
@@ -387,6 +387,7 @@ export class FaceRepairScanRepository {
       flaggedFraction: number;
       suspectedOwnerIds: string[];
     }>,
+    viewerId: string,
   ): Promise<RepairScanPerson[]> {
     const personGroupIds = [...new Set(rows.flatMap((r) => [r.personGroupId, ...r.suspectedOwnerIds]))];
     if (personGroupIds.length === 0) {
@@ -397,13 +398,13 @@ export class FaceRepairScanRepository {
       .select([
         'personGroupId as id',
         'ownerId',
-        sql<string | null>`${personDisplayName('person')}`.as('name'),
+        sql<string | null>`${personDisplayName('person', viewerId)}`.as('name'),
         'faceAssetId',
       ])
       .where('personGroupId', 'in', personGroupIds)
       .execute();
     const byId = new Map(people.map((person) => [person.id, person]));
-    const nameOf = (id: string) => (byId.get(id)?.name ? byId.get(id)!.name : null);
+    const nameOf = (id: string) => trimPersonDisplayName(byId.get(id)?.name) || null;
     const thumbOf = (id: string) => byId.get(id)?.faceAssetId ?? null;
 
     return rows.map((row) => {

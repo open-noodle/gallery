@@ -28,6 +28,8 @@ const axisEmbedding = (axis: 'first' | 'second') => {
   return '[' + values.join(',') + ']';
 };
 
+const VIEWER_ID = '00000000-0000-4000-a000-000000000001';
+
 const PARAMS: RepairScanParams = {
   maxDistance: 0.6,
   minFaces: 3,
@@ -67,7 +69,7 @@ afterEach(() => db.deleteFrom('face_repair_scan').execute());
 describe('FaceRepairService.handleFaceRepairScan', () => {
   it('getLatestScan returns null when no scan row exists', async () => {
     const { sut } = setup();
-    const result = await sut.getLatestScanStatus();
+    const result = await sut.getLatestScanStatus(VIEWER_ID);
     expect(result).toBeNull();
   });
 
@@ -85,7 +87,7 @@ describe('FaceRepairService.handleFaceRepairScan', () => {
       } as never)
       .execute();
 
-    const latest = await sut.getLatestScanStatus();
+    const latest = await sut.getLatestScanStatus(VIEWER_ID);
 
     expect(latest!.status).toBe('failed');
     expect(latest!.error).toMatch(/stopped reporting progress/);
@@ -103,7 +105,7 @@ describe('FaceRepairService.handleFaceRepairScan', () => {
       } as never)
       .execute();
 
-    const latest = await sut.getLatestScanStatus();
+    const latest = await sut.getLatestScanStatus(VIEWER_ID);
 
     expect(latest!.status).toBe('running');
   });
@@ -119,7 +121,7 @@ describe('FaceRepairService.handleFaceRepairScan', () => {
 
     await sut.handleFaceRepairScan({ scanId: scan.id });
 
-    const latest = await sut.getLatestScanStatus();
+    const latest = await sut.getLatestScanStatus(VIEWER_ID);
     expect(latest).not.toBeNull();
     expect(latest!.status).toBe('completed');
     expect(latest!.persons).toEqual([]);
@@ -177,7 +179,7 @@ describe('FaceRepairService.handleFaceRepairScan', () => {
     const scan = await scanRepo.createScan({ requestedBy: null, params: PARAMS });
     await sut.handleFaceRepairScan({ scanId: scan.id });
 
-    const latest = await sut.getLatestScanStatus();
+    const latest = await sut.getLatestScanStatus(VIEWER_ID);
     expect(latest).not.toBeNull();
     expect(latest!.status).toBe('completed');
     expect(latest!.totals).not.toBeNull();
@@ -251,7 +253,7 @@ describe('FaceRepairService.handleFaceRepairScan', () => {
     const scan = await scanRepo.createScan({ requestedBy: null, params: PARAMS });
     await sut.handleFaceRepairScan({ scanId: scan.id });
 
-    const before = await sut.getLatestScanStatus();
+    const before = await sut.getLatestScanStatus(VIEWER_ID);
     const alexiaBefore = before!.persons.find((p) => p.personGroupId === alexiaData.personGroupId);
     expect(alexiaBefore).toBeDefined();
     expect(alexiaBefore!.flagged).toBe(3);
@@ -271,7 +273,7 @@ describe('FaceRepairService.handleFaceRepairScan', () => {
       source: 'manual',
     });
 
-    const after = await sut.getLatestScanStatus();
+    const after = await sut.getLatestScanStatus(VIEWER_ID);
     const alexiaAfter = after!.persons.find((p) => p.personGroupId === alexiaData.personGroupId);
     expect(alexiaAfter).toBeDefined();
     expect(alexiaAfter!.flagged).toBe(2);
@@ -335,7 +337,7 @@ describe('FaceRepairService.handleFaceRepairScan', () => {
     // Default run (no overrides): 27% < DEFAULT_MAX_FLAGGED_FRACTION (0.5) cap → the leaked faces are repairable, none over-cap.
     const a = await sut.triggerScan(user.id);
     await sut.handleFaceRepairScan({ scanId: a.scanId });
-    const defaultRun = await sut.getLatestScanStatus();
+    const defaultRun = await sut.getLatestScanStatus(VIEWER_ID);
     expect(defaultRun!.status).toBe('completed');
     expect(defaultRun!.totals).not.toBeNull();
     expect(defaultRun!.totals!.toRepair).toBeGreaterThan(0);
@@ -347,7 +349,7 @@ describe('FaceRepairService.handleFaceRepairScan', () => {
     // Tuned run: 27% > 0.1 cap → the SAME faces go review-only (over-cap), none repaired.
     const b = await sut.triggerScan(user.id, { maxFlaggedFraction: 0.1 });
     await sut.handleFaceRepairScan({ scanId: b.scanId });
-    const tunedRun = await sut.getLatestScanStatus();
+    const tunedRun = await sut.getLatestScanStatus(VIEWER_ID);
     expect(tunedRun!.status).toBe('completed');
     expect(tunedRun!.totals).not.toBeNull();
     expect(tunedRun!.totals!.toRepair).toBe(0);
@@ -422,7 +424,7 @@ describe('FaceRepairService.handleFaceRepairScan', () => {
       ],
     });
 
-    const latest = await sut.getLatestScanStatus();
+    const latest = await sut.getLatestScanStatus(user.id);
     const [person] = latest!.persons;
 
     expect(person.personName).toBe('Avery');
@@ -481,7 +483,7 @@ describe('FaceRepairService.handleFaceRepairScan', () => {
     const scan = await scanRepo.createScan({ requestedBy: null, params: PARAMS });
     await sut.handleFaceRepairScan({ scanId: scan.id });
 
-    const latest = await sut.getLatestScanStatus();
+    const latest = await sut.getLatestScanStatus(VIEWER_ID);
     const alexia = latest!.persons.find((p) => p.personGroupId === alexiaData.personGroupId)!;
     const destination = alexia.suspectedOwners.find((o) => o.ownerPersonId === karinaData.personGroupId)!;
 

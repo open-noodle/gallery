@@ -2542,15 +2542,15 @@ describe('FacePersonVerdictRepository', () => {
       // Newest createdAt first — row index 4 (latest) sorts first.
       const expectedOrder = rows.toReversed().map((r) => r.assetFaceId);
 
-      const page1 = await sut.listNegativeVerdicts({ page: 1, size: 2 });
+      const page1 = await sut.listNegativeVerdicts({ page: 1, size: 2 }, user.id);
       expect(page1.total).toBe(5);
       expect(page1.items.map((i) => i.assetFaceId)).toEqual(expectedOrder.slice(0, 2));
 
-      const page2 = await sut.listNegativeVerdicts({ page: 2, size: 2 });
+      const page2 = await sut.listNegativeVerdicts({ page: 2, size: 2 }, user.id);
       expect(page2.total).toBe(5);
       expect(page2.items.map((i) => i.assetFaceId)).toEqual(expectedOrder.slice(2, 4));
 
-      const page3 = await sut.listNegativeVerdicts({ page: 3, size: 2 });
+      const page3 = await sut.listNegativeVerdicts({ page: 3, size: 2 }, user.id);
       expect(page3.total).toBe(5);
       expect(page3.items).toHaveLength(1);
       expect(page3.items.map((i) => i.assetFaceId)).toEqual(expectedOrder.slice(4, 5));
@@ -2591,7 +2591,7 @@ describe('FacePersonVerdictRepository', () => {
       await sut.markRejected(sharedPerson.personGroupId, sharedFace.id, { source: 'cleanup', actorId: user.id });
       await sut.markRejected(localPerson.personGroupId, localFace.id, { source: 'cleanup', actorId: user.id });
 
-      const { items } = await sut.listNegativeVerdicts({ page: 1, size: 10 });
+      const { items } = await sut.listNegativeVerdicts({ page: 1, size: 10 }, user.id);
 
       expect(items.find((row) => row.personId === sharedPerson.personGroupId)?.personName).toBe('Avery');
       expect(items.find((row) => row.personId === localPerson.personGroupId)?.personName).toBe('Local');
@@ -2616,11 +2616,51 @@ describe('FacePersonVerdictRepository', () => {
         });
         await sut.markRejected(person.personGroupId, assetFace.id, { source: 'cleanup', actorId: user.id });
 
-        const { items } = await sut.listNegativeVerdicts({ page: 1, size: 10 });
+        const { items } = await sut.listNegativeVerdicts({ page: 1, size: 10 }, user.id);
 
         expect(items.find((row) => row.personId === person.personGroupId)?.personName).toBe('');
       },
     );
+
+    it('keeps names from an invisible or foreign space out of the resolutions list', async () => {
+      const { ctx, sut } = setup();
+      const { user } = await ctx.newUser();
+      const { user: spaceOwner } = await ctx.newUser();
+      for (const member of [{ userId: user.id, showInTimeline: false }, null]) {
+        const { person } = await ctx.newPerson({ ownerId: user.id, name: '' });
+        const { asset } = await ctx.newAsset({ ownerId: user.id });
+        const { assetFace } = await ctx.newAssetFace({ assetId: asset.id, personGroupId: person.personGroupId });
+        await seedSharedSpaceName(defaultDatabase, {
+          personGroupId: person.personGroupId,
+          ownerId: user.id,
+          viewerId: user.id,
+          spacePersonName: 'Hidden Space Name',
+          assetFaceId: assetFace.id,
+          spaceCreatedById: spaceOwner.id,
+          member,
+        });
+        await sut.markRejected(person.personGroupId, assetFace.id, { source: 'cleanup', actorId: user.id });
+
+        const { items } = await sut.listNegativeVerdicts({ page: 1, size: 10 }, user.id);
+        expect(items.find((row) => row.personId === person.personGroupId)?.personName).toBe('');
+      }
+    });
+
+    it('keeps personName null when the verdict person row is missing', async () => {
+      const { ctx, sut } = setup();
+      const { user } = await ctx.newUser();
+      const { person } = await ctx.newPerson({ ownerId: user.id, name: '' });
+      const { asset } = await ctx.newAsset({ ownerId: user.id });
+      const { assetFace } = await ctx.newAssetFace({ assetId: asset.id, personGroupId: person.personGroupId });
+      await sut.markRejected(person.personGroupId, assetFace.id, { source: 'cleanup', actorId: user.id });
+
+      await defaultDatabase.deleteFrom('person').where('personGroupId', '=', person.personGroupId).execute();
+
+      const { items } = await sut.listNegativeVerdicts({ page: 1, size: 10 }, user.id);
+      const row = items.find((item) => item.assetFaceId === assetFace.id);
+      expect(row?.personId).toBe(person.personGroupId);
+      expect(row?.personName).toBeNull();
+    });
 
     it('S11.17: a space-person-targeted verdict exposes its representative face id; a personal one still exposes person.faceAssetId', async () => {
       const { ctx, sut } = setup();
@@ -2653,7 +2693,7 @@ describe('FacePersonVerdictRepository', () => {
       await sut.markRejected(person.personGroupId, personalFace.id, { source: 'cleanup', actorId: user.id });
       await sut.markRejectedForSpacePerson(spacePerson.id, spaceFace.id, { source: 'cleanup', actorId: user.id });
 
-      const { items } = await sut.listNegativeVerdicts({ page: 1, size: 10 });
+      const { items } = await sut.listNegativeVerdicts({ page: 1, size: 10 }, user.id);
       const personalRow = items.find((i) => i.assetFaceId === personalFace.id);
       const spaceRow = items.find((i) => i.assetFaceId === spaceFace.id);
 
@@ -2716,7 +2756,7 @@ describe('FacePersonVerdictRepository', () => {
       expect(scanAfter.requestedBy).toBeNull();
 
       // The admin resolutions page's read must survive the degrade — a LEFT (not INNER) join on the actor.
-      const { items } = await sut.listNegativeVerdicts({ page: 1, size: 10 });
+      const { items } = await sut.listNegativeVerdicts({ page: 1, size: 10 }, owner.id);
       const row = items.find((i) => i.assetFaceId === assetFace.id);
       expect(row).toBeDefined();
       expect(row?.actorId).toBeNull();
