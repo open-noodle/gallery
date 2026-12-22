@@ -6,6 +6,7 @@ import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { serverVersion } from 'src/constants.js';
 import { JobStatus } from 'src/enum.js';
+import { SwitchToImmichRepository } from 'src/gallery/repositories/switch-to-immich.repository.js';
 import { findDatabaseBlock, getShippedMigrations } from 'src/gallery/utils/database-compatibility.js';
 import { AccessRepository } from 'src/repositories/access.repository.js';
 import { ConfigRepository } from 'src/repositories/config.repository.js';
@@ -30,6 +31,17 @@ const upstreamFolder = join(__dirname, '../../../../src/schema/migrations');
 // eslint-disable-next-line unicorn/prefer-module
 const galleryFolder = join(__dirname, '../../../../src/schema/migrations-gallery');
 
+const createRawConnection = (name: string): Kysely<DB> => {
+  const testUrl = process.env.IMMICH_TEST_POSTGRES_URL!;
+  const templateDb = testUrl.split('/').pop()!;
+  return new Kysely<DB>(
+    getKyselyConfig({
+      connectionType: 'url',
+      url: testUrl.replace(`/${templateDb}`, () => `/${name}`),
+    }),
+  );
+};
+
 // Helper: create a raw database (no migrations applied)
 const createRawDatabase = async (name: string): Promise<Kysely<DB>> => {
   const testUrl = process.env.IMMICH_TEST_POSTGRES_URL!;
@@ -44,12 +56,7 @@ const createRawDatabase = async (name: string): Promise<Kysely<DB>> => {
   await pgSql.unsafe(`CREATE DATABASE ${name} OWNER postgres`);
   await pgSql.end();
 
-  return new Kysely<DB>(
-    getKyselyConfig({
-      connectionType: 'url',
-      url: testUrl.replace(`/${templateDb}`, () => `/${name}`),
-    }),
-  );
+  return createRawConnection(name);
 };
 
 const createRepo = (db: Kysely<DB>) => {
@@ -131,6 +138,26 @@ const expectIdempotentBoot = async (db: Kysely<DB>) => {
   const before = [await ledger(db, 'kysely_migrations'), await ledger(db, 'gallery_migrations')];
   await expect(createRepo(db).runMigrations()).resolves.toBe(0);
   expect([await ledger(db, 'kysely_migrations'), await ledger(db, 'gallery_migrations')]).toEqual(before);
+};
+
+const recordImmichVersion = (db: Kysely<DB>, version: string) =>
+  sql`INSERT INTO "version_history" ("version", "createdAt") VALUES (${version}, now() + interval '1 minute')`.execute(
+    db,
+  );
+
+// Everything a start could change before or during the migrations.
+const fingerprint = async (db: Kysely<DB>) => {
+  const { rows } = await sql<{ state: string }>`
+    SELECT json_build_object(
+      'columns', (SELECT json_agg(c ORDER BY c) FROM (
+        SELECT table_name || '.' || column_name || ':' || data_type AS c
+          FROM information_schema.columns WHERE table_schema = 'public') columns),
+      'indexes', (SELECT json_agg(indexdef ORDER BY indexdef) FROM pg_indexes WHERE schemaname = 'public'),
+      'extensions', (SELECT json_agg(extname || extversion ORDER BY extname) FROM pg_extension),
+      'migrations', (SELECT json_agg("name" || "timestamp" ORDER BY "name") FROM "kysely_migrations")
+    )::text AS state
+  `.execute(db);
+  return rows[0].state;
 };
 
 const withDatabase = async (name: string, test: (db: Kysely<DB>) => Promise<void>) => {
@@ -304,26 +331,6 @@ describe('Database Migration Scenarios', { timeout: 60_000 }, () => {
 
   // The start of the server asks this before anything can write: extensions, vector indexes, migrations.
   describe('findDatabaseBlock', () => {
-    const recordImmichVersion = (db: Kysely<DB>, version: string) =>
-      sql`INSERT INTO "version_history" ("version", "createdAt") VALUES (${version}, now() + interval '1 minute')`.execute(
-        db,
-      );
-
-    // Everything a start could change before or during the migrations.
-    const fingerprint = async (db: Kysely<DB>) => {
-      const { rows } = await sql<{ state: string }>`
-        SELECT json_build_object(
-          'columns', (SELECT json_agg(c ORDER BY c) FROM (
-            SELECT table_name || '.' || column_name || ':' || data_type AS c
-              FROM information_schema.columns WHERE table_schema = 'public') columns),
-          'indexes', (SELECT json_agg(indexdef ORDER BY indexdef) FROM pg_indexes WHERE schemaname = 'public'),
-          'extensions', (SELECT json_agg(extname || extversion ORDER BY extname) FROM pg_extension),
-          'migrations', (SELECT json_agg("name" || "timestamp" ORDER BY "name") FROM "kysely_migrations")
-        )::text AS state
-      `.execute(db);
-      return rows[0].state;
-    };
-
     it('should open an empty, a stock Immich, a pre-split and a current Gallery database', () =>
       withDatabase('migration_test_compatible', async (db) => {
         await expect(findDatabaseBlock(db)).resolves.toBeUndefined();
@@ -548,13 +555,87 @@ const postTagUpstreamNames = (upstreamNames: string[]) => {
   return upstreamNames.filter((name) => script.includes(`'${name}'`));
 };
 
-const runRevertScript = async (db: Kysely<any>) => {
+const runRevertScript = async (db: Kysely<any>, expectedMigrations: string[] = []) => {
   const script = readFileSync(join(repoRoot, 'scripts', 'revert-to-immich.sql'), 'utf8')
     .split('\n')
     .filter((line) => !line.startsWith('\\'))
     .join('\n');
-  await sql.raw(`SET gallery.revert_token = 'i_accept_data_loss';\n${script}`).execute(db);
+  const settings = `SET gallery.revert_token = 'i_accept_data_loss';
+    SET gallery.expected_migrations = '${expectedMigrations.join(',')}';`;
+  // One connection: the settings belong to the session, and a failed script leaves it in an aborted transaction.
+  await db.connection().execute(async (connection) => {
+    try {
+      await sql.raw(`${settings}\n${script}`).execute(connection);
+    } catch (error) {
+      await sql`ROLLBACK`.execute(connection);
+      throw error;
+    }
+  });
 };
+
+const expectedNames = async () => {
+  const upstreamNames = await fileNames(upstreamFolder);
+  const postTag = new Set(postTagUpstreamNames(upstreamNames));
+  return upstreamNames.filter((name) => !postTag.has(name));
+};
+
+// `immich-admin switch-to-immich` passes the records it expects, so a database Immich would refuse stays a Gallery one.
+describe('revert-to-immich.sql with the expected migrations', { timeout: 60_000 }, () => {
+  it('should finish when the records match', () =>
+    withDatabase('migration_test_revert_expected', async (db) => {
+      await bootGallery(db);
+      await runRevertScript(db, await expectedNames());
+      await expect(findDatabaseBlock(db)).resolves.toBeUndefined();
+      expect(await ledgerNames(db, 'kysely_migrations')).toEqual(await expectedNames());
+      await bootStockImmich(db);
+    }));
+
+  it('should count what the switch removes, S3 files and other connections', () =>
+    withDatabase('migration_test_switch_counts', async (db) => {
+      await bootGallery(db);
+      const other = createRawConnection('migration_test_switch_counts');
+      await sql`SELECT 1`.execute(other);
+      const asking = createRawConnection('migration_test_switch_counts');
+      try {
+        const repository = new SwitchToImmichRepository(asking);
+        await expect(repository.countOtherConnections()).resolves.toBeGreaterThan(0);
+        await expect(repository.countS3Files()).resolves.toBe(0);
+        await expect(repository.countGalleryData()).resolves.toEqual({
+          assets: 0,
+          spaces: 0,
+          userGroups: 0,
+          pets: 0,
+          videoTrims: 0,
+          imageAdjustments: 0,
+        });
+        const cluster = await db.insertInto('cluster_group').defaultValues().returning('id').executeTakeFirstOrThrow();
+        await db
+          .insertInto('user')
+          .values(mediumFactory.userInsert({ clusterGroupId: cluster.id }))
+          .execute();
+        await db.updateTable('user').set({ profileImagePath: 'profile/key.jpg' }).execute();
+        await expect(repository.countS3Files()).resolves.toBe(1);
+      } finally {
+        await asking.destroy();
+        await other.destroy();
+      }
+    }));
+
+  it('should undo everything when the records are out of order', () =>
+    withDatabase('migration_test_revert_disorder', async (db) => {
+      await bootGallery(db);
+      await sql`UPDATE "kysely_migrations" SET "timestamp" = '2099-01-01T00:00:00.000Z'
+        WHERE "name" = '1784647658615-AddOAuthBearerTokenToSession'`.execute(db);
+
+      await expect(runRevertScript(db, await expectedNames())).rejects.toThrow('the migration records do not match');
+
+      expect(await ledgerNames(db, 'gallery_migrations')).toEqual(await fileNames(galleryFolder));
+      const { rows } = await sql<{ exists: boolean }>`
+        SELECT to_regclass('shared_space') IS NOT NULL AS "exists"
+      `.execute(db);
+      expect(rows[0].exists).toBe(true);
+    }));
+});
 
 // Deterministic, so a failure reproduces.
 const random = (() => {

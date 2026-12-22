@@ -72,12 +72,14 @@ export const findDatabaseBlock = async (db: Kysely<any>): Promise<DatabaseBlock 
   if (unknown.gallery.length > 0) {
     return { reason: 'newer-gallery', migration: unknown.gallery[0], hasGalleryData: true };
   }
-  if (unknown.upstream.length > 0) {
-    const galleryNames = new Set(shipped.gallery);
-    const hasGalleryData = recorded.gallery.length > 0 || recorded.upstream.some((name) => galleryNames.has(name));
-    const lastImmichVersion = await getLastImmichVersion(db, hasGalleryData);
-    return { reason: 'newer-immich', migration: unknown.upstream[0], hasGalleryData, lastImmichVersion };
+  if (unknown.upstream.length === 0) {
+    return;
   }
+
+  const galleryNames = new Set(shipped.gallery);
+  const hasGalleryData = recorded.gallery.length > 0 || recorded.upstream.some((name) => galleryNames.has(name));
+  const lastImmichVersion = await getLastImmichVersion(db, hasGalleryData);
+  return { reason: 'newer-immich', migration: unknown.upstream[0], hasGalleryData, lastImmichVersion };
 };
 
 export const checkDatabaseCompatibility = async (): Promise<DatabaseBlock | undefined> => {

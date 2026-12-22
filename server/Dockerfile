@@ -113,6 +113,8 @@ COPY --from=plugins /usr/src/app/packages/plugin-core/manifest.json /build/plugi
 COPY --from=plugins /usr/src/app/packages/plugin-gallery/dist /build/plugins/gallery-core/dist
 COPY --from=plugins /usr/src/app/packages/plugin-gallery/manifest.json /build/plugins/gallery-core/manifest.json
 RUN ln -s ../../cli/bin/immich server/bin/immich
+# `immich-admin switch-to-immich` runs this script (src/gallery/services/switch-to-immich.service.ts)
+COPY scripts/revert-to-immich.sql ./scripts/revert-to-immich.sql
 COPY LICENSE /licenses/LICENSE.txt
 COPY LICENSE /LICENSE
 

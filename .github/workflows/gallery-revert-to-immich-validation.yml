@@ -69,6 +69,13 @@ on:
       - '.github/scripts/revert-to-immich-shared-people.sql'
       - 'server/src/gallery/utils/person-group-split.ts'
       - 'docs/docs/guides/switch-back-to-immich.md'
+      # The blocked start (step 8.5) and `immich-admin switch-to-immich` (step 10.5).
+      - 'server/src/main.ts'
+      - 'server/src/schema/gallery-migration-ledger.ts'
+      - 'server/src/gallery/utils/blocked-server.ts'
+      - 'server/src/gallery/utils/database-compatibility.ts'
+      - 'server/src/gallery/**/switch-to-immich*'
+      - 'server/Dockerfile'
 
 concurrency:
   group: gallery-revert-to-immich-validation
@@ -437,6 +444,45 @@ jobs:
           .github/scripts/revert-to-immich-data.sh shared-people-seed .github/scripts/revert-to-immich-shared-people.sql
 
           ############################################################
+          # Step 8.5: Gallery on a database from a newer Immich
+          #
+          # It must explain itself, stay up, and leave the database
+          # byte for byte as it was.
+          ############################################################
+
+          db() { docker exec database psql -U "$DB_USERNAME" -d "$DB_DATABASE_NAME" -v ON_ERROR_STOP=1 -Atc "$1"; }
+          # pg_dump writes a random \restrict token into every dump.
+          dump() { docker exec database pg_dump -U "$DB_USERNAME" "$DB_DATABASE_NAME" | grep -vE '^.(un)?restrict '; }
+
+          db "INSERT INTO kysely_migrations VALUES ('1899999999999-FromANewerImmich', '2099-01-01T00:00:00.000Z')"
+          dump > /tmp/blocked-before.sql
+          docker image inspect "$GALLERY_IMAGE" >/dev/null 2>&1 || docker pull "$GALLERY_IMAGE"
+          docker run -d --name server --network "$NETWORK_NAME" -p 2283:2283 --restart always \
+            -e DB_USERNAME="$DB_USERNAME" -e DB_PASSWORD="$DB_PASSWORD" -e DB_DATABASE_NAME="$DB_DATABASE_NAME" \
+            -v "$UPLOAD_DIR:/data" "$GALLERY_IMAGE"
+          page=""
+          for _ in $(seq 1 60); do
+            page=$(curl -s http://localhost:2283/ || true)
+            [ -n "$page" ] && break
+            sleep 1
+          done
+          ping=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:2283/api/server/ping || true)
+          restarts=$(docker inspect server --format '{{.RestartCount}}')
+          dump > /tmp/blocked-after.sql
+          if [[ "$page" != *"Your photos and your database are fine"* || "$ping" != 503 || "$restarts" != 0 ]]; then
+            echo "::error::blocked start: expected the explanation, 503 and no restart; got ping ${ping}, ${restarts} restarts"
+            docker logs server
+            exit 1
+          fi
+          if ! cmp /tmp/blocked-before.sql /tmp/blocked-after.sql; then
+            echo "::error::blocked start: Gallery changed a database it refused"
+            exit 1
+          fi
+          echo "::notice::blocked start: explained, no restart, database unchanged"
+          stop_server
+          db "DELETE FROM kysely_migrations WHERE name = '1899999999999-FromANewerImmich'"
+
+          ############################################################
           # Step 9: boot Gallery (applies the fork migrations)
           #
           # We must wait for Gallery's geodata init to finish before stopping
@@ -487,6 +533,9 @@ jobs:
           stop_server
 
           .github/scripts/revert-to-immich-data.sh gallery-prepare
+          # Issue #1375: a record out of time order, which stock Immich refuses. Gallery's start repairs it.
+          db "UPDATE kysely_migrations SET timestamp = '2099-01-01T00:00:00.000Z'
+              WHERE name = '1784647658615-AddOAuthBearerTokenToSession'"
           boot_server "$GALLERY_IMAGE" gallery-return
           if ! wait_for_geodata_init gallery-return; then exit 1; fi
           .github/scripts/revert-to-immich-data.sh gallery-assert || roundtrip=1
@@ -521,21 +570,25 @@ jobs:
           ############################################################
           # Step 10.5: the managed rollback, on a copy of the database
           #
-          # The guide's optional conversion turns each space into a
-          # shared album. Step 15 boots stock Immich on the copy.
+          # `immich-admin switch-to-immich` as the guide describes it,
+          # turning each space into a shared album. Step 15 boots stock
+          # Immich on the copy. Step 11 runs the bare script, which is
+          # the guide's other way and deletes the spaces.
           ############################################################
 
           CONVERT_DB=${DB_DATABASE_NAME}_convert
           docker exec database psql -U "$DB_USERNAME" -d postgres -v ON_ERROR_STOP=1 \
             -c "CREATE DATABASE \"${CONVERT_DB}\" TEMPLATE \"${DB_DATABASE_NAME}\""
           DB_DATABASE_NAME=$CONVERT_DB .github/scripts/revert-to-immich-data.sh convert-seed
-          { echo "SET gallery.revert_token = 'i_accept_data_loss';"; \
-            echo "SET gallery.convert_spaces = 'on';"; \
-            echo "SET gallery.convert_favorites = 'on';"; \
-            cat scripts/revert-to-immich.sql; } | \
-            docker exec -i database psql \
-              -U "$DB_USERNAME" -d "$CONVERT_DB" \
-              -v ON_ERROR_STOP=1
+          docker exec redis valkey-cli SET other-app:key keep >/dev/null
+          docker run --rm --network "$NETWORK_NAME" \
+            -e DB_USERNAME="$DB_USERNAME" -e DB_PASSWORD="$DB_PASSWORD" -e DB_DATABASE_NAME="$CONVERT_DB" \
+            -v "$UPLOAD_DIR:/data" "$GALLERY_IMAGE" "immich-admin switch-to-immich --yes --keep-favorites"
+          if [ "$(docker exec redis valkey-cli KEYS '*')" != "other-app:key" ]; then
+            echo "::error::switch-to-immich must clear every Immich queue and nothing else in Redis"
+            docker exec redis valkey-cli KEYS '*' | head
+            exit 1
+          fi
 
           ############################################################
           # Step 11: run revert-to-immich.sql
