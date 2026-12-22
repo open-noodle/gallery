@@ -5,11 +5,17 @@ import kotlinx.serialization.json.Json
 import de.opennoodle.gallery.core.model.Page
 import de.opennoodle.gallery.core.model.SearchAt
 import de.opennoodle.gallery.core.model.SearchStopAt
+import android.view.TextureView
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModelStore
 import de.opennoodle.gallery.core.api.Outcome
 import de.opennoodle.gallery.core.api.SessionPort
 import de.opennoodle.gallery.core.api.SessionSecret
 import de.opennoodle.gallery.core.model.AccountKey
+import de.opennoodle.gallery.core.model.AssetRef
+import de.opennoodle.gallery.core.model.RowKey
+import de.opennoodle.gallery.feature.viewer.Clip
+import de.opennoodle.gallery.feature.viewer.KeptClip
 import de.opennoodle.gallery.core.model.Navigation
 import de.opennoodle.gallery.core.model.Policy
 import de.opennoodle.gallery.core.model.RemoteId
@@ -55,6 +61,48 @@ class MainViewModelTest {
 
   /** As the app will be once a slice has a page for albums. */
   private fun model() = MainViewModel(saved, CompletableDeferred(session), { it is Route.Album }, { readOnly }) { notices += it }
+
+  private class FakeClip : Clip {
+    var released = 0
+    override fun start(into: TextureView, listener: Clip.Listener) = Unit
+    override fun detach() = Unit
+    override fun play(on: Boolean) = Unit
+    override val isPlaying = true
+    override fun loop(on: Boolean) = Unit
+    override fun mute(on: Boolean) = Unit
+    override val position = 0L
+    override val duration = 0L
+    override fun seek(to: Long) = Unit
+    override fun release() {
+      released++
+    }
+  }
+
+  private val clip = FakeClip()
+
+  /** A window that is being made again left its video. */
+  private fun MainViewModel.keep() =
+    keptClip.put(KeptClip.Kept(clip, AssetRef(RowKey(0, 1), id, null), original = false, muted = false, waits = false))
+
+  @Test
+  fun `a video kept for the next window goes with the activity`() {
+    val store = ViewModelStore()
+    val model = model().also { store.put("main", it) }
+    model.keep()
+    assertEquals(0, clip.released)
+    store.clear()
+    assertEquals(1, clip.released)
+  }
+
+  @Test
+  fun `a video kept for the next window goes with its account`() {
+    session.state.value = active
+    val model = model()
+    model.keep()
+    assertEquals(0, clip.released)
+    session.state.value = SessionState.Expired(active.session.account)
+    assertEquals(1, clip.released)
+  }
 
   private val MainViewModel.routes get() = state.value?.navigation?.pages?.map { it.route }
 
