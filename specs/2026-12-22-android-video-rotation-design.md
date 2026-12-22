@@ -49,7 +49,7 @@ Android only. The iOS app needs no change (see "iOS and Flutter").
 
 - `start(into, listener)` prepares the player the first time only. After that it only gives the player the new view and
   listener. Today every call sets the source again, which goes back to 0:00. `VideoLayer` also called it twice for the
-  first view of every video, which loaded it twice; it calls it once per view now.
+  first view of every video, which prepared it twice; it calls it once per view now.
 - A new `detach()` takes back the view and the listener and leaves the player as it is. The player then holds nothing of
   the old window.
 - What happened while nobody listened is told to the new listener: that the clip ended, or that it failed. Whether it still
@@ -58,7 +58,8 @@ Android only. The iOS app needs no change (see "iOS and Flutter").
 ### The keeper
 
 `KeptClip`, a plain class in feature/viewer, holds at most one clip, with the photo's `AssetRef`, whether it is the original
-file, and whether it is muted, was to play, and is held by details. `MainViewModel` owns it, so it survives exactly what the
+file, whether it is muted, and whether it is to play though it is paused (the app was away, or its details or a finger held
+it). `MainViewModel` owns it, so it survives exactly what the
 Activity's recreation does, and is released in `onCleared`. `ViewerStage` is given it by `rememberViewer`.
 
 - **Put in:** when `VideoLayer` leaves the composition while the Activity `isChangingConfigurations`. The `ON_STOP` observer
@@ -66,8 +67,9 @@ Activity's recreation does, and is released in `onCleared`. `ViewerStage` is giv
   while it is asked for, and the new window does not ask.
 - **Taken out:** `VideoLayer` asks the keeper before it opens a clip. The photo and the file must be the same. A clip for
   anything else is released there, so two never play.
-- **Released unclaimed:** when the viewer closes (`ViewerStage.close`, which also covers a session that ended), when the new
-  window stops without being made again, and at the latest 5 seconds after it was put in. So a video never plays on unseen.
+- **Released unclaimed:** when the viewer closes (`ViewerStage.close`), when the account goes (`MainViewModel`), when the
+  viewer shows another photo, when the new window stops without being made again, and at the latest 5 seconds after it was
+  put in. So a video never plays on unseen.
 
 ### The new window
 
