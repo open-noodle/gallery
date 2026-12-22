@@ -2434,6 +2434,7 @@
   "supporter_tip_anonymous": "這個 Gallery 有一位支持者，至 {date}",
   "supporter_tip_named": "{names} 是支持者，至 {date}",
   "supporter_tip_you": "你的支持者身分有效至 {date}",
+  "supporter_until_label": "支持者有效期至",
   "supporter_years": "{count} 年",
   "tag_create_named": "建立標籤「{name}」",
   "tagged_assets_with_skipped": "已標籤 {tagged, plural, other {# 個檔案}}，{skipped, plural, other {# 個檔案}}未標籤",

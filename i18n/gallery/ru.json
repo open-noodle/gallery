@@ -2423,6 +2423,7 @@
   "supporter_tip_anonymous": "У этой Gallery есть сторонник до {date}",
   "supporter_tip_named": "{count, plural, one {{names} поддерживает Gallery до {date}} other {{names} поддерживают Gallery до {date}}}",
   "supporter_tip_you": "Вы поддерживаете проект до {date}",
+  "supporter_until_label": "Поддерживает до",
   "supporter_years": "{count, plural, one {# год} few {# года} many {# лет} other {# года}}",
   "tag_create_named": "Создать тег «{name}»",
   "tagged_assets_with_skipped": "Тег назначен для {tagged, plural, one {# объекта} other {# объектов}}, не назначен для {skipped, plural, one {# объекта} other {# объектов}}",

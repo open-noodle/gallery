@@ -2422,6 +2422,7 @@
   "supporter_tip_anonymous": "Esta Gallery tiene un colaborador hasta el {date}",
   "supporter_tip_named": "{count, plural, one {{names} es colaborador hasta el {date}} other {{names} son colaboradores hasta el {date}}}",
   "supporter_tip_you": "Eres colaborador hasta el {date}",
+  "supporter_until_label": "Colaborador hasta el",
   "supporter_years": "{count, plural, one {# año} other {# años}}",
   "tag_create_named": "Crear la etiqueta «{name}»",
   "tagged_assets_with_skipped": "Etiquetado(s) {tagged, plural, one {# recurso} other {# recursos}}, {skipped, plural, one {# recurso no se etiquetó} other {# recursos no se etiquetaron}}",

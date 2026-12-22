@@ -2422,6 +2422,7 @@
   "supporter_tip_anonymous": "Questa Gallery ha un sostenitore fino al {date}",
   "supporter_tip_named": "{count, plural, one {{names} è sostenitore fino al {date}} other {{names} sono sostenitori fino al {date}}}",
   "supporter_tip_you": "Sei sostenitore fino al {date}",
+  "supporter_until_label": "Sostenitore fino al",
   "supporter_years": "{count, plural, one {# anno} other {# anni}}",
   "tag_create_named": "Crea il tag «{name}»",
   "tagged_assets_with_skipped": "{tagged, plural, one {# risorsa etichettata} other {# risorse etichettate}}, {skipped, plural, one {# risorsa non etichettata} other {# risorse non etichettate}}",

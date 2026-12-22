@@ -2426,6 +2426,7 @@
   "supporter_tip_anonymous": "Ta Gallery ma wspierającego do {date}",
   "supporter_tip_named": "{count, plural, one {{names} wspiera Gallery do {date}} other {{names} wspierają Gallery do {date}}}",
   "supporter_tip_you": "Jesteś wspierającym do {date}",
+  "supporter_until_label": "Wspierający do",
   "supporter_years": "{count, plural, one {# rok} few {# lata} many {# lat} other {# roku}}",
   "tag_create_named": "Utwórz etykietę „{name}”",
   "tagged_assets_with_skipped": "Przypisano etykietę {tagged, plural, one {# zasobowi} other {# zasobom}}, pominięto {skipped, plural, one {# zasób} few {# zasoby} many {# zasobów} other {# zasobu}}",

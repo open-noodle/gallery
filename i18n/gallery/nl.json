@@ -2424,6 +2424,7 @@
   "supporter_tip_anonymous": "Deze Gallery heeft een supporter tot {date}",
   "supporter_tip_named": "{count, plural, one {{names} is supporter tot {date}} other {{names} zijn supporters tot {date}}}",
   "supporter_tip_you": "Je bent supporter tot {date}",
+  "supporter_until_label": "Supporter tot",
   "supporter_years": "{count, plural, one {# jaar} other {# jaar}}",
   "tag_create_named": "Tag ‘{name}’ aanmaken",
   "tagged_assets_with_skipped": "{tagged, plural, one {# item} other {# items}} getagd, {skipped, plural, one {# item} other {# items}} niet getagd",

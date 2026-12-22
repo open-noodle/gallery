@@ -167,10 +167,8 @@
         </div>
         <h1 class="supporter-pop">{thanksAgain ? $t('supporter_thank_you_again') : $t('supporter_thank_you')}</h1>
         {#if info.badge === 'supporter' && info.until}
-          <p class="supporter-chip" data-testid="supporter-until-chip">
-            <SupporterArt svg={mark(true)} />
-            {$t('supporter_tip_you', { values: { date: day(info.until) } })}
-          </p>
+          <p class="supporter-until-label">{$t('supporter_until_label')}</p>
+          <p class="supporter-until-date" data-testid="supporter-until-date">{day(info.until)}</p>
         {/if}
         <p class="supporter-lead supporter-rise">{$t('supporter_thank_you_small')}</p>
         <button type="button" class="supporter-go supporter-rise" onclick={() => goto('/photos')}>
@@ -521,25 +519,22 @@
     height: 112px;
     filter: drop-shadow(0 8px 24px #ecb32a55);
   }
-  .supporter-chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    margin: 18px 0 0;
-    padding: 8px 16px 8px 10px;
-    border-radius: 999px;
-    background: #ecb32a;
-    color: #1f1f1f;
-    font-weight: 700;
-    font-size: 16px;
-    box-shadow: 0 0 0 6px #ecb32a33;
+  .supporter-until-label {
+    margin: 22px 0 2px;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: #8a8a8a;
   }
-  .supporter-chip :global(svg) {
-    width: 22px;
-    height: 22px;
-    padding: 2px;
-    border-radius: 50%;
-    background: #fff;
+  .supporter-until-date {
+    margin: 0;
+    font-size: 34px;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+    background: linear-gradient(90deg, #4e82f3, #b17dff, #d72d26, #ecb32a, #6fc154);
+    background-clip: text;
+    color: transparent;
   }
   @media (prefers-reduced-motion: no-preference) {
     .supporter-thanks-flower {
@@ -548,10 +543,14 @@
     .supporter-pop {
       animation: supporter-pop-in 0.7s cubic-bezier(0.2, 1.5, 0.4, 1) 0.25s both;
     }
-    .supporter-chip {
+    .supporter-until-label {
+      animation: supporter-rise-in 0.5s ease-out 0.5s both;
+    }
+    .supporter-until-date {
+      background-size: 200% 100%;
       animation:
-        supporter-pop-in 0.6s cubic-bezier(0.2, 1.7, 0.4, 1) 0.55s both,
-        supporter-glow 2.4s ease-in-out 1.2s infinite;
+        supporter-pop-in 0.6s cubic-bezier(0.2, 1.7, 0.4, 1) 0.6s both,
+        supporter-shimmer 4s ease-in-out 1.2s infinite alternate;
     }
     .supporter-rise {
       animation: supporter-rise-in 0.6s ease-out 0.8s both;
@@ -576,11 +575,6 @@
     from {
       transform: translateY(14px);
       opacity: 0;
-    }
-  }
-  @keyframes supporter-glow {
-    50% {
-      box-shadow: 0 0 0 12px #ecb32a1a;
     }
   }
   @keyframes supporter-bloom {

@@ -2428,6 +2428,7 @@
   "supporter_tip_anonymous": "This Gallery has a supporter until {date}",
   "supporter_tip_named": "{count, plural, one {{names} is a supporter until {date}} other {{names} are supporters until {date}}}",
   "supporter_tip_you": "You're a supporter until {date}",
+  "supporter_until_label": "Supporter until",
   "supporter_years": "{count, plural, one {# year} other {# years}}",
   "tag_create_named": "Create tag “{name}”",
   "tagged_assets_with_skipped": "Tagged {tagged, plural, one {# asset} other {# assets}}, {skipped, plural, one {# asset was} other {# assets were}} not tagged",

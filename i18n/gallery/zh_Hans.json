@@ -2440,6 +2440,7 @@
   "supporter_tip_anonymous": "这个 Gallery 有一位支持者，至 {date}",
   "supporter_tip_named": "{names} 是支持者，至 {date}",
   "supporter_tip_you": "你的支持者身份有效至 {date}",
+  "supporter_until_label": "支持者有效期至",
   "supporter_years": "{count} 年",
   "tag_create_named": "创建标签“{name}”",
   "tagged_assets_with_skipped": "{tagged, plural, other {# 个项目}}被加上标签，{skipped, plural, other {# 个项目}}未加上标签",

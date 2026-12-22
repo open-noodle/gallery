@@ -2424,6 +2424,7 @@
   "supporter_tip_anonymous": "Cette Gallery a un soutien jusqu'au {date}",
   "supporter_tip_named": "{count, plural, one {{names} soutient Gallery jusqu'au {date}} other {{names} soutiennent Gallery jusqu'au {date}}}",
   "supporter_tip_you": "Vous êtes soutien jusqu'au {date}",
+  "supporter_until_label": "Soutien jusqu'au",
   "supporter_years": "{count, plural, one {# an} other {# ans}}",
   "tag_create_named": "Créer l’étiquette « {name} »",
   "tagged_assets_with_skipped": "Étiquette ajoutée à {tagged, plural, one {# média} other {# médias}}, {skipped, plural, one {# média n'a pas été étiqueté} other {# médias n'ont pas été étiquetés}}",
