@@ -360,7 +360,7 @@ it. The action condition only hides an entry point.
 
 ## Testing
 
-Tests 1 to 3 run locally (vitest browser mode) without Docker; the medium matrix needs Docker.
+Tests 1 to 3 run locally (vitest browser mode) without Docker; the medium matrix and the web e2e need Docker.
 
 1. Unit, `tag-picker-resolve.spec.ts`:
    1. `tagPickerOptions`: one option per value; the caller's own tag of the value, at the place of the first; the first
@@ -389,6 +389,11 @@ Tests 1 to 3 run locally (vitest browser mode) without Docker; the medium matrix
    disabled (false). Mutation check: with the override removed the logged-in non-editing rows turn true.
 4. The server side is covered by the medium matrix that section 4.8 of
    `specs/2026-08-14-space-editor-asset-permissions-design.md` names, green and mutation-checked in CI.
+5. Web e2e, `e2e/src/specs/web/tag-dialog-space-editor.e2e-spec.ts`: a space Editor and a Viewer on a member's photo,
+   through the web app and a real server, at 1280 and 393 px width. It reads the links back through the API and covers a
+   new tag added and removed, another member's tag picked and removed again, a tag removed and picked again in one save,
+   and, for the Viewer, no dialog and a server that writes nothing. Screenshots of the dialog are attached to the
+   report.
 
 AGENTS.md rule 7 asks for an enumerating medium matrix for authorization decisions on the server; this change adds
 none. The client-side condition is enumerated by test 3.
