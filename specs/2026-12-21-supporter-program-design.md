@@ -28,7 +28,7 @@ All of this is built in the prototype; the prototype is the reference for layout
   - never gave: big yellow card; after "Not now", small yellow card for 30 days, then big again;
   - supporter time active: only a coloured flower pill "Supporter" on the Storage card;
   - ended: grey flower "Past supporter" and a plain white thank-you card for a quiet period, then the small yellow card ("Give again?"); never the big card or the nudge again.
-  - Quiet period after ending: as long as the supporter time was, at most 60 days. Confirmed by the owner 2026-12-22.
+  - Quiet period after ending: 30 days, whatever the length of the pass (owner, 2026-12-22; replaces "as long as the supporter time was, at most 60 days").
   - Nudge: a ~3 s wiggle every two weeks, only for people who never gave; respects reduced motion.
 - **No off switch.** Admins cannot turn the ask off (owner's decision 2026-12-22); only the deploy flag below hides it.
 - **Words.** One term: "supporter" ("Supporter", "Past supporter", "supporter time"); money is "give"/"gift". No "server", "contributor" or "donation" in member-facing text.
@@ -108,7 +108,7 @@ Ed25519-signed, base32 (Crockford) text: 78 bytes, 125 characters, 129 with the 
 
 ### Status
 
-The server sorts keys by issued date and walks them: `end = max(end, issued) + months`. Status: never gave, active (until `end`), ended (with `end` and total months for the quiet period). Keys with months = 0 mark "gave under €5" for that user only.
+The server sorts keys by issued date and walks them: `end = max(end, issued) + months`. Status: never gave, active (until `end`), ended (with `end`; the quiet period is 30 days). Keys with months = 0 mark "gave under €5" for that user only.
 
 ## When something goes wrong
 

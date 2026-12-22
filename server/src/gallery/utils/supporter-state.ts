@@ -6,7 +6,8 @@ const DAY_MS = 86_400_000;
 const FIRST_DAYS = 14;
 const NOT_NOW_DAYS = 30;
 const NUDGE_DAYS = 14;
-const QUIET_CAP_DAYS = 60;
+/** After supporter time ends, the thank-you card shows this long, then the small card asks again. */
+const QUIET_DAYS = 30;
 
 export interface SupporterStateInput {
   now: Date;
@@ -49,7 +50,7 @@ export const computeSupporterState = ({
   userNames,
 }: SupporterStateInput): SupporterState => {
   const full = keys.filter((key) => key.months > 0);
-  const { end, totalMonths } = coverage(full);
+  const { end } = coverage(full);
   const base = {
     until: null,
     endedOn: null,
@@ -77,8 +78,7 @@ export const computeSupporterState = ({
   }
 
   if (end) {
-    const quietDays = Math.min(totalMonths * 30, QUIET_CAP_DAYS);
-    const card = daysSince(now, end) < quietDays ? 'thanks' : 'small';
+    const card = daysSince(now, end) < QUIET_DAYS ? 'thanks' : 'small';
     return { ...base, card, badge: 'past', endedOn: isoDay(end) };
   }
 

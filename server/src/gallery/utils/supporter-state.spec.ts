@@ -55,8 +55,14 @@ describe('computeSupporterState', () => {
     ],
     ['ended 20 days after 1 month: thanks', input({ keys: [keyDaysAgo(51, 1)] }), 'thanks', 'past', false],
     ['ended 31 days after 1 month: small', input({ keys: [keyDaysAgo(62, 1)] }), 'small', 'past', false],
-    ['ended 59 days after 6 months: thanks', input({ keys: [keyDaysAgo(241, 6)] }), 'thanks', 'past', false],
-    ['ended 61 days after 6 months: small', input({ keys: [keyDaysAgo(243, 6)] }), 'small', 'past', false],
+    ['ended about 3 weeks after 6 months: thanks', input({ keys: [keyDaysAgo(205, 6)] }), 'thanks', 'past', false],
+    [
+      'ended about 5 weeks after 6 months: small, one month whatever the pass',
+      input({ keys: [keyDaysAgo(218, 6)] }),
+      'small',
+      'past',
+      false,
+    ],
     [
       'ended long ago: never the big card',
       input({ keys: [keyDaysAgo(900, 1)] }, { notNowAt: daysAgo(400) }),
