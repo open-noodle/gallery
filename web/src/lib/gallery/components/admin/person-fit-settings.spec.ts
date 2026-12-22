@@ -36,4 +36,23 @@ describe('PersonFitSettings', () => {
 
     await expect.element(field()).not.toBeInTheDocument();
   });
+
+  it('binds the minimum face size, and hides it against an older server', async () => {
+    const withSize = () => {
+      const config = makeConfig(0);
+      config.machineLearning.facialRecognition.minFaceSize = 0;
+      return config;
+    };
+    const sizeField = () => page.getByRole('spinbutton', { name: 'admin.machine_learning_min_face_size' });
+    const configToEdit = withSize();
+    const { unmount } = await render(PersonFitSettings, { configToEdit, config: withSize() });
+
+    await sizeField().fill('60');
+    expect(configToEdit.machineLearning.facialRecognition.minFaceSize).toBe(60);
+    await unmount();
+
+    await render(PersonFitSettings, { configToEdit: makeConfig(0), config: makeConfig(0) });
+    await expect.element(field()).toBeInTheDocument();
+    await expect.element(sizeField()).not.toBeInTheDocument();
+  });
 });

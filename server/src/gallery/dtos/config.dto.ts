@@ -287,6 +287,13 @@ export const GalleryFacialRecognitionExtension = {
     .describe(
       "Maximum distance between a face and the average of a person's faces for the face to join that person. 0 turns the check off.",
     ),
+  minFaceSize: z
+    .int()
+    .min(0)
+    .max(1000)
+    .describe(
+      'Minimum width in pixels, measured on the preview image, of a detected face that recognition may assign to a person. 0 turns the check off.',
+    ),
 };
 
 export const GalleryClipExtension = {
@@ -373,6 +380,8 @@ export const galleryFacialRecognitionDefaults = {
   // Off, so recognition groups faces as upstream does until an admin opts in
   // (specs/2026-12-22-person-fit-recognition-design.md).
   maxPersonDistance: 0,
+  // Off too (specs/2026-12-22-min-face-size-recognition-design.md).
+  minFaceSize: 0,
 };
 
 export const galleryBackupDatabaseDefaults = {

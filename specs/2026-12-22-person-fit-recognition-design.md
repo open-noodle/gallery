@@ -118,7 +118,8 @@ Turning the setting off hides those rows again, and recognition takes the faces 
 
 The issue suggests it, and small faces are over-represented in the reporter's junk people. On the library above it would
 not help: faces under 60 px are 21% strangers and faces over 120 px are 24%, and any cutoff removes the same share from
-incoherent people as from the rest. It could still be added for libraries like the reporter's.
+incoherent people as from the rest. For libraries like the reporter's it is a separate setting, off by default:
+`specs/2026-12-22-min-face-size-recognition-design.md`.
 
 ## What it does not do
 

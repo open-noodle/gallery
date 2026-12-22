@@ -364,6 +364,8 @@
     "machine_learning_face_suggestions_setting_description": "在已命名人物的页面上显示可能的匹配，便于快速审核。启用后将开始扫描图库。",
     "machine_learning_max_person_distance": "与整个人物的最大距离",
     "machine_learning_max_person_distance_description": "只有当人脸与该人物所有人脸的平均值也足够接近，而不仅仅接近其中一张时，才会归入该人物。这样可以避免陌生人脸接连归入同一人物。建议先尝试 0.6；数值越低越严格，同一人物被拆分成两个的情况也越多。如果该人物已命名，未归入任何人物的人脸会在其页面上显示为建议。设为 0 则关闭此检查。",
+    "machine_learning_min_face_size": "最小人脸尺寸",
+    "machine_learning_min_face_size_description": "在预览图上宽度小于此像素数的人脸不会归入任何人物，也不会用于将其他人脸分组。对识别模型而言，又小又模糊的人脸往往彼此相似，因此陌生人脸可能会聚集到同一人物中。建议先尝试 60；数值越高，未归入任何人物的真实人脸也越多。您仍可手动为小尺寸人脸命名；如果人物已命名，这些人脸会在其页面上显示为建议。设为 0 则关闭此检查。",
     "machine_learning_person_covers_setting": "自动选择人物缩略图",
     "machine_learning_person_covers_setting_description": "为每个新人物选择一张清晰、曝光良好且较新的人脸，并随着新照片的加入保持更新。手动选择的缩略图永远不会被替换。此设置之前已有的人物会保留其缩略图，除非你以“全部”运行“人物缩略图”任务。",
     "machine_learning_pet_detection": "宠物检测",

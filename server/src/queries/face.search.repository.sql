@@ -225,3 +225,26 @@ from
 where
   "cte"."distance" <= $6
 commit
+
+-- FaceSearchRepository.isTooSmallToRecognize
+select
+  "asset_face"."id"
+from
+  "asset_face"
+where
+  "asset_face"."id" = $1::uuid
+  and (
+    "asset_face"."sourceType" = 'machine-learning'
+    and (
+      "asset_face"."boundingBoxX2" - "asset_face"."boundingBoxX1"
+    ) * least(
+      1,
+      $2::float8 / nullif(
+        least(
+          "asset_face"."imageWidth",
+          "asset_face"."imageHeight"
+        ),
+        0
+      )
+    ) < $3::float8
+  )

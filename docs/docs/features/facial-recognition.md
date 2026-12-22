@@ -147,6 +147,14 @@ It is off (0) by default. If people in your library collect faces that don't bel
 
 The setting applies to faces recognized from then on. It does not remove faces a person already has.
 
+### Minimum face size
+
+Small, blurry faces give the recognition model little to go on, and often look alike to it whoever they belong to. In some libraries they collect in people who don't exist, or bring strangers into real ones. With this setting above 0, a detected face narrower than this many pixels is not assigned to a person, and does not help to group other faces. The width is measured on the preview image, not on the original photo.
+
+It is off (0) by default. If your mixed-up people are mostly made of tiny faces, try 60. Higher values also leave more real faces without a person. You can still name a small face by hand, and recognition goes on learning from the ones you named. A small face that closely matches a named person can also be offered as a suggestion.
+
+The setting applies to faces recognized from then on. It does not remove faces a person already has.
+
 ### Minimum recognized faces
 
 The core point threshold described in How Facial Recognition Works. This setting has a few implications. First, it takes effect immediately in that people with fewer faces than this are hidden from view. Secondly, it makes clustering more robust as it prevents loosely-related faces from being linked to each other by requiring a certain level of density.

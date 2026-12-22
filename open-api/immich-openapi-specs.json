@@ -31902,6 +31902,12 @@
             "minimum": 0,
             "type": "number"
           },
+          "minFaceSize": {
+            "description": "Minimum width in pixels, measured on the preview image, of a detected face that recognition may assign to a person. 0 turns the check off.",
+            "maximum": 1000,
+            "minimum": 0,
+            "type": "integer"
+          },
           "minFaces": {
             "description": "Minimum number of faces required for recognition",
             "maximum": 9007199254740991,
@@ -31931,6 +31937,7 @@
           "enabled",
           "maxDistance",
           "maxPersonDistance",
+          "minFaceSize",
           "minFaces",
           "minScore",
           "modelName",

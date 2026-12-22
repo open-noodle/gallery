@@ -195,6 +195,7 @@ const updatedConfig = Object.freeze<SystemConfig>({
       },
       covers: { enabled: true },
       maxPersonDistance: 0,
+      minFaceSize: 0,
     },
     ocr: {
       enabled: true,

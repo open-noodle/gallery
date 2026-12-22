@@ -363,6 +363,8 @@
     "machine_learning_face_suggestions_setting_description": "Show likely matches on a named person's page for quick review. Turning this on starts a scan of your library.",
     "machine_learning_max_person_distance": "Maximum distance from the whole person",
     "machine_learning_max_person_distance_description": "A face joins a person only if it is also this close to the average of all that person's faces, not just to one of them. This keeps strangers from joining a person one after another. Try 0.6; lower values are stricter and split more people in two. Faces left without a person are suggested on the person's page if the person has a name. 0 turns the check off.",
+    "machine_learning_min_face_size": "Minimum face size",
+    "machine_learning_min_face_size_description": "Faces narrower than this many pixels on the preview image are not assigned to a person, and don't help to group other faces. Small, blurry faces often look alike to the recognition model, so strangers can collect in one person. Try 60; higher values leave more real faces without a person. You can still name small faces by hand, and they are suggested on the person's page if the person has a name. 0 turns the check off.",
     "machine_learning_person_covers_setting": "Choose person thumbnails automatically",
     "machine_learning_person_covers_setting_description": "Pick a sharp, well-lit, recent face for each new person, and keep it up to date as photos arrive. A thumbnail chosen by hand is never replaced. People from before this setting keep their thumbnail unless you run the Person thumbnails job with All.",
     "machine_learning_pet_detection": "Pet Detection",

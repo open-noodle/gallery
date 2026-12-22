@@ -50,6 +50,7 @@ describe(MachineLearningRepository.name, () => {
       },
       covers: { enabled: true },
       maxPersonDistance: 0,
+      minFaceSize: 0,
     },
     ocr: {
       enabled: false,

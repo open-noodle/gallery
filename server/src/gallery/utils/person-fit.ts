@@ -56,8 +56,10 @@ export const findFittingPerson = async (
 
 /**
 The distance above which an unassigned face is suggested for a named person. Normally the recognition distance: anything
-closer has been assigned already. With `maxPersonDistance` on, a close face can have been turned down, so close faces are
-suggested too; otherwise nobody would ever see them.
+closer has been assigned already. With `maxPersonDistance` or `minFaceSize` on, a close face can have been turned down, so
+close faces are suggested too; otherwise nobody would ever see them.
 */
 export const suggestionMinDistance = ({ facialRecognition }: SystemConfig['machineLearning']) =>
-  (facialRecognition.maxPersonDistance ?? 0) > 0 ? -1 : facialRecognition.maxDistance;
+  (facialRecognition.maxPersonDistance ?? 0) > 0 || (facialRecognition.minFaceSize ?? 0) > 0
+    ? -1
+    : facialRecognition.maxDistance;

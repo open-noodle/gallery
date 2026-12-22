@@ -894,6 +894,7 @@ UPDATE "system_metadata"
      #- '{machineLearning,facialRecognition,video}'
      #- '{machineLearning,facialRecognition,covers}'
      #- '{machineLearning,facialRecognition,maxPersonDistance}'
+     #- '{machineLearning,facialRecognition,minFaceSize}'
      #- '{machineLearning,spatialScene}'
      #- '{nightlyTasks,clusterNewPets}'
      #- '{server,mergePeopleAcrossOwners}'

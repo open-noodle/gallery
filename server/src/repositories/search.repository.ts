@@ -16,6 +16,7 @@ import { DummyValue, GenerateSql } from 'src/decorators.js';
 import { MapAsset } from 'src/dtos/asset-response.dto.js';
 import { DEFAULT_SEARCH_ORDER, SearchFilter, SearchOrder } from 'src/dtos/search.dto.js';
 import { AssetOrder, AssetStatus, AssetType, AssetVisibility, SearchOrderField, VectorIndex } from 'src/enum.js';
+import { largeEnoughOrPlacedByHand, type MinFaceSize } from 'src/gallery/utils/face-size.js';
 import { widenHnswSearch } from 'src/gallery/utils/hnsw-search.js';
 import type { LibraryViewOptions } from 'src/gallery/utils/library-view.js';
 import { buildSearchSmartQueries } from 'src/gallery/utils/smart-search.js';
@@ -268,6 +269,8 @@ export interface FaceEmbeddingSearch extends Omit<SearchEmbeddingOptions, 'userI
   minBirthDate?: Date | null;
   /** Gallery: a video face's recognition rules (src/gallery/utils/video-face-search.ts). */
   excludeOtherFacesOfVideo?: string;
+  /** Gallery: leaves out faces too small to recognize (src/gallery/utils/face-size.ts). */
+  minFaceSize?: MinFaceSize;
 }
 
 export interface FaceSearchResult {
@@ -503,6 +506,7 @@ export class SearchRepository {
     hasPerson,
     minBirthDate,
     excludeOtherFacesOfVideo,
+    minFaceSize,
   }: FaceEmbeddingSearch) {
     return this.db.transaction().execute(async (trx) => {
       await sql`set local vchordrq.probes = ${sql.lit(probes[VectorIndex.Face])}`.execute(trx);
@@ -527,6 +531,7 @@ export class SearchRepository {
             .$if(!!excludeOtherFacesOfVideo, (qb) =>
               qb.where((eb) => notOtherFaceOfSameVideo(eb, excludeOtherFacesOfVideo!)),
             )
+            .$if(!!minFaceSize, (qb) => qb.where((eb) => largeEnoughOrPlacedByHand(eb, minFaceSize!)))
             .$if(!!minBirthDate, (qb) =>
               qb.where((eb) =>
                 eb.not(
