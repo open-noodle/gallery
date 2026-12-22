@@ -51,8 +51,12 @@ bool spaceIsOwned(SharedSpaceResponseDto space, String? currentUserId) {
 
 /// Whether [currentUserId] may move assets visible in [space] to the global trash.
 bool spaceCanTrashAssets(SharedSpaceResponseDto space, String? currentUserId) {
-  if (currentUserId == null) return false;
-  if (space.createdById == currentUserId) return true;
+  if (currentUserId == null) {
+    return false;
+  }
+  if (space.createdById == currentUserId) {
+    return true;
+  }
   final role = _roleOf(space, currentUserId);
   return role == SharedSpaceRole.owner || role == SharedSpaceRole.contributor;
 }
