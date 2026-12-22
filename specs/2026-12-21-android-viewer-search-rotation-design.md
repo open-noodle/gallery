@@ -140,6 +140,10 @@ database row, which the search's answer (keyed by server ids) does not hold. Thi
 before this change, so it is left to its own fix (#1479). Once the tapped result opens, this change keeps it open over a
 rotation as on the other pages.
 
+On a phone, a video playing in the viewer starts again from the beginning when the phone turns. The video layer opens its
+player in the composition and releases it when the window goes, so the new window opens a new one at 0:00. This happens
+without a search too, so it is left to its own fix (#1480). This change keeps the viewer on the same video.
+
 ## Left to the implementation
 
 - The holder's name and where `AppCore` creates it.
