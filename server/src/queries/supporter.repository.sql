@@ -21,7 +21,14 @@ returning
 
 -- SupporterRepository.getView
 select
-  *
+  "userId",
+  "firstSeenAt",
+  "notNowAt",
+  "design",
+  "flower",
+  "lastOpenedDay"::text as "lastOpenedDay",
+  "lastNudgeAt",
+  "gaveSmall"
 from
   "supporter_view"
 where

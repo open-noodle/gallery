@@ -65,4 +65,15 @@ describe(SupporterRepository.name, () => {
     await sut.updateView(user.id, { notNowAt: new Date('2027-02-01'), gaveSmall: true });
     expect(await sut.getView(user.id)).toMatchObject({ design: 'B', gaveSmall: true });
   });
+
+  // The service compares this with today's 'YYYY-MM-DD'; a Date back from the driver never matched, so the
+  // design moved on at every opening instead of once a day.
+  it('returns lastOpenedDay as the YYYY-MM-DD it stored', async () => {
+    const { ctx, sut } = setup();
+    const { user } = await ctx.newUser();
+    await sut.createView({ userId: user.id, firstSeenAt: new Date(), design: 'A', flower: 0 });
+    await sut.updateView(user.id, { lastOpenedDay: '2027-03-04' });
+    const view = await sut.getView(user.id);
+    expect(view?.lastOpenedDay).toBe('2027-03-04');
+  });
 });

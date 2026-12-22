@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Kysely, type Insertable, type Selectable, type Updateable } from 'kysely';
+import { Kysely, sql, type Insertable, type Selectable, type Updateable } from 'kysely';
 import { InjectKysely } from 'nestjs-kysely';
 import { DummyValue, GenerateSql } from 'src/decorators.js';
 import { DB } from 'src/schema/index.js';
@@ -32,7 +32,21 @@ export class SupporterRepository {
 
   @GenerateSql({ params: [DummyValue.UUID] })
   getView(userId: string): Promise<SupporterView | undefined> {
-    return this.db.selectFrom('supporter_view').selectAll().where('userId', '=', asUuid(userId)).executeTakeFirst();
+    // A `date` column comes back from the driver as a Date; the service compares it with today's 'YYYY-MM-DD'.
+    return this.db
+      .selectFrom('supporter_view')
+      .select([
+        'userId',
+        'firstSeenAt',
+        'notNowAt',
+        'design',
+        'flower',
+        sql<string | null>`"lastOpenedDay"::text`.as('lastOpenedDay'),
+        'lastNudgeAt',
+        'gaveSmall',
+      ])
+      .where('userId', '=', asUuid(userId))
+      .executeTakeFirst();
   }
 
   @GenerateSql({ params: [{ userId: DummyValue.UUID, firstSeenAt: DummyValue.DATE, design: 'A', flower: 0 }] })

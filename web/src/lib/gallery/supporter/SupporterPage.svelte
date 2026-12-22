@@ -363,6 +363,8 @@
   }
   .supporter-col :global(.supporter-field svg) {
     width: 100%;
+    /* The petals reach the 35×35 box's edge, and the coloured one blooms past it: don't trim them. */
+    overflow: visible;
   }
   .supporter-col :global(.supporter-field svg.supporter-off) {
     opacity: 0.55;
