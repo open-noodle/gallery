@@ -30,7 +30,8 @@ describe(SupporterRepository.name, () => {
     const keyId = `K${Date.now()}`;
     expect(await sut.insertKey({ keyId, key: 'GS1-A', userId: user.id })).toBe(true);
     expect(await sut.insertKey({ keyId, key: 'GS1-A', userId: user.id })).toBe(false);
-    expect((await sut.getKeys()).filter((k) => k.keyId === keyId)).toHaveLength(1);
+    const keys = await sut.getKeys();
+    expect(keys.filter((k) => k.keyId === keyId)).toHaveLength(1);
   });
 
   it('keeps the key when its member is deleted, without the member', async () => {
@@ -40,15 +41,26 @@ describe(SupporterRepository.name, () => {
     await sut.insertKey({ keyId, key: 'GS1-B', userId: user.id });
     await sut.createView({ userId: user.id, firstSeenAt: new Date(), design: 'A', flower: 0 });
     await defaultDatabase.deleteFrom('user').where('id', '=', user.id).execute();
-    expect((await sut.getKeys()).find((k) => k.keyId === keyId)?.userId).toBeNull();
+    const keys = await sut.getKeys();
+    expect(keys.find((k) => k.keyId === keyId)?.userId).toBeNull();
     expect(await sut.getView(user.id)).toBeUndefined();
   });
 
   it('creates a view once and updates it', async () => {
     const { ctx, sut } = setup();
     const { user } = await ctx.newUser();
-    const first = await sut.createView({ userId: user.id, firstSeenAt: new Date('2027-01-01'), design: 'B', flower: 0 });
-    const again = await sut.createView({ userId: user.id, firstSeenAt: new Date('2027-05-01'), design: 'C', flower: 2 });
+    const first = await sut.createView({
+      userId: user.id,
+      firstSeenAt: new Date('2027-01-01'),
+      design: 'B',
+      flower: 0,
+    });
+    const again = await sut.createView({
+      userId: user.id,
+      firstSeenAt: new Date('2027-05-01'),
+      design: 'C',
+      flower: 2,
+    });
     expect(again).toEqual(first);
     await sut.updateView(user.id, { notNowAt: new Date('2027-02-01'), gaveSmall: true });
     expect(await sut.getView(user.id)).toMatchObject({ design: 'B', gaveSmall: true });

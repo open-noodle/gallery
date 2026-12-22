@@ -1,0 +1,79 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`supporter matrix > enabled=false publicUsers=true 1`] = `
+{
+  "admin": {
+    "not now": "404",
+    "opened": "404",
+    "redeem": "404",
+    "redeem invalid": "404",
+    "state": "404",
+  },
+  "member": {
+    "not now": "404",
+    "opened": "404",
+    "redeem": "404",
+    "redeem invalid": "404",
+    "state": "404",
+  },
+  "never signed in": {
+    "not now": "404",
+    "opened": "404",
+    "redeem": "404",
+    "redeem invalid": "404",
+    "state": "404",
+  },
+}
+`;
+
+exports[`supporter matrix > enabled=true publicUsers=false 1`] = `
+{
+  "admin": {
+    "not now": "ok",
+    "opened": "ok",
+    "redeem": "ok badge=supporter",
+    "redeem invalid": "400",
+    "state": "ok names=-",
+  },
+  "member": {
+    "not now": "ok",
+    "opened": "ok",
+    "redeem": "ok badge=supporter",
+    "redeem invalid": "400",
+    "state": "ok names=-",
+  },
+  "never signed in": {
+    "not now": "ok",
+    "opened": "ok",
+    "redeem": "ok badge=supporter",
+    "redeem invalid": "400",
+    "state": "ok names=-",
+  },
+}
+`;
+
+exports[`supporter matrix > enabled=true publicUsers=true 1`] = `
+{
+  "admin": {
+    "not now": "ok",
+    "opened": "ok",
+    "redeem": "ok badge=supporter",
+    "redeem invalid": "400",
+    "state": "ok names=-",
+  },
+  "member": {
+    "not now": "ok",
+    "opened": "ok",
+    "redeem": "ok badge=supporter",
+    "redeem invalid": "400",
+    "state": "ok names=Ada",
+  },
+  "never signed in": {
+    "not now": "ok",
+    "opened": "ok",
+    "redeem": "ok badge=supporter",
+    "redeem invalid": "400",
+    "state": "ok names=Ada+Bea",
+  },
+}
+`;

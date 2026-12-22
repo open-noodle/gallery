@@ -40,7 +40,13 @@ export interface SupporterState {
 const isoDay = (date: Date) => date.toISOString().slice(0, 10);
 const daysSince = (now: Date, date: Date) => (now.getTime() - date.getTime()) / DAY_MS;
 
-export const computeSupporterState = ({ now, keys, me, publicUsers, userNames }: SupporterStateInput): SupporterState => {
+export const computeSupporterState = ({
+  now,
+  keys,
+  me,
+  publicUsers,
+  userNames,
+}: SupporterStateInput): SupporterState => {
   const full = keys.filter((key) => key.months > 0);
   const { end, totalMonths } = coverage(full);
   const base = {

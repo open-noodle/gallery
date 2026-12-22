@@ -2635,6 +2635,34 @@ export type VideoFaceSightingSplitResponseDto = {
     /** The sightings the original face has left, as GET /faces/{id}/sightings lists them */
     sightings: VideoFaceSightingDto[];
 };
+export type SupporterStateResponseDto = {
+    /** Someone gave whose name is not shown */
+    anonymousSupporter: boolean;
+    /** The Storage card badge */
+    badge: Badge;
+    /** Which card the corner shows */
+    card: Card;
+    /** Base URL of the checkout service */
+    checkoutUrl: string;
+    /** The design this member sees today */
+    design: Design;
+    /** Day the supporter time ended (YYYY-MM-DD) */
+    endedOn: string | null;
+    /** Flower version for design C, 0 otherwise */
+    flower: number;
+    /** This member has given */
+    isMine: boolean;
+    /** Play the nudge now */
+    nudge: boolean;
+    /** Names of members who gave, only when members can see each other */
+    supporters: string[];
+    /** Last covered day (YYYY-MM-DD) while supporter time is active */
+    until: string | null;
+};
+export type SupporterKeyDto = {
+    /** A supporter key, GS1-… */
+    key: string;
+};
 export type QueueStatisticsDto = {
     /** Number of active jobs */
     active: number;
@@ -8706,6 +8734,50 @@ export function getFilteredMapMarkers({ albumId, aspectClasses, city, country, d
     }));
 }
 /**
+ * Supporter corner state
+ */
+export function getSupporterState(opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: SupporterStateResponseDto;
+    }>("/gallery/supporter", {
+        ...opts
+    }));
+}
+/**
+ * Redeem a supporter key
+ */
+export function redeemSupporterKey({ supporterKeyDto }: {
+    supporterKeyDto: SupporterKeyDto;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: SupporterStateResponseDto;
+    }>("/gallery/supporter/keys", oazapfts.json({
+        ...opts,
+        method: "POST",
+        body: supporterKeyDto
+    })));
+}
+/**
+ * Dismiss the supporter card for now
+ */
+export function supporterNotNow(opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchText("/gallery/supporter/not-now", {
+        ...opts,
+        method: "POST"
+    }));
+}
+/**
+ * Record that the supporter page was opened
+ */
+export function supporterOpened(opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchText("/gallery/supporter/opened", {
+        ...opts,
+        method: "POST"
+    }));
+}
+/**
  * Retrieve queue counts and status
  */
 export function getQueuesLegacy(opts?: Oazapfts.RequestOpts) {
@@ -13590,6 +13662,22 @@ export enum AssetAspectClass {
 export enum MapMediaType {
     Image = "IMAGE",
     Video = "VIDEO"
+}
+export enum Badge {
+    None = "none",
+    Supporter = "supporter",
+    Past = "past"
+}
+export enum Card {
+    None = "none",
+    Big = "big",
+    Small = "small",
+    Thanks = "thanks"
+}
+export enum Design {
+    A = "A",
+    B = "B",
+    C = "C"
 }
 export enum ManualJobName {
     PersonCleanup = "person-cleanup",

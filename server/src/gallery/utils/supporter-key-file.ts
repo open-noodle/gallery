@@ -11,7 +11,8 @@ export const readKeyFile = async (backend: StorageBackend = defaultBackend()): P
   if (!(await backend.exists(SUPPORTER_KEY_FILE))) {
     return [];
   }
-  const text = (await backend.readAll(SUPPORTER_KEY_FILE)).toString('utf8');
+  const buffer = await backend.readAll(SUPPORTER_KEY_FILE);
+  const text = buffer.toString('utf8');
   return text
     .split('\n')
     .map((line) => line.trim())

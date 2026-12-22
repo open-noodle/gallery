@@ -1,6 +1,6 @@
+import { describe, expect, it } from 'vitest';
 import { dateToDay } from 'src/gallery/utils/supporter-key.js';
 import { computeSupporterState, type SupporterStateInput } from 'src/gallery/utils/supporter-state.js';
-import { describe, expect, it } from 'vitest';
 
 const NOW = new Date('2027-06-01T12:00:00Z');
 const daysAgo = (n: number) => new Date(NOW.getTime() - n * 86_400_000);
@@ -37,15 +37,33 @@ describe('computeSupporterState', () => {
     ['nudged 14 days ago: nudge', input({}, { lastNudgeAt: daysAgo(14) }), 'big', 'none', true],
     ['not now 10 days ago: small', input({}, { notNowAt: daysAgo(10) }), 'small', 'none', false],
     ['not now 31 days ago: big again', input({}, { notNowAt: daysAgo(31) }), 'big', 'none', true],
-    ['€3 gift 10 days ago: small, no nudge', input({}, { notNowAt: daysAgo(10), gaveSmall: true }), 'small', 'none', false],
+    [
+      '€3 gift 10 days ago: small, no nudge',
+      input({}, { notNowAt: daysAgo(10), gaveSmall: true }),
+      'small',
+      'none',
+      false,
+    ],
     ['€3 gift 31 days ago: big, no nudge', input({}, { notNowAt: daysAgo(31), gaveSmall: true }), 'big', 'none', false],
     ['active from anyone: pill only', input({ keys: [keyDaysAgo(10, 1)] }), 'none', 'supporter', false],
-    ['active even in the first days', input({ keys: [keyDaysAgo(1, 1)] }, { firstSeenAt: daysAgo(1) }), 'none', 'supporter', false],
+    [
+      'active even in the first days',
+      input({ keys: [keyDaysAgo(1, 1)] }, { firstSeenAt: daysAgo(1) }),
+      'none',
+      'supporter',
+      false,
+    ],
     ['ended 20 days after 1 month: thanks', input({ keys: [keyDaysAgo(51, 1)] }), 'thanks', 'past', false],
     ['ended 31 days after 1 month: small', input({ keys: [keyDaysAgo(62, 1)] }), 'small', 'past', false],
     ['ended 59 days after 6 months: thanks', input({ keys: [keyDaysAgo(241, 6)] }), 'thanks', 'past', false],
     ['ended 61 days after 6 months: small', input({ keys: [keyDaysAgo(243, 6)] }), 'small', 'past', false],
-    ['ended long ago: never the big card', input({ keys: [keyDaysAgo(900, 1)] }, { notNowAt: daysAgo(400) }), 'small', 'past', false],
+    [
+      'ended long ago: never the big card',
+      input({ keys: [keyDaysAgo(900, 1)] }, { notNowAt: daysAgo(400) }),
+      'small',
+      'past',
+      false,
+    ],
   ])('%s', (_name, given, card, badge, nudge) => {
     const state = computeSupporterState(given);
     expect([state.card, state.badge, state.nudge]).toEqual([card, badge, nudge]);

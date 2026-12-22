@@ -1,7 +1,8 @@
+import { describe, expect, it } from 'vitest';
 import {
   coverage,
-  dayToDate,
   dateToDay,
+  dayToDate,
   decodeKey,
   encodeKey,
   importPublicKey,
@@ -9,7 +10,6 @@ import {
   recoveryCode,
   type SupporterKeyPayload,
 } from 'src/gallery/utils/supporter-key.js';
-import { describe, expect, it } from 'vitest';
 
 const day = (iso: string) => dateToDay(new Date(`${iso}T00:00:00Z`));
 
@@ -109,9 +109,11 @@ describe('coverage', () => {
   });
 
   it('clamps to the end of a shorter month', () => {
-    expect(coverage([{ issuedDay: day('2027-01-31'), months: 1 }]).end?.toISOString().slice(0, 10)).toBe(
-      '2027-02-28',
-    );
+    expect(
+      coverage([{ issuedDay: day('2027-01-31'), months: 1 }])
+        .end?.toISOString()
+        .slice(0, 10),
+    ).toBe('2027-02-28');
   });
 
   it('ignores gifts under five euros', () => {

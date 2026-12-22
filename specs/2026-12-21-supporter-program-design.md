@@ -190,3 +190,15 @@ Function host and language; base32 details; how `returnUrl` reaches `/done`; exa
 
 
 - Steuerberater questions above; Stripe's fee for post-payment invoices.
+
+## Appendix: who can do what
+
+Truth table for `server/test/medium/specs/gallery/supporter-role-matrix.medium.spec.ts`. Actors: admin, member, a member who has never signed in before. Signed-out callers are refused by the auth guard (401, controller spec).
+
+| Switch | Operation | Any signed-in actor |
+|---|---|---|
+| off | every endpoint | 404, nothing written |
+| on | read state | 200; names of givers only when `server.publicUsers` is on |
+| on | redeem a valid key | 200, key stored with the caller; covers everyone |
+| on | redeem an invalid key | 400, no key row, no key file write |
+| on | not now, opened | 204, only the caller's own row changes |

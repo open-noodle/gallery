@@ -1,9 +1,9 @@
 import { Injectable } from '@nestjs/common';
-import { Insertable, Kysely, Selectable, Updateable } from 'kysely';
+import { Kysely, type Insertable, type Selectable, type Updateable } from 'kysely';
 import { InjectKysely } from 'nestjs-kysely';
 import { DummyValue, GenerateSql } from 'src/decorators.js';
 import { DB } from 'src/schema/index.js';
-import { SupporterViewTable } from 'src/schema/tables/supporter-view.table.js';
+import type { SupporterViewTable } from 'src/schema/tables/supporter-view.table.js';
 import { asUuid } from 'src/utils/database.js';
 
 export type SupporterView = Selectable<SupporterViewTable>;

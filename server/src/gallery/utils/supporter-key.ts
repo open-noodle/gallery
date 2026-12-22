@@ -93,19 +93,20 @@ export const base32Decode = (text: string, byteLength: number): Uint8Array | nul
     }
     value = ((value << 5) | digit) & 0xff_ff;
     bits += 5;
-    if (bits >= 8) {
-      if (index < byteLength) {
-        out[index++] = (value >>> (bits - 8)) & 0xff;
-      }
-      bits -= 8;
+    if (!(bits >= 8)) {
+      continue;
     }
+
+    if (index < byteLength) {
+      out[index++] = (value >>> (bits - 8)) & 0xff;
+    }
+    bits -= 8;
   }
   return (value & ((1 << bits) - 1)) === 0 ? out : null;
 };
 
 export const recoveryCode = (keyId: Uint8Array): string => base32Encode(keyId);
-export const keyIdFromRecoveryCode = (code: string): Uint8Array | null =>
-  base32Decode(code.trim().toUpperCase(), 8);
+export const keyIdFromRecoveryCode = (code: string): Uint8Array | null => base32Decode(code.trim().toUpperCase(), 8);
 
 const body = (payload: SupporterKeyPayload): Uint8Array => {
   const bytes = new Uint8Array(BODY_BYTES);
@@ -125,7 +126,7 @@ export const importPublicKey = (raw: Uint8Array): Promise<CryptoKey> =>
 export const importPublicKeys = async (keys: Record<number, string>): Promise<Record<number, CryptoKey>> => {
   const out: Record<number, CryptoKey> = {};
   for (const [id, base64] of Object.entries(keys)) {
-    out[Number(id)] = await importPublicKey(Uint8Array.from(atob(base64), (c) => c.charCodeAt(0)));
+    out[Number(id)] = await importPublicKey(Uint8Array.from(atob(base64), (c) => c.codePointAt(0)!));
   }
   return out;
 };

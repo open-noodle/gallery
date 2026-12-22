@@ -33,8 +33,6 @@ import { PersonIdentityAuditTable } from 'src/schema/tables/person-identity-audi
 import { PersonIdentityTable } from 'src/schema/tables/person-identity.table.js';
 import { PersonPetTable } from 'src/schema/tables/person-pet.table.js';
 import { PetSearchTable } from 'src/schema/tables/pet-search.table.js';
-import { SupporterKeyTable } from 'src/schema/tables/supporter-key.table.js';
-import { SupporterViewTable } from 'src/schema/tables/supporter-view.table.js';
 import { SharedLinkSpaceTable } from 'src/schema/tables/shared-link-space.table.js';
 import { SharedSpaceActivityTable } from 'src/schema/tables/shared-space-activity.table.js';
 import { SharedSpaceAlbumAssetAuditTable } from 'src/schema/tables/shared-space-album-asset-audit.table.js';
@@ -64,6 +62,8 @@ import { SharedSpacePersonFaceTable } from 'src/schema/tables/shared-space-perso
 import { SharedSpacePersonTable } from 'src/schema/tables/shared-space-person.table.js';
 import { SharedSpaceTable } from 'src/schema/tables/shared-space.table.js';
 import { StorageMigrationLogTable } from 'src/schema/tables/storage-migration-log.table.js';
+import { SupporterKeyTable } from 'src/schema/tables/supporter-key.table.js';
+import { SupporterViewTable } from 'src/schema/tables/supporter-view.table.js';
 import { UserGroupMemberTable } from 'src/schema/tables/user-group-member.table.js';
 import { UserGroupTable } from 'src/schema/tables/user-group.table.js';
 
@@ -151,6 +151,8 @@ export interface GalleryDB {
   asset_favorite: AssetFavoriteTable;
   asset_favorite_audit: AssetFavoriteAuditTable;
   asset_image_adjust: AssetImageAdjustTable;
+  supporter_key: SupporterKeyTable;
+  supporter_view: SupporterViewTable;
   asset_spatial_scene: AssetSpatialSceneTable;
   asset_spatial_scene_offer: AssetSpatialSceneOfferTable;
   asset_face_video_frame: AssetFaceVideoFrameTable;

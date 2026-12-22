@@ -11018,6 +11018,182 @@
         "x-immich-state": "Beta"
       }
     },
+    "/gallery/supporter": {
+      "get": {
+        "description": "What the caller's supporter corner shows, and the checkout service to give through.",
+        "operationId": "getSupporterState",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupporterStateResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Supporter corner state",
+        "tags": [
+          "Server"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v4.0.0"
+          },
+          {
+            "state": "Alpha",
+            "version": "v4.0.0"
+          }
+        ],
+        "x-immich-state": "Alpha"
+      }
+    },
+    "/gallery/supporter/keys": {
+      "post": {
+        "description": "Verifies a supporter key offline and stores it for this Gallery.",
+        "operationId": "redeemSupporterKey",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SupporterKeyDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupporterStateResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Redeem a supporter key",
+        "tags": [
+          "Server"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v4.0.0"
+          },
+          {
+            "state": "Alpha",
+            "version": "v4.0.0"
+          }
+        ],
+        "x-immich-state": "Alpha"
+      }
+    },
+    "/gallery/supporter/not-now": {
+      "post": {
+        "description": "Shows the small card instead of the big one for 30 days, for the caller only.",
+        "operationId": "supporterNotNow",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Dismiss the supporter card for now",
+        "tags": [
+          "Server"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v4.0.0"
+          },
+          {
+            "state": "Alpha",
+            "version": "v4.0.0"
+          }
+        ],
+        "x-immich-state": "Alpha"
+      }
+    },
+    "/gallery/supporter/opened": {
+      "post": {
+        "description": "Moves the caller to the next design when the page is opened on a later day than last time.",
+        "operationId": "supporterOpened",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Record that the supporter page was opened",
+        "tags": [
+          "Server"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v4.0.0"
+          },
+          {
+            "state": "Alpha",
+            "version": "v4.0.0"
+          }
+        ],
+        "x-immich-state": "Alpha"
+      }
+    },
     "/jobs": {
       "get": {
         "deprecated": true,
@@ -50338,6 +50514,109 @@
         },
         "required": [
           "matches"
+        ],
+        "type": "object"
+      },
+      "SupporterKeyDto": {
+        "properties": {
+          "key": {
+            "description": "A supporter key, GS1-…",
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "key"
+        ],
+        "type": "object"
+      },
+      "SupporterStateResponseDto": {
+        "properties": {
+          "anonymousSupporter": {
+            "description": "Someone gave whose name is not shown",
+            "type": "boolean"
+          },
+          "badge": {
+            "description": "The Storage card badge",
+            "enum": [
+              "none",
+              "supporter",
+              "past"
+            ],
+            "type": "string"
+          },
+          "card": {
+            "description": "Which card the corner shows",
+            "enum": [
+              "none",
+              "big",
+              "small",
+              "thanks"
+            ],
+            "type": "string"
+          },
+          "checkoutUrl": {
+            "description": "Base URL of the checkout service",
+            "type": "string"
+          },
+          "design": {
+            "description": "The design this member sees today",
+            "enum": [
+              "A",
+              "B",
+              "C"
+            ],
+            "type": "string"
+          },
+          "endedOn": {
+            "description": "Day the supporter time ended (YYYY-MM-DD)",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "flower": {
+            "description": "Flower version for design C, 0 otherwise",
+            "maximum": 4,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "isMine": {
+            "description": "This member has given",
+            "type": "boolean"
+          },
+          "nudge": {
+            "description": "Play the nudge now",
+            "type": "boolean"
+          },
+          "supporters": {
+            "description": "Names of members who gave, only when members can see each other",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "until": {
+            "description": "Last covered day (YYYY-MM-DD) while supporter time is active",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "anonymousSupporter",
+          "badge",
+          "card",
+          "checkoutUrl",
+          "design",
+          "endedOn",
+          "flower",
+          "isMine",
+          "nudge",
+          "supporters",
+          "until"
         ],
         "type": "object"
       },

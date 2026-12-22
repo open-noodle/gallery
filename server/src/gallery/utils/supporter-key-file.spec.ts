@@ -1,6 +1,6 @@
-import { readKeyFile, SUPPORTER_KEY_FILE, writeKeyFile } from 'src/gallery/utils/supporter-key-file.js';
-import type { StorageBackend } from 'src/interfaces/storage-backend.interface.js';
 import { describe, expect, it } from 'vitest';
+import { SUPPORTER_KEY_FILE, readKeyFile, writeKeyFile } from 'src/gallery/utils/supporter-key-file.js';
+import type { StorageBackend } from 'src/interfaces/storage-backend.interface.js';
 
 const memoryBackend = (initial?: string) => {
   const files = new Map<string, Buffer>();
