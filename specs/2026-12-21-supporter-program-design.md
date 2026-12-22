@@ -57,7 +57,7 @@ Also considered and set aside: paying the owner personally (still taxable income
 
 ### Parts
 
-- **Checkout function** (ours): a small stateless serverless function, hosted next to the version endpoint (`version.opennoodle.de`). Secrets: the Stripe secret key and the Ed25519 private signing key. Stores nothing.
+- **Checkout function** (ours): a small stateless serverless function, hosted at `supporter.opennoodle.de`, alongside the version endpoint. Secrets: the Stripe secret key and the Ed25519 private signing key. Stores nothing.
 - **Stripe**: Checkout Sessions with `payment_method_types: [card, paypal]` set explicitly (Apple Pay and Google Pay come with card), so delayed methods such as SEPA or Klarna can never appear through dashboard settings. Stripe Tax off; Adaptive Pricing (local currency) off, so every payment is in EUR. Receipts on, with the UG's details; an invoice with "Gemäß § 19 UStG wird keine Umsatzsteuer berechnet." can be made with `invoice_creation` and `invoice_data.footer` if the Steuerberater says consumers need one.
 - **Gallery server**: verifies and stores keys, works out status, serves the corner state.
 - **Gallery web**: corner, supporter page, redeem page.
@@ -66,7 +66,8 @@ Also considered and set aside: paying the owner personally (still taxable income
 
 ```
 web: user picks €10 on /supporter
-  → browser POSTs to function /checkout {amount, currency: "eur", design, flower, returnUrl}
+  → browser submits a plain HTML form to function /checkout {amount, design, flower, returnUrl}
+       (a top-level form post, so Gallery's content security policy and CORS do not apply); 303 to Stripe
   → function creates a Checkout Session: one line "Gallery supporter pass", price_data with that amount,
        payment_intent_data.metadata {design, flower, months, recoveryCode},
        payment_intent_data.description "Gallery supporter pass, 2 months, code <recoveryCode>" (shows on the receipt),
@@ -82,7 +83,7 @@ web: user picks €10 on /supporter
 - **No webhook.** Only payment methods that settle immediately are enabled (cards, wallets, PayPal), so the check at `/done` is enough. SEPA and bank transfer would need a webhook and are left out.
 - The Gallery server never contacts us or Stripe; the browser carries the key. Galleries without outbound internet work.
 - The key goes in the URL fragment so it does not reach server logs on the way back.
-- `/done` is idempotent: the key is derived from the session (key id = session id hash, issued date = session creation date), so reloading gives the same key.
+- `/done` is idempotent: the key is fully determined by the payment (key id = the random recovery code made at checkout and stored in the PaymentIntent metadata, issued date = session creation day in UTC, months from the EUR amount), and Ed25519 signatures are deterministic, so reloading gives the same key.
 - `returnUrl` is not stored in Stripe (it reveals the Gallery's address). It travels in `state`: returnUrl, session-independent nonce and expiry, HMAC-signed by the function, so nobody can edit `/done` to forward a key elsewhere. Only `http`/`https` URLs are accepted.
 - The recovery code is the key id (13 characters of base32), derived from a random value the function makes when it creates the session; it is fixed before payment, so it can go on the receipt.
 - Metadata goes on the PaymentIntent, not only the session: the dashboard searches payments by PaymentIntent metadata.
@@ -142,7 +143,7 @@ The payment is never lost: Stripe has it, and the key can always be made again f
 Fork tables in `server/src/schema/migrations-gallery/`:
 
 - `supporter_key`: `keyId` (primary key, from the key), `key` (text), `userId` (FK to `user`, set null on delete; register in `gallery-upstream-fks.json`), `redeemedAt`. Redeeming the same key twice is a no-op.
-- `supporter_view`: per user `userId` (FK, cascade), `firstSeenAt`, `notNowAt`, `design`, `flower`, `lastOpenedDay`, `lastNudgeAt`.
+- `supporter_view`: per user `userId` (FK, cascade), `firstSeenAt`, `notNowAt`, `design`, `flower`, `lastOpenedDay`, `lastNudgeAt`, `gaveSmall`.
 - The revert guide mentions `.gallery/supporter-keys.txt`, which the SQL script cannot remove.
 - Both dropped by `scripts/revert-to-immich.sql`; `down()` drops them (they hold nothing Immich has a column for). Stock Immich ignores them.
 
