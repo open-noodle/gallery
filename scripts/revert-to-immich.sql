@@ -574,7 +574,7 @@ UPDATE "api_key" k
               WHERE p <> ALL (ARRAY[
                 'sharedSpace.create', 'sharedSpace.read', 'sharedSpace.update', 'sharedSpace.delete',
                 'sharedSpaceMember.create', 'sharedSpaceMember.update', 'sharedSpaceMember.delete',
-                'sharedSpaceAsset.create', 'sharedSpaceAsset.read', 'sharedSpaceAsset.delete',
+                'sharedSpaceAsset.create', 'sharedSpaceAsset.read', 'sharedSpaceAsset.delete', 'sharedSpaceAsset.trash',
                 'sharedSpaceAlbum.create', 'sharedSpaceAlbum.update', 'sharedSpaceAlbum.delete',
                 'sharedSpaceAlbumFolder.create', 'sharedSpaceAlbumFolder.update', 'sharedSpaceAlbumFolder.delete',
                 'sharedSpaceLibrary.create', 'sharedSpaceLibrary.delete',
