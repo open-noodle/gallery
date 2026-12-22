@@ -29,28 +29,37 @@ export const thanksPage = (
   recoverUrl: string,
   recoveryCode: string,
 ) => {
-  const safeKey = escapeHtml(key);
   const forward = forwardUrl ? escapeHtml(forwardUrl) : null;
-  // Forward once per code: pressing Back (or a Gallery that cannot be reached) leaves the key on screen.
-  const forwardScript = forwardUrl
-    ? `const seen = 'forwarded:' + ${JSON.stringify(recoveryCode)};
-if (!sessionStorage.getItem(seen)) {
-  sessionStorage.setItem(seen, '1');
-  setTimeout(() => location.assign(${JSON.stringify(forwardUrl).replaceAll('<', '\\u003c')}), 1500);
-}`
-    : '';
+  const recovery = `<p>This is your supporter key. If your Gallery doesn't show you as a supporter, copy it and
+paste it on your Gallery's supporter page.</p>
+<code id="key">${escapeHtml(key)}</code>
+<button type="button" id="copy">Copy</button>${forward ? `<a class="button" href="${forward}">Back to Gallery</a>` : ''}
+${codeLine(recoveryCode, recoverUrl)}`;
+  const copyScript = `document.getElementById('copy').addEventListener('click', () => navigator.clipboard.writeText(document.getElementById('key').textContent));`;
+  if (!forward) {
+    return layout(
+      'Thank you',
+      `<h1>Thank you!</h1>\n<p>Your gift went through.</p>\n${recovery}\n<script>${copyScript}</script>`,
+    );
+  }
+  // When it works the payer never sees the key: the first visit forwards at once and the Gallery activates it. A
+  // second visit (Back, or a Gallery that could not be reached) shows the key and the recovery code instead.
   return layout(
     'Thank you',
     `<h1>Thank you!</h1>
-<p>${forward ? 'Taking you back to your Gallery…' : 'Your gift went through.'}</p>
-<p>This is your supporter key. If your Gallery doesn't show you as a supporter, copy it and
-paste it on your Gallery's supporter page.</p>
-<code id="key">${safeKey}</code>
-<button type="button" id="copy">Copy</button>${forward ? `<a class="button" href="${forward}">Back to Gallery</a>` : ''}
-${codeLine(recoveryCode, recoverUrl)}
+<p id="going">Taking you back to your Gallery…</p>
+<section id="recovery" hidden>${recovery}</section>
+<noscript><style>#recovery{display:block}#going{display:none}</style></noscript>
 <script>
-document.getElementById('copy').addEventListener('click', () => navigator.clipboard.writeText(document.getElementById('key').textContent));
-${forwardScript}
+${copyScript}
+const seen = 'forwarded:' + ${JSON.stringify(recoveryCode)};
+if (sessionStorage.getItem(seen)) {
+  document.getElementById('going').hidden = true;
+  document.getElementById('recovery').hidden = false;
+} else {
+  sessionStorage.setItem(seen, '1');
+  location.assign(${JSON.stringify(forwardUrl).replaceAll('<', '\\u003c')});
+}
 </script>`,
   );
 };

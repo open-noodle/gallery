@@ -244,16 +244,20 @@ describe('GET /done', () => {
     assert.match(html, /paste it on your Gallery/);
   });
 
-  it('done forwards only once and shows the recovery code, so Back stays on the key', async () => {
+  it('done forwards at once, and shows the key and code only when the forward did not work', async () => {
     const { client, created } = fakeStripe();
     await checkout(client);
     const code = created[0]['payment_intent_data[metadata][recoveryCode]'];
     const html = await (
       await createHandler(env, client)(new Request(successUrl(created)))
     ).text();
+    // No visible delay: the recovery section is hidden and the script forwards immediately the first time.
+    assert.doesNotMatch(html, /setTimeout/);
+    assert.match(html, /<section id="recovery" hidden>/);
     assert.ok(html.includes(code));
+    // A second visit (Back, or a Gallery that could not be reached) reveals it instead of forwarding again.
     assert.match(html, /sessionStorage/);
-    assert.doesNotMatch(html, /setTimeout\(\(\) => \{ location\.href/);
+    assert.match(html, /recovery'\)\.hidden = false/);
   });
 
   it('pending shows the recovery code', async () => {
