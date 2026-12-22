@@ -23,7 +23,8 @@ system decodes the gain map into the `Bitmap` (`hasGainmap()`), and shows it onl
 - **Given** an HDR photo is shown so, **when** the viewer begins to close, a video settles, or the slideshow starts, **then** the
   window is as before.
 - **Given** a drag down, **then** it stays HDR until the viewer begins to close, so that one let go again does not flicker.
-- **Given** the window is made again (the phone turned), **then** the new window is HDR again for the same photo.
+- **Given** the window is made again (the phone turned), **then** the screen stays bright: the old window is HDR to its end, and the
+  new one from its first frame.
 - **Given** a phone below Android 14, or a screen without HDR, **then** the setting is not listed and nothing changes.
 
 ## Where HDR pictures come from
@@ -68,7 +69,10 @@ it has the file, so every photo would cost its original, and with v6 there is no
 - **The rule:** a pure function in `Rules.kt` that takes those facts, the setting, whether the viewer has landed or is closing,
   and whether the slideshow plays. It answers HDR, not HDR, or "leave it".
 - **The window:** a composable beside `SystemBars` sets `window.colorMode` when the answer changes, and sets
-  `COLOR_MODE_DEFAULT` when it leaves the composition. It does nothing below API 34.
+  `COLOR_MODE_DEFAULT` when the viewer goes. It does nothing below API 34.
+- **Over a turn:** the Activity is made again. The old window is not given back, and its mode is saved with the viewer's state, so
+  that the new window has it before its first frame. While the viewer opens, the rule says "leave it". The photo itself opens as
+  after every turn, with its small picture first, which has no gain map: its highlights come back with the preview.
 - **Decoding and drawing:** unchanged. `ImageDecoder` keeps the gain map while it scales and crops, and the page draws the bitmap
   on a hardware canvas, which applies it.
 

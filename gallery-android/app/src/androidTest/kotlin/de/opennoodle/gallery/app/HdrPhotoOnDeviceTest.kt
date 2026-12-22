@@ -1,5 +1,7 @@
 package de.opennoodle.gallery.app
 
+import android.app.Activity
+import android.app.Application
 import android.app.UiAutomation
 import android.content.Intent
 import android.content.pm.ActivityInfo
@@ -7,6 +9,7 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Gainmap
 import android.os.Build
+import android.os.Bundle
 import android.os.SystemClock
 import androidx.core.graphics.createBitmap
 import androidx.test.platform.app.InstrumentationRegistry
@@ -31,6 +34,7 @@ import org.junit.Before
 import org.junit.Test
 import java.io.ByteArrayOutputStream
 import java.util.Base64
+import java.util.Collections
 import java.util.UUID
 
 /**
@@ -153,9 +157,25 @@ class HdrPhotoOnDeviceTest {
     open(hdr)
     assertBecomes(ActivityInfo.COLOR_MODE_HDR, "HDR for the photo")
     val before = activity
+    val drawn = Collections.synchronizedList(ArrayList<Int>())
+    val watch = object : Application.ActivityLifecycleCallbacks {
+      override fun onActivityCreated(one: Activity, state: Bundle?) = one.window.decorView.viewTreeObserver.addOnPreDrawListener { drawn += one.window.colorMode; true }
+      override fun onActivityStarted(one: Activity) = Unit
+      override fun onActivityResumed(one: Activity) = Unit
+      override fun onActivityPaused(one: Activity) = Unit
+      override fun onActivityStopped(one: Activity) = Unit
+      override fun onActivitySaveInstanceState(one: Activity, state: Bundle) = Unit
+      override fun onActivityDestroyed(one: Activity) = Unit
+    }
+    val app = context.applicationContext as Application
+    app.registerActivityLifecycleCallbacks(watch)
     activity = window { instrumentation.uiAutomation.setRotation(UiAutomation.ROTATION_FREEZE_90) }
+    app.unregisterActivityLifecycleCallbacks(watch)
     assertTrue("another window", activity !== before)
-    assertBecomes(ActivityInfo.COLOR_MODE_HDR, "HDR in the next window")
+    assertStays(ActivityInfo.COLOR_MODE_HDR, "HDR in the next window")
+    assertEquals("to its end, the old window", ActivityInfo.COLOR_MODE_HDR, before!!.window.colorMode)
+    assertTrue("the next one was drawn", drawn.isNotEmpty())
+    assertEquals("in every frame of the next one", setOf(ActivityInfo.COLOR_MODE_HDR), drawn.toSet())
     instrumentation.runOnMainSync { core.viewer!!.close() }
     assertBecomes(ActivityInfo.COLOR_MODE_DEFAULT, "as before once it is closed")
   }

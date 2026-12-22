@@ -29,6 +29,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -97,6 +98,7 @@ fun ViewerOverlay(
     if (!stage.isWarm) Warm(stage)
     return
   }
+  WindowLightOverATurn()
   key(stage.visit) { Viewer(stage, opened, onCovers, modifier, immersive, details) }
 }
 
@@ -610,7 +612,23 @@ internal fun WindowBrightness(light: WindowLight) {
       WindowLight.AsItIs -> Unit
     }
   }
-  DisposableEffect(window) { onDispose { window.colorMode = ActivityInfo.COLOR_MODE_DEFAULT } }
+}
+
+/**
+ * The window is given back as it was when the viewer goes. Made again (the phone turned), it hands its HDR to the next window, which has it
+ * from the start, not only once the photo's preview is there: the screen would go dark and bright again.
+ */
+@Composable
+private fun WindowLightOverATurn() {
+  val activity = LocalContext.current.findActivity() ?: return
+  val window = activity.window
+  rememberSaveable(
+    saver = Saver<Unit, Boolean>(
+      save = { window.colorMode == ActivityInfo.COLOR_MODE_HDR },
+      restore = { wasHdr -> if (wasHdr) window.colorMode = ActivityInfo.COLOR_MODE_HDR },
+    ),
+  ) { }
+  DisposableEffect(window) { onDispose { if (!activity.isChangingConfigurations) window.colorMode = ActivityInfo.COLOR_MODE_DEFAULT } }
 }
 
 internal tailrec fun Context.findActivity(): Activity? = when (this) {

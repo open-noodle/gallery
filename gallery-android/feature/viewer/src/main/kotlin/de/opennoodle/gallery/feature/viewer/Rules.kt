@@ -107,12 +107,12 @@ data class SettledPicture(val row: RowKey, val isKnown: Boolean, val hasGainmap:
 enum class WindowLight { Standard, Full, AsItIs }
 
 /**
- * HDR only while an HDR photo is open, as Android asks for. Between two photos, and until the next one's preview is there, the window stays
- * as it is: two HDR photos in a row do not flicker.
+ * HDR only while an HDR photo is open, as Android asks for. Between two photos, until the next one's preview is there, and while the viewer
+ * opens, the window stays as it is: neither two HDR photos in a row nor one over a turn of the phone flicker.
  */
 fun windowLight(on: Boolean, isLanded: Boolean, isClosing: Boolean, inSlideshow: Boolean, picture: SettledPicture?): WindowLight = when {
-  !on || !isLanded || isClosing || inSlideshow -> WindowLight.Standard
-  picture == null -> WindowLight.AsItIs
+  !on || isClosing || inSlideshow -> WindowLight.Standard
+  !isLanded || picture == null -> WindowLight.AsItIs
   picture.hasGainmap -> WindowLight.Full
   picture.isKnown -> WindowLight.Standard
   else -> WindowLight.AsItIs

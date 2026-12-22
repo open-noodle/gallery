@@ -6,6 +6,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.doubleClick
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -121,6 +122,50 @@ class HdrWindowTest {
     compose.waitForIdle()
     compose.onNodeWithTag("viewer-details").assertIsDisplayed()
     assertHdr("details")
+  }
+
+  /** The viewer goes with its window and is there again in the next one, whose previews wait until [then]. */
+  private fun turned(vararg photos: AssetDetails, prepare: Scene.() -> Unit, then: () -> Unit) {
+    val restoration = StateRestorationTester(compose)
+    restoration.setContent {
+      val scope = rememberCoroutineScope()
+      Window {
+        val made = remember { if (::scene.isInitialized) scene else Scene(scope).also { scene = it } }
+        ViewerOverlay(made.stage, { made.covers = it })
+      }
+    }
+    compose.runOnIdle {
+      scene.settings.value = ViewerSettings(hdr = true)
+      scene.prepare()
+      scene.timelines.show(*photos)
+      scene.stage.open(TimelineScope.Main(), photos.first().ref.row)
+    }
+    compose.waitForIdle()
+    scene.pictures.heldPreviews[photos.first().ref.row] = CompletableDeferred()
+    restoration.emulateSavedInstanceStateRestore()
+    compose.waitForIdle()
+    then()
+  }
+
+  @Test
+  fun `turned - the next window is HDR before the photo's preview is there, and stays so`() = turned(photo(1), prepare = { pictures.hdr += row(1) }) {
+    assertHdr("its preview is on its way")
+    compose.runOnIdle { scene.pictures.heldPreviews[row(1)]!!.complete(Unit) }
+    compose.waitForIdle()
+    assertHdr("it came")
+    compose.runOnIdle { scene.stage.close() }
+    compose.waitForIdle()
+    assertAsBefore("the viewer is closed")
+  }
+
+  @Test
+  fun `turned - over an SDR photo the next window is not HDR`() = turned(photo(1), prepare = { }) { assertAsBefore() }
+
+  @Test
+  fun `turned - when its photo cannot be shown any more, the next window is given back`() = turned(photo(1), prepare = { pictures.hdr += row(1) }) {
+    compose.runOnIdle { scene.pictures.heldPreviews[row(1)]!!.completeExceptionally(IllegalStateException("gone")) }
+    compose.waitForIdle()
+    assertAsBefore()
   }
 
   @Test
