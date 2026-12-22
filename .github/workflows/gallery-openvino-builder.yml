@@ -6,7 +6,7 @@ name: Gallery OpenVINO Builder
 # which replaces the stage. Without an image for the current inputs they compile as before.
 #
 # Never add a pull_request trigger: whatever this pushes ends up in the published OpenVINO image.
-# See specs/2026-12-22-fast-catch-up-design.md.
+# See specs/2026-12-22-openvino-builder-image-design.md.
 
 on:
   workflow_dispatch:

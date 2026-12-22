@@ -1,5 +1,5 @@
 // Prints the image tag of the prebuilt `builder-openvino` stage: a hash of everything that stage reads.
-// See specs/2026-12-22-fast-catch-up-design.md, "OpenVINO builder image".
+// See specs/2026-12-22-openvino-builder-image-design.md.
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import path from "node:path";
