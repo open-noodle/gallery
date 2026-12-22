@@ -30,13 +30,18 @@ system decodes the gain map into the `Bitmap` (`hasGainmap()`), and shows it onl
 
 The setting does not change what is loaded, as on iOS.
 
-| Picture | Has a gain map |
-| --- | --- |
-| The phone's own file | Yes. Used first, unless Prefer remote is on or the photo was edited on the server |
-| The server's original | Yes. Loaded when zoomed beyond the preview, or with Load original image |
-| The server's JPEG preview, from immich-33757 on (Gallery v6) | Yes. Previews made before have to be made again |
-| The server's preview before that | No |
-| The small picture shown first | Not relied on |
+| Picture                                                      | Has a gain map                                                                                |
+| ------------------------------------------------------------ | --------------------------------------------------------------------------------------------- |
+| The phone's own file                                         | Yes. Used first, unless Prefer remote is on or the photo was edited on the server             |
+| The server's original                                        | Yes. Loaded when zoomed beyond the preview, or with Load original image                       |
+| The server's JPEG preview, from immich-33757 on (Gallery v6) | Yes, and Android 15 or later reads it (see below). Previews made before have to be made again |
+| The server's preview before that                             | No                                                                                            |
+| The small picture shown first                                | Not relied on                                                                                 |
+
+A v6 preview describes its gain map only as ISO 21496-1 has it, without the older XMP. Android 14 finds a gain map through the XMP
+alone, and Android 15 reads both (seen in the source of the Skia each of them ships; no Android 14 device was tried). On Android 14
+such a preview is therefore SDR, and the photo turns HDR once its original is loaded. The phone's own files are not concerned, as
+long as its camera writes the XMP.
 
 Asking for the original whenever the setting is on was considered and left out. The app cannot know that a photo is HDR before
 it has the file, so every photo would cost its original, and with v6 there is no need.
@@ -58,19 +63,25 @@ it has the file, so every photo would cost its original, and with v6 there is no
   with the existing strings `viewer_hdr` and `viewer_hdr_description`. The app passes true from API 34 on where
   `Configuration.isScreenHdr` is true.
 - **What the page knows:** `PictureNote`, which already tells the viewer about the open photo's picture, also says whether its
-  preview has come or failed, and whether the picture has a gain map. Only the settled page writes it.
+  preview has come or failed, and whether the picture has a gain map. Only the settled page writes it. A video counts as having
+  none: with v6, its poster may have one.
 - **The rule:** a pure function in `Rules.kt` that takes those facts, the setting, whether the viewer has landed or is closing,
   and whether the slideshow plays. It answers HDR, not HDR, or "leave it".
 - **The window:** a composable beside `SystemBars` sets `window.colorMode` when the answer changes, and sets
   `COLOR_MODE_DEFAULT` when it leaves the composition. It does nothing below API 34.
-- **Decoding and drawing:** no change is expected. `ImageDecoder` is to keep the gain map while it scales, and the page draws the
-  bitmap on a hardware canvas. Neither is proven yet (see "To prove first").
+- **Decoding and drawing:** unchanged. `ImageDecoder` keeps the gain map while it scales and crops, and the page draws the bitmap
+  on a hardware canvas, which applies it.
 
-## To prove first
+## Proven first
 
-Before the rest is built, a throwaway build that only sets the color mode is tried on a phone with an HDR screen, with a photo
-from its camera. It has to get as bright as in the phone's own photos app, also while it is zoomed and while pictures fade into
-each other. If it does not, `AndroidDecode` or `put` in `PhotoPage.kt` needs work, and this design is revised first.
+Nothing of the above was built before these two were seen, with throwaway code:
+
+- **Decoding**, on an API 36 emulator: four HDR photos of `immich-app/test-assets` (from a Pixel 6 Pro and a Pixel 8a, one with both
+  XMP and ISO 21496-1 metadata, one with ISO 21496-1 alone) went through `AndroidDecode` at full size, scaled to 1080 and cut to a
+  square of 200. All kept their gain map. So did the previews that a v6.0.0-rc.1 server made of the four.
+- **Drawing**, on a Pixel 11 with Android 17, with photos of its own camera in a build whose window was always HDR: as bright as in
+  Google Photos, getting bright and dark again smoothly, and staying bright while zoomed and moved. `Display.getHdrSdrRatio()` was
+  5.0 with an HDR photo open and 1.0 outside the viewer.
 
 ## The default
 
@@ -101,11 +112,13 @@ Each is watched failing before the change it covers.
   - the row is there with `showsHdr` and not without, and changes the setting;
   - the window's color mode follows the rule, and is the default after the viewer has gone.
 - **Device (`androidTest`, API 36 emulator):**
-  - `AndroidDecode` keeps the gain map at full size, scaled, and cut to a square, for a picture with Android's own metadata and
-    one with ISO 21496-1. An SDR picture has none;
-  - the window of the real app is HDR on an HDR photo, and not on an SDR one, after closing, or with the setting off.
+  - `AndroidDecode` keeps the gain map at full size, scaled, and cut to a square, with its bright side where it was. An SDR
+    picture has none;
+  - the window of the real app is HDR on an HDR photo, also after the phone is turned, and not on an SDR one, after closing, or
+    with the setting off.
 
-  The pictures are small ones made from the HDR samples of `immich-app/test-assets`, which the server's tests use.
+  Android's own encoder makes the pictures in the test, so no samples are added to the repository.
+
 - **By hand, on a phone with an HDR screen**, as an emulator and a screenshot show SDR: brightness against the phone's own
   photos app; swiping between HDR and SDR photos; zoom, details, closing and turning; a motion photo; an original from the
   server; a preview from a v6 server. `Display.getHdrSdrRatio()` is noted as a number beside what is seen.
