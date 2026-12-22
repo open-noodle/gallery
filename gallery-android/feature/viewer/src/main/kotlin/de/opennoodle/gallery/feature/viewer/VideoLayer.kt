@@ -138,7 +138,10 @@ internal fun VideoLayer(
   if (!wanted) return
   // The network coming and going leaves a clip that plays alone; one that could not be had is tried again when it comes.
   var attempt by remember(photo.ref, settings.originalVideo) { mutableIntStateOf(0) }
-  val clip = remember(photo.ref, settings.originalVideo, attempt) { stage.clips.open(photo, settings.originalVideo && isFilm) }
+  val original = settings.originalVideo && isFilm
+  // The clip the window before left for this one, which goes on where it is (#1480); else a new one.
+  val given = remember(photo.ref, settings.originalVideo, attempt) { stage.kept?.take(photo.ref, original) }
+  val clip = remember(photo.ref, settings.originalVideo, attempt) { given?.clip ?: stage.clips.open(photo, original) }
   var failed by remember(clip) { mutableStateOf(false) }
   val isOnline by rememberUpdatedState(online)
   LaunchedEffect(clip, failed) {
@@ -151,20 +154,35 @@ internal fun VideoLayer(
   val view = remember(clip) { mutableStateOf<TextureView?>(null) }
   val policy = LocalMotionPolicy.current
   val seen = remember(clip) { Animatable(0f) }
+  // It played when the app was left.
+  var resume by remember(clip) { mutableStateOf(false) }
   DisposableEffect(clip) {
     player.clip = clip
     player.ended = false
+    if (given != null) {
+      player.muted = given.muted
+      player.playing = clip.isPlaying || given.waits
+      player.isStarted = true
+    }
     onDispose {
+      val waits = (player.playing || resume) && !clip.isPlaying
       if (player.clip === clip) {
         player.clip = null
         player.playing = false
         player.isStarted = false
       }
-      clip.release()
+      val kept = stage.kept
+      if (kept != null && stage.isMadeAgain() && isFilm && !failed) {
+        kept.put(KeptClip.Kept(clip, photo.ref, original, player.muted, waits))
+      } else {
+        clip.release()
+      }
     }
   }
-  LaunchedEffect(clip, view.value) {
-    val into = view.value ?: return@LaunchedEffect
+  fun isHeld() = m.info.value > 0f || player.held
+  val into = view.value
+  LaunchedEffect(clip, into) {
+    if (into == null) return@LaunchedEffect
     clip.loop(isFilm && settings.loop)
     clip.mute(player.muted)
     clip.start(into, object : Clip.Listener {
@@ -186,22 +204,18 @@ internal fun VideoLayer(
         player.playing = false
       }
     })
-    // A view made again (the layer was laid out anew) goes on as it was: playing, or paused where a moment put it.
+    // A view made again (the layer was laid out anew, or its window was) goes on as it was: playing, or paused where a moment put it.
     val start = if (player.isStarted) player.playing else !isFilm || settings.autoplay
-    clip.play(start)
+    clip.play(start && !isHeld())
     player.playing = start
     player.isStarted = true
   }
   // Details hold it, and give it back.
   LaunchedEffect(clip) {
     var before = false
-    snapshotFlow { m.info.value > 0f || player.held }.collect { hold ->
-      if (hold) {
-        before = player.playing
-        clip.play(false)
-      } else if (before) {
-        clip.play(true)
-      }
+    snapshotFlow(::isHeld).collect { hold ->
+      if (hold) clip.play(false) else if (before && player.playing) clip.play(true)
+      before = hold
     }
   }
   LaunchedEffect(clip) {
@@ -213,10 +227,10 @@ internal fun VideoLayer(
   }
   val lifecycle = LocalLifecycleOwner.current.lifecycle
   DisposableEffect(clip, lifecycle) {
-    var resume = false
     val observer = LifecycleEventObserver { _, event ->
       when (event) {
-        Lifecycle.Event.ON_STOP -> {
+        // Made again, the window is there at once: it plays on.
+        Lifecycle.Event.ON_STOP -> if (!stage.isMadeAgain()) {
           resume = player.playing
           clip.play(false)
           player.playing = false

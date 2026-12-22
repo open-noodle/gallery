@@ -53,6 +53,9 @@ import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.opennoodle.gallery.core.api.AssetDetails
 import de.opennoodle.gallery.core.api.AssetKind
@@ -92,6 +95,13 @@ fun ViewerOverlay(
   immersive: Boolean = true,
   details: @Composable (AssetDetails) -> Unit = { BasicDetails(it) },
 ) {
+  // A video this window did not take yet does not play on unseen once the app is left.
+  val lifecycle = LocalLifecycleOwner.current.lifecycle
+  DisposableEffect(stage, lifecycle) {
+    val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_STOP && !stage.isMadeAgain()) stage.kept?.release() }
+    lifecycle.addObserver(observer)
+    onDispose { lifecycle.removeObserver(observer) }
+  }
   val opened = stage.opened
   if (opened == null) {
     LaunchedEffect(Unit) { onCovers(false) }
@@ -262,6 +272,8 @@ private fun ViewerContent(
     }
   }
   val current = session.details[row]
+  // The window before left the video of another photo: it is not shown any more.
+  LaunchedEffect(current?.ref) { current?.let { stage.kept?.only(it.ref) } }
   LaunchedEffect(settled, snapshot) {
     val around = (settled - 2..settled + 2).filter { it in 0 until snapshot.size }.map(snapshot::key)
     session.need(around)

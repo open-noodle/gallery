@@ -307,7 +307,10 @@ class FakeExtras : ViewerExtras {
   override suspend fun face(person: RemoteId, side: Int): Bitmap = Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888)
 }
 
-class Scene(scope: CoroutineScope, casting: de.opennoodle.gallery.core.api.Casting = de.opennoodle.gallery.core.api.Casting.None, given: ClipSources? = null) {
+class Scene(
+  scope: CoroutineScope, casting: de.opennoodle.gallery.core.api.Casting = de.opennoodle.gallery.core.api.Casting.None, given: ClipSources? = null,
+  kept: KeptClip? = null, isMadeAgain: () -> Boolean = { false },
+) {
   val timelines = FakeTimelines()
   val pictures = FakePictures()
   val actions = FakeActions()
@@ -316,7 +319,7 @@ class Scene(scope: CoroutineScope, casting: de.opennoodle.gallery.core.api.Casti
   val clips = MomentClips()
   val extras = FakeExtras()
   val texts = FakeTexts()
-  val stage = ViewerStage(scope, timelines, pictures, given ?: clips, actions, online, settings, { 1080 }, casting, { edit -> settings.value = edit(settings.value) }, extras, texts)
+  val stage = ViewerStage(scope, timelines, pictures, given ?: clips, actions, online, settings, { 1080 }, casting, { edit -> settings.value = edit(settings.value) }, extras, texts, kept, isMadeAgain)
   var covers = false
   val places = FakePlaces { timelines.photos.keys.sortedBy { it.low } }
 }
