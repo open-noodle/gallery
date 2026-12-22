@@ -56,7 +56,7 @@ struct SelectionActionFixtureTests {
     for action in PhotoAction.allCases {
       #expect(offers.contains { $0.contains(action.rawValue) } && offers.contains { !$0.contains(action.rawValue) }, "\(action)")
     }
-    let knownActions = Set(PhotoAction.allCases.map(\.rawValue)).union([Self.flutterOnlySpaceTrash])
+    let knownActions: Set<String> = Set(PhotoAction.allCases.map(\.rawValue)).union([Self.flutterOnlySpaceTrash])
     #expect(offers.reduce(into: Set()) { $0.formUnion($1) } == knownActions)
   }
 
@@ -74,7 +74,7 @@ struct SelectionActionFixtureTests {
         Policy(role), tagsEnabled: true, trashEnabled: true, troubleshooting: env["troubleshoot"] as? Bool ?? false,
         removableSpaces: env["spaces"] as? Int ?? 0
       ))
-      let expected = (row["offers"] as! [String]).filter { $0 != Self.flutterOnlySpaceTrash }
+      let expected: [String] = (row["offers"] as! [String]).filter { $0 != Self.flutterOnlySpaceTrash }
       #expect(got.actions.map(\.rawValue) == expected, "\(name) \(names) \(env)")
       #expect(Set(got.actions.compactMap { Self.letters[$0] }).sorted().joined() == row["letters"] as! String)
       // The recording's picker is the one with spaces; a partner's sheet has one for albums only.

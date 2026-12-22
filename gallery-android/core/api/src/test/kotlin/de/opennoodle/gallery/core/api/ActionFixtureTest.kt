@@ -68,8 +68,9 @@ class ActionFixtureTest {
       // The album page's Slideshow of what is chosen is this app's: the Flutter app has none.
       val actions = offered.map { it.first }.filter { it != AssetAction.AddTo && it != AssetAction.Slideshow }.map(::wire)
       val picker = offered.any { (_, it) -> it is Eligibility.Enabled && it.verb == ActionVerb.AddTo }
-      val expectedActions = row.getValue("offers").jsonArray.map { it.jsonPrimitive.content }.filterNot { it == flutterOnlySpaceTrash }
-      val expected = expectedActions to row.getValue("picker").jsonPrimitive.boolean
+      val expectedActions: List<String> = row.getValue("offers").jsonArray.map { it.jsonPrimitive.content }
+        .filterNot { it == flutterOnlySpaceTrash }
+      val expected: Pair<List<String>, Boolean> = expectedActions to row.getValue("picker").jsonPrimitive.boolean
       if (actions to picker == expected) null else "$row\n  here: $actions $picker"
     }
     assertEquals(wrong.joinToString("\n"), 0, wrong.size)
