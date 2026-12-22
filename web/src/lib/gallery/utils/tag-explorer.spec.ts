@@ -1,4 +1,10 @@
-import { explorerTagActions, orderForExplorer, ownTagIds, tagIdsOfValue } from '#lib/gallery/utils/tag-explorer.ts';
+import {
+  carriesAnyTag,
+  explorerTagActions,
+  orderForExplorer,
+  ownTagIds,
+  tagIdsOfValue,
+} from '#lib/gallery/utils/tag-explorer.ts';
 import { TreeNode } from '#lib/utils/tree-utils.ts';
 import type { TagResponseDto } from '@immich/sdk';
 import type { ActionItem } from '@immich/ui';
@@ -119,5 +125,20 @@ describe('ownTagIds', () => {
     authManagerMock.authenticated = false;
 
     expect(ownTagIds([owned('a', 'Wedding', 'me')])).toEqual(new Set());
+  });
+});
+
+describe('carriesAnyTag', () => {
+  it.each([
+    { photo: ['other'], options: { tagId: 'own', tagIds: ['other', 'own'] }, expected: true },
+    { photo: ['own'], options: { tagId: 'own', tagIds: ['other', 'own'] }, expected: true },
+    { photo: ['own'], options: { tagId: 'own', tagIds: ['other'] }, expected: true },
+    { photo: ['own'], options: { tagId: 'own', tagIds: [] }, expected: true },
+    { photo: ['own'], options: { tagId: 'own' }, expected: true },
+    { photo: ['other'], options: { tagId: 'own' }, expected: false },
+    { photo: ['holiday'], options: { tagId: 'own', tagIds: ['other', 'own'] }, expected: false },
+    { photo: [], options: { tagId: 'own', tagIds: ['other', 'own'] }, expected: false },
+  ])('$photo for $options is $expected', ({ photo, options, expected }) => {
+    expect(carriesAnyTag(photo, options)).toBe(expected);
   });
 });

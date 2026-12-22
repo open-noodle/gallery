@@ -143,12 +143,17 @@ do, checked in the code:
    matches nothing.
 3. **Scope: unchanged.** `withSharedSpaces` and `visibility` stay in the options (`+page.svelte:54-60`); the tag filter
    is one more condition on the photos the caller's timeline returns.
-4. **Live updates in the web: kept.** `TimelineManager.isExcluded` drops a photo from a socket event that lacks the
-   option's `tagId` (`web/src/lib/managers/timeline-manager/timeline-manager.svelte.ts:777`) and does not read
-   `tagIds`. Keeping `tagId` keeps that guard for new uploads and edits. Known limit: an update event for a photo that
-   carries only another user's tag of the value is dropped until the page reloads; such events reach the photo's
-   owner, so this needs an owner who views the value through their own tag while their photo carries only someone
-   else's.
+4. **Updates in the open view: any tag of the value counts.** `TimelineManager.isExcluded`
+   (`web/src/lib/managers/timeline-manager/timeline-manager.svelte.ts`) decides whether a new or changed photo belongs
+   to the view. Upstream compares the photo's tags with the option's `tagId` only. The changes come from the socket and
+   from the web itself: marking a photo as a favorite in the viewer, editing it or rotating it emits `AssetUpdate` with
+   the full asset, its tag ids included, for every reader who may do so. With `tagId` alone, a photo that carries only
+   another user's tag of the value would therefore leave the view on such a change until the page reloads. So the line
+   asks `carriesAnyTag` whether the photo carries `tagId` or one of `tagIds`. It still applies only when `tagId` is set,
+   which only the explorer does: the views that send `tagIds` alone (the filter panel) keep ignoring tags here, a
+   timeline with `tagId` alone behaves as upstream's, and a photo that comes without tags, as from a bucket, stays.
+   Unchanged and as upstream: a photo that carries only a child tag (`A/B`, viewed under `A`) leaves the view on such a
+   change until the page reloads, because the web compares ids and does not know the children.
 5. **Asset viewer navigation, bucket counts, URL.** Navigation inside the page walks the assets the timeline loaded,
    and the counts come from the same filtered bucket query, so both follow the widened set. The page URL keeps only the
    path (`?path=`, `+page.ts:14`); the ids are recomputed from `GET /tags` on every load, so a deep link opens the
@@ -175,6 +180,10 @@ do, checked in the code:
    only when `node.id` is one of `ownIds`; `Create` unchanged.
 4. `tagIdsOfValue(tags, path)`: every id in `tags` whose value equals `path`, in the server's order; empty for a path no
    listed tag has.
+5. `carriesAnyTag(photoTagIds, { tagId, tagIds })`: whether the photo carries `tagId` or one of `tagIds`.
+
+`web/src/lib/managers/timeline-manager/timeline-manager.svelte.ts` (upstream file with fork lines), the hook: one import
+and the tag line of `isExcluded`, which calls `carriesAnyTag` in place of `includes` (see "Timeline request", 4).
 
 `web/src/routes/(user)/tags/[[photos=photos]]/[[assetId=id]]/+page.svelte` (upstream file with fork lines), the
 hooks:
@@ -260,7 +269,7 @@ Measured with `git diff --numstat` against the tag `v4.0.1` and against `main`.
 | `web/src/lib/utils/tree-utils.ts`                                         | identical   | identical               | none           | none                                             |
 | `web/src/lib/services/tag.service.ts`                                     | identical   | identical               | none           | none                                             |
 | `web/src/routes/(user)/tags/[[photos=photos]]/[[assetId=id]]/+page.ts`    | identical   | identical               | none           | none                                             |
-| `web/src/lib/managers/timeline-manager/timeline-manager.svelte.ts`        | +154 / −30  | +154 / −30              | none           | none; `tagId` is still sent, so `isExcluded` keeps working |
+| `web/src/lib/managers/timeline-manager/timeline-manager.svelte.ts`        | +154 / −30  | +156 / −31              | +2 / −1        | one import; the tag line of `isExcluded` calls `carriesAnyTag` |
 | `docs/docs/features/tags.md`                                              | +1 / −1     | +3 / −1                 | +2             | the shared space paragraph (commits B, C and D)  |
 | `open-api/immich-openapi-specs.json`, `packages/sdk/src/fetch-client.ts`  | generated   | generated               | none           | none                                             |
 
@@ -313,6 +322,11 @@ the caller's timeline scope.
    derived from the loaded tags, so the reload after a rename needs no extra line.
 5. Mutation-checked in the web unit tests of items 3 and 4: with the edit gate in `explorerTagActions` always open,
    3 of 25 tests failed; with `tagIdsOfValue` returning only the first id, 2 of 25 failed.
+6. Web unit, `timeline-manager.gallery.spec.ts` (fork sibling of upstream's spec): in a view with `tagId` and `tagIds`, a
+   photo marked as a favorite stays when it carries any tag of the value and leaves when it carries none; a new photo is
+   added on the same rule; `tagId` alone and `tagIds` alone behave as before. `tag-explorer.spec.ts` covers
+   `carriesAnyTag`. Mutation-checked: with upstream's line in `isExcluded`, 3 of the 9 tests failed; with `carriesAnyTag`
+   always true, 4 of the 9.
 
 ## Documentation
 
