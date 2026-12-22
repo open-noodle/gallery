@@ -440,6 +440,19 @@ describe('/admin/key', () => {
 });
 
 describe('configuration', () => {
+  it('accepts the test signing key 255 only with ALLOW_TEST_SIGNING_KEY=true', async () => {
+    const testEnv = {
+      ...env,
+      SIGNING_KEY_ID: '255',
+      ALLOW_TEST_SIGNING_KEY: 'true',
+    } as unknown as Env;
+    const response = await createHandler(
+      testEnv,
+      fakeStripe().client,
+    )(new Request(`${BASE}/recover`));
+    assert.equal(response.status, 200);
+  });
+
   for (const [name, change] of [
     ['SIGNING_KEY_ID unset', { SIGNING_KEY_ID: undefined }],
     ['SIGNING_KEY_ID out of range', { SIGNING_KEY_ID: '255' }],

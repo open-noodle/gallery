@@ -21,6 +21,8 @@ export interface Env {
   ADMIN_SECRET: string;
   /** This function's own base URL, e.g. https://supporter.opennoodle.de */
   PUBLIC_URL: string;
+  /** Local testing only: accept SIGNING_KEY_ID=255, the test key. Never set where real payments are taken. */
+  ALLOW_TEST_SIGNING_KEY?: string;
 }
 
 export interface PaidRecord {
@@ -132,7 +134,9 @@ export const configProblem = (env: Partial<Env>): string | null => {
     }
   }
   const id = Number(env.SIGNING_KEY_ID);
-  if (!Number.isInteger(id) || id < 1 || id > 254) {
+  // 255 is the test key (e2e and local dev Gallerys accept it); only an explicit local switch allows it.
+  const testKey = id === 255 && env.ALLOW_TEST_SIGNING_KEY === 'true';
+  if (!testKey && (!Number.isInteger(id) || id < 1 || id > 254)) {
     return 'SIGNING_KEY_ID must be an integer from 1 to 254 (255 is the test key)';
   }
   if (env.ADMIN_SECRET!.length < 32 || env.STATE_SECRET!.length < 16) {

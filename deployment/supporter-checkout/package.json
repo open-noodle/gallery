@@ -10,7 +10,8 @@
     "test": "node --test test/",
     "start": "node src/serve.ts",
     "bundle": "esbuild src/worker.ts --bundle --format=esm --platform=neutral --outfile=dist/worker.js",
-    "make-signing-key": "node scripts/make-signing-key.mjs"
+    "make-signing-key": "node scripts/make-signing-key.mjs",
+    "start:local": "node --env-file=.env.local src/serve.ts"
   },
   "devDependencies": {
     "esbuild": "0.28.2"
