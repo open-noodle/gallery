@@ -346,7 +346,11 @@ internal class FaceBox(val row: RowKey, val box: MomentBox, val time: Double)
  * a tap went to. Opened from somebody's page, their moments are open at once. Main thread.
  */
 @Stable
-internal class MomentsState(private val extras: ViewerExtras, private val scope: CoroutineScope, opened: RowKey?, person: RemoteId?) {
+internal class MomentsState(
+  private val extras: ViewerExtras, private val scope: CoroutineScope, opened: RowKey?, person: RemoteId?,
+  /** Taken to the moment as it opens; not where the video was there already and goes on. */
+  private val goes: Boolean = true,
+) {
   /** Null: the server lists none; absent: not asked yet. */
   val people = mutableStateMapOf<RowKey, List<MomentPerson>?>()
   val moments = mutableStateMapOf<Pair<RowKey, RemoteId>, List<VideoMoment>>()
@@ -437,6 +441,7 @@ internal class MomentsState(private val extras: ViewerExtras, private val scope:
     if (at != row || !player.hasClip || !player.isStarted) return
     val list = moments[row to person] ?: return
     pending = null
+    if (!goes) return
     val starred = starredMoment(list)
     val moment = list.firstOrNull { it.key == starred } ?: list.firstOrNull() ?: return
     show(row, moment, player)

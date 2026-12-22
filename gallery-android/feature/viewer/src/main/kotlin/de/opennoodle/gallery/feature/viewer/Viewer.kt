@@ -310,7 +310,9 @@ private fun ViewerContent(
 
   // ---- Spatial Scene and people's moments in videos
   val spatial = remember { SpatialState(stage.extras, scope) }
-  val moments = remember { MomentsState(stage.extras, scope, firstRow.takeIf { opened.person != null }, opened.person) }
+  // The window before left the video that plays here (#1480): it is taken up where it is, without an opening of its own.
+  val isHandedOver = remember { stage.kept?.isFor(firstRow) == true }
+  val moments = remember { MomentsState(stage.extras, scope, firstRow.takeIf { opened.person != null }, opened.person, goes = !isHandedOver) }
   DisposableEffect(spatial) { onDispose { spatial.close() } }
   LaunchedEffect(row, current, online) {
     val photo = current ?: return@LaunchedEffect
@@ -365,7 +367,10 @@ private fun ViewerContent(
       }
     }
     m.started = true
-    if (policy.reduced) {
+    if (isHandedOver) {
+      m.open.snapTo(1f)
+      m.fade.snapTo(1f)
+    } else if (policy.reduced) {
       m.open.snapTo(1f)
       policy.fading { m.fade.animateTo(1f, policy.fade()) }
     } else {

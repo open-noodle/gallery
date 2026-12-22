@@ -1,13 +1,21 @@
 package de.opennoodle.gallery.feature.viewer
 
+import android.graphics.Bitmap
+import android.graphics.Color
+import android.os.Handler
+import android.os.Looper
+import android.view.PixelCopy
+import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
@@ -22,6 +30,10 @@ import de.opennoodle.gallery.core.api.AssetDetails
 import de.opennoodle.gallery.core.api.AssetKind
 import de.opennoodle.gallery.core.api.TimelineScope
 import de.opennoodle.gallery.core.api.ViewerSettings
+import de.opennoodle.gallery.core.model.RemoteId
+import de.opennoodle.gallery.core.rest.extras.MomentBox
+import de.opennoodle.gallery.core.rest.extras.MomentPerson
+import de.opennoodle.gallery.core.rest.extras.VideoMoment
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -56,20 +68,29 @@ class VideoTurnTest {
 
   private val film = photo(1, kind = AssetKind.Video)
   private val second = photo(2, kind = AssetKind.Video)
+  private val alex = MomentPerson(id("alex"), "Alex", listOf(id("f1")))
+  private val moment = VideoMoment(id("f1"), 8.5, .9, true, MomentBox(.25f, .1f, .5f, .6f))
 
-  private fun show(vararg photos: AssetDetails) {
+  private fun show(vararg photos: AssetDetails, person: RemoteId? = null) {
     restoration.setContent {
       val scope = rememberCoroutineScope()
       CompositionLocalProvider(LocalLifecycleOwner provides remember { Owner().also { owner = it } }) {
         Window {
-          val made = remember { Scene(scope, given = clips, kept = keeper, isMadeAgain = { madeAgain }).also { scene = it; it.settings.value = settings } }
+          val made = remember {
+            Scene(scope, given = clips, kept = keeper, isMadeAgain = { madeAgain }).also {
+              scene = it
+              it.settings.value = settings
+              it.extras.people[row(1)] = listOf(alex)
+              it.extras.seen[alex.person] = listOf(moment)
+            }
+          }
           ViewerOverlay(made.stage, { made.covers = it })
         }
       }
     }
     compose.runOnIdle {
       scene.timelines.show(*photos)
-      scene.stage.open(TimelineScope.Main(), photos.first().ref.row)
+      scene.stage.open(TimelineScope.Main(), photos.first().ref.row, person = person)
     }
     compose.waitForIdle()
   }
@@ -189,6 +210,14 @@ class VideoTurnTest {
     assertTrue(clip.muted)
     bars()
     compose.onNodeWithTag("viewer-sound").assertContentDescriptionEquals("Unmute")
+  }
+
+  /** The pixel in the middle of the window as it is drawn now; a capture would wait for the clock. */
+  private fun centre(): Int = compose.runOnUiThread {
+    val view = compose.activity.window.decorView
+    val picture = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+    PixelCopy.request(compose.activity.window, picture, { }, Handler(Looper.getMainLooper()))
+    picture.getPixel(view.width / 2, view.height / 2)
   }
 
   private fun openDetails() {
@@ -358,6 +387,42 @@ class VideoTurnTest {
     assertReleased()
     assertEquals(2, clips.made.size)
     assertTrue(clips.made[1].playing)
+  }
+
+  @Test
+  fun `the next window opens in place, and the video shows on its first frame`() {
+    show(film)
+    val clip = clips.made.single()
+    turn(film) { compose.mainClock.autoAdvance = false }
+    var frames = 0
+    while (clip.starts < 2) {
+      compose.mainClock.advanceTimeByFrame()
+      assertTrue("the video waits for no flight", ++frames < 10)
+    }
+    assertTrue("nothing beneath is seen", scene.covers)
+    compose.runOnUiThread {
+      // The video's own picture is not drawn here: a color stands for it.
+      (clip.into!!.parent as View).setBackgroundColor(Color.RED)
+      clip.listener!!.onFrame()
+    }
+    repeat(3) { compose.mainClock.advanceTimeByFrame() }
+    assertEquals("shown whole at once", Integer.toHexString(Color.RED), Integer.toHexString(centre()))
+  }
+
+  @Test
+  fun `one opened from somebody's page is not taken to their moment again`() {
+    show(film, person = alex.person)
+    val clip = clips.made.single()
+    assertEquals(listOf(8_500L), clip.sought)
+    assertFalse("it rests at the moment", clip.playing)
+    bars()
+    press("viewer-play")
+    clip.asked.clear()
+    turn(film)
+    assertGoesOn()
+    assertEquals(listOf(8_500L), clip.sought)
+    bars()
+    compose.onAllNodesWithTag("viewer-moment").assertCountEquals(1)
   }
 
   @Test

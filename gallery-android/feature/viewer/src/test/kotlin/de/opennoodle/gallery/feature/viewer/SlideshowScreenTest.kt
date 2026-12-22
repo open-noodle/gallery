@@ -393,6 +393,8 @@ class FakeClip : Clip {
 
   /** "play" and "pause", as they were asked for. */
   val asked = ArrayList<String>()
+  val sought = ArrayList<Long>()
+  var into: android.view.TextureView? = null
   var starts = 0
   var detached = false
   var released = 0
@@ -401,6 +403,7 @@ class FakeClip : Clip {
 
   override fun start(into: android.view.TextureView, listener: Clip.Listener) {
     this.listener = listener
+    this.into = into
     starts++
     if (detached && ended) listener.onEnd()
     detached = false
@@ -425,7 +428,10 @@ class FakeClip : Clip {
 
   override var position = 0L
   override val duration = 10_000L
-  override fun seek(to: Long) = Unit
+  override fun seek(to: Long) {
+    sought += to
+  }
+
   override fun release() {
     playing = false
     released++

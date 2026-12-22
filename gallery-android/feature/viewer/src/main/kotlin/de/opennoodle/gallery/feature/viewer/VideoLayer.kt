@@ -254,7 +254,16 @@ internal fun VideoLayer(
     onDispose { host.keepScreenOn = false }
   }
   val shown = frame && m.drag.value == Offset.Zero
-  LaunchedEffect(shown) { policy.fading { seen.animateTo(if (shown) 1f else 0f, policy.fade(Duration.Quick)) } }
+  // One that went on over a turn is there on its first frame; from then on it comes and goes like the others.
+  var isAtOnce by remember(clip) { mutableStateOf(given != null) }
+  LaunchedEffect(shown) {
+    if (shown && isAtOnce) {
+      isAtOnce = false
+      seen.snapTo(1f)
+    } else {
+      policy.fading { seen.animateTo(if (shown) 1f else 0f, policy.fade(Duration.Quick)) }
+    }
+  }
   val density = LocalDensity.current
   val now = remember { RectF() }
   // Moved and scaled as its picture is, and laid out only once: a view of another size would show its frame at the old one first.
