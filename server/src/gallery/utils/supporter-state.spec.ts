@@ -75,6 +75,14 @@ describe('computeSupporterState', () => {
     expect([ended.until, ended.endedOn]).toEqual([null, '2027-05-11']);
   });
 
+  it('the until day is covered to its end, so "supporter until" means what people read', () => {
+    // A 2-month key from 2027-01-10 shows "until 2027-03-10" and is still active all of that day.
+    const keys = [{ issuedDay: dateToDay(new Date('2027-01-10T00:00:00Z')), months: 2, userId: 'bob' }];
+    const at = (iso: string) => computeSupporterState(input({ keys, now: new Date(iso) }));
+    expect([at('2027-03-10T23:59:00Z').badge, at('2027-03-10T23:59:00Z').until]).toEqual(['supporter', '2027-03-10']);
+    expect([at('2027-03-11T00:00:00Z').badge, at('2027-03-11T00:00:00Z').endedOn]).toEqual(['past', '2027-03-10']);
+  });
+
   it('names supporters only when members can see each other', () => {
     const keys = [keyDaysAgo(10, 1)];
     expect(computeSupporterState(input({ keys })).supporters).toEqual(['Anna']);

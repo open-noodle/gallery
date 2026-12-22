@@ -159,6 +159,26 @@ describe('SupporterPage', () => {
     sessionStorage.removeItem(PENDING_KEY);
   });
 
+  test('a key the server rejects is shown once, then forgotten instead of retried on every visit', async ({
+    api,
+    settle,
+  }) => {
+    history.replaceState(null, '', `${location.pathname}#key=${KEY}`);
+    api.on({
+      ...pageState(),
+      redeemSupporterKey: () => ({
+        status: 400,
+        json: { message: 'This is not a valid supporter key', statusCode: 400 },
+      }),
+    });
+    await render(SupporterPage);
+    await settle();
+    expect(api.redeemSupporterKey).toHaveBeenCalledWith({ body: { key: KEY } });
+    await expect.element(page.getByRole('textbox', { name: 'supporter_key_label' })).toHaveValue(KEY);
+    await expect.element(page.getByRole('alert')).toHaveTextContent('supporter_key_invalid');
+    expect(sessionStorage.getItem(PENDING_KEY)).toBeNull();
+  });
+
   test('a pasted key is redeemed and shows thanks', async ({ api, settle }) => {
     api.on({
       ...pageState(),

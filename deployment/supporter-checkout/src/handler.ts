@@ -1,3 +1,4 @@
+import { type RateLimiter, visitorOf } from './rate-limit.ts';
 // Gallery supporter checkout (specs/2026-12-21-supporter-program-design.md, "How it works"). Stateless: Stripe holds
 // every payment, and a key is fully determined by its payment, so /done and /recover always give the same key.
 import {
@@ -167,7 +168,11 @@ export const configProblem = (env: Partial<Env>): string | null => {
   return null;
 };
 
-export const createHandler = (env: Env, stripe: StripeClient) => {
+export const createHandler = (
+  env: Env,
+  stripe: StripeClient,
+  allow: RateLimiter = () => true,
+) => {
   const problem = configProblem(env);
   if (problem) {
     console.error(`supporter checkout misconfigured: ${problem}`);
@@ -175,6 +180,18 @@ export const createHandler = (env: Env, stripe: StripeClient) => {
       Promise.resolve(text('Supporter checkout is not configured', 500));
   }
   const recoverUrl = `${env.PUBLIC_URL}/recover`;
+  const allowed = (bucket: string, request: Request) => {
+    const visitor = visitorOf(request);
+    return visitor === null || allow(bucket, visitor);
+  };
+  const tooMany = () =>
+    html(
+      errorPage(
+        'Too many tries from here. Please wait ten minutes. If you already paid, nothing is lost: your key can be found with the code on your receipt.',
+        recoverUrl,
+      ),
+      429,
+    );
 
   const checkout = async (request: Request) => {
     const form = await request.formData();
@@ -243,6 +260,10 @@ export const createHandler = (env: Env, stripe: StripeClient) => {
     const session = /^cs_[A-Za-z0-9_]+$/.test(sessionId)
       ? await stripe.getSession(sessionId)
       : null;
+    // Stripe can send the payer back before the payment has its details; the signed state still names the code.
+    if (session && state && !session.paid) {
+      return html(pendingPage(recoverUrl, state.recoveryCode));
+    }
     if (
       !session ||
       !state ||
@@ -255,9 +276,6 @@ export const createHandler = (env: Env, stripe: StripeClient) => {
         ),
         400,
       );
-    }
-    if (!session.paid) {
-      return html(pendingPage(recoverUrl, state.recoveryCode));
     }
     const key = await keyFor(env, session);
     if (!key) {
@@ -323,15 +341,22 @@ export const createHandler = (env: Env, stripe: StripeClient) => {
     const url = new URL(request.url);
     try {
       if (request.method === 'POST' && url.pathname === '/checkout') {
+        if (!allowed('checkout', request)) {
+          return tooMany();
+        }
         return await checkout(request);
       }
       if (request.method === 'GET' && url.pathname === '/done') {
         return await done(url);
       }
       if (url.pathname === '/recover') {
-        return request.method === 'POST'
-          ? await recover(request)
-          : html(recoverPage());
+        if (request.method !== 'POST') {
+          return html(recoverPage());
+        }
+        if (!allowed('recover', request)) {
+          return tooMany();
+        }
+        return await recover(request);
       }
       if (request.method === 'GET' && url.pathname === '/admin/key') {
         return await adminKey(request, url);

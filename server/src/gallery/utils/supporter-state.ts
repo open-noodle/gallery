@@ -62,7 +62,8 @@ export const computeSupporterState = ({
     membersSeeEachOther: publicUsers,
   };
 
-  if (end && now < end) {
+  // `end` is the last covered day, covered to its end.
+  if (end && now.getTime() < end.getTime() + DAY_MS) {
     const ids = [...new Set(full.map((key) => key.userId))];
     const named = publicUsers ? ids.filter((id): id is string => !!id && !!userNames[id]) : [];
     return {

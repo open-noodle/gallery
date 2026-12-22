@@ -68,7 +68,11 @@
     const before = supporterManager.state;
     const result = await supporterManager.redeem(key.trim());
     if (typeof result === 'string') {
-      // Keep the key where the member can see it and try again; nothing is lost.
+      // Keep the key where the member can see it and try again; nothing is lost. Only a server or network failure
+      // keeps it for the next visit too: a key the server rejected would just be refused again.
+      if (result === 'invalid') {
+        sessionStorage.removeItem(PENDING_KEY);
+      }
       keyText = key.trim();
       keyError = result;
       step = 'key';

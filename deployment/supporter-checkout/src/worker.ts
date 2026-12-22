@@ -1,5 +1,6 @@
 // Entry for fetch-style hosts (Cloudflare Workers, Deno Deploy, Bun): `export default { fetch }`.
 import { createHandler, type Env } from './handler.ts';
+import { sharedRateLimiter } from './rate-limit.ts';
 import { createStripeClient } from './stripe.ts';
 
 export default {
@@ -7,6 +8,7 @@ export default {
     return createHandler(
       env,
       createStripeClient(env.STRIPE_SECRET_KEY),
+      sharedRateLimiter,
     )(request);
   },
 };

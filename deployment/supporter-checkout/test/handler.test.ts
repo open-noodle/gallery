@@ -6,6 +6,7 @@ import {
   keyIdFromRecoveryCode,
 } from '../../../server/src/gallery/utils/supporter-key.ts';
 import { createHandler, type Env, type StripeClient } from '../src/handler.ts';
+import { createRateLimiter } from '../src/rate-limit.ts';
 
 const BASE = 'https://supporter.example';
 let env: Env;
@@ -355,6 +356,29 @@ describe('GET /done', () => {
   });
 });
 
+describe('/done before Stripe has finished', () => {
+  it('shows the still-confirming page, not "not valid", while the payment has no details yet', async () => {
+    const { client, created } = fakeStripe();
+    await checkout(client);
+    const early: StripeClient = {
+      ...client,
+      getSession: async (id) => {
+        const session = await client.getSession(id);
+        return session && { ...session, paid: false, metadata: {} };
+      },
+    };
+    const response = await createHandler(
+      env,
+      early,
+    )(new Request(successUrl(created)));
+    const html = await response.text();
+    assert.equal(response.status, 200);
+    assert.ok(
+      html.includes(created[0]['payment_intent_data[metadata][recoveryCode]']),
+    );
+  });
+});
+
 describe('/recover', () => {
   const recover = (client: StripeClient, code: string, email: string) =>
     createHandler(
@@ -469,6 +493,95 @@ describe('/admin/key', () => {
     const key = (await response.text()).trim();
     assert.ok(keyIdFromRecoveryCode(code));
     assert.equal((await decodeKey(key, publicKeys))?.months, 2);
+  });
+});
+
+describe('rate limit', () => {
+  const post = (path: string, ip: string, body: Record<string, string>) =>
+    new Request(`${BASE}${path}`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/x-www-form-urlencoded',
+        'x-client-ip': ip,
+      },
+      body: new URLSearchParams(body),
+    });
+
+  it('refuses the 11th recovery lookup from one visitor in 10 minutes without asking Stripe', async () => {
+    let now = 0;
+    const limiter = createRateLimiter(() => now);
+    let lookups = 0;
+    const { client } = fakeStripe();
+    const counting: StripeClient = {
+      ...client,
+      findPayment: (code) => {
+        lookups++;
+        return client.findPayment(code);
+      },
+    };
+    const handler = createHandler(env, counting, limiter);
+    const form = { code: '0000000000000', email: 'a@example.com' };
+    for (let i = 0; i < 10; i++) {
+      assert.equal(
+        (await handler(post('/recover', '1.1.1.1', form))).status,
+        200,
+      );
+    }
+    const refused = await handler(post('/recover', '1.1.1.1', form));
+    assert.equal(refused.status, 429);
+    assert.match(await refused.text(), /receipt/);
+    assert.equal(lookups, 10);
+    assert.equal(
+      (await handler(post('/recover', '2.2.2.2', form))).status,
+      200,
+    );
+    now += 10 * 60 * 1000;
+    assert.equal(
+      (await handler(post('/recover', '1.1.1.1', form))).status,
+      200,
+    );
+  });
+
+  it('does not lump unidentified visitors into one shared count', async () => {
+    const limiter = createRateLimiter(() => 0);
+    const handler = createHandler(env, fakeStripe().client, limiter);
+    const form = new URLSearchParams({
+      code: '0000000000000',
+      email: 'a@example.com',
+    });
+    for (let i = 0; i < 12; i++) {
+      const response = await handler(
+        new Request(`${BASE}/recover`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/x-www-form-urlencoded' },
+          body: form,
+        }),
+      );
+      assert.equal(response.status, 200);
+    }
+  });
+
+  it('limits new checkouts per visitor too', async () => {
+    const limiter = createRateLimiter(() => 0);
+    const { client, created } = fakeStripe();
+    const handler = createHandler(env, client, limiter);
+    const form = {
+      amount: '10',
+      design: 'A',
+      flower: '0',
+      returnUrl: 'https://gallery.example',
+    };
+    for (let i = 0; i < 20; i++) {
+      assert.equal(
+        (await handler(post('/checkout', '1.1.1.1', form))).status,
+        303,
+      );
+    }
+    assert.equal(
+      (await handler(post('/checkout', '1.1.1.1', form))).status,
+      429,
+    );
+    assert.equal(created.length, 20);
   });
 });
 

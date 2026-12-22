@@ -40,7 +40,12 @@ No dependencies at run time (Stripe is called over its web API). Node 22.18 or n
 
 - Fetch-style hosts (Cloudflare Workers, Deno Deploy, Bun): `npm install && npm run bundle`, deploy
   `dist/worker.js`, set the secrets above as environment variables.
-- Node: `npm start` (listens on `PORT`, default 8787) behind HTTPS.
+- Node: `npm start` (listens on `PORT`, default 8787) behind HTTPS. Behind a reverse proxy, set `TRUST_PROXY=true`
+  so visitors are told apart by `X-Forwarded-For`, not all counted as the proxy.
+- Rate limit: each visitor gets 10 `/recover` lookups and 20 new checkouts per 10 minutes (`src/rate-limit.ts`), so no
+  one can use up the Stripe account's API quota that real payers share. It is kept in memory (per process, or per
+  isolate on Workers), so also set a limit at the host (Cloudflare rate-limiting rule or the proxy) on those two
+  paths. On a host that gives no client address, only the host's limit applies.
 
 ## Support: "I paid but it didn't work"
 

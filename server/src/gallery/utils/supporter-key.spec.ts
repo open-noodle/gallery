@@ -90,6 +90,8 @@ describe('recoveryCode', () => {
   });
 });
 
+const endOf = (keys: Array<{ issuedDay: number; months: number }>) => coverage(keys).end?.toISOString().slice(0, 10);
+
 describe('coverage', () => {
   it('stacks a gift given while active onto the end', () => {
     const result = coverage([
@@ -114,6 +116,31 @@ describe('coverage', () => {
         .end?.toISOString()
         .slice(0, 10),
     ).toBe('2027-02-28');
+  });
+
+  it('stacking short keys over a month end loses no days: two 1-month keys end like one 2-month key', () => {
+    const jan31 = day('2027-01-31');
+    expect(endOf([{ issuedDay: jan31, months: 2 }])).toBe('2027-03-31');
+    expect(
+      endOf([
+        { issuedDay: jan31, months: 1 },
+        { issuedDay: jan31, months: 1 },
+      ]),
+    ).toBe('2027-03-31');
+    expect(
+      endOf([
+        { issuedDay: jan31, months: 1 },
+        { issuedDay: day('2027-02-10'), months: 1 },
+      ]),
+    ).toBe('2027-03-31');
+  });
+
+  it('a key given on the last covered day stacks onto it', () => {
+    const result = coverage([
+      { issuedDay: day('2027-01-10'), months: 1 },
+      { issuedDay: day('2027-02-10'), months: 1 },
+    ]);
+    expect(result.end?.toISOString().slice(0, 10)).toBe('2027-03-10');
   });
 
   it('ignores gifts under five euros', () => {

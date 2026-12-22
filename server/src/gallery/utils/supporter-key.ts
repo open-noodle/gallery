@@ -48,12 +48,24 @@ export const addMonths = (date: Date, months: number): Date => {
   return new Date(Date.UTC(year, month, Math.min(date.getUTCDate(), lastDay)));
 };
 
+/**
+The last day supporter time covers (UTC midnight; the whole of that day is covered), or null without any. A key given
+on or before that day stacks: its months are added to the run's own start, not to an already clamped end, so 31 Jan +
+1 month + 1 month ends on 31 Mar like 31 Jan + 2 months. A key given after a gap starts a new run on its own day.
+*/
 export const coverage = (keys: Array<{ issuedDay: number; months: number }>) => {
+  let start: Date | null = null;
+  let runMonths = 0;
   let end: Date | null = null;
   let totalMonths = 0;
   for (const key of [...keys].filter((k) => k.months > 0).sort((a, b) => a.issuedDay - b.issuedDay)) {
     const issued = dayToDate(key.issuedDay);
-    end = addMonths(end && end > issued ? end : issued, key.months);
+    if (!start || !end || issued > end) {
+      start = issued;
+      runMonths = 0;
+    }
+    runMonths += key.months;
+    end = addMonths(start, runMonths);
     totalMonths += key.months;
   }
   return { end, totalMonths };
