@@ -20,9 +20,12 @@ import { utils } from 'src/utils';
 //   - `isEditable` (space Owner/Editor OR the asset's real owner — server-authoritative via
 //     `asset.canEdit`) gates: RotateRight (top bar), Rotate left/180, Refresh faces, Refresh
 //     metadata (all three in the "More" menu).
-//   - `isOwner` (the asset's real owner ONLY — space role grants nothing here) gates: Delete (top
-//     bar), Archive, Add upload to stack, View in timeline (all in the "More" menu). The widened
-//     edit permission has a hard ceiling at these four — #992 audit item 1.
+//   - Delete (top bar) shows for the asset's real owner, and for a space Owner or Contributor, for
+//     whom it moves the asset to Trash through the space (`canDeleteFromSpace`, #1454). An Editor
+//     or Viewer does not get it.
+//   - `isOwner` (the asset's real owner ONLY — space role grants nothing here) gates: Archive, Add
+//     upload to stack, View in timeline (all in the "More" menu). The widened edit permission has a
+//     hard ceiling at these three — #992 audit item 1.
 //
 // Menu item text is pinned against the real i18n keys (i18n/en.json), not guessed: `to_archive` →
 // "Archive", `add_upload_to_stack` → "Upload and {add to stack | create stack}" (an ICU select on
@@ -139,7 +142,7 @@ test.describe("Spaces — asset viewer affordances on a space member's asset (#9
     await expectRatingInteractivity(page, navbar, false);
   });
 
-  test("space Owner can edit but not destructively act on a member's asset", async ({ context, page }) => {
+  test("space Owner can edit and trash a member's asset, but not archive or stack it", async ({ context, page }) => {
     const { space, assetId } = await createFixture('SAVA-owner');
     await utils.setAuthCookies(context, owner.accessToken);
     await gotoAssetViewerFromSpace(page, space.id, assetId);
@@ -147,8 +150,8 @@ test.describe("Spaces — asset viewer affordances on a space member's asset (#9
 
     await expect(navbar.getByRole('button', { name: 'Info' })).toBeVisible();
     await expect(navbar.getByRole('button', { name: 'Rotate right' })).toBeVisible();
-    // isOwner-gated (top bar): absent — this space Owner does not own Bob's photo.
-    await expect(navbar.getByRole('button', { name: /delete/i })).toHaveCount(0);
+    // Space trash (top bar): present — a space Owner may move a member's photo to Trash (#1454).
+    await expect(navbar.getByRole('button', { name: /delete/i })).toHaveCount(1);
 
     await navbar.getByRole('button', { name: 'More' }).click();
     await expect(navbar.getByRole('menuitem', { name: 'Download' })).toBeVisible();
