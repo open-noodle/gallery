@@ -1,15 +1,19 @@
 package de.opennoodle.gallery.feature.viewer
 
 import android.graphics.Bitmap
+import de.opennoodle.gallery.core.image.ImagePurpose
 import de.opennoodle.gallery.core.model.RowKey
+
+/** What a loaded picture is: as sharp as [purpose], of the photo's content [version]. */
+data class PictureMade(val purpose: ImagePurpose, val version: Long)
 
 /**
  * The picture of the open photo while its window is made again (a turn): the next window shows it from its first frame. It outlives the
  * window, and holds nothing of it. Main thread.
  */
 class KeptPicture {
-  /** [color]: the photo's own, as its list has it. */
-  class Kept(val row: RowKey, val bitmap: Bitmap, val color: Int)
+  /** [color]: the photo's own, as its list has it. [made]: what the bitmap is, for the next window not to load it again. */
+  class Kept(val row: RowKey, val bitmap: Bitmap, val color: Int, val made: PictureMade? = null)
 
   private var kept: Kept? = null
 

@@ -78,7 +78,7 @@ internal class PageZoom {
 
 /** The pictures of one photo so far, sharpest last. */
 @Stable
-internal class PagePicture(first: Bitmap?) {
+internal class PagePicture(first: Bitmap?, /** What [bitmap] is, where that is known. */ var made: PictureMade? = null) {
   var bitmap by mutableStateOf(first)
   var before by mutableStateOf<Bitmap?>(null)
   val swap = Animatable(1f)
@@ -89,6 +89,15 @@ internal class PagePicture(first: Bitmap?) {
 
   /** Its preview came, or could not be had: what is shown now is what it is. */
   var isKnown by mutableStateOf(false)
+
+  /**
+   * Loading [purpose] would gain nothing. Never a less sharp one over what is shown: a preview may be SDR where the original is HDR.
+   * Nor the same again for one the window before gave: originals are kept nowhere, so each turn would download it.
+   */
+  fun has(purpose: ImagePurpose, version: Long, isGiven: Boolean): Boolean {
+    val made = made?.takeIf { it.version == version } ?: return false
+    return made.purpose > purpose || isGiven && made.purpose == purpose
+  }
 }
 
 @Composable
@@ -123,7 +132,9 @@ internal fun PhotoPage(
   val photo = shownAs ?: session.details[row]
   // What the finger prepared and what the viewer flew in with are pictures of that row's photo, never of a member of its stack.
   val picture = remember(row, shownAs?.ref) {
-    PagePicture(if (shownAs != null) null else stage.prepared(row) ?: m.first?.takeIf { row == firstRow })
+    val prepared = if (shownAs == null) stage.prepared(row) else null
+    val first = if (shownAs == null && row == firstRow) m.first else null
+    PagePicture(prepared ?: first, if (prepared == null && first != null) m.made else null)
   }
   val zoom = remember(row) { PageZoom() }
   val fit = remember(row) { RectF() }
@@ -148,6 +159,7 @@ internal fun PhotoPage(
     val wanted = pictures(details.isVideo(), if (wantsOriginal) Float.MAX_VALUE else 0f, false)
     for (purpose in wanted) {
       if (purpose == ImagePurpose.Whole && picture.bitmap != null) continue
+      if (picture.has(purpose, details.contentVersion, isGiven = m.isGiven && picture.bitmap === m.first)) continue
       val loaded = try {
         stage.pictures.load(details, purpose, if (purpose == ImagePurpose.Original) side * ORIGINAL_TIMES else if (purpose == ImagePurpose.Whole) CELL_SIDE else side)
       } catch (e: CancellationException) {
@@ -162,6 +174,7 @@ internal fun PhotoPage(
       // The tile's own small picture may come during the flight; larger ones wait until it has landed.
       if (purpose != ImagePurpose.Whole) snapshotFlow { m.landed || !isCurrent }.first { it }
       if (purpose != ImagePurpose.Whole) picture.isExact = loaded.isExact
+      picture.made = if (loaded.isExact) PictureMade(purpose, details.contentVersion) else null
       if (loaded.bitmap === picture.bitmap) {
         if (purpose != ImagePurpose.Whole) picture.isKnown = true
         continue
@@ -187,8 +200,12 @@ internal fun PhotoPage(
     onDispose {
       val prepared = stage.prepared(row)
       val left = picture.bitmap?.takeIf { shownAs == null && stage.keptPicture != null && stage.isMadeAgain() && stage.opened?.row == row && !it.isRecycled }
-      if (left != null) stage.keptPicture?.put(KeptPicture.Kept(row, left, color))
-      for (b in listOfNotNull(picture.bitmap, picture.before)) if (b !== prepared && b !== m.first && b !== left) b.recycle()
+      if (left != null) stage.keptPicture?.put(KeptPicture.Kept(row, left, color, picture.made))
+      for (b in listOfNotNull(picture.bitmap, picture.before)) {
+        if (b === prepared || b === left || b === m.first && !m.isGiven) continue
+        if (b === m.first) m.first = null
+        b.recycle()
+      }
     }
   }
   if (isCurrent) LaunchedEffect(picture) { snapshotFlow { picture.isExact && !picture.failed }.collect { note.isExact = it } }

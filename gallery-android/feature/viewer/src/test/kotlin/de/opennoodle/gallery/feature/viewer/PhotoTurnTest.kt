@@ -4,12 +4,14 @@ import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.pinch
 import androidx.compose.ui.test.swipeLeft
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.opennoodle.gallery.core.api.AssetDetails
@@ -37,6 +39,9 @@ class PhotoTurnTest {
 
   /** While set, the next window's pictures wait for it. */
   private var slow: CompletableDeferred<Unit>? = null
+
+  /** The setting to load originals, for the windows made from then on. */
+  private var originals = false
   private lateinit var scene: Scene
 
   private fun show(vararg photos: AssetDetails) {
@@ -47,6 +52,7 @@ class PhotoTurnTest {
           Scene(scope, isMadeAgain = { madeAgain }, keptPicture = keeper).also {
             scene = it
             it.pictures.held = slow
+            it.settings.value = it.settings.value.copy(loadOriginal = originals)
           }
         }
         ViewerOverlay(made.stage, { made.covers = it })
@@ -80,7 +86,13 @@ class PhotoTurnTest {
   }
 
   /** The last picture the window had made for the photo it shows. */
-  private fun shown(): Bitmap = scene.pictures.made[scene.pictures.asked.indexOfLast { it == scene.stage.opened!!.row to ImagePurpose.Preview }]
+  private fun shown(purpose: ImagePurpose = ImagePurpose.Preview): Bitmap =
+    scene.pictures.made[scene.pictures.asked.indexOfLast { it == scene.stage.opened!!.row to purpose }]
+
+  private fun load() {
+    compose.runOnIdle { slow!!.complete(Unit) }
+    compose.waitForIdle()
+  }
 
   private fun standIns(count: Int) = compose.onAllNodesWithTag("viewer-turned").assertCountEquals(count)
 
@@ -96,19 +108,103 @@ class PhotoTurnTest {
     compose.onNodeWithTag("viewer-pages").assertExists()
     assertTrue("open, without a flight", scene.covers)
     assertFalse(picture.isRecycled)
-    assertEquals("no small picture first", listOf(ImagePurpose.Preview), scene.pictures.asked.map { it.second }.distinct())
+    assertEquals("it has all there is", emptyList<Any>(), scene.pictures.asked)
   }
 
   @Test
-  fun `its picture is let go of once the next window has its own`() {
+  fun `an original is neither loaded again nor given up for a preview`() {
+    originals = true
     show(photo(1))
+    val picture = shown(ImagePurpose.Original)
+    repeat(2) {
+      turn()
+      read(photo(1))
+      load()
+      assertEquals("turn $it", emptyList<Any>(), scene.pictures.asked)
+      assertFalse(picture.isRecycled)
+    }
+  }
+
+  @Test
+  fun `turned before all of it came, the rest is loaded`() {
+    show(photo(1))
+    originals = true
     val picture = shown()
     turn()
     read(photo(1))
-    compose.runOnIdle { slow!!.complete(Unit) }
+    assertFalse(picture.isRecycled)
+    load()
+    assertEquals(listOf(row(1) to ImagePurpose.Original), scene.pictures.asked)
+    assertTrue("the given one is let go of", picture.isRecycled)
+    assertFalse(shown(ImagePurpose.Original).isRecycled)
+  }
+
+  @Test
+  fun `another size that stood in is not taken for it`() {
+    show(photo(1))
+    compose.runOnIdle { scene.stage.close() }
     compose.waitForIdle()
+    compose.runOnIdle {
+      scene.pictures.inexact = true
+      scene.stage.open(TimelineScope.Main(), row(1))
+    }
+    compose.waitForIdle()
+    turn()
+    read(photo(1))
+    load()
+    assertTrue("asked again", row(1) to ImagePurpose.Preview in scene.pictures.asked)
+  }
+
+  @Test
+  fun `edited in the meantime, it is loaded anew`() {
+    show(photo(1))
+    val picture = shown()
+    turn()
+    read(photo(1, edited = true))
+    load()
+    assertEquals(listOf(row(1) to ImagePurpose.Preview), scene.pictures.asked)
     assertTrue(picture.isRecycled)
-    assertFalse(shown().isRecycled)
+  }
+
+  @Test
+  fun `it is let go of with its page`() {
+    val all = Array(5) { photo(it + 1L) }
+    show(*all)
+    val picture = shown()
+    turn()
+    read(*all)
+    load()
+    repeat(4) {
+      compose.onNodeWithTag("viewer-pages").performTouchInput { swipeLeft() }
+      compose.waitForIdle()
+    }
+    assertEquals(row(5), scene.stage.opened?.row)
+    assertTrue(picture.isRecycled)
+  }
+
+  /** Two fingers, from [from] pixels off the middle to [to]. */
+  private fun pinch(from: Float, to: Float) {
+    compose.onNodeWithTag("viewer-pages").performTouchInput {
+      fun x(off: Float) = Offset(off, 0f)
+      pinch(center - x(from), center - x(to), center + x(from), center + x(to))
+    }
+    compose.waitForIdle()
+  }
+
+  @Test
+  fun `an original that a zoom brought stays, zoomed out and turned`() {
+    show(photo(1))
+    repeat(2) { pinch(20f, 180f) }
+    val picture = shown(ImagePurpose.Original)
+    val asked = scene.pictures.asked.size
+    repeat(2) { pinch(190f, 10f) }
+    assertEquals("nothing less sharp is loaded for it", asked, scene.pictures.asked.size)
+    assertFalse(picture.isRecycled)
+    turn()
+    read(photo(1))
+    load()
+    assertEquals(emptyList<Any>(), scene.pictures.asked)
+    assertFalse(picture.isRecycled)
   }
 
   @Test

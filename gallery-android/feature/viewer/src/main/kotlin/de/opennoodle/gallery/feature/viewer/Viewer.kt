@@ -180,8 +180,11 @@ internal class ViewerMotion(
   /** The flight has begun: until then nothing of the viewer is drawn and its tile stays, so no grey stand-in shows while the picture is read. */
   var started by mutableStateOf(given != null)
 
-  /** [first] was given: the page lets go of it once it has its own. */
+  /** [first] was given: the page lets go of it, once it has a sharper one or goes. */
   val isGiven = given != null
+
+  /** What the given one is. */
+  val made = given?.made
 
   /** Where the viewer is in the window. */
   var origin = Offset.Zero
