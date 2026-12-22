@@ -35,6 +35,7 @@ export interface SupporterState {
   flower: number;
   nudge: boolean;
   isMine: boolean;
+  membersSeeEachOther: boolean;
 }
 
 const isoDay = (date: Date) => date.toISOString().slice(0, 10);
@@ -58,6 +59,7 @@ export const computeSupporterState = ({
     flower: me.flower,
     nudge: false,
     isMine: full.some((key) => key.userId === me.userId),
+    membersSeeEachOther: publicUsers,
   };
 
   if (end && now < end) {

@@ -50586,6 +50586,10 @@
             "description": "This member has given",
             "type": "boolean"
           },
+          "membersSeeEachOther": {
+            "description": "Members can see each other (server.publicUsers), so they see who gave",
+            "type": "boolean"
+          },
           "nudge": {
             "description": "Play the nudge now",
             "type": "boolean"
@@ -50614,6 +50618,7 @@
           "endedOn",
           "flower",
           "isMine",
+          "membersSeeEachOther",
           "nudge",
           "supporters",
           "until"

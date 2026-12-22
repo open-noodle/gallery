@@ -80,7 +80,8 @@ describe('computeSupporterState', () => {
     expect(computeSupporterState(input({ keys })).supporters).toEqual(['Anna']);
     expect(computeSupporterState(input({ keys })).anonymousSupporter).toBe(false);
     const hidden = computeSupporterState(input({ keys, publicUsers: false }));
-    expect([hidden.supporters, hidden.anonymousSupporter]).toEqual([[], true]);
+    expect([hidden.supporters, hidden.anonymousSupporter, hidden.membersSeeEachOther]).toEqual([[], true, false]);
+    expect(computeSupporterState(input({ keys })).membersSeeEachOther).toBe(true);
   });
 
   it('a key restored without a member is anonymous', () => {

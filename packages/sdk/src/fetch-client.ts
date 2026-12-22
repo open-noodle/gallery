@@ -2652,6 +2652,8 @@ export type SupporterStateResponseDto = {
     flower: number;
     /** This member has given */
     isMine: boolean;
+    /** Members can see each other (server.publicUsers), so they see who gave */
+    membersSeeEachOther: boolean;
     /** Play the nudge now */
     nudge: boolean;
     /** Names of members who gave, only when members can see each other */

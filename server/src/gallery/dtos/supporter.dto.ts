@@ -14,6 +14,7 @@ const SupporterStateResponseSchema = z
     flower: z.int().min(0).max(4).describe('Flower version for design C, 0 otherwise'),
     nudge: z.boolean().describe('Play the nudge now'),
     isMine: z.boolean().describe('This member has given'),
+    membersSeeEachOther: z.boolean().describe('Members can see each other (server.publicUsers), so they see who gave'),
     checkoutUrl: z.string().describe('Base URL of the checkout service'),
   })
   .meta({ id: 'SupporterStateResponseDto' });

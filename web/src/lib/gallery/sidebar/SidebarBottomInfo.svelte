@@ -1,6 +1,7 @@
 <script lang="ts">
   import BottomInfo from '#lib/components/shared-components/side-bar/BottomInfo.svelte';
   import RailStorage from '#lib/components/shared-components/side-bar/rail-storage.svelte';
+  import SupporterCorner from '#lib/gallery/supporter/SupporterCorner.svelte';
   import { sidebarModeStore } from '#lib/stores/sidebar-mode.svelte.ts';
 
   const collapsed = $derived(sidebarModeStore.layout === 'rail' && !sidebarModeStore.railExpanded);
@@ -17,6 +18,7 @@
        no longer has the panel's free space to absorb - and `gap-1` keeps the row spacing the
        sections had as direct children of the panel. -->
   <div class="mt-auto flex flex-col gap-1 pe-4">
+    <SupporterCorner />
     <BottomInfo />
   </div>
 {/if}
