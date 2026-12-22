@@ -132,6 +132,28 @@ describe(FaceRepairDeclineRepository.name, () => {
     expect(listed.personName).toBe('Avery');
   });
 
+  it.each(['hidden', 'deleted', 'invisible', 'pet'] as const)(
+    'keeps an excluded (%s) space profile out of the decline names',
+    async (exclusion) => {
+      const { personP, declinedBy, faceId } = await seedFaceAndPersons(db);
+      await db.updateTable('person').set({ name: '' }).where('personGroupId', '=', personP).execute();
+      await seedSharedSpaceName(db, {
+        personGroupId: personP,
+        ownerId: declinedBy,
+        spacePersonName: 'Ghost Avery',
+        assetFaceId: faceId,
+        isHidden: exclusion === 'hidden',
+        type: exclusion === 'pet' ? 'pet' : 'person',
+        face: exclusion === 'deleted' || exclusion === 'invisible' ? exclusion : 'visible',
+      });
+      await sut.createClusterMutes({ persons: [{ personId: personP, suspectedOwnerIds: [] }], declinedBy });
+
+      const [listed] = await sut.listDeclines();
+
+      expect(listed.personName).toBeNull();
+    },
+  );
+
   it('keeps a non-empty local name ahead of the shared-space name and leaves an unnamed person null', async () => {
     const { personP, personQ, declinedBy, faceId } = await seedFaceAndPersons(db);
     await db.updateTable('person').set({ name: 'Local P' }).where('personGroupId', '=', personP).execute();

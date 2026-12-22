@@ -464,10 +464,10 @@ describe(FaceRepairScanRepository.name, () => {
       expect(person.reviewReasons).toContain('named');
     });
 
-    // Oracle: the People page excludes hidden profiles, profiles with no visible face, and pet-typed
-    // profiles (for a person cluster) from its best-profile choice (face-identity.repository.ts
-    // accessible_profiles + eligible_profiles), so such a profile must not name a cluster nor
-    // promote it to review-first through the scan-time `named` classification.
+    // Admin resolver exclusion guards: hidden profiles, profiles with no visible face, and pet-typed
+    // profiles (for a person cluster) cannot name a cluster or promote it to review-first through
+    // the scan-time `named` classification. This is the resolver's own profile predicate, not a
+    // claim of viewer People-page parity.
     it.each(['hidden', 'deleted', 'invisible', 'pet'] as const)(
       'keeps a cluster unnamed and un-promoted when the only named space profile is excluded (%s)',
       async (exclusion) => {
@@ -489,6 +489,71 @@ describe(FaceRepairScanRepository.name, () => {
         expect(person.personName).toBeNull();
         expect(person.recommendation).toBe('confident');
         expect(person.reviewReasons).not.toContain('named');
+      },
+    );
+
+    it('orders multiple named profiles and treats whitespace-only local as empty', async () => {
+      const user = mediumFactory.userInsert({ clusterGroupId: await insertClusterGroup(db) });
+      await db.insertInto('user').values(user).execute();
+      const cluster = await insertPersonWithFace(user.id, ' '.repeat(3));
+      await seedSharedSpaceName(db, {
+        personGroupId: cluster.personGroupId,
+        ownerId: user.id,
+        spacePersonName: 'Zed',
+        assetFaceId: cluster.faceId,
+        updatedAt: new Date('2026-02-02T00:00:00Z'),
+      });
+      await seedSharedSpaceName(db, {
+        personGroupId: cluster.personGroupId,
+        ownerId: user.id,
+        spacePersonName: 'alpha',
+        assetFaceId: cluster.faceId,
+        updatedAt: new Date('2026-02-01T00:00:00Z'),
+      });
+
+      const [person] = await scanWith(cluster.personGroupId, []);
+
+      expect(person.personName).toBe('alpha');
+      expect(person.recommendation).toBe('review-first');
+    });
+
+    it('ignores viewer aliases and membership/showInTimeline for the scan name', async () => {
+      const user = mediumFactory.userInsert({ clusterGroupId: await insertClusterGroup(db) });
+      const spaceOwner = mediumFactory.userInsert({ clusterGroupId: await insertClusterGroup(db) });
+      await db.insertInto('user').values([user, spaceOwner]).execute();
+      const cluster = await insertPersonWithFace(user.id, '');
+      await seedSharedSpaceName(db, {
+        personGroupId: cluster.personGroupId,
+        ownerId: user.id,
+        spacePersonName: 'Avery',
+        assetFaceId: cluster.faceId,
+        spaceCreatedById: spaceOwner.id,
+        member: { userId: user.id, showInTimeline: false },
+        alias: { userId: user.id, alias: 'Zoe' },
+      });
+
+      const [person] = await scanWith(cluster.personGroupId, []);
+
+      expect(person.personName).toBe('Avery');
+    });
+
+    it.each(['trashed', 'offline'] as const)(
+      'still resolves a profile whose face is on a %s asset',
+      async (assetState) => {
+        const user = mediumFactory.userInsert({ clusterGroupId: await insertClusterGroup(db) });
+        await db.insertInto('user').values(user).execute();
+        const cluster = await insertPersonWithFace(user.id, '');
+        await seedSharedSpaceName(db, {
+          personGroupId: cluster.personGroupId,
+          ownerId: user.id,
+          spacePersonName: 'Avery',
+          assetFaceId: cluster.faceId,
+          assetState,
+        });
+
+        const [person] = await scanWith(cluster.personGroupId, []);
+
+        expect(person.personName).toBe('Avery');
       },
     );
 

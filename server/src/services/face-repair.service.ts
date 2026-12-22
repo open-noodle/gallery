@@ -1217,11 +1217,13 @@ export class FaceRepairService extends BaseService {
     }
 
     // Empty-unnamed cleanup, reused from the now-retired applyRepair's manual-move cleanup (A2): only delete a
-    // source with ZERO remaining faces of any kind, and only when it was never named.
+    // source with ZERO remaining faces of any kind, and only when it has no resolved name (local person.name or
+    // the identity's shared-space name — the same rule the console displays). A cluster named only through a
+    // shared-space profile is deliberate state too and must not be silently deleted.
     const remaining = await this.faceRepairRepository.countEligibleFaces({ personGroupId });
     if (remaining === 0) {
-      const source = await this.personRepository.getByGroupIdOnly(personGroupId);
-      if (source && (!source.name || source.name.trim().length === 0)) {
+      const metadata = await this.faceRepairRepository.getPersonMetadata(personGroupId);
+      if (metadata && metadata.name.trim().length === 0) {
         const remainingAll = await this.faceRepairRepository.countAllFaces(personGroupId);
         if (remainingAll === 0) {
           await this.personRepository.delete([personGroupId]);

@@ -319,7 +319,9 @@ select
           1
       )
     ),
-    "person"."name"
+    CASE
+      WHEN "person"."personGroupId" IS NOT NULL THEN ''
+    END
   ) as "personName",
   "person"."faceAssetId" as "personThumbnailFaceId",
   "fpv"."spacePersonId" as "spacePersonId",

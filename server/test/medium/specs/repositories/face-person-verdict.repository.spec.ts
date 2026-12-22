@@ -2597,6 +2597,31 @@ describe('FacePersonVerdictRepository', () => {
       expect(items.find((row) => row.personId === localPerson.personGroupId)?.personName).toBe('Local');
     });
 
+    it.each(['hidden', 'deleted', 'invisible', 'pet'] as const)(
+      'keeps an excluded (%s) space profile out of the resolutions name',
+      async (exclusion) => {
+        const { ctx, sut } = setup();
+        const { user } = await ctx.newUser();
+        const { person } = await ctx.newPerson({ ownerId: user.id, name: '' });
+        const { asset } = await ctx.newAsset({ ownerId: user.id });
+        const { assetFace } = await ctx.newAssetFace({ assetId: asset.id, personGroupId: person.personGroupId });
+        await seedSharedSpaceName(defaultDatabase, {
+          personGroupId: person.personGroupId,
+          ownerId: user.id,
+          spacePersonName: 'Ghost Avery',
+          assetFaceId: assetFace.id,
+          isHidden: exclusion === 'hidden',
+          type: exclusion === 'pet' ? 'pet' : 'person',
+          face: exclusion === 'deleted' || exclusion === 'invisible' ? exclusion : 'visible',
+        });
+        await sut.markRejected(person.personGroupId, assetFace.id, { source: 'cleanup', actorId: user.id });
+
+        const { items } = await sut.listNegativeVerdicts({ page: 1, size: 10 });
+
+        expect(items.find((row) => row.personId === person.personGroupId)?.personName).toBe('');
+      },
+    );
+
     it('S11.17: a space-person-targeted verdict exposes its representative face id; a personal one still exposes person.faceAssetId', async () => {
       const { ctx, sut } = setup();
       const { user } = await ctx.newUser();

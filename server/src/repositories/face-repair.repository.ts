@@ -46,11 +46,28 @@ export class FaceRepairRepository {
       .replaceAll('_', String.raw`\_`);
     const namePattern = escaped ? `%${escaped}%` : undefined;
 
+    // Resolve each person's display name once in a CTE. The old shape evaluated personDisplayName
+    // four times per row (filter, select, and both ORDER BY keys). This still scans the owner's
+    // people for a name query, so the local-name trigram index on person.name is not used; the
+    // picker is admin-scale and the single CTE evaluation is the accepted tradeoff.
     const base = this.db
-      .selectFrom('person')
-      .where('person.ownerId', '=', ownerId)
+      .with('resolved_people', (qb) =>
+        qb
+          .selectFrom('person')
+          .select([
+            'person.ownerId',
+            'person.personGroupId',
+            'person.faceAssetId',
+            sql<string | null>`${personDisplayName('person')}`.as('resolvedName'),
+          ])
+          .where('person.ownerId', '=', ownerId),
+      )
+      .selectFrom('resolved_people')
       .$if(!!namePattern, (qb) =>
-        qb.where(() => sql`f_unaccent(${personDisplayName('person')}) ILIKE f_unaccent(${namePattern}) ESCAPE '\\'`),
+        qb.where(
+          () =>
+            sql`f_unaccent(${sql.ref('resolved_people.resolvedName')}) ILIKE f_unaccent(${namePattern}) ESCAPE '\\'`,
+        ),
       );
 
     const { count } = await base.select((eb) => eb.fn.countAll().as('count')).executeTakeFirstOrThrow();
@@ -59,18 +76,22 @@ export class FaceRepairRepository {
     const rows = await base
       .leftJoin('asset_face', (join) =>
         join
-          .onRef('asset_face.personGroupId', '=', 'person.personGroupId')
+          .onRef('asset_face.personGroupId', '=', 'resolved_people.personGroupId')
           .on('asset_face.deletedAt', 'is', null)
           .on('asset_face.isVisible', '=', true),
       )
-      .select(['person.personGroupId as id', 'person.faceAssetId as thumbnailFaceId'])
-      .select(sql<string>`COALESCE(${personDisplayName('person')}, ${sql.ref('person.name')})`.as('name'))
+      .select(['resolved_people.personGroupId as id', 'resolved_people.faceAssetId as thumbnailFaceId'])
+      .select(sql<string>`COALESCE(${sql.ref('resolved_people.resolvedName')}, '')`.as('name'))
       .select((eb) => eb.fn.count('asset_face.id').as('faceCount'))
-      // grouped by the composite PRIMARY KEY — see face-repair-scan.repository.ts
-      .groupBy(['person.ownerId', 'person.personGroupId'])
-      .orderBy(sql`${personDisplayName('person')} IS NULL`, 'asc')
-      .orderBy(sql`${personDisplayName('person')}`, 'asc')
-      .orderBy('person.personGroupId', 'asc')
+      .groupBy([
+        'resolved_people.ownerId',
+        'resolved_people.personGroupId',
+        'resolved_people.faceAssetId',
+        'resolved_people.resolvedName',
+      ])
+      .orderBy(sql`${sql.ref('resolved_people.resolvedName')} IS NULL`, 'asc')
+      .orderBy(sql`${sql.ref('resolved_people.resolvedName')}`, 'asc')
+      .orderBy('resolved_people.personGroupId', 'asc')
       .limit(options.size + 1)
       .offset(options.page * options.size)
       .execute();
@@ -102,7 +123,7 @@ export class FaceRepairRepository {
       )
       .select([
         'person.personGroupId as id',
-        sql<string>`COALESCE(${personDisplayName('person')}, ${sql.ref('person.name')})`.as('name'),
+        sql<string>`COALESCE(${personDisplayName('person')}, '')`.as('name'),
         'person.ownerId as ownerId',
         'person.faceAssetId as thumbnailFaceId',
       ])

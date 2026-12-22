@@ -914,10 +914,10 @@ describe('FaceRepairRepository resolved person names', () => {
     expect(people.find((row) => row.id === personGroupId)?.name).toBe('');
   });
 
-  // Oracle: the People page excludes hidden profiles, profiles with no visible face, and pet-typed
-  // profiles (for a person cluster) from its best-profile choice (face-identity.repository.ts
-  // accessible_profiles + eligible_profiles), so such a profile must not name a person in the
-  // picker, feed its name filter, or surface in the manual-review header.
+  // Admin resolver exclusion guards: hidden profiles, profiles with no visible face, and pet-typed
+  // profiles (for a person cluster) cannot name a person in the picker, feed its name filter, or
+  // surface in the manual-review header. These are the resolver's own profile predicates; the
+  // resolver is identity-wide and does not claim viewer People-page parity.
   it.each(['hidden', 'deleted', 'invisible', 'pet'] as const)(
     'keeps an excluded (%s) space profile out of the name, the picker list, and the name filter',
     async (exclusion) => {
@@ -944,4 +944,199 @@ describe('FaceRepairRepository resolved person names', () => {
       expect(searched.map((row) => row.id)).not.toContain(personGroupId);
     },
   );
+
+  it('orders multiple named shared-space profiles by lower(name), updatedAt DESC, id', async () => {
+    const { sut, ctx } = setup();
+    const { user } = await ctx.newUser();
+    const { personGroupId, assetFaceId } = await seedPersonWithFace(ctx, user.id, '');
+    await seedSharedSpaceName(defaultDatabase, {
+      personGroupId,
+      ownerId: user.id,
+      spacePersonName: 'Zed',
+      assetFaceId,
+      updatedAt: new Date('2026-02-02T00:00:00Z'),
+    });
+    await seedSharedSpaceName(defaultDatabase, {
+      personGroupId,
+      ownerId: user.id,
+      spacePersonName: 'alpha',
+      assetFaceId,
+      updatedAt: new Date('2026-02-01T00:00:00Z'),
+    });
+    expect((await sut.getPersonMetadata(personGroupId))!.name).toBe('alpha');
+
+    await seedSharedSpaceName(defaultDatabase, {
+      personGroupId,
+      ownerId: user.id,
+      spacePersonName: 'ALPHA',
+      assetFaceId,
+      updatedAt: new Date('2026-02-03T00:00:00Z'),
+    });
+    expect((await sut.getPersonMetadata(personGroupId))!.name).toBe('ALPHA');
+
+    const { people } = await sut.searchOwnerPeople(user.id, { page: 0, size: 20 });
+    expect(people.find((row) => row.id === personGroupId)?.name).toBe('ALPHA');
+  });
+
+  it('treats a whitespace-only local name as empty', async () => {
+    const { sut, ctx } = setup();
+    const { user } = await ctx.newUser();
+    const { personGroupId: withShared, assetFaceId } = await seedPersonWithFace(ctx, user.id, ' '.repeat(3));
+    await seedSharedSpaceName(defaultDatabase, {
+      personGroupId: withShared,
+      ownerId: user.id,
+      spacePersonName: 'Avery',
+      assetFaceId,
+    });
+    expect((await sut.getPersonMetadata(withShared))!.name).toBe('Avery');
+    const { people: searched } = await sut.searchOwnerPeople(user.id, { query: 'aver', page: 0, size: 20 });
+    expect(searched.map((row) => row.id)).toContain(withShared);
+
+    const { personGroupId: blank } = await seedPersonWithFace(ctx, user.id, ' '.repeat(3));
+    expect((await sut.getPersonMetadata(blank))!.name).toBe('');
+    const { people: all } = await sut.searchOwnerPeople(user.id, { page: 0, size: 20 });
+    expect(all.find((row) => row.id === blank)?.name).toBe('');
+  });
+
+  it('ignores viewer aliases and space membership/showInTimeline in admin resolution', async () => {
+    const { sut, ctx } = setup();
+    const { user } = await ctx.newUser();
+    const { user: spaceOwner } = await ctx.newUser();
+    const { personGroupId: aliased, assetFaceId: aliasedFace } = await seedPersonWithFace(ctx, user.id, '');
+    await seedSharedSpaceName(defaultDatabase, {
+      personGroupId: aliased,
+      ownerId: user.id,
+      spacePersonName: 'Avery',
+      assetFaceId: aliasedFace,
+      spaceCreatedById: spaceOwner.id,
+      member: { userId: user.id, showInTimeline: false },
+      alias: { userId: user.id, alias: 'Zoe' },
+    });
+    expect((await sut.getPersonMetadata(aliased))!.name).toBe('Avery');
+    const { people: aliasSearch } = await sut.searchOwnerPeople(user.id, { query: 'zoe', page: 0, size: 20 });
+    expect(aliasSearch).toEqual([]);
+    const { people: nameSearch } = await sut.searchOwnerPeople(user.id, { query: 'aver', page: 0, size: 20 });
+    expect(nameSearch.map((row) => row.id)).toContain(aliased);
+
+    const { personGroupId: notMember, assetFaceId: notMemberFace } = await seedPersonWithFace(ctx, user.id, '');
+    await seedSharedSpaceName(defaultDatabase, {
+      personGroupId: notMember,
+      ownerId: user.id,
+      spacePersonName: 'Mira',
+      assetFaceId: notMemberFace,
+      spaceCreatedById: spaceOwner.id,
+    });
+    expect((await sut.getPersonMetadata(notMember))!.name).toBe('Mira');
+  });
+
+  it('follows a merged identity and drops a deleted shared-space profile', async () => {
+    const { sut, ctx } = setup();
+    const { user } = await ctx.newUser();
+    const { personGroupId: sourceId, assetFaceId } = await seedPersonWithFace(ctx, user.id, '');
+    const shared = await seedSharedSpaceName(defaultDatabase, {
+      personGroupId: sourceId,
+      ownerId: user.id,
+      spacePersonName: 'Avery',
+      assetFaceId,
+    });
+    const { personGroupId: survivorId } = await seedPersonWithFace(ctx, user.id, '');
+    await defaultDatabase.deleteFrom('person_identity').where('personGroupId', '=', sourceId).execute();
+    await defaultDatabase
+      .insertInto('person_identity')
+      .values({ personGroupId: survivorId, ownerId: user.id, identityId: shared.identityId })
+      .execute();
+    await defaultDatabase.deleteFrom('person').where('personGroupId', '=', sourceId).execute();
+    expect((await sut.getPersonMetadata(survivorId))!.name).toBe('Avery');
+
+    await defaultDatabase.deleteFrom('shared_space_person').where('id', '=', shared.spacePersonId).execute();
+    expect((await sut.getPersonMetadata(survivorId))!.name).toBe('');
+  });
+
+  it.each(['trashed', 'offline'] as const)(
+    'still resolves a profile whose only face is on a %s asset',
+    async (assetState) => {
+      const { sut, ctx } = setup();
+      const { user } = await ctx.newUser();
+      const { personGroupId, assetFaceId } = await seedPersonWithFace(ctx, user.id, '');
+      await seedSharedSpaceName(defaultDatabase, {
+        personGroupId,
+        ownerId: user.id,
+        spacePersonName: 'Avery',
+        assetFaceId,
+        assetState,
+      });
+
+      expect((await sut.getPersonMetadata(personGroupId))!.name).toBe('Avery');
+      const { people } = await sut.searchOwnerPeople(user.id, { page: 0, size: 20 });
+      expect(people.find((row) => row.id === personGroupId)?.name).toBe('Avery');
+    },
+  );
+
+  it('matches shared-space profile type to the cluster type in both directions', async () => {
+    const { sut, ctx } = setup();
+    const { user } = await ctx.newUser();
+    const { person: pet } = await ctx.newPerson({ ownerId: user.id, name: '', type: 'pet', species: 'dog' });
+    const { asset } = await ctx.newAsset({ ownerId: user.id });
+    const { assetFace } = await ctx.newAssetFace({ assetId: asset.id, personGroupId: pet.personGroupId });
+    await seedSharedSpaceName(defaultDatabase, {
+      personGroupId: pet.personGroupId,
+      ownerId: user.id,
+      spacePersonName: 'Person Name',
+      assetFaceId: assetFace.id,
+      type: 'person',
+    });
+    expect((await sut.getPersonMetadata(pet.personGroupId))!.name).toBe('');
+
+    await seedSharedSpaceName(defaultDatabase, {
+      personGroupId: pet.personGroupId,
+      ownerId: user.id,
+      spacePersonName: 'Rex',
+      assetFaceId: assetFace.id,
+      type: 'pet',
+    });
+    expect((await sut.getPersonMetadata(pet.personGroupId))!.name).toBe('Rex');
+  });
+
+  it('orders and paginates mixed local, shared and unnamed people by resolved name', async () => {
+    const { sut, ctx } = setup();
+    const { user } = await ctx.newUser();
+    await seedPersonWithFace(ctx, user.id, 'Zoe');
+    const sharedAvery = await seedPersonWithFace(ctx, user.id, '');
+    await seedSharedSpaceName(defaultDatabase, {
+      personGroupId: sharedAvery.personGroupId,
+      ownerId: user.id,
+      spacePersonName: 'Avery',
+      assetFaceId: sharedAvery.assetFaceId,
+    });
+    const sharedMira = await seedPersonWithFace(ctx, user.id, '');
+    await seedSharedSpaceName(defaultDatabase, {
+      personGroupId: sharedMira.personGroupId,
+      ownerId: user.id,
+      spacePersonName: 'Mira',
+      assetFaceId: sharedMira.assetFaceId,
+    });
+    await seedPersonWithFace(ctx, user.id, 'Beta');
+    const unnamed = await seedPersonWithFace(ctx, user.id, '');
+    const whitespaceUnnamed = await seedPersonWithFace(ctx, user.id, ' '.repeat(3));
+
+    const page0 = await sut.searchOwnerPeople(user.id, { page: 0, size: 2 });
+    expect(page0.total).toBe(6);
+    expect(page0.people.map((row) => row.name)).toEqual(['Avery', 'Beta']);
+    expect(page0.hasMore).toBe(true);
+    const page1 = await sut.searchOwnerPeople(user.id, { page: 1, size: 2 });
+    expect(page1.people.map((row) => row.name)).toEqual(['Mira', 'Zoe']);
+    expect(page1.hasMore).toBe(true);
+    const page2 = await sut.searchOwnerPeople(user.id, { page: 2, size: 2 });
+    expect(page2.people.map((row) => row.id).sort()).toEqual(
+      [unnamed.personGroupId, whitespaceUnnamed.personGroupId].sort(),
+    );
+    expect(page2.hasMore).toBe(false);
+
+    const filteredPage0 = await sut.searchOwnerPeople(user.id, { query: 'a', page: 0, size: 2 });
+    expect(filteredPage0.total).toBe(3);
+    expect(filteredPage0.people.map((row) => row.name)).toEqual(['Avery', 'Beta']);
+    const filteredPage1 = await sut.searchOwnerPeople(user.id, { query: 'a', page: 1, size: 2 });
+    expect(filteredPage1.people.map((row) => row.name)).toEqual(['Mira']);
+    expect(filteredPage1.hasMore).toBe(false);
+  });
 });

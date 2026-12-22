@@ -25,6 +25,7 @@ import { SystemMetadataRepository } from 'src/repositories/system-metadata.repos
 import { DB } from 'src/schema/index.js';
 import { FaceRepairResolveErrorCode, FaceRepairService } from 'src/services/face-repair.service.js';
 import { applyVerdictFilters } from 'src/utils/face-repair.js';
+import { seedSharedSpaceName } from 'test/gallery/person-name-fixture.js';
 import { mediumFactory, newMediumService } from 'test/medium.factory.js';
 import { getKyselyDB } from 'test/utils.js';
 
@@ -306,6 +307,45 @@ describe('FaceRepairService.resolveFaces: move-to-owner (M1, M3, E14)', () => {
     const latest = await scanRepo.getLatestScan();
     const snapshotPersonIds = ((latest!.persons as unknown as RepairScanPerson[]) ?? []).map((p) => p.personGroupId);
     expect(snapshotPersonIds).not.toContain(source.personGroupId);
+  });
+
+  it('keeps a drained source named only through a shared-space profile', async () => {
+    const { sut, ctx, scanRepo } = setup();
+    const { user } = await ctx.newUser();
+    const { person: owner } = await ctx.newPerson({ ownerId: user.id, name: '' });
+    const { person: source } = await ctx.newPerson({ ownerId: user.id, name: '' });
+    const f1 = await seedFace(ctx, user.id, source.personGroupId);
+    await seedSharedSpaceName(db, {
+      personGroupId: source.personGroupId,
+      ownerId: user.id,
+      spacePersonName: 'Avery',
+      assetFaceId: f1,
+    });
+
+    await seedFlaggedSnapshot(scanRepo, user.id, source.personGroupId, [
+      { assetFaceId: f1, suspectedOwnerId: owner.personGroupId },
+    ]);
+
+    await sut.resolveFaces(
+      {
+        personId: source.personGroupId,
+        moveToPerson: [{ destinationPersonId: owner.personGroupId, faceIds: [f1], lock: false }],
+        stay: [],
+        lock: [],
+        detach: [],
+        unknown: [],
+      },
+      user.id,
+    );
+
+    const sourceRow = await db
+      .selectFrom('person')
+      .select(['personGroupId', 'name'])
+      .where('personGroupId', '=', source.personGroupId)
+      .executeTakeFirst();
+    expect(sourceRow).toBeDefined();
+    // Resolution is read-only: the shared-space name was never copied onto person.name.
+    expect(sourceRow?.name).toBe('');
   });
 });
 

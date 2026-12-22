@@ -68,8 +68,11 @@ decisions and lose them.
      each face (see [the six actions](#the-six-actions)), then press **Apply**.
 
 A cluster counts as **named** when the person has a name of their own _or_ a name set on a shared-space profile of
-the same face identity: the console resolves it the way the People page does, and the **Move to person…** picker
-searches the resolved name too. Nothing is copied — a name set in a shared space stays on that profile.
+the same face identity. This admin console uses an identity-wide rule, not the viewer-scoped People page: it
+ignores personal aliases and whether the owner belongs to or shows the space in their timeline, and accepts any
+visible shared-space profile that matches the cluster's person/pet type and has a visible, non-deleted face. The
+**Move to person…** picker searches the resolved name too. Nothing is copied — a name set in a shared space stays
+on that profile.
 
 The two lanes are independent: approving the auto-fix batch does not touch anything in the review lane, and vice
 versa.
@@ -130,7 +133,8 @@ Two extra actions sit on that section:
 
 Moving an entire **unnamed** cluster into its owner empties it, and the empty cluster is then deleted so no orphan
 placeholder is left behind. The result reads like a clean merge into the owner. A **named** person emptied this way
-is kept, because its name is deliberate state, and simply drops off the console.
+(including one named only through a shared-space profile) is kept, because its name is deliberate state, and simply
+drops off the console.
 
 The destination is always the one owner shown on the screen. There is no per-face destination picker. If the scan
 snapshot no longer knows a primary owner for the cluster, the add-faces and move-entire-cluster actions are

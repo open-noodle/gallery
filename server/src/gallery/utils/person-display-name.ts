@@ -2,18 +2,24 @@ import { sql } from 'kysely';
 import { personType } from 'src/gallery/utils/person-sidecar.js';
 
 /**
-Read-time display name for a `person` row. A non-empty local `person.name` wins; otherwise the
-name comes from the best named shared-space profile on the same face identity — the same
-identity-wide resolution the People page applies across personal and shared-space profiles.
+Read-time display name for a `person` row, used by the admin Face cleanup surfaces. A non-empty
+trimmed local `person.name` wins; otherwise the name comes from the best named shared-space
+profile on the same face identity.
+
+This is an **admin identity-wide** rule, not the viewer-scoped People page:
+- it reads every shared-space profile linked to the person's identity, regardless of whether the
+  person's owner is a member of that space or has `showInTimeline` enabled;
+- it ignores `shared_space_person_alias` (viewer aliases);
+- it checks the profile's own `isHidden`, `type` (person vs pet), and that the profile has at least
+  one non-deleted, visible `asset_face` row through `shared_space_person_face`. It does not
+  additionally consult the backing asset's deleted/offline/timeline state.
+
+Among several named profiles the ordering is deterministic: lower(trimmed name), `updatedAt` DESC,
+`id`. `nameSource` (manual vs inherited/auto) is not prioritized.
 
 Read-only: names set in a shared space live on `shared_space_person` and are never copied back
 onto `person.name`. Returns NULL when neither source has a name, so each caller keeps its own
-existing unnamed fallback (NULL in scan/decline rows, '' in person metadata).
-
-A shared-space profile only lends a name when it is visible, has at least one visible face (so a
-ghost profile People would not list cannot name a cluster), and matches the person's type
-(person vs pet). Among several named profiles the order mirrors People: lower(name), updatedAt
-DESC, id.
+existing unnamed fallback (NULL in scan/decline rows, '' in person metadata and the picker).
 */
 export const personDisplayName = (alias = 'person') => sql<string | null>`COALESCE(
   NULLIF(BTRIM(${sql.ref(`${alias}.name`)}), ''),

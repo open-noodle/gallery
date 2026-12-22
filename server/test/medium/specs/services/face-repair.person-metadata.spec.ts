@@ -96,6 +96,48 @@ describe('FaceRepairService.getPersonMetadata', () => {
     expect(result.name).toBe('Avery');
   });
 
+  it('treats a whitespace-only local name as empty', async () => {
+    const { sut, ctx } = setup();
+    const { user } = await ctx.newUser();
+    const { person } = await ctx.newPerson({ ownerId: user.id, name: ' '.repeat(3) });
+    const { asset } = await ctx.newAsset({ ownerId: user.id });
+    const { assetFace } = await ctx.newAssetFace({ assetId: asset.id, personGroupId: person.personGroupId });
+    await seedSharedSpaceName(db, {
+      personGroupId: person.personGroupId,
+      ownerId: user.id,
+      spacePersonName: 'Avery',
+      assetFaceId: assetFace.id,
+    });
+
+    const result = await sut.getPersonMetadata(person.personGroupId);
+
+    expect(result.name).toBe('Avery');
+  });
+
+  it.each(['hidden', 'deleted', 'invisible', 'pet'] as const)(
+    'keeps an excluded (%s) space profile out of the manual-review header name',
+    async (exclusion) => {
+      const { sut, ctx } = setup();
+      const { user } = await ctx.newUser();
+      const { person } = await ctx.newPerson({ ownerId: user.id, name: '' });
+      const { asset } = await ctx.newAsset({ ownerId: user.id });
+      const { assetFace } = await ctx.newAssetFace({ assetId: asset.id, personGroupId: person.personGroupId });
+      await seedSharedSpaceName(db, {
+        personGroupId: person.personGroupId,
+        ownerId: user.id,
+        spacePersonName: 'Ghost Avery',
+        assetFaceId: assetFace.id,
+        isHidden: exclusion === 'hidden',
+        type: exclusion === 'pet' ? 'pet' : 'person',
+        face: exclusion === 'deleted' || exclusion === 'invisible' ? exclusion : 'visible',
+      });
+
+      const result = await sut.getPersonMetadata(person.personGroupId);
+
+      expect(result.name).toBe('');
+    },
+  );
+
   it('returns faceCount 0 and thumbnailFaceId null for a person with zero faces', async () => {
     const { sut, ctx } = setup();
     const { user } = await ctx.newUser();

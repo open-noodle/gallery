@@ -468,7 +468,11 @@ export class FacePersonVerdictRepository {
         'fpv.source as source',
         'fpv.createdAt as createdAt',
         'fpv.personGroupId as personId',
-        sql<string | null>`COALESCE(${personDisplayName('person')}, ${sql.ref('person.name')})`.as('personName'),
+        sql<
+          string | null
+        >`COALESCE(${personDisplayName('person')}, CASE WHEN "person"."personGroupId" IS NOT NULL THEN '' END)`.as(
+          'personName',
+        ),
         'person.faceAssetId as personThumbnailFaceId',
         'fpv.spacePersonId as spacePersonId',
         'ssp.name as spacePersonName',
