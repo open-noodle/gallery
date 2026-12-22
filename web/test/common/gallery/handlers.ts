@@ -5,6 +5,7 @@ import type { Handlers, OperationId } from '#test/common/types.ts';
 // Gallery endpoints that use POST to read (a body too large for a query string). The dispatcher treats
 // them like upstream's `searchAssets`: not a mutation a spec has to assert.
 export const galleryReadOperations: OperationId[] = [
+  'getSupporterState',
   'getAlbumAddTargets',
   'getAssetSpaces',
   'getCleanupAssetsInSpaces',
@@ -20,6 +21,24 @@ export const galleryReadOperations: OperationId[] = [
 // (test/common/dispatcher.ts); a spec can override any of them with `api.on(...)`.
 export const galleryHandlers = (data: MockData): Handlers => ({
   ...galleryTimeBucketHandlers(data),
+  // The supporter corner renders in every page's sidebar. A quiet state shows nothing and logs no failed request;
+  // the corner's own specs cover the cards and the 404 of a server with the programme off.
+  getSupporterState: () => ({
+    json: {
+      card: 'none',
+      badge: 'none',
+      until: null,
+      endedOn: null,
+      supporters: [],
+      anonymousSupporter: false,
+      design: 'A',
+      flower: 0,
+      nudge: false,
+      isMine: false,
+      membersSeeEachOther: true,
+      checkoutUrl: 'https://supporter.example',
+    },
+  }),
   getAllGroups: () => ({ json: [] }),
   getAllSpaces: () => ({ json: [] }),
   // The editor loads the stored image adjustment, and the person page its face suggestions; neither here.
