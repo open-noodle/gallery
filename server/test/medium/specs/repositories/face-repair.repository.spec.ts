@@ -961,6 +961,7 @@ describe('FaceRepairRepository resolved person names', () => {
       ownerId: user.id,
       spacePersonName: 'alpha',
       assetFaceId,
+      id: '11111111-0000-4000-8000-000000000000',
       updatedAt: new Date('2026-02-01T00:00:00Z'),
     });
     expect((await sut.getPersonMetadata(personGroupId))!.name).toBe('alpha');
@@ -970,6 +971,7 @@ describe('FaceRepairRepository resolved person names', () => {
       ownerId: user.id,
       spacePersonName: 'ALPHA',
       assetFaceId,
+      id: 'ffffffff-0000-4000-8000-000000000000',
       updatedAt: new Date('2026-02-03T00:00:00Z'),
     });
     expect((await sut.getPersonMetadata(personGroupId))!.name).toBe('ALPHA');

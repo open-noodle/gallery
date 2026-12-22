@@ -22,7 +22,6 @@ export const seedSharedSpaceName = async (
     spacePersonName: string;
     assetFaceId: string;
     id?: string;
-    spaceId?: string;
     spaceCreatedById?: string;
     isHidden?: boolean;
     type?: string;
@@ -59,20 +58,17 @@ export const seedSharedSpaceName = async (
       .execute();
   }
 
-  let spaceId = input.spaceId;
-  if (!spaceId) {
-    const space = await db
-      .insertInto('shared_space')
-      .values(
-        mediumFactory.sharedSpaceInsert({
-          createdById: input.spaceCreatedById ?? input.ownerId,
-          name: 'Shared Space',
-        }),
-      )
-      .returning('id')
-      .executeTakeFirstOrThrow();
-    spaceId = space.id;
-  }
+  const space = await db
+    .insertInto('shared_space')
+    .values(
+      mediumFactory.sharedSpaceInsert({
+        createdById: input.spaceCreatedById ?? input.ownerId,
+        name: 'Shared Space',
+      }),
+    )
+    .returning('id')
+    .executeTakeFirstOrThrow();
+  const spaceId = space.id;
 
   if (input.member) {
     await db
@@ -97,8 +93,8 @@ export const seedSharedSpaceName = async (
       identityId,
       type: input.type ?? 'person',
       isHidden: input.isHidden ?? false,
-      ...(input.id ? { id: input.id } : {}),
-      ...(input.updatedAt ? { updatedAt: input.updatedAt } : {}),
+      ...(input.id && { id: input.id }),
+      ...(input.updatedAt && { updatedAt: input.updatedAt }),
     })
     .returning('id')
     .executeTakeFirstOrThrow();
