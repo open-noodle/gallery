@@ -30,11 +30,7 @@ class DeleteFromSpaceAction extends AssetActionBuilder {
       return null;
     }
 
-    return .new(
-      icon: Icons.delete_outline,
-      label: context.t.delete,
-      onAction: () => _trash(context, ref),
-    );
+    return .new(icon: Icons.delete_outline, label: context.t.delete, onAction: () => _trash(context, ref));
   }
 
   Future<void> _trash(BuildContext context, WidgetRef ref) async {

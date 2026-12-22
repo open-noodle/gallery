@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -237,9 +238,9 @@ class SpaceMembersPage extends HookConsumerWidget {
                 ),
                 onTap:
                     (canChangeRoles &&
-                        member.role != SharedSpaceRole.owner &&
-                        (isOwner || member.role != SharedSpaceRole.contributor) &&
-                        member.userId != currentUser?.id) ||
+                            member.role != SharedSpaceRole.owner &&
+                            (isOwner || member.role != SharedSpaceRole.contributor) &&
+                            member.userId != currentUser?.id) ||
                         (isOwner && member.role != SharedSpaceRole.owner) ||
                         (!isOwner && member.userId == currentUser?.id)
                     ? () => showMemberActions(member, isOwner, canChangeRoles)

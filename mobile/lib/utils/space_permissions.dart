@@ -65,10 +65,9 @@ bool spaceCanTrashAssets(SharedSpaceResponseDto space, String? currentUserId) {
 /// rather than a whole DTO (e.g. `SpaceBottomSheet`). Note the asymmetry with
 /// [roleIsWritable]: an editor can add/remove assets but cannot delete them
 /// from disk — that is the contributor's distinguishing capability.
-bool roleCanTrashAssets(SharedSpaceRole? role) =>
-  role == SharedSpaceRole.owner || role == SharedSpaceRole.contributor;
+bool roleCanTrashAssets(SharedSpaceRole? role) => role == SharedSpaceRole.owner || role == SharedSpaceRole.contributor;
 
 /// The role-only overload, for callers holding a resolved [SharedSpaceRole]
 /// rather than a whole DTO (e.g. `SpaceBottomSheet`).
 bool roleIsWritable(SharedSpaceRole? role) =>
-  role == SharedSpaceRole.owner || role == SharedSpaceRole.editor || role == SharedSpaceRole.contributor;
+    role == SharedSpaceRole.owner || role == SharedSpaceRole.editor || role == SharedSpaceRole.contributor;
