@@ -2382,7 +2382,7 @@
   "supporter_a_body": "它是免費的，而且永遠免費。沒有廣告，沒有鎖定的功能，你的照片永遠屬於你。大多數使用者從不捐助。如果你喜歡它，請幫助它繼續成長。",
   "supporter_a_title": "Gallery 值得你花 5 歐元嗎？",
   "supporter_activate": "啟用",
-  "supporter_active_body": "你的支持者身分有效至 {date}，無需任何操作。如果你願意多給一些，我們將非常感激。每一份額外的心意都在幫助打造接下來的功能。",
+  "supporter_active_body": "你的支持者身分有效至 {date}。Gallery 依靠像你這樣的支持運轉，而大多數使用者從不捐助。如果它對你依然值得，今天再追加 10 歐元，幫助它繼續成長。",
   "supporter_active_title": "感謝你支持 Gallery",
   "supporter_add_button": "用 PayPal 或信用卡追加 {amount} 歐元",
   "supporter_amount_label": "你的金額（歐元）",

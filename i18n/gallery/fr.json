@@ -2372,7 +2372,7 @@
   "supporter_a_body": "C'est gratuit, et ça le restera. Pas de publicité, aucune fonction verrouillée, et vos photos restent les vôtres. La plupart des personnes qui l'utilisent ne donnent jamais. Si vous l'appréciez, aidez-le à continuer de grandir.",
   "supporter_a_title": "Gallery vaut-il 5 € pour vous ?",
   "supporter_activate": "Activer",
-  "supporter_active_body": "Vous êtes soutien jusqu'au {date}, vous n'avez donc rien à faire. Si vous souhaitez donner davantage, nous vous en serons très reconnaissants. Chaque don supplémentaire aide à construire la suite.",
+  "supporter_active_body": "Vous êtes soutien jusqu'au {date}. Gallery vit grâce à des dons comme le vôtre, et la plupart des personnes qui l'utilisent ne donnent jamais. Si cela en vaut toujours la peine pour vous, ajoutez 10 € aujourd'hui et aidez-le à continuer de grandir.",
   "supporter_active_title": "Merci de soutenir Gallery",
   "supporter_add_button": "Ajouter {amount} € par PayPal ou carte",
   "supporter_amount_label": "Votre montant en euros",
