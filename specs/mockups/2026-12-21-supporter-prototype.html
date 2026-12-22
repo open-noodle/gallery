@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Supporter prototype</title>
+<meta name="claude:search" content="Clickable prototype of a supporter flow for a photo gallery web app: a reminder in the bottom left corner opens a calm one-screen page to pick an amount and pay. Three designs take turns, one per day it is opened; compare them, see what a supporter sees, and switch the server's privacy setting. Mock-up, no real payments.">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;600;700&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--chrome:light-dark(#e9edf3,#1e1f20);--panel:light-dark(#fff,#131314);--ink:light-dark(#1f1f1f,#e3e3e3);--mute:light-dark(#5f6368,#a5abb1);--line:light-dark(#cfd6df,#45494e);--soft:light-dark(#f0f4f9,#28292a);--blue:light-dark(#0b57d0,#a8c7fa);--on:light-dark(#fff,#001d35);--pick:light-dark(#d3e3fd,#0b3a80);--sun:#ecb32a;--off:light-dark(#aab1ba,#666b71)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;min-height:100dvh;display:flex;flex-direction:column;background:var(--chrome);color:var(--ink);font:16px/1.5 'DM Sans',system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:'Bricolage Grotesque','DM Sans',sans-serif;letter-spacing:-.025em;line-height:1.05;margin:0;text-wrap:balance}
+p{margin:0;text-wrap:pretty}button,input,select{font:inherit;color:inherit}button{cursor:pointer;border:0;background:none}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}h1:focus{outline:0}
+.ctl{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;padding:8px 16px;background:var(--ink);color:var(--panel);font-size:14px}
+.ctl label{display:flex;gap:8px;align-items:center}.ctl select{min-height:44px;font-size:16px;border-radius:10px;border:0;padding:0 8px;background:var(--panel);color:var(--ink);max-width:215px}
+.tool{min-height:44px;padding:0 14px;border-radius:10px;border:1.5px solid currentColor;font-weight:600}
+@keyframes nudge{0%,100%{transform:none;box-shadow:0 0 0 0 #ecb32a00}30%{transform:scale(1.045) rotate(-1.2deg);box-shadow:0 0 0 9px #ecb32a66}60%{transform:scale(1.02) rotate(1deg);box-shadow:0 0 0 16px #ecb32a00}}.loud.now{box-shadow:0 0 0 4px #ecb32a66}
+@media(prefers-reduced-motion:no-preference){.loud.now{box-shadow:none;animation:nudge 1.1s ease-in-out 3}}
+.app{flex:1;display:grid;grid-template-columns:264px minmax(0,1fr);min-height:640px}
+nav{display:flex;flex-direction:column;padding:14px 12px 20px}
+.brand{display:flex;align-items:center;gap:9px;font:600 19px 'Bricolage Grotesque',sans-serif;padding:4px 10px 16px}
+.nav{display:flex;align-items:center;gap:16px;min-height:42px;padding:0 14px;border-radius:21px;font-size:15px;font-weight:500}.nav.on{background:var(--pick)}.nav svg{width:21px;height:21px;fill:currentColor;flex:none}
+#corner{margin-top:auto;padding-top:24px}
+.card{background:var(--panel);border-radius:16px;padding:14px;font-size:14px;line-height:1.35;position:relative;width:100%;text-align:start;display:block}
+.card b{font-weight:600}.sub{color:var(--mute);font-size:13px}
+.sup{display:flex;gap:11px;align-items:center;margin-top:10px}.sup>svg{width:30px;height:30px;flex:none}.sup:hover{background:var(--pick)}
+.bar{height:6px;border-radius:3px;background:var(--line);margin-top:8px;overflow:hidden}.bar i{display:block;height:100%;background:var(--blue)}
+.ring{box-shadow:0 0 0 2.5px var(--sun)}.dot{position:absolute;top:-6px;inset-inline-end:-6px;width:17px;height:17px;border-radius:50%;background:var(--sun);border:3px solid var(--chrome)}
+.loud{background:var(--sun);color:#1f1f1f;border-radius:20px;padding:18px 16px 16px;width:100%;text-align:center;display:block;margin-top:10px;position:relative;line-height:1.3}
+.loud>svg{width:64px;height:64px;display:block;margin:0 auto 8px;background:#fff;border-radius:50%;padding:11px}.loud b{font:700 21px/1.1 'Bricolage Grotesque',sans-serif;display:block}.loud p{font-size:14px;margin:5px 0 12px}.loud i{display:block;font-style:normal;font-weight:600;font-size:15px;background:#1f1f1f;color:#fff;border-radius:22px;padding:11px}.loud:hover i{background:#000}
+.loud.calm{display:flex;align-items:center;gap:12px;text-align:start;padding:12px}.loud.calm>svg{width:42px;height:42px;padding:7px;margin:0;flex:none}.loud.calm b{font-size:17px}.loud.calm p{margin:2px 0 0;font-size:13px}
+@media(prefers-reduced-motion:no-preference){.loud:not(.calm)>svg{animation:turn 1.4s cubic-bezier(.3,1.4,.5,1) .5s}@keyframes turn{from{transform:rotate(-144deg)}}}
+.pill{float:inline-end;display:flex;align-items:center;gap:5px;min-height:32px;margin:-6px -7px -10px 0;padding:0 9px 0 6px;border-radius:16px;font-size:13px;font-weight:600}.pill svg{width:18px;height:18px}.pill:hover{background:var(--soft)}.pill.was{color:var(--mute)}
+.wrap{position:relative}.wrap .sup{padding-inline-end:48px}.fold{position:absolute;inset-inline-end:4px;top:50%;translate:0 -50%;width:44px;height:44px;border-radius:50%}.fold:hover,.tiny:hover{background:var(--soft)}.fold svg{width:20px;fill:var(--mute);vertical-align:middle}
+.tiny{position:absolute;top:5px;inset-inline-end:5px;width:44px;height:44px;border-radius:50%}.tiny svg{width:24px;height:24px;vertical-align:middle}
+main{background:var(--panel);border-radius:26px 0 0 0;padding:22px;overflow:hidden}main h2{font-size:18px;margin-bottom:12px}
+.pics{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:24px}.pics svg{height:158px;flex:1 1 auto;border-radius:4px;display:block}
+#ask{flex:1;background:var(--panel);display:grid;place-items:center;padding:64px 20px 40px;position:relative}
+.back,.x{position:absolute;top:14px;min-height:44px;min-width:44px;font-weight:500;color:var(--mute);border-radius:22px;padding:0 14px}.x{inset-inline-end:14px}.back{inset-inline-start:14px}.back:hover,.x:hover{background:var(--soft)}
+.col{width:min(440px,100%);text-align:center}.col>svg{width:76px;height:76px;margin-bottom:22px}
+.col h1{font-size:clamp(33px,7vw,46px)}.col .lead{font-size:18px;margin:16px auto 28px;max-width:38ch}
+.letter{text-align:start}.letter .lead{margin-inline:0;max-width:none}.sign{font:600 24px 'Bricolage Grotesque',sans-serif;margin:-10px 0 26px}
+.field{display:grid;grid-template-columns:repeat(7,1fr);gap:12px;width:min(100%,330px);margin:0 auto 24px}.field svg{width:100%;display:block}
+.field svg.off{opacity:.55}.col>.art{display:block;width:100%;height:auto;margin:0 auto 24px}.col>.art.round{width:min(250px,72%)}.col>.mine{display:block;width:176px;height:176px;margin:0 auto 20px}
+.few{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin:0 auto 26px;width:min(100%,310px)}.few svg{width:25px;opacity:.6}.cap{font-weight:600;margin:-10px 0 22px}
+@media(prefers-reduced-motion:no-preference){.mine,.pop{animation:bloom .9s cubic-bezier(.3,1.3,.5,1) .2s backwards;transform-origin:center;transform-box:fill-box}@keyframes bloom{from{transform:rotate(-72deg) scale(.3)}}}
+.opts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.opts button{border-radius:18px;border:2px solid var(--line);min-height:64px;padding:6px;font-weight:600;font-size:20px}
+.opts small{display:block;font-size:13px;font-weight:500;color:var(--mute);line-height:1.2}.opts [aria-pressed=true] small{color:inherit}.opts [aria-pressed=true]{border-color:var(--blue);background:var(--pick)}
+.own{display:flex;justify-content:center;align-items:center;gap:8px;margin-top:12px;font-size:20px;font-weight:600}.own input{width:130px;height:52px;border-radius:16px;border:2px solid var(--blue);background:none;padding:0 14px;font-size:20px}
+.gives{min-height:48px;margin:14px 0 10px;color:var(--mute)}
+.go{width:100%;min-height:56px;border-radius:28px;background:var(--blue);color:var(--on);font-weight:600;font-size:18px;padding:8px 18px}.go:disabled{opacity:.4}.go.alt{background:none;color:var(--blue);box-shadow:inset 0 0 0 2px var(--line);margin-top:10px}
+.fine{font-size:14px;color:var(--mute);margin-top:16px}.lnk{color:var(--blue);font-weight:600;min-height:44px;padding:0 6px;font-size:15px}
+.key{display:flex;align-items:center;background:var(--soft);border-radius:16px;padding:6px 6px 6px 18px;font:600 16px ui-monospace,monospace;margin:4px 0 10px}.key span{flex:1;text-align:start}
+.in{width:100%;height:54px;border-radius:16px;border:2px solid var(--line);background:none;padding:0 16px;font-size:17px;margin-bottom:12px}
+@media(min-width:641px){nav{position:sticky;top:0;align-self:start;height:max(540px,calc(100dvh - 60px))}.app{min-height:0}}
+@media(max-width:640px){.app{grid-template-columns:minmax(0,1fr)}nav .nav:nth-of-type(n+4){display:none}main{border-radius:26px 26px 0 0}.pics svg{height:104px}.ctl label{flex:1 1 100%;justify-content:space-between}#ask{place-items:start center}.col>svg{width:60px;height:60px;margin-bottom:16px}.col>.mine{width:140px;height:140px}.field{gap:10px;width:min(100%,270px)}}
+</style></head><body>
+<div class="ctl"><label for="s-idea">Design <select id="s-idea"><option value="rot">Swap by day</option><option value="calm">A: One question</option><option value="note">B: Note from Pierre</option><option value="goal">C: 50 supporters</option></select></label>
+<label for="s-you" id="l-you">Your flower <select id="s-you"><option value="photos">1: Made of your photos</option><option value="ring">2: You in the middle</option><option value="meadow">3: Your name on it</option><option value="spot">4: One in colour</option></select></label>
+<label for="s-when">Moment <select id="s-when"><option value="new">First two weeks</option><option value="ask">Never gave</option><option value="rest">Never gave, closed it</option><option value="me">You support</option><option value="covered">Someone else supports</option><option value="end">Two weeks left</option><option value="ended">Just ended</option><option value="past">Ended 2 months ago</option></select></label>
+<label for="s-list">Members can see <select id="s-list"><option value="yes">Each other</option><option value="no">Only themselves</option></select></label>
+<button class="tool" id="next">Next day</button><button class="tool" id="nudge">Play the nudge</button><span id="now" role="status"></span></div>
+<div class="app" id="app"><nav aria-label="Sample sidebar"><div class="brand"><svg id="logo" width="30" height="30"></svg>Noodle Gallery</div><div id="items"></div><div id="corner"></div></nav>
+<main><h2>Saturday, 19 December</h2><div class="pics" id="p1"></div><h2>Sunday, 13 December</h2><div class="pics" id="p2"></div><p class="sub">Sample photos, names and dates. No payment is taken.</p></main></div>
+<section id="ask" aria-label="Support Gallery" hidden></section>
+<script>
+{
+const $=i=>document.getElementById(i);
+const petals=[['#4E82F3','M16.5215 18.7948C16.6436 18.7351 16.7638 18.6712 16.8813 18.6032C17.4263 18.286 18.155 17.9719 18.0005 18.9033C17.422 22.7332 19.1382 24.407 20.405 27.8911C21.0625 29.6412 20.7605 31.2829 19.9155 32.5651C17.4756 36.2676 11.7853 35.6156 10.1585 31.5052C8.09407 26.2891 11.3001 21.3384 16.5215 18.7948Z'],['#6FC154','M16.3378 15.9009C16.4333 15.9965 16.5323 16.0887 16.6347 16.1772C17.1108 16.5877 17.64 17.171 16.6898 17.3146C12.7998 17.9583 11.7079 20.0774 8.72299 22.3364C7.23053 23.4908 5.54589 23.7161 4.04226 23.3237C-0.299532 22.1901 -1.4261 16.6777 2.05412 13.8891C6.47102 10.3503 12.2591 11.8128 16.3374 15.9009H16.3378Z'],['#ECB32A','M19.0855 14.8349C19.0223 14.9536 18.9634 15.0746 18.9095 15.1974C18.6587 15.7686 18.257 16.4429 17.8241 15.6004C15.9981 12.1681 13.6075 11.8041 10.4959 9.71599C8.91598 8.67951 8.17688 7.17695 8.09292 5.65208C7.8495 1.24911 12.8434 -1.50615 16.6209 0.880936C21.4149 3.90987 21.7865 9.76475 19.0855 14.8345V14.8349Z'],['#D72D26','M20.9676 17.0704C20.8332 17.0481 20.6976 17.0307 20.5616 17.0182C19.9308 16.9604 19.1532 16.7941 19.8356 16.1296C22.5972 13.3648 22.2116 11.0205 23.2731 7.47103C23.7892 5.67589 25.0171 4.52185 26.4683 3.97223C30.6599 2.38462 34.8727 6.19451 33.7272 10.458C32.2733 15.8687 26.7152 18.0249 20.9676 17.0704Z'],['#B17DFF','M19.3827 19.518C19.3627 19.3857 19.338 19.2537 19.308 19.123C19.1689 18.5163 19.09 17.7391 19.9446 18.1708C23.4772 19.8941 25.6298 18.8096 29.3974 18.7037C31.2965 18.6308 32.794 19.4201 33.7754 20.6051C36.6093 24.0268 34.2191 29.1366 29.7332 29.3846C24.0407 29.6995 20.2339 25.1778 19.3827 19.518Z']];
+const inner=on=>petals.map(([c,d])=>`<path fill="${on?c:'var(--off)'}" d="${d}"/>`).join('');
+const mark=on=>`<svg viewBox="0 0 35 35" aria-hidden="true">${inner(on)}</svg>`;
+$('logo').setAttribute('viewBox','0 0 35 35');$('logo').innerHTML=inner(true);
+const ic=d=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+$('items').innerHTML=[['Photos','M22,16V4A2,2 0 0,0 20,2H8A2,2 0 0,0 6,4V16A2,2 0 0,0 8,18H20A2,2 0 0,0 22,16M11,12L13.03,14.71L16,11L20,16H8M2,6V20A2,2 0 0,0 4,22H18V20H4V6'],['Explore','M9.5,3A6.5,6.5 0 0,1 16,9.5C16,11.11 15.41,12.59 14.44,13.73L14.71,14H15.5L20.5,19L19,20.5L14,15.5V14.71L13.73,14.44C12.59,15.41 11.11,16 9.5,16A6.5,6.5 0 0,1 3,9.5A6.5,6.5 0 0,1 9.5,3M9.5,5C7,5 5,7 5,9.5C5,12 7,14 9.5,14C12,14 14,12 14,9.5C14,7 12,5 9.5,5Z'],['Map','M20.5,3L20.34,3.03L15,5.1L9,3L3.36,4.9C3.15,4.97 3,5.15 3,5.38V20.5A0.5,0.5 0 0,0 3.5,21L3.66,20.97L9,18.9L15,21L20.64,19.1C20.85,19.03 21,18.85 21,18.62V3.5A0.5,0.5 0 0,0 20.5,3M10,5.47L14,6.87V18.53L10,17.13V5.47M5,6.46L8,5.45V17.15L5,18.31V6.46M19,17.54L16,18.55V6.86L19,5.7V17.54Z'],['People','M12,4A4,4 0 0,1 16,8A4,4 0 0,1 12,12A4,4 0 0,1 8,8A4,4 0 0,1 12,4M12,6A2,2 0 0,0 10,8A2,2 0 0,0 12,10A2,2 0 0,0 14,8A2,2 0 0,0 12,6M12,13C14.67,13 20,14.33 20,17V20H4V17C4,14.33 9.33,13 12,13M12,14.9C9.03,14.9 5.9,16.36 5.9,17V18.1H18.1V17C18.1,16.36 14.97,14.9 12,14.9Z'],['Albums','M6,19L9,15.14L11.14,17.72L14.14,13.86L18,19H6M6,4H11V12L8.5,10.5L6,12M18,2H6A2,2 0 0,0 4,4V20A2,2 0 0,0 6,22H18A2,2 0 0,0 20,20V4A2,2 0 0,0 18,2Z']].map(([n,d],i)=>`<div class="nav${i?'':' on'}">${ic(d)}${n}</div>`).join('');
+const scenes=[['#f7c98b','#d9764a','#7a3b3f',1.5],['#a9d6ee','#5b93a8','#2b5361',1],['#fbe3b0','#8fb07a','#44683f',1.35],['#c9c4ea','#7d74b8','#3d3a6b',.8],['#bfe6e0','#4fa39b','#1f5d63',1.5],['#f6b7a4','#b65a62','#5a2a44',1.2],['#dcecf6','#9db7c9','#567387',1]];
+const pic=([a,b,c,r],i)=>{const w=200*r,k=i*31%70;return `<svg viewBox="0 0 ${w} 200" preserveAspectRatio="xMidYMid slice" style="width:${r*110}px;max-width:${r*215}px" aria-hidden="true"><rect width="${w}" height="200" fill="${a}"/><circle cx="${w*.3+k}" cy="62" r="20" fill="#fff" opacity=".75"/><path fill="${b}" d="M0 ${120+k/4}Q${w*.3} ${70+k/2} ${w*.55} 125T${w} 105V200H0Z"/><path fill="${c}" d="M0 170Q${w*.35} ${125+k/3} ${w*.7} 165T${w} 150V200H0Z"/></svg>`};
+$('p1').innerHTML=scenes.map(pic).join('');$('p2').innerHTML=[4,6,2,0,3].map(i=>pic(scenes[i],i+3)).join('');
+const DS=['calm','note','goal'],FL=['meadow','photos','ring','spot'],NM={calm:'A',note:'B',goal:'C'};
+let turn=0,today=1,opened=0;
+const cur=()=>S.idea==='rot'?DS[turn%3]:S.idea,flower=()=>S.idea==='rot'?FL[Math.floor(turn/3)%4]:S.you;
+// The design moves on only when the page is opened on a later day than last time.
+function visit(){if(opened&&opened!==today)turn++;opened=today}
+const S={idea:'rot',you:'photos',when:'ask',list:'yes'};
+let step=0,amt=10,own=false,duo=false;
+const months=()=>amt<5?0:amt<50?Math.floor(amt/5):Math.floor(amt*12/50),mo=n=>`${n} month${n===1?'':'s'}`;
+const TODAY=new Date(2026,11,21),plus=(d,n)=>{const x=new Date(d);x.setMonth(x.getMonth()+n);return x},day=d=>d.toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'});
+let left=4,from=TODAY;
+const until=()=>plus(from,left);
+const isSup=()=>['me','end','covered'].includes(S.when),gave=()=>isSup()||['ended','past'].includes(S.when);
+function corner(){
+ const w=S.when,see=S.list==='yes';
+ const pill={me:['Supporter',duo&&see?'Anna and you are supporters':'You\'re a supporter'],covered:['Supporter',see?'Anna is a supporter':'This Gallery has a supporter'],end:['Supporter','You\'re a supporter'],ended:['Past supporter','Thank you for your support'],past:['Past supporter','Thank you for your support']}[w];
+ const tip=pill&&(isSup()?`${pill[1]} until ${day(until())}`:pill[1]);
+ const big=w==='ask'&&['Support Gallery','It\'s free. Help it keep growing.','See how'];
+ const row={rest:['Support Gallery','Help it keep growing'],ended:['Thank you for your support','Your supporter time ended on 14 December.'],past:['Thank you for your support','Your supporter time ended in October. Give again?']}[w];
+ $('corner').innerHTML=`<div class="card"><b>Storage</b>${pill?`<button class="pill ${isSup()?'':'was'}" id="${row?'badge':'open'}" title="${tip}" aria-label="${pill[0]}. ${tip}">${mark(isSup())}${pill[0]}</button>`:''}<div class="sub">412 GB of 2 TB used</div><div class="bar"><i style="width:21%"></i></div></div>`
+ +(big?`<button class="loud" id="open">${mark(true)}<b>${big[0]}</b><p>${big[1]}</p><i>${big[2]}</i></button>`:row?`<button class="${w==='ended'?'card sup':'loud calm'}" id="open">${mark(true)}<span><b>${row[0]}</b>${w==='ended'?`<br><span class="sub">${row[1]}</span>`:`<p>${row[1]}</p>`}</span></button>`:'');
+}
+const ME='Mia',at=(on,x,y,z,o=1)=>`<g transform="translate(${x-z/2} ${y-z/2}) scale(${z/35})" opacity="${o}">${inner(on)}</g>`;
+const box=[[9,18,13,17],[0,12,19,13],[7,0,15,17],[18,3,17,15],[18,17,17,13]];
+const yours={
+photos:()=>`<svg class="mine" viewBox="0 0 35 35" aria-hidden="true">${petals.map(([,d],i)=>{const[x,y,w,h]=box[i];return `<clipPath id="pt${i}"><path d="${d}"/></clipPath><g clip-path="url(#pt${i})">${pic(scenes[[1,4,0,5,3][i]],i).replace(/style="[^"]*"/,`x="${x}" y="${y}" width="${w}" height="${h}"`)}</g>`}).join('')}</svg><div class="few" aria-hidden="true">${mark(false).repeat(27)}</div>`,
+ring:()=>{let h='';[[11,84],[16,132]].forEach(([n,R],k)=>{for(let i=0;i<n;i++){const a=i/n*6.2832+k*.13;h+=at(false,170+R*Math.cos(a),170+R*Math.sin(a),38,.8-k*.25)}});
+ const c=2*Math.PI*41/5;return `<svg class="art round" viewBox="16 16 308 308" aria-hidden="true">${h}<g class="pop">${petals.map(([p],i)=>`<circle cx="170" cy="170" r="41" fill="none" stroke="${p}" stroke-width="5" stroke-linecap="round" stroke-dasharray="${c-11} ${5*c-c+11}" transform="rotate(${i*72-90} 170 170)"/>`).join('')}<circle cx="170" cy="170" r="34" fill="#7a3b6b"/><text x="170" y="182" text-anchor="middle" fill="#fff" font-size="34" font-weight="600">${ME[0]}</text></g></svg>`},
+meadow:()=>{let h='';[[6,42,26,.4],[7,78,32,.55],[7,120,39,.72],[8,166,46,.95]].forEach(([n,y,z,o],k)=>{for(let i=0;i<n;i++){const m=n-(k===3),j=k===3&&i>4?i-1:i,l=Math.ceil(m/2),x=(j<l?22+j*132/(l-1||1):286+(j-l)*132/(m-l-1||1))+Math.sin(i*7.3+k)*7,v=y+Math.sin(i*4.7+k*2)*11;if(k===3&&i===4)continue;h+=`<path d="M${x} ${v+z*.4}Q${x+4} ${(v+215)/2} ${x} 215" stroke="var(--off)" stroke-width="1.3" fill="none" opacity="${o*.5}"/>`+at(false,x,v,z,o)}});
+ return `<svg class="art" viewBox="-8 0 462 215" aria-hidden="true">${h}<path d="M220 70Q230 145 220 215" stroke="var(--panel)" stroke-width="11" fill="none"/><path d="M220 70Q230 145 220 215" stroke="#4f9a3a" stroke-width="4" fill="none" stroke-linecap="round"/><circle cx="220" cy="54" r="47" fill="var(--panel)"/><g class="pop">${at(true,220,54,84)}</g><g transform="rotate(-5 225 150)"><rect x="181" y="134" width="88" height="34" rx="7" fill="#ecb32a" stroke="var(--panel)" stroke-width="4"/><text x="225" y="158" text-anchor="middle" font-size="20" font-weight="700" fill="#1f1f1f">${ME}</text></g></svg>`},
+spot:()=>`<div class="field" aria-hidden="true">${Array.from({length:28},(_,i)=>i===17?mark(true).replace('<svg','<svg class="pop"'):mark(false).replace('<svg','<svg class="off"')).join('')}</div><p class="cap">The one in colour is yours, ${ME}.</p>`};
+const heads={
+past:()=>`${mark(true)}<h1 tabindex="-1">Thank you for your support</h1><p class="lead">${S.when==='ended'?'Your supporter time ended on 14 December.':'Your supporter time ended in October.'} Gallery is still free, and always will be. If you still enjoy it, would you give again?</p>`,
+sup:()=>S.when==='covered'?`${mark(true)}<h1 tabindex="-1">${S.list==='yes'?'Anna is a supporter':'This Gallery has a supporter'}</h1><p class="lead">That covers everyone here until ${day(until())}. You can be one too: every extra gift is very welcome and helps build what comes next.</p>`:`${mark(true)}<h1 tabindex="-1">Thank you for supporting Gallery</h1><p class="lead">You're a supporter until ${day(until())}, so there's nothing you need to do. If you'd like to give more, we'd be very grateful. Every extra gift helps build what comes next.</p>`,
+calm:()=>`${mark(true)}<h1 tabindex="-1">Is Gallery worth €5 to you?</h1><p class="lead">It's free, and always will be. No ads, no locked features, and your photos stay yours. Most people who use it never give. If you enjoy it, please help keep it growing.</p>`,
+note:()=>`${mark(true)}<h1 tabindex="-1">I'm Pierre, and I make Gallery.</h1><p class="lead">I love working on it, and I've put almost €3,000 of my own money into developing it. <strong>It will always be free.</strong> Most people who use it never give. If it's worth €5 to you, please help me keep building.</p><p class="sign">Pierre</p>`,
+goal:()=>`${yours[flower()]()}<h1 tabindex="-1">Gallery needs 50 supporters. Be one of them.</h1><p class="lead">It's free, and always will be. €5 makes you a supporter for a month, €50 for a whole year.</p>`};
+function gives(){const m=months(),g=$('gives');if(!g)return;
+ g.textContent=amt<1?'Any amount helps, from €1.':m<1?(isSup()?`€${amt} helps. From €5, it also adds supporter time.`:`€${amt} helps. From €5, you become a supporter.`):isSup()?`Adds ${mo(m)}, until ${day(plus(until(),m))}.`:`You'll be a supporter for ${mo(m)}.`;
+ document.querySelectorAll('[data-pay]').forEach(b=>b.disabled=amt<1);$('pp').textContent=`${isSup()?'Add':'Give'}${amt<1?'':' €'+amt} with PayPal or card`}
+function draw(focus=true){
+ $('l-you').hidden=S.idea!=='goal';$('next').hidden=S.idea!=='rot';$('nudge').hidden=step!==0||!$('app')||!['ask','rest'].includes(S.when);$('now').textContent=S.idea==='rot'?`Day ${today}${step===1&&!gave()?': design '+NM[cur()]:''}`:'';
+ $('ask').hidden=step===0;$('app').hidden=step!==0;corner();if(!step)return;
+ const x=`<button class="x" id="x">${isSup()?'Close':'Not now'}</button>`,back='<button class="back" id="back">Back</button>';let h='';
+ if(step===1)h=x+`<div class="col ${!gave()&&cur()==='note'?'letter':''}">${heads[isSup()?'sup':gave()?'past':cur()]()}<div class="opts">${[[5,'1 month'],[10,'2 months'],[30,'6 months'],[50,'1 year'],[100,'2 years']].map(([a,t])=>`<button id="a${a}" data-a="${a}" aria-pressed="${!own&&amt===a}">€${a}<small>${t}</small></button>`).join('')}<button id="other" aria-pressed="${own}">Other<small>from €1</small></button></div>${own?`<div class="own"><label for="own">€</label><input id="own" type="number" inputmode="numeric" min="1" max="5000" value="${amt||''}" aria-label="Your amount in euros"></div>`:''}<p class="gives" id="gives" aria-live="polite"></p><button class="go" id="pp" data-pay></button><button class="go alt" data-pay>Use GitHub Sponsors</button><p class="fine">One payment that doesn't renew. It covers everyone who shares this Gallery${S.list==='yes'?', and they can see that you gave':''}.</p><button class="lnk" id="key">I have a supporter key</button></div>`;
+ if(step===3){const m=months();h=`<div class="col">${mark(true)}<h1 tabindex="-1">${gave()?'Thank you, again':'Thank you'}</h1><p class="lead">${m<1?`Your €${amt} helps build Gallery.`:`You're a supporter until ${day(plus(until(),isSup()?m:m-left))}. Keep this key in case you reinstall.`}</p>${m<1?'':`<div class="key"><span>NOODLE-7F2K-9QXD</span><button class="lnk" id="cp">Copy</button></div>`}<button class="go" id="done">Back to my photos</button></div>`}
+ if(step===4)h=back+x+`<div class="col">${mark(false)}<h1 tabindex="-1">Enter your key</h1><p class="lead">You got it after your gift.</p><input class="in" id="kf" aria-label="Supporter key" placeholder="NOODLE-XXXX-XXXX"><button class="go" id="act">Activate</button></div>`;
+ $('ask').innerHTML=h;gives();if(focus){$('ask').querySelector('h1').focus({preventScroll:true});scrollTo(0,0)}
+}
+function leave(){step=0;if(S.when==='ask'){S.when='rest';$('s-when').value='rest'}draw();$('open')?.focus()}
+function supporter(n){duo=duo||S.when==='covered';if(isSup())left+=n;else{left=n;from=TODAY}S.when='me';$('s-when').value='me'}
+for(const k of['idea','you','when','list']){$('s-'+k).value=S[k];$('s-'+k).addEventListener('change',e=>{S[k]=e.target.value;if(k==='when'){left={covered:6,end:0}[S.when]??4;from=S.when==='end'?new Date(2027,0,4):TODAY;duo=false;step=0}if(k==='idea'&&S.idea==='rot')step=0;else if(k==='idea'||k==='you'){step=1;if(gave()){S.when='ask';$('s-when').value='ask'}}draw(false)})}
+$('corner').addEventListener('click',e=>{if(e.target.closest('#open,#badge')){if(!gave())visit();step=1;draw()}});
+$('next').addEventListener('click',()=>{today++;step=0;draw(false)});
+$('nudge').addEventListener('click',()=>{const c=$('open');c.classList.remove('now');void c.offsetWidth;c.classList.add('now');c.scrollIntoView({block:'nearest'})});
+$('ask').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.a){amt=+b.dataset.a;own=false;draw(false);$(b.id).focus()}
+ else if(b.id==='other'){own=true;draw(false);$('own').select()}
+ else if(b.id==='back'){step=1;draw()}else if(b.id==='x')leave();else if(b.id==='key'){step=4;draw()}
+ else if('pay'in b.dataset){step=3;draw()}
+ else if(b.id==='act'){amt=10;supporter(2);step=0;draw()}
+ else if(b.id==='done'){if(months()>=1){supporter(months());step=0;draw()}else leave()}
+ else if(b.id==='cp'){try{await navigator.clipboard.writeText('NOODLE-7F2K-9QXD');b.textContent='Copied'}catch{b.textContent='Copy failed'}}});
+$('ask').addEventListener('input',e=>{if(e.target.id==='own'){amt=Math.max(0,Math.floor(+e.target.value||0));gives()}});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&step&&step!==3)leave()});
+draw(false);
+}
+</script></body></html>
