@@ -974,8 +974,18 @@ describe('FaceRepairRepository resolved person names', () => {
     });
     expect((await sut.getPersonMetadata(personGroupId))!.name).toBe('ALPHA');
 
+    await seedSharedSpaceName(defaultDatabase, {
+      personGroupId,
+      ownerId: user.id,
+      spacePersonName: 'Alpha',
+      assetFaceId,
+      id: '00000000-0000-4000-8000-000000000000',
+      updatedAt: new Date('2026-02-03T00:00:00Z'),
+    });
+    expect((await sut.getPersonMetadata(personGroupId))!.name).toBe('Alpha');
+
     const { people } = await sut.searchOwnerPeople(user.id, { page: 0, size: 20 });
-    expect(people.find((row) => row.id === personGroupId)?.name).toBe('ALPHA');
+    expect(people.find((row) => row.id === personGroupId)?.name).toBe('Alpha');
   });
 
   it('treats a whitespace-only local name as empty', async () => {

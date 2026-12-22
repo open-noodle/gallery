@@ -511,9 +511,22 @@ describe(FaceRepairScanRepository.name, () => {
         updatedAt: new Date('2026-02-01T00:00:00Z'),
       });
 
+      const [first] = await scanWith(cluster.personGroupId, []);
+
+      expect(first.personName).toBe('alpha');
+      expect(first.recommendation).toBe('review-first');
+
+      await seedSharedSpaceName(db, {
+        personGroupId: cluster.personGroupId,
+        ownerId: user.id,
+        spacePersonName: 'ALPHA',
+        assetFaceId: cluster.faceId,
+        updatedAt: new Date('2026-02-03T00:00:00Z'),
+      });
+
       const [person] = await scanWith(cluster.personGroupId, []);
 
-      expect(person.personName).toBe('alpha');
+      expect(person.personName).toBe('ALPHA');
       expect(person.recommendation).toBe('review-first');
     });
 
