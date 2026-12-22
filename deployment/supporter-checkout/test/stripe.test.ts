@@ -43,6 +43,11 @@ describe('createStripeClient', () => {
       new Headers(calls[0].init?.headers).get('authorization'),
       'Bearer sk_test_x',
     );
+    // Pinned, so a Stripe API change cannot reach this service until the pin is moved and tested.
+    assert.equal(
+      new Headers(calls[0].init?.headers).get('stripe-version'),
+      '2026-12-16.endive',
+    );
     assert.equal(String(calls[0].init?.body), 'mode=payment');
   });
 

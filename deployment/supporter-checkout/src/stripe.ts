@@ -1,6 +1,9 @@
 // A minimal Stripe REST client (no SDK, so the function has no dependencies to keep up to date).
 import type { StripeClient } from './handler.ts';
 
+/** The Stripe API version this client is written and tested against. Move it only with a test run in test mode. */
+export const STRIPE_VERSION = '2026-12-16.endive';
+
 const API = 'https://api.stripe.com/v1';
 
 interface PaymentIntent {
@@ -24,6 +27,7 @@ export const createStripeClient = (
       method: init.method ?? 'GET',
       headers: {
         authorization: `Bearer ${secretKey}`,
+        'stripe-version': STRIPE_VERSION,
         'content-type': 'application/x-www-form-urlencoded',
       },
       body: init.body,

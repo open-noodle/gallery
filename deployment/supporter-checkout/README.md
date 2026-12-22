@@ -55,6 +55,11 @@ No dependencies at run time (Stripe is called over its web API). Node 22.18 or n
 Overview of who gave: Stripe Dashboard → Payments, filtered by metadata (`design`, `months`, `recoveryCode`), or the
 monthly CSV export. The supporter time ends on the payment date + `months`.
 
+## Stripe API version
+
+`src/stripe.ts` pins `Stripe-Version` (`STRIPE_VERSION`). To move it: change the constant, run one test payment in
+test mode (`npm run start:local`), then deploy.
+
 ## Tests
 
 `npm install && npm test` (Node's built-in runner; Stripe is faked).
