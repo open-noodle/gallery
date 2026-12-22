@@ -1,0 +1,85 @@
+package de.opennoodle.gallery.feature.viewer
+
+import android.content.Context
+import android.os.Looper
+import android.view.TextureView
+import androidx.annotation.OptIn
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.source.SilenceMediaSource
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import de.opennoodle.gallery.core.api.AssetKind
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
+import java.time.Duration
+
+/** The player itself, on ten seconds of silence, which needs no decoder. */
+@OptIn(UnstableApi::class)
+@RunWith(AndroidJUnit4::class)
+class ExoClipTest {
+  private val context = ApplicationProvider.getApplicationContext<Context>()
+  private val clip = ExoClips(context) { _, _ -> SilenceMediaSource(LENGTH_MS * 1_000) }.open(photo(1, kind = AssetKind.Video), false)!!
+
+  private class Heard : Clip.Listener {
+    var ends = 0
+    var failures = 0
+    override fun onFrame() = Unit
+    override fun onEnd() {
+      ends++
+    }
+
+    override fun onFailed() {
+      failures++
+    }
+
+    override fun onInterrupted() = Unit
+  }
+
+  @After
+  fun release() = clip.release()
+
+  /** The clock moves only as the main looper is told to; the player's own thread follows it. */
+  private fun until(what: String, check: () -> Boolean) {
+    val end = System.nanoTime() + 10_000_000_000
+    while (!check()) {
+      assertTrue(what, System.nanoTime() < end)
+      shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(20))
+      Thread.sleep(5)
+    }
+  }
+
+  @Test
+  fun `another view leaves the clip where it is`() {
+    clip.start(TextureView(context), Heard())
+    clip.seek(5_000)
+    clip.detach()
+    clip.start(TextureView(context), Heard())
+    assertEquals(5_000, clip.position)
+  }
+
+  @Test
+  fun `what happened while nobody listened is told to the next listener, once`() {
+    val first = Heard()
+    val second = Heard()
+    clip.start(TextureView(context), first)
+    clip.detach()
+    clip.play(true)
+    clip.seek(LENGTH_MS)
+    until("it ends") { !clip.isPlaying }
+    assertEquals("the one that went hears nothing", 0, first.ends)
+    clip.start(TextureView(context), second)
+    assertEquals(1, second.ends)
+    // Another view of the same window: it knows.
+    clip.start(TextureView(context), second)
+    assertEquals(1, second.ends)
+    assertEquals(0, second.failures)
+  }
+
+  private companion object {
+    const val LENGTH_MS = 10_000L
+  }
+}

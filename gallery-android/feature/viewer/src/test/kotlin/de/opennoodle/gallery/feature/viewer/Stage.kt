@@ -214,6 +214,11 @@ class MomentClip(private val asked: MutableList<String>) : Clip {
     listener.onFrame()
   }
 
+  override fun detach() {
+    listener = null
+    asked += "detach"
+  }
+
   override fun play(on: Boolean) {
     isPlaying = on
     asked += if (on) "play" else "pause"
@@ -226,7 +231,9 @@ class MomentClip(private val asked: MutableList<String>) : Clip {
     asked += "seek $to"
   }
 
-  override fun release() = Unit
+  override fun release() {
+    isPlaying = false
+  }
 }
 
 /** The text the server read, as it was synced: each photo's lines, which the test changes as a sync would. Records what is asked. */
