@@ -8,7 +8,7 @@ import { readsWholeScope } from 'src/gallery/utils/library-view.js';
 import { personIdentityId, personIsPet } from 'src/gallery/utils/person-sidecar.js';
 import { inViewerAlbum } from 'src/gallery/utils/viewer-albums.js';
 import { DB } from 'src/schema/index.js';
-import { aspectClassCondition, withAssetFilter } from 'src/utils/asset-filter.js';
+import { aspectClassCondition, isNarrowed, withAssetFilter } from 'src/utils/asset-filter.js';
 import { anyUuid, asUuid, hasPeople } from 'src/utils/database.js';
 import { favoriteExistsFor } from 'src/utils/favorite.js';
 import { without } from 'src/utils/filter-suggestions.js';
@@ -989,7 +989,7 @@ export class FilterSuggestionRepository {
     const probe = (filed: boolean) =>
       scoped()
         .where((eb) => {
-          const inAlbum = inViewerAlbum(eb, userIds[0], readsWholeScope(options));
+          const inAlbum = inViewerAlbum(eb, userIds[0], readsWholeScope(options) && !isNarrowed(options));
           return filed ? inAlbum : eb.not(inAlbum);
         })
         .limit(1)

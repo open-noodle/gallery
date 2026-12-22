@@ -26,7 +26,13 @@ import { SharedSpacePersonAliasTable } from 'src/schema/tables/shared-space-pers
 import { SharedSpacePersonFaceTable } from 'src/schema/tables/shared-space-person-face.table.js';
 import { SharedSpacePersonTable } from 'src/schema/tables/shared-space-person.table.js';
 import { SharedSpaceTable } from 'src/schema/tables/shared-space.table.js';
-import { AssetFilter, assetFilterConditions, assetFilterKeys, withAssetFilter } from 'src/utils/asset-filter.js';
+import {
+  AssetFilter,
+  assetFilterConditions,
+  assetFilterKeys,
+  isNarrowed,
+  withAssetFilter,
+} from 'src/utils/asset-filter.js';
 import { anyUuid, asUuid, retryOnDeadlock, searchAssetBuilderLegacy } from 'src/utils/database.js';
 import { reviewableAssetVisibility } from 'src/utils/face-review.js';
 import { retargetVerdictSpacePersonId } from 'src/utils/face-verdict-merge.js';
@@ -2274,7 +2280,7 @@ export class SharedSpaceRepository {
     // EXISTS and the lat/long join below both probe asset_exif by primary key, which is cheap.
     return searchAssetBuilderLegacy(this.db, {
       ...without(options, ...assetFilterKeys),
-      wholeScope: readsWholeScope(options),
+      wholeScope: readsWholeScope(options) && !isNarrowed(options),
     })
       .$call((qb) => withAssetFilter(qb, options))
       .innerJoin('asset_exif', 'asset.id', 'asset_exif.assetId')

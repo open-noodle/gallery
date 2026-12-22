@@ -51,6 +51,10 @@ export const assetFilterKeys = [
   'aspectClasses',
 ] as const satisfies (keyof AssetFilter)[];
 
+/** Whether a place, camera, date, rating, shape or tag filter leaves part of a scope, which is quicker to test than to collect. */
+export const isNarrowed = (options: AssetFilter & { tagIds?: string[] | null }) =>
+  options.tagIds !== undefined || assetFilterKeys.some((key) => options[key] !== undefined);
+
 const exifColumns = ['country', 'state', 'city', 'make', 'model', 'lensModel'] as const;
 
 /**

@@ -14,6 +14,7 @@ import { SharedSpaceRepository } from 'src/repositories/shared-space.repository.
 import { DB } from 'src/schema/index.js';
 import { BaseService } from 'src/services/base.service.js';
 import { SearchService } from 'src/services/search.service.js';
+import { SharedSpaceService } from 'src/services/shared-space.service.js';
 import { TimelineService } from 'src/services/timeline.service.js';
 import { newMediumService } from 'test/medium.factory.js';
 import { factory, newUuid } from 'test/small.factory.js';
@@ -168,7 +169,12 @@ describe('space scope query cost (#1466)', () => {
 
   /** Runs `read`, then explains each statement it ran. Returns the most asset rows any of them read, and their SQL. */
   const measure = async <T>(
-    read: (services: { timeline: TimelineService; search: SearchService; options: GallerySearchService }) => Promise<T>,
+    read: (services: {
+      timeline: TimelineService;
+      search: SearchService;
+      options: GallerySearchService;
+      spaces: SharedSpaceService;
+    }) => Promise<T>,
   ) => {
     const recorder = new StatementRecorder();
     const { ctx, sut: timeline } = newMediumService(TimelineService, {
@@ -180,6 +186,7 @@ describe('space scope query cost (#1466)', () => {
       timeline,
       search: ctx.getService(SearchService),
       options: ctx.getService(GallerySearchService),
+      spaces: ctx.getService(SharedSpaceService),
     });
 
     let assetRows = 0;
@@ -305,6 +312,18 @@ describe('space scope query cost (#1466)', () => {
     const { statements } = await measure(({ timeline }) => timeline.getTimeBuckets(auth, { spaceId, ...filter() }));
 
     expect(statements.filter((statement) => statement.includes('unnest(array('))).toEqual([]);
+  });
+
+  // A city leaves a few assets of a large space: 18 ms tested one by one, 1.3 s with the space collected first.
+  it.each([
+    ['everything', () => ({}), true],
+    ['a city', () => ({ city: 'Nowhere' }), false],
+    ['a date range', () => ({ takenAfter: new Date('2024-01-02') }), false],
+    ['a tag', () => ({ tagIds: [newUuid()] }), false],
+  ])('collects the space for the map of %s only when nothing narrows it', async (_, filter, collects) => {
+    const { statements } = await measure(({ spaces }) => spaces.getFilteredMapMarkers(auth, { spaceId, ...filter() }));
+
+    expect(statements.some((statement) => statement.includes('unnest(array('))).toBe(collects);
   });
 
   it('does not collect the space for the suggestions left by a person', async () => {
