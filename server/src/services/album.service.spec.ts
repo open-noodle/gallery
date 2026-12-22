@@ -1277,7 +1277,7 @@ describe(AlbumService.name, () => {
       expect(mocks.album.getMetadataForIds).toHaveBeenCalledWith([album.id], {
         forUserId: auth.sharedLink!.userId,
         spaceId,
-        memberRole: [SharedSpaceRole.Owner, SharedSpaceRole.Editor],
+        memberRole: [SharedSpaceRole.Owner, SharedSpaceRole.Contributor, SharedSpaceRole.Editor],
       });
     });
 
