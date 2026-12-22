@@ -21,12 +21,16 @@ describe('withSupporterFormAction', () => {
     expect(formAction(withSupporterFormAction(policy()))).toEqual(["'self'", 'http://supporter.test']);
   });
 
-  it('changes nothing when the programme is off, or the policy has no form-action', () => {
+  it("adds the origin to helmet's default form-action 'self' when the policy names none (server/helmet.json)", () => {
+    process.env.GALLERY_SUPPORTER_ENABLED = 'true';
+    const bare: HelmetOptions = { contentSecurityPolicy: { directives: { 'default-src': ["'self'"] } } };
+    expect(formAction(withSupporterFormAction(bare))).toEqual(["'self'", 'https://supporter.opennoodle.de']);
+  });
+
+  it('changes nothing when the programme is off, or there is no policy', () => {
     const config = policy();
     expect(withSupporterFormAction(config)).toBe(config);
     process.env.GALLERY_SUPPORTER_ENABLED = 'true';
-    const bare: HelmetOptions = { contentSecurityPolicy: { directives: { 'default-src': ["'self'"] } } };
-    expect(withSupporterFormAction(bare)).toBe(bare);
     expect(withSupporterFormAction({ contentSecurityPolicy: false })).toEqual({ contentSecurityPolicy: false });
   });
 });

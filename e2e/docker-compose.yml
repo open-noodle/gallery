@@ -41,6 +41,11 @@ services:
       IMMICH_ENV: testing
       IMMICH_PORT: '2285'
       IMMICH_IGNORE_MOUNT_CHECK_ERRORS: 'true'
+      # Gallery: the supporter programme, with a test-only signing key (id 255) whose private half lives in
+      # src/specs/web/supporter.e2e-spec.ts. Never set in a release compose file.
+      GALLERY_SUPPORTER_ENABLED: 'true'
+      GALLERY_SUPPORTER_URL: 'http://supporter.test'
+      GALLERY_SUPPORTER_TEST_PUBLIC_KEYS: '{"255":"X+tttLh/ti8NnvdLp5nYk3RyNznBKsUB78d4EUjolI8="}'
     volumes:
       - ./test-assets:/test-assets
     depends_on:
