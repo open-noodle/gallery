@@ -1,9 +1,9 @@
 # Remove your own tag from a photo you do not own
 
-Status: design, 2026-12-12. Base: `main` at `bc906bc646f` with commits A
+Status: implemented; design of 2026-12-12. Base: `main` at `bc906bc646f` with commits A
 (`specs/2026-12-11-tag-non-owner-owner-metadata-design.md`) and B (`specs/2026-12-12-tag-picker-own-tag-design.md`) of
-this PR on top; every path and line below refers to that state. Upstream reference: Immich `v3.4.2`
-(`branding/config.json` `upstream.version`), diffs measured against the tag `v3.4.2`.
+this PR on top; every path and line below refers to that state, except under "Upstream impact", which was measured
+again after the move to Immich `v4.0.1`.
 
 ## Summary
 
@@ -201,11 +201,11 @@ carries tags (`SyncEntityType` in `server/src/enum.ts` has no tag type).
 
 ## Upstream impact
 
-Measured with `git diff --numstat` against the tag and against the base.
+Measured with `git diff --numstat` against the tag `v4.0.1` and against `main`.
 
 | File                                                         | Base vs tag | With this change vs tag | Change vs base | What changes                                                                                    |
 | ------------------------------------------------------------ | ----------- | ----------------------- | -------------- | ----------------------------------------------------------------------------------------------- |
-| `web/src/lib/components/asset-viewer/DetailPanelTags.svelte` | +68 / −10   | +68 / −10               | +11 / −11      | the `onClose` condition at `:76`, a line the fork already changed; the fork comments rewritten |
+| `web/src/lib/components/asset-viewer/DetailPanelTags.svelte` | +71 / −10   | +71 / −10               | +11 / −11      | the `onClose` condition, a line the fork already changed; the fork comments rewritten |
 | `server/src/dtos/asset-response.dto.ts`                      | +17 / −3    | +17 / −3                | none           | none; the fork extension is already spread                                                      |
 | `docs/docs/features/tags.md`                                 | +1 / −1     | +3 / −1                 | +2             | the shared space paragraph (commits B and C)                                                    |
 | `open-api/immich-openapi-specs.json`                         | generated   | generated               | +7             | the optional field                                                                              |
