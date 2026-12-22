@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
+  SUPPORTER_PUBLIC_KEYS,
   coverage,
   dateToDay,
   dayToDate,
   decodeKey,
   encodeKey,
   importPublicKey,
+  importPublicKeys,
   monthsFor,
   recoveryCode,
   type SupporterKeyPayload,
@@ -181,5 +183,18 @@ describe('coverage', () => {
 
   it('converts days and dates both ways', () => {
     expect(dayToDate(day('2027-03-04')).toISOString().slice(0, 10)).toBe('2027-03-04');
+  });
+});
+
+describe('production public key', () => {
+  it('ships id 1 as a 32-byte Ed25519 key that imports for verify', async () => {
+    expect(SUPPORTER_PUBLIC_KEYS[1]).toBe('oF+at8MQCz/oMLSQ5gMNMIrzz6Ky8xPUEAf7vcpG3P8=');
+    expect(Buffer.from(SUPPORTER_PUBLIC_KEYS[1], 'base64')).toHaveLength(32);
+    const keys = await importPublicKeys(SUPPORTER_PUBLIC_KEYS);
+    expect(Object.keys(keys)).toEqual(['1']);
+  });
+
+  it('does not accept a key signed by the test key 255 as a production key', () => {
+    expect(SUPPORTER_PUBLIC_KEYS[255]).toBeUndefined();
   });
 });

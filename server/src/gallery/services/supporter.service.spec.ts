@@ -1,7 +1,13 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { SupporterService } from 'src/gallery/services/supporter.service.js';
 import { readKeyFile, writeKeyFile } from 'src/gallery/utils/supporter-key-file.js';
-import { dateToDay, encodeKey, recoveryCode, type SupporterKeyPayload } from 'src/gallery/utils/supporter-key.js';
+import {
+  SUPPORTER_PUBLIC_KEYS,
+  dateToDay,
+  encodeKey,
+  recoveryCode,
+  type SupporterKeyPayload,
+} from 'src/gallery/utils/supporter-key.js';
 import { clearConfigCache } from 'src/utils/config.js';
 import { AuthFactory } from 'test/factories/auth.factory.js';
 import { ServiceMocks, newTestService } from 'test/utils.js';
@@ -9,6 +15,19 @@ import { ServiceMocks, newTestService } from 'test/utils.js';
 vi.mock('src/gallery/utils/supporter-key-file.js', () => ({ readKeyFile: vi.fn(), writeKeyFile: vi.fn() }));
 
 let privateKey: CryptoKey;
+
+/** A build without the built-in production key (a fork that strips it), for the duration of one test. */
+const withoutBuiltInKeys = async (run: () => unknown) => {
+  const saved = { ...SUPPORTER_PUBLIC_KEYS };
+  for (const id of Object.keys(saved)) {
+    delete SUPPORTER_PUBLIC_KEYS[Number(id)];
+  }
+  try {
+    await run();
+  } finally {
+    Object.assign(SUPPORTER_PUBLIC_KEYS, saved);
+  }
+};
 
 const makeKey = (overrides: Partial<SupporterKeyPayload> = {}) =>
   encodeKey(
@@ -161,7 +180,9 @@ describe(SupporterService.name, () => {
     const saved = process.env.GALLERY_SUPPORTER_TEST_PUBLIC_KEYS;
     process.env.GALLERY_SUPPORTER_TEST_PUBLIC_KEYS = '{not json';
     try {
-      await expect(sut.redeem(auth, { key: 'GS1-NOPE' })).rejects.toBeInstanceOf(NotFoundException);
+      await withoutBuiltInKeys(() =>
+        expect(sut.redeem(auth, { key: 'GS1-NOPE' })).rejects.toBeInstanceOf(NotFoundException),
+      );
     } finally {
       process.env.GALLERY_SUPPORTER_TEST_PUBLIC_KEYS = saved;
     }
@@ -196,7 +217,7 @@ describe(SupporterService.name, () => {
     const saved = process.env.GALLERY_SUPPORTER_TEST_PUBLIC_KEYS;
     delete process.env.GALLERY_SUPPORTER_TEST_PUBLIC_KEYS;
     try {
-      await expect(sut.getState(auth)).rejects.toBeInstanceOf(NotFoundException);
+      await withoutBuiltInKeys(() => expect(sut.getState(auth)).rejects.toBeInstanceOf(NotFoundException));
     } finally {
       process.env.GALLERY_SUPPORTER_TEST_PUBLIC_KEYS = saved;
     }

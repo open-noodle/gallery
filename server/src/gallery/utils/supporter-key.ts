@@ -20,7 +20,9 @@ export interface SupporterKeyPayload {
 }
 
 /** Raw Ed25519 public keys (base64), by signing key id. Id 1 is the production key. */
-export const SUPPORTER_PUBLIC_KEYS: Record<number, string> = {};
+export const SUPPORTER_PUBLIC_KEYS: Record<number, string> = {
+  1: 'oF+at8MQCz/oMLSQ5gMNMIrzz6Ky8xPUEAf7vcpG3P8=',
+};
 
 export const KEY_PREFIX = 'GS1-';
 const BODY_BYTES = 14;

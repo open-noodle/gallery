@@ -1,6 +1,7 @@
 import type { HelmetOptions } from 'helmet';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { withSupporterFormAction } from 'src/gallery/utils/helmet-supporter.js';
+import { SUPPORTER_PUBLIC_KEYS } from 'src/gallery/utils/supporter-key.js';
 
 const policy = (): HelmetOptions => ({
   contentSecurityPolicy: { directives: { 'default-src': ["'self'"], 'form-action': ["'self'"] } },
@@ -11,6 +12,19 @@ const formAction = (config: HelmetOptions) =>
 // Any valid 32-byte Ed25519 public key, so the programme counts as configured.
 const TEST_KEYS = JSON.stringify({ 255: 'X+tttLh/ti8NnvdLp5nYk3RyNznBKsUB78d4EUjolI8=' });
 const STRIPE = 'https://checkout.stripe.com';
+
+/** A build without the built-in production key (a fork that strips it), for the duration of one test. */
+const withoutBuiltInKeys = async (run: () => unknown) => {
+  const saved = { ...SUPPORTER_PUBLIC_KEYS };
+  for (const id of Object.keys(saved)) {
+    delete SUPPORTER_PUBLIC_KEYS[Number(id)];
+  }
+  try {
+    await run();
+  } finally {
+    Object.assign(SUPPORTER_PUBLIC_KEYS, saved);
+  }
+};
 
 describe('withSupporterFormAction', () => {
   beforeEach(() => {
@@ -45,11 +59,13 @@ describe('withSupporterFormAction', () => {
     expect(formAction(withSupporterFormAction(policy()))).toContain(STRIPE);
   });
 
-  it('changes nothing when the switch is on but no supporter key is configured', () => {
+  it('changes nothing when the switch is on but no supporter key is configured', async () => {
     process.env.GALLERY_SUPPORTER_ENABLED = 'true';
     delete process.env.GALLERY_SUPPORTER_TEST_PUBLIC_KEYS;
-    const config = policy();
-    expect(withSupporterFormAction(config)).toBe(config);
+    await withoutBuiltInKeys(() => {
+      const config = policy();
+      expect(withSupporterFormAction(config)).toBe(config);
+    });
   });
 
   it('changes nothing when the programme is off, or there is no policy', () => {
