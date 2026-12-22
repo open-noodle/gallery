@@ -191,8 +191,8 @@ export const createHandler = (env: Env, stripe: StripeClient) => {
       months > 0 ? `${months} month${months === 1 ? '' : 's'}` : 'thank you';
     const session = await stripe.createSession({
       mode: 'payment',
-      'payment_method_types[0]': 'card',
-      'payment_method_types[1]': 'paypal',
+      'allowed_payment_method_types[0]': 'card',
+      'allowed_payment_method_types[1]': 'paypal',
       'line_items[0][quantity]': '1',
       'line_items[0][price_data][currency]': 'eur',
       'line_items[0][price_data][unit_amount]': String(amount * 100),

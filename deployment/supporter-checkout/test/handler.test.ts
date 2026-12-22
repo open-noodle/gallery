@@ -145,8 +145,8 @@ describe('POST /checkout', () => {
     );
     const params = created[0];
     assert.equal(params.mode, 'payment');
-    assert.equal(params['payment_method_types[0]'], 'card');
-    assert.equal(params['payment_method_types[1]'], 'paypal');
+    assert.equal(params['allowed_payment_method_types[0]'], 'card');
+    assert.equal(params['allowed_payment_method_types[1]'], 'paypal');
     assert.equal(params['line_items[0][price_data][currency]'], 'eur');
     assert.equal(params['line_items[0][price_data][unit_amount]'], '1000');
     assert.equal(
