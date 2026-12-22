@@ -3309,7 +3309,10 @@ export class SharedSpaceService extends BaseService {
     for (const member of members) {
       // Re-read per member: a claim applied for an earlier member can merge a space person's identity away or
       // fold a duplicate space person into another, and a stale target would fail the whole run (#1317).
-      const spacePeopleWithEmbeddings = await this.sharedSpaceRepository.getSpacePersonsWithEmbeddings(job.spaceId);
+      const spacePeopleWithEmbeddings = await this.sharedSpaceRepository.getSpacePersonsWithEmbeddings(
+        job.spaceId,
+        job.spacePersonId,
+      );
       const spacePeople = spacePeopleWithEmbeddings.filter(
         (person) => (!job.spacePersonId || person.id === job.spacePersonId) && person.identityId && !person.isHidden,
       );
@@ -3584,7 +3587,7 @@ export class SharedSpaceService extends BaseService {
     }
 
     const batchSize = 1000;
-    let offset = 0;
+    let afterAssetId: string | undefined;
     let affectedAny = false;
 
     while (true) {
@@ -3595,7 +3598,7 @@ export class SharedSpaceService extends BaseService {
         break;
       }
 
-      const assets = await this.galleryAssetRepository.getByLibraryIdWithFaces(job.libraryId, batchSize, offset);
+      const assets = await this.galleryAssetRepository.getByLibraryIdWithFaces(job.libraryId, batchSize, afterAssetId);
       if (assets.length === 0) {
         break;
       }
@@ -3605,7 +3608,7 @@ export class SharedSpaceService extends BaseService {
         affectedAny ||= affectedPersonIds.length > 0;
       }
 
-      offset += assets.length;
+      afterAssetId = assets.at(-1)!.id;
     }
 
     if (affectedAny) {
@@ -3634,7 +3637,7 @@ export class SharedSpaceService extends BaseService {
     }
 
     const batchSize = 1000;
-    let offset = 0;
+    let afterAssetId: string | undefined;
     let affectedAny = false;
 
     while (true) {
@@ -3649,7 +3652,7 @@ export class SharedSpaceService extends BaseService {
         job.albumId,
         job.spaceId,
         batchSize,
-        offset,
+        afterAssetId,
       );
       if (assets.length === 0) {
         break;
@@ -3660,7 +3663,7 @@ export class SharedSpaceService extends BaseService {
         affectedAny ||= affectedPersonIds.length > 0;
       }
 
-      offset += assets.length;
+      afterAssetId = assets.at(-1)!.id;
     }
 
     if (affectedAny) {
