@@ -15,6 +15,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
+import java.lang.ref.WeakReference
 import java.time.Duration
 
 /** The player itself, on ten seconds of silence, which needs no decoder. */
@@ -77,6 +78,24 @@ class ExoClipTest {
     clip.start(TextureView(context), second)
     assertEquals(1, second.ends)
     assertEquals(0, second.failures)
+  }
+
+  /** On its own, so that nothing of it is left on the stack. */
+  private fun shown(): List<WeakReference<Any>> {
+    val into = TextureView(context)
+    val heard = Heard()
+    clip.start(into, heard)
+    return listOf(WeakReference(into), WeakReference(heard))
+  }
+
+  @Test
+  fun `detached, it holds nothing of the window it was in`() {
+    val gone = shown()
+    clip.detach()
+    until("its view and its listener are let go") {
+      Runtime.getRuntime().gc()
+      gone.all { it.get() == null }
+    }
   }
 
   private companion object {

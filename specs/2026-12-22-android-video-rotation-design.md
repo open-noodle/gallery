@@ -48,7 +48,8 @@ Android only. The iOS app needs no change (see "iOS and Flutter").
 `Clip` (feature/viewer `Clips.kt`):
 
 - `start(into, listener)` prepares the player the first time only. After that it only gives the player the new view and
-  listener. Today every call sets the source again, which goes back to 0:00.
+  listener. Today every call sets the source again, which goes back to 0:00. `VideoLayer` also called it twice for the
+  first view of every video, which loaded it twice; it calls it once per view now.
 - A new `detach()` takes back the view and the listener and leaves the player as it is. The player then holds nothing of
   the old window.
 - What happened while nobody listened is told to the new listener: that the clip ended, or that it failed. Whether it still
@@ -76,8 +77,7 @@ Activity's recreation does, and is released in `onCleared`. `ViewerStage` is giv
 - `VideoLayer` is composed only once the viewer has landed, and a restored viewer flies in from 90%. While a clip for its
   photo waits, the viewer opens in place, without that flight, and the clip shows on its first frame without its fade.
 - Until that first frame the poster shows for a moment while the sound goes on. Media3 plays on without a view, and
-  reports a first frame again for a new one. It does not draw a paused video's last frame again by itself on every device;
-  if the device test shows an empty or stale picture, `start` seeks a paused clip to where it is, which draws it.
+  draws a paused video's picture into a new view by itself (seen on the emulator).
 
 ## Version pairings
 
@@ -102,9 +102,12 @@ Each is watched failing before the change it covers.
   - an unclaimed clip is released: the viewer closed, another photo open, the new window stopped, 5 seconds passed;
   - a motion photo's clip and a failed one are released, not kept.
 - **JVM, app:** `MainViewModel` releases the kept clip when it is cleared.
-- **Device (`app/src/androidTest`), against `tools/testserver.sh`:** a video with sound, played from the server; the
-  Activity recreated while it plays, and again while it is paused. Its position never goes back, it does not stop playing
-  in between, the new view gets a picture, and the old Activity is not held.
+- **JVM, feature/viewer, the real player** on a source that needs no decoder: another view leaves it where it is, an end
+  nobody heard is told to the next listener, and once detached it holds neither the view nor the listener.
+- **Device (`app/src/androidTest`)**, on an emulator, with a server of the test's own as `MemoriesOnDeviceTest` has, so
+  that requests can be counted: a video with sound, the screen turned while it plays and turned back, and turned while it is
+  paused. Its position moves with the clock, or stays; the new view gets a picture; the video is asked for once. Without the
+  change it went from 3.1 s to 0.4 s.
 - **By hand, on a phone:** the sound over a real rotation, which no test hears.
 - The gate in `gallery-android/AGENTS.md`. No strings change. The flight changes only for a handed-over video, so no
   benchmark scene is added.
@@ -118,7 +121,9 @@ Each is watched failing before the change it covers.
 - #1474 (a viewer over a search) is separate. Until it is in, a video opened from a search can come back as another photo;
   its clip is then released.
 
-## Left to the implementation
+## Found while testing, not changed here
 
-- How `VideoLayer` learns that the window is being made again, so that a test can say so.
-- How the device test reads the position and that it plays.
+- `MainActivity`s are not let go of after a turn, with or without a video: `SystemBarLooks` keeps every window in a
+  `WeakHashMap` whose values hold their keys, and the view models hold the first activity through what they were made
+  with (`ConnectModel.localNetworkAllowed`). A heap dump showed nothing of the video holding one.
+- An app left while the details hold a playing video plays it under them when it comes back.
