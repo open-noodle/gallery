@@ -174,17 +174,21 @@ internal fun PhotoPage(
       val gone = picture.before
       picture.before = null
       // The page's own, drawn no more after this frame.
-      if (gone != null && gone !== stage.prepared(row) && gone !== m.first) {
+      if (gone != null && gone !== stage.prepared(row) && (gone !== m.first || m.isGiven)) {
         withFrameNanos { }
+        if (gone === m.first) m.first = null
         gone.recycle()
       }
     }
   }
-  // What a page decoded is its own, and goes with it; the picture a finger prepared is the stage's.
+  // What a page decoded is its own, and goes with it; the picture a finger prepared is the stage's. That of the open photo goes to the
+  // next window when this one is made again; not a member of its stack, as the next one opens on the cover.
   DisposableEffect(picture) {
     onDispose {
       val prepared = stage.prepared(row)
-      for (b in listOfNotNull(picture.bitmap, picture.before)) if (b !== prepared && b !== m.first) b.recycle()
+      val left = picture.bitmap?.takeIf { shownAs == null && stage.keptPicture != null && stage.isMadeAgain() && stage.opened?.row == row && !it.isRecycled }
+      if (left != null) stage.keptPicture?.put(KeptPicture.Kept(row, left, color))
+      for (b in listOfNotNull(picture.bitmap, picture.before)) if (b !== prepared && b !== m.first && b !== left) b.recycle()
     }
   }
   if (isCurrent) LaunchedEffect(picture) { snapshotFlow { picture.isExact && !picture.failed }.collect { note.isExact = it } }

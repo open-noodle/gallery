@@ -1,0 +1,169 @@
+package de.opennoodle.gallery.feature.viewer
+
+import android.graphics.Bitmap
+import androidx.activity.ComponentActivity
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.junit4.StateRestorationTester
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import de.opennoodle.gallery.core.api.AssetDetails
+import de.opennoodle.gallery.core.api.TimelineScope
+import de.opennoodle.gallery.core.image.ImagePurpose
+import de.opennoodle.gallery.core.model.RowKey
+import kotlinx.coroutines.CompletableDeferred
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** A photo over the window being made again (the phone turns, the theme changes): the next window has its picture from the start. */
+@RunWith(AndroidJUnit4::class)
+class PhotoTurnTest {
+  @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+
+  private val restoration by lazy { StateRestorationTester(compose) }
+  private val keeper = KeptPicture()
+  private var madeAgain = false
+
+  /** While set, the next window's pictures wait for it. */
+  private var slow: CompletableDeferred<Unit>? = null
+  private lateinit var scene: Scene
+
+  private fun show(vararg photos: AssetDetails) {
+    restoration.setContent {
+      val scope = rememberCoroutineScope()
+      Window {
+        val made = remember {
+          Scene(scope, isMadeAgain = { madeAgain }, keptPicture = keeper).also {
+            scene = it
+            it.pictures.held = slow
+          }
+        }
+        ViewerOverlay(made.stage, { made.covers = it })
+      }
+    }
+    compose.runOnIdle {
+      scene.timelines.show(*photos)
+      scene.stage.open(TimelineScope.Main(), photos.first().ref.row)
+    }
+    compose.waitForIdle()
+  }
+
+  /** The phone turns: the window goes to be made again, and the next one opens on [at] without its list, which [read] brings. */
+  private fun turn(at: RowKey? = null) {
+    val saved = compose.runOnIdle {
+      madeAgain = true
+      slow = CompletableDeferred()
+      scene.stage.opened!!.let { if (at == null) it else it.copy(row = at) }.save()
+    }
+    restoration.emulateSavedInstanceStateRestore()
+    compose.runOnIdle {
+      madeAgain = false
+      scene.stage.restore(OpenPhoto.restore(saved))
+    }
+    compose.waitForIdle()
+  }
+
+  private fun read(vararg photos: AssetDetails) {
+    compose.runOnIdle { scene.timelines.show(*photos) }
+    compose.waitForIdle()
+  }
+
+  /** The last picture the window had made for the photo it shows. */
+  private fun shown(): Bitmap = scene.pictures.made[scene.pictures.asked.indexOfLast { it == scene.stage.opened!!.row to ImagePurpose.Preview }]
+
+  private fun standIns(count: Int) = compose.onAllNodesWithTag("viewer-turned").assertCountEquals(count)
+
+  @Test
+  fun `the next window shows its picture before it has read the list, and goes on with it`() {
+    show(photo(1))
+    val picture = shown()
+    turn()
+    standIns(1)
+    assertFalse("it is not let go of", picture.isRecycled)
+    read(photo(1))
+    standIns(0)
+    compose.onNodeWithTag("viewer-pages").assertExists()
+    assertTrue("open, without a flight", scene.covers)
+    assertFalse(picture.isRecycled)
+    assertEquals("no small picture first", listOf(ImagePurpose.Preview), scene.pictures.asked.map { it.second }.distinct())
+  }
+
+  @Test
+  fun `its picture is let go of once the next window has its own`() {
+    show(photo(1))
+    val picture = shown()
+    turn()
+    read(photo(1))
+    compose.runOnIdle { slow!!.complete(Unit) }
+    compose.waitForIdle()
+    assertTrue(picture.isRecycled)
+    assertFalse(shown().isRecycled)
+  }
+
+  @Test
+  fun `turned again and again it is still there`() {
+    show(photo(1))
+    val picture = shown()
+    repeat(3) {
+      turn()
+      standIns(1)
+      read(photo(1))
+      assertFalse("turn $it", picture.isRecycled)
+    }
+  }
+
+  @Test
+  fun `after a swipe it is the picture of the photo it came to`() {
+    show(photo(1), photo(2))
+    compose.onNodeWithTag("viewer-pages").performTouchInput { swipeLeft() }
+    compose.waitForIdle()
+    assertEquals(row(2), scene.stage.opened?.row)
+    turn()
+    standIns(1)
+    read(photo(1), photo(2))
+    assertEquals(row(2), scene.stage.opened?.row)
+    assertFalse("of the second", scene.pictures.asked.any { it == row(2) to ImagePurpose.Whole })
+  }
+
+  @Test
+  fun `another photo does not get it`() {
+    show(photo(1), photo(2))
+    val picture = shown()
+    turn(at = row(2))
+    standIns(0)
+    assertTrue("it is let go of", picture.isRecycled)
+  }
+
+  @Test
+  fun `a window that goes for good keeps nothing`() {
+    show(photo(1))
+    val made = scene.pictures.made.toList()
+    compose.runOnIdle { scene.stage.close() }
+    compose.waitForIdle()
+    assertNull(keeper.take(row(1)))
+    assertTrue(made.all { it.isRecycled })
+  }
+
+  @Test
+  fun `what nobody takes is let go of`() {
+    val one = Bitmap.createBitmap(4, 3, Bitmap.Config.ARGB_8888)
+    val two = Bitmap.createBitmap(4, 3, Bitmap.Config.ARGB_8888)
+    keeper.put(KeptPicture.Kept(row(1), one, 0))
+    keeper.put(KeptPicture.Kept(row(2), two, 0))
+    assertTrue(one.isRecycled)
+    assertNotNull(keeper.take(row(2)))
+    assertNull("taken once", keeper.take(row(2)))
+    assertFalse("it is its new owner's", two.isRecycled)
+  }
+}
