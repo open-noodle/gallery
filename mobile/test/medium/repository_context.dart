@@ -159,7 +159,8 @@ class MediumRepositoryContext {
             isEdited: .new(isEdited ?? false),
             livePhotoVideoId: .new(livePhotoVideoId),
             stackId: .new(stackId),
-            localDateTime: withoutLocalDateTime ? const Value(null) : .new(date),
+            // gallery-fork: the server sends the local wall clock marked as UTC, so store it the same way.
+            localDateTime: withoutLocalDateTime ? const Value(null) : .new(date.copyWith(isUtc: true)),
             groupDate: .new(timelineGroupDate(date)),
             thumbHash: .new(TestUtils.uuid(thumbHash)),
             libraryId: .new(TestUtils.uuid(libraryId)),

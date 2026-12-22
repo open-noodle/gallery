@@ -160,7 +160,7 @@ void main() {
         DateTime.utc(2026, 1, 20, 17, 45),
         DateTime.utc(2026, 1, 12, 3, 0),
       ]) {
-        final asset = await ctx.newRemoteAsset(ownerId: user.id, createdAt: at);
+        final asset = await ctx.newRemoteAsset(ownerId: user.id, createdAt: at, localDateTime: at);
         await ctx.insertSharedSpaceAlbumAsset(albumId: album.id, assetId: asset.id);
       }
 
@@ -208,7 +208,11 @@ void main() {
       final album = await ctx.newSharedSpaceAlbum(name: 'Hawaii');
       await ctx.insertSharedSpaceAlbumLink(spaceId: space.id, albumId: album.id);
 
-      final visible = await ctx.newRemoteAsset(ownerId: user.id, createdAt: DateTime.utc(2026, 1, 10));
+      final visible = await ctx.newRemoteAsset(
+        ownerId: user.id,
+        createdAt: DateTime.utc(2026, 1, 10),
+        localDateTime: DateTime.utc(2026, 1, 10),
+      );
       final deleted = await ctx.newRemoteAsset(
         ownerId: user.id,
         createdAt: DateTime.utc(2026, 5, 1),
