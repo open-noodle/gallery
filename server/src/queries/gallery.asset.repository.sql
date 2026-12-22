@@ -31,19 +31,21 @@ select
   "asset"."id"
 from
   "asset"
-  inner join "asset_face" on "asset_face"."assetId" = "asset"."id"
 where
-  "asset"."libraryId" = $1
+  exists (
+    select
+    from
+      "asset_face"
+    where
+      "asset_face"."assetId" = "asset"."id"
+  )
+  and "asset"."libraryId" = $1
   and "asset"."deletedAt" is null
   and "asset"."isOffline" = $2
-group by
-  "asset"."id"
 order by
   "asset"."id"
 limit
   $3
-offset
-  $4
 
 -- GalleryAssetRepository.getByAlbumIdWithFaces
 select
@@ -74,18 +76,20 @@ from
       and "asset"."visibility" in ($3, $4)
       and "album_space_asset"."albumId" = any ($5::uuid[])
   ) as "album_members" on "album_members"."assetId" = "asset"."id"
-  inner join "asset_face" on "asset_face"."assetId" = "asset"."id"
 where
-  "asset"."deletedAt" is null
+  exists (
+    select
+    from
+      "asset_face"
+    where
+      "asset_face"."assetId" = "asset"."id"
+  )
+  and "asset"."deletedAt" is null
   and "asset"."isOffline" = $6
-group by
-  "asset"."id"
 order by
   "asset"."id"
 limit
   $7
-offset
-  $8
 
 -- GalleryAssetRepository.getChecksumsByIds
 select

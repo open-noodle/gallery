@@ -1,7 +1,17 @@
 import { Injectable } from '@nestjs/common';
-import { Insertable, Kysely, NotNull, RawBuilder, Transaction, expressionBuilder, sql, type Updateable } from 'kysely';
+import {
+  ExpressionBuilder,
+  Insertable,
+  Kysely,
+  NotNull,
+  RawBuilder,
+  Transaction,
+  expressionBuilder,
+  sql,
+  type Updateable,
+} from 'kysely';
 import { InjectKysely } from 'nestjs-kysely';
-import { ChunkedArray, ChunkedSet, DummyValue, GenerateSql } from 'src/decorators.js';
+import { ChunkedArray, ChunkedSet, DATABASE_PARAMETER_CHUNK_SIZE, DummyValue, GenerateSql } from 'src/decorators.js';
 import {
   AlbumUserRole,
   AssetType,
@@ -42,6 +52,16 @@ import {
 } from 'src/utils/shared-space-album-scope.js';
 
 export const visibleSpaceAssetVisibilities = spaceVisibleAssetVisibilities;
+
+/** Looks up each person's own faces; `id NOT IN (every person's faces)` read the whole table per call. */
+const hasNoFaces = (eb: ExpressionBuilder<DB, 'shared_space_person'>) =>
+  eb.not(
+    eb.exists(
+      eb
+        .selectFrom('shared_space_person_face')
+        .whereRef('shared_space_person_face.personId', '=', 'shared_space_person.id'),
+    ),
+  );
 
 // #1041 slice 2 — the per-request "what have I hidden from MY timeline" resolution. Nothing reads
 // this yet (wired in a later slice); see specs/2026-08-31-space-hide-from-timeline-design.md §6.2.
@@ -782,7 +802,7 @@ export class SharedSpaceRepository {
     return Number(result?.numInsertedOrUpdatedRows ?? 0);
   }
 
-  @ChunkedArray()
+  @ChunkedArray({ chunkSize: DATABASE_PARAMETER_CHUNK_SIZE / 5 })
   addAssets(values: Insertable<SharedSpaceAssetTable>[]) {
     if (values.length === 0) {
       return Promise.resolve([]);
@@ -3808,7 +3828,7 @@ export class SharedSpaceRepository {
     const assetFaceSubquery = this.db
       .selectFrom('asset_face')
       .select('asset_face.id')
-      .where('asset_face.assetId', 'in', assetIds);
+      .where('asset_face.assetId', '=', anyUuid(assetIds));
 
     const spacePersonSubquery = this.db
       .selectFrom('shared_space_person')
@@ -4059,7 +4079,7 @@ export class SharedSpaceRepository {
     const rows = await this.db
       .selectFrom('asset')
       .select('asset.id')
-      .where('asset.id', 'in', assetIds)
+      .where('asset.id', '=', anyUuid(assetIds))
       .where((eb) =>
         eb.not(
           eb.exists(
@@ -4124,7 +4144,7 @@ export class SharedSpaceRepository {
           .selectFrom('shared_space_person')
           .select('id')
           .where('spaceId', '=', spaceId)
-          .where('id', 'not in', trx.selectFrom('shared_space_person_face').select('personId'))
+          .where(hasNoFaces)
           .orderBy('id')
           .forUpdate()
           .execute();
@@ -4141,7 +4161,7 @@ export class SharedSpaceRepository {
             orphans.map(({ id }) => id),
           )
           // re-checked under the claim: a person that gained a face must not be deleted
-          .where('id', 'not in', trx.selectFrom('shared_space_person_face').select('personId'))
+          .where(hasNoFaces)
           .execute();
       }),
     );
@@ -4161,7 +4181,7 @@ export class SharedSpaceRepository {
           .select('id')
           .where('spaceId', '=', spaceId)
           .where('id', 'in', [...new Set(personIds)].toSorted())
-          .where('id', 'not in', trx.selectFrom('shared_space_person_face').select('personId'))
+          .where(hasNoFaces)
           .orderBy('id')
           .forUpdate()
           .execute();
@@ -4177,7 +4197,7 @@ export class SharedSpaceRepository {
             'in',
             orphans.map(({ id }) => id),
           )
-          .where('id', 'not in', trx.selectFrom('shared_space_person_face').select('personId'))
+          .where(hasNoFaces)
           .execute();
       }),
     );
@@ -4185,10 +4205,7 @@ export class SharedSpaceRepository {
 
   @GenerateSql({ params: [] })
   async deleteAllOrphanedPersons() {
-    await this.db
-      .deleteFrom('shared_space_person')
-      .where('id', 'not in', this.db.selectFrom('shared_space_person_face').select('personId'))
-      .execute();
+    await this.db.deleteFrom('shared_space_person').where(hasNoFaces).execute();
   }
 
   @GenerateSql({ params: [] })
@@ -4398,7 +4415,7 @@ export class SharedSpaceRepository {
   }
 
   @GenerateSql({ params: [DummyValue.UUID] })
-  getSpacePersonsWithEmbeddings(spaceId: string): Promise<SpacePersonWithEmbedding[]> {
+  getSpacePersonsWithEmbeddings(spaceId: string, personId?: string): Promise<SpacePersonWithEmbedding[]> {
     return this.db
       .selectFrom('shared_space_person')
       .innerJoin('shared_space_person_face', (join) =>
@@ -4425,6 +4442,7 @@ export class SharedSpaceRepository {
         'face_search.embedding',
       ])
       .where('shared_space_person.spaceId', '=', spaceId)
+      .$if(!!personId, (qb) => qb.where('shared_space_person.id', '=', personId!))
       .where('asset_face.deletedAt', 'is', null)
       .where('asset_face.isVisible', '=', true)
       .execute();
@@ -4458,55 +4476,63 @@ export class SharedSpaceRepository {
 
   getScannableSpacePeopleWithUnassignedFaces() {
     return this.db
+      .with(
+        // Per space, not per person: every named person of a space without an unassigned face searched for one.
+        (wb) => wb('scannable_spaces').materialized(),
+        (db) =>
+          db
+            .selectFrom('shared_space')
+            .select('shared_space.id')
+            .where('shared_space.faceRecognitionEnabled', 'is', true)
+            .where((eb) =>
+              eb.exists(
+                eb
+                  .selectFrom('asset_face')
+                  .innerJoin('asset', 'asset.id', 'asset_face.assetId')
+                  .innerJoin('face_search', 'face_search.faceId', 'asset_face.id')
+                  .select('asset_face.id')
+                  .where('asset.deletedAt', 'is', null)
+                  .where('asset_face.personGroupId', 'is', null)
+                  .where('asset_face.deletedAt', 'is', null)
+                  .where('asset_face.isVisible', 'is', true)
+                  .where('asset_face.sourceType', '=', SourceType.MachineLearning)
+                  .where((eb) => spaceVisibilityGate(eb))
+                  .where((eb) =>
+                    eb.not(
+                      eb.exists(
+                        eb
+                          .selectFrom('shared_space_person_face')
+                          .innerJoin('shared_space_person as assigned_person', (join) =>
+                            join
+                              .onRef('assigned_person.id', '=', 'shared_space_person_face.personId')
+                              .onRef('assigned_person.spaceId', '=', 'shared_space.id'),
+                          )
+                          .select('shared_space_person_face.assetFaceId')
+                          .whereRef('shared_space_person_face.assetFaceId', '=', 'asset_face.id'),
+                      ),
+                    ),
+                  )
+                  // All THREE space access paths (direct / linked library / linked album +
+                  // cross-owner contributions) via the canonical helper.
+                  .where((eb) =>
+                    eb.or(
+                      spaceAssetPathBranches(eb, {
+                        correlateAssetId: 'asset.id',
+                        correlateLibraryId: 'asset.libraryId',
+                        scope: { spaceIdRef: 'shared_space.id' },
+                        albumTimelineGate: 'none',
+                      }),
+                    ),
+                  ),
+              ),
+            ),
+      )
       .selectFrom('shared_space_person')
-      .innerJoin('shared_space', 'shared_space.id', 'shared_space_person.spaceId')
+      .innerJoin('scannable_spaces', 'scannable_spaces.id', 'shared_space_person.spaceId')
       .select(['shared_space_person.id', 'shared_space_person.spaceId'])
       .where(sql`BTRIM("shared_space_person"."name")`, '<>', '')
       .where('shared_space_person.isHidden', 'is', false)
       .where('shared_space_person.type', '=', 'person')
-      .where('shared_space.faceRecognitionEnabled', 'is', true)
-      .where((eb) =>
-        eb.exists(
-          eb
-            .selectFrom('asset_face')
-            .innerJoin('asset', 'asset.id', 'asset_face.assetId')
-            .innerJoin('face_search', 'face_search.faceId', 'asset_face.id')
-            .select('asset_face.id')
-            .where('asset.deletedAt', 'is', null)
-            .where('asset_face.personGroupId', 'is', null)
-            .where('asset_face.deletedAt', 'is', null)
-            .where('asset_face.isVisible', 'is', true)
-            .where('asset_face.sourceType', '=', SourceType.MachineLearning)
-            .where((eb) => spaceVisibilityGate(eb))
-            .where((eb) =>
-              eb.not(
-                eb.exists(
-                  eb
-                    .selectFrom('shared_space_person_face')
-                    .innerJoin('shared_space_person as assigned_person', (join) =>
-                      join
-                        .onRef('assigned_person.id', '=', 'shared_space_person_face.personId')
-                        .onRef('assigned_person.spaceId', '=', 'shared_space_person.spaceId'),
-                    )
-                    .select('shared_space_person_face.assetFaceId')
-                    .whereRef('shared_space_person_face.assetFaceId', '=', 'asset_face.id'),
-                ),
-              ),
-            )
-            // All THREE space access paths (direct / linked library / linked album +
-            // cross-owner contributions) via the canonical helper.
-            .where((eb) =>
-              eb.or(
-                spaceAssetPathBranches(eb, {
-                  correlateAssetId: 'asset.id',
-                  correlateLibraryId: 'asset.libraryId',
-                  scope: { spaceIdRef: 'shared_space_person.spaceId' },
-                  albumTimelineGate: 'none',
-                }),
-              ),
-            ),
-        ),
-      )
       .stream();
   }
 

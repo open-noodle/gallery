@@ -437,17 +437,19 @@ export class GalleryPersonRepository {
     return this.db
       .selectFrom('person')
       .innerJoin('asset_face', (join) =>
-        join.on((eb) =>
-          eb.or([
-            eb('asset_face.personGroupId', '=', eb.ref('person.personGroupId')),
-            eb.exists(
+        // Two lookups, not one OR: the OR can use neither index and reads every face on the server.
+        join.on('asset_face.id', 'in', (eb) =>
+          eb
+            .selectFrom('asset_face as own_face')
+            .select('own_face.id')
+            .where('own_face.personGroupId', '=', options.personId)
+            .union(
               eb
                 .selectFrom('face_identity_face')
-                .select('face_identity_face.assetFaceId')
-                .whereRef('face_identity_face.assetFaceId', '=', 'asset_face.id')
-                .where('face_identity_face.identityId', '=', personIdentityId()),
+                .innerJoin('person_identity', 'person_identity.identityId', 'face_identity_face.identityId')
+                .select('face_identity_face.assetFaceId as id')
+                .where('person_identity.personGroupId', '=', options.personId),
             ),
-          ]),
         ),
       )
       .innerJoin('asset', 'asset.id', 'asset_face.assetId')

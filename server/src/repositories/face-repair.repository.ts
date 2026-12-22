@@ -55,22 +55,29 @@ export class FaceRepairRepository {
     const { count } = await base.select((eb) => eb.fn.countAll().as('count')).executeTakeFirstOrThrow();
     const total = Number(count);
 
-    const rows = await base
-      .leftJoin('asset_face', (join) =>
-        join
-          .onRef('asset_face.personGroupId', '=', 'person.personGroupId')
-          .on('asset_face.deletedAt', 'is', null)
-          .on('asset_face.isVisible', '=', true),
-      )
+    const page = base
       .select(['person.personGroupId as id', 'person.name as name', 'person.faceAssetId as thumbnailFaceId'])
-      .select((eb) => eb.fn.count('asset_face.id').as('faceCount'))
-      // grouped by the composite PRIMARY KEY — see face-repair-scan.repository.ts
-      .groupBy(['person.ownerId', 'person.personGroupId'])
       .orderBy(sql`NULLIF(BTRIM(person.name), '') is null`, 'asc')
       .orderBy('person.name', 'asc')
       .orderBy('person.personGroupId', 'asc')
       .limit(options.size + 1)
-      .offset(options.page * options.size)
+      .offset(options.page * options.size);
+    // Faces are counted for the people of the page only.
+    const rows = await this.db
+      .selectFrom(page.as('page'))
+      .selectAll('page')
+      .select((eb) =>
+        eb
+          .selectFrom('asset_face')
+          .whereRef('asset_face.personGroupId', '=', 'page.id')
+          .where('asset_face.deletedAt', 'is', null)
+          .where('asset_face.isVisible', '=', true)
+          .select((eb) => eb.fn.countAll().as('count'))
+          .as('faceCount'),
+      )
+      .orderBy(sql`NULLIF(BTRIM(page.name), '') is null`, 'asc')
+      .orderBy('page.name', 'asc')
+      .orderBy('page.id', 'asc')
       .execute();
 
     const hasMore = rows.length > options.size;

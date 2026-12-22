@@ -2650,7 +2650,7 @@ where
     from
       "asset_face"
     where
-      "asset_face"."assetId" in ($1)
+      "asset_face"."assetId" = any ($1::uuid[])
   )
   and "personId" in (
     select
@@ -2668,7 +2668,7 @@ where
     from
       "asset_face"
     where
-      "asset_face"."assetId" in ($1)
+      "asset_face"."assetId" = any ($1::uuid[])
   )
   and "personId" in (
     select
@@ -2833,7 +2833,7 @@ select
 from
   "asset"
 where
-  "asset"."id" in ($1)
+  "asset"."id" = any ($1::uuid[])
   and not exists (
     select
     from
@@ -2897,11 +2897,12 @@ from
   "shared_space_person"
 where
   "spaceId" = $1
-  and "id" not in (
+  and not exists (
     select
-      "personId"
     from
       "shared_space_person_face"
+    where
+      "shared_space_person_face"."personId" = "shared_space_person"."id"
   )
 order by
   "id"
@@ -2917,11 +2918,12 @@ from
 where
   "spaceId" = $1
   and "id" in ($2)
-  and "id" not in (
+  and not exists (
     select
-      "personId"
     from
       "shared_space_person_face"
+    where
+      "shared_space_person_face"."personId" = "shared_space_person"."id"
   )
 order by
   "id"
@@ -2931,11 +2933,12 @@ commit
 -- SharedSpaceRepository.deleteAllOrphanedPersons
 delete from "shared_space_person"
 where
-  "id" not in (
+  not exists (
     select
-      "personId"
     from
       "shared_space_person_face"
+    where
+      "shared_space_person_face"."personId" = "shared_space_person"."id"
   )
 
 -- SharedSpaceRepository.deleteAllPersonFaces

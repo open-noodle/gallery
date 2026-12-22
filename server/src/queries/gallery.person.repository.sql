@@ -128,32 +128,29 @@ select
   "person"."faceAssetId" as "representativeFaceId"
 from
   "person"
-  inner join "asset_face" on (
-    "asset_face"."personGroupId" = "person"."personGroupId"
-    or exists (
-      select
-        "face_identity_face"."assetFaceId"
-      from
-        "face_identity_face"
-      where
-        "face_identity_face"."assetFaceId" = "asset_face"."id"
-        and "face_identity_face"."identityId" = (
-          SELECT
-            "person_identity"."identityId"
-          FROM
-            "person_identity"
-          WHERE
-            "person_identity"."personGroupId" = "person"."personGroupId"
-        )
-    )
+  inner join "asset_face" on "asset_face"."id" in (
+    select
+      "own_face"."id"
+    from
+      "asset_face" as "own_face"
+    where
+      "own_face"."personGroupId" = $1
+    union
+    select
+      "face_identity_face"."assetFaceId" as "id"
+    from
+      "face_identity_face"
+      inner join "person_identity" on "person_identity"."identityId" = "face_identity_face"."identityId"
+    where
+      "person_identity"."personGroupId" = $2
   )
   inner join "asset" on "asset"."id" = "asset_face"."assetId"
 where
-  "person"."personGroupId" = $1
+  "person"."personGroupId" = $3
   and "asset_face"."deletedAt" is null
-  and "asset_face"."isVisible" = $2
+  and "asset_face"."isVisible" = $4
   and "asset"."deletedAt" is null
-  and "asset"."isOffline" = $3
+  and "asset"."isOffline" = $5
   and not exists (
     select
       "face_identity_face"."assetFaceId"
@@ -172,9 +169,9 @@ where
   )
   and (
     "asset_face"."personGroupId" = "person"."personGroupId"
-    or "asset"."ownerId" = $4
+    or "asset"."ownerId" = $6
     or (
-      "asset"."visibility" in ($5, $6)
+      "asset"."visibility" in ($7, $8)
       and (
         exists (
           select
@@ -183,7 +180,7 @@ where
             "shared_space_asset"
             inner join "shared_space_member" on "shared_space_member"."spaceId" = "shared_space_asset"."spaceId"
           where
-            "shared_space_member"."userId" = $7::uuid
+            "shared_space_member"."userId" = $9::uuid
             and "shared_space_asset"."assetId" = "asset"."id"
         )
         or exists (
@@ -193,7 +190,7 @@ where
             "shared_space_library"
             inner join "shared_space_member" on "shared_space_member"."spaceId" = "shared_space_library"."spaceId"
           where
-            "shared_space_member"."userId" = $8::uuid
+            "shared_space_member"."userId" = $10::uuid
             and "shared_space_library"."libraryId" = "asset"."libraryId"
         )
         or (
@@ -207,7 +204,7 @@ where
               and "linked_album"."deletedAt" is null
               inner join "shared_space_member" on "shared_space_member"."spaceId" = "shared_space_album"."spaceId"
             where
-              "shared_space_member"."userId" = $9::uuid
+              "shared_space_member"."userId" = $11::uuid
               and "album_asset"."assetId" = "asset"."id"
           )
           or exists (
@@ -221,21 +218,21 @@ where
               and "linked_album"."deletedAt" is null
               inner join "shared_space_member" on "shared_space_member"."spaceId" = "shared_space_album"."spaceId"
             where
-              "shared_space_member"."userId" = $10::uuid
+              "shared_space_member"."userId" = $12::uuid
               and "album_space_asset"."assetId" = "asset"."id"
           )
         )
       )
     )
   )
-  and "asset"."visibility" != $11
+  and "asset"."visibility" != $13
 order by
   "asset"."fileCreatedAt" desc,
   "asset_face"."id"
 limit
-  $12
+  $14
 offset
-  $13
+  $15
 
 -- GalleryPersonRepository.getSpaceMetadataForViewer
 select distinct
