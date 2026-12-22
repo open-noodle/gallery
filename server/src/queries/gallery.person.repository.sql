@@ -548,3 +548,110 @@ order by
   "person"."personGroupId" asc
 limit
   $10
+
+-- GalleryPersonRepository.getScatteredPeople
+WITH
+  candidate AS MATERIALIZED (
+    SELECT
+      asset_face."personGroupId" AS id,
+      count(*)::int AS "faceCount"
+    FROM
+      asset_face
+    WHERE
+      asset_face."personGroupId" IS NOT NULL
+      AND asset_face."deletedAt" IS NULL
+      AND asset_face."isVisible" = true
+      AND asset_face."sourceType" = 'machine-learning'
+      AND NOT EXISTS (
+        SELECT
+        FROM
+          person_pet
+        WHERE
+          person_pet."personGroupId" = asset_face."personGroupId"
+      )
+    GROUP BY
+      asset_face."personGroupId"
+    HAVING
+      count(*) >= $1
+  ),
+  measured AS (
+    SELECT
+      candidate.id,
+      candidate."faceCount",
+      face."averageDistance",
+      face."medianFaceSize"
+    FROM
+      candidate
+      CROSS JOIN LATERAL (
+        WITH
+          sampled AS MATERIALIZED (
+            SELECT
+              face_search.embedding,
+              picked.width
+            FROM
+              (
+                SELECT
+                  asset_face.id,
+                  (
+                    asset_face."boundingBoxX2" - asset_face."boundingBoxX1"
+                  ) * least(
+                    1,
+                    $2::float8 / nullif(
+                      least(asset_face."imageWidth", asset_face."imageHeight"),
+                      0
+                    )
+                  ) AS width
+                FROM
+                  asset_face
+                WHERE
+                  asset_face."personGroupId" = candidate.id
+                  AND asset_face."deletedAt" IS NULL
+                  AND asset_face."isVisible" = true
+                  AND asset_face."sourceType" = 'machine-learning'
+                ORDER BY
+                  asset_face.id
+                LIMIT
+                  $3
+              ) AS picked
+              INNER JOIN face_search ON face_search."faceId" = picked.id
+          ),
+          centre AS (
+            SELECT
+              avg(sampled.embedding) AS embedding
+            FROM
+              sampled
+          )
+        SELECT
+          avg(sampled.embedding <=> centre.embedding) AS "averageDistance",
+          coalesce(
+            round(
+              percentile_cont(0.5) WITHIN GROUP (
+                ORDER BY
+                  sampled.width
+              )
+            ),
+            0
+          )::int AS "medianFaceSize"
+        FROM
+          sampled
+          CROSS JOIN centre
+      ) AS face
+  )
+SELECT
+  person."personGroupId" AS id,
+  person."ownerId",
+  person.name,
+  person."faceAssetId" AS "thumbnailFaceId",
+  measured."faceCount",
+  measured."averageDistance",
+  measured."medianFaceSize"
+FROM
+  measured
+  INNER JOIN person ON person."personGroupId" = measured.id
+WHERE
+  measured."averageDistance" > $4
+ORDER BY
+  measured."averageDistance" DESC,
+  person."personGroupId"
+LIMIT
+  $5

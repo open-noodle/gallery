@@ -1055,6 +1055,30 @@ export type TestEmailResponseDto = {
     /** Email message ID */
     messageId: string;
 };
+export type ScatteredPersonDto = {
+    /** Average distance of the sampled faces from their own centre */
+    averageDistance: number;
+    /** Number of detected faces assigned to the person */
+    faceCount: number;
+    /** Person ID */
+    id: string;
+    /** Median width of the sampled faces, in pixels of the preview image */
+    medianFaceSize: number;
+    /** Person name, empty when unnamed */
+    name: string;
+    /** ID of the user whose library the person belongs to */
+    ownerId: string;
+    /** Face to show for the person */
+    thumbnailFaceId: string | null;
+};
+export type ScatteredPeopleResponseDto = {
+    /** A person is listed when their average distance is above this */
+    minAverageDistance: number;
+    /** People with fewer detected faces than this are not checked */
+    minFaces: number;
+    /** Scattered people, most scattered first */
+    people: ScatteredPersonDto[];
+};
 export type SpatialSceneChoicesResponseDto = {
     /** Number of photos with a per-photo choice (for DELETE, the number removed) */
     count: number;
@@ -6751,6 +6775,17 @@ export function sendTestEmailAdmin({ adminConfigSmtpDto }: {
         method: "POST",
         body: adminConfigSmtpDto
     })));
+}
+/**
+ * List scattered people
+ */
+export function getScatteredPeople(opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: ScatteredPeopleResponseDto;
+    }>("/admin/scattered-people", {
+        ...opts
+    }));
 }
 /**
  * Clear Spatial Scene per-photo choices

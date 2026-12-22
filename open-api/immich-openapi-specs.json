@@ -2569,6 +2569,52 @@
         "x-immich-state": "Stable"
       }
     },
+    "/admin/scattered-people": {
+      "get": {
+        "description": "Lists the people of all users whose faces resemble each other so little that they are probably a mix of different faces, most scattered first.",
+        "operationId": "getScatteredPeople",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScatteredPeopleResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "List scattered people",
+        "tags": [
+          "Faces"
+        ],
+        "x-immich-admin-only": true,
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v1"
+          },
+          {
+            "state": "Beta",
+            "version": "v1"
+          }
+        ],
+        "x-immich-state": "Beta"
+      }
+    },
     "/admin/spatial-scene/choices": {
       "delete": {
         "description": "Removes every per-photo choice of whether Spatial Scene is offered, so every photo follows the offer mode and thresholds again. Depth maps are kept. Returns how many choices were removed.",
@@ -44594,6 +44640,84 @@
         },
         "required": [
           "angle"
+        ],
+        "type": "object"
+      },
+      "ScatteredPeopleResponseDto": {
+        "properties": {
+          "minAverageDistance": {
+            "description": "A person is listed when their average distance is above this",
+            "format": "double",
+            "type": "number"
+          },
+          "minFaces": {
+            "description": "People with fewer detected faces than this are not checked",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "people": {
+            "description": "Scattered people, most scattered first",
+            "items": {
+              "$ref": "#/components/schemas/ScatteredPersonDto"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "minAverageDistance",
+          "minFaces",
+          "people"
+        ],
+        "type": "object"
+      },
+      "ScatteredPersonDto": {
+        "properties": {
+          "averageDistance": {
+            "description": "Average distance of the sampled faces from their own centre",
+            "format": "double",
+            "type": "number"
+          },
+          "faceCount": {
+            "description": "Number of detected faces assigned to the person",
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "id": {
+            "description": "Person ID",
+            "type": "string"
+          },
+          "medianFaceSize": {
+            "description": "Median width of the sampled faces, in pixels of the preview image",
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "name": {
+            "description": "Person name, empty when unnamed",
+            "type": "string"
+          },
+          "ownerId": {
+            "description": "ID of the user whose library the person belongs to",
+            "type": "string"
+          },
+          "thumbnailFaceId": {
+            "description": "Face to show for the person",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "averageDistance",
+          "faceCount",
+          "id",
+          "medianFaceSize",
+          "name",
+          "ownerId",
+          "thumbnailFaceId"
         ],
         "type": "object"
       },

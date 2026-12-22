@@ -13,6 +13,7 @@ import {
   mapPerson,
 } from 'src/dtos/person.dto.js';
 import { JobName, Permission } from 'src/enum.js';
+import type { ScatteredPeopleResponseDto } from 'src/gallery/dtos/scattered-people.dto.js';
 import { crossOwnerMergeAuthorizer, resolveMinimumFaceCount } from 'src/gallery/utils/people-config.js';
 import { AccessRepository } from 'src/repositories/access.repository.js';
 import { BaseService } from 'src/services/base.service.js';
@@ -47,8 +48,28 @@ export const requireThumbnailAccess = async (accessRepository: AccessRepository,
   }
 };
 
+/**
+What the Face Cleanup console calls a scattered person (specs/2026-12-22-scattered-people-design.md). 0.5 is also where
+automatic identity repair stops trusting that a face belongs to a person.
+*/
+const SCATTERED_PERSON = { minFaces: 50, minAverageDistance: 0.5 };
+const SCATTERED_PERSON_SAMPLE_SIZE = 200;
+const SCATTERED_PEOPLE_LIMIT = 100;
+
 @Injectable()
 export class GalleryPeopleService extends BaseService {
+  /** Lists people of every user: admin-only at the controller. */
+  async getScatteredPeople(): Promise<ScatteredPeopleResponseDto> {
+    const { image } = await this.getConfig({ withCache: true });
+    const people = await this.galleryPersonRepository.getScatteredPeople({
+      ...SCATTERED_PERSON,
+      sampleSize: SCATTERED_PERSON_SAMPLE_SIZE,
+      previewSize: image.preview.size,
+      limit: SCATTERED_PEOPLE_LIMIT,
+    });
+    return { ...SCATTERED_PERSON, people };
+  }
+
   private async crossOwnerMergeAuthorizer(dto: { confirmCrossOwner?: boolean }): Promise<MergeAuthorizer> {
     return crossOwnerMergeAuthorizer(await this.getConfig({ withCache: false }), dto);
   }
