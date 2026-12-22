@@ -17,6 +17,21 @@ export type TimelineScopeOptions = LibraryViewOptions & {
   wholeScope?: boolean;
 };
 
+/**
+Whether a query without a date window or an early stop reads most of its scope. Not when the chosen people or the caller's
+favorites leave a few assets: testing those costs milliseconds, collecting a large space's assets over 100 ms.
+*/
+export const readsWholeScope = (options: {
+  personIds?: string[];
+  identityIds?: string[];
+  spacePersonIds?: string[];
+  isFavorite?: boolean | null;
+}) =>
+  !options.personIds?.length &&
+  !options.identityIds?.length &&
+  !options.spacePersonIds?.length &&
+  options.isFavorite !== true;
+
 /** #1038: the view narrows the caller's own photos: on the timeline, their own `userId` (album and space pages send none). */
 export const checkLibraryView = (
   auth: AuthDto,

@@ -9,6 +9,7 @@ import {
 } from 'src/gallery/dtos/search.dto.js';
 import { SearchOptionsQuery, SearchOptionsResult } from 'src/gallery/repositories/smart-facet.repository.js';
 import { isFavoritesAcrossScope } from 'src/gallery/utils/favorites-scope.js';
+import { readsWholeScope } from 'src/gallery/utils/library-view.js';
 import { TimeBucketOptions } from 'src/repositories/asset.repository.js';
 import { BaseService } from 'src/services/base.service.js';
 import { requireElevatedPermission } from 'src/utils/access.js';
@@ -256,6 +257,8 @@ export class GallerySearchService extends BaseService {
       albumSpaceIds,
       callerId: userId ? auth.user.id : undefined,
       authUserId: auth.user.id,
+      // Not in a space: the lists already start from a materialized space scope (`spaceScope` in the repository).
+      wholeScope: !spaceId && readsWholeScope({ ...request, isFavorite }),
     });
 
     return {

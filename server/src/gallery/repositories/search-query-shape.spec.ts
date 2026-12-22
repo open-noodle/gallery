@@ -474,10 +474,9 @@ describe(SearchRepository.name, () => {
 
       expect(sql).toContain('"album_asset"');
       // #1162: no album the caller can see: neither shared with them nor linked to one of their spaces.
-      expect(sql).toMatch(/not \(\s*exists/);
+      expect(sql).toMatch(/not \("asset"."id" in \(select unnest\(array\(/);
       expect(sql).toContain('"album_user"');
       expect(sql).toContain('"shared_space_member"');
-      expect(sql).toContain('"album_asset"."assetId" = "asset"."id"');
     });
 
     it('does not add album exclusion for false has-no-album filters', () => {
@@ -490,9 +489,8 @@ describe(SearchRepository.name, () => {
       const sql = compileFilteredAssetIds(suggestions, { isInAlbum: true });
 
       expect(sql).toContain('"album_asset"');
-      expect(sql).toContain('exists');
-      expect(sql).not.toContain('not exists');
-      expect(sql).toContain('"album_asset"."assetId" = "asset"."id"');
+      expect(sql).toContain('"asset"."id" in (select unnest(array(');
+      expect(sql).not.toContain('not (');
     });
 
     it('does not add album inclusion for false has-album filters', () => {

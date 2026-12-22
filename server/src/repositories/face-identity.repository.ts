@@ -968,7 +968,7 @@ export class FaceIdentityRepository {
           AND asset."isOffline" = false
           AND asset.visibility IN (${sql.join(peopleAssetVisibilities)})
           AND (
-            ${accessibleTimelineAssetPredicate({ userId, hasTimelineSpaces })}
+            ${accessibleTimelineAssetPredicate({ userId, hasTimelineSpaces, wholeScope: true })}
           )
       ),
       accessible_faces AS (
@@ -1074,7 +1074,7 @@ export class FaceIdentityRepository {
           AND asset."isOffline" = false
           AND asset.visibility IN (${sql.join(peopleAssetVisibilities)})
           AND (
-            ${accessibleTimelineAssetPredicate({ userId, hasTimelineSpaces })}
+            ${accessibleTimelineAssetPredicate({ userId, hasTimelineSpaces, wholeScope: true })}
           )
       ),
       accessible_faces AS (
@@ -1937,7 +1937,7 @@ export class FaceIdentityRepository {
           AND asset."isOffline" = false
           AND asset.visibility = ${AssetVisibility.Timeline}
           AND (
-            ${accessibleTimelineAssetPredicate({ userId: input.userId, hasTimelineSpaces })}
+            ${accessibleTimelineAssetPredicate({ userId: input.userId, hasTimelineSpaces, wholeScope: true })}
           )
       ),
       embedded_pet_identities AS (

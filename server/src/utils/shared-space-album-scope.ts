@@ -501,6 +501,36 @@ export function spaceAssetIdIn(
   return sql<SqlBool>`${sql.ref('asset.id')} in (select unnest(array(${spaceAssetIdSource(eb, options)})))`;
 }
 
+/**
+The assets of every album `viewerId` can see: owned by or shared with them, or linked to a space they are a member of,
+contributions made through that space included. {@link spaceAlbumAssetExists} and `inSharedAlbum` as ids.
+The albums are listed first, into an array, so a cached plan expects a few albums' assets rather than most of the server's.
+*/
+export function viewerAlbumAssetIds(eb: ExpressionBuilder<DB, keyof DB>, viewerId: string) {
+  const albumIds = eb
+    .selectFrom('album_user')
+    .select('album_user.albumId')
+    .where('album_user.userId', '=', asUuid(viewerId))
+    .union(
+      eb
+        .selectFrom('shared_space_member')
+        .innerJoin('shared_space_album', 'shared_space_album.spaceId', 'shared_space_member.spaceId')
+        .select('shared_space_album.albumId')
+        .where('shared_space_member.userId', '=', asUuid(viewerId)),
+    );
+  return eb
+    .selectFrom('album')
+    .innerJoin('album_asset', 'album_asset.albumId', 'album.id')
+    .select('album_asset.assetId as assetId')
+    .where('album.id', '=', sql<string>`any(array(${albumIds}))`)
+    .where('album.deletedAt', 'is', null)
+    .union(
+      spaceAlbumArm(eb, 'album_space_asset', { scope: { memberUserId: viewerId }, albumTimelineGate: 'none' }).select(
+        'album_space_asset.assetId as assetId',
+      ),
+    );
+}
+
 /** The assets the spaces reach: {@link spaceAssetIdIn} when the query reads most of them, else the EXISTS arms. */
 export function spaceAssetReached(
   eb: ExpressionBuilder<DB, keyof DB>,
@@ -646,9 +676,40 @@ result sets and will fail.
 export function accessibleTimelineAssetPredicate(options: {
   userId: string;
   hasTimelineSpaces: boolean;
+  /** The query tests every face on the server, so collect the spaces' assets once: see {@link spaceAssetIdIn}. */
+  wholeScope?: boolean;
 }): RawBuilder<SqlBool> {
   if (!options.hasTimelineSpaces) {
     return sql<SqlBool>`asset."ownerId" = ${options.userId}`;
+  }
+
+  if (options.wholeScope) {
+    return sql<SqlBool>`asset."ownerId" = ${options.userId}
+            OR asset.id IN (SELECT unnest(ARRAY(
+              SELECT shared_space_asset."assetId"
+              FROM shared_space_asset
+              INNER JOIN timeline_spaces ON timeline_spaces."spaceId" = shared_space_asset."spaceId"
+              UNION
+              SELECT library_asset.id
+              FROM shared_space_library
+              INNER JOIN timeline_spaces ON timeline_spaces."spaceId" = shared_space_library."spaceId"
+              INNER JOIN asset AS library_asset ON library_asset."libraryId" = shared_space_library."libraryId"
+              UNION
+              SELECT album_asset."assetId"
+              FROM shared_space_album
+              INNER JOIN timeline_spaces ON timeline_spaces."spaceId" = shared_space_album."spaceId"
+              INNER JOIN album ON album.id = shared_space_album."albumId" AND album."deletedAt" IS NULL
+              INNER JOIN album_asset ON album_asset."albumId" = shared_space_album."albumId"
+              WHERE shared_space_album."showInTimeline" = true
+              UNION
+              SELECT album_space_asset."assetId"
+              FROM shared_space_album
+              INNER JOIN timeline_spaces ON timeline_spaces."spaceId" = shared_space_album."spaceId"
+              INNER JOIN album ON album.id = shared_space_album."albumId" AND album."deletedAt" IS NULL
+              INNER JOIN album_space_asset ON album_space_asset."albumId" = shared_space_album."albumId"
+                AND album_space_asset."spaceId" = shared_space_album."spaceId"
+              WHERE shared_space_album."showInTimeline" = true
+            )))`;
   }
 
   return sql<SqlBool>`asset."ownerId" = ${options.userId}

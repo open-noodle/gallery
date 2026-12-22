@@ -2,11 +2,14 @@ import { CompiledQuery, Kysely, KyselyPlugin, RootOperationNode, sql } from 'kys
 import type { AuthDto } from 'src/dtos/auth.dto.js';
 import { AssetVisibility, LibraryView, SharedSpaceRole, TimeBucketSize } from 'src/enum.js';
 import { FilterSuggestionRepository } from 'src/gallery/repositories/filter-suggestion.repository.js';
+import { SmartFacetRepository } from 'src/gallery/repositories/smart-facet.repository.js';
+import { GallerySearchService } from 'src/gallery/services/gallery-search.service.js';
 import { AccessRepository } from 'src/repositories/access.repository.js';
 import { AssetRepository } from 'src/repositories/asset.repository.js';
 import { FaceIdentityRepository } from 'src/repositories/face-identity.repository.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
 import { PartnerRepository } from 'src/repositories/partner.repository.js';
+import { SearchRepository } from 'src/repositories/search.repository.js';
 import { SharedSpaceRepository } from 'src/repositories/shared-space.repository.js';
 import { DB } from 'src/schema/index.js';
 import { BaseService } from 'src/services/base.service.js';
@@ -66,7 +69,9 @@ const repositories = [
   FaceIdentityRepository,
   FilterSuggestionRepository,
   PartnerRepository,
+  SearchRepository,
   SharedSpaceRepository,
+  SmartFacetRepository,
 ];
 
 /**
@@ -110,14 +115,14 @@ describe('space scope query cost (#1466)', () => {
         FROM generate_series(1, ${UNRELATED_ASSETS}::int) AS i
       ) AS series
     `.execute(db);
-    await sql`INSERT INTO asset_exif ("assetId", country, make) SELECT id, 'Nowhere', 'Unrelated' FROM asset`.execute(
+    await sql`INSERT INTO asset_exif ("assetId", country, make, "fileSizeInByte") SELECT id, 'Nowhere', 'Unrelated', 1 FROM asset`.execute(
       db,
     );
 
     const add = async (ownerId: string, make: string, day: number, dto: object = {}) => {
       const taken = new Date(Date.UTC(2024, 0, day));
       const { asset } = await ctx.newAsset({ ownerId, localDateTime: taken, fileCreatedAt: taken, ...dto });
-      await ctx.newExif({ assetId: asset.id, make });
+      await ctx.newExif({ assetId: asset.id, make, fileSizeInByte: 1 });
       return asset.id;
     };
 
@@ -150,18 +155,32 @@ describe('space scope query cost (#1466)', () => {
 
     await add(viewerId, 'Own', 8);
 
+    const { tag } = await ctx.newTag({ userId: owner.id, value: 'In the space' });
+    const { tag: elsewhere } = await ctx.newTag({ userId: owner.id, value: 'Elsewhere' });
+    await sql`
+      INSERT INTO tag_asset ("tagId", "assetId")
+      SELECT ${elsewhere.id}::uuid, id FROM asset WHERE "originalPath" LIKE '/unrelated/%'
+    `.execute(db);
+    await db.insertInto('tag_asset').values({ tagId: tag.id, assetId: direct }).execute();
+
     await sql`ANALYZE`.execute(db);
   }, 60_000);
 
   /** Runs `read`, then explains each statement it ran. Returns the most asset rows any of them read, and their SQL. */
-  const measure = async <T>(read: (services: { timeline: TimelineService; search: SearchService }) => Promise<T>) => {
+  const measure = async <T>(
+    read: (services: { timeline: TimelineService; search: SearchService; options: GallerySearchService }) => Promise<T>,
+  ) => {
     const recorder = new StatementRecorder();
     const { ctx, sut: timeline } = newMediumService(TimelineService, {
       database: db.withPlugin(recorder),
       real: repositories,
       mock: [LoggingRepository],
     });
-    const result = await read({ timeline, search: ctx.getService(SearchService) });
+    const result = await read({
+      timeline,
+      search: ctx.getService(SearchService),
+      options: ctx.getService(GallerySearchService),
+    });
 
     let assetRows = 0;
     const statements: string[] = [];
@@ -226,6 +245,55 @@ describe('space scope query cost (#1466)', () => {
 
     expect(result.cameraMakes).toEqual(['Album', 'Contributed', 'Direct', 'Library', 'Own']);
     expectSpaceIdsCollectedOnce(statements);
+  });
+
+  it('finds the large files of a space among the assets of the space', async () => {
+    const { result, assetRows } = await measure(({ search }) =>
+      search.searchLargeAssets(auth, { spaceId, size: 100, minFileSize: 0 }),
+    );
+
+    expect(result).toHaveLength(4);
+    expect(assetRows).toBeLessThan(MAX_ASSET_ROWS);
+  });
+
+  it('lists the tags of a space from the assets of the space', async () => {
+    const { result, assetRows } = await measure(({ search }) => search.getTagSuggestions(auth, { spaceId }));
+
+    expect(result.map(({ value }) => value)).toEqual(['In the space']);
+    expect(assetRows).toBeLessThan(MAX_ASSET_ROWS);
+  });
+
+  it('lists the search options of the Both timeline without testing every asset against the space', async () => {
+    const { result, statements } = await measure(({ options }) =>
+      options.getSearchOptions(auth, {
+        withSharedSpaces: true,
+        visibility: AssetVisibility.Timeline,
+        dimensions: ['cameras'],
+      }),
+    );
+
+    expect(result.cameraMakes?.map(({ make }) => make).toSorted()).toEqual([
+      'Album',
+      'Contributed',
+      'Direct',
+      'Library',
+      'OffTab',
+      'Own',
+    ]);
+    expectSpaceIdsCollectedOnce(statements);
+  });
+
+  // The album list and the space's list are both misjudged as a handful of ids. Joined, a cached plan compared every pair
+  // of the two and ran over a minute on a 190k-asset space, so the album list has to stay a lookup.
+  it.each([
+    ['in an album', { isInAlbum: true }, 3],
+    ['in no album', { isNotInAlbum: true }, 1],
+  ])('looks up the photos %s in a hash', async (_, filter, total) => {
+    const { result, statements } = await measure(({ search }) => search.searchStatistics(auth, { spaceId, ...filter }));
+
+    expect(result).toEqual({ total });
+    const statement = statements.find((statement) => statement.includes('"album_user"'));
+    expect(statement).toMatch(/"asset"\."id" in \(select unnest\(array\([^]+"album_user"[^]+\)\)\)\) is true/);
   });
 
   // A person's faces or the viewer's favorites leave a few assets to test. Collecting a 60k-asset space first made these

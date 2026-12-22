@@ -4,6 +4,7 @@ import { InjectKysely } from 'nestjs-kysely';
 import { DummyValue, GenerateSql } from 'src/decorators.js';
 import { AssetAspectClass, AssetType, AssetVisibility } from 'src/enum.js';
 import { ASPECT_CLASSES } from 'src/gallery/utils/aspect-class-sql.js';
+import { readsWholeScope } from 'src/gallery/utils/library-view.js';
 import { personIdentityId, personIsPet } from 'src/gallery/utils/person-sidecar.js';
 import { inViewerAlbum } from 'src/gallery/utils/viewer-albums.js';
 import { DB } from 'src/schema/index.js';
@@ -14,6 +15,7 @@ import { without } from 'src/utils/filter-suggestions.js';
 import { hasSpacePeople } from 'src/utils/people-filter.js';
 import {
   albumMembership,
+  spaceAssetIdIn,
   spaceAssetPathBranches,
   spaceAssetReached,
   spaceContributedAssetExists,
@@ -464,14 +466,7 @@ export class FilterSuggestionRepository {
       .$if(!!options?.spaceId && !options?.timelineSpaceIds, (qb) =>
         qb.where((eb) =>
           eb.and([
-            eb.or(
-              spaceAssetPathBranches(eb, {
-                correlateAssetId: 'asset.id',
-                correlateLibraryId: 'asset.libraryId',
-                scope: { spaceId: options!.spaceId! },
-                albumTimelineGate: 'space-tab',
-              }),
-            ),
+            spaceAssetIdIn(eb, { scope: { spaceId: options!.spaceId! }, albumTimelineGate: 'space-tab' }),
             // M3: caller's own assets bypass space-visibility gate; others must be Archive/Timeline.
             eb.or([eb('asset.ownerId', '=', anyUuid(userIds)), spaceVisibilityGate(eb)]),
           ]),
@@ -483,14 +478,7 @@ export class FilterSuggestionRepository {
             eb('asset.ownerId', '=', anyUuid(userIds)),
             eb.and([
               eb('asset.visibility', '=', AssetVisibility.Timeline),
-              eb.or(
-                spaceAssetPathBranches(eb, {
-                  correlateAssetId: 'asset.id',
-                  correlateLibraryId: 'asset.libraryId',
-                  scope: { spaceIds: options!.timelineSpaceIds! },
-                  albumTimelineGate: 'space-tab',
-                }),
-              ),
+              spaceAssetIdIn(eb, { scope: { spaceIds: options!.timelineSpaceIds! }, albumTimelineGate: 'space-tab' }),
             ]),
           ]),
         ),
@@ -572,10 +560,8 @@ export class FilterSuggestionRepository {
     options?: ExifSuggestionScopeOptions & FilterSuggestionFilterOptions,
     stopsEarly = false,
   ) {
-    // Chosen people or the caller's favorites leave a few assets to test, and a list that stops at its first match
-    // tests few too; any other list reads most of its scope.
-    const wholeScope =
-      !stopsEarly && !options?.personIds?.length && !options?.identityIds?.length && options?.isFavorite !== true;
+    // A list that stops at its first match tests few assets.
+    const wholeScope = !stopsEarly && readsWholeScope(options ?? {});
     return (
       qb
         // Album scope. An asset feeds the album's filter facets only when it (a) belongs
@@ -710,6 +696,7 @@ export class FilterSuggestionRepository {
   */
   private buildFilteredAssetIds(userIds: string[], options: FilterSuggestionsOptions, stopsEarly = false) {
     const visibility = options.visibility;
+    const wholeScope = !stopsEarly && readsWholeScope(options);
 
     return this.applySuggestionScope(
       this.db
@@ -728,9 +715,9 @@ export class FilterSuggestionRepository {
       .$if(!!options.forceEmptyResult, (qb) => qb.where(sql<SqlBool>`false`))
       .$if(!!options.isNotInAlbum && !options.albumId, (qb) =>
         // #1162: albums the caller (userIds[0], see isFavorite below) can see, not any album.
-        qb.where((eb) => eb.not(inViewerAlbum(eb, userIds[0]))),
+        qb.where((eb) => eb.not(inViewerAlbum(eb, userIds[0], wholeScope))),
       )
-      .$if(!!options.isInAlbum && !options.albumId, (qb) => qb.where((eb) => inViewerAlbum(eb, userIds[0])))
+      .$if(!!options.isInAlbum && !options.albumId, (qb) => qb.where((eb) => inViewerAlbum(eb, userIds[0], wholeScope)))
       .$call((qb) => withAssetFilter(qb, options))
       .$if(options.ownerId !== undefined, (qb) => qb.where('asset.ownerId', '=', asUuid(options.ownerId!)))
       .$if(!!options.personIds?.length && !!options.spaceId, (qb) => hasSpacePeople(qb, options.personIds!))
@@ -1002,7 +989,7 @@ export class FilterSuggestionRepository {
     const probe = (filed: boolean) =>
       scoped()
         .where((eb) => {
-          const inAlbum = inViewerAlbum(eb, userIds[0]);
+          const inAlbum = inViewerAlbum(eb, userIds[0], readsWholeScope(options));
           return filed ? inAlbum : eb.not(inAlbum);
         })
         .limit(1)

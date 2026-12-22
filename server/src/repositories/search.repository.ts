@@ -16,7 +16,7 @@ import { DummyValue, GenerateSql } from 'src/decorators.js';
 import { MapAsset } from 'src/dtos/asset-response.dto.js';
 import { DEFAULT_SEARCH_ORDER, SearchFilter, SearchOrder } from 'src/dtos/search.dto.js';
 import { AssetOrder, AssetStatus, AssetType, AssetVisibility, SearchOrderField, VectorIndex } from 'src/enum.js';
-import type { LibraryViewOptions } from 'src/gallery/utils/library-view.js';
+import { readsWholeScope, type TimelineScopeOptions } from 'src/gallery/utils/library-view.js';
 import { buildSearchSmartQueries } from 'src/gallery/utils/smart-search.js';
 import { notOtherFaceOfSameVideo } from 'src/gallery/utils/video-face-search.js';
 import { probes } from 'src/repositories/database.repository.js';
@@ -166,7 +166,7 @@ export interface SearchAlbumOptions {
   albumAccessIsBoundary?: boolean;
 }
 
-export interface SearchSpaceOptions extends LibraryViewOptions {
+export interface SearchSpaceOptions extends TimelineScopeOptions {
   spaceId?: string;
   spacePersonIds?: string[];
   timelineSpaceIds?: string[];
@@ -388,7 +388,9 @@ export class SearchRepository {
     ],
   })
   searchStatistics(options: AssetSearchOptions) {
-    return searchAssetBuilderWithLocalTaken(this.db, options)
+    // A plain count is quick with the EXISTS arms; an album filter looks up every asset in scope.
+    const wholeScope = !!(options.isInAlbum || options.isNotInAlbum) && readsWholeScope(options);
+    return searchAssetBuilderWithLocalTaken(this.db, { ...options, wholeScope })
       .select((qb) => qb.fn.countAll<number>().as('total'))
       .executeTakeFirstOrThrow();
   }
@@ -435,7 +437,7 @@ export class SearchRepository {
   })
   searchLargeAssets(size: number, options: LargeAssetSearchOptions) {
     const orderDirection = (options.orderDirection?.toLowerCase() || 'desc') as OrderByDirection;
-    return searchAssetBuilderWithLocalTaken(this.db, options)
+    return searchAssetBuilderWithLocalTaken(this.db, { ...options, wholeScope: readsWholeScope(options) })
       .select(columns.searchAsset)
       .$if(!!options.authUserId, (qb) =>
         // #763: see searchMetadata above for why this lives per-caller rather than in searchAssetBuilderLegacy.

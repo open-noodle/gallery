@@ -13,6 +13,7 @@ import {
 } from 'src/enum.js';
 import type { PeopleFaceStatistics } from 'src/gallery/repositories/gallery-person.repository.js';
 import { identityFavorite } from 'src/gallery/utils/identity-favorite.js';
+import { readsWholeScope } from 'src/gallery/utils/library-view.js';
 import { personIdentityId, personIsPet, personSpecies, personType } from 'src/gallery/utils/person-sidecar.js';
 import { probes } from 'src/repositories/database.repository.js';
 import type { AssetSearchBuilderOptions } from 'src/repositories/search.repository.js';
@@ -2271,7 +2272,10 @@ export class SharedSpaceRepository {
     // and rating filters come from the shared asset filter; scope and the remaining filters (text,
     // type, favourites, tags, people, albums) stay with upstream search. The filter's asset_exif
     // EXISTS and the lat/long join below both probe asset_exif by primary key, which is cheap.
-    return searchAssetBuilderLegacy(this.db, without(options, ...assetFilterKeys))
+    return searchAssetBuilderLegacy(this.db, {
+      ...without(options, ...assetFilterKeys),
+      wholeScope: readsWholeScope(options),
+    })
       .$call((qb) => withAssetFilter(qb, options))
       .innerJoin('asset_exif', 'asset.id', 'asset_exif.assetId')
       .where('asset_exif.latitude', 'is not', null)
