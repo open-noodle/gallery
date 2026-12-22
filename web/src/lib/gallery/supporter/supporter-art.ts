@@ -37,27 +37,9 @@ export const mark = (on: boolean, className = '') =>
 const at = (on: boolean, x: number, y: number, size: number, opacity = 1) =>
   `<g transform="translate(${x - size / 2} ${y - size / 2}) scale(${size / 35})" opacity="${opacity}">${inner(on)}</g>`;
 
-// Where each petal's photo sits inside the 35×35 mark.
-const PETAL_BOX = [
-  [9, 18, 13, 17],
-  [0, 12, 19, 13],
-  [7, 0, 15, 17],
-  [18, 3, 17, 15],
-  [18, 17, 17, 13],
-];
-
-/** Flower 1: the member's own photos in the petals; a plain coloured petal where there is no photo. */
-export const photosFlower = (photoUrls: string[]) => {
-  const petals = PETALS.map(([colour, d], i) => {
-    const [x, y, w, h] = PETAL_BOX[i];
-    const url = photoUrls[i];
-    const fill = url
-      ? `<image href="${escapeXml(url)}" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="xMidYMid slice"/>`
-      : `<rect x="0" y="0" width="35" height="35" fill="${colour}"/>`;
-    return `<clipPath id="supporter-petal-${i}"><path d="${d}"/></clipPath><g clip-path="url(#supporter-petal-${i})">${fill}</g>`;
-  }).join('');
-  return `<svg class="supporter-mine" viewBox="0 0 35 35" aria-hidden="true">${petals}</svg><div class="supporter-few" aria-hidden="true">${mark(false).repeat(27)}</div>`;
-};
+/** Flower 1: the full-colour logo above the grey flowers still waiting for their supporters. */
+export const logoFlower = () =>
+  `<svg class="supporter-mine" viewBox="0 0 35 35" aria-hidden="true">${inner(true)}</svg><div class="supporter-few" aria-hidden="true">${mark(false).repeat(27)}</div>`;
 
 /** Flower 2: the member's initial in the middle of rings of grey flowers. */
 export const ringFlower = (name: string) => {

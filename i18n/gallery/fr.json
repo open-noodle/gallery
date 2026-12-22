@@ -2389,7 +2389,7 @@
   "supporter_big_title": "Soutenir Gallery",
   "supporter_c_body": "C'est gratuit, et ça le restera. 5 € font de vous un soutien pendant un mois, 50 € pendant toute une année.",
   "supporter_c_flower_yours": "Celle en couleur est la vôtre, {name}.",
-  "supporter_c_title": "Gallery a besoin de 50 soutiens. Soyez l'un d'eux.",
+  "supporter_c_title": "Gallery a besoin de 50 soutiens pour couvrir ses coûts. Soyez l'un d'eux.",
   "supporter_covered_anonymous": "Cette Gallery a un soutien",
   "supporter_covered_body": "Cela couvre tout le monde ici jusqu'au {date}. Vous pouvez en être un aussi : chaque soutien supplémentaire est le bienvenu et aide à construire la suite.",
   "supporter_covered_named": "{count, plural, one {{names} soutient Gallery} other {{names} soutiennent Gallery}}",

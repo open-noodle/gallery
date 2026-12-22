@@ -12,13 +12,11 @@
     monthsFor,
     readKeyFromHash,
   } from '#lib/gallery/supporter/supporter-amounts.ts';
-  import { mark, meadowFlower, photosFlower, ringFlower, spotFlower } from '#lib/gallery/supporter/supporter-art.ts';
+  import { logoFlower, mark, meadowFlower, ringFlower, spotFlower } from '#lib/gallery/supporter/supporter-art.ts';
   import { celebrate } from '#lib/gallery/supporter/supporter-celebration.ts';
   import { supporterManager } from '#lib/gallery/supporter/supporter-manager.svelte.ts';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import { locale } from '#lib/stores/preferences.store.ts';
-  import { getAssetMediaUrl } from '#lib/utils.ts';
-  import { AssetMediaSize, AssetTypeEnum, searchRandom } from '@immich/sdk';
   import { onMount, tick } from 'svelte';
   import { t } from 'svelte-i18n';
   import { goto } from '$app/navigation';
@@ -37,7 +35,6 @@
   let keyText = $state('');
   let keyError = $state<'invalid' | 'failed' | null>(null);
   let thanksAgain = $state(false);
-  let photoUrls = $state<string[]>([]);
   let returnUrl = $state('');
   let thanksFlower = $state<HTMLElement>();
 
@@ -99,16 +96,6 @@
     await supporterManager.opened();
   });
 
-  $effect(() => {
-    if (info?.design === 'C' && info.flower === 1 && photoUrls.length === 0) {
-      void searchRandom({ randomSearchDto: { size: 5, type: AssetTypeEnum.Image } })
-        .then((assets) => {
-          photoUrls = assets.map((asset) => getAssetMediaUrl({ id: asset.id, size: AssetMediaSize.Thumbnail }));
-        })
-        .catch(() => {});
-    }
-  });
-
   const leave = async () => {
     if (!gave) {
       await supporterManager.notNow();
@@ -119,7 +106,7 @@
   const flowerArt = $derived.by(() => {
     switch (info?.flower) {
       case 1: {
-        return photosFlower(photoUrls);
+        return logoFlower();
       }
       case 2: {
         return ringFlower(name);

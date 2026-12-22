@@ -2387,7 +2387,7 @@
   "supporter_big_title": "Apoya Gallery",
   "supporter_c_body": "Es gratis y siempre lo será. Con 5 € eres colaborador un mes, con 50 € un año entero.",
   "supporter_c_flower_yours": "La de color es la tuya, {name}.",
-  "supporter_c_title": "Gallery necesita 50 colaboradores. Sé uno de ellos.",
+  "supporter_c_title": "Gallery necesita 50 colaboradores para cubrir sus costes. Sé uno de ellos.",
   "supporter_covered_anonymous": "Esta Gallery tiene un colaborador",
   "supporter_covered_body": "Eso cubre a todos aquí hasta el {date}. Tú también puedes serlo: cada apoyo extra es muy bienvenido y ayuda a construir lo que viene.",
   "supporter_covered_named": "{count, plural, one {{names} es colaborador} other {{names} son colaboradores}}",

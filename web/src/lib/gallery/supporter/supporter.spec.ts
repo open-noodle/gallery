@@ -93,6 +93,19 @@ describe('SupporterPage', () => {
     expect(api.supporterOpened).toHaveBeenCalled();
   });
 
+  test('design C flower 1 shows the full-colour logo, without asking for any photos', async ({ api, settle }) => {
+    // No searchRandom handler: the fixture fails any request a test does not answer.
+    api.on(pageState({ design: Design.C, flower: 1 }));
+    const { container } = await render(SupporterPage);
+    await settle();
+    const logo = container.querySelector('svg.supporter-mine');
+    expect(logo).not.toBeNull();
+    expect(logo!.querySelectorAll('image')).toHaveLength(0);
+    expect(logo!.querySelectorAll('path')).toHaveLength(5);
+    await expect.element(page.getByRole('heading', { name: 'supporter_c_title' })).toBeVisible();
+    expect(api.supporterOpened).toHaveBeenCalled();
+  });
+
   test('an Other amount below €3 disables Give', async ({ api, settle }) => {
     api.on(pageState());
     await render(SupporterPage);
