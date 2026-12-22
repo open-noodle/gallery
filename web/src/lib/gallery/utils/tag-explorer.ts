@@ -45,6 +45,15 @@ export const orderForExplorer = (tags: TagResponseDto[], ownIds: ReadonlySet<str
 export const tagIdsOfValue = (tags: TagResponseDto[], path: string): string[] =>
   tags.filter(({ value }) => value === path).map(({ id }) => id);
 
+/**
+Whether a photo with these tags belongs to a timeline asked for `tagId` or any of `tagIds`. `TimelineManager.isExcluded`
+asks it when a photo changes and the timeline has a `tagId`, which only the explorer sets.
+*/
+export const carriesAnyTag = (
+  photoTagIds: string[],
+  { tagId, tagIds = [] }: { tagId?: string; tagIds?: string[] },
+): boolean => photoTagIds.some((id) => id === tagId || tagIds.includes(id));
+
 /** Rename, recolour and delete only on the caller's own tag of the node's value; create unchanged. */
 export const explorerTagActions = <T extends { Create: ActionItem; Update: ActionItem; Delete: ActionItem }>(
   actions: T,
