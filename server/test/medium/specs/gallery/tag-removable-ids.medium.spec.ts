@@ -32,6 +32,7 @@ import { JobRepository } from 'src/repositories/job.repository.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
 import { PartnerRepository } from 'src/repositories/partner.repository.js';
 import { PersonRepository } from 'src/repositories/person.repository.js';
+import { ResourceRepository } from 'src/repositories/resource.repository.js';
 import { SharedLinkAssetRepository } from 'src/repositories/shared-link-asset.repository.js';
 import { SharedLinkRepository } from 'src/repositories/shared-link.repository.js';
 import { SharedSpaceRepository } from 'src/repositories/shared-space.repository.js';
@@ -118,7 +119,7 @@ const setup = () => {
       TagRepository,
       UserRepository,
     ],
-    mock: [EventRepository, JobRepository, LoggingRepository, StorageRepository],
+    mock: [EventRepository, JobRepository, LoggingRepository, ResourceRepository, StorageRepository],
   });
   ctx.getMock(EventRepository).emit.mockResolvedValue();
   ctx.getMock(JobRepository).queue.mockResolvedValue();
