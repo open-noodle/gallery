@@ -2418,7 +2418,6 @@
   "supporter_thank_you": "Gracias",
   "supporter_thank_you_again": "Gracias, otra vez",
   "supporter_thank_you_small": "Tu aporte ayuda a construir Gallery.",
-  "supporter_thank_you_until": "Eres colaborador hasta el {date}. Guarda esta clave por si reinstalas.",
   "supporter_thanks_title": "Gracias por tu apoyo",
   "supporter_tip_anonymous": "Esta Gallery tiene un colaborador hasta el {date}",
   "supporter_tip_named": "{count, plural, one {{names} es colaborador hasta el {date}} other {{names} son colaboradores hasta el {date}}}",

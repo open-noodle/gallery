@@ -2424,7 +2424,6 @@
   "supporter_thank_you": "Thank you",
   "supporter_thank_you_again": "Thank you, again",
   "supporter_thank_you_small": "Your gift helps build Gallery.",
-  "supporter_thank_you_until": "You're a supporter until {date}. Keep this key in case you reinstall.",
   "supporter_thanks_title": "Thank you for your support",
   "supporter_tip_anonymous": "This Gallery has a supporter until {date}",
   "supporter_tip_named": "{count, plural, one {{names} is a supporter until {date}} other {{names} are supporters until {date}}}",

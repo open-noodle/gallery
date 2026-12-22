@@ -2420,7 +2420,6 @@
   "supporter_thank_you": "Merci",
   "supporter_thank_you_again": "Merci, encore une fois",
   "supporter_thank_you_small": "Votre don aide à construire Gallery.",
-  "supporter_thank_you_until": "Vous êtes soutien jusqu'au {date}. Gardez cette clé au cas où vous réinstalleriez.",
   "supporter_thanks_title": "Merci pour votre soutien",
   "supporter_tip_anonymous": "Cette Gallery a un soutien jusqu'au {date}",
   "supporter_tip_named": "{count, plural, one {{names} soutient Gallery jusqu'au {date}} other {{names} soutiennent Gallery jusqu'au {date}}}",

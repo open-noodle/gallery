@@ -2418,7 +2418,6 @@
   "supporter_thank_you": "Grazie",
   "supporter_thank_you_again": "Grazie, ancora una volta",
   "supporter_thank_you_small": "Il tuo dono aiuta a costruire Gallery.",
-  "supporter_thank_you_until": "Sei sostenitore fino al {date}. Conserva questa chiave nel caso reinstalli.",
   "supporter_thanks_title": "Grazie per il tuo sostegno",
   "supporter_tip_anonymous": "Questa Gallery ha un sostenitore fino al {date}",
   "supporter_tip_named": "{count, plural, one {{names} è sostenitore fino al {date}} other {{names} sono sostenitori fino al {date}}}",

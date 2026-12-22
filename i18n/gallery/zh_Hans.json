@@ -2436,7 +2436,6 @@
   "supporter_thank_you": "谢谢你",
   "supporter_thank_you_again": "再次感谢你",
   "supporter_thank_you_small": "你的心意帮助打造 Gallery。",
-  "supporter_thank_you_until": "你的支持者身份有效至 {date}。请保存好此密钥，以备重新安装时使用。",
   "supporter_thanks_title": "感谢你的支持",
   "supporter_tip_anonymous": "这个 Gallery 有一位支持者，至 {date}",
   "supporter_tip_named": "{names} 是支持者，至 {date}",

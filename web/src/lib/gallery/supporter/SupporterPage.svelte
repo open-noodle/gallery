@@ -13,12 +13,13 @@
     readKeyFromHash,
   } from '#lib/gallery/supporter/supporter-amounts.ts';
   import { mark, meadowFlower, photosFlower, ringFlower, spotFlower } from '#lib/gallery/supporter/supporter-art.ts';
+  import { celebrate } from '#lib/gallery/supporter/supporter-celebration.ts';
   import { supporterManager } from '#lib/gallery/supporter/supporter-manager.svelte.ts';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import { locale } from '#lib/stores/preferences.store.ts';
   import { getAssetMediaUrl } from '#lib/utils.ts';
   import { AssetMediaSize, AssetTypeEnum, searchRandom } from '@immich/sdk';
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { t } from 'svelte-i18n';
   import { goto } from '$app/navigation';
 
@@ -38,6 +39,22 @@
   let thanksAgain = $state(false);
   let photoUrls = $state<string[]>([]);
   let returnUrl = $state('');
+  let thanksFlower = $state<HTMLElement>();
+
+  // The thank-you screen celebrates once each time it opens: fireworks, and confetti from the flower.
+  $effect(() => {
+    if (step !== 'thanks') {
+      return;
+    }
+    let stop = () => {};
+    void tick().then(() => {
+      const box = thanksFlower?.getBoundingClientRect();
+      stop = celebrate(
+        box ? { x: box.left + box.width / 2, y: box.top + box.height / 2 } : { x: innerWidth / 2, y: innerHeight / 3 },
+      );
+    });
+    return () => stop();
+  });
 
   const months = $derived(monthsFor(amount));
   const valid = $derived(Number.isSafeInteger(amount) && amount >= MIN_AMOUNT && amount <= MAX_AMOUNT);
@@ -144,15 +161,19 @@
 {#if info}
   <section class="supporter-page" aria-label={$t('supporter_page_title')}>
     {#if step === 'thanks'}
-      <div class="supporter-col">
-        <SupporterArt svg={mark(true)} />
-        <h1>{thanksAgain ? $t('supporter_thank_you_again') : $t('supporter_thank_you')}</h1>
-        <p class="supporter-lead">
-          {info.badge === 'supporter' && info.until
-            ? $t('supporter_thank_you_until', { values: { date: day(info.until) } })
-            : $t('supporter_thank_you_small')}
-        </p>
-        <button type="button" class="supporter-go" onclick={() => goto('/photos')}>
+      <div class="supporter-col supporter-celebrating">
+        <div class="supporter-thanks-flower" bind:this={thanksFlower}>
+          <SupporterArt svg={mark(true)} />
+        </div>
+        <h1 class="supporter-pop">{thanksAgain ? $t('supporter_thank_you_again') : $t('supporter_thank_you')}</h1>
+        {#if info.badge === 'supporter' && info.until}
+          <p class="supporter-chip" data-testid="supporter-until-chip">
+            <SupporterArt svg={mark(true)} />
+            {$t('supporter_tip_you', { values: { date: day(info.until) } })}
+          </p>
+        {/if}
+        <p class="supporter-lead supporter-rise">{$t('supporter_thank_you_small')}</p>
+        <button type="button" class="supporter-go supporter-rise" onclick={() => goto('/photos')}>
           {$t('supporter_back_to_photos')}
         </button>
       </div>
@@ -489,6 +510,77 @@
       animation: supporter-bloom 0.9s cubic-bezier(0.3, 1.3, 0.5, 1) 0.2s backwards;
       transform-origin: center;
       transform-box: fill-box;
+    }
+  }
+  .supporter-thanks-flower {
+    display: inline-block;
+    margin-bottom: 18px;
+  }
+  .supporter-thanks-flower :global(svg) {
+    width: 112px;
+    height: 112px;
+    filter: drop-shadow(0 8px 24px #ecb32a55);
+  }
+  .supporter-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin: 18px 0 0;
+    padding: 8px 16px 8px 10px;
+    border-radius: 999px;
+    background: #ecb32a;
+    color: #1f1f1f;
+    font-weight: 700;
+    font-size: 16px;
+    box-shadow: 0 0 0 6px #ecb32a33;
+  }
+  .supporter-chip :global(svg) {
+    width: 22px;
+    height: 22px;
+    padding: 2px;
+    border-radius: 50%;
+    background: #fff;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .supporter-thanks-flower {
+      animation: supporter-spring 1.1s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+    }
+    .supporter-pop {
+      animation: supporter-pop-in 0.7s cubic-bezier(0.2, 1.5, 0.4, 1) 0.25s both;
+    }
+    .supporter-chip {
+      animation:
+        supporter-pop-in 0.6s cubic-bezier(0.2, 1.7, 0.4, 1) 0.55s both,
+        supporter-glow 2.4s ease-in-out 1.2s infinite;
+    }
+    .supporter-rise {
+      animation: supporter-rise-in 0.6s ease-out 0.8s both;
+    }
+  }
+  @keyframes supporter-spring {
+    from {
+      transform: scale(0.2) rotate(-200deg);
+      opacity: 0;
+    }
+    60% {
+      opacity: 1;
+    }
+  }
+  @keyframes supporter-pop-in {
+    from {
+      transform: translateY(18px) scale(0.8);
+      opacity: 0;
+    }
+  }
+  @keyframes supporter-rise-in {
+    from {
+      transform: translateY(14px);
+      opacity: 0;
+    }
+  }
+  @keyframes supporter-glow {
+    50% {
+      box-shadow: 0 0 0 12px #ecb32a1a;
     }
   }
   @keyframes supporter-bloom {

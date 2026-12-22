@@ -122,6 +122,9 @@ describe('SupporterPage', () => {
     expect(api.redeemSupporterKey).toHaveBeenCalledWith({ body: { key: KEY } });
     expect(location.hash).toBe('');
     await expect.element(page.getByRole('heading', { name: 'supporter_thank_you' })).toBeVisible();
+    // The celebration plays over the page, and the supporter date shows as a chip.
+    await expect.element(page.getByTestId('supporter-celebration')).toBeInTheDocument();
+    await expect.element(page.getByTestId('supporter-until-chip')).toHaveTextContent('supporter_tip_you');
   });
 
   test('a key kept across sign-in is redeemed after it', async ({ api, settle }) => {

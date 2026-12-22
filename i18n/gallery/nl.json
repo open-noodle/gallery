@@ -2420,7 +2420,6 @@
   "supporter_thank_you": "Bedankt",
   "supporter_thank_you_again": "Bedankt, alweer",
   "supporter_thank_you_small": "Je gift helpt Gallery bouwen.",
-  "supporter_thank_you_until": "Je bent supporter tot {date}. Bewaar deze sleutel voor als je opnieuw installeert.",
   "supporter_thanks_title": "Bedankt voor je steun",
   "supporter_tip_anonymous": "Deze Gallery heeft een supporter tot {date}",
   "supporter_tip_named": "{count, plural, one {{names} is supporter tot {date}} other {{names} zijn supporters tot {date}}}",

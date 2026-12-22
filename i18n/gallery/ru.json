@@ -2419,7 +2419,6 @@
   "supporter_thank_you": "Спасибо",
   "supporter_thank_you_again": "Спасибо, снова",
   "supporter_thank_you_small": "Ваш вклад помогает создавать Gallery.",
-  "supporter_thank_you_until": "Вы поддерживаете проект до {date}. Сохраните этот ключ на случай переустановки.",
   "supporter_thanks_title": "Спасибо за вашу поддержку",
   "supporter_tip_anonymous": "У этой Gallery есть сторонник до {date}",
   "supporter_tip_named": "{count, plural, one {{names} поддерживает Gallery до {date}} other {{names} поддерживают Gallery до {date}}}",

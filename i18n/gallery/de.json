@@ -2421,7 +2421,6 @@
   "supporter_thank_you": "Danke",
   "supporter_thank_you_again": "Danke, schon wieder",
   "supporter_thank_you_small": "Dein Geschenk hilft, Gallery zu bauen.",
-  "supporter_thank_you_until": "Du bist bis {date} Unterstützer. Bewahre den Schlüssel auf, falls du neu installierst.",
   "supporter_thanks_title": "Danke für deine Unterstützung",
   "supporter_tip_anonymous": "Diese Gallery hat bis {date} einen Unterstützer",
   "supporter_tip_named": "{count, plural, one {{names} ist bis {date} Unterstützer} other {{names} sind bis {date} Unterstützer}}",
