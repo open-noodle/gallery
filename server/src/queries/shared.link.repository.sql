@@ -74,9 +74,9 @@ select
                 where
                   "shared_space_member"."spaceId" = "shared_link_space"."spaceId"
                   and "shared_space_member"."userId" = "shared_link"."userId"
-                  and "shared_space_member"."role" in ($1, $2)
+                  and "shared_space_member"."role" in ($1, $2, $3)
               )
-              and "asset"."visibility" in ($3, $4)
+              and "asset"."visibility" in ($4, $5)
               and (
                 exists (
                   select
@@ -178,10 +178,10 @@ from
       and "album"."deletedAt" is null
   ) as "album" on true
 where
-  "shared_link"."id" = $5
-  and "shared_link"."userId" = $6
+  "shared_link"."id" = $6
+  and "shared_link"."userId" = $7
   and (
-    "shared_link"."type" = $7
+    "shared_link"."type" = $8
     or "album"."id" is not null
   )
 order by
@@ -234,9 +234,9 @@ select
                 where
                   "shared_space_member"."spaceId" = "shared_link_space"."spaceId"
                   and "shared_space_member"."userId" = "shared_link"."userId"
-                  and "shared_space_member"."role" in ($1, $2)
+                  and "shared_space_member"."role" in ($1, $2, $3)
               )
-              and "asset"."visibility" in ($3, $4)
+              and "asset"."visibility" in ($4, $5)
               and (
                 exists (
                   select
@@ -304,7 +304,7 @@ from
       inner join "shared_link" on "shared_link"."id" = "shared_link_asset"."sharedLinkId"
       left join "shared_link_space" on "shared_link_space"."sharedLinkId" = "shared_link_asset"."sharedLinkId"
     where
-      "shared_link_asset"."sharedLinkId" = any ($5::uuid[])
+      "shared_link_asset"."sharedLinkId" = any ($6::uuid[])
       and "asset"."deletedAt" is null
       and (
         "asset"."ownerId" = "shared_link"."userId"
@@ -318,9 +318,9 @@ from
             where
               "shared_space_member"."spaceId" = "shared_link_space"."spaceId"
               and "shared_space_member"."userId" = "shared_link"."userId"
-              and "shared_space_member"."role" in ($6, $7)
+              and "shared_space_member"."role" in ($7, $8, $9)
           )
-          and "asset"."visibility" in ($8, $9)
+          and "asset"."visibility" in ($10, $11)
           and (
             exists (
               select
@@ -417,7 +417,7 @@ from
       and "album"."deletedAt" is null
   ) as "album" on true
 where
-  "shared_link"."userId" = $10
+  "shared_link"."userId" = $12
   and (
     "shared_link"."type" = 'INDIVIDUAL'
     or "album"."id" is not null
@@ -546,7 +546,7 @@ where
         where
           "shared_space_member"."spaceId" = "shared_link_space"."spaceId"
           and "shared_space_member"."userId" = "shared_link"."userId"
-          and "shared_space_member"."role" in ($4, $5)
+          and "shared_space_member"."role" in ($4, $5, $6)
       )
       and exists (
         select
@@ -559,7 +559,7 @@ where
       )
     )
   )
-  and "shared_link"."key" = $6
+  and "shared_link"."key" = $7
 
 -- SharedLinkRepository.getBySlug
 select
@@ -622,7 +622,7 @@ where
         where
           "shared_space_member"."spaceId" = "shared_link_space"."spaceId"
           and "shared_space_member"."userId" = "shared_link"."userId"
-          and "shared_space_member"."role" in ($4, $5)
+          and "shared_space_member"."role" in ($4, $5, $6)
       )
       and exists (
         select
@@ -635,7 +635,7 @@ where
       )
     )
   )
-  and "shared_link"."slug" = $6
+  and "shared_link"."slug" = $7
 
 -- SharedLinkRepository.getSharedLinks
 select

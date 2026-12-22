@@ -98,13 +98,13 @@ from
   "shared_space_album" as "link"
   inner join "shared_space_member" as "m" on "m"."spaceId" = "link"."spaceId"
   and "m"."userId" = $1
-  and "m"."role" in ($2, $3)
-  inner join "asset" on "asset"."id" in ($4)
+  and "m"."role" in ($2, $3, $4)
+  inner join "asset" on "asset"."id" in ($5)
   and "asset"."deletedAt" is null
-  and "asset"."ownerId" != $5
-  and "asset"."visibility" in ($6, $7)
+  and "asset"."ownerId" != $6
+  and "asset"."visibility" in ($7, $8)
 where
-  "link"."albumId" in ($8)
+  "link"."albumId" in ($9)
   and (
     exists (
       select
@@ -123,7 +123,7 @@ where
       where
         "sl"."spaceId" = "link"."spaceId"
         and "sl"."libraryId" = "asset"."libraryId"
-        and "asset"."isOffline" = $9
+        and "asset"."isOffline" = $10
     )
     or exists (
       select
@@ -149,13 +149,13 @@ from
   "shared_space_album" as "link"
   inner join "shared_space_member" as "m" on "m"."spaceId" = "link"."spaceId"
   and "m"."userId" = $1
-  and "m"."role" in ($2, $3)
-  inner join "asset" on "asset"."id" in ($4)
+  and "m"."role" in ($2, $3, $4)
+  inner join "asset" on "asset"."id" in ($5)
   and "asset"."deletedAt" is null
-  and "asset"."ownerId" != $5
-  and "asset"."visibility" in ($6, $7)
+  and "asset"."ownerId" != $6
+  and "asset"."visibility" in ($7, $8)
 where
-  "link"."albumId" in ($8)
+  "link"."albumId" in ($9)
   and (
     exists (
       select
@@ -174,7 +174,7 @@ where
       where
         "sl"."spaceId" = "link"."spaceId"
         and "sl"."libraryId" = "asset"."libraryId"
-        and "asset"."isOffline" = $9
+        and "asset"."isOffline" = $10
     )
     or exists (
       select
@@ -369,7 +369,7 @@ from
 where
   "shared_space_asset"."assetId" in ($1)
   and "shared_space_member"."userId" = $2
-  and "shared_space_member"."role" in ($3, $4)
+  and "shared_space_member"."role" in ($3, $4, $5)
 
 -- SharedSpaceRepository.removeAssets
 delete from "shared_space_asset"
@@ -1218,6 +1218,42 @@ from
       and "asset"."deletedAt" is null
       and "asset"."isOffline" = $6
       and "asset"."visibility" in ($7, $8)
+    union
+    select
+      "asset"."id"
+    from
+      "asset"
+    where
+      (
+        exists (
+          select
+            1 as "exists"
+          from
+            "shared_space_album"
+            inner join "album_asset" on "album_asset"."albumId" = "shared_space_album"."albumId"
+            inner join "album" as "linked_album" on "linked_album"."id" = "shared_space_album"."albumId"
+            and "linked_album"."deletedAt" is null
+          where
+            "album_asset"."assetId" = "asset"."id"
+            and "shared_space_album"."spaceId" = $9::uuid
+        )
+        or exists (
+          select
+            1 as "exists"
+          from
+            "shared_space_album"
+            inner join "album_space_asset" on "album_space_asset"."albumId" = "shared_space_album"."albumId"
+            and "album_space_asset"."spaceId" = "shared_space_album"."spaceId"
+            inner join "album" as "linked_album" on "linked_album"."id" = "shared_space_album"."albumId"
+            and "linked_album"."deletedAt" is null
+          where
+            "album_space_asset"."assetId" = "asset"."id"
+            and "shared_space_album"."spaceId" = $10::uuid
+        )
+      )
+      and "asset"."deletedAt" is null
+      and "asset"."isOffline" = $11
+      and "asset"."visibility" in ($12, $13)
   ) as "combined"
   inner join "asset" on "asset"."id" = "combined"."id"
   inner join "asset_exif" on "asset"."id" = "asset_exif"."assetId"

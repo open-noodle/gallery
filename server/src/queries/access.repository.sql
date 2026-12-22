@@ -167,9 +167,9 @@ from
             where
               "shared_space_member"."spaceId" = "shared_link_space"."spaceId"
               and "shared_space_member"."userId" = "shared_link"."userId"
-              and "shared_space_member"."role" in ($3, $4)
+              and "shared_space_member"."role" in ($3, $4, $5)
           )
-          and "asset"."visibility" in ($5, $6)
+          and "asset"."visibility" in ($6, $7)
           and (
             exists (
               select
@@ -244,7 +244,7 @@ from
       and "shared_space_album"."spaceId" = "album_space_asset"."spaceId"
     where
       "album_space_asset"."assetId" = "asset"."id"
-      and "asset"."visibility" in ($7, $8)
+      and "asset"."visibility" in ($8, $9)
       and exists (
         select
           1 as "exists"
@@ -253,10 +253,10 @@ from
         where
           "shared_space_member"."spaceId" = "shared_link_space"."spaceId"
           and "shared_space_member"."userId" = "shared_link"."userId"
-          and "shared_space_member"."role" in ($9, $10)
+          and "shared_space_member"."role" in ($10, $11, $12)
       )
     limit
-      $11
+      $13
   ) as "membership" on true
 where
   "asset"."deletedAt" is null
@@ -477,7 +477,7 @@ where
   "album"."id" in ($1)
   and "album"."deletedAt" is null
   and "shared_space_member"."userId" = $2
-  and "shared_space_member"."role" in ($3, $4)
+  and "shared_space_member"."role" in ($3, $4, $5)
 
 -- AccessRepository.spaceAlbum.checkSpaceLinkedAlbumReadAccess
 select distinct
@@ -693,7 +693,7 @@ from
         "asset"."id" in ($4)
         or "asset"."livePhotoVideoId" in ($5)
       )
-      and "shared_space_member"."role" in ($6, $7)
+      and "shared_space_member"."role" in ($6, $7, $8)
       and exists (
         select
           1 as "exists"
@@ -712,15 +712,15 @@ from
       inner join "shared_space_member" on "shared_space_member"."spaceId" = "shared_space_library"."spaceId"
       inner join "asset" on "asset"."libraryId" = "shared_space_library"."libraryId"
       and "asset"."deletedAt" is null
-      and "asset"."isOffline" = $8
+      and "asset"."isOffline" = $9
     where
-      "shared_space_member"."userId" = $9
-      and "asset"."visibility" in ($10, $11)
+      "shared_space_member"."userId" = $10
+      and "asset"."visibility" in ($11, $12)
       and (
-        "asset"."id" in ($12)
-        or "asset"."livePhotoVideoId" in ($13)
+        "asset"."id" in ($13)
+        or "asset"."livePhotoVideoId" in ($14)
       )
-      and "shared_space_member"."role" in ($14, $15)
+      and "shared_space_member"."role" in ($15, $16, $17)
       and exists (
         select
           1 as "exists"
@@ -736,15 +736,15 @@ from
       "asset"."livePhotoVideoId"
     from
       "asset"
-      inner join "shared_space_member" on "shared_space_member"."userId" = $16
-      and "shared_space_member"."role" in ($17, $18)
+      inner join "shared_space_member" on "shared_space_member"."userId" = $18
+      and "shared_space_member"."role" in ($19, $20, $21)
     where
       "asset"."deletedAt" is null
-      and "asset"."isOffline" = $19
-      and "asset"."visibility" in ($20, $21)
+      and "asset"."isOffline" = $22
+      and "asset"."visibility" in ($23, $24)
       and (
-        "asset"."id" in ($22)
-        or "asset"."livePhotoVideoId" in ($23)
+        "asset"."id" in ($25)
+        or "asset"."livePhotoVideoId" in ($26)
       )
       and (
         exists (
@@ -906,7 +906,7 @@ where
             inner join "shared_space_member" on "shared_space_member"."spaceId" = "shared_space_asset"."spaceId"
           where
             "shared_space_member"."userId" = $4::uuid
-            and "shared_space_member"."role" in ($5, $6)
+            and "shared_space_member"."role" in ($5, $6, $7)
             and "shared_space_asset"."assetId" = "asset"."id"
             and "shared_space_asset"."spaceId" = "owner_membership"."spaceId"
         )
@@ -917,8 +917,8 @@ where
             "shared_space_library"
             inner join "shared_space_member" on "shared_space_member"."spaceId" = "shared_space_library"."spaceId"
           where
-            "shared_space_member"."userId" = $7::uuid
-            and "shared_space_member"."role" in ($8, $9)
+            "shared_space_member"."userId" = $8::uuid
+            and "shared_space_member"."role" in ($9, $10, $11)
             and "shared_space_library"."libraryId" = "asset"."libraryId"
             and "shared_space_library"."spaceId" = "owner_membership"."spaceId"
         )
@@ -933,8 +933,8 @@ where
               and "linked_album"."deletedAt" is null
               inner join "shared_space_member" on "shared_space_member"."spaceId" = "shared_space_album"."spaceId"
             where
-              "shared_space_member"."userId" = $10::uuid
-              and "shared_space_member"."role" in ($11, $12)
+              "shared_space_member"."userId" = $12::uuid
+              and "shared_space_member"."role" in ($13, $14, $15)
               and "album_asset"."assetId" = "asset"."id"
               and "shared_space_album"."spaceId" = "owner_membership"."spaceId"
           )
@@ -949,8 +949,8 @@ where
               and "linked_album"."deletedAt" is null
               inner join "shared_space_member" on "shared_space_member"."spaceId" = "shared_space_album"."spaceId"
             where
-              "shared_space_member"."userId" = $13::uuid
-              and "shared_space_member"."role" in ($14, $15)
+              "shared_space_member"."userId" = $16::uuid
+              and "shared_space_member"."role" in ($17, $18, $19)
               and "album_space_asset"."assetId" = "asset"."id"
               and "shared_space_album"."spaceId" = "owner_membership"."spaceId"
           )
