@@ -7,7 +7,9 @@ export const STRIPE_VERSION = '2026-12-16.endive';
 const API = 'https://api.stripe.com/v1';
 
 interface PaymentIntent {
+  id?: string;
   created: number;
+  receipt_email?: string | null;
   status: string;
   currency: string;
   amount: number;
@@ -106,10 +108,38 @@ export const createStripeClient = (
       if (!pi) {
         return null;
       }
+      // PayPal reports the PayPal account's email on the charge, which can differ from the one typed at checkout
+      // (where the receipt went), so every email Stripe holds for the payment is accepted.
+      const emails = [
+        pi.latest_charge?.billing_details?.email,
+        pi.receipt_email,
+      ];
+      if (pi.id) {
+        try {
+          const sessions = await call<{
+            data: Array<{
+              customer_details?: { email?: string | null } | null;
+            }>;
+          }>(`/checkout/sessions?payment_intent=${encodeURIComponent(pi.id)}`);
+          emails.push(
+            ...(sessions?.data ?? []).map(
+              (item) => item.customer_details?.email,
+            ),
+          );
+        } catch (error) {
+          console.error(error);
+        }
+      }
       return {
         ...record(pi),
         succeeded: pi.status === 'succeeded',
-        email: pi.latest_charge?.billing_details?.email ?? '',
+        emails: [
+          ...new Set(
+            emails
+              .map((email) => (email ?? '').trim().toLowerCase())
+              .filter(Boolean),
+          ),
+        ],
       };
     },
   };

@@ -99,12 +99,53 @@ describe('createStripeClient', () => {
     const payment = await createStripeClient('sk', fetcher).findPayment(
       'ABCDEFGHJKMNP',
     );
-    assert.equal(payment?.email, 'anna@example.com');
+    assert.deepEqual(payment?.emails, ['anna@example.com']);
     assert.equal(payment?.succeeded, true);
     assert.equal(
       new URL(calls[0].url).searchParams.get('query'),
       "metadata['recoveryCode']:'ABCDEFGHJKMNP'",
     );
+  });
+
+  it('a payment also matches the receipt email and the email typed at checkout', async () => {
+    const { fetcher } = fakeFetch({
+      'https://api.stripe.com/v1/payment_intents/search': {
+        data: [
+          {
+            ...intent,
+            id: 'pi_1',
+            receipt_email: 'Receipt@Example.com',
+            latest_charge: { billing_details: { email: null } },
+          },
+        ],
+      },
+      'https://api.stripe.com/v1/checkout/sessions?payment_intent=pi_1': {
+        data: [{ customer_details: { email: 'typed@example.com' } }],
+      },
+    });
+    const payment = await createStripeClient('sk', fetcher).findPayment(
+      'ABCDEFGHJKMNP',
+    );
+    assert.deepEqual(payment?.emails, [
+      'receipt@example.com',
+      'typed@example.com',
+    ]);
+  });
+
+  it('prefers the succeeded payment when the search finds several', async () => {
+    const { fetcher } = fakeFetch({
+      'https://api.stripe.com/v1/payment_intents/search': {
+        data: [
+          { ...intent, status: 'canceled', created: 1 },
+          { ...intent, created: 2 },
+        ],
+      },
+    });
+    const payment = await createStripeClient('sk', fetcher).findPayment(
+      'ABCDEFGHJKMNP',
+    );
+    assert.equal(payment?.succeeded, true);
+    assert.equal(payment?.created, 2);
   });
 
   it('refuses codes that could break the search query', async () => {

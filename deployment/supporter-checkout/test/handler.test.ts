@@ -34,7 +34,13 @@ before(async () => {
 
 /** A fake Stripe holding one session per checkout. */
 const fakeStripe = (
-  overrides: { paid?: boolean; email?: string; amountTotal?: number } = {},
+  overrides: {
+    paid?: boolean;
+    email?: string;
+    /** The email typed at checkout, when it differs from the one the card or PayPal account reports. */
+    checkoutEmail?: string;
+    amountTotal?: number;
+  } = {},
 ) => {
   const created: Array<Record<string, string>> = [];
   const intents: Array<{
@@ -86,7 +92,9 @@ const fakeStripe = (
           ? {
               created: intent.created,
               succeeded: intent.status === 'succeeded',
-              email: intent.email,
+              emails: [intent.email, overrides.checkoutEmail ?? ''].filter(
+                Boolean,
+              ),
               currency: 'eur',
               amountTotal: Number(
                 created[intents.indexOf(intent)][
@@ -394,6 +402,27 @@ describe('/recover', () => {
     assert.match(html, /couldn&#39;t find that payment yet/);
   });
 
+  it('recover accepts the email typed at checkout when PayPal reports another', async () => {
+    const { client, created } = fakeStripe({
+      email: 'paypal-account@example.com',
+      checkoutEmail: 'anna@example.com',
+    });
+    await checkout(client);
+    const code = created[0]['payment_intent_data[metadata][recoveryCode]'];
+    const html = await (await recover(client, code, 'Anna@example.com')).text();
+    assert.ok(keyFrom(html));
+  });
+
+  it('recover with an empty email never matches a payment that has no email', async () => {
+    const { client, created } = fakeStripe({ email: '' });
+    await checkout(client);
+    const code = created[0]['payment_intent_data[metadata][recoveryCode]'];
+    assert.equal(
+      keyFrom(await (await recover(client, code, '')).text()),
+      undefined,
+    );
+  });
+
   it('recover of an unpaid payment → not found', async () => {
     const { client, created } = fakeStripe({ paid: false });
     await checkout(client);
@@ -443,6 +472,24 @@ describe('/admin/key', () => {
   });
 });
 
+describe('errors', () => {
+  it('a Stripe failure after paying still tells the payer how to get their key', async () => {
+    const { client } = fakeStripe();
+    const failing: StripeClient = {
+      ...client,
+      getSession: () => Promise.reject(new Error('Stripe answered 500')),
+    };
+    const response = await createHandler(
+      env,
+      failing,
+    )(new Request(`${BASE}/done?session_id=cs_1&state=x`));
+    assert.equal(response.status, 502);
+    const html = await response.text();
+    assert.match(html, /receipt/);
+    assert.ok(html.includes(`href="${BASE}/recover"`));
+  });
+});
+
 describe('configuration', () => {
   it('accepts the test signing key 255 only with ALLOW_TEST_SIGNING_KEY=true', async () => {
     const testEnv = {
@@ -463,6 +510,7 @@ describe('configuration', () => {
     ['ADMIN_SECRET unset', { ADMIN_SECRET: undefined }],
     ['ADMIN_SECRET short', { ADMIN_SECRET: 'short' }],
     ['STATE_SECRET unset', { STATE_SECRET: undefined }],
+    ['SIGNING_KEY not a key', { SIGNING_KEY: 'bm90IGEga2V5' }],
   ] as const) {
     it(`refuses every request when ${name}`, async () => {
       const handler = createHandler(

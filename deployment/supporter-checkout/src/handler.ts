@@ -38,10 +38,10 @@ export interface StripeClient {
   ): Promise<{ id: string; url: string }>;
   /** The Checkout Session with its PaymentIntent metadata; `paid` = payment_status "paid". */
   getSession(id: string): Promise<(PaidRecord & { paid: boolean }) | null>;
-  /** The PaymentIntent whose metadata recoveryCode matches, with the email it was paid with. */
+  /** The PaymentIntent whose metadata recoveryCode matches, with every email (lower case) Stripe holds for it. */
   findPayment(
     code: string,
-  ): Promise<(PaidRecord & { succeeded: boolean; email: string }) | null>;
+  ): Promise<(PaidRecord & { succeeded: boolean; emails: string[] }) | null>;
 }
 
 const MIN_EUR = 3;
@@ -121,6 +121,24 @@ const keyFor = async (env: Env, record: PaidRecord): Promise<string | null> => {
 };
 
 /** Why this env cannot issue keys safely, or null. Hosts without a start-up check (Workers) rely on this. */
+/** The fixed 16-byte PKCS#8 header of an Ed25519 private key; the 32-byte seed follows. */
+const ED25519_PKCS8_HEADER = [
+  0x30, 0x2e, 0x02, 0x01, 0x00, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x04,
+  0x22, 0x04, 0x20,
+];
+
+const isEd25519Pkcs8 = (base64: string) => {
+  try {
+    const bytes = Uint8Array.from(atob(base64), (c) => c.codePointAt(0)!);
+    return (
+      bytes.length === 48 &&
+      ED25519_PKCS8_HEADER.every((byte, index) => bytes[index] === byte)
+    );
+  } catch {
+    return false;
+  }
+};
+
 export const configProblem = (env: Partial<Env>): string | null => {
   for (const name of [
     'SIGNING_KEY',
@@ -141,6 +159,10 @@ export const configProblem = (env: Partial<Env>): string | null => {
   }
   if (env.ADMIN_SECRET!.length < 32 || env.STATE_SECRET!.length < 16) {
     return 'ADMIN_SECRET needs at least 32 characters and STATE_SECRET at least 16';
+  }
+  // Found here, not at /done after someone has paid.
+  if (!isEd25519Pkcs8(env.SIGNING_KEY!)) {
+    return 'SIGNING_KEY is not an Ed25519 private key (base64 PKCS#8, as npm run make-signing-key prints it)';
   }
   return null;
 };
@@ -229,6 +251,7 @@ export const createHandler = (env: Env, stripe: StripeClient) => {
       return html(
         errorPage(
           'This page is not valid. If you paid, find your key with the code on your receipt.',
+          recoverUrl,
         ),
         400,
       );
@@ -267,7 +290,8 @@ export const createHandler = (env: Env, stripe: StripeClient) => {
     const key =
       payment &&
       payment.succeeded &&
-      payment.email.trim().toLowerCase() === email
+      email !== '' &&
+      payment.emails.some((known) => known.trim().toLowerCase() === email)
         ? await keyFor(env, payment)
         : null;
     return key
@@ -315,7 +339,13 @@ export const createHandler = (env: Env, stripe: StripeClient) => {
       return text('Not found', 404);
     } catch (error) {
       console.error(error);
-      return html(errorPage('Please try again in a moment.'), 502);
+      return html(
+        errorPage(
+          'Please try again in a moment. If you already paid, nothing is lost: your key can be found with the code on your receipt.',
+          recoverUrl,
+        ),
+        502,
+      );
     }
   };
 };

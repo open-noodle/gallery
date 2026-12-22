@@ -72,10 +72,14 @@ export const pendingPage = (recoverUrl: string, recoveryCode: string) =>
 ${codeLine(recoveryCode, recoverUrl)}`,
   );
 
-export const errorPage = (message: string) =>
+export const errorPage = (message: string, recoverUrl?: string) =>
   layout(
     'Something went wrong',
-    `<h1>Something went wrong</h1><p>${escapeHtml(message)}</p>`,
+    `<h1>Something went wrong</h1><p>${escapeHtml(message)}</p>${
+      recoverUrl
+        ? `<p><a href="${escapeHtml(recoverUrl)}">Find your supporter key</a></p>`
+        : ''
+    }`,
   );
 
 export const recoverPage = (notice?: { code: string; message: string }) =>
