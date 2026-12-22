@@ -1028,6 +1028,8 @@ export const VERSION_TABLE_POLICY: Record<
   asset_ocr: 'stays',
   asset_quality: 'stays',
   asset_spatial_scene: 'stays',
+  // a person's choice to offer Spatial Scene on this file; it stays with the file, and applies again if the file comes back
+  asset_spatial_scene_offer: 'stays',
   // a file that others are behind, or whose picture comes from another, is a base photo and never goes behind
   asset_version: 'stays',
   // videos have no versions
