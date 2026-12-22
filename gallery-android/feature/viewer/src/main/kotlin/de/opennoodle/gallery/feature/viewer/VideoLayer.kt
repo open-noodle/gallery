@@ -166,6 +166,7 @@ internal fun VideoLayer(
     player.ended = false
     if (given != null) {
       player.muted = given.muted
+      // Not first at 0: the box over a face goes where the video has left its moment.
       player.position = clip.position
       player.duration = clip.duration
       player.playing = clip.isPlaying || given.waits
