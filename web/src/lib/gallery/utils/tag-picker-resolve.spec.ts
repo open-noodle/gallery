@@ -1,5 +1,8 @@
-import { tagPickerOptions, tagWithOwnTags } from '#lib/gallery/utils/tag-picker-resolve.ts';
+import { notAdded, othersTagsById, tagPickerOptions, tagWithOwnTags } from '#lib/gallery/utils/tag-picker-resolve.ts';
+import { authManager } from '#lib/managers/auth-manager.svelte.ts';
 import { handleError } from '#lib/utils/handle-error.ts';
+import { factory } from '#test/unit/factories.ts';
+import { resetAuth } from '#test/unit/gallery-auth.ts';
 import { upsertTags, type TagResponseDto } from '@immich/sdk';
 
 vi.mock('@immich/sdk', async (original) => ({
@@ -147,5 +150,45 @@ describe('tagWithOwnTags', () => {
     tagAssets.mockResolvedValue(false);
 
     await expect(tagWithOwnTags(tagAssets, ['asset-1'], ['t'], byId(tag('t', 'Wedding')))).resolves.toBe(false);
+  });
+});
+
+describe('with several owners', () => {
+  const owned = (id: string, value: string, ownerId?: string) => ({ id, value, ownerId }) as TagResponseDto;
+
+  beforeEach(() => {
+    authManager.setUser(factory.user({ id: 'me' }));
+    authManager.setPreferences(factory.preferences());
+  });
+  afterEach(() => resetAuth());
+
+  it("offers the caller's own tag of a value, at the place of the first tag of that value", () => {
+    const tags = [owned('x', 'A', 'other'), owned('w1', 'Wedding', 'other'), owned('w2', 'Wedding', 'me')];
+
+    expect(tagPickerOptions(tags)).toEqual([
+      { id: 'x', label: 'A', value: 'x' },
+      { id: 'w2', label: 'Wedding', value: 'w2' },
+    ]);
+  });
+
+  it('keeps the first tag of a value when nobody or no known user owns one', () => {
+    expect(tagPickerOptions([owned('a', 'A', 'other'), owned('b', 'A')]).map(({ id }) => id)).toEqual(['a']);
+    resetAuth();
+    expect(tagPickerOptions([owned('a', 'A', 'other'), owned('b', 'A', 'me')]).map(({ id }) => id)).toEqual(['a']);
+  });
+
+  it("lists only tags known to be another user's in othersTagsById", () => {
+    const tags = [owned('mine', 'A', 'me'), owned('theirs', 'A', 'other'), owned('unknown', 'A')];
+
+    expect(Object.keys(othersTagsById(tags))).toEqual(['theirs']);
+    resetAuth();
+    expect(othersTagsById(tags)).toEqual({});
+  });
+});
+
+describe('notAdded', () => {
+  it('drops the ids the same save adds and keeps the rest in order', () => {
+    expect(notAdded(['a', 'b', 'c'], ['b', 'x'])).toEqual(['a', 'c']);
+    expect(notAdded(['a'], [])).toEqual(['a']);
   });
 });
