@@ -121,7 +121,6 @@ const keyFor = async (env: Env, record: PaidRecord): Promise<string | null> => {
   );
 };
 
-/** Why this env cannot issue keys safely, or null. Hosts without a start-up check (Workers) rely on this. */
 /** The fixed 16-byte PKCS#8 header of an Ed25519 private key; the 32-byte seed follows. */
 const ED25519_PKCS8_HEADER = [
   0x30, 0x2e, 0x02, 0x01, 0x00, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x04,
@@ -140,6 +139,7 @@ const isEd25519Pkcs8 = (base64: string) => {
   }
 };
 
+/** Why this env cannot issue keys safely, or null. Hosts without a start-up check (Workers) rely on this. */
 export const configProblem = (env: Partial<Env>): string | null => {
   for (const name of [
     'SIGNING_KEY',
