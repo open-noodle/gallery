@@ -33,6 +33,8 @@ No dependencies at run time (Stripe is called over its web API). Node 22.18 or n
      `metadata['recoveryCode']:'X'` on payment intents). Search results can lag about a minute.
 3. **Secrets** for the host: `STRIPE_SECRET_KEY`, `SIGNING_KEY`, `SIGNING_KEY_ID=1`, `STATE_SECRET` (random, 32+
    characters), `ADMIN_SECRET` (random, 32+ characters), `PUBLIC_URL=https://supporter.opennoodle.de`.
+   With any of them missing or too short, or `SIGNING_KEY_ID` outside 1–254, every route answers 500 and logs why,
+   so no payer is given a key that no Gallery accepts.
 
 ## Deploy
 

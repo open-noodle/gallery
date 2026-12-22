@@ -118,7 +118,36 @@ const keyFor = async (env: Env, record: PaidRecord): Promise<string | null> => {
   );
 };
 
+/** Why this env cannot issue keys safely, or null. Hosts without a start-up check (Workers) rely on this. */
+export const configProblem = (env: Partial<Env>): string | null => {
+  for (const name of [
+    'SIGNING_KEY',
+    'SIGNING_KEY_ID',
+    'STATE_SECRET',
+    'ADMIN_SECRET',
+    'PUBLIC_URL',
+  ] as const) {
+    if (!env[name]) {
+      return `${name} is not set`;
+    }
+  }
+  const id = Number(env.SIGNING_KEY_ID);
+  if (!Number.isInteger(id) || id < 1 || id > 254) {
+    return 'SIGNING_KEY_ID must be an integer from 1 to 254 (255 is the test key)';
+  }
+  if (env.ADMIN_SECRET!.length < 32 || env.STATE_SECRET!.length < 16) {
+    return 'ADMIN_SECRET needs at least 32 characters and STATE_SECRET at least 16';
+  }
+  return null;
+};
+
 export const createHandler = (env: Env, stripe: StripeClient) => {
+  const problem = configProblem(env);
+  if (problem) {
+    console.error(`supporter checkout misconfigured: ${problem}`);
+    return (_request: Request) =>
+      Promise.resolve(text('Supporter checkout is not configured', 500));
+  }
   const recoverUrl = `${env.PUBLIC_URL}/recover`;
 
   const checkout = async (request: Request) => {
@@ -201,7 +230,7 @@ export const createHandler = (env: Env, stripe: StripeClient) => {
       );
     }
     if (!session.paid) {
-      return html(pendingPage(recoverUrl));
+      return html(pendingPage(recoverUrl, state.recoveryCode));
     }
     const key = await keyFor(env, session);
     if (!key) {
@@ -211,7 +240,12 @@ export const createHandler = (env: Env, stripe: StripeClient) => {
       );
     }
     return html(
-      thanksPage(key, `${state.returnUrl}/supporter#key=${key}`, recoverUrl),
+      thanksPage(
+        key,
+        `${state.returnUrl}/supporter#key=${key}`,
+        recoverUrl,
+        state.recoveryCode,
+      ),
     );
   };
 
@@ -233,7 +267,7 @@ export const createHandler = (env: Env, stripe: StripeClient) => {
         ? await keyFor(env, payment)
         : null;
     return key
-      ? html(thanksPage(key, null, recoverUrl))
+      ? html(thanksPage(key, null, recoverUrl, code))
       : html(recoverPage({ code, message: NOT_FOUND }));
   };
 

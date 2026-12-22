@@ -19,35 +19,48 @@ input{display:block;width:100%;box-sizing:border-box;margin:.25rem 0 .75rem;padd
 .muted{color:#656d76;font-size:.9rem}
 </style></head><body>${body}</body></html>`;
 
+const codeLine = (recoveryCode: string, recoverUrl: string) =>
+  `<p>Your code: <strong>${escapeHtml(recoveryCode)}</strong>. Save it: with this code and the email you paid with,
+you can get your key again at <a href="${escapeHtml(recoverUrl)}">${escapeHtml(recoverUrl)}</a>. It is on your receipt too.</p>`;
+
 export const thanksPage = (
   key: string,
   forwardUrl: string | null,
   recoverUrl: string,
+  recoveryCode: string,
 ) => {
   const safeKey = escapeHtml(key);
   const forward = forwardUrl ? escapeHtml(forwardUrl) : null;
+  // Forward once per code: pressing Back (or a Gallery that cannot be reached) leaves the key on screen.
+  const forwardScript = forwardUrl
+    ? `const seen = 'forwarded:' + ${JSON.stringify(recoveryCode)};
+if (!sessionStorage.getItem(seen)) {
+  sessionStorage.setItem(seen, '1');
+  setTimeout(() => location.assign(${JSON.stringify(forwardUrl).replaceAll('<', '\\u003c')}), 1500);
+}`
+    : '';
   return layout(
     'Thank you',
     `<h1>Thank you!</h1>
 <p>${forward ? 'Taking you back to your Gallery…' : 'Your gift went through.'}</p>
 <p>This is your supporter key. If your Gallery doesn't show you as a supporter, copy it and
-Paste it on your Gallery's supporter page.</p>
+paste it on your Gallery's supporter page.</p>
 <code id="key">${safeKey}</code>
 <button type="button" id="copy">Copy</button>${forward ? `<a class="button" href="${forward}">Back to Gallery</a>` : ''}
-<p class="muted">Lost it later? Use the code on your receipt at <a href="${escapeHtml(recoverUrl)}">${escapeHtml(recoverUrl)}</a>.</p>
+${codeLine(recoveryCode, recoverUrl)}
 <script>
 document.getElementById('copy').addEventListener('click', () => navigator.clipboard.writeText(document.getElementById('key').textContent));
-${forward ? `setTimeout(() => { location.href = ${JSON.stringify(forwardUrl).replaceAll('<', '\\u003c')}; }, 1500);` : ''}
+${forwardScript}
 </script>`,
   );
 };
 
-export const pendingPage = (recoverUrl: string) =>
+export const pendingPage = (recoverUrl: string, recoveryCode: string) =>
   layout(
     'Payment still being confirmed',
     `<h1>Almost there</h1>
-<p>Your payment is still being confirmed. Come back with the code on your receipt at
-<a href="${escapeHtml(recoverUrl)}">${escapeHtml(recoverUrl)}</a> to get your supporter key.</p>`,
+<p>Your payment is still being confirmed. Once it is, get your supporter key at the address below.</p>
+${codeLine(recoveryCode, recoverUrl)}`,
   );
 
 export const errorPage = (message: string) =>

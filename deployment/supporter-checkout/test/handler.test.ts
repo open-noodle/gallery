@@ -26,8 +26,8 @@ before(async () => {
   env = {
     SIGNING_KEY: btoa(String.fromCodePoint(...pkcs8)),
     SIGNING_KEY_ID: '1',
-    STATE_SECRET: 'state-secret',
-    ADMIN_SECRET: 'admin-secret',
+    STATE_SECRET: 'state-secret-state-secret',
+    ADMIN_SECRET: 'admin-secret-admin-secret-admin-secret',
     PUBLIC_URL: BASE,
   };
 });
@@ -241,7 +241,29 @@ describe('GET /done', () => {
     ).text();
     assert.ok(keyFrom(html));
     assert.match(html, /Copy/);
-    assert.match(html, /Paste it on your Gallery/);
+    assert.match(html, /paste it on your Gallery/);
+  });
+
+  it('done forwards only once and shows the recovery code, so Back stays on the key', async () => {
+    const { client, created } = fakeStripe();
+    await checkout(client);
+    const code = created[0]['payment_intent_data[metadata][recoveryCode]'];
+    const html = await (
+      await createHandler(env, client)(new Request(successUrl(created)))
+    ).text();
+    assert.ok(html.includes(code));
+    assert.match(html, /sessionStorage/);
+    assert.doesNotMatch(html, /setTimeout\(\(\) => \{ location\.href/);
+  });
+
+  it('pending shows the recovery code', async () => {
+    const { client, created } = fakeStripe({ paid: false });
+    await checkout(client);
+    const code = created[0]['payment_intent_data[metadata][recoveryCode]'];
+    const html = await (
+      await createHandler(env, client)(new Request(successUrl(created)))
+    ).text();
+    assert.ok(html.includes(code));
   });
 
   it('done is idempotent', async () => {
@@ -407,7 +429,7 @@ describe('/admin/key', () => {
     );
     const response = await handler(
       new Request(`${BASE}/admin/key?code=${code}`, {
-        headers: { 'x-admin-secret': 'admin-secret' },
+        headers: { 'x-admin-secret': 'admin-secret-admin-secret-admin-secret' },
       }),
     );
     assert.equal(response.status, 200);
@@ -415,4 +437,31 @@ describe('/admin/key', () => {
     assert.ok(keyIdFromRecoveryCode(code));
     assert.equal((await decodeKey(key, publicKeys))?.months, 2);
   });
+});
+
+describe('configuration', () => {
+  for (const [name, change] of [
+    ['SIGNING_KEY_ID unset', { SIGNING_KEY_ID: undefined }],
+    ['SIGNING_KEY_ID out of range', { SIGNING_KEY_ID: '255' }],
+    ['ADMIN_SECRET unset', { ADMIN_SECRET: undefined }],
+    ['ADMIN_SECRET short', { ADMIN_SECRET: 'short' }],
+    ['STATE_SECRET unset', { STATE_SECRET: undefined }],
+  ] as const) {
+    it(`refuses every request when ${name}`, async () => {
+      const handler = createHandler(
+        { ...env, ...change } as unknown as Env,
+        fakeStripe().client,
+      );
+      for (const request of [
+        new Request(`${BASE}/admin/key?code=0000000000000`),
+        new Request(`${BASE}/checkout`, {
+          method: 'POST',
+          body: new FormData(),
+        }),
+        new Request(`${BASE}/recover`),
+      ]) {
+        assert.equal((await handler(request)).status, 500);
+      }
+    });
+  }
 });
