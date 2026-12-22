@@ -377,6 +377,52 @@ The `rbac-3` visibility guards (`asset.service.ts:219-224`, `:322-327`) sit _ins
 `AssetUpdate` becomes. That is why §6.3 pins them as regressions rather than treating them as
 untouched.
 
+### 4.8 The tag dialog of Immich v4 (added 2026-12-22)
+
+`Permission.AssetUpdate` has since gone back to Immich's meaning, owner only; the sites this design grants call
+`requireAssetEditAccess` / `checkAssetEditAccess` (`server/src/gallery/utils/access-grants.ts`). Immich v4 rebuilt the
+tag dialog on two endpoints that came with `AssetUpdate` and so shut space Owners and Editors out:
+
+- `POST /tags/assets/search` (`TagService.getAllForAssets`). The dialog loads the assignments first and enables "Save
+  tags" only when that succeeds, so on a member's asset nobody but its owner could tag at all, although
+  `PUT /tags/assets` allows it.
+- `DELETE /tags/assets` (`TagService.bulkUntagAssets`). It skipped a member's asset without an error. The dialog never
+  sent this request for a member's asset, because the refused read kept it from saving. With only the read opened, an
+  Editor could remove their own tag in the dialog and save, and the tag would stay.
+
+Both now use the rule `bulkTagAssets` uses. For an asset of O, a member of space S:
+
+| Actor                                                                                                             | Read the assignments | Tag            | Untag          |
+| ----------------------------------------------------------------------------------------------------------------- | -------------------- | -------------- | -------------- |
+| O, Owner of S, Editor of S                                                                                        | allowed              | their own tags | their own tags |
+| Viewer of S, partner of O, album editor, album viewer, shared link session, non-member, server admin not a member | refused (400)        | asset left out | asset left out |
+
+Another user's tag is left out of every tag and untag request, also for O (`Permission.TagAsset`, the tag's owner only).
+A read that names one asset the caller may not edit is refused as a whole; a tag or untag request handles the rest.
+
+This ships on by default, because it gives no one a new capability or new data:
+
+- The read returns tag ids per asset. Everyone who may edit an asset may read it, and `GET /assets/{id}` already lists
+  every tag on it, with its value, to every signed-in user who may read it (#796). A shared link that hides metadata
+  gets no tags there, and no shared link session gets an answer from this read.
+- A tag's owner may already unlink their tag from any asset, one tag at a time, with `DELETE /tags/{id}/assets`.
+
+Version pairings. No request or response shape changes; only the answer for a member's asset does. The rows are read
+from the code; no pairing was run with two different versions.
+
+| Pairing                                     | What it sees on a member's asset, as an Owner or Editor of S                                                                                                                                                     |
+| ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Older web (a tab still open), this server   | The v4 dialog sends the same requests, so it can save now. The dialog from before v4 only writes with `PUT /tags` and `PUT /tags/assets`, which are unchanged.                                                   |
+| This web, a v4 server without this change   | The read is refused as before: the dialog shows its error and keeps "Save tags" disabled. The component test for refused assignments covers this state with a mocked server.                                     |
+| Gallery apps, stock Immich app, this server | Unchanged. They tag with `PUT /tags/assets` and untag with `DELETE /tags/{id}/assets` and call neither endpoint above (Flutter app of this repository and of Immich `v4.0.1`, `gallery-android`, `gallery-ios`). |
+
+Matrix: `server/test/medium/specs/gallery/tag-dialog-endpoints.medium.spec.ts`, mutation-checked once in CI: with both
+checks back on `AssetUpdate`, the Owner and Editor rows of this matrix fail at reading and untagging, and with them the
+grid over all rows; no other row does. In the same run the four unit tests in `tag.service.gallery.spec.ts` that need the
+space edit rule failed as well.
+
+`PUT /tags/{id}/assets` (`TagService.addAssets`) keeps `AssetUpdate`: no Gallery client uses it.
+
 ---
 
 ## 5. Architecture — web
