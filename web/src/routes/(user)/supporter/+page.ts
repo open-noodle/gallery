@@ -1,7 +1,7 @@
 import { PENDING_KEY, readKeyFromHash } from '#lib/gallery/supporter/supporter-amounts.ts';
 import { authenticate } from '#lib/utils/auth.ts';
 import { getFormatter } from '#lib/utils/i18n.ts';
-import { browser } from '$app/environment';
+import { browser } from '$app/env';
 import type { PageLoad } from './$types';
 
 export const load = (async ({ url }) => {

@@ -4,7 +4,7 @@ import SupporterPage from '#lib/gallery/supporter/SupporterPage.svelte';
 import { PENDING_KEY } from '#lib/gallery/supporter/supporter-amounts.ts';
 import { supporterManager } from '#lib/gallery/supporter/supporter-manager.svelte.ts';
 import { test } from '#test/unit/fixtures.ts';
-import type { SupporterStateResponseDto } from '@immich/sdk';
+import { Design, type SupporterStateResponseDto } from '@immich/sdk';
 import { beforeEach, describe, expect } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import { page, userEvent } from 'vitest/browser';
@@ -77,7 +77,7 @@ describe('SupporterPage', () => {
   });
 
   test('the Give form posts the amount, design, flower and return address to the checkout', async ({ api, settle }) => {
-    api.on(pageState({ design: 'B', flower: 0 }));
+    api.on(pageState({ design: Design.B, flower: 0 }));
     await render(SupporterPage);
     await settle();
     await expect.element(page.getByRole('button', { name: /^€10 supporter/ })).toHaveAttribute('aria-pressed', 'true');

@@ -15,9 +15,10 @@
        for the other side, which reads as lopsided. Supply the matching end inset here rather
        than in BottomInfo itself, which AdminPageLayout also renders with its own chrome.
        `mt-auto` moves onto the wrapper - it is the flex child now, so BottomInfo's own `mt-auto`
-       no longer has the panel's free space to absorb - and `gap-1` keeps the row spacing the
-       sections had as direct children of the panel. -->
-  <div class="mt-auto flex flex-col gap-1 pe-4">
+       no longer has the panel's free space to absorb - and `gap-3` sets the supporter card apart
+       from the storage panel below it (BottomInfo is a single child, so its own rows keep their
+       spacing). -->
+  <div class="mt-auto flex flex-col gap-3 pe-4">
     <SupporterCorner />
     <BottomInfo />
   </div>

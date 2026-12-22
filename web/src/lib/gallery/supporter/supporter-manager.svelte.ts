@@ -11,7 +11,17 @@ import {
 // A server without the programme, or with it switched off, answers 404: the corner then shows nothing.
 class SupporterManager {
   state = $state<SupporterStateResponseDto | null>(null);
+  #loaded = $state(false);
   #loading: Promise<void> | null = null;
+
+  /**
+  Whether Immich's buy button, which the fork points at the Discord invite, stays hidden: while the programme is on
+  the corner carries one ask, not two. Hidden until the state is known, so it never flashes up and away.
+  */
+  get hidesLegacyBuyButton() {
+    void this.load();
+    return !this.#loaded || this.state !== null;
+  }
 
   load(force = false) {
     if (!this.#loading || force) {
@@ -21,6 +31,9 @@ class SupporterManager {
         })
         .catch(() => {
           this.state = null;
+        })
+        .finally(() => {
+          this.#loaded = true;
         });
     }
     return this.#loading;
@@ -48,6 +61,7 @@ class SupporterManager {
 
   reset() {
     this.state = null;
+    this.#loaded = false;
     this.#loading = null;
   }
 }

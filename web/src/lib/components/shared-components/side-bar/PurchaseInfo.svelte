@@ -2,6 +2,7 @@
   import Logo from '#lib/components/shared-components/Logo.svelte';
   import { OpenQueryParam } from '#lib/constants.ts';
   import Portal from '#lib/elements/Portal.svelte';
+  import { supporterManager } from '#lib/gallery/supporter/supporter-manager.svelte.ts';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import { createMutation } from '#lib/queries/client.ts';
   import { updateMyPreferencesMutation } from '#lib/queries/user.query.ts';
@@ -61,7 +62,7 @@
     <a href={Route.userSettings({ isOpen: OpenQueryParam.PURCHASE_SETTINGS })} class="mt-2 block w-full">
       <SupporterBadge size="small" effect="always" />
     </a>
-  {:else if !authManager.isPurchased && showBuyButton && getAccountAge() > 14}
+  {:else if !authManager.isPurchased && showBuyButton && getAccountAge() > 14 && !supporterManager.hidesLegacyBuyButton}
     <button
       type="button"
       onclick={() => window.open(discordLink, '_blank')}

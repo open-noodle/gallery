@@ -1,6 +1,7 @@
 import type { MockData } from '#test/common/data.ts';
 import { galleryTimeBucketHandlers } from '#test/common/gallery/time-buckets.ts';
 import type { Handlers, OperationId } from '#test/common/types.ts';
+import { Badge, Card, Design } from '@immich/sdk';
 
 // Gallery endpoints that use POST to read (a body too large for a query string). The dispatcher treats
 // them like upstream's `searchAssets`: not a mutation a spec has to assert.
@@ -25,13 +26,13 @@ export const galleryHandlers = (data: MockData): Handlers => ({
   // the corner's own specs cover the cards and the 404 of a server with the programme off.
   getSupporterState: () => ({
     json: {
-      card: 'none',
-      badge: 'none',
+      card: Card.None,
+      badge: Badge.None,
       until: null,
       endedOn: null,
       supporters: [],
       anonymousSupporter: false,
-      design: 'A',
+      design: Design.A,
       flower: 0,
       nudge: false,
       isMine: false,
