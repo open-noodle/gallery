@@ -1,19 +1,23 @@
 # Picking a tag in the tag dialog tags with the caller's own tag of that value
 
-Status: design, 2026-12-12. Base: `main` at `bc906bc646f` with commit A of this PR
-(`specs/2026-12-11-tag-non-owner-owner-metadata-design.md`) on top; every path and line below refers to that state.
-Upstream reference: Immich `v3.4.2` (`branding/config.json` `upstream.version`), diffs measured against the tag
-`v3.4.2`. Supersedes the unmerged draft `specs/2026-11-28-tag-picker-visible-tags-design.md`, whose approach it keeps.
+Status: implemented; design of 2026-12-12, brought to the tag dialog of Immich v4 on 2026-12-22. "Problem" and "Current
+state" describe the dialog before this change on Immich `v3.4.2`: `main` at `bc906bc646f` with commit A of this PR
+(`specs/2026-12-11-tag-non-owner-owner-metadata-design.md`). Every other section describes the design on Immich
+`v4.0.1`, against which the upstream diff is measured. Line numbers in every section are those of that first state and
+may have moved since. Supersedes the unmerged draft `specs/2026-11-28-tag-picker-visible-tags-design.md`, whose approach
+it keeps.
 
 ## Summary
 
 The web tag dialog offers every tag the caller can see, including tags other users own, but the server applies only
 the caller's own tags, so picking another user's tag tags nothing. The dialog now lists each full tag value once
-(values with an empty path part keep one option per tag, as today) and, on submit, resolves every picked value to the
-caller's own tag of that value with the existing `PUT /tags` upsert, creating it when missing, then tags with those
-ids. The single-photo Tag action (keyboard shortcut `t` and command
-palette) is offered only on a photo the caller may edit, the same condition as the add-tag button in the detail panel.
-Web only: no server, API, permission, schema or i18n change, and no line in an upstream file for the action condition.
+(values with an empty path part keep one option per tag) and, on save, resolves every picked tag of another user to the
+caller's own tag of that value with the existing `PUT /tags` upsert, creating it when missing, then tags with those ids.
+The dialog of Immich v4 also shows and removes the tags already on the photos; it offers the remove button only on the
+caller's own, and a tag removed and picked again in one go stays. The single-photo Tag action (keyboard shortcut `t` and
+command palette) is offered only on a photo the caller may edit, the same condition as the add-tag button in the detail
+panel. Web only: no API, schema or i18n change, and no line in an upstream file for the action condition. The dialog's
+two v4 endpoints follow the space edit rule (`specs/2026-08-14-space-editor-asset-permissions-design.md`, section 4.8).
 
 ## Problem
 
@@ -52,17 +56,19 @@ Goals:
    whose full value equals the picked value (single photo and multi-select).
 2. The dialog lists each resolvable full value once.
 3. The single-photo Tag action, including shortcut `t` and the command palette, is offered only on an editable photo.
-4. No server, API, schema, permission or i18n change.
+4. A tag the user removes and picks again before saving stays, and the dialog removes only the caller's own tags.
+5. No API, schema or i18n change.
 
 Non-goals:
 
-1. Removing a tag from a photo (commit C of this PR).
+1. The remove control in the detail panel (commit C of this PR).
 2. Grouping tags of the same value in the tag explorer (commit D of this PR).
 3. Showing equal values once in the detail panel (open question 3).
 4. Mobile. The app offers the tag action only on photos the user owns (`ownedAssetsActionProvider`,
    `mobile/lib/presentation/actions/tag.action.dart:11-22`), so the Editor case does not exist there. An owner who picks
    another member's visible tag on their own photo in the app gets the same drop (open question 4).
-5. Any change to who may tag which photo on the server.
+5. Any change to who may tag which photo; the server side of the v4 dialog is section 4.8 of
+   `specs/2026-08-14-space-editor-asset-permissions-design.md`.
 6. Matching values without regard to letter case. The unique key is `(userId, value)`, exact
    (`server/src/schema/tables/tag.table.ts:17`).
 7. Cleaning up own tags that end up with no photo (see Known limits).
@@ -105,9 +111,9 @@ path plus `/`. A positional mapping of the upsert result breaks on them; the des
 3. **A fork endpoint "tag by value" (variant N).** Adds API surface and OpenAPI regeneration for what two existing calls
    already do.
 4. **Hide other users' tags from the dialog.** Takes away the shared vocabulary #647 introduced.
-5. **Prefer the caller's own tag when deduplicating the list.** Not possible: the client does not know which tag is the
-   caller's (`TagResponseDto` has no owner field). Not needed either: submit resolves by value, so which id an option
-   carries does not change the result.
+5. **Only prefer the caller's own tag when deduplicating the list.** Possible since `GET /tags` carries `ownerId`
+   (#1398), and part of the design, but not enough alone: a value the caller does not hold yet still has to be resolved
+   on save.
 
 For the action condition:
 
@@ -119,45 +125,76 @@ For the action condition:
 
 ## Design
 
+### The dialog of Immich v4
+
+`AssetTagModal.svelte` loads `GET /tags` and the assignments of the selected photos (`POST /tags/assets/search`), shows
+the assigned tags as pills, collects added and removed ids, and enables "Save tags" once both loads succeeded. Its save
+(`web/src/lib/queries/tag.query.ts`, `updateAssetTags`) sends `PUT /tags/assets` with the added ids first and
+`DELETE /tags/assets` with the removed ids second. `GET /tags` carries each tag's owner as `ownerId` since #1398.
+
 ### Fork helpers
 
-`web/src/lib/gallery/utils/tag-picker-resolve.ts` (new fork file) exports:
+`web/src/lib/gallery/utils/tag-picker-resolve.ts` (fork file) exports:
 
 1. `tagPickerOptions(tags)`: the options `{ id, label: value, value: id }` in the server's order. Tags with a
-   resolvable value (defined below) are merged to one option per full value, keeping the first tag of each value.
-   Tags whose value is not resolvable (an empty part or the empty value) keep one option per tag, keyed by id, as
-   today, so a user can still pick their own such tag, which is then sent unchanged. Pure function.
-2. `tagWithOwnTags(tagAssets, assetIds, pickedIds, tagsById)`: resolves and tags; returns `true` when tagging ran and
-   reported success, `false` otherwise. `tagAssets` is `handleTagAssets`, passed in by the dialog so the helper does not
-   import `asset.service.ts` (which imports the dialog).
+   resolvable value (defined below) are merged to one option per full value, at the place of the first tag of that
+   value. The option carries the caller's own tag of the value when there is one, otherwise the first tag. Tags whose
+   value is not resolvable (an empty part or the empty value) keep one option per tag, keyed by id, so a user can still
+   pick their own such tag, which is then sent unchanged.
+2. `othersTagsById(tags)`: the tags another user owns, by `ownerId`. The caller's own tags, tags without `ownerId` and
+   every tag while the caller is not known are left out and behave as upstream.
+3. `tagWithOwnTags(tagAssets, assetIds, pickedIds, tagsById)`: resolves and tags; returns `true` when tagging ran and
+   reported success, `false` otherwise. `tagAssets` is the dialog's own save, `tagsById` the result of `othersTagsById`.
+4. `notAdded(untagIds, addedIds)`: the removed ids without those the same save adds.
 
 `tagWithOwnTags` works like this:
 
-1. Maps each picked id to its value through the dialog's `tagMap`; ids without a known value are kept as they are.
+1. Maps each picked id to its value through `tagsById`; ids it lacks, the caller's own tags among them, are kept.
 2. Splits the values into resolvable and kept as is. A value is resolvable when it has no empty part: the same split
    the server does (`value.split('/').filter(Boolean).join('/') === value`) leaves it unchanged and non-empty.
-3. Sends all resolvable values, deduplicated, in one `PUT /tags` call (`upsertTags`).
+3. Sends all resolvable values, deduplicated, in one `PUT /tags` call (`upsertTags`); no call when there are none.
 4. Maps the answer by value: for each resolvable value, the returned tag whose `value` equals it. A value with no match
    in the answer (not expected for a resolvable value) keeps its picked id.
 5. Calls `tagAssets(assetIds, ids)` with the resolved ids plus the kept ids, deduplicated.
 6. If the upsert fails, shows the existing error (`handleError` with `errors.failed_to_tag_assets`) and returns `false`
    without tagging; the dialog stays open with its selection, and the next submit resolves again.
 
-A value that is not resolvable keeps today's behaviour: its picked id is sent unchanged. If the tag is the caller's own,
-the photo is tagged with it; if it is another user's, the server skips it and the existing #1358 warning reports a
+A value that is not resolvable keeps upstream's behaviour: its picked id is sent unchanged. If the tag is the caller's
+own, the photo is tagged with it; if it is another user's, the server skips it and the existing #1358 warning reports a
 skipped tag. No new message, and no own tag with a changed value is created.
+
+### Remove and pick again
+
+Resolving turns a picked id into another id, and the dialog compares ids. With an own `Wedding` on the photo and another
+member's `Wedding` listed first, removing the own tag and picking `Wedding` again put the own id into the removed ids
+and the other member's id into the added ones. The pill showed `Wedding` as set, but the save tagged with the own tag
+(no change) and then untagged it, so the tag was gone. Two rules prevent it, each for a case the other does not cover:
+
+1. `tagPickerOptions` offers the own tag, so picking it again takes back the removal and nothing is sent.
+2. `notAdded` drops from the removed ids what the picked tags resolved to. This covers the other order, picking the
+   other member's `Wedding` while the own one is still on the photo (only the other one is left in the list then) and
+   removing the own one afterwards.
+
+### Remove control
+
+A pill has a remove button when the server would honour the removal, as `removableTagIds` decides in the detail panel
+(`specs/2026-12-12-tag-remove-own-on-others-photo-design.md`): not on another user's tag that is on a photo. A picked
+tag of another user that is not saved yet can be taken back; if it was already on some of the photos, its pill goes back
+to that state and nothing is untagged. The dialog tells the owner by `ownerId`, because the assignments cover several
+photos and carry no `removableTagIds`.
+
+The pill is `web/src/lib/gallery/components/tag-dialog-pill.svelte` (fork file): upstream's `TagPill`, or without
+`onRemove` the same label with no button. `TagPill.svelte` is unchanged.
 
 ### Hooks in the upstream dialog
 
-`web/src/lib/modals/AssetTagModal.svelte`, three lines:
+`web/src/lib/modals/AssetTagModal.svelte`:
 
-1. One import of the two helpers.
-2. `:74` `options={allTags.map(...)}` becomes `options={tagPickerOptions(allTags)}`.
-3. `:34` `if (await handleTagAssets(assetIds, [...selectedIds])) {` becomes
-   `if (await tagWithOwnTags(handleTagAssets, assetIds, [...selectedIds], tagMap)) {`.
-
-`handleSelect` (`:39-51`) and the typed-value upsert stay upstream's. A typed value is upserted at selection time as
-today and again at submit, which returns the same id.
+1. The import of the helpers, and the import of `TagPill` pointed at the fork pill.
+2. `othersTags`, one derived line.
+3. The options go through `tagPickerOptions`.
+4. The save runs through `tagWithOwnTags`, with the removed ids through `notAdded` and the message of #1358.
+5. `handleRemove` and `onRemove` leave out another user's tag, one condition each.
 
 ### Action condition
 
@@ -200,9 +237,9 @@ panel should merge equal values is open question 3. O's tag list, `asset_exif.ta
 Effects to know:
 
 1. A picked value the caller did not hold yet appears in the caller's own tag list, as a typed value does today.
-2. Picking a tag the caller already owns tags with the same id as today, but now through one extra `PUT /tags` request.
-   The upsert of an existing value runs `DO UPDATE SET parentId` (`tag.repository.ts:66`), which keeps the id and the
-   parent and moves `updatedAt`. Upstream's typed-value path has the same effect.
+2. Picking a tag the caller already owns sends its id with no extra request. The upsert of a value the caller holds but
+   that was picked through another user's tag runs `DO UPDATE SET parentId`, which keeps the id and the parent and moves
+   `updatedAt`. Upstream's typed-value path has the same effect.
 3. The success and skipped messages of #1358 stay as they are.
 
 ### Known limits
@@ -219,31 +256,53 @@ Effects to know:
    the caller's own such tag tags with it; picking another user's tag with such a value still tags nothing and shows
    the #1358 warning.
 3. **Letter case.** `Wedding` and `wedding` remain two values and two options.
+4. **A value can show two pills until it is saved.** With the caller's own `Wedding` on the photo, another member's
+   `Wedding` is still offered; picking it adds a second pill. It resolves to the own tag, so saving leaves the photo's
+   tags as they are; it only moves the own tag's `updatedAt` ("Effects to know", 2), and the message says the photo was
+   tagged.
+5. **A refused read blocks the dialog.** If the server refuses the assignments, for example because the caller lost edit
+   access while the selection was open, the dialog shows the error and saves nothing.
 
 ## Authorization
 
-No permission changes; the server's checks are the same. The dialog creates tags only in the caller's own namespace
-(`TagService.upsert` uses `auth.user.id`, `tag.service.ts:83-86`; `Permission.TagCreate`, which every user holds), and
-the tagging request goes through the unchanged `bulkTagAssets` checks. The web never sends another user's tag id to a
-write endpoint any more, except for the unresolvable values above, which the server skips as today. The action
-condition is a client-side affordance that narrows what is offered; it decides nothing on the server.
+This change decides nothing on the server. The dialog creates tags only in the caller's own namespace
+(`TagService.upsert` uses `auth.user.id`; `Permission.TagCreate`, which every user holds). The web sends another user's
+tag id to a write endpoint only for the unresolvable values above, which the server skips.
 
-Truth table for a photo of owner O, where O is a member of space S, and a tag `T` that another user owns and the actor
-sees in the dialog. "Dialog" columns: whether the actor can open the tag dialog on O's photo that way. "Shortcut `t` and
-palette" shows today, then with this change.
+What the server allows for a photo of owner O, a member of space S, as section 4.8 of
+`specs/2026-08-14-space-editor-asset-permissions-design.md` sets it. "Tag" and "Untag" are for the actor's own tags;
+another user's tag is skipped for every actor, O included.
 
-| Actor                                   | Detail panel button | Shortcut `t` and palette | Multi-select                                        | Result of picking `T` and submitting                                    |
-| --------------------------------------- | ------------------- | ------------------------ | --------------------------------------------------- | ----------------------------------------------------------------------- |
-| O (photo owner)                         | yes                 | yes, yes                 | yes                                                 | own tag `T` created or found, photo tagged (today: skipped with warning) |
-| Owner of S                              | yes                 | yes, yes                 | yes on a space surface, editable subset only        | own tag `T` created or found, photo tagged (today: skipped with warning) |
-| Editor of S                             | yes                 | yes, yes                 | yes on a space surface, editable subset only        | own tag `T` created or found, photo tagged (today: skipped with warning) |
-| Viewer of S                             | no                  | yes, no                  | no                                                  | no dialog (today through `t`: own tag created for a typed value, photo skipped) |
-| Partner of O                            | no                  | yes, no                  | no                                                  | no dialog (today through `t`: as for the Viewer)                         |
-| Album editor of an album with the photo | no                  | yes, no                  | no                                                  | no dialog (today through `t`: as for the Viewer)                         |
-| Album viewer of an album with the photo | no                  | yes, no                  | no                                                  | no dialog (today through `t`: as for the Viewer)                         |
-| Shared link session                     | no                  | see below, no            | no                                                  | no dialog; the tag routes answer 403 (commit A)                          |
-| Non-member                              | no                  | no, no                   | no                                                  | cannot open the photo                                                    |
-| Server admin, not a member              | no                  | no, no                   | no                                                  | cannot open the photo                                                    |
+| Actor                                   | Read assignments (`POST /tags/assets/search`) | Tag (`PUT /tags/assets`) | Untag (`DELETE /tags/assets`) |
+| --------------------------------------- | --------------------------------------------- | ------------------------ | ----------------------------- |
+| O (photo owner)                         | yes                                           | yes                      | yes                           |
+| Owner of S                              | yes                                           | yes                      | yes                           |
+| Editor of S                             | yes                                           | yes                      | yes                           |
+| Viewer of S                             | refused                                       | skipped                  | skipped                       |
+| Partner of O                            | refused                                       | skipped                  | skipped                       |
+| Album editor of an album with the photo | refused                                       | skipped                  | skipped                       |
+| Album viewer of an album with the photo | refused                                       | skipped                  | skipped                       |
+| Shared link session                     | refused                                       | skipped                  | skipped                       |
+| Non-member                              | refused                                       | skipped                  | skipped                       |
+| Server admin, not a member              | refused                                       | skipped                  | skipped                       |
+
+The rows are the service's answers. Over HTTP a shared link session gets 403 on every tag route before the service runs.
+
+Where the web offers the dialog, for the same photo and a tag `T` that another user owns and the actor sees in it.
+"Before" is the v4 dialog without this change. "Shortcut `t` and palette" shows before, then with this change.
+
+| Actor                                   | Detail panel button | Shortcut `t` and palette | Multi-select                                 | Result of picking `T` and submitting                                                                                     |
+| --------------------------------------- | ------------------- | ------------------------ | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| O (photo owner)                         | yes                 | yes, yes                 | yes                                          | own tag `T` created or found, photo tagged (before: skipped with warning)                                                |
+| Owner of S                              | yes                 | yes, yes                 | yes on a space surface, editable subset only | own tag `T` created or found, photo tagged (before: the read is refused, "Save tags" stays disabled)                     |
+| Editor of S                             | yes                 | yes, yes                 | yes on a space surface, editable subset only | own tag `T` created or found, photo tagged (before: the read is refused, "Save tags" stays disabled)                     |
+| Viewer of S                             | no                  | yes, no                  | no                                           | no dialog (before, through `t`: the read is refused, "Save tags" stays disabled; a typed value still creates an own tag) |
+| Partner of O                            | no                  | yes, no                  | no                                           | no dialog (before, through `t`: as for the Viewer)                                                                       |
+| Album editor of an album with the photo | no                  | yes, no                  | no                                           | no dialog (before, through `t`: as for the Viewer)                                                                       |
+| Album viewer of an album with the photo | no                  | yes, no                  | no                                           | no dialog (before, through `t`: as for the Viewer)                                                                       |
+| Shared link session                     | no                  | see below, no            | no                                           | no dialog; the tag routes answer 403 (commit A)                                                                          |
+| Non-member                              | no                  | no, no                   | no                                           | cannot open the photo                                                                                                    |
+| Server admin, not a member              | no                  | no, no                   | no                                           | cannot open the photo                                                                                                    |
 
 Basis: the detail panel and the new action condition read `asset.canEdit`, true exactly for O, the Owner and the Editor
 of S (`checkAssetEditAccess`); a partner and album members get read access only (`access.ts`, `AssetRead`), not edit.
@@ -251,35 +310,35 @@ The multi-select is offered when every selected photo is the caller's (`isAllUse
 `web/src/lib/managers/asset-multi-select-manager.svelte.ts:30-32`) or, where the selection toolbar resolves
 `POST /assets/editable`, when at least one is editable (`asset-actions.ts:111-116`). The detail panel hides the tag
 section on a shared link page (`DetailPanelTags.svelte:68`); a shared link session's `canEdit` is false, so the action
-is not offered either. Today the shared link page offers the action only if the visitor's browser also holds a logged-in
-session (inferred from `authManager.authenticated`), and the tag routes reject the link session.
+is not offered either. Without this change the shared link page offers the action only if the visitor's browser also
+holds a logged-in session (inferred from `authManager.authenticated`), and the tag routes reject the link session.
 
 The change narrows an affordance and completes an existing permission (#992); it widens nothing, so it ships on by
 default.
 
 ## Compatibility
 
-| Pairing                         | What it sees                                                                        |
-| ------------------------------- | ----------------------------------------------------------------------------------- |
-| Web, any                        | same version as the server that serves it                                           |
-| Older or newer Gallery app      | unchanged; no API or response change                                                |
-| Stock Immich app                | unchanged                                                                           |
-| Stock Immich server on the data | ordinary per-user `tag` and `tag_asset` rows, as a typed value creates today        |
-| Server without `canEdit`        | not possible for this web; `canEditAsset` would fall back to ownership (fail closed) |
+| Pairing                         | What it sees                                                                                                               |
+| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| Web, any                        | same version as the server that serves it; for a tab left open across an update see section 4.8 of the space editor design |
+| Older or newer Gallery app      | unchanged; no API or response change                                                                                       |
+| Stock Immich app                | unchanged                                                                                                                  |
+| Stock Immich server on the data | ordinary per-user `tag` and `tag_asset` rows, as a typed value creates today                                               |
+| Server without `canEdit`        | not possible for this web; `canEditAsset` would fall back to ownership (fail closed)                                       |
 
 ## Upstream impact
 
-Measured with `git diff --numstat` against the tag and against the base.
+Measured with `git diff --numstat` against the tag `v4.0.1`. "Before" is the base of this PR's web commits.
 
-| File                                      | Base vs tag | With this change vs tag | Change vs base | What changes                                                    |
-| ----------------------------------------- | ----------- | ----------------------- | -------------- | --------------------------------------------------------------- |
-| `web/src/lib/modals/AssetTagModal.svelte` | identical   | +3 / −2                 | +3 / −2        | one import, the option list (`:74`) and the submit line (`:34`) |
-| `web/src/lib/services/asset.service.ts`   | +30 / −9    | +30 / −9                | none           | none; the action condition lives in the fork action layer       |
-| `docs/docs/features/tags.md`              | +1 / −1     | +3 / −1                 | +2             | the paragraph from Documentation                                |
+| File                                      | Before  | With this change | What changes                                                  |
+| ----------------------------------------- | ------- | ---------------- | ------------------------------------------------------------- |
+| `web/src/lib/modals/AssetTagModal.svelte` | +6 / −2 | +26 / −12        | the lines listed under "Hooks in the upstream dialog"         |
+| `docs/docs/features/tags.md`              | +1 / −1 | +3 / −1          | the paragraph from Documentation, shared with commits C and D |
 
-Fork files: `web/src/lib/gallery/utils/tag-picker-resolve.ts` and its spec (new), `web/src/lib/gallery/asset-actions.ts`
-(changed), `web/src/lib/modals/AssetTagModal.gallery.spec.ts` (new) and `web/src/lib/services/asset.service.gallery.spec.ts`
-(changed). No server, OpenAPI, SDK, mobile or i18n file.
+`web/src/lib/services/asset.service.ts` and `TagPill.svelte` are unchanged. Fork files:
+`web/src/lib/gallery/utils/tag-picker-resolve.ts` and its spec, `web/src/lib/gallery/components/tag-dialog-pill.svelte`,
+`web/src/lib/gallery/asset-actions.ts`, `web/src/lib/modals/AssetTagModal.gallery.spec.ts` and
+`web/src/lib/services/asset.service.gallery.spec.ts`. No OpenAPI, SDK, mobile or i18n file.
 
 ## Switch-back
 
@@ -288,10 +347,10 @@ server serves as they are; `scripts/revert-to-immich.sql` needs no change.
 
 ## Performance
 
-One extra `PUT /tags` per submit, carrying only the picked values. The server upserts each value level by level, one
-statement per path part (`tag.ts:14-17`), so the cost grows with the number of picked values times their depth, a
-handful of statements for a usual pick. The option list is built client side from the unchanged `GET /tags` answer; the
-deduplication is linear in the number of tags.
+One extra `PUT /tags` on a save that picked another user's tag, carrying only those values. The server upserts each
+value level by level, one statement per path part (`tag.ts:14-17`), so the cost grows with the number of picked values
+times their depth, a handful of statements for a usual pick. The option list is built client side from the unchanged
+`GET /tags` answer; the deduplication is linear in the number of tags.
 
 ## Security and privacy
 
@@ -301,33 +360,35 @@ it. The action condition only hides an entry point.
 
 ## Testing
 
-All web, runnable locally (vitest browser mode), no Docker.
+Tests 1 to 3 run locally (vitest browser mode) without Docker; the medium matrix needs Docker.
 
 1. Unit, `tag-picker-resolve.spec.ts`:
-   1. `tagPickerOptions`: one option per value; two tags with the same value give one option; hierarchy values are
-      labelled with the full value; two tags with the value `A/` (and two with the empty value) keep two options with
-      their own ids; the server's order is kept.
+   1. `tagPickerOptions`: one option per value; the caller's own tag of the value, at the place of the first; the first
+      tag when none is known to be the caller's; hierarchy values are labelled with the full value; two tags with the
+      value `A/` (and two with the empty value) keep two options with their own ids; the server's order is kept.
    2. `tagWithOwnTags`: another user's tag resolves to the caller's own id, matched by value even when the answer comes
-      in a different order; the caller's own tag keeps its id; a hierarchy value is sent exactly; duplicate values are
-      sent once; values `A/`, `A//B` and the empty value are not sent to `PUT /tags` and keep their picked ids; an
-      upsert failure calls `handleError` and never calls `tagAssets`; the return value follows `tagAssets`.
-2. Component, `AssetTagModal.gallery.spec.ts` (fork sibling of the upstream dialog): the list shows one option per
-   value; picking another user's tag tags with the caller's own id and closes; the caller's own tag tags with the same
-   id; a typed value is still created and used; an upsert failure tags nothing and keeps the dialog open. After picking
-   an option the test moves focus away from the dialog's input and waits until the options are gone before it clicks
-   the submit button. Reason, measured on the draft's component tests: with focus in the input the option list is
-   open; pressing the submit button moves focus, the list closes, and in the test page, which renders without the app's styles, the list sits in the page flow, so
-   the button moves up (21 px in the measurement) between mouse down and mouse up and the click event never fires. The
-   draft's five component tests failed for this reason only; with the form submitted directly, the draft tagged with the
-   caller's own id and closed.
+      in a different order; a hierarchy value is sent exactly; duplicate values are sent once; values `A/`, `A//B` and
+      the empty value are not sent to `PUT /tags` and keep their picked ids; an upsert failure calls `handleError` and
+      never calls `tagAssets`; the return value follows `tagAssets`.
+   3. `othersTagsById` and `notAdded`.
+2. Component, `AssetTagModal.gallery.spec.ts` (fork sibling of the upstream dialog), with a server mock that keeps the
+   links, so the tests check what is on the photo after the save:
+   1. one option per value; another user's tag tags with the caller's own id and closes; the caller's own tag tags with
+      its id and no upsert; an upsert failure tags nothing and keeps the dialog open;
+   2. an own tag that is removed and picked again stays, and so does one removed after another member's tag of that name
+      was picked (both failed before the two rules under "Remove and pick again");
+   3. on a member's photo the own tag can be removed and the owner's tag has no remove button; a picked tag of another
+      member can be taken back without untagging it;
+   4. own and member's photos in one selection; refused assignments: the error shows and nothing is saved.
+   Mutation-checked: undoing any one of the four rules (own tag preferred, `notAdded`, `onRemove`, `handleRemove`)
+   fails at least one of these tests.
 3. Action condition, `asset.service.gallery.spec.ts`: `getAssetActions(...).Tag.$if()` over the actors of the truth
    table, expressed as what the web receives: owner (`canEdit` true), space Owner and Editor of a member's photo
    (`canEdit` true, not owner), space Viewer, partner, album editor, album viewer (`canEdit` false), shared link session
    (`canEdit` false), logged out; plus `canEdit` absent for the owner (true) and for a non-owner (false), and tags
    disabled (false). Mutation check: with the override removed the logged-in non-editing rows turn true.
-4. No server test changes: the server is unchanged, and its tagging and access paths are covered by the existing unit
-   and medium tests and by commit A's matrix. No web e2e: the web e2e suite has no tagging journey with two users and a
-   space to extend.
+4. The server side is covered by the medium matrix that section 4.8 of
+   `specs/2026-08-14-space-editor-asset-permissions-design.md` names, green and mutation-checked in CI.
 
 AGENTS.md rule 7 asks for an enumerating medium matrix for authorization decisions on the server; this change adds
 none. The client-side condition is enumerated by test 3.

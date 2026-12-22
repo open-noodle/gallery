@@ -1,7 +1,8 @@
 <script lang="ts">
   import { tagChangeConfirmationThreshold } from '#lib/constants.ts';
+  import TagPill from '#lib/gallery/components/tag-dialog-pill.svelte';
   import { notifyTagAssets } from '#lib/gallery/utils/tag-assets-result.ts';
-  import { othersTagsById, tagPickerOptions, tagWithOwnTags } from '#lib/gallery/utils/tag-picker-resolve.ts';
+  import { notAdded, othersTagsById, tagPickerOptions, tagWithOwnTags } from '#lib/gallery/utils/tag-picker-resolve.ts';
   import { createMutation, createQuery } from '#lib/queries/client.ts';
   import {
     getAllTagsQuery,
@@ -14,7 +15,6 @@
   import { t } from 'svelte-i18n';
   import { SvelteSet } from 'svelte/reactivity';
   import Combobox, { type ComboBoxOption } from '../components/shared-components/Combobox.svelte';
-  import TagPill from '../components/shared-components/TagPill.svelte';
 
   interface Props {
     onClose: (updated?: boolean) => void;
@@ -33,6 +33,7 @@
 
   const allTags = $derived(allTagsQuery.data ?? []);
   const tagMap = $derived(new Map(allTags.map((tag) => [tag.id, tag])));
+  const othersTags = $derived(othersTagsById(allTags));
   const assignedCounts = $derived(
     new Map((assignmentsQuery.data ?? []).map(({ tagId, assetIds }) => [tagId, assetIds?.length ?? 0])),
   );
@@ -73,7 +74,7 @@
     const applyTags = async (ids: string[], ownTagIds: string[]) => {
       try {
         const { tagged, taggedCount, untaggedCount } = await updateAssetTags.mutateAsync([
-          { assetIds: ids, tagIds: ownTagIds, untagIds },
+          { assetIds: ids, tagIds: ownTagIds, untagIds: notAdded(untagIds, ownTagIds) },
         ]);
         // Gallery: says which assets and tags were skipped (src/lib/gallery/utils/tag-assets-result.ts)
         if (tagged) {
@@ -90,7 +91,7 @@
       }
     };
 
-    if (await tagWithOwnTags(applyTags, assetIds, tagIds, othersTagsById(allTags))) {
+    if (await tagWithOwnTags(applyTags, assetIds, tagIds, othersTags)) {
       onClose(true);
     }
   };
@@ -121,7 +122,7 @@
     }
 
     addedIds.delete(id);
-    if (assignedCounts.has(id)) {
+    if (assignedCounts.has(id) && !Object.hasOwn(othersTags, id)) {
       removedIds.add(id);
     }
   };
@@ -168,7 +169,7 @@
           label={tag.value}
           partial={count < assetIds.length}
           tooltipText={getTooltipText(count)}
-          onRemove={() => handleRemove(id)}
+          onRemove={Object.hasOwn(othersTags, id) && !addedIds.has(id) ? undefined : () => handleRemove(id)}
         />
       {/if}
     {/each}

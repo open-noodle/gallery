@@ -21,12 +21,12 @@
     #734: widens the ADD-tag affordance to a space editor. Per-tag REMOVE does not follow this:
     it follows the asset's `removableTagIds`, the tags on this asset the caller owns, which a
     tag's owner may unlink from any asset (`TagService.removeAssets`, `canAlwaysRemove:
-    Permission.TagDelete`) and nobody else may. `TagResponseDto` carries no owner, so the server
-    reports them per reader (specs/2026-12-12-tag-remove-own-on-others-photo-design.md). Without
-    the field (a response that lacks it) remove falls back to `isOwner`, as before. So the asset's
-    owner sees no remove control on another user's tag, which the server would refuse.
-    Defaults to `isOwner` so every call site keeps today's behavior unless it explicitly widens
-    editability.
+    Permission.TagDelete`) and nobody else may. Tags in asset responses carry no owner (`ownerId`
+    comes only with `GET /tags`), so the server reports them per reader
+    (specs/2026-12-12-tag-remove-own-on-others-photo-design.md). Without the field remove falls
+    back to `isOwner`, as before. So the asset's owner sees no remove control on another user's
+    tag, which the server would refuse. Defaults to `isOwner` so every call site keeps today's
+    behavior unless it explicitly widens editability.
     */
     canEdit?: boolean;
     /**
