@@ -1,14 +1,14 @@
 <script lang="ts">
   import SupporterArt from '#lib/gallery/supporter/SupporterArt.svelte';
-  import { formatNames, formatSupporterDay } from '#lib/gallery/supporter/supporter-amounts.ts';
+  import { formatSupporterDay } from '#lib/gallery/supporter/supporter-amounts.ts';
   import { mark } from '#lib/gallery/supporter/supporter-art.ts';
   import { supporterManager } from '#lib/gallery/supporter/supporter-manager.svelte.ts';
   import { locale } from '#lib/stores/preferences.store.ts';
   import { onMount } from 'svelte';
   import { t } from 'svelte-i18n';
 
-  // The bottom-left supporter corner (specs/2026-12-21-supporter-program-design.md, "Corner"): a badge on top of the
-  // Storage card, and below it the card the member's state calls for.
+  // The bottom-left supporter corner (specs/2026-12-21-supporter-program-design.md, "Corner"): the card the member's
+  // state calls for, above the Storage card. The badge is SupporterBadge, below it.
   const SUPPORTER_PATH = '/supporter';
   const info = $derived(supporterManager.state);
   let nudging = $state(false);
@@ -24,42 +24,10 @@
       return () => clearTimeout(timer);
     }
   });
-
-  const tip = $derived.by(() => {
-    if (!info || info.badge === 'none') {
-      return '';
-    }
-    if (info.badge === 'past') {
-      return $t('supporter_thanks_title');
-    }
-    const date = formatSupporterDay(info.until!, $locale);
-    if (info.isMine && info.supporters.length <= 1) {
-      return $t('supporter_tip_you', { values: { date } });
-    }
-    if (info.supporters.length > 0) {
-      return $t('supporter_tip_named', {
-        values: { names: formatNames(info.supporters, $locale), count: info.supporters.length, date },
-      });
-    }
-    return $t('supporter_tip_anonymous', { values: { date } });
-  });
 </script>
 
-{#if info}
+{#if info && info.card !== 'none'}
   <div class="supporter-corner" data-testid="supporter-corner">
-    {#if info.badge !== 'none'}
-      <a
-        class="supporter-pill"
-        class:supporter-was={info.badge === 'past'}
-        href={SUPPORTER_PATH}
-        title={tip}
-        aria-label="{info.badge === 'past' ? $t('supporter_badge_past') : $t('supporter_badge')}. {tip}"
-      >
-        <SupporterArt svg={mark(info.badge === 'supporter')} />
-        {info.badge === 'past' ? $t('supporter_badge_past') : $t('supporter_badge')}
-      </a>
-    {/if}
-
     {#if info.card === 'big'}
       <a class="supporter-loud" class:supporter-now={nudging} href={SUPPORTER_PATH} data-testid="supporter-card-big">
         <SupporterArt svg={mark(true)} />
@@ -102,27 +70,6 @@
     padding-inline-start: 1rem;
     font-size: 0.875rem;
     line-height: 1.35;
-  }
-  .supporter-pill {
-    align-self: flex-start;
-    display: flex;
-    align-items: center;
-    gap: 5px;
-    min-height: 32px;
-    padding: 0 10px 0 6px;
-    border-radius: 16px;
-    font-weight: 600;
-    font-size: 13px;
-  }
-  .supporter-pill:hover {
-    background: light-dark(#f0f4f9, #28292a);
-  }
-  .supporter-pill.supporter-was {
-    color: light-dark(#5f6368, #a5abb1);
-  }
-  .supporter-pill :global(svg) {
-    width: 18px;
-    height: 18px;
   }
   .supporter-loud {
     display: block;

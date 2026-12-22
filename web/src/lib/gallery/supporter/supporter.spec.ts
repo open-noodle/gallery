@@ -1,3 +1,4 @@
+import SupporterBadge from '#lib/gallery/supporter/SupporterBadge.svelte';
 import SupporterCorner from '#lib/gallery/supporter/SupporterCorner.svelte';
 import SupporterPage from '#lib/gallery/supporter/SupporterPage.svelte';
 import { PENDING_KEY } from '#lib/gallery/supporter/supporter-amounts.ts';
@@ -54,12 +55,14 @@ describe('SupporterCorner', () => {
   }
 
   test('an active supporter sees only the Supporter badge, with the date', async ({ api, settle }) => {
+    // The badge sits under the Storage card (SupporterBadge); the corner then shows no card.
     api.on({
       getSupporterState: () => ({
         status: 200,
         json: { ...base, card: 'none', badge: 'supporter', until: '2027-03-01', isMine: true, supporters: ['Mia'] },
       }),
     });
+    await render(SupporterBadge);
     await render(SupporterCorner);
     await settle();
     await expect.element(page.getByRole('link', { name: /supporter_badge\. supporter_tip_you/ })).toBeVisible();

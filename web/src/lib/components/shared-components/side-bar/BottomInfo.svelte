@@ -1,5 +1,6 @@
 <script lang="ts">
   import { galleryShowsFutoBackups } from '#lib/gallery/futo-backups.ts';
+  import SupporterBadge from '#lib/gallery/supporter/SupporterBadge.svelte';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import { Route } from '#lib/route.ts';
   import { hideBackupsReminder } from '#lib/stores/preferences.store.ts';
@@ -16,6 +17,8 @@
     <ImmichBackupsSidebarItem href={Route.backups()} />
   {/if}
 </div>
+
+<SupporterBadge />
 
 <PurchaseInfo />
 
