@@ -30,6 +30,11 @@ export const MEDIA_EXTENSIONS = new Set([
   '.m2ts',
 ]);
 
+const VIDEO_EXTENSIONS = new Set(['.mp4', '.mov', '.avi', '.mkv', '.webm', '.m4v', '.3gp', '.mts', '.m2ts']);
+
+export const isTakeoutVideo = (path: string) =>
+  VIDEO_EXTENSIONS.has(path.slice(Math.max(0, path.lastIndexOf('.'))).toLowerCase());
+
 /**
 Extract the trailing `(N)` duplicate-index from a filename, if present.
 Recognises both `file(1).ext` and `file(1)` (no extension) shapes; rejects
@@ -354,9 +359,15 @@ Takeout photo sidecar or has no matching candidates.
 */
 export function matchSidecarToMedia(sidecarPath: string, sidecarContent: string, mediaFilePaths: string[]): string[] {
   const metadata = parseGoogleTakeoutSidecar(sidecarContent);
-  if (!metadata) {
-    return [];
-  }
+  return metadata ? matchParsedSidecarToMedia(sidecarPath, metadata, mediaFilePaths) : [];
+}
+
+/** `matchSidecarToMedia` for a sidecar that is already parsed, so its text need not be kept. */
+export function matchParsedSidecarToMedia(
+  sidecarPath: string,
+  metadata: TakeoutMetadata,
+  mediaFilePaths: string[],
+): string[] {
   if (!sidecarPath.endsWith('.json')) {
     return [];
   }

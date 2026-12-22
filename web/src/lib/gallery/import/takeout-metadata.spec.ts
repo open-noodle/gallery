@@ -207,7 +207,11 @@ test('keeps same-page retries working when browser storage is blocked', async ({
 
 test('does not record metadata work before an upload succeeds', async ({ api, markerKey }) => {
   vi.mocked(uploadRequest).mockRejectedValueOnce(new Error('Upload failed'));
-  expect(await uploadTakeoutItem(item(), options)).toEqual({ assetId: '', status: 'error', error: 'Upload failed' });
+  expect(await uploadTakeoutItem(item(), options)).toEqual({
+    assetId: '',
+    status: 'error',
+    error: new Error('Upload failed'),
+  });
   expect(localStorage.getItem(markerKey)).toBeNull();
   expect(api.updateAsset).not.toHaveBeenCalled();
 });

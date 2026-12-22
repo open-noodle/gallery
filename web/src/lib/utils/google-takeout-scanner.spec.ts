@@ -1,4 +1,12 @@
-import type { ScanProgress, ScanResult } from '#lib/utils/google-takeout-scanner.ts';
+import {
+  combineTakeoutSources,
+  indexTakeoutFiles,
+  indexTakeoutZip,
+  releaseTakeoutZips,
+  type IndexProgress,
+  type ScanResult,
+  type TakeoutSourceIndex,
+} from '#lib/utils/google-takeout-scanner.ts';
 import * as zip from '@zip.js/zip.js';
 
 // Browser mode cannot swap a module that is already loaded (`vi.doMock` + `vi.resetModules` do nothing there),
@@ -37,14 +45,28 @@ function blobToFile(blob: Blob, name: string): File {
   return new File([blob], name, { type: 'application/zip' });
 }
 
-describe('scanTakeoutFiles', () => {
-  // Dynamically import to avoid issues with module resolution in tests
-  let scanTakeoutFiles: typeof import('#lib/utils/google-takeout-scanner.ts').scanTakeoutFiles;
+/** What the import manager does with a selection: index each source, then combine them. */
+async function scanTakeoutFiles({ files, signal }: { files: File[]; signal?: AbortSignal }): Promise<ScanResult> {
+  const sources: TakeoutSourceIndex[] = [];
+  const loose: File[] = [];
+  for (const file of files) {
+    if (file.name.endsWith('.zip')) {
+      sources.push(await indexTakeoutZip(file, { signal }));
+    } else {
+      loose.push(file);
+    }
+  }
+  if (loose.length > 0) {
+    const takeoutFiles = loose.map((file) => ({ file, path: file.webkitRelativePath || file.name }));
+    sources.push(await indexTakeoutFiles(takeoutFiles, { signal }));
+  }
+  return combineTakeoutSources(sources);
+}
 
-  beforeEach(async () => {
+describe('scanTakeoutFiles', () => {
+  beforeEach(() => {
     vi.resetAllMocks();
-    const mod = await import('#lib/utils/google-takeout-scanner.ts');
-    scanTakeoutFiles = mod.scanTakeoutFiles;
+    releaseTakeoutZips();
   });
 
   it('should scan a zip and expose media bytes lazily with metadata', async () => {
@@ -135,7 +157,8 @@ describe('scanTakeoutFiles', () => {
       expect(await file.text()).toBe('media-bytes');
       expect(blobReader).toHaveBeenCalledTimes(2);
       expect(zipReader).toHaveBeenCalledTimes(2);
-      expect(close).toHaveBeenCalledTimes(2);
+      // Kept open: later photos are read through the same file table.
+      expect(close).toHaveBeenCalledOnce();
     } finally {
       vi.mocked(zip.BlobReader).mockReset();
       vi.mocked(zip.configure).mockReset();
@@ -149,19 +172,15 @@ describe('scanTakeoutFiles', () => {
       { path: 'Takeout/Google Photos/Album/IMG_001.jpg.json', content: makeSidecar() },
     ]);
 
-    const progressUpdates: ScanProgress[] = [];
-    await scanTakeoutFiles({
-      files: [blobToFile(zipBlob, 'takeout-001.zip')],
-      onProgress: (p) => {
-        progressUpdates.push({ ...p, albumNames: new Set(p.albumNames) });
-      },
+    const updates: IndexProgress[] = [];
+    await indexTakeoutZip(blobToFile(zipBlob, 'takeout-001.zip'), {
+      onProgress: (progress) => void updates.push(progress),
     });
 
-    expect(progressUpdates.length).toBeGreaterThan(0);
-    const lastProgress = progressUpdates.at(-1)!;
-    expect(lastProgress.zipCount).toBe(1);
-    expect(lastProgress.zipIndex).toBe(0);
-    expect(lastProgress.mediaCount).toBeGreaterThanOrEqual(1);
+    expect(updates).toEqual([
+      { done: 1, total: 2, mediaCount: 1 },
+      { done: 2, total: 2, mediaCount: 1 },
+    ]);
   });
 
   it('should handle items without sidecar', async () => {
@@ -291,12 +310,9 @@ function createFileWithPath(content: string, name: string, relativePath: string,
 }
 
 describe('scanTakeoutFiles — folder support', () => {
-  let scanTakeoutFiles: typeof import('#lib/utils/google-takeout-scanner.ts').scanTakeoutFiles;
-
-  beforeEach(async () => {
+  beforeEach(() => {
     vi.resetAllMocks();
-    const mod = await import('#lib/utils/google-takeout-scanner.ts');
-    scanTakeoutFiles = mod.scanTakeoutFiles;
+    releaseTakeoutZips();
   });
 
   it('should scan folder files with webkitRelativePath', async () => {
@@ -391,12 +407,9 @@ describe('scanTakeoutFiles — folder support', () => {
 });
 
 describe('localized Google Photos root (Gap #1)', () => {
-  let scanTakeoutFiles: typeof import('#lib/utils/google-takeout-scanner.ts').scanTakeoutFiles;
-
-  beforeEach(async () => {
+  beforeEach(() => {
     vi.resetAllMocks();
-    const mod = await import('#lib/utils/google-takeout-scanner.ts');
-    scanTakeoutFiles = mod.scanTakeoutFiles;
+    releaseTakeoutZips();
   });
 
   it('detects albums under German "Google Fotos" folder', async () => {
@@ -499,12 +512,9 @@ describe('localized Google Photos root (Gap #1)', () => {
 });
 
 describe('sidecar matching edge cases end-to-end', () => {
-  let scanTakeoutFiles: typeof import('#lib/utils/google-takeout-scanner.ts').scanTakeoutFiles;
-
-  beforeEach(async () => {
+  beforeEach(() => {
     vi.resetAllMocks();
-    const mod = await import('#lib/utils/google-takeout-scanner.ts');
-    scanTakeoutFiles = mod.scanTakeoutFiles;
+    releaseTakeoutZips();
   });
 
   it('Gap #3: one sidecar binds to both original and -edited variant', async () => {
@@ -533,40 +543,6 @@ describe('sidecar matching edge cases end-to-end', () => {
     expect(result.items).toHaveLength(1);
     expect(result.items[0].metadata).toBeDefined();
     expect(result.items[0].metadata!.latitude).toBe(48.8566);
-  });
-
-  it('progress.albumNames reconciles to drop tentatively-added non-Photos folders', async () => {
-    // This fixture MUST include a MEDIA file under a non-Photos subtree, so the
-    // extraction-time tentative heuristic (in scanZipFile's per-entry loop)
-    // actually over-counts. A bare non-media file like a YouTube playlist JSON
-    // won't trigger the heuristic and leaves nothing for reconciliation to
-    // correct — the test would pass even if reconciliation were missing.
-    const zipBlob = await createZipBlob([
-      { path: 'Takeout/Google Fotos/Real Album/IMG_001.jpg', content: 'fake' },
-      { path: 'Takeout/Google Fotos/Real Album/IMG_001.jpg.json', content: makeSidecar() },
-      // Media file under Drive/. The hot-loop heuristic adds 'Videos' to
-      // progress.albumNames tentatively. No matching sidecar -> item has no
-      // metadata -> derivePhotoRoots does not include 'Drive' -> detectAlbums
-      // excludes this item -> reconciliation must drop 'Videos'.
-      { path: 'Takeout/Drive/Videos/clip.mp4', content: 'fake-video' },
-    ]);
-
-    const progressSnapshots: ScanProgress[] = [];
-    await scanTakeoutFiles({
-      files: [blobToFile(zipBlob, 'takeout.zip')],
-      onProgress: (p) => {
-        progressSnapshots.push({ ...p, albumNames: new Set(p.albumNames) });
-      },
-    });
-
-    // At least one mid-extraction snapshot saw the transient over-count.
-    const sawTransientOverCount = progressSnapshots.some((p) => p.albumNames.has('Videos'));
-    expect(sawTransientOverCount).toBe(true);
-
-    // The final snapshot is the reconciled one - 'Videos' must be gone.
-    const last = progressSnapshots.at(-1)!;
-    expect(last.albumNames).toEqual(new Set(['Real Album']));
-    expect(last.albumNames.has('Videos')).toBe(false);
   });
 
   it('Gap #3: German -bearbeitet variant binds to the same sidecar (scanner level)', async () => {
@@ -598,12 +574,9 @@ describe('sidecar matching edge cases end-to-end', () => {
 });
 
 describe('sidecars and media split across sources', () => {
-  let scanTakeoutFiles: typeof import('#lib/utils/google-takeout-scanner.ts').scanTakeoutFiles;
-
-  beforeEach(async () => {
+  beforeEach(() => {
     vi.resetAllMocks();
-    const mod = await import('#lib/utils/google-takeout-scanner.ts');
-    scanTakeoutFiles = mod.scanTakeoutFiles;
+    releaseTakeoutZips();
   });
 
   const photoZip = () =>
@@ -674,5 +647,69 @@ describe('sidecars and media split across sources', () => {
     // The matched sidecar is not retained, so a later variant stays without metadata.
     expect(result.items.find((i) => i.name === 'IMAG.JPG')?.metadata).toBeDefined();
     expect(result.items.find((i) => i.name === 'IMAG-edited.JPG')?.metadata).toBeUndefined();
+  });
+});
+
+describe('combining indexed sources', () => {
+  const media = (path: string, size = 5) => ({
+    path,
+    name: path.split('/').at(-1)!,
+    size,
+    lastModified: 0,
+    getFile: () => Promise.resolve(new File([], 'x')),
+  });
+  const photo: TakeoutSourceIndex = { media: [media('Takeout/Google Photos/Trip/IMG_001.jpg')], sidecars: [] };
+  const sidecar: TakeoutSourceIndex = {
+    media: [],
+    sidecars: [
+      {
+        path: 'Takeout/Google Photos/Trip/IMG_001.jpg.json',
+        metadata: {
+          title: 'IMG_001.jpg',
+          description: undefined,
+          dateTaken: new Date('2021-01-01T00:00:00.000Z'),
+          latitude: undefined,
+          longitude: undefined,
+          isFavorite: false,
+          isArchived: false,
+        },
+      },
+    ],
+  };
+
+  it('can be repeated after a source is removed', () => {
+    expect(combineTakeoutSources([photo, sidecar]).stats.withDate).toBe(1);
+    // The first run must not have written its match into the shared index.
+    expect(combineTakeoutSources([photo]).stats.withDate).toBe(0);
+    expect(combineTakeoutSources([photo, sidecar]).stats.withDate).toBe(1);
+  });
+
+  it('counts a part that was added twice once', () => {
+    expect(combineTakeoutSources([photo, photo, sidecar]).items).toHaveLength(1);
+  });
+
+  it('keeps two different files that share a path', () => {
+    const other: TakeoutSourceIndex = { media: [media(photo.media[0].path, 9)], sidecars: [] };
+    expect(combineTakeoutSources([photo, other]).items).toHaveLength(2);
+  });
+});
+
+describe('reading photos out of a zip', () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    releaseTakeoutZips();
+  });
+
+  it('reads the file table once for many photos', async () => {
+    const paths = Array.from({ length: 5 }, (_, i) => `Takeout/Google Photos/Trip/IMG_${i}.jpg`);
+    const file = blobToFile(await createZipBlob(paths.map((path) => ({ path, content: path }))), 'takeout-001.zip');
+    const { media } = await indexTakeoutZip(file);
+    vi.mocked(zip.ZipReader).mockClear();
+
+    const files = await Promise.all(media.map((item) => item.getFile()));
+    const contents = await Promise.all(files.map((file) => file.text()));
+
+    expect(contents).toEqual(paths);
+    expect(zip.ZipReader).toHaveBeenCalledOnce();
   });
 });

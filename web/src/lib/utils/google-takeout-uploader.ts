@@ -1,6 +1,4 @@
-import { createAlbum } from '#lib/gallery/album/album-add.ts';
-import { applyTakeoutMetadata } from '#lib/gallery/import/takeout-metadata.ts';
-import type { ImportOptions } from '#lib/managers/import-manager.svelte.ts';
+import { applyTakeoutMetadata, type ImportOptions } from '#lib/gallery/import/takeout-metadata.ts';
 import { uploadRequest } from '#lib/utils.ts';
 import { hashFile } from '#lib/utils/file-uploader.ts';
 import type { TakeoutMediaItem } from '#lib/utils/google-takeout-parser.ts';
@@ -13,12 +11,17 @@ import {
 } from '@immich/sdk';
 
 export interface UploadResult {
+  /** Also set on an error, when the photo was uploaded but its metadata was not saved. */
   assetId: string;
   status: 'imported' | 'duplicate' | 'error';
-  error?: string;
+  error?: unknown;
 }
 
-export async function uploadTakeoutItem(item: TakeoutMediaItem, options: ImportOptions): Promise<UploadResult> {
+export async function uploadTakeoutItem(
+  item: TakeoutMediaItem,
+  options: ImportOptions,
+  onProgress?: (loadedBytes: number) => void,
+): Promise<UploadResult> {
   let assetId = '';
   try {
     const fileCreatedAt = item.metadata?.dateTaken
@@ -26,25 +29,23 @@ export async function uploadTakeoutItem(item: TakeoutMediaItem, options: ImportO
       : new Date(item.lastModified).toISOString();
     const file = await item.getFile();
 
-    // Duplicate check
-    if (options.skipDuplicates) {
-      try {
-        const checksum = await hashFile(file);
-        const {
-          results: [checkResult],
-        } = await checkBulkUpload({
-          assetBulkUploadCheckDto: { assets: [{ id: item.name, checksum }] },
-        });
-        if (checkResult.action === AssetUploadAction.Reject && checkResult.assetId) {
-          assetId = checkResult.assetId;
-        }
-      } catch (error) {
-        console.error('Error checking duplicate', error);
+    // The server turns duplicates away as well; asking first saves sending the file.
+    try {
+      const checksum = await hashFile(file);
+      const {
+        results: [checkResult],
+      } = await checkBulkUpload({
+        assetBulkUploadCheckDto: { assets: [{ id: item.name, checksum }] },
+      });
+      if (checkResult.action === AssetUploadAction.Reject && checkResult.assetId) {
+        assetId = checkResult.assetId;
       }
-      if (assetId) {
-        await applyTakeoutMetadata(assetId, item, options, true);
-        return { assetId, status: 'duplicate' };
-      }
+    } catch (error) {
+      console.error('Error checking duplicate', error);
+    }
+    if (assetId) {
+      await applyTakeoutMetadata(assetId, item, options, true);
+      return { assetId, status: 'duplicate' };
     }
 
     // Build FormData
@@ -61,6 +62,7 @@ export async function uploadTakeoutItem(item: TakeoutMediaItem, options: ImportO
     const response = await uploadRequest<AssetMediaResponseDto>({
       url: getBaseUrl() + '/assets',
       data: formData,
+      onUploadProgress: ({ loaded }) => onProgress?.(Math.min(loaded, item.size)),
     });
 
     assetId = response.data.id;
@@ -68,49 +70,6 @@ export async function uploadTakeoutItem(item: TakeoutMediaItem, options: ImportO
     await applyTakeoutMetadata(assetId, item, options, isDuplicate);
     return { assetId, status: isDuplicate ? 'duplicate' : 'imported' };
   } catch (error) {
-    return {
-      assetId,
-      status: 'error',
-      error: error instanceof Error ? error.message : String(error),
-    };
+    return { assetId, status: 'error', error };
   }
-}
-
-export async function createImportAlbums(
-  items: TakeoutMediaItem[],
-  assetIdMap: Map<string, string>,
-  selectedAlbums: Set<string>,
-): Promise<number> {
-  // Group items by albumName
-  const albumItemsMap = new Map<string, string[]>();
-  for (const item of items) {
-    if (!item.albumName) {
-      continue;
-    }
-    const assetId = assetIdMap.get(item.path);
-    if (!assetId) {
-      continue;
-    }
-    const existing = albumItemsMap.get(item.albumName);
-    if (existing) {
-      existing.push(assetId);
-    } else {
-      albumItemsMap.set(item.albumName, [assetId]);
-    }
-  }
-
-  let created = 0;
-  for (const [albumName, assetIds] of albumItemsMap) {
-    if (!selectedAlbums.has(albumName)) {
-      continue;
-    }
-    try {
-      await createAlbum(albumName, assetIds);
-      created++;
-    } catch (error) {
-      console.error(`Failed to create album "${albumName}":`, error);
-    }
-  }
-
-  return created;
 }

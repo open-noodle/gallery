@@ -64,7 +64,7 @@ export const addAssetsToAlbums = async (albumIds: string[], assetIds: string[], 
 
 /**
 Create an album through upstream's createAlbumMutation (which toasts a failure), resolving the album
-or undefined. Keeps the call shape the fork's Google Takeout import and Space album creation use.
+or undefined. Keeps the call shape the fork's Space album creation uses.
 */
 export const createAlbum = (albumName = '', assetIds?: string[]) =>
   executeMutation(createAlbumMutation, [{ createAlbumDto: { albumName, assetIds } }]);

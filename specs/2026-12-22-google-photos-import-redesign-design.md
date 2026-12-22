@@ -1,0 +1,69 @@
+# Google Photos import redesign
+
+Replaces the screens of `2026-03-10-google-photos-import-design.md`. Sidecar parsing and matching
+(`2026-04-22-google-takeout-gaps-design.md`) and the metadata retry
+(`2026-11-20-takeout-metadata-retry-design.md`) are unchanged.
+
+## What was wrong
+
+Found by driving the old wizard in a browser:
+
+- A dropped zip was refused and a dropped folder was uploaded without its albums and dates, because the
+  app-wide upload overlay took the drop first.
+- **Select Folder** crashed as soon as two albums held a file of the same name.
+- **Back** from the review led to a finished scan screen with nowhere to go.
+- Leaving the page kept the upload running with nothing to show for it. Coming back started at step one, so a
+  second import could be started beside the first.
+- Failures were counted but never listed, failed albums were counted as created, and the result was always green.
+- Repeating an import created a second copy of every album.
+
+## Shape
+
+Three stages: **Add files**, **Review**, **Import**. The source step had one working option, and the scan needs
+no step of its own because every source is read as soon as it is added.
+
+`takeoutImportManager` (`web/src/lib/gallery/managers/`) owns the whole import. It belongs to the app, not to the
+page, so an upload survives navigation. `TakeoutImportPanel`, rendered once from the root layout, shows it on
+every other page, warns before the tab is closed and holds the wake lock. Everything else is in
+`web/src/lib/gallery/import/`.
+
+## Decisions
+
+**Drops are claimed on the window, in the capture phase.** Upstream's overlay listens on the body and cannot be
+told to skip a page. Capturing first needs no edit to an upstream file. It is only active while the import page
+is mounted.
+
+**Sources are indexed one by one and matched together.** Google can put a photo and its sidecar in different
+parts. Each source is parsed once; adding or removing one repeats only the matching.
+
+**The two zips read last stay open.** Closing the reader after the scan meant parsing the zip's whole file table
+again for every upload. Only table entries are kept, never photo bytes.
+
+**Albums are filled into an existing album of the same name.** Only albums the user owns count, and of several
+the oldest is used. This is what makes repeating an import safe. The cost is that photos can land in an album
+that merely shares its name, or that other people can see, so the review marks both cases before anything is
+uploaded. If the list of albums cannot be loaded, no album is touched, since creating them blind could duplicate
+every one.
+
+**Albums are filled at the end.** A stopped import has filled none. Doing it per photo would multiply the
+requests and leave half-filled albums behind failures.
+
+**There is no "skip duplicates" option.** The server rejects a duplicate either way. Turning the option off only
+uploaded the file first.
+
+**Resuming after closing the tab means adding the files again.** A page cannot reopen files from an earlier
+visit. Only two numbers are stored, per server and user, so the page can say how far the import got. The
+duplicate check then skips what was already uploaded.
+
+**Uploads stay one at a time.** Parallel uploads would change server load and memory use and are not part of
+this change.
+
+**Logging out drops the import.** The files belong to the person who picked them. An upload already on its way
+finishes, and its result is ignored.
+
+## Compatibility
+
+Web only, with no server, API or sync change. A new web app on an older server sends the same requests as before,
+plus `PUT /albums/{id}/assets` for existing albums, which every supported server has. Stock Immich and the
+mobile apps, which have no Takeout import, see no difference. The only upstream file touched is
+`web/src/routes/+layout.svelte`: one import and one line that renders the panel.

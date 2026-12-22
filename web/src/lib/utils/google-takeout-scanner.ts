@@ -3,25 +3,12 @@ import {
   derivePhotoRoots,
   detectAlbums,
   finalizeItemAlbumNames,
-  matchSidecarToMedia,
+  matchParsedSidecarToMedia,
   parseGoogleTakeoutSidecar,
   type TakeoutAlbum,
   type TakeoutMediaItem,
   type TakeoutMetadata,
 } from '#lib/utils/google-takeout-parser.ts';
-
-export interface ScanProgress {
-  currentFile: string;
-  currentZip: string;
-  zipIndex: number;
-  zipCount: number;
-  mediaCount: number;
-  withLocation: number;
-  withDate: number;
-  favorites: number;
-  archived: number;
-  albumNames: Set<string>;
-}
 
 export interface ScanResult {
   items: TakeoutMediaItem[];
@@ -36,13 +23,38 @@ export interface ScanResult {
   };
 }
 
-export interface ScanOptions {
-  files: File[];
-  onProgress?: (progress: ScanProgress) => void;
+/** A file from a picked or dropped folder, with its path inside the Takeout. */
+export interface TakeoutFile {
+  file: File;
+  path: string;
+}
+
+export interface IndexProgress {
+  done: number;
+  total: number;
+  mediaCount: number;
+}
+
+export interface IndexOptions {
+  onProgress?: (progress: IndexProgress) => void;
   signal?: AbortSignal;
 }
 
-function isMediaFile(path: string): boolean {
+interface ParsedSidecar {
+  path: string;
+  metadata: TakeoutMetadata;
+}
+
+/**
+What one zip or folder holds, before sidecars are matched. Kept per source, so adding or removing a
+source only repeats the matching, not the reading.
+*/
+export interface TakeoutSourceIndex {
+  media: TakeoutMediaItem[];
+  sidecars: ParsedSidecar[];
+}
+
+export function isMediaFile(path: string): boolean {
   const lastDot = path.lastIndexOf('.');
   if (lastDot === -1) {
     return false;
@@ -50,20 +62,16 @@ function isMediaFile(path: string): boolean {
   return MEDIA_EXTENSIONS.has(path.slice(lastDot).toLowerCase());
 }
 
-function isSidecarFile(path: string): boolean {
-  return path.endsWith('.json') && !isStandaloneJson(path);
-}
-
 /** Standalone JSON files that are not sidecars (Google Takeout metadata files). */
-function isStandaloneJson(path: string): boolean {
-  const basename = path.slice(Math.max(0, path.lastIndexOf('/') + 1));
-  const standaloneNames = new Set([
-    'metadata.json',
-    'print-subscriptions.json',
-    'shared_album_comments.json',
-    'user-generated-memory-titles.json',
-  ]);
-  return standaloneNames.has(basename);
+const STANDALONE_JSON = new Set([
+  'metadata.json',
+  'print-subscriptions.json',
+  'shared_album_comments.json',
+  'user-generated-memory-titles.json',
+]);
+
+export function isSidecarFile(path: string): boolean {
+  return path.endsWith('.json') && !STANDALONE_JSON.has(basename(path));
 }
 
 function checkAbort(signal?: AbortSignal): void {
@@ -83,91 +91,147 @@ interface ZipEntry {
   arrayBuffer?: (options?: any) => Promise<ArrayBuffer>;
 }
 
-interface ZipMediaDescriptor {
-  path: string;
-  name: string;
-  size: number;
-  lastModified: number;
-}
-
-function isZipFile(file: File): boolean {
-  return (
-    file.type === 'application/zip' ||
-    file.type === 'application/x-zip-compressed' ||
-    file.name.toLowerCase().endsWith('.zip')
-  );
-}
-
-function getFilePath(file: File): string {
-  // Use webkitRelativePath if available (folder selection), otherwise just the name
-  return (file as File & { webkitRelativePath?: string }).webkitRelativePath || file.name;
-}
-
 function basename(path: string): string {
   return path.slice(Math.max(0, path.lastIndexOf('/') + 1));
 }
 
-async function extractZipEntryFile(entry: ZipEntry, name: string, lastModified: number): Promise<File> {
+function dirname(path: string): string {
+  return path.slice(0, Math.max(0, path.lastIndexOf('/')));
+}
+
+// Prefer arrayBuffer(), which creates a fresh TransformStream per call, avoiding the BlobWriter
+// stream lifecycle issues that cause "Can not close stream after closing or error" in browsers.
+async function extractZipEntry(entry: ZipEntry): Promise<ArrayBuffer | Blob> {
   if (entry.arrayBuffer) {
-    const buffer = await entry.arrayBuffer();
-    return new File([buffer], name, { lastModified });
+    return entry.arrayBuffer();
   }
-
   if (entry.getData) {
-    const blob = (await entry.getData(new WritableStream())) as Blob;
-    return new File([blob], name, { type: blob.type || 'application/octet-stream', lastModified });
+    return (await entry.getData(new WritableStream())) as Blob;
   }
-
   throw new Error(`Zip entry "${entry.filename}" cannot be extracted`);
 }
 
-async function getZipEntryFile(zipFile: File, entryPath: string, name: string, lastModified: number): Promise<File> {
+/**
+The media entries of the zips read most recently. Reading one photo needs the zip's whole file table,
+so without this every upload would parse it again. Uploads go zip by zip and only the album covers
+jump around, so two are enough. Only table entries are held, never photo bytes.
+*/
+const OPEN_ZIPS = 2;
+const openZips = new Map<File, Promise<Map<string, ZipEntry>>>();
+
+async function readMediaEntries(zipFile: File): Promise<Map<string, ZipEntry>> {
   const { BlobReader, ZipReader } = await import('@zip.js/zip.js');
+  // Not closed: its entries read through it. It only holds the File, so there is nothing to release.
+  const entries: ZipEntry[] = await new ZipReader(new BlobReader(zipFile)).getEntries();
+  return new Map(entries.filter(({ filename }) => isMediaFile(filename)).map((entry) => [entry.filename, entry]));
+}
+
+function getMediaEntries(zipFile: File): Promise<Map<string, ZipEntry>> {
+  const entries = openZips.get(zipFile) ?? readMediaEntries(zipFile);
+  openZips.delete(zipFile);
+  openZips.set(zipFile, entries);
+  for (const file of [...openZips.keys()].slice(0, -OPEN_ZIPS)) {
+    openZips.delete(file);
+  }
+  entries.catch(() => openZips.delete(zipFile));
+  return entries;
+}
+
+/** Forget the zips held open for reading, once an import is finished with them. */
+export function releaseTakeoutZips(): void {
+  openZips.clear();
+}
+
+async function getZipEntryFile(zipFile: File, path: string, name: string, lastModified: number): Promise<File> {
+  const entries = await getMediaEntries(zipFile);
+  const entry = entries.get(path);
+  if (!entry) {
+    throw new Error(`Zip entry "${path}" not found`);
+  }
+  const content = await extractZipEntry(entry);
+  const type = content instanceof Blob ? content.type || 'application/octet-stream' : undefined;
+  return new File([content], name, { type, lastModified });
+}
+
+/** Read a zip's file list and sidecars. Photo bytes stay in the zip until `getFile` asks for them. */
+export async function indexTakeoutZip(
+  zipFile: File,
+  { onProgress, signal }: IndexOptions = {},
+): Promise<TakeoutSourceIndex> {
+  checkAbort(signal);
+  const { BlobReader, ZipReader, configure } = await import('@zip.js/zip.js');
+  configure({ useWebWorkers: true });
+
   const reader = new ZipReader(new BlobReader(zipFile));
+  const index: TakeoutSourceIndex = { media: [], sidecars: [] };
 
   try {
     const entries: ZipEntry[] = await reader.getEntries();
-    const entry = entries.find((entry) => entry.filename === entryPath);
-    if (!entry) {
-      throw new Error(`Zip entry "${entryPath}" not found`);
-    }
 
-    return await extractZipEntryFile(entry, name, lastModified);
+    for (const [position, entry] of entries.entries()) {
+      checkAbort(signal);
+      const path = entry.filename;
+
+      if (path && !path.endsWith('/') && (entry.arrayBuffer || entry.getData)) {
+        if (isMediaFile(path)) {
+          const name = basename(path);
+          const lastModified = entry.lastModDate?.getTime() ?? zipFile.lastModified;
+          index.media.push({
+            path,
+            name,
+            size: entry.uncompressedSize ?? 0,
+            lastModified,
+            getFile: () => getZipEntryFile(zipFile, path, name, lastModified),
+          });
+        } else if (isSidecarFile(path)) {
+          try {
+            addSidecar(index, path, await new Response(await extractZipEntry(entry)).text());
+          } catch (error) {
+            console.warn(`Skipping zip entry "${path}":`, error);
+          }
+        }
+      }
+
+      onProgress?.({ done: position + 1, total: entries.length, mediaCount: index.media.length });
+    }
   } finally {
     await reader.close();
   }
+
+  return index;
 }
 
-function trackMediaStats(filePath: string, progress: ScanProgress): void {
-  // Tentative album name for progress display only. Authoritative value is
-  // written later by finalizeItemAlbumNames once photoRoots is known.
-  const parts = filePath.split('/');
-  if (parts[0] === 'Takeout' && parts.length >= 4) {
-    progress.albumNames.add(parts[2]);
+/** Index the files of an extracted Takeout folder. */
+export async function indexTakeoutFiles(
+  files: TakeoutFile[],
+  { onProgress, signal }: IndexOptions = {},
+): Promise<TakeoutSourceIndex> {
+  const index: TakeoutSourceIndex = { media: [], sidecars: [] };
+
+  for (const [position, { file, path }] of files.entries()) {
+    checkAbort(signal);
+    if (isMediaFile(path)) {
+      index.media.push({
+        path,
+        name: file.name,
+        size: file.size,
+        lastModified: file.lastModified,
+        getFile: () => Promise.resolve(file),
+      });
+    } else if (isSidecarFile(path)) {
+      addSidecar(index, path, await file.text());
+    }
+    onProgress?.({ done: position + 1, total: files.length, mediaCount: index.media.length });
   }
 
-  progress.mediaCount++;
+  return index;
 }
 
-function trackMetadataStats(metadata: TakeoutMetadata, progress: ScanProgress): void {
-  if (metadata.latitude !== undefined && metadata.longitude !== undefined) {
-    progress.withLocation++;
+function addSidecar(index: TakeoutSourceIndex, path: string, text: string): void {
+  const metadata = parseGoogleTakeoutSidecar(text);
+  if (metadata) {
+    index.sidecars.push({ path, metadata });
   }
-  if (metadata.dateTaken) {
-    progress.withDate++;
-  }
-  if (metadata.isFavorite) {
-    progress.favorites++;
-  }
-  if (metadata.isArchived) {
-    progress.archived++;
-  }
-}
-
-interface PendingSidecar {
-  path: string;
-  text: string;
-  metadata: TakeoutMetadata;
 }
 
 /**
@@ -176,11 +240,7 @@ photo and its sidecar in different sources, so these wait for a later source.
 */
 interface UnmatchedPool {
   media: Map<string, TakeoutMediaItem>;
-  sidecars: PendingSidecar[];
-}
-
-function dirname(path: string): string {
-  return path.slice(0, Math.max(0, path.lastIndexOf('/')));
+  sidecars: ParsedSidecar[];
 }
 
 function indexByDir(index: Map<string, string[]>, path: string): void {
@@ -197,12 +257,7 @@ function indexByDir(index: Map<string, string[]>, path: string): void {
 Match one source's sidecars and media against each other and the leftovers of earlier sources.
 Items are mutated in place; whatever is still unmatched stays in the pool.
 */
-function matchWithPool(
-  pool: UnmatchedPool,
-  items: TakeoutMediaItem[],
-  sidecarTexts: Map<string, string>,
-  progress: ScanProgress,
-): void {
+function matchWithPool(pool: UnmatchedPool, items: TakeoutMediaItem[], sidecars: ParsedSidecar[]): void {
   const candidates = new Map(pool.media);
   const allByDir = new Map<string, string[]>();
   const newByDir = new Map<string, string[]>();
@@ -216,10 +271,10 @@ function matchWithPool(
   }
 
   const matched = new Map<string, TakeoutMetadata>();
-  const stillUnmatched: PendingSidecar[] = [];
+  const stillUnmatched: ParsedSidecar[] = [];
 
-  const tryMatch = (sidecar: PendingSidecar, byDir: Map<string, string[]>) => {
-    const matches = matchSidecarToMedia(sidecar.path, sidecar.text, byDir.get(dirname(sidecar.path)) ?? []);
+  const tryMatch = (sidecar: ParsedSidecar, byDir: Map<string, string[]>) => {
+    const matches = matchParsedSidecarToMedia(sidecar.path, sidecar.metadata, byDir.get(dirname(sidecar.path)) ?? []);
     if (matches.length === 0) {
       stillUnmatched.push(sidecar);
       return;
@@ -233,16 +288,12 @@ function matchWithPool(
   for (const sidecar of pool.sidecars) {
     tryMatch(sidecar, newByDir);
   }
-  for (const [path, text] of sidecarTexts) {
-    const metadata = parseGoogleTakeoutSidecar(text);
-    if (metadata) {
-      tryMatch({ path, text, metadata }, allByDir);
-    }
+  for (const sidecar of sidecars) {
+    tryMatch(sidecar, allByDir);
   }
 
   for (const [path, metadata] of matched) {
     candidates.get(path)!.metadata = metadata;
-    trackMetadataStats(metadata, progress);
     pool.media.delete(path);
   }
   for (const item of items) {
@@ -253,249 +304,65 @@ function matchWithPool(
   pool.sidecars = stillUnmatched;
 }
 
-async function scanZipFile(
-  zipFile: File,
-  allItems: TakeoutMediaItem[],
-  pool: UnmatchedPool,
-  progress: ScanProgress,
-  onProgress?: (progress: ScanProgress) => void,
-  signal?: AbortSignal,
-): Promise<void> {
-  const { BlobReader, ZipReader, configure } = await import('@zip.js/zip.js');
-
-  configure({ useWebWorkers: true });
-
-  const reader = new ZipReader(new BlobReader(zipFile));
-
-  // Single pass: read all entries once to avoid stream reuse errors.
-  // Wrap in try/finally to ensure reader is always closed.
-  const mediaDescriptors = new Map<string, ZipMediaDescriptor>();
-  const sidecarTexts = new Map<string, string>();
-
-  try {
-    const entries: ZipEntry[] = await reader.getEntries();
-
-    for (const entry of entries) {
-      if (!entry.filename || entry.filename.endsWith('/')) {
-        continue;
-      }
-
-      // Prefer arrayBuffer() which creates a fresh TransformStream per call,
-      // avoiding the BlobWriter stream lifecycle issues that cause
-      // "Can not close stream after closing or error" in browsers.
-      const hasExtractor = entry.arrayBuffer || entry.getData;
-      if (!hasExtractor) {
-        continue;
-      }
-
-      checkAbort(signal);
-      progress.currentFile = entry.filename;
-      onProgress?.(progress);
-
-      try {
-        if (isMediaFile(entry.filename)) {
-          const name = basename(entry.filename);
-          const lastModified = entry.lastModDate?.getTime() ?? zipFile.lastModified;
-
-          mediaDescriptors.set(entry.filename, {
-            path: entry.filename,
-            name,
-            size: entry.uncompressedSize ?? 0,
-            lastModified,
-          });
-
-          // Update progress counters while scanning so the UI shows activity.
-          progress.mediaCount++;
-          const parts = entry.filename.split('/');
-          if (parts[0] === 'Takeout' && parts.length >= 4) {
-            progress.albumNames.add(parts[2]);
-          }
-          onProgress?.(progress);
-        } else if (isSidecarFile(entry.filename)) {
-          if (entry.arrayBuffer) {
-            const buffer = await entry.arrayBuffer();
-            sidecarTexts.set(entry.filename, new TextDecoder().decode(buffer));
-          } else {
-            const blob = (await entry.getData!(new WritableStream())) as Blob;
-            sidecarTexts.set(entry.filename, await blob.text());
-          }
-        }
-      } catch (error) {
-        console.warn(`Skipping zip entry "${entry.filename}":`, error);
-      }
+function getDateRange(items: TakeoutMediaItem[]): ScanResult['stats']['dateRange'] {
+  let range: ScanResult['stats']['dateRange'];
+  for (const { metadata } of items) {
+    const date = metadata?.dateTaken;
+    if (!date) {
+      continue;
     }
-  } finally {
-    await reader.close();
+    range ??= { earliest: date, latest: date };
+    if (date < range.earliest) {
+      range.earliest = date;
+    }
+    if (date > range.latest) {
+      range.latest = date;
+    }
   }
-
-  // mediaCount and albumNames were already updated during scanning.
-  const items: TakeoutMediaItem[] = [];
-  for (const descriptor of mediaDescriptors.values()) {
-    const item: TakeoutMediaItem = {
-      path: descriptor.path,
-      name: descriptor.name,
-      size: descriptor.size,
-      lastModified: descriptor.lastModified,
-      getFile: () => getZipEntryFile(zipFile, descriptor.path, descriptor.name, descriptor.lastModified),
-      metadata: undefined,
-      albumName: undefined,
-    };
-    items.push(item);
-    allItems.push(item);
-  }
-
-  matchWithPool(pool, items, sidecarTexts, progress);
-  onProgress?.(progress);
+  return range;
 }
 
-async function scanFolderFiles(
-  files: File[],
-  allItems: TakeoutMediaItem[],
-  pool: UnmatchedPool,
-  progress: ScanProgress,
-  onProgress?: (progress: ScanProgress) => void,
-  signal?: AbortSignal,
-): Promise<void> {
-  // Classify files by their relative path
-  const mediaFiles: File[] = [];
-  const sidecarFiles: File[] = [];
-
-  for (const file of files) {
-    const filePath = getFilePath(file);
-    if (isMediaFile(filePath)) {
-      mediaFiles.push(file);
-    } else if (isSidecarFile(filePath)) {
-      sidecarFiles.push(file);
-    }
-  }
-
-  const sidecarTexts = new Map<string, string>();
-  for (const sidecar of sidecarFiles) {
-    checkAbort(signal);
-
-    const sidecarPath = getFilePath(sidecar);
-    progress.currentFile = sidecarPath;
-    onProgress?.(progress);
-
-    sidecarTexts.set(sidecarPath, await sidecar.text());
-  }
-
+/** Match sidecars across all sources and derive albums and totals. The indexes are left untouched. */
+export function combineTakeoutSources(sources: TakeoutSourceIndex[]): ScanResult {
   const items: TakeoutMediaItem[] = [];
-  for (const file of mediaFiles) {
-    checkAbort(signal);
-
-    const filePath = getFilePath(file);
-    progress.currentFile = filePath;
-    trackMediaStats(filePath, progress);
-
-    const item: TakeoutMediaItem = {
-      path: filePath,
-      name: file.name,
-      size: file.size,
-      lastModified: file.lastModified,
-      getFile: () => Promise.resolve(file),
-      metadata: undefined,
-      albumName: undefined,
-    };
-
-    items.push(item);
-    allItems.push(item);
-    onProgress?.(progress);
-  }
-
-  matchWithPool(pool, items, sidecarTexts, progress);
-  onProgress?.(progress);
-}
-
-export async function scanTakeoutFiles(options: ScanOptions): Promise<ScanResult> {
-  const { files, onProgress, signal } = options;
-
-  checkAbort(signal);
-
-  const allItems: TakeoutMediaItem[] = [];
-  const progress: ScanProgress = {
-    currentFile: '',
-    currentZip: '',
-    zipIndex: 0,
-    zipCount: files.length,
-    mediaCount: 0,
-    withLocation: 0,
-    withDate: 0,
-    favorites: 0,
-    archived: 0,
-    albumNames: new Set(),
-  };
-
-  // Separate zip files from folder files
-  const zipFiles: File[] = [];
-  const folderFiles: File[] = [];
-
-  for (const file of files) {
-    if (isZipFile(file)) {
-      zipFiles.push(file);
-    } else {
-      folderFiles.push(file);
-    }
-  }
-
-  progress.zipCount = zipFiles.length;
   const pool: UnmatchedPool = { media: new Map(), sidecars: [] };
+  const seen = new Set<string>();
 
-  // Process zip files
-  for (let zipIndex = 0; zipIndex < zipFiles.length; zipIndex++) {
-    checkAbort(signal);
-
-    const zipFile = zipFiles[zipIndex];
-    progress.zipIndex = zipIndex;
-    progress.currentZip = zipFile.name;
-
-    await scanZipFile(zipFile, allItems, pool, progress, onProgress, signal);
+  for (const { media, sidecars } of sources) {
+    const sourceItems: TakeoutMediaItem[] = [];
+    for (const item of media) {
+      // The same part added twice, or added both as a zip and extracted.
+      const key = `${item.size}:${item.path}`;
+      if (seen.has(key)) {
+        continue;
+      }
+      seen.add(key);
+      sourceItems.push({ ...item, metadata: undefined, albumName: undefined });
+    }
+    for (const item of sourceItems) {
+      items.push(item);
+    }
+    matchWithPool(pool, sourceItems, sidecars);
   }
 
-  // Process folder files
-  if (folderFiles.length > 0) {
-    await scanFolderFiles(folderFiles, allItems, pool, progress, onProgress, signal);
-  }
+  const photoRoots = derivePhotoRoots(items);
+  finalizeItemAlbumNames(items, photoRoots);
 
-  const photoRoots = derivePhotoRoots(allItems);
-  finalizeItemAlbumNames(allItems, photoRoots);
-  const albums = detectAlbums(allItems, photoRoots);
-
-  // Reconcile progress.albumNames — the extraction-time heuristic may have
-  // over-counted (e.g. YouTube playlist folders under a full Takeout export).
-  // Rebuild from the authoritative album list and fire onProgress one last time
-  // so the UI snaps to the correct count. Reassigning the property (rather than
-  // clearing + re-adding) is safe because the progress-UI callback snapshots
-  // with `new Set(p.albumNames)` on receive — it doesn't hold a reference.
-  progress.albumNames = new Set(albums.map((a) => a.name));
-  onProgress?.(progress);
-
-  // Compute date range
-  const dates = allItems.filter((item) => item.metadata?.dateTaken).map((item) => item.metadata!.dateTaken!);
-
-  let dateRange: { earliest: Date; latest: Date } | undefined;
-  if (dates.length > 0) {
-    const sorted = dates.sort((a, b) => a.getTime() - b.getTime());
-    dateRange = { earliest: sorted[0], latest: sorted.at(-1)! };
-  }
+  const count = (matches: (metadata: TakeoutMetadata) => boolean) =>
+    items.filter(({ metadata }) => metadata && matches(metadata)).length;
 
   return {
-    items: allItems,
-    albums,
+    items,
+    albums: detectAlbums(items, photoRoots),
     stats: {
-      totalMedia: allItems.length,
-      withLocation: progress.withLocation,
-      withDate: progress.withDate,
-      favorites: progress.favorites,
-      archived: progress.archived,
-      dateRange,
+      totalMedia: items.length,
+      withLocation: count(({ latitude, longitude }) => latitude !== undefined && longitude !== undefined),
+      withDate: count(({ dateTaken }) => dateTaken !== undefined),
+      favorites: count(({ isFavorite }) => isFavorite),
+      archived: count(({ isArchived }) => isArchived),
+      dateRange: getDateRange(items),
     },
   };
 }
 
-export {
-  MEDIA_EXTENSIONS,
-  type TakeoutAlbum,
-  type TakeoutMediaItem,
-  type TakeoutMetadata,
-} from '#lib/utils/google-takeout-parser.ts';
+export { type TakeoutAlbum, type TakeoutMediaItem, type TakeoutMetadata } from '#lib/utils/google-takeout-parser.ts';

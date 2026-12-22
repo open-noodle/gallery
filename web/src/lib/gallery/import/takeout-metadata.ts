@@ -1,9 +1,14 @@
 import { takeoutMetadataManager } from '#lib/gallery/managers/takeout-metadata-manager.svelte.ts';
 import { updateTakeoutMetadata } from '#lib/gallery/queries/asset.query.ts';
 import { authManager } from '#lib/managers/auth-manager.svelte.ts';
-import type { ImportOptions } from '#lib/managers/import-manager.svelte.ts';
 import type { TakeoutMediaItem } from '#lib/utils/google-takeout-parser.ts';
 import { AssetVisibility, getBaseUrl, type UpdateAssetDto } from '@immich/sdk';
+
+export interface ImportOptions {
+  importFavorites: boolean;
+  importArchived: boolean;
+  importDescriptions: boolean;
+}
 
 /** Finish this import's metadata work without changing ordinary pre-existing duplicates. */
 export async function applyTakeoutMetadata(
