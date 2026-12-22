@@ -425,6 +425,9 @@ class ImageFormatTest {
     assertEquals("behind others", 3, rawOrientation(fuji(0xe0 to ByteArray(14), 0xe1 to bytes("http://ns.adobe.com/xap/1.0/"), 0xe1 to exif + tiff(3))))
     assertNull("not after the pixels start", rawOrientation(fuji(0xda to ByteArray(10), 0xe1 to exif + tiff(3))))
     assertNull("no Exif", rawOrientation(fuji(0xe0 to ByteArray(14))))
+    val endless = fuji(*Array(10_000) { 0xe1 to ByteArray(0) }, 0xe1 to exif + tiff(3))
+    assertNull("too many", rawOrientation(endless))
+    assertTrue("read ${endless.read}", endless.read < 1_000)
     assertNull("no preview", rawOrientation(Sparse(1_000, mapOf(0L to bytes("FUJIFILM")))))
     assertNull("cut off", rawOrientation(java.io.ByteArrayInputStream(bytes("FUJIFILM"))))
   }

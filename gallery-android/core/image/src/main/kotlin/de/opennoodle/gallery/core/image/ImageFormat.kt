@@ -46,6 +46,9 @@ internal fun tiffOrientation(bytes: ByteArray): Int? = Forward(ByteArrayInputStr
 
 private const val MOST_ENTRIES = 512
 
+/** The Exif is among the first; a damaged file may have millions, and each is a read of its own. */
+private const val MOST_SEGMENTS = 64
+
 private fun tiffOrientation(file: Forward, head: ByteArray): Int? {
   if (head.size < 8) return null
   val little = when {
@@ -68,7 +71,7 @@ private fun fujiOrientation(file: Forward): Int? {
   var at = file.read(84, 4).long(0, little = false) ?: return null
   if (at < 88 || file.read(at, 2).short(0, little = false) != 0xffd8) return null
   at += 2
-  while (true) {
+  repeat(MOST_SEGMENTS) {
     val segment = file.read(at, 4)
     val marker = segment.short(0, little = false) ?: return null
     val length = segment.short(2, little = false)?.takeIf { it >= 2 } ?: return null
@@ -80,6 +83,7 @@ private fun fujiOrientation(file: Forward): Int? {
     }
     at += 2 + length
   }
+  return null
 }
 
 private const val EXIF = "Exif\u0000\u0000"
