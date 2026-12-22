@@ -72,7 +72,8 @@ it has the file, so every photo would cost its original, and with v6 there is no
   `COLOR_MODE_DEFAULT` when the viewer goes. It does nothing below API 34.
 - **Over a turn:** the Activity is made again. The old window is not given back, and its mode is saved with the viewer's state, so
   that the new window has it before its first frame. While the viewer opens, the rule says "leave it". The photo itself opens as
-  after every turn, with its small picture first, which has no gain map: its highlights come back with the preview.
+  after every turn, with its small picture first, which has no gain map: its highlights come back with the preview. That is so for
+  every photo and not only for HDR ones, so a change of its own keeps the picture over a turn.
 - **Decoding and drawing:** unchanged. `ImageDecoder` keeps the gain map while it scales and crops, and the page draws the bitmap
   on a hardware canvas, which applies it.
 
