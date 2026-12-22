@@ -3,6 +3,7 @@ package de.opennoodle.gallery.feature.viewer
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.pm.ActivityInfo
 import android.graphics.Bitmap
 import android.graphics.RectF
 import androidx.compose.animation.core.Animatable
@@ -369,6 +370,8 @@ private fun ViewerContent(
   LaunchedEffect(covers) { onCovers(covers) }
   DisposableEffect(Unit) { onDispose { onCovers(false) } }
   SystemBars(!immersive || chromeShown && !zoomed)
+  val light by remember { derivedStateOf { windowLight(settings.hdr, m.landed, m.isClosing, stage.show != null, note.settled) } }
+  WindowBrightness(light)
 
   val infoOpen by remember { derivedStateOf { m.info.value > .5f } }
   // Open details come back after the process was ended, as does what is typed into them.
@@ -594,6 +597,20 @@ internal fun SystemBars(shown: Boolean) {
     controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
     if (shown) controller.show(WindowInsetsCompat.Type.systemBars()) else controller.hide(WindowInsetsCompat.Type.systemBars())
   }
+}
+
+/** HDR photos are brighter than the rest of the screen only in a window that says so, and it says so only while one is open. */
+@Composable
+internal fun WindowBrightness(light: WindowLight) {
+  val window = LocalContext.current.findActivity()?.window ?: return
+  LaunchedEffect(window, light) {
+    when (light) {
+      WindowLight.Full -> window.colorMode = ActivityInfo.COLOR_MODE_HDR
+      WindowLight.Standard -> window.colorMode = ActivityInfo.COLOR_MODE_DEFAULT
+      WindowLight.AsItIs -> Unit
+    }
+  }
+  DisposableEffect(window) { onDispose { window.colorMode = ActivityInfo.COLOR_MODE_DEFAULT } }
 }
 
 internal tailrec fun Context.findActivity(): Activity? = when (this) {

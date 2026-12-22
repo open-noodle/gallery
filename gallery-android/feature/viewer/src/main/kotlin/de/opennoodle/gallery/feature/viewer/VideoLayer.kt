@@ -103,6 +103,9 @@ internal class Player {
 @Stable
 internal class PictureNote {
   var isExact by mutableStateOf(true)
+
+  /** The photo at rest, for the window's brightness; null while none is. */
+  var settled by mutableStateOf<SettledPicture?>(null)
 }
 
 /**
