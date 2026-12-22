@@ -142,6 +142,31 @@ describe(SupporterService.name, () => {
     expect(mocks.supporter.updateView).not.toHaveBeenCalled();
   });
 
+  it('a key file that cannot be written does not fail a stored redeem', async () => {
+    const key = await makeKey();
+    mocks.supporter.getKeys.mockResolvedValue([{ keyId: 'k', key, userId: 'user-1' }]);
+    vi.mocked(writeKeyFile).mockRejectedValue(new Error('S3 is down'));
+    const state = await sut.redeem(auth, { key });
+    expect(state.badge).toBe('supporter');
+    expect(mocks.logger.warn).toHaveBeenCalled();
+  });
+
+  it('a key file that cannot be read does not stop the server starting', async () => {
+    vi.mocked(readKeyFile).mockRejectedValue(new Error('S3 is down'));
+    await expect(sut.onBootstrap()).resolves.toBeUndefined();
+    expect(mocks.logger.warn).toHaveBeenCalled();
+  });
+
+  it('malformed test public keys are ignored, not thrown', async () => {
+    const saved = process.env.GALLERY_SUPPORTER_TEST_PUBLIC_KEYS;
+    process.env.GALLERY_SUPPORTER_TEST_PUBLIC_KEYS = '{not json';
+    try {
+      await expect(sut.redeem(auth, { key: 'GS1-NOPE' })).rejects.toThrow('This is not a valid supporter key');
+    } finally {
+      process.env.GALLERY_SUPPORTER_TEST_PUBLIC_KEYS = saved;
+    }
+  });
+
   it('imports keys from file on boot', async () => {
     const good1 = await makeKey();
     const good2 = await makeKey();

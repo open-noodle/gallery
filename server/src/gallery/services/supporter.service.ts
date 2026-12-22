@@ -23,16 +23,21 @@ export class SupporterService extends BaseService {
     if (!supporterEnabled()) {
       return;
     }
-    const publicKeys = await supporterPublicKeys();
-    for (const text of await readKeyFile()) {
-      const payload = await decodeKey(text, publicKeys);
-      if (payload) {
-        await this.supporterRepository.insertKey({
-          keyId: recoveryCode(payload.keyId),
-          key: text.trim().toUpperCase(),
-          userId: null,
-        });
+    // A badge must never keep the Gallery from starting: storage trouble is logged and the import tried next boot.
+    try {
+      const publicKeys = await supporterPublicKeys();
+      for (const text of await readKeyFile()) {
+        const payload = await decodeKey(text, publicKeys);
+        if (payload) {
+          await this.supporterRepository.insertKey({
+            keyId: recoveryCode(payload.keyId),
+            key: text.trim().toUpperCase(),
+            userId: null,
+          });
+        }
       }
+    } catch (error) {
+      this.logger.warn(`Could not import supporter keys from the key file: ${error}`);
     }
   }
 
@@ -58,8 +63,13 @@ export class SupporterService extends BaseService {
     if (payload.months === 0) {
       await this.supporterRepository.updateView(me.userId, { gaveSmall: true, notNowAt: new Date() });
     }
-    const rows = await this.supporterRepository.getKeys();
-    await writeKeyFile(rows.map((row) => row.key));
+    // The key is stored; the file copy is a backup the next redeem rewrites, so a failure here only logs.
+    try {
+      const rows = await this.supporterRepository.getKeys();
+      await writeKeyFile(rows.map((row) => row.key));
+    } catch (error) {
+      this.logger.warn(`Could not write the supporter key file: ${error}`);
+    }
     return this.compute((await this.supporterRepository.getView(me.userId)) ?? me);
   }
 
