@@ -12,7 +12,7 @@ default. The knobs below let tests pin the admin rule's own scope and exclusion 
 - `isHidden`, `type`, and `face: 'deleted' | 'invisible'` are the profile/face-row guards;
 - `member`, `spaceCreatedById`, and `alias` model viewer scope that the admin resolver ignores;
 - `assetState: 'trashed' | 'offline'` models backing-asset state the admin resolver does not check;
-- `updatedAt` and `nameSource` pin the deterministic profile ordering.
+- `updatedAt` pins the deterministic profile ordering.
 */
 export const seedSharedSpaceName = async (
   db: Kysely<DB>,
@@ -30,7 +30,6 @@ export const seedSharedSpaceName = async (
     member?: { userId: string; showInTimeline?: boolean; role?: string };
     alias?: { userId: string; alias: string };
     updatedAt?: Date;
-    nameSource?: string;
   },
 ): Promise<{ identityId: string; spaceId: string; spacePersonId: string }> => {
   const person = await db
@@ -97,7 +96,6 @@ export const seedSharedSpaceName = async (
       identityId,
       type: input.type ?? 'person',
       isHidden: input.isHidden ?? false,
-      ...(input.nameSource && { nameSource: input.nameSource }),
     })
     .returning('id')
     .executeTakeFirstOrThrow();
