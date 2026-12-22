@@ -265,6 +265,14 @@ jobs:
           PLATFORM: ${{ matrix.platform }}
         run: echo "platform-pair=${PLATFORM//\//-}" >> "$GITHUB_OUTPUT"
 
+      # Replaces the Dockerfile stage that compiles onnxruntime with the image "Gallery OpenVINO Builder" pushed for
+      # the same inputs. When it is missing or the lookup fails, the build compiles the stage.
+      - name: Find the prebuilt OpenVINO builder
+        id: openvino
+        if: matrix.device == 'openvino'
+        continue-on-error: true
+        uses: ./.github/actions/gallery-openvino-builder
+
       - name: Build and push by digest
         id: build
         uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
@@ -274,6 +282,7 @@ jobs:
           platforms: ${{ matrix.platform }}
           build-args: |
             DEVICE=${{ matrix.device }}
+          build-contexts: ${{ steps.openvino.outputs.build-contexts }}
           outputs: type=image,"name=ghcr.io/open-noodle/gallery-ml",push-by-digest=true,name-resolution=short,push=true
           cache-from: type=gha,scope=ml-${{ matrix.device }}-${{ steps.prepare.outputs.platform-pair }}
           cache-to: type=gha,scope=ml-${{ matrix.device }}-${{ steps.prepare.outputs.platform-pair }},mode=max

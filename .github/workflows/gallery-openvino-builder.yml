@@ -1,0 +1,68 @@
+name: Gallery OpenVINO Builder
+
+# Compiles onnxruntime for OpenVINO (36 to 53 minutes) when its inputs change, so releases do not have to.
+# It builds the `builder-openvino` stage of machine-learning/Dockerfile and pushes it under a tag that is a
+# hash of that stage's inputs. The release workflows hand the image back to the build as a named context,
+# which replaces the stage. Without an image for the current inputs they compile as before.
+#
+# Never add a pull_request trigger: whatever this pushes ends up in the published OpenVINO image.
+# See specs/2026-12-22-fast-catch-up-design.md.
+
+on:
+  workflow_dispatch:
+  push:
+    # The rolling rebase branch and release branches need the image before main does.
+    branches: [main, 'release/*', 'rebase/**']
+    paths:
+      - 'machine-learning/Dockerfile'
+      - 'machine-learning/pyproject.toml'
+      - 'machine-learning/uv.lock'
+      - '.github/workflows/gallery-openvino-builder.yml'
+      - '.github/actions/gallery-openvino-builder/**'
+      - '.github/scripts/openvino-builder-tag.mjs'
+
+concurrency:
+  group: gallery-openvino-builder-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  build:
+    name: Build the OpenVINO builder stage
+    if: github.repository == 'open-noodle/gallery'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@b5ca514318bd6ebac0fb2aedd5d36ec1b5c232a2 # v3.10.0
+
+      - name: Login to GHCR
+        uses: docker/login-action@74a5d142397b4f367a81961eba4e8cd7edddf772 # v3.4.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.repository_owner }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Look for an image with these inputs
+        id: builder
+        uses: ./.github/actions/gallery-openvino-builder
+
+      - name: Build and push the stage
+        if: steps.builder.outputs.build-contexts == ''
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        with:
+          context: machine-learning
+          file: machine-learning/Dockerfile
+          target: builder-openvino
+          platforms: linux/amd64
+          push: true
+          tags: ${{ steps.builder.outputs.image }}

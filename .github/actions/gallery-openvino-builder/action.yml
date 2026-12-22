@@ -1,0 +1,30 @@
+name: Find the prebuilt OpenVINO builder
+description: >-
+  Looks up the image of machine-learning/Dockerfile's builder-openvino stage that "Gallery OpenVINO Builder" pushed
+  for the checked-out files. Needs a checkout, Docker Buildx and a GHCR login.
+
+outputs:
+  image:
+    description: 'Image and tag the stage belongs under, whether or not it exists yet'
+    value: ${{ steps.find.outputs.image }}
+  build-contexts:
+    description: 'Value for build-push-action `build-contexts` that replaces the stage; empty when the image is missing, so the build compiles the stage'
+    value: ${{ steps.find.outputs.build-contexts }}
+
+runs:
+  using: composite
+  steps:
+    - name: Find the image
+      id: find
+      shell: bash
+      run: |
+        image="ghcr.io/open-noodle/gallery-ml:$(node .github/scripts/openvino-builder-tag.mjs)"
+        echo "image=${image}" >> "$GITHUB_OUTPUT"
+        # Pinned by digest, so the build uses the image found here.
+        if digest=$(docker buildx imagetools inspect "$image" --format '{{.Manifest.Digest}}') &&
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+          echo "Using ${image} (${digest})"
+          echo "build-contexts=builder-openvino=docker-image://${image%:*}@${digest}" >> "$GITHUB_OUTPUT"
+        else
+          echo "::notice::${image} not found: the build compiles onnxruntime"
+        fi

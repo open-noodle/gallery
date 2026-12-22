@@ -533,6 +533,7 @@ features:
       - web/src/lib/components/user-settings-page/group-settings.svelte
       - web/src/lib/modals/UserGroupModal.svelte
       - .github/workflows/gallery-*.yml
+      - .github/scripts/openvino-builder-tag*.mjs
       - .github/workflows/storage-migration*.yml
       - .github/workflows/docs-build.yml
       - .github/workflows/docs-deploy.yml
