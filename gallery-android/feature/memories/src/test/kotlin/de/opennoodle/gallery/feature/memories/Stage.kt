@@ -13,6 +13,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
@@ -257,8 +260,37 @@ class FakeRecaps : Recaps, RecapPorts {
     return shares
   }
 
+  val sound = FakeMusic()
+  override fun music() = sound
+
   override suspend fun face(person: RemoteId, side: Int): Bitmap = Bitmap.createBitmap(60, 60, Bitmap.Config.ARGB_8888).also {
     Canvas(it).drawColor(Color.HSVToColor(floatArrayOf((person.high and 0xff) * 1.4f, .35f, .8f)))
+  }
+}
+
+/** Says what would be heard. */
+class FakeMusic : RecapMusic {
+  override var tracks by mutableStateOf(emptyList<RecapTrack>())
+  override var chosen by mutableStateOf<RecapTrack?>(null)
+  var isSilent = true
+  var closings = 0
+  var stays = 5_000f
+  val played = ArrayList<String?>()
+  override fun choose(track: RecapTrack?) {
+    chosen = track
+  }
+
+  override suspend fun play() {
+    played += chosen?.id
+  }
+
+  override fun pause(on: Boolean) {
+    isSilent = on
+  }
+
+  override fun stay(wanted: Float) = stays
+  override fun close() {
+    closings++
   }
 }
 

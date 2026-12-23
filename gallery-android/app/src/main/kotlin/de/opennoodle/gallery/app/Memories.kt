@@ -34,6 +34,7 @@ import de.opennoodle.gallery.core.model.SessionState
 import de.opennoodle.gallery.core.model.Tab
 import de.opennoodle.gallery.core.model.Session
 import de.opennoodle.gallery.feature.memories.ExoClips
+import de.opennoodle.gallery.feature.memories.ExoRecapMusic
 import de.opennoodle.gallery.feature.memories.LocalMemoryStage
 import de.opennoodle.gallery.feature.memories.MemoryAction
 import de.opennoodle.gallery.feature.memories.MemoryActions
@@ -143,6 +144,7 @@ internal fun sharedRecaps(cache: File) = cache.resolve("shared/recaps")
 
 private class AppRecaps(private val core: AppCore, private val activity: Activity) : RecapPorts {
   override val recaps get() = core.recaps
+  override fun music() = ExoRecapMusic(activity.applicationContext)
 
   override suspend fun face(person: RemoteId, side: Int): Bitmap? = try {
     core.images.loader.load(ImageRequest(ImageSubject.Face(person), ImagePurpose.Cell, side)).picture

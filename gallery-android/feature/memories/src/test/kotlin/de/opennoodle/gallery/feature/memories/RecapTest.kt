@@ -24,6 +24,8 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.GraphicsMode
 import java.time.LocalDate
 import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.roundToLong
 
 /** What needs no screen. The same cases as the web's `recap.spec.ts` and the iOS app's `RecapTests`. */
 @RunWith(AndroidJUnit4::class)
@@ -186,6 +188,55 @@ class RecapTest {
     play.go(1)
     assertEquals(1, play.page)
     assertEquals("one of an older recap", 1, RecapPlay(2, page = 9).page)
+  }
+
+  /** The pages wait for the choice and the music does not; whatever stops the pages otherwise stops it too. */
+  @Test
+  fun `the music is heard while it is chosen`() {
+    val play = RecapPlay(3)
+    assertFalse(play.isSilent)
+    play.isPaused = true
+    assertTrue(play.isSilent)
+    play.isChoosing = true
+    assertFalse(play.isSilent)
+    play.run(20_000)
+    assertEquals(0, play.page)
+    play.isAway = true
+    assertTrue(play.isSilent)
+  }
+
+  @Test
+  fun `music says how long a page stays`() {
+    val play = RecapPlay(4) { 3_000f }
+    play.run(MEMORY_STAY_MILLIS + 100)
+    assertEquals("the first began without it", 1, play.page)
+    play.run(2_800)
+    assertEquals(1, play.page)
+    play.run(200)
+    assertEquals(2, play.page)
+  }
+
+  @Test
+  fun `every track has its file, and a page ends on every other beat of it`() {
+    val tracks = RecapTrack.all(context)
+    assertEquals(context.assets.list("recap-music")!!.toSet(), (tracks.map { "${it.id}.mp3" } + "tracks.json").toSet())
+    for (track in tracks) {
+      val step = track.samples / 44.1 / 16
+      assertEquals(2 * 60_000.0 / track.bpm, step, 1.0)
+      for (position in listOf(0.0, 1_300.0, 17_000.0)) {
+        val stay = track.fitting(position, 5_000.0)
+        assertTrue(abs(stay - 5_000) <= step / 2 + 1e-6)
+        assertEquals(0.0, abs((position + stay) / step - ((position + stay) / step).roundToLong()), 1e-6)
+      }
+    }
+  }
+
+  @Test
+  fun `a loop is handed on as a WAV file`() {
+    val wav = RecapLoop.wav(ByteArray(12) { it.toByte() }, 4, 8)
+    assertEquals(52, wav.size)
+    assertEquals("RIFF" to "WAVEfmt ", wav.decodeToString(0, 4) to wav.decodeToString(8, 16))
+    assertEquals((4..11).toList(), wav.drop(44).map { it.toInt() })
   }
 
   @Test

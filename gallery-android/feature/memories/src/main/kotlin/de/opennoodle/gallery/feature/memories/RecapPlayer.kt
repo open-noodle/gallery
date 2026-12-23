@@ -100,6 +100,7 @@ import de.opennoodle.gallery.ui.motion.BackCurve
 import de.opennoodle.gallery.ui.motion.Haptic
 import de.opennoodle.gallery.ui.motion.LocalHaptics
 import de.opennoodle.gallery.ui.motion.LocalMotionPolicy
+import de.opennoodle.gallery.ui.motion.MEMORY_STAY_MILLIS
 import de.opennoodle.gallery.ui.motion.MotionPolicy
 import de.opennoodle.gallery.ui.motion.Spring
 import kotlinx.coroutines.CancellationException
@@ -212,12 +213,16 @@ private fun Pages(stage: MemoryStage, open: OpenRecap, recap: Recap, words: Reca
   val policy = LocalMotionPolicy.current
   val haptics = LocalHaptics.current
   val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-  val play = remember(recap) { RecapPlay(recap.pages.size, open.page) }
+  val music = remember { stage.recaps.music() }
+  val play = remember(recap) { RecapPlay(recap.pages.size, open.page) { music.stay(MEMORY_STAY_MILLIS.toFloat()) } }
   val toasts = remember { SnackbarHostState() }
   var isSharing by remember { mutableStateOf(false) }
   play.isCovered = covered || isSharing || way.isClosing
   LaunchedEffect(play) { snapshotFlow { play.page }.collect { open.page = it } }
   LaunchedEffect(play) { play.run() }
+  LaunchedEffect(play) { snapshotFlow { play.isSilent }.collect(music::pause) }
+  LaunchedEffect(music, music.chosen) { music.play() }
+  DisposableEffect(music) { onDispose(music::close) }
   Attention(play)
   val page = recap.pages[play.page]
   LaunchedEffect(play.page) { for (photo in recap.pages.getOrNull(play.page + 1)?.let(recap::large).orEmpty()) stage.pictures.loadFull(photo.details, AHEAD_SIDE) }
@@ -284,6 +289,9 @@ private fun Pages(stage: MemoryStage, open: OpenRecap, recap: Recap, words: Reca
         Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp)) {
           RoundButton(Icons.Close, close, "recap-close", tint = ink) { way.close() }
           Spacer(Modifier.weight(1f))
+          if (music.tracks.isNotEmpty()) {
+            RoundButton(if (music.chosen == null) MemoryIcons.NoMusic else MemoryIcons.Music, tr(S.recap_music), "recap-music", tint = ink) { play.isChoosing = true }
+          }
           if (!play.isLast) RoundButton(if (play.isPaused) MemoryIcons.Play else MemoryIcons.Pause, playing, "recap-pause", tint = ink) { play.isPaused = !play.isPaused }
         }
         Spacer(Modifier.weight(1f))
@@ -295,6 +303,7 @@ private fun Pages(stage: MemoryStage, open: OpenRecap, recap: Recap, words: Reca
       }
     }
   }
+  if (play.isChoosing) RecapMusicSheet(music) { play.isChoosing = false }
 }
 
 /** One mark for each page, full when it was seen. */

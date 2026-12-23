@@ -159,6 +159,31 @@ class RecapPlayerTest {
   }
 
   @Test
+  fun `music is chosen over a page that waits, and goes with the recap`() {
+    show()
+    assertFalse("a phone without music has no button for it", shows("recap-music"))
+    val neon = RecapTrack("neon", 112, 755_968)
+    val music = world.recaps.sound
+    compose.runOnIdle { music.tracks = listOf(neon) }
+    pass(100)
+    compose.onNodeWithTag("recap-pause").performClick()
+    pass(100)
+    assertTrue(music.isSilent)
+    compose.onNodeWithTag("recap-music").performClick()
+    pass(1_000)
+    assertFalse("it is heard while one chooses", music.isSilent)
+    compose.onNodeWithTag("recap-music:neon").performClick()
+    pass(100)
+    assertEquals(neon, music.chosen)
+    assertEquals(listOf(null, "neon"), music.played)
+    pass(20_000)
+    assertTrue(sees(RecapPage.Cover))
+    compose.runOnIdle { world.stage.closed(world.stage.recap!!) }
+    pass(600)
+    assertEquals(1, music.closings)
+  }
+
+  @Test
   fun `pulled down far enough it goes, and not when it is let go before`() {
     show()
     player.performTouchInput { swipe(Offset(width * .5f, height * .3f), Offset(width * .5f, height * .36f), 300) }

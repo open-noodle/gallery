@@ -13,7 +13,17 @@ val coasts = tasks.register<CopyAssets>("recapCoasts") {
   output = layout.buildDirectory.dir("recap-coasts")
 }
 
-androidComponents.onVariants { variant -> variant.sources.assets?.addGeneratedSourceDirectory(coasts) { it.output } }
+// The loops under a recap and their list. The web's own files too.
+val music = tasks.register<CopyAssets>("recapMusic") {
+  files.from(layout.settingsDirectory.dir("../web/src/lib/gallery/recap/music").asFileTree)
+  folder = "recap-music"
+  output = layout.buildDirectory.dir("recap-music")
+}
+
+androidComponents.onVariants { variant ->
+  variant.sources.assets?.addGeneratedSourceDirectory(coasts) { it.output }
+  variant.sources.assets?.addGeneratedSourceDirectory(music) { it.output }
+}
 
 dependencies {
   implementation(project(":core:api"))

@@ -203,11 +203,12 @@ class PicturesTest {
 
   @Test fun listRecapsOnly() = picture("list-recaps-only", set = { recaps.list.value = shelf }) { Listed(it, MemoryPage(emptyList())) }
 
-  private fun recap(name: String, page: RecapPage, year: Int? = 2025, size: DpSize = Phone, fontScale: Float = 1f, language: String = "en", known: Recap? = fullRecap(year)) {
+  private fun recap(name: String, page: RecapPage, year: Int? = 2025, size: DpSize = Phone, fontScale: Float = 1f, language: String = "en", known: Recap? = fullRecap(year), sound: Boolean = false) {
     compose.setContent {
       Window(size, fontScale = fontScale, language = language) {
         val scope = rememberCoroutineScope()
-        world = remember { World(scope).also { it.recaps.known = known?.copy(pages = listOf(page)) } }
+        world = remember { World(scope).also { it.recaps.known = known?.copy(pages = listOf(page, RecapPage.Poster).take(if (sound) 2 else 1)) } }
+        if (sound) world.recaps.sound.let { it.tracks = listOf(RecapTrack("neon", 112, 755_968)); it.chosen = it.tracks[0] }
         Box(Modifier.fillMaxSize()) { MemoryPlayer(world.stage) }
       }
     }
@@ -250,5 +251,6 @@ class PicturesTest {
   @Test fun recapMapLying() = recap("recap-map-lying", RecapPage.Map, size = PhoneLying)
   @Test fun recapPosterLying() = recap("recap-poster-lying", RecapPage.Poster, size = PhoneLying)
   @Test fun recapPeriodsTablet() = recap("recap-periods-tablet", RecapPage.Periods, size = Tablet)
+  @Test fun recapWithMusic() = recap("recap-music", RecapPage.Count, sound = true)
   @Test fun recapMissing() = recap("recap-missing", RecapPage.Cover, known = null)
 }
