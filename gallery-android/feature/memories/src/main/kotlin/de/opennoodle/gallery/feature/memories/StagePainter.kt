@@ -51,7 +51,11 @@ private class StagePainter(private val m: PlayerState, private val density: Floa
   private val box = RectF()
   private val dst = RectF()
   private val page = RectF()
+  private val slot = RectF()
   private val src = Rect()
+
+  /** Width by height of the screen. */
+  private var shape = 1f
 
   /** The middle of [b], as large as covers [to]. */
   private fun put(c: NativeCanvas, b: Bitmap, to: RectF, a: Float) {
@@ -107,6 +111,65 @@ private class StagePainter(private val m: PlayerState, private val density: Floa
     } else put(c, b, to, a)
   }
 
+  /** The place of a photo on a page that is shared. */
+  private fun spot(sheet: Sheet, k: Int, on: RectF, out: RectF) {
+    val place = sheet.places(shape)[k]
+    val x = if (rtl) 1 - place.x - place.width else place.x
+    out.set(on.left + (x * on.width()).toFloat(), on.top + (place.y * on.height()).toFloat(), on.left + ((x + place.width) * on.width()).toFloat(), on.top + ((place.y + place.height) * on.height()).toFloat())
+    if (sheet.page.kind == CollagePage.Kind.Collage) out.inset(SEAM * density, SEAM * density)
+  }
+
+  /** The photo as large as covers [to], and [zoom] times that. */
+  private fun cover(s: Shot, to: RectF, zoom: Float, out: RectF) {
+    val r = s.best?.let(s::shape) ?: s.ratio.takeIf { it > 0f } ?: (to.width() / to.height())
+    val pw = max(to.width(), to.height() * r) * zoom
+    out.set(to.centerX() - pw / 2, to.centerY() - pw / r / 2, to.centerX() + pw / 2, to.centerY() + pw / r / 2)
+  }
+
+  /** Photos that share a page. Up to [seen] they have come, and those before the last are a little darker. */
+  private fun shared(c: NativeCanvas, sheet: Sheet, seen: Float, on: RectF, shiftX: Float, shiftY: Float, a: Float) {
+    val save = if (a < 1f) c.saveLayerAlpha(on, (255 * a).toInt()) else c.save()
+    c.clipRect(on)
+    val isPile = sheet.page.kind == CollagePage.Kind.Pile
+    if (isPile) tint(c, sheet.shots[0], on, 1f) else {
+      flat.color = Night.toArgb()
+      c.drawRect(on, flat)
+    }
+    c.translate(shiftX, shiftY)
+    for (k in sheet.shots.indices) {
+      val s = sheet.shots[k]
+      // The first comes with its page.
+      val here = if (k == 0) 1f else (seen - s.k + 1).coerceIn(0f, 1f)
+      if (isPile && here == 0f) break
+      val zoom = if (m.policy.reduced) 1f else mix(ARRIVAL, 1f, here)
+      spot(sheet, k, on, slot)
+      val one = c.save()
+      if (isPile) {
+        if (!m.policy.reduced) c.rotate(sheet.places(shape)[k].turn.toFloat(), slot.centerX(), slot.centerY())
+        c.scale(zoom, zoom, slot.centerX(), slot.centerY())
+        clip.rewind()
+        clip.addRoundRect(slot, PILE_CORNER * density, PILE_CORNER * density, Path.Direction.CW)
+        c.clipPath(clip)
+        cover(s, slot, 1f, dst)
+      } else {
+        c.clipRect(slot)
+        // Its color holds its place until it comes.
+        if (here < 1f || s.sharp == null) tint(c, s, slot, 1f)
+        cover(s, slot, zoom, dst)
+      }
+      photo(c, s, dst, here)
+      val veil = (seen - s.k).coerceIn(0f, 1f)
+      if (veil > 0f) {
+        flat.color = android.graphics.Color.BLACK
+        flat.alpha = (255 * VEIL * veil).toInt()
+        c.drawRect(slot, flat)
+        flat.alpha = 255
+      }
+      c.restoreToCount(one)
+    }
+    c.restoreToCount(save)
+  }
+
   /** One memory's page. The shift moves the picture against the page while pages slide. */
   private fun page(c: NativeCanvas, r: Reel?, on: RectF, shiftX: Float, shiftY: Float, current: Boolean) {
     if (r == null) {
@@ -117,12 +180,13 @@ private class StagePainter(private val m: PlayerState, private val density: Floa
     val s = r.shot
     val o = if (current) m.out else null
     val f = if (o != null) m.fade.value else 1f
-    if (o != null && f < 1f) {
+    if (o != null && f < 1f) if (o.sheet.isShared) shared(c, o.sheet, m.outSeen, on, shiftX, shiftY, 1f) else {
       tint(c, o, on, 1f)
       rest(o, on, dst)
       dst.offset(shiftX, shiftY)
       photo(c, o, dst, 1f)
     }
+    if (s.sheet.isShared) return shared(c, s.sheet, r.seen, on, shiftX, shiftY, f)
     rest(s, on, dst)
     if (!(dst.contains(on) && s.sharp != null) || f < 1f) tint(c, s, on, f)
     val lean = if (o != null && !m.policy.reduced) (1 - f) * m.way * 14 * density * (if (rtl) -1 else 1) else 0f
@@ -131,6 +195,7 @@ private class StagePainter(private val m: PlayerState, private val density: Floa
   }
 
   fun draw(c: NativeCanvas, w: Float, h: Float) {
+    shape = w / h
     val p = m.open
     val q = p.coerceIn(0f, 1f)
     val d = m.drag.value
@@ -171,6 +236,14 @@ private class StagePainter(private val m: PlayerState, private val density: Floa
       m.slide.value != Offset.Zero && q > .99f -> pages(c, reel, w, h)
       reel == null -> page(c, null, box, 0f, 0f, true)
       q > .9995f && p <= 1f -> page(c, reel, full, 0f, 0f, true)
+      reel.shot.sheet.isShared -> c.withSave {
+        // All of it, as large as covers its window.
+        val k = max(box.width() / full.width(), box.height() / full.height())
+        c.translate(box.centerX(), box.centerY())
+        c.scale(k, k)
+        c.translate(-full.centerX(), -full.centerY())
+        shared(c, reel.shot.sheet, reel.seen, full, 0f, 0f, 1f)
+      }
       else -> flying(c, reel.shot, cell, p)
     }
     if (cell != null && q < .6f) card(c, reel, cell, q)
@@ -183,7 +256,7 @@ private class StagePainter(private val m: PlayerState, private val density: Floa
       flat.color = night(s)
       flat.alpha = (255 * q * q).toInt()
       c.drawRect(0f, 0f, w, h, flat)
-      rest(s, full, dst)
+      if (s.sheet.isShared) spot(s.sheet, s.k - s.sheet.page.start, full, dst) else rest(s, full, dst)
       val rad = m.tile?.corner ?: 0f
       if (p >= 0f) dst.set(mix(cell.left, dst.left, p), mix(cell.top, dst.top, p), mix(cell.right, dst.right, p), mix(cell.bottom, dst.bottom, p)) else {
         val k = (1f + p * 2.4f).coerceIn(.72f, 1f) / 2
@@ -249,6 +322,18 @@ private class StagePainter(private val m: PlayerState, private val density: Floa
     c.translate(box.left, box.bottom - cell.height() * k)
     c.scale(k, k)
     art.draw(c, cell.width(), cell.height(), 0f, 0f, a)
+  }
+
+  private companion object {
+    /** Half of what is between two photos, in dp. */
+    const val SEAM = 1f
+    const val PILE_CORNER = 10f
+
+    /** How much darker those are that came before the last. */
+    const val VEIL = .28f
+
+    /** One comes from this much larger. */
+    const val ARRIVAL = 1.12f
   }
 }
 

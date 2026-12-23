@@ -263,6 +263,8 @@ class FakeRecaps : Recaps, RecapPorts {
 
   val sound = FakeMusic()
   override fun music() = sound
+  val memorySound = FakeMusic()
+  override fun memoryMusic() = memorySound
 
   override suspend fun face(person: RemoteId, side: Int): Bitmap = Bitmap.createBitmap(60, 60, Bitmap.Config.ARGB_8888).also {
     Canvas(it).drawColor(Color.HSVToColor(floatArrayOf((person.high and 0xff) * 1.4f, .35f, .8f)))
@@ -277,10 +279,25 @@ class FakeMusic : RecapMusic {
   override var chosen by mutableStateOf<RecapSong?>(null)
   var isSilent = true
   var closings = 0
-  var stays = 5_000f
+  var stays: Float? = null
   val played = ArrayList<String?>()
+  override var suited by mutableStateOf<RecapTrack?>(null)
+  override var isPicked by mutableStateOf(false)
+  val suggested = ArrayList<String>()
   override fun choose(song: RecapSong?) {
+    isPicked = false
     chosen = song
+  }
+
+  override fun suggest(track: String) {
+    suggested += track
+    suited = tracks.firstOrNull { it.id == track }
+    if (isPicked) chosen = suited
+  }
+
+  override fun choosePicked() {
+    isPicked = true
+    chosen = suited
   }
 
   override suspend fun add(uri: Uri) {
@@ -295,7 +312,7 @@ class FakeMusic : RecapMusic {
     isSilent = on
   }
 
-  override fun stay(wanted: Float) = stays
+  override fun stay(wanted: Float) = stays ?: wanted
   override fun close() {
     closings++
   }

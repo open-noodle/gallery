@@ -245,6 +245,28 @@ class RecapTest {
   }
 
   @Test
+  fun `a memory begins with the loop that suits it, unless another app plays or something was chosen`() {
+    assertTrue(beginsPicked(null, othersPlay = false))
+    assertFalse(beginsPicked(null, othersPlay = true))
+    assertTrue("what was chosen plays", beginsPicked(PICKED, othersPlay = true))
+    assertFalse(beginsPicked("", othersPlay = false))
+    assertFalse(beginsPicked("neon", othersPlay = false))
+  }
+
+  @Test
+  fun `the memories' music is no choice for the recaps`() {
+    val kept = context.getSharedPreferences("recaps", Context.MODE_PRIVATE)
+    val music = ExoRecapMusic(context, "memory-music", picks = true)
+    music.choose(RecapTrack("neon", 112, 755_968))
+    assertEquals("neon" to null, kept.getString("memory-music", null) to kept.getString("music", null))
+    music.choosePicked()
+    assertEquals(PICKED, kept.getString("memory-music", null))
+    assertTrue(music.isPicked)
+    music.choose(null)
+    assertFalse(music.isPicked)
+  }
+
+  @Test
   fun `a loop is handed on as a WAV file`() {
     val wav = RecapLoop.wav(ByteArray(12) { it.toByte() }, 4, 8)
     assertEquals(52, wav.size)

@@ -33,7 +33,7 @@ import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.tr
 import kotlinx.coroutines.launch
 
-/** Which music plays under the recap, or none. It plays while one chooses. */
+/** Which music plays under the recap or the memory, or none. It plays while one chooses. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun RecapMusicSheet(music: RecapMusic, onDismiss: () -> Unit) {
@@ -42,21 +42,23 @@ internal fun RecapMusicSheet(music: RecapMusic, onDismiss: () -> Unit) {
   val pick = { open.launch(arrayOf("audio/*", "application/ogg")) }
   Sheet(tr(S.recap_music), onDismiss) {
     Column(Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState()).selectableGroup()) {
+      music.suited?.let { Choice(MemoryIcons.Memories, tr(S.memory_music_picked), it.words().first, PICKED, music.isPicked, onClick = music::choosePicked) }
+      val chosen = if (music.isPicked) null else music.chosen
       for (track in music.tracks) {
         val (name, mood) = track.words()
-        Choice(MemoryIcons.Music, name, mood, track.id, music.chosen == track) { music.choose(track) }
+        Choice(MemoryIcons.Music, name, mood, track.id, chosen == track) { music.choose(track) }
       }
       val own = music.own
       if (own != null) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-          Choice(MemoryIcons.Music, own.name, tr(S.recap_music_own), own.id, music.chosen == own, Modifier.weight(1f)) { music.choose(own) }
+          Choice(MemoryIcons.Music, own.name, tr(S.recap_music_own), own.id, chosen == own, Modifier.weight(1f)) { music.choose(own) }
           QuietButton(tr(S.change), "recap-music-change", onClick = pick)
         }
       } else {
         val mood = if (music.hasFailed) tr(S.recap_music_failed) else tr(S.recap_music_own_mood)
         Line(Icons.Add, tr(S.recap_music_own), mood, false, Modifier.testTag("recap-music-add").clickable(role = Role.Button, onClick = pick))
       }
-      Choice(MemoryIcons.NoMusic, tr(S.recap_music_none), tr(S.recap_music_none_mood), "none", music.chosen == null) { music.choose(null) }
+      Choice(MemoryIcons.NoMusic, tr(S.recap_music_none), tr(S.recap_music_none_mood), "none", !music.isPicked && chosen == null) { music.choose(null) }
     }
   }
 }

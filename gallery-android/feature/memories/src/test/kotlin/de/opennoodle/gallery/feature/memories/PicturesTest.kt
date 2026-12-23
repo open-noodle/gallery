@@ -151,6 +151,28 @@ class PicturesTest {
 
   @Test fun playerWithoutPictures() = player("player-no-picture", set = { pictures.inMemory = false; pictures.missing = lane.flatMap { one -> one.photos.map { it.id } }.toSet() })
 
+  // Photos that share a page
+
+  private val collage = memory("e", photo("e0"), photo("e1", day, 4000, 3000), photo("e2", day.plusDays(1)), photo("e3", day.plusDays(2)), photo("e4", day.plusDays(3)), photo("e5", day.plusDays(4)))
+  private val pile = memory("f", photo("f0"), photo("f1"), photo("f2"), photo("f3"))
+  private fun upTo(photo: Int): () -> Unit = { world.stage.play!!.now!!.at = photo }
+
+  @Test fun playerCollage() = player("player-collage", list = listOf(collage), act = upTo(3), after = 600)
+
+  @Test fun playerCollageFilling() = player("player-collage-filling", list = listOf(collage), act = upTo(2), after = 600)
+
+  @Test fun playerCollageOfTwo() = player("player-collage-two", list = listOf(collage), act = upTo(5), after = 600)
+
+  @Test fun playerCollageRightToLeft() = player("player-collage-rtl", language = "ar", list = listOf(collage), act = upTo(3), after = 600)
+
+  @Test fun playerCollageTabletLying() = player("player-collage-tablet-lying", DpSize(Tablet.height, Tablet.width), list = listOf(collage), act = upTo(3), after = 600)
+
+  @Test fun playerPile() = player("player-pile", policy = MotionPolicy.Full, list = listOf(pile), act = upTo(3), after = 600)
+
+  @Test fun playerPileWithLessMotion() = player("player-pile-reduced", list = listOf(pile), act = upTo(3), after = 600)
+
+  @Test fun playerWithMusic() = player("player-music", set = { recaps.memorySound.tracks = listOf(RecapTrack("neon", 112, 755_968)) })
+
   @Test fun epilogue() = player("epilogue", act = { world.stage.play!!.at = lane.size }, after = 800)
 
   @Test fun epilogueLying() = player("epilogue-lying", PhoneLying, act = { world.stage.play!!.at = lane.size }, after = 800)

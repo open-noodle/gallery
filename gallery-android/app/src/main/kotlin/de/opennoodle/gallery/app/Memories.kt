@@ -145,6 +145,7 @@ internal fun sharedRecaps(cache: File) = cache.resolve("shared/recaps")
 private class AppRecaps(private val core: AppCore, private val activity: Activity) : RecapPorts {
   override val recaps get() = core.recaps
   override fun music() = ExoRecapMusic(activity.applicationContext)
+  override fun memoryMusic() = ExoRecapMusic(activity.applicationContext, "memory-music", picks = true)
 
   override suspend fun face(person: RemoteId, side: Int): Bitmap? = try {
     core.images.loader.load(ImageRequest(ImageSubject.Face(person), ImagePurpose.Cell, side)).picture

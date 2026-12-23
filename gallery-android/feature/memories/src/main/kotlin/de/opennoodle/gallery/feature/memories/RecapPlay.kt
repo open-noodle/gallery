@@ -24,6 +24,9 @@ interface RecapPorts {
   /** For one recap, which closes it. */
   fun music(): RecapMusic = RecapMusic.None
 
+  /** For the memories that are opened together. Its choice is kept apart from the recaps'. */
+  fun memoryMusic(): RecapMusic = RecapMusic.None
+
   /** An app without them. */
   object None : RecapPorts {
     override val recaps = Recaps.None

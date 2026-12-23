@@ -35,6 +35,9 @@ internal class Shot(val photo: MemoryPhoto, val k: Int, private val pictures: Me
     private set
   val swap = Animatable(1f)
 
+  /** The page it is on. */
+  lateinit var sheet: Sheet
+
   /** It could not be had, so nobody waits for it. */
   var failed by mutableStateOf(false)
     private set
@@ -96,6 +99,16 @@ internal class Reel(val memory: Memory, pictures: MemoryPictures) {
   val shots = memory.photos.mapIndexed { k, photo -> Shot(photo, k, pictures) }
   var at by mutableIntStateOf(0)
   val shot: Shot get() = shots[at]
+
+  /** On its way from one photo of a page to another. */
+  var arriving by mutableStateOf<Float?>(null)
+
+  /** Up to which photo the page that is seen is filled. */
+  val seen: Float get() = arriving ?: at.toFloat()
+
+  init {
+    for (page in CollagePage.pages(shots.map { CollagePhoto(it.details) })) Sheet(page, shots.slice(page.photos)).let { sheet -> sheet.shots.forEach { it.sheet = sheet } }
+  }
 }
 
 /** Where a step leads. */
@@ -151,6 +164,7 @@ class MemoryPlay internal constructor(val memories: List<Memory>, at: Int, photo
   internal fun rewind(k: Int, atLast: Boolean = false) {
     val reel = reel(k) ?: return
     reel.at = if (atLast) reel.shots.lastIndex else 0
+    reel.arriving = null
     reel.shot.t = 0f
     reel.shot.take()
   }

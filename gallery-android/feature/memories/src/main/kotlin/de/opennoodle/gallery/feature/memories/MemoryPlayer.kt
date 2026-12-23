@@ -4,6 +4,7 @@ import android.graphics.RectF
 import android.view.accessibility.AccessibilityManager
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.VectorConverter
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.exponentialDecay
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -116,6 +117,11 @@ internal class PlayerState(val play: MemoryPlay, val stage: MemoryStage, val sco
   val fade = Animatable(1f)
   var out by mutableStateOf<Shot?>(null)
 
+  /** Up to which photo its page was filled. */
+  var outSeen = 0f
+    private set
+  private var arrival: Job? = null
+
   /** Which way the last change went. */
   var way = 1
     private set
@@ -136,6 +142,14 @@ internal class PlayerState(val play: MemoryPlay, val stage: MemoryStage, val sco
   /** Something of the app's lies over it. */
   var covered by mutableStateOf(false)
   var clipBusy by mutableStateOf(false)
+
+  /** The music is being chosen: the photos wait, and it is heard. */
+  var choosing by mutableStateOf(false)
+
+  /** How long a photo that begins now stays when it should stay so long, in milliseconds. Music makes it end on a beat. */
+  var stay: (Float) -> Float = { it }
+  private var timed: Shot? = null
+  private var length = MEMORY_STAY_MILLIS.toFloat()
   var size by mutableStateOf(Size(1f, 1f))
   var origin = Offset.Zero
   var direction = 1
@@ -149,7 +163,10 @@ internal class PlayerState(val play: MemoryPlay, val stage: MemoryStage, val sco
   val now: Reel? get() = play.now
   val landed get() = open > .995f && !closing
   val isStill get() = slide.value == Offset.Zero && drag.value == Offset.Zero && back.value == 0f
-  val running get() = landed && !touching && !paused && inFront && !covered && quiet.value == 0f && isStill && now != null
+  val running get() = landed && !touching && !paused && inFront && !covered && !choosing && quiet.value == 0f && isStill && now != null
+
+  /** The music waits too. On the closing page it goes on. */
+  val isSilent get() = closing || !inFront || covered || !choosing && (paused || quiet.value > 0f)
   val isSolid get() = open > .999f && isStill && appear.value == 1f && !closing
 
   fun isFavorite(photo: AssetDetails) = photo.ref.remote?.let { favorites[it] } ?: photo.isFavorite
@@ -189,8 +206,11 @@ internal class PlayerState(val play: MemoryPlay, val stage: MemoryStage, val sco
   fun show(k: Int, auto: Boolean) {
     val reel = now ?: return
     val from = reel.shot
-    if (out == null || fade.value > .5f) out = from
+    arrival?.cancel()
     way = if (k >= reel.at) 1 else -1
+    if (reel.shots[k].sheet === from.sheet) return arrive(reel, k)
+    if (out == null || fade.value > .5f) leave(from, reel)
+    reel.arriving = null
     reel.at = k
     reel.shot.t = 0f
     reel.shot.take()
@@ -201,11 +221,30 @@ internal class PlayerState(val play: MemoryPlay, val stage: MemoryStage, val sco
     }
   }
 
+  /** It joins the others on the page, or the last one leaves it again. */
+  private fun arrive(reel: Reel, k: Int) {
+    val from = reel.seen
+    val to = k.toFloat()
+    reel.arriving = from
+    reel.at = k
+    reel.shot.t = 0f
+    reel.shot.take()
+    arrival = scope.launch {
+      // A spring that swings must not bring the one after it.
+      policy.fading { animate(from, to, animationSpec = if (policy.reduced) policy.fade() else policy.movement(Spring.Photo)) { v, _ -> reel.arriving = v.coerceIn(minOf(from, to), maxOf(from, to)) } }
+      reel.arriving = null
+    }
+  }
+
+  private fun leave(shot: Shot?, reel: Reel?) {
+    out = shot
+    outSeen = reel?.seen ?: 0f
+  }
+
   /** The page changes at once, and the rest of the way is a spring without overshoot (it would show the next page), so it can be caught anywhere. */
   fun go(to: Int, by: Offset, speed: Offset = Offset.Zero) {
-    val from = now?.shot
+    leave(if (policy.reduced) now?.shot else null, now)
     play.at = to
-    out = if (policy.reduced) from else null
     scope.launch {
       if (policy.reduced) {
         slide.snapTo(Offset.Zero)
@@ -242,6 +281,15 @@ internal class PlayerState(val play: MemoryPlay, val stage: MemoryStage, val sco
     go(0, Offset(-size.width * direction, 0f))
   }
 
+  /** Decided once, when it begins. */
+  private fun lengthOf(shot: Shot): Float {
+    if (shot !== timed || shot.t == 0f) {
+      timed = shot
+      length = stay(MEMORY_STAY_MILLIS * shot.sheet.page.stay(shot.k)).coerceAtLeast(SHORTEST_MS)
+    }
+    return length
+  }
+
   /** One photo after another, and it stands still whenever anything else is going on. */
   suspend fun clock() {
     while (true) {
@@ -249,9 +297,9 @@ internal class PlayerState(val play: MemoryPlay, val stage: MemoryStage, val sco
       var last = 0L
       while (running) {
         val t = withFrameNanos { it }
-        val passed = if (last == 0L) 0f else ((t - last) / 1e6f).coerceAtMost(64f) / MEMORY_STAY_MILLIS
-        last = t
         val shot = now?.shot ?: break
+        val passed = if (last == 0L) 0f else ((t - last) / 1e6f).coerceAtMost(64f) / lengthOf(shot)
+        last = t
         out?.let { it.t += passed }
         if (!shot.isFilm || shot.noClip) shot.t += passed
         if (shot.t >= 1f && !clipBusy) {
@@ -343,6 +391,7 @@ internal class PlayerState(val play: MemoryPlay, val stage: MemoryStage, val sco
   private companion object {
     const val UNIT = 1000f
     const val WAIT_MS = 1_500L
+    const val SHORTEST_MS = 1_000f
   }
 }
 
@@ -384,7 +433,11 @@ private fun Player(stage: MemoryStage, play: MemoryPlay, covered: Boolean, modif
   val words = rememberWords()
   val online by stage.online.collectAsStateWithLifecycle()
   val state = remember(policy) { PlayerState(play, stage, scope, policy) }
-  var muted by rememberSaveable { mutableStateOf(false) }
+  val music = remember { stage.recaps.memoryMusic() }
+  state.stay = music::stay
+  // Under music a film is silent until it is asked for its sound.
+  var wantsMuted by rememberSaveable { mutableStateOf<Boolean?>(null) }
+  val muted = wantsMuted ?: (music.chosen != null)
   state.direction = if (rtl) -1 else 1
   state.covered = covered
   val tell by rememberUpdatedState(onCovers)
@@ -407,6 +460,7 @@ private fun Player(stage: MemoryStage, play: MemoryPlay, covered: Boolean, modif
   Immersed(state)
   Loading(state, online)
   LaunchedEffect(state) { state.clock() }
+  Sound(state, music) { !(wantsMuted ?: (music.chosen != null)) }
 
   OnBackGesture(BackLayer.Viewer) { events ->
     // A second back while it is on its way home must not leave the app.
@@ -474,7 +528,8 @@ private fun Player(stage: MemoryStage, play: MemoryPlay, covered: Boolean, modif
     Stage(state, rtl)
     if (reel != null) key(play.at, reel.shot) {
       val shot = reel.shot
-      if (shot.isFilm || shot.details.isMotion) ClipView(state, shot, muted) { state.step(1, auto = true) }
+      // The moving part of a photo would lie over the others on its page.
+      if (shot.isFilm || shot.details.isMotion && !shot.sheet.isShared) ClipView(state, shot, muted) { state.step(1, auto = true) }
     }
     val beside = rememberBeside(state)
     for (k in play.at - 1..play.at + 1) if (k in 0..play.memories.size && (k == play.at || k in beside)) key(k) {
@@ -498,12 +553,29 @@ private fun Player(stage: MemoryStage, play: MemoryPlay, covered: Boolean, modif
         if (k == play.memories.size || state.restarting && k == play.at + 1) {
           Epilogue(play, stage.pictures, here, { haptics.play(Haptic.Tick); state.restart() }) { state.close() }
         } else {
-          play.reel(k)?.let { Chrome(state, it, words, here, muted, online, onMute = { muted = !muted }) }
+          play.reel(k)?.let { Chrome(state, it, words, here, muted, online, music, onMute = { wantsMuted = !muted }) }
         }
       }
     }
   }
   LaunchedEffect(view) { view.requestApplyInsets() }
+  if (state.choosing) RecapMusicSheet(music) { state.choosing = false }
+}
+
+/** The music under the memories: a loop that suits each, until something else is chosen. It waits for a film that is heard. */
+@Composable
+private fun Sound(state: PlayerState, music: RecapMusic, isFilmHeard: () -> Boolean) {
+  val play = state.play
+  LaunchedEffect(music, play.at) { play.now?.let { music.suggest(MusicFacts(it.memory, System.currentTimeMillis()).track) } }
+  LaunchedEffect(music, music.chosen) {
+    // Nothing is decoded while the player opens.
+    snapshotFlow { state.open > .99f }.first { it }
+    music.play()
+  }
+  LaunchedEffect(state, music) {
+    snapshotFlow { state.isSilent || isFilmHeard() && play.now?.shot?.let { it.isFilm && !it.noClip } == true }.collect(music::pause)
+  }
+  DisposableEffect(music) { onDispose(music::close) }
 }
 
 /**
@@ -566,14 +638,17 @@ private fun Loading(state: PlayerState, online: Boolean) {
     // However fast the taps come, there is at least a small picture.
     launch {
       // A swipe can bring either neighbour at any time.
-      for (shot in listOfNotNull(play.reel(play.at + 1)?.shot, play.reel(play.at - 1)?.shot) + reel.shots.drop(reel.at).take(SMALL) + reel.shots.take(reel.at).takeLast(SMALL / 2)) shot.loadSmall()
+      for (shot in listOfNotNull(play.reel(play.at + 1)?.shot, play.reel(play.at - 1)?.shot) + reel.shot.sheet.shots + reel.shots.drop(reel.at).take(SMALL) + reel.shots.take(reel.at).takeLast(SMALL / 2)) shot.loadSmall()
     }
     launch { reel.shot.sharpen(side, state.policy) }
+    // Those that are on the page already.
+    val page = reel.shot.sheet.shots
+    for (shot in page.take(reel.at - reel.shot.sheet.page.start)) if (shot.sharp == null) launch { shot.sharpen(side, state.policy) }
     val ahead = play.ahead(AHEAD)
     for (shot in ahead) shot.load(side)
     val before = play.before()
     if (before?.sharp == null) before?.load(side)
-    val keep = (ahead + reel.shot + listOfNotNull(before, state.out)).toSet()
+    val keep = (ahead + page + listOfNotNull(before) + state.out?.sheet?.shots.orEmpty()).toSet()
     play.loaded().forEach { if (it !in keep) it.drop() }
   }
 }

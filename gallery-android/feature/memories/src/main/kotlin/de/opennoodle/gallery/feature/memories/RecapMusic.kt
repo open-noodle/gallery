@@ -70,7 +70,7 @@ data class RecapTrack(override val id: String, val bpm: Int, val samples: Int) :
   }
 }
 
-/** The music under a recap: what was chosen last on this phone. Until then a loop, unless another app plays. Main thread. */
+/** The music under a recap or a memory: what was chosen last on this phone, for each its own. Until then a loop, unless another app plays. Main thread. */
 interface RecapMusic {
   /** Without any there is no music to choose. */
   val tracks: List<RecapTrack>
@@ -80,6 +80,16 @@ interface RecapMusic {
   val hasFailed: Boolean
   val chosen: RecapSong?
   fun choose(song: RecapSong?)
+
+  /** The loop that suits what is shown, where one is picked. */
+  val suited: RecapTrack?
+
+  /** That is what plays, now and for whatever is shown next. */
+  val isPicked: Boolean
+
+  /** The loop [track] suits what is shown from now on. */
+  fun suggest(track: String)
+  fun choosePicked()
 
   /** Takes a file of the user's in place of the one before, and chooses it. */
   suspend fun add(uri: Uri)
@@ -98,6 +108,10 @@ interface RecapMusic {
     override val hasFailed = false
     override val chosen: RecapSong? = null
     override fun choose(song: RecapSong?) = Unit
+    override val suited: RecapTrack? = null
+    override val isPicked = false
+    override fun suggest(track: String) = Unit
+    override fun choosePicked() = Unit
     override suspend fun add(uri: Uri) = Unit
     override suspend fun play() = Unit
     override fun pause(on: Boolean) = Unit
@@ -113,10 +127,19 @@ internal fun firstSong(kept: String?, tracks: List<RecapTrack>, own: OwnSong?, o
   else -> tracks.firstOrNull { it.id == kept }
 }
 
-/** Plays with ExoPlayer, which gives way to calls and to headphones that are pulled out. */
+/** Kept in place of a song's id. */
+internal const val PICKED = "picked"
+
+/** Whether it begins with what suits, rather than with [firstSong]. */
+internal fun beginsPicked(kept: String?, othersPlay: Boolean) = if (kept == null) !othersPlay else kept == PICKED
+
+/**
+ * Plays with ExoPlayer, which gives way to calls and to headphones that are pulled out. The choice is kept under [key]. With [picks] a loop
+ * is picked for each thing that is shown ([suggest]) until something is chosen.
+ */
 @Stable
 @OptIn(UnstableApi::class)
-class ExoRecapMusic(private val context: Context) : RecapMusic {
+class ExoRecapMusic(private val context: Context, private val key: String = "music", private val picks: Boolean = false) : RecapMusic {
   override var tracks by mutableStateOf(emptyList<RecapTrack>())
     private set
   override var own by mutableStateOf<OwnSong?>(null)
@@ -125,6 +148,10 @@ class ExoRecapMusic(private val context: Context) : RecapMusic {
     private set
   override var chosen by mutableStateOf<RecapSong?>(null)
     private set
+  override var isPicked by mutableStateOf(false)
+    private set
+  private var suits by mutableStateOf<String?>(null)
+  override val suited: RecapTrack? get() = tracks.firstOrNull { it.id == suits }
   private var player: ExoPlayer? = null
   private var playing: RecapSong? = null
   private var isPaused = true
@@ -132,8 +159,20 @@ class ExoRecapMusic(private val context: Context) : RecapMusic {
   private val preferences by lazy { context.getSharedPreferences("recaps", Context.MODE_PRIVATE) }
 
   override fun choose(song: RecapSong?) {
+    isPicked = false
     chosen = song
-    preferences.edit { putString(CHOSEN, song?.id.orEmpty()) }
+    preferences.edit { putString(key, song?.id.orEmpty()) }
+  }
+
+  override fun suggest(track: String) {
+    suits = track
+    if (isPicked) chosen = suited
+  }
+
+  override fun choosePicked() {
+    isPicked = true
+    chosen = suited
+    preferences.edit { putString(key, PICKED) }
   }
 
   override suspend fun add(uri: Uri) {
@@ -183,10 +222,12 @@ class ExoRecapMusic(private val context: Context) : RecapMusic {
 
   override suspend fun play() {
     if (tracks.isEmpty()) {
-      val (all, last) = withContext(Dispatchers.IO) { RecapTrack.all(context) to preferences.getString(CHOSEN, null) }
+      val (all, last) = withContext(Dispatchers.IO) { RecapTrack.all(context) to preferences.getString(key, null) }
       own = preferences.getString(SONG, null)?.let { OwnSong(it.toUri(), preferences.getString(SONG_NAME, null) ?: it) }
       tracks = all
-      chosen = firstSong(last, all, own, othersPlay = context.getSystemService(AudioManager::class.java).isMusicActive)
+      val othersPlay = context.getSystemService(AudioManager::class.java).isMusicActive
+      isPicked = picks && beginsPicked(last, othersPlay)
+      chosen = if (isPicked) suited else firstSong(last, all, own, othersPlay)
     }
     val song = chosen
     if (song == playing) return
@@ -253,7 +294,6 @@ class ExoRecapMusic(private val context: Context) : RecapMusic {
   }
 
   private companion object {
-    const val CHOSEN = "music"
     const val SONG = "song"
     const val SONG_NAME = "song-name"
     const val VOLUME = .8f
