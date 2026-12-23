@@ -12,7 +12,13 @@ const data = {
   albumIds: ['album'],
   identityId: 'identity',
 };
-const variants = [data, { ...data, cursor: 'cursor' }, { ...data, continuationId: 'next' }, { ...data, pass: 2 }];
+const variants = [
+  data,
+  { ...data, cursor: 'cursor' },
+  { ...data, continuationId: 'next' },
+  { ...data, pass: 2 },
+  { ...data, source: 'upload' },
+];
 
 const failedJob = { getState: vi.fn(), remove: vi.fn() };
 const queue = { getJob: vi.fn(), isPaused: vi.fn(), drain: vi.fn() };
