@@ -48,7 +48,6 @@ ALLOWED_BRAND_FILES=(
   "docs/docs/developer/ubiquitous-language.md"
   "docs/docs/developer/upstream-rebase-process.md"
   "docs/docs/features/duplicates-utility.md"
-  "docs/docs/features/google-photos-import.md"
   "docs/docs/features/native-apps/index.mdx"
   "docs/docs/features/s3-storage.md"
   "docs/docs/guides/smtp-microsoft365.md"
