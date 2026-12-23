@@ -9,11 +9,11 @@ import {
 } from 'src/gallery/dtos/search.dto.js';
 import { SearchOptionsQuery, SearchOptionsResult } from 'src/gallery/repositories/smart-facet.repository.js';
 import { isFavoritesAcrossScope } from 'src/gallery/utils/favorites-scope.js';
-import { readsWholeScope } from 'src/gallery/utils/library-view.js';
 import { TimeBucketOptions } from 'src/repositories/asset.repository.js';
 import { BaseService } from 'src/services/base.service.js';
 import { requireElevatedPermission } from 'src/utils/access.js';
 import { getAlbumSpaceIds } from 'src/utils/album-space-ids.js';
+import { readsWholeScope } from 'src/utils/asset-filter.js';
 import { getMyPartnerIds } from 'src/utils/asset.util.js';
 import { without } from 'src/utils/filter-suggestions.js';
 import { isSmartSearchEnabled } from 'src/utils/misc.js';

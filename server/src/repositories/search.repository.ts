@@ -16,13 +16,13 @@ import { DummyValue, GenerateSql } from 'src/decorators.js';
 import { MapAsset } from 'src/dtos/asset-response.dto.js';
 import { DEFAULT_SEARCH_ORDER, SearchFilter, SearchOrder } from 'src/dtos/search.dto.js';
 import { AssetOrder, AssetStatus, AssetType, AssetVisibility, SearchOrderField, VectorIndex } from 'src/enum.js';
-import { readsWholeScope, type TimelineScopeOptions } from 'src/gallery/utils/library-view.js';
+import type { LibraryViewOptions } from 'src/gallery/utils/library-view.js';
 import { buildSearchSmartQueries } from 'src/gallery/utils/smart-search.js';
 import { notOtherFaceOfSameVideo } from 'src/gallery/utils/video-face-search.js';
 import { probes } from 'src/repositories/database.repository.js';
 import { DB } from 'src/schema/index.js';
 import { AssetExifTable } from 'src/schema/tables/asset-exif.table.js';
-import { searchAssetBuilderWithLocalTaken } from 'src/utils/asset-filter.js';
+import { readsWholeScope, searchAssetBuilderWithLocalTaken } from 'src/utils/asset-filter.js';
 import {
   anyUuid,
   asUuid,
@@ -166,7 +166,9 @@ export interface SearchAlbumOptions {
   albumAccessIsBoundary?: boolean;
 }
 
-export interface SearchSpaceOptions extends TimelineScopeOptions {
+export interface SearchSpaceOptions extends LibraryViewOptions {
+  /** See `TimelineScopeOptions.wholeScope`. */
+  wholeScope?: boolean;
   spaceId?: string;
   spacePersonIds?: string[];
   timelineSpaceIds?: string[];

@@ -13,7 +13,6 @@ import {
 } from 'src/enum.js';
 import type { PeopleFaceStatistics } from 'src/gallery/repositories/gallery-person.repository.js';
 import { identityFavorite } from 'src/gallery/utils/identity-favorite.js';
-import { readsWholeScope } from 'src/gallery/utils/library-view.js';
 import { personIdentityId, personIsPet, personSpecies, personType } from 'src/gallery/utils/person-sidecar.js';
 import { probes } from 'src/repositories/database.repository.js';
 import type { AssetSearchBuilderOptions } from 'src/repositories/search.repository.js';
@@ -31,6 +30,7 @@ import {
   assetFilterConditions,
   assetFilterKeys,
   isNarrowed,
+  readsWholeScope,
   withAssetFilter,
 } from 'src/utils/asset-filter.js';
 import { anyUuid, asUuid, retryOnDeadlock, searchAssetBuilderLegacy } from 'src/utils/database.js';
