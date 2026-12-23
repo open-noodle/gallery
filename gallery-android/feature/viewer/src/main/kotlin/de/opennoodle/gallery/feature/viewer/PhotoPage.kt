@@ -198,11 +198,14 @@ internal fun PhotoPage(
     val info = if (isCurrent) m.info.value else 0f
     val drag = if (isCurrent) m.drag.value else Offset.Zero
     val pl = if (isCurrent) pull() else 0f
-    // Details push the photo up and make it smaller with them; on a wide window they push it aside.
+    // Details push the photo up, on a wide window aside. It gets smaller with them only as far as it does not fit beside or above them.
     val side = isSide(w, h)
     val beside = if (side) sideWidth(w, density) * info else 0f
     val area = if (side) h else h - h * DETAILS_SHARE * info
-    val shrink = min(1f, min(area / h.coerceAtLeast(1f), (w - beside) / w.coerceAtLeast(1f))).let { 1f - (1f - it) * info.coerceIn(0f, 1f) }
+    val roomX = if (side) w - sideWidth(w, density) else w
+    val roomY = if (side) h else h * (1f - DETAILS_SHARE)
+    val fits = min(1f, min(roomX / f.width().coerceAtLeast(1f), roomY / f.height().coerceAtLeast(1f)))
+    val shrink = 1f - (1f - fits) * info.coerceIn(0f, 1f)
     val k = zoom.scale.value * (1f - PULL_SHRINK * pl) * shrink
     val cx = (if (rtl) beside + (w - beside) / 2 else (w - beside) / 2) + zoom.x.value + drag.x
     val cy = (if (info > 0f) area / 2 else h / 2) + zoom.y.value + drag.y

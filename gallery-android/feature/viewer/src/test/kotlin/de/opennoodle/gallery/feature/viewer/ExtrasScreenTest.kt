@@ -325,7 +325,8 @@ class ExtrasScreenTest {
 
   @Test
   fun `the box over a face goes along with the video when its details open`() {
-    show(video(1), person = alex.person) {
+    // So low a window that the video has to get smaller.
+    show(video(1), person = alex.person, size = androidx.compose.ui.unit.DpSize(400.dp, 500.dp)) {
       clips.on = true
       extras.people[row(1)] = listOf(alex)
       extras.seen[alex.person] = listOf(early)
@@ -340,7 +341,8 @@ class ExtrasScreenTest {
     }
     compose.waitForIdle()
     compose.onNodeWithTag("viewer-details").assertExists()
-    assertTrue("smaller with it", place("viewer-face-box").width < whole.width * .6f)
+    assertTrue("up with it", place("viewer-face-box").center.y < whole.center.y * .6f)
+    assertTrue("smaller with it", place("viewer-face-box").width < whole.width * .8f)
     assertEquals(place("viewer-clip"), place("viewer-face-box"))
   }
 
