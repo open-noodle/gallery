@@ -46,7 +46,7 @@ interface ParsedSidecar {
 }
 
 /**
-What one zip or folder holds, before sidecars are matched. Kept per source, so adding or removing a
+What one archive or folder holds, before sidecars are matched. Kept per source, so adding or removing a
 source only repeats the matching, not the reading.
 */
 export interface TakeoutSourceIndex {
@@ -227,7 +227,7 @@ export async function indexTakeoutFiles(
   return index;
 }
 
-function addSidecar(index: TakeoutSourceIndex, path: string, text: string): void {
+export function addSidecar(index: TakeoutSourceIndex, path: string, text: string): void {
   const metadata = parseGoogleTakeoutSidecar(text);
   if (metadata) {
     index.sidecars.push({ path, metadata });
@@ -331,7 +331,7 @@ export function combineTakeoutSources(sources: TakeoutSourceIndex[]): ScanResult
   for (const { media, sidecars } of sources) {
     const sourceItems: TakeoutMediaItem[] = [];
     for (const item of media) {
-      // The same part added twice, or added both as a zip and extracted.
+      // The same part added twice, or added both as an archive and extracted.
       const key = `${item.size}:${item.path}`;
       if (seen.has(key)) {
         continue;

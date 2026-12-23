@@ -1,11 +1,11 @@
 # Google Photos Import
 
-Gallery imports a Google Photos Takeout export straight from the web app. The importer runs in your browser: it reads the ZIP files or Takeout folder you add, matches Google's metadata sidecars to the media files, and uploads each item through the normal upload API. It can recreate albums from the Takeout folders too.
+Gallery imports a Google Photos Takeout export straight from the web app. The importer runs in your browser: it reads the archives or Takeout folder you add, matches Google's metadata sidecars to the media files, and uploads each item through the normal upload API. It can recreate albums from the Takeout folders too.
 
 ## Get your photos from Google
 
 1. In [Google Takeout](https://takeout.google.com), choose **Deselect all**, then tick only **Google Photos**.
-2. Choose `.zip` as the file type and 50 GB as the size, so there are fewer files to download.
+2. Choose `.zip` as the file type and 50 GB as the size, so there are fewer files to download. `.tgz` works too, but takes longer to read.
 3. Wait for Google's email. An export can take hours, sometimes days.
 4. Download every part. You don't need to unzip them.
 
@@ -15,7 +15,7 @@ Metadata for a photo can be in a different part than the photo itself, so add al
 
 Open **Import** in the web app.
 
-1. **Add files**: drop your ZIP files or an extracted Takeout folder anywhere on the page, or select them. Each one is read as soon as you add it, and can be removed again. If a numbered part seems to be missing, Gallery names it. `.tgz` exports are not supported: extract them first and add the folder.
+1. **Add files**: drop your `.zip` or `.tgz` files or an extracted Takeout folder anywhere on the page, or select them. Each one is read as soon as you add it, and can be removed again. If a numbered part seems to be missing, Gallery names it.
 2. **Review**: check the number of photos, videos, locations, favorites and archived items, see which items have no date, and choose the albums to create. You also choose whether to import favorites, archived state and descriptions.
 3. **Import**: Gallery uploads the items one by one, then fills the albums you selected.
 
@@ -79,5 +79,6 @@ Before uploading a photo, Gallery checks whether your library already has the sa
 ## Limits
 
 - The import runs in the browser, so very large Takeouts are limited by browser memory and tab lifetime.
+- A `.tgz` file can only be read from start to finish, so continuing or retrying an import may have to read it again up to the photo it needs.
 - Uploads run one at a time, and closing the tab stops the import.
 - Live Photo edge cases, where the video sidecar uses a different duplicate index than the still photo, may still need manual review.

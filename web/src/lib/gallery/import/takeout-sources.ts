@@ -1,17 +1,34 @@
 import { isMediaFile, isSidecarFile, type TakeoutFile } from '#lib/utils/google-takeout-scanner.ts';
 
-/** Something the user added: a zip part, a folder, or files dropped on their own. */
+/** Something the user added: a zip or .tgz part, a folder, or files dropped on their own. */
 export type TakeoutSourceInput =
-  | { kind: 'zip'; name: string; file: File }
+  | { kind: 'zip' | 'tgz'; name: string; file: File }
   | { kind: 'folder' | 'files'; name: string; load: () => Promise<TakeoutFile[]> };
 
 export interface TakeoutSelection {
   sources: TakeoutSourceInput[];
-  /** Names of files the importer cannot read, such as a .tgz export. */
+  /** Names of files the importer cannot read, such as a .rar archive. */
   unsupported: string[];
 }
 
-const isZip = (file: File) => file.name.toLowerCase().endsWith('.zip');
+function getArchiveKind(name: string): 'zip' | 'tgz' | undefined {
+  if (/\.zip$/i.test(name)) {
+    return 'zip';
+  }
+  return /\.(?:tgz|tar\.gz)$/i.test(name) ? 'tgz' : undefined;
+}
+
+function toArchives(files: File[]): TakeoutSourceInput[] {
+  const archives: TakeoutSourceInput[] = [];
+  for (const file of files) {
+    const kind = getArchiveKind(file.name);
+    if (kind) {
+      archives.push({ kind, name: file.name, file });
+    }
+  }
+  return archives;
+}
+
 const isReadable = (path: string) => isMediaFile(path) || isSidecarFile(path);
 
 /**
@@ -30,10 +47,8 @@ export function normalizeTakeoutPath(path: string): string {
 }
 
 function fromFiles(files: File[]): TakeoutSelection {
-  const loose = files.filter((file) => !isZip(file) && isReadable(file.name));
-  const sources: TakeoutSourceInput[] = files
-    .filter((file) => isZip(file))
-    .map((file) => ({ kind: 'zip', name: file.name, file }));
+  const loose = files.filter((file) => !getArchiveKind(file.name) && isReadable(file.name));
+  const sources = toArchives(files);
   if (loose.length > 0) {
     sources.push({
       kind: 'files',
@@ -43,11 +58,11 @@ function fromFiles(files: File[]): TakeoutSelection {
   }
   return {
     sources,
-    unsupported: files.filter((file) => !isZip(file) && !isReadable(file.name)).map(({ name }) => name),
+    unsupported: files.filter((file) => !getArchiveKind(file.name) && !isReadable(file.name)).map(({ name }) => name),
   };
 }
 
-/** Files from the zip picker. */
+/** Files from the archive picker. */
 export const readPickedFiles = (files: Iterable<File>): TakeoutSelection => fromFiles([...files]);
 
 /** Files from the folder picker, which lists every file below the one folder that was chosen. */
@@ -63,12 +78,11 @@ export function readPickedFolder(files: Iterable<File>): TakeoutSelection {
   );
 }
 
-/** A folder can hold the downloaded zips instead of extracted photos. */
+/** A folder can hold the downloaded archives instead of extracted photos. */
 function folderSelection(name: string, files: TakeoutFile[]): TakeoutSelection {
-  const zips = files.filter(({ file }) => isZip(file));
   const readable = files.filter(({ path }) => isReadable(path));
-  const sources: TakeoutSourceInput[] = zips.map(({ file }) => ({ kind: 'zip', name: file.name, file }));
-  if (readable.length > 0 || zips.length === 0) {
+  const sources = toArchives(files.map(({ file }) => file));
+  if (readable.length > 0 || sources.length === 0) {
     sources.push({
       kind: 'folder',
       name,
@@ -96,7 +110,7 @@ async function readDirectory(directory: FileSystemDirectoryEntry): Promise<Takeo
       for (const entry of entries) {
         if (entry.isDirectory) {
           pending.push(entry as FileSystemDirectoryEntry);
-        } else if (isReadable(entry.name) || entry.name.toLowerCase().endsWith('.zip')) {
+        } else if (isReadable(entry.name) || getArchiveKind(entry.name)) {
           found.push(entry as FileSystemFileEntry);
         }
       }
@@ -111,7 +125,7 @@ async function readDirectory(directory: FileSystemDirectoryEntry): Promise<Takeo
 export const hasFiles = (transfer: DataTransfer | null): transfer is DataTransfer =>
   !!transfer && transfer.types.includes('Files');
 
-/** Dropped or pasted zips, folders and files. */
+/** Dropped or pasted archives, folders and files. */
 export async function readTransfer(transfer: DataTransfer): Promise<TakeoutSelection> {
   // The transfer is emptied once the event handler yields, so take everything out of it first.
   const files: File[] = [];
@@ -137,29 +151,30 @@ export async function readTransfer(transfer: DataTransfer): Promise<TakeoutSelec
 }
 
 /**
-Gaps in the numbering of the zips that were added (`takeout-…-001.zip`, `takeout-…-003.zip`).
+Gaps in the numbering of the archives that were added (`takeout-…-001.zip`, `takeout-…-003.zip`).
 Google does not say how many parts there are, so parts missing from the end cannot be noticed.
 */
 export function findMissingParts(names: string[]): string[] {
-  const exports = new Map<string, Map<number, string>>();
+  const exports = new Map<string, { prefix: string; extension: string; parts: Map<number, string> }>();
   for (const name of names) {
     // Browsers append " (1)" to a repeated download.
-    const match = /^(takeout-.+-)(\d{3,})(?: ?\(\d+\))?\.zip$/i.exec(name);
+    const match = /^(takeout-.+-)(\d{3,})(?: ?\(\d+\))?(\.zip|\.tgz)$/i.exec(name);
     if (!match) {
       continue;
     }
-    const [, prefix, part] = match;
-    const parts = exports.get(prefix) ?? new Map<number, string>();
-    parts.set(Number(part), part);
-    exports.set(prefix, parts);
+    const [, prefix, part, extension] = match;
+    const key = `${prefix}${extension.toLowerCase()}`;
+    const entry = exports.get(key) ?? { prefix, extension, parts: new Map<number, string>() };
+    entry.parts.set(Number(part), part);
+    exports.set(key, entry);
   }
 
   const missing: string[] = [];
-  for (const [prefix, parts] of exports) {
+  for (const { prefix, extension, parts } of exports.values()) {
     const width = Math.min(...[...parts.values()].map(({ length }) => length));
     for (let part = 1; part < Math.max(...parts.keys()); part++) {
       if (!parts.has(part)) {
-        missing.push(`${prefix}${String(part).padStart(width, '0')}.zip`);
+        missing.push(`${prefix}${String(part).padStart(width, '0')}${extension}`);
       }
     }
   }

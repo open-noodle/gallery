@@ -80,7 +80,7 @@ test.describe('Google Photos Import', () => {
 
     // Add the zip. It is read as soon as it is picked.
     await page.goto('/import');
-    await page.locator('input[type="file"][accept=".zip"]').setInputFiles(zipPath);
+    await page.locator('input[type="file"][accept^=".zip"]').setInputFiles(zipPath);
     await expect(page.getByText('takeout.zip')).toBeVisible();
     await page.locator('[data-testid="next-button"]').click();
 

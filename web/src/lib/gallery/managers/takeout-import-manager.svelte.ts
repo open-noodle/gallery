@@ -2,6 +2,7 @@ import { describeImportError } from '#lib/gallery/import/import-error.ts';
 import { groupByAlbum, summarizeAlbums, type AlbumSummary } from '#lib/gallery/import/takeout-albums.ts';
 import type { ImportOptions } from '#lib/gallery/import/takeout-metadata.ts';
 import type { TakeoutSelection, TakeoutSourceInput } from '#lib/gallery/import/takeout-sources.ts';
+import { indexTakeoutTgz, releaseTakeoutTgz } from '#lib/gallery/import/takeout-tgz.ts';
 import { TransferRate } from '#lib/gallery/import/transfer-rate.ts';
 import {
   loadUnfinishedImport,
@@ -136,8 +137,8 @@ class TakeoutImportManager {
     }
     this.unsupported = unsupported;
     for (const input of sources) {
-      const size = input.kind === 'zip' ? input.file.size : 0;
-      if (input.kind === 'zip' && this.sources.some((source) => source.name === input.name && source.size === size)) {
+      const size = 'file' in input ? input.file.size : 0;
+      if ('file' in input && this.sources.some((source) => source.name === input.name && source.size === size)) {
         continue;
       }
       const id = this.#nextId++;
@@ -188,8 +189,9 @@ class TakeoutImportManager {
 
     try {
       let index: TakeoutSourceIndex;
-      if (input.kind === 'zip') {
-        index = await indexTakeoutZip(input.file, { onProgress, signal });
+      if ('file' in input) {
+        const read = input.kind === 'tgz' ? indexTakeoutTgz : indexTakeoutZip;
+        index = await read(input.file, { onProgress, signal });
       } else {
         const files = await input.load();
         source.size = files.reduce((sum, { file }) => sum + file.size, 0);
@@ -450,6 +452,7 @@ class TakeoutImportManager {
     this.#remainingBytes = 0;
     this.#currentBytes = 0;
     releaseTakeoutZips();
+    releaseTakeoutTgz();
 
     this.stage = 'files';
     this.sources = [];

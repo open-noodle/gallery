@@ -68,6 +68,8 @@ export interface TakeoutMediaItem {
   size: number;
   lastModified: number;
   getFile: () => Promise<File>;
+  /** Drawn while a source was read that is slow to go back to. `null` if there is none. */
+  thumbnail?: Blob | null;
   metadata?: TakeoutMetadata;
   albumName?: string;
 }

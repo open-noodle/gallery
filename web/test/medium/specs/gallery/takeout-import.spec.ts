@@ -3,10 +3,12 @@ import { factory } from '#test/common/factories.ts';
 import { expect, test } from '#test/medium/fixtures.ts';
 import type { Page } from '@playwright/test';
 import { BlobWriter, TextReader, ZipWriter } from '@zip.js/zip.js';
+import { execFile } from 'node:child_process';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { promisify } from 'node:util';
 
-// The parts of the import that need a real browser: native drags, the folder picker, reading a zip from disk,
+// The parts of the import that need a real browser: native drags, the folder picker, reading an archive from disk,
 // and an upload that outlives its page.
 const albums = { Trip: ['1.jpg', '2.jpg'], Family: ['3.jpg', '4.jpg'] };
 const entries = Object.entries(albums).flatMap(([album, names]) => [
@@ -38,6 +40,13 @@ const createFolder = async (directory: string) => {
     await writeFile(file, text);
   }
   return path.join(directory, 'Takeout');
+};
+
+const createTgz = async (directory: string) => {
+  await createFolder(directory);
+  const file = path.join(directory, 'takeout-20261220T101500Z-1-001.tgz');
+  await promisify(execFile)('tar', ['-czf', file, '-C', directory, 'Takeout']);
+  return file;
 };
 
 /** Holds uploads back until released, and counts them. */
@@ -85,6 +94,7 @@ test.describe('Google Photos import', () => {
 
   for (const [kind, create] of [
     ['zip', createZip],
+    ['tgz', createTgz],
     ['folder', createFolder],
   ] as const) {
     test(`reads a dropped ${kind} instead of uploading it as it is`, async ({ page }, testInfo) => {
@@ -110,7 +120,7 @@ test.describe('Google Photos import', () => {
     api.on({ updateAsset: ({ params }) => ({ json: factory.asset({ id: params.id }) }) });
     const uploads = await mockUploads(page);
     await mkdir(testInfo.outputPath(), { recursive: true });
-    await page.locator('input[accept=".zip"]').setInputFiles(await createZip(testInfo.outputPath()));
+    await page.locator('input[accept^=".zip"]').setInputFiles(await createZip(testInfo.outputPath()));
     await page.getByTestId('next-button').click();
     await page.getByTestId('import-button').click();
     await expect.poll(() => uploads.count).toBe(2);

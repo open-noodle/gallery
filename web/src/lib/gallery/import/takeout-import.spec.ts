@@ -57,7 +57,7 @@ test('takes files dropped on the page before the app-wide upload does', async ()
   await show(TakeoutImport);
 
   const transfer = new DataTransfer();
-  transfer.items.add(new File(['x'], 'takeout-001.tgz'));
+  transfer.items.add(new File(['x'], 'takeout-001.rar'));
   const drop = new DragEvent('drop', { dataTransfer: transfer, bubbles: true, cancelable: true });
   document.body.dispatchEvent(drop);
   document.body.removeEventListener('drop', appWide);

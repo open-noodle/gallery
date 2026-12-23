@@ -19,7 +19,7 @@
 
   let { isDragging }: Props = $props();
 
-  let zipInput = $state<HTMLInputElement>();
+  let archiveInput = $state<HTMLInputElement>();
   let folderInput = $state<HTMLInputElement>();
 
   const missingParts = $derived(findMissingParts(manager.sources.map(({ name }) => name)));
@@ -55,12 +55,21 @@
         <p class="text-sm text-muted">{$t('import_drop_hint')}</p>
       </div>
       <div class="flex flex-wrap justify-center gap-3">
-        <Button leadingIcon={mdiZipBoxOutline} onclick={() => zipInput?.click()}>{$t('import_select_zips')}</Button>
+        <Button leadingIcon={mdiZipBoxOutline} onclick={() => archiveInput?.click()}>
+          {$t('import_select_archives')}
+        </Button>
         <Button variant="outline" leadingIcon={mdiFolderOpenOutline} onclick={() => folderInput?.click()}>
           {$t('import_select_folder')}
         </Button>
       </div>
-      <input bind:this={zipInput} type="file" accept=".zip" multiple hidden onchange={pick(readPickedFiles)} />
+      <input
+        bind:this={archiveInput}
+        type="file"
+        accept=".zip,.tgz,.gz"
+        multiple
+        hidden
+        onchange={pick(readPickedFiles)}
+      />
       <input bind:this={folderInput} type="file" webkitdirectory hidden onchange={pick(readPickedFolder)} />
     </div>
 

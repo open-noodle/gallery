@@ -9,7 +9,12 @@
 
   let { source, onRemove }: Props = $props();
 
-  const icons = { zip: mdiZipBoxOutline, folder: mdiFolderOutline, files: mdiFileMultipleOutline };
+  const icons = {
+    zip: mdiZipBoxOutline,
+    tgz: mdiZipBoxOutline,
+    folder: mdiFolderOutline,
+    files: mdiFileMultipleOutline,
+  };
   const count = $derived(source.mediaCount);
   const status = $derived.by(() => {
     switch (source.status) {

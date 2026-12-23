@@ -30,14 +30,17 @@ describe('normalizeTakeoutPath', () => {
 });
 
 describe('picking files', () => {
-  it('makes one source per zip and reports what it cannot read', () => {
-    const files = [new File([], 'takeout-1.zip'), new File([], 'takeout-2.ZIP'), new File([], 'takeout-3.tgz')];
+  it('makes one source per archive and reports what it cannot read', () => {
+    const names = ['takeout-1.zip', 'takeout-2.ZIP', 'takeout-3.tgz', 'takeout-4.tar.gz', 'takeout-5.rar'];
+    const files = names.map((name) => new File([], name));
     const { sources, unsupported } = readPickedFiles(files);
     expect(sources.map(({ kind, name }) => [kind, name])).toEqual([
       ['zip', 'takeout-1.zip'],
       ['zip', 'takeout-2.ZIP'],
+      ['tgz', 'takeout-3.tgz'],
+      ['tgz', 'takeout-4.tar.gz'],
     ]);
-    expect(unsupported).toEqual(['takeout-3.tgz']);
+    expect(unsupported).toEqual(['takeout-5.rar']);
   });
 
   it('makes a picked folder one source, however many files it holds', async () => {
@@ -51,16 +54,16 @@ describe('picking files', () => {
     expect(sources).toHaveLength(1);
     const [source] = sources;
     expect(source).toMatchObject({ kind: 'folder', name: 'Takeout' });
-    const files = source.kind === 'zip' ? [] : await source.load();
+    const files = 'load' in source ? await source.load() : [];
     expect(files.map(({ path }) => path)).toEqual([
       'Takeout/Google Photos/A/IMG_1.jpg',
       'Takeout/Google Photos/B/IMG_1.jpg',
     ]);
   });
 
-  it('finds the zips in a folder of downloads', () => {
-    const { sources } = readPickedFolder([inFolder('Downloads/takeout-1.zip'), inFolder('Downloads/takeout-2.zip')]);
-    expect(sources.map(({ kind }) => kind)).toEqual(['zip', 'zip']);
+  it('finds the archives in a folder of downloads', () => {
+    const { sources } = readPickedFolder([inFolder('Downloads/takeout-1.zip'), inFolder('Downloads/takeout-2.tgz')]);
+    expect(sources.map(({ kind }) => kind)).toEqual(['zip', 'tgz']);
   });
 
   it('adds nothing when the picker is cancelled', () => {
@@ -77,6 +80,12 @@ describe('findMissingParts', () => {
 
   it('accepts a complete export, repeated downloads and other names', () => {
     expect(findMissingParts([part('001'), 'takeout-20261220T101500Z-002 (1).zip', 'photos.zip'])).toEqual([]);
+  });
+
+  it('names a missing .tgz, and does not mix the formats', () => {
+    expect(findMissingParts(['takeout-20261220T101500Z-1-002.tgz', part('001')])).toEqual([
+      'takeout-20261220T101500Z-1-001.tgz',
+    ]);
   });
 
   it('keeps separate exports apart', () => {
