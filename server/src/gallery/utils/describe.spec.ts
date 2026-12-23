@@ -1,4 +1,5 @@
 import { DateTime } from 'luxon';
+import { readFileSync } from 'node:fs';
 import { DescribeKnown, describe as read } from 'src/gallery/utils/describe.js';
 
 const known: DescribeKnown = {
@@ -117,5 +118,16 @@ describe('describe', () => {
     ['make a collage', 'en', ''],
   ])('names it: %j', (text, language, expected) => {
     expect(read(text, known, now, language).title).toBe(expected);
+  });
+});
+
+// The example shown in the empty box is the first thing people copy: it has to work in the language it is shown in.
+describe('the example in each language', () => {
+  it.each(['en', 'de', 'fr', 'it', 'nl', 'pl', 'es', 'ru', 'zh_Hans', 'zh_Hant'])('%s is understood', (language) => {
+    const strings = JSON.parse(readFileSync(`../i18n/gallery/${language}.json`, 'utf8'));
+    const people = [{ id: 'person:ben', name: language === 'ru' ? 'Бен' : 'Ben' }];
+    const { parts } = read(strings.create_describe_example, { ...known, people }, now, language);
+
+    expect(parts.map(({ kind }) => kind).toSorted()).toEqual(['person', 'search', 'time']);
   });
 });
