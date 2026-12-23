@@ -7628,6 +7628,268 @@
         "x-immich-state": "Beta"
       }
     },
+    "/assets/{id}/versions": {
+      "get": {
+        "description": "Returns the files of the photo's shot, the photo's own file among them (edits newest first, then the original, then the RAW), with the one the photo shows marked, for everyone who can see the photo. Empty when it has none.",
+        "operationId": "getAssetVersions",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "key",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "slug",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetVersionsResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "List the versions of a photo",
+        "tags": [
+          "Assets"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v1"
+          },
+          {
+            "state": "Beta",
+            "version": "v1"
+          }
+        ],
+        "x-immich-permission": "asset.read",
+        "x-immich-state": "Beta"
+      }
+    },
+    "/assets/{id}/versions/{versionId}/original": {
+      "get": {
+        "description": "Returns a version's file, for everyone who may download the photo. Supports byte range requests.",
+        "operationId": "downloadAssetVersion",
+        "parameters": [
+          {
+            "description": "Return the file as an attachment download",
+            "in": "query",
+            "name": "download",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Asset ID of the photo",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "key",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "slug",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Asset ID of the version",
+            "in": "path",
+            "name": "versionId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Download a version",
+        "tags": [
+          "Assets"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v1"
+          },
+          {
+            "state": "Beta",
+            "version": "v1"
+          }
+        ],
+        "x-immich-permission": "asset.download",
+        "x-immich-state": "Beta"
+      }
+    },
+    "/assets/{id}/versions/{versionId}/thumbnail": {
+      "get": {
+        "description": "Returns a version's thumbnail or preview, for everyone who can see the photo.",
+        "operationId": "viewAssetVersionThumbnail",
+        "parameters": [
+          {
+            "description": "Asset ID of the photo",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "key",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/AssetVersionImageSize"
+            }
+          },
+          {
+            "in": "query",
+            "name": "slug",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Asset ID of the version",
+            "in": "path",
+            "name": "versionId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "View the thumbnail of a version",
+        "tags": [
+          "Assets"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v1"
+          },
+          {
+            "state": "Beta",
+            "version": "v1"
+          }
+        ],
+        "x-immich-permission": "asset.view",
+        "x-immich-state": "Beta"
+      }
+    },
     "/assets/{id}/video/data-saver": {
       "get": {
         "description": "Streams the small Data Saver copy of a video, made for playback on mobile data. Without one, streams what /assets/{id}/video/playback does. Supports byte range requests.",
@@ -31382,6 +31644,23 @@
         ],
         "type": "object"
       },
+      "AdminConfigAssetVersionsDto": {
+        "properties": {
+          "detectEdits": {
+            "description": "Also group exported edits (Lightroom, darktable, ...) with the photo they were made from, and show the newest one as the photo's picture: the photo stays the same photo, and the edits are kept behind it. Needs enabled.",
+            "type": "boolean"
+          },
+          "enabled": {
+            "description": "Find the files of one shot from their metadata and show them as one photo: a RAW is kept behind the camera's JPEG or HEIC of the same shot instead of beside it in the timeline.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "detectEdits",
+          "enabled"
+        ],
+        "type": "object"
+      },
       "AdminConfigBackupsDto": {
         "properties": {
           "database": {
@@ -32147,6 +32426,9 @@
       },
       "AdminConfigJobDto": {
         "properties": {
+          "assetVersions": {
+            "$ref": "#/components/schemas/AdminConfigJobSettingsDto"
+          },
           "backgroundTask": {
             "$ref": "#/components/schemas/AdminConfigJobSettingsDto"
           },
@@ -32212,6 +32494,7 @@
           }
         },
         "required": [
+          "assetVersions",
           "backgroundTask",
           "classification",
           "editor",
@@ -32845,6 +33128,9 @@
       },
       "AdminConfigServerDto": {
         "properties": {
+          "assetVersions": {
+            "$ref": "#/components/schemas/AdminConfigAssetVersionsDto"
+          },
           "externalDomain": {
             "description": "External domain",
             "type": "string"
@@ -32871,6 +33157,7 @@
           }
         },
         "required": [
+          "assetVersions",
           "externalDomain",
           "loginPageMessage",
           "mergePeopleAcrossOwners",
@@ -35571,6 +35858,145 @@
           "reject"
         ],
         "type": "string"
+      },
+      "AssetVersionImageSize": {
+        "description": "Image size",
+        "enum": [
+          "thumbnail",
+          "preview"
+        ],
+        "type": "string"
+      },
+      "AssetVersionKind": {
+        "description": "What the file is: the RAW, the camera's own JPEG or HEIC, or an edit made from them",
+        "enum": [
+          "raw",
+          "original",
+          "edit"
+        ],
+        "type": "string"
+      },
+      "AssetVersionResponseDto": {
+        "properties": {
+          "fileCreatedAt": {
+            "description": "Capture time of the version",
+            "format": "date-time",
+            "type": "string"
+          },
+          "fileModifiedAt": {
+            "description": "When the file was last written: for an edit, when it was made. The newest edit is the one shown",
+            "format": "date-time",
+            "type": "string"
+          },
+          "fileSizeInByte": {
+            "description": "File size in bytes",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "height": {
+            "description": "Height in pixels",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "id": {
+            "description": "Asset ID of the file: a hidden asset reached through its photo, or the photo itself for its own file",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+            "type": "string"
+          },
+          "isOffline": {
+            "description": "Whether its file is offline (an external library file that went missing)",
+            "type": "boolean"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/AssetVersionKind"
+          },
+          "originalFileName": {
+            "description": "File name",
+            "type": "string"
+          },
+          "originalMimeType": {
+            "description": "MIME type",
+            "type": "string"
+          },
+          "rule": {
+            "description": "The detection rule that paired it (raw:name, edit:name, edit:time); photo for the photo itself",
+            "type": "string"
+          },
+          "shown": {
+            "description": "Whether this file is the one the photo's picture comes from",
+            "type": "boolean"
+          },
+          "source": {
+            "description": "Where it came from, when known: camera, lightroom, darktable, ...",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "thumbhash": {
+            "description": "Thumbhash of the version (base64)",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "width": {
+            "description": "Width in pixels",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "fileCreatedAt",
+          "fileModifiedAt",
+          "fileSizeInByte",
+          "height",
+          "id",
+          "isOffline",
+          "kind",
+          "originalFileName",
+          "rule",
+          "shown",
+          "source",
+          "thumbhash",
+          "width"
+        ],
+        "type": "object"
+      },
+      "AssetVersionsResponseDto": {
+        "properties": {
+          "assetId": {
+            "description": "The photo",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+            "type": "string"
+          },
+          "versions": {
+            "description": "The files of the photo's shot, its own file included: edits newest first, then the original, then the RAW. Empty when the photo has no versions",
+            "items": {
+              "$ref": "#/components/schemas/AssetVersionResponseDto"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "assetId",
+          "versions"
+        ],
+        "type": "object"
       },
       "AssetVideoTrimDto": {
         "properties": {
@@ -39043,6 +39469,10 @@
           "PersonCoverQueueAll",
           "PersonCover",
           "SpacePersonCover",
+          "AssetVersionDetectQueueAll",
+          "AssetVersionDetect",
+          "AssetVersionCleanup",
+          "AssetVersionUndo",
           "AssetEncodeDataSaverVideoQueueAll",
           "AssetEncodeDataSaverVideo",
           "WorkflowAssetTrigger",
@@ -39631,7 +40061,8 @@
           "integrity-checksum-mismatch-delete-all",
           "face-identity-backfill",
           "face-suggestion-maintenance",
-          "shared-space-person-metadata-backfill"
+          "shared-space-person-metadata-backfill",
+          "asset-version-undo"
         ],
         "type": "string"
       },
@@ -43476,7 +43907,8 @@
           "classification",
           "qualityAnalysis",
           "spatialScene",
-          "personCover"
+          "personCover",
+          "assetVersions"
         ],
         "type": "string"
       },
@@ -43615,6 +44047,9 @@
       },
       "QueuesResponseLegacyDto": {
         "properties": {
+          "assetVersions": {
+            "$ref": "#/components/schemas/QueueResponseLegacyDto"
+          },
           "backgroundTask": {
             "$ref": "#/components/schemas/QueueResponseLegacyDto"
           },
@@ -43698,6 +44133,7 @@
           }
         },
         "required": [
+          "assetVersions",
           "backgroundTask",
           "backupDatabase",
           "classification",
@@ -45886,6 +46322,10 @@
       },
       "ServerFeaturesDto": {
         "properties": {
+          "assetVersions": {
+            "description": "Whether the server supports asset versions and has them enabled. While they are off, nothing is detected and the versions already made are not listed. Absent on older servers.",
+            "type": "boolean"
+          },
           "configFile": {
             "description": "Whether config file is available",
             "type": "boolean"

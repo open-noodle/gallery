@@ -87,6 +87,7 @@ const updatedConfig = Object.freeze<SystemConfig>({
     [QueueName.QualityAnalysis]: { concurrency: 2 },
     [QueueName.SpatialScene]: { concurrency: 1 },
     [QueueName.PersonCover]: { concurrency: 1 },
+    [QueueName.AssetVersions]: { concurrency: 1 },
   },
   backup: {
     database: {
@@ -297,6 +298,7 @@ const updatedConfig = Object.freeze<SystemConfig>({
     mergePeopleAcrossOwners: false,
     spaceEditorsCanAddMembers: false,
     spaceEditorsCanChangeRoles: false,
+    assetVersions: { enabled: false, detectEdits: false },
   },
   storageTemplate: {
     enabled: false,

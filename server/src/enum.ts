@@ -554,6 +554,7 @@ export enum ManualJobName {
   FaceIdentityBackfill = 'face-identity-backfill',
   FaceSuggestionMaintenance = 'face-suggestion-maintenance',
   SharedSpacePersonMetadataBackfill = 'shared-space-person-metadata-backfill',
+  AssetVersionUndo = 'asset-version-undo',
 }
 
 export const ManualJobNameSchema = z.enum(ManualJobName).describe('Manual job name').meta({ id: 'ManualJobName' });
@@ -955,6 +956,7 @@ export enum QueueName {
   QualityAnalysis = 'qualityAnalysis',
   SpatialScene = 'spatialScene',
   PersonCover = 'personCover',
+  AssetVersions = 'assetVersions',
 }
 
 export const QueueNameSchema = z.enum(QueueName).describe('Queue name').meta({ id: 'QueueName' });
@@ -1075,6 +1077,11 @@ export enum JobName {
   PersonCoverQueueAll = 'PersonCoverQueueAll',
   PersonCover = 'PersonCover',
   SpacePersonCover = 'SpacePersonCover',
+  // Asset versions
+  AssetVersionDetectQueueAll = 'AssetVersionDetectQueueAll',
+  AssetVersionDetect = 'AssetVersionDetect',
+  AssetVersionCleanup = 'AssetVersionCleanup',
+  AssetVersionUndo = 'AssetVersionUndo',
 
   // Data Saver video
   AssetEncodeDataSaverVideoQueueAll = 'AssetEncodeDataSaverVideoQueueAll',

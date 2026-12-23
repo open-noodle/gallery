@@ -5,6 +5,7 @@ import {
   mdiCubeOutline,
   mdiFaceManProfile,
   mdiImageFilterCenterFocusWeak,
+  mdiLayersTripleOutline,
   mdiPaw,
   mdiPawOutline,
   mdiTagFaces,
@@ -77,7 +78,8 @@ type GalleryQueueName =
   | QueueName.Classification
   | QueueName.QualityAnalysis
   | QueueName.SpatialScene
-  | QueueName.PersonCover;
+  | QueueName.PersonCover
+  | QueueName.AssetVersions;
 
 /** Fork queues, spread into upstream's `asQueueItem` map. */
 export const galleryQueueItems = (
@@ -121,5 +123,10 @@ export const galleryQueueItems = (
     icon: mdiFaceManProfile,
     title: $t('admin.person_cover_job'),
     subtitle: $t('admin.person_cover_job_description'),
+  },
+  [QueueName.AssetVersions]: {
+    icon: mdiLayersTripleOutline,
+    title: $t('admin.asset_versions_settings'),
+    subtitle: $t('admin.asset_versions_job_description'),
   },
 });

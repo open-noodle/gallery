@@ -264,6 +264,7 @@ const AdminConfigSchemaWithVisibility = z
         qualityAnalysis: AdminConfigJobSettingsSchema,
         spatialScene: AdminConfigJobSettingsSchema,
         personCover: AdminConfigJobSettingsSchema,
+        assetVersions: AdminConfigJobSettingsSchema,
       })
       .meta({ id: 'AdminConfigJobDto' }),
     logging: z
