@@ -63,6 +63,7 @@ describe('describing photos', () => {
     });
     const { ctx } = medium;
     sut = medium.sut;
+    ctx.getMock(SystemMetadataRepository).get.mockResolvedValue(null);
     ctx.getMock(MachineLearningRepository).encodeText.mockResolvedValue(newEmbedding());
 
     for (const name of Object.keys(VIEWERS)) {
