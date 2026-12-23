@@ -256,7 +256,15 @@ final class AppCore: Sendable {
     )
     caches.filled(by: library.pictures)
     let memories = memories, loader = library.loader, strings = base.strings
-    widgets = shelf.map { HomeScreenWidgets($0, db, sessions, memories, loader, strings: strings, log: log) }
+    // Space pulse's: the Spaces list asked again in a background run, and every change to it.
+    let widgetSpaces = SyncedSpaces(sessions, db, log: log, transport: { connection.transport($0) }) { sync.request() }
+    widgets = shelf.map {
+      HomeScreenWidgets(
+        $0, db, sessions, memories, loader, transport: { connection.transport($0) }, strings: strings, log: log,
+        refreshSpaces: { _ = await widgetSpaces.refresh(nil) }, spaceChanges: { widgetSpaces.spaces() },
+        cleanupKind: { facts.state.value.cleanupKind }
+      )
+    }
     var settings = SettingsTools(
       connection: DeviceConnectionSettings(stored, certificates, redactor) {
         connection.reconnect()
@@ -330,6 +338,7 @@ final class AppCore: Sendable {
     if let widgets {
       widgets.start(foreground: base.foreground.isUp)
       background.alsoRun { _ in await widgets.refreshInBackground() }
+      widgets.follow(backup: backup.status) { account in try? await journal.lastAccepted(account) }
     }
     AppDelegate.connect(uploads)
     AppDelegate.connect(shared)

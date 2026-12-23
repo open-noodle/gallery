@@ -110,10 +110,28 @@ public final class MemoriesModel {
   public func follow(_ id: RemoteId?) async {
     if let id {
       if let memory = await ports.memories.one(id) { open([memory], at: 0) } else { ports.say(ports.strings(S.memories_not_found)) }
-    } else if lane.isEmpty {
-      ports.say(ports.strings(S.memories_empty))
     } else {
-      open(lane, at: 0)
+      // On a cold launch (a shortcut, a control) the link comes before the lane is known: it waits for it.
+      let today = lane.isEmpty ? await Self.known(ports.memories.lane, within: .seconds(10)) ?? [] : lane
+      if today.isEmpty { ports.say(ports.strings(S.memories_empty)) } else { open(today, at: 0) }
+    }
+  }
+
+  /// The lane once it is known, or nil when it is not within `within`.
+  private static func known(_ lane: LiveValue<[Memory]?>, within: Duration) async -> [Memory]? {
+    if let now = lane.value { return now }
+    return await withTaskGroup(of: [Memory]?.self) { group in
+      group.addTask {
+        for await now in lane.values() { if let now { return now } }
+        return nil
+      }
+      group.addTask {
+        try? await Task.sleep(for: within)
+        return nil
+      }
+      let first = await group.next() ?? nil
+      group.cancelAll()
+      return first
     }
   }
 

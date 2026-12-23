@@ -32,6 +32,18 @@ struct JournalTests {
     }
   }
 
+  /// The Backup widget's "Backed up 4 min ago": the newest upload the server accepted, of this account.
+  @Test func theLastUploadIsTheNewestAcceptedOfTheAccount() async throws {
+    try await journal { journal async throws in
+      #expect(try await journal.lastAccepted(anna) == nil)
+      try await journal.accept(anna, accepted(bytes, at: 9), [], [])
+      try await journal.accept(anna, accepted(other, at: 5), [], [])
+      try await journal.accept(ben, accepted(bytes, at: 20), [], [])
+      #expect(try await journal.lastAccepted(anna) == 9)
+      #expect(try await journal.lastAccepted(ben) == 20)
+    }
+  }
+
   @Test func aTryAndWhatBecomesOfIt() async throws {
     try await journal { journal async throws in
       #expect(try await journal.attempts(anna, [key]) == [nil])

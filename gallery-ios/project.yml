@@ -18,7 +18,8 @@ targets:
     type: application
     platform: iOS
     # The upload page is the share extension's too.
-    sources: [App, Extensions/Share/SharePage.swift]
+    # The widgets' OpenIntent too: the system runs it in the app (Back up now).
+    sources: [App, Extensions/Share/SharePage.swift, Extensions/Widgets/OpenGalleryIntent.swift]
     dependencies:
       - { package: GalleryKit, product: CoreModel }
       - { package: GalleryKit, product: CoreAPI }
@@ -204,7 +205,11 @@ targets:
     type: app-extension
     platform: iOS
     sources: [Extensions/Widgets]
-    dependencies: [{ package: GalleryKit, product: CoreModel }, { package: GalleryKit, product: HomeWidgets }]
+    # The app's strings, for what a widget says with a count in it (Space pulse, Backup).
+    dependencies:
+      - { package: GalleryKit, product: CoreModel }
+      - { package: GalleryKit, product: HomeWidgets }
+      - { package: GalleryKit, product: GalleryStrings }
     info:
       path: Extensions/Widgets/Info.plist
       properties:

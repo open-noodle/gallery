@@ -1,0 +1,719 @@
+{
+  "format": 1,
+  "suite": "widgets_frame",
+  "source": "specs/2026-12-15-native-widgets-design.md, \"1. Photo frame\", \"Widget state\"",
+  "notes": "Hand-written from the spec. `frame`: the photo frame's timeline per size (`family`, the system's name) and caption (`caption`: off, placeAndDate or collectionName; absent: collectionName when `showName`, else off). Each entry adds to widgets_plans' `captionDate` (yyyy-MM-dd, said as month and year), `from` (whose, for someone else's Space photo, medium and up), `badge` (`{kind, name?, color?}`, medium and up) and `controls` (previous, shuffle, next: large). `step`: what a large frame's button does to its state; `seed` is the one shuffle takes.",
+  "datasets": {
+    "frame": {
+      "format": 2,
+      "writtenAt": 1799999000000,
+      "account": "account-1",
+      "sets": {
+        "all": {
+          "photos": [
+            {
+              "id": "00000000-0000-4000-8000-000000000001",
+              "file": "1.jpg",
+              "link": "asset?id=00000000-0000-4000-8000-000000000001",
+              "place": "Algarve",
+              "takenAt": "2023-08-14"
+            }
+          ]
+        },
+        "favorites": {
+          "photos": [
+            {
+              "id": "00000000-0000-4000-8000-000000000002",
+              "file": "2.jpg",
+              "link": "asset?id=00000000-0000-4000-8000-000000000002",
+              "place": "Lisbon",
+              "takenAt": "2024-05-02"
+            }
+          ]
+        },
+        "album:a0000000-0000-4000-8000-000000000001": {
+          "photos": [
+            {
+              "id": "00000000-0000-4000-8000-000000000003",
+              "file": "3.jpg",
+              "link": "asset?id=00000000-0000-4000-8000-000000000003&in=album:a0000000-0000-4000-8000-000000000001",
+              "takenAt": "2022-01-01"
+            }
+          ]
+        },
+        "space:b0000000-0000-4000-8000-000000000001": {
+          "photos": [
+            {
+              "id": "00000000-0000-4000-8000-000000000004",
+              "file": "4.jpg",
+              "link": "asset?id=00000000-0000-4000-8000-000000000004&in=space:b0000000-0000-4000-8000-000000000001",
+              "place": "Dolomites",
+              "takenAt": "2025-09-03",
+              "ownerName": "Tom"
+            }
+          ]
+        },
+        "person:d0000000-0000-4000-8000-000000000001": {
+          "photos": [
+            {
+              "id": "00000000-0000-4000-8000-000000000005",
+              "file": "5.jpg",
+              "link": "asset?id=00000000-0000-4000-8000-000000000005&in=person:d0000000-0000-4000-8000-000000000001",
+              "place": "Vienna"
+            }
+          ]
+        },
+        "space-person:b0000000-0000-4000-8000-000000000001:d0000000-0000-4000-8000-000000000002": {
+          "photos": [
+            {
+              "id": "00000000-0000-4000-8000-000000000006",
+              "file": "6.jpg",
+              "link": "asset?id=00000000-0000-4000-8000-000000000006&in=space-person:b0000000-0000-4000-8000-000000000001:d0000000-0000-4000-8000-000000000002",
+              "ownerName": "Tom"
+            }
+          ]
+        }
+      },
+      "collections": [
+        {
+          "identity": "album:a0000000-0000-4000-8000-000000000001",
+          "name": "Holidays",
+          "family": "album"
+        },
+        {
+          "identity": "space:b0000000-0000-4000-8000-000000000001",
+          "name": "Climbing crew",
+          "family": "space"
+        },
+        {
+          "identity": "person:d0000000-0000-4000-8000-000000000001",
+          "name": "Mia",
+          "family": "person"
+        },
+        {
+          "identity": "space-person:b0000000-0000-4000-8000-000000000001:d0000000-0000-4000-8000-000000000002",
+          "name": "Tom",
+          "family": "person",
+          "section": "Climbing crew"
+        }
+      ],
+      "facts": {
+        "space:b0000000-0000-4000-8000-000000000001": {
+          "name": "Climbing crew",
+          "color": "green"
+        }
+      }
+    }
+  },
+  "cases": [
+    {
+      "id": "widgets > frame > small: the place, then the month and year, and nothing else",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "frame",
+          "input": {
+            "kind": "random",
+            "now": 1800000000000,
+            "state": {
+              "seed": 7,
+              "start": 1800000000000,
+              "offset": 0
+            },
+            "family": "systemSmall",
+            "showName": false,
+            "choice": "all",
+            "shelf": {
+              "dataset": "frame"
+            },
+            "caption": "placeAndDate"
+          },
+          "expected": {
+            "entries": [
+              {
+                "at": 1800000000000,
+                "photo": "00000000-0000-4000-8000-000000000001",
+                "link": "asset?id=00000000-0000-4000-8000-000000000001",
+                "caption": "Algarve",
+                "captionDate": "2023-08-14",
+                "controls": false
+              }
+            ],
+            "reload": "atEnd"
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > frame > off: the photo alone",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "frame",
+          "input": {
+            "kind": "random",
+            "now": 1800000000000,
+            "state": {
+              "seed": 7,
+              "start": 1800000000000,
+              "offset": 0
+            },
+            "family": "systemMedium",
+            "showName": false,
+            "choice": "all",
+            "shelf": {
+              "dataset": "frame"
+            },
+            "caption": "off"
+          },
+          "expected": {
+            "entries": [
+              {
+                "at": 1800000000000,
+                "photo": "00000000-0000-4000-8000-000000000001",
+                "link": "asset?id=00000000-0000-4000-8000-000000000001",
+                "controls": false
+              }
+            ],
+            "reload": "atEnd"
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > frame > medium: a Space's badge with its colour, and whose the photo is",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "frame",
+          "input": {
+            "kind": "random",
+            "now": 1800000000000,
+            "state": {
+              "seed": 7,
+              "start": 1800000000000,
+              "offset": 0
+            },
+            "family": "systemMedium",
+            "showName": false,
+            "choice": "space:b0000000-0000-4000-8000-000000000001",
+            "shelf": {
+              "dataset": "frame"
+            },
+            "caption": "placeAndDate"
+          },
+          "expected": {
+            "entries": [
+              {
+                "at": 1800000000000,
+                "photo": "00000000-0000-4000-8000-000000000004",
+                "link": "asset?id=00000000-0000-4000-8000-000000000004&in=space:b0000000-0000-4000-8000-000000000001",
+                "caption": "Dolomites",
+                "captionDate": "2025-09-03",
+                "from": "Tom",
+                "badge": {
+                  "kind": "space",
+                  "name": "Climbing crew",
+                  "color": "green"
+                },
+                "controls": false
+              }
+            ],
+            "reload": "atEnd",
+            "wish": "space:b0000000-0000-4000-8000-000000000001"
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > frame > small never says whose",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "frame",
+          "input": {
+            "kind": "random",
+            "now": 1800000000000,
+            "state": {
+              "seed": 7,
+              "start": 1800000000000,
+              "offset": 0
+            },
+            "family": "systemSmall",
+            "showName": false,
+            "choice": "space:b0000000-0000-4000-8000-000000000001",
+            "shelf": {
+              "dataset": "frame"
+            },
+            "caption": "placeAndDate"
+          },
+          "expected": {
+            "entries": [
+              {
+                "at": 1800000000000,
+                "photo": "00000000-0000-4000-8000-000000000004",
+                "link": "asset?id=00000000-0000-4000-8000-000000000004&in=space:b0000000-0000-4000-8000-000000000001",
+                "caption": "Dolomites",
+                "captionDate": "2025-09-03",
+                "controls": false
+              }
+            ],
+            "reload": "atEnd",
+            "wish": "space:b0000000-0000-4000-8000-000000000001"
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > frame > the collection's name as caption leaves out the badge",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "frame",
+          "input": {
+            "kind": "random",
+            "now": 1800000000000,
+            "state": {
+              "seed": 7,
+              "start": 1800000000000,
+              "offset": 0
+            },
+            "family": "systemMedium",
+            "showName": false,
+            "choice": "space:b0000000-0000-4000-8000-000000000001",
+            "shelf": {
+              "dataset": "frame"
+            },
+            "caption": "collectionName"
+          },
+          "expected": {
+            "entries": [
+              {
+                "at": 1800000000000,
+                "photo": "00000000-0000-4000-8000-000000000004",
+                "link": "asset?id=00000000-0000-4000-8000-000000000004&in=space:b0000000-0000-4000-8000-000000000001",
+                "caption": "Climbing crew",
+                "from": "Tom",
+                "controls": false
+              }
+            ],
+            "reload": "atEnd",
+            "wish": "space:b0000000-0000-4000-8000-000000000001"
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > frame > a photo without a place still says when",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "frame",
+          "input": {
+            "kind": "random",
+            "now": 1800000000000,
+            "state": {
+              "seed": 7,
+              "start": 1800000000000,
+              "offset": 0
+            },
+            "family": "systemMedium",
+            "showName": false,
+            "choice": "album:a0000000-0000-4000-8000-000000000001",
+            "shelf": {
+              "dataset": "frame"
+            },
+            "caption": "placeAndDate"
+          },
+          "expected": {
+            "entries": [
+              {
+                "at": 1800000000000,
+                "photo": "00000000-0000-4000-8000-000000000003",
+                "link": "asset?id=00000000-0000-4000-8000-000000000003&in=album:a0000000-0000-4000-8000-000000000001",
+                "captionDate": "2022-01-01",
+                "badge": {
+                  "kind": "album",
+                  "name": "Holidays"
+                },
+                "controls": false
+              }
+            ],
+            "reload": "atEnd",
+            "wish": "album:a0000000-0000-4000-8000-000000000001"
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > frame > a person's badge",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "frame",
+          "input": {
+            "kind": "random",
+            "now": 1800000000000,
+            "state": {
+              "seed": 7,
+              "start": 1800000000000,
+              "offset": 0
+            },
+            "family": "systemMedium",
+            "showName": false,
+            "choice": "person:d0000000-0000-4000-8000-000000000001",
+            "shelf": {
+              "dataset": "frame"
+            },
+            "caption": "placeAndDate"
+          },
+          "expected": {
+            "entries": [
+              {
+                "at": 1800000000000,
+                "photo": "00000000-0000-4000-8000-000000000005",
+                "link": "asset?id=00000000-0000-4000-8000-000000000005&in=person:d0000000-0000-4000-8000-000000000001",
+                "caption": "Vienna",
+                "badge": {
+                  "kind": "person",
+                  "name": "Mia"
+                },
+                "controls": false
+              }
+            ],
+            "reload": "atEnd",
+            "wish": "person:d0000000-0000-4000-8000-000000000001"
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > frame > a Space person's photos are not from anyone",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "frame",
+          "input": {
+            "kind": "random",
+            "now": 1800000000000,
+            "state": {
+              "seed": 7,
+              "start": 1800000000000,
+              "offset": 0
+            },
+            "family": "systemMedium",
+            "showName": false,
+            "choice": "space-person:b0000000-0000-4000-8000-000000000001:d0000000-0000-4000-8000-000000000002",
+            "shelf": {
+              "dataset": "frame"
+            },
+            "caption": "placeAndDate"
+          },
+          "expected": {
+            "entries": [
+              {
+                "at": 1800000000000,
+                "photo": "00000000-0000-4000-8000-000000000006",
+                "link": "asset?id=00000000-0000-4000-8000-000000000006&in=space-person:b0000000-0000-4000-8000-000000000001:d0000000-0000-4000-8000-000000000002",
+                "badge": {
+                  "kind": "person",
+                  "name": "Tom"
+                },
+                "controls": false
+              }
+            ],
+            "reload": "atEnd",
+            "wish": "space-person:b0000000-0000-4000-8000-000000000001:d0000000-0000-4000-8000-000000000002"
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > frame > large: previous, shuffle and next, with the favorites badge",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "frame",
+          "input": {
+            "kind": "random",
+            "now": 1800000000000,
+            "state": {
+              "seed": 7,
+              "start": 1800000000000,
+              "offset": 0
+            },
+            "family": "systemLarge",
+            "showName": false,
+            "choice": "favorites",
+            "shelf": {
+              "dataset": "frame"
+            },
+            "caption": "placeAndDate"
+          },
+          "expected": {
+            "entries": [
+              {
+                "at": 1800000000000,
+                "photo": "00000000-0000-4000-8000-000000000002",
+                "link": "asset?id=00000000-0000-4000-8000-000000000002",
+                "caption": "Lisbon",
+                "captionDate": "2024-05-02",
+                "badge": {
+                  "kind": "favorites"
+                },
+                "controls": true
+              }
+            ],
+            "reload": "atEnd"
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > frame > all photos has no badge and no name",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "frame",
+          "input": {
+            "kind": "random",
+            "now": 1800000000000,
+            "state": {
+              "seed": 7,
+              "start": 1800000000000,
+              "offset": 0
+            },
+            "family": "systemLarge",
+            "showName": false,
+            "choice": "all",
+            "shelf": {
+              "dataset": "frame"
+            },
+            "caption": "collectionName"
+          },
+          "expected": {
+            "entries": [
+              {
+                "at": 1800000000000,
+                "photo": "00000000-0000-4000-8000-000000000001",
+                "link": "asset?id=00000000-0000-4000-8000-000000000001",
+                "controls": true
+              }
+            ],
+            "reload": "atEnd"
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > frame > a widget from before captions keeps its album name",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "frame",
+          "input": {
+            "kind": "random",
+            "now": 1800000000000,
+            "state": {
+              "seed": 7,
+              "start": 1800000000000,
+              "offset": 0
+            },
+            "family": "systemMedium",
+            "showName": true,
+            "choice": "album:a0000000-0000-4000-8000-000000000001",
+            "shelf": {
+              "dataset": "frame"
+            }
+          },
+          "expected": {
+            "entries": [
+              {
+                "at": 1800000000000,
+                "photo": "00000000-0000-4000-8000-000000000003",
+                "link": "asset?id=00000000-0000-4000-8000-000000000003&in=album:a0000000-0000-4000-8000-000000000001",
+                "caption": "Holidays",
+                "controls": false
+              }
+            ],
+            "reload": "atEnd",
+            "wish": "album:a0000000-0000-4000-8000-000000000001"
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > frame > a widget from before captions without the name shows none",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "frame",
+          "input": {
+            "kind": "random",
+            "now": 1800000000000,
+            "state": {
+              "seed": 7,
+              "start": 1800000000000,
+              "offset": 0
+            },
+            "family": "systemMedium",
+            "showName": false,
+            "choice": "favorites",
+            "shelf": {
+              "dataset": "frame"
+            }
+          },
+          "expected": {
+            "entries": [
+              {
+                "at": 1800000000000,
+                "photo": "00000000-0000-4000-8000-000000000002",
+                "link": "asset?id=00000000-0000-4000-8000-000000000002",
+                "badge": {
+                  "kind": "favorites"
+                },
+                "controls": false
+              }
+            ],
+            "reload": "atEnd"
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > frame > a message has no controls",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "frame",
+          "input": {
+            "kind": "random",
+            "now": 1800000000000,
+            "state": {
+              "seed": 7,
+              "start": 1800000000000,
+              "offset": 0
+            },
+            "family": "systemLarge",
+            "showName": false,
+            "choice": "space:b0000000-0000-4000-8000-000000000099",
+            "shelf": {
+              "dataset": "frame"
+            },
+            "caption": "off"
+          },
+          "expected": {
+            "entries": [
+              {
+                "at": 1800000000000,
+                "message": "widget_album_missing",
+                "controls": false
+              }
+            ],
+            "reload": "after 1800003600000"
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > frame > next moves one photo on",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "step",
+          "input": {
+            "state": {
+              "seed": 7,
+              "start": 1800000000000,
+              "offset": 2
+            },
+            "step": "next",
+            "seed": 99
+          },
+          "expected": {
+            "state": {
+              "seed": 7,
+              "start": 1800000000000,
+              "offset": 3
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > frame > previous moves one photo back",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "step",
+          "input": {
+            "state": {
+              "seed": 7,
+              "start": 1800000000000,
+              "offset": 2
+            },
+            "step": "previous",
+            "seed": 99
+          },
+          "expected": {
+            "state": {
+              "seed": 7,
+              "start": 1800000000000,
+              "offset": 1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > frame > previous goes below the start",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "step",
+          "input": {
+            "state": {
+              "seed": 7,
+              "start": 1800000000000,
+              "offset": 0
+            },
+            "step": "previous",
+            "seed": 99
+          },
+          "expected": {
+            "state": {
+              "seed": 7,
+              "start": 1800000000000,
+              "offset": -1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > frame > shuffle takes another order from where it is",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "step",
+          "input": {
+            "state": {
+              "seed": 7,
+              "start": 1800000000000,
+              "offset": 2
+            },
+            "step": "shuffle",
+            "seed": 99
+          },
+          "expected": {
+            "state": {
+              "seed": 99,
+              "start": 1800000000000,
+              "offset": 2
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

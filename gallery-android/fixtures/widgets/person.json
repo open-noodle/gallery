@@ -1,0 +1,1393 @@
+{
+  "format": 1,
+  "suite": "widgets_person",
+  "source": "specs/2026-12-15-native-widgets-design.md, \"6. Person\"",
+  "notes": "Hand-written from the spec. `person`: the person widget for `choice` (`person:<id>` or `space-person:<spaceId>:<id>`; anything else, or none, is not found) at `family` (`systemSmall` or `systemMedium`), at `now` in `zone`. The shelf's person facts carry `recent` (their newest photos by date taken), `face` (a picture file of their face, a plain name like any other, from the person's or the Space person's thumbnail), `birthDate` (`yyyy-MM-dd`, or `--MM-dd` without a birth year) and `addedThisWeek`, which the writer fills only for a person a person widget is set to. A birthday is close from six days ahead to the day itself, by `zone`'s calendar days; 29 February falls on 28 February in a year that is not a leap year; the age is the year it falls in minus the birth year, and with no year, or an age below one, there is none. Small: `face`, `backdrop` (the first recent photo, drawn blurred), `name`, `countText`; with a birthday close, `birthday` `{title, when}` instead of the backdrop and count. Medium: `face`, `name`, `birthday` `{line}` when close, else `countText`; `newText` when `addedThisWeek` is above 0; `photos`, up to two recent. `{weekday: ms}` is the start of a day in `zone`, said as its weekday. `next` is the next local midnight while a birthday is up to seven days ahead (what is shown changes then): the widget adds an entry there and `reload` is `after` it; otherwise `reload` is `after` six hours (an hour for a not-found or empty message) or `never`. `link` opens the person (`people?id=`, with `&space=` for a Space person); `wish` the source the app should prepare.",
+  "datasets": {
+    "people": {
+      "format": 2,
+      "writtenAt": 1799222400000,
+      "account": "account-1",
+      "sets": {
+        "all": {
+          "photos": [
+            {
+              "id": "00000000-0000-4000-8000-000000000001",
+              "file": "1.jpg",
+              "link": "asset?id=00000000-0000-4000-8000-000000000001"
+            }
+          ]
+        }
+      },
+      "collections": [
+        {
+          "identity": "person:c0000000-0000-4000-8000-000000000001",
+          "name": "Mia",
+          "family": "person"
+        },
+        {
+          "identity": "space-person:50000000-0000-4000-8000-000000000001:c0000000-0000-4000-8000-000000000002",
+          "name": "Ana",
+          "family": "person",
+          "section": "Family"
+        },
+        {
+          "identity": "person:c0000000-0000-4000-8000-000000000003",
+          "name": "Tom",
+          "family": "person"
+        },
+        {
+          "identity": "person:c0000000-0000-4000-8000-000000000004",
+          "name": "Leo",
+          "family": "person"
+        },
+        {
+          "identity": "person:c0000000-0000-4000-8000-000000000005",
+          "name": "Noa",
+          "family": "person"
+        },
+        {
+          "identity": "person:c0000000-0000-4000-8000-000000000006",
+          "name": "Lily",
+          "family": "person"
+        },
+        {
+          "identity": "person:c0000000-0000-4000-8000-000000000007",
+          "name": "Sam",
+          "family": "person"
+        },
+        {
+          "identity": "person:c0000000-0000-4000-8000-000000000008",
+          "name": "Pia",
+          "family": "person"
+        },
+        {
+          "identity": "person:c0000000-0000-4000-8000-000000000009",
+          "name": "Ben",
+          "family": "person"
+        },
+        {
+          "identity": "person:c0000000-0000-4000-8000-000000000010",
+          "name": "Eve",
+          "family": "person"
+        },
+        {
+          "identity": "person:c0000000-0000-4000-8000-000000000011",
+          "name": "Zoe",
+          "family": "person"
+        },
+        {
+          "identity": "person:c0000000-0000-4000-8000-000000000012",
+          "name": "Kim",
+          "family": "person"
+        },
+        {
+          "identity": "person:c0000000-0000-4000-8000-000000000013",
+          "name": "Kai",
+          "family": "person"
+        },
+        {
+          "identity": "person:c0000000-0000-4000-8000-000000000014",
+          "name": "Baby",
+          "family": "person"
+        },
+        {
+          "identity": "album:b0000000-0000-4000-8000-000000000001",
+          "name": "Lisbon 2024",
+          "family": "album"
+        }
+      ],
+      "facts": {
+        "person:c0000000-0000-4000-8000-000000000001": {
+          "name": "Mia",
+          "count": 342,
+          "birthDate": "2023-01-09",
+          "addedThisWeek": 12,
+          "face": "facemia.jpg",
+          "recent": [
+            {
+              "id": "00000000-0000-4000-8000-000000000101",
+              "file": "101.jpg",
+              "link": "asset?id=00000000-0000-4000-8000-000000000101&in=person:c0000000-0000-4000-8000-000000000001"
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000102",
+              "file": "102.jpg",
+              "link": "asset?id=00000000-0000-4000-8000-000000000102&in=person:c0000000-0000-4000-8000-000000000001"
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000103",
+              "file": "103.jpg",
+              "link": "asset?id=00000000-0000-4000-8000-000000000103&in=person:c0000000-0000-4000-8000-000000000001"
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000104",
+              "file": "104.jpg",
+              "link": "asset?id=00000000-0000-4000-8000-000000000104&in=person:c0000000-0000-4000-8000-000000000001"
+            }
+          ]
+        },
+        "space-person:50000000-0000-4000-8000-000000000001:c0000000-0000-4000-8000-000000000002": {
+          "name": "Ana",
+          "count": 58,
+          "birthDate": "1990-06-01",
+          "addedThisWeek": 0,
+          "face": "faceana.jpg",
+          "recent": [
+            {
+              "id": "00000000-0000-4000-8000-000000000201",
+              "file": "201.jpg",
+              "link": "asset?id=00000000-0000-4000-8000-000000000201&in=space-person:50000000-0000-4000-8000-000000000001:c0000000-0000-4000-8000-000000000002"
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000202",
+              "file": "202.jpg",
+              "link": "asset?id=00000000-0000-4000-8000-000000000202&in=space-person:50000000-0000-4000-8000-000000000001:c0000000-0000-4000-8000-000000000002"
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000203",
+              "file": "203.jpg",
+              "link": "asset?id=00000000-0000-4000-8000-000000000203&in=space-person:50000000-0000-4000-8000-000000000001:c0000000-0000-4000-8000-000000000002"
+            }
+          ]
+        },
+        "person:c0000000-0000-4000-8000-000000000003": {
+          "name": "Tom",
+          "count": 120,
+          "birthDate": "1980-01-06",
+          "addedThisWeek": 1,
+          "face": "facetom.jpg",
+          "recent": [
+            {
+              "id": "00000000-0000-4000-8000-000000000301",
+              "file": "301.jpg",
+              "link": "asset?id=00000000-0000-4000-8000-000000000301&in=person:c0000000-0000-4000-8000-000000000003"
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000302",
+              "file": "302.jpg",
+              "link": "asset?id=00000000-0000-4000-8000-000000000302&in=person:c0000000-0000-4000-8000-000000000003"
+            }
+          ]
+        },
+        "person:c0000000-0000-4000-8000-000000000004": {
+          "name": "Leo",
+          "count": 40,
+          "birthDate": "2020-01-07",
+          "face": "faceleo.jpg",
+          "recent": [
+            {
+              "id": "00000000-0000-4000-8000-000000000401",
+              "file": "401.jpg",
+              "link": "asset?id=00000000-0000-4000-8000-000000000401&in=person:c0000000-0000-4000-8000-000000000004"
+            }
+          ]
+        },
+        "person:c0000000-0000-4000-8000-000000000005": {
+          "name": "Noa",
+          "count": 9,
+          "birthDate": "--01-08",
+          "face": "facenoa.jpg",
+          "recent": [
+            {
+              "id": "00000000-0000-4000-8000-000000000501",
+              "file": "501.jpg",
+              "link": "asset?id=00000000-0000-4000-8000-000000000501&in=person:c0000000-0000-4000-8000-000000000005"
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000502",
+              "file": "502.jpg",
+              "link": "asset?id=00000000-0000-4000-8000-000000000502&in=person:c0000000-0000-4000-8000-000000000005"
+            }
+          ]
+        },
+        "person:c0000000-0000-4000-8000-000000000006": {
+          "name": "Lily",
+          "count": 77,
+          "birthDate": "2020-02-29",
+          "face": "facelily.jpg",
+          "recent": [
+            {
+              "id": "00000000-0000-4000-8000-000000000601",
+              "file": "601.jpg",
+              "link": "asset?id=00000000-0000-4000-8000-000000000601&in=person:c0000000-0000-4000-8000-000000000006"
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000602",
+              "file": "602.jpg",
+              "link": "asset?id=00000000-0000-4000-8000-000000000602&in=person:c0000000-0000-4000-8000-000000000006"
+            }
+          ]
+        },
+        "person:c0000000-0000-4000-8000-000000000007": {
+          "name": "Sam",
+          "count": 15,
+          "birthDate": "2000-01-13",
+          "face": "facesam.jpg",
+          "recent": [
+            {
+              "id": "00000000-0000-4000-8000-000000000701",
+              "file": "701.jpg",
+              "link": "asset?id=00000000-0000-4000-8000-000000000701&in=person:c0000000-0000-4000-8000-000000000007"
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000702",
+              "file": "702.jpg",
+              "link": "asset?id=00000000-0000-4000-8000-000000000702&in=person:c0000000-0000-4000-8000-000000000007"
+            }
+          ]
+        },
+        "person:c0000000-0000-4000-8000-000000000008": {
+          "name": "Pia",
+          "count": 21,
+          "birthDate": "1995-01-05",
+          "recent": [
+            {
+              "id": "00000000-0000-4000-8000-000000000801",
+              "file": "801.jpg",
+              "link": "asset?id=00000000-0000-4000-8000-000000000801&in=person:c0000000-0000-4000-8000-000000000008"
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000802",
+              "file": "802.jpg",
+              "link": "asset?id=00000000-0000-4000-8000-000000000802&in=person:c0000000-0000-4000-8000-000000000008"
+            }
+          ]
+        },
+        "person:c0000000-0000-4000-8000-000000000009": {
+          "name": "Ben",
+          "count": 5,
+          "recent": [
+            {
+              "id": "00000000-0000-4000-8000-000000000901",
+              "file": "901.jpg",
+              "link": "asset?id=00000000-0000-4000-8000-000000000901&in=person:c0000000-0000-4000-8000-000000000009"
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000902",
+              "file": "902.jpg",
+              "link": "asset?id=00000000-0000-4000-8000-000000000902&in=person:c0000000-0000-4000-8000-000000000009"
+            }
+          ]
+        },
+        "person:c0000000-0000-4000-8000-000000000010": {
+          "name": "Eve",
+          "count": 33,
+          "birthDate": "2010-01-02",
+          "face": "faceeve.jpg",
+          "recent": [
+            {
+              "id": "00000000-0000-4000-8000-000000001001",
+              "file": "1001.jpg",
+              "link": "asset?id=00000000-0000-4000-8000-000000001001&in=person:c0000000-0000-4000-8000-000000000010"
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000001002",
+              "file": "1002.jpg",
+              "link": "asset?id=00000000-0000-4000-8000-000000001002&in=person:c0000000-0000-4000-8000-000000000010"
+            }
+          ]
+        },
+        "person:c0000000-0000-4000-8000-000000000011": {
+          "name": "Zoe",
+          "count": 0,
+          "birthDate": "2001-01-07",
+          "recent": []
+        },
+        "person:c0000000-0000-4000-8000-000000000013": {
+          "name": "Kai",
+          "count": 3
+        },
+        "person:c0000000-0000-4000-8000-000000000014": {
+          "name": "Baby",
+          "count": 2,
+          "birthDate": "2027-01-06",
+          "face": "facebaby.jpg",
+          "recent": [
+            {
+              "id": "00000000-0000-4000-8000-000000001401",
+              "file": "1401.jpg",
+              "link": "asset?id=00000000-0000-4000-8000-000000001401&in=person:c0000000-0000-4000-8000-000000000014"
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000001402",
+              "file": "1402.jpg",
+              "link": "asset?id=00000000-0000-4000-8000-000000001402&in=person:c0000000-0000-4000-8000-000000000014"
+            }
+          ]
+        }
+      }
+    }
+  },
+  "cases": [
+    {
+      "id": "widgets > person > small own person, birthday on Saturday: the birthday variant",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "person",
+          "input": {
+            "family": "systemSmall",
+            "now": 1799226000000,
+            "zone": "Europe/Berlin",
+            "shelf": {
+              "dataset": "people"
+            },
+            "choice": "person:c0000000-0000-4000-8000-000000000001"
+          },
+          "expected": {
+            "name": "Mia",
+            "link": "people?id=c0000000-0000-4000-8000-000000000001",
+            "face": "facemia.jpg",
+            "birthday": {
+              "title": {
+                "key": "widget_person_turns",
+                "args": {
+                  "name": "Mia",
+                  "age": 4
+                }
+              },
+              "when": {
+                "key": "widget_person_on_day",
+                "args": {
+                  "day": {
+                    "weekday": 1799449200000
+                  }
+                }
+              }
+            },
+            "next": 1799276400000,
+            "reload": "after 1799276400000",
+            "wish": "person:c0000000-0000-4000-8000-000000000001"
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > person > medium own person, birthday on Saturday, 12 new this week, two recent photos",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "person",
+          "input": {
+            "family": "systemMedium",
+            "now": 1799226000000,
+            "zone": "Europe/Berlin",
+            "shelf": {
+              "dataset": "people"
+            },
+            "choice": "person:c0000000-0000-4000-8000-000000000001"
+          },
+          "expected": {
+            "name": "Mia",
+            "link": "people?id=c0000000-0000-4000-8000-000000000001",
+            "face": "facemia.jpg",
+            "photos": [
+              "00000000-0000-4000-8000-000000000101",
+              "00000000-0000-4000-8000-000000000102"
+            ],
+            "newText": {
+              "key": "widget_person_new_this_week",
+              "args": {
+                "count": 12
+              }
+            },
+            "birthday": {
+              "line": {
+                "key": "widget_person_turns_on",
+                "args": {
+                  "age": 4,
+                  "day": {
+                    "weekday": 1799449200000
+                  }
+                }
+              }
+            },
+            "next": 1799276400000,
+            "reload": "after 1799276400000",
+            "wish": "person:c0000000-0000-4000-8000-000000000001"
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > person > small Space person: face on a photo of them, name and count; a tap opens them in the Space",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "person",
+          "input": {
+            "family": "systemSmall",
+            "now": 1799226000000,
+            "zone": "Europe/Berlin",
+            "shelf": {
+              "dataset": "people"
+            },
+            "choice": "space-person:50000000-0000-4000-8000-000000000001:c0000000-0000-4000-8000-000000000002"
+          },
+          "expected": {
+            "name": "Ana",
+            "link": "people?id=c0000000-0000-4000-8000-000000000002&space=50000000-0000-4000-8000-000000000001",
+            "face": "faceana.jpg",
+            "backdrop": "00000000-0000-4000-8000-000000000201",
+            "countText": {
+              "key": "widget_mosaic_photos",
+              "args": {
+                "count": 58
+              }
+            },
+            "reload": "after 1799247600000",
+            "wish": "space-person:50000000-0000-4000-8000-000000000001:c0000000-0000-4000-8000-000000000002"
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > person > medium Space person with nothing new this week: no new line, the count instead of a birthday",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "person",
+          "input": {
+            "family": "systemMedium",
+            "now": 1799226000000,
+            "zone": "Europe/Berlin",
+            "shelf": {
+              "dataset": "people"
+            },
+            "choice": "space-person:50000000-0000-4000-8000-000000000001:c0000000-0000-4000-8000-000000000002"
+          },
+          "expected": {
+            "name": "Ana",
+            "link": "people?id=c0000000-0000-4000-8000-000000000002&space=50000000-0000-4000-8000-000000000001",
+            "face": "faceana.jpg",
+            "photos": [
+              "00000000-0000-4000-8000-000000000201",
+              "00000000-0000-4000-8000-000000000202"
+            ],
+            "countText": {
+              "key": "widget_mosaic_photos",
+              "args": {
+                "count": 58
+              }
+            },
+            "reload": "after 1799247600000",
+            "wish": "space-person:50000000-0000-4000-8000-000000000001:c0000000-0000-4000-8000-000000000002"
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > person > small birthday today",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "person",
+          "input": {
+            "family": "systemSmall",
+            "now": 1799226000000,
+            "zone": "Europe/Berlin",
+            "shelf": {
+              "dataset": "people"
+            },
+            "choice": "person:c0000000-0000-4000-8000-000000000003"
+          },
+          "expected": {
+            "name": "Tom",
+            "link": "people?id=c0000000-0000-4000-8000-000000000003",
+            "face": "facetom.jpg",
+            "birthday": {
+              "title": {
+                "key": "widget_person_turns",
+                "args": {
+                  "name": "Tom",
+                  "age": 47
+                }
+              },
+              "when": {
+                "key": "widget_person_today"
+              }
+            },
+            "next": 1799276400000,
+            "reload": "after 1799276400000",
+            "wish": "person:c0000000-0000-4000-8000-000000000003"
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > person > medium birthday today, one new this week",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "person",
+          "input": {
+            "family": "systemMedium",
+            "now": 1799226000000,
+            "zone": "Europe/Berlin",
+            "shelf": {
+              "dataset": "people"
+            },
+            "choice": "person:c0000000-0000-4000-8000-000000000003"
+          },
+          "expected": {
+            "name": "Tom",
+            "link": "people?id=c0000000-0000-4000-8000-000000000003",
+            "face": "facetom.jpg",
+            "photos": [
+              "00000000-0000-4000-8000-000000000301",
+              "00000000-0000-4000-8000-000000000302"
+            ],
+            "newText": {
+              "key": "widget_person_new_this_week",
+              "args": {
+                "count": 1
+              }
+            },
+            "birthday": {
+              "line": {
+                "key": "widget_person_turns_today",
+                "args": {
+                  "age": 47
+                }
+              }
+            },
+            "next": 1799276400000,
+            "reload": "after 1799276400000",
+            "wish": "person:c0000000-0000-4000-8000-000000000003"
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > person > small birthday tomorrow",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "person",
+          "input": {
+            "family": "systemSmall",
+            "now": 1799226000000,
+            "zone": "Europe/Berlin",
+            "shelf": {
+              "dataset": "people"
+            },
+            "choice": "person:c0000000-0000-4000-8000-000000000004"
+          },
+          "expected": {
+            "name": "Leo",
+            "link": "people?id=c0000000-0000-4000-8000-000000000004",
+            "face": "faceleo.jpg",
+            "birthday": {
+              "title": {
+                "key": "widget_person_turns",
+                "args": {
+                  "name": "Leo",
+                  "age": 7
+                }
+              },
+              "when": {
+                "key": "widget_person_tomorrow"
+              }
+            },
+            "next": 1799276400000,
+            "reload": "after 1799276400000",
+            "wish": "person:c0000000-0000-4000-8000-000000000004"
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > person > medium birthday tomorrow, one photo, no weekly count written: no new line",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "person",
+          "input": {
+            "family": "systemMedium",
+            "now": 1799226000000,
+            "zone": "Europe/Berlin",
+            "shelf": {
+              "dataset": "people"
+            },
+            "choice": "person:c0000000-0000-4000-8000-000000000004"
+          },
+          "expected": {
+            "name": "Leo",
+            "link": "people?id=c0000000-0000-4000-8000-000000000004",
+            "face": "faceleo.jpg",
+            "photos": [
+              "00000000-0000-4000-8000-000000000401"
+            ],
+            "birthday": {
+              "line": {
+                "key": "widget_person_turns_tomorrow",
+                "args": {
+                  "age": 7
+                }
+              }
+            },
+            "next": 1799276400000,
+            "reload": "after 1799276400000",
+            "wish": "person:c0000000-0000-4000-8000-000000000004"
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > person > small without a birth year: their birthday, no age",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "person",
+          "input": {
+            "family": "systemSmall",
+            "now": 1799226000000,
+            "zone": "Europe/Berlin",
+            "shelf": {
+              "dataset": "people"
+            },
+            "choice": "person:c0000000-0000-4000-8000-000000000005"
+          },
+          "expected": {
+            "name": "Noa",
+            "link": "people?id=c0000000-0000-4000-8000-000000000005",
+            "face": "facenoa.jpg",
+            "birthday": {
+              "title": {
+                "key": "birthday_memory_title",
+                "args": {
+                  "name": "Noa"
+                }
+              },
+              "when": {
+                "key": "widget_person_on_day",
+                "args": {
+                  "day": {
+                    "weekday": 1799362800000
+                  }
+                }
+              }
+            },
+            "next": 1799276400000,
+            "reload": "after 1799276400000",
+            "wish": "person:c0000000-0000-4000-8000-000000000005"
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > person > medium without a birth year",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "person",
+          "input": {
+            "family": "systemMedium",
+            "now": 1799226000000,
+            "zone": "Europe/Berlin",
+            "shelf": {
+              "dataset": "people"
+            },
+            "choice": "person:c0000000-0000-4000-8000-000000000005"
+          },
+          "expected": {
+            "name": "Noa",
+            "link": "people?id=c0000000-0000-4000-8000-000000000005",
+            "face": "facenoa.jpg",
+            "photos": [
+              "00000000-0000-4000-8000-000000000501",
+              "00000000-0000-4000-8000-000000000502"
+            ],
+            "birthday": {
+              "line": {
+                "key": "widget_person_birthday_on",
+                "args": {
+                  "day": {
+                    "weekday": 1799362800000
+                  }
+                }
+              }
+            },
+            "next": 1799276400000,
+            "reload": "after 1799276400000",
+            "wish": "person:c0000000-0000-4000-8000-000000000005"
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > person > medium without a birth year, today",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "person",
+          "input": {
+            "family": "systemMedium",
+            "now": 1799395200000,
+            "zone": "Europe/Berlin",
+            "shelf": {
+              "dataset": "people"
+            },
+            "choice": "person:c0000000-0000-4000-8000-000000000005"
+          },
+          "expected": {
+            "name": "Noa",
+            "link": "people?id=c0000000-0000-4000-8000-000000000005",
+            "face": "facenoa.jpg",
+            "photos": [
+              "00000000-0000-4000-8000-000000000501",
+              "00000000-0000-4000-8000-000000000502"
+            ],
+            "birthday": {
+              "line": {
+                "key": "widget_person_birthday_today"
+              }
+            },
+            "next": 1799449200000,
+            "reload": "after 1799449200000",
+            "wish": "person:c0000000-0000-4000-8000-000000000005"
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > person > medium without a birth year, tomorrow",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "person",
+          "input": {
+            "family": "systemMedium",
+            "now": 1799308800000,
+            "zone": "Europe/Berlin",
+            "shelf": {
+              "dataset": "people"
+            },
+            "choice": "person:c0000000-0000-4000-8000-000000000005"
+          },
+          "expected": {
+            "name": "Noa",
+            "link": "people?id=c0000000-0000-4000-8000-000000000005",
+            "face": "facenoa.jpg",
+            "photos": [
+              "00000000-0000-4000-8000-000000000501",
+              "00000000-0000-4000-8000-000000000502"
+            ],
+            "birthday": {
+              "line": {
+                "key": "widget_person_birthday_tomorrow"
+              }
+            },
+            "next": 1799362800000,
+            "reload": "after 1799362800000",
+            "wish": "person:c0000000-0000-4000-8000-000000000005"
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > person > 29 February falls on 28 February in a year that is not a leap year",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "person",
+          "input": {
+            "family": "systemSmall",
+            "now": 1803553200000,
+            "zone": "Europe/Berlin",
+            "shelf": {
+              "dataset": "people"
+            },
+            "choice": "person:c0000000-0000-4000-8000-000000000006"
+          },
+          "expected": {
+            "name": "Lily",
+            "link": "people?id=c0000000-0000-4000-8000-000000000006",
+            "face": "facelily.jpg",
+            "birthday": {
+              "title": {
+                "key": "widget_person_turns",
+                "args": {
+                  "name": "Lily",
+                  "age": 7
+                }
+              },
+              "when": {
+                "key": "widget_person_on_day",
+                "args": {
+                  "day": {
+                    "weekday": 1803769200000
+                  }
+                }
+              }
+            },
+            "next": 1803596400000,
+            "reload": "after 1803596400000",
+            "wish": "person:c0000000-0000-4000-8000-000000000006"
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > person > 29 February in a leap year",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "person",
+          "input": {
+            "family": "systemSmall",
+            "now": 1835089200000,
+            "zone": "Europe/Berlin",
+            "shelf": {
+              "dataset": "people"
+            },
+            "choice": "person:c0000000-0000-4000-8000-000000000006"
+          },
+          "expected": {
+            "name": "Lily",
+            "link": "people?id=c0000000-0000-4000-8000-000000000006",
+            "face": "facelily.jpg",
+            "birthday": {
+              "title": {
+                "key": "widget_person_turns",
+                "args": {
+                  "name": "Lily",
+                  "age": 8
+                }
+              },
+              "when": {
+                "key": "widget_person_on_day",
+                "args": {
+                  "day": {
+                    "weekday": 1835391600000
+                  }
+                }
+              }
+            },
+            "next": 1835132400000,
+            "reload": "after 1835132400000",
+            "wish": "person:c0000000-0000-4000-8000-000000000006"
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > person > 29 February is over for the year once 28 February has passed",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "person",
+          "input": {
+            "family": "systemSmall",
+            "now": 1803898800000,
+            "zone": "Europe/Berlin",
+            "shelf": {
+              "dataset": "people"
+            },
+            "choice": "person:c0000000-0000-4000-8000-000000000006"
+          },
+          "expected": {
+            "name": "Lily",
+            "link": "people?id=c0000000-0000-4000-8000-000000000006",
+            "face": "facelily.jpg",
+            "backdrop": "00000000-0000-4000-8000-000000000601",
+            "countText": {
+              "key": "widget_mosaic_photos",
+              "args": {
+                "count": 77
+              }
+            },
+            "reload": "after 1803920400000",
+            "wish": "person:c0000000-0000-4000-8000-000000000006"
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > person > seven days ahead is not close yet, but a midnight entry brings it",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "person",
+          "input": {
+            "family": "systemSmall",
+            "now": 1799226000000,
+            "zone": "Europe/Berlin",
+            "shelf": {
+              "dataset": "people"
+            },
+            "choice": "person:c0000000-0000-4000-8000-000000000007"
+          },
+          "expected": {
+            "name": "Sam",
+            "link": "people?id=c0000000-0000-4000-8000-000000000007",
+            "face": "facesam.jpg",
+            "backdrop": "00000000-0000-4000-8000-000000000701",
+            "countText": {
+              "key": "widget_mosaic_photos",
+              "args": {
+                "count": 15
+              }
+            },
+            "next": 1799276400000,
+            "reload": "after 1799276400000",
+            "wish": "person:c0000000-0000-4000-8000-000000000007"
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > person > a minute before midnight it is still seven days",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "person",
+          "input": {
+            "family": "systemMedium",
+            "now": 1799276340000,
+            "zone": "Europe/Berlin",
+            "shelf": {
+              "dataset": "people"
+            },
+            "choice": "person:c0000000-0000-4000-8000-000000000007"
+          },
+          "expected": {
+            "name": "Sam",
+            "link": "people?id=c0000000-0000-4000-8000-000000000007",
+            "face": "facesam.jpg",
+            "photos": [
+              "00000000-0000-4000-8000-000000000701",
+              "00000000-0000-4000-8000-000000000702"
+            ],
+            "countText": {
+              "key": "widget_mosaic_photos",
+              "args": {
+                "count": 15
+              }
+            },
+            "next": 1799276400000,
+            "reload": "after 1799276400000",
+            "wish": "person:c0000000-0000-4000-8000-000000000007"
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > person > from local midnight six days ahead: close",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "person",
+          "input": {
+            "family": "systemMedium",
+            "now": 1799276400000,
+            "zone": "Europe/Berlin",
+            "shelf": {
+              "dataset": "people"
+            },
+            "choice": "person:c0000000-0000-4000-8000-000000000007"
+          },
+          "expected": {
+            "name": "Sam",
+            "link": "people?id=c0000000-0000-4000-8000-000000000007",
+            "face": "facesam.jpg",
+            "photos": [
+              "00000000-0000-4000-8000-000000000701",
+              "00000000-0000-4000-8000-000000000702"
+            ],
+            "birthday": {
+              "line": {
+                "key": "widget_person_turns_on",
+                "args": {
+                  "age": 27,
+                  "day": {
+                    "weekday": 1799794800000
+                  }
+                }
+              }
+            },
+            "next": 1799362800000,
+            "reload": "after 1799362800000",
+            "wish": "person:c0000000-0000-4000-8000-000000000007"
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > person > the day is the local one: just after midnight in Berlin, still the evening before in UTC",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "person",
+          "input": {
+            "family": "systemSmall",
+            "now": 1799451000000,
+            "zone": "Europe/Berlin",
+            "shelf": {
+              "dataset": "people"
+            },
+            "choice": "person:c0000000-0000-4000-8000-000000000001"
+          },
+          "expected": {
+            "name": "Mia",
+            "link": "people?id=c0000000-0000-4000-8000-000000000001",
+            "face": "facemia.jpg",
+            "birthday": {
+              "title": {
+                "key": "widget_person_turns",
+                "args": {
+                  "name": "Mia",
+                  "age": 4
+                }
+              },
+              "when": {
+                "key": "widget_person_today"
+              }
+            },
+            "next": 1799535600000,
+            "reload": "after 1799535600000",
+            "wish": "person:c0000000-0000-4000-8000-000000000001"
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > person > a birthday yesterday is a year away",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "person",
+          "input": {
+            "family": "systemMedium",
+            "now": 1799226000000,
+            "zone": "Europe/Berlin",
+            "shelf": {
+              "dataset": "people"
+            },
+            "choice": "person:c0000000-0000-4000-8000-000000000008"
+          },
+          "expected": {
+            "name": "Pia",
+            "link": "people?id=c0000000-0000-4000-8000-000000000008",
+            "photos": [
+              "00000000-0000-4000-8000-000000000801",
+              "00000000-0000-4000-8000-000000000802"
+            ],
+            "countText": {
+              "key": "widget_mosaic_photos",
+              "args": {
+                "count": 21
+              }
+            },
+            "reload": "after 1799247600000",
+            "wish": "person:c0000000-0000-4000-8000-000000000008"
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > person > no birth date: never a birthday",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "person",
+          "input": {
+            "family": "systemSmall",
+            "now": 1799226000000,
+            "zone": "Europe/Berlin",
+            "shelf": {
+              "dataset": "people"
+            },
+            "choice": "person:c0000000-0000-4000-8000-000000000009"
+          },
+          "expected": {
+            "name": "Ben",
+            "link": "people?id=c0000000-0000-4000-8000-000000000009",
+            "backdrop": "00000000-0000-4000-8000-000000000901",
+            "countText": {
+              "key": "widget_mosaic_photos",
+              "args": {
+                "count": 5
+              }
+            },
+            "reload": "after 1799247600000",
+            "wish": "person:c0000000-0000-4000-8000-000000000009"
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > person > across the year's end: the age is of the year the birthday falls in",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "person",
+          "input": {
+            "family": "systemMedium",
+            "now": 1830164400000,
+            "zone": "Europe/Berlin",
+            "shelf": {
+              "dataset": "people"
+            },
+            "choice": "person:c0000000-0000-4000-8000-000000000010"
+          },
+          "expected": {
+            "name": "Eve",
+            "link": "people?id=c0000000-0000-4000-8000-000000000010",
+            "face": "faceeve.jpg",
+            "photos": [
+              "00000000-0000-4000-8000-000000001001",
+              "00000000-0000-4000-8000-000000001002"
+            ],
+            "birthday": {
+              "line": {
+                "key": "widget_person_turns_on",
+                "args": {
+                  "age": 18,
+                  "day": {
+                    "weekday": 1830380400000
+                  }
+                }
+              }
+            },
+            "next": 1830207600000,
+            "reload": "after 1830207600000",
+            "wish": "person:c0000000-0000-4000-8000-000000000010"
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > person > born today: not a birthday yet",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "person",
+          "input": {
+            "family": "systemSmall",
+            "now": 1799226000000,
+            "zone": "Europe/Berlin",
+            "shelf": {
+              "dataset": "people"
+            },
+            "choice": "person:c0000000-0000-4000-8000-000000000014"
+          },
+          "expected": {
+            "name": "Baby",
+            "link": "people?id=c0000000-0000-4000-8000-000000000014",
+            "face": "facebaby.jpg",
+            "backdrop": "00000000-0000-4000-8000-000000001401",
+            "countText": {
+              "key": "widget_mosaic_photos",
+              "args": {
+                "count": 2
+              }
+            },
+            "reload": "after 1799247600000",
+            "wish": "person:c0000000-0000-4000-8000-000000000014"
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > person > no photos of them says so",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "person",
+          "input": {
+            "family": "systemSmall",
+            "now": 1799226000000,
+            "zone": "Europe/Berlin",
+            "shelf": {
+              "dataset": "people"
+            },
+            "choice": "person:c0000000-0000-4000-8000-000000000011"
+          },
+          "expected": {
+            "message": "widget_person_empty",
+            "reload": "after 1799229600000",
+            "wish": "person:c0000000-0000-4000-8000-000000000011"
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > person > facts not written yet: waits for the app",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "person",
+          "input": {
+            "family": "systemMedium",
+            "now": 1799226000000,
+            "zone": "Europe/Berlin",
+            "shelf": {
+              "dataset": "people"
+            },
+            "choice": "person:c0000000-0000-4000-8000-000000000012"
+          },
+          "expected": {
+            "message": "widget_photos_waiting",
+            "reload": "never",
+            "wish": "person:c0000000-0000-4000-8000-000000000012"
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > person > facts written without their photos: waits for the app",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "person",
+          "input": {
+            "family": "systemSmall",
+            "now": 1799226000000,
+            "zone": "Europe/Berlin",
+            "shelf": {
+              "dataset": "people"
+            },
+            "choice": "person:c0000000-0000-4000-8000-000000000013"
+          },
+          "expected": {
+            "message": "widget_photos_waiting",
+            "reload": "never",
+            "wish": "person:c0000000-0000-4000-8000-000000000013"
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > person > a person not on the shelf (hidden, or a Space left) is not found",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "person",
+          "input": {
+            "family": "systemSmall",
+            "now": 1799226000000,
+            "zone": "Europe/Berlin",
+            "shelf": {
+              "dataset": "people"
+            },
+            "choice": "person:c0000000-0000-4000-8000-000000000099"
+          },
+          "expected": {
+            "message": "widget_person_missing",
+            "reload": "after 1799229600000"
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > person > a Space person of a Space left is not found",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "person",
+          "input": {
+            "family": "systemMedium",
+            "now": 1799226000000,
+            "zone": "Europe/Berlin",
+            "shelf": {
+              "dataset": "people"
+            },
+            "choice": "space-person:50000000-0000-4000-8000-000000000009:c0000000-0000-4000-8000-000000000002"
+          },
+          "expected": {
+            "message": "widget_person_missing",
+            "reload": "after 1799229600000"
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > person > an album is not a person: not found",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "person",
+          "input": {
+            "family": "systemSmall",
+            "now": 1799226000000,
+            "zone": "Europe/Berlin",
+            "shelf": {
+              "dataset": "people"
+            },
+            "choice": "album:b0000000-0000-4000-8000-000000000001"
+          },
+          "expected": {
+            "message": "widget_person_missing",
+            "reload": "after 1799229600000"
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > person > no choice yet is not found, never someone else",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "person",
+          "input": {
+            "family": "systemSmall",
+            "now": 1799226000000,
+            "zone": "Europe/Berlin",
+            "shelf": {
+              "dataset": "people"
+            }
+          },
+          "expected": {
+            "message": "widget_person_missing",
+            "reload": "after 1799229600000"
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > person > signed out",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "person",
+          "input": {
+            "family": "systemSmall",
+            "now": 1799226000000,
+            "zone": "Europe/Berlin",
+            "choice": "person:c0000000-0000-4000-8000-000000000001"
+          },
+          "expected": {
+            "message": "widget_signed_out",
+            "reload": "never"
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > person > a shelf of a later format waits, with the person wished for",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "person",
+          "input": {
+            "family": "systemSmall",
+            "now": 1799226000000,
+            "zone": "Europe/Berlin",
+            "shelf": {
+              "format": 3,
+              "writtenAt": 1799226000000
+            },
+            "choice": "person:c0000000-0000-4000-8000-000000000001"
+          },
+          "expected": {
+            "message": "widget_photos_waiting",
+            "reload": "never",
+            "wish": "person:c0000000-0000-4000-8000-000000000001"
+          }
+        }
+      ]
+    }
+  ]
+}

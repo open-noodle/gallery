@@ -1,0 +1,11 @@
+<!-- Drawn: nobody's face stands in a launcher's list of widgets. A present and a header, a face in a circle, a name and a line under it, as the small size lays them out on a day with a birthday. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+  android:width="110dp" android:height="110dp" android:viewportWidth="110" android:viewportHeight="110">
+  <path android:fillColor="#FFF1EFFA" android:pathData="M16,0h78c8.8,0 16,7.2 16,16v78c0,8.8 -7.2,16 -16,16h-78c-8.8,0 -16,-7.2 -16,-16v-78c0,-8.8 7.2,-16 16,-16z" />
+  <path android:fillColor="#FF3F51B5" android:pathData="M12,14h12v10h-12zM14,11h8v3h-8z" />
+  <path android:fillColor="#FF3F51B5" android:pathData="M30,15h30a2.5,2.5 0,0 1,0 5h-30a2.5,2.5 0,0 1,0 -5z" />
+  <path android:fillColor="#FFF6C9B0" android:pathData="M27,34a15,15 0,1 1,0 30a15,15 0,1 1,0 -30z" />
+  <path android:fillColor="#FF4E82F3" android:pathData="M15,60c2,-5 7,-7 12,-7s10,2 12,7a15,15 0,0 1,-24 0z" />
+  <path android:fillColor="#FF1B1B1F" android:pathData="M12,72h58a3.5,3.5 0,0 1,0 7h-58a3.5,3.5 0,0 1,0 -7z" />
+  <path android:fillColor="#FF76767F" android:pathData="M12,86h46a2.5,2.5 0,0 1,0 5h-46a2.5,2.5 0,0 1,0 -5z" />
+</vector>

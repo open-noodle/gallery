@@ -1,0 +1,1418 @@
+{
+  "format": 1,
+  "suite": "widgets_pulse",
+  "source": "specs/2026-12-15-native-widgets-design.md, \"3. Space pulse\" and \"System surfaces\"",
+  "notes": "Hand-written from the spec. `pulse`: the Space pulse widget for `choice` (`space:<id>`, or `spaces`, the default) at `family` (the system's name; the accessory families are the iOS lock screen's). One entry: `space` (one Space as a card: `id`, `name`, `color?`, `link`, and by size `count` (the new count, absent when none, never opened or not known), `caption`, `detail`, `contributor`, `cover`, `photos` (recent, up to four) and `more` (the new photos past those), `row` (rectangular) or `inline`), or `title`, `subtitle` and up to five `rows` (large, All Spaces: `id`, `name`, `color?`, `cover`, `count?` (the badge), `text`, `link`), or `message`. Texts are `{key, args?}`: a string key and its arguments, a number, a text, or `{at}` for a time said relative to now. All Spaces orders Spaces with new photos first, then by last activity (none last), then by name ignoring case, then by id; small and medium show the first. `relevance` is 0.5 when the shown Space has new photos. `reload` is `after <ms>`, `never` or absent; `wish` the source the app should prepare.",
+  "datasets": {
+    "spaces": {
+      "format": 2,
+      "writtenAt": 1799999000000,
+      "account": "account-1",
+      "sets": {
+        "all": {
+          "photos": [
+            {
+              "id": "00000000-0000-4000-8000-000000000001",
+              "file": "1.jpg",
+              "link": "asset?id=00000000-0000-4000-8000-000000000001"
+            }
+          ]
+        }
+      },
+      "collections": [
+        {
+          "identity": "album:b0000000-0000-4000-8000-000000000001",
+          "name": "Lisbon",
+          "family": "album"
+        },
+        {
+          "identity": "space:50000000-0000-4000-8000-000000000001",
+          "name": "Family",
+          "family": "space"
+        },
+        {
+          "identity": "space:50000000-0000-4000-8000-000000000002",
+          "name": "Climbing crew",
+          "family": "space"
+        },
+        {
+          "identity": "space:50000000-0000-4000-8000-000000000003",
+          "name": "Wedding 2026",
+          "family": "space"
+        },
+        {
+          "identity": "space:50000000-0000-4000-8000-000000000004",
+          "name": "Garden",
+          "family": "space"
+        },
+        {
+          "identity": "space:50000000-0000-4000-8000-000000000005",
+          "name": "Book club",
+          "family": "space"
+        },
+        {
+          "identity": "space:50000000-0000-4000-8000-000000000006",
+          "name": "Trip",
+          "family": "space"
+        },
+        {
+          "identity": "space:50000000-0000-4000-8000-000000000007",
+          "name": "Archive",
+          "family": "space"
+        }
+      ],
+      "facts": {
+        "space:50000000-0000-4000-8000-000000000001": {
+          "name": "Family",
+          "count": 412,
+          "color": "blue",
+          "newCount": 23,
+          "lastContributor": {
+            "id": "a0000000-0000-4000-8000-000000000001",
+            "name": "Ana",
+            "color": "red"
+          },
+          "lastActivityAt": 1799992800000,
+          "cover": {
+            "id": "00000000-0000-4000-8000-000000000071",
+            "file": "71.jpg",
+            "link": "asset?id=00000000-0000-4000-8000-000000000071&in=space:50000000-0000-4000-8000-000000000001"
+          },
+          "recent": [
+            {
+              "id": "00000000-0000-4000-8000-000000000072",
+              "file": "72.jpg",
+              "link": "asset?id=00000000-0000-4000-8000-000000000072&in=space:50000000-0000-4000-8000-000000000001"
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000073",
+              "file": "73.jpg",
+              "link": "asset?id=00000000-0000-4000-8000-000000000073&in=space:50000000-0000-4000-8000-000000000001"
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000074",
+              "file": "74.jpg",
+              "link": "asset?id=00000000-0000-4000-8000-000000000074&in=space:50000000-0000-4000-8000-000000000001"
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000075",
+              "file": "75.jpg",
+              "link": "asset?id=00000000-0000-4000-8000-000000000075&in=space:50000000-0000-4000-8000-000000000001"
+            }
+          ]
+        },
+        "space:50000000-0000-4000-8000-000000000002": {
+          "name": "Climbing crew",
+          "count": 90,
+          "color": "green",
+          "newCount": 8,
+          "lastContributor": {
+            "id": "a0000000-0000-4000-8000-000000000002",
+            "name": "Tom"
+          },
+          "lastActivityAt": 1799913600000,
+          "cover": {
+            "id": "00000000-0000-4000-8000-000000000076",
+            "file": "76.jpg",
+            "link": "asset?id=00000000-0000-4000-8000-000000000076&in=space:50000000-0000-4000-8000-000000000002"
+          },
+          "recent": [
+            {
+              "id": "00000000-0000-4000-8000-000000000077",
+              "file": "77.jpg",
+              "link": "asset?id=00000000-0000-4000-8000-000000000077&in=space:50000000-0000-4000-8000-000000000002"
+            }
+          ]
+        },
+        "space:50000000-0000-4000-8000-000000000003": {
+          "name": "Wedding 2026",
+          "count": 300,
+          "color": "purple",
+          "newCount": 41,
+          "lastActivityAt": 1799740800000,
+          "cover": {
+            "id": "00000000-0000-4000-8000-000000000078",
+            "file": "78.jpg",
+            "link": "asset?id=00000000-0000-4000-8000-000000000078&in=space:50000000-0000-4000-8000-000000000003"
+          }
+        },
+        "space:50000000-0000-4000-8000-000000000004": {
+          "name": "Garden",
+          "count": 50,
+          "color": "yellow",
+          "newCount": 0,
+          "lastActivityAt": 1799982000000,
+          "cover": {
+            "id": "00000000-0000-4000-8000-000000000079",
+            "file": "79.jpg",
+            "link": "asset?id=00000000-0000-4000-8000-000000000079&in=space:50000000-0000-4000-8000-000000000004"
+          }
+        },
+        "space:50000000-0000-4000-8000-000000000005": {
+          "name": "Book club",
+          "count": 12,
+          "color": "red",
+          "newCount": 0,
+          "lastActivityAt": 1799136000000,
+          "cover": {
+            "id": "00000000-0000-4000-8000-000000000080",
+            "file": "80.jpg",
+            "link": "asset?id=00000000-0000-4000-8000-000000000080&in=space:50000000-0000-4000-8000-000000000005"
+          }
+        },
+        "space:50000000-0000-4000-8000-000000000006": {
+          "name": "Trip",
+          "count": 612,
+          "color": "orange",
+          "newCount": 612,
+          "lastActivityAt": 1799827200000,
+          "cover": {
+            "id": "00000000-0000-4000-8000-000000000081",
+            "file": "81.jpg",
+            "link": "asset?id=00000000-0000-4000-8000-000000000081&in=space:50000000-0000-4000-8000-000000000006"
+          },
+          "neverOpened": true
+        },
+        "space:50000000-0000-4000-8000-000000000007": {
+          "name": "Archive",
+          "count": 70,
+          "cover": {
+            "id": "00000000-0000-4000-8000-000000000082",
+            "file": "82.jpg",
+            "link": "asset?id=00000000-0000-4000-8000-000000000082&in=space:50000000-0000-4000-8000-000000000007"
+          }
+        }
+      }
+    },
+    "quiet": {
+      "format": 2,
+      "writtenAt": 1799999000000,
+      "account": "account-1",
+      "sets": {
+        "all": {
+          "photos": [
+            {
+              "id": "00000000-0000-4000-8000-000000000001",
+              "file": "1.jpg",
+              "link": "asset?id=00000000-0000-4000-8000-000000000001"
+            }
+          ]
+        }
+      },
+      "collections": [
+        {
+          "identity": "album:b0000000-0000-4000-8000-000000000001",
+          "name": "Lisbon",
+          "family": "album"
+        },
+        {
+          "identity": "space:50000000-0000-4000-8000-000000000004",
+          "name": "Garden",
+          "family": "space"
+        },
+        {
+          "identity": "space:50000000-0000-4000-8000-000000000005",
+          "name": "Book club",
+          "family": "space"
+        }
+      ],
+      "facts": {
+        "space:50000000-0000-4000-8000-000000000004": {
+          "name": "Garden",
+          "count": 50,
+          "color": "yellow",
+          "newCount": 0,
+          "lastActivityAt": 1799982000000,
+          "cover": {
+            "id": "00000000-0000-4000-8000-000000000079",
+            "file": "79.jpg",
+            "link": "asset?id=00000000-0000-4000-8000-000000000079&in=space:50000000-0000-4000-8000-000000000004"
+          }
+        },
+        "space:50000000-0000-4000-8000-000000000005": {
+          "name": "Book club",
+          "count": 12,
+          "color": "red",
+          "newCount": 0,
+          "lastActivityAt": 1799136000000,
+          "cover": {
+            "id": "00000000-0000-4000-8000-000000000080",
+            "file": "80.jpg",
+            "link": "asset?id=00000000-0000-4000-8000-000000000080&in=space:50000000-0000-4000-8000-000000000005"
+          }
+        }
+      }
+    },
+    "ties": {
+      "format": 2,
+      "writtenAt": 1799999000000,
+      "account": "account-1",
+      "sets": {
+        "all": {
+          "photos": [
+            {
+              "id": "00000000-0000-4000-8000-000000000001",
+              "file": "1.jpg",
+              "link": "asset?id=00000000-0000-4000-8000-000000000001"
+            }
+          ]
+        }
+      },
+      "collections": [
+        {
+          "identity": "album:b0000000-0000-4000-8000-000000000001",
+          "name": "Lisbon",
+          "family": "album"
+        },
+        {
+          "identity": "space:50000000-0000-4000-8000-000000000010",
+          "name": "Beta",
+          "family": "space"
+        },
+        {
+          "identity": "space:50000000-0000-4000-8000-000000000009",
+          "name": "alpha",
+          "family": "space"
+        }
+      ],
+      "facts": {
+        "space:50000000-0000-4000-8000-000000000010": {
+          "name": "Beta",
+          "count": 3,
+          "newCount": 1,
+          "lastActivityAt": 1799996400000,
+          "cover": {
+            "id": "00000000-0000-4000-8000-000000000092",
+            "file": "92.jpg",
+            "link": "asset?id=00000000-0000-4000-8000-000000000092&in=space:50000000-0000-4000-8000-000000000010"
+          }
+        },
+        "space:50000000-0000-4000-8000-000000000009": {
+          "name": "alpha",
+          "count": 3,
+          "newCount": 1,
+          "lastActivityAt": 1799996400000,
+          "cover": {
+            "id": "00000000-0000-4000-8000-000000000091",
+            "file": "91.jpg",
+            "link": "asset?id=00000000-0000-4000-8000-000000000091&in=space:50000000-0000-4000-8000-000000000009"
+          }
+        }
+      }
+    },
+    "unwritten": {
+      "format": 2,
+      "writtenAt": 1799999000000,
+      "account": "account-1",
+      "sets": {
+        "all": {
+          "photos": [
+            {
+              "id": "00000000-0000-4000-8000-000000000001",
+              "file": "1.jpg",
+              "link": "asset?id=00000000-0000-4000-8000-000000000001"
+            }
+          ]
+        }
+      },
+      "collections": [
+        {
+          "identity": "album:b0000000-0000-4000-8000-000000000001",
+          "name": "Lisbon",
+          "family": "album"
+        },
+        {
+          "identity": "space:50000000-0000-4000-8000-000000000008",
+          "name": "New",
+          "family": "space"
+        }
+      ],
+      "facts": {}
+    },
+    "none": {
+      "format": 2,
+      "writtenAt": 1799999000000,
+      "account": "account-1",
+      "sets": {
+        "all": {
+          "photos": [
+            {
+              "id": "00000000-0000-4000-8000-000000000001",
+              "file": "1.jpg",
+              "link": "asset?id=00000000-0000-4000-8000-000000000001"
+            }
+          ]
+        }
+      },
+      "collections": [
+        {
+          "identity": "album:b0000000-0000-4000-8000-000000000001",
+          "name": "Lisbon",
+          "family": "album"
+        }
+      ],
+      "facts": {}
+    }
+  },
+  "cases": [
+    {
+      "id": "widgets > pulse > small: the Space with its colour, the new count, new photos and who added them last",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "pulse",
+          "input": {
+            "shelf": {
+              "dataset": "spaces"
+            },
+            "choice": "space:50000000-0000-4000-8000-000000000001",
+            "family": "systemSmall",
+            "now": 1800000000000
+          },
+          "expected": {
+            "space": {
+              "id": "50000000-0000-4000-8000-000000000001",
+              "name": "Family",
+              "link": "space?id=50000000-0000-4000-8000-000000000001",
+              "color": "blue",
+              "count": 23,
+              "caption": {
+                "key": "widget_pulse_new_photos"
+              },
+              "contributor": {
+                "id": "a0000000-0000-4000-8000-000000000001",
+                "name": "Ana",
+                "color": "red"
+              },
+              "cover": "00000000-0000-4000-8000-000000000071"
+            },
+            "link": "space?id=50000000-0000-4000-8000-000000000001",
+            "reload": "after 1800021600000",
+            "wish": "space:50000000-0000-4000-8000-000000000001",
+            "relevance": 0.5
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > pulse > medium: new from the last contributor, when, and four recent photos with the rest counted on the last",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "pulse",
+          "input": {
+            "shelf": {
+              "dataset": "spaces"
+            },
+            "choice": "space:50000000-0000-4000-8000-000000000001",
+            "family": "systemMedium",
+            "now": 1800000000000
+          },
+          "expected": {
+            "space": {
+              "id": "50000000-0000-4000-8000-000000000001",
+              "name": "Family",
+              "link": "space?id=50000000-0000-4000-8000-000000000001",
+              "color": "blue",
+              "count": 23,
+              "caption": {
+                "key": "widget_pulse_new_from",
+                "args": {
+                  "name": "Ana"
+                }
+              },
+              "contributor": {
+                "id": "a0000000-0000-4000-8000-000000000001",
+                "name": "Ana",
+                "color": "red"
+              },
+              "cover": "00000000-0000-4000-8000-000000000071",
+              "detail": {
+                "key": "widget_pulse_last_added",
+                "args": {
+                  "time": {
+                    "at": 1799992800000
+                  }
+                }
+              },
+              "photos": [
+                "00000000-0000-4000-8000-000000000072",
+                "00000000-0000-4000-8000-000000000073",
+                "00000000-0000-4000-8000-000000000074",
+                "00000000-0000-4000-8000-000000000075"
+              ],
+              "more": 19
+            },
+            "link": "space?id=50000000-0000-4000-8000-000000000001",
+            "reload": "after 1800021600000",
+            "wish": "space:50000000-0000-4000-8000-000000000001",
+            "relevance": 0.5
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > pulse > large, one Space: the counts over the Space's recent photos",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "pulse",
+          "input": {
+            "shelf": {
+              "dataset": "spaces"
+            },
+            "choice": "space:50000000-0000-4000-8000-000000000001",
+            "family": "systemLarge",
+            "now": 1800000000000
+          },
+          "expected": {
+            "space": {
+              "id": "50000000-0000-4000-8000-000000000001",
+              "name": "Family",
+              "link": "space?id=50000000-0000-4000-8000-000000000001",
+              "color": "blue",
+              "count": 23,
+              "caption": {
+                "key": "widget_pulse_new_from",
+                "args": {
+                  "name": "Ana"
+                }
+              },
+              "contributor": {
+                "id": "a0000000-0000-4000-8000-000000000001",
+                "name": "Ana",
+                "color": "red"
+              },
+              "cover": "00000000-0000-4000-8000-000000000071",
+              "detail": {
+                "key": "widget_pulse_last_added",
+                "args": {
+                  "time": {
+                    "at": 1799992800000
+                  }
+                }
+              },
+              "photos": [
+                "00000000-0000-4000-8000-000000000072",
+                "00000000-0000-4000-8000-000000000073",
+                "00000000-0000-4000-8000-000000000074",
+                "00000000-0000-4000-8000-000000000075"
+              ],
+              "more": 19
+            },
+            "link": "space?id=50000000-0000-4000-8000-000000000001",
+            "reload": "after 1800021600000",
+            "wish": "space:50000000-0000-4000-8000-000000000001",
+            "relevance": 0.5
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > pulse > without a last contributor: new photos, and when the last was added",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "pulse",
+          "input": {
+            "shelf": {
+              "dataset": "spaces"
+            },
+            "choice": "space:50000000-0000-4000-8000-000000000003",
+            "family": "systemMedium",
+            "now": 1800000000000
+          },
+          "expected": {
+            "space": {
+              "id": "50000000-0000-4000-8000-000000000003",
+              "name": "Wedding 2026",
+              "link": "space?id=50000000-0000-4000-8000-000000000003",
+              "color": "purple",
+              "count": 41,
+              "caption": {
+                "key": "widget_pulse_new_photos"
+              },
+              "cover": "00000000-0000-4000-8000-000000000078",
+              "detail": {
+                "key": "widget_pulse_last_added",
+                "args": {
+                  "time": {
+                    "at": 1799740800000
+                  }
+                }
+              }
+            },
+            "link": "space?id=50000000-0000-4000-8000-000000000003",
+            "reload": "after 1800021600000",
+            "wish": "space:50000000-0000-4000-8000-000000000003",
+            "relevance": 0.5
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > pulse > one recent photo: the other new photos are counted on it",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "pulse",
+          "input": {
+            "shelf": {
+              "dataset": "spaces"
+            },
+            "choice": "space:50000000-0000-4000-8000-000000000002",
+            "family": "systemMedium",
+            "now": 1800000000000
+          },
+          "expected": {
+            "space": {
+              "id": "50000000-0000-4000-8000-000000000002",
+              "name": "Climbing crew",
+              "link": "space?id=50000000-0000-4000-8000-000000000002",
+              "color": "green",
+              "count": 8,
+              "caption": {
+                "key": "widget_pulse_new_from",
+                "args": {
+                  "name": "Tom"
+                }
+              },
+              "contributor": {
+                "id": "a0000000-0000-4000-8000-000000000002",
+                "name": "Tom"
+              },
+              "cover": "00000000-0000-4000-8000-000000000076",
+              "detail": {
+                "key": "widget_pulse_last_added",
+                "args": {
+                  "time": {
+                    "at": 1799913600000
+                  }
+                }
+              },
+              "photos": [
+                "00000000-0000-4000-8000-000000000077"
+              ],
+              "more": 7
+            },
+            "link": "space?id=50000000-0000-4000-8000-000000000002",
+            "reload": "after 1800021600000",
+            "wish": "space:50000000-0000-4000-8000-000000000002",
+            "relevance": 0.5
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > pulse > a Space never opened says New to you with its photos, not a new count",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "pulse",
+          "input": {
+            "shelf": {
+              "dataset": "spaces"
+            },
+            "choice": "space:50000000-0000-4000-8000-000000000006",
+            "family": "systemSmall",
+            "now": 1800000000000
+          },
+          "expected": {
+            "space": {
+              "id": "50000000-0000-4000-8000-000000000006",
+              "name": "Trip",
+              "link": "space?id=50000000-0000-4000-8000-000000000006",
+              "color": "orange",
+              "caption": {
+                "key": "widget_pulse_new_to_you",
+                "args": {
+                  "count": 612
+                }
+              },
+              "cover": "00000000-0000-4000-8000-000000000081"
+            },
+            "link": "space?id=50000000-0000-4000-8000-000000000006",
+            "reload": "after 1800021600000",
+            "wish": "space:50000000-0000-4000-8000-000000000006",
+            "relevance": 0.5
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > pulse > up to date: the cover, no count, no contributor",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "pulse",
+          "input": {
+            "shelf": {
+              "dataset": "spaces"
+            },
+            "choice": "space:50000000-0000-4000-8000-000000000004",
+            "family": "systemSmall",
+            "now": 1800000000000
+          },
+          "expected": {
+            "space": {
+              "id": "50000000-0000-4000-8000-000000000004",
+              "name": "Garden",
+              "link": "space?id=50000000-0000-4000-8000-000000000004",
+              "color": "yellow",
+              "caption": {
+                "key": "widget_pulse_up_to_date"
+              },
+              "cover": "00000000-0000-4000-8000-000000000079"
+            },
+            "link": "space?id=50000000-0000-4000-8000-000000000004",
+            "reload": "after 1800021600000",
+            "wish": "space:50000000-0000-4000-8000-000000000004"
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > pulse > an older server without new counts: the cover and the name only",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "pulse",
+          "input": {
+            "shelf": {
+              "dataset": "spaces"
+            },
+            "choice": "space:50000000-0000-4000-8000-000000000007",
+            "family": "systemSmall",
+            "now": 1800000000000
+          },
+          "expected": {
+            "space": {
+              "id": "50000000-0000-4000-8000-000000000007",
+              "name": "Archive",
+              "link": "space?id=50000000-0000-4000-8000-000000000007",
+              "cover": "00000000-0000-4000-8000-000000000082"
+            },
+            "link": "space?id=50000000-0000-4000-8000-000000000007",
+            "reload": "after 1800021600000",
+            "wish": "space:50000000-0000-4000-8000-000000000007"
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > pulse > an older server without new counts says nothing of when at medium",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "pulse",
+          "input": {
+            "shelf": {
+              "dataset": "spaces"
+            },
+            "choice": "space:50000000-0000-4000-8000-000000000007",
+            "family": "systemMedium",
+            "now": 1800000000000
+          },
+          "expected": {
+            "space": {
+              "id": "50000000-0000-4000-8000-000000000007",
+              "name": "Archive",
+              "link": "space?id=50000000-0000-4000-8000-000000000007",
+              "cover": "00000000-0000-4000-8000-000000000082"
+            },
+            "link": "space?id=50000000-0000-4000-8000-000000000007",
+            "reload": "after 1800021600000",
+            "wish": "space:50000000-0000-4000-8000-000000000007"
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > pulse > lock screen circle: the count and the name",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "pulse",
+          "input": {
+            "shelf": {
+              "dataset": "spaces"
+            },
+            "choice": "space:50000000-0000-4000-8000-000000000001",
+            "family": "accessoryCircular",
+            "now": 1800000000000
+          },
+          "expected": {
+            "space": {
+              "id": "50000000-0000-4000-8000-000000000001",
+              "name": "Family",
+              "link": "space?id=50000000-0000-4000-8000-000000000001",
+              "color": "blue",
+              "count": 23
+            },
+            "link": "space?id=50000000-0000-4000-8000-000000000001",
+            "reload": "after 1800021600000",
+            "wish": "space:50000000-0000-4000-8000-000000000001",
+            "relevance": 0.5
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > pulse > lock screen circle of a Space up to date: the name, no count",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "pulse",
+          "input": {
+            "shelf": {
+              "dataset": "spaces"
+            },
+            "choice": "space:50000000-0000-4000-8000-000000000004",
+            "family": "accessoryCircular",
+            "now": 1800000000000
+          },
+          "expected": {
+            "space": {
+              "id": "50000000-0000-4000-8000-000000000004",
+              "name": "Garden",
+              "link": "space?id=50000000-0000-4000-8000-000000000004",
+              "color": "yellow"
+            },
+            "link": "space?id=50000000-0000-4000-8000-000000000004",
+            "reload": "after 1800021600000",
+            "wish": "space:50000000-0000-4000-8000-000000000004"
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > pulse > lock screen rectangle: count, who and when",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "pulse",
+          "input": {
+            "shelf": {
+              "dataset": "spaces"
+            },
+            "choice": "space:50000000-0000-4000-8000-000000000001",
+            "family": "accessoryRectangular",
+            "now": 1800000000000
+          },
+          "expected": {
+            "space": {
+              "id": "50000000-0000-4000-8000-000000000001",
+              "name": "Family",
+              "link": "space?id=50000000-0000-4000-8000-000000000001",
+              "color": "blue",
+              "row": {
+                "key": "widget_pulse_row",
+                "args": {
+                  "count": 23,
+                  "name": "Ana",
+                  "time": {
+                    "at": 1799992800000
+                  }
+                }
+              }
+            },
+            "link": "space?id=50000000-0000-4000-8000-000000000001",
+            "reload": "after 1800021600000",
+            "wish": "space:50000000-0000-4000-8000-000000000001",
+            "relevance": 0.5
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > pulse > lock screen rectangle without a contributor: count and when",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "pulse",
+          "input": {
+            "shelf": {
+              "dataset": "spaces"
+            },
+            "choice": "space:50000000-0000-4000-8000-000000000003",
+            "family": "accessoryRectangular",
+            "now": 1800000000000
+          },
+          "expected": {
+            "space": {
+              "id": "50000000-0000-4000-8000-000000000003",
+              "name": "Wedding 2026",
+              "link": "space?id=50000000-0000-4000-8000-000000000003",
+              "color": "purple",
+              "row": {
+                "key": "widget_pulse_row_time",
+                "args": {
+                  "count": 41,
+                  "time": {
+                    "at": 1799740800000
+                  }
+                }
+              }
+            },
+            "link": "space?id=50000000-0000-4000-8000-000000000003",
+            "reload": "after 1800021600000",
+            "wish": "space:50000000-0000-4000-8000-000000000003",
+            "relevance": 0.5
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > pulse > lock screen inline: the count in the Space",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "pulse",
+          "input": {
+            "shelf": {
+              "dataset": "spaces"
+            },
+            "choice": "space:50000000-0000-4000-8000-000000000001",
+            "family": "accessoryInline",
+            "now": 1800000000000
+          },
+          "expected": {
+            "space": {
+              "id": "50000000-0000-4000-8000-000000000001",
+              "name": "Family",
+              "link": "space?id=50000000-0000-4000-8000-000000000001",
+              "color": "blue",
+              "inline": {
+                "key": "widget_pulse_inline",
+                "args": {
+                  "count": 23,
+                  "space": "Family"
+                }
+              }
+            },
+            "link": "space?id=50000000-0000-4000-8000-000000000001",
+            "reload": "after 1800021600000",
+            "wish": "space:50000000-0000-4000-8000-000000000001",
+            "relevance": 0.5
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > pulse > lock screen inline of a Space up to date",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "pulse",
+          "input": {
+            "shelf": {
+              "dataset": "spaces"
+            },
+            "choice": "space:50000000-0000-4000-8000-000000000004",
+            "family": "accessoryInline",
+            "now": 1800000000000
+          },
+          "expected": {
+            "space": {
+              "id": "50000000-0000-4000-8000-000000000004",
+              "name": "Garden",
+              "link": "space?id=50000000-0000-4000-8000-000000000004",
+              "color": "yellow",
+              "inline": {
+                "key": "widget_pulse_up_to_date"
+              }
+            },
+            "link": "space?id=50000000-0000-4000-8000-000000000004",
+            "reload": "after 1800021600000",
+            "wish": "space:50000000-0000-4000-8000-000000000004"
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > pulse > lock screen inline of a Space never opened",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "pulse",
+          "input": {
+            "shelf": {
+              "dataset": "spaces"
+            },
+            "choice": "space:50000000-0000-4000-8000-000000000006",
+            "family": "accessoryInline",
+            "now": 1800000000000
+          },
+          "expected": {
+            "space": {
+              "id": "50000000-0000-4000-8000-000000000006",
+              "name": "Trip",
+              "link": "space?id=50000000-0000-4000-8000-000000000006",
+              "color": "orange",
+              "inline": {
+                "key": "widget_pulse_new_to_you",
+                "args": {
+                  "count": 612
+                }
+              }
+            },
+            "link": "space?id=50000000-0000-4000-8000-000000000006",
+            "reload": "after 1800021600000",
+            "wish": "space:50000000-0000-4000-8000-000000000006",
+            "relevance": 0.5
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > pulse > large, All Spaces: how many have new photos, then five rows, new first, then by last activity",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "pulse",
+          "input": {
+            "shelf": {
+              "dataset": "spaces"
+            },
+            "choice": "spaces",
+            "family": "systemLarge",
+            "now": 1800000000000
+          },
+          "expected": {
+            "title": {
+              "key": "widget_pulse_spaces"
+            },
+            "subtitle": {
+              "key": "widget_pulse_spaces_with_new",
+              "args": {
+                "count": 4
+              }
+            },
+            "rows": [
+              {
+                "id": "50000000-0000-4000-8000-000000000001",
+                "name": "Family",
+                "link": "space?id=50000000-0000-4000-8000-000000000001",
+                "cover": "00000000-0000-4000-8000-000000000071",
+                "color": "blue",
+                "count": 23,
+                "text": {
+                  "key": "widget_pulse_row",
+                  "args": {
+                    "count": 23,
+                    "name": "Ana",
+                    "time": {
+                      "at": 1799992800000
+                    }
+                  }
+                }
+              },
+              {
+                "id": "50000000-0000-4000-8000-000000000002",
+                "name": "Climbing crew",
+                "link": "space?id=50000000-0000-4000-8000-000000000002",
+                "cover": "00000000-0000-4000-8000-000000000076",
+                "color": "green",
+                "count": 8,
+                "text": {
+                  "key": "widget_pulse_row",
+                  "args": {
+                    "count": 8,
+                    "name": "Tom",
+                    "time": {
+                      "at": 1799913600000
+                    }
+                  }
+                }
+              },
+              {
+                "id": "50000000-0000-4000-8000-000000000006",
+                "name": "Trip",
+                "link": "space?id=50000000-0000-4000-8000-000000000006",
+                "cover": "00000000-0000-4000-8000-000000000081",
+                "color": "orange",
+                "text": {
+                  "key": "widget_pulse_new_to_you",
+                  "args": {
+                    "count": 612
+                  }
+                }
+              },
+              {
+                "id": "50000000-0000-4000-8000-000000000003",
+                "name": "Wedding 2026",
+                "link": "space?id=50000000-0000-4000-8000-000000000003",
+                "cover": "00000000-0000-4000-8000-000000000078",
+                "color": "purple",
+                "count": 41,
+                "text": {
+                  "key": "widget_pulse_row_time",
+                  "args": {
+                    "count": 41,
+                    "time": {
+                      "at": 1799740800000
+                    }
+                  }
+                }
+              },
+              {
+                "id": "50000000-0000-4000-8000-000000000004",
+                "name": "Garden",
+                "link": "space?id=50000000-0000-4000-8000-000000000004",
+                "cover": "00000000-0000-4000-8000-000000000079",
+                "color": "yellow",
+                "text": {
+                  "key": "widget_pulse_up_to_date"
+                }
+              }
+            ],
+            "link": "spaces",
+            "reload": "after 1800021600000",
+            "wish": "spaces",
+            "relevance": 0.5
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > pulse > small and medium, All Spaces: the first of that order",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "pulse",
+          "input": {
+            "shelf": {
+              "dataset": "spaces"
+            },
+            "choice": "spaces",
+            "family": "systemSmall",
+            "now": 1800000000000
+          },
+          "expected": {
+            "space": {
+              "id": "50000000-0000-4000-8000-000000000001",
+              "name": "Family",
+              "link": "space?id=50000000-0000-4000-8000-000000000001",
+              "color": "blue",
+              "count": 23,
+              "caption": {
+                "key": "widget_pulse_new_photos"
+              },
+              "contributor": {
+                "id": "a0000000-0000-4000-8000-000000000001",
+                "name": "Ana",
+                "color": "red"
+              },
+              "cover": "00000000-0000-4000-8000-000000000071"
+            },
+            "link": "space?id=50000000-0000-4000-8000-000000000001",
+            "reload": "after 1800021600000",
+            "wish": "spaces",
+            "relevance": 0.5
+          }
+        },
+        {
+          "fn": "pulse",
+          "input": {
+            "shelf": {
+              "dataset": "spaces"
+            },
+            "choice": "spaces",
+            "family": "systemMedium",
+            "now": 1800000000000
+          },
+          "expected": {
+            "space": {
+              "id": "50000000-0000-4000-8000-000000000001",
+              "name": "Family",
+              "link": "space?id=50000000-0000-4000-8000-000000000001",
+              "color": "blue",
+              "count": 23,
+              "caption": {
+                "key": "widget_pulse_new_from",
+                "args": {
+                  "name": "Ana"
+                }
+              },
+              "contributor": {
+                "id": "a0000000-0000-4000-8000-000000000001",
+                "name": "Ana",
+                "color": "red"
+              },
+              "cover": "00000000-0000-4000-8000-000000000071",
+              "detail": {
+                "key": "widget_pulse_last_added",
+                "args": {
+                  "time": {
+                    "at": 1799992800000
+                  }
+                }
+              },
+              "photos": [
+                "00000000-0000-4000-8000-000000000072",
+                "00000000-0000-4000-8000-000000000073",
+                "00000000-0000-4000-8000-000000000074",
+                "00000000-0000-4000-8000-000000000075"
+              ],
+              "more": 19
+            },
+            "link": "space?id=50000000-0000-4000-8000-000000000001",
+            "reload": "after 1800021600000",
+            "wish": "spaces",
+            "relevance": 0.5
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > pulse > no setting is All Spaces",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "pulse",
+          "input": {
+            "shelf": {
+              "dataset": "spaces"
+            },
+            "family": "systemSmall",
+            "now": 1800000000000
+          },
+          "expected": {
+            "space": {
+              "id": "50000000-0000-4000-8000-000000000001",
+              "name": "Family",
+              "link": "space?id=50000000-0000-4000-8000-000000000001",
+              "color": "blue",
+              "count": 23,
+              "caption": {
+                "key": "widget_pulse_new_photos"
+              },
+              "contributor": {
+                "id": "a0000000-0000-4000-8000-000000000001",
+                "name": "Ana",
+                "color": "red"
+              },
+              "cover": "00000000-0000-4000-8000-000000000071"
+            },
+            "link": "space?id=50000000-0000-4000-8000-000000000001",
+            "reload": "after 1800021600000",
+            "wish": "spaces",
+            "relevance": 0.5
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > pulse > All Spaces with nothing new: up to date, by last activity",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "pulse",
+          "input": {
+            "shelf": {
+              "dataset": "quiet"
+            },
+            "choice": "spaces",
+            "family": "systemLarge",
+            "now": 1800000000000
+          },
+          "expected": {
+            "title": {
+              "key": "widget_pulse_spaces"
+            },
+            "subtitle": {
+              "key": "widget_pulse_up_to_date"
+            },
+            "rows": [
+              {
+                "id": "50000000-0000-4000-8000-000000000004",
+                "name": "Garden",
+                "link": "space?id=50000000-0000-4000-8000-000000000004",
+                "cover": "00000000-0000-4000-8000-000000000079",
+                "color": "yellow",
+                "text": {
+                  "key": "widget_pulse_up_to_date"
+                }
+              },
+              {
+                "id": "50000000-0000-4000-8000-000000000005",
+                "name": "Book club",
+                "link": "space?id=50000000-0000-4000-8000-000000000005",
+                "cover": "00000000-0000-4000-8000-000000000080",
+                "color": "red",
+                "text": {
+                  "key": "widget_pulse_up_to_date"
+                }
+              }
+            ],
+            "link": "spaces",
+            "reload": "after 1800021600000",
+            "wish": "spaces"
+          }
+        },
+        {
+          "fn": "pulse",
+          "input": {
+            "shelf": {
+              "dataset": "quiet"
+            },
+            "choice": "spaces",
+            "family": "systemSmall",
+            "now": 1800000000000
+          },
+          "expected": {
+            "space": {
+              "id": "50000000-0000-4000-8000-000000000004",
+              "name": "Garden",
+              "link": "space?id=50000000-0000-4000-8000-000000000004",
+              "color": "yellow",
+              "caption": {
+                "key": "widget_pulse_up_to_date"
+              },
+              "cover": "00000000-0000-4000-8000-000000000079"
+            },
+            "link": "space?id=50000000-0000-4000-8000-000000000004",
+            "reload": "after 1800021600000",
+            "wish": "spaces"
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > pulse > equal news and activity: by name, ignoring case",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "pulse",
+          "input": {
+            "shelf": {
+              "dataset": "ties"
+            },
+            "choice": "spaces",
+            "family": "systemSmall",
+            "now": 1800000000000
+          },
+          "expected": {
+            "space": {
+              "id": "50000000-0000-4000-8000-000000000009",
+              "name": "alpha",
+              "link": "space?id=50000000-0000-4000-8000-000000000009",
+              "count": 1,
+              "caption": {
+                "key": "widget_pulse_new_photos"
+              },
+              "cover": "00000000-0000-4000-8000-000000000091"
+            },
+            "link": "space?id=50000000-0000-4000-8000-000000000009",
+            "reload": "after 1800021600000",
+            "wish": "spaces",
+            "relevance": 0.5
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > pulse > a Space the viewer is not in is not found",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "pulse",
+          "input": {
+            "shelf": {
+              "dataset": "spaces"
+            },
+            "choice": "space:50000000-0000-4000-8000-000000000099",
+            "family": "systemSmall",
+            "now": 1800000000000
+          },
+          "expected": {
+            "message": "widget_space_missing",
+            "reload": "after 1800003600000"
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > pulse > a Space whose facts are not written yet waits for the app",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "pulse",
+          "input": {
+            "shelf": {
+              "dataset": "unwritten"
+            },
+            "choice": "space:50000000-0000-4000-8000-000000000008",
+            "family": "systemMedium",
+            "now": 1800000000000
+          },
+          "expected": {
+            "message": "widget_photos_waiting",
+            "reload": "never",
+            "wish": "space:50000000-0000-4000-8000-000000000008"
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > pulse > no Spaces at all",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "pulse",
+          "input": {
+            "shelf": {
+              "dataset": "none"
+            },
+            "choice": "spaces",
+            "family": "systemLarge",
+            "now": 1800000000000
+          },
+          "expected": {
+            "message": "spaces_empty_title",
+            "reload": "after 1800003600000"
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > pulse > an identity of another kind is not found, never another Space",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "pulse",
+          "input": {
+            "shelf": {
+              "dataset": "spaces"
+            },
+            "choice": "album:b0000000-0000-4000-8000-000000000001",
+            "family": "systemSmall",
+            "now": 1800000000000
+          },
+          "expected": {
+            "message": "widget_space_missing",
+            "reload": "after 1800003600000"
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > pulse > signed out",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "pulse",
+          "input": {
+            "choice": "spaces",
+            "family": "systemSmall",
+            "now": 1800000000000
+          },
+          "expected": {
+            "message": "widget_signed_out",
+            "reload": "never"
+          }
+        }
+      ]
+    }
+  ]
+}

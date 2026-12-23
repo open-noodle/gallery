@@ -22,7 +22,7 @@ import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import java.io.File
 import java.time.LocalDate
-import kotlin.random.Random
+import java.time.ZoneId
 
 @RunWith(AndroidJUnit4::class)
 class WidgetRefresherTest {
@@ -47,11 +47,26 @@ class WidgetRefresherTest {
     return bitmap(400, 300)
   }
 
-  private val refresher by lazy { WidgetRefresher(sessions, store, photos, server, albums::get, ::picture, { today }, Random(2)) { problems += it } }
+  /** Whether this phone has synced: an album that is not here is gone, not on its way. */
+  private var synced = true
+
+  private val shelf by lazy { WidgetShelf(File(temporary.root, "shelf")) }
+  private var minutes = 0L
+  private fun now() = today.atTime(12, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli() + minutes * 60_000
+  private val library = FakeLibrary()
+  private val writer by lazy { ShelfWriter(sessions, shelf, photos, server, { albums.toList() }, { "$it years ago" }, { today }, ::now, library = library) }
+
+  private val refresher by lazy {
+    WidgetRefresher(sessions, store, photos, server, shelf, writer, { synced }, ::picture, { today }, ::now) { problems += it }
+  }
+
+  /** What a sync that completes does: the shelf is written again. */
+  private fun write(vararg wanted: WidgetSource) = blocking { writer.write(wanted.toSet()) }
 
   private fun box() = WidgetBox(listOf(PixelSize(size, size)), Long.MAX_VALUE)
-  private fun refresh(kind: WidgetKind = WidgetKind.Random, again: Boolean = false, widget: Int = 1) = blocking { refresher.refresh(widget, kind, box(), again) }
-  private fun set(choice: PhotoChoice, showName: Boolean = false) = blocking { store.set(1, anna, WidgetSettings(choice, showName)) }
+  private fun refresh(kind: WidgetKind = WidgetKind.Random, again: Boolean = false, widget: Int = 1, family: String = WidgetRefresher.SMALL) =
+    blocking { refresher.refresh(widget, kind, box(), again, family) }
+  private fun set(choice: PhotoChoice, showName: Boolean = false, caption: Caption? = null) = blocking { store.set(1, anna, WidgetSettings(choice, showName, caption)) }
   private val shown get() = store[1].shown
   private fun shownId() = shown?.asset?.low?.toInt()
 
@@ -60,7 +75,7 @@ class WidgetRefresherTest {
   @Test
   fun `all photos, favorites or one album, with its name where it is wanted`() {
     photos.library += photo(1)
-    photos.favorites += photo(2)
+    photos.favorites += photo(2, favorite = true)
     photos.albums[id(50)] = listOf(photo(3))
     refresh()
     assertEquals(1 to null, shownId() to shown!!.title)
@@ -79,7 +94,7 @@ class WidgetRefresherTest {
     set(PhotoChoice.Album(id(50)), showName = true)
     refresh()
     assertEquals(3 to PhotoTitle.Album("Zürich"), shownId() to shown!!.title)
-    assertEquals("as it is called now", PhotoTitle.Album("Zug"), run { albums[id(50)] = "Zug"; refresh(); shown!!.title })
+    assertEquals("as it is called now", PhotoTitle.Album("Zug"), run { albums[id(50)] = "Zug"; write(WidgetSource.Album(id(50))); refresh(); shown!!.title })
   }
 
   @Test
@@ -102,14 +117,58 @@ class WidgetRefresherTest {
   }
 
   @Test
-  fun `an album or favorites without photos is any photo, without a name, and one that is gone too`() {
+  fun `an album without photos says so, never shows another photo, and neither does one that is gone or not here yet`() {
     photos.library += photo(1)
-    for (choice in listOf(PhotoChoice.Favorites, PhotoChoice.Album(id(50)), PhotoChoice.Album(id(51)))) {
-      blocking { store.clear(1, NoPhoto.Loading) }
+    photos.favorites += photo(2, favorite = true)
+    albums[id(51)] = "Empty"
+    fun says(choice: PhotoChoice): Pair<ShownPhoto?, NoPhoto> {
+      blocking { store.show(1, ShownPhoto(anna.local, id(2), 1), byteArrayOf(1)) }
       set(choice, showName = true)
       refresh()
-      assertEquals("$choice", 1 to null, shownId() to shown!!.title)
+      return shown to store[1].without
     }
+    assertEquals(null to NoPhoto.AlbumEmpty, says(PhotoChoice.Album(id(51))))
+    assertEquals(null to NoPhoto.Missing, says(PhotoChoice.Album(id(52))))
+    synced = false
+    assertEquals(null to NoPhoto.Waiting, says(PhotoChoice.Album(id(52))))
+    photos.favorites.clear()
+    assertEquals("favorites are no album", null to NoPhoto.Empty, says(PhotoChoice.Favorites))
+    assertEquals("nothing is asked of the server for it", emptyList<String>(), server.asked)
+  }
+
+  @Test
+  fun `a choice of a later version is not found, and is no other photo`() {
+    photos.library += photo(1)
+    set(PhotoChoice.Unknown(kotlinx.serialization.json.Json.parseToJsonElement("""{"type":"space","id":"x"}""")))
+    refresh()
+    assertEquals(null to NoPhoto.Missing, shown to store[1].without)
+  }
+
+  @Test
+  fun `an album whose photos may none be seen is empty, and one whose pictures are not here waits for the server`() {
+    photos.albums[id(50)] = listOf(photo(3))
+    set(PhotoChoice.Album(id(50)))
+    server.refused += id(3)
+    refresh()
+    assertEquals(null to NoPhoto.AlbumEmpty, shown to store[1].without)
+    server.refused.clear()
+    server.error = AppError.Offline
+    failing[3] = ImageError.Unavailable(null)
+    refresh()
+    assertEquals(null to NoPhoto.Unreachable, shown to store[1].without)
+  }
+
+  @Test
+  fun `every 20 minutes the next photo of the widget's own order, which it keeps`() {
+    photos.library += List(5) { photo(it + 1) }
+    val seen = List(5) { step ->
+      minutes = step * 20L + 3
+      refresh()
+      shownId()!!
+    }
+    val state = store.widgetState(WidgetStateKey("random", "all", "systemSmall"))!!
+    assertEquals(now() - 4 * 20 * 60_000, state.start)
+    assertEquals(WidgetPlanner.order(List(5) { it + 1 }, state.seed), seen)
   }
 
   @Test
@@ -219,13 +278,11 @@ class WidgetRefresherTest {
 
   @Test
   fun `another account's photo is not kept for this one, nor its choice used`() {
-    photos.library += photo(1)
-    photos.favorites += photo(2)
+    photos.library += photo(1, owner = ben)
+    photos.favorites += photo(2, favorite = true)
     set(PhotoChoice.Favorites)
     refresh()
     assertEquals(2, shownId())
-    // Both accounts may see it.
-    photos.library += photo(2)
     sessions.state.value = SessionState.Active(Session(ben, 2))
     server.error = AppError.Offline
     for (n in 1..2) failing[n] = ImageError.Unavailable(null)
@@ -256,7 +313,7 @@ class WidgetRefresherTest {
     server.error = AppError.Unreachable
     refresh()
     assertEquals(9, shownId())
-    assertEquals(listOf("photo 1"), server.asked)
+    assertEquals("one, whichever the order has first", 1, server.asked.size)
   }
 
   @Test
@@ -294,7 +351,8 @@ class WidgetRefresherTest {
     assertEquals(1, shownId())
     assertEquals(1, problems.size)
     beforePicture = { error("ours") }
-    refresh()
+    // The one that is shown is not drawn again, unless the widget changed its size.
+    refresh(again = true)
     assertEquals(null to NoPhoto.Problem, shown to store[1].without)
     assertEquals(3, problems.size)
   }
@@ -324,17 +382,19 @@ class WidgetRefresherTest {
     assertEquals(Triple(2, PhotoTitle.YearsAgo(5), id(90)), Triple(shownId(), shown!!.title, shown!!.memory))
     assertEquals("memories 2026-03-09", server.asked.first())
     memories(2026 to listOf(2))
+    // Asked for again after midnight.
+    today = LocalDate.of(2026, 3, 10)
     refresh(WidgetKind.Memories)
     assertNull("this year's is not ago", shown!!.title)
   }
 
   @Test
-  fun `any memory is as likely, whichever has more photos, and any photo in it`() {
-    photos.library += List(11) { photo(it + 1) }
-    memories(2021 to (1..10).toList(), 2022 to listOf(11))
-    val seen = List(300) { refresh(WidgetKind.Memories); shownId()!! }
-    assertTrue("${seen.count { it == 11 }}", seen.count { it == 11 } in 110..190)
-    assertEquals(11, seen.toSet().size)
+  fun `memories in the server's order, and in each its photos in turn`() {
+    photos.library += List(4) { photo(it + 1) }
+    memories(2021 to listOf(1, 2), 2022 to listOf(9, 3), 2020 to listOf(4))
+    val seen = List(9) { refresh(WidgetKind.Memories); shownId()!! to shown!!.title }
+    val years = mapOf(1 to 5, 2 to 5, 3 to 4, 4 to 6)
+    assertEquals(listOf(1, 2, 3, 4, 1, 2, 3, 4, 1).map { it to PhotoTitle.YearsAgo(years.getValue(it)) }, seen)
   }
 
   @Test
@@ -390,7 +450,7 @@ class WidgetRefresherTest {
     val before = shown!!
     size = 300
     refresh(WidgetKind.Memories, again = true)
-    assertEquals(before, shown!!.copy(picture = before.picture))
+    assertEquals(before.withoutPictures(), shown!!.withoutPictures())
     val kept = BitmapFactory.decodeFile(store.picture(shown!!).path)
     assertEquals(300 to 300, kept.width to kept.height)
   }
@@ -426,9 +486,120 @@ class WidgetRefresherTest {
     coroutineScope { List(4) { async { refresher.refresh(1, WidgetKind.Random, box()) } }.forEach { it.await() } }
     assertEquals(1, most)
     blocking { store.set(2, anna, WidgetSettings(PhotoChoice.Favorites)) }
-    photos.favorites += photo(7)
+    photos.favorites += photo(7, favorite = true)
     refresher.refresh(2, WidgetKind.Random, box())
     assertEquals(7, store[2].shown!!.asset.low.toInt())
     assertTrue(shownId() in 1..2)
+  }
+
+  // Photo frame (Batch 1)
+
+  private val space = id(60)
+
+  private fun climbing() {
+    library.spaces = listOf(ShelfSpace(space, "Climbing crew", "green"))
+    photos.spaces[space] = listOf(photo(10, owner = ben))
+    library.facts[id(10)] = ShelfPhotoFacts("Dolomites", "Ben")
+  }
+
+  @Test
+  fun `a Space's photo keeps all its large size shows, the place and month, whose it is, and the badge with the Space's colour`() {
+    climbing()
+    set(PhotoChoice.Space(space), caption = Caption.Place)
+    refresh()
+    val photo = shown!!
+    assertEquals(10, shownId())
+    assertEquals(PhotoTitle.Place("Dolomites", LocalDate.of(2020, 1, 10).toEpochDay()), photo.title)
+    assertEquals("Ben" to ShownSource("space", "Climbing crew", "green"), photo.ownerName to photo.source)
+    assertEquals("opens within the Space", space to null, photo.space to photo.album)
+  }
+
+  @Test
+  fun `the caption is none, the name, or the place and month, and an older widget's name stays`() {
+    climbing()
+    set(PhotoChoice.Space(space), caption = Caption.Off)
+    refresh()
+    assertEquals(Triple(null, null, ShownSource("space", "Climbing crew", "green")), Triple(shown!!.title, shown!!.ownerName, shown!!.source))
+    set(PhotoChoice.Space(space), caption = Caption.Name)
+    refresh()
+    assertEquals(Triple(PhotoTitle.Album("Climbing crew"), "Ben", null), Triple(shown!!.title, shown!!.ownerName, shown!!.source))
+    set(PhotoChoice.Space(space), showName = true)
+    refresh()
+    assertEquals(PhotoTitle.Album("Climbing crew"), shown!!.title)
+    photos.favorites += photo(3, favorite = true)
+    set(PhotoChoice.Favorites, caption = Caption.Place)
+    refresh()
+    assertEquals(PhotoTitle.Place(null, LocalDate.of(2020, 1, 3).toEpochDay()) to ShownSource("favorites"), shown!!.title to shown!!.source)
+  }
+
+  @Test
+  fun `a person's photos, and a Space person's from the server, each with their name`() {
+    library.spaces = listOf(ShelfSpace(space, "Climbing crew"))
+    library.people = listOf(ShelfPerson(id(70), "Mia"), ShelfPerson(id(71), "Tom", space, "Climbing crew"))
+    photos.people[id(70)] = listOf(photo(13, owner = ben))
+    photos.elsewhere += photo(20, owner = ben)
+    library.spacePeople[space to id(71)] = listOf(id(20))
+    library.facts[id(20)] = ShelfPhotoFacts(null, "Ben")
+    set(PhotoChoice.Person(id(70)), caption = Caption.Place)
+    refresh()
+    assertEquals(13 to ShownSource("person", "Mia"), shownId() to shown!!.source)
+    set(PhotoChoice.SpacePerson(space, id(71)), caption = Caption.Place)
+    refresh()
+    assertEquals(20 to ShownSource("person", "Tom"), shownId() to shown!!.source)
+    assertEquals("a Space person's photos are not from anyone", null, shown!!.ownerName)
+    assertEquals(space, shown!!.space)
+  }
+
+  @Test
+  fun `a Space the viewer is not in is not found, and one empty says so`() {
+    library.spaces = listOf(ShelfSpace(space, "Climbing crew"))
+    set(PhotoChoice.Space(space))
+    refresh()
+    assertEquals(NoPhoto.AlbumEmpty, store[1].without)
+    library.spaces = emptyList()
+    write(WidgetSource.Space(space))
+    refresh()
+    assertEquals(null to NoPhoto.Missing, shown to store[1].without)
+    assertEquals(WidgetView.Without(NoPhoto.Missing, "space"), widgetView(sessions.state.value, store[1]))
+  }
+
+  @Test
+  fun `next, previous and shuffle move the state, and the photo shown is the one it has then`() {
+    photos.library += List(5) { photo(it + 1) }
+    refresh(family = WidgetRefresher.LARGE)
+    val key = WidgetStateKey("random", "all", WidgetRefresher.LARGE)
+    val state = store.widgetState(key)!!
+    val order = WidgetPlanner.order(List(5) { it + 1 }, state.seed)
+    assertEquals(order[0], shownId())
+    for ((step, place) in listOf(WidgetStep.Next to 1, WidgetStep.Next to 2, WidgetStep.Previous to 1)) {
+      blocking { store.moveState(key, store.widgetState(key)!!.stepped(step, 0)) }
+      refresh(family = WidgetRefresher.LARGE)
+      assertEquals("$step", order[place], shownId())
+    }
+    blocking { store.moveState(key, store.widgetState(key)!!.stepped(WidgetStep.Shuffle, 99)) }
+    refresh(family = WidgetRefresher.LARGE)
+    assertEquals(WidgetState(99, state.start, 1), store.widgetState(key))
+    val shuffled = WidgetPlanner.order(List(5) { it + 1 }, 99)
+    assertEquals(shuffled[1].takeIf { it != order[1] } ?: shuffled[2], shownId())
+  }
+
+  @Test
+  fun `a memory's photo lists the day's memories in their order, each with a picture of its own`() {
+    photos.library += List(8) { photo(it + 1) }
+    memories(2021 to listOf(1, 2), 2019 to listOf(3), 2016 to listOf(9, 4), 2015 to listOf(5), 2014 to listOf(6))
+    refresh(WidgetKind.Memories)
+    val photo = shown!!
+    assertEquals(Triple(1, id(90), 2), Triple(shownId(), photo.memory, photo.count))
+    assertEquals(
+      "four at most, by their first photo here",
+      listOf(Triple(id(90), 1, 5), Triple(id(91), 3, 7), Triple(id(92), 4, 10), Triple(id(93), 5, 11)),
+      photo.memories.map { Triple(it.memory, it.asset.low.toInt(), it.yearsAgo) },
+    )
+    assertEquals(LocalDate.of(2020, 1, 3).toEpochDay(), photo.memories[1].takenOn)
+    for (memory in photo.memories) assertTrue(store.picture(memory)!!.exists())
+    val files = folder.list()!!.filter { it.endsWith(".jpg") }
+    assertEquals(5, files.size)
+    refresh(WidgetKind.Memories)
+    assertEquals("those of the photo before go", 5, folder.list()!!.count { it.endsWith(".jpg") })
   }
 }

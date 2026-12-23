@@ -14,6 +14,9 @@ sealed interface DeepLink {
 
   /** The app as it is: a link to the start page. */
   data object Home : DeepLink
+
+  /** A place of the bar, at its start. */
+  data class Select(val tab: Tab) : DeepLink
 }
 
 /**
@@ -28,16 +31,23 @@ object DeepLinkParser {
   /** Branding registers the second in the Flutter app's manifest, while its code tests the first. */
   val webHosts = setOf("my.immich.app", "my.noodle.gallery")
 
+  /** `searchRoute(SearchScope.Photos())`, which this module cannot see; a test of the app holds them the same. */
+  const val LIBRARY_SEARCH = """{"type":"de.opennoodle.gallery.core.rest.search.SearchScope.Photos"}"""
+
+  /** The quick wins' names, `CleanupQueue.quickWins`, which this module cannot see; a test of the app holds them the same. */
+  val CLEANUP_QUEUES = setOf("space_hogs", "bursts", "screenshots", "duplicates", "blurry")
+
   fun parse(link: String, signedIn: Boolean): DeepLink {
     val uri = try {
       URI(link)
     } catch (_: URISyntaxException) {
       return DeepLink.Unsupported
     }
-    val found = if (uri.scheme?.lowercase() == "https") web(uri) else route(uri)?.let { Found.To(it) }
+    val found = if (uri.scheme?.lowercase() == "https") web(uri) else scheme(uri)
     return when (found) {
       null -> DeepLink.Unsupported
       Found.Home -> DeepLink.Home
+      is Found.Tab -> DeepLink.Select(found.tab)
       is Found.To -> if (signedIn) DeepLink.Open(found.route) else DeepLink.NeedsSession(found.route)
     }
   }
@@ -45,8 +55,14 @@ object DeepLinkParser {
   private sealed interface Found {
     data object Home : Found
 
+    data class Tab(val tab: de.opennoodle.gallery.core.model.Tab) : Found
+
     data class To(val route: Route) : Found
   }
+
+  /** The widgets' links name a tab too. */
+  private fun scheme(uri: URI): Found? =
+    if (uri.scheme?.lowercase() in schemes && uri.authority?.lowercase() == "spaces") Found.Tab(Tab.Spaces) else route(uri)?.let { Found.To(it) }
 
   /** Only the whole path, segment by segment; the host exactly, without a port or a user. */
   private fun web(uri: URI): Found? {
@@ -85,12 +101,30 @@ object DeepLinkParser {
     return when (uri.authority?.lowercase()) {
       // A memory link without an id opens today's lane; with one that is no id it opens nothing.
       "memory" -> if ("id" !in query) Route.Memory() else id?.let { Route.Memory(it) }
-      "asset" -> id?.let { Route.Asset(it) }
+      "asset" -> id?.let { asset(it, query["in"]) }
       "album" -> id?.let { Route.Album(it) }
       "space" -> id?.let { Route.Space(it) }
-      "people" -> id?.let { Route.Person(it) }
+      // A space's person by its id there; a space that is no id opens nothing, since that id is no person of the viewer's.
+      "people" -> id?.let { person -> if ("space" !in query) Route.Person(person) else query["space"]?.let(RemoteId::parse)?.let { Route.Person(person, it) } }
       "activity" -> query["albumId"]?.let(RemoteId::parse)?.let { Route.AlbumActivity(it) }
+      "backup" -> Route.Backup
+      // The Cleanup widget's queues open on their queue; any other name, or none, opens Cleanup.
+      "cleanup" -> query["queue"]?.takeIf { it in CLEANUP_QUEUES }?.let { Route.CleanupQueue(it) } ?: Route.Cleanup
+      "search" -> Route.Search(LIBRARY_SEARCH)
       else -> null
+    }
+  }
+
+  /**
+   * A widget's photo, among those of the collection it is from (`in=space:<id>`, `in=album:<id>`). One this version does not know is
+   * the photo alone.
+   */
+  private fun asset(id: RemoteId, within: String?): Route.Asset {
+    val of = within?.substringAfter(':', "")?.let(RemoteId::parse) ?: return Route.Asset(id)
+    return when (within.substringBefore(':')) {
+      "space" -> Route.Asset(id, space = of)
+      "album" -> Route.Asset(id, album = of)
+      else -> Route.Asset(id)
     }
   }
 

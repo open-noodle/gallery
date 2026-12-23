@@ -21,7 +21,15 @@ dependencies {
   implementation(libs.serialization.json)
   implementation(libs.work.runtime)
   testImplementation(project(":bench:pure"))
+  testImplementation(project(":testing:fixtures"))
   testImplementation(libs.coroutines.test)
   testImplementation(libs.glance.appwidget.testing)
   testImplementation(libs.work.testing)
+}
+
+// The widgets' shared fixtures (fixtures/widgets), replayed by WidgetFixtureTest as iOS replays them.
+tasks.withType<Test>().configureEach {
+  val fixtures = layout.settingsDirectory.dir("fixtures")
+  systemProperty("gallery.fixtures.dir", fixtures.asFile.path)
+  inputs.dir(fixtures.dir("widgets")).withPropertyName("widgetFixtures")
 }

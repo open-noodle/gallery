@@ -105,6 +105,28 @@ class MainViewModelTest {
   }
 
   @Test
+  fun `a link to the Spaces tab shows it at its start, and nothing while nobody is signed in or in read-only mode`() {
+    session.state.value = active
+    val model = model()
+    model.navigate { it.select(Tab.Library, Policy()).push(Route.Album(id)) }
+    model.open("noodle-gallery://spaces")
+    assertEquals(Tab.Spaces, model.state.value?.navigation?.tab)
+    assertEquals(emptyList<Route>(), model.routes)
+    assertEquals(emptyList<LinkNotice>(), notices)
+    model.navigate { it.select(Tab.Library, Policy()) }
+    readOnly = true
+    model.open("noodle-gallery://spaces")
+    assertEquals(Tab.Library, model.state.value?.navigation?.tab)
+    assertEquals(listOf(LinkNotice.ReadOnly), notices)
+    readOnly = false
+    session.state.value = SessionState.SignedOut
+    model.open("noodle-gallery://spaces")
+    session.state.value = active
+    assertEquals(null, model.state.value?.pending)
+    assertEquals("where an account starts", Tab.Photos, model.state.value?.navigation?.tab)
+  }
+
+  @Test
   fun `a link to what has no page yet opens nothing, now or after sign-in`() {
     session.state.value = active
     val model = model()

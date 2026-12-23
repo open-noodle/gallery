@@ -1,0 +1,861 @@
+{
+  "format": 1,
+  "suite": "widgets_backup",
+  "source": "specs/2026-12-15-native-widgets-design.md, \"4. Backup\", \"What the app writes\" and \"System surfaces\"",
+  "notes": "Hand-written from the spec. `backup`: the Backup widget at `family`, from the shelf's `backup` and the upload extension's own file (`progress`: `{accepted, lastAcceptedAt}`, `accepted` the epoch milliseconds of the uploads it saw accepted, newest last). Uploads accepted after the shelf's `writtenAt` count as done and no longer waiting (`done` at most `total`, `waiting` at least 0); `time` is the later of the shelf's `lastUploadAt` and the file's `lastAcceptedAt`. `state` is the shelf's, `unknown` for one this build does not know (drawn as idle); `alert` (the ring in red) when paused or failed. `percent` is done over total rounded down, 99 at most until all are done, absent when nothing is selected; `label` reads the ring (small, medium, circle). Small: `title` (`widget_backup_waiting`, `widget_backup_all_done`, `paused`, `failed`, `widget_backup_off`) and `detail` (the reason the app said, `{said}`, when paused or failed, else when it last backed up). Medium: `widget_backup_photos_waiting`, the progress as detail (the view adds `time`), and `action` (`widget_backup_now`, or `widget_backup_turn_on` when off). Inline: `inline`. A tap opens `backup`. `reload` is `never`: the app and the upload extension reload the kind when the state changes.",
+  "datasets": {
+    "idle": {
+      "format": 2,
+      "writtenAt": 1799999000000,
+      "account": "account-1",
+      "sets": {},
+      "collections": [],
+      "backup": {
+        "total": 2353,
+        "done": 2341,
+        "waiting": 12,
+        "state": "idle",
+        "lastUploadAt": 1799999760000
+      }
+    },
+    "running": {
+      "format": 2,
+      "writtenAt": 1799999000000,
+      "account": "account-1",
+      "sets": {},
+      "collections": [],
+      "backup": {
+        "total": 2353,
+        "done": 2341,
+        "waiting": 12,
+        "state": "running",
+        "lastUploadAt": 1799999760000
+      }
+    },
+    "done": {
+      "format": 2,
+      "writtenAt": 1799999000000,
+      "account": "account-1",
+      "sets": {},
+      "collections": [],
+      "backup": {
+        "total": 2353,
+        "done": 2353,
+        "waiting": 0,
+        "state": "idle",
+        "lastUploadAt": 1799999760000
+      }
+    },
+    "paused": {
+      "format": 2,
+      "writtenAt": 1799999000000,
+      "account": "account-1",
+      "sets": {},
+      "collections": [],
+      "backup": {
+        "total": 2353,
+        "done": 1930,
+        "waiting": 423,
+        "state": "paused",
+        "reason": "Waiting for Wi-Fi",
+        "lastUploadAt": 1799989200000
+      }
+    },
+    "failed": {
+      "format": 2,
+      "writtenAt": 1799999000000,
+      "account": "account-1",
+      "sets": {},
+      "collections": [],
+      "backup": {
+        "total": 2353,
+        "done": 2341,
+        "waiting": 12,
+        "state": "failed",
+        "reason": "Server Offline",
+        "lastUploadAt": 1799913600000
+      }
+    },
+    "off": {
+      "format": 2,
+      "writtenAt": 1799999000000,
+      "account": "account-1",
+      "sets": {},
+      "collections": [],
+      "backup": {
+        "total": 2353,
+        "done": 2000,
+        "waiting": 353,
+        "state": "off",
+        "lastUploadAt": 1798272000000
+      }
+    },
+    "later": {
+      "format": 2,
+      "writtenAt": 1799999000000,
+      "account": "account-1",
+      "sets": {},
+      "collections": [],
+      "backup": {
+        "total": 2353,
+        "done": 2341,
+        "waiting": 12,
+        "state": "resting",
+        "lastUploadAt": 1799999760000
+      }
+    },
+    "empty": {
+      "format": 2,
+      "writtenAt": 1799999000000,
+      "account": "account-1",
+      "sets": {},
+      "collections": [],
+      "backup": {
+        "total": 0,
+        "done": 0,
+        "waiting": 0,
+        "state": "idle"
+      }
+    },
+    "none": {
+      "format": 2,
+      "writtenAt": 1799999000000,
+      "account": "account-1",
+      "sets": {},
+      "collections": []
+    }
+  },
+  "cases": [
+    {
+      "id": "widgets > backup > small: the ring with its percentage, what waits and when it last backed up",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "backup",
+          "input": {
+            "shelf": {
+              "dataset": "idle"
+            },
+            "family": "systemSmall",
+            "now": 1800000000000
+          },
+          "expected": {
+            "state": "idle",
+            "total": 2353,
+            "done": 2341,
+            "waiting": 12,
+            "link": "backup",
+            "reload": "never",
+            "time": 1799999760000,
+            "alert": false,
+            "percent": 99,
+            "label": {
+              "key": "widget_backup_ring_label",
+              "args": {
+                "percent": 99
+              }
+            },
+            "title": {
+              "key": "widget_backup_waiting",
+              "args": {
+                "count": 12
+              }
+            },
+            "detail": {
+              "key": "widget_backup_backed_up_ago",
+              "args": {
+                "time": {
+                  "at": 1799999760000
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > backup > medium: photos waiting, how many of how many and when, and Back up now",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "backup",
+          "input": {
+            "shelf": {
+              "dataset": "idle"
+            },
+            "family": "systemMedium",
+            "now": 1800000000000
+          },
+          "expected": {
+            "state": "idle",
+            "total": 2353,
+            "done": 2341,
+            "waiting": 12,
+            "link": "backup",
+            "reload": "never",
+            "time": 1799999760000,
+            "alert": false,
+            "percent": 99,
+            "label": {
+              "key": "widget_backup_ring_label",
+              "args": {
+                "percent": 99
+              }
+            },
+            "title": {
+              "key": "widget_backup_photos_waiting",
+              "args": {
+                "count": 12
+              }
+            },
+            "detail": {
+              "key": "widget_backup_progress",
+              "args": {
+                "done": 2341,
+                "total": 2353
+              }
+            },
+            "action": {
+              "key": "widget_backup_now"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > backup > running reads as idle does: the reload is at state changes only",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "backup",
+          "input": {
+            "shelf": {
+              "dataset": "running"
+            },
+            "family": "systemSmall",
+            "now": 1800000000000
+          },
+          "expected": {
+            "state": "running",
+            "total": 2353,
+            "done": 2341,
+            "waiting": 12,
+            "link": "backup",
+            "reload": "never",
+            "time": 1799999760000,
+            "alert": false,
+            "percent": 99,
+            "label": {
+              "key": "widget_backup_ring_label",
+              "args": {
+                "percent": 99
+              }
+            },
+            "title": {
+              "key": "widget_backup_waiting",
+              "args": {
+                "count": 12
+              }
+            },
+            "detail": {
+              "key": "widget_backup_backed_up_ago",
+              "args": {
+                "time": {
+                  "at": 1799999760000
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > backup > everything backed up",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "backup",
+          "input": {
+            "shelf": {
+              "dataset": "done"
+            },
+            "family": "systemSmall",
+            "now": 1800000000000
+          },
+          "expected": {
+            "state": "idle",
+            "total": 2353,
+            "done": 2353,
+            "waiting": 0,
+            "link": "backup",
+            "reload": "never",
+            "time": 1799999760000,
+            "alert": false,
+            "percent": 100,
+            "label": {
+              "key": "widget_backup_ring_label",
+              "args": {
+                "percent": 100
+              }
+            },
+            "title": {
+              "key": "widget_backup_all_done"
+            },
+            "detail": {
+              "key": "widget_backup_backed_up_ago",
+              "args": {
+                "time": {
+                  "at": 1799999760000
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > backup > paused: the ring in red with the reason the app gave",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "backup",
+          "input": {
+            "shelf": {
+              "dataset": "paused"
+            },
+            "family": "systemSmall",
+            "now": 1800000000000
+          },
+          "expected": {
+            "state": "paused",
+            "total": 2353,
+            "done": 1930,
+            "waiting": 423,
+            "link": "backup",
+            "reload": "never",
+            "time": 1799989200000,
+            "alert": true,
+            "percent": 82,
+            "label": {
+              "key": "widget_backup_ring_label",
+              "args": {
+                "percent": 82
+              }
+            },
+            "title": {
+              "key": "paused"
+            },
+            "detail": {
+              "said": "Waiting for Wi-Fi"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > backup > failed: the ring in red with the reason",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "backup",
+          "input": {
+            "shelf": {
+              "dataset": "failed"
+            },
+            "family": "systemSmall",
+            "now": 1800000000000
+          },
+          "expected": {
+            "state": "failed",
+            "total": 2353,
+            "done": 2341,
+            "waiting": 12,
+            "link": "backup",
+            "reload": "never",
+            "time": 1799913600000,
+            "alert": true,
+            "percent": 99,
+            "label": {
+              "key": "widget_backup_ring_label",
+              "args": {
+                "percent": 99
+              }
+            },
+            "title": {
+              "key": "failed"
+            },
+            "detail": {
+              "said": "Server Offline"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > backup > paused at medium: the reason instead of the counts, and Back up now",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "backup",
+          "input": {
+            "shelf": {
+              "dataset": "paused"
+            },
+            "family": "systemMedium",
+            "now": 1800000000000
+          },
+          "expected": {
+            "state": "paused",
+            "total": 2353,
+            "done": 1930,
+            "waiting": 423,
+            "link": "backup",
+            "reload": "never",
+            "time": 1799989200000,
+            "alert": true,
+            "percent": 82,
+            "label": {
+              "key": "widget_backup_ring_label",
+              "args": {
+                "percent": 82
+              }
+            },
+            "title": {
+              "key": "paused"
+            },
+            "detail": {
+              "said": "Waiting for Wi-Fi"
+            },
+            "action": {
+              "key": "widget_backup_now"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > backup > off: Backup is off",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "backup",
+          "input": {
+            "shelf": {
+              "dataset": "off"
+            },
+            "family": "systemSmall",
+            "now": 1800000000000
+          },
+          "expected": {
+            "state": "off",
+            "total": 2353,
+            "done": 2000,
+            "waiting": 353,
+            "link": "backup",
+            "reload": "never",
+            "time": 1798272000000,
+            "alert": false,
+            "percent": 84,
+            "label": {
+              "key": "widget_backup_ring_label",
+              "args": {
+                "percent": 84
+              }
+            },
+            "title": {
+              "key": "widget_backup_off"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > backup > off at medium: Turn on",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "backup",
+          "input": {
+            "shelf": {
+              "dataset": "off"
+            },
+            "family": "systemMedium",
+            "now": 1800000000000
+          },
+          "expected": {
+            "state": "off",
+            "total": 2353,
+            "done": 2000,
+            "waiting": 353,
+            "link": "backup",
+            "reload": "never",
+            "time": 1798272000000,
+            "alert": false,
+            "percent": 84,
+            "label": {
+              "key": "widget_backup_ring_label",
+              "args": {
+                "percent": 84
+              }
+            },
+            "title": {
+              "key": "widget_backup_off"
+            },
+            "action": {
+              "key": "widget_backup_turn_on"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > backup > uploads the system accepted after the shelf was written count as done",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "backup",
+          "input": {
+            "shelf": {
+              "dataset": "idle"
+            },
+            "progress": {
+              "accepted": [
+                1799998995000,
+                1799999600000,
+                1799999900000
+              ],
+              "lastAcceptedAt": 1799999900000
+            },
+            "family": "systemSmall",
+            "now": 1800000000000
+          },
+          "expected": {
+            "state": "idle",
+            "total": 2353,
+            "done": 2343,
+            "waiting": 10,
+            "link": "backup",
+            "reload": "never",
+            "time": 1799999900000,
+            "alert": false,
+            "percent": 99,
+            "label": {
+              "key": "widget_backup_ring_label",
+              "args": {
+                "percent": 99
+              }
+            },
+            "title": {
+              "key": "widget_backup_waiting",
+              "args": {
+                "count": 10
+              }
+            },
+            "detail": {
+              "key": "widget_backup_backed_up_ago",
+              "args": {
+                "time": {
+                  "at": 1799999900000
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > backup > uploads accepted before the shelf was written are already in it",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "backup",
+          "input": {
+            "shelf": {
+              "dataset": "idle"
+            },
+            "progress": {
+              "accepted": [
+                1799998991000
+              ],
+              "lastAcceptedAt": 1799998991000
+            },
+            "family": "systemMedium",
+            "now": 1800000000000
+          },
+          "expected": {
+            "state": "idle",
+            "total": 2353,
+            "done": 2341,
+            "waiting": 12,
+            "link": "backup",
+            "reload": "never",
+            "time": 1799999760000,
+            "alert": false,
+            "percent": 99,
+            "label": {
+              "key": "widget_backup_ring_label",
+              "args": {
+                "percent": 99
+              }
+            },
+            "title": {
+              "key": "widget_backup_photos_waiting",
+              "args": {
+                "count": 12
+              }
+            },
+            "detail": {
+              "key": "widget_backup_progress",
+              "args": {
+                "done": 2341,
+                "total": 2353
+              }
+            },
+            "action": {
+              "key": "widget_backup_now"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > backup > lock screen circle: the ring and its percentage",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "backup",
+          "input": {
+            "shelf": {
+              "dataset": "idle"
+            },
+            "family": "accessoryCircular",
+            "now": 1800000000000
+          },
+          "expected": {
+            "state": "idle",
+            "total": 2353,
+            "done": 2341,
+            "waiting": 12,
+            "link": "backup",
+            "reload": "never",
+            "time": 1799999760000,
+            "alert": false,
+            "percent": 99,
+            "label": {
+              "key": "widget_backup_ring_label",
+              "args": {
+                "percent": 99
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > backup > lock screen inline: what waits",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "backup",
+          "input": {
+            "shelf": {
+              "dataset": "idle"
+            },
+            "family": "accessoryInline",
+            "now": 1800000000000
+          },
+          "expected": {
+            "state": "idle",
+            "total": 2353,
+            "done": 2341,
+            "waiting": 12,
+            "link": "backup",
+            "reload": "never",
+            "time": 1799999760000,
+            "alert": false,
+            "percent": 99,
+            "inline": {
+              "key": "widget_backup_waiting_inline",
+              "args": {
+                "count": 12
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > backup > lock screen inline when all is backed up",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "backup",
+          "input": {
+            "shelf": {
+              "dataset": "done"
+            },
+            "family": "accessoryInline",
+            "now": 1800000000000
+          },
+          "expected": {
+            "state": "idle",
+            "total": 2353,
+            "done": 2353,
+            "waiting": 0,
+            "link": "backup",
+            "reload": "never",
+            "time": 1799999760000,
+            "alert": false,
+            "percent": 100,
+            "inline": {
+              "key": "widget_backup_all_done"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > backup > lock screen inline when backup is off",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "backup",
+          "input": {
+            "shelf": {
+              "dataset": "off"
+            },
+            "family": "accessoryInline",
+            "now": 1800000000000
+          },
+          "expected": {
+            "state": "off",
+            "total": 2353,
+            "done": 2000,
+            "waiting": 353,
+            "link": "backup",
+            "reload": "never",
+            "time": 1798272000000,
+            "alert": false,
+            "percent": 84,
+            "inline": {
+              "key": "widget_backup_off"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > backup > a state of a later build draws as idle",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "backup",
+          "input": {
+            "shelf": {
+              "dataset": "later"
+            },
+            "family": "systemSmall",
+            "now": 1800000000000
+          },
+          "expected": {
+            "state": "unknown",
+            "total": 2353,
+            "done": 2341,
+            "waiting": 12,
+            "link": "backup",
+            "reload": "never",
+            "time": 1799999760000,
+            "alert": false,
+            "percent": 99,
+            "label": {
+              "key": "widget_backup_ring_label",
+              "args": {
+                "percent": 99
+              }
+            },
+            "title": {
+              "key": "widget_backup_waiting",
+              "args": {
+                "count": 12
+              }
+            },
+            "detail": {
+              "key": "widget_backup_backed_up_ago",
+              "args": {
+                "time": {
+                  "at": 1799999760000
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > backup > nothing selected: no percentage",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "backup",
+          "input": {
+            "shelf": {
+              "dataset": "empty"
+            },
+            "family": "systemSmall",
+            "now": 1800000000000
+          },
+          "expected": {
+            "state": "idle",
+            "total": 0,
+            "done": 0,
+            "waiting": 0,
+            "link": "backup",
+            "reload": "never",
+            "alert": false,
+            "title": {
+              "key": "widget_backup_all_done"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > backup > a shelf without backup waits for the app",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "backup",
+          "input": {
+            "shelf": {
+              "dataset": "none"
+            },
+            "family": "systemSmall",
+            "now": 1800000000000
+          },
+          "expected": {
+            "message": "widget_backup_open_app",
+            "link": "backup",
+            "reload": "never"
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > backup > signed out",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "backup",
+          "input": {
+            "family": "systemSmall",
+            "now": 1800000000000
+          },
+          "expected": {
+            "message": "widget_signed_out",
+            "reload": "never"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -41,13 +41,20 @@ import org.robolectric.annotation.Config
 class WidgetPicturesTest {
   private val photo = ShownPhoto(anna.local, id(7), 1, takenOn = 18_263)
 
+  private fun tint(colors: IntArray): Bitmap = Bitmap.createBitmap(160, 160, Bitmap.Config.ARGB_8888).also { out ->
+    Canvas(out).drawPaint(Paint().apply { shader = LinearGradient(0f, 0f, 160f, 160f, colors, null, Shader.TileMode.CLAMP) })
+  }
+
   private fun landscape(): Bitmap = Bitmap.createBitmap(640, 480, Bitmap.Config.ARGB_8888).also { out ->
     val paint = Paint().apply { shader = LinearGradient(0f, 0f, 640f, 480f, intArrayOf(Color.rgb(250, 240, 200), Color.rgb(90, 160, 210), Color.rgb(20, 60, 50)), null, Shader.TileMode.CLAMP) }
     Canvas(out).drawPaint(paint)
   }
 
   @OptIn(ExperimentalGlanceRemoteViewsApi::class)
-  private fun picture(name: String, view: WidgetView, size: DpSize = DpSize(110.dp, 110.dp), dark: Boolean = false, language: String = "en", fontScale: Float = 1f) {
+  private fun picture(
+    name: String, view: WidgetView, size: DpSize = DpSize(110.dp, 110.dp), dark: Boolean = false, language: String = "en", fontScale: Float = 1f,
+    frame: Boolean = false,
+  ) {
     RuntimeEnvironment.setQualifiers("+$language-${if (language == "ar") "ldrtl" else "ldltr"}-${if (dark) "night" else "notnight"}")
     RuntimeEnvironment.setFontScale(fontScale)
     val activity = Robolectric.buildActivity(Activity::class.java).apply { get().setTheme(android.R.style.Theme_Material_Light_NoActionBar) }.setup().get()
@@ -57,7 +64,13 @@ class WidgetPicturesTest {
     val strings = StringsLoader(context).load(AppLocale(language))
     val bitmap = (view as? WidgetView.Photo)?.let { landscape() }
     val views = runBlocking {
-      GlanceRemoteViews().compose(context, size) { WidgetContent(view, bitmap, strings, widgetColors(ColorPreset.Indigo), actionStartActivity(Intent("open").setClassName("app", "Main"))) }.remoteViews
+      GlanceRemoteViews().compose(context, size) {
+        WidgetContent(
+          view, bitmap, strings, widgetColors(ColorPreset.Indigo), actionStartActivity(Intent("open").setClassName("app", "Main")),
+          (view as? WidgetView.Photo)?.photo?.memories.orEmpty().mapIndexed { at, _ -> tint(THUMBS[at % THUMBS.size]) },
+          controls = if (frame) ::frameControl else null,
+        )
+      }.remoteViews
     }
     draw(name, activity, size, language == "ar") { views.apply(context, it) }
   }
@@ -102,4 +115,49 @@ class WidgetPicturesTest {
   @Test fun signInLargestFont() = picture("widget-sign-in-font-200", WidgetView.SignIn, language = "de", fontScale = 2f)
   @Test fun unreachable() = picture("widget-unreachable", WidgetView.Without(NoPhoto.Unreachable), DpSize(250.dp, 110.dp))
   @Test fun empty() = picture("widget-empty-dark", WidgetView.Without(NoPhoto.Empty), dark = true)
+
+  // Batch 1: the photo frame and on this day, each size
+
+  private val small = DpSize(110.dp, 110.dp)
+  private val medium = DpSize(330.dp, 150.dp)
+  private val large = DpSize(330.dp, 330.dp)
+
+  private val dolomites = WidgetView.Photo(
+    photo.copy(title = PhotoTitle.Place("Dolomites", 20_334), ownerName = "Tom", source = ShownSource("space", "Climbing crew", "green"), space = id(60)),
+  )
+  private val lisbon = WidgetView.Photo(photo.copy(title = PhotoTitle.Place("Lisbon", 19_845), source = ShownSource("favorites")))
+
+  @Test fun frameSmall() = picture("frame-small", dolomites, small, frame = true)
+  @Test fun frameMedium() = picture("frame-medium", dolomites, medium, frame = true)
+  @Test fun frameLarge() = picture("frame-large", lisbon, large, frame = true)
+  @Test fun frameLargeDark() = picture("frame-large-dark", dolomites, large, dark = true, frame = true)
+  @Test fun frameMediumRightToLeft() = picture("frame-medium-rtl", dolomites, medium, language = "ar", frame = true)
+  @Test fun frameLargeLargestFont() = picture("frame-large-font-200", dolomites, large, language = "de", fontScale = 2f, frame = true)
+  @Test fun frameName() = picture("frame-name-medium", WidgetView.Photo(photo.copy(title = PhotoTitle.Album("Climbing crew"), ownerName = "Tom")), medium, frame = true)
+  @Test fun frameSpaceMissing() = picture("frame-space-missing", WidgetView.Without(NoPhoto.Missing, "space"), medium, dark = true, frame = true)
+
+  private val snow = WidgetView.Photo(
+    photo.copy(
+      title = PhotoTitle.YearsAgo(3), memory = id(90), count = 24, takenOn = 19_706,
+      memories = listOf(
+        ShownMemory(id(90), id(7), 3, 24, 19_706), ShownMemory(id(91), id(8), 5, 61, 18_976), ShownMemory(id(92), id(9), 7, 12, 18_245),
+        ShownMemory(id(93), id(10), 10, 3, 17_150),
+      ),
+    ),
+  )
+
+  @Test fun memoriesSmall() = picture("memories-small", snow, small)
+  @Test fun memoriesMedium() = picture("memories-medium", snow, medium)
+  @Test fun memoriesLarge() = picture("memories-large", snow, large)
+  @Test fun memoriesLargeDark() = picture("memories-large-dark", snow, large, dark = true)
+  @Test fun memoriesMediumRightToLeft() = picture("memories-medium-rtl", snow, medium, language = "ar")
+  @Test fun memoriesMediumLargestFont() = picture("memories-medium-font-200", snow, medium, language = "de", fontScale = 2f)
+  @Test fun memoriesLargeLargestFont() = picture("memories-large-font-200", snow, large, language = "de", fontScale = 2f)
+
+  private companion object {
+    val THUMBS = arrayOf(
+      intArrayOf(Color.rgb(230, 240, 250), Color.rgb(140, 170, 200)), intArrayOf(Color.rgb(250, 200, 120), Color.rgb(120, 60, 40)),
+      intArrayOf(Color.rgb(250, 220, 230), Color.rgb(200, 110, 140)), intArrayOf(Color.rgb(170, 220, 230), Color.rgb(30, 90, 120)),
+    )
+  }
 }

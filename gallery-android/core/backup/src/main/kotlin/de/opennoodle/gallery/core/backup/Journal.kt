@@ -340,6 +340,10 @@ class Journal private constructor(private val db: JournalDatabase, private val s
 
   suspend fun accepted(account: AccountKey): List<Accepted> = db.read { query("$ACCEPTED WHERE account = ?1", known(account)) { accepted(it) } }
 
+  /** When the server last took something from this phone ("Backed up 4 min ago"); null before the first time. */
+  suspend fun lastAcceptedAt(account: AccountKey): Long? =
+    db.read { single("SELECT MAX(accepted_at) FROM accepted WHERE account = ?1", known(account)) { it.longOrNull(0) } }
+
   suspend fun accepted(account: AccountKey, sha1s: List<Sha1>): List<Accepted?> = db.read {
     val id = known(account)
     sha1s.map { single("$ACCEPTED WHERE account = ?1 AND sha1 = ?2", id, it) { row -> accepted(row) } }

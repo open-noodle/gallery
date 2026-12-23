@@ -278,6 +278,16 @@ class JournalTest {
   }
 
   @Test
+  fun `when the server last took something from this phone, for this account alone`() = journal {
+    assertNull(lastAcceptedAt(me))
+    accept(me, accepted().copy(acceptedAt = 30), emptyList(), emptyList())
+    accept(me, accepted(other).copy(acceptedAt = 50), emptyList(), emptyList())
+    accept(you, accepted(Sha1(ByteArray(20) { 3 })).copy(acceptedAt = 90), emptyList(), emptyList())
+    assertEquals(50L, lastAcceptedAt(me))
+    assertEquals(90L, lastAcceptedAt(you))
+  }
+
+  @Test
   fun `what is left to do is done, or tried later`() = journal {
     val album = Followup.Add(Destination.Album(RemoteId(3, 3)))
     val space = Followup.Add(Destination.Space(RemoteId(3, 3)))

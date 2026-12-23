@@ -1,0 +1,10 @@
+<!-- Drawn: nobody's face stands in a launcher's list of widgets. A blurred photo, a face in a circle, a name and a count, as the small size lays them out. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+  android:width="110dp" android:height="110dp" android:viewportWidth="110" android:viewportHeight="110">
+  <path android:fillColor="#E8B8A0" android:pathData="M16,0h78c8.8,0 16,7.2 16,16v78c0,8.8 -7.2,16 -16,16h-78c-8.8,0 -16,-7.2 -16,-16v-78c0,-8.8 7.2,-16 16,-16z" />
+  <path android:fillColor="#40000000" android:pathData="M16,0h78c8.8,0 16,7.2 16,16v78c0,8.8 -7.2,16 -16,16h-78c-8.8,0 -16,-7.2 -16,-16v-78c0,-8.8 7.2,-16 16,-16z" />
+  <path android:fillColor="#FFF6E9D6" android:pathData="M55,14a22,22 0,1 1,0 44a22,22 0,1 1,0 -44z" />
+  <path android:fillColor="#FFE9B48F" android:pathData="M55,24a10,10 0,1 1,0 20a10,10 0,1 1,0 -20zM40,56c2,-7 8,-10 15,-10s13,3 15,10z" />
+  <path android:fillColor="#FFFFFF" android:pathData="M42,68h26a3,3 0,0 1,0 6h-26a3,3 0,0 1,0 -6z" />
+  <path android:fillColor="#D0FFFFFF" android:pathData="M45,80h20a2.5,2.5 0,0 1,0 5h-20a2.5,2.5 0,0 1,0 -5z" />
+</vector>
