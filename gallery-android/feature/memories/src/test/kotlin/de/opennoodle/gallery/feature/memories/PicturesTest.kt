@@ -207,7 +207,7 @@ class PicturesTest {
     compose.setContent {
       Window(size, fontScale = fontScale, language = language) {
         val scope = rememberCoroutineScope()
-        world = remember { World(scope).also { it.recaps.known = known?.copy(pages = listOf(page, RecapPage.Poster).take(if (sound) 2 else 1)) } }
+        world = remember { World(scope).also { it.recaps.known = known?.copy(pages = listOf(page)) } }
         if (sound) world.recaps.sound.let { it.tracks = listOf(RecapTrack("neon", 112, 755_968)); it.chosen = it.tracks[0] }
         Box(Modifier.fillMaxSize()) { MemoryPlayer(world.stage) }
       }

@@ -17,7 +17,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -28,6 +27,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import de.opennoodle.gallery.ui.design.components.Icons
+import de.opennoodle.gallery.ui.design.components.QuietButton
 import de.opennoodle.gallery.ui.design.components.Sheet
 import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.tr
@@ -50,7 +50,7 @@ internal fun RecapMusicSheet(music: RecapMusic, onDismiss: () -> Unit) {
       if (own != null) {
         Row(verticalAlignment = Alignment.CenterVertically) {
           Choice(MemoryIcons.Music, own.name, tr(S.recap_music_own), own.id, music.chosen == own, Modifier.weight(1f)) { music.choose(own) }
-          TextButton(pick, Modifier.testTag("recap-music-change")) { Text(tr(S.change)) }
+          QuietButton(tr(S.change), "recap-music-change", onClick = pick)
         }
       } else {
         val mood = if (music.hasFailed) tr(S.recap_music_failed) else tr(S.recap_music_own_mood)
