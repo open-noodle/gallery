@@ -5,9 +5,10 @@ specs/2026-11-22-cross-account-identity-joins-design.md §4b).
 Runs the real AssetService.get (with and without the space named) and PersonService.getFacesById, the two reads every
 client's people strip uses, over every way to reach the photo (a space, a shared album, partner sharing, a space
 together with either, none, and a server admin with none), each space role, what the space says about the person (all,
-only a name, only a birthday, nothing, hidden there, or no such person), and whether the uploader hid the person. The
-expected grid comes from the truth table below, never from the production helper. Mutation-checked once with the
-album and partner check always true and once always false.
+only a name, only a birthday, nothing, hidden there, or no such person), whether the uploader hid the person, and
+whether the uploader is in the space with Share person names on or off, or not in it. The expected grid comes from the
+truth table below, never from the production helper. Mutation-checked with the album and partner check always true and
+always false, and with the Share person names check removed. A second table covers a photo that is in two spaces.
 */
 import { Kysely } from 'kysely';
 import type { AssetResponseDto } from 'src/dtos/asset-response.dto.js';
@@ -46,9 +47,12 @@ const ACTORS: Actor[] = [
 
 const PROFILES = ['full', 'name-only', 'birthday-only', 'unnamed', 'hidden-in-space', 'unlisted'] as const;
 type Profile = (typeof PROFILES)[number];
-type Setting = { profile: Profile; hiddenByUploader: boolean };
-const SETTINGS: Setting[] = PROFILES.flatMap((profile) =>
-  [false, true].map((hiddenByUploader) => ({ profile, hiddenByUploader })),
+/** The uploader's own membership of the space: none, or a member with Share person names on or off. */
+const UPLOADERS = ['not-a-member', 'shares-names', 'withholds-names'] as const;
+type Uploader = (typeof UPLOADERS)[number];
+type Setting = { profile: Profile; hiddenByUploader: boolean; uploader: Uploader };
+const SETTINGS: Setting[] = UPLOADERS.flatMap((uploader) =>
+  PROFILES.flatMap((profile) => [false, true].map((hiddenByUploader) => ({ profile, hiddenByUploader, uploader }))),
 );
 
 type Shown = { name: string; birthDate: string | null };
@@ -61,9 +65,10 @@ const spaceSays = (profile: Profile): Shown => ({
 });
 
 /** The truth table. */
-const expected = ({ role, outside }: Actor, { profile, hiddenByUploader }: Setting): Reads => {
+const expected = ({ role, outside }: Actor, { profile, hiddenByUploader, uploader }: Setting): Reads => {
   if (!role) {
-    // No space: an album or a partner shows what the uploader set, minus whom the uploader hid (#796).
+    // No space: an album or a partner shows what the uploader set, minus whom the uploader hid (#796). What the
+    // uploader shares with a space the viewer is not in changes nothing.
     const read: Read = outside === 'none' ? 'denied' : hiddenByUploader ? 'nobody' : UPLOADER;
     return { detail: read, detailInSpace: 'denied', face: read };
   }
@@ -73,8 +78,9 @@ const expected = ({ role, outside }: Actor, { profile, hiddenByUploader }: Setti
   if (profile === 'hidden-in-space') {
     return { detail: 'nobody', detailInSpace: 'nobody', face: 'nobody' };
   }
-  // The uploader's own values come in only through an album or a partner, and never for a person they hid.
-  const fills = outside !== 'none' && !hiddenByUploader;
+  // The uploader's own values come in only through an album or a partner, never for a person they hid, and never when
+  // they turned off Share person names in the space.
+  const fills = outside !== 'none' && !hiddenByUploader && uploader !== 'withholds-names';
   const read: Read =
     profile === 'unlisted'
       ? fills
@@ -125,9 +131,19 @@ const setup = () => {
   return { assets, people, ctx };
 };
 
+const joinSpace = async (
+  ctx: ReturnType<typeof setup>['ctx'],
+  spaceId: string,
+  userId: string,
+  sharePersonMetadata: boolean,
+) => {
+  await ctx.newSharedSpaceMember({ spaceId, userId, role: SharedSpaceRole.Editor });
+  await ctx.get(SharedSpaceRepository).updateMember(spaceId, userId, { sharePersonMetadata });
+};
+
 const buildWorld = async (ctx: ReturnType<typeof setup>['ctx'], actor: Actor, setting: Setting) => {
   const { user: uploader } = await ctx.newUser();
-  // The space belongs to somebody else, and the uploader is not in it: the report's case.
+  // The space belongs to somebody else. An uploader who is not in it is the report's case.
   const { user: creator } = await ctx.newUser();
   const { user: viewer } = await ctx.newUser({ isAdmin: actor.isAdmin ?? false });
   const { person } = await ctx.newPerson({
@@ -157,6 +173,9 @@ const buildWorld = async (ctx: ReturnType<typeof setup>['ctx'], actor: Actor, se
   await ctx.newSharedSpaceAlbum({ spaceId: space.id, albumId: linked.id, addedById: creator.id });
   if (actor.role) {
     await ctx.newSharedSpaceMember({ spaceId: space.id, userId: viewer.id, role: actor.role });
+  }
+  if (setting.uploader !== 'not-a-member') {
+    await joinSpace(ctx, space.id, uploader.id, setting.uploader === 'shares-names');
   }
   if (actor.outside === 'album') {
     await ctx.newAlbumUser({ albumId: linked.id, userId: viewer.id });
@@ -189,6 +208,9 @@ const buildWorld = async (ctx: ReturnType<typeof setup>['ctx'], actor: Actor, se
     }),
     assetId: asset.id,
     spaceId: space.id,
+    creatorId: creator.id,
+    uploaderId: uploader.id,
+    viewerId: viewer.id,
   };
 };
 
@@ -213,6 +235,19 @@ const read = async (
   return { name: person.name, birthDate: person.birthDate };
 };
 
+const readAll = async (
+  { assets, people }: Pick<ReturnType<typeof setup>, 'assets' | 'people'>,
+  actor: Actor,
+  { auth, assetId, spaceId }: Pick<Awaited<ReturnType<typeof buildWorld>>, 'auth' | 'assetId' | 'spaceId'>,
+): Promise<Reads> => ({
+  detail: await read(actor, async () => ((await assets.get(auth, assetId)) as AssetResponseDto).people),
+  detailInSpace: await read(actor, async () => ((await assets.get(auth, assetId, spaceId)) as AssetResponseDto).people),
+  face: await read(actor, async () => {
+    const faces = await people.getFacesById(auth, { id: assetId });
+    return faces.map((face) => face.person);
+  }),
+});
+
 const label = ({ role, outside, isAdmin }: Actor) =>
   `${isAdmin ? 'admin, ' : ''}space=${role ?? 'none'} outside=${outside}`;
 
@@ -220,24 +255,15 @@ describe('names on a photo in a space and a shared album (#917)', () => {
   const grid: Record<string, Reads> = {};
 
   describe.each(ACTORS.map((actor) => ({ actor, title: label(actor) })))('$title', ({ actor }) => {
-    it.each(SETTINGS)('profile=$profile hiddenByUploader=$hiddenByUploader', async (setting) => {
-      const { assets, people, ctx } = setup();
-      const { auth, assetId, spaceId } = await buildWorld(ctx, actor, setting);
+    it.each(SETTINGS)('profile=$profile hiddenByUploader=$hiddenByUploader uploader=$uploader', async (setting) => {
+      const { ctx, ...services } = setup();
+      const world = await buildWorld(ctx, actor, setting);
 
-      const actual: Reads = {
-        detail: await read(actor, async () => ((await assets.get(auth, assetId)) as AssetResponseDto).people),
-        detailInSpace: await read(
-          actor,
-          async () => ((await assets.get(auth, assetId, spaceId)) as AssetResponseDto).people,
-        ),
-        face: await read(actor, async () => {
-          const faces = await people.getFacesById(auth, { id: assetId });
-          return faces.map((face) => face.person);
-        }),
-      };
+      const actual = await readAll(services, actor, world);
 
       expect(actual).toEqual(expected(actor, setting));
-      grid[`${label(actor)} profile=${setting.profile} hiddenByUploader=${setting.hiddenByUploader}`] = actual;
+      const { profile, hiddenByUploader, uploader } = setting;
+      grid[`${label(actor)} profile=${profile} hiddenByUploader=${hiddenByUploader} uploader=${uploader}`] = actual;
     });
   });
 
@@ -246,4 +272,70 @@ describe('names on a photo in a space and a shared album (#917)', () => {
     expect(Object.keys(grid)).toHaveLength(ACTORS.length * SETTINGS.length);
     expect(grid).toMatchSnapshot();
   });
+});
+
+/*
+The first space has no name for the person and the uploader is not in it, so the uploader's name fills in. A second
+space, where the uploader is a member, takes it away only when it also gives this viewer the photo and the uploader
+turned off Share person names there. It does so whichever of the two spaces the photo is read in.
+*/
+describe('names on a photo that is also in a second space (#917)', () => {
+  const actor: Actor = { role: SharedSpaceRole.Viewer, outside: 'album' };
+  const FILLED: Read = UPLOADER;
+  const BLANK: Read = { name: '', birthDate: null };
+
+  it.each([
+    { holds: 'direct', viewerIsMember: true, shares: false, shown: BLANK },
+    { holds: 'library', viewerIsMember: true, shares: false, shown: BLANK },
+    { holds: 'album', viewerIsMember: true, shares: false, shown: BLANK },
+    { holds: 'direct', viewerIsMember: true, shares: true, shown: FILLED },
+    { holds: 'direct', viewerIsMember: false, shares: false, shown: FILLED },
+    { holds: 'nothing', viewerIsMember: true, shares: false, shown: FILLED },
+  ])(
+    'second space holds=$holds viewerIsMember=$viewerIsMember uploaderShares=$shares',
+    async ({ holds, viewerIsMember, shares, shown }) => {
+      const { ctx, ...services } = setup();
+      const world = await buildWorld(ctx, actor, {
+        profile: 'unnamed',
+        hiddenByUploader: false,
+        uploader: 'not-a-member',
+      });
+      const { assetId, creatorId, uploaderId, viewerId } = world;
+
+      const { space: second } = await ctx.newSharedSpace({ createdById: creatorId });
+      await joinSpace(ctx, second.id, uploaderId, shares);
+      if (viewerIsMember) {
+        // Off the viewer's timeline, so a read that names no space resolves to the first one.
+        await ctx.newSharedSpaceMember({
+          spaceId: second.id,
+          userId: viewerId,
+          role: SharedSpaceRole.Viewer,
+          showInTimeline: false,
+        });
+      }
+      switch (holds) {
+        case 'direct': {
+          await ctx.newSharedSpaceAsset({ spaceId: second.id, assetId, addedById: uploaderId });
+
+          break;
+        }
+        case 'library': {
+          const { library } = await ctx.newLibrary({ ownerId: uploaderId });
+          await ctx.database.updateTable('asset').set({ libraryId: library.id }).where('id', '=', assetId).execute();
+          await ctx.newSharedSpaceLibrary({ spaceId: second.id, libraryId: library.id, addedById: uploaderId });
+
+          break;
+        }
+        case 'album': {
+          const { album } = await ctx.newAlbum({ ownerId: uploaderId }, [assetId]);
+          await ctx.newSharedSpaceAlbum({ spaceId: second.id, albumId: album.id, addedById: uploaderId });
+
+          break;
+        }
+        // No default
+      }
+
+      expect(await readAll(services, actor, world)).toEqual({ detail: shown, detailInSpace: shown, face: shown });
+    },
+  );
 });

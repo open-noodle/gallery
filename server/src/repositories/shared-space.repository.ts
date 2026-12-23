@@ -5077,6 +5077,37 @@ export class SharedSpaceRepository {
   }
 
   /**
+  True when the asset's owner is a member of a space through which `viewerId` has the asset, and turned off **Share
+  person names** there (#917). Asks every such space, not only the one `findSpaceForAssetAndUser` picks, so the owner's
+  choice does not depend on that pick.
+  */
+  @GenerateSql({ params: [DummyValue.UUID, DummyValue.UUID] })
+  async isUploaderWithholdingNames(assetId: string, viewerId: string): Promise<boolean> {
+    const row = await this.db
+      .selectFrom('asset')
+      .innerJoin('shared_space_member', 'shared_space_member.userId', 'asset.ownerId')
+      .select('shared_space_member.spaceId')
+      .where('asset.id', '=', assetId)
+      .where('shared_space_member.sharePersonMetadata', '=', false)
+      .where('shared_space_member.spaceId', 'in', (eb) =>
+        eb.selectFrom('shared_space_member as viewer').select('viewer.spaceId').where('viewer.userId', '=', viewerId),
+      )
+      .where((eb) =>
+        eb.or(
+          spaceAssetPathBranches(eb, {
+            correlateAssetId: 'asset.id',
+            correlateLibraryId: 'asset.libraryId',
+            scope: { spaceIdRef: 'shared_space_member.spaceId' },
+            albumTimelineGate: 'none',
+          }),
+        ),
+      )
+      .limit(1)
+      .executeTakeFirst();
+    return !!row;
+  }
+
+  /**
   Expand a set of asset ids to include every other (non-deleted) asset that
   shares a stack with any of them. Assets with no stack map to themselves.
   Used to keep shared-space membership stack-atomic: adding/removing any

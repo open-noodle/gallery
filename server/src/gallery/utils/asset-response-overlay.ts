@@ -11,7 +11,7 @@ import {
   fillFromUploader,
   forOtherMember,
   lacksDetails,
-  readsThroughAlbumOrPartner,
+  mayFillFromUploader,
 } from 'src/gallery/utils/uploader-person-details.js';
 import { AccessRepository } from 'src/repositories/access.repository.js';
 import { FaceIdentityRepository } from 'src/repositories/face-identity.repository.js';
@@ -154,7 +154,8 @@ const applyResolvedPersonMetadata = async (
 
 /**
 Replaces `data.people` with the people `spaceId` shows. A viewer who also reads the photo through a shared album or
-partner sharing keeps the uploader's name, birthday or person where the space has none (#917).
+partner sharing keeps the uploader's name, birthday or person where the space has none (#917), unless the uploader turned
+off sharing person names there.
 */
 const resolveSpacePeople = async (
   deps: AssetResponseOverlayDependencies,
@@ -175,8 +176,7 @@ const resolveSpacePeople = async (
   const isLacking = candidates.some(
     (person) => uploaderPeople.has(person.id) && (!person.spacePersonId || lacksDetails(person)),
   );
-  const canFill =
-    isLacking && data.ownerId !== auth.user.id && (await readsThroughAlbumOrPartner(deps.access, auth.user.id, id));
+  const canFill = isLacking && data.ownerId !== auth.user.id && (await mayFillFromUploader(deps, auth.user.id, id));
 
   data.people = candidates.flatMap((person) => {
     const uploader = canFill ? uploaderPeople.get(person.id) : undefined;

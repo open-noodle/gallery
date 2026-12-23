@@ -8,7 +8,7 @@ import {
   fillFromUploader,
   forOtherMember,
   lacksDetails,
-  readsThroughAlbumOrPartner,
+  mayFillFromUploader,
 } from 'src/gallery/utils/uploader-person-details.js';
 import type { AccessRepository } from 'src/repositories/access.repository.js';
 import type { SharedSpaceRepository } from 'src/repositories/shared-space.repository.js';
@@ -21,7 +21,8 @@ the person only through a profile one of their spaces shows: a visible space per
 hidden. They then get the name and birthday that profile shows, and never the
 owner's favorite, color or file path. Shared albums and partner sharing have no space to show a name, so `GET /faces`
 keeps #796's behaviour for them, and the person itself stays closed to them. A member who also has the photo through one
-of those keeps the owner's name and birthday on `GET /faces` where the space has none (#917).
+of those keeps the owner's name and birthday on `GET /faces` where the space has none (#917), unless the owner turned off
+sharing person names there.
 */
 const denied = () => new BadRequestException('Not found or no person.read access');
 
@@ -85,7 +86,8 @@ export class PersonViewerReads {
   /**
   `GET /faces`: replaces another member's person on each face with what the asset's space shows them, and leaves a
   face whose person the space does not show without a person. A viewer who also reads the photo through a shared album
-  or partner sharing keeps what that shows where the space has nothing, except for a person hidden in the space.
+  or partner sharing keeps what that shows where the space has nothing, except for a person hidden in the space or an
+  uploader who does not share person names there.
   */
   async faces(auth: AuthDto, assetId: string, rows: FaceRow[], faces: AssetFaceResponseDto[]): Promise<void> {
     const ownerByPersonId = new Map(
@@ -108,7 +110,9 @@ export class PersonViewerReads {
       const shown = metadata.get(face.person!.id);
       return !shown || lacksDetails(shown);
     });
-    const canFill = lacking.length > 0 && (await readsThroughAlbumOrPartner(this.access, auth.user.id, assetId));
+    const canFill =
+      lacking.length > 0 &&
+      (await mayFillFromUploader({ access: this.access, sharedSpace: this.sharedSpace }, auth.user.id, assetId));
     // `metadata` leaves out people hidden in the space, so ask which of the rest have a profile there at all.
     const profiles = canFill
       ? await this.sharedSpace.findSpacePersonsByLinkedPersonIds(

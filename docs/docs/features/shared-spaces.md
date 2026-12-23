@@ -414,7 +414,7 @@ If the same person appears only in your private photos, an owner or editor of th
 
 An automatic link lasts as long as a photo behind it is still in the space. When you remove the last such photo, or unlink the album that held it, Gallery undoes the link in the background and your person keeps their own name and photos. Leaving a space does not by itself undo a link: photos you added directly stay in the space after you leave.
 
-A name or birthday typed into one space carries into another only while the person who typed it is a member of that other space and has **Share person names** on there. Your personal alias for someone is never shared. **Share person names** covers spaces only: someone you also share the photo with through an album or as a partner sees the names and birthdays you gave, unless the space has its own. Hiding a person only tidies your own People page: a name or birthday it already lends to a space stays there.
+A name or birthday typed into one space carries into another only while the person who typed it is a member of that other space and has **Share person names** on there. Your personal alias for someone is never shared. If you turn off **Share person names** in a space, the names and birthdays you gave stay out of its photos, even for a member you also share the photo with through an album or as a partner. If you are not in the space, someone you share the photo with that way sees the names and birthdays you gave wherever the space has none. Hiding a person only tidies your own People page: a name or birthday it already lends to a space stays there.
 
 ### Merging People Across Owners
 

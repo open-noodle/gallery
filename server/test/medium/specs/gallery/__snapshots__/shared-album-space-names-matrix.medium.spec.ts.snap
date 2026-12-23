@@ -2,601 +2,1303 @@
 
 exports[`names on a photo in a space and a shared album (#917) > matches the recorded grid 1`] = `
 {
-  "admin, space=none outside=none profile=birthday-only hiddenByUploader=false": {
+  "admin, space=none outside=none profile=birthday-only hiddenByUploader=false uploader=not-a-member": {
     "detail": "denied",
     "detailInSpace": "denied",
     "face": "denied",
   },
-  "admin, space=none outside=none profile=birthday-only hiddenByUploader=true": {
+  "admin, space=none outside=none profile=birthday-only hiddenByUploader=false uploader=shares-names": {
     "detail": "denied",
     "detailInSpace": "denied",
     "face": "denied",
   },
-  "admin, space=none outside=none profile=full hiddenByUploader=false": {
+  "admin, space=none outside=none profile=birthday-only hiddenByUploader=false uploader=withholds-names": {
     "detail": "denied",
     "detailInSpace": "denied",
     "face": "denied",
   },
-  "admin, space=none outside=none profile=full hiddenByUploader=true": {
+  "admin, space=none outside=none profile=birthday-only hiddenByUploader=true uploader=not-a-member": {
     "detail": "denied",
     "detailInSpace": "denied",
     "face": "denied",
   },
-  "admin, space=none outside=none profile=hidden-in-space hiddenByUploader=false": {
+  "admin, space=none outside=none profile=birthday-only hiddenByUploader=true uploader=shares-names": {
     "detail": "denied",
     "detailInSpace": "denied",
     "face": "denied",
   },
-  "admin, space=none outside=none profile=hidden-in-space hiddenByUploader=true": {
+  "admin, space=none outside=none profile=birthday-only hiddenByUploader=true uploader=withholds-names": {
     "detail": "denied",
     "detailInSpace": "denied",
     "face": "denied",
   },
-  "admin, space=none outside=none profile=name-only hiddenByUploader=false": {
+  "admin, space=none outside=none profile=full hiddenByUploader=false uploader=not-a-member": {
     "detail": "denied",
     "detailInSpace": "denied",
     "face": "denied",
   },
-  "admin, space=none outside=none profile=name-only hiddenByUploader=true": {
+  "admin, space=none outside=none profile=full hiddenByUploader=false uploader=shares-names": {
     "detail": "denied",
     "detailInSpace": "denied",
     "face": "denied",
   },
-  "admin, space=none outside=none profile=unlisted hiddenByUploader=false": {
+  "admin, space=none outside=none profile=full hiddenByUploader=false uploader=withholds-names": {
     "detail": "denied",
     "detailInSpace": "denied",
     "face": "denied",
   },
-  "admin, space=none outside=none profile=unlisted hiddenByUploader=true": {
+  "admin, space=none outside=none profile=full hiddenByUploader=true uploader=not-a-member": {
     "detail": "denied",
     "detailInSpace": "denied",
     "face": "denied",
   },
-  "admin, space=none outside=none profile=unnamed hiddenByUploader=false": {
+  "admin, space=none outside=none profile=full hiddenByUploader=true uploader=shares-names": {
     "detail": "denied",
     "detailInSpace": "denied",
     "face": "denied",
   },
-  "admin, space=none outside=none profile=unnamed hiddenByUploader=true": {
+  "admin, space=none outside=none profile=full hiddenByUploader=true uploader=withholds-names": {
     "detail": "denied",
     "detailInSpace": "denied",
     "face": "denied",
   },
-  "space=editor outside=album profile=birthday-only hiddenByUploader=false": {
-    "detail": {
-      "birthDate": "1991-04-05",
-      "name": "Name the uploader gave",
-    },
-    "detailInSpace": {
-      "birthDate": "1991-04-05",
-      "name": "Name the uploader gave",
-    },
-    "face": {
-      "birthDate": "1991-04-05",
-      "name": "Name the uploader gave",
-    },
-  },
-  "space=editor outside=album profile=birthday-only hiddenByUploader=true": {
-    "detail": {
-      "birthDate": "1991-04-05",
-      "name": "",
-    },
-    "detailInSpace": {
-      "birthDate": "1991-04-05",
-      "name": "",
-    },
-    "face": "nobody",
-  },
-  "space=editor outside=album profile=full hiddenByUploader=false": {
-    "detail": {
-      "birthDate": "1991-04-05",
-      "name": "Name the space shows",
-    },
-    "detailInSpace": {
-      "birthDate": "1991-04-05",
-      "name": "Name the space shows",
-    },
-    "face": {
-      "birthDate": "1991-04-05",
-      "name": "Name the space shows",
-    },
-  },
-  "space=editor outside=album profile=full hiddenByUploader=true": {
-    "detail": {
-      "birthDate": "1991-04-05",
-      "name": "Name the space shows",
-    },
-    "detailInSpace": {
-      "birthDate": "1991-04-05",
-      "name": "Name the space shows",
-    },
-    "face": "nobody",
-  },
-  "space=editor outside=album profile=hidden-in-space hiddenByUploader=false": {
-    "detail": "nobody",
-    "detailInSpace": "nobody",
-    "face": "nobody",
-  },
-  "space=editor outside=album profile=hidden-in-space hiddenByUploader=true": {
-    "detail": "nobody",
-    "detailInSpace": "nobody",
-    "face": "nobody",
-  },
-  "space=editor outside=album profile=name-only hiddenByUploader=false": {
-    "detail": {
-      "birthDate": "1980-02-03",
-      "name": "Name the space shows",
-    },
-    "detailInSpace": {
-      "birthDate": "1980-02-03",
-      "name": "Name the space shows",
-    },
-    "face": {
-      "birthDate": "1980-02-03",
-      "name": "Name the space shows",
-    },
-  },
-  "space=editor outside=album profile=name-only hiddenByUploader=true": {
-    "detail": {
-      "birthDate": null,
-      "name": "Name the space shows",
-    },
-    "detailInSpace": {
-      "birthDate": null,
-      "name": "Name the space shows",
-    },
-    "face": "nobody",
-  },
-  "space=editor outside=album profile=unlisted hiddenByUploader=false": {
-    "detail": {
-      "birthDate": "1980-02-03",
-      "name": "Name the uploader gave",
-    },
-    "detailInSpace": {
-      "birthDate": "1980-02-03",
-      "name": "Name the uploader gave",
-    },
-    "face": {
-      "birthDate": "1980-02-03",
-      "name": "Name the uploader gave",
-    },
-  },
-  "space=editor outside=album profile=unlisted hiddenByUploader=true": {
-    "detail": "nobody",
-    "detailInSpace": "nobody",
-    "face": "nobody",
-  },
-  "space=editor outside=album profile=unnamed hiddenByUploader=false": {
-    "detail": {
-      "birthDate": "1980-02-03",
-      "name": "Name the uploader gave",
-    },
-    "detailInSpace": {
-      "birthDate": "1980-02-03",
-      "name": "Name the uploader gave",
-    },
-    "face": {
-      "birthDate": "1980-02-03",
-      "name": "Name the uploader gave",
-    },
-  },
-  "space=editor outside=album profile=unnamed hiddenByUploader=true": {
-    "detail": {
-      "birthDate": null,
-      "name": "",
-    },
-    "detailInSpace": {
-      "birthDate": null,
-      "name": "",
-    },
-    "face": "nobody",
-  },
-  "space=editor outside=none profile=birthday-only hiddenByUploader=false": {
-    "detail": {
-      "birthDate": "1991-04-05",
-      "name": "",
-    },
-    "detailInSpace": {
-      "birthDate": "1991-04-05",
-      "name": "",
-    },
-    "face": {
-      "birthDate": "1991-04-05",
-      "name": "",
-    },
-  },
-  "space=editor outside=none profile=birthday-only hiddenByUploader=true": {
-    "detail": {
-      "birthDate": "1991-04-05",
-      "name": "",
-    },
-    "detailInSpace": {
-      "birthDate": "1991-04-05",
-      "name": "",
-    },
-    "face": "nobody",
-  },
-  "space=editor outside=none profile=full hiddenByUploader=false": {
-    "detail": {
-      "birthDate": "1991-04-05",
-      "name": "Name the space shows",
-    },
-    "detailInSpace": {
-      "birthDate": "1991-04-05",
-      "name": "Name the space shows",
-    },
-    "face": {
-      "birthDate": "1991-04-05",
-      "name": "Name the space shows",
-    },
-  },
-  "space=editor outside=none profile=full hiddenByUploader=true": {
-    "detail": {
-      "birthDate": "1991-04-05",
-      "name": "Name the space shows",
-    },
-    "detailInSpace": {
-      "birthDate": "1991-04-05",
-      "name": "Name the space shows",
-    },
-    "face": "nobody",
-  },
-  "space=editor outside=none profile=hidden-in-space hiddenByUploader=false": {
-    "detail": "nobody",
-    "detailInSpace": "nobody",
-    "face": "nobody",
-  },
-  "space=editor outside=none profile=hidden-in-space hiddenByUploader=true": {
-    "detail": "nobody",
-    "detailInSpace": "nobody",
-    "face": "nobody",
-  },
-  "space=editor outside=none profile=name-only hiddenByUploader=false": {
-    "detail": {
-      "birthDate": null,
-      "name": "Name the space shows",
-    },
-    "detailInSpace": {
-      "birthDate": null,
-      "name": "Name the space shows",
-    },
-    "face": {
-      "birthDate": null,
-      "name": "Name the space shows",
-    },
-  },
-  "space=editor outside=none profile=name-only hiddenByUploader=true": {
-    "detail": {
-      "birthDate": null,
-      "name": "Name the space shows",
-    },
-    "detailInSpace": {
-      "birthDate": null,
-      "name": "Name the space shows",
-    },
-    "face": "nobody",
-  },
-  "space=editor outside=none profile=unlisted hiddenByUploader=false": {
-    "detail": "nobody",
-    "detailInSpace": "nobody",
-    "face": "nobody",
-  },
-  "space=editor outside=none profile=unlisted hiddenByUploader=true": {
-    "detail": "nobody",
-    "detailInSpace": "nobody",
-    "face": "nobody",
-  },
-  "space=editor outside=none profile=unnamed hiddenByUploader=false": {
-    "detail": {
-      "birthDate": null,
-      "name": "",
-    },
-    "detailInSpace": {
-      "birthDate": null,
-      "name": "",
-    },
-    "face": {
-      "birthDate": null,
-      "name": "",
-    },
-  },
-  "space=editor outside=none profile=unnamed hiddenByUploader=true": {
-    "detail": {
-      "birthDate": null,
-      "name": "",
-    },
-    "detailInSpace": {
-      "birthDate": null,
-      "name": "",
-    },
-    "face": "nobody",
-  },
-  "space=editor outside=partner profile=birthday-only hiddenByUploader=false": {
-    "detail": {
-      "birthDate": "1991-04-05",
-      "name": "Name the uploader gave",
-    },
-    "detailInSpace": {
-      "birthDate": "1991-04-05",
-      "name": "Name the uploader gave",
-    },
-    "face": {
-      "birthDate": "1991-04-05",
-      "name": "Name the uploader gave",
-    },
-  },
-  "space=editor outside=partner profile=birthday-only hiddenByUploader=true": {
-    "detail": {
-      "birthDate": "1991-04-05",
-      "name": "",
-    },
-    "detailInSpace": {
-      "birthDate": "1991-04-05",
-      "name": "",
-    },
-    "face": "nobody",
-  },
-  "space=editor outside=partner profile=full hiddenByUploader=false": {
-    "detail": {
-      "birthDate": "1991-04-05",
-      "name": "Name the space shows",
-    },
-    "detailInSpace": {
-      "birthDate": "1991-04-05",
-      "name": "Name the space shows",
-    },
-    "face": {
-      "birthDate": "1991-04-05",
-      "name": "Name the space shows",
-    },
-  },
-  "space=editor outside=partner profile=full hiddenByUploader=true": {
-    "detail": {
-      "birthDate": "1991-04-05",
-      "name": "Name the space shows",
-    },
-    "detailInSpace": {
-      "birthDate": "1991-04-05",
-      "name": "Name the space shows",
-    },
-    "face": "nobody",
-  },
-  "space=editor outside=partner profile=hidden-in-space hiddenByUploader=false": {
-    "detail": "nobody",
-    "detailInSpace": "nobody",
-    "face": "nobody",
-  },
-  "space=editor outside=partner profile=hidden-in-space hiddenByUploader=true": {
-    "detail": "nobody",
-    "detailInSpace": "nobody",
-    "face": "nobody",
-  },
-  "space=editor outside=partner profile=name-only hiddenByUploader=false": {
-    "detail": {
-      "birthDate": "1980-02-03",
-      "name": "Name the space shows",
-    },
-    "detailInSpace": {
-      "birthDate": "1980-02-03",
-      "name": "Name the space shows",
-    },
-    "face": {
-      "birthDate": "1980-02-03",
-      "name": "Name the space shows",
-    },
-  },
-  "space=editor outside=partner profile=name-only hiddenByUploader=true": {
-    "detail": {
-      "birthDate": null,
-      "name": "Name the space shows",
-    },
-    "detailInSpace": {
-      "birthDate": null,
-      "name": "Name the space shows",
-    },
-    "face": "nobody",
-  },
-  "space=editor outside=partner profile=unlisted hiddenByUploader=false": {
-    "detail": {
-      "birthDate": "1980-02-03",
-      "name": "Name the uploader gave",
-    },
-    "detailInSpace": {
-      "birthDate": "1980-02-03",
-      "name": "Name the uploader gave",
-    },
-    "face": {
-      "birthDate": "1980-02-03",
-      "name": "Name the uploader gave",
-    },
-  },
-  "space=editor outside=partner profile=unlisted hiddenByUploader=true": {
-    "detail": "nobody",
-    "detailInSpace": "nobody",
-    "face": "nobody",
-  },
-  "space=editor outside=partner profile=unnamed hiddenByUploader=false": {
-    "detail": {
-      "birthDate": "1980-02-03",
-      "name": "Name the uploader gave",
-    },
-    "detailInSpace": {
-      "birthDate": "1980-02-03",
-      "name": "Name the uploader gave",
-    },
-    "face": {
-      "birthDate": "1980-02-03",
-      "name": "Name the uploader gave",
-    },
-  },
-  "space=editor outside=partner profile=unnamed hiddenByUploader=true": {
-    "detail": {
-      "birthDate": null,
-      "name": "",
-    },
-    "detailInSpace": {
-      "birthDate": null,
-      "name": "",
-    },
-    "face": "nobody",
-  },
-  "space=none outside=album profile=birthday-only hiddenByUploader=false": {
-    "detail": {
-      "birthDate": "1980-02-03",
-      "name": "Name the uploader gave",
-    },
-    "detailInSpace": "denied",
-    "face": {
-      "birthDate": "1980-02-03",
-      "name": "Name the uploader gave",
-    },
-  },
-  "space=none outside=album profile=birthday-only hiddenByUploader=true": {
-    "detail": "nobody",
-    "detailInSpace": "denied",
-    "face": "nobody",
-  },
-  "space=none outside=album profile=full hiddenByUploader=false": {
-    "detail": {
-      "birthDate": "1980-02-03",
-      "name": "Name the uploader gave",
-    },
-    "detailInSpace": "denied",
-    "face": {
-      "birthDate": "1980-02-03",
-      "name": "Name the uploader gave",
-    },
-  },
-  "space=none outside=album profile=full hiddenByUploader=true": {
-    "detail": "nobody",
-    "detailInSpace": "denied",
-    "face": "nobody",
-  },
-  "space=none outside=album profile=hidden-in-space hiddenByUploader=false": {
-    "detail": {
-      "birthDate": "1980-02-03",
-      "name": "Name the uploader gave",
-    },
-    "detailInSpace": "denied",
-    "face": {
-      "birthDate": "1980-02-03",
-      "name": "Name the uploader gave",
-    },
-  },
-  "space=none outside=album profile=hidden-in-space hiddenByUploader=true": {
-    "detail": "nobody",
-    "detailInSpace": "denied",
-    "face": "nobody",
-  },
-  "space=none outside=album profile=name-only hiddenByUploader=false": {
-    "detail": {
-      "birthDate": "1980-02-03",
-      "name": "Name the uploader gave",
-    },
-    "detailInSpace": "denied",
-    "face": {
-      "birthDate": "1980-02-03",
-      "name": "Name the uploader gave",
-    },
-  },
-  "space=none outside=album profile=name-only hiddenByUploader=true": {
-    "detail": "nobody",
-    "detailInSpace": "denied",
-    "face": "nobody",
-  },
-  "space=none outside=album profile=unlisted hiddenByUploader=false": {
-    "detail": {
-      "birthDate": "1980-02-03",
-      "name": "Name the uploader gave",
-    },
-    "detailInSpace": "denied",
-    "face": {
-      "birthDate": "1980-02-03",
-      "name": "Name the uploader gave",
-    },
-  },
-  "space=none outside=album profile=unlisted hiddenByUploader=true": {
-    "detail": "nobody",
-    "detailInSpace": "denied",
-    "face": "nobody",
-  },
-  "space=none outside=album profile=unnamed hiddenByUploader=false": {
-    "detail": {
-      "birthDate": "1980-02-03",
-      "name": "Name the uploader gave",
-    },
-    "detailInSpace": "denied",
-    "face": {
-      "birthDate": "1980-02-03",
-      "name": "Name the uploader gave",
-    },
-  },
-  "space=none outside=album profile=unnamed hiddenByUploader=true": {
-    "detail": "nobody",
-    "detailInSpace": "denied",
-    "face": "nobody",
-  },
-  "space=none outside=none profile=birthday-only hiddenByUploader=false": {
+  "admin, space=none outside=none profile=hidden-in-space hiddenByUploader=false uploader=not-a-member": {
     "detail": "denied",
     "detailInSpace": "denied",
     "face": "denied",
   },
-  "space=none outside=none profile=birthday-only hiddenByUploader=true": {
+  "admin, space=none outside=none profile=hidden-in-space hiddenByUploader=false uploader=shares-names": {
     "detail": "denied",
     "detailInSpace": "denied",
     "face": "denied",
   },
-  "space=none outside=none profile=full hiddenByUploader=false": {
+  "admin, space=none outside=none profile=hidden-in-space hiddenByUploader=false uploader=withholds-names": {
     "detail": "denied",
     "detailInSpace": "denied",
     "face": "denied",
   },
-  "space=none outside=none profile=full hiddenByUploader=true": {
+  "admin, space=none outside=none profile=hidden-in-space hiddenByUploader=true uploader=not-a-member": {
     "detail": "denied",
     "detailInSpace": "denied",
     "face": "denied",
   },
-  "space=none outside=none profile=hidden-in-space hiddenByUploader=false": {
+  "admin, space=none outside=none profile=hidden-in-space hiddenByUploader=true uploader=shares-names": {
     "detail": "denied",
     "detailInSpace": "denied",
     "face": "denied",
   },
-  "space=none outside=none profile=hidden-in-space hiddenByUploader=true": {
+  "admin, space=none outside=none profile=hidden-in-space hiddenByUploader=true uploader=withholds-names": {
     "detail": "denied",
     "detailInSpace": "denied",
     "face": "denied",
   },
-  "space=none outside=none profile=name-only hiddenByUploader=false": {
+  "admin, space=none outside=none profile=name-only hiddenByUploader=false uploader=not-a-member": {
     "detail": "denied",
     "detailInSpace": "denied",
     "face": "denied",
   },
-  "space=none outside=none profile=name-only hiddenByUploader=true": {
+  "admin, space=none outside=none profile=name-only hiddenByUploader=false uploader=shares-names": {
     "detail": "denied",
     "detailInSpace": "denied",
     "face": "denied",
   },
-  "space=none outside=none profile=unlisted hiddenByUploader=false": {
+  "admin, space=none outside=none profile=name-only hiddenByUploader=false uploader=withholds-names": {
     "detail": "denied",
     "detailInSpace": "denied",
     "face": "denied",
   },
-  "space=none outside=none profile=unlisted hiddenByUploader=true": {
+  "admin, space=none outside=none profile=name-only hiddenByUploader=true uploader=not-a-member": {
     "detail": "denied",
     "detailInSpace": "denied",
     "face": "denied",
   },
-  "space=none outside=none profile=unnamed hiddenByUploader=false": {
+  "admin, space=none outside=none profile=name-only hiddenByUploader=true uploader=shares-names": {
     "detail": "denied",
     "detailInSpace": "denied",
     "face": "denied",
   },
-  "space=none outside=none profile=unnamed hiddenByUploader=true": {
+  "admin, space=none outside=none profile=name-only hiddenByUploader=true uploader=withholds-names": {
     "detail": "denied",
     "detailInSpace": "denied",
     "face": "denied",
   },
-  "space=none outside=partner profile=birthday-only hiddenByUploader=false": {
+  "admin, space=none outside=none profile=unlisted hiddenByUploader=false uploader=not-a-member": {
+    "detail": "denied",
+    "detailInSpace": "denied",
+    "face": "denied",
+  },
+  "admin, space=none outside=none profile=unlisted hiddenByUploader=false uploader=shares-names": {
+    "detail": "denied",
+    "detailInSpace": "denied",
+    "face": "denied",
+  },
+  "admin, space=none outside=none profile=unlisted hiddenByUploader=false uploader=withholds-names": {
+    "detail": "denied",
+    "detailInSpace": "denied",
+    "face": "denied",
+  },
+  "admin, space=none outside=none profile=unlisted hiddenByUploader=true uploader=not-a-member": {
+    "detail": "denied",
+    "detailInSpace": "denied",
+    "face": "denied",
+  },
+  "admin, space=none outside=none profile=unlisted hiddenByUploader=true uploader=shares-names": {
+    "detail": "denied",
+    "detailInSpace": "denied",
+    "face": "denied",
+  },
+  "admin, space=none outside=none profile=unlisted hiddenByUploader=true uploader=withholds-names": {
+    "detail": "denied",
+    "detailInSpace": "denied",
+    "face": "denied",
+  },
+  "admin, space=none outside=none profile=unnamed hiddenByUploader=false uploader=not-a-member": {
+    "detail": "denied",
+    "detailInSpace": "denied",
+    "face": "denied",
+  },
+  "admin, space=none outside=none profile=unnamed hiddenByUploader=false uploader=shares-names": {
+    "detail": "denied",
+    "detailInSpace": "denied",
+    "face": "denied",
+  },
+  "admin, space=none outside=none profile=unnamed hiddenByUploader=false uploader=withholds-names": {
+    "detail": "denied",
+    "detailInSpace": "denied",
+    "face": "denied",
+  },
+  "admin, space=none outside=none profile=unnamed hiddenByUploader=true uploader=not-a-member": {
+    "detail": "denied",
+    "detailInSpace": "denied",
+    "face": "denied",
+  },
+  "admin, space=none outside=none profile=unnamed hiddenByUploader=true uploader=shares-names": {
+    "detail": "denied",
+    "detailInSpace": "denied",
+    "face": "denied",
+  },
+  "admin, space=none outside=none profile=unnamed hiddenByUploader=true uploader=withholds-names": {
+    "detail": "denied",
+    "detailInSpace": "denied",
+    "face": "denied",
+  },
+  "space=editor outside=album profile=birthday-only hiddenByUploader=false uploader=not-a-member": {
+    "detail": {
+      "birthDate": "1991-04-05",
+      "name": "Name the uploader gave",
+    },
+    "detailInSpace": {
+      "birthDate": "1991-04-05",
+      "name": "Name the uploader gave",
+    },
+    "face": {
+      "birthDate": "1991-04-05",
+      "name": "Name the uploader gave",
+    },
+  },
+  "space=editor outside=album profile=birthday-only hiddenByUploader=false uploader=shares-names": {
+    "detail": {
+      "birthDate": "1991-04-05",
+      "name": "Name the uploader gave",
+    },
+    "detailInSpace": {
+      "birthDate": "1991-04-05",
+      "name": "Name the uploader gave",
+    },
+    "face": {
+      "birthDate": "1991-04-05",
+      "name": "Name the uploader gave",
+    },
+  },
+  "space=editor outside=album profile=birthday-only hiddenByUploader=false uploader=withholds-names": {
+    "detail": {
+      "birthDate": "1991-04-05",
+      "name": "",
+    },
+    "detailInSpace": {
+      "birthDate": "1991-04-05",
+      "name": "",
+    },
+    "face": {
+      "birthDate": "1991-04-05",
+      "name": "",
+    },
+  },
+  "space=editor outside=album profile=birthday-only hiddenByUploader=true uploader=not-a-member": {
+    "detail": {
+      "birthDate": "1991-04-05",
+      "name": "",
+    },
+    "detailInSpace": {
+      "birthDate": "1991-04-05",
+      "name": "",
+    },
+    "face": "nobody",
+  },
+  "space=editor outside=album profile=birthday-only hiddenByUploader=true uploader=shares-names": {
+    "detail": {
+      "birthDate": "1991-04-05",
+      "name": "",
+    },
+    "detailInSpace": {
+      "birthDate": "1991-04-05",
+      "name": "",
+    },
+    "face": "nobody",
+  },
+  "space=editor outside=album profile=birthday-only hiddenByUploader=true uploader=withholds-names": {
+    "detail": {
+      "birthDate": "1991-04-05",
+      "name": "",
+    },
+    "detailInSpace": {
+      "birthDate": "1991-04-05",
+      "name": "",
+    },
+    "face": "nobody",
+  },
+  "space=editor outside=album profile=full hiddenByUploader=false uploader=not-a-member": {
+    "detail": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+    "detailInSpace": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+    "face": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+  },
+  "space=editor outside=album profile=full hiddenByUploader=false uploader=shares-names": {
+    "detail": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+    "detailInSpace": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+    "face": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+  },
+  "space=editor outside=album profile=full hiddenByUploader=false uploader=withholds-names": {
+    "detail": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+    "detailInSpace": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+    "face": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+  },
+  "space=editor outside=album profile=full hiddenByUploader=true uploader=not-a-member": {
+    "detail": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+    "detailInSpace": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+    "face": "nobody",
+  },
+  "space=editor outside=album profile=full hiddenByUploader=true uploader=shares-names": {
+    "detail": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+    "detailInSpace": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+    "face": "nobody",
+  },
+  "space=editor outside=album profile=full hiddenByUploader=true uploader=withholds-names": {
+    "detail": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+    "detailInSpace": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+    "face": "nobody",
+  },
+  "space=editor outside=album profile=hidden-in-space hiddenByUploader=false uploader=not-a-member": {
+    "detail": "nobody",
+    "detailInSpace": "nobody",
+    "face": "nobody",
+  },
+  "space=editor outside=album profile=hidden-in-space hiddenByUploader=false uploader=shares-names": {
+    "detail": "nobody",
+    "detailInSpace": "nobody",
+    "face": "nobody",
+  },
+  "space=editor outside=album profile=hidden-in-space hiddenByUploader=false uploader=withholds-names": {
+    "detail": "nobody",
+    "detailInSpace": "nobody",
+    "face": "nobody",
+  },
+  "space=editor outside=album profile=hidden-in-space hiddenByUploader=true uploader=not-a-member": {
+    "detail": "nobody",
+    "detailInSpace": "nobody",
+    "face": "nobody",
+  },
+  "space=editor outside=album profile=hidden-in-space hiddenByUploader=true uploader=shares-names": {
+    "detail": "nobody",
+    "detailInSpace": "nobody",
+    "face": "nobody",
+  },
+  "space=editor outside=album profile=hidden-in-space hiddenByUploader=true uploader=withholds-names": {
+    "detail": "nobody",
+    "detailInSpace": "nobody",
+    "face": "nobody",
+  },
+  "space=editor outside=album profile=name-only hiddenByUploader=false uploader=not-a-member": {
+    "detail": {
+      "birthDate": "1980-02-03",
+      "name": "Name the space shows",
+    },
+    "detailInSpace": {
+      "birthDate": "1980-02-03",
+      "name": "Name the space shows",
+    },
+    "face": {
+      "birthDate": "1980-02-03",
+      "name": "Name the space shows",
+    },
+  },
+  "space=editor outside=album profile=name-only hiddenByUploader=false uploader=shares-names": {
+    "detail": {
+      "birthDate": "1980-02-03",
+      "name": "Name the space shows",
+    },
+    "detailInSpace": {
+      "birthDate": "1980-02-03",
+      "name": "Name the space shows",
+    },
+    "face": {
+      "birthDate": "1980-02-03",
+      "name": "Name the space shows",
+    },
+  },
+  "space=editor outside=album profile=name-only hiddenByUploader=false uploader=withholds-names": {
+    "detail": {
+      "birthDate": null,
+      "name": "Name the space shows",
+    },
+    "detailInSpace": {
+      "birthDate": null,
+      "name": "Name the space shows",
+    },
+    "face": {
+      "birthDate": null,
+      "name": "Name the space shows",
+    },
+  },
+  "space=editor outside=album profile=name-only hiddenByUploader=true uploader=not-a-member": {
+    "detail": {
+      "birthDate": null,
+      "name": "Name the space shows",
+    },
+    "detailInSpace": {
+      "birthDate": null,
+      "name": "Name the space shows",
+    },
+    "face": "nobody",
+  },
+  "space=editor outside=album profile=name-only hiddenByUploader=true uploader=shares-names": {
+    "detail": {
+      "birthDate": null,
+      "name": "Name the space shows",
+    },
+    "detailInSpace": {
+      "birthDate": null,
+      "name": "Name the space shows",
+    },
+    "face": "nobody",
+  },
+  "space=editor outside=album profile=name-only hiddenByUploader=true uploader=withholds-names": {
+    "detail": {
+      "birthDate": null,
+      "name": "Name the space shows",
+    },
+    "detailInSpace": {
+      "birthDate": null,
+      "name": "Name the space shows",
+    },
+    "face": "nobody",
+  },
+  "space=editor outside=album profile=unlisted hiddenByUploader=false uploader=not-a-member": {
+    "detail": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+    "detailInSpace": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+    "face": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+  },
+  "space=editor outside=album profile=unlisted hiddenByUploader=false uploader=shares-names": {
+    "detail": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+    "detailInSpace": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+    "face": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+  },
+  "space=editor outside=album profile=unlisted hiddenByUploader=false uploader=withholds-names": {
+    "detail": "nobody",
+    "detailInSpace": "nobody",
+    "face": "nobody",
+  },
+  "space=editor outside=album profile=unlisted hiddenByUploader=true uploader=not-a-member": {
+    "detail": "nobody",
+    "detailInSpace": "nobody",
+    "face": "nobody",
+  },
+  "space=editor outside=album profile=unlisted hiddenByUploader=true uploader=shares-names": {
+    "detail": "nobody",
+    "detailInSpace": "nobody",
+    "face": "nobody",
+  },
+  "space=editor outside=album profile=unlisted hiddenByUploader=true uploader=withholds-names": {
+    "detail": "nobody",
+    "detailInSpace": "nobody",
+    "face": "nobody",
+  },
+  "space=editor outside=album profile=unnamed hiddenByUploader=false uploader=not-a-member": {
+    "detail": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+    "detailInSpace": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+    "face": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+  },
+  "space=editor outside=album profile=unnamed hiddenByUploader=false uploader=shares-names": {
+    "detail": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+    "detailInSpace": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+    "face": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+  },
+  "space=editor outside=album profile=unnamed hiddenByUploader=false uploader=withholds-names": {
+    "detail": {
+      "birthDate": null,
+      "name": "",
+    },
+    "detailInSpace": {
+      "birthDate": null,
+      "name": "",
+    },
+    "face": {
+      "birthDate": null,
+      "name": "",
+    },
+  },
+  "space=editor outside=album profile=unnamed hiddenByUploader=true uploader=not-a-member": {
+    "detail": {
+      "birthDate": null,
+      "name": "",
+    },
+    "detailInSpace": {
+      "birthDate": null,
+      "name": "",
+    },
+    "face": "nobody",
+  },
+  "space=editor outside=album profile=unnamed hiddenByUploader=true uploader=shares-names": {
+    "detail": {
+      "birthDate": null,
+      "name": "",
+    },
+    "detailInSpace": {
+      "birthDate": null,
+      "name": "",
+    },
+    "face": "nobody",
+  },
+  "space=editor outside=album profile=unnamed hiddenByUploader=true uploader=withholds-names": {
+    "detail": {
+      "birthDate": null,
+      "name": "",
+    },
+    "detailInSpace": {
+      "birthDate": null,
+      "name": "",
+    },
+    "face": "nobody",
+  },
+  "space=editor outside=none profile=birthday-only hiddenByUploader=false uploader=not-a-member": {
+    "detail": {
+      "birthDate": "1991-04-05",
+      "name": "",
+    },
+    "detailInSpace": {
+      "birthDate": "1991-04-05",
+      "name": "",
+    },
+    "face": {
+      "birthDate": "1991-04-05",
+      "name": "",
+    },
+  },
+  "space=editor outside=none profile=birthday-only hiddenByUploader=false uploader=shares-names": {
+    "detail": {
+      "birthDate": "1991-04-05",
+      "name": "",
+    },
+    "detailInSpace": {
+      "birthDate": "1991-04-05",
+      "name": "",
+    },
+    "face": {
+      "birthDate": "1991-04-05",
+      "name": "",
+    },
+  },
+  "space=editor outside=none profile=birthday-only hiddenByUploader=false uploader=withholds-names": {
+    "detail": {
+      "birthDate": "1991-04-05",
+      "name": "",
+    },
+    "detailInSpace": {
+      "birthDate": "1991-04-05",
+      "name": "",
+    },
+    "face": {
+      "birthDate": "1991-04-05",
+      "name": "",
+    },
+  },
+  "space=editor outside=none profile=birthday-only hiddenByUploader=true uploader=not-a-member": {
+    "detail": {
+      "birthDate": "1991-04-05",
+      "name": "",
+    },
+    "detailInSpace": {
+      "birthDate": "1991-04-05",
+      "name": "",
+    },
+    "face": "nobody",
+  },
+  "space=editor outside=none profile=birthday-only hiddenByUploader=true uploader=shares-names": {
+    "detail": {
+      "birthDate": "1991-04-05",
+      "name": "",
+    },
+    "detailInSpace": {
+      "birthDate": "1991-04-05",
+      "name": "",
+    },
+    "face": "nobody",
+  },
+  "space=editor outside=none profile=birthday-only hiddenByUploader=true uploader=withholds-names": {
+    "detail": {
+      "birthDate": "1991-04-05",
+      "name": "",
+    },
+    "detailInSpace": {
+      "birthDate": "1991-04-05",
+      "name": "",
+    },
+    "face": "nobody",
+  },
+  "space=editor outside=none profile=full hiddenByUploader=false uploader=not-a-member": {
+    "detail": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+    "detailInSpace": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+    "face": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+  },
+  "space=editor outside=none profile=full hiddenByUploader=false uploader=shares-names": {
+    "detail": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+    "detailInSpace": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+    "face": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+  },
+  "space=editor outside=none profile=full hiddenByUploader=false uploader=withholds-names": {
+    "detail": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+    "detailInSpace": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+    "face": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+  },
+  "space=editor outside=none profile=full hiddenByUploader=true uploader=not-a-member": {
+    "detail": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+    "detailInSpace": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+    "face": "nobody",
+  },
+  "space=editor outside=none profile=full hiddenByUploader=true uploader=shares-names": {
+    "detail": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+    "detailInSpace": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+    "face": "nobody",
+  },
+  "space=editor outside=none profile=full hiddenByUploader=true uploader=withholds-names": {
+    "detail": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+    "detailInSpace": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+    "face": "nobody",
+  },
+  "space=editor outside=none profile=hidden-in-space hiddenByUploader=false uploader=not-a-member": {
+    "detail": "nobody",
+    "detailInSpace": "nobody",
+    "face": "nobody",
+  },
+  "space=editor outside=none profile=hidden-in-space hiddenByUploader=false uploader=shares-names": {
+    "detail": "nobody",
+    "detailInSpace": "nobody",
+    "face": "nobody",
+  },
+  "space=editor outside=none profile=hidden-in-space hiddenByUploader=false uploader=withholds-names": {
+    "detail": "nobody",
+    "detailInSpace": "nobody",
+    "face": "nobody",
+  },
+  "space=editor outside=none profile=hidden-in-space hiddenByUploader=true uploader=not-a-member": {
+    "detail": "nobody",
+    "detailInSpace": "nobody",
+    "face": "nobody",
+  },
+  "space=editor outside=none profile=hidden-in-space hiddenByUploader=true uploader=shares-names": {
+    "detail": "nobody",
+    "detailInSpace": "nobody",
+    "face": "nobody",
+  },
+  "space=editor outside=none profile=hidden-in-space hiddenByUploader=true uploader=withholds-names": {
+    "detail": "nobody",
+    "detailInSpace": "nobody",
+    "face": "nobody",
+  },
+  "space=editor outside=none profile=name-only hiddenByUploader=false uploader=not-a-member": {
+    "detail": {
+      "birthDate": null,
+      "name": "Name the space shows",
+    },
+    "detailInSpace": {
+      "birthDate": null,
+      "name": "Name the space shows",
+    },
+    "face": {
+      "birthDate": null,
+      "name": "Name the space shows",
+    },
+  },
+  "space=editor outside=none profile=name-only hiddenByUploader=false uploader=shares-names": {
+    "detail": {
+      "birthDate": null,
+      "name": "Name the space shows",
+    },
+    "detailInSpace": {
+      "birthDate": null,
+      "name": "Name the space shows",
+    },
+    "face": {
+      "birthDate": null,
+      "name": "Name the space shows",
+    },
+  },
+  "space=editor outside=none profile=name-only hiddenByUploader=false uploader=withholds-names": {
+    "detail": {
+      "birthDate": null,
+      "name": "Name the space shows",
+    },
+    "detailInSpace": {
+      "birthDate": null,
+      "name": "Name the space shows",
+    },
+    "face": {
+      "birthDate": null,
+      "name": "Name the space shows",
+    },
+  },
+  "space=editor outside=none profile=name-only hiddenByUploader=true uploader=not-a-member": {
+    "detail": {
+      "birthDate": null,
+      "name": "Name the space shows",
+    },
+    "detailInSpace": {
+      "birthDate": null,
+      "name": "Name the space shows",
+    },
+    "face": "nobody",
+  },
+  "space=editor outside=none profile=name-only hiddenByUploader=true uploader=shares-names": {
+    "detail": {
+      "birthDate": null,
+      "name": "Name the space shows",
+    },
+    "detailInSpace": {
+      "birthDate": null,
+      "name": "Name the space shows",
+    },
+    "face": "nobody",
+  },
+  "space=editor outside=none profile=name-only hiddenByUploader=true uploader=withholds-names": {
+    "detail": {
+      "birthDate": null,
+      "name": "Name the space shows",
+    },
+    "detailInSpace": {
+      "birthDate": null,
+      "name": "Name the space shows",
+    },
+    "face": "nobody",
+  },
+  "space=editor outside=none profile=unlisted hiddenByUploader=false uploader=not-a-member": {
+    "detail": "nobody",
+    "detailInSpace": "nobody",
+    "face": "nobody",
+  },
+  "space=editor outside=none profile=unlisted hiddenByUploader=false uploader=shares-names": {
+    "detail": "nobody",
+    "detailInSpace": "nobody",
+    "face": "nobody",
+  },
+  "space=editor outside=none profile=unlisted hiddenByUploader=false uploader=withholds-names": {
+    "detail": "nobody",
+    "detailInSpace": "nobody",
+    "face": "nobody",
+  },
+  "space=editor outside=none profile=unlisted hiddenByUploader=true uploader=not-a-member": {
+    "detail": "nobody",
+    "detailInSpace": "nobody",
+    "face": "nobody",
+  },
+  "space=editor outside=none profile=unlisted hiddenByUploader=true uploader=shares-names": {
+    "detail": "nobody",
+    "detailInSpace": "nobody",
+    "face": "nobody",
+  },
+  "space=editor outside=none profile=unlisted hiddenByUploader=true uploader=withholds-names": {
+    "detail": "nobody",
+    "detailInSpace": "nobody",
+    "face": "nobody",
+  },
+  "space=editor outside=none profile=unnamed hiddenByUploader=false uploader=not-a-member": {
+    "detail": {
+      "birthDate": null,
+      "name": "",
+    },
+    "detailInSpace": {
+      "birthDate": null,
+      "name": "",
+    },
+    "face": {
+      "birthDate": null,
+      "name": "",
+    },
+  },
+  "space=editor outside=none profile=unnamed hiddenByUploader=false uploader=shares-names": {
+    "detail": {
+      "birthDate": null,
+      "name": "",
+    },
+    "detailInSpace": {
+      "birthDate": null,
+      "name": "",
+    },
+    "face": {
+      "birthDate": null,
+      "name": "",
+    },
+  },
+  "space=editor outside=none profile=unnamed hiddenByUploader=false uploader=withholds-names": {
+    "detail": {
+      "birthDate": null,
+      "name": "",
+    },
+    "detailInSpace": {
+      "birthDate": null,
+      "name": "",
+    },
+    "face": {
+      "birthDate": null,
+      "name": "",
+    },
+  },
+  "space=editor outside=none profile=unnamed hiddenByUploader=true uploader=not-a-member": {
+    "detail": {
+      "birthDate": null,
+      "name": "",
+    },
+    "detailInSpace": {
+      "birthDate": null,
+      "name": "",
+    },
+    "face": "nobody",
+  },
+  "space=editor outside=none profile=unnamed hiddenByUploader=true uploader=shares-names": {
+    "detail": {
+      "birthDate": null,
+      "name": "",
+    },
+    "detailInSpace": {
+      "birthDate": null,
+      "name": "",
+    },
+    "face": "nobody",
+  },
+  "space=editor outside=none profile=unnamed hiddenByUploader=true uploader=withholds-names": {
+    "detail": {
+      "birthDate": null,
+      "name": "",
+    },
+    "detailInSpace": {
+      "birthDate": null,
+      "name": "",
+    },
+    "face": "nobody",
+  },
+  "space=editor outside=partner profile=birthday-only hiddenByUploader=false uploader=not-a-member": {
+    "detail": {
+      "birthDate": "1991-04-05",
+      "name": "Name the uploader gave",
+    },
+    "detailInSpace": {
+      "birthDate": "1991-04-05",
+      "name": "Name the uploader gave",
+    },
+    "face": {
+      "birthDate": "1991-04-05",
+      "name": "Name the uploader gave",
+    },
+  },
+  "space=editor outside=partner profile=birthday-only hiddenByUploader=false uploader=shares-names": {
+    "detail": {
+      "birthDate": "1991-04-05",
+      "name": "Name the uploader gave",
+    },
+    "detailInSpace": {
+      "birthDate": "1991-04-05",
+      "name": "Name the uploader gave",
+    },
+    "face": {
+      "birthDate": "1991-04-05",
+      "name": "Name the uploader gave",
+    },
+  },
+  "space=editor outside=partner profile=birthday-only hiddenByUploader=false uploader=withholds-names": {
+    "detail": {
+      "birthDate": "1991-04-05",
+      "name": "",
+    },
+    "detailInSpace": {
+      "birthDate": "1991-04-05",
+      "name": "",
+    },
+    "face": {
+      "birthDate": "1991-04-05",
+      "name": "",
+    },
+  },
+  "space=editor outside=partner profile=birthday-only hiddenByUploader=true uploader=not-a-member": {
+    "detail": {
+      "birthDate": "1991-04-05",
+      "name": "",
+    },
+    "detailInSpace": {
+      "birthDate": "1991-04-05",
+      "name": "",
+    },
+    "face": "nobody",
+  },
+  "space=editor outside=partner profile=birthday-only hiddenByUploader=true uploader=shares-names": {
+    "detail": {
+      "birthDate": "1991-04-05",
+      "name": "",
+    },
+    "detailInSpace": {
+      "birthDate": "1991-04-05",
+      "name": "",
+    },
+    "face": "nobody",
+  },
+  "space=editor outside=partner profile=birthday-only hiddenByUploader=true uploader=withholds-names": {
+    "detail": {
+      "birthDate": "1991-04-05",
+      "name": "",
+    },
+    "detailInSpace": {
+      "birthDate": "1991-04-05",
+      "name": "",
+    },
+    "face": "nobody",
+  },
+  "space=editor outside=partner profile=full hiddenByUploader=false uploader=not-a-member": {
+    "detail": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+    "detailInSpace": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+    "face": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+  },
+  "space=editor outside=partner profile=full hiddenByUploader=false uploader=shares-names": {
+    "detail": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+    "detailInSpace": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+    "face": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+  },
+  "space=editor outside=partner profile=full hiddenByUploader=false uploader=withholds-names": {
+    "detail": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+    "detailInSpace": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+    "face": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+  },
+  "space=editor outside=partner profile=full hiddenByUploader=true uploader=not-a-member": {
+    "detail": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+    "detailInSpace": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+    "face": "nobody",
+  },
+  "space=editor outside=partner profile=full hiddenByUploader=true uploader=shares-names": {
+    "detail": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+    "detailInSpace": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+    "face": "nobody",
+  },
+  "space=editor outside=partner profile=full hiddenByUploader=true uploader=withholds-names": {
+    "detail": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+    "detailInSpace": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+    "face": "nobody",
+  },
+  "space=editor outside=partner profile=hidden-in-space hiddenByUploader=false uploader=not-a-member": {
+    "detail": "nobody",
+    "detailInSpace": "nobody",
+    "face": "nobody",
+  },
+  "space=editor outside=partner profile=hidden-in-space hiddenByUploader=false uploader=shares-names": {
+    "detail": "nobody",
+    "detailInSpace": "nobody",
+    "face": "nobody",
+  },
+  "space=editor outside=partner profile=hidden-in-space hiddenByUploader=false uploader=withholds-names": {
+    "detail": "nobody",
+    "detailInSpace": "nobody",
+    "face": "nobody",
+  },
+  "space=editor outside=partner profile=hidden-in-space hiddenByUploader=true uploader=not-a-member": {
+    "detail": "nobody",
+    "detailInSpace": "nobody",
+    "face": "nobody",
+  },
+  "space=editor outside=partner profile=hidden-in-space hiddenByUploader=true uploader=shares-names": {
+    "detail": "nobody",
+    "detailInSpace": "nobody",
+    "face": "nobody",
+  },
+  "space=editor outside=partner profile=hidden-in-space hiddenByUploader=true uploader=withholds-names": {
+    "detail": "nobody",
+    "detailInSpace": "nobody",
+    "face": "nobody",
+  },
+  "space=editor outside=partner profile=name-only hiddenByUploader=false uploader=not-a-member": {
+    "detail": {
+      "birthDate": "1980-02-03",
+      "name": "Name the space shows",
+    },
+    "detailInSpace": {
+      "birthDate": "1980-02-03",
+      "name": "Name the space shows",
+    },
+    "face": {
+      "birthDate": "1980-02-03",
+      "name": "Name the space shows",
+    },
+  },
+  "space=editor outside=partner profile=name-only hiddenByUploader=false uploader=shares-names": {
+    "detail": {
+      "birthDate": "1980-02-03",
+      "name": "Name the space shows",
+    },
+    "detailInSpace": {
+      "birthDate": "1980-02-03",
+      "name": "Name the space shows",
+    },
+    "face": {
+      "birthDate": "1980-02-03",
+      "name": "Name the space shows",
+    },
+  },
+  "space=editor outside=partner profile=name-only hiddenByUploader=false uploader=withholds-names": {
+    "detail": {
+      "birthDate": null,
+      "name": "Name the space shows",
+    },
+    "detailInSpace": {
+      "birthDate": null,
+      "name": "Name the space shows",
+    },
+    "face": {
+      "birthDate": null,
+      "name": "Name the space shows",
+    },
+  },
+  "space=editor outside=partner profile=name-only hiddenByUploader=true uploader=not-a-member": {
+    "detail": {
+      "birthDate": null,
+      "name": "Name the space shows",
+    },
+    "detailInSpace": {
+      "birthDate": null,
+      "name": "Name the space shows",
+    },
+    "face": "nobody",
+  },
+  "space=editor outside=partner profile=name-only hiddenByUploader=true uploader=shares-names": {
+    "detail": {
+      "birthDate": null,
+      "name": "Name the space shows",
+    },
+    "detailInSpace": {
+      "birthDate": null,
+      "name": "Name the space shows",
+    },
+    "face": "nobody",
+  },
+  "space=editor outside=partner profile=name-only hiddenByUploader=true uploader=withholds-names": {
+    "detail": {
+      "birthDate": null,
+      "name": "Name the space shows",
+    },
+    "detailInSpace": {
+      "birthDate": null,
+      "name": "Name the space shows",
+    },
+    "face": "nobody",
+  },
+  "space=editor outside=partner profile=unlisted hiddenByUploader=false uploader=not-a-member": {
+    "detail": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+    "detailInSpace": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+    "face": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+  },
+  "space=editor outside=partner profile=unlisted hiddenByUploader=false uploader=shares-names": {
+    "detail": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+    "detailInSpace": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+    "face": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+  },
+  "space=editor outside=partner profile=unlisted hiddenByUploader=false uploader=withholds-names": {
+    "detail": "nobody",
+    "detailInSpace": "nobody",
+    "face": "nobody",
+  },
+  "space=editor outside=partner profile=unlisted hiddenByUploader=true uploader=not-a-member": {
+    "detail": "nobody",
+    "detailInSpace": "nobody",
+    "face": "nobody",
+  },
+  "space=editor outside=partner profile=unlisted hiddenByUploader=true uploader=shares-names": {
+    "detail": "nobody",
+    "detailInSpace": "nobody",
+    "face": "nobody",
+  },
+  "space=editor outside=partner profile=unlisted hiddenByUploader=true uploader=withholds-names": {
+    "detail": "nobody",
+    "detailInSpace": "nobody",
+    "face": "nobody",
+  },
+  "space=editor outside=partner profile=unnamed hiddenByUploader=false uploader=not-a-member": {
+    "detail": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+    "detailInSpace": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+    "face": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+  },
+  "space=editor outside=partner profile=unnamed hiddenByUploader=false uploader=shares-names": {
+    "detail": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+    "detailInSpace": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+    "face": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+  },
+  "space=editor outside=partner profile=unnamed hiddenByUploader=false uploader=withholds-names": {
+    "detail": {
+      "birthDate": null,
+      "name": "",
+    },
+    "detailInSpace": {
+      "birthDate": null,
+      "name": "",
+    },
+    "face": {
+      "birthDate": null,
+      "name": "",
+    },
+  },
+  "space=editor outside=partner profile=unnamed hiddenByUploader=true uploader=not-a-member": {
+    "detail": {
+      "birthDate": null,
+      "name": "",
+    },
+    "detailInSpace": {
+      "birthDate": null,
+      "name": "",
+    },
+    "face": "nobody",
+  },
+  "space=editor outside=partner profile=unnamed hiddenByUploader=true uploader=shares-names": {
+    "detail": {
+      "birthDate": null,
+      "name": "",
+    },
+    "detailInSpace": {
+      "birthDate": null,
+      "name": "",
+    },
+    "face": "nobody",
+  },
+  "space=editor outside=partner profile=unnamed hiddenByUploader=true uploader=withholds-names": {
+    "detail": {
+      "birthDate": null,
+      "name": "",
+    },
+    "detailInSpace": {
+      "birthDate": null,
+      "name": "",
+    },
+    "face": "nobody",
+  },
+  "space=none outside=album profile=birthday-only hiddenByUploader=false uploader=not-a-member": {
     "detail": {
       "birthDate": "1980-02-03",
       "name": "Name the uploader gave",
@@ -607,12 +1309,7 @@ exports[`names on a photo in a space and a shared album (#917) > matches the rec
       "name": "Name the uploader gave",
     },
   },
-  "space=none outside=partner profile=birthday-only hiddenByUploader=true": {
-    "detail": "nobody",
-    "detailInSpace": "denied",
-    "face": "nobody",
-  },
-  "space=none outside=partner profile=full hiddenByUploader=false": {
+  "space=none outside=album profile=birthday-only hiddenByUploader=false uploader=shares-names": {
     "detail": {
       "birthDate": "1980-02-03",
       "name": "Name the uploader gave",
@@ -623,12 +1320,7 @@ exports[`names on a photo in a space and a shared album (#917) > matches the rec
       "name": "Name the uploader gave",
     },
   },
-  "space=none outside=partner profile=full hiddenByUploader=true": {
-    "detail": "nobody",
-    "detailInSpace": "denied",
-    "face": "nobody",
-  },
-  "space=none outside=partner profile=hidden-in-space hiddenByUploader=false": {
+  "space=none outside=album profile=birthday-only hiddenByUploader=false uploader=withholds-names": {
     "detail": {
       "birthDate": "1980-02-03",
       "name": "Name the uploader gave",
@@ -639,28 +1331,22 @@ exports[`names on a photo in a space and a shared album (#917) > matches the rec
       "name": "Name the uploader gave",
     },
   },
-  "space=none outside=partner profile=hidden-in-space hiddenByUploader=true": {
+  "space=none outside=album profile=birthday-only hiddenByUploader=true uploader=not-a-member": {
     "detail": "nobody",
     "detailInSpace": "denied",
     "face": "nobody",
   },
-  "space=none outside=partner profile=name-only hiddenByUploader=false": {
-    "detail": {
-      "birthDate": "1980-02-03",
-      "name": "Name the uploader gave",
-    },
-    "detailInSpace": "denied",
-    "face": {
-      "birthDate": "1980-02-03",
-      "name": "Name the uploader gave",
-    },
-  },
-  "space=none outside=partner profile=name-only hiddenByUploader=true": {
+  "space=none outside=album profile=birthday-only hiddenByUploader=true uploader=shares-names": {
     "detail": "nobody",
     "detailInSpace": "denied",
     "face": "nobody",
   },
-  "space=none outside=partner profile=unlisted hiddenByUploader=false": {
+  "space=none outside=album profile=birthday-only hiddenByUploader=true uploader=withholds-names": {
+    "detail": "nobody",
+    "detailInSpace": "denied",
+    "face": "nobody",
+  },
+  "space=none outside=album profile=full hiddenByUploader=false uploader=not-a-member": {
     "detail": {
       "birthDate": "1980-02-03",
       "name": "Name the uploader gave",
@@ -671,12 +1357,7 @@ exports[`names on a photo in a space and a shared album (#917) > matches the rec
       "name": "Name the uploader gave",
     },
   },
-  "space=none outside=partner profile=unlisted hiddenByUploader=true": {
-    "detail": "nobody",
-    "detailInSpace": "denied",
-    "face": "nobody",
-  },
-  "space=none outside=partner profile=unnamed hiddenByUploader=false": {
+  "space=none outside=album profile=full hiddenByUploader=false uploader=shares-names": {
     "detail": {
       "birthDate": "1980-02-03",
       "name": "Name the uploader gave",
@@ -687,12 +1368,693 @@ exports[`names on a photo in a space and a shared album (#917) > matches the rec
       "name": "Name the uploader gave",
     },
   },
-  "space=none outside=partner profile=unnamed hiddenByUploader=true": {
+  "space=none outside=album profile=full hiddenByUploader=false uploader=withholds-names": {
+    "detail": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+    "detailInSpace": "denied",
+    "face": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+  },
+  "space=none outside=album profile=full hiddenByUploader=true uploader=not-a-member": {
     "detail": "nobody",
     "detailInSpace": "denied",
     "face": "nobody",
   },
-  "space=owner outside=album profile=birthday-only hiddenByUploader=false": {
+  "space=none outside=album profile=full hiddenByUploader=true uploader=shares-names": {
+    "detail": "nobody",
+    "detailInSpace": "denied",
+    "face": "nobody",
+  },
+  "space=none outside=album profile=full hiddenByUploader=true uploader=withholds-names": {
+    "detail": "nobody",
+    "detailInSpace": "denied",
+    "face": "nobody",
+  },
+  "space=none outside=album profile=hidden-in-space hiddenByUploader=false uploader=not-a-member": {
+    "detail": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+    "detailInSpace": "denied",
+    "face": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+  },
+  "space=none outside=album profile=hidden-in-space hiddenByUploader=false uploader=shares-names": {
+    "detail": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+    "detailInSpace": "denied",
+    "face": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+  },
+  "space=none outside=album profile=hidden-in-space hiddenByUploader=false uploader=withholds-names": {
+    "detail": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+    "detailInSpace": "denied",
+    "face": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+  },
+  "space=none outside=album profile=hidden-in-space hiddenByUploader=true uploader=not-a-member": {
+    "detail": "nobody",
+    "detailInSpace": "denied",
+    "face": "nobody",
+  },
+  "space=none outside=album profile=hidden-in-space hiddenByUploader=true uploader=shares-names": {
+    "detail": "nobody",
+    "detailInSpace": "denied",
+    "face": "nobody",
+  },
+  "space=none outside=album profile=hidden-in-space hiddenByUploader=true uploader=withholds-names": {
+    "detail": "nobody",
+    "detailInSpace": "denied",
+    "face": "nobody",
+  },
+  "space=none outside=album profile=name-only hiddenByUploader=false uploader=not-a-member": {
+    "detail": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+    "detailInSpace": "denied",
+    "face": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+  },
+  "space=none outside=album profile=name-only hiddenByUploader=false uploader=shares-names": {
+    "detail": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+    "detailInSpace": "denied",
+    "face": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+  },
+  "space=none outside=album profile=name-only hiddenByUploader=false uploader=withholds-names": {
+    "detail": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+    "detailInSpace": "denied",
+    "face": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+  },
+  "space=none outside=album profile=name-only hiddenByUploader=true uploader=not-a-member": {
+    "detail": "nobody",
+    "detailInSpace": "denied",
+    "face": "nobody",
+  },
+  "space=none outside=album profile=name-only hiddenByUploader=true uploader=shares-names": {
+    "detail": "nobody",
+    "detailInSpace": "denied",
+    "face": "nobody",
+  },
+  "space=none outside=album profile=name-only hiddenByUploader=true uploader=withholds-names": {
+    "detail": "nobody",
+    "detailInSpace": "denied",
+    "face": "nobody",
+  },
+  "space=none outside=album profile=unlisted hiddenByUploader=false uploader=not-a-member": {
+    "detail": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+    "detailInSpace": "denied",
+    "face": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+  },
+  "space=none outside=album profile=unlisted hiddenByUploader=false uploader=shares-names": {
+    "detail": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+    "detailInSpace": "denied",
+    "face": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+  },
+  "space=none outside=album profile=unlisted hiddenByUploader=false uploader=withholds-names": {
+    "detail": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+    "detailInSpace": "denied",
+    "face": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+  },
+  "space=none outside=album profile=unlisted hiddenByUploader=true uploader=not-a-member": {
+    "detail": "nobody",
+    "detailInSpace": "denied",
+    "face": "nobody",
+  },
+  "space=none outside=album profile=unlisted hiddenByUploader=true uploader=shares-names": {
+    "detail": "nobody",
+    "detailInSpace": "denied",
+    "face": "nobody",
+  },
+  "space=none outside=album profile=unlisted hiddenByUploader=true uploader=withholds-names": {
+    "detail": "nobody",
+    "detailInSpace": "denied",
+    "face": "nobody",
+  },
+  "space=none outside=album profile=unnamed hiddenByUploader=false uploader=not-a-member": {
+    "detail": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+    "detailInSpace": "denied",
+    "face": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+  },
+  "space=none outside=album profile=unnamed hiddenByUploader=false uploader=shares-names": {
+    "detail": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+    "detailInSpace": "denied",
+    "face": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+  },
+  "space=none outside=album profile=unnamed hiddenByUploader=false uploader=withholds-names": {
+    "detail": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+    "detailInSpace": "denied",
+    "face": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+  },
+  "space=none outside=album profile=unnamed hiddenByUploader=true uploader=not-a-member": {
+    "detail": "nobody",
+    "detailInSpace": "denied",
+    "face": "nobody",
+  },
+  "space=none outside=album profile=unnamed hiddenByUploader=true uploader=shares-names": {
+    "detail": "nobody",
+    "detailInSpace": "denied",
+    "face": "nobody",
+  },
+  "space=none outside=album profile=unnamed hiddenByUploader=true uploader=withholds-names": {
+    "detail": "nobody",
+    "detailInSpace": "denied",
+    "face": "nobody",
+  },
+  "space=none outside=none profile=birthday-only hiddenByUploader=false uploader=not-a-member": {
+    "detail": "denied",
+    "detailInSpace": "denied",
+    "face": "denied",
+  },
+  "space=none outside=none profile=birthday-only hiddenByUploader=false uploader=shares-names": {
+    "detail": "denied",
+    "detailInSpace": "denied",
+    "face": "denied",
+  },
+  "space=none outside=none profile=birthday-only hiddenByUploader=false uploader=withholds-names": {
+    "detail": "denied",
+    "detailInSpace": "denied",
+    "face": "denied",
+  },
+  "space=none outside=none profile=birthday-only hiddenByUploader=true uploader=not-a-member": {
+    "detail": "denied",
+    "detailInSpace": "denied",
+    "face": "denied",
+  },
+  "space=none outside=none profile=birthday-only hiddenByUploader=true uploader=shares-names": {
+    "detail": "denied",
+    "detailInSpace": "denied",
+    "face": "denied",
+  },
+  "space=none outside=none profile=birthday-only hiddenByUploader=true uploader=withholds-names": {
+    "detail": "denied",
+    "detailInSpace": "denied",
+    "face": "denied",
+  },
+  "space=none outside=none profile=full hiddenByUploader=false uploader=not-a-member": {
+    "detail": "denied",
+    "detailInSpace": "denied",
+    "face": "denied",
+  },
+  "space=none outside=none profile=full hiddenByUploader=false uploader=shares-names": {
+    "detail": "denied",
+    "detailInSpace": "denied",
+    "face": "denied",
+  },
+  "space=none outside=none profile=full hiddenByUploader=false uploader=withholds-names": {
+    "detail": "denied",
+    "detailInSpace": "denied",
+    "face": "denied",
+  },
+  "space=none outside=none profile=full hiddenByUploader=true uploader=not-a-member": {
+    "detail": "denied",
+    "detailInSpace": "denied",
+    "face": "denied",
+  },
+  "space=none outside=none profile=full hiddenByUploader=true uploader=shares-names": {
+    "detail": "denied",
+    "detailInSpace": "denied",
+    "face": "denied",
+  },
+  "space=none outside=none profile=full hiddenByUploader=true uploader=withholds-names": {
+    "detail": "denied",
+    "detailInSpace": "denied",
+    "face": "denied",
+  },
+  "space=none outside=none profile=hidden-in-space hiddenByUploader=false uploader=not-a-member": {
+    "detail": "denied",
+    "detailInSpace": "denied",
+    "face": "denied",
+  },
+  "space=none outside=none profile=hidden-in-space hiddenByUploader=false uploader=shares-names": {
+    "detail": "denied",
+    "detailInSpace": "denied",
+    "face": "denied",
+  },
+  "space=none outside=none profile=hidden-in-space hiddenByUploader=false uploader=withholds-names": {
+    "detail": "denied",
+    "detailInSpace": "denied",
+    "face": "denied",
+  },
+  "space=none outside=none profile=hidden-in-space hiddenByUploader=true uploader=not-a-member": {
+    "detail": "denied",
+    "detailInSpace": "denied",
+    "face": "denied",
+  },
+  "space=none outside=none profile=hidden-in-space hiddenByUploader=true uploader=shares-names": {
+    "detail": "denied",
+    "detailInSpace": "denied",
+    "face": "denied",
+  },
+  "space=none outside=none profile=hidden-in-space hiddenByUploader=true uploader=withholds-names": {
+    "detail": "denied",
+    "detailInSpace": "denied",
+    "face": "denied",
+  },
+  "space=none outside=none profile=name-only hiddenByUploader=false uploader=not-a-member": {
+    "detail": "denied",
+    "detailInSpace": "denied",
+    "face": "denied",
+  },
+  "space=none outside=none profile=name-only hiddenByUploader=false uploader=shares-names": {
+    "detail": "denied",
+    "detailInSpace": "denied",
+    "face": "denied",
+  },
+  "space=none outside=none profile=name-only hiddenByUploader=false uploader=withholds-names": {
+    "detail": "denied",
+    "detailInSpace": "denied",
+    "face": "denied",
+  },
+  "space=none outside=none profile=name-only hiddenByUploader=true uploader=not-a-member": {
+    "detail": "denied",
+    "detailInSpace": "denied",
+    "face": "denied",
+  },
+  "space=none outside=none profile=name-only hiddenByUploader=true uploader=shares-names": {
+    "detail": "denied",
+    "detailInSpace": "denied",
+    "face": "denied",
+  },
+  "space=none outside=none profile=name-only hiddenByUploader=true uploader=withholds-names": {
+    "detail": "denied",
+    "detailInSpace": "denied",
+    "face": "denied",
+  },
+  "space=none outside=none profile=unlisted hiddenByUploader=false uploader=not-a-member": {
+    "detail": "denied",
+    "detailInSpace": "denied",
+    "face": "denied",
+  },
+  "space=none outside=none profile=unlisted hiddenByUploader=false uploader=shares-names": {
+    "detail": "denied",
+    "detailInSpace": "denied",
+    "face": "denied",
+  },
+  "space=none outside=none profile=unlisted hiddenByUploader=false uploader=withholds-names": {
+    "detail": "denied",
+    "detailInSpace": "denied",
+    "face": "denied",
+  },
+  "space=none outside=none profile=unlisted hiddenByUploader=true uploader=not-a-member": {
+    "detail": "denied",
+    "detailInSpace": "denied",
+    "face": "denied",
+  },
+  "space=none outside=none profile=unlisted hiddenByUploader=true uploader=shares-names": {
+    "detail": "denied",
+    "detailInSpace": "denied",
+    "face": "denied",
+  },
+  "space=none outside=none profile=unlisted hiddenByUploader=true uploader=withholds-names": {
+    "detail": "denied",
+    "detailInSpace": "denied",
+    "face": "denied",
+  },
+  "space=none outside=none profile=unnamed hiddenByUploader=false uploader=not-a-member": {
+    "detail": "denied",
+    "detailInSpace": "denied",
+    "face": "denied",
+  },
+  "space=none outside=none profile=unnamed hiddenByUploader=false uploader=shares-names": {
+    "detail": "denied",
+    "detailInSpace": "denied",
+    "face": "denied",
+  },
+  "space=none outside=none profile=unnamed hiddenByUploader=false uploader=withholds-names": {
+    "detail": "denied",
+    "detailInSpace": "denied",
+    "face": "denied",
+  },
+  "space=none outside=none profile=unnamed hiddenByUploader=true uploader=not-a-member": {
+    "detail": "denied",
+    "detailInSpace": "denied",
+    "face": "denied",
+  },
+  "space=none outside=none profile=unnamed hiddenByUploader=true uploader=shares-names": {
+    "detail": "denied",
+    "detailInSpace": "denied",
+    "face": "denied",
+  },
+  "space=none outside=none profile=unnamed hiddenByUploader=true uploader=withholds-names": {
+    "detail": "denied",
+    "detailInSpace": "denied",
+    "face": "denied",
+  },
+  "space=none outside=partner profile=birthday-only hiddenByUploader=false uploader=not-a-member": {
+    "detail": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+    "detailInSpace": "denied",
+    "face": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+  },
+  "space=none outside=partner profile=birthday-only hiddenByUploader=false uploader=shares-names": {
+    "detail": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+    "detailInSpace": "denied",
+    "face": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+  },
+  "space=none outside=partner profile=birthday-only hiddenByUploader=false uploader=withholds-names": {
+    "detail": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+    "detailInSpace": "denied",
+    "face": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+  },
+  "space=none outside=partner profile=birthday-only hiddenByUploader=true uploader=not-a-member": {
+    "detail": "nobody",
+    "detailInSpace": "denied",
+    "face": "nobody",
+  },
+  "space=none outside=partner profile=birthday-only hiddenByUploader=true uploader=shares-names": {
+    "detail": "nobody",
+    "detailInSpace": "denied",
+    "face": "nobody",
+  },
+  "space=none outside=partner profile=birthday-only hiddenByUploader=true uploader=withholds-names": {
+    "detail": "nobody",
+    "detailInSpace": "denied",
+    "face": "nobody",
+  },
+  "space=none outside=partner profile=full hiddenByUploader=false uploader=not-a-member": {
+    "detail": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+    "detailInSpace": "denied",
+    "face": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+  },
+  "space=none outside=partner profile=full hiddenByUploader=false uploader=shares-names": {
+    "detail": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+    "detailInSpace": "denied",
+    "face": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+  },
+  "space=none outside=partner profile=full hiddenByUploader=false uploader=withholds-names": {
+    "detail": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+    "detailInSpace": "denied",
+    "face": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+  },
+  "space=none outside=partner profile=full hiddenByUploader=true uploader=not-a-member": {
+    "detail": "nobody",
+    "detailInSpace": "denied",
+    "face": "nobody",
+  },
+  "space=none outside=partner profile=full hiddenByUploader=true uploader=shares-names": {
+    "detail": "nobody",
+    "detailInSpace": "denied",
+    "face": "nobody",
+  },
+  "space=none outside=partner profile=full hiddenByUploader=true uploader=withholds-names": {
+    "detail": "nobody",
+    "detailInSpace": "denied",
+    "face": "nobody",
+  },
+  "space=none outside=partner profile=hidden-in-space hiddenByUploader=false uploader=not-a-member": {
+    "detail": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+    "detailInSpace": "denied",
+    "face": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+  },
+  "space=none outside=partner profile=hidden-in-space hiddenByUploader=false uploader=shares-names": {
+    "detail": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+    "detailInSpace": "denied",
+    "face": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+  },
+  "space=none outside=partner profile=hidden-in-space hiddenByUploader=false uploader=withholds-names": {
+    "detail": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+    "detailInSpace": "denied",
+    "face": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+  },
+  "space=none outside=partner profile=hidden-in-space hiddenByUploader=true uploader=not-a-member": {
+    "detail": "nobody",
+    "detailInSpace": "denied",
+    "face": "nobody",
+  },
+  "space=none outside=partner profile=hidden-in-space hiddenByUploader=true uploader=shares-names": {
+    "detail": "nobody",
+    "detailInSpace": "denied",
+    "face": "nobody",
+  },
+  "space=none outside=partner profile=hidden-in-space hiddenByUploader=true uploader=withholds-names": {
+    "detail": "nobody",
+    "detailInSpace": "denied",
+    "face": "nobody",
+  },
+  "space=none outside=partner profile=name-only hiddenByUploader=false uploader=not-a-member": {
+    "detail": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+    "detailInSpace": "denied",
+    "face": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+  },
+  "space=none outside=partner profile=name-only hiddenByUploader=false uploader=shares-names": {
+    "detail": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+    "detailInSpace": "denied",
+    "face": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+  },
+  "space=none outside=partner profile=name-only hiddenByUploader=false uploader=withholds-names": {
+    "detail": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+    "detailInSpace": "denied",
+    "face": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+  },
+  "space=none outside=partner profile=name-only hiddenByUploader=true uploader=not-a-member": {
+    "detail": "nobody",
+    "detailInSpace": "denied",
+    "face": "nobody",
+  },
+  "space=none outside=partner profile=name-only hiddenByUploader=true uploader=shares-names": {
+    "detail": "nobody",
+    "detailInSpace": "denied",
+    "face": "nobody",
+  },
+  "space=none outside=partner profile=name-only hiddenByUploader=true uploader=withholds-names": {
+    "detail": "nobody",
+    "detailInSpace": "denied",
+    "face": "nobody",
+  },
+  "space=none outside=partner profile=unlisted hiddenByUploader=false uploader=not-a-member": {
+    "detail": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+    "detailInSpace": "denied",
+    "face": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+  },
+  "space=none outside=partner profile=unlisted hiddenByUploader=false uploader=shares-names": {
+    "detail": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+    "detailInSpace": "denied",
+    "face": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+  },
+  "space=none outside=partner profile=unlisted hiddenByUploader=false uploader=withholds-names": {
+    "detail": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+    "detailInSpace": "denied",
+    "face": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+  },
+  "space=none outside=partner profile=unlisted hiddenByUploader=true uploader=not-a-member": {
+    "detail": "nobody",
+    "detailInSpace": "denied",
+    "face": "nobody",
+  },
+  "space=none outside=partner profile=unlisted hiddenByUploader=true uploader=shares-names": {
+    "detail": "nobody",
+    "detailInSpace": "denied",
+    "face": "nobody",
+  },
+  "space=none outside=partner profile=unlisted hiddenByUploader=true uploader=withholds-names": {
+    "detail": "nobody",
+    "detailInSpace": "denied",
+    "face": "nobody",
+  },
+  "space=none outside=partner profile=unnamed hiddenByUploader=false uploader=not-a-member": {
+    "detail": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+    "detailInSpace": "denied",
+    "face": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+  },
+  "space=none outside=partner profile=unnamed hiddenByUploader=false uploader=shares-names": {
+    "detail": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+    "detailInSpace": "denied",
+    "face": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+  },
+  "space=none outside=partner profile=unnamed hiddenByUploader=false uploader=withholds-names": {
+    "detail": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+    "detailInSpace": "denied",
+    "face": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+  },
+  "space=none outside=partner profile=unnamed hiddenByUploader=true uploader=not-a-member": {
+    "detail": "nobody",
+    "detailInSpace": "denied",
+    "face": "nobody",
+  },
+  "space=none outside=partner profile=unnamed hiddenByUploader=true uploader=shares-names": {
+    "detail": "nobody",
+    "detailInSpace": "denied",
+    "face": "nobody",
+  },
+  "space=none outside=partner profile=unnamed hiddenByUploader=true uploader=withholds-names": {
+    "detail": "nobody",
+    "detailInSpace": "denied",
+    "face": "nobody",
+  },
+  "space=owner outside=album profile=birthday-only hiddenByUploader=false uploader=not-a-member": {
     "detail": {
       "birthDate": "1991-04-05",
       "name": "Name the uploader gave",
@@ -706,7 +2068,35 @@ exports[`names on a photo in a space and a shared album (#917) > matches the rec
       "name": "Name the uploader gave",
     },
   },
-  "space=owner outside=album profile=birthday-only hiddenByUploader=true": {
+  "space=owner outside=album profile=birthday-only hiddenByUploader=false uploader=shares-names": {
+    "detail": {
+      "birthDate": "1991-04-05",
+      "name": "Name the uploader gave",
+    },
+    "detailInSpace": {
+      "birthDate": "1991-04-05",
+      "name": "Name the uploader gave",
+    },
+    "face": {
+      "birthDate": "1991-04-05",
+      "name": "Name the uploader gave",
+    },
+  },
+  "space=owner outside=album profile=birthday-only hiddenByUploader=false uploader=withholds-names": {
+    "detail": {
+      "birthDate": "1991-04-05",
+      "name": "",
+    },
+    "detailInSpace": {
+      "birthDate": "1991-04-05",
+      "name": "",
+    },
+    "face": {
+      "birthDate": "1991-04-05",
+      "name": "",
+    },
+  },
+  "space=owner outside=album profile=birthday-only hiddenByUploader=true uploader=not-a-member": {
     "detail": {
       "birthDate": "1991-04-05",
       "name": "",
@@ -717,7 +2107,29 @@ exports[`names on a photo in a space and a shared album (#917) > matches the rec
     },
     "face": "nobody",
   },
-  "space=owner outside=album profile=full hiddenByUploader=false": {
+  "space=owner outside=album profile=birthday-only hiddenByUploader=true uploader=shares-names": {
+    "detail": {
+      "birthDate": "1991-04-05",
+      "name": "",
+    },
+    "detailInSpace": {
+      "birthDate": "1991-04-05",
+      "name": "",
+    },
+    "face": "nobody",
+  },
+  "space=owner outside=album profile=birthday-only hiddenByUploader=true uploader=withholds-names": {
+    "detail": {
+      "birthDate": "1991-04-05",
+      "name": "",
+    },
+    "detailInSpace": {
+      "birthDate": "1991-04-05",
+      "name": "",
+    },
+    "face": "nobody",
+  },
+  "space=owner outside=album profile=full hiddenByUploader=false uploader=not-a-member": {
     "detail": {
       "birthDate": "1991-04-05",
       "name": "Name the space shows",
@@ -731,7 +2143,35 @@ exports[`names on a photo in a space and a shared album (#917) > matches the rec
       "name": "Name the space shows",
     },
   },
-  "space=owner outside=album profile=full hiddenByUploader=true": {
+  "space=owner outside=album profile=full hiddenByUploader=false uploader=shares-names": {
+    "detail": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+    "detailInSpace": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+    "face": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+  },
+  "space=owner outside=album profile=full hiddenByUploader=false uploader=withholds-names": {
+    "detail": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+    "detailInSpace": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+    "face": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+  },
+  "space=owner outside=album profile=full hiddenByUploader=true uploader=not-a-member": {
     "detail": {
       "birthDate": "1991-04-05",
       "name": "Name the space shows",
@@ -742,310 +2182,182 @@ exports[`names on a photo in a space and a shared album (#917) > matches the rec
     },
     "face": "nobody",
   },
-  "space=owner outside=album profile=hidden-in-space hiddenByUploader=false": {
+  "space=owner outside=album profile=full hiddenByUploader=true uploader=shares-names": {
+    "detail": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+    "detailInSpace": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+    "face": "nobody",
+  },
+  "space=owner outside=album profile=full hiddenByUploader=true uploader=withholds-names": {
+    "detail": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+    "detailInSpace": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+    "face": "nobody",
+  },
+  "space=owner outside=album profile=hidden-in-space hiddenByUploader=false uploader=not-a-member": {
     "detail": "nobody",
     "detailInSpace": "nobody",
     "face": "nobody",
   },
-  "space=owner outside=album profile=hidden-in-space hiddenByUploader=true": {
+  "space=owner outside=album profile=hidden-in-space hiddenByUploader=false uploader=shares-names": {
     "detail": "nobody",
     "detailInSpace": "nobody",
     "face": "nobody",
   },
-  "space=owner outside=album profile=name-only hiddenByUploader=false": {
-    "detail": {
-      "birthDate": "1980-02-03",
-      "name": "Name the space shows",
-    },
-    "detailInSpace": {
-      "birthDate": "1980-02-03",
-      "name": "Name the space shows",
-    },
-    "face": {
-      "birthDate": "1980-02-03",
-      "name": "Name the space shows",
-    },
-  },
-  "space=owner outside=album profile=name-only hiddenByUploader=true": {
-    "detail": {
-      "birthDate": null,
-      "name": "Name the space shows",
-    },
-    "detailInSpace": {
-      "birthDate": null,
-      "name": "Name the space shows",
-    },
-    "face": "nobody",
-  },
-  "space=owner outside=album profile=unlisted hiddenByUploader=false": {
-    "detail": {
-      "birthDate": "1980-02-03",
-      "name": "Name the uploader gave",
-    },
-    "detailInSpace": {
-      "birthDate": "1980-02-03",
-      "name": "Name the uploader gave",
-    },
-    "face": {
-      "birthDate": "1980-02-03",
-      "name": "Name the uploader gave",
-    },
-  },
-  "space=owner outside=album profile=unlisted hiddenByUploader=true": {
+  "space=owner outside=album profile=hidden-in-space hiddenByUploader=false uploader=withholds-names": {
     "detail": "nobody",
     "detailInSpace": "nobody",
     "face": "nobody",
   },
-  "space=owner outside=album profile=unnamed hiddenByUploader=false": {
-    "detail": {
-      "birthDate": "1980-02-03",
-      "name": "Name the uploader gave",
-    },
-    "detailInSpace": {
-      "birthDate": "1980-02-03",
-      "name": "Name the uploader gave",
-    },
-    "face": {
-      "birthDate": "1980-02-03",
-      "name": "Name the uploader gave",
-    },
-  },
-  "space=owner outside=album profile=unnamed hiddenByUploader=true": {
-    "detail": {
-      "birthDate": null,
-      "name": "",
-    },
-    "detailInSpace": {
-      "birthDate": null,
-      "name": "",
-    },
-    "face": "nobody",
-  },
-  "space=owner outside=none profile=birthday-only hiddenByUploader=false": {
-    "detail": {
-      "birthDate": "1991-04-05",
-      "name": "",
-    },
-    "detailInSpace": {
-      "birthDate": "1991-04-05",
-      "name": "",
-    },
-    "face": {
-      "birthDate": "1991-04-05",
-      "name": "",
-    },
-  },
-  "space=owner outside=none profile=birthday-only hiddenByUploader=true": {
-    "detail": {
-      "birthDate": "1991-04-05",
-      "name": "",
-    },
-    "detailInSpace": {
-      "birthDate": "1991-04-05",
-      "name": "",
-    },
-    "face": "nobody",
-  },
-  "space=owner outside=none profile=full hiddenByUploader=false": {
-    "detail": {
-      "birthDate": "1991-04-05",
-      "name": "Name the space shows",
-    },
-    "detailInSpace": {
-      "birthDate": "1991-04-05",
-      "name": "Name the space shows",
-    },
-    "face": {
-      "birthDate": "1991-04-05",
-      "name": "Name the space shows",
-    },
-  },
-  "space=owner outside=none profile=full hiddenByUploader=true": {
-    "detail": {
-      "birthDate": "1991-04-05",
-      "name": "Name the space shows",
-    },
-    "detailInSpace": {
-      "birthDate": "1991-04-05",
-      "name": "Name the space shows",
-    },
-    "face": "nobody",
-  },
-  "space=owner outside=none profile=hidden-in-space hiddenByUploader=false": {
+  "space=owner outside=album profile=hidden-in-space hiddenByUploader=true uploader=not-a-member": {
     "detail": "nobody",
     "detailInSpace": "nobody",
     "face": "nobody",
   },
-  "space=owner outside=none profile=hidden-in-space hiddenByUploader=true": {
+  "space=owner outside=album profile=hidden-in-space hiddenByUploader=true uploader=shares-names": {
     "detail": "nobody",
     "detailInSpace": "nobody",
     "face": "nobody",
   },
-  "space=owner outside=none profile=name-only hiddenByUploader=false": {
-    "detail": {
-      "birthDate": null,
-      "name": "Name the space shows",
-    },
-    "detailInSpace": {
-      "birthDate": null,
-      "name": "Name the space shows",
-    },
-    "face": {
-      "birthDate": null,
-      "name": "Name the space shows",
-    },
-  },
-  "space=owner outside=none profile=name-only hiddenByUploader=true": {
-    "detail": {
-      "birthDate": null,
-      "name": "Name the space shows",
-    },
-    "detailInSpace": {
-      "birthDate": null,
-      "name": "Name the space shows",
-    },
-    "face": "nobody",
-  },
-  "space=owner outside=none profile=unlisted hiddenByUploader=false": {
+  "space=owner outside=album profile=hidden-in-space hiddenByUploader=true uploader=withholds-names": {
     "detail": "nobody",
     "detailInSpace": "nobody",
     "face": "nobody",
   },
-  "space=owner outside=none profile=unlisted hiddenByUploader=true": {
+  "space=owner outside=album profile=name-only hiddenByUploader=false uploader=not-a-member": {
+    "detail": {
+      "birthDate": "1980-02-03",
+      "name": "Name the space shows",
+    },
+    "detailInSpace": {
+      "birthDate": "1980-02-03",
+      "name": "Name the space shows",
+    },
+    "face": {
+      "birthDate": "1980-02-03",
+      "name": "Name the space shows",
+    },
+  },
+  "space=owner outside=album profile=name-only hiddenByUploader=false uploader=shares-names": {
+    "detail": {
+      "birthDate": "1980-02-03",
+      "name": "Name the space shows",
+    },
+    "detailInSpace": {
+      "birthDate": "1980-02-03",
+      "name": "Name the space shows",
+    },
+    "face": {
+      "birthDate": "1980-02-03",
+      "name": "Name the space shows",
+    },
+  },
+  "space=owner outside=album profile=name-only hiddenByUploader=false uploader=withholds-names": {
+    "detail": {
+      "birthDate": null,
+      "name": "Name the space shows",
+    },
+    "detailInSpace": {
+      "birthDate": null,
+      "name": "Name the space shows",
+    },
+    "face": {
+      "birthDate": null,
+      "name": "Name the space shows",
+    },
+  },
+  "space=owner outside=album profile=name-only hiddenByUploader=true uploader=not-a-member": {
+    "detail": {
+      "birthDate": null,
+      "name": "Name the space shows",
+    },
+    "detailInSpace": {
+      "birthDate": null,
+      "name": "Name the space shows",
+    },
+    "face": "nobody",
+  },
+  "space=owner outside=album profile=name-only hiddenByUploader=true uploader=shares-names": {
+    "detail": {
+      "birthDate": null,
+      "name": "Name the space shows",
+    },
+    "detailInSpace": {
+      "birthDate": null,
+      "name": "Name the space shows",
+    },
+    "face": "nobody",
+  },
+  "space=owner outside=album profile=name-only hiddenByUploader=true uploader=withholds-names": {
+    "detail": {
+      "birthDate": null,
+      "name": "Name the space shows",
+    },
+    "detailInSpace": {
+      "birthDate": null,
+      "name": "Name the space shows",
+    },
+    "face": "nobody",
+  },
+  "space=owner outside=album profile=unlisted hiddenByUploader=false uploader=not-a-member": {
+    "detail": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+    "detailInSpace": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+    "face": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+  },
+  "space=owner outside=album profile=unlisted hiddenByUploader=false uploader=shares-names": {
+    "detail": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+    "detailInSpace": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+    "face": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+  },
+  "space=owner outside=album profile=unlisted hiddenByUploader=false uploader=withholds-names": {
     "detail": "nobody",
     "detailInSpace": "nobody",
     "face": "nobody",
   },
-  "space=owner outside=none profile=unnamed hiddenByUploader=false": {
-    "detail": {
-      "birthDate": null,
-      "name": "",
-    },
-    "detailInSpace": {
-      "birthDate": null,
-      "name": "",
-    },
-    "face": {
-      "birthDate": null,
-      "name": "",
-    },
-  },
-  "space=owner outside=none profile=unnamed hiddenByUploader=true": {
-    "detail": {
-      "birthDate": null,
-      "name": "",
-    },
-    "detailInSpace": {
-      "birthDate": null,
-      "name": "",
-    },
-    "face": "nobody",
-  },
-  "space=owner outside=partner profile=birthday-only hiddenByUploader=false": {
-    "detail": {
-      "birthDate": "1991-04-05",
-      "name": "Name the uploader gave",
-    },
-    "detailInSpace": {
-      "birthDate": "1991-04-05",
-      "name": "Name the uploader gave",
-    },
-    "face": {
-      "birthDate": "1991-04-05",
-      "name": "Name the uploader gave",
-    },
-  },
-  "space=owner outside=partner profile=birthday-only hiddenByUploader=true": {
-    "detail": {
-      "birthDate": "1991-04-05",
-      "name": "",
-    },
-    "detailInSpace": {
-      "birthDate": "1991-04-05",
-      "name": "",
-    },
-    "face": "nobody",
-  },
-  "space=owner outside=partner profile=full hiddenByUploader=false": {
-    "detail": {
-      "birthDate": "1991-04-05",
-      "name": "Name the space shows",
-    },
-    "detailInSpace": {
-      "birthDate": "1991-04-05",
-      "name": "Name the space shows",
-    },
-    "face": {
-      "birthDate": "1991-04-05",
-      "name": "Name the space shows",
-    },
-  },
-  "space=owner outside=partner profile=full hiddenByUploader=true": {
-    "detail": {
-      "birthDate": "1991-04-05",
-      "name": "Name the space shows",
-    },
-    "detailInSpace": {
-      "birthDate": "1991-04-05",
-      "name": "Name the space shows",
-    },
-    "face": "nobody",
-  },
-  "space=owner outside=partner profile=hidden-in-space hiddenByUploader=false": {
+  "space=owner outside=album profile=unlisted hiddenByUploader=true uploader=not-a-member": {
     "detail": "nobody",
     "detailInSpace": "nobody",
     "face": "nobody",
   },
-  "space=owner outside=partner profile=hidden-in-space hiddenByUploader=true": {
+  "space=owner outside=album profile=unlisted hiddenByUploader=true uploader=shares-names": {
     "detail": "nobody",
     "detailInSpace": "nobody",
     "face": "nobody",
   },
-  "space=owner outside=partner profile=name-only hiddenByUploader=false": {
-    "detail": {
-      "birthDate": "1980-02-03",
-      "name": "Name the space shows",
-    },
-    "detailInSpace": {
-      "birthDate": "1980-02-03",
-      "name": "Name the space shows",
-    },
-    "face": {
-      "birthDate": "1980-02-03",
-      "name": "Name the space shows",
-    },
-  },
-  "space=owner outside=partner profile=name-only hiddenByUploader=true": {
-    "detail": {
-      "birthDate": null,
-      "name": "Name the space shows",
-    },
-    "detailInSpace": {
-      "birthDate": null,
-      "name": "Name the space shows",
-    },
-    "face": "nobody",
-  },
-  "space=owner outside=partner profile=unlisted hiddenByUploader=false": {
-    "detail": {
-      "birthDate": "1980-02-03",
-      "name": "Name the uploader gave",
-    },
-    "detailInSpace": {
-      "birthDate": "1980-02-03",
-      "name": "Name the uploader gave",
-    },
-    "face": {
-      "birthDate": "1980-02-03",
-      "name": "Name the uploader gave",
-    },
-  },
-  "space=owner outside=partner profile=unlisted hiddenByUploader=true": {
+  "space=owner outside=album profile=unlisted hiddenByUploader=true uploader=withholds-names": {
     "detail": "nobody",
     "detailInSpace": "nobody",
     "face": "nobody",
   },
-  "space=owner outside=partner profile=unnamed hiddenByUploader=false": {
+  "space=owner outside=album profile=unnamed hiddenByUploader=false uploader=not-a-member": {
     "detail": {
       "birthDate": "1980-02-03",
       "name": "Name the uploader gave",
@@ -1059,7 +2371,35 @@ exports[`names on a photo in a space and a shared album (#917) > matches the rec
       "name": "Name the uploader gave",
     },
   },
-  "space=owner outside=partner profile=unnamed hiddenByUploader=true": {
+  "space=owner outside=album profile=unnamed hiddenByUploader=false uploader=shares-names": {
+    "detail": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+    "detailInSpace": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+    "face": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+  },
+  "space=owner outside=album profile=unnamed hiddenByUploader=false uploader=withholds-names": {
+    "detail": {
+      "birthDate": null,
+      "name": "",
+    },
+    "detailInSpace": {
+      "birthDate": null,
+      "name": "",
+    },
+    "face": {
+      "birthDate": null,
+      "name": "",
+    },
+  },
+  "space=owner outside=album profile=unnamed hiddenByUploader=true uploader=not-a-member": {
     "detail": {
       "birthDate": null,
       "name": "",
@@ -1070,21 +2410,71 @@ exports[`names on a photo in a space and a shared album (#917) > matches the rec
     },
     "face": "nobody",
   },
-  "space=viewer outside=album profile=birthday-only hiddenByUploader=false": {
+  "space=owner outside=album profile=unnamed hiddenByUploader=true uploader=shares-names": {
+    "detail": {
+      "birthDate": null,
+      "name": "",
+    },
+    "detailInSpace": {
+      "birthDate": null,
+      "name": "",
+    },
+    "face": "nobody",
+  },
+  "space=owner outside=album profile=unnamed hiddenByUploader=true uploader=withholds-names": {
+    "detail": {
+      "birthDate": null,
+      "name": "",
+    },
+    "detailInSpace": {
+      "birthDate": null,
+      "name": "",
+    },
+    "face": "nobody",
+  },
+  "space=owner outside=none profile=birthday-only hiddenByUploader=false uploader=not-a-member": {
     "detail": {
       "birthDate": "1991-04-05",
-      "name": "Name the uploader gave",
+      "name": "",
     },
     "detailInSpace": {
       "birthDate": "1991-04-05",
-      "name": "Name the uploader gave",
+      "name": "",
     },
     "face": {
       "birthDate": "1991-04-05",
-      "name": "Name the uploader gave",
+      "name": "",
     },
   },
-  "space=viewer outside=album profile=birthday-only hiddenByUploader=true": {
+  "space=owner outside=none profile=birthday-only hiddenByUploader=false uploader=shares-names": {
+    "detail": {
+      "birthDate": "1991-04-05",
+      "name": "",
+    },
+    "detailInSpace": {
+      "birthDate": "1991-04-05",
+      "name": "",
+    },
+    "face": {
+      "birthDate": "1991-04-05",
+      "name": "",
+    },
+  },
+  "space=owner outside=none profile=birthday-only hiddenByUploader=false uploader=withholds-names": {
+    "detail": {
+      "birthDate": "1991-04-05",
+      "name": "",
+    },
+    "detailInSpace": {
+      "birthDate": "1991-04-05",
+      "name": "",
+    },
+    "face": {
+      "birthDate": "1991-04-05",
+      "name": "",
+    },
+  },
+  "space=owner outside=none profile=birthday-only hiddenByUploader=true uploader=not-a-member": {
     "detail": {
       "birthDate": "1991-04-05",
       "name": "",
@@ -1095,7 +2485,29 @@ exports[`names on a photo in a space and a shared album (#917) > matches the rec
     },
     "face": "nobody",
   },
-  "space=viewer outside=album profile=full hiddenByUploader=false": {
+  "space=owner outside=none profile=birthday-only hiddenByUploader=true uploader=shares-names": {
+    "detail": {
+      "birthDate": "1991-04-05",
+      "name": "",
+    },
+    "detailInSpace": {
+      "birthDate": "1991-04-05",
+      "name": "",
+    },
+    "face": "nobody",
+  },
+  "space=owner outside=none profile=birthday-only hiddenByUploader=true uploader=withholds-names": {
+    "detail": {
+      "birthDate": "1991-04-05",
+      "name": "",
+    },
+    "detailInSpace": {
+      "birthDate": "1991-04-05",
+      "name": "",
+    },
+    "face": "nobody",
+  },
+  "space=owner outside=none profile=full hiddenByUploader=false uploader=not-a-member": {
     "detail": {
       "birthDate": "1991-04-05",
       "name": "Name the space shows",
@@ -1109,7 +2521,35 @@ exports[`names on a photo in a space and a shared album (#917) > matches the rec
       "name": "Name the space shows",
     },
   },
-  "space=viewer outside=album profile=full hiddenByUploader=true": {
+  "space=owner outside=none profile=full hiddenByUploader=false uploader=shares-names": {
+    "detail": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+    "detailInSpace": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+    "face": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+  },
+  "space=owner outside=none profile=full hiddenByUploader=false uploader=withholds-names": {
+    "detail": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+    "detailInSpace": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+    "face": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+  },
+  "space=owner outside=none profile=full hiddenByUploader=true uploader=not-a-member": {
     "detail": {
       "birthDate": "1991-04-05",
       "name": "Name the space shows",
@@ -1120,266 +2560,419 @@ exports[`names on a photo in a space and a shared album (#917) > matches the rec
     },
     "face": "nobody",
   },
-  "space=viewer outside=album profile=hidden-in-space hiddenByUploader=false": {
+  "space=owner outside=none profile=full hiddenByUploader=true uploader=shares-names": {
+    "detail": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+    "detailInSpace": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+    "face": "nobody",
+  },
+  "space=owner outside=none profile=full hiddenByUploader=true uploader=withholds-names": {
+    "detail": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+    "detailInSpace": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+    "face": "nobody",
+  },
+  "space=owner outside=none profile=hidden-in-space hiddenByUploader=false uploader=not-a-member": {
     "detail": "nobody",
     "detailInSpace": "nobody",
     "face": "nobody",
   },
-  "space=viewer outside=album profile=hidden-in-space hiddenByUploader=true": {
+  "space=owner outside=none profile=hidden-in-space hiddenByUploader=false uploader=shares-names": {
     "detail": "nobody",
     "detailInSpace": "nobody",
     "face": "nobody",
   },
-  "space=viewer outside=album profile=name-only hiddenByUploader=false": {
-    "detail": {
-      "birthDate": "1980-02-03",
-      "name": "Name the space shows",
-    },
-    "detailInSpace": {
-      "birthDate": "1980-02-03",
-      "name": "Name the space shows",
-    },
-    "face": {
-      "birthDate": "1980-02-03",
-      "name": "Name the space shows",
-    },
-  },
-  "space=viewer outside=album profile=name-only hiddenByUploader=true": {
-    "detail": {
-      "birthDate": null,
-      "name": "Name the space shows",
-    },
-    "detailInSpace": {
-      "birthDate": null,
-      "name": "Name the space shows",
-    },
-    "face": "nobody",
-  },
-  "space=viewer outside=album profile=unlisted hiddenByUploader=false": {
-    "detail": {
-      "birthDate": "1980-02-03",
-      "name": "Name the uploader gave",
-    },
-    "detailInSpace": {
-      "birthDate": "1980-02-03",
-      "name": "Name the uploader gave",
-    },
-    "face": {
-      "birthDate": "1980-02-03",
-      "name": "Name the uploader gave",
-    },
-  },
-  "space=viewer outside=album profile=unlisted hiddenByUploader=true": {
+  "space=owner outside=none profile=hidden-in-space hiddenByUploader=false uploader=withholds-names": {
     "detail": "nobody",
     "detailInSpace": "nobody",
     "face": "nobody",
   },
-  "space=viewer outside=album profile=unnamed hiddenByUploader=false": {
-    "detail": {
-      "birthDate": "1980-02-03",
-      "name": "Name the uploader gave",
-    },
-    "detailInSpace": {
-      "birthDate": "1980-02-03",
-      "name": "Name the uploader gave",
-    },
-    "face": {
-      "birthDate": "1980-02-03",
-      "name": "Name the uploader gave",
-    },
-  },
-  "space=viewer outside=album profile=unnamed hiddenByUploader=true": {
-    "detail": {
-      "birthDate": null,
-      "name": "",
-    },
-    "detailInSpace": {
-      "birthDate": null,
-      "name": "",
-    },
-    "face": "nobody",
-  },
-  "space=viewer outside=none profile=birthday-only hiddenByUploader=false": {
-    "detail": {
-      "birthDate": "1991-04-05",
-      "name": "",
-    },
-    "detailInSpace": {
-      "birthDate": "1991-04-05",
-      "name": "",
-    },
-    "face": {
-      "birthDate": "1991-04-05",
-      "name": "",
-    },
-  },
-  "space=viewer outside=none profile=birthday-only hiddenByUploader=true": {
-    "detail": {
-      "birthDate": "1991-04-05",
-      "name": "",
-    },
-    "detailInSpace": {
-      "birthDate": "1991-04-05",
-      "name": "",
-    },
-    "face": "nobody",
-  },
-  "space=viewer outside=none profile=full hiddenByUploader=false": {
-    "detail": {
-      "birthDate": "1991-04-05",
-      "name": "Name the space shows",
-    },
-    "detailInSpace": {
-      "birthDate": "1991-04-05",
-      "name": "Name the space shows",
-    },
-    "face": {
-      "birthDate": "1991-04-05",
-      "name": "Name the space shows",
-    },
-  },
-  "space=viewer outside=none profile=full hiddenByUploader=true": {
-    "detail": {
-      "birthDate": "1991-04-05",
-      "name": "Name the space shows",
-    },
-    "detailInSpace": {
-      "birthDate": "1991-04-05",
-      "name": "Name the space shows",
-    },
-    "face": "nobody",
-  },
-  "space=viewer outside=none profile=hidden-in-space hiddenByUploader=false": {
+  "space=owner outside=none profile=hidden-in-space hiddenByUploader=true uploader=not-a-member": {
     "detail": "nobody",
     "detailInSpace": "nobody",
     "face": "nobody",
   },
-  "space=viewer outside=none profile=hidden-in-space hiddenByUploader=true": {
+  "space=owner outside=none profile=hidden-in-space hiddenByUploader=true uploader=shares-names": {
     "detail": "nobody",
     "detailInSpace": "nobody",
     "face": "nobody",
   },
-  "space=viewer outside=none profile=name-only hiddenByUploader=false": {
-    "detail": {
-      "birthDate": null,
-      "name": "Name the space shows",
-    },
-    "detailInSpace": {
-      "birthDate": null,
-      "name": "Name the space shows",
-    },
-    "face": {
-      "birthDate": null,
-      "name": "Name the space shows",
-    },
-  },
-  "space=viewer outside=none profile=name-only hiddenByUploader=true": {
-    "detail": {
-      "birthDate": null,
-      "name": "Name the space shows",
-    },
-    "detailInSpace": {
-      "birthDate": null,
-      "name": "Name the space shows",
-    },
-    "face": "nobody",
-  },
-  "space=viewer outside=none profile=unlisted hiddenByUploader=false": {
+  "space=owner outside=none profile=hidden-in-space hiddenByUploader=true uploader=withholds-names": {
     "detail": "nobody",
     "detailInSpace": "nobody",
     "face": "nobody",
   },
-  "space=viewer outside=none profile=unlisted hiddenByUploader=true": {
+  "space=owner outside=none profile=name-only hiddenByUploader=false uploader=not-a-member": {
+    "detail": {
+      "birthDate": null,
+      "name": "Name the space shows",
+    },
+    "detailInSpace": {
+      "birthDate": null,
+      "name": "Name the space shows",
+    },
+    "face": {
+      "birthDate": null,
+      "name": "Name the space shows",
+    },
+  },
+  "space=owner outside=none profile=name-only hiddenByUploader=false uploader=shares-names": {
+    "detail": {
+      "birthDate": null,
+      "name": "Name the space shows",
+    },
+    "detailInSpace": {
+      "birthDate": null,
+      "name": "Name the space shows",
+    },
+    "face": {
+      "birthDate": null,
+      "name": "Name the space shows",
+    },
+  },
+  "space=owner outside=none profile=name-only hiddenByUploader=false uploader=withholds-names": {
+    "detail": {
+      "birthDate": null,
+      "name": "Name the space shows",
+    },
+    "detailInSpace": {
+      "birthDate": null,
+      "name": "Name the space shows",
+    },
+    "face": {
+      "birthDate": null,
+      "name": "Name the space shows",
+    },
+  },
+  "space=owner outside=none profile=name-only hiddenByUploader=true uploader=not-a-member": {
+    "detail": {
+      "birthDate": null,
+      "name": "Name the space shows",
+    },
+    "detailInSpace": {
+      "birthDate": null,
+      "name": "Name the space shows",
+    },
+    "face": "nobody",
+  },
+  "space=owner outside=none profile=name-only hiddenByUploader=true uploader=shares-names": {
+    "detail": {
+      "birthDate": null,
+      "name": "Name the space shows",
+    },
+    "detailInSpace": {
+      "birthDate": null,
+      "name": "Name the space shows",
+    },
+    "face": "nobody",
+  },
+  "space=owner outside=none profile=name-only hiddenByUploader=true uploader=withholds-names": {
+    "detail": {
+      "birthDate": null,
+      "name": "Name the space shows",
+    },
+    "detailInSpace": {
+      "birthDate": null,
+      "name": "Name the space shows",
+    },
+    "face": "nobody",
+  },
+  "space=owner outside=none profile=unlisted hiddenByUploader=false uploader=not-a-member": {
     "detail": "nobody",
     "detailInSpace": "nobody",
     "face": "nobody",
   },
-  "space=viewer outside=none profile=unnamed hiddenByUploader=false": {
-    "detail": {
-      "birthDate": null,
-      "name": "",
-    },
-    "detailInSpace": {
-      "birthDate": null,
-      "name": "",
-    },
-    "face": {
-      "birthDate": null,
-      "name": "",
-    },
-  },
-  "space=viewer outside=none profile=unnamed hiddenByUploader=true": {
-    "detail": {
-      "birthDate": null,
-      "name": "",
-    },
-    "detailInSpace": {
-      "birthDate": null,
-      "name": "",
-    },
-    "face": "nobody",
-  },
-  "space=viewer outside=partner profile=birthday-only hiddenByUploader=false": {
-    "detail": {
-      "birthDate": "1991-04-05",
-      "name": "Name the uploader gave",
-    },
-    "detailInSpace": {
-      "birthDate": "1991-04-05",
-      "name": "Name the uploader gave",
-    },
-    "face": {
-      "birthDate": "1991-04-05",
-      "name": "Name the uploader gave",
-    },
-  },
-  "space=viewer outside=partner profile=birthday-only hiddenByUploader=true": {
-    "detail": {
-      "birthDate": "1991-04-05",
-      "name": "",
-    },
-    "detailInSpace": {
-      "birthDate": "1991-04-05",
-      "name": "",
-    },
-    "face": "nobody",
-  },
-  "space=viewer outside=partner profile=full hiddenByUploader=false": {
-    "detail": {
-      "birthDate": "1991-04-05",
-      "name": "Name the space shows",
-    },
-    "detailInSpace": {
-      "birthDate": "1991-04-05",
-      "name": "Name the space shows",
-    },
-    "face": {
-      "birthDate": "1991-04-05",
-      "name": "Name the space shows",
-    },
-  },
-  "space=viewer outside=partner profile=full hiddenByUploader=true": {
-    "detail": {
-      "birthDate": "1991-04-05",
-      "name": "Name the space shows",
-    },
-    "detailInSpace": {
-      "birthDate": "1991-04-05",
-      "name": "Name the space shows",
-    },
-    "face": "nobody",
-  },
-  "space=viewer outside=partner profile=hidden-in-space hiddenByUploader=false": {
+  "space=owner outside=none profile=unlisted hiddenByUploader=false uploader=shares-names": {
     "detail": "nobody",
     "detailInSpace": "nobody",
     "face": "nobody",
   },
-  "space=viewer outside=partner profile=hidden-in-space hiddenByUploader=true": {
+  "space=owner outside=none profile=unlisted hiddenByUploader=false uploader=withholds-names": {
     "detail": "nobody",
     "detailInSpace": "nobody",
     "face": "nobody",
   },
-  "space=viewer outside=partner profile=name-only hiddenByUploader=false": {
+  "space=owner outside=none profile=unlisted hiddenByUploader=true uploader=not-a-member": {
+    "detail": "nobody",
+    "detailInSpace": "nobody",
+    "face": "nobody",
+  },
+  "space=owner outside=none profile=unlisted hiddenByUploader=true uploader=shares-names": {
+    "detail": "nobody",
+    "detailInSpace": "nobody",
+    "face": "nobody",
+  },
+  "space=owner outside=none profile=unlisted hiddenByUploader=true uploader=withholds-names": {
+    "detail": "nobody",
+    "detailInSpace": "nobody",
+    "face": "nobody",
+  },
+  "space=owner outside=none profile=unnamed hiddenByUploader=false uploader=not-a-member": {
+    "detail": {
+      "birthDate": null,
+      "name": "",
+    },
+    "detailInSpace": {
+      "birthDate": null,
+      "name": "",
+    },
+    "face": {
+      "birthDate": null,
+      "name": "",
+    },
+  },
+  "space=owner outside=none profile=unnamed hiddenByUploader=false uploader=shares-names": {
+    "detail": {
+      "birthDate": null,
+      "name": "",
+    },
+    "detailInSpace": {
+      "birthDate": null,
+      "name": "",
+    },
+    "face": {
+      "birthDate": null,
+      "name": "",
+    },
+  },
+  "space=owner outside=none profile=unnamed hiddenByUploader=false uploader=withholds-names": {
+    "detail": {
+      "birthDate": null,
+      "name": "",
+    },
+    "detailInSpace": {
+      "birthDate": null,
+      "name": "",
+    },
+    "face": {
+      "birthDate": null,
+      "name": "",
+    },
+  },
+  "space=owner outside=none profile=unnamed hiddenByUploader=true uploader=not-a-member": {
+    "detail": {
+      "birthDate": null,
+      "name": "",
+    },
+    "detailInSpace": {
+      "birthDate": null,
+      "name": "",
+    },
+    "face": "nobody",
+  },
+  "space=owner outside=none profile=unnamed hiddenByUploader=true uploader=shares-names": {
+    "detail": {
+      "birthDate": null,
+      "name": "",
+    },
+    "detailInSpace": {
+      "birthDate": null,
+      "name": "",
+    },
+    "face": "nobody",
+  },
+  "space=owner outside=none profile=unnamed hiddenByUploader=true uploader=withholds-names": {
+    "detail": {
+      "birthDate": null,
+      "name": "",
+    },
+    "detailInSpace": {
+      "birthDate": null,
+      "name": "",
+    },
+    "face": "nobody",
+  },
+  "space=owner outside=partner profile=birthday-only hiddenByUploader=false uploader=not-a-member": {
+    "detail": {
+      "birthDate": "1991-04-05",
+      "name": "Name the uploader gave",
+    },
+    "detailInSpace": {
+      "birthDate": "1991-04-05",
+      "name": "Name the uploader gave",
+    },
+    "face": {
+      "birthDate": "1991-04-05",
+      "name": "Name the uploader gave",
+    },
+  },
+  "space=owner outside=partner profile=birthday-only hiddenByUploader=false uploader=shares-names": {
+    "detail": {
+      "birthDate": "1991-04-05",
+      "name": "Name the uploader gave",
+    },
+    "detailInSpace": {
+      "birthDate": "1991-04-05",
+      "name": "Name the uploader gave",
+    },
+    "face": {
+      "birthDate": "1991-04-05",
+      "name": "Name the uploader gave",
+    },
+  },
+  "space=owner outside=partner profile=birthday-only hiddenByUploader=false uploader=withholds-names": {
+    "detail": {
+      "birthDate": "1991-04-05",
+      "name": "",
+    },
+    "detailInSpace": {
+      "birthDate": "1991-04-05",
+      "name": "",
+    },
+    "face": {
+      "birthDate": "1991-04-05",
+      "name": "",
+    },
+  },
+  "space=owner outside=partner profile=birthday-only hiddenByUploader=true uploader=not-a-member": {
+    "detail": {
+      "birthDate": "1991-04-05",
+      "name": "",
+    },
+    "detailInSpace": {
+      "birthDate": "1991-04-05",
+      "name": "",
+    },
+    "face": "nobody",
+  },
+  "space=owner outside=partner profile=birthday-only hiddenByUploader=true uploader=shares-names": {
+    "detail": {
+      "birthDate": "1991-04-05",
+      "name": "",
+    },
+    "detailInSpace": {
+      "birthDate": "1991-04-05",
+      "name": "",
+    },
+    "face": "nobody",
+  },
+  "space=owner outside=partner profile=birthday-only hiddenByUploader=true uploader=withholds-names": {
+    "detail": {
+      "birthDate": "1991-04-05",
+      "name": "",
+    },
+    "detailInSpace": {
+      "birthDate": "1991-04-05",
+      "name": "",
+    },
+    "face": "nobody",
+  },
+  "space=owner outside=partner profile=full hiddenByUploader=false uploader=not-a-member": {
+    "detail": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+    "detailInSpace": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+    "face": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+  },
+  "space=owner outside=partner profile=full hiddenByUploader=false uploader=shares-names": {
+    "detail": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+    "detailInSpace": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+    "face": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+  },
+  "space=owner outside=partner profile=full hiddenByUploader=false uploader=withholds-names": {
+    "detail": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+    "detailInSpace": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+    "face": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+  },
+  "space=owner outside=partner profile=full hiddenByUploader=true uploader=not-a-member": {
+    "detail": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+    "detailInSpace": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+    "face": "nobody",
+  },
+  "space=owner outside=partner profile=full hiddenByUploader=true uploader=shares-names": {
+    "detail": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+    "detailInSpace": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+    "face": "nobody",
+  },
+  "space=owner outside=partner profile=full hiddenByUploader=true uploader=withholds-names": {
+    "detail": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+    "detailInSpace": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+    "face": "nobody",
+  },
+  "space=owner outside=partner profile=hidden-in-space hiddenByUploader=false uploader=not-a-member": {
+    "detail": "nobody",
+    "detailInSpace": "nobody",
+    "face": "nobody",
+  },
+  "space=owner outside=partner profile=hidden-in-space hiddenByUploader=false uploader=shares-names": {
+    "detail": "nobody",
+    "detailInSpace": "nobody",
+    "face": "nobody",
+  },
+  "space=owner outside=partner profile=hidden-in-space hiddenByUploader=false uploader=withholds-names": {
+    "detail": "nobody",
+    "detailInSpace": "nobody",
+    "face": "nobody",
+  },
+  "space=owner outside=partner profile=hidden-in-space hiddenByUploader=true uploader=not-a-member": {
+    "detail": "nobody",
+    "detailInSpace": "nobody",
+    "face": "nobody",
+  },
+  "space=owner outside=partner profile=hidden-in-space hiddenByUploader=true uploader=shares-names": {
+    "detail": "nobody",
+    "detailInSpace": "nobody",
+    "face": "nobody",
+  },
+  "space=owner outside=partner profile=hidden-in-space hiddenByUploader=true uploader=withholds-names": {
+    "detail": "nobody",
+    "detailInSpace": "nobody",
+    "face": "nobody",
+  },
+  "space=owner outside=partner profile=name-only hiddenByUploader=false uploader=not-a-member": {
     "detail": {
       "birthDate": "1980-02-03",
       "name": "Name the space shows",
@@ -1393,7 +2986,35 @@ exports[`names on a photo in a space and a shared album (#917) > matches the rec
       "name": "Name the space shows",
     },
   },
-  "space=viewer outside=partner profile=name-only hiddenByUploader=true": {
+  "space=owner outside=partner profile=name-only hiddenByUploader=false uploader=shares-names": {
+    "detail": {
+      "birthDate": "1980-02-03",
+      "name": "Name the space shows",
+    },
+    "detailInSpace": {
+      "birthDate": "1980-02-03",
+      "name": "Name the space shows",
+    },
+    "face": {
+      "birthDate": "1980-02-03",
+      "name": "Name the space shows",
+    },
+  },
+  "space=owner outside=partner profile=name-only hiddenByUploader=false uploader=withholds-names": {
+    "detail": {
+      "birthDate": null,
+      "name": "Name the space shows",
+    },
+    "detailInSpace": {
+      "birthDate": null,
+      "name": "Name the space shows",
+    },
+    "face": {
+      "birthDate": null,
+      "name": "Name the space shows",
+    },
+  },
+  "space=owner outside=partner profile=name-only hiddenByUploader=true uploader=not-a-member": {
     "detail": {
       "birthDate": null,
       "name": "Name the space shows",
@@ -1404,7 +3025,29 @@ exports[`names on a photo in a space and a shared album (#917) > matches the rec
     },
     "face": "nobody",
   },
-  "space=viewer outside=partner profile=unlisted hiddenByUploader=false": {
+  "space=owner outside=partner profile=name-only hiddenByUploader=true uploader=shares-names": {
+    "detail": {
+      "birthDate": null,
+      "name": "Name the space shows",
+    },
+    "detailInSpace": {
+      "birthDate": null,
+      "name": "Name the space shows",
+    },
+    "face": "nobody",
+  },
+  "space=owner outside=partner profile=name-only hiddenByUploader=true uploader=withholds-names": {
+    "detail": {
+      "birthDate": null,
+      "name": "Name the space shows",
+    },
+    "detailInSpace": {
+      "birthDate": null,
+      "name": "Name the space shows",
+    },
+    "face": "nobody",
+  },
+  "space=owner outside=partner profile=unlisted hiddenByUploader=false uploader=not-a-member": {
     "detail": {
       "birthDate": "1980-02-03",
       "name": "Name the uploader gave",
@@ -1418,12 +3061,41 @@ exports[`names on a photo in a space and a shared album (#917) > matches the rec
       "name": "Name the uploader gave",
     },
   },
-  "space=viewer outside=partner profile=unlisted hiddenByUploader=true": {
+  "space=owner outside=partner profile=unlisted hiddenByUploader=false uploader=shares-names": {
+    "detail": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+    "detailInSpace": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+    "face": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+  },
+  "space=owner outside=partner profile=unlisted hiddenByUploader=false uploader=withholds-names": {
     "detail": "nobody",
     "detailInSpace": "nobody",
     "face": "nobody",
   },
-  "space=viewer outside=partner profile=unnamed hiddenByUploader=false": {
+  "space=owner outside=partner profile=unlisted hiddenByUploader=true uploader=not-a-member": {
+    "detail": "nobody",
+    "detailInSpace": "nobody",
+    "face": "nobody",
+  },
+  "space=owner outside=partner profile=unlisted hiddenByUploader=true uploader=shares-names": {
+    "detail": "nobody",
+    "detailInSpace": "nobody",
+    "face": "nobody",
+  },
+  "space=owner outside=partner profile=unlisted hiddenByUploader=true uploader=withholds-names": {
+    "detail": "nobody",
+    "detailInSpace": "nobody",
+    "face": "nobody",
+  },
+  "space=owner outside=partner profile=unnamed hiddenByUploader=false uploader=not-a-member": {
     "detail": {
       "birthDate": "1980-02-03",
       "name": "Name the uploader gave",
@@ -1437,7 +3109,1173 @@ exports[`names on a photo in a space and a shared album (#917) > matches the rec
       "name": "Name the uploader gave",
     },
   },
-  "space=viewer outside=partner profile=unnamed hiddenByUploader=true": {
+  "space=owner outside=partner profile=unnamed hiddenByUploader=false uploader=shares-names": {
+    "detail": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+    "detailInSpace": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+    "face": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+  },
+  "space=owner outside=partner profile=unnamed hiddenByUploader=false uploader=withholds-names": {
+    "detail": {
+      "birthDate": null,
+      "name": "",
+    },
+    "detailInSpace": {
+      "birthDate": null,
+      "name": "",
+    },
+    "face": {
+      "birthDate": null,
+      "name": "",
+    },
+  },
+  "space=owner outside=partner profile=unnamed hiddenByUploader=true uploader=not-a-member": {
+    "detail": {
+      "birthDate": null,
+      "name": "",
+    },
+    "detailInSpace": {
+      "birthDate": null,
+      "name": "",
+    },
+    "face": "nobody",
+  },
+  "space=owner outside=partner profile=unnamed hiddenByUploader=true uploader=shares-names": {
+    "detail": {
+      "birthDate": null,
+      "name": "",
+    },
+    "detailInSpace": {
+      "birthDate": null,
+      "name": "",
+    },
+    "face": "nobody",
+  },
+  "space=owner outside=partner profile=unnamed hiddenByUploader=true uploader=withholds-names": {
+    "detail": {
+      "birthDate": null,
+      "name": "",
+    },
+    "detailInSpace": {
+      "birthDate": null,
+      "name": "",
+    },
+    "face": "nobody",
+  },
+  "space=viewer outside=album profile=birthday-only hiddenByUploader=false uploader=not-a-member": {
+    "detail": {
+      "birthDate": "1991-04-05",
+      "name": "Name the uploader gave",
+    },
+    "detailInSpace": {
+      "birthDate": "1991-04-05",
+      "name": "Name the uploader gave",
+    },
+    "face": {
+      "birthDate": "1991-04-05",
+      "name": "Name the uploader gave",
+    },
+  },
+  "space=viewer outside=album profile=birthday-only hiddenByUploader=false uploader=shares-names": {
+    "detail": {
+      "birthDate": "1991-04-05",
+      "name": "Name the uploader gave",
+    },
+    "detailInSpace": {
+      "birthDate": "1991-04-05",
+      "name": "Name the uploader gave",
+    },
+    "face": {
+      "birthDate": "1991-04-05",
+      "name": "Name the uploader gave",
+    },
+  },
+  "space=viewer outside=album profile=birthday-only hiddenByUploader=false uploader=withholds-names": {
+    "detail": {
+      "birthDate": "1991-04-05",
+      "name": "",
+    },
+    "detailInSpace": {
+      "birthDate": "1991-04-05",
+      "name": "",
+    },
+    "face": {
+      "birthDate": "1991-04-05",
+      "name": "",
+    },
+  },
+  "space=viewer outside=album profile=birthday-only hiddenByUploader=true uploader=not-a-member": {
+    "detail": {
+      "birthDate": "1991-04-05",
+      "name": "",
+    },
+    "detailInSpace": {
+      "birthDate": "1991-04-05",
+      "name": "",
+    },
+    "face": "nobody",
+  },
+  "space=viewer outside=album profile=birthday-only hiddenByUploader=true uploader=shares-names": {
+    "detail": {
+      "birthDate": "1991-04-05",
+      "name": "",
+    },
+    "detailInSpace": {
+      "birthDate": "1991-04-05",
+      "name": "",
+    },
+    "face": "nobody",
+  },
+  "space=viewer outside=album profile=birthday-only hiddenByUploader=true uploader=withholds-names": {
+    "detail": {
+      "birthDate": "1991-04-05",
+      "name": "",
+    },
+    "detailInSpace": {
+      "birthDate": "1991-04-05",
+      "name": "",
+    },
+    "face": "nobody",
+  },
+  "space=viewer outside=album profile=full hiddenByUploader=false uploader=not-a-member": {
+    "detail": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+    "detailInSpace": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+    "face": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+  },
+  "space=viewer outside=album profile=full hiddenByUploader=false uploader=shares-names": {
+    "detail": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+    "detailInSpace": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+    "face": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+  },
+  "space=viewer outside=album profile=full hiddenByUploader=false uploader=withholds-names": {
+    "detail": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+    "detailInSpace": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+    "face": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+  },
+  "space=viewer outside=album profile=full hiddenByUploader=true uploader=not-a-member": {
+    "detail": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+    "detailInSpace": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+    "face": "nobody",
+  },
+  "space=viewer outside=album profile=full hiddenByUploader=true uploader=shares-names": {
+    "detail": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+    "detailInSpace": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+    "face": "nobody",
+  },
+  "space=viewer outside=album profile=full hiddenByUploader=true uploader=withholds-names": {
+    "detail": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+    "detailInSpace": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+    "face": "nobody",
+  },
+  "space=viewer outside=album profile=hidden-in-space hiddenByUploader=false uploader=not-a-member": {
+    "detail": "nobody",
+    "detailInSpace": "nobody",
+    "face": "nobody",
+  },
+  "space=viewer outside=album profile=hidden-in-space hiddenByUploader=false uploader=shares-names": {
+    "detail": "nobody",
+    "detailInSpace": "nobody",
+    "face": "nobody",
+  },
+  "space=viewer outside=album profile=hidden-in-space hiddenByUploader=false uploader=withholds-names": {
+    "detail": "nobody",
+    "detailInSpace": "nobody",
+    "face": "nobody",
+  },
+  "space=viewer outside=album profile=hidden-in-space hiddenByUploader=true uploader=not-a-member": {
+    "detail": "nobody",
+    "detailInSpace": "nobody",
+    "face": "nobody",
+  },
+  "space=viewer outside=album profile=hidden-in-space hiddenByUploader=true uploader=shares-names": {
+    "detail": "nobody",
+    "detailInSpace": "nobody",
+    "face": "nobody",
+  },
+  "space=viewer outside=album profile=hidden-in-space hiddenByUploader=true uploader=withholds-names": {
+    "detail": "nobody",
+    "detailInSpace": "nobody",
+    "face": "nobody",
+  },
+  "space=viewer outside=album profile=name-only hiddenByUploader=false uploader=not-a-member": {
+    "detail": {
+      "birthDate": "1980-02-03",
+      "name": "Name the space shows",
+    },
+    "detailInSpace": {
+      "birthDate": "1980-02-03",
+      "name": "Name the space shows",
+    },
+    "face": {
+      "birthDate": "1980-02-03",
+      "name": "Name the space shows",
+    },
+  },
+  "space=viewer outside=album profile=name-only hiddenByUploader=false uploader=shares-names": {
+    "detail": {
+      "birthDate": "1980-02-03",
+      "name": "Name the space shows",
+    },
+    "detailInSpace": {
+      "birthDate": "1980-02-03",
+      "name": "Name the space shows",
+    },
+    "face": {
+      "birthDate": "1980-02-03",
+      "name": "Name the space shows",
+    },
+  },
+  "space=viewer outside=album profile=name-only hiddenByUploader=false uploader=withholds-names": {
+    "detail": {
+      "birthDate": null,
+      "name": "Name the space shows",
+    },
+    "detailInSpace": {
+      "birthDate": null,
+      "name": "Name the space shows",
+    },
+    "face": {
+      "birthDate": null,
+      "name": "Name the space shows",
+    },
+  },
+  "space=viewer outside=album profile=name-only hiddenByUploader=true uploader=not-a-member": {
+    "detail": {
+      "birthDate": null,
+      "name": "Name the space shows",
+    },
+    "detailInSpace": {
+      "birthDate": null,
+      "name": "Name the space shows",
+    },
+    "face": "nobody",
+  },
+  "space=viewer outside=album profile=name-only hiddenByUploader=true uploader=shares-names": {
+    "detail": {
+      "birthDate": null,
+      "name": "Name the space shows",
+    },
+    "detailInSpace": {
+      "birthDate": null,
+      "name": "Name the space shows",
+    },
+    "face": "nobody",
+  },
+  "space=viewer outside=album profile=name-only hiddenByUploader=true uploader=withholds-names": {
+    "detail": {
+      "birthDate": null,
+      "name": "Name the space shows",
+    },
+    "detailInSpace": {
+      "birthDate": null,
+      "name": "Name the space shows",
+    },
+    "face": "nobody",
+  },
+  "space=viewer outside=album profile=unlisted hiddenByUploader=false uploader=not-a-member": {
+    "detail": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+    "detailInSpace": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+    "face": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+  },
+  "space=viewer outside=album profile=unlisted hiddenByUploader=false uploader=shares-names": {
+    "detail": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+    "detailInSpace": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+    "face": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+  },
+  "space=viewer outside=album profile=unlisted hiddenByUploader=false uploader=withholds-names": {
+    "detail": "nobody",
+    "detailInSpace": "nobody",
+    "face": "nobody",
+  },
+  "space=viewer outside=album profile=unlisted hiddenByUploader=true uploader=not-a-member": {
+    "detail": "nobody",
+    "detailInSpace": "nobody",
+    "face": "nobody",
+  },
+  "space=viewer outside=album profile=unlisted hiddenByUploader=true uploader=shares-names": {
+    "detail": "nobody",
+    "detailInSpace": "nobody",
+    "face": "nobody",
+  },
+  "space=viewer outside=album profile=unlisted hiddenByUploader=true uploader=withholds-names": {
+    "detail": "nobody",
+    "detailInSpace": "nobody",
+    "face": "nobody",
+  },
+  "space=viewer outside=album profile=unnamed hiddenByUploader=false uploader=not-a-member": {
+    "detail": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+    "detailInSpace": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+    "face": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+  },
+  "space=viewer outside=album profile=unnamed hiddenByUploader=false uploader=shares-names": {
+    "detail": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+    "detailInSpace": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+    "face": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+  },
+  "space=viewer outside=album profile=unnamed hiddenByUploader=false uploader=withholds-names": {
+    "detail": {
+      "birthDate": null,
+      "name": "",
+    },
+    "detailInSpace": {
+      "birthDate": null,
+      "name": "",
+    },
+    "face": {
+      "birthDate": null,
+      "name": "",
+    },
+  },
+  "space=viewer outside=album profile=unnamed hiddenByUploader=true uploader=not-a-member": {
+    "detail": {
+      "birthDate": null,
+      "name": "",
+    },
+    "detailInSpace": {
+      "birthDate": null,
+      "name": "",
+    },
+    "face": "nobody",
+  },
+  "space=viewer outside=album profile=unnamed hiddenByUploader=true uploader=shares-names": {
+    "detail": {
+      "birthDate": null,
+      "name": "",
+    },
+    "detailInSpace": {
+      "birthDate": null,
+      "name": "",
+    },
+    "face": "nobody",
+  },
+  "space=viewer outside=album profile=unnamed hiddenByUploader=true uploader=withholds-names": {
+    "detail": {
+      "birthDate": null,
+      "name": "",
+    },
+    "detailInSpace": {
+      "birthDate": null,
+      "name": "",
+    },
+    "face": "nobody",
+  },
+  "space=viewer outside=none profile=birthday-only hiddenByUploader=false uploader=not-a-member": {
+    "detail": {
+      "birthDate": "1991-04-05",
+      "name": "",
+    },
+    "detailInSpace": {
+      "birthDate": "1991-04-05",
+      "name": "",
+    },
+    "face": {
+      "birthDate": "1991-04-05",
+      "name": "",
+    },
+  },
+  "space=viewer outside=none profile=birthday-only hiddenByUploader=false uploader=shares-names": {
+    "detail": {
+      "birthDate": "1991-04-05",
+      "name": "",
+    },
+    "detailInSpace": {
+      "birthDate": "1991-04-05",
+      "name": "",
+    },
+    "face": {
+      "birthDate": "1991-04-05",
+      "name": "",
+    },
+  },
+  "space=viewer outside=none profile=birthday-only hiddenByUploader=false uploader=withholds-names": {
+    "detail": {
+      "birthDate": "1991-04-05",
+      "name": "",
+    },
+    "detailInSpace": {
+      "birthDate": "1991-04-05",
+      "name": "",
+    },
+    "face": {
+      "birthDate": "1991-04-05",
+      "name": "",
+    },
+  },
+  "space=viewer outside=none profile=birthday-only hiddenByUploader=true uploader=not-a-member": {
+    "detail": {
+      "birthDate": "1991-04-05",
+      "name": "",
+    },
+    "detailInSpace": {
+      "birthDate": "1991-04-05",
+      "name": "",
+    },
+    "face": "nobody",
+  },
+  "space=viewer outside=none profile=birthday-only hiddenByUploader=true uploader=shares-names": {
+    "detail": {
+      "birthDate": "1991-04-05",
+      "name": "",
+    },
+    "detailInSpace": {
+      "birthDate": "1991-04-05",
+      "name": "",
+    },
+    "face": "nobody",
+  },
+  "space=viewer outside=none profile=birthday-only hiddenByUploader=true uploader=withholds-names": {
+    "detail": {
+      "birthDate": "1991-04-05",
+      "name": "",
+    },
+    "detailInSpace": {
+      "birthDate": "1991-04-05",
+      "name": "",
+    },
+    "face": "nobody",
+  },
+  "space=viewer outside=none profile=full hiddenByUploader=false uploader=not-a-member": {
+    "detail": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+    "detailInSpace": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+    "face": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+  },
+  "space=viewer outside=none profile=full hiddenByUploader=false uploader=shares-names": {
+    "detail": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+    "detailInSpace": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+    "face": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+  },
+  "space=viewer outside=none profile=full hiddenByUploader=false uploader=withholds-names": {
+    "detail": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+    "detailInSpace": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+    "face": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+  },
+  "space=viewer outside=none profile=full hiddenByUploader=true uploader=not-a-member": {
+    "detail": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+    "detailInSpace": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+    "face": "nobody",
+  },
+  "space=viewer outside=none profile=full hiddenByUploader=true uploader=shares-names": {
+    "detail": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+    "detailInSpace": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+    "face": "nobody",
+  },
+  "space=viewer outside=none profile=full hiddenByUploader=true uploader=withholds-names": {
+    "detail": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+    "detailInSpace": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+    "face": "nobody",
+  },
+  "space=viewer outside=none profile=hidden-in-space hiddenByUploader=false uploader=not-a-member": {
+    "detail": "nobody",
+    "detailInSpace": "nobody",
+    "face": "nobody",
+  },
+  "space=viewer outside=none profile=hidden-in-space hiddenByUploader=false uploader=shares-names": {
+    "detail": "nobody",
+    "detailInSpace": "nobody",
+    "face": "nobody",
+  },
+  "space=viewer outside=none profile=hidden-in-space hiddenByUploader=false uploader=withholds-names": {
+    "detail": "nobody",
+    "detailInSpace": "nobody",
+    "face": "nobody",
+  },
+  "space=viewer outside=none profile=hidden-in-space hiddenByUploader=true uploader=not-a-member": {
+    "detail": "nobody",
+    "detailInSpace": "nobody",
+    "face": "nobody",
+  },
+  "space=viewer outside=none profile=hidden-in-space hiddenByUploader=true uploader=shares-names": {
+    "detail": "nobody",
+    "detailInSpace": "nobody",
+    "face": "nobody",
+  },
+  "space=viewer outside=none profile=hidden-in-space hiddenByUploader=true uploader=withholds-names": {
+    "detail": "nobody",
+    "detailInSpace": "nobody",
+    "face": "nobody",
+  },
+  "space=viewer outside=none profile=name-only hiddenByUploader=false uploader=not-a-member": {
+    "detail": {
+      "birthDate": null,
+      "name": "Name the space shows",
+    },
+    "detailInSpace": {
+      "birthDate": null,
+      "name": "Name the space shows",
+    },
+    "face": {
+      "birthDate": null,
+      "name": "Name the space shows",
+    },
+  },
+  "space=viewer outside=none profile=name-only hiddenByUploader=false uploader=shares-names": {
+    "detail": {
+      "birthDate": null,
+      "name": "Name the space shows",
+    },
+    "detailInSpace": {
+      "birthDate": null,
+      "name": "Name the space shows",
+    },
+    "face": {
+      "birthDate": null,
+      "name": "Name the space shows",
+    },
+  },
+  "space=viewer outside=none profile=name-only hiddenByUploader=false uploader=withholds-names": {
+    "detail": {
+      "birthDate": null,
+      "name": "Name the space shows",
+    },
+    "detailInSpace": {
+      "birthDate": null,
+      "name": "Name the space shows",
+    },
+    "face": {
+      "birthDate": null,
+      "name": "Name the space shows",
+    },
+  },
+  "space=viewer outside=none profile=name-only hiddenByUploader=true uploader=not-a-member": {
+    "detail": {
+      "birthDate": null,
+      "name": "Name the space shows",
+    },
+    "detailInSpace": {
+      "birthDate": null,
+      "name": "Name the space shows",
+    },
+    "face": "nobody",
+  },
+  "space=viewer outside=none profile=name-only hiddenByUploader=true uploader=shares-names": {
+    "detail": {
+      "birthDate": null,
+      "name": "Name the space shows",
+    },
+    "detailInSpace": {
+      "birthDate": null,
+      "name": "Name the space shows",
+    },
+    "face": "nobody",
+  },
+  "space=viewer outside=none profile=name-only hiddenByUploader=true uploader=withholds-names": {
+    "detail": {
+      "birthDate": null,
+      "name": "Name the space shows",
+    },
+    "detailInSpace": {
+      "birthDate": null,
+      "name": "Name the space shows",
+    },
+    "face": "nobody",
+  },
+  "space=viewer outside=none profile=unlisted hiddenByUploader=false uploader=not-a-member": {
+    "detail": "nobody",
+    "detailInSpace": "nobody",
+    "face": "nobody",
+  },
+  "space=viewer outside=none profile=unlisted hiddenByUploader=false uploader=shares-names": {
+    "detail": "nobody",
+    "detailInSpace": "nobody",
+    "face": "nobody",
+  },
+  "space=viewer outside=none profile=unlisted hiddenByUploader=false uploader=withholds-names": {
+    "detail": "nobody",
+    "detailInSpace": "nobody",
+    "face": "nobody",
+  },
+  "space=viewer outside=none profile=unlisted hiddenByUploader=true uploader=not-a-member": {
+    "detail": "nobody",
+    "detailInSpace": "nobody",
+    "face": "nobody",
+  },
+  "space=viewer outside=none profile=unlisted hiddenByUploader=true uploader=shares-names": {
+    "detail": "nobody",
+    "detailInSpace": "nobody",
+    "face": "nobody",
+  },
+  "space=viewer outside=none profile=unlisted hiddenByUploader=true uploader=withholds-names": {
+    "detail": "nobody",
+    "detailInSpace": "nobody",
+    "face": "nobody",
+  },
+  "space=viewer outside=none profile=unnamed hiddenByUploader=false uploader=not-a-member": {
+    "detail": {
+      "birthDate": null,
+      "name": "",
+    },
+    "detailInSpace": {
+      "birthDate": null,
+      "name": "",
+    },
+    "face": {
+      "birthDate": null,
+      "name": "",
+    },
+  },
+  "space=viewer outside=none profile=unnamed hiddenByUploader=false uploader=shares-names": {
+    "detail": {
+      "birthDate": null,
+      "name": "",
+    },
+    "detailInSpace": {
+      "birthDate": null,
+      "name": "",
+    },
+    "face": {
+      "birthDate": null,
+      "name": "",
+    },
+  },
+  "space=viewer outside=none profile=unnamed hiddenByUploader=false uploader=withholds-names": {
+    "detail": {
+      "birthDate": null,
+      "name": "",
+    },
+    "detailInSpace": {
+      "birthDate": null,
+      "name": "",
+    },
+    "face": {
+      "birthDate": null,
+      "name": "",
+    },
+  },
+  "space=viewer outside=none profile=unnamed hiddenByUploader=true uploader=not-a-member": {
+    "detail": {
+      "birthDate": null,
+      "name": "",
+    },
+    "detailInSpace": {
+      "birthDate": null,
+      "name": "",
+    },
+    "face": "nobody",
+  },
+  "space=viewer outside=none profile=unnamed hiddenByUploader=true uploader=shares-names": {
+    "detail": {
+      "birthDate": null,
+      "name": "",
+    },
+    "detailInSpace": {
+      "birthDate": null,
+      "name": "",
+    },
+    "face": "nobody",
+  },
+  "space=viewer outside=none profile=unnamed hiddenByUploader=true uploader=withholds-names": {
+    "detail": {
+      "birthDate": null,
+      "name": "",
+    },
+    "detailInSpace": {
+      "birthDate": null,
+      "name": "",
+    },
+    "face": "nobody",
+  },
+  "space=viewer outside=partner profile=birthday-only hiddenByUploader=false uploader=not-a-member": {
+    "detail": {
+      "birthDate": "1991-04-05",
+      "name": "Name the uploader gave",
+    },
+    "detailInSpace": {
+      "birthDate": "1991-04-05",
+      "name": "Name the uploader gave",
+    },
+    "face": {
+      "birthDate": "1991-04-05",
+      "name": "Name the uploader gave",
+    },
+  },
+  "space=viewer outside=partner profile=birthday-only hiddenByUploader=false uploader=shares-names": {
+    "detail": {
+      "birthDate": "1991-04-05",
+      "name": "Name the uploader gave",
+    },
+    "detailInSpace": {
+      "birthDate": "1991-04-05",
+      "name": "Name the uploader gave",
+    },
+    "face": {
+      "birthDate": "1991-04-05",
+      "name": "Name the uploader gave",
+    },
+  },
+  "space=viewer outside=partner profile=birthday-only hiddenByUploader=false uploader=withholds-names": {
+    "detail": {
+      "birthDate": "1991-04-05",
+      "name": "",
+    },
+    "detailInSpace": {
+      "birthDate": "1991-04-05",
+      "name": "",
+    },
+    "face": {
+      "birthDate": "1991-04-05",
+      "name": "",
+    },
+  },
+  "space=viewer outside=partner profile=birthday-only hiddenByUploader=true uploader=not-a-member": {
+    "detail": {
+      "birthDate": "1991-04-05",
+      "name": "",
+    },
+    "detailInSpace": {
+      "birthDate": "1991-04-05",
+      "name": "",
+    },
+    "face": "nobody",
+  },
+  "space=viewer outside=partner profile=birthday-only hiddenByUploader=true uploader=shares-names": {
+    "detail": {
+      "birthDate": "1991-04-05",
+      "name": "",
+    },
+    "detailInSpace": {
+      "birthDate": "1991-04-05",
+      "name": "",
+    },
+    "face": "nobody",
+  },
+  "space=viewer outside=partner profile=birthday-only hiddenByUploader=true uploader=withholds-names": {
+    "detail": {
+      "birthDate": "1991-04-05",
+      "name": "",
+    },
+    "detailInSpace": {
+      "birthDate": "1991-04-05",
+      "name": "",
+    },
+    "face": "nobody",
+  },
+  "space=viewer outside=partner profile=full hiddenByUploader=false uploader=not-a-member": {
+    "detail": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+    "detailInSpace": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+    "face": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+  },
+  "space=viewer outside=partner profile=full hiddenByUploader=false uploader=shares-names": {
+    "detail": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+    "detailInSpace": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+    "face": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+  },
+  "space=viewer outside=partner profile=full hiddenByUploader=false uploader=withholds-names": {
+    "detail": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+    "detailInSpace": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+    "face": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+  },
+  "space=viewer outside=partner profile=full hiddenByUploader=true uploader=not-a-member": {
+    "detail": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+    "detailInSpace": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+    "face": "nobody",
+  },
+  "space=viewer outside=partner profile=full hiddenByUploader=true uploader=shares-names": {
+    "detail": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+    "detailInSpace": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+    "face": "nobody",
+  },
+  "space=viewer outside=partner profile=full hiddenByUploader=true uploader=withholds-names": {
+    "detail": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+    "detailInSpace": {
+      "birthDate": "1991-04-05",
+      "name": "Name the space shows",
+    },
+    "face": "nobody",
+  },
+  "space=viewer outside=partner profile=hidden-in-space hiddenByUploader=false uploader=not-a-member": {
+    "detail": "nobody",
+    "detailInSpace": "nobody",
+    "face": "nobody",
+  },
+  "space=viewer outside=partner profile=hidden-in-space hiddenByUploader=false uploader=shares-names": {
+    "detail": "nobody",
+    "detailInSpace": "nobody",
+    "face": "nobody",
+  },
+  "space=viewer outside=partner profile=hidden-in-space hiddenByUploader=false uploader=withholds-names": {
+    "detail": "nobody",
+    "detailInSpace": "nobody",
+    "face": "nobody",
+  },
+  "space=viewer outside=partner profile=hidden-in-space hiddenByUploader=true uploader=not-a-member": {
+    "detail": "nobody",
+    "detailInSpace": "nobody",
+    "face": "nobody",
+  },
+  "space=viewer outside=partner profile=hidden-in-space hiddenByUploader=true uploader=shares-names": {
+    "detail": "nobody",
+    "detailInSpace": "nobody",
+    "face": "nobody",
+  },
+  "space=viewer outside=partner profile=hidden-in-space hiddenByUploader=true uploader=withholds-names": {
+    "detail": "nobody",
+    "detailInSpace": "nobody",
+    "face": "nobody",
+  },
+  "space=viewer outside=partner profile=name-only hiddenByUploader=false uploader=not-a-member": {
+    "detail": {
+      "birthDate": "1980-02-03",
+      "name": "Name the space shows",
+    },
+    "detailInSpace": {
+      "birthDate": "1980-02-03",
+      "name": "Name the space shows",
+    },
+    "face": {
+      "birthDate": "1980-02-03",
+      "name": "Name the space shows",
+    },
+  },
+  "space=viewer outside=partner profile=name-only hiddenByUploader=false uploader=shares-names": {
+    "detail": {
+      "birthDate": "1980-02-03",
+      "name": "Name the space shows",
+    },
+    "detailInSpace": {
+      "birthDate": "1980-02-03",
+      "name": "Name the space shows",
+    },
+    "face": {
+      "birthDate": "1980-02-03",
+      "name": "Name the space shows",
+    },
+  },
+  "space=viewer outside=partner profile=name-only hiddenByUploader=false uploader=withholds-names": {
+    "detail": {
+      "birthDate": null,
+      "name": "Name the space shows",
+    },
+    "detailInSpace": {
+      "birthDate": null,
+      "name": "Name the space shows",
+    },
+    "face": {
+      "birthDate": null,
+      "name": "Name the space shows",
+    },
+  },
+  "space=viewer outside=partner profile=name-only hiddenByUploader=true uploader=not-a-member": {
+    "detail": {
+      "birthDate": null,
+      "name": "Name the space shows",
+    },
+    "detailInSpace": {
+      "birthDate": null,
+      "name": "Name the space shows",
+    },
+    "face": "nobody",
+  },
+  "space=viewer outside=partner profile=name-only hiddenByUploader=true uploader=shares-names": {
+    "detail": {
+      "birthDate": null,
+      "name": "Name the space shows",
+    },
+    "detailInSpace": {
+      "birthDate": null,
+      "name": "Name the space shows",
+    },
+    "face": "nobody",
+  },
+  "space=viewer outside=partner profile=name-only hiddenByUploader=true uploader=withholds-names": {
+    "detail": {
+      "birthDate": null,
+      "name": "Name the space shows",
+    },
+    "detailInSpace": {
+      "birthDate": null,
+      "name": "Name the space shows",
+    },
+    "face": "nobody",
+  },
+  "space=viewer outside=partner profile=unlisted hiddenByUploader=false uploader=not-a-member": {
+    "detail": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+    "detailInSpace": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+    "face": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+  },
+  "space=viewer outside=partner profile=unlisted hiddenByUploader=false uploader=shares-names": {
+    "detail": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+    "detailInSpace": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+    "face": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+  },
+  "space=viewer outside=partner profile=unlisted hiddenByUploader=false uploader=withholds-names": {
+    "detail": "nobody",
+    "detailInSpace": "nobody",
+    "face": "nobody",
+  },
+  "space=viewer outside=partner profile=unlisted hiddenByUploader=true uploader=not-a-member": {
+    "detail": "nobody",
+    "detailInSpace": "nobody",
+    "face": "nobody",
+  },
+  "space=viewer outside=partner profile=unlisted hiddenByUploader=true uploader=shares-names": {
+    "detail": "nobody",
+    "detailInSpace": "nobody",
+    "face": "nobody",
+  },
+  "space=viewer outside=partner profile=unlisted hiddenByUploader=true uploader=withholds-names": {
+    "detail": "nobody",
+    "detailInSpace": "nobody",
+    "face": "nobody",
+  },
+  "space=viewer outside=partner profile=unnamed hiddenByUploader=false uploader=not-a-member": {
+    "detail": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+    "detailInSpace": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+    "face": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+  },
+  "space=viewer outside=partner profile=unnamed hiddenByUploader=false uploader=shares-names": {
+    "detail": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+    "detailInSpace": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+    "face": {
+      "birthDate": "1980-02-03",
+      "name": "Name the uploader gave",
+    },
+  },
+  "space=viewer outside=partner profile=unnamed hiddenByUploader=false uploader=withholds-names": {
+    "detail": {
+      "birthDate": null,
+      "name": "",
+    },
+    "detailInSpace": {
+      "birthDate": null,
+      "name": "",
+    },
+    "face": {
+      "birthDate": null,
+      "name": "",
+    },
+  },
+  "space=viewer outside=partner profile=unnamed hiddenByUploader=true uploader=not-a-member": {
+    "detail": {
+      "birthDate": null,
+      "name": "",
+    },
+    "detailInSpace": {
+      "birthDate": null,
+      "name": "",
+    },
+    "face": "nobody",
+  },
+  "space=viewer outside=partner profile=unnamed hiddenByUploader=true uploader=shares-names": {
+    "detail": {
+      "birthDate": null,
+      "name": "",
+    },
+    "detailInSpace": {
+      "birthDate": null,
+      "name": "",
+    },
+    "face": "nobody",
+  },
+  "space=viewer outside=partner profile=unnamed hiddenByUploader=true uploader=withholds-names": {
     "detail": {
       "birthDate": null,
       "name": "",
