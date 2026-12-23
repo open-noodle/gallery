@@ -38,6 +38,8 @@ final class Chrome: UIView {
   let motionButton = UIButton(configuration: .glass())
   private let title = UILabel(), sub = UILabel()
   let titleGlass = UIVisualEffectView(effect: UIGlassEffect(style: .regular))
+  /// The whole of the glass: a tap on it opens the details. A control, since only over those the viewer leaves a tap alone.
+  let when = UIButton(type: .custom)
   private let bar = UIStackView()
   private var buttons: [ViewerBars.Button: UIButton] = [:]
   var state: ChromeState?
@@ -64,8 +66,13 @@ final class Chrome: UIView {
     }
     sub.textColor = .secondaryLabel
     titleGlass.cornerConfiguration = .capsule()
-    titleGlass.isAccessibilityElement = true
-    titleGlass.accessibilityTraits = .header
+    // Still the heading it was, and a button.
+    when.isAccessibilityElement = true
+    when.accessibilityTraits = [.header, .button]
+    when.accessibilityHint = strings(S.details)
+    when.isPointerInteractionEnabled = true
+    when.addAction(UIAction { [weak self] _ in self?.info() }, for: .touchUpInside)
+    titleGlass.contentView.addSubview(when)
     for v in [backButton, menu, motionButton, titleGlass] as [UIView] { addSubview(v) }
     bar.distribution = .equalSpacing
     addSubview(bar)
@@ -90,7 +97,7 @@ final class Chrome: UIView {
   override func point(inside p: CGPoint, with e: UIEvent?) -> Bool {
     guard isUserInteractionEnabled else { return false }
     return subviews.contains { v in
-      if v.isHidden || v === titleGlass { return false }
+      if v.isHidden { return false }
       if v === bar { return bar.arrangedSubviews.contains { $0.convert($0.bounds, to: self).contains(p) } }
       return v.frame.contains(p)
     }
@@ -125,7 +132,7 @@ final class Chrome: UIView {
     }
     title.text = s.title
     sub.text = s.subtitle
-    titleGlass.accessibilityLabel = [s.title, s.subtitle].filter { !$0.isEmpty }.joined(separator: ", ")
+    when.accessibilityLabel = [s.title, s.subtitle].filter { !$0.isEmpty }.joined(separator: ", ")
     titleGlass.isHidden = s.title.isEmpty && s.subtitle.isEmpty
     // Nothing to offer, no ⋯ (Details stands in the bar, not in the menu as well).
     menu.isHidden = s.readOnly || s.bars.menu.isEmpty
@@ -240,6 +247,7 @@ final class Chrome: UIView {
     let w = min(bounds.width - beside, max(title.bounds.width, sub.bounds.width) + 34)
     let h = max(46, title.bounds.height + sub.bounds.height + 10)
     titleGlass.frame = CGRect(x: bounds.midX - w / 2, y: y, width: w, height: h)
+    when.frame = titleGlass.bounds
     let top = (h - title.bounds.height - sub.bounds.height) / 2
     title.frame = CGRect(x: 12, y: top, width: max(0, w - 24), height: title.bounds.height)
     sub.frame = CGRect(x: 12, y: top + title.bounds.height, width: max(0, w - 24), height: sub.bounds.height)

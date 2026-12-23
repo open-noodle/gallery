@@ -3,8 +3,11 @@ package de.opennoodle.gallery.feature.viewer
 import de.opennoodle.gallery.core.image.ImagePurpose
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -19,6 +22,7 @@ import androidx.compose.ui.test.click
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.opennoodle.gallery.core.api.AssetKind
 import de.opennoodle.gallery.core.api.AssetVisibility
@@ -514,6 +518,40 @@ class ViewerScreenTest {
     compose.waitForIdle()
     // Then the app is asked to, within that space.
     assertEquals(listOf(ViewerAct.Menu(ViewerAction.SetSpaceCover) to TimelineScope.Space(space)), scene.actions.scoped)
+  }
+
+  /** Tapped, the details are there and nothing else happened: no page turned, and Back goes back to the photo. */
+  private fun dateOpensTheDetails() {
+    compose.onNodeWithTag("viewer-when").performClick()
+    compose.waitForIdle()
+    compose.onNodeWithTag("viewer-details").assertIsDisplayed()
+    assertEquals(row(1), scene.stage.opened?.row)
+    back()
+    compose.onNodeWithTag("viewer-details").assertDoesNotExist()
+    compose.onNodeWithTag("viewer-when").assertIsDisplayed()
+  }
+
+  @Test
+  fun `the date and the time open the details, and are still read as a heading`() {
+    show(photo(1), photo(2))
+    val node = compose.onNodeWithTag("viewer-when").assertHeightIsAtLeast(48.dp).fetchSemanticsNode().config
+    assertTrue(SemanticsProperties.Heading in node)
+    assertEquals(2, node[SemanticsProperties.Text].size)
+    assertEquals("Details", node[SemanticsActions.OnClick].label)
+    dateOpensTheDetails()
+  }
+
+  @Test
+  fun `where the sides of the screen turn the page, the date does not`() {
+    show(photo(1), photo(2)) { settings.value = settings.value.copy(tapToNavigate = true) }
+    dateOpensTheDetails()
+  }
+
+  @Test
+  fun `without the server and in the locked folder the date opens the details too`() {
+    show(photo(1, visibility = AssetVisibility.Locked), origin = ViewerOrigin.Locked)
+    compose.runOnIdle { scene.online.value = false }
+    dateOpensTheDetails()
   }
 
   @Test

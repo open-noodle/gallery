@@ -626,6 +626,27 @@ import XCTest
     XCTAssertTrue(viewer.prefersStatusBarHidden)
   }
 
+  /// The date over the photo: found by a tap, a heading and a button to VoiceOver, and not there without words.
+  func testTheDateOpensTheDetailsAndNothingElse() async throws {
+    await opened(try photo)
+    await until("the title") { !(viewer.chrome.state?.title ?? "").isEmpty }
+    viewer.view.layoutIfNeeded()
+    let chrome = viewer.chrome, when = chrome.when
+    let centre = CGPoint(x: chrome.titleGlass.frame.midX, y: chrome.titleGlass.frame.midY)
+    XCTAssertTrue(chrome.hitTest(centre, with: nil) === when)
+    XCTAssertGreaterThanOrEqual(when.bounds.height, 44)
+    XCTAssertEqual(when.accessibilityTraits, [.header, .button])
+    XCTAssertTrue(try XCTUnwrap(when.accessibilityLabel).hasPrefix(try XCTUnwrap(chrome.state?.title)))
+    let key = viewer.key
+    when.sendActions(for: .touchUpInside)
+    XCTAssertEqual(viewer.info.target, 1)
+    XCTAssertEqual(viewer.key, key)
+    viewer.escapeKey()
+    XCTAssertEqual(viewer.info.target, 0)
+    chrome.titleGlass.isHidden = true
+    XCTAssertNil(chrome.hitTest(centre, with: nil))
+  }
+
   func testEveryButtonHasAName() async throws {
     await opened(try first { $0.motion })
     func buttons(_ v: UIView) -> [UIControl] { (v as? UIControl).map { [$0] } ?? v.subviews.flatMap(buttons) }
