@@ -3,6 +3,7 @@
   import NavbarGroup from '#lib/components/sidebar/sidebar-nav-group.svelte';
   import NavbarItem from '#lib/components/sidebar/sidebar-nav-item.svelte';
   import Sidebar from '#lib/components/sidebar/sidebar-shell.svelte';
+  import CreateNavItem from '#lib/gallery/create/CreateNavItem.svelte';
   import BottomInfo from '#lib/gallery/sidebar/SidebarBottomInfo.svelte';
   import SpacesNavItem from '#lib/gallery/sidebar/SpacesNavItem.svelte';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
@@ -108,6 +109,8 @@
   {#if authManager.preferences.folders.enabled && authManager.preferences.folders.sidebarWeb}
     <NavbarItem title={$t('folders')} href={Route.folders()} icon={{ icon: mdiFolderOutline, flipped: true }} />
   {/if}
+
+  <CreateNavItem />
 
   <NavbarItem title={$t('utilities')} href={Route.utilities()} icon={mdiToolboxOutline} activeIcon={mdiToolbox} />
 
