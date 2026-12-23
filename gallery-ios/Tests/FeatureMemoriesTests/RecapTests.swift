@@ -244,12 +244,41 @@ struct RecapMusicTests {
     defer { defaults.removePersistentDomain(forName: name) }
     let music = RecapMusic(defaults)
     #expect(music.chosen == nil && music.stay(5) == 5)
-    music.choose(RecapTrack.all[1])
-    #expect(RecapMusic(defaults).chosen == RecapTrack.all[1])
+    music.choose(.loop(RecapTrack.all[1]))
+    #expect(RecapMusic(defaults).chosen == .loop(RecapTrack.all[1]))
     music.choose(nil)
     #expect(RecapMusic(defaults).chosen == nil)
     defaults.set("gone", forKey: "recap.music")
     #expect(RecapMusic(defaults).chosen == nil)
+  }
+
+  @MainActor @Test func aSongOfOnesOwnIsCopiedAndTakesThePlaceOfTheOneBefore() async throws {
+    let name = "recap-song-tests", defaults = try #require(UserDefaults(suiteName: name)), files = FileManager.default
+    defaults.removePersistentDomain(forName: name)
+    let folder = files.temporaryDirectory.appendingPathComponent("recap-song-\(UUID().uuidString)")
+    defer {
+      defaults.removePersistentDomain(forName: name)
+      try? files.removeItem(at: folder)
+    }
+    let kept = folder.appendingPathComponent("kept"), notes = folder.appendingPathComponent("notes.mp3")
+    try files.createDirectory(at: folder, withIntermediateDirectories: true)
+    try Data("no music at all".utf8).write(to: notes)
+    let music = RecapMusic(defaults, folder: kept)
+
+    await music.add(notes)
+    #expect(music.hasFailed && music.own == nil && music.chosen == nil)
+    #expect(try files.contentsOfDirectory(atPath: kept.path).isEmpty)
+
+    await music.add(try #require(RecapTrack.file("neon", "mp3")))
+    let first = try #require(music.own)
+    #expect(!music.hasFailed && first.name == "neon" && music.chosen == .own(first) && music.stay(5) == 5)
+    await music.add(try #require(RecapTrack.file("stars", "mp3")))
+    let second = try #require(music.own)
+    #expect(try files.contentsOfDirectory(atPath: kept.path) == [second.file])
+    #expect(RecapMusic(defaults, folder: kept).chosen == .own(second))
+
+    try files.removeItem(at: kept)
+    #expect(RecapMusic(defaults, folder: kept).chosen == nil, "a song that is gone is no song")
   }
 }
 

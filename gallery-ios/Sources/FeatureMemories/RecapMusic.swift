@@ -69,38 +69,111 @@ struct RecapTrack: Decodable, Identifiable, Equatable, Sendable {
   }
 }
 
+/// A music file of the user's: a copy, so it plays when the first is moved or in a cloud.
+struct OwnSong: Equatable, Sendable {
+  let name: String
+  /// In the folder of `RecapMusic`. New for every song, so another one of the same name is another.
+  let file: String
+
+  /// Throws when it cannot be read or played.
+  static func copy(_ url: URL, to folder: URL) throws -> OwnSong {
+    let isScoped = url.startAccessingSecurityScopedResource()
+    defer { if isScoped { url.stopAccessingSecurityScopedResource() } }
+    let song = OwnSong(name: url.deletingPathExtension().lastPathComponent, file: "\(UUID().uuidString).\(url.pathExtension)")
+    let files = FileManager.default
+    try files.createDirectory(at: folder, withIntermediateDirectories: true)
+    var copy = folder.appendingPathComponent(song.file)
+    do {
+      try files.copyItem(at: url, to: copy)
+      _ = try AVAudioPlayer(contentsOf: copy)
+      // It can be chosen again, so it takes no room in a backup.
+      var values = URLResourceValues()
+      values.isExcludedFromBackup = true
+      try copy.setResourceValues(values)
+    } catch {
+      try? files.removeItem(at: copy)
+      throw error
+    }
+    return song
+  }
+}
+
+enum RecapSong: Equatable, Sendable {
+  case loop(RecapTrack)
+  case own(OwnSong)
+
+  /// What is kept of the choice.
+  var id: String {
+    switch self {
+    case .loop(let track): track.id
+    case .own: "own"
+    }
+  }
+}
+
 /// The music under a recap: off until someone turns it on, then what they chose last on this device.
 @MainActor @Observable
 final class RecapMusic {
-  private(set) var chosen: RecapTrack?
+  private(set) var chosen: RecapSong?
+  private(set) var own: OwnSong?
+  /// The user's file could not be read or played.
+  private(set) var hasFailed = false
   @ObservationIgnored private var player: AVAudioPlayer?
-  @ObservationIgnored private var playing: RecapTrack?
+  @ObservationIgnored private var playing: RecapSong?
   @ObservationIgnored private var isPaused = true
   @ObservationIgnored private let defaults: UserDefaults
-  private static let key = "recap.music"
+  @ObservationIgnored private let folder: URL
+  private static let key = "recap.music", nameKey = "recap.song.name", fileKey = "recap.song.file"
 
-  init(_ defaults: UserDefaults = .standard) {
+  init(_ defaults: UserDefaults = .standard, folder: URL = .applicationSupportDirectory.appendingPathComponent("RecapSong")) {
     self.defaults = defaults
+    self.folder = folder
+    if let name = defaults.string(forKey: Self.nameKey), let file = defaults.string(forKey: Self.fileKey),
+       FileManager.default.fileExists(atPath: folder.appendingPathComponent(file).path) {
+      own = OwnSong(name: name, file: file)
+    }
     let id = defaults.string(forKey: Self.key)
-    chosen = RecapTrack.all.first { $0.id == id }
+    let songs = RecapTrack.all.map(RecapSong.loop) + (own.map { [.own($0)] } ?? [])
+    chosen = songs.first { $0.id == id }
   }
 
-  func choose(_ track: RecapTrack?) {
-    chosen = track
-    defaults.set(track?.id, forKey: Self.key)
+  func choose(_ song: RecapSong?) {
+    chosen = song
+    defaults.set(song?.id, forKey: Self.key)
+  }
+
+  /// Takes a file of the user's in place of the one before, and chooses it.
+  func add(_ url: URL) async {
+    let folder = folder
+    let song = await Task.detached(priority: .userInitiated) { try? OwnSong.copy(url, to: folder) }.value
+    hasFailed = song == nil
+    guard let song else { return }
+    if let own { try? FileManager.default.removeItem(at: folder.appendingPathComponent(own.file)) }
+    own = song
+    defaults.set(song.name, forKey: Self.nameKey)
+    defaults.set(song.file, forKey: Self.fileKey)
+    choose(.own(song))
   }
 
   /// Plays what is chosen, once it is read. For a task that begins again with every choice.
   func play() async {
     guard chosen != playing else { return }
     stop()
-    guard let track = chosen else { return }
-    let loop = await Task.detached(priority: .userInitiated) { try? track.loop() }.value
-    guard !Task.isCancelled, chosen == track, let loop, let made = try? AVAudioPlayer(data: loop) else { return }
+    guard let song = chosen else { return release() }
+    let made: AVAudioPlayer
+    switch song {
+    case .loop(let track):
+      let loop = await Task.detached(priority: .userInitiated) { try? track.loop() }.value
+      guard !Task.isCancelled, chosen == song, let loop, let player = try? AVAudioPlayer(data: loop) else { return }
+      made = player
+    case .own(let own):
+      guard let player = try? AVAudioPlayer(contentsOf: folder.appendingPathComponent(own.file)) else { return hasFailed = true }
+      made = player
+    }
     made.numberOfLoops = -1
     made.volume = 0
     player = made
-    playing = track
+    playing = song
     follow()
   }
 
@@ -112,15 +185,20 @@ final class RecapMusic {
   func close() {
     isPaused = true
     stop()
+    release()
+  }
+
+  /// Another app's music goes on.
+  private func release() {
     #if os(iOS)
     try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     #endif
   }
 
-  /// How long the page that begins now stays: `wanted`, or a little more or less so that it turns on the beat.
+  /// How long the page that begins now stays: `wanted`, or a little more or less so that it turns on the beat of a loop.
   func stay(_ wanted: Double) -> Double {
-    guard let player, let playing, player.isPlaying else { return wanted }
-    return playing.fitting(playing.position(at: player.currentTime), wanted)
+    guard let player, case .loop(let track) = playing, player.isPlaying else { return wanted }
+    return track.fitting(track.position(at: player.currentTime), wanted)
   }
 
   private func follow() {
