@@ -3,6 +3,7 @@ package de.opennoodle.gallery.app
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.collectAsState
 import de.opennoodle.gallery.core.model.Tab
+import de.opennoodle.gallery.app.bubble.CameraBubble
 import de.opennoodle.gallery.core.model.Page
 import de.opennoodle.gallery.core.api.PageTimelines
 import de.opennoodle.gallery.app.cast.CastClient
@@ -744,6 +745,11 @@ class AppCore(
     override suspend fun photo(asset: RemoteId, side: Int) = sharingPictures.photo(asset, side)
     override suspend fun avatar(user: RemoteId, version: Long) = sharingPictures.avatar(user, version)
   }
+
+  /** The bubble over camera apps, while it is on: where new photos go besides the backup. */
+  val cameraBubble = CameraBubble(app, scope, sessions.state, journal, appSettings, collections) { text, error ->
+    log.write(LogLevel.Warning, "bubble", text, error)
+  }.also { it.follow(foreground.resumes) }
   /** A density settled on in an album or a space is where the next start opens, as on iOS. */
   val photoGrid: PhotoGrid by lazy { TimelineGrid(images, photos.grid) { level -> photos.change { it.copy(density = level) } } }
   val accountKey: () -> AccountKey? = { (sessions.state.value as? SessionState.Active)?.session?.account }

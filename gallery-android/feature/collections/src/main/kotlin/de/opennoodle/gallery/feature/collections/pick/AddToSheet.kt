@@ -275,9 +275,10 @@ private fun SpaceAlbums(space: Space, collections: CollectionsPort, pictures: Co
 }
 
 @Composable
-private fun Target(
-  name: String, cover: RemoteId?, pictures: CollectionPictures, tag: String, enabled: Boolean, icon: ImageVector, line: String? = null, onClick: () -> Unit,
-) = PickRow(name, tag, onClick, sub = line, enabled = enabled) {
+internal fun Target(
+  name: String, cover: RemoteId?, pictures: CollectionPictures, tag: String, enabled: Boolean, icon: ImageVector, line: String? = null,
+  checked: Boolean? = null, onClick: () -> Unit,
+) = PickRow(name, tag, onClick, sub = line, enabled = enabled, checked = checked) {
   if (cover != null) Thumbnail(cover, pictures, MaterialTheme.shapes.small, Modifier.size(48.dp))
   else Box(Modifier.size(48.dp), Alignment.Center) { Icon(icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
 }

@@ -65,6 +65,11 @@ data class AppSettings(
   val freeUp: FreeUpSettings = FreeUpSettings(),
   /** Device trash mirroring (Flutter's `manageLocalMediaAndroid`): off until the user turns it on. */
   val mirrorServerTrash: Boolean = false,
+  /**
+   * The camera bubble (Flutter's `CameraBubbleOverlayService`): over any camera app, it chooses the albums and spaces new photos go
+   * into. Off until the user turns it on; what is chosen is the backup journal's, per account.
+   */
+  val cameraBubble: Boolean = false,
 )
 
 /**

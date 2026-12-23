@@ -25,8 +25,8 @@ internal class Settler(
   private val clock: () -> Long,
   private val steps: Steps,
   private val log: (String, Throwable?) -> Unit,
-  /** The server album a device album goes into. */
-  private val linkedAlbum: suspend (AccountKey, DeviceAlbumId?) -> RemoteId? = { _, _ -> null },
+  /** Where an upload from a device album, taken at a time, goes besides the backup. */
+  private val destinations: suspend (AccountKey, DeviceAlbumId?, Long) -> List<Destination> = { _, _, _ -> emptyList() },
 ) {
   /** What the server has under each id, for these bytes: from sync where sync knows it, else asked. */
   suspend fun resolve(session: Session, server: BackupServer, found: List<Pair<Sha1, CheckAnswer.Has>>): List<Accepted> {
@@ -125,7 +125,7 @@ internal class Settler(
       // Still to do: the plan asks about it.
       if (facts.isWork(session, item.device)) return@forEachIndexed
       val accepted = Accepted(sha1, id, Relation.Same, copies[i].copy == ServerCopy.Trashed, clock(), completedAt, null)
-      journal.accept(account, accepted, listOf(attempt.source), UploadQueue.followups(item.job(UploadKind.Automatic), accepted, linkedAlbum(account, item.album)))
+      journal.accept(account, accepted, listOf(attempt.source), UploadQueue.followups(item.job(UploadKind.Automatic), accepted, destinations(account, item.album, item.createdAt)))
     }
   }
 

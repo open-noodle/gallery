@@ -1,0 +1,130 @@
+package de.opennoodle.gallery.core.backup
+
+import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import de.opennoodle.gallery.core.api.CollectionTarget
+import de.opennoodle.gallery.core.model.AccountKey
+import de.opennoodle.gallery.core.model.RemoteId
+import de.opennoodle.gallery.testing.conformance.SyncServerModel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+
+/**
+ * The camera bubble (Flutter's `camera_bubble.service.dart`): what is taken while albums or spaces are chosen goes there as well as
+ * into the backup, by when it was taken, also when it is uploaded long after the choice changed.
+ */
+class CameraBubbleTest : BackupTest() {
+  private fun remote(name: String) = RemoteId.parse(SyncServerModel.id(name))!!
+  private val album = CollectionTarget.Album(remote("album"))
+  private val space = CollectionTarget.Space(remote("space"))
+  private val spaceAlbum = CollectionTarget.SpaceAlbum(remote("space"), remote("space album"))
+
+  /** [second] after the start of the clock: windows that ended a month before now are pruned. */
+  private fun App.take(name: String, second: Long) {
+    phone.now = install.clock / 1000 + second
+    phone.add(name)
+  }
+
+  private fun App.at(millis: Long) = install.clock + millis
+
+  private fun App.namesIn(ids: List<String>): List<String> {
+    val names = cloud.of(me).associate { it.id to it.name }
+    return ids.map { names[it] ?: "?" }.sorted()
+  }
+
+  @Test
+  fun `what is taken while something is chosen goes there, and nothing else does`() = app {
+    cloud.albums[SyncServerModel.id("album")] = mutableListOf()
+    cloud.albums[SyncServerModel.id("space album")] = mutableListOf()
+    cloud.spaces[SyncServerModel.id("space")] = mutableListOf()
+    setUp(me)
+    take("before.jpg", 1_000)
+    journal.aimCamera(account, listOf(album, space), at(1_500_000))
+    take("both.jpg", 2_000)
+    journal.aimCamera(account, listOf(spaceAlbum), at(2_500_000))
+    take("space album.jpg", 3_000)
+    journal.aimCamera(account, emptyList(), at(3_500_000))
+    take("after.jpg", 4_000)
+    // All of it is uploaded only now, when nothing is chosen any more.
+    assertDone(4, backUp())
+    assertEquals(listOf("both.jpg"), namesIn(cloud.albums.getValue(SyncServerModel.id("album"))))
+    assertEquals(listOf("both.jpg"), namesIn(cloud.spaces.getValue(SyncServerModel.id("space"))))
+    assertEquals(listOf("space album.jpg"), namesIn(cloud.albums.getValue(SyncServerModel.id("space album"))))
+    assertEquals(emptyList<PendingFollowup>(), journal.followups(account))
+  }
+}
+
+class CameraWindowsTest {
+  @get:Rule val folder = TemporaryFolder()
+  private val me = AccountKey(RemoteId(1, 1), "here")
+  private val you = AccountKey(RemoteId(2, 2), "here")
+  private val album = CollectionTarget.Album(RemoteId(3, 3))
+  private val space = CollectionTarget.Space(RemoteId(4, 4))
+  private val spaceAlbum = CollectionTarget.SpaceAlbum(RemoteId(4, 4), RemoteId(5, 5))
+
+  private fun journal(block: suspend Journal.() -> Unit) = runBlocking {
+    val journal = Journal.open(BundledSQLiteDriver(), File(folder.root, "backup.sqlite").path)
+    try {
+      journal.block()
+    } finally {
+      journal.close()
+    }
+  }
+
+  @Test
+  fun `a choice holds from when it was made until the next one`() = journal {
+    aimCamera(me, listOf(album), 100)
+    aimCamera(me, listOf(space, spaceAlbum, space), 200)
+    assertEquals(listOf(space, spaceAlbum), cameraTargetsNow(me))
+    assertEquals(listOf(space, spaceAlbum), cameraTargets(me).first())
+    assertEquals(emptyList<Destination>(), cameraDestinations(me, 99))
+    assertEquals(listOf(Destination.Album(album.album)), cameraDestinations(me, 100))
+    assertEquals(listOf(Destination.Album(album.album)), cameraDestinations(me, 199))
+    assertEquals("a space album is an album", listOf(Destination.Space(space.space), Destination.Album(spaceAlbum.album)), cameraDestinations(me, 200))
+    assertEquals(listOf(Destination.Space(space.space), Destination.Album(spaceAlbum.album)), cameraDestinations(me, 10_000))
+  }
+
+  @Test
+  fun `choosing nothing ends it, and what was taken before still goes where it was to go`() = journal {
+    aimCamera(me, listOf(album), 100)
+    aimCamera(me, emptyList(), 200)
+    assertEquals(emptyList<CollectionTarget>(), cameraTargetsNow(me))
+    assertEquals(listOf(Destination.Album(album.album)), cameraDestinations(me, 150))
+    assertEquals(emptyList<Destination>(), cameraDestinations(me, 200))
+    assertEquals(listOf(CameraWindow(100, 200, listOf(album))), cameraWindows(me))
+  }
+
+  @Test
+  fun `the same choice again changes nothing, nor does nothing after nothing`() = journal {
+    aimCamera(me, emptyList(), 50)
+    aimCamera(me, listOf(album), 100)
+    aimCamera(me, listOf(album), 200)
+    assertEquals(listOf(CameraWindow(100, null, listOf(album))), cameraWindows(me))
+  }
+
+  @Test
+  fun `a clock set back does not end a window before it began`() = journal {
+    aimCamera(me, listOf(album), 100)
+    aimCamera(me, listOf(space), 50)
+    assertEquals(listOf(CameraWindow(100, 100, listOf(album)), CameraWindow(50, null, listOf(space))), cameraWindows(me))
+  }
+
+  @Test
+  fun `each account has its own`() = journal {
+    aimCamera(me, listOf(album), 100)
+    assertEquals(emptyList<CollectionTarget>(), cameraTargetsNow(you))
+    assertEquals(emptyList<Destination>(), cameraDestinations(you, 150))
+  }
+
+  @Test
+  fun `windows that ended long ago are pruned, the open one never`() = journal {
+    aimCamera(me, listOf(album), 100)
+    aimCamera(me, listOf(space), 200)
+    prune(me, 1_000)
+    assertEquals(listOf(CameraWindow(200, null, listOf(space))), cameraWindows(me))
+  }
+}

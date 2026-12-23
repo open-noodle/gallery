@@ -79,6 +79,8 @@ import de.opennoodle.gallery.feature.people.PersonModel
 import de.opennoodle.gallery.feature.people.PersonPage
 import de.opennoodle.gallery.feature.settings.AdvancedActions
 import de.opennoodle.gallery.feature.settings.MirrorSetting
+import de.opennoodle.gallery.feature.settings.BubbleSetting
+import de.opennoodle.gallery.app.bubble.CameraBubble
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.compose.runtime.mutableIntStateOf
 import de.opennoodle.gallery.feature.settings.AdvancedScreen
@@ -638,6 +640,9 @@ private fun Advanced(graph: AppGraph, core: AppCore, model: MainViewModel, conne
   val mirror = remember(settings.mirrorServerTrash, returns) {
     core.mediaManagement.takeIf { it.isSupported }?.let { MirrorSetting(settings.mirrorServerTrash, it.mayManageMedia()) }
   }
+  val bubble = remember(settings.cameraBubble, returns) {
+    BubbleSetting(settings.cameraBubble, CameraBubble.mayDrawOverApps(activity), CameraBubble.hasUsageAccess(activity))
+  }
   val actions = remember(core) {
     object : AdvancedActions {
       override fun setLevel(level: LogLevel) {
@@ -691,6 +696,20 @@ private fun Advanced(graph: AppGraph, core: AppCore, model: MainViewModel, conne
         core.mediaManagement.settingsPage()?.let { page -> runCatching { activity.startActivity(page) } }
       }
 
+      // As trash mirroring: turned on, it asks at once for what it cannot do without.
+      override fun setCameraBubble(on: Boolean) {
+        core.appSettings.change { it.copy(cameraBubble = on) }
+        if (on && !CameraBubble.mayDrawOverApps(activity)) allowDrawOverApps()
+      }
+
+      override fun allowDrawOverApps() {
+        runCatching { activity.startActivity(CameraBubble.drawOverAppsPage(activity)) }
+      }
+
+      override fun allowUsageAccess() {
+        runCatching { activity.startActivity(CameraBubble.usageAccessPage()) }
+      }
+
       override fun removeCertificate() {
         graph.scope.launch {
           core.settings.removeCertificate()
@@ -702,7 +721,7 @@ private fun Advanced(graph: AppGraph, core: AppCore, model: MainViewModel, conne
   AdvancedScreen(
     AdvancedState(
       level, server, headers, certificate, message, settings.readOnly, settings.troubleshooting, preferRemote, cache.state.copy(thumbnails = thumbnails, previews = previews),
-      mirror,
+      mirror, bubble,
     ),
     actions, onBack,
   )

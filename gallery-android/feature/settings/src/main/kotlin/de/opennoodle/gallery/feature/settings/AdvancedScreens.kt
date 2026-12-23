@@ -79,7 +79,14 @@ data class AdvancedState(
   val cache: CacheState = CacheState(),
   /** Device trash mirroring; null where Android cannot do it (before Android 12). */
   val mirror: MirrorSetting? = null,
+  val bubble: BubbleSetting = BubbleSetting(),
 )
+
+/**
+ * The camera bubble. [drawOverApps]: Android lets it show over other apps, without which it never shows. [usageAccess]: it can
+ * tell camera apps from others that use a camera, such as a video call.
+ */
+data class BubbleSetting(val on: Boolean = false, val drawOverApps: Boolean = false, val usageAccess: Boolean = false)
 
 /** [allowed]: the app may manage media, without which nothing moves. */
 data class MirrorSetting(val on: Boolean, val allowed: Boolean)
@@ -115,6 +122,13 @@ interface AdvancedActions {
 
   /** Android's page where the app is allowed to manage media. */
   fun allowMediaManagement() = Unit
+  fun setCameraBubble(on: Boolean) = Unit
+
+  /** Android's page where the app is allowed to show over other apps. */
+  fun allowDrawOverApps() = Unit
+
+  /** Android's page where the app is given usage access. */
+  fun allowUsageAccess() = Unit
   fun setCache(thumbnails: Long, previews: Long)
   fun clearImageCache()
 
@@ -138,6 +152,7 @@ fun AdvancedScreen(state: AdvancedState, actions: AdvancedActions, onBack: (() -
       SwitchRow(null, tr(S.advanced_settings_prefer_remote_title), tr(S.advanced_settings_prefer_remote_subtitle), state.preferRemote, "prefer-remote", onChange = actions::setPreferRemote)
     }
     state.mirror?.let { mirror -> Mirror(mirror, actions) }
+    Bubble(state.bubble, actions)
     var server by rememberSaveable(stateSaver = Saver<String, String>({ actions.saved(it) }, { it })) { mutableStateOf(state.server) }
     val origin = actions.originOf(server)
     Text(tr(S.settings_server_only), style = MaterialTheme.typography.bodyMedium)
@@ -173,6 +188,25 @@ private fun Mirror(mirror: MirrorSetting, actions: AdvancedActions) {
     ) { actions.allowMediaManagement() }
   }
   if (mirror.on && !mirror.allowed) Notice(tr(S.mirror_server_trash_access), Modifier.testTag("mirror-access"))
+}
+
+@Composable
+private fun Bubble(bubble: BubbleSetting, actions: AdvancedActions) {
+  Group {
+    SwitchRow(null, tr(S.camera_bubble_title), tr(S.camera_bubble_subtitle), bubble.on, "camera-bubble", onChange = actions::setCameraBubble)
+    if (bubble.on) {
+      ActionRow(
+        null, tr(S.camera_bubble_draw_over_apps), "draw-over-apps", sub = tr(if (bubble.drawOverApps) S.allowed else S.not_allowed),
+        trailing = { Icon(Icons.Forward, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+      ) { actions.allowDrawOverApps() }
+      ActionRow(
+        null, tr(S.camera_bubble_usage_access), "usage-access", sub = tr(if (bubble.usageAccess) S.allowed else S.not_allowed),
+        trailing = { Icon(Icons.Forward, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+      ) { actions.allowUsageAccess() }
+    }
+  }
+  if (bubble.on && !bubble.drawOverApps) Notice(tr(S.camera_bubble_draw_over_apps_hint), Modifier.testTag("draw-over-apps-hint"))
+  else if (bubble.on && !bubble.usageAccess) Notice(tr(S.camera_bubble_usage_access_hint), Modifier.testTag("usage-access-hint"))
 }
 
 private val SIZES = listOf(256L shl 20, 512L shl 20, 1L shl 30, 2L shl 30, 4L shl 30)
