@@ -268,12 +268,16 @@ internal fun PhotoPage(
           // 0 undecided, 1 zoom and pan, 2 up or down, 3 the pager's.
           var mode = if (caught) 2 else 0
           var total = Offset.Zero
+          var fingers = 1
           val tracker = VelocityTracker()
           tracker.addPosition(first.uptimeMillis, first.position)
           while (true) {
             val event = awaitPointerEvent()
             val down = event.changes.filter { it.pressed }
             if (down.isEmpty()) break
+            // The middle between the fingers leaps when one comes or goes, which is no movement: a photo let go would shoot to its edge.
+            if (down.size != fingers) tracker.resetTracking()
+            fingers = down.size
             if (mode == 0 && event.changes.any { it.isConsumed }) mode = 3
             if (mode == 3) break
             if (mode != 2 && (down.size > 1 || zoom.isZoomed) && photo?.isVideo() != true) {
