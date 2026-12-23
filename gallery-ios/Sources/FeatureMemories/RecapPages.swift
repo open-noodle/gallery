@@ -496,7 +496,7 @@ private struct Arrives: ViewModifier {
 
   func body(content: Content) -> some View {
     content.opacity(isThere || motion.reduced ? 1 : 0).offset(y: isThere || motion.reduced ? 0 : from)
-      .onAppear { withAnimation(.spring(duration: 0.6, bounce: 0.15).delay(after)) { isThere = true } }
+      .onAppear { withAnimation(RecapMotion.arrive.delay(after)) { isThere = true } }
   }
 }
 
@@ -509,7 +509,7 @@ private struct Grows: ViewModifier {
   func body(content: Content) -> some View {
     let isUp = isThere || motion.reduced
     content.scaleEffect(x: anchor == .leading && !isUp ? 0 : 1, y: anchor == .bottom && !isUp ? 0 : 1, anchor: anchor)
-      .onAppear { withAnimation(.spring(duration: 0.8, bounce: 0).delay(after)) { isThere = true } }
+      .onAppear { withAnimation(RecapMotion.grow.delay(after)) { isThere = true } }
   }
 }
 
@@ -520,6 +520,6 @@ private struct Zooms: ViewModifier {
 
   func body(content: Content) -> some View {
     content.scaleEffect(motion.reduced ? 1 : isThere ? 1.12 : 1.02)
-      .onAppear { withAnimation(.linear(duration: 6)) { isThere = true } }
+      .onAppear { withAnimation(RecapMotion.drift) { isThere = true } }
   }
 }
