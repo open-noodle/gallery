@@ -74,6 +74,9 @@ up to date.
 
 Tap the right side for the next page and the left side to go back; press and hold to pause.
 
+A recap is silent until you choose its music with the note button at the top. There are five loops, all made for Gallery,
+and the pages turn on the beat. Your choice is remembered on that device.
+
 ## Nightly generation
 
 The **Generate memories** nightly task creates both classic **On this day** memories and rule memories.

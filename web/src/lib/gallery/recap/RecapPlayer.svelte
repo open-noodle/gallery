@@ -1,5 +1,7 @@
 <script lang="ts">
+  import RecapMusicSheet from '#lib/gallery/recap/RecapMusicSheet.svelte';
   import RecapPage from '#lib/gallery/recap/RecapPage.svelte';
+  import { RecapMusic, findTrack } from '#lib/gallery/recap/recap-music.ts';
   import { saveRecapPoster } from '#lib/gallery/recap/recap-poster.ts';
   import { knownPages } from '#lib/gallery/recap/recap.ts';
   import { Route } from '#lib/route.ts';
@@ -7,8 +9,10 @@
   import { handleError } from '#lib/utils/handle-error.ts';
   import type { RecapResponseDto } from '@immich/sdk';
   import { Button, IconButton } from '@immich/ui';
-  import { mdiClose, mdiPause, mdiPlay } from '@mdi/js';
+  import { mdiClose, mdiMusicNote, mdiMusicNoteOff, mdiPause, mdiPlay } from '@mdi/js';
+  import { onMount } from 'svelte';
   import { t } from 'svelte-i18n';
+  import { persisted } from 'svelte-persisted-store';
   import { goto } from '$app/navigation';
 
   type Props = { recap: RecapResponseDto };
@@ -16,20 +20,51 @@
 
   // Holding longer than this pauses instead of turning the page.
   const HOLD_MS = 250;
+  const PAGE_SECONDS = 5;
+
+  // Off until someone turns it on, then what they chose last on this device.
+  const chosenMusic = persisted<string | null>('recap-music', null);
+  const music = new RecapMusic();
 
   const pages = $derived(knownPages(recap.pages));
   let index = $state(0);
   let isPaused = $state(false);
   let isHeld = $state(false);
   let isSaving = $state(false);
+  let isChoosing = $state(false);
+  let isHidden = $state(false);
+  let seconds = $state(PAGE_SECONDS);
   let holdTimer: ReturnType<typeof setTimeout> | undefined;
 
   const isLast = $derived(index === pages.length - 1);
   const isLight = $derived(['count', 'days', 'cameras'].includes(pages[index]));
 
   const go = (step: number) => {
-    index = Math.min(pages.length - 1, Math.max(0, index + step));
+    const next = Math.min(pages.length - 1, Math.max(0, index + step));
+    if (next !== index) {
+      seconds = music.pageSeconds(PAGE_SECONDS);
+      index = next;
+    }
   };
+
+  const playMusic = async (id: string | null) => {
+    try {
+      await music.play(id);
+    } catch (error) {
+      handleError(error, $t('recap_music_failed'));
+    }
+  };
+  const chooseMusic = (id: string | null) => {
+    $chosenMusic = id;
+    void playMusic(id);
+  };
+  onMount(() => {
+    void playMusic(findTrack($chosenMusic) ? $chosenMusic : null);
+    return () => music.close();
+  });
+  // while choosing, the pages wait and the music is what one listens to
+  const followMusic = () => music.pause(isHidden || (!isChoosing && (isPaused || isHeld)));
+  $effect(followMusic);
   const close = () => goto(Route.memories());
 
   const onpointerdown = () => {
@@ -96,9 +131,18 @@
 </script>
 
 <svelte:window {onkeydown} />
+<!-- opened from a link, the browser keeps the music silent until the first tap or key -->
+<svelte:document
+  onclickcapture={followMusic}
+  onkeydowncapture={followMusic}
+  onvisibilitychange={() => (isHidden = document.hidden)}
+/>
 
 <div class="fixed inset-0 flex justify-center bg-black" lang={$locale}>
-  <div class="relative size-full max-w-md overflow-hidden select-none" class:paused={isPaused || isHeld}>
+  <div
+    class="relative size-full max-w-md overflow-hidden select-none"
+    class:paused={isPaused || isHeld || isHidden || isChoosing}
+  >
     {#key index}
       <RecapPage {recap} page={pages[index]} />
     {/key}
@@ -132,7 +176,11 @@
           {#if at < index || (at === index && isLast)}
             <span class="block h-full bg-current"></span>
           {:else if at === index}
-            <span class="bar block h-full origin-left bg-current rtl:origin-right" onanimationend={() => go(1)}></span>
+            <span
+              class="bar block h-full origin-left bg-current rtl:origin-right"
+              style:animation-duration="{seconds}s"
+              onanimationend={() => go(1)}
+            ></span>
           {/if}
         </span>
       {/each}
@@ -147,16 +195,26 @@
         aria-label={$t('close')}
         onclick={close}
       />
-      {#if !isLast}
+      <div class="flex">
         <IconButton
           shape="round"
           color="secondary"
           variant="ghost"
-          icon={isPaused ? mdiPlay : mdiPause}
-          aria-label={isPaused ? $t('play') : $t('pause')}
-          onclick={() => (isPaused = !isPaused)}
+          icon={findTrack($chosenMusic) ? mdiMusicNote : mdiMusicNoteOff}
+          aria-label={$t('recap_music')}
+          onclick={() => (isChoosing = true)}
         />
-      {/if}
+        {#if !isLast}
+          <IconButton
+            shape="round"
+            color="secondary"
+            variant="ghost"
+            icon={isPaused ? mdiPlay : mdiPause}
+            aria-label={isPaused ? $t('play') : $t('pause')}
+            onclick={() => (isPaused = !isPaused)}
+          />
+        {/if}
+      </div>
     </div>
 
     {#if isLast}
@@ -167,12 +225,20 @@
         </Button>
       </div>
     {/if}
+
+    {#if isChoosing}
+      <RecapMusicSheet
+        selected={findTrack($chosenMusic)?.id ?? null}
+        onSelect={chooseMusic}
+        onClose={() => (isChoosing = false)}
+      />
+    {/if}
   </div>
 </div>
 
 <style>
   .bar {
-    animation: bar 5s linear both;
+    animation: bar linear both;
   }
   .paused :global(*) {
     animation-play-state: paused !important;

@@ -76,3 +76,43 @@ test('shows no shelf without recaps', async ({ page }) => {
   await page.goto('/memories');
   await expect(page.getByTestId('recap-shelf')).toHaveCount(0);
 });
+
+test('plays the music one chooses, and the same the next time', async ({ page, api }) => {
+  api.on({ getRecap: () => ({ json: fullRecap({ pages: ['cover', 'count', 'poster'] }) }) });
+  await page.goto('/recaps/2025');
+  await page.getByRole('button', { name: 'pause' }).click();
+
+  await page.getByRole('button', { name: 'recap_music', exact: true }).click();
+  const sheet = page.getByTestId('recap-music');
+  await expect(sheet.getByRole('radio')).toHaveCount(6);
+  await expect(sheet.getByRole('radio', { name: 'recap_music_none' })).toBeChecked();
+
+  // the arrows choose here, they do not turn the page behind it
+  const file = page.waitForResponse(/finish.*\.mp3/);
+  await page.keyboard.press('ArrowUp');
+  const response = await file;
+  expect(response.ok()).toBe(true);
+  await expect(sheet.getByRole('radio', { name: /recap_music_finish/ })).toBeChecked();
+  await expect(page.getByTestId('recap-page-cover')).toBeVisible();
+
+  // Escape closes the choice, not the recap
+  await page.keyboard.press('Escape');
+  await expect(sheet).toBeHidden();
+  await expect(page.getByTestId('recap-page-cover')).toBeVisible();
+
+  const again = page.waitForResponse(/finish.*\.mp3/);
+  await page.reload();
+  await again;
+  await page.getByRole('button', { name: 'recap_music', exact: true }).click();
+  await expect(sheet.getByRole('radio', { name: /recap_music_finish/ })).toBeChecked();
+});
+
+test('waits on its page while music is chosen', async ({ page, api }) => {
+  api.on({ getRecap: () => ({ json: fullRecap({ pages: ['cover', 'count', 'poster'] }) }) });
+  await page.goto('/recaps/2025');
+  await page.getByRole('button', { name: 'recap_music', exact: true }).click();
+  await page.waitForTimeout(6000);
+  await expect(page.getByTestId('recap-page-cover')).toBeVisible();
+  await page.getByRole('button', { name: 'done' }).click();
+  await expect(page.getByTestId('recap-page-count')).toBeVisible({ timeout: 8000 });
+});

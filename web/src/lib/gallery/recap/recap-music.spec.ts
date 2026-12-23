@@ -1,0 +1,55 @@
+import { RECAP_TRACKS, RecapMusic, findTrack, fitToBeat } from '#lib/gallery/recap/recap-music.ts';
+
+const files = import.meta.glob<string>('./music/*.mp3', { query: '?url', import: 'default', eager: true });
+
+describe('recap music', () => {
+  it('has a file for every track and a track for every file', () => {
+    expect(Object.keys(files).toSorted()).toEqual(RECAP_TRACKS.map(({ id }) => `./music/${id}.mp3`).toSorted());
+  });
+
+  it('knows only its own tracks', () => {
+    expect(findTrack('neon')?.bpm).toBe(112);
+    expect(findTrack('gone')).toBeUndefined();
+    expect(findTrack(null)).toBeUndefined();
+  });
+
+  // The players cut a loop out of the file by its length in tracks.json, so a wrong one would be heard as a jump.
+  it.each(RECAP_TRACKS)('$id repeats after its length', async ({ id, bpm, samples }) => {
+    expect(samples / 44_100).toBeCloseTo((32 * 60) / bpm, 2);
+
+    const context = new OfflineAudioContext(1, 1, 44_100);
+    const response = await fetch(files[`./music/${id}.mp3`]);
+    const buffer = await context.decodeAudioData(await response.arrayBuffer());
+    const sound = buffer.getChannelData(0);
+    const from = 44_100 * 0.25;
+    expect(buffer.length).toBeGreaterThan(samples + from);
+
+    let apart = 0;
+    let loudest = 0;
+    for (let index = from; index < Math.min(from + 8820, buffer.length - samples); index++) {
+      apart = Math.max(apart, Math.abs(sound[index] - sound[index + samples]));
+      loudest = Math.max(loudest, Math.abs(sound[index]));
+    }
+    expect(loudest).toBeGreaterThan(0.05);
+    expect(apart).toBeLessThan(0.1);
+  });
+
+  it('ends a page on every other beat, near the time asked for', () => {
+    for (const track of RECAP_TRACKS) {
+      const twoBeats = track.samples / 44_100 / 16;
+      for (const position of [0, 1.3, 17, 163.21]) {
+        const seconds = fitToBeat(track, position, 5);
+        expect(Math.abs(seconds - 5)).toBeLessThanOrEqual(twoBeats / 2 + 1e-9);
+        const beats = (position + seconds) / twoBeats;
+        expect(beats).toBeCloseTo(Math.round(beats), 6);
+      }
+    }
+  });
+
+  it('leaves the pages as they are without music', async () => {
+    const music = new RecapMusic();
+    await music.play(null);
+    expect(music.pageSeconds(5)).toBe(5);
+    music.close();
+  });
+});
