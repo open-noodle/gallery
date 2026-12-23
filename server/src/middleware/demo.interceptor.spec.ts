@@ -138,12 +138,18 @@ describe('DemoInterceptor', () => {
   it('should allow the v4 reads that are POSTs, and none of their write siblings', () => {
     configRepository.getEnv.mockReturnValue({ demo: { enabled: true, email: 'demo@test.com', password: '' } });
     const user = { email: 'demo@test.com' };
-    for (const path of ['/api/tags/assets/search', '/api/admin/config/storage-template/preview']) {
+    for (const path of [
+      '/api/tags/assets/search',
+      '/api/admin/config/storage-template/preview',
+      '/api/assets/spaces',
+    ]) {
       interceptor.intercept(createContext('POST', path, user), callHandler);
     }
-    expect(callHandler.handle).toHaveBeenCalledTimes(2);
+    expect(callHandler.handle).toHaveBeenCalledTimes(3);
 
     for (const [method, path] of [
+      ['POST', '/api/assets'],
+      ['PUT', '/api/assets/spaces'],
       ['PUT', '/api/tags/assets'],
       ['DELETE', '/api/tags/assets'],
       ['POST', '/api/tags'],

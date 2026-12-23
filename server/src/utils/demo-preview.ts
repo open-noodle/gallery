@@ -21,6 +21,8 @@ const DEMO_READ_ONLY_POST_ROUTES = [
   /^\/api\/admin\/face-repair\/scan\/person\/[^/]+\/cluster-faces$/,
   /^\/api\/admin\/config\/storage-template\/preview$/,
   /^\/api\/tags\/assets\/search$/,
+  // Which spaces hold the given photos: the timeline's space badges.
+  /^\/api\/assets\/spaces$/,
 ];
 
 // Anchored, never prefix-matched: a prefix match would open every path *below* these routes too. AuthService
