@@ -10,6 +10,10 @@ export interface ImportOptions {
   importDescriptions: boolean;
 }
 
+/** Where the journal keeps work cut short: `metadata` by asset id, `upload` by checksum, before there is an id. */
+export const pendingWorkKey = (work: 'metadata' | 'upload', id: string) =>
+  `gallery:takeout-${work}:${JSON.stringify([getBaseUrl(), authManager.user.id, id])}`;
+
 /** Finish this import's metadata work without changing ordinary pre-existing duplicates. */
 export async function applyTakeoutMetadata(
   assetId: string,
@@ -20,7 +24,7 @@ export async function applyTakeoutMetadata(
   if (!item.metadata) {
     return;
   }
-  const key = `gallery:takeout-metadata:${JSON.stringify([getBaseUrl(), authManager.user.id, assetId])}`;
+  const key = pendingWorkKey('metadata', assetId);
   if (isDuplicate && !takeoutMetadataManager.hasPending(key)) {
     return;
   }

@@ -15,7 +15,8 @@ so its failure cannot fall through into another upload.
 
 Markers live in localStorage, scoped by API base URL, authenticated user id and
 asset id. They survive rescanning the export or reopening the importer. They
-contain only a pending flag, no sidecar descriptions, coordinates or file bytes.
+contain only a pending flag, plus the photo's checksum in the key of an unanswered upload,
+and no sidecar descriptions, coordinates or file bytes.
 `takeoutMetadataManager` owns the journal and its memory fallback. It is a
 singleton class in `web/src/lib/gallery/managers/*.svelte.ts`: the root layering
 rule requires new fork code under `gallery/`, so the manager mirrors the web's
@@ -37,8 +38,16 @@ edits. File bytes still count as skipped on a successful duplicate retry; failed
 metadata remains an error and is excluded from album creation until the next
 successful run. No new automatic retry loop or UI is introduced.
 
-This cannot recover a lost upload response before the client learns the asset id,
-or pending work from imports performed before this change. Markers are local to
+An upload's answer can also get lost after the server has kept the photo, before the
+client learns the asset id. So once the duplicate check says the server does not have
+a photo, a second marker is recorded under its checksum, before it is sent. If
+the photo later turns out to be on the server, it is this import's own: it gets its
+metadata and counts as imported. The marker is removed when the upload is answered,
+or refused with a 4xx, which means the photo was not kept. A 5xx keeps it, because a
+proxy sends one when it loses the server's answer. Without an answer from the
+duplicate check no marker is recorded, since the photo may have been there before.
+
+This cannot recover pending work from imports performed before this change. Markers are local to
 the browser profile. It changes no server API, authorization or mobile behavior;
 older Gallery servers and stock Immich use the existing asset update endpoint.
 Old app/new server behavior is unchanged; new web/old server uses the same

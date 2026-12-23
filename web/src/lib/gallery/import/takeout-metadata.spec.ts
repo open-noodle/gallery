@@ -45,6 +45,7 @@ const test = base.extend<{ assetId: string; markerKey: string }>({
     const originalBaseUrl = getBaseUrl();
     await use(asset.id);
     setBaseUrl(originalBaseUrl);
+    takeoutMetadataManager.setPending(uploadKey(), false);
     vi.restoreAllMocks();
   },
   markerKey: async ({ assetId }, use) => {
@@ -62,6 +63,14 @@ function duplicatePreflight(api: Mock['api'], assetId: string) {
       },
     }),
   });
+}
+
+const uploadKey = () => `gallery:takeout-upload:${JSON.stringify([getBaseUrl(), authManager.user.id, 'checksum'])}`;
+
+/** The server gets the photo, but its answer never reaches the browser. */
+async function loseAnswer() {
+  vi.mocked(uploadRequest).mockRejectedValueOnce(new Event('error'));
+  expect(await uploadTakeoutItem(item(), options)).toMatchObject({ assetId: '', status: 'error' });
 }
 
 async function failMetadata(api: Mock['api'], assetId: string, markerKey: string) {
@@ -213,5 +222,78 @@ test('does not record metadata work before an upload succeeds', async ({ api, ma
     error: new Error('Upload failed'),
   });
   expect(localStorage.getItem(markerKey)).toBeNull();
+  expect(api.updateAsset).not.toHaveBeenCalled();
+});
+
+for (const path of ['preflight', 'upload']) {
+  test(`adds the metadata when an upload's answer was lost (${path} duplicate path)`, async ({
+    api,
+    assetId,
+    logger,
+  }) => {
+    await loseAnswer();
+    if (path === 'preflight') {
+      duplicatePreflight(api, assetId);
+    } else {
+      api.on({ checkBulkUpload: () => ({ status: 503, json: { message: 'Busy' } }) });
+      vi.mocked(uploadRequest).mockResolvedValue({
+        data: { id: assetId, status: AssetMediaStatus.Duplicate },
+        status: 200,
+      });
+    }
+
+    expect(await uploadTakeoutItem(item(), options)).toEqual({ assetId, status: 'imported' });
+    if (path === 'upload') {
+      expect(logger.error).toHaveBeenCalledWith(/Error checking duplicate/);
+    }
+    expect(api.updateAsset).toHaveBeenCalledWith({
+      params: { id: assetId },
+      body: expect.objectContaining({ description: 'Trip description', latitude: 48.8566, visibility: 'archive' }),
+    });
+
+    // Finished, so importing the same photo again leaves later edits alone.
+    duplicatePreflight(api, assetId);
+    expect(await uploadTakeoutItem(item(), options)).toMatchObject({ status: 'duplicate' });
+    expect(api.updateAsset.calls).toHaveLength(1);
+  });
+}
+
+test('recovers a lost answer from a previous page', async ({ api, assetId }) => {
+  localStorage.setItem(uploadKey(), 'pending');
+  duplicatePreflight(api, assetId);
+  expect(await uploadTakeoutItem(item(), options)).toMatchObject({ status: 'imported' });
+  expect(api.updateAsset).toHaveBeenCalledWith({ params: { id: assetId }, body: expect.any(Object) });
+  expect(localStorage.getItem(uploadKey())).toBeNull();
+});
+
+test('keeps a lost answer recoverable while the metadata fails or has no sidecar', async ({ api, assetId }) => {
+  await loseAnswer();
+  duplicatePreflight(api, assetId);
+  await uploadTakeoutItem({ ...item(), metadata: undefined }, options);
+  expect(api.updateAsset).not.toHaveBeenCalled();
+
+  api.on({ updateAsset: () => ({ status: 503, json: { message: 'Metadata unavailable' } }) });
+  expect(await uploadTakeoutItem(item(), options)).toMatchObject({ assetId, status: 'error' });
+  allowMetadata(api);
+  expect(await uploadTakeoutItem(item(), options)).toMatchObject({ status: 'imported' });
+  expect(api.updateAsset).toHaveBeenCalledWith({ params: { id: assetId }, body: expect.any(Object) });
+  expect(api.updateAsset.calls).toHaveLength(2);
+});
+
+test('does not claim a photo the server refused and someone uploaded later', async ({ api, assetId }) => {
+  const refused = Object.assign(new Error('Quota has been exceeded!'), { statusCode: 400 });
+  vi.mocked(uploadRequest).mockRejectedValueOnce(refused);
+  await uploadTakeoutItem(item(), options);
+  duplicatePreflight(api, assetId);
+  expect(await uploadTakeoutItem(item(), options)).toMatchObject({ status: 'duplicate' });
+  expect(api.updateAsset).not.toHaveBeenCalled();
+});
+
+test('does not claim a photo when it is unknown whether the server had it before', async ({ api, assetId, logger }) => {
+  api.on({ checkBulkUpload: () => ({ status: 503, json: { message: 'Busy' } }) });
+  await loseAnswer();
+  expect(logger.error).toHaveBeenCalledWith(/Error checking duplicate/);
+  duplicatePreflight(api, assetId);
+  expect(await uploadTakeoutItem(item(), options)).toMatchObject({ status: 'duplicate' });
   expect(api.updateAsset).not.toHaveBeenCalled();
 });
