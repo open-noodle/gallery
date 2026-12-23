@@ -2,25 +2,31 @@
 class TakeoutMetadataManager {
   // Only ids are persisted, never descriptions or coordinates. The fallback survives storage
   // failures in the current page; localStorage also survives reopening the importer.
-  #pending = new Set<string>();
+  #pending = new Map<string, string>();
 
-  hasPending(key: string): boolean {
+  getPending(key: string): string | undefined {
     try {
-      return this.#pending.has(key) || localStorage.getItem(key) === 'pending';
+      return this.#pending.get(key) ?? localStorage.getItem(key) ?? undefined;
     } catch {
-      return this.#pending.has(key);
+      return this.#pending.get(key);
     }
   }
 
-  setPending(key: string, value: boolean): void {
-    if (value) {
-      this.#pending.add(key);
+  hasPending(key: string): boolean {
+    return this.getPending(key) !== undefined;
+  }
+
+  /** `true` only marks the work; a string is kept with it. */
+  setPending(key: string, value: boolean | string): void {
+    const stored = value === true ? 'pending' : value;
+    if (stored) {
+      this.#pending.set(key, stored);
     } else {
       this.#pending.delete(key);
     }
     try {
-      if (value) {
-        localStorage.setItem(key, 'pending');
+      if (stored) {
+        localStorage.setItem(key, stored);
       } else {
         localStorage.removeItem(key);
       }

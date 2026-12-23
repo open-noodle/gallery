@@ -1,4 +1,11 @@
-import { applyTakeoutMetadata, pendingWorkKey, type ImportOptions } from '#lib/gallery/import/takeout-metadata.ts';
+import {
+  applyTakeoutMetadata,
+  createUploadId,
+  isFromUpload,
+  pendingWorkKey,
+  uploadTag,
+  type ImportOptions,
+} from '#lib/gallery/import/takeout-metadata.ts';
 import { takeoutMetadataManager } from '#lib/gallery/managers/takeout-metadata-manager.svelte.ts';
 import { uploadRequest } from '#lib/utils.ts';
 import { hashFile } from '#lib/utils/file-uploader.ts';
@@ -29,11 +36,11 @@ export async function uploadTakeoutItem(
 ): Promise<UploadResult> {
   let assetId = '';
   let uploadKey = '';
-  /** An earlier upload of this photo got no answer. If the server has it now, it is ours and has no metadata yet. */
-  let wasCutOff = false;
+  /** Names this upload on the server. Kept from an earlier attempt that got no answer, which may still have arrived. */
+  let uploadId: string | undefined;
 
   const finish = async (isDuplicate: boolean): Promise<UploadResult> => {
-    const isRecovered = isDuplicate && wasCutOff;
+    const isRecovered = isDuplicate && uploadId !== undefined && (await isFromUpload(assetId, uploadId));
     if (uploadKey && !isRecovered) {
       takeoutMetadataManager.setPending(uploadKey, false);
     }
@@ -51,12 +58,11 @@ export async function uploadTakeoutItem(
       : new Date(item.lastModified).toISOString();
     const file = await item.getFile();
 
-    let isNew = false;
     // The server turns duplicates away as well; asking first saves sending the file.
     try {
       const checksum = await hashFile(file);
       uploadKey = pendingWorkKey('upload', checksum);
-      wasCutOff = takeoutMetadataManager.hasPending(uploadKey);
+      uploadId = takeoutMetadataManager.getPending(uploadKey);
       const {
         results: [checkResult],
       } = await checkBulkUpload({
@@ -65,7 +71,6 @@ export async function uploadTakeoutItem(
       if (checkResult.action === AssetUploadAction.Reject && checkResult.assetId) {
         assetId = checkResult.assetId;
       }
-      isNew = checkResult.action === AssetUploadAction.Accept;
     } catch (error) {
       console.error('Error checking duplicate', error);
     }
@@ -84,15 +89,17 @@ export async function uploadTakeoutItem(
     formData.append('assetData', new File([file], item.name, { lastModified: item.lastModified }));
 
     // Recorded before sending: the server can keep the photo and its answer still get lost.
-    if (isNew) {
-      takeoutMetadataManager.setPending(uploadKey, true);
+    if (uploadKey) {
+      uploadId ??= createUploadId();
+      formData.append('metadata', JSON.stringify([uploadTag(uploadId)]));
+      takeoutMetadataManager.setPending(uploadKey, uploadId);
     }
     const response = await uploadRequest<AssetMediaResponseDto>({
       url: getBaseUrl() + '/assets',
       data: formData,
       onUploadProgress: ({ loaded }) => onProgress?.(Math.min(loaded, item.size)),
     }).catch((error: unknown) => {
-      if (isNew && isRefusal(error)) {
+      if (uploadKey && isRefusal(error)) {
         takeoutMetadataManager.setPending(uploadKey, false);
       }
       throw error;
