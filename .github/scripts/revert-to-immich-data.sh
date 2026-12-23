@@ -11,6 +11,8 @@
 #   revert-to-immich-data.sh gallery-prepare no server running; the guide's steps for going back to Gallery
 #   revert-to-immich-data.sh gallery-assert  Gallery running again on the same database
 #   revert-to-immich-data.sh s3-guard        no server running; the script must refuse an S3 path
+#   revert-to-immich-data.sh activity-guard  no server running; the script must refuse a super-administration log with
+#                                            entries, and run once the switch-back guide's commands saved and emptied it
 #   revert-to-immich-data.sh assert          stock Immich server running on :2283, after the revert
 #   revert-to-immich-data.sh convert-seed    no server running; DB_DATABASE_NAME names a copy of the Gallery database
 #   revert-to-immich-data.sh convert-assert  stock Immich running on that copy, after the revert converted its spaces
@@ -518,6 +520,27 @@ s3_guard() {
   echo "::notice::s3-guard: revert refused an S3 path and left the database untouched"
 }
 
+activity_guard() {
+  local revert_sql=$1 out log=$STATE_DIR/super-administration-log.csv
+  # Granting the role is enough to start the log.
+  psql_q "INSERT INTO super_administrator_activity (\"actorId\", \"ownerId\", operation)
+    SELECT id, id, 'role.grant.operator' FROM \"user\" WHERE email = 'member@example.com'" >/dev/null
+  if out=$({ echo "SET gallery.revert_token = 'i_accept_data_loss';"; cat "$revert_sql"; } |
+    docker exec -i database psql -U "${DB_USERNAME:-postgres}" -d "${DB_DATABASE_NAME:-immich}" -v ON_ERROR_STOP=1 2>&1); then
+    fail "activity-guard: the revert script ran with entries in the super-administration log"
+  fi
+  grep -qF 'the super-administration activity log is not empty (entries: ' <<<"$out" || fail "activity-guard: unexpected failure: $out"
+  [ "$(psql_q "SELECT to_regclass('public.shared_space') IS NOT NULL")" = t ] ||
+    fail "activity-guard: the refused run still changed the schema"
+  # The two commands of the guide's "Save the super-administration log".
+  docker exec database psql -U "${DB_USERNAME:-postgres}" -d "${DB_DATABASE_NAME:-immich}" --csv \
+    -c 'SELECT * FROM super_administrator_activity ORDER BY "createdAt";' >"$log"
+  grep -q 'role.grant.operator' "$log" || fail "activity-guard: the saved log misses the entry"
+  docker exec database psql -U "${DB_USERNAME:-postgres}" -d "${DB_DATABASE_NAME:-immich}" \
+    -c 'TRUNCATE super_administrator_activity;' >/dev/null
+  echo "::notice::activity-guard: revert refused a super-administration log with entries and left the database untouched"
+}
+
 # check PHASE NAME ACTUAL EXPECTED; sets failed=1 on a mismatch
 check() {
   if [ "$3" != "$4" ]; then
@@ -686,8 +709,9 @@ case ${1:-} in
   gallery-prepare) gallery_prepare ;;
   gallery-assert) gallery_assert ;;
   s3-guard) s3_guard "${2:?path to revert-to-immich.sql}" ;;
+  activity-guard) activity_guard "${2:?path to revert-to-immich.sql}" ;;
   assert) assert ;;
   convert-seed) convert_seed ;;
   convert-assert) convert_assert ;;
-  *) fail "usage: $0 shared-people-seed <revert-to-immich-shared-people.sql> | seed | stock-prepare | stock-assert <drift> <baseline> <revert-to-immich.sql> | gallery-prepare | gallery-assert | s3-guard <revert-to-immich.sql> | assert | convert-seed | convert-assert" ;;
+  *) fail "usage: $0 shared-people-seed <revert-to-immich-shared-people.sql> | seed | stock-prepare | stock-assert <drift> <baseline> <revert-to-immich.sql> | gallery-prepare | gallery-assert | s3-guard <revert-to-immich.sql> | activity-guard <revert-to-immich.sql> | assert | convert-seed | convert-assert" ;;
 esac

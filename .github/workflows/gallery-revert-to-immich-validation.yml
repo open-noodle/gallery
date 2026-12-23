@@ -532,6 +532,8 @@ jobs:
 
           # A file still in S3 must stop the script before it changes anything.
           .github/scripts/revert-to-immich-data.sh s3-guard scripts/revert-to-immich.sql
+          # So must entries in the super-administration log, until the guide's commands save and empty it.
+          .github/scripts/revert-to-immich-data.sh activity-guard scripts/revert-to-immich.sql
 
           # SET must come BEFORE the script's BEGIN — `cat` appends after
           # `echo`, so ordering is guaranteed. Pipe form keeps both in one

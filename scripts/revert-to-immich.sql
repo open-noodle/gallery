@@ -30,6 +30,8 @@
 --     albums the creator neither owns nor edits, and asset links left empty
 --     by that
 --   * Gallery-only API key permissions
+--   * Super-administrator roles. The script refuses to run while the activity
+--     log (super_administrator_activity) has entries: save and empty it first.
 --   * Asset duplicate checksums
 --   * Library sync state (library_audit, library_user, library.createId)
 --   * Storage migration history
@@ -97,7 +99,8 @@ BEGIN
 END $$;
 
 -- -----------------------------------------------------------------------------
--- 0. Refuse to run while any file lives in S3.
+-- 0. Refuse to run while any file lives in S3, or while the super-administration
+--    activity log has entries.
 --
 -- Gallery stores S3 object keys as relative paths in the same columns that hold
 -- absolute disk paths (the four the Storage Migration moves). Stock Immich only
@@ -116,6 +119,22 @@ BEGIN
   IF s3_paths > 0 THEN
     RAISE EXCEPTION USING
       MESSAGE = format('revert-to-immich.sql refused: %s file path(s) point at S3 storage, which Immich cannot read. Run the Storage Migration to disk first (Administration > Storage Migration, direction S3 to Disk), then run this script again.', s3_paths);
+  END IF;
+END $$;
+
+-- The super-administration activity log says who changed whose photos, and Immich
+-- has nowhere to keep it. It is never dropped with rows in it: the operator saves
+-- a copy and empties it first.
+DO $$
+DECLARE
+  entries bigint := 0;
+BEGIN
+  IF to_regclass('super_administrator_activity') IS NOT NULL THEN
+    SELECT count(*) FROM "super_administrator_activity" INTO entries;
+  END IF;
+  IF entries > 0 THEN
+    RAISE EXCEPTION USING
+      MESSAGE = format('revert-to-immich.sql refused: the super-administration activity log is not empty (entries: %s), and Immich cannot keep it. Save a copy and empty super_administrator_activity (the switch-back guide has both commands, under "Save the super-administration log"), then run this script again.', entries);
   END IF;
 END $$;
 
@@ -775,14 +794,7 @@ DROP TABLE IF EXISTS "asset_data_saver_video" CASCADE;
 -- Best frames of video faces. The faces stay in asset_face; the <assetId>_faces/
 -- folders stay in the thumbnails folder, where Immich never reads them.
 DROP TABLE IF EXISTS "asset_face_video_frame" CASCADE;
--- The preview audit has no destination in Immich. Export it before cleanup.
-DO $$ BEGIN
-  IF to_regclass('super_administrator_activity') IS NOT NULL THEN
-    IF EXISTS (SELECT 1 FROM "super_administrator_activity") THEN
-      RAISE EXCEPTION 'Export and clear super_administrator_activity before reverting to Immich';
-    END IF;
-  END IF;
-END $$;
+-- Super-administration: the role, and its activity log, which step 0 made sure is empty.
 DROP TABLE IF EXISTS "super_administrator" CASCADE;
 DROP TABLE IF EXISTS "super_administrator_activity" CASCADE;
 

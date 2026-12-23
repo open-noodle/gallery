@@ -122,6 +122,17 @@ describe('revert-to-immich.sql', () => {
     expect(missing).toEqual([]);
   });
 
+  it('refuses a super-administration log with entries before it changes anything', () => {
+    const refusal = sql.indexOf('the super-administration activity log is not empty');
+    expect(refusal).toBeGreaterThan(0);
+    const firstWrite = sql.search(/^\s*(?:ALTER|CREATE|DELETE|DROP|INSERT|TRUNCATE|UPDATE)\b/m);
+    expect(refusal).toBeLessThan(firstWrite);
+    // The refusal sends the operator to this section.
+    const guide = readFileSync(join(serverRoot, '..', 'docs', 'docs', 'guides', 'switch-back-to-immich.md'), 'utf8');
+    expect(sql).toContain('under "Save the super-administration log"');
+    expect(guide).toContain('### Save the super-administration log\n');
+  });
+
   it('lists every fork table in the step-9 fork_tables_left guard', () => {
     const missing = forkTables.filter((t) => !guardBlock.includes(`'${t}'`));
     expect(missing).toEqual([]);

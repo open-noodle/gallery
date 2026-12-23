@@ -7,6 +7,7 @@ This guide walks through switching a Gallery instance back to upstream [Immich](
 
 - Shared spaces (members, assets, person clusters, libraries, activity, audit history), unless you [keep them as shared albums](#optional-keep-your-spaces-as-shared-albums)
 - User groups and memberships
+- [Super-administrator](/administration/super-administration) roles. The log of what super-administrators changed is not dropped: the script stops until you have [saved and emptied it](#save-the-super-administration-log).
 - Classification categories and prompts
 - Pet detection results, and every individual pet you named through pet recognition. Pets are removed completely, so they do not come back as people.
 - Rule memories. Immich only has "On this day" and birthday memories.
@@ -90,6 +91,27 @@ docker exec immich_redis redis-cli FLUSHALL
 ```
 
 Redis only holds the job queue, so nothing else is lost.
+
+### Save the super-administration log
+
+Skip this if nobody on your server was ever given the [super-administrator](/administration/super-administration) role.
+
+Granting the role already writes a first entry to its activity log, and Immich has nowhere to keep that log. The cleanup script stops, without changing anything, while the log has entries. Save a copy:
+
+```bash
+docker exec immich_postgres psql -U postgres -d immich --csv \
+  -c 'SELECT * FROM super_administrator_activity ORDER BY "createdAt";' \
+  > super-administration-log-$(date +%F).csv
+```
+
+Check that the file has the entries you expect, then empty the log:
+
+```bash
+docker exec immich_postgres psql -U postgres -d immich \
+  -c 'TRUNCATE super_administrator_activity;'
+```
+
+If either command answers that `super_administrator_activity` does not exist, your release has no super-administration and there is nothing to save.
 
 ## 3. Download the cleanup script
 
@@ -191,7 +213,7 @@ Watch the server log. A successful boot ends with the usual Immich startup banne
 
 Here is what the cleanup script changes:
 
-- It drops the Gallery-only tables `shared_space*`, `album_space_asset*`, `library_user`, `library_audit`, `library_asset_audit`, `shared_space_library*`, `face_identity*`, `face_repair*`, `pet_search`, `user_group`, `user_group_member`, `classification_category`, `classification_prompt_embedding`, `storage_migration_log`, `asset_duplicate_checksum`, `asset_favorite`, `asset_favorite_audit`, `asset_video_trim`, `asset_image_adjust`, `asset_spatial_scene`, `asset_spatial_scene_offer`, `face_person_verdict`, `cleanup_decision`, `cleanup_day_review`, `asset_quality`, `shared_link_space`, `asset_face_creator`, `person_identity`, `person_pet` and `asset_job_status_gallery`. The last five hold data that older Gallery releases kept in extra columns on Immich tables: which space a share link came from, who drew a face, a person's face identity, which people are pets, and the pet detection and classification progress of each asset.
+- It drops the Gallery-only tables `shared_space*`, `album_space_asset*`, `library_user`, `library_audit`, `library_asset_audit`, `shared_space_library*`, `face_identity*`, `face_repair*`, `pet_search`, `user_group`, `user_group_member`, `classification_category`, `classification_prompt_embedding`, `storage_migration_log`, `asset_duplicate_checksum`, `asset_favorite`, `asset_favorite_audit`, `asset_video_trim`, `asset_image_adjust`, `asset_spatial_scene`, `asset_spatial_scene_offer`, `face_person_verdict`, `cleanup_decision`, `cleanup_day_review`, `asset_quality`, `super_administrator`, `super_administrator_activity`, `shared_link_space`, `asset_face_creator`, `person_identity`, `person_pet` and `asset_job_status_gallery`. The last five hold data that older Gallery releases kept in extra columns on Immich tables: which space a share link came from, who drew a face, a person's face identity, which people are pets, and the pet detection and classification progress of each asset.
 - On a database last run by an older Gallery release, it also drops the columns that release added to Immich tables: `person.type`, `person.species`, `person.identityId`, `asset_job_status.petsDetectedAt`, `asset_job_status.classifiedAt`, `library.createId`, `shared_link.spaceId` and `asset_face.createdBy`. Current releases add no columns to Immich tables, only indexes and triggers, which the script also drops.
 - It keeps `asset.isFavorite`, the upstream Immich column that holds each owner's favorites, and drops `asset_favorite`, the overlay Gallery uses so each space member can favorite independently. On a database last run by a Gallery release that had removed the column, it first restores the column and fills it from the overlay, for the asset's owner only. Favorites belonging to anyone else (for example, a shared-space viewer who favorited another member's photo) have no equivalent in plain Immich's single-favorite-flag model and are discarded. Your own favorites on your own assets are preserved.
 - It deletes pets: their people, the faces detected on them and their recognition data. Without this they would show up as people.
