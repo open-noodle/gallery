@@ -1,5 +1,6 @@
 <script lang="ts">
   import MaintenanceBackupCard from '#lib/components/maintenance/MaintenanceBackupCard.svelte';
+  import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import { isDeletingDatabaseBackup } from '#lib/queries/database-backup.query.ts';
   import { getDatabaseBackupActions, handleRestoreDatabaseBackup } from '#lib/services/database-backups.service.ts';
   import { Button, ContextMenuButton } from '@immich/ui';
@@ -15,20 +16,24 @@
 
   const { filename, filesize, expectedVersion, timezone }: Props = $props();
 
+  const isReadOnlyDemo = $derived(authManager.isReadOnlyDemo);
+
   const { Download, Delete } = $derived(getDatabaseBackupActions($t, filename));
   const deleting = useIsMutating(isDeletingDatabaseBackup(filename));
 </script>
 
 <MaintenanceBackupCard {filename} {filesize} {expectedVersion} {timezone}>
   {#snippet actions()}
-    <Button size="small" onclick={() => handleRestoreDatabaseBackup(filename)} disabled={deleting.current > 0}>
-      {$t('restore')}
-    </Button>
-    <ContextMenuButton
-      disabled={deleting.current > 0}
-      position="top-right"
-      aria-label={$t('open')}
-      items={[Download, Delete]}
-    />
+    {#if !isReadOnlyDemo}
+      <Button size="small" onclick={() => handleRestoreDatabaseBackup(filename)} disabled={deleting.current > 0}>
+        {$t('restore')}
+      </Button>
+      <ContextMenuButton
+        disabled={deleting.current > 0}
+        position="top-right"
+        aria-label={$t('open')}
+        items={[Download, Delete]}
+      />
+    {/if}
   {/snippet}
 </MaintenanceBackupCard>

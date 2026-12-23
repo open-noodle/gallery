@@ -408,7 +408,7 @@ describe(AuthService.name, () => {
         sut.authenticate({
           headers: {},
           queryParams: {},
-          metadata: { adminRoute: false, sharedLinkRoute: false, uri: 'test' },
+          metadata: { adminRoute: false, sharedLinkRoute: false, uri: 'test', method: 'GET' },
         }),
       ).rejects.toBeInstanceOf(UnauthorizedException);
     });
@@ -430,7 +430,7 @@ describe(AuthService.name, () => {
         sut.authenticate({
           headers: { authorization: 'Bearer auth_token' },
           queryParams: {},
-          metadata: { adminRoute: false, sharedLinkRoute: false, uri: 'test' },
+          metadata: { adminRoute: false, sharedLinkRoute: false, uri: 'test', method: 'GET' },
         }),
       ).resolves.toEqual({
         stockClient: true,
@@ -452,7 +452,7 @@ describe(AuthService.name, () => {
         sut.authenticate({
           headers: { 'x-immich-share-key': 'key' },
           queryParams: {},
-          metadata: { adminRoute: false, sharedLinkRoute: true, uri: 'test' },
+          metadata: { adminRoute: false, sharedLinkRoute: true, uri: 'test', method: 'GET' },
         }),
       ).rejects.toBeInstanceOf(UnauthorizedException);
     });
@@ -464,7 +464,7 @@ describe(AuthService.name, () => {
         sut.authenticate({
           headers: { 'x-immich-share-key': 'key' },
           queryParams: {},
-          metadata: { adminRoute: false, sharedLinkRoute: true, uri: 'test' },
+          metadata: { adminRoute: false, sharedLinkRoute: true, uri: 'test', method: 'GET' },
         }),
       ).rejects.toBeInstanceOf(UnauthorizedException);
     });
@@ -476,7 +476,7 @@ describe(AuthService.name, () => {
         sut.authenticate({
           headers: { 'x-immich-share-key': 'key' },
           queryParams: {},
-          metadata: { adminRoute: false, sharedLinkRoute: false, uri: 'test' },
+          metadata: { adminRoute: false, sharedLinkRoute: false, uri: 'test', method: 'GET' },
         }),
       ).rejects.toBeInstanceOf(ForbiddenException);
     });
@@ -489,7 +489,7 @@ describe(AuthService.name, () => {
         sut.authenticate({
           headers: { 'x-immich-share-key': 'key' },
           queryParams: {},
-          metadata: { adminRoute: false, sharedLinkRoute: true, uri: 'test' },
+          metadata: { adminRoute: false, sharedLinkRoute: true, uri: 'test', method: 'GET' },
         }),
       ).rejects.toBeInstanceOf(UnauthorizedException);
     });
@@ -508,7 +508,7 @@ describe(AuthService.name, () => {
         sut.authenticate({
           headers: { 'x-immich-share-key': key },
           queryParams: {},
-          metadata: { adminRoute: false, sharedLinkRoute: true, uri: 'test' },
+          metadata: { adminRoute: false, sharedLinkRoute: true, uri: 'test', method: 'GET' },
         }),
       ).resolves.toEqual({ stockClient: true, user, sharedLink });
 
@@ -529,7 +529,7 @@ describe(AuthService.name, () => {
         sut.authenticate({
           headers: { 'x-immich-share-key': key },
           queryParams: {},
-          metadata: { adminRoute: false, sharedLinkRoute: true, uri: 'test' },
+          metadata: { adminRoute: false, sharedLinkRoute: true, uri: 'test', method: 'GET' },
         }),
       ).resolves.toEqual({ stockClient: true, user, sharedLink });
 
@@ -545,7 +545,7 @@ describe(AuthService.name, () => {
         sut.authenticate({
           headers: { 'x-immich-share-slug': 'slug' },
           queryParams: {},
-          metadata: { adminRoute: false, sharedLinkRoute: true, uri: 'test' },
+          metadata: { adminRoute: false, sharedLinkRoute: true, uri: 'test', method: 'GET' },
         }),
       ).rejects.toBeInstanceOf(UnauthorizedException);
     });
@@ -561,7 +561,7 @@ describe(AuthService.name, () => {
         sut.authenticate({
           headers: { 'x-immich-share-slug': 'slug-123' },
           queryParams: {},
-          metadata: { adminRoute: false, sharedLinkRoute: true, uri: 'test' },
+          metadata: { adminRoute: false, sharedLinkRoute: true, uri: 'test', method: 'GET' },
         }),
       ).resolves.toEqual({ stockClient: true, user, sharedLink });
 
@@ -577,7 +577,7 @@ describe(AuthService.name, () => {
         sut.authenticate({
           headers: { 'x-immich-user-token': 'auth_token' },
           queryParams: {},
-          metadata: { adminRoute: false, sharedLinkRoute: false, uri: 'test' },
+          metadata: { adminRoute: false, sharedLinkRoute: false, uri: 'test', method: 'GET' },
         }),
       ).rejects.toBeInstanceOf(UnauthorizedException);
     });
@@ -599,7 +599,7 @@ describe(AuthService.name, () => {
         sut.authenticate({
           headers: { cookie: 'immich_access_token=auth_token' },
           queryParams: {},
-          metadata: { adminRoute: false, sharedLinkRoute: false, uri: 'test' },
+          metadata: { adminRoute: false, sharedLinkRoute: false, uri: 'test', method: 'GET' },
         }),
       ).resolves.toEqual({
         stockClient: true,
@@ -703,7 +703,7 @@ describe(AuthService.name, () => {
         sut.authenticate({
           headers: { cookie: 'immich_access_token=auth_token' },
           queryParams: {},
-          metadata: { adminRoute: true, sharedLinkRoute: false, uri: 'test' },
+          metadata: { adminRoute: true, sharedLinkRoute: false, uri: 'test', method: 'GET' },
         }),
       ).rejects.toBeInstanceOf(ForbiddenException);
     });
@@ -727,11 +727,213 @@ describe(AuthService.name, () => {
         sut.authenticate({
           headers: { cookie: 'immich_access_token=auth_token' },
           queryParams: {},
-          metadata: { adminRoute: false, sharedLinkRoute: false, uri: 'test' },
+          metadata: { adminRoute: false, sharedLinkRoute: false, uri: 'test', method: 'GET' },
         }),
       ).resolves.toBeDefined();
 
       expect(mocks.session.update).toHaveBeenCalled();
+    });
+  });
+
+  const setDemoMode = (enabled: boolean) => {
+    const env = mocks.config.getEnv();
+    mocks.config.getEnv.mockReturnValue({
+      ...env,
+      demo: { enabled, autoLogin: false, email: 'demo@gallery.app', password: 'demo' },
+    });
+  };
+
+  const mockSessionFor = (user: UserAdmin) => {
+    const session = SessionFactory.create();
+    mocks.session.getByToken.mockResolvedValue({
+      id: session.id,
+      updatedAt: session.updatedAt,
+      user,
+      pinExpiresAt: null,
+      appVersion: null,
+    });
+  };
+
+  const authenticateAdmin = (method: string, uri: string) =>
+    sut.authenticate({
+      headers: { cookie: 'immich_access_token=auth_token' },
+      queryParams: {},
+      metadata: { adminRoute: true, sharedLinkRoute: false, uri, method },
+    });
+
+  describe('demo admin preview', () => {
+    const demoUser = UserFactory.create({ email: 'demo@gallery.app', isAdmin: false });
+    const nonDemoUser = UserFactory.create({ email: 'visitor@gallery.app', isAdmin: false });
+
+    it.each([
+      '/admin/users',
+      '/api/admin/users',
+      '/api/admin/users/user-id',
+      '/api/admin/users/user-id/preferences',
+      '/api/admin/users/user-id/statistics',
+      '/api/admin/users/user-id/sessions',
+      '/api/libraries',
+      '/api/libraries/library-id',
+      '/api/libraries/library-id/statistics',
+      '/api/jobs',
+      '/api/queues',
+      '/api/queues/library',
+      '/api/queues/library/jobs',
+      '/api/system-config',
+      '/api/system-config/defaults',
+      '/api/system-config/storage-template-options',
+      '/api/system-metadata/version-check-state',
+      '/api/server/statistics',
+      '/api/admin/integrity/summary',
+      '/api/admin/integrity/report',
+      '/api/admin/database-backups',
+      '/api/admin/face-repair/scan/latest',
+      '/api/admin/face-repair/scan/defaults',
+      '/api/admin/face-repair/scan/person/person-id',
+      '/api/admin/face-repair/person/person-id',
+      '/api/admin/face-repair/decline',
+      '/api/admin/face-repair/resolutions',
+      '/api/admin/face-repair/owner/owner-id/people',
+      '/api/admin/face-repair/faces/asset-face-id/thumbnail',
+      '/api/admin/face-repair/faces/asset-face-id/preview',
+    ])('allows the configured demo user to read allowlisted admin route %s in demo mode', async (uri) => {
+      setDemoMode(true);
+      mockSessionFor(demoUser);
+
+      await expect(authenticateAdmin('GET', uri)).resolves.toMatchObject({
+        user: expect.objectContaining({ email: 'demo@gallery.app', isAdmin: false }),
+      });
+    });
+
+    it('blocks the configured demo user from non-allowlisted admin reads', async () => {
+      setDemoMode(true);
+      mockSessionFor(demoUser);
+
+      await expect(authenticateAdmin('GET', '/api/admin/notifications')).rejects.toBeInstanceOf(ForbiddenException);
+    });
+
+    // The maintenance allowlist entries are anchored so that only the summary/list endpoints open up.
+    // Their sub-routes serve actual file content (a database dump, a flagged file, a CSV export) and
+    // must stay closed even though they are GETs under an allowlisted prefix.
+    it.each([
+      '/api/admin/database-backups/immich-db-backup-20260722T000000-v5.2.0-pg14.sql.gz',
+      '/api/admin/integrity/report/report-id/file',
+      '/api/admin/integrity/report/untracked-file/csv',
+    ])('blocks the configured demo user from file-serving maintenance sub-route %s', async (uri) => {
+      setDemoMode(true);
+      mockSessionFor(demoUser);
+
+      await expect(authenticateAdmin('GET', uri)).rejects.toBeInstanceOf(ForbiddenException);
+    });
+
+    // The face-repair allowlist is read-only by intent, and almost read-only by construction: a GET is
+    // matched against DEMO_ADMIN_PREVIEW_READ_ROUTES, and the ONLY non-GET that can pass is a POST on the
+    // separate, one-entry DEMO_ADMIN_PREVIEW_READ_POST_ROUTES list (cluster-faces, covered below). Everything
+    // else must still be refused when the method mutates.
+    it.each([
+      ['POST', '/api/admin/face-repair/scan'],
+      ['POST', '/api/admin/face-repair/resolve'],
+      ['POST', '/api/admin/face-repair/decline'],
+      ['DELETE', '/api/admin/face-repair/decline'],
+      ['POST', '/api/admin/face-repair/unconfirm'],
+      ['POST', '/api/admin/face-repair/resolutions/remove'],
+      ['POST', '/api/admin/face-repair/owner/owner-id/people'],
+      // The GET-only read routes must not become POST-able just because ONE POST is now allowed.
+      ['POST', '/api/admin/face-repair/scan/person/person-id'],
+      ['POST', '/api/admin/face-repair/resolutions'],
+      // ...and the cluster-faces exception is POST-only: no other method rides in on it.
+      ['DELETE', '/api/admin/face-repair/scan/person/person-id/cluster-faces'],
+      ['PUT', '/api/admin/face-repair/scan/person/person-id/cluster-faces'],
+    ])('blocks the demo user from %s %s', async (method, uri) => {
+      setDemoMode(true);
+      mockSessionFor(demoUser);
+
+      await expect(authenticateAdmin(method, uri)).rejects.toBeInstanceOf(ForbiddenException);
+    });
+
+    it('blocks the demo user from an unanchored face-repair path', async () => {
+      setDemoMode(true);
+      mockSessionFor(demoUser);
+
+      await expect(authenticateAdmin('GET', '/api/admin/face-repair/resolutions/export')).rejects.toBeInstanceOf(
+        ForbiddenException,
+      );
+    });
+
+    // The two file-serving face routes are anchored like everything else: opening the crop and the source
+    // photo must not open anything nested beneath them.
+    it.each([
+      '/api/admin/face-repair/faces/asset-face-id/preview/original',
+      '/api/admin/face-repair/faces/asset-face-id/thumbnail/original',
+    ])('blocks the demo user from the sub-route %s', async (uri) => {
+      setDemoMode(true);
+      mockSessionFor(demoUser);
+
+      await expect(authenticateAdmin('GET', uri)).rejects.toBeInstanceOf(ForbiddenException);
+    });
+
+    // The single POST-shaped READ. Manual review reads its whole face grid from this route, and it cannot be
+    // a GET because it takes an exclude-list body — while it was refused, the page told every visitor the
+    // person had no faces in their cluster.
+    it('allows the demo user to POST cluster-faces', async () => {
+      setDemoMode(true);
+      mockSessionFor(demoUser);
+
+      await expect(
+        authenticateAdmin('POST', '/api/admin/face-repair/scan/person/person-id/cluster-faces'),
+      ).resolves.toMatchObject({
+        user: expect.objectContaining({ email: 'demo@gallery.app', isAdmin: false }),
+      });
+    });
+
+    it('blocks a path that merely starts with the cluster-faces route', async () => {
+      setDemoMode(true);
+      mockSessionFor(demoUser);
+
+      await expect(
+        authenticateAdmin('POST', '/api/admin/face-repair/scan/person/person-id/cluster-faces/delete'),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+    });
+
+    // The POST carve-out is for the DEMO user on a demo instance only — it is not a hole any non-admin can
+    // walk through, and it closes with demo mode.
+    it('blocks a non-demo user from the cluster-faces POST', async () => {
+      setDemoMode(true);
+      mockSessionFor(nonDemoUser);
+
+      await expect(
+        authenticateAdmin('POST', '/api/admin/face-repair/scan/person/person-id/cluster-faces'),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+    });
+
+    it('blocks the cluster-faces POST when demo mode is off', async () => {
+      setDemoMode(false);
+      mockSessionFor(demoUser);
+
+      await expect(
+        authenticateAdmin('POST', '/api/admin/face-repair/scan/person/person-id/cluster-faces'),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+    });
+
+    it('blocks demo user mutating admin requests before route handlers can run', async () => {
+      setDemoMode(true);
+      mockSessionFor(demoUser);
+
+      await expect(authenticateAdmin('PUT', '/api/system-config')).rejects.toBeInstanceOf(ForbiddenException);
+    });
+
+    it('blocks non-demo non-admin users from demo preview admin routes', async () => {
+      setDemoMode(true);
+      mockSessionFor(nonDemoUser);
+
+      await expect(authenticateAdmin('GET', '/api/admin/users')).rejects.toBeInstanceOf(ForbiddenException);
+    });
+
+    it('does not grant demo preview access when demo mode is off', async () => {
+      setDemoMode(false);
+      mockSessionFor(demoUser);
+
+      await expect(authenticateAdmin('GET', '/api/admin/users')).rejects.toBeInstanceOf(ForbiddenException);
     });
   });
 
@@ -743,7 +945,7 @@ describe(AuthService.name, () => {
         sut.authenticate({
           headers: { 'x-api-key': 'auth_token' },
           queryParams: {},
-          metadata: { adminRoute: false, sharedLinkRoute: false, uri: 'test' },
+          metadata: { adminRoute: false, sharedLinkRoute: false, uri: 'test', method: 'GET' },
         }),
       ).rejects.toBeInstanceOf(UnauthorizedException);
       expect(mocks.apiKey.getKey).toHaveBeenCalledWith(Buffer.from('auth_token (hashed)'));
@@ -758,7 +960,13 @@ describe(AuthService.name, () => {
       const result = sut.authenticate({
         headers: { 'x-api-key': 'auth_token' },
         queryParams: {},
-        metadata: { adminRoute: false, sharedLinkRoute: false, uri: 'test', permission: Permission.AssetRead },
+        metadata: {
+          adminRoute: false,
+          sharedLinkRoute: false,
+          uri: 'test',
+          method: 'GET',
+          permission: Permission.AssetRead,
+        },
       });
 
       await expect(result).rejects.toBeInstanceOf(ForbiddenException);
@@ -774,7 +982,7 @@ describe(AuthService.name, () => {
       const result = sut.authenticate({
         headers: { 'x-api-key': 'auth_token' },
         queryParams: {},
-        metadata: { adminRoute: false, sharedLinkRoute: false, uri: 'test' },
+        metadata: { adminRoute: false, sharedLinkRoute: false, uri: 'test', method: 'GET' },
       });
       await expect(result).rejects.toBeInstanceOf(ForbiddenException);
       await expect(result).rejects.toThrow('Missing required permission: all');
@@ -791,7 +999,7 @@ describe(AuthService.name, () => {
       const result = sut.authenticate({
         headers: { 'x-api-key': 'auth_token' },
         queryParams: {},
-        metadata: { adminRoute: false, sharedLinkRoute: false, uri: 'test', permission: false },
+        metadata: { adminRoute: false, sharedLinkRoute: false, uri: 'test', method: 'GET', permission: false },
       });
       await expect(result).resolves.toEqual({
         stockClient: true,
@@ -812,7 +1020,7 @@ describe(AuthService.name, () => {
         sut.authenticate({
           headers: { 'x-api-key': 'auth_token' },
           queryParams: {},
-          metadata: { adminRoute: false, sharedLinkRoute: false, uri: 'test' },
+          metadata: { adminRoute: false, sharedLinkRoute: false, uri: 'test', method: 'GET' },
         }),
       ).resolves.toEqual({ stockClient: true, user: authUser, apiKey: expect.objectContaining(authApiKey) });
       expect(mocks.apiKey.getKey).toHaveBeenCalledWith(Buffer.from('auth_token (hashed)'));
@@ -2234,7 +2442,7 @@ describe(AuthService.name, () => {
       const result = await sut.authenticate({
         headers: { 'x-immich-user-token': 'auth_token' },
         queryParams: {},
-        metadata: { adminRoute: false, sharedLinkRoute: false, uri: 'test' },
+        metadata: { adminRoute: false, sharedLinkRoute: false, uri: 'test', method: 'GET' },
       });
 
       expect(result.session?.hasElevatedPermission).toBe(true);
@@ -2256,7 +2464,7 @@ describe(AuthService.name, () => {
       const result = await sut.authenticate({
         headers: { 'x-immich-user-token': 'auth_token' },
         queryParams: {},
-        metadata: { adminRoute: false, sharedLinkRoute: false, uri: 'test' },
+        metadata: { adminRoute: false, sharedLinkRoute: false, uri: 'test', method: 'GET' },
       });
 
       expect(result.session?.hasElevatedPermission).toBe(false);
@@ -2279,7 +2487,7 @@ describe(AuthService.name, () => {
       await sut.authenticate({
         headers: { 'x-immich-user-token': 'auth_token' },
         queryParams: {},
-        metadata: { adminRoute: false, sharedLinkRoute: false, uri: 'test' },
+        metadata: { adminRoute: false, sharedLinkRoute: false, uri: 'test', method: 'GET' },
       });
 
       expect(mocks.session.update).toHaveBeenCalledWith(session.id, {
@@ -2305,7 +2513,7 @@ describe(AuthService.name, () => {
         sut.authenticate({
           headers: {},
           queryParams: { sessionKey: 'session_token' },
-          metadata: { adminRoute: false, sharedLinkRoute: false, uri: 'test' },
+          metadata: { adminRoute: false, sharedLinkRoute: false, uri: 'test', method: 'GET' },
         }),
       ).resolves.toEqual({
         stockClient: true,
@@ -2328,7 +2536,7 @@ describe(AuthService.name, () => {
         sut.authenticate({
           headers: {},
           queryParams: { apiKey: 'my_api_key' },
-          metadata: { adminRoute: false, sharedLinkRoute: false, uri: 'test' },
+          metadata: { adminRoute: false, sharedLinkRoute: false, uri: 'test', method: 'GET' },
         }),
       ).resolves.toEqual({ stockClient: true, user: authUser, apiKey: expect.objectContaining(authApiKey) });
     });
@@ -2343,7 +2551,7 @@ describe(AuthService.name, () => {
         sut.authenticate({
           headers: {},
           queryParams: { key: sharedLink.key.toString('base64url') },
-          metadata: { adminRoute: false, sharedLinkRoute: true, uri: 'test' },
+          metadata: { adminRoute: false, sharedLinkRoute: true, uri: 'test', method: 'GET' },
         }),
       ).resolves.toEqual({ stockClient: true, user, sharedLink });
     });
@@ -2601,7 +2809,7 @@ describe(AuthService.name, () => {
         sut.authenticate({
           headers: { 'x-immich-session-token': 'session_token' },
           queryParams: {},
-          metadata: { adminRoute: false, sharedLinkRoute: false, uri: 'test' },
+          metadata: { adminRoute: false, sharedLinkRoute: false, uri: 'test', method: 'GET' },
         }),
       ).resolves.toEqual({
         stockClient: true,

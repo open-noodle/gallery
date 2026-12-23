@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import { integrityReportDeleteAllJobs, isDeletingIntegrityReport } from '#lib/queries/integrity-admin.query.ts';
   import { isCreatingJob } from '#lib/queries/queue.query.ts';
   import { getIntegrityReportItemActions } from '#lib/services/integrity.service.ts';
@@ -15,6 +16,8 @@
 
   let { id, path, reportType }: Props = $props();
 
+  const isReadOnlyDemo = $derived(authManager.isReadOnlyDemo);
+
   const { Download, Delete } = $derived(getIntegrityReportItemActions($t, id, reportType));
   const deleting = useIsMutating(isDeletingIntegrityReport(id));
   const deletingAll = useIsMutating(isCreatingJob(integrityReportDeleteAllJobs[reportType]));
@@ -23,11 +26,13 @@
 <TableRow>
   <TableCell class="w-7/8 px-4 text-left">{path}</TableCell>
   <TableCell class="flex w-1/8 justify-end">
-    <ContextMenuButton
-      disabled={deleting.current + deletingAll.current > 0}
-      position="top-right"
-      aria-label={$t('open')}
-      items={[Download, Delete]}
-    />
+    {#if !isReadOnlyDemo}
+      <ContextMenuButton
+        disabled={deleting.current + deletingAll.current > 0}
+        position="top-right"
+        aria-label={$t('open')}
+        items={[Download, Delete]}
+      />
+    {/if}
   </TableCell>
 </TableRow>

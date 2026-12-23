@@ -73,7 +73,7 @@ export const getPagesProvider = ($t: MessageFormatter) => {
       icon: mdiWrench,
       href: Route.systemMaintenance(),
     },
-  ].map((route) => ({ ...route, $if: () => authManager.authenticated && authManager.user.isAdmin }));
+  ].map((route) => ({ ...route, $if: () => authManager.canPreviewAdmin }));
 
   const userPages: ActionItem[] = [
     {

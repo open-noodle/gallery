@@ -40,6 +40,7 @@ import { OAuthConfig, OAuthRawProfile } from 'src/repositories/oauth.repository.
 import { Resource } from 'src/resource-paths.js';
 import { BaseService } from 'src/services/base.service.js';
 import { isGranted } from 'src/utils/access.js';
+import { isDemoReadOnlyPostRoute } from 'src/utils/demo-preview.js';
 import { generateProfileImage } from 'src/utils/profile-image.js';
 import { getUserAgentDetails, isCrossOriginRequest } from 'src/utils/request.js';
 
@@ -55,6 +56,71 @@ type OAuthClaimsConfig = Pick<
   SystemConfig['oauth'],
   'defaultStorageQuota' | 'storageLabelClaim' | 'storageQuotaClaim' | 'roleClaim'
 >;
+
+const DEMO_ADMIN_PREVIEW_READ_ROUTES = [
+  /^\/api\/admin\/users$/,
+  /^\/api\/admin\/users\/[^/]+$/,
+  /^\/api\/admin\/users\/[^/]+\/preferences$/,
+  /^\/api\/admin\/users\/[^/]+\/statistics$/,
+  /^\/api\/admin\/users\/[^/]+\/sessions$/,
+  /^\/api\/libraries$/,
+  /^\/api\/libraries\/[^/]+$/,
+  /^\/api\/libraries\/[^/]+\/statistics$/,
+  /^\/api\/jobs$/,
+  /^\/api\/queues$/,
+  /^\/api\/queues\/[^/]+$/,
+  /^\/api\/queues\/[^/]+\/jobs$/,
+  /^\/api\/admin\/config$/,
+  /^\/api\/admin\/config\/defaults$/,
+  /^\/api\/admin\/config\/fields$/,
+  /^\/api\/admin\/config\/storage-template$/,
+  /^\/api\/system-config$/,
+  /^\/api\/system-config\/defaults$/,
+  /^\/api\/system-config\/storage-template-options$/,
+  /^\/api\/system-metadata\/version-check-state$/,
+  /^\/api\/server\/statistics$/,
+  // Maintenance console. Anchored on purpose: the sub-routes of these two prefixes serve real file
+  // content (`/database-backups/:filename`, `/integrity/report/:id/file`, `/integrity/report/:type/csv`)
+  // and must stay closed to the demo user.
+  /^\/api\/admin\/integrity\/summary$/,
+  /^\/api\/admin\/integrity\/report$/,
+  /^\/api\/admin\/database-backups$/,
+  // Face Repair console (demo read-only preview). Anchored like every entry above. The write half of
+  // `admin/face-repair` (scan, resolve, decline, unconfirm, resolutions/remove, and the POST twin of
+  // owner/:id/people) is unreachable here regardless: these regexes are only tested for a GET, and
+  // DemoInterceptor refuses the method again. The ONE exception is `scan/person/:id/cluster-faces`, a read
+  // that takes a body and so cannot be a GET — it is NOT in this list, it lives in
+  // src/utils/demo-preview.ts, which both this branch and DemoInterceptor consult for POSTs.
+  // `faces/:assetFaceId/thumbnail` is a file-serving route and is opened deliberately — without it the
+  // console renders as empty grey tiles. Note what does and does not make that safe: the route itself
+  // applies NO owner scope and no `deletedAt` filter (getFaceByIdIncludingTombstoned →
+  // src/utils/face-review.ts filters only `asset.visibility IN (archive, timeline)`), and the face ids are
+  // enumerable from `scan/latest` and `owner/:ownerId/people`. It is safe because of the DATASET, not the
+  // route: the demo instance holds nothing but seeded public content, with no archived and no trashed
+  // assets (its only non-timeline assets are `hidden`, which that filter already excludes). Re-check this
+  // exception before serving anything private from a demo instance.
+  /^\/api\/admin\/face-repair\/scan\/latest$/,
+  /^\/api\/admin\/face-repair\/scan\/defaults$/,
+  /^\/api\/admin\/face-repair\/scan\/person\/[^/]+$/,
+  /^\/api\/admin\/face-repair\/person\/[^/]+$/,
+  /^\/api\/admin\/face-repair\/decline$/,
+  /^\/api\/admin\/face-repair\/resolutions$/,
+  /^\/api\/admin\/face-repair\/owner\/[^/]+\/people$/,
+  /^\/api\/admin\/face-repair\/faces\/[^/]+\/thumbnail$/,
+  // `faces/:assetFaceId/preview` (#1061) serves the SOURCE PHOTO behind a crop, so the magnifier on a face
+  // tile can show the face in context. It rides on the same DATASET argument as the thumbnail above, and is
+  // strictly narrower than it by construction: getFaceByIdOnLiveAsset applies the same
+  // `asset.visibility IN (archive, timeline)` filter AND additionally excludes trashed assets, so every
+  // photo this can serve is already reachable — as a crop of the very same generated preview file — through
+  // the entry above it. Without this entry the magnifier opens a modal with a broken image, which is how
+  // the omission was found on the live demo rather than in review.
+  /^\/api\/admin\/face-repair\/faces\/[^/]+\/preview$/,
+];
+
+const normalizeDemoAdminPreviewUri = (uri: string) => (uri.startsWith('/api/') ? uri : `/api${uri}`);
+
+const isDemoAdminPreviewReadRoute = (uri: string) =>
+  DEMO_ADMIN_PREVIEW_READ_ROUTES.some((route) => route.test(normalizeDemoAdminPreviewUri(uri)));
 
 export type ValidateRequest = {
   headers: IncomingHttpHeaders;
@@ -123,6 +189,20 @@ export class AuthService extends BaseService {
 
   private hashCode(value: string) {
     return this.cryptoRepository.hashSha256(value).toString('base64url');
+  }
+
+  async demoLogin(details: LoginDetails) {
+    const { demo } = this.configRepository.getEnv();
+    if (!demo.enabled) {
+      throw new UnauthorizedException('Demo mode is not enabled');
+    }
+
+    const user = await this.userRepository.getByEmail(demo.email);
+    if (!user) {
+      throw new UnauthorizedException('Demo user not found');
+    }
+
+    return this.createLoginResponse(user, details);
   }
 
   async logout(auth: AuthDto, authType: AuthType): Promise<LogoutResponseDto> {
@@ -270,8 +350,23 @@ export class AuthService extends BaseService {
     const requestedPermission = metadata.permission ?? Permission.All;
 
     if (!authDto.user.isAdmin && adminRoute) {
-      this.logger.warn(`Denied access to admin only route: ${uri}`);
-      throw new ForbiddenException('Forbidden');
+      const { demo } = this.configRepository.getEnv();
+      // A GET is matched against the read allowlist; the ONLY other method that can pass is a POST on a
+      // route that reads but cannot be a GET (see isDemoReadOnlyPostRoute). Every other method is refused
+      // before either list is consulted.
+      const isDemoPreviewRead =
+        demo.enabled &&
+        authDto.user.email === demo.email &&
+        !authDto.apiKey &&
+        !authDto.sharedLink &&
+        (metadata.method === 'GET'
+          ? isDemoAdminPreviewReadRoute(uri)
+          : metadata.method === 'POST' && isDemoReadOnlyPostRoute(uri));
+
+      if (!isDemoPreviewRead) {
+        this.logger.warn(`Denied access to admin only route: ${uri}`);
+        throw new ForbiddenException('Forbidden');
+      }
     }
 
     if (authDto.sharedLink && !sharedLinkRoute) {

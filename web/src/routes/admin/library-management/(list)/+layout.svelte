@@ -1,7 +1,9 @@
 <script lang="ts">
+  import ReadOnlyDemoNotice from '#lib/components/admin/ReadOnlyDemoNotice.svelte';
   import AdminPageLayout from '#lib/components/layouts/AdminPageLayout.svelte';
   import EmptyPlaceholder from '#lib/components/shared-components/EmptyPlaceholder.svelte';
   import { libraryTableClasses } from '#lib/constants.ts';
+  import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import { createPreloadedQuery } from '#lib/queries/client.ts';
   import { getAllLibrariesQuery } from '#lib/queries/library.query.ts';
   import { Route } from '#lib/route.ts';
@@ -24,12 +26,15 @@
   const libraries = $derived(query.data);
 
   const { Create, ScanAll } = $derived(getLibrariesActions($t));
+  const isReadOnlyDemo = $derived(authManager.isReadOnlyDemo);
+  const pageActions = $derived(isReadOnlyDemo ? [] : [ScanAll, Create]);
 </script>
 
 <CommandPaletteDefaultProvider name={$t('library')} actions={[Create, ScanAll]} />
 
-<AdminPageLayout breadcrumbs={[{ title: data.meta.title }]} actions={[ScanAll, Create]}>
+<AdminPageLayout breadcrumbs={[{ title: data.meta.title }]} actions={pageActions}>
   <Container size="large" center class="my-4">
+    <ReadOnlyDemoNotice />
     <div class="flex flex-col items-center gap-2" in:fade={{ duration: 500 }}>
       {#if libraries.length > 0}
         <Table striped size="small" spacing="small">
@@ -48,7 +53,12 @@
           </TableBody>
         </Table>
       {:else}
-        <EmptyPlaceholder fullWidth text={$t('no_libraries_message')} href={Route.newLibrary()} class="mx-auto mt-10" />
+        <EmptyPlaceholder
+          fullWidth
+          text={$t('no_libraries_message')}
+          href={isReadOnlyDemo ? undefined : Route.newLibrary()}
+          class="mx-auto mt-10"
+        />
       {/if}
 
       {@render children?.()}

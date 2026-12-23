@@ -4228,6 +4228,9 @@ export type ServerApkLinksDto = {
 export type ServerConfigDto = {
     /** Globally-available memory type keys */
     availableMemoryTypes: string[];
+    /** Whether demo auto-login is enabled */
+    demoAutoLogin: boolean;
+    demoMode: boolean;
     /** External domain URL */
     externalDomain: string;
     /** Whether the server has been initialized */
@@ -8064,6 +8067,18 @@ export function createAuthCode({ authCodeCreateDto }: {
         method: "POST",
         body: authCodeCreateDto
     })));
+}
+/**
+ * Demo login
+ */
+export function demoLogin(opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 201;
+        data: LoginResponseDto;
+    }>("/auth/demo-login", {
+        ...opts,
+        method: "POST"
+    }));
 }
 /**
  * Exchange app login code

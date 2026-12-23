@@ -8308,6 +8308,44 @@
         "x-immich-state": "Alpha"
       }
     },
+    "/auth/demo-login": {
+      "post": {
+        "description": "Login as the demo user. Only available when demo mode is enabled.",
+        "operationId": "demoLogin",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "summary": "Demo login",
+        "tags": [
+          "Authentication"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v1"
+          },
+          {
+            "state": "Beta",
+            "version": "v1"
+          },
+          {
+            "state": "Stable",
+            "version": "v2"
+          }
+        ],
+        "x-immich-state": "Stable"
+      }
+    },
     "/auth/exchange": {
       "post": {
         "description": "Exchange a one-time code and its code verifier for a session.",
@@ -45816,6 +45854,13 @@
             },
             "type": "array"
           },
+          "demoAutoLogin": {
+            "description": "Whether demo auto-login is enabled",
+            "type": "boolean"
+          },
+          "demoMode": {
+            "type": "boolean"
+          },
           "externalDomain": {
             "description": "External domain URL",
             "type": "string"
@@ -45878,6 +45923,8 @@
         },
         "required": [
           "availableMemoryTypes",
+          "demoAutoLogin",
+          "demoMode",
           "externalDomain",
           "isInitialized",
           "isOnboarded",

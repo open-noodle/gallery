@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ReadOnlyDemoNotice from '#lib/components/admin/ReadOnlyDemoNotice.svelte';
   import AdminPageLayout from '#lib/components/layouts/AdminPageLayout.svelte';
   import { Container } from '@immich/ui';
   import type { PageData } from './$types';
@@ -13,6 +14,7 @@
 
 <AdminPageLayout breadcrumbs={[{ title: data.meta.title }]}>
   <Container size="large" center>
+    <ReadOnlyDemoNotice />
     <ServerStatisticsPanel />
   </Container>
 </AdminPageLayout>

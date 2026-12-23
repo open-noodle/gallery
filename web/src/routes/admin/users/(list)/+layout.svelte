@@ -1,5 +1,7 @@
 <script lang="ts">
+  import ReadOnlyDemoNotice from '#lib/components/admin/ReadOnlyDemoNotice.svelte';
   import AdminPageLayout from '#lib/components/layouts/AdminPageLayout.svelte';
+  import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import { createPreloadedQuery } from '#lib/queries/client.ts';
   import { searchUsersAdminQuery } from '#lib/queries/user-admin.query.ts';
   import { Route } from '#lib/route.ts';
@@ -37,10 +39,14 @@
   const users = $derived(query.data);
 
   const { Create } = $derived(getUserAdminsActions($t));
+  const isReadOnlyDemo = $derived(authManager.isReadOnlyDemo);
+  const pageActions = $derived(isReadOnlyDemo ? [] : [Create]);
 
   const getActionsForUser = (user: UserAdminResponseDto) => {
     const { Detail, Update, Delete, Restore, ResetPassword, ResetPinCode } = getUserAdminActions($t, user);
-    return [Detail, Update, ResetPassword, ResetPinCode, MenuItemType.Divider, Restore, Delete];
+    return isReadOnlyDemo
+      ? [Detail]
+      : [Detail, Update, ResetPassword, ResetPinCode, MenuItemType.Divider, Restore, Delete];
   };
 
   const classes = {
@@ -53,8 +59,9 @@
 
 <CommandPaletteDefaultProvider name={$t('users')} actions={[Create]} />
 
-<AdminPageLayout breadcrumbs={[{ title: data.meta.title }]} actions={[Create]}>
+<AdminPageLayout breadcrumbs={[{ title: data.meta.title }]} actions={pageActions}>
   <Container center size="large">
+    <ReadOnlyDemoNotice />
     <Table class="mt-4" striped spacing="small" size="small">
       <TableHeader>
         <TableHeading class={classes.column1}>{$t('name')}</TableHeading>

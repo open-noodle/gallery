@@ -1,5 +1,7 @@
 <script lang="ts">
+  import ReadOnlyDemoNotice from '#lib/components/admin/ReadOnlyDemoNotice.svelte';
   import AdminPageLayout from '#lib/components/layouts/AdminPageLayout.svelte';
+  import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import { Route } from '#lib/route.ts';
   import { handleError } from '#lib/utils/handle-error.ts';
   import { declineFaceRepair, getFaceRepairPersonFaces, getLatestScan, resolveFaces, triggerScan } from '@immich/sdk';
@@ -65,6 +67,8 @@
 
   type Props = { data: PageData };
   const { data }: Props = $props();
+
+  const isReadOnlyDemo = $derived(authManager.isReadOnlyDemo);
 
   let scan = $state<FaceCleanupScan | null>(null);
   let loading = $state(true);
@@ -370,6 +374,7 @@
 
 <AdminPageLayout breadcrumbs={faceCleanupBreadcrumbs($t, guidedCrumb($t))}>
   <div class="mx-auto max-w-screen-xl p-6">
+    <ReadOnlyDemoNotice />
     <!-- Header -->
     <div class="mb-6 flex flex-wrap items-start justify-between gap-6">
       <div>
@@ -392,35 +397,37 @@
           <Button color="secondary" variant="ghost" size="small" href={Route.faceCleanupResolutions()}>
             {$t('admin.face_cleanup_view_resolutions')}
           </Button>
-          <div class="mx-0.5 h-5 w-px bg-gray-200 dark:bg-gray-700" aria-hidden="true"></div>
-          <!-- Before the first scan the tuning knobs are recessed to `ghost`: the defaults are what run one
-               wants, and an admin who has never seen a scan's output has no basis for changing maxDistance or
-               minFaces. Recessed rather than hidden, so it stays reachable for anyone who does know. -->
-          <Button
-            color="secondary"
-            variant={scan ? 'outline' : 'ghost'}
-            size="small"
-            disabled={scanning || (!!scan && isActive(scan.status))}
-            onclick={handleAdvanced}
-            class="gap-2"
-          >
-            <Icon icon={mdiTune} size="16" />
-            {$t('admin.face_cleanup_advanced')}
-          </Button>
-          <!-- `scan === null` is "this instance has never scanned" (loading and loadError are handled as
-               separate branches below), so the action must not call itself "Re-scan" or wear a refresh icon —
-               there is nothing to repeat. It reuses the chooser's own `face_cleanup_mode_run_first_scan`, so
-               the button an admin was just told to click is named the same on both pages. -->
-          <Button
-            color="primary"
-            size="small"
-            disabled={scanning || (!!scan && isActive(scan.status))}
-            onclick={handleRescan}
-            class="gap-2"
-          >
-            <Icon icon={scan ? mdiRefresh : mdiRadar} size="16" />
-            {scan ? $t('admin.face_cleanup_rescan') : $t('admin.face_cleanup_mode_run_first_scan')}
-          </Button>
+          {#if !isReadOnlyDemo}
+            <div class="mx-0.5 h-5 w-px bg-gray-200 dark:bg-gray-700" aria-hidden="true"></div>
+            <!-- Before the first scan the tuning knobs are recessed to `ghost`: the defaults are what run one
+                 wants, and an admin who has never seen a scan's output has no basis for changing maxDistance or
+                 minFaces. Recessed rather than hidden, so it stays reachable for anyone who does know. -->
+            <Button
+              color="secondary"
+              variant={scan ? 'outline' : 'ghost'}
+              size="small"
+              disabled={scanning || (!!scan && isActive(scan.status))}
+              onclick={handleAdvanced}
+              class="gap-2"
+            >
+              <Icon icon={mdiTune} size="16" />
+              {$t('admin.face_cleanup_advanced')}
+            </Button>
+            <!-- `scan === null` is "this instance has never scanned" (loading and loadError are handled as
+                 separate branches below), so the action must not call itself "Re-scan" or wear a refresh icon —
+                 there is nothing to repeat. It reuses the chooser's own `face_cleanup_mode_run_first_scan`, so
+                 the button an admin was just told to click is named the same on both pages. -->
+            <Button
+              color="primary"
+              size="small"
+              disabled={scanning || (!!scan && isActive(scan.status))}
+              onclick={handleRescan}
+              class="gap-2"
+            >
+              <Icon icon={scan ? mdiRefresh : mdiRadar} size="16" />
+              {scan ? $t('admin.face_cleanup_rescan') : $t('admin.face_cleanup_mode_run_first_scan')}
+            </Button>
+          {/if}
         </div>
       </div>
     </div>
@@ -452,20 +459,24 @@
           {$t('admin.face_cleanup_empty_no_scan_sub')}
         </p>
         <!-- The copy used to say "Click Re-scan", pointing at a small button in the opposite corner. The
-             instruction and the action are now the same object, so first run has one obvious thing to do. -->
-        <div class="mt-6 flex justify-center">
-          <Button
-            color="primary"
-            size="medium"
-            disabled={scanning}
-            onclick={handleRescan}
-            class="gap-2"
-            data-testid="first-scan-cta"
-          >
-            <Icon icon={mdiRadar} size="18" />
-            {$t('admin.face_cleanup_mode_run_first_scan')}
-          </Button>
-        </div>
+             instruction and the action are now the same object, so first run has one obvious thing to do.
+             Hidden from the read-only demo user: it calls triggerScan (POST), exactly like the header's
+             Re-scan button already gated above. -->
+        {#if !isReadOnlyDemo}
+          <div class="mt-6 flex justify-center">
+            <Button
+              color="primary"
+              size="medium"
+              disabled={scanning}
+              onclick={handleRescan}
+              class="gap-2"
+              data-testid="first-scan-cta"
+            >
+              <Icon icon={mdiRadar} size="18" />
+              {$t('admin.face_cleanup_mode_run_first_scan')}
+            </Button>
+          </div>
+        {/if}
       </div>
 
       <!-- Scan running / pending: show progress -->
@@ -499,11 +510,14 @@
         {#if scan.error}
           <p class="mt-1 font-mono text-xs text-red-500">{scan.error}</p>
         {/if}
-        <div class="mt-3">
-          <Button color="secondary" onclick={handleRescan} disabled={scanning}>
-            {$t('admin.face_cleanup_retry_scan')}
-          </Button>
-        </div>
+        <!-- Also triggerScan (POST) — gated for the same reason as the first-scan CTA above. -->
+        {#if !isReadOnlyDemo}
+          <div class="mt-3">
+            <Button color="secondary" onclick={handleRescan} disabled={scanning} data-testid="retry-scan-btn">
+              {$t('admin.face_cleanup_retry_scan')}
+            </Button>
+          </div>
+        {/if}
       </div>
 
       <!-- Scan completed -->

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ReadOnlyDemoNotice from '#lib/components/admin/ReadOnlyDemoNotice.svelte';
   import FaceActionsHelpModal from '#lib/components/face-cleanup/FaceActionsHelpModal.svelte';
   import FacePhotoModal from '#lib/components/face-cleanup/FacePhotoModal.svelte';
   import FaceReviewDock from '#lib/components/face-cleanup/FaceReviewDock.svelte';
@@ -7,6 +8,7 @@
   import type { FacePhotoFace } from '#lib/components/face-cleanup/face-photo.ts';
   import AdminPageLayout from '#lib/components/layouts/AdminPageLayout.svelte';
   import InfiniteScrollSentinel from '#lib/components/shared-components/infinite-scroll-sentinel.svelte';
+  import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import { Route } from '#lib/route.ts';
   import { handleError } from '#lib/utils/handle-error.ts';
   import { getAdminFaceThumbnailUrl } from '#lib/utils/people-utils.ts';
@@ -63,7 +65,18 @@
   // resolves the same way a normal client-side navigation does (design §6.4, plan item 4).
   const personId = data.personId;
 
+  // The public demo signs visitors in as a NON-admin "demo user" who may read the admin consoles but never
+  // write. Mutating controls are hidden from that viewer only — never from a real admin, which is why this
+  // reads `isReadOnlyDemo` and not `canPreviewAdmin`.
+  const isReadOnlyDemo = $derived(authManager.isReadOnlyDemo);
+
   const PAGE_SIZE = 48;
+
+  // The faces leg is a POST, which a demo instance refuses by default — so this used to be stubbed out with
+  // an empty page for the read-only demo user, which made the page report an empty cluster for every person.
+  // Listing a cluster is a READ (it is only a POST because of the exclude-list body), so the route is now
+  // allowed for the demo user server-side: see server/src/utils/demo-preview.ts. The demo user therefore
+  // loads exactly what a real admin does, and only the WRITE controls below stay hidden.
 
   // Created exactly ONCE, here, and never reassigned. This is what makes appendFaces safe: a `$derived` that
   // rebuilds the model from a growing faces array would wipe every staged mark and the current selection on
@@ -430,6 +443,8 @@
 
 <AdminPageLayout breadcrumbs={faceCleanupBreadcrumbs($t, manualCrumb($t), { title: personName })}>
   <div class="mx-auto max-w-screen-xl p-6">
+    <!-- Self-gating: renders nothing unless the viewer is the read-only demo user. -->
+    <ReadOnlyDemoNotice />
     <!-- Back link -->
     <a
       href={Route.faceCleanupPeople()}
@@ -553,16 +568,19 @@
           </button>
           <span class="h-4 w-px bg-gray-200 dark:bg-gray-700"></span>
           <!-- Move entire cluster… (slice 10): NOT a selection action — available regardless of
-               vm.selectedCount, since it is the tool for the faces selection can never reach. -->
-          <Button
-            color="secondary"
-            size="small"
-            disabled={applying}
-            onclick={handleMoveEntireCluster}
-            data-testid="manual-review-move-entire-btn"
-          >
-            {$t('admin.face_cleanup_review_move_entire')}
-          </Button>
+               vm.selectedCount, since it is the tool for the faces selection can never reach. Hidden from
+               the read-only demo user: it ends in a resolveFaces POST. -->
+          {#if !isReadOnlyDemo}
+            <Button
+              color="secondary"
+              size="small"
+              disabled={applying}
+              onclick={handleMoveEntireCluster}
+              data-testid="manual-review-move-entire-btn"
+            >
+              {$t('admin.face_cleanup_review_move_entire')}
+            </Button>
+          {/if}
           <!-- Plain button, not <IconButton>: @immich/ui wraps any titled button in a Tooltip, which needs a
                TooltipProvider from the app root — absent when this page is rendered in isolation (same
                convention as guided's banner-help/bulk-help). -->
@@ -693,16 +711,19 @@
 
         {#snippet apply()}
           <!-- Apply is disabled while everything is `keep`: buildResolveRequest() returns null, and an
-               all-keep POST would be an empty resolve the server 400s. -->
-          <Button
-            color="primary"
-            disabled={applying || !vm.hasStagedWork}
-            onclick={handleApply}
-            data-testid="manual-review-apply-btn"
-          >
-            <Icon icon={mdiArrowRight} size="16" />
-            {$t('admin.face_cleanup_review_apply_label', { values: { count: stagedCount } })}
-          </Button>
+               all-keep POST would be an empty resolve the server 400s. Hidden outright from the read-only
+               demo user, matching the guided page's Apply. -->
+          {#if !isReadOnlyDemo}
+            <Button
+              color="primary"
+              disabled={applying || !vm.hasStagedWork}
+              onclick={handleApply}
+              data-testid="manual-review-apply-btn"
+            >
+              <Icon icon={mdiArrowRight} size="16" />
+              {$t('admin.face_cleanup_review_apply_label', { values: { count: stagedCount } })}
+            </Button>
+          {/if}
         {/snippet}
       </FaceReviewDock>
     {/if}

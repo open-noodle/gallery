@@ -2,6 +2,7 @@
   import HeaderActionButton from '#lib/components/HeaderActionButton.svelte';
   import OnEvents from '#lib/components/OnEvents.svelte';
   import MaintenanceBackupEntry from '#lib/components/maintenance/MaintenanceBackupEntry.svelte';
+  import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import { createQuery } from '#lib/queries/client.ts';
   import { getDatabaseBackupsQuery } from '#lib/queries/database-backup.query.ts';
   import { getDatabaseBackupDateTime, handleUploadDatabaseBackup } from '#lib/services/database-backups.service.ts';
@@ -19,6 +20,8 @@
 
   const backupsQuery = createQuery(getDatabaseBackupsQuery);
   const backups = $derived(backupsQuery.data ?? []);
+
+  const isReadOnlyDemo = $derived(authManager.isReadOnlyDemo);
 
   let uploadProgress = $state(-1);
 
@@ -72,32 +75,34 @@
 <OnEvents {onBackupUpload} />
 
 <Stack gap={4} class="mt-4 text-left">
-  <Card color="info">
-    <CardBody>
-      {#if uploadProgress === -1}
-        <div class="flex items-center justify-between">
-          <div class="flex w-max items-end gap-2">
-            <Icon icon={mdiTrayArrowUp} size="20" class="text-muted"></Icon>
-            <Text class="grow">{$t('admin.maintenance_upload_backup')}</Text>
+  {#if !isReadOnlyDemo}
+    <Card color="info">
+      <CardBody>
+        {#if uploadProgress === -1}
+          <div class="flex items-center justify-between">
+            <div class="flex w-max items-end gap-2">
+              <Icon icon={mdiTrayArrowUp} size="20" class="text-muted"></Icon>
+              <Text class="grow">{$t('admin.maintenance_upload_backup')}</Text>
+            </div>
+            <HeaderActionButton
+              action={{
+                color: 'primary',
+                title: $t('select_from_computer'),
+                onAction: handleUploadDatabaseBackup,
+              }}
+            />
           </div>
-          <HeaderActionButton
-            action={{
-              color: 'primary',
-              title: $t('select_from_computer'),
-              onAction: handleUploadDatabaseBackup,
-            }}
-          />
-        </div>
-      {:else}
-        <HStack gap={8}>
-          <Text class="grow">{$t('asset_uploading')}</Text>
-          <ProgressBar progress={uploadProgress} size="tiny" stop={false} />
-        </HStack>
-      {/if}
-    </CardBody>
-  </Card>
+        {:else}
+          <HStack gap={8}>
+            <Text class="grow">{$t('asset_uploading')}</Text>
+            <ProgressBar progress={uploadProgress} size="tiny" stop={false} />
+          </HStack>
+        {/if}
+      </CardBody>
+    </Card>
 
-  <hr />
+    <hr />
+  {/if}
 
   {#each [...groupedBackups] as [dateGroup, groupBackups] (dateGroup)}
     <Stack gap={2}>

@@ -326,7 +326,7 @@
           assetCount={space.assetCount ?? 0}
           gradientClass={spaceGradient}
           currentRole={currentMember?.role}
-          canEdit={isEditor}
+          canEdit={isEditor || authManager.isDemo}
           onChangeCover={handleChangeCover}
           onEditSpace={handleEditSpace}
           onReposition={() => (repositioning = true)}
@@ -342,7 +342,7 @@
           photoCount={space.assetCount ?? 0}
           albumCount={data.linkedAlbums.length}
           memberCount={members.length}
-          isAdmin={authManager.user?.isAdmin ?? false}
+          isAdmin={authManager.canPreviewAdmin}
           libraryCount={space.linkedLibraries?.length ?? 0}
         />
       {/if}

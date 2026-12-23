@@ -157,3 +157,58 @@ test('shows the error when the OAuth callback fails', async ({ data, router, ren
     history.replaceState({}, '', path);
   }
 });
+
+const useDemoMode = async (
+  data: { serverConfig: { demoMode: boolean; demoAutoLogin: boolean } },
+  demoAutoLogin: boolean,
+) => {
+  Object.assign(data.serverConfig, { demoMode: true, demoAutoLogin });
+  await queryClient.refetchQueries({ queryKey: getServerConfigQuery().queryKey, exact: true });
+};
+
+test('demo: shows only the Try Demo button without auto-login', async ({ data, router, render, api, app }) => {
+  await useDemoMode(data, false);
+  await router.goto(Route.login());
+  await render(Page, load);
+
+  await expect.element(app.auth.button('Try Demo')).toBeVisible();
+  await expect.element(app.auth.loginButton).not.toBeInTheDocument();
+  expect(api.demoLogin).not.toHaveBeenCalled();
+});
+
+test('demo: keeps the standard login outside demo mode', async ({ router, render, app }) => {
+  await router.goto(Route.login());
+  await render(Page, load);
+
+  await expect.element(app.auth.loginButton).toBeVisible();
+  await expect.element(app.auth.button('Try Demo')).not.toBeInTheDocument();
+});
+
+test('demo: logs in as the demo user automatically with auto-login', async ({ data, router, render, settle, api }) => {
+  api.on({ demoLogin: () => ({ status: 201, json: { isAdmin: false, isOnboarded: true } }) });
+  await useDemoMode(data, true);
+  await router.goto(Route.login());
+
+  try {
+    await render(Page, load);
+    await settle();
+
+    expect(api.demoLogin).toHaveBeenCalledWith({});
+    expect(authManager.isDemo).toBe(true);
+    expect(router.url.pathname).toBe(Route.photos());
+  } finally {
+    authManager.isDemo = false;
+  }
+});
+
+test('demo: offers a retry when auto-login fails', async ({ data, router, render, settle, api, app }) => {
+  api.on({ demoLogin: () => ({ status: 401, json: { message: 'Demo user not found', statusCode: 401 } }) });
+  await useDemoMode(data, true);
+  await router.goto(Route.login());
+  await render(Page, load);
+  await settle();
+
+  expect(api.demoLogin).toHaveBeenCalledWith({});
+  await expect.element(app.auth.text('Demo user not found')).toBeVisible();
+  await expect.element(app.auth.button('Try Demo')).toBeVisible();
+});

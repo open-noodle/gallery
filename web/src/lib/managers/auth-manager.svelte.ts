@@ -15,6 +15,7 @@ import { goto } from '$app/navigation';
 import { page } from '$app/state';
 
 class AuthManager {
+  isDemo = $state(false);
   isSharedLink = $derived(isSharedLinkRoute(page.route?.id));
   params = $derived(this.isSharedLink ? { key: page.params.key, slug: page.params.slug } : {});
 
@@ -39,6 +40,14 @@ class AuthManager {
 
   get authenticated() {
     return !!(this.#user && this.#preferences);
+  }
+
+  get canPreviewAdmin() {
+    return !!this.#user && (this.#user.isAdmin || this.isDemo);
+  }
+
+  get isReadOnlyDemo() {
+    return !!this.#user && this.isDemo && !this.#user.isAdmin;
   }
 
   get user() {
@@ -84,7 +93,8 @@ class AuthManager {
         queryClient.query(getMyPreferencesQuery()),
         queryClient.query(getUserConfigQuery()),
       ]);
-      if (user.isAdmin) {
+      // The demo user previews the admin pages, which read this config from the cache.
+      if (user.isAdmin || this.isDemo) {
         await queryClient.query(getAdminConfigQuery());
       }
 
@@ -111,6 +121,7 @@ class AuthManager {
     const redirectUri = response?.redirectUri || Route.login();
 
     if (redirectUri.startsWith('/')) {
+      this.isDemo = false;
       eventManager.emit('AuthLogout');
 
       await goto(redirectUri);

@@ -1,6 +1,7 @@
 <script lang="ts">
   import AdminPageLayout from '#lib/components/layouts/AdminPageLayout.svelte';
   import IntegrityReportTableItem from '#lib/components/maintenance/integrity/IntegrityReportTableItem.svelte';
+  import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import { createInfiniteQuery, createQuery } from '#lib/queries/client.ts';
   import { getIntegrityReportQuery } from '#lib/queries/integrity-admin.query.ts';
   import { getQueuesLegacyQuery } from '#lib/queries/queue.query.ts';
@@ -38,6 +39,8 @@
   });
 
   const { Download, Delete } = $derived(getIntegrityReportActions($t, data.type));
+  const isReadOnlyDemo = $derived(authManager.isReadOnlyDemo);
+  const pageActions = $derived(isReadOnlyDemo ? [] : [Download, Delete]);
 </script>
 
 <AdminPageLayout
@@ -46,7 +49,7 @@
     { title: $t('admin.maintenance_integrity_report') },
     { title: data.meta.title },
   ]}
-  actions={[Download, Delete]}
+  actions={pageActions}
 >
   <section id="setting-content" class="flex place-content-center sm:mx-4">
     <section class="w-full pb-28 sm:w-5/6 md:w-212.5">

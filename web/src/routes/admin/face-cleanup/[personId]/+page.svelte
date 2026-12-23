@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ReadOnlyDemoNotice from '#lib/components/admin/ReadOnlyDemoNotice.svelte';
   import FaceActionsHelpModal from '#lib/components/face-cleanup/FaceActionsHelpModal.svelte';
   import FacePhotoModal from '#lib/components/face-cleanup/FacePhotoModal.svelte';
   import FaceReviewDock from '#lib/components/face-cleanup/FaceReviewDock.svelte';
@@ -6,6 +7,7 @@
   import type { FaceActionId } from '#lib/components/face-cleanup/face-actions.ts';
   import type { FacePhotoFace } from '#lib/components/face-cleanup/face-photo.ts';
   import AdminPageLayout from '#lib/components/layouts/AdminPageLayout.svelte';
+  import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import { Route } from '#lib/route.ts';
   import { getServerErrorMessage, handleError } from '#lib/utils/handle-error.ts';
   import { getAdminFaceThumbnailUrl } from '#lib/utils/people-utils.ts';
@@ -69,6 +71,7 @@
   const { data }: Props = $props();
 
   const personId = $derived(data.personId);
+  const isReadOnlyDemo = $derived(authManager.isReadOnlyDemo);
 
   // State
   let flaggedFaces = $state<FlaggedFace[]>([]);
@@ -221,7 +224,12 @@
         scanPerson = scan.persons.find((p) => p.personId === personId) ?? null;
       }
 
-      if (flaggedFaces.length > 0) {
+      // The rest-of-cluster load is a POST (`scan/person/:id/cluster-faces`), which the public demo's
+      // read-only user is refused. Firing it there sets restLoadError and paints a red banner with a Retry
+      // that fails identically — on a seeded demo scan with flagged faces that is guaranteed, not
+      // hypothetical. Skip it and degrade quietly, the same shape as admin/storage-migration/+page.svelte's
+      // onMount early return.
+      if (flaggedFaces.length > 0 && !isReadOnlyDemo) {
         void loadRestPage();
       }
     } catch (error) {
@@ -561,6 +569,9 @@
 
 <AdminPageLayout breadcrumbs={faceCleanupBreadcrumbs($t, guidedCrumb($t), { title: personName })}>
   <div class="mx-auto max-w-screen-xl p-6">
+    <!-- Self-gating: renders nothing unless the viewer is the read-only demo user. This page is exactly
+         where a vanishing primary CTA (Apply, Move entire cluster) most needs explaining. -->
+    <ReadOnlyDemoNotice />
     <!-- Back link -->
     <a
       href={Route.faceCleanupScan()}
@@ -825,15 +836,19 @@
           >
             {$t('admin.face_cleanup_review_select_all')}
           </button>
-          <Button
-            color="secondary"
-            size="small"
-            disabled={!canMoveEntireCluster}
-            onclick={handleMoveEntireCluster}
-            data-testid="move-entire-btn"
-          >
-            {$t('admin.face_cleanup_review_move_entire')}
-          </Button>
+          {#if !isReadOnlyDemo}
+            <!-- Mutating (resolveFaces with entireCluster). Hidden — not merely disabled — for the public
+                 demo's read-only user, same as Apply in the dock below. -->
+            <Button
+              color="secondary"
+              size="small"
+              disabled={!canMoveEntireCluster}
+              onclick={handleMoveEntireCluster}
+              data-testid="move-entire-btn"
+            >
+              {$t('admin.face_cleanup_review_move_entire')}
+            </Button>
+          {/if}
         </div>
 
         {#if restLoadError}
@@ -990,14 +1005,16 @@
         {/snippet}
 
         {#snippet apply()}
-          <Button color="primary" disabled={applying || restBlocked} onclick={handleApply} data-testid="apply-btn">
-            <Icon icon={mdiArrowRight} size="16" />
-            {restSelected.size > 0
-              ? $t('admin.face_cleanup_review_apply_label_added', {
-                  values: { count: vm.total, added: restSelected.size },
-                })
-              : $t('admin.face_cleanup_review_apply_label', { values: { count: vm.total } })}
-          </Button>
+          {#if !isReadOnlyDemo}
+            <Button color="primary" disabled={applying || restBlocked} onclick={handleApply} data-testid="apply-btn">
+              <Icon icon={mdiArrowRight} size="16" />
+              {restSelected.size > 0
+                ? $t('admin.face_cleanup_review_apply_label_added', {
+                    values: { count: vm.total, added: restSelected.size },
+                  })
+                : $t('admin.face_cleanup_review_apply_label', { values: { count: vm.total } })}
+            </Button>
+          {/if}
         {/snippet}
       </FaceReviewDock>
     {/if}

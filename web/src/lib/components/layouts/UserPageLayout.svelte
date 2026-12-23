@@ -5,6 +5,7 @@
 <script lang="ts">
   import NavigationBar from '#lib/components/shared-components/navigation-bar/NavigationBar.svelte';
   import UserSidebar from '#lib/components/shared-components/side-bar/UserSidebar.svelte';
+  import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import { sidebarModeStore } from '#lib/stores/sidebar-mode.svelte.ts';
   import type { HeaderButtonActionItem } from '#lib/types.ts';
   import { getLinkProps } from '#lib/utils.ts';
@@ -67,7 +68,7 @@
 
 <header>
   {#if !hideNavbar}
-    <NavigationBar onUploadClick={() => openFileUploadDialog()} railAware={!sidebar} />
+    <NavigationBar onUploadClick={authManager.isDemo ? undefined : () => openFileUploadDialog()} railAware={!sidebar} />
   {/if}
 </header>
 <!-- The two height sources are not interchangeable: with a navbar the grid sits *below* a real
