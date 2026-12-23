@@ -141,33 +141,36 @@ private class StagePainter(private val m: PlayerState, private val density: Floa
       // The first comes with its page.
       val here = if (k == 0) 1f else (seen - s.k + 1).coerceIn(0f, 1f)
       if (isPile && here == 0f) break
-      val zoom = if (m.policy.reduced) 1f else mix(ARRIVAL, 1f, here)
       spot(sheet, k, on, slot)
-      val one = c.save()
-      if (isPile) {
-        if (!m.policy.reduced) c.rotate(sheet.places(shape)[k].turn.toFloat(), slot.centerX(), slot.centerY())
-        c.scale(zoom, zoom, slot.centerX(), slot.centerY())
-        clip.rewind()
-        clip.addRoundRect(slot, PILE_CORNER * density, PILE_CORNER * density, Path.Direction.CW)
-        c.clipPath(clip)
-        cover(s, slot, 1f, dst)
-      } else {
-        c.clipRect(slot)
-        // Its color holds its place until it comes.
-        if (here < 1f || s.sharp == null) tint(c, s, slot, 1f)
-        cover(s, slot, zoom, dst)
-      }
-      photo(c, s, dst, here)
-      val veil = (seen - s.k).coerceIn(0f, 1f)
-      if (veil > 0f) {
-        flat.color = android.graphics.Color.BLACK
-        flat.alpha = (255 * VEIL * veil).toInt()
-        c.drawRect(slot, flat)
-        flat.alpha = 255
-      }
-      c.restoreToCount(one)
+      c.withSave { placed(c, sheet, k, here, (seen - s.k).coerceIn(0f, 1f)) }
     }
     c.restoreToCount(save)
+  }
+
+  /** One photo of a shared page, in [slot]: as far as it is [here], and under as much of the [veil]. */
+  private fun placed(c: NativeCanvas, sheet: Sheet, k: Int, here: Float, veil: Float) {
+    val s = sheet.shots[k]
+    val zoom = if (m.policy.reduced) 1f else mix(ARRIVAL, 1f, here)
+    if (sheet.page.kind == CollagePage.Kind.Pile) {
+      if (!m.policy.reduced) c.rotate(sheet.places(shape)[k].turn.toFloat(), slot.centerX(), slot.centerY())
+      c.scale(zoom, zoom, slot.centerX(), slot.centerY())
+      clip.rewind()
+      clip.addRoundRect(slot, PILE_CORNER * density, PILE_CORNER * density, Path.Direction.CW)
+      c.clipPath(clip)
+      cover(s, slot, 1f, dst)
+    } else {
+      c.clipRect(slot)
+      // Its color holds its place until it comes.
+      if (here < 1f || s.sharp == null) tint(c, s, slot, 1f)
+      cover(s, slot, zoom, dst)
+    }
+    photo(c, s, dst, here)
+    if (veil > 0f) {
+      flat.color = android.graphics.Color.BLACK
+      flat.alpha = (255 * VEIL * veil).toInt()
+      c.drawRect(slot, flat)
+      flat.alpha = 255
+    }
   }
 
   /** One memory's page. The shift moves the picture against the page while pages slide. */
