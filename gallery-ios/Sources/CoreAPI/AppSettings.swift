@@ -104,7 +104,22 @@ public struct AppSettings: Hashable, Sendable {
   /// Free up space's choices, as `FreeUpModel` writes them. Nil: never chosen.
   public var freeUp: String?
 
+  // Notifications of this device. Gallery's own are let in between these minutes of the day, memories at the last.
+  public var noticeFrom = NoticeTimes.standard.from
+  public var noticeUntil = NoticeTimes.standard.until
+  public var noticeMemoryAt = NoticeTimes.standard.memoryAt
+  /// Backup's notices: that it has not finished for long, or that the server ended the session; and that a run in the
+  /// background sent photos.
+  public var backupFailedNotice = true
+  public var backupCompletedNotice = false
+  /// The card that says what Gallery now notifies about was shown, or the system's question was asked here.
+  public var noticeCardSeen = false
+  /// The system's full question was asked at a moment of value.
+  public var noticesAsked = false
+
   public init() {}
+
+  public var noticeTimes: NoticeTimes { NoticeTimes(from: noticeFrom, until: noticeUntil, memoryAt: noticeMemoryAt) }
 
   /// `libraryPins` for [owner]: nil, the default, when they are another account's.
   public func pins(of owner: String) -> [String]? { libraryPinsOf == nil || libraryPinsOf == owner ? libraryPins : nil }
@@ -120,6 +135,7 @@ extension AppSettings: Codable {
     case slideshowRepeat, slideshowSeconds, slideshowLook, slideshowDirection
     case troubleshooting, whatsNewSeen, libraryPins, libraryPinsOf, searchLayout, searchPeopleSort, searchPlacesSort, searchPeopleType
     case signInAddress, freeUp
+    case noticeFrom, noticeUntil, noticeMemoryAt, backupFailedNotice, backupCompletedNotice, noticeCardSeen, noticesAsked
   }
 
   public init(from decoder: any Decoder) throws {
@@ -175,6 +191,13 @@ extension AppSettings: Codable {
     searchPeopleType = read(.searchPeopleType, standard.searchPeopleType)
     signInAddress = read(.signInAddress, standard.signInAddress)
     freeUp = read(.freeUp, standard.freeUp)
+    noticeFrom = read(.noticeFrom, standard.noticeFrom)
+    noticeUntil = read(.noticeUntil, standard.noticeUntil)
+    noticeMemoryAt = read(.noticeMemoryAt, standard.noticeMemoryAt)
+    backupFailedNotice = read(.backupFailedNotice, standard.backupFailedNotice)
+    backupCompletedNotice = read(.backupCompletedNotice, standard.backupCompletedNotice)
+    noticeCardSeen = read(.noticeCardSeen, standard.noticeCardSeen)
+    noticesAsked = read(.noticesAsked, standard.noticesAsked)
   }
 
   public func encode(to encoder: any Encoder) throws {
@@ -227,6 +250,13 @@ extension AppSettings: Codable {
     try box.encodeIfPresent(searchPeopleType, forKey: .searchPeopleType)
     try box.encodeIfPresent(signInAddress, forKey: .signInAddress)
     try box.encodeIfPresent(freeUp, forKey: .freeUp)
+    try box.encode(noticeFrom, forKey: .noticeFrom)
+    try box.encode(noticeUntil, forKey: .noticeUntil)
+    try box.encode(noticeMemoryAt, forKey: .noticeMemoryAt)
+    try box.encode(backupFailedNotice, forKey: .backupFailedNotice)
+    try box.encode(backupCompletedNotice, forKey: .backupCompletedNotice)
+    try box.encode(noticeCardSeen, forKey: .noticeCardSeen)
+    try box.encode(noticesAsked, forKey: .noticesAsked)
   }
 }
 

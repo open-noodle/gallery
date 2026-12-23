@@ -481,6 +481,7 @@ features:
       - mobile-deeplink-oauth-branding
       - mobile-ios-purpose-strings
       - mobile-release-signing
+      - mobile-notifications
       - open-in-app-deeplink
       - branding
     risk: high
@@ -498,6 +499,10 @@ features:
       - mobile/lib/gallery/widgets/demo_login_button.dart
       - gallery-android/**
       - gallery-ios/**
+      # mobile notifications (specs/2026-12-14-mobile-notifications-design.md): the fork tables outside the namespace
+      - server/src/schema/tables/notification-device.table.ts
+      - server/src/schema/tables/notification-preference.table.ts
+      - server/src/schema/tables/notification-state.table.ts
     upstream_extension_paths:
       - mobile/lib/routing/router.dart
       - mobile/lib/routing/router.gr.dart

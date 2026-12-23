@@ -10,11 +10,14 @@ import { GalleryPersonRepository } from 'src/gallery/repositories/gallery-person
 import { GallerySyncRepository } from 'src/gallery/repositories/gallery-sync.repository.js';
 import { ImageAdjustRepository } from 'src/gallery/repositories/image-adjust.repository.js';
 import { MemoryRuleAssetRepository } from 'src/gallery/repositories/memory-rule-asset.repository.js';
+import { NotificationProducerRepository } from 'src/gallery/repositories/notification-producer.repository.js';
+import { NotificationSettingsRepository } from 'src/gallery/repositories/notification-settings.repository.js';
 import { PersonCoverRepository } from 'src/gallery/repositories/person-cover.repository.js';
 import { PetFaceRepository } from 'src/gallery/repositories/pet-face.repository.js';
 import { QueueMaintenanceRepository } from 'src/gallery/repositories/queue-maintenance.repository.js';
 import { SmartFacetRepository } from 'src/gallery/repositories/smart-facet.repository.js';
 import { SpaceAlbumRepository } from 'src/gallery/repositories/space-album.repository.js';
+import { SpaceNotificationRepository } from 'src/gallery/repositories/space-notification.repository.js';
 import { SpatialSceneRepository } from 'src/gallery/repositories/spatial-scene.repository.js';
 import { StorageUsageRepository } from 'src/gallery/repositories/storage-usage.repository.js';
 import { VideoFaceRepository } from 'src/gallery/repositories/video-face.repository.js';
@@ -64,6 +67,9 @@ export const GALLERY_REPOSITORY_DEPENDENCIES = [
   DataSaverVideoRepository,
   VideoFaceRepository,
   PersonCoverRepository,
+  NotificationSettingsRepository,
+  SpaceNotificationRepository,
+  NotificationProducerRepository,
 ] as const;
 
 // Every fork repository a service needs, injected into upstream's BaseService as one constructor parameter.
@@ -101,5 +107,8 @@ export class GalleryRepositories {
     public dataSaverVideoRepository: DataSaverVideoRepository,
     public videoFaceRepository: VideoFaceRepository,
     public personCoverRepository: PersonCoverRepository,
+    public notificationSettingsRepository: NotificationSettingsRepository,
+    public spaceNotificationRepository: SpaceNotificationRepository,
+    public notificationProducerRepository: NotificationProducerRepository,
   ) {}
 }

@@ -25,6 +25,9 @@ import { FaceRepairScanTable } from 'src/schema/tables/face-repair-scan.table.js
 import { LibraryAssetAuditTable } from 'src/schema/tables/library-asset-audit.table.js';
 import { LibraryAuditTable } from 'src/schema/tables/library-audit.table.js';
 import { LibraryUserTable } from 'src/schema/tables/library-user.table.js';
+import { NotificationDeviceTable } from 'src/schema/tables/notification-device.table.js';
+import { NotificationPreferenceTable } from 'src/schema/tables/notification-preference.table.js';
+import { NotificationStateTable } from 'src/schema/tables/notification-state.table.js';
 import { PersonCoverTable } from 'src/schema/tables/person-cover.table.js';
 import { PersonGroupSplitPersonTable } from 'src/schema/tables/person-group-split-person.table.js';
 import { PersonGroupSplitShareTable } from 'src/schema/tables/person-group-split-share.table.js';
@@ -94,6 +97,9 @@ export const galleryTables = [
   LibraryUserTable,
   LibraryAssetAuditTable,
   FacePersonVerdictTable,
+  NotificationDeviceTable,
+  NotificationPreferenceTable,
+  NotificationStateTable,
   PersonGroupSplitTable,
   PersonGroupSplitShareTable,
   PersonGroupSplitPersonTable,
@@ -163,6 +169,9 @@ export interface GalleryDB {
   library_user: LibraryUserTable;
   library_asset_audit: LibraryAssetAuditTable;
   face_person_verdict: FacePersonVerdictTable;
+  notification_device: NotificationDeviceTable;
+  notification_preference: NotificationPreferenceTable;
+  notification_state: NotificationStateTable;
   person_group_split: PersonGroupSplitTable;
   person_group_split_share: PersonGroupSplitShareTable;
   person_group_split_person: PersonGroupSplitPersonTable;

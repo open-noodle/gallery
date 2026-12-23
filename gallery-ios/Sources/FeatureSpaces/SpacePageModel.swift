@@ -74,6 +74,8 @@ public final class SpacePageModel: Identifiable {
   public private(set) var showsInTimeline: Bool?
   /// The viewer left it or deleted it here: its page closes without asking anything again.
   public private(set) var isLeft = false
+  /// Whether the viewer hears about new photos here. Nil where the server has no Gallery notifications.
+  public private(set) var bell: SpaceBell?
 
   @ObservationIgnored public var onIndex: (TimelineIndex, _ isOther: Bool) -> Void = { _, _ in }
   public var index: TimelineIndex { reader.index }
@@ -103,6 +105,36 @@ public final class SpacePageModel: Identifiable {
       group.addTask { for await now in self.ports.spaces.albums(of: self.id) { await self.set(now) } }
       group.addTask { for await now in self.ports.uploads.pending(into: .space(self.id)) { await self.set(now) } }
       group.addTask { await self.visit() }
+      group.addTask { await self.ring() }
+    }
+  }
+
+  /// While its page is up its notification goes, and none shows for it (`NoticeSettingsPort.looking`).
+  private func ring() async {
+    guard let notices = ports.notices, notices.isAvailable else { return }
+    notices.looking(at: id)
+    async let space = try? notices.space(id)
+    async let kinds = try? notices.preferences()
+    if let space = await space {
+      let master = (await kinds)?.first { $0.kind == NoticeKind.spaceNewAssets.rawValue }
+      bell = SpaceBell(isOn: space.isOn, mutedUntil: space.mutedUntil, isMasterOn: master?.isOn ?? true)
+    }
+    // Until the page goes.
+    _ = try? await Task.sleep(for: .seconds(1_000_000_000))
+    notices.looking(at: nil)
+  }
+
+  /// On or off; either way no longer muted. At once, and back when the server refuses.
+  public func ring(_ isOn: Bool) async -> AppError? {
+    guard let notices = ports.notices, let before = bell else { return nil }
+    bell?.isOn = isOn
+    bell?.mutedUntil = nil
+    do {
+      try await notices.setSpace(id, isOn: isOn, mutedUntil: nil)
+      return nil
+    } catch {
+      bell = before
+      return error as? AppError ?? .unreachable
     }
   }
 
@@ -232,4 +264,16 @@ func pickProblem(_ photos: [AssetRef], _ ports: SpacesPorts) async -> SpacePickP
     guard let fact = facts[photo.row] else { return (owner: nil, isLocked: photo.remote != nil) }
     return (owner: fact.owner, isLocked: fact.isLocked)
   }, viewer: ports.viewer())
+}
+
+/// The viewer's notifications for one space: its bell on the space's page.
+public struct SpaceBell: Hashable, Sendable {
+  public var isOn: Bool
+  /// Epoch milliseconds; muted only while it is ahead.
+  public var mutedUntil: Int64?
+  /// "New photos in a space" in Notifications: off, every space's bell is off limits.
+  public var isMasterOn: Bool
+
+  public func isMuted(at now: Int64) -> Bool { (mutedUntil ?? 0) > now }
+  public func rings(at now: Int64) -> Bool { isMasterOn && isOn && !isMuted(at: now) }
 }

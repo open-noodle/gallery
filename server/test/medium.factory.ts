@@ -26,7 +26,6 @@ import {
   SyncRequestType,
 } from 'src/enum.js';
 import { GalleryMachineLearningRepository } from 'src/gallery/repositories/gallery-machine-learning.repository.js';
-import { GalleryPersonRepository } from 'src/gallery/repositories/gallery-person.repository.js';
 import { GallerySyncRepository } from 'src/gallery/repositories/gallery-sync.repository.js';
 import { ImageAdjustRepository } from 'src/gallery/repositories/image-adjust.repository.js';
 import { GALLERY_REPOSITORY_DEPENDENCIES } from 'src/gallery/repositories/index.js';
@@ -114,6 +113,7 @@ import {
   Dep,
   newGalleryMockRepository,
   newGalleryRealRepository,
+  withGalleryCompanions,
   withGalleryRepositories,
 } from 'test/gallery/medium.factory.js';
 import { mockEnvData } from 'test/repositories/config.repository.mock.js';
@@ -173,13 +173,10 @@ export class MediumTestContext<S extends ClassConstructor<typeof BaseService> = 
 
   private makeDeps(options: MediumTestOptions) {
     const deps = [...BASE_SERVICE_DEPENDENCIES, ...GALLERY_REPOSITORY_DEPENDENCIES];
-    // GalleryPersonRepository holds the fork methods moved out of PersonRepository, so it follows PersonRepository.
-    const withGalleryPerson = (list: MediumTestOptions['real']) =>
-      list.includes(PersonRepository) ? [...list, GalleryPersonRepository] : list;
     this.options = options = {
       ...options,
-      real: withGalleryPerson(options.real),
-      mock: withGalleryPerson(options.mock),
+      real: withGalleryCompanions(options.real, options.mock),
+      mock: withGalleryCompanions(options.mock, options.real),
     };
 
     for (const dep of options.mock) {

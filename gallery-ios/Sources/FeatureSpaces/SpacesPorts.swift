@@ -40,6 +40,8 @@ public struct SpacesPorts: Sendable {
   public let portrait: @Sendable (AlbumUser) async -> CGImage?
   /// The albums of a space and their folders. Without them, nothing leads to them.
   public let spaceAlbums: (any SpaceAlbumsPort)?
+  /// The viewer's notifications for a space (its bell). Nil, or not available, where the server has none: no bell shows.
+  public var notices: (any NoticeSettingsPort)?
 
   public init(
     spaces: any SpacesPort, timelines: any TimelinePort, uploads: any CollectionUploads = NoCollectionUploads(), settings: AppSettingsPort,

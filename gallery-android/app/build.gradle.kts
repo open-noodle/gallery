@@ -193,6 +193,7 @@ dependencies {
   implementation(project(":feature:locked"))
   implementation(project(":feature:library"))
   implementation(project(":feature:memories"))
+  implementation(project(":feature:notifications"))
   implementation(project(":feature:people"))
   implementation(project(":feature:photos"))
   implementation(project(":feature:places"))

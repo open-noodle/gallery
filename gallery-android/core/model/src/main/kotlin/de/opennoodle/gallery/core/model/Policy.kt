@@ -32,6 +32,9 @@ enum class Capability {
 
   /** An album's owner pins it to the top of the list: Immich 4's feature level 4, which also brings `AlbumsV3`. */
   AlbumPinning,
+
+  /** Gallery's notifications on the phone: its settings, the device check-in and the rows to post. */
+  Notifications,
 }
 
 /**

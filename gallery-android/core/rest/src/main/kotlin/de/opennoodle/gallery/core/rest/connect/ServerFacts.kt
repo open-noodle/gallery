@@ -74,6 +74,8 @@ data class ServerFeatures(
   val peopleStatistics: Boolean? = null,
   /** Of Immich from 3.0 on, and of Gallery from 5.0 on. */
   val realtimeTranscoding: Boolean? = null,
+  /** Of Gallery's alone: notifications on the phone (`specs/2026-12-14-mobile-notifications-design.md`). */
+  val galleryNotifications: Boolean? = null,
 )
 
 @Serializable
@@ -138,6 +140,7 @@ data class ServerFacts(
       if (Capability.SharedSpaces in this && version >= ServerVersion(5, 5, 0)) add(Capability.SpaceLinks)
       if (features.dataSaverVideo == true) add(Capability.DataSaverVideo)
       if (features.spatialScene == true) add(Capability.SpatialScene)
+      if (features.galleryNotifications == true) add(Capability.Notifications)
       if (declared?.contains("AssetEditsV1") ?: (version >= ServerVersion(2, 6, 0))) add(Capability.AssetEdits)
       // By the level alone, as the Flutter app (`supportsAlbumPinning`) and the sync request (`AlbumsV3`) go.
       if (version.featureLevel >= ALBUM_PINNING) add(Capability.AlbumPinning)

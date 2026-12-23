@@ -74,6 +74,11 @@ import {
   type ServerMemberPermissionSettings,
   type SpaceMemberPermissionSettings,
 } from 'src/gallery/utils/space-member-management.js';
+import {
+  SPACE_SEEN_KINDS,
+  notifySpaceInvite,
+  queueSpaceNewAssetsNotifications,
+} from 'src/gallery/utils/space-notifications.js';
 import { frameTimeForPlayer } from 'src/gallery/utils/video-faces.js';
 import { AlbumAssetCount } from 'src/repositories/album.repository.js';
 import type { ArgOf } from 'src/repositories/event.repository.js';
@@ -355,7 +360,7 @@ export class SharedSpaceService extends BaseService {
         albumCount,
         recentAssetIds,
         recentAssetThumbhashes,
-        members: members.map((m) => this.mapMember(m)),
+        members: members.map((m) => this.mapMember(m, auth.user.id)),
         newAssetCount,
         lastContributor,
         linkedLibraries,
@@ -428,7 +433,7 @@ export class SharedSpaceService extends BaseService {
       assetCount,
       recentAssetIds,
       recentAssetThumbhashes,
-      members: members.map((m) => this.mapMember(m)),
+      members: members.map((m) => this.mapMember(m, auth.user.id)),
       newAssetCount,
       lastViewedAt: membership.lastViewedAt ? (membership.lastViewedAt as unknown as Date).toISOString() : null,
       linkedLibraries,
@@ -551,7 +556,13 @@ export class SharedSpaceService extends BaseService {
     // Capture the space's linked albums BEFORE the cascade delete removes the link rows,
     // so the post-commit reconcile can target them.
     const affectedAlbumIds = (await this.sharedSpaceRepository.getLinkedAlbumIds(id)) ?? [];
+    const members = await this.sharedSpaceRepository.getMembers(id);
     await this.sharedSpaceRepository.remove(id);
+    // Read, not deleted: the phones withdraw what they showed about the space.
+    await this.spaceNotificationRepository.markSpaceRowsRead(
+      members.map(({ userId }) => userId),
+      id,
+    );
     await this.queueAlbumGrantReconcile(affectedAlbumIds);
     await this.queueSpacePersonMetadataBackfill();
   }
@@ -569,7 +580,7 @@ export class SharedSpaceService extends BaseService {
     const activityMap = new Map(activity.map((a) => [a.addedById, a]));
 
     const enriched = members.map((member) => ({
-      ...this.mapMember(member),
+      ...this.mapMember(member, auth.user.id),
       contributionCount: countMap.get(member.userId) ?? 0,
       lastActiveAt: activityMap.get(member.userId)?.lastAddedAt
         ? (activityMap.get(member.userId)!.lastAddedAt as unknown as Date).toISOString()
@@ -644,8 +655,11 @@ export class SharedSpaceService extends BaseService {
       });
     }
     await this.queueSpaceIdentityReconciliation({ spaceId, userId: dto.userId });
+    if (space) {
+      await this.notifySpaceInvite(auth, { id: space.id, name: space.name }, dto.userId);
+    }
 
-    return this.mapMember(member);
+    return this.mapMember(member, auth.user.id);
   }
 
   async updateMember(
@@ -716,7 +730,7 @@ export class SharedSpaceService extends BaseService {
 
     await this.queueSpacePersonMetadataBackfill();
 
-    return this.mapMember(member);
+    return this.mapMember(member, auth.user.id);
   }
 
   async updateMemberTimeline(
@@ -741,9 +755,20 @@ export class SharedSpaceService extends BaseService {
     if (dto.sharePersonMetadata !== undefined) {
       updates.sharePersonMetadata = dto.sharePersonMetadata;
     }
+    // The caller's own notification settings for this space (specs/2026-12-14-mobile-notifications-design.md). They
+    // change nothing anyone else sees, so they need no backfill.
+    const notifyUpdates: { notifyNewAssets?: boolean; notifyMutedUntil?: Date | null } = {};
+    if (dto.notifyNewAssets !== undefined) {
+      notifyUpdates.notifyNewAssets = dto.notifyNewAssets;
+    }
+    if (dto.notifyMutedUntil !== undefined) {
+      notifyUpdates.notifyMutedUntil = dto.notifyMutedUntil;
+    }
 
+    if (Object.keys(updates).length > 0 || Object.keys(notifyUpdates).length > 0) {
+      await this.sharedSpaceRepository.updateMember(spaceId, auth.user.id, { ...updates, ...notifyUpdates });
+    }
     if (Object.keys(updates).length > 0) {
-      await this.sharedSpaceRepository.updateMember(spaceId, auth.user.id, updates);
       await this.queueSpacePersonMetadataBackfill();
     }
 
@@ -752,7 +777,7 @@ export class SharedSpaceService extends BaseService {
       throw new BadRequestException('Member not found');
     }
 
-    return this.mapMember(member);
+    return this.mapMember(member, auth.user.id);
   }
 
   // The per-member half of "hide from timeline" (#1041). Deliberately gated on MEMBERSHIP, not on
@@ -898,7 +923,7 @@ export class SharedSpaceService extends BaseService {
       throw new BadRequestException('Member not found');
     }
 
-    return this.mapMember(member);
+    return this.mapMember(member, auth.user.id);
   }
 
   async removeMember(auth: AuthDto, spaceId: string, userId: string): Promise<void> {
@@ -912,6 +937,7 @@ export class SharedSpaceService extends BaseService {
         throw new BadRequestException('Owner cannot leave the space');
       }
       const unlinkedAlbumIds = await this.removeMemberAndOwnedAlbumsAtomically(spaceId, userId);
+      await this.spaceNotificationRepository.markSpaceRowsRead([userId], spaceId);
       await this.cleanupDepartingMemberFaces(spaceId, unlinkedAlbumIds, space?.faceRecognitionEnabled ?? false);
       await this.sharedSpaceRepository.logActivity({
         spaceId,
@@ -939,6 +965,7 @@ export class SharedSpaceService extends BaseService {
       throw new ForbiddenException('Cannot remove the space creator');
     }
     const unlinkedAlbumIds = await this.removeMemberAndOwnedAlbumsAtomically(spaceId, userId);
+    await this.spaceNotificationRepository.markSpaceRowsRead([userId], spaceId);
     await this.cleanupDepartingMemberFaces(spaceId, unlinkedAlbumIds, space?.faceRecognitionEnabled ?? false);
     await this.sharedSpaceRepository.logActivity({
       spaceId,
@@ -1016,6 +1043,9 @@ export class SharedSpaceService extends BaseService {
       type: SharedSpaceActivityType.AssetAdd,
       data: { count: inserted.length, assetIds: dto.assetIds.slice(0, 4) },
     });
+    if (inserted.length > 0) {
+      await queueSpaceNewAssetsNotifications(this.jobRepository, [spaceId]);
+    }
 
     const space = await this.sharedSpaceRepository.getById(spaceId);
     if (space?.faceRecognitionEnabled) {
@@ -1115,6 +1145,7 @@ export class SharedSpaceService extends BaseService {
         type: SharedSpaceActivityType.AlbumLink,
         data: { albumId, albumName: album?.albumName ?? '' },
       });
+      await queueSpaceNewAssetsNotifications(this.jobRepository, [spaceId]);
       // M7: a member-join and this album-link can land in overlapping transactions and each
       // create-side trigger can miss the other's just-committed row, leaving a member of this
       // space without a grant for the newly-linked album. The reconcile self-heals it.
@@ -1538,6 +1569,23 @@ export class SharedSpaceService extends BaseService {
   async markSpaceViewed(auth: AuthDto, spaceId: string): Promise<void> {
     await this.requireMembership(auth, spaceId);
     await this.sharedSpaceRepository.updateMemberLastViewed(spaceId, auth.user.id);
+    await this.spaceNotificationRepository.markSpaceRowsRead([auth.user.id], spaceId, SPACE_SEEN_KINDS);
+  }
+
+  /** A failed invite notification must not fail adding the member. */
+  private async notifySpaceInvite(auth: AuthDto, space: { id: string; name: string }, inviteeId: string) {
+    try {
+      await notifySpaceInvite(
+        {
+          notification: this.notificationRepository,
+          notificationSettings: this.notificationSettingsRepository,
+          websocket: this.websocketRepository,
+        },
+        { space, inviter: { id: auth.user.id, name: auth.user.name || auth.user.email }, inviteeId },
+      );
+    } catch (error) {
+      this.logger.error(`Failed to notify ${inviteeId} of their invite to space ${space.id}: ${error}`);
+    }
   }
 
   // C3: the space activity feed is readable by any member (SharedSpaceRead + membership). Most
@@ -4045,6 +4093,7 @@ export class SharedSpaceService extends BaseService {
       type: SharedSpaceActivityType.AssetAdd,
       data: { count, bulk: true },
     });
+    await queueSpaceNewAssetsNotifications(this.jobRepository, [spaceId]);
 
     if (space.faceRecognitionEnabled) {
       await this.jobRepository.queue({
@@ -4704,18 +4753,25 @@ export class SharedSpaceService extends BaseService {
     return this.memberManagementFor(role, space);
   }
 
-  private mapMember(member: {
-    userId: string;
-    name: string;
-    email: string;
-    role: string;
-    joinedAt: unknown;
-    profileImagePath: string;
-    profileChangedAt: unknown;
-    avatarColor: string | null;
-    showInTimeline: boolean;
-    sharePersonMetadata: boolean;
-  }): SharedSpaceMemberResponseDto {
+  // `viewerId` is the caller: a member's notification settings go only on their own row.
+  private mapMember(
+    member: {
+      userId: string;
+      name: string;
+      email: string;
+      role: string;
+      joinedAt: unknown;
+      profileImagePath: string;
+      profileChangedAt: unknown;
+      avatarColor: string | null;
+      showInTimeline: boolean;
+      sharePersonMetadata: boolean;
+      notifyNewAssets?: boolean;
+      notifyMutedUntil?: unknown;
+    },
+    viewerId: string,
+  ): SharedSpaceMemberResponseDto {
+    const own = member.userId === viewerId;
     return {
       userId: member.userId,
       name: member.name,
@@ -4727,6 +4783,10 @@ export class SharedSpaceService extends BaseService {
       avatarColor: member.avatarColor ?? undefined,
       showInTimeline: member.showInTimeline,
       sharePersonMetadata: member.sharePersonMetadata,
+      ...(own && {
+        notifyNewAssets: member.notifyNewAssets,
+        notifyMutedUntil: member.notifyMutedUntil ? (member.notifyMutedUntil as Date).toISOString() : null,
+      }),
     };
   }
 

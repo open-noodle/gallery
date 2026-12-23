@@ -63,6 +63,13 @@ struct AppSettingsTests {
       $0.searchPeopleType = "pets"
       $0.signInAddress = "https://photos.test"
       $0.freeUp = #"{"days":30}"#
+      $0.noticeFrom = 7 * 60
+      $0.noticeUntil = 22 * 60
+      $0.noticeMemoryAt = 10 * 60
+      $0.backupFailedNotice = false
+      $0.backupCompletedNotice = true
+      $0.noticeCardSeen = true
+      $0.noticesAsked = true
     }
     let made = settings.value
     #expect(AppSettingsPort(store).value == made)

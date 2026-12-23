@@ -88,7 +88,6 @@ import de.opennoodle.gallery.feature.backup.IntroState
 import de.opennoodle.gallery.feature.backup.Mark
 import de.opennoodle.gallery.feature.backup.Moments
 import de.opennoodle.gallery.feature.backup.NoticeChannel
-import de.opennoodle.gallery.feature.backup.NotificationsScreen
 import de.opennoodle.gallery.feature.backup.OptionsActions
 import de.opennoodle.gallery.feature.backup.OptionsScreen
 import de.opennoodle.gallery.feature.backup.PhotoActions
@@ -684,7 +683,7 @@ fun BackupSettingsSection(route: Route, onBack: (() -> Unit)?, graph: AppGraph, 
     }
   }
   if (route == Route.NotificationSettings) {
-    NotificationsScreen(settings.staleNotice, notifications, actions, hasBack = onBack != null)
+    NotificationsPage(onBack, core, activity, settings)
     return
   }
   val situation by core.screens.situation.collectAsStateWithLifecycle()

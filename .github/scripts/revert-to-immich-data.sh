@@ -301,6 +301,20 @@ seed() {
     ON CONFLICT (\"assetId\") DO UPDATE SET \"videoFacesSampledAt\" = now();
   " >/dev/null
 
+  # Mobile notifications (specs/2026-12-14-mobile-notifications-design.md): a checked-in phone, a changed kind, the
+  # member's own space settings, and a Gallery row in the bell beside an ordinary one. The revert drops the tables and
+  # columns and the Gallery row, and keeps the other row.
+  api POST /gallery/notifications/devices/check-in "$owner" '{"platform":"ios","permission":"allowed"}' >/dev/null
+  api PATCH /gallery/notifications/preferences "$owner" '{"values":{"memory":"daily"}}' >/dev/null
+  api PATCH "/shared-spaces/$space/members/me/preferences" "$member" \
+    '{"notifyNewAssets":false,"notifyMutedUntil":"2030-01-01T00:00:00.000Z"}' >/dev/null
+  psql_q "
+    INSERT INTO notification (\"userId\", type, level, title, data)
+    VALUES ('$owner_id', 'Custom', 'info', 'Revert Gallery notification',
+            '{\"gallery\": {\"v\": 1, \"kind\": \"memory\"}}'::jsonb),
+           ('$owner_id', 'Custom', 'info', 'Revert plain notification', NULL);
+  " >/dev/null
+
   # A workflow with a Gallery plugin step, which the stock round trip must keep.
   api POST /workflows "$owner" \
     "{\"trigger\":\"AssetCreate\",\"name\":\"Round trip\",\"steps\":[{\"method\":\"gallery-core#addToSpace\",\"config\":{\"spaceIds\":[\"$space\"]}}]}" \
@@ -594,6 +608,14 @@ assert() {
   check assert "space album link to the owner's album kept" "$(status GET "/shared-links/me?key=$OWNER_ALBUM_LINK")" 200
   check assert "space album link to an album the owner edits kept" "$(status GET "/shared-links/me?key=$EDITOR_ALBUM_LINK")" 200
   check assert "space album link to an album the owner only views removed" "$(status GET "/shared-links/me?key=$VIEWER_ALBUM_LINK")" 401
+
+  check assert 'notification tables removed' "$(psql_q "
+    SELECT to_regclass('public.notification_device') IS NULL AND to_regclass('public.notification_preference') IS NULL
+       AND to_regclass('public.notification_state') IS NULL")" t
+  check assert 'Gallery notification removed' \
+    "$(psql_q "SELECT count(*) FROM notification WHERE title = 'Revert Gallery notification'")" 0
+  check assert 'plain notification kept' \
+    "$(psql_q "SELECT count(*) FROM notification WHERE title = 'Revert plain notification'")" 1
 
   check assert 'Gallery settings stripped' \
     "$(psql_q "SELECT coalesce(bool_or(value ? 'classification'), false) FROM system_metadata WHERE key = 'system-config'")" f
