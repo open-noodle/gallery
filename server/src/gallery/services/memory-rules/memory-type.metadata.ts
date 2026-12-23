@@ -32,6 +32,11 @@ export const MEMORY_TYPE_METADATA: MemoryTypeMetadata[] = [
   { key: 'trip_anniversary', kind: 'rule', defaultEnabled: true, adminConfigurable: true, minAssets: 2 },
   { key: 'themed', kind: 'rule', defaultEnabled: true, adminConfigurable: true, minAssets: 5 },
   { key: 'person_throwback', kind: 'rule', defaultEnabled: true, adminConfigurable: true, minAssets: 4 },
+  { key: 'person_over_years', kind: 'rule', defaultEnabled: true, adminConfigurable: true, minAssets: 6 },
+  { key: 'place_over_years', kind: 'rule', defaultEnabled: true, adminConfigurable: true, minAssets: 6 },
+  { key: 'back_in_the_day', kind: 'rule', defaultEnabled: true, adminConfigurable: true, minAssets: 5 },
+  { key: 'random_day', kind: 'rule', defaultEnabled: true, adminConfigurable: true, minAssets: 4 },
+  { key: 'random_place', kind: 'rule', defaultEnabled: true, adminConfigurable: true, minAssets: 4 },
 ];
 
 export const MEMORY_TYPE_KEYS = MEMORY_TYPE_METADATA.map((m) => m.key);

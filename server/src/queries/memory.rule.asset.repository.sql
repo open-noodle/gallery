@@ -212,6 +212,101 @@ order by
   "asset"."id",
   "asset"."localDateTime" asc
 
+-- MemoryRuleAssetRepository.getMemoryDailyCounts
+select
+  date_trunc('day', asset."localDateTime" at time zone 'UTC') as "day",
+  count(*)::int as "count"
+from
+  "asset"
+where
+  "asset"."ownerId" = $1
+  and "asset"."visibility" = $2
+  and "asset"."deletedAt" is null
+  and "asset"."localDateTime" <= $3
+  and exists (
+    select
+      "asset_file"."assetId"
+    from
+      "asset_file"
+    where
+      "asset_file"."assetId" = "asset"."id"
+      and "asset_file"."type" = $4
+  )
+group by
+  "day"
+order by
+  "day" asc
+
+-- MemoryRuleAssetRepository.getMemoryAssetsForDays
+select
+  "asset"."id",
+  "asset"."localDateTime",
+  "asset_exif"."country" as "country",
+  "asset_exif"."city" as "city"
+from
+  "asset"
+  left join "asset_exif" on "asset_exif"."assetId" = "asset"."id"
+where
+  "asset"."ownerId" = $1
+  and "asset"."visibility" = $2
+  and "asset"."deletedAt" is null
+  and "asset"."localDateTime" >= $3
+  and "asset"."localDateTime" < $4
+  and exists (
+    select
+      "asset_file"."assetId"
+    from
+      "asset_file"
+    where
+      "asset_file"."assetId" = "asset"."id"
+      and "asset_file"."type" = $5
+  )
+order by
+  "asset"."localDateTime" asc
+
+-- MemoryRuleAssetRepository.getMemoryPlaceYears
+select
+  "asset_exif"."country" as "country",
+  "asset_exif"."city" as "city",
+  extract(
+    year
+    from
+      (asset."localDateTime" at time zone 'UTC')
+  )::int as "year",
+  count(*)::int as "assetCount",
+  count(
+    distinct (asset."localDateTime" at time zone 'UTC')::date
+  )::int as "dayCount",
+  min(asset."localDateTime") as "firstDate",
+  max(asset."localDateTime") as "lastDate"
+from
+  "asset"
+  inner join "asset_exif" on "asset_exif"."assetId" = "asset"."id"
+where
+  "asset"."ownerId" = $1
+  and "asset"."visibility" = $2
+  and "asset"."deletedAt" is null
+  and "asset"."localDateTime" <= $3
+  and "asset_exif"."country" is not null
+  and trim(asset_exif.city) != $4
+  and exists (
+    select
+      "asset_file"."assetId"
+    from
+      "asset_file"
+    where
+      "asset_file"."assetId" = "asset"."id"
+      and "asset_file"."type" = $5
+  )
+group by
+  "asset_exif"."country",
+  "asset_exif"."city",
+  "year"
+order by
+  "asset_exif"."country",
+  "asset_exif"."city",
+  "year"
+
 -- MemoryRuleAssetRepository.getForOverlapReconcile
 select
   "memory"."id",

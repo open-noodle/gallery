@@ -56,7 +56,7 @@ Trip memories show a few representative photos instead of every near-duplicate b
 
 The **Generate memories** nightly task creates both classic **On this day** memories and rule memories.
 
-Rule memories run only through the current day and are capped at 6 rule-generated cards visible per user per day. If one rule fails for a user, Gallery logs the failure and continues evaluating the remaining users and rules where possible.
+Rule memories run only through the current day and are capped at 8 rule-generated cards visible per user per day. If one rule fails for a user, Gallery logs the failure and continues evaluating the remaining users and rules where possible.
 
 You can enable, disable, or reschedule this task from **Administration → Settings → Nightly Tasks**. The same setting is exposed as `nightlyTasks.generateMemories` in the [config file](/install/config-file).
 
@@ -88,6 +88,11 @@ The built-in types each have a stable key used in configuration:
 | `trip_anniversary`    | Trip anniversaries      | A past trip resurfaced on the anniversary of the day it began                 |
 | `themed`              | Themes                  | Photo themes like sunsets, food, and beach days, found automatically          |
 | `person_throwback`    | Times with someone      | A warm chapter with someone who has not appeared in your photos for a while   |
+| `person_over_years`   | Someone over the years  | One person or pet, with photos from every year they are in                    |
+| `place_over_years`    | A place over the years  | A place you keep going back to, with photos from every visit                  |
+| `back_in_the_day`     | Back in the day         | The fullest week of a month at least five years ago                           |
+| `random_day`          | Random days             | A well-photographed day from more than a year ago, picked at random           |
+| `random_place`        | Random places           | Somewhere you have not been for a year or more, picked at random              |
 
 All default to **on**.
 
@@ -100,7 +105,7 @@ Two of these types are tunable in **Administration → Settings → Memories**, 
 
 ### When each type appears
 
-Most generated types are anchored to a day of the month, and a type only generates on its own day, so a new server does not produce all of them right away. Dates are evaluated in UTC.
+Most generated types are anchored to a day of the month, and two to a day of the week, and a type only generates on its own day, so a new server does not produce all of them right away. Dates are evaluated in UTC.
 
 Once created, a memory stays in the memory lane on the home page for its visibility window. After the window closes the memory is kept and stays browsable under **Memories** in the Library sidebar; it just stops appearing on the home page.
 
@@ -117,8 +122,25 @@ Once created, a memory stays in the memory lane on the home page for its visibil
 | `people_together`     | the 20th                                           | 7 days                       |
 | `themed`              | the 22nd                                           | 5 days                       |
 | `season_recap`        | the 1st of March, June, September, and December    | 10 days                      |
+| `person_over_years`   | the 4th                                            | 4 days                       |
+| `place_over_years`    | the 10th                                           | 3 days                       |
+| `back_in_the_day`     | the 27th                                           | 5 days                       |
+| `random_day`          | every Tuesday                                      | 2 days                       |
+| `random_place`        | every Friday                                       | 3 days                       |
 
-A type generates a memory only when your library has enough matching photos for it, so a qualifying day does not guarantee a card. The cap of 6 rule memories per day also applies, and it counts memories still inside their window from earlier days: when more qualify than there is room for, the highest-scoring cards win and the rest are skipped. **On this day** memories are not part of that cap.
+A type generates a memory only when your library has enough matching photos for it, so a qualifying day does not guarantee a card. The cap of 8 rule memories per day also applies, and it counts memories still inside their window from earlier days: when more qualify than there is room for, the highest-scoring cards win and the rest are skipped. **On this day** memories are not part of that cap.
+
+### Memories that look back over the years
+
+Five types look at the whole library instead of one past year:
+
+- **`person_over_years`** needs a named person or pet with at least 12 photos across 3 different years. The most photographed comes first, and each comes round once a calendar year. Hidden people are never picked.
+- **`place_over_years`** needs a city with at least 4 photos in each of 3 different years. Each place comes round once a calendar year.
+- **`back_in_the_day`** picks a month at least five years ago and shows its fullest week, if that week has at least 10 photos. Every month has the same chance, however many photos it has.
+- **`random_day`** picks a day more than a year ago with at least 8 photos. Days within a week of today's date are left to **On this day**.
+- **`random_place`** picks a city you have not photographed for at least 12 months, and shows the year you took the most photos there, if it has at least 8.
+
+Weeks, days and random places are shown once and not picked again. The two place types leave out your home and places you photograph on more than 20 days a year, such as the town you work in. They are skipped when Gallery cannot tell where home is.
 
 `on_this_day_place` is deliberately narrow, because it sits on top of what `on_this_day` already shows. A year counts towards it only if that year has at least 4 photos on this date and at least 60% of that year's geotagged photos for the day are in one place, and the memory is only created when **two or more** years qualify for the same place. One year in one city is what the plain **On this day** card already shows, so naming the city would add nothing. Two years in one place is something no other memory type tells you. The result is a single card covering all the qualifying years ("11 photos from 2021 and 2023"), with its photos drawn evenly from each year rather than from whichever year you shot most.
 

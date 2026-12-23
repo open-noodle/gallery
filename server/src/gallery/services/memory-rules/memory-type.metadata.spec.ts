@@ -1,4 +1,5 @@
 import { MemoryType } from 'src/enum.js';
+import * as backInTheDay from 'src/gallery/services/memory-rules/back-in-the-day.rule.js';
 import * as favoritesThrowback from 'src/gallery/services/memory-rules/favorites-throwback.rule.js';
 import {
   MEMORY_TYPE_KEYS,
@@ -13,7 +14,11 @@ import {
 import * as monthRecap from 'src/gallery/services/memory-rules/month-recap.rule.js';
 import * as onThisDayPlace from 'src/gallery/services/memory-rules/on-this-day-place.rule.js';
 import * as peopleTogether from 'src/gallery/services/memory-rules/people-together.rule.js';
+import * as personOverYears from 'src/gallery/services/memory-rules/person-over-years.rule.js';
 import * as personThrowback from 'src/gallery/services/memory-rules/person-throwback.rule.js';
+import * as placeOverYears from 'src/gallery/services/memory-rules/place-over-years.rule.js';
+import * as randomDay from 'src/gallery/services/memory-rules/random-day.rule.js';
+import * as randomPlace from 'src/gallery/services/memory-rules/random-place.rule.js';
 import * as recentTrip from 'src/gallery/services/memory-rules/recent-trip.rule.js';
 import * as seasonRecap from 'src/gallery/services/memory-rules/season-recap.rule.js';
 import * as themed from 'src/gallery/services/memory-rules/themed.rule.js';
@@ -37,6 +42,11 @@ const SMALLEST_EMITTED_SAMPLE: Record<string, number> = {
   trip_anniversary: 2, // same burst-collapse as recent_trip
   themed: themed.MIN_ASSETS,
   person_throwback: personThrowback.MIN_CHAPTER_ASSETS,
+  person_over_years: personOverYears.MIN_ASSETS,
+  place_over_years: placeOverYears.MIN_YEARS * placeOverYears.MIN_ASSETS_PER_YEAR,
+  back_in_the_day: backInTheDay.MIN_ASSETS,
+  random_day: randomDay.MIN_ASSETS,
+  random_place: randomPlace.MIN_ASSETS,
 };
 
 /** Fixture helper: an asset at `day 2025-09-<day>` at the given minute past 12:00 UTC. */
@@ -65,6 +75,11 @@ describe('memory-type.metadata', () => {
         { key: 'trip_anniversary', kind: 'rule', defaultEnabled: true, adminConfigurable: true, minAssets: 2 },
         { key: 'themed', kind: 'rule', defaultEnabled: true, adminConfigurable: true, minAssets: 5 },
         { key: 'person_throwback', kind: 'rule', defaultEnabled: true, adminConfigurable: true, minAssets: 4 },
+        { key: 'person_over_years', kind: 'rule', defaultEnabled: true, adminConfigurable: true, minAssets: 6 },
+        { key: 'place_over_years', kind: 'rule', defaultEnabled: true, adminConfigurable: true, minAssets: 6 },
+        { key: 'back_in_the_day', kind: 'rule', defaultEnabled: true, adminConfigurable: true, minAssets: 5 },
+        { key: 'random_day', kind: 'rule', defaultEnabled: true, adminConfigurable: true, minAssets: 4 },
+        { key: 'random_place', kind: 'rule', defaultEnabled: true, adminConfigurable: true, minAssets: 4 },
       ]);
     });
 
@@ -89,6 +104,11 @@ describe('memory-type.metadata', () => {
         'trip_anniversary',
         'themed',
         'person_throwback',
+        'person_over_years',
+        'place_over_years',
+        'back_in_the_day',
+        'random_day',
+        'random_place',
       ]);
     });
   });
@@ -107,6 +127,11 @@ describe('memory-type.metadata', () => {
         trip_anniversary: true,
         themed: true,
         person_throwback: true,
+        person_over_years: true,
+        place_over_years: true,
+        back_in_the_day: true,
+        random_day: true,
+        random_place: true,
       });
     });
   });
@@ -161,6 +186,11 @@ describe('memory-type.metadata', () => {
           'trip_anniversary',
           'themed',
           'person_throwback',
+          'person_over_years',
+          'place_over_years',
+          'back_in_the_day',
+          'random_day',
+          'random_place',
         ]),
       );
     });
@@ -208,6 +238,11 @@ describe('memory-type.metadata', () => {
           'trip_anniversary',
           'themed',
           'person_throwback',
+          'person_over_years',
+          'place_over_years',
+          'back_in_the_day',
+          'random_day',
+          'random_place',
         ]),
       );
     });
@@ -270,6 +305,11 @@ describe('memory-type.metadata', () => {
         trip_anniversary: tripAnniversary.ASSET_CAP,
         themed: themed.ASSET_CAP,
         person_throwback: personThrowback.ASSET_CAP,
+        person_over_years: personOverYears.ASSET_CAP,
+        place_over_years: placeOverYears.ASSET_CAP,
+        back_in_the_day: backInTheDay.ASSET_CAP,
+        random_day: randomDay.ASSET_CAP,
+        random_place: randomPlace.ASSET_CAP,
       };
 
       for (const [key, cap] of Object.entries(caps)) {

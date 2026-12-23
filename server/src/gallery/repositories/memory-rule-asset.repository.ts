@@ -27,6 +27,27 @@ export interface MemoryLocationCluster {
   lastDate: Date;
 }
 
+export interface MemoryDayCount {
+  day: Date;
+  count: number;
+}
+
+/** One place in one calendar year. `city` is never blank. */
+export interface MemoryPlaceYear {
+  country: string;
+  city: string;
+  year: number;
+  assetCount: number;
+  dayCount: number;
+  firstDate: Date;
+  lastDate: Date;
+}
+
+export interface MemoryPlacedAsset extends MemoryAsset {
+  country: string | null;
+  city: string | null;
+}
+
 export interface MemoryPeriodAsset {
   id: string;
   localDateTime: Date;
@@ -315,6 +336,95 @@ export class MemoryRuleAssetRepository {
       .distinctOn(['asset.id'])
       .orderBy('asset.id')
       .orderBy('asset.localDateTime', 'asc')
+      .execute();
+  }
+
+  /** Every calendar day with photos and how many it has, oldest first. */
+  @GenerateSql({ params: [DummyValue.UUID, { takenBefore: DummyValue.DATE }] })
+  getMemoryDailyCounts(ownerId: string, { takenBefore }: { takenBefore: Date }): Promise<MemoryDayCount[]> {
+    return this.db
+      .selectFrom('asset')
+      .select(sql<Date>`date_trunc('day', asset."localDateTime" at time zone 'UTC')`.as('day'))
+      .select(sql<number>`count(*)::int`.as('count'))
+      .where('asset.ownerId', '=', ownerId)
+      .where('asset.visibility', '=', AssetVisibility.Timeline)
+      .where('asset.deletedAt', 'is', null)
+      .where('asset.localDateTime', '<=', takenBefore)
+      .where((eb) =>
+        eb.exists(
+          eb
+            .selectFrom('asset_file')
+            .select('asset_file.assetId')
+            .whereRef('asset_file.assetId', '=', 'asset.id')
+            .where('asset_file.type', '=', AssetFileType.Preview),
+        ),
+      )
+      .groupBy('day')
+      .orderBy('day', 'asc')
+      .execute();
+  }
+
+  /** Everything taken from the day `from` to the day `to`, both included, with its place. */
+  @GenerateSql({ params: [DummyValue.UUID, { from: DummyValue.DATE, to: DummyValue.DATE }] })
+  getMemoryAssetsForDays(ownerId: string, { from, to }: { from: Date; to: Date }): Promise<MemoryPlacedAsset[]> {
+    const toExclusive = new Date(to.getTime() + 24 * 60 * 60 * 1000);
+
+    return this.db
+      .selectFrom('asset')
+      .leftJoin('asset_exif', 'asset_exif.assetId', 'asset.id')
+      .select(['asset.id', 'asset.localDateTime', 'asset_exif.country as country', 'asset_exif.city as city'])
+      .where('asset.ownerId', '=', ownerId)
+      .where('asset.visibility', '=', AssetVisibility.Timeline)
+      .where('asset.deletedAt', 'is', null)
+      .where('asset.localDateTime', '>=', from)
+      .where('asset.localDateTime', '<', toExclusive)
+      .where((eb) =>
+        eb.exists(
+          eb
+            .selectFrom('asset_file')
+            .select('asset_file.assetId')
+            .whereRef('asset_file.assetId', '=', 'asset.id')
+            .where('asset_file.type', '=', AssetFileType.Preview),
+        ),
+      )
+      .orderBy('asset.localDateTime', 'asc')
+      .execute();
+  }
+
+  /** Each city per calendar year. Country-only photos are left out: "Portugal" says too little to be a memory. */
+  @GenerateSql({ params: [DummyValue.UUID, { takenBefore: DummyValue.DATE }] })
+  getMemoryPlaceYears(ownerId: string, { takenBefore }: { takenBefore: Date }): Promise<MemoryPlaceYear[]> {
+    return this.db
+      .selectFrom('asset')
+      .innerJoin('asset_exif', 'asset_exif.assetId', 'asset.id')
+      .select(['asset_exif.country as country', 'asset_exif.city as city'])
+      .select([
+        sql<number>`extract(year from (asset."localDateTime" at time zone 'UTC'))::int`.as('year'),
+        sql<number>`count(*)::int`.as('assetCount'),
+        sql<number>`count(distinct (asset."localDateTime" at time zone 'UTC')::date)::int`.as('dayCount'),
+        sql<Date>`min(asset."localDateTime")`.as('firstDate'),
+        sql<Date>`max(asset."localDateTime")`.as('lastDate'),
+      ])
+      .$narrowType<{ country: NotNull; city: NotNull }>()
+      .where('asset.ownerId', '=', ownerId)
+      .where('asset.visibility', '=', AssetVisibility.Timeline)
+      .where('asset.deletedAt', 'is', null)
+      .where('asset.localDateTime', '<=', takenBefore)
+      .where('asset_exif.country', 'is not', null)
+      .where(sql<string>`trim(asset_exif.city)`, '!=', '')
+      .where((eb) =>
+        eb.exists(
+          eb
+            .selectFrom('asset_file')
+            .select('asset_file.assetId')
+            .whereRef('asset_file.assetId', '=', 'asset.id')
+            .where('asset_file.type', '=', AssetFileType.Preview),
+        ),
+      )
+      .groupBy(['asset_exif.country', 'asset_exif.city', 'year'])
+      .orderBy('asset_exif.country')
+      .orderBy('asset_exif.city')
+      .orderBy('year')
       .execute();
   }
 

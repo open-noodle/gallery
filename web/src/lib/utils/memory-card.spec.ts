@@ -105,6 +105,21 @@ describe('memory card text', () => {
       );
     });
 
+    it('titles the memories that look over the years', () => {
+      expect(titleOf('person_over_years', { personName: 'Anna', firstYear: 2019, lastYear: 2025, count: 30 })).toBe(
+        'Anna over the years',
+      );
+      expect(titleOf('place_over_years', { city: 'Lisbon', firstYear: 2019, lastYear: 2025, count: 30 })).toBe(
+        'Lisbon over the years',
+      );
+    });
+
+    it('titles the memories picked at random', () => {
+      expect(titleOf('back_in_the_day', { year: 2014, month: 3, count: 14 })).toBe('Back in the day: March 2014');
+      expect(titleOf('random_day', { year: 2019, month: 10, day: 3, count: 10 })).toBe('Remember October 3, 2019?');
+      expect(titleOf('random_place', { city: 'Porto', year: 2019, month: 9, count: 20 })).toBe('Remember Porto?');
+    });
+
     it('falls back to unknown for a rule it has no title for', () => {
       expect(titleOf('some_future_rule', {})).toBe('Unknown');
     });
@@ -175,6 +190,23 @@ describe('memory card text', () => {
     it('counts the photos and dates a person throwback', () => {
       expect(subtitleOf('person_throwback', { personName: 'Anna', count: 23, month: 8, year: 2023 })).toBe(
         '23 photos · August 2023',
+      );
+    });
+
+    it('says which years a memory over the years covers', () => {
+      const context = { personName: 'Anna', city: 'Lisbon', firstYear: 2019, lastYear: 2025, count: 30 };
+      expect(subtitleOf('person_over_years', context)).toBe('30 photos · 2019–2025');
+      expect(subtitleOf('place_over_years', context)).toBe('30 photos · 2019–2025');
+    });
+
+    it('says where a random day was, when the server knows', () => {
+      expect(subtitleOf('random_day', { year: 2019, month: 10, day: 3, count: 10, city: 'Lisbon' })).toBe(
+        '10 photos in Lisbon',
+      );
+      expect(subtitleOf('random_day', { year: 2019, month: 10, day: 3, count: 10 })).toBe('10 photos');
+      expect(subtitleOf('back_in_the_day', { year: 2014, month: 3, count: 14 })).toBe('14 photos');
+      expect(subtitleOf('random_place', { city: 'Porto', year: 2019, month: 9, count: 20 })).toBe(
+        '20 photos · September 2019',
       );
     });
 

@@ -27,11 +27,13 @@ const DAYS = 3;
 /**
 Cap on rule memories *visible* on a given day, so a multi-day recap holds its slot for its
 whole window. Sized from the worst-case overlap of the current rules: the calendar-fixed
-windows only ever overlap two deep (e.g. `person_throwback` 13–19 and `favorites_throwback`
-15–21), plus `recent_trip` and `trip_anniversary`, which can start on any day — four lingering
-cards. The remaining two slots keep the date-anchored 1-day rules from ever being crowded out.
+windows overlap at most three deep (`season_recap` 1–10, `month_recap` 1–7 and
+`person_over_years` 4–7), the weekly `random_day` (Tuesday–Wednesday) and `random_place`
+(Friday–Sunday) never meet and so add one, and `recent_trip` and `trip_anniversary` can start on
+any day: six lingering cards. The remaining two slots keep the date-anchored 1-day rules from
+ever being crowded out.
 */
-export const RULE_DAILY_LIMIT = 6;
+export const RULE_DAILY_LIMIT = 8;
 
 /**
 Claim-order bands. Offsets are far larger than any real rule score (all are well under 1,000),
