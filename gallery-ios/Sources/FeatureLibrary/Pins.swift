@@ -24,6 +24,33 @@ public enum Pins {
 
   public static func write(_ pins: [Route]) -> [String] { pins.compactMap(encode) }
 
+  /// `pins` written over `saved`, `libraryPins` as it was: each pin as the text it was stored as (`texts`), a new one as this
+  /// app writes it. A text this app cannot read (another version's) stays, after the pin it followed; one that followed a pin
+  /// now gone, after the pin before that; one before every pin, first.
+  public static func write(_ pins: [Route], over saved: [String], texts: [Route: String]) -> [String] {
+    let kept = Set(pins)
+    var leading: [String] = [], after: [Route: [String]] = [:], last: Route?
+    for text in saved {
+      if let route = decode(text), isPinnable(route) {
+        if kept.contains(route) { last = route }
+      } else if let last {
+        after[last, default: []].append(text)
+      } else {
+        leading.append(text)
+      }
+    }
+    return leading + pins.flatMap { route in [texts[route] ?? encode(route)].compactMap { $0 } + (after[route] ?? []) }
+  }
+
+  /// The text each pin `saved` holds was stored as, the first where one is there twice.
+  public static func texts(_ saved: [String]) -> [Route: String] {
+    var out: [Route: String] = [:]
+    for text in saved {
+      if let route = decode(text), out[route] == nil { out[route] = text }
+    }
+    return out
+  }
+
   /// Pages that are worth a place there: collections of photos, not settings or a single photo.
   public static func isPinnable(_ route: Route) -> Bool {
     switch route {

@@ -1,5 +1,24 @@
 package de.opennoodle.gallery.feature.library
 
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import de.opennoodle.gallery.ui.design.components.ToastHost
+import de.opennoodle.gallery.ui.design.components.Group
+import de.opennoodle.gallery.ui.design.components.QuietButton
+import de.opennoodle.gallery.ui.design.grid.AddRow
+import de.opennoodle.gallery.ui.design.grid.SizePill
+import de.opennoodle.gallery.ui.motion.Haptic
+import de.opennoodle.gallery.ui.motion.LocalHaptics
+import de.opennoodle.gallery.ui.design.grid.EditHeading
+import de.opennoodle.gallery.ui.design.shell.BackLayer
+import de.opennoodle.gallery.ui.design.shell.OnBack
+import de.opennoodle.gallery.ui.design.strings.LocalStrings
+import kotlinx.coroutines.launch
 import de.opennoodle.gallery.ui.design.components.coverShadeBrush
 import de.opennoodle.gallery.ui.design.strings.LocalStrings
 import java.text.NumberFormat
@@ -24,6 +43,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -37,6 +57,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -46,6 +69,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.opennoodle.gallery.core.model.PhotoList
@@ -97,6 +121,10 @@ class LibrarySlots(
   val memories: LibraryShelf? = null,
   val rows: List<LibraryRows> = emptyList(),
   val pins: List<PinFaces> = emptyList(),
+  /** The sections' views at the sizes besides today's shelves (#1425), as the app registers them. */
+  val views: CollectionsViews = CollectionsViews(),
+  /** Where a photo of a pin's mosaic opens (the viewer over the page); null: the pin's page instead. */
+  val openPhoto: OpenPinPhoto? = null,
 )
 
 /** The Library tab: shelves under a pinned row. */
@@ -107,32 +135,138 @@ fun libraryTab(model: () -> LibraryModel, pictures: () -> LibraryPictures, slots
 fun LibraryPage(host: TabHost, model: LibraryModel, pictures: LibraryPictures, slots: LibrarySlots, modifier: Modifier = Modifier) {
   val list = rememberLazyListState()
   val facts by model.facts.collectAsStateWithLifecycle()
+  val layout by model.layout.collectAsStateWithLifecycle()
+  val pins by model.pins.collectAsStateWithLifecycle()
   LaunchedEffect(host, list) { host.taps.collect { if (it.again) list.animateScrollToItem(0) } }
   // Its own width from layout, not a subcomposition: the whole page is composed in one pass. A phone is composed once.
-  var wide by remember { mutableStateOf(false) }
+  var width by remember { mutableStateOf(0.dp) }
+  val wide = width >= WIDE
   val density = LocalDensity.current
-  Box(modifier.fillMaxSize().testTag("page:${host.tab}").onSizeChanged { wide = with(density) { it.width.toDp() } >= WIDE }) {
+  // What each pin shows; a pin whose page is not here has none, and is drawn neither in the row nor on the page.
+  val sources = remember(model, slots.pins) { listOf(OwnPins(model)) + slots.pins }
+  val faces = pins.mapNotNull { route -> key(route) { sources.firstNotNullOfOrNull { it.face(route) } }?.let { route to it } }
+  val shown = faces.mapTo(HashSet()) { model.text(it.first) }
+  val tabs = host.tabs
+  SideEffect {
+    model.seeBar(tabs)
+    model.seePins(shown)
+  }
+  // facts: Spaces where the server has them, read on every draw.
+  val context = remember(layout, tabs, shown, pins, facts) { model.layoutContext(tabs, shown) }
+  Box(modifier.fillMaxSize().testTag("page:${host.tab}").onSizeChanged { width = with(density) { it.width.toDp() } }) {
     val scope = remember(wide, host) { ShelfScope(wide, host.taps, host::open) }
-    val lead = leadShelf(host.tabs, facts.capabilities)?.let { if (it == Tab.Albums) slots.albums else slots.spaces }
+    val row = layout.rowPins(context).toHashSet()
+    val rowFaces = faces.filter { model.text(it.first) in row }
+    // Every pin has a widget of its own: no row (but for the "+" while nothing is pinned at all).
+    val allPlaced = row.isEmpty() && pins.isNotEmpty()
+    val pinned = LibraryShelf { shelf -> PinnedRow(model, pictures, sources, rowFaces, allPlaced, shelf.open, shelf.isWide) }
+    val pinnedLarge = LibraryShelf { shelf -> PinnedRow(model, pictures, sources, rowFaces, allPlaced, shelf.open, shelf.isWide, large = true) }
+    val views = libraryViews(model, pictures, slots, pinned, pinnedLarge)
+    // Edit mode (#1425): entered from a widget's menu or the Edit page button, left by Done, back, or a tap beside the widgets.
+    var editing by rememberSaveable { mutableStateOf(false) }
+    val toasts = remember { SnackbarHostState() }
+    val work = rememberCoroutineScope()
+    var announcement by remember { mutableStateOf("") }
+    val strings = LocalStrings.current
+    val undo = tr(S.undo)
+    val faceOf = faces.associate { (route, face) -> model.text(route) to face }
+    val names: (CollectionsWidgetId) -> String = { id ->
+      when (id) {
+        is CollectionsWidgetId.Section -> strings.get(COLLECTIONS_KEYS[id.grid.name] ?: S.library_pinned)
+        is CollectionsWidgetId.Pin -> faceOf[id.text]?.label ?: strings.get(S.library_pinned)
+      }
+    }
+    var sizing by remember { mutableStateOf<String?>(null) }
+    // Where the page shows its content, in the window: a widget carried near its top or bottom edge scrolls the page.
+    var viewport by remember { mutableStateOf(Rect.Zero) }
+    var adding by rememberSaveable { mutableStateOf(false) }
+    val haptics = LocalHaptics.current
+    val edit = CollectionsEdit(
+      editing, { editing = it }, list, { announcement = it },
+      { text, undoIt ->
+        work.launch {
+          toasts.currentSnackbarData?.dismiss()
+          if (toasts.showSnackbar(text, undo, duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed) undoIt()
+        }
+      },
+      onSizing = { sizing = it },
+      viewport = viewport,
+    )
+    OnBack(BackLayer.Editing, editing) { editing = false }
     LazyColumn(
-      Modifier.fillMaxSize().foldsDock(host.dock, list).testTag("library"), list, horizontalAlignment = Alignment.CenterHorizontally,
+      Modifier.fillMaxSize().onGloballyPositioned {
+        val b = it.boundsInRoot()
+        // Below the header and above the dock, which the content scrolls under.
+        viewport = with(density) { Rect(b.left, b.top + host.room.top.toPx(), b.right, b.bottom - host.room.bottom.toPx()) }
+      }.foldsDock(host.dock, list).testTag("library"), list, horizontalAlignment = Alignment.CenterHorizontally,
     ) {
       item("top") { Spacer(Modifier.height(host.room.top)) }
-      item("pinned") { Column(Modifier.widthIn(max = MOST_WIDE)) { PinnedRow(model, pictures, slots.pins, host::open, wide) } }
-      if (lead != null) item("lead") { Column(Modifier.widthIn(max = MOST_WIDE)) { lead.Shelf(scope) } }
-      item("quick") { Box(Modifier.widthIn(max = MOST_WIDE)) { QuickTiles(model, pictures, host::open, wide) } }
-      slots.people?.let { people -> item("people") { Column(Modifier.widthIn(max = MOST_WIDE).padding(top = 18.dp)) { people.Shelf(scope) } } }
-      slots.places?.let { places -> item("places") { Column(Modifier.widthIn(max = MOST_WIDE)) { places.Shelf(scope) } } }
-      slots.memories?.let { memories -> item("memories") { Column(Modifier.widthIn(max = MOST_WIDE)) { memories.Shelf(scope) } } }
+      item("grid") {
+        Box(Modifier.widthIn(max = MOST_WIDE).fillMaxWidth()) {
+          EditableCollectionsGrid(model, layout, context, edit, minOf(width, MOST_WIDE), names) { id, size ->
+            when (id) {
+              is CollectionsWidgetId.Section -> (views.view(id.section, size) ?: views.view(id.section, CollectionsCatalogue.widget(id.section).defaultSize))?.Shelf(scope)
+              is CollectionsWidgetId.Pin -> {
+                val route = Pins.read(listOf(id.text)).firstOrNull()
+                PinWidget(route, faceOf[id.text], model, pictures, size, { route?.let(scope.open) }, slots.openPhoto)
+              }
+            }
+          }
+        }
+      }
+      if (editing) item("edit-foot") {
+        Column(Modifier.widthIn(max = MOST_WIDE).fillMaxWidth()) {
+          // Something more to pin, as the row's "+" (iOS: the header's + in edit mode); it lands where pinning puts it.
+          val candidates = sources.flatMap { it.candidates() }.filter { it.first !in pins }
+          if (candidates.isNotEmpty() && pins.size < Pins.MOST) {
+            Column(Modifier.padding(horizontal = 14.dp)) {
+              Group { AddRow(tr(S.library_pin_something), "collections-pin-something", LibraryIcons.Pin, dim = false, primary = true, onAdd = { adding = true }) }
+            }
+          }
+          if (adding && candidates.isNotEmpty()) {
+            PinSheet(candidates, sources, pictures, { adding = false }) { route ->
+              adding = false
+              haptics.play(Haptic.Tick)
+              // Undone by its toast, as edit mode's other changes are (iOS: a step of the page's undo).
+              val name = candidates.firstOrNull { it.first == route }?.second.orEmpty()
+              model.pinUndoably(route)?.let { undoIt -> edit.toast(strings.get(S.library_pinned_toast, "name" to name), undoIt) }
+            }
+          } else if (adding) {
+            adding = false
+          }
+          // Pins of the row onto the page, each as a tile after the Pinned row.
+          val row = layout.rowPins(context).filter { it in faceOf }
+          if (row.isNotEmpty()) {
+            Column(Modifier.padding(horizontal = 14.dp)) {
+              EditHeading(tr(S.library_place_on_page))
+              Group {
+                for (text in row) AddRow(faceOf.getValue(text).label, "collections-place-$text", null, false, {
+                  val at = layout.drawn(context).indexOfFirst { it.id == CollectionsWidgetId.Section(CollectionsSection.Pinned) } + 1
+                  model.setLayout(layout.place(text, at, context))
+                })
+              }
+            }
+          }
+          CollectionsEditFoot(model, layout, context, names, edit)
+          Row(Modifier.fillMaxWidth().padding(16.dp), Arrangement.End) { QuietButton(tr(S.done), "collections-done") { editing = false } }
+        }
+      }
       // A page that is a place of the bar is not repeated here (iOS `LibraryRow.shown`).
       item("quiet") { QuietGroup(slots.rows, facts.isOnline, host.tabs.mapNotNullTo(HashSet()) { it.route }, host::open) }
+      if (!editing) item("edit") {
+        Row(Modifier.widthIn(max = MOST_WIDE).fillMaxWidth().padding(horizontal = 16.dp), Arrangement.End) {
+          QuietButton(tr(S.library_edit_page), "collections-edit") { editing = true }
+        }
+      }
       item("bottom") { Spacer(Modifier.height(host.room.bottom).testTag("bottom")) }
     }
+    ToastHost(toasts, Modifier.align(Alignment.BottomCenter).padding(bottom = host.room.bottom))
+    // While a handle is dragged, the size it will be (Filters' pill), over the dock.
+    sizing?.let { SizePill(it, collectionsWords(strings), Modifier.align(Alignment.BottomCenter).padding(bottom = host.room.bottom + 8.dp)) }
+    // TalkBack hears where a widget went.
+    Box(Modifier.size(1.dp).semantics { liveRegion = LiveRegionMode.Polite; contentDescription = announcement })
   }
 }
-
-/** As the iOS app's tiles: room for a name over two lines and the count under it. */
-private val QUICK_HEIGHT = 104.dp
 
 /**
  * Collections as a page of the stack, where the user took it out of the bar: the account sheet leads here. [tabs]: the
@@ -164,39 +298,16 @@ private val MOST_WIDE = 1100.dp
 
 /** Title of a shelf, the same height with and without its action, so that every shelf hangs the same way. */
 @Composable
-fun ShelfTitle(title: String, modifier: Modifier = Modifier, action: String? = null, onAction: () -> Unit = {}) {
-  Row(modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 18.dp, bottom = 4.dp).heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+fun ShelfTitle(title: String, modifier: Modifier = Modifier, action: String? = null, start: Dp = 20.dp, top: Dp = 18.dp, onAction: () -> Unit = {}) {
+  Row(modifier.fillMaxWidth().padding(start = start, end = 8.dp, top = top, bottom = 4.dp).heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
     Text(title, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
     if (action != null) QuietButton(action, "shelf-action:$title", onClick = onAction)
   }
 }
 
-/** Favorites, Videos, Recently added: each where it has photos, a block of its size while that is not known. */
+/** A list as a tile: its cover, its name and how many, on one line each. */
 @Composable
-private fun QuickTiles(model: LibraryModel, pictures: LibraryPictures, open: (Route) -> Unit, wide: Boolean) {
-  val summaries = quickLists.map { it to model.summary(it).collectAsStateWithLifecycle().value }
-  // Known, and none has photos: the row goes, as an empty shelf.
-  if (summaries.all { it.second?.isEmpty == true }) return
-  val height = QUICK_HEIGHT
-  // Large text does not fit three abreast: one under the other then, each as wide as the page.
-  val stacked = LocalDensity.current.fontScale >= 1.5f && !wide
-  @Composable
-  fun tiles(each: Modifier) {
-    for ((list, summary) in summaries) {
-      when {
-        summary == null -> Placeholder(each.height(height).clip(MaterialTheme.shapes.medium))
-        summary.isEmpty -> Unit
-        else -> QuickTile(list, summary, pictures, each.height(height)) { open(Route.Photos(list)) }
-      }
-    }
-  }
-  val modifier = Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 20.dp).testTag("quick")
-  if (stacked) Column(modifier, Arrangement.spacedBy(10.dp)) { tiles(Modifier.fillMaxWidth()) }
-  else Row(modifier, Arrangement.spacedBy(10.dp)) { tiles(Modifier.weight(1f)) }
-}
-
-@Composable
-private fun QuickTile(list: PhotoList, summary: ListSummary, pictures: LibraryPictures, modifier: Modifier, onOpen: () -> Unit) {
+internal fun QuickTile(list: PhotoList, summary: ListSummary, pictures: LibraryPictures, modifier: Modifier, onOpen: () -> Unit) {
   val source = remember { MutableInteractionSource() }
   val label = tr(list.title)
   val said = "$label, ${tr(S.items_count, "count" to summary.count)}"
@@ -212,7 +323,7 @@ private fun QuickTile(list: PhotoList, summary: ListSummary, pictures: LibraryPi
     Box(Modifier.fillMaxSize().background(coverShadeBrush(summary.color)))
     // No icon: three abreast leave a word no room beside one.
     Column(Modifier.align(Alignment.BottomStart).padding(start = 12.dp, end = 10.dp, bottom = 10.dp)) {
-      Text(label, color = OnPhoto.content, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+      Text(label, color = OnPhoto.content, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
       Text(
         NumberFormat.getIntegerInstance(LocalStrings.current.locale.locale).format(summary.count), Modifier.testTag("quick-count:${list.name}"),
         color = OnPhoto.content.copy(alpha = .85f), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium, maxLines = 1,

@@ -15,6 +15,7 @@
     "UIMotion": [],
     "GalleryStrings": [],
     "UIDesign": ["GalleryStrings", "UIMotion"],
+    "UIWidgetGrid": ["CoreModel", "GalleryStrings", "UIDesign", "UIMotion"],
     "UITimeline": ["CoreModel", "CoreAPI", "GalleryImages", "GalleryStrings", "UIDesign", "UIMotion"],
     "FeatureViewer": ["CoreModel", "CoreAPI", "GalleryImages", "GalleryStrings", "UIDesign", "UIMotion", "UITimeline"],
     "FeatureActions": ["CoreModel", "CoreAPI", "GalleryImages", "GalleryStrings", "UIDesign", "UIMotion", "UITimeline"],
@@ -27,7 +28,7 @@
     "FeatureSettings": ["CoreModel", "CoreAPI", "CoreREST", "GalleryImages", "CoreBackup", "GalleryStrings", "UIDesign", "UIMotion"],
     "FeatureShell": ["CoreModel", "CoreAPI", "CoreREST", "GalleryImages", "CoreBackup", "GalleryStrings", "UIDesign", "UIMotion", "UITimeline"],
     "FeaturePhotos": ["CoreModel", "CoreAPI", "CoreREST", "GalleryImages", "CoreBackup", "GalleryStrings", "UIDesign", "UIMotion", "UITimeline"],
-    "FeatureSearch": ["CoreModel", "CoreAPI", "CoreREST", "GalleryImages", "GalleryStrings", "UIDesign", "UIMotion", "UITimeline"],
+    "FeatureSearch": ["CoreModel", "CoreAPI", "CoreREST", "GalleryImages", "GalleryStrings", "UIDesign", "UIMotion", "UITimeline", "UIWidgetGrid"],
     "FeatureMemories": ["CoreModel", "CoreAPI", "CoreREST", "GalleryImages", "CoreBackup", "GalleryStrings", "UIDesign", "UIMotion", "UITimeline"],
     "FeatureAlbums": ["CoreModel", "CoreAPI", "CoreREST", "GalleryImages", "CoreBackup", "GalleryStrings", "UIDesign", "UIMotion", "UITimeline"],
     "FeatureSpaces": ["CoreModel", "CoreAPI", "CoreREST", "GalleryImages", "CoreBackup", "GalleryStrings", "UIDesign", "UIMotion", "UITimeline"],
@@ -38,7 +39,7 @@
     "FeatureFolders": ["CoreModel", "CoreAPI", "CoreREST", "GalleryStrings", "UIDesign", "UIMotion"],
     "FeatureSpatial": ["CoreModel", "CoreAPI", "GalleryImages", "GalleryStrings", "UIMotion", "UITimeline"],
     "FeatureMoments": ["CoreModel", "CoreAPI", "GalleryImages", "GalleryStrings", "UIDesign", "UIMotion"],
-    "FeatureLibrary": ["CoreModel", "CoreAPI", "CoreREST", "GalleryImages", "GalleryStrings", "UIDesign", "UIMotion", "UITimeline"],
+    "FeatureLibrary": ["CoreModel", "CoreAPI", "CoreREST", "GalleryImages", "GalleryStrings", "UIDesign", "UIMotion", "UITimeline", "UIWidgetGrid"],
     "SessionEndSteps": ["CoreModel", "CoreAPI", "CoreHTTP", "CoreREST", "CoreBackup", "GalleryImages", "FeatureCleanup"]
   },
   "c": {
@@ -68,7 +69,7 @@
     "CoreSyncTests": ["CoreModel", "CoreAPI", "CoreHTTP", "CoreDB", "CoreSync", "CoreREST"],
     "FixtureTests": ["CoreModel", "CoreAPI"], "GraphTests": [],
     "SessionEndStepsTests": ["CoreModel", "CoreAPI", "CoreHTTP", "CoreREST", "CoreDB", "CoreSync", "CoreBackup", "ShareHandOver", "HomeWidgets", "GalleryImages", "FeatureCleanup", "SessionEndSteps"],
-    "SearchFlowTests": ["CoreModel", "CoreAPI", "CoreHTTP", "CoreREST", "CoreDB", "CoreSync", "CSQLite", "GalleryImages", "GalleryStrings", "UIDesign", "UIMotion", "UITimeline", "FeatureAlbums", "FeatureSearch", "FeatureShell"]
+    "SearchFlowTests": ["CoreModel", "CoreAPI", "CoreHTTP", "CoreREST", "CoreDB", "CoreSync", "CSQLite", "GalleryImages", "GalleryStrings", "UIDesign", "UIMotion", "UITimeline", "UIWidgetGrid", "FeatureAlbums", "FeatureSearch", "FeatureShell"]
   },
   "harnesses": {
     "BackupKillHarness": ["CoreModel", "CoreAPI", "CoreHTTP", "CoreDB", "CoreSync", "CoreDevice", "CoreBackup", "ShareHandOver"]

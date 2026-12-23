@@ -259,6 +259,8 @@ struct SpaceCard: View {
   let news: String?
   let zoom: Namespace.ID?
   var density = CardDensity.large
+  /// As tall as it is given, not its density's height: a card of a Collections widget (#1425).
+  var fills = false
   let open: () -> Void
   @Environment(\.strings) private var tr
 
@@ -275,8 +277,9 @@ struct SpaceCard: View {
           case .small: name
           }
         }
-        .frame(minHeight: density == .large ? 208 : nil)
-        .frame(height: density == .medium ? 190 : density == .small ? 128 : nil)
+        .frame(minHeight: density == .large && !fills ? 208 : nil)
+        .frame(height: fills ? nil : density == .medium ? 190 : density == .small ? 128 : nil)
+        .frame(maxHeight: fills ? .infinity : nil)
         .clipShape(.rect(cornerRadius: corner, style: .continuous))
         .zoomSource(space.id, in: zoom, radius: corner)
         .contentShape(.rect(cornerRadius: corner))

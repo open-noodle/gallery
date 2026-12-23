@@ -11,6 +11,7 @@ its answer comes from. They may not go into the shared folder: a new suite there
 | `spaces_contract/` | The same for spaces, run by `SpaceContractTests` | Android's recordings of the same run, the spaces files (create to member changes, add and remove, lists, leave, delete) |
 | `space_albums_contract/` | Albums of spaces and their folders: links, folders, the album's place, hiding in the space, unlinking twice, run by `SpaceAlbumContractTests` | Android's recordings of the same run (`gallery-android/contracts/collections`), files 040 to 053 and 068 to 070 without the per-viewer hiding (054 to 057, which the Flutter app has not), copied unchanged |
 | `sharing_contract/` | Links, partners and activity: 41 requests to current Gallery, Gallery 5.1 and stock Immich, `world.json` names the ids | Recorded from real servers for Android (`gallery-android/contracts/sharing`, `gallery-android/tools/record_sharing.py`), copied unchanged; replayed by `SharingContractTests` |
+| `search_layout_golden/` | `searchLayout` read, edited and written for five stored texts, and `GridGeometry`'s frames and landed centres at 2, 4, 8 and 12 columns, run by `SearchLayoutGoldenTests` | Recorded from the Filters code before the grid engine was extracted (#1425), with `GALLERY_RECORD_GOLDENS=1`; the extraction must reproduce them byte for byte |
 
 A case of `actions.json` names our surface (`ActionSurface`), the space role, the settings, the archetypes of the shared
 `appendix-b.json` that are selected, and what is offered, what Delete would do and which add-to picker there is.

@@ -69,7 +69,7 @@ struct SearchLayoutTests {
   /// saved sizes do not change.
   @Test func largeTextPacksInTwoColumns() {
     #expect(WidgetSize.allCases.map { "\($0.span(columns: 2).columns)×\($0.span(columns: 2).rows)" } == [
-      "1×1", "2×1", "2×2", "2×1", "2×2", "2×4",
+      "1×1", "2×1", "2×2", "2×1", "2×2", "2×4", "2×10",
     ])
     #expect(places(Array(SearchWidget.defaultLayout.prefix(6)), columns: 2) == [
       "people 0,0 2×2", "when 2,0 2×2", "places 4,0 2×2", "favorites 6,0 1×1", "mediaType 7,0 2×1", "archived 6,1 1×1",

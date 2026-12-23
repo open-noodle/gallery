@@ -11,6 +11,7 @@ import FeatureCleanup
 import FeatureDetails
 import FeatureEditor
 import FeatureFolders
+import FeatureLibrary
 import FeatureLocked
 import FeatureMemories
 import FeaturePeople
@@ -84,6 +85,8 @@ import UITimeline
   let listSearch = ListSearchModel()
   /// The Library: its lists, pins and the photo library's albums.
   lazy var libraryModel = makeLibrary()
+  /// The Collections page while it is arranged, and its pins' moves (#1425).
+  lazy var collectionsEditing = CollectionsEditing(libraryModel)
   /// What the viewer is over, for its actions: the locked folder's photos are acted on as such.
   /// Where the open viewer was opened from: what its actions act in and what it offers.
   private var viewerOpening = ViewerOpening.main

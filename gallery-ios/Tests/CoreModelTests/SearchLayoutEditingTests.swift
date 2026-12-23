@@ -298,7 +298,7 @@ struct SearchLayoutEditingTests {
   @Test func sizesHaveNamesAndSpans() {
     #expect(WidgetSize.allCases.map(\.nameKey) == [
       "search_widget_size_tile", "search_widget_size_strip", "search_widget_size_small", "search_widget_size_row",
-      "search_widget_size_medium", "search_widget_size_large",
+      "search_widget_size_medium", "search_widget_size_large", "search_widget_size_xlarge",
     ])
   }
 }

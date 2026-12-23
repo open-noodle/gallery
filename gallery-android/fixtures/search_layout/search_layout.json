@@ -296,7 +296,8 @@
               "2x2",
               "2x1",
               "2x2",
-              "2x4"
+              "2x4",
+              "2x10"
             ]
           }
         },
@@ -2622,7 +2623,8 @@
               "search_widget_size_small",
               "search_widget_size_row",
               "search_widget_size_medium",
-              "search_widget_size_large"
+              "search_widget_size_large",
+              "search_widget_size_xlarge"
             ]
           }
         }
@@ -2677,7 +2679,8 @@
               "2x2",
               "4x1",
               "4x2",
-              "4x4"
+              "4x4",
+              "4x10"
             ],
             "sizes": {
               "people": {

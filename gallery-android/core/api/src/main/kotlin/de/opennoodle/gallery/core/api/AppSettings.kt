@@ -52,6 +52,13 @@ data class AppSettings(
   val libraryPins: List<String>? = null,
   /** Whose [libraryPins] they are: another account that signs in here has the default ones. Null: as they were before it was kept. */
   val libraryPinsOf: String? = null,
+  /**
+   * The Collections page's widgets and the pins placed on it, as `CollectionsLayout` writes them (#1425). Null: never arranged, which is
+   * today's page. [libraryPins] stays what is pinned and the row's order.
+   */
+  val libraryLayout: String? = null,
+  /** Whose [libraryLayout] it is: another account that signs in here has the untouched page. Null: as it was before it was kept. */
+  val libraryLayoutOf: String? = null,
   /** The size of the cards of each list, as it was last pinched or chosen. */
   val cards: CardSizes = CardSizes(),
   /**
@@ -65,7 +72,10 @@ data class AppSettings(
   val freeUp: FreeUpSettings = FreeUpSettings(),
   /** Device trash mirroring (Flutter's `manageLocalMediaAndroid`): off until the user turns it on. */
   val mirrorServerTrash: Boolean = false,
-)
+) {
+  /** [libraryLayout] for [owner]: null, the untouched page, when it is another account's. */
+  fun layoutOf(owner: String?): String? = libraryLayout.takeIf { libraryLayoutOf == null || libraryLayoutOf == owner }
+}
 
 /**
  * What Free up space keeps: favorites (on), a type (none), albums, and the cutoff in days before today (none: not chosen

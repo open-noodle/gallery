@@ -76,7 +76,7 @@ struct SearchWidgetsTests {
       #expect(zip(widget.sizes, widget.sizes.dropFirst()).allSatisfy { $0.area <= $1.area }, "\(widget.id)")
       if case let .custom(sizes) = widget.content { #expect(sizes.isSubset(of: widget.sizes), "\(widget.id)") }
     }
-    #expect(WidgetSize.allCases.map { "\($0.columns)x\($0.rows)" } == ["1x1", "2x1", "2x2", "4x1", "4x2", "4x4"])
+    #expect(WidgetSize.allCases.map { "\($0.columns)x\($0.rows)" } == ["1x1", "2x1", "2x2", "4x1", "4x2", "4x4", "4x10"])
   }
 
   @Test func everyStringKeyIsInEnglish() throws {

@@ -1,0 +1,3155 @@
+{
+  "format": 1,
+  "suite": "widget_grid",
+  "source": "gallery-ios/Tests/CoreModelTests/{WidgetGridLayoutTests,SearchLayoutGoldenTests,GridSpacingTests}.swift",
+  "notes": "The widget grid's engine (#1425), shared by the Filters and Collections pages, written from the iOS build's test assertions; there is no exporter. Ids are those of the catalogue dataset: a, c, e are cells, b and d bands at Row, and 'pin:<any text>' a widget removed rather than hidden. An entry is [id, size]; a packed widget is 'id row,column CxR', with ' band' after a band. Grids are [width, columns, cell, gap]. See fixtures/README.md.",
+  "datasets": {
+    "catalogue": {
+      "a": {
+        "sizes": [
+          "tile",
+          "strip",
+          "small",
+          "medium"
+        ],
+        "default": "tile",
+        "bands": [],
+        "removal": "hide"
+      },
+      "b": {
+        "sizes": [
+          "small",
+          "row"
+        ],
+        "default": "row",
+        "bands": [
+          "row"
+        ],
+        "removal": "hide"
+      },
+      "c": {
+        "sizes": [
+          "tile",
+          "strip",
+          "small",
+          "medium"
+        ],
+        "default": "tile",
+        "bands": [],
+        "removal": "hide"
+      },
+      "d": {
+        "sizes": [
+          "small",
+          "row"
+        ],
+        "default": "row",
+        "bands": [
+          "row"
+        ],
+        "removal": "hide"
+      },
+      "e": {
+        "sizes": [
+          "tile",
+          "strip",
+          "small",
+          "medium"
+        ],
+        "default": "tile",
+        "bands": [],
+        "removal": "hide"
+      },
+      "pin:": {
+        "sizes": [
+          "tile",
+          "strip",
+          "small"
+        ],
+        "default": "tile",
+        "bands": [],
+        "removal": "remove"
+      }
+    }
+  },
+  "cases": [
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/WidgetGridLayoutTests.swift > aBandIsABarrier",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "pack",
+          "input": {
+            "entries": [
+              [
+                "a",
+                "tile"
+              ],
+              [
+                "b",
+                "row"
+              ],
+              [
+                "c",
+                "tile"
+              ]
+            ],
+            "columns": 4
+          },
+          "expected": {
+            "placed": [
+              "a 0,0 1x1",
+              "b 1,0 4x1 band",
+              "c 2,0 1x1"
+            ]
+          }
+        }
+      ],
+      "note": "The tile after the band never fills the hole beside the first tile."
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/WidgetGridLayoutTests.swift > cellsPackFirstFitBetweenBands",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "pack",
+          "input": {
+            "entries": [
+              [
+                "a",
+                "small"
+              ],
+              [
+                "c",
+                "tile"
+              ],
+              [
+                "b",
+                "row"
+              ],
+              [
+                "d",
+                "row"
+              ],
+              [
+                "e",
+                "strip"
+              ],
+              [
+                "pin:x",
+                "small"
+              ],
+              [
+                "pin:y",
+                "tile"
+              ]
+            ],
+            "columns": 4
+          },
+          "expected": {
+            "placed": [
+              "a 0,0 2x2",
+              "c 0,2 1x1",
+              "b 2,0 4x1 band",
+              "d 3,0 4x1 band",
+              "e 4,0 2x1",
+              "pin:x 4,2 2x2",
+              "pin:y 5,0 1x1"
+            ]
+          }
+        },
+        {
+          "fn": "pack",
+          "input": {
+            "entries": [
+              [
+                "a",
+                "small"
+              ],
+              [
+                "c",
+                "tile"
+              ],
+              [
+                "b",
+                "row"
+              ],
+              [
+                "d",
+                "row"
+              ],
+              [
+                "e",
+                "strip"
+              ],
+              [
+                "pin:x",
+                "small"
+              ],
+              [
+                "pin:y",
+                "tile"
+              ]
+            ],
+            "columns": 2
+          },
+          "expected": {
+            "placed": [
+              "a 0,0 2x2",
+              "c 2,0 1x1",
+              "b 3,0 2x1 band",
+              "d 4,0 2x1 band",
+              "e 5,0 2x1",
+              "pin:x 6,0 2x2",
+              "pin:y 8,0 1x1"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/WidgetGridLayoutTests.swift > aBandFirstStandsOnTheFirstRow",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "pack",
+          "input": {
+            "entries": [
+              [
+                "b",
+                "row"
+              ],
+              [
+                "a",
+                "tile"
+              ]
+            ],
+            "columns": 4
+          },
+          "expected": {
+            "placed": [
+              "b 0,0 4x1 band",
+              "a 1,0 1x1"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/WidgetGridLayoutTests.swift > aBandWidgetAtACellSizeIsACell",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "pack",
+          "input": {
+            "entries": [
+              [
+                "a",
+                "tile"
+              ],
+              [
+                "b",
+                "small"
+              ],
+              [
+                "c",
+                "tile"
+              ]
+            ],
+            "columns": 4
+          },
+          "expected": {
+            "placed": [
+              "a 0,0 1x1",
+              "b 0,1 2x2",
+              "c 0,3 1x1"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/WidgetGridLayoutTests.swift > thePackedOrderKeepsTheBarrier",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "layout",
+          "input": {
+            "widgets": [
+              [
+                "a",
+                "tile"
+              ],
+              [
+                "b",
+                "row"
+              ],
+              [
+                "c",
+                "tile"
+              ]
+            ],
+            "hidden": [],
+            "ops": [
+              {
+                "op": "inPackedOrder"
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              [
+                "a",
+                "b",
+                "c"
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/WidgetGridLayoutTests.swift > rowTopsFollowTheRowHeights",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "rowTops",
+          "input": {
+            "grid": [
+              358,
+              4,
+              57,
+              9
+            ],
+            "rowHeights": [
+              57,
+              200,
+              57
+            ]
+          },
+          "expected": {
+            "tops": [
+              0,
+              66,
+              275
+            ]
+          }
+        },
+        {
+          "fn": "frames",
+          "input": {
+            "grid": [
+              358,
+              4,
+              57,
+              9
+            ],
+            "rowHeights": [
+              57,
+              200,
+              57
+            ],
+            "items": [
+              "b 1,0 4x1 band",
+              "c 2,2 2x2"
+            ]
+          },
+          "expected": {
+            "frames": [
+              [
+                0,
+                66,
+                358,
+                200
+              ],
+              [
+                183.5,
+                275,
+                174.5,
+                123
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/WidgetGridLayoutTests.swift > withoutBandsRowTopsAreUniform",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "rowTops",
+          "input": {
+            "grid": [
+              358,
+              4,
+              57.0,
+              9
+            ],
+            "rowHeights": [
+              57.0,
+              57.0,
+              57.0,
+              57.0,
+              57.0,
+              57.0
+            ]
+          },
+          "expected": {
+            "tops": [
+              0.0,
+              66.0,
+              132.0,
+              198.0,
+              264.0,
+              330.0
+            ]
+          }
+        },
+        {
+          "fn": "rowTops",
+          "input": {
+            "grid": [
+              358,
+              4,
+              61.333333333333336,
+              9
+            ],
+            "rowHeights": [
+              61.333333333333336,
+              61.333333333333336,
+              61.333333333333336,
+              61.333333333333336,
+              61.333333333333336,
+              61.333333333333336
+            ]
+          },
+          "expected": {
+            "tops": [
+              0.0,
+              70.33333333333334,
+              140.66666666666669,
+              211.00000000000003,
+              281.33333333333337,
+              351.66666666666674
+            ]
+          }
+        },
+        {
+          "fn": "rowTops",
+          "input": {
+            "grid": [
+              358,
+              4,
+              70.1,
+              9
+            ],
+            "rowHeights": [
+              70.1,
+              70.1,
+              70.1,
+              70.1,
+              70.1,
+              70.1
+            ]
+          },
+          "expected": {
+            "tops": [
+              0.0,
+              79.1,
+              158.2,
+              237.29999999999998,
+              316.4,
+              395.5
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/WidgetGridLayoutTests.swift > landedCentresGoThroughTheRowTops",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "landedCentres",
+          "input": {
+            "grid": [
+              358,
+              4,
+              57,
+              9
+            ],
+            "entries": [
+              [
+                "a",
+                "tile"
+              ],
+              [
+                "b",
+                "row"
+              ],
+              [
+                "c",
+                "tile"
+              ]
+            ],
+            "lifted": 0,
+            "bandHeights": {
+              "b": 200
+            }
+          },
+          "expected": {
+            "centres": [
+              [
+                41.375,
+                28.5
+              ],
+              [
+                41.375,
+                237.5
+              ],
+              [
+                133.125,
+                237.5
+              ]
+            ]
+          }
+        }
+      ],
+      "note": "Only y is asserted by the Swift test; x is where the lifted tile lands: beside c when it follows it."
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/WidgetGridLayoutTests.swift > insertPlacesAmongTheDrawn",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "layout",
+          "input": {
+            "widgets": [
+              [
+                "a",
+                "tile"
+              ],
+              [
+                "b",
+                "row"
+              ]
+            ],
+            "hidden": [],
+            "ops": [
+              {
+                "op": "insert",
+                "id": "c",
+                "size": "tile",
+                "at": 1
+              },
+              {
+                "op": "drawn"
+              },
+              {
+                "op": "edited"
+              },
+              {
+                "op": "inPackedOrder"
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              null,
+              [
+                "a:tile",
+                "c:tile",
+                "b:row"
+              ],
+              true,
+              [
+                "a",
+                "c",
+                "b"
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/WidgetGridLayoutTests.swift > insertKeepsUndrawnEntriesWithTheirWidget",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "layout",
+          "input": {
+            "widgets": [
+              [
+                "a",
+                "tile"
+              ],
+              [
+                "zz",
+                "tile"
+              ],
+              [
+                "b",
+                "row"
+              ]
+            ],
+            "hidden": [
+              "c"
+            ],
+            "ops": [
+              {
+                "op": "insert",
+                "id": "c",
+                "size": "strip",
+                "at": 1
+              },
+              {
+                "op": "stored"
+              },
+              {
+                "op": "hidden"
+              },
+              {
+                "op": "insert",
+                "id": "pin:x",
+                "size": "tile",
+                "at": 99
+              },
+              {
+                "op": "stored"
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              null,
+              [
+                [
+                  "a",
+                  "tile"
+                ],
+                [
+                  "zz",
+                  "tile"
+                ],
+                [
+                  "c",
+                  "strip"
+                ],
+                [
+                  "b",
+                  "row"
+                ]
+              ],
+              [],
+              null,
+              [
+                [
+                  "a",
+                  "tile"
+                ],
+                [
+                  "zz",
+                  "tile"
+                ],
+                [
+                  "c",
+                  "strip"
+                ],
+                [
+                  "b",
+                  "row"
+                ],
+                [
+                  "pin:x",
+                  "tile"
+                ]
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/WidgetGridLayoutTests.swift > insertOfADrawnEntryMovesIt",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "layout",
+          "input": {
+            "widgets": [
+              [
+                "a",
+                "tile"
+              ],
+              [
+                "c",
+                "tile"
+              ],
+              [
+                "e",
+                "tile"
+              ]
+            ],
+            "hidden": [],
+            "ops": [
+              {
+                "op": "insert",
+                "id": "e",
+                "size": "strip",
+                "at": 0
+              },
+              {
+                "op": "drawn"
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              null,
+              [
+                "e:strip",
+                "a:tile",
+                "c:tile"
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/WidgetGridLayoutTests.swift > removeDeletesTheEntry",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "layout",
+          "input": {
+            "widgets": [
+              [
+                "a",
+                "tile"
+              ],
+              [
+                "pin:x",
+                "small"
+              ],
+              [
+                "b",
+                "row"
+              ]
+            ],
+            "hidden": [],
+            "ops": [
+              {
+                "op": "remove",
+                "id": "pin:x"
+              },
+              {
+                "op": "stored"
+              },
+              {
+                "op": "hidden"
+              },
+              {
+                "op": "edited"
+              },
+              {
+                "op": "remove",
+                "id": "b"
+              },
+              {
+                "op": "stored"
+              },
+              {
+                "op": "hiddenIds"
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              null,
+              [
+                [
+                  "a",
+                  "tile"
+                ],
+                [
+                  "b",
+                  "row"
+                ]
+              ],
+              [],
+              true,
+              null,
+              [
+                [
+                  "a",
+                  "tile"
+                ]
+              ],
+              []
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/WidgetGridLayoutTests.swift > idsRoundTripAndUnknownOnesStayUndrawn",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "layout",
+          "input": {
+            "widgets": [
+              [
+                "lens",
+                "huge"
+              ],
+              [
+                "c",
+                "tile"
+              ],
+              [
+                "a",
+                "tile"
+              ]
+            ],
+            "hidden": [],
+            "ops": [
+              {
+                "op": "ids"
+              },
+              {
+                "op": "move",
+                "id": "a",
+                "to": 0
+              },
+              {
+                "op": "stored"
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              [
+                "c",
+                "a"
+              ],
+              null,
+              [
+                [
+                  "lens",
+                  "huge"
+                ],
+                [
+                  "a",
+                  "tile"
+                ],
+                [
+                  "c",
+                  "tile"
+                ]
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/WidgetGridLayoutTests.swift > everyEditWorksAcrossBands",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "layout",
+          "input": {
+            "widgets": [
+              [
+                "a",
+                "tile"
+              ],
+              [
+                "b",
+                "row"
+              ],
+              [
+                "c",
+                "strip"
+              ],
+              [
+                "d",
+                "row"
+              ],
+              [
+                "e",
+                "tile"
+              ]
+            ],
+            "hidden": [],
+            "ops": [
+              {
+                "op": "position",
+                "id": "c"
+              },
+              {
+                "op": "moveEarlier",
+                "id": "c"
+              },
+              {
+                "op": "ids"
+              },
+              {
+                "op": "position",
+                "id": "c"
+              },
+              {
+                "op": "moveToEnd",
+                "id": "a"
+              },
+              {
+                "op": "ids"
+              },
+              {
+                "op": "resize",
+                "id": "b",
+                "size": "small"
+              },
+              {
+                "op": "drawn"
+              },
+              {
+                "op": "nextSize",
+                "id": "b"
+              },
+              {
+                "op": "hide",
+                "id": "d"
+              },
+              {
+                "op": "ids"
+              },
+              {
+                "op": "hiddenIds"
+              },
+              {
+                "op": "restore",
+                "id": "d"
+              },
+              {
+                "op": "drawn"
+              },
+              {
+                "op": "moveLater",
+                "id": "e"
+              },
+              {
+                "op": "ids"
+              },
+              {
+                "op": "moveToStart",
+                "id": "d"
+              },
+              {
+                "op": "ids"
+              },
+              {
+                "op": "moveEarlier",
+                "id": "d"
+              },
+              {
+                "op": "arrange",
+                "order": [
+                  [
+                    "e",
+                    "medium"
+                  ],
+                  [
+                    "d",
+                    "row"
+                  ],
+                  [
+                    "c",
+                    "strip"
+                  ],
+                  [
+                    "b",
+                    "small"
+                  ],
+                  [
+                    "a",
+                    "tile"
+                  ]
+                ]
+              },
+              {
+                "op": "packed"
+              },
+              {
+                "op": "reset",
+                "defaults": [
+                  [
+                    "a",
+                    "tile"
+                  ],
+                  [
+                    "b",
+                    "row"
+                  ]
+                ]
+              },
+              {
+                "op": "stored"
+              },
+              {
+                "op": "hidden"
+              },
+              {
+                "op": "edited"
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              [
+                3,
+                5
+              ],
+              true,
+              [
+                "a",
+                "c",
+                "b",
+                "d",
+                "e"
+              ],
+              [
+                2,
+                5
+              ],
+              true,
+              [
+                "c",
+                "b",
+                "d",
+                "e",
+                "a"
+              ],
+              null,
+              [
+                "c:strip",
+                "b:small",
+                "d:row",
+                "e:tile",
+                "a:tile"
+              ],
+              "row",
+              null,
+              [
+                "c",
+                "b",
+                "e",
+                "a"
+              ],
+              [
+                "d"
+              ],
+              null,
+              [
+                "c:strip",
+                "b:small",
+                "e:tile",
+                "a:tile",
+                "d:row"
+              ],
+              true,
+              [
+                "c",
+                "b",
+                "a",
+                "e",
+                "d"
+              ],
+              true,
+              [
+                "d",
+                "c",
+                "b",
+                "a",
+                "e"
+              ],
+              false,
+              null,
+              [
+                "e 0,0 4x2",
+                "d 2,0 4x1 band",
+                "c 3,0 2x1",
+                "b 3,2 2x2",
+                "a 4,0 1x1"
+              ],
+              null,
+              [
+                [
+                  "a",
+                  "tile"
+                ],
+                [
+                  "b",
+                  "row"
+                ]
+              ],
+              [],
+              true
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/WidgetGridLayoutTests.swift > aSizeNotOfferedIsDrawnAtTheNearest",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "drawnSize",
+          "input": {
+            "id": "b",
+            "stored": "medium"
+          },
+          "expected": {
+            "size": "row"
+          }
+        },
+        {
+          "fn": "drawnSize",
+          "input": {
+            "id": "b",
+            "stored": "tile"
+          },
+          "expected": {
+            "size": "small"
+          }
+        },
+        {
+          "fn": "drawnSize",
+          "input": {
+            "id": "b",
+            "stored": "giant"
+          },
+          "expected": {
+            "size": "row"
+          }
+        },
+        {
+          "fn": "drawnSize",
+          "input": {
+            "id": "a",
+            "stored": "large"
+          },
+          "expected": {
+            "size": "medium"
+          }
+        },
+        {
+          "fn": "drawnSize",
+          "input": {
+            "id": "a",
+            "stored": "row"
+          },
+          "expected": {
+            "size": "medium"
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/WidgetGridLayoutTests.swift > theTwoColumnMapping",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "spans",
+          "input": {
+            "columns": 2
+          },
+          "expected": {
+            "spans": [
+              "1x1",
+              "2x1",
+              "2x2",
+              "2x1",
+              "2x2",
+              "2x4",
+              "2x10"
+            ]
+          }
+        },
+        {
+          "fn": "spans",
+          "input": {
+            "columns": 4
+          },
+          "expected": {
+            "spans": [
+              "1x1",
+              "2x1",
+              "2x2",
+              "4x1",
+              "4x2",
+              "4x4",
+              "4x10"
+            ]
+          }
+        },
+        {
+          "fn": "spans",
+          "input": {
+            "columns": 12
+          },
+          "expected": {
+            "spans": [
+              "1x1",
+              "2x1",
+              "2x2",
+              "4x1",
+              "4x2",
+              "4x4",
+              "4x10"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/WidgetGridLayoutTests.swift > extraLargeNotOfferedIsDrawnAtTheNearest",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "drawnSize",
+          "input": {
+            "id": "a",
+            "stored": "xlarge"
+          },
+          "expected": {
+            "size": "medium"
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/SearchLayoutGoldenTests.swift > gridGeometryIsAsBefore",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "geometry",
+          "input": {
+            "grid": [
+              358,
+              2,
+              57.0,
+              9
+            ],
+            "entries": [
+              [
+                "pin:people",
+                "small"
+              ],
+              [
+                "pin:when",
+                "small"
+              ],
+              [
+                "pin:places",
+                "medium"
+              ],
+              [
+                "pin:favorites",
+                "tile"
+              ],
+              [
+                "pin:mediaType",
+                "strip"
+              ],
+              [
+                "pin:archived",
+                "tile"
+              ],
+              [
+                "pin:rating",
+                "row"
+              ],
+              [
+                "pin:tags",
+                "strip"
+              ],
+              [
+                "pin:camera",
+                "strip"
+              ],
+              [
+                "pin:text",
+                "row"
+              ],
+              [
+                "pin:albums",
+                "tile"
+              ],
+              [
+                "pin:untagged",
+                "tile"
+              ]
+            ],
+            "lifted": [
+              0,
+              6,
+              11
+            ]
+          },
+          "expected": {
+            "values": {
+              "frame pin:albums": [
+                0,
+                792,
+                174.5,
+                57,
+                87.25,
+                820.5
+              ],
+              "frame pin:archived": [
+                183.5,
+                396,
+                174.5,
+                57,
+                270.75,
+                424.5
+              ],
+              "frame pin:camera": [
+                0,
+                660,
+                358,
+                57,
+                179,
+                688.5
+              ],
+              "frame pin:favorites": [
+                0,
+                396,
+                174.5,
+                57,
+                87.25,
+                424.5
+              ],
+              "frame pin:mediaType": [
+                0,
+                462,
+                358,
+                57,
+                179,
+                490.5
+              ],
+              "frame pin:people": [
+                0,
+                0,
+                358,
+                123,
+                179,
+                61.5
+              ],
+              "frame pin:places": [
+                0,
+                264,
+                358,
+                123,
+                179,
+                325.5
+              ],
+              "frame pin:rating": [
+                0,
+                528,
+                358,
+                57,
+                179,
+                556.5
+              ],
+              "frame pin:tags": [
+                0,
+                594,
+                358,
+                57,
+                179,
+                622.5
+              ],
+              "frame pin:text": [
+                0,
+                726,
+                358,
+                57,
+                179,
+                754.5
+              ],
+              "frame pin:untagged": [
+                183.5,
+                792,
+                174.5,
+                57,
+                270.75,
+                820.5
+              ],
+              "frame pin:when": [
+                0,
+                132,
+                358,
+                123,
+                179,
+                193.5
+              ],
+              "landed 0": [
+                179,
+                61.5,
+                179,
+                193.5,
+                179,
+                325.5,
+                179,
+                391.5,
+                179,
+                457.5,
+                179,
+                457.5,
+                179,
+                523.5,
+                179,
+                589.5,
+                179,
+                655.5,
+                179,
+                721.5,
+                179,
+                787.5,
+                179,
+                787.5
+              ],
+              "landed 11": [
+                87.25,
+                28.5,
+                87.25,
+                160.5,
+                87.25,
+                292.5,
+                87.25,
+                424.5,
+                270.75,
+                424.5,
+                270.75,
+                424.5,
+                87.25,
+                556.5,
+                87.25,
+                622.5,
+                87.25,
+                688.5,
+                87.25,
+                754.5,
+                87.25,
+                820.5,
+                270.75,
+                820.5
+              ],
+              "landed 6": [
+                179,
+                28.5,
+                179,
+                160.5,
+                179,
+                292.5,
+                179,
+                424.5,
+                179,
+                490.5,
+                179,
+                556.5,
+                179,
+                556.5,
+                179,
+                622.5,
+                179,
+                688.5,
+                179,
+                754.5,
+                179,
+                820.5,
+                179,
+                820.5
+              ],
+              "pitch": [
+                183.5,
+                66
+              ]
+            }
+          }
+        },
+        {
+          "fn": "geometry",
+          "input": {
+            "grid": [
+              358,
+              4,
+              57.0,
+              9
+            ],
+            "entries": [
+              [
+                "pin:people",
+                "small"
+              ],
+              [
+                "pin:when",
+                "small"
+              ],
+              [
+                "pin:places",
+                "medium"
+              ],
+              [
+                "pin:favorites",
+                "tile"
+              ],
+              [
+                "pin:mediaType",
+                "strip"
+              ],
+              [
+                "pin:archived",
+                "tile"
+              ],
+              [
+                "pin:rating",
+                "row"
+              ],
+              [
+                "pin:tags",
+                "strip"
+              ],
+              [
+                "pin:camera",
+                "strip"
+              ],
+              [
+                "pin:text",
+                "row"
+              ],
+              [
+                "pin:albums",
+                "tile"
+              ],
+              [
+                "pin:untagged",
+                "tile"
+              ]
+            ],
+            "lifted": [
+              0,
+              6,
+              11
+            ]
+          },
+          "expected": {
+            "values": {
+              "frame pin:albums": [
+                0,
+                528,
+                82.75,
+                57,
+                41.375,
+                556.5
+              ],
+              "frame pin:archived": [
+                275.25,
+                264,
+                82.75,
+                57,
+                316.625,
+                292.5
+              ],
+              "frame pin:camera": [
+                183.5,
+                396,
+                174.5,
+                57,
+                270.75,
+                424.5
+              ],
+              "frame pin:favorites": [
+                0,
+                264,
+                82.75,
+                57,
+                41.375,
+                292.5
+              ],
+              "frame pin:mediaType": [
+                91.75,
+                264,
+                174.5,
+                57,
+                179,
+                292.5
+              ],
+              "frame pin:people": [
+                0,
+                0,
+                174.5,
+                123,
+                87.25,
+                61.5
+              ],
+              "frame pin:places": [
+                0,
+                132,
+                358,
+                123,
+                179,
+                193.5
+              ],
+              "frame pin:rating": [
+                0,
+                330,
+                358,
+                57,
+                179,
+                358.5
+              ],
+              "frame pin:tags": [
+                0,
+                396,
+                174.5,
+                57,
+                87.25,
+                424.5
+              ],
+              "frame pin:text": [
+                0,
+                462,
+                358,
+                57,
+                179,
+                490.5
+              ],
+              "frame pin:untagged": [
+                91.75,
+                528,
+                82.75,
+                57,
+                133.125,
+                556.5
+              ],
+              "frame pin:when": [
+                183.5,
+                0,
+                174.5,
+                123,
+                270.75,
+                61.5
+              ],
+              "landed 0": [
+                87.25,
+                61.5,
+                270.75,
+                61.5,
+                270.75,
+                61.5,
+                87.25,
+                325.5,
+                87.25,
+                325.5,
+                87.25,
+                325.5,
+                87.25,
+                391.5,
+                270.75,
+                391.5,
+                87.25,
+                457.5,
+                87.25,
+                523.5,
+                179,
+                523.5,
+                270.75,
+                523.5
+              ],
+              "landed 11": [
+                41.375,
+                28.5,
+                224.875,
+                28.5,
+                41.375,
+                160.5,
+                41.375,
+                292.5,
+                133.125,
+                292.5,
+                316.625,
+                292.5,
+                41.375,
+                358.5,
+                41.375,
+                424.5,
+                224.875,
+                424.5,
+                41.375,
+                490.5,
+                41.375,
+                556.5,
+                133.125,
+                556.5
+              ],
+              "landed 6": [
+                179,
+                28.5,
+                179,
+                160.5,
+                179,
+                160.5,
+                179,
+                292.5,
+                179,
+                358.5,
+                179,
+                358.5,
+                179,
+                358.5,
+                179,
+                424.5,
+                179,
+                424.5,
+                179,
+                490.5,
+                179,
+                556.5,
+                179,
+                556.5
+              ],
+              "pitch": [
+                91.75,
+                66
+              ]
+            }
+          }
+        },
+        {
+          "fn": "geometry",
+          "input": {
+            "grid": [
+              358,
+              4,
+              61.333333333333336,
+              9
+            ],
+            "entries": [
+              [
+                "pin:people",
+                "small"
+              ],
+              [
+                "pin:when",
+                "small"
+              ],
+              [
+                "pin:places",
+                "medium"
+              ],
+              [
+                "pin:favorites",
+                "tile"
+              ],
+              [
+                "pin:mediaType",
+                "strip"
+              ],
+              [
+                "pin:archived",
+                "tile"
+              ],
+              [
+                "pin:rating",
+                "row"
+              ],
+              [
+                "pin:tags",
+                "strip"
+              ],
+              [
+                "pin:camera",
+                "strip"
+              ],
+              [
+                "pin:text",
+                "row"
+              ],
+              [
+                "pin:albums",
+                "tile"
+              ],
+              [
+                "pin:untagged",
+                "tile"
+              ]
+            ],
+            "lifted": [
+              0,
+              6,
+              11
+            ]
+          },
+          "expected": {
+            "values": {
+              "frame pin:albums": [
+                0,
+                562.6666666666667,
+                82.75,
+                61.33333333333334,
+                41.375,
+                593.3333333333334
+              ],
+              "frame pin:archived": [
+                275.25,
+                281.33333333333337,
+                82.75,
+                61.33333333333334,
+                316.625,
+                312.00000000000006
+              ],
+              "frame pin:camera": [
+                183.5,
+                422.00000000000006,
+                174.5,
+                61.33333333333334,
+                270.75,
+                452.66666666666674
+              ],
+              "frame pin:favorites": [
+                0,
+                281.33333333333337,
+                82.75,
+                61.33333333333334,
+                41.375,
+                312.00000000000006
+              ],
+              "frame pin:mediaType": [
+                91.75,
+                281.33333333333337,
+                174.5,
+                61.33333333333334,
+                179,
+                312.00000000000006
+              ],
+              "frame pin:people": [
+                0,
+                0,
+                174.5,
+                131.66666666666669,
+                87.25,
+                65.83333333333334
+              ],
+              "frame pin:places": [
+                0,
+                140.66666666666669,
+                358,
+                131.66666666666669,
+                179,
+                206.50000000000003
+              ],
+              "frame pin:rating": [
+                0,
+                351.66666666666674,
+                358,
+                61.33333333333334,
+                179,
+                382.3333333333334
+              ],
+              "frame pin:tags": [
+                0,
+                422.00000000000006,
+                174.5,
+                61.33333333333334,
+                87.25,
+                452.66666666666674
+              ],
+              "frame pin:text": [
+                0,
+                492.33333333333337,
+                358,
+                61.33333333333334,
+                179,
+                523
+              ],
+              "frame pin:untagged": [
+                91.75,
+                562.6666666666667,
+                82.75,
+                61.33333333333334,
+                133.125,
+                593.3333333333334
+              ],
+              "frame pin:when": [
+                183.5,
+                0,
+                174.5,
+                131.66666666666669,
+                270.75,
+                65.83333333333334
+              ],
+              "landed 0": [
+                87.25,
+                65.83333333333334,
+                270.75,
+                65.83333333333334,
+                270.75,
+                65.83333333333334,
+                87.25,
+                347.16666666666674,
+                87.25,
+                347.16666666666674,
+                87.25,
+                347.16666666666674,
+                87.25,
+                417.5000000000001,
+                270.75,
+                417.5000000000001,
+                87.25,
+                487.83333333333337,
+                87.25,
+                558.1666666666667,
+                179,
+                558.1666666666667,
+                270.75,
+                558.1666666666667
+              ],
+              "landed 11": [
+                41.375,
+                30.66666666666667,
+                224.875,
+                30.66666666666667,
+                41.375,
+                171.33333333333337,
+                41.375,
+                312.00000000000006,
+                133.125,
+                312.00000000000006,
+                316.625,
+                312.00000000000006,
+                41.375,
+                382.3333333333334,
+                41.375,
+                452.66666666666674,
+                224.875,
+                452.66666666666674,
+                41.375,
+                523,
+                41.375,
+                593.3333333333334,
+                133.125,
+                593.3333333333334
+              ],
+              "landed 6": [
+                179,
+                30.66666666666667,
+                179,
+                171.33333333333337,
+                179,
+                171.33333333333337,
+                179,
+                312.00000000000006,
+                179,
+                382.3333333333334,
+                179,
+                382.3333333333334,
+                179,
+                382.3333333333334,
+                179,
+                452.66666666666674,
+                179,
+                452.66666666666674,
+                179,
+                523,
+                179,
+                593.3333333333334,
+                179,
+                593.3333333333334
+              ],
+              "pitch": [
+                91.75,
+                70.33333333333334
+              ]
+            }
+          }
+        },
+        {
+          "fn": "geometry",
+          "input": {
+            "grid": [
+              734.5,
+              8,
+              57.0,
+              9
+            ],
+            "entries": [
+              [
+                "pin:people",
+                "small"
+              ],
+              [
+                "pin:when",
+                "small"
+              ],
+              [
+                "pin:places",
+                "medium"
+              ],
+              [
+                "pin:favorites",
+                "tile"
+              ],
+              [
+                "pin:mediaType",
+                "strip"
+              ],
+              [
+                "pin:archived",
+                "tile"
+              ],
+              [
+                "pin:rating",
+                "row"
+              ],
+              [
+                "pin:tags",
+                "strip"
+              ],
+              [
+                "pin:camera",
+                "strip"
+              ],
+              [
+                "pin:text",
+                "row"
+              ],
+              [
+                "pin:albums",
+                "tile"
+              ],
+              [
+                "pin:untagged",
+                "tile"
+              ]
+            ],
+            "lifted": [
+              0,
+              6,
+              11
+            ]
+          },
+          "expected": {
+            "values": {
+              "frame pin:albums": [
+                0,
+                264,
+                83.9375,
+                57,
+                41.96875,
+                292.5
+              ],
+              "frame pin:archived": [
+                278.8125,
+                132,
+                83.9375,
+                57,
+                320.78125,
+                160.5
+              ],
+              "frame pin:camera": [
+                185.875,
+                198,
+                176.875,
+                57,
+                274.3125,
+                226.5
+              ],
+              "frame pin:favorites": [
+                0,
+                132,
+                83.9375,
+                57,
+                41.96875,
+                160.5
+              ],
+              "frame pin:mediaType": [
+                92.9375,
+                132,
+                176.875,
+                57,
+                181.375,
+                160.5
+              ],
+              "frame pin:people": [
+                0,
+                0,
+                176.875,
+                123,
+                88.4375,
+                61.5
+              ],
+              "frame pin:places": [
+                371.75,
+                0,
+                362.75,
+                123,
+                553.125,
+                61.5
+              ],
+              "frame pin:rating": [
+                371.75,
+                132,
+                362.75,
+                57,
+                553.125,
+                160.5
+              ],
+              "frame pin:tags": [
+                0,
+                198,
+                176.875,
+                57,
+                88.4375,
+                226.5
+              ],
+              "frame pin:text": [
+                371.75,
+                198,
+                362.75,
+                57,
+                553.125,
+                226.5
+              ],
+              "frame pin:untagged": [
+                92.9375,
+                264,
+                83.9375,
+                57,
+                134.90625,
+                292.5
+              ],
+              "frame pin:when": [
+                185.875,
+                0,
+                176.875,
+                123,
+                274.3125,
+                61.5
+              ],
+              "landed 0": [
+                88.4375,
+                61.5,
+                274.3125,
+                61.5,
+                646.0625,
+                61.5,
+                646.0625,
+                127.5,
+                88.4375,
+                193.5,
+                88.4375,
+                193.5,
+                460.1875,
+                193.5,
+                646.0625,
+                193.5,
+                88.4375,
+                259.5,
+                460.1875,
+                259.5,
+                553.125,
+                259.5,
+                646.0625,
+                259.5
+              ],
+              "landed 11": [
+                41.96875,
+                28.5,
+                227.84375,
+                28.5,
+                413.71875,
+                28.5,
+                41.96875,
+                160.5,
+                134.90625,
+                160.5,
+                320.78125,
+                160.5,
+                413.71875,
+                160.5,
+                41.96875,
+                226.5,
+                227.84375,
+                226.5,
+                413.71875,
+                226.5,
+                41.96875,
+                292.5,
+                134.90625,
+                292.5
+              ],
+              "landed 6": [
+                181.375,
+                28.5,
+                367.25,
+                28.5,
+                553.125,
+                28.5,
+                181.375,
+                160.5,
+                274.3125,
+                160.5,
+                460.1875,
+                160.5,
+                553.125,
+                160.5,
+                181.375,
+                226.5,
+                181.375,
+                226.5,
+                553.125,
+                226.5,
+                181.375,
+                292.5,
+                181.375,
+                292.5
+              ],
+              "pitch": [
+                92.9375,
+                66
+              ]
+            }
+          }
+        },
+        {
+          "fn": "geometry",
+          "input": {
+            "grid": [
+              1100,
+              12,
+              61.333333333333336,
+              9
+            ],
+            "entries": [
+              [
+                "pin:people",
+                "small"
+              ],
+              [
+                "pin:when",
+                "small"
+              ],
+              [
+                "pin:places",
+                "medium"
+              ],
+              [
+                "pin:favorites",
+                "tile"
+              ],
+              [
+                "pin:mediaType",
+                "strip"
+              ],
+              [
+                "pin:archived",
+                "tile"
+              ],
+              [
+                "pin:rating",
+                "row"
+              ],
+              [
+                "pin:tags",
+                "strip"
+              ],
+              [
+                "pin:camera",
+                "strip"
+              ],
+              [
+                "pin:text",
+                "row"
+              ],
+              [
+                "pin:albums",
+                "tile"
+              ],
+              [
+                "pin:untagged",
+                "tile"
+              ]
+            ],
+            "lifted": [
+              0,
+              6,
+              11
+            ]
+          },
+          "expected": {
+            "values": {
+              "frame pin:albums": [
+                739.3333333333334,
+                140.66666666666669,
+                83.41666666666667,
+                61.33333333333334,
+                781.0416666666667,
+                171.33333333333337
+              ],
+              "frame pin:archived": [
+                1016.5833333333334,
+                0,
+                83.41666666666667,
+                61.33333333333334,
+                1058.2916666666667,
+                30.66666666666667
+              ],
+              "frame pin:camera": [
+                184.83333333333334,
+                140.66666666666669,
+                175.83333333333334,
+                61.33333333333334,
+                272.75,
+                171.33333333333337
+              ],
+              "frame pin:favorites": [
+                739.3333333333334,
+                0,
+                83.41666666666667,
+                61.33333333333334,
+                781.0416666666667,
+                30.66666666666667
+              ],
+              "frame pin:mediaType": [
+                831.75,
+                0,
+                175.83333333333334,
+                61.33333333333334,
+                919.6666666666666,
+                30.66666666666667
+              ],
+              "frame pin:people": [
+                0,
+                0,
+                175.83333333333334,
+                131.66666666666669,
+                87.91666666666667,
+                65.83333333333334
+              ],
+              "frame pin:places": [
+                369.6666666666667,
+                0,
+                360.6666666666667,
+                131.66666666666669,
+                550,
+                65.83333333333334
+              ],
+              "frame pin:rating": [
+                739.3333333333334,
+                70.33333333333334,
+                360.6666666666667,
+                61.33333333333334,
+                919.6666666666667,
+                101.00000000000001
+              ],
+              "frame pin:tags": [
+                0,
+                140.66666666666669,
+                175.83333333333334,
+                61.33333333333334,
+                87.91666666666667,
+                171.33333333333337
+              ],
+              "frame pin:text": [
+                369.6666666666667,
+                140.66666666666669,
+                360.6666666666667,
+                61.33333333333334,
+                550,
+                171.33333333333337
+              ],
+              "frame pin:untagged": [
+                831.75,
+                140.66666666666669,
+                83.41666666666667,
+                61.33333333333334,
+                873.4583333333334,
+                171.33333333333337
+              ],
+              "frame pin:when": [
+                184.83333333333334,
+                0,
+                175.83333333333334,
+                131.66666666666669,
+                272.75,
+                65.83333333333334
+              ],
+              "landed 0": [
+                87.91666666666667,
+                65.83333333333334,
+                272.75,
+                65.83333333333334,
+                642.4166666666666,
+                65.83333333333334,
+                734.8333333333334,
+                65.83333333333334,
+                919.6666666666666,
+                65.83333333333334,
+                1012.0833333333334,
+                65.83333333333334,
+                1012.0833333333334,
+                65.83333333333334,
+                1012.0833333333334,
+                136.16666666666669,
+                87.91666666666667,
+                206.50000000000003,
+                457.58333333333337,
+                206.50000000000003,
+                550,
+                206.50000000000003,
+                642.4166666666666,
+                206.50000000000003
+              ],
+              "landed 11": [
+                41.708333333333336,
+                30.66666666666667,
+                226.54166666666669,
+                30.66666666666667,
+                411.375,
+                30.66666666666667,
+                781.0416666666667,
+                30.66666666666667,
+                873.4583333333334,
+                30.66666666666667,
+                1058.2916666666667,
+                30.66666666666667,
+                781.0416666666667,
+                101.00000000000001,
+                41.708333333333336,
+                171.33333333333337,
+                226.54166666666669,
+                171.33333333333337,
+                411.375,
+                171.33333333333337,
+                781.0416666666667,
+                171.33333333333337,
+                873.4583333333334,
+                171.33333333333337
+              ],
+              "landed 6": [
+                180.33333333333334,
+                30.66666666666667,
+                365.1666666666667,
+                30.66666666666667,
+                550,
+                30.66666666666667,
+                919.6666666666667,
+                30.66666666666667,
+                919.6666666666667,
+                101.00000000000001,
+                919.6666666666667,
+                101.00000000000001,
+                919.6666666666667,
+                101.00000000000001,
+                180.33333333333334,
+                171.33333333333337,
+                180.33333333333334,
+                171.33333333333337,
+                550,
+                171.33333333333337,
+                642.4166666666667,
+                171.33333333333337,
+                734.8333333333334,
+                171.33333333333337
+              ],
+              "pitch": [
+                92.41666666666667,
+                70.33333333333334
+              ]
+            }
+          }
+        }
+      ],
+      "note": "Recorded from the code before bands (gallery-ios/fixtures/search_layout_golden/grid_geometry.json, the 'default' layouts), with the Filters ids written as pins so that every widget is cells."
+    },
+    {
+      "id": "[fixture-only] an edit stores the list in packed reading order",
+      "tags": [],
+      "note": "A later widget that fills a hole beside an earlier one comes before it once the list is put in packed order: the case no other one here has, so that a packer which kept list order would fail it.",
+      "steps": [
+        {
+          "fn": "layout",
+          "input": {
+            "widgets": [
+              [
+                "a",
+                "small"
+              ],
+              [
+                "c",
+                "medium"
+              ],
+              [
+                "e",
+                "tile"
+              ]
+            ],
+            "hidden": [],
+            "ops": [
+              {
+                "op": "packed"
+              },
+              {
+                "op": "inPackedOrder"
+              },
+              {
+                "op": "stored"
+              },
+              {
+                "op": "move",
+                "id": "a",
+                "to": 0
+              },
+              {
+                "op": "stored"
+              },
+              {
+                "op": "edited"
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              [
+                "a 0,0 2x2",
+                "c 2,0 4x2",
+                "e 0,2 1x1"
+              ],
+              [
+                "a",
+                "e",
+                "c"
+              ],
+              [
+                [
+                  "a",
+                  "small"
+                ],
+                [
+                  "c",
+                  "medium"
+                ],
+                [
+                  "e",
+                  "tile"
+                ]
+              ],
+              null,
+              [
+                [
+                  "a",
+                  "small"
+                ],
+                [
+                  "e",
+                  "tile"
+                ],
+                [
+                  "c",
+                  "medium"
+                ]
+              ],
+              true
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "[fixture-only] an edit that changes nothing leaves the layout unedited",
+      "tags": [],
+      "note": "Each edit puts a widget where it is, at the size it has: a resize, a move, an arrange in the drawn order, a hide of a hidden widget, an insert at its own place, a remove of an entry that is not there, a restore of the last widget at its default size, and a reset to the defaults it holds. None marks the layout edited, so a page that writes only an edited layout writes nothing. The first edit that changes the list marks it, and a no-op after it leaves it marked.",
+      "steps": [
+        {
+          "fn": "layout",
+          "input": {
+            "widgets": [
+              [
+                "a",
+                "tile"
+              ],
+              [
+                "c",
+                "small"
+              ],
+              [
+                "e",
+                "tile"
+              ]
+            ],
+            "hidden": [
+              "b"
+            ],
+            "ops": [
+              {
+                "op": "edited"
+              },
+              {
+                "op": "resize",
+                "id": "a",
+                "size": "tile"
+              },
+              {
+                "op": "edited"
+              },
+              {
+                "op": "move",
+                "id": "a",
+                "to": 0
+              },
+              {
+                "op": "edited"
+              },
+              {
+                "op": "arrange",
+                "order": [
+                  [
+                    "a",
+                    "tile"
+                  ],
+                  [
+                    "c",
+                    "small"
+                  ],
+                  [
+                    "e",
+                    "tile"
+                  ]
+                ]
+              },
+              {
+                "op": "edited"
+              },
+              {
+                "op": "hide",
+                "id": "b"
+              },
+              {
+                "op": "edited"
+              },
+              {
+                "op": "insert",
+                "id": "e",
+                "size": "tile",
+                "at": 2
+              },
+              {
+                "op": "edited"
+              },
+              {
+                "op": "remove",
+                "id": "pin:x"
+              },
+              {
+                "op": "edited"
+              },
+              {
+                "op": "restore",
+                "id": "e"
+              },
+              {
+                "op": "edited"
+              },
+              {
+                "op": "stored"
+              },
+              {
+                "op": "hidden"
+              },
+              {
+                "op": "move",
+                "id": "a",
+                "to": 2
+              },
+              {
+                "op": "edited"
+              },
+              {
+                "op": "move",
+                "id": "a",
+                "to": 2
+              },
+              {
+                "op": "edited"
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              false,
+              null,
+              false,
+              null,
+              false,
+              null,
+              false,
+              null,
+              false,
+              null,
+              false,
+              null,
+              false,
+              null,
+              false,
+              [
+                [
+                  "a",
+                  "tile"
+                ],
+                [
+                  "c",
+                  "small"
+                ],
+                [
+                  "e",
+                  "tile"
+                ]
+              ],
+              [
+                "b"
+              ],
+              null,
+              true,
+              null,
+              true
+            ]
+          }
+        },
+        {
+          "fn": "layout",
+          "input": {
+            "widgets": [
+              [
+                "a",
+                "tile"
+              ],
+              [
+                "c",
+                "small"
+              ],
+              [
+                "e",
+                "tile"
+              ]
+            ],
+            "hidden": [],
+            "ops": [
+              {
+                "op": "reset",
+                "defaults": [
+                  [
+                    "a",
+                    "tile"
+                  ],
+                  [
+                    "c",
+                    "small"
+                  ],
+                  [
+                    "e",
+                    "tile"
+                  ]
+                ]
+              },
+              {
+                "op": "edited"
+              },
+              {
+                "op": "reset",
+                "defaults": [
+                  [
+                    "c",
+                    "small"
+                  ],
+                  [
+                    "a",
+                    "tile"
+                  ],
+                  [
+                    "e",
+                    "tile"
+                  ]
+                ]
+              },
+              {
+                "op": "edited"
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              null,
+              false,
+              null,
+              true
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "[fixture-only] reset puts the defaults' hidden widgets in Hidden",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "layout",
+          "input": {
+            "widgets": [
+              [
+                "c",
+                "tile"
+              ],
+              [
+                "a",
+                "small"
+              ],
+              [
+                "x",
+                "giant"
+              ]
+            ],
+            "hidden": [
+              "b",
+              "y"
+            ],
+            "ops": [
+              {
+                "op": "reset",
+                "defaults": [
+                  [
+                    "a",
+                    "tile"
+                  ],
+                  [
+                    "b",
+                    "row"
+                  ]
+                ],
+                "defaultsHidden": [
+                  "c"
+                ]
+              },
+              {
+                "op": "stored"
+              },
+              {
+                "op": "hidden"
+              },
+              {
+                "op": "hiddenIds"
+              },
+              {
+                "op": "drawn"
+              },
+              {
+                "op": "edited"
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              null,
+              [
+                [
+                  "a",
+                  "tile"
+                ],
+                [
+                  "b",
+                  "row"
+                ],
+                [
+                  "x",
+                  "giant"
+                ]
+              ],
+              [
+                "c",
+                "y"
+              ],
+              [
+                "c"
+              ],
+              [
+                "a:tile",
+                "b:row"
+              ],
+              true
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/GridSpacingTests.swift > aFirstCellRowStartsALeadDown",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "spacingTops",
+          "input": {
+            "spacing": {
+              "cell": 57,
+              "gap": 9,
+              "bandGap": 0,
+              "lead": 26,
+              "inset": 18
+            },
+            "heights": [
+              57,
+              57
+            ],
+            "isBand": [
+              false,
+              false
+            ]
+          },
+          "expected": {
+            "tops": [
+              26,
+              92
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/GridSpacingTests.swift > cellsUnderABandStandALeadBelowIt",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "spacingTops",
+          "input": {
+            "spacing": {
+              "cell": 57,
+              "gap": 9,
+              "bandGap": 0,
+              "lead": 26,
+              "inset": 18
+            },
+            "heights": [
+              100,
+              57,
+              57
+            ],
+            "isBand": [
+              true,
+              false,
+              false
+            ]
+          },
+          "expected": {
+            "tops": [
+              0,
+              126,
+              192
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/GridSpacingTests.swift > aBandUnderCellsStandsBandGapBelowThem",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "spacingTops",
+          "input": {
+            "spacing": {
+              "cell": 57,
+              "gap": 9,
+              "bandGap": 4,
+              "lead": 26,
+              "inset": 0
+            },
+            "heights": [
+              57,
+              80
+            ],
+            "isBand": [
+              false,
+              true
+            ]
+          },
+          "expected": {
+            "tops": [
+              26,
+              87
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/GridSpacingTests.swift > bandsAloneStackAsToday",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "spacingTops",
+          "input": {
+            "spacing": {
+              "cell": 57,
+              "gap": 9,
+              "bandGap": 0,
+              "lead": 26,
+              "inset": 18
+            },
+            "heights": [
+              120,
+              0,
+              104,
+              200
+            ],
+            "isBand": [
+              true,
+              true,
+              true,
+              true
+            ]
+          },
+          "expected": {
+            "tops": [
+              0,
+              120,
+              120,
+              224
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/GridSpacingTests.swift > cellsStandInsideTheInsetAndBandsSpanTheWidth",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "spacingColumns",
+          "input": {
+            "spacing": {
+              "cell": 57,
+              "gap": 9,
+              "bandGap": 0,
+              "lead": 26,
+              "inset": 18
+            },
+            "width": 393,
+            "cells": [
+              [
+                0,
+                1,
+                4
+              ],
+              [
+                2,
+                2,
+                4
+              ],
+              [
+                0,
+                4,
+                4
+              ]
+            ]
+          },
+          "expected": {
+            "cells": [
+              [
+                18,
+                82.5
+              ],
+              [
+                201,
+                174
+              ],
+              [
+                18,
+                357
+              ]
+            ],
+            "bandX": 0,
+            "bandWidth": 393
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/GridSpacingTests.swift > withoutInsetCellsFillTheWidth",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "spacingColumns",
+          "input": {
+            "spacing": {
+              "cell": 57,
+              "gap": 9,
+              "bandGap": 0,
+              "lead": 0,
+              "inset": 0
+            },
+            "width": 357,
+            "cells": [
+              [
+                1,
+                1,
+                4
+              ]
+            ]
+          },
+          "expected": {
+            "cells": [
+              [
+                91.5,
+                82.5
+              ]
+            ],
+            "bandX": 0,
+            "bandWidth": 357
+          }
+        },
+        {
+          "fn": "spacingTops",
+          "input": {
+            "spacing": {
+              "cell": 57,
+              "gap": 9,
+              "bandGap": 0,
+              "lead": 0,
+              "inset": 0
+            },
+            "heights": [
+              57,
+              57
+            ],
+            "isBand": [
+              false,
+              false
+            ]
+          },
+          "expected": {
+            "tops": [
+              0,
+              66
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

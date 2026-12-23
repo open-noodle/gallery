@@ -46,7 +46,7 @@ class ViewerScreenTest {
 
   private fun show(
     vararg photos: de.opennoodle.gallery.core.api.AssetDetails, open: Long = photos.first().ref.row.low, origin: ViewerOrigin = ViewerOrigin.Main, fromTile: Boolean = true,
-    within: TimelineScope = TimelineScope.Main(), prepare: Scene.() -> Unit = {},
+    within: TimelineScope = TimelineScope.Main(), aside: Boolean = false, prepare: Scene.() -> Unit = {},
   ) {
     compose.setContent {
       val scope = rememberCoroutineScope()
@@ -59,7 +59,7 @@ class ViewerScreenTest {
       scene.prepare()
       scene.timelines.show(*photos)
       val places = scene.places
-      scene.stage.open(within, row(open), if (fromTile) ({ places }) else ({ null }), origin)
+      scene.stage.open(within, row(open), if (fromTile) ({ places }) else ({ null }), origin, aside = aside)
     }
     compose.waitForIdle()
   }
@@ -406,6 +406,24 @@ class ViewerScreenTest {
     assertTrue(shown.dropLast(2).all { it.second < line.top } && shown.takeLast(2).all { it.second >= line.bottom })
     for (tag in danger) assertTrue(tag, compose.onNodeWithTag(tag).fetchSemanticsNode().config.getOrElse(Danger) { false })
     assertTrue(compose.onNodeWithTag("menu:SetAlbumCover").fetchSemanticsNode().config.getOrElse(Danger) { false }.not())
+  }
+
+  /**
+   * Given an album whose owner may choose its cover, when one of its photos is opened away from its page (a pin's mosaic on the
+   * Collections page, #1425; iOS 01969bc0f52), then the menu offers neither Set as album cover nor Remove from album: they work on the
+   * page, which is not there.
+   */
+  @Test
+  fun `opened away from its page, an album's photo offers neither its cover nor its removal`() {
+    val album = id("album")
+    show(photo(1, device = true), within = TimelineScope.Album(album), origin = ViewerOrigin.Other, fromTile = false, aside = true) {
+      actions.places[TimelineScope.Album(album)] = ViewerPlace(album = de.opennoodle.gallery.core.api.ViewedAlbum(false, false))
+    }
+    compose.onNodeWithTag("viewer-menu").performClick()
+    compose.waitForIdle()
+    val shown = entries().map { it.first }
+    assertTrue("the general entries are there: $shown", "menu:AddTo" in shown || shown.size > 2)
+    assertTrue("not offered over Collections: $shown", "menu:SetAlbumCover" !in shown && "menu:RemoveFromAlbum" !in shown)
   }
 
   @Test

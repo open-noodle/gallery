@@ -113,6 +113,18 @@ import de.opennoodle.gallery.feature.editor.EditorPorts
 import de.opennoodle.gallery.feature.editor.EditorStage
 import de.opennoodle.gallery.feature.editor.editorPicture
 import de.opennoodle.gallery.feature.folders.folderRows
+import de.opennoodle.gallery.core.model.grid.WidgetSize
+import de.opennoodle.gallery.feature.library.CollectionsSection
+import de.opennoodle.gallery.feature.library.CollectionsViews
+import de.opennoodle.gallery.feature.library.CollectionsWidgetId
+import de.opennoodle.gallery.feature.library.FittedRows
+import de.opennoodle.gallery.feature.library.PlainHeading
+import de.opennoodle.gallery.feature.library.SectionFrame
+import de.opennoodle.gallery.feature.library.WidgetShapes
+import de.opennoodle.gallery.feature.library.albumsWidget
+import de.opennoodle.gallery.feature.library.spacesWidget
+import de.opennoodle.gallery.feature.memories.MemoriesLaidOut
+import de.opennoodle.gallery.feature.people.PersonInPlace
 import de.opennoodle.gallery.feature.library.LibraryFacts
 import de.opennoodle.gallery.feature.library.LibraryModel
 import de.opennoodle.gallery.feature.library.LibraryPage
@@ -172,6 +184,8 @@ import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.tr
 import de.opennoodle.gallery.ui.design.strings.rememberStringsLoader
 import de.opennoodle.gallery.ui.design.theme.GalleryTheme
+import de.opennoodle.gallery.ui.design.theme.ThemeMode
+import de.opennoodle.gallery.ui.design.theme.ThemeSettings
 import de.opennoodle.gallery.ui.motion.Haptics
 import de.opennoodle.gallery.ui.motion.LocalHaptics
 import de.opennoodle.gallery.ui.motion.ProvideMotionPolicy
@@ -346,7 +360,65 @@ class BenchApp(private val activity: ComponentActivity, val core: FakeCore, val 
       MemoryRow(lane.orEmpty(), stage)
     },
     rows = rows,
+    views = sizedViews(),
   )
+
+  /** The sections at the sizes besides their shelves', as `collectionsViews` draws them; Places is left out as above. */
+  private fun sizedViews(): CollectionsViews = CollectionsViews().apply {
+    for (size in listOf(WidgetSize.Small, WidgetSize.Large, WidgetSize.ExtraLarge)) {
+      register(CollectionsSection.Albums, size, albumsWidget(collections.albums, libraryPictures, size))
+      register(CollectionsSection.Spaces, size, spacesWidget(collections.spaces, libraryPictures, size))
+      register(CollectionsSection.People, size) { scope ->
+        val state by people.state.collectAsStateWithLifecycle()
+        val shape = WidgetShapes.people(size)
+        val shown = state.list.people.take(shape.columns * shape.rows)
+        val all = { scope.open(Route.People) }
+        SectionFrame(tr(S.people), "people-widget", all, heading = { PlainHeading(tr(S.people), "people-all", all) }) {
+          FittedRows(shown.size, shape) { i, place -> PersonInPlace(shown[i], faces, state.rules.isOnline, { scope.open(Route.Person(it.id, it.space)) }, place) }
+        }
+      }
+      register(CollectionsSection.Memories, size) { scope ->
+        val stage = LocalMemoryStage.current ?: return@register
+        val isOn by collections.memories.isOn.collectAsStateWithLifecycle(false)
+        val lane by collections.memories.lane.collectAsStateWithLifecycle(null)
+        if (!isOn) return@register
+        val shape = WidgetShapes.memories(size)
+        SectionFrame(tr(S.memories), "memories-widget", { scope.open(Route.Memories) }) {
+          MemoriesLaidOut(lane.orEmpty().take(shape.columns * shape.rows), stage) { count, card -> FittedRows(count, shape, WidgetShapes.MEMORY_GAP, item = card) }
+        }
+      }
+    }
+  }
+
+  /**
+   * `--es sizes albums:large,people:xlarge,pin-videos:medium`: the Collections page with those sections at those sizes, and those lists
+   * pinned and placed on the page at theirs, as its edit mode would make it.
+   */
+  fun sized(spec: String) {
+    val pairs = spec.split(',').map { it.trim() }.filter { it.isNotEmpty() }.map { it.substringBefore(':') to it.substringAfter(':') }
+    val pins = pairs.mapNotNull { (name, _) -> name.removePrefix("pin-").takeIf { name.startsWith("pin-") } }
+      .mapNotNull { list -> PhotoList.entries.firstOrNull { it.name.equals(list, ignoreCase = true) } }
+    for (list in pins) library.pin(Route.Photos(list))
+    val c = library.layoutContext()
+    var layout = library.layout.value
+    var at = 1
+    for ((name, wire) in pairs) {
+      if (name.startsWith("pin-")) {
+        val list = PhotoList.entries.firstOrNull { it.name.equals(name.removePrefix("pin-"), ignoreCase = true) } ?: continue
+        val size = WidgetSize.entries.firstOrNull { it.wire == wire } ?: continue
+        val text = de.opennoodle.gallery.feature.library.Pins.write(listOf(Route.Photos(list))).single()
+        layout = layout.place(text, at++, c, size)
+        continue
+      }
+      val section = CollectionsSection.of(name) ?: continue
+      val size = WidgetSize.entries.firstOrNull { it.wire == wire } ?: continue
+      val id = CollectionsWidgetId.Section(section)
+      // Albums and Spaces follow the bar until touched: hidden and brought back, as edit mode would, after the Pinned row.
+      if (section.followsBar && !layout.isShown(c)(id)) layout = layout.hide(id, c).restore(id, c).let { it.move(id, 1, c) }
+      layout = layout.resize(id, size, c)
+    }
+    library.setLayout(layout)
+  }
 
   var navigation by mutableStateOf(Navigation())
   /** A new one makes the Photos tab anew, as at the start of the app. */
@@ -445,13 +517,15 @@ class BenchApp(private val activity: ComponentActivity, val core: FakeCore, val 
   @Composable
   private fun App() {
     val rtl = activity.intent.getBooleanExtra("rtl", false)
+    // --ez light true: light whatever the system's (contact sheets).
+    val light = activity.intent.getBooleanExtra("light", false)
     ProvideStrings(rememberStringsLoader()) {
       ProvideMotionPolicy {
         CompositionLocalProvider(
           LocalHaptics provides Haptics(LocalView.current), LocalFrameHooks provides hooks,
           LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr,
         ) {
-          GalleryTheme { SignedIn() }
+          GalleryTheme(if (light) ThemeSettings(ThemeMode.Light) else ThemeSettings()) { SignedIn() }
         }
       }
     }

@@ -51,14 +51,21 @@ public struct MapPage: View {
               panel.frame(width: min(max(space.size.width * 0.42, 320), 420))
             }
           } else {
-            let peek = max(space.size.height * 0.25, 148), tall = space.size.height * 0.75
+            // Measured down to the screen's edge, not to the bars: they fold and unfold as the photos scroll, and neither the
+            // panel nor the map moves with them. On a phone the panel peeks above the bars unfolded as far as it did when it
+            // was a quarter of the room above them, and pulled up three quarters.
+            let bars = space.safeAreaInsets.bottom, full = space.size.height + bars
+            let peek = max(full * 0.4, 300), tall = full * 0.8
             let height = expanded ? tall : peek
             ZStack(alignment: .bottom) {
               // The map keeps the room of the panel as it peeks: pulled up, it lies over the map, which stays where it was, and
               // so do the photos listed.
               surface(bottom: peek)
-              panel.frame(height: height).background(.background, in: .rect(cornerRadius: Corner.medium)).shadow(radius: 3)
+              // Its photos scroll clear of the bars; a change of that room leaves where they are scrolled to.
+              panel.safeAreaPadding(.bottom, bars).frame(height: height)
+                .background(.background, in: .rect(cornerRadius: Corner.medium)).shadow(radius: 3)
             }
+            .ignoresSafeArea(.container, edges: .bottom)
           }
         }
       }
@@ -120,7 +127,9 @@ public struct MapPage: View {
           style: style, clusters: model.clusters, marker: { model.marker($0) }, picture: model.services.picture, control: control,
           start: nil, startAt: at.map { ($0, Self.atZoom) }, bottomInset: bottom,
           onRest: { model.show($0, zoom: $1) },
-          onTap: { cluster in if let bounds = model.tapped(cluster) { control.show(bounds, animated: !motion.reduced) } },
+          onTap: { cluster in
+            if let closer = model.tapped(cluster) { control.move(to: closer.at, zoom: closer.zoom, animated: !motion.reduced) }
+          },
           onStyle: { model.styleLoaded($0) }, onCredits: { credits = $0 }
         )
         .ignoresSafeArea(edges: width == .regular ? [.bottom] : [.bottom, .horizontal])

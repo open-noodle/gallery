@@ -384,6 +384,15 @@ class MapLibreEngine(context: Context, private val folder: File, userAgent: Stri
             CameraUpdateFactory.newLatLngZoom(camera.target ?: return, minOf(move.nearest, camera.zoom))
           }
         }
+        is MapState.Move.Closer -> {
+          val bounds = move.bounds
+          // Photos at one spot have no size to fit: a step nearer is all there is.
+          val fit = if (bounds.south == bounds.north && bounds.west == bounds.east) null else {
+            val around = LatLngBounds.from(bounds.north, if (bounds.crossesDateLine) bounds.east + 360 else bounds.east, bounds.south, bounds.west)
+            map.getCameraForLatLngBounds(around, intArrayOf(edge, edge, edge, edge))?.zoom
+          }
+          CameraUpdateFactory.newLatLngZoom(LatLng(move.at.latitude, move.at.longitude), maxOf(move.least, MapState.closerZoom(map.cameraPosition.zoom, fit)))
+        }
       }
       if (reduced) map.moveCamera(update) else map.animateCamera(update, Duration.Burst.millis)
     }

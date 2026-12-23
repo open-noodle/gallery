@@ -69,7 +69,7 @@ object Fixtures {
           FixtureStep(
             fn = step.getValue("fn").jsonPrimitive.content,
             input = resolve(step.getValue("input"), datasets, path).jsonObject,
-            expected = step["expected"] ?: throw AssertionError("$path: a step of '${o["id"]}' has no expected"),
+            expected = resolve(step["expected"] ?: throw AssertionError("$path: a step of '${o["id"]}' has no expected"), datasets, path),
           )
         },
       )

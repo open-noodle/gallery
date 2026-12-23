@@ -26,23 +26,17 @@ struct LibraryRowTests {
 }
 
 /// `library_collection_order_test.dart`: the shelf of Albums leads where the bar has Spaces, that of Spaces where it has Albums,
-/// neither where the bar has both: as it came, a phone's bar has both, as a tablet's does. The app adds no Spaces shelf
-/// for a server without spaces.
+/// neither where the bar has both: as it came, a phone's bar has both, as a tablet's does. (The Collections page asks this for
+/// Albums and Spaces the user has not touched; that a server without spaces has no Spaces section is `CollectionsLayoutTests`'.)
 @MainActor struct LibraryShelfTests {
-  private let shelves = [
-    LibraryShelf(place: .albums) { AnyView(EmptyView()) }, LibraryShelf(place: .spaces) { AnyView(EmptyView()) },
-    LibraryShelf { AnyView(EmptyView()) },
-  ]
-
-  private func shown(_ bar: ShellBar) -> [ShellPlace?] { LibraryShelf.shown(shelves, bar: bar.places).map(\.place) }
+  private func shown(_ bar: ShellBar) -> [ShellPlace] { [ShellPlace.albums, .spaces].filter { LibraryShelf.isShown($0, bar: bar.places) } }
 
   @Test func theLeadShelfIsTheOneTheBarDoesNotShow() {
-    #expect(shown(ShellBar(registered: everything)) == [nil])
-    #expect(shown(ShellBar(registered: everything, isWide: true)) == [nil])
-    #expect(shown(ShellBar(registered: everything, chosen: [.photos, .spaces, .library, .search])) == [.albums, nil])
-    #expect(shown(ShellBar(registered: everything, chosen: [.photos, .albums, .library, .search])) == [.spaces, nil])
-    #expect(LibraryShelf.shown(Array(shelves.prefix(1) + shelves.suffix(1)), bar: ShellBar(registered: everything, hasSpaces: false).places)
-      .map(\.place) == [nil])
+    #expect(shown(ShellBar(registered: everything)) == [])
+    #expect(shown(ShellBar(registered: everything, isWide: true)) == [])
+    #expect(shown(ShellBar(registered: everything, chosen: [.photos, .spaces, .library, .search])) == [.albums])
+    #expect(shown(ShellBar(registered: everything, chosen: [.photos, .albums, .library, .search])) == [.spaces])
+    #expect(shown(ShellBar(registered: everything, chosen: [.photos, .library, .search])) == [.albums, .spaces])
   }
 }
 

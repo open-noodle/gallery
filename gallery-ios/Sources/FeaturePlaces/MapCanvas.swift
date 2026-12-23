@@ -83,7 +83,7 @@ private struct MapLibreCanvas: UIViewRepresentable {
 
   func makeUIView(context: Context) -> MLNMapView {
     MapNetwork.prepare()
-    let map = MLNMapView(frame: .zero, styleURL: canvas.style)
+    let map = StillMapView(frame: .zero, styleURL: canvas.style)
     let c = context.coordinator
     c.canvas = canvas
     c.strings = strings
@@ -174,7 +174,12 @@ private struct MapLibreCanvas: UIViewRepresentable {
       let bounds = MLNCoordinateBoundsMake(
         CLLocationCoordinate2D(latitude: b.south, longitude: b.west), CLLocationCoordinate2D(latitude: b.north, longitude: b.east))
       map.setVisibleCoordinateBounds(
-        bounds, edgePadding: UIEdgeInsets(top: 72, left: 48, bottom: 72, right: 48), animated: animated, completionHandler: nil)
+        bounds, edgePadding: Self.room(map.bounds.size), animated: animated, completionHandler: nil)
+    }
+
+    static func room(_ size: CGSize) -> UIEdgeInsets {
+      let room = MapFit.padding(width: size.width, height: size.height)
+      return UIEdgeInsets(top: room.top, left: room.left, bottom: room.bottom, right: room.right)
     }
 
     /// Only what changed: a cluster is the same while its newest photo and its count are.
@@ -304,6 +309,16 @@ final class ClusterMark: MLNPointAnnotation {
   required init?(coder: NSCoder) { nil }
 }
 
+/// A map whose logo and credits stay where they are while the bars below fold and unfold: MapLibre places them by the view's
+/// safe area, whose bottom is the bars' room; the map's own bottom inset (the panel's) keeps them clear instead.
+final class StillMapView: MLNMapView {
+  override var safeAreaInsets: UIEdgeInsets {
+    var insets = super.safeAreaInsets
+    insets.bottom = 0
+    return insets
+  }
+}
+
 /// The newest photo of a cluster, with how many there are.
 final class ClusterView: MLNAnnotationView {
   static let reuse = "cluster"
@@ -342,6 +357,13 @@ final class ClusterView: MLNAnnotationView {
   }
 
   required init?(coder: NSCoder) { nil }
+
+  /// Where it is drawn. The frame MapLibre reports for a marker sits above it by the room over the map (the bar's), so that
+  /// Voice Control, Switch Control and a test's touch landed on the map instead.
+  override var accessibilityFrame: CGRect {
+    get { UIAccessibility.convertToScreenCoordinates(bounds, in: self) }
+    set {}
+  }
 
   override func prepareForReuse() {
     super.prepareForReuse()

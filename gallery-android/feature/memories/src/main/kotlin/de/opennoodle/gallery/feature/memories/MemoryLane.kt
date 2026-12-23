@@ -77,6 +77,21 @@ fun MemoryRow(memories: List<Memory>, stage: MemoryStage, modifier: Modifier = M
   }
 }
 
+/**
+ * [memories] as cards laid out by [layout] (the Collections page's memories widget, #1425): it is told how many there are and draws
+ * each card by index in a place of its own. A card opens as the lane's do.
+ */
+@Composable
+fun MemoriesLaidOut(memories: List<Memory>, stage: MemoryStage, layout: @Composable (Int, @Composable (Int, Modifier) -> Unit) -> Unit) {
+  val radius = with(LocalDensity.current) { CardRadius.toPx() }
+  val cards = remember(radius) { PlacedCards(radius) { } }
+  val words = rememberWords()
+  layout(memories.size) { k, place ->
+    val memory = memories[k]
+    MemoryCard(memory, cardText(memory, words.title(memory), words.subtitle(memory)), cards, stage, place) { stage.open(memories, k, cards) }
+  }
+}
+
 /** The memory cards' corner, drawn on their canvas: larger than the scale's tiles, as they are posters. */
 internal val CardRadius = 26.dp
 

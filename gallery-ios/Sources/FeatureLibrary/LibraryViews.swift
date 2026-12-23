@@ -7,129 +7,160 @@ import SwiftUI
 import UIDesign
 import UIMotion
 import UITimeline
+import UIWidgetGrid
 
-/// A cover with its name over it, darkened toward the bottom (the prototype's `Captioned`).
-struct Captioned: View {
-  let thumbs: Thumbs
-  let cover: RowKey?
-  let color: UInt32
-  let title: String
-  var sub: String?
-  var symbol: String?
-
-  var body: some View {
-    let dark = captionShade(color == 0 ? 0x333333 : color)
-    PhotoCover(thumbs, cover, color: color)
-      .overlay {
-        LinearGradient(
-          stops: [.init(color: .clear, location: 0.2), .init(color: dark.opacity(0.62), location: 0.72), .init(color: dark.opacity(0.94), location: 1)],
-          startPoint: .top, endPoint: .bottom)
-      }
-      .overlay(alignment: .bottomLeading) {
-        HStack(spacing: 7) {
-          if let symbol { Image(systemName: symbol).font(.footnote.weight(.semibold)) }
-          VStack(alignment: .leading, spacing: 0) {
-            Text(title).font(.subheadline.weight(.bold)).kerning(-0.2).lineLimit(2).minimumScaleFactor(0.8)
-            if let sub { Text(sub).font(.footnote.weight(.medium)).opacity(0.85).lineLimit(1) }
-          }
-        }
-        .foregroundStyle(.white)
-        .padding(.horizontal, 14).padding(.bottom, 11)
-      }
-  }
-}
-
-/// Favorites, Videos, Recently added: each where it has photos, a block of its size while that is not known; the row goes when
-/// none has any (empty sections are hidden). Under large type one under the other.
-public struct QuickTiles: View {
+/// Favorites, Videos or Recently added as a section of its own (#1425). Tile: today's quick tile, the cover with the name and
+/// count over it, drawn even while the list is empty so that the page keeps no blank place; a block of its size while the
+/// list is not known. Strip, small and medium: the list's pin widget, a mosaic at medium.
+public struct QuickListWidget: View {
   private let model: LibraryModel
   private let thumbs: Thumbs
+  private let list: LibraryList
+  private let size: WidgetSize
   private let open: (Route) -> Void
-  @Environment(\.dynamicTypeSize) private var type
   @Environment(\.strings) private var tr
 
-  public init(_ model: LibraryModel, thumbs: Thumbs, open: @escaping (Route) -> Void) {
+  public init(_ model: LibraryModel, list: LibraryList, size: WidgetSize, thumbs: Thumbs, open: @escaping (Route) -> Void) {
     self.model = model
+    self.list = list
+    self.size = size
     self.thumbs = thumbs
     self.open = open
   }
 
   public var body: some View {
-    let lists = LibraryModel.quick.map { ($0, model.summary($0)) }
-    if !lists.allSatisfy({ $0.1?.count == 0 }) {
-      let layout = type.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
-      layout {
-        ForEach(lists, id: \.0) { list, summary in
-          if let summary {
-            if summary.count > 0 { tile(list, summary) }
-          } else {
-            RoundedRectangle(cornerRadius: Corner.large, style: .continuous).fill(.quaternary).frame(height: 104).frame(maxWidth: .infinity)
-          }
-        }
-      }
-      .padding(.horizontal, 18).padding(.top, ShelfTitle.above)
+    if size == .tile {
+      tile
+    } else {
+      PinWidget(model: model, thumbs: thumbs, text: model.text(.photoList(list)), size: size, open: open)
     }
   }
 
-  private func tile(_ list: LibraryList, _ summary: ListSummary) -> some View {
+  @ViewBuilder private var tile: some View {
     let title = tr(LibraryModel.title(list))
-    return Button { open(.photoList(list)) } label: {
-      Captioned(
-        // No symbol, as the prototype's tiles: three abreast leave a word no room beside one.
-        thumbs: thumbs, cover: summary.cover, color: summary.color, title: title, sub: summary.count.formatted()
-      )
-      .frame(height: 104).frame(maxWidth: .infinity)
-      .clipShape(.rect(cornerRadius: Corner.large, style: .continuous))
-      .contentShape(.rect(cornerRadius: Corner.large))
+    if let summary = model.summary(list) {
+      Button { open(.photoList(list)) } label: {
+        Captioned(
+          // No symbol, as the prototype's tiles: three abreast leave a word no room beside one.
+          thumbs: thumbs, cover: summary.cover, color: summary.color, title: title, sub: summary.count.formatted()
+        )
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .clipShape(.rect(cornerRadius: Corner.large, style: .continuous))
+        .contentShape(.rect(cornerRadius: Corner.large))
+      }
+      .buttonStyle(PressStyle())
+      .accessibilityElement(children: .ignore)
+      .accessibilityLabel(title)
+      .accessibilityValue(tr(S.items_count, ["count": .number(summary.count)]))
+      .accessibilityAddTraits(.isButton)
+      .accessibilityIdentifier("quick-\(list.rawValue)")
+    } else {
+      RoundedRectangle(cornerRadius: Corner.large, style: .continuous).fill(.quaternary)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
-    .buttonStyle(PressStyle())
-    .accessibilityElement(children: .ignore)
-    .accessibilityLabel(title)
-    .accessibilityValue(tr(S.items_count, ["count": .number(summary.count)]))
-    .accessibilityAddTraits(.isButton)
-    .accessibilityIdentifier("quick-\(list.rawValue)")
   }
 }
 
-/// The pinned row: what the user chose, and a place to pin more. A long press, or VoiceOver's actions, move a pin or
-/// take it away. A pin whose page is gone is not shown and keeps its place.
+/// The pinned row: what the user chose, and a place to pin more. A long press opens a pin's own menu (place it on the page,
+/// unpin it, edit the page); VoiceOver's actions also move it along the row. A pin whose page is gone is not shown and keeps
+/// its place. At the Collections page's medium size its cards are twice as large (#1425).
+///
+/// In edit mode each pin is lifted on its own: carried along the row it moves there; carried out onto the page it becomes a
+/// widget of its own (the grid takes the drag over); a pin widget dropped on the row comes back into it. The row stays, empty,
+/// as the place to drop pins on, and its "+" is the header's.
 public struct PinnedRow: View {
   private let model: LibraryModel
   private let thumbs: Thumbs
+  private let isLarge: Bool
   private let open: (Route) -> Void
   @State private var adding = false
+  /// A pin held in edit mode, while it is still the row's.
+  @State private var lift: RowLift?
+  @Environment(CollectionsEditing.self) private var editing: CollectionsEditing?
   @Environment(\.strings) private var tr
-  @ScaledMetric(relativeTo: .body) private var side: CGFloat = 86
+  @Environment(\.motionPolicy) private var policy
+  @ScaledMetric(relativeTo: .body) private var small: CGFloat = 86
 
-  public init(_ model: LibraryModel, thumbs: Thumbs, open: @escaping (Route) -> Void) {
+  public init(_ model: LibraryModel, thumbs: Thumbs, isLarge: Bool = false, open: @escaping (Route) -> Void) {
     self.model = model
     self.thumbs = thumbs
+    self.isLarge = isLarge
     self.open = open
   }
 
+  private var side: CGFloat { isLarge ? small * 2 : small }
+
+  /// A pin of the row under the finger: where it was taken, where it is, the row's order with it where it would land, and
+  /// whether the grid has taken it over (it left the row).
+  private struct RowLift {
+    let pin: String
+    let from: CGPoint
+    let card: CGRect
+    var finger: CGPoint
+    var order: [String]
+    var isOut = false
+  }
+
   public var body: some View {
-    let shown = model.shownPins
+    let isEditing = editing?.isEditing ?? false
+    // The pins with a widget of their own on the page are drawn there, not here; one carried out of the row is the grid's.
+    let all = model.rowPins
+    let shown = arranged(all, isEditing)
     let canPin = model.canPin && !model.services.isReadOnly()
-    if !shown.isEmpty || canPin {
+    if model.drawsPinnedRow(isEditing: isEditing) {
       VStack(alignment: .leading, spacing: 0) {
         ShelfTitle(tr(S.library_pinned))
         ScrollView(.horizontal, showsIndicators: false) {
           HStack(alignment: .top, spacing: 12) {
+            // A pin carried over the row from the page shows where it would go; an empty row in edit mode, where pins go.
+            let at = isEditing ? dropIndex() ?? (shown.isEmpty ? 0 : nil) : nil
             ForEach(Array(shown.enumerated()), id: \.element.0) { index, pin in
-              card(pin.0, pin.1, isFirst: index == 0, isLast: index == shown.count - 1)
+              if index == at { slot }
+              card(pin.0, pin.1, isFirst: index == 0, isLast: index == shown.count - 1, isEditing: isEditing)
             }
-            if canPin { add }
+            if let at, at >= shown.count { slot }
+            if !isEditing, canPin { add }
           }
           .padding(.horizontal, 18)
+          .animation(policy.move(Motion.snappy), value: shown.map(\.0))
         }
         .scrollClipDisabled()
       }
+      .overlay(alignment: .topLeading) { copy }
+      .modifier(RowFrame(isOn: editing != nil) { editing?.rowFrame = $0 })
+      .onDisappear { editing?.rowFrame = .zero }
       .sheet(isPresented: $adding) { PinSheet(model: model, thumbs: thumbs) { adding = false } }
     }
   }
 
-  private func card(_ route: Route, _ face: PinFace, isFirst: Bool, isLast: Bool) -> some View {
+  /// The row's pins as they stand now: in the lifted order while one is carried along it. One the grid carries stays, drawn
+  /// as nothing: its card holds the finger's gesture, which ends if the card goes.
+  private func arranged(_ all: [(Route, PinFace)], _ isEditing: Bool) -> [(Route, PinFace)] {
+    guard isEditing, let lift, !lift.isOut else { return all }
+    let byText = Dictionary(all.map { (model.text($0.0), $0) }) { a, _ in a }
+    return lift.order.compactMap { byText[$0] }
+  }
+
+  /// Where a pin carried over the row from the page would go in it; nil while none is.
+  private func dropIndex() -> Int? {
+    guard let editing, let lift = editing.gestures.lift, case let .pin(text) = lift.id, editing.isOverRow(lift.finger) else { return nil }
+    return editing.rowIndex(at: lift.finger.x, without: text)
+  }
+
+  /// A place in the row for a pin: where one carried over it would go, and the row's look while it has none.
+  private var slot: some View {
+    VStack(spacing: 6) {
+      DashedOutline(corner: Corner.large).frame(width: side, height: side)
+      Text(" ").font(isLarge ? .subheadline.weight(.semibold) : .footnote.weight(.medium)).accessibilityHidden(true)
+    }
+    .frame(width: side + 4)
+    .accessibilityHidden(true)
+  }
+
+  private func card(_ route: Route, _ face: PinFace, isFirst: Bool, isLast: Bool, isEditing: Bool) -> some View {
     let editable = !model.services.isReadOnly()
+    let text = model.text(route)
+    let isLifted = lift?.pin == text, isOut = isLifted && lift?.isOut == true
     return VStack(spacing: 6) {
       Button { open(route) } label: {
         PhotoCover(thumbs, face.cover, color: face.color)
@@ -139,28 +170,117 @@ public struct PinnedRow: View {
           .contentShape(.rect(cornerRadius: Corner.large))
       }
       .buttonStyle(PressStyle())
+      // In edit mode a pin opens nothing: a hold lifts it.
+      .allowsHitTesting(!isEditing)
       .contextMenu {
-        if editable {
-          if !isFirst { Button(tr(S.library_move_earlier), systemImage: "arrow.backward") { model.step(route, -1) } }
-          if !isLast { Button(tr(S.library_move_later), systemImage: "arrow.forward") { model.step(route, 1) } }
-          Button(tr(S.library_unpin), systemImage: "pin.slash") { model.unpin(route) }
+        if editable, !isEditing {
+          if editing != nil {
+            Button(tr(S.library_place_on_page), systemImage: "square.grid.2x2") { editing?.place(text) }
+          }
+          Button(tr(S.library_unpin), systemImage: "pin.slash") { unpin(route) }
+          if let editing, editing.canEdit {
+            Button(tr(S.library_edit_page), systemImage: "pencil") { withAnimation(policy.fade()) { editing.enter() } }
+          }
         }
       }
-      Text(face.label).font(.footnote.weight(.medium)).lineLimit(1)
+      Text(face.label).font(isLarge ? .subheadline.weight(.semibold) : .footnote.weight(.medium)).lineLimit(1)
     }
     .frame(width: side + 4)
+    .opacity(isLifted ? 0 : 1)
+    .overlay(alignment: .top) { if isLifted, !isOut { DashedOutline(corner: Corner.large).frame(width: side, height: side) } }
+    // Out of the row: no room taken, the row closes up behind it.
+    .frame(width: isOut ? 0 : side + 4)
+    .padding(.trailing, isOut ? -12 : 0)
+    .accessibilityHidden(isOut)
+    .modifier(RowFrame(isOn: editing != nil) { editing?.rowCards[text] = $0 })
+    .contentShape(.rect)
+    .gesture(HoldTracker(hold: GridMetrics.collections.feel.hold * 0.8, slop: GridMetrics.collections.feel.slop, isEnabled: isEditing && editable) { phase, at in
+      carrying(text, phase, at)
+    })
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(face.label)
     .accessibilityAddTraits(.isButton)
-    .accessibilityAction { open(route) }
+    .accessibilityAction { if !isEditing { open(route) } }
     .accessibilityActions {
       if editable {
-        if !isFirst { Button(tr(S.library_move_earlier)) { model.step(route, -1) } }
-        if !isLast { Button(tr(S.library_move_later)) { model.step(route, 1) } }
-        Button(tr(S.library_unpin)) { model.unpin(route) }
+        if !isFirst { Button(tr(S.library_move_earlier)) { step(route, -1) } }
+        if !isLast { Button(tr(S.library_move_later)) { step(route, 1) } }
+        if let editing {
+          Button(tr(S.library_place_on_page)) { editing.place(text) }
+        }
+        Button(tr(S.library_unpin)) { unpin(route) }
       }
     }
     .accessibilityIdentifier("pin-\(PinsText.id(route))")
+  }
+
+  private func unpin(_ route: Route) {
+    if let editing { editing.unpin(model.text(route)) } else { model.unpin(route) }
+  }
+
+  private func step(_ route: Route, _ by: Int) {
+    if let editing { editing.rowStep(model.text(route), by: by) } else { model.step(route, by) }
+  }
+
+  // MARK: Carrying a pin
+
+  /// The lifted pin along the row, under the finger.
+  @ViewBuilder private var copy: some View {
+    if let lift, !lift.isOut, let route = Pins.read([lift.pin]).first, let face = model.face(route), let row = editing?.rowFrame {
+      PhotoCover(thumbs, face.cover, color: face.color)
+        .overlay { if face.cover == nil { Image(systemName: face.symbol).font(.title2).foregroundStyle(.secondary) } }
+        .frame(width: side, height: side)
+        .clipShape(.rect(cornerRadius: Corner.large, style: .continuous))
+        .scaleEffect(GridMetrics.collections.feel.lift)
+        .shadow(color: .black.opacity(0.25), radius: 10, y: 6)
+        .offset(x: lift.card.minX - row.minX + lift.finger.x - lift.from.x, y: lift.card.minY - row.minY + lift.finger.y - lift.from.y)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+  }
+
+  private func carrying(_ pin: String, _ phase: UIGestureRecognizer.State, _ at: CGPoint) {
+    guard let editing else { return }
+    let gestures = editing.gestures
+    switch phase {
+    case .began:
+      guard !gestures.isBusy, let card = editing.rowCards[pin] else { return }
+      Haptics.shared.play(.dragStart)
+      lift = RowLift(pin: pin, from: at, card: card, finger: at, order: model.rowTexts)
+    case .changed:
+      guard var lift else { return }
+      lift.finger = at
+      if lift.isOut {
+        gestures.moved(to: at)
+      } else if !editing.isOverRow(at) {
+        // Out of the row: the page's grid carries it on, as a tile, with the gap where it would land.
+        lift.isOut = true
+        lift.order = model.rowTexts
+        let shown = editing.model.layout.isShown(editing.model.layoutContext)
+        let drawn = editing.model.layout.grid.inPackedOrder(columns: editing.editor.columns, shown).drawn(shown)
+        gestures.arrived(drawn, GridEntry(.pin(pin), .tile), at: at)
+      } else {
+        let index = editing.rowIndex(at: at.x, without: pin)
+        var order = model.rowTexts.filter { $0 != pin }
+        order.insert(pin, at: min(index, order.count))
+        if order != lift.order { Haptics.shared.play(.fastTick) }
+        lift.order = order
+      }
+      self.lift = lift
+    case .ended:
+      guard let lift else { return }
+      self.lift = nil
+      if lift.isOut {
+        gestures.drop()
+      } else {
+        Haptics.shared.play(.end)
+        if let to = lift.order.firstIndex(of: pin) { editing.moveInRow(pin, to: to) }
+      }
+    case .cancelled, .failed:
+      if lift?.isOut == true { gestures.cancel() }
+      lift = nil
+    default: break
+    }
   }
 
   private var add: some View {
@@ -177,10 +297,26 @@ public struct PinnedRow: View {
   }
 }
 
+/// A view's frame in the window, for the row's drops; nothing added where it is off.
+private struct RowFrame: ViewModifier {
+  let isOn: Bool
+  let measured: (CGRect) -> Void
+
+  func body(content: Content) -> some View {
+    if isOn {
+      content.onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }) { measured($0) }
+    } else {
+      content
+    }
+  }
+}
+
 /// What may be pinned, by name, in sections (the Library's pages, albums, spaces, then the rest), with a search over the names.
 struct PinSheet: View {
   let model: LibraryModel
   let thumbs: Thumbs
+  /// How a page is pinned: the model's, or in edit mode the page's editing, so that it is undone.
+  var pin: ((Route) -> Void)?
   let done: () -> Void
   @State private var query = ""
   @Environment(\.strings) private var tr
@@ -214,7 +350,7 @@ struct PinSheet: View {
   private func row(_ route: Route, _ label: String) -> some View {
     let face = model.face(route)
     return Button {
-      model.pin(route)
+      if let pin { pin(route) } else { model.pin(route) }
       done()
     } label: {
       HStack(spacing: 12) {

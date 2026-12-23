@@ -182,6 +182,29 @@ class FiltersEditTest {
 
   // ---- Resizing
 
+  /**
+   * Given When's handle, when a finger comes down 12 dp in and up from its touch square (inside the widget, clear of every −) and drags
+   * right, then the handle takes it: the size label shows, and the widget is Medium (#1425; iOS `HandleReach`).
+   */
+  @Test
+  fun `a handle takes a touch a little in from its square`() {
+    open()
+    val square = bounds("resize-when")
+    val start = Offset(square.left.value - 12f, square.top.value - 12f)
+    compose.mainClock.autoAdvance = false
+    compose.onAllNodes(isRoot()).onFirst().performTouchInput { down(start) }
+    for (i in 1..10) {
+      compose.onAllNodes(isRoot()).onFirst().performTouchInput { moveTo(start + Offset(4f * i, 0f)) }
+      compose.mainClock.advanceTimeBy(32)
+    }
+    compose.onNodeWithTag("filters-size-label").assertTextContains("Medium · 4×2")
+    compose.onAllNodes(isRoot()).onFirst().performTouchInput { up() }
+    compose.mainClock.advanceTimeBy(500)
+    compose.mainClock.autoAdvance = true
+    gone("filters-size-label")
+    assertEquals("Medium, 4 by 2", state("resize-when"))
+  }
+
   @Test
   fun `When's handle dragged right becomes Medium with its size label, a tap steps to the next size, and TalkBack adjusts it`() {
     open()
