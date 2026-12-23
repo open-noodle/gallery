@@ -6,15 +6,17 @@ Runs the real AssetService.get (with and without the space named) and PersonServ
 client's people strip uses, over every way to reach the photo (a space, a shared album, partner sharing, a space
 together with either, none, and a server admin with none), each space role, what the space says about the person (all,
 only a name, only a birthday, nothing, hidden there, or no such person), whether the uploader hid the person, and
-whether the uploader is in the space with Share person names on or off, or not in it. The expected grid comes from the
+whether the uploader is in the space with Share person names on or off, left it with either, or never was in it. The expected grid comes from the
 truth table below, never from the production helper. Mutation-checked with the album and partner check always true and
-always false, and with the Share person names check removed. A second table covers a photo that is in two spaces.
+always false, and with the Share person names check removed. A second table covers a photo that is in two spaces, and a
+third the ways out of a space and back.
 */
 import { Kysely } from 'kysely';
 import type { AssetResponseDto } from 'src/dtos/asset-response.dto.js';
 import type { PersonResponseDto } from 'src/dtos/person.dto.js';
 import { AssetVisibility, SharedSpaceRole, SourceType } from 'src/enum.js';
 import { GalleryPersonRepository } from 'src/gallery/repositories/gallery-person.repository.js';
+import { QueueMaintenanceRepository } from 'src/gallery/repositories/queue-maintenance.repository.js';
 import { AccessRepository } from 'src/repositories/access.repository.js';
 import { AssetEditRepository } from 'src/repositories/asset-edit.repository.js';
 import { AssetRepository } from 'src/repositories/asset.repository.js';
@@ -27,9 +29,11 @@ import { PartnerRepository } from 'src/repositories/partner.repository.js';
 import { PersonRepository } from 'src/repositories/person.repository.js';
 import { SharedSpaceRepository } from 'src/repositories/shared-space.repository.js';
 import { SystemMetadataRepository } from 'src/repositories/system-metadata.repository.js';
+import { UserRepository } from 'src/repositories/user.repository.js';
 import { DB } from 'src/schema/index.js';
 import { AssetService } from 'src/services/asset.service.js';
 import { PersonService } from 'src/services/person.service.js';
+import { SharedSpaceService } from 'src/services/shared-space.service.js';
 import { newMediumService } from 'test/medium.factory.js';
 import { factory } from 'test/small.factory.js';
 import { getKyselyDB } from 'test/utils.js';
@@ -47,8 +51,8 @@ const ACTORS: Actor[] = [
 
 const PROFILES = ['full', 'name-only', 'birthday-only', 'unnamed', 'hidden-in-space', 'unlisted'] as const;
 type Profile = (typeof PROFILES)[number];
-/** The uploader's own membership of the space: none, or a member with Share person names on or off. */
-const UPLOADERS = ['not-a-member', 'shares-names', 'withholds-names'] as const;
+/** The uploader's own membership of the space: none, a member with Share person names on or off, or one who left so. */
+const UPLOADERS = ['not-a-member', 'shares-names', 'withholds-names', 'left-sharing', 'left-withholding'] as const;
 type Uploader = (typeof UPLOADERS)[number];
 type Setting = { profile: Profile; hiddenByUploader: boolean; uploader: Uploader };
 const SETTINGS: Setting[] = UPLOADERS.flatMap((uploader) =>
@@ -79,8 +83,9 @@ const expected = ({ role, outside }: Actor, { profile, hiddenByUploader, uploade
     return { detail: 'nobody', detailInSpace: 'nobody', face: 'nobody' };
   }
   // The uploader's own values come in only through an album or a partner, never for a person they hid, and never when
-  // they turned off Share person names in the space.
-  const fills = outside !== 'none' && !hiddenByUploader && uploader !== 'withholds-names';
+  // they turned off Share person names in the space, whether or not they are still in it.
+  const withholds = uploader === 'withholds-names' || uploader === 'left-withholding';
+  const fills = outside !== 'none' && !hiddenByUploader && !withholds;
   const read: Read =
     profile === 'unlisted'
       ? fills
@@ -131,6 +136,27 @@ const setup = () => {
   return { assets, people, ctx };
 };
 
+const setupSpaces = () => {
+  const { sut, ctx } = newMediumService(SharedSpaceService, {
+    database: defaultDatabase,
+    real: [
+      AccessRepository,
+      ConfigRepository,
+      DatabaseRepository,
+      FaceIdentityRepository,
+      PersonRepository,
+      SharedSpaceRepository,
+      SystemMetadataRepository,
+      UserRepository,
+    ],
+    mock: [JobRepository, LoggingRepository, QueueMaintenanceRepository],
+  });
+  ctx.getMock(JobRepository).queue.mockResolvedValue();
+  ctx.getMock(JobRepository).queueAll.mockResolvedValue();
+  ctx.getMock(QueueMaintenanceRepository).hasInFlightDedupChain.mockResolvedValue(false);
+  return sut;
+};
+
 const joinSpace = async (
   ctx: ReturnType<typeof setup>['ctx'],
   spaceId: string,
@@ -175,7 +201,11 @@ const buildWorld = async (ctx: ReturnType<typeof setup>['ctx'], actor: Actor, se
     await ctx.newSharedSpaceMember({ spaceId: space.id, userId: viewer.id, role: actor.role });
   }
   if (setting.uploader !== 'not-a-member') {
-    await joinSpace(ctx, space.id, uploader.id, setting.uploader === 'shares-names');
+    const isSharing = setting.uploader === 'shares-names' || setting.uploader === 'left-sharing';
+    await joinSpace(ctx, space.id, uploader.id, isSharing);
+  }
+  if (setting.uploader === 'left-sharing' || setting.uploader === 'left-withholding') {
+    await setupSpaces().removeMember(factory.auth({ user: { id: uploader.id } }), space.id, uploader.id);
   }
   if (actor.outside === 'album') {
     await ctx.newAlbumUser({ albumId: linked.id, userId: viewer.id });
@@ -338,4 +368,64 @@ describe('names on a photo that is also in a second space (#917)', () => {
       expect(await readAll(services, actor, world)).toEqual({ detail: shown, detailInSpace: shown, face: shown });
     },
   );
+});
+
+/*
+The uploader's choice outlives their membership, whoever ended it, and comes back with them. The real SharedSpaceService
+ends and begins the membership; the table is read afterwards, so a row is there only for somebody who is not a member.
+*/
+describe('names after the uploader left the space (#917)', () => {
+  const actor: Actor = { role: SharedSpaceRole.Viewer, outside: 'album' };
+  const FILLED: Read = UPLOADER;
+  const BLANK: Read = { name: '', birthDate: null };
+  const WAYS = ['leaves', 'is-removed'] as const;
+
+  const leave = async (sharesNames: boolean, way: (typeof WAYS)[number]) => {
+    const { ctx, ...services } = setup();
+    const spaces = setupSpaces();
+    const world = await buildWorld(ctx, actor, {
+      profile: 'unnamed',
+      hiddenByUploader: false,
+      uploader: sharesNames ? 'shares-names' : 'withholds-names',
+    });
+    const { spaceId, uploaderId, creatorId } = world;
+    const creator = factory.auth({ user: { id: creatorId } });
+    const by = way === 'leaves' ? factory.auth({ user: { id: uploaderId } }) : creator;
+    await spaces.removeMember(by, spaceId, uploaderId);
+
+    const shown = async () => {
+      const { detail } = await readAll(services, actor, world);
+      return detail;
+    };
+    const kept = () =>
+      ctx.database.selectFrom('shared_space_withheld_names').select('userId').where('spaceId', '=', spaceId).execute();
+    return { ctx, spaces, creator, spaceId, uploaderId, shown, kept };
+  };
+
+  it.each(WAYS.flatMap((way) => [true, false].map((sharesNames) => ({ way, sharesNames }))))(
+    'uploader $way, sharesNames=$sharesNames, and joins again',
+    async ({ way, sharesNames }) => {
+      const { ctx, spaces, creator, spaceId, uploaderId, shown, kept } = await leave(sharesNames, way);
+      const expectedNames = sharesNames ? FILLED : BLANK;
+      expect(await shown()).toEqual(expectedNames);
+      expect(await kept()).toEqual(sharesNames ? [] : [{ userId: uploaderId }]);
+
+      await spaces.addMember(creator, spaceId, { userId: uploaderId });
+
+      const member = await ctx.get(SharedSpaceRepository).getMember(spaceId, uploaderId);
+      expect(member?.sharePersonMetadata).toBe(sharesNames);
+      expect(await shown()).toEqual(expectedNames);
+      expect(await kept()).toEqual([]);
+    },
+  );
+
+  it('follows a new choice after the uploader joined again', async () => {
+    const { ctx, spaces, creator, spaceId, uploaderId, shown, kept } = await leave(false, 'leaves');
+    await spaces.addMember(creator, spaceId, { userId: uploaderId });
+    await ctx.get(SharedSpaceRepository).updateMember(spaceId, uploaderId, { sharePersonMetadata: true });
+    await spaces.removeMember(creator, spaceId, uploaderId);
+
+    expect(await shown()).toEqual(FILLED);
+    expect(await kept()).toEqual([]);
+  });
 });

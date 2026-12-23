@@ -85,10 +85,27 @@ returning
   *
 
 -- SharedSpaceRepository.removeMember
-delete from "shared_space_member"
+with
+  "removed" as (
+    delete from "shared_space_member"
+    where
+      "spaceId" = $1
+      and "userId" = $2
+    returning
+      "spaceId",
+      "userId",
+      "sharePersonMetadata"
+  )
+insert into
+  "shared_space_withheld_names" ("spaceId", "userId")
+select
+  "removed"."spaceId",
+  "removed"."userId"
+from
+  "removed"
 where
-  "spaceId" = $1
-  and "userId" = $2
+  "removed"."sharePersonMetadata" = $3
+on conflict do nothing
 
 -- SharedSpaceRepository.getContributableAssetSpaces
 select distinct
@@ -3670,17 +3687,29 @@ select
   "shared_space_member"."spaceId"
 from
   "asset"
-  inner join "shared_space_member" on "shared_space_member"."userId" = "asset"."ownerId"
+  inner join "shared_space_member" on "shared_space_member"."userId" = $1
 where
-  "asset"."id" = $1
-  and "shared_space_member"."sharePersonMetadata" = $2
-  and "shared_space_member"."spaceId" in (
-    select
-      "viewer"."spaceId"
-    from
-      "shared_space_member" as "viewer"
-    where
-      "viewer"."userId" = $3
+  "asset"."id" = $2
+  and (
+    exists (
+      select
+        "uploader"."userId"
+      from
+        "shared_space_member" as "uploader"
+      where
+        "uploader"."spaceId" = "shared_space_member"."spaceId"
+        and "uploader"."userId" = "asset"."ownerId"
+        and "uploader"."sharePersonMetadata" = $3
+    )
+    or exists (
+      select
+        "former"."userId"
+      from
+        "shared_space_withheld_names" as "former"
+      where
+        "former"."spaceId" = "shared_space_member"."spaceId"
+        and "former"."userId" = "asset"."ownerId"
+    )
   )
   and (
     exists (

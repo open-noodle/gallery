@@ -6,8 +6,8 @@ import type { SharedSpaceRepository } from 'src/repositories/shared-space.reposi
 A photo's people for a viewer who reaches it both through a space and through a shared album or partner sharing (#917).
 The album alone shows the uploader's names and birthdays (#796), so a space that has none for a person must not take
 them away. What the space does say still wins, and nobody hidden by the space or by the uploader is shown. An uploader
-who turned off **Share person names** in a space that gives the viewer the photo keeps their names out of it: nothing
-fills in then, although the album alone would show it.
+who turned off **Share person names** in a space that gives the viewer the photo keeps their names out of it, also after
+they left that space: nothing fills in then, although the album alone would show it.
 */
 
 type PersonDetails = { name: string | null; birthDate: string | null };
