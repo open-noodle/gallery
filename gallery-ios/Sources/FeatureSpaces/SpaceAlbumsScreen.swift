@@ -42,7 +42,6 @@ public struct SpaceAlbumsScreen: View {
     content
       .navigationTitle(model.title ?? tr(S.space_albums_page_title))
       .inlineTitle()
-      .searchable(text: $model.query, prompt: tr(S.space_albums_search_hint))
       .toolbar { items }
       .sheet(item: $moving) { moving in FolderPicker(model: model, moving: moving) { done($0) } }
       .sheet(isPresented: $linking) { LinkAlbumsScreen(spaces, space: model.space, folder: model.folder) { linked($0) } }
@@ -71,6 +70,8 @@ public struct SpaceAlbumsScreen: View {
       .onDisappear { closing.disappeared() }
       .onChange(of: model.isGone) { _, gone in if gone, closing.gone() { dismiss() } }
       .task { await model.run() }
+      // Search is the shell's field, as on every other list; what is typed looks through the whole tree.
+      .onChange(of: shell.typed(on: Route.spaceAlbums(model.space, folder: model.folder)), initial: true) { model.query = $1 }
   }
 
   // MARK: What shows

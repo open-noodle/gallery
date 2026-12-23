@@ -129,7 +129,7 @@ class DatabaseCollections internal constructor(private val db: CoreDatabase, pri
     use(MARKERS, mapArguments(account, filter, now()).toTypedArray()) {
       while (step()) {
         if (out.size and 0xfff == 0) coroutineContext.ensureActive()
-        out.add(getLong(0), getDouble(1), getDouble(2), getLong(3) != 0L)
+        out.add(getLong(0), getDouble(1), getDouble(2), getLong(3) != 0L, if (isNull(4)) null else getText(4), if (isNull(5)) null else getText(5))
       }
     }
     out.build()
@@ -502,7 +502,7 @@ GROUP BY e.city"""
 
 // A server may say anything.
 private const val MARKERS = """
-SELECT r.row_key, e.latitude, e.longitude, r.owner_id = ?1 FROM remote_exif e CROSS JOIN remote_asset r ON r.id = e.asset_id
+SELECT r.row_key, e.latitude, e.longitude, r.owner_id = ?1, e.city, e.country FROM remote_exif e CROSS JOIN remote_asset r ON r.id = e.asset_id
 WHERE e.latitude BETWEEN -90 AND 90 AND e.longitude BETWEEN -180 AND 180 AND $ON_MAP
 ORDER BY r.created_at DESC, r.row_key DESC"""
 
@@ -514,21 +514,32 @@ private class MarkerBuilder {
   private var latitudes = DoubleArray(rows.size)
   private var longitudes = DoubleArray(rows.size)
   private var own = BooleanArray(rows.size)
+  private var cities = arrayOfNulls<String>(rows.size)
+  private var countries = arrayOfNulls<String>(rows.size)
 
-  fun add(row: Long, latitude: Double, longitude: Double, isOwn: Boolean) {
+  /** Each name once, however many photos were taken there. */
+  private val names = HashMap<String, String>()
+
+  fun add(row: Long, latitude: Double, longitude: Double, isOwn: Boolean, city: String?, country: String?) {
     if (size == rows.size) {
       rows = rows.copyOf(size * 2)
       latitudes = latitudes.copyOf(size * 2)
       longitudes = longitudes.copyOf(size * 2)
       own = own.copyOf(size * 2)
+      cities = cities.copyOf(size * 2)
+      countries = countries.copyOf(size * 2)
     }
     rows[size] = row
     latitudes[size] = latitude
     longitudes[size] = longitude
+    cities[size] = city?.let { names.getOrPut(it) { it } }
+    countries[size] = country?.let { names.getOrPut(it) { it } }
     own[size++] = isOwn
   }
 
-  fun build() = MapMarkers(size, rows.copyOf(size), latitudes.copyOf(size), longitudes.copyOf(size), own.copyOf(size))
+  fun build() = MapMarkers(
+    size, rows.copyOf(size), latitudes.copyOf(size), longitudes.copyOf(size), own.copyOf(size), cities.copyOf(size), countries.copyOf(size),
+  )
 }
 
 private const val PERSON_COLUMNS = "p.id, p.name, p.birth_date, p.updated_at, p.is_favorite"

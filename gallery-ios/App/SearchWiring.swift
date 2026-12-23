@@ -17,8 +17,6 @@ extension Features {
       guard let photos else { return .none }
       switch PageSearch(route, view: photos.model.view, user: user) {
       case let .scope(scope):
-        // A space's person has no grid of its own yet: the Library is searched instead.
-        if case .spacePerson = scope { return .none }
         // The Photos tab's grid is there when another tab is shown, and kept where it stood.
         let grid = place == .photos && route == nil ? photos.grid : stage?.grid(of: place.rawValue)
         return .page(scope, anchor: grid?.place.map { SearchAnchor(key: $0.key, y: $0.y) })
@@ -52,7 +50,13 @@ extension Features {
   /// List search: the Albums, Spaces, People and Places lists search themselves with the field at the
   /// bottom. Their own models hold what is typed and filter by it; the field reads and writes it through a port per list.
   private func connectListSearch() {
-    let nav = main.nav, albums = albums.list, spaces = spaces.list, people = people, places = places
+    let nav = main.nav, shell = main.shell, albums = albums.list, spaces = spaces.list, people = people, places = places, map = map
+    // A page whose list is only its own: the shell holds what is typed, and the page reads it from there and filters itself.
+    let page = { (route: Route, placeholder: StringKey) in
+      ListSearchPort(
+        query: { ListQuery(text: shell.typed(on: route)) }, set: { shell.typed = TypedOnPage(page: route, text: $0.text) }, people: nil,
+        counted: "", placeholder: placeholder, start: { shell.typed = TypedOnPage(page: route, text: "") }, end: { shell.typed = nil })
+    }
     listSearch.close = { [weak nav] in nav?.endListSearch() }
     listSearch.port = { route in
       switch route {
@@ -73,6 +77,16 @@ extension Features {
         ListSearchPort(
           query: { ListQuery(text: places.search) }, set: { places.search = $0.text }, people: nil, counted: "",
           placeholder: S.search_places, start: { places.startSearch() }, end: { places.endSearch() })
+      case .map, .mapAt:
+        ListSearchPort(
+          query: { ListQuery(text: map.search) }, set: { map.search = $0.text }, people: nil, counted: "",
+          placeholder: S.search_places, start: { map.startSearch() }, end: { map.endSearch() })
+      case .spaceAlbums: page(route, S.space_albums_search_hint)
+      case .memories: page(route, S.memories_search_placeholder)
+      case .sharedLinks: page(route, S.search_shared_links)
+      case .partners: page(route, S.search_partners)
+      case .folder: page(route, S.search_this_folder)
+      case .deviceAlbums: page(route, S.search_albums)
       default: nil
       }
     }

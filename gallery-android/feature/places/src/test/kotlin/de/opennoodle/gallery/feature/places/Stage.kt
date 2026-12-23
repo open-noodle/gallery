@@ -136,6 +136,12 @@ fun markers(vararg points: GeoPoint) = MapMarkers(
   points.size, LongArray(points.size) { it + 1L }, DoubleArray(points.size) { points[it].latitude }, DoubleArray(points.size) { points[it].longitude }, BooleanArray(points.size) { true },
 )
 
+/** Where, and what the server names it: city and country. */
+fun named(vararg photos: Triple<GeoPoint, String?, String?>) = MapMarkers(
+  photos.size, LongArray(photos.size) { it + 1L }, DoubleArray(photos.size) { photos[it].first.latitude }, DoubleArray(photos.size) { photos[it].first.longitude },
+  BooleanArray(photos.size) { true }, Array(photos.size) { photos[it].second }, Array(photos.size) { photos[it].third },
+)
+
 val pictures = PlacePictures { of, side ->
   Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888).apply { eraseColor(0xFF000000.toInt() or (of.ref.row.low.toInt() * 40503 and 0xFFFFFF)) }
 }

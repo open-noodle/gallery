@@ -64,6 +64,8 @@ import de.opennoodle.gallery.core.api.SpaceFolders
 import de.opennoodle.gallery.core.api.SpaceOperation
 import de.opennoodle.gallery.core.api.albumsToLink
 import de.opennoodle.gallery.core.rest.search.ListMatch
+import de.opennoodle.gallery.core.rest.search.ListSearch
+import de.opennoodle.gallery.core.rest.search.SearchedList
 import de.opennoodle.gallery.core.api.folderProblem
 import de.opennoodle.gallery.core.api.sortSpaceAlbums
 import de.opennoodle.gallery.core.model.RemoteId
@@ -88,6 +90,7 @@ import de.opennoodle.gallery.ui.design.components.ChoiceSheet
 import de.opennoodle.gallery.ui.design.components.Confirm
 import de.opennoodle.gallery.ui.design.components.Group
 import de.opennoodle.gallery.ui.design.components.Icons
+import de.opennoodle.gallery.ui.design.components.dockedListRoom
 import de.opennoodle.gallery.ui.design.components.MainButton
 import de.opennoodle.gallery.ui.design.components.QuietButton
 import de.opennoodle.gallery.ui.design.components.Sheet
@@ -120,17 +123,21 @@ private sealed interface Asked {
 
 /**
  * The albums of a space, at the top or in [folder]. A folder opens a page like this one, so back goes up a level
- * (`space_albums_duplicate_guard.dart`). Synced: it is there without the server.
+ * (`space_albums_duplicate_guard.dart`). Synced: it is there without the server. [search]: the dock's Search, which looks for albums here
+ * and in every folder.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun SpaceAlbumsPage(model: SpaceModel, folder: RemoteId?, collections: CollectionsPort, settings: AppSettingsPort, pictures: CollectionPictures, hooks: CollectionHooks, onBack: () -> Unit) {
+fun SpaceAlbumsPage(model: SpaceModel, folder: RemoteId?, collections: CollectionsPort, settings: AppSettingsPort, pictures: CollectionPictures, hooks: CollectionHooks, search: ListSearch? = null, onBack: () -> Unit) {
   val state by model.state.collectAsStateWithLifecycle()
   val chosen by settings.state.collectAsStateWithLifecycle()
   val messages = remember { SnackbarHostState() }
   val scope = rememberCoroutineScope()
   val strings = LocalStrings.current
-  var query by rememberSaveable { mutableStateOf("") }
+  val list = SearchedList.SpaceAlbums("${model.space}", folder?.toString())
+  val searched = search?.open?.collectAsStateWithLifecycle()?.value?.takeIf { it.list == list }?.query?.text
+  val room = dockedListRoom(searched != null)
+  val query = searched.orEmpty()
   var asked by remember { mutableStateOf<Asked?>(null) }
   fun say(text: String) {
     scope.launch { messages.showSnackbar(text) }
@@ -152,7 +159,7 @@ fun SpaceAlbumsPage(model: SpaceModel, folder: RemoteId?, collections: Collectio
   val foldersAllowed = state.access(SpaceOperation.CreateFolder)
   val title = here?.name ?: tr(S.space_albums_page_title)
   CollectionPage(
-    title, onBack, messages = messages, line = state.space?.name,
+    title, onBack, messages = messages, line = state.space?.name, room = room,
     actions = {
       if (foldersAllowed == CollectionAccess.Allowed) BarIcon(CollectionIcons.Folder, tr(S.space_album_folder_new), "new-folder") { asked = Asked.NewFolder }
       if (writer == CollectionAccess.Allowed) BarIcon(CollectionIcons.Add, tr(S.space_album_new), "new-album") { asked = Asked.NewAlbum }
@@ -167,15 +174,11 @@ fun SpaceAlbumsPage(model: SpaceModel, folder: RemoteId?, collections: Collectio
       folder != null && here == null -> Note(CollectionIcons.Folder, tr(S.space_album_folder_empty), null, "folder-gone")
       else -> LazyVerticalGrid(
         GridCells.Adaptive(160.dp * LocalDensity.current.fontScale.coerceIn(1f, 1.5f)), Modifier.fillMaxSize().testTag("space-albums"),
-        contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 4.dp, bottom = bottomRoom()),
+        contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 4.dp, bottom = bottomRoom() + room),
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(14.dp),
       ) {
         item("controls", span = { GridItemSpan(maxLineSpan) }) {
-          Row(verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(
-              query, { query = it }, Modifier.weight(1f).testTag("space-albums-query"), singleLine = true, placeholder = { Text(tr(S.space_albums_search_hint)) },
-              leadingIcon = { Icon(Icons.Search, null) }, shape = CircleShape,
-            )
+          Row(Modifier.fillMaxWidth(), Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
             SortMenu(chosen.spaceAlbumSort, chosen.spaceAlbumSortReverse) { mode ->
               settings.change { if (it.spaceAlbumSort == mode) it.copy(spaceAlbumSortReverse = !it.spaceAlbumSortReverse) else it.copy(spaceAlbumSort = mode, spaceAlbumSortReverse = false) }
             }

@@ -44,6 +44,17 @@ public struct BackupTrouble: Equatable, Sendable {
   }
 }
 
+/// A page's own search: the page, by its route, and what its field holds.
+public struct TypedOnPage: Equatable {
+  public let page: AnyHashable
+  public let text: String
+
+  public init(page: some Hashable, text: String) {
+    self.page = AnyHashable(page)
+    self.text = text
+  }
+}
+
 public struct Toast: Identifiable {
   public let id = UUID()
   public let text: String
@@ -72,6 +83,15 @@ public final class ShellContext {
   @ObservationIgnored public var toasts: Toasts? { didSet { toasts?.clearsSearch = isSearching } }
   /// A search is open: toasts stand above its field and bar.
   public var isSearching = false { didSet { toasts?.clearsSearch = isSearching } }
+
+  /// What is typed in the search of the page searched, for a page that filters its own list. Nil while none is.
+  public var typed: TypedOnPage?
+
+  /// What is typed on `page`, a route; nothing while another page is searched, or none.
+  public func typed(on page: some Hashable) -> String {
+    guard let typed, typed.page == AnyHashable(page) else { return "" }
+    return typed.text
+  }
 
   public init() {}
 

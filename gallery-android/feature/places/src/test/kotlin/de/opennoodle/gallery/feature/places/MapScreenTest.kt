@@ -3,6 +3,7 @@ package de.opennoodle.gallery.feature.places
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -23,6 +24,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.opennoodle.gallery.core.api.AssetDetails
 import de.opennoodle.gallery.core.api.MapFilter
@@ -33,6 +35,8 @@ import de.opennoodle.gallery.core.model.AssetRef
 import de.opennoodle.gallery.core.model.GeoBounds
 import de.opennoodle.gallery.core.model.GeoPoint
 import de.opennoodle.gallery.core.model.RowKey
+import de.opennoodle.gallery.ui.design.shell.LocalPageDock
+import de.opennoodle.gallery.ui.design.shell.PageDock
 import de.opennoodle.gallery.ui.map.MapPosition
 import de.opennoodle.gallery.ui.map.MarkerIndex
 import org.junit.Assert.assertEquals
@@ -67,6 +71,8 @@ class MapScreenTest {
   private var at: GeoPoint? = null
   private var hasViewer = true
   private var isOnTop by mutableStateOf(true)
+  private var searched by mutableStateOf<String?>(null)
+  private val everywhere = ArrayList<String>()
 
   private val actions = object : MapActions {
     override fun shows(bounds: GeoBounds, zoom: Double) {
@@ -87,12 +93,20 @@ class MapScreenTest {
 
   @Composable
   private fun Content(size: DpSize = Phone, dark: Boolean = false) = Window(size, dark) {
-    MapScreen(state, at, kit, pictures, PlainPhotos(pictures, null, open.takeIf { hasViewer }), open.takeIf { hasViewer }, actions, isOnTop = isOnTop)
+    MapScreen(state, at, kit, pictures, PlainPhotos(pictures, null, open.takeIf { hasViewer }), open.takeIf { hasViewer }, actions, isOnTop = isOnTop, searched = searched, onSearchEverywhere = { everywhere += it })
   }
 
   private fun show(size: DpSize = Phone, dark: Boolean = false) {
     compose.setContent { Content(size, dark) }
     compose.waitForIdle()
+  }
+
+  @Test
+  fun `it stands over the dock, whose Search searches it`() {
+    val dock = PageDock()
+    compose.setContent { CompositionLocalProvider(LocalPageDock provides dock) { Content() } }
+    compose.waitForIdle()
+    assertTrue(dock.wanted)
   }
 
   @Test
@@ -159,6 +173,40 @@ class MapScreenTest {
     at = GeoPoint(-18.0, 178.0)
     show()
     assertEquals(MapPosition(GeoPoint(-18.0, 178.0), 12.0), engine.state!!.position)
+  }
+
+  private fun found(places: Set<String>?, vararg points: GeoPoint) {
+    val index = MarkerIndex(markers(*points))
+    state = MapPageState(MapSettings(), server, index, index.clusters(GeoBounds.World, 5.0), shown(points.size, scope), places)
+  }
+
+  @Test
+  fun `where the search leaves little of the map its zoom buttons give way to the settings' button`() {
+    searched = ""
+    show(DpSize(400.dp, 420.dp))
+    compose.onNodeWithTag("map-settings").assertExists()
+    compose.onAllNodesWithTag("zoom-in").assertCountEquals(0)
+    compose.runOnIdle { searched = null }
+    compose.onNodeWithTag("zoom-in").assertExists()
+  }
+
+  @Test
+  fun `what is no place is said, and offered to the Library with what was typed`() {
+    show()
+    compose.onAllNodesWithTag("map-search-everywhere").assertCountEquals(0)
+    compose.runOnIdle {
+      searched = "dog"
+      found(emptySet())
+    }
+    compose.onNodeWithTag("map-note", useUnmergedTree = true).assertExists()
+    compose.onNodeWithText("No places match").assertExists()
+    compose.onNodeWithTag("map-search-everywhere").performClick()
+    assertEquals(listOf("dog"), everywhere)
+    compose.runOnIdle {
+      searched = "berlin"
+      found(setOf("Berlin"), GeoPoint(52.5, 13.4))
+    }
+    compose.onAllNodesWithTag("map-search-everywhere").assertCountEquals(0)
   }
 
   @Test

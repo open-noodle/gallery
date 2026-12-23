@@ -14,6 +14,8 @@ public struct MapPage: View {
   let at: Coordinate?
   let photos: (MapBounds) -> AnyView
   @State private var control = MapControl()
+  /// Where the map was before its search moved it, and its zoom.
+  @State private var before: (Coordinate, Double)?
   @State private var settings = false
   @State private var expanded = false
   @State private var asking: LocateStep?
@@ -138,6 +140,10 @@ public struct MapPage: View {
             .background(.regularMaterial, in: .capsule).padding(.top, 8).padding(.horizontal)
             .accessibilityAddTraits(.updatesFrequently)
         }
+        if model.offersEverywhere {
+          Button(strings(S.search_everywhere), systemImage: "magnifyingglass") { model.hooks.searchEverywhere?(model.search) }
+            .button(.secondary).accessibilityIdentifier("map-search-everywhere")
+        }
         Spacer()
         if !model.showsList { buttons.padding(.bottom, bottom + 12) }
       }
@@ -150,6 +156,17 @@ public struct MapPage: View {
       }
     }
     .onChange(of: model.index?.markers.count) { _, _ in placeOnce() }
+    .onChange(of: model.aim?.number) { _, _ in
+      switch model.aim?.at {
+      case let .found(bounds):
+        if before == nil { before = control.position }
+        control.show(bounds, animated: !motion.reduced)
+      case .back:
+        if let (place, zoom) = before { control.move(to: place, zoom: zoom, animated: !motion.reduced) }
+        before = nil
+      case nil: break
+      }
+    }
   }
 
   /// Where it starts, once: then where it is stays the user's.
@@ -248,7 +265,7 @@ struct PlacesInSight: View {
   var body: some View {
     let groups = model.groups
     if groups.isEmpty {
-      ContentUnavailableView(strings(S.map_no_photos), systemImage: "mappin.slash")
+      ContentUnavailableView(strings(model.places?.isEmpty == true ? S.search_mode_places_none : S.map_no_photos), systemImage: "mappin.slash")
         .background(Color(uiColor: .systemBackground))
     } else {
       List(groups) { group in
