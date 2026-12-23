@@ -284,6 +284,8 @@ export const createHandlers = (data: MockData): Handlers => {
     }),
     untagAssets: ({ params, body }) => ({ json: data.untagAssets(params.id, body.ids) }),
     getSearchSuggestions: ({ params }) => ({ json: data.searchSuggestions(params) as string[] }),
+    // The person pages list their People from here (an empty library is enough for the specs that only open the page).
+    getSearchOptions: () => ({ json: { people: [], total: 0 } }),
 
     createPerson: ({ body }) => ({ status: 201, json: data.createPerson(body) }),
     updatePeople: ({ body }) => ({ json: data.updatePeople(body.people) }),

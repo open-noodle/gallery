@@ -21,6 +21,7 @@ import { page, userEvent } from 'vitest/browser';
 import { fireEvent } from '../../../../../fire-event.test-helpers';
 import { load } from './+page';
 import SpacePersonDetailPage from './+page.svelte';
+import { timelineStub } from './timeline-stub.test-helpers';
 
 const { gotoMock, invalidateAllMock, authenticateMock, featureFlagsMock, mockAssetMultiSelectManager } = vi.hoisted(
   () => {
@@ -199,6 +200,21 @@ describe('Spaces person detail page', () => {
     mockAssetMultiSelectManager.selectionActive = false;
     mockAssetMultiSelectManager.assets = [];
     featureFlagsMock.value.peopleStatistics = true;
+    sdkMock.getFilterSuggestions.mockResolvedValue({
+      countries: [],
+      cameraMakes: [],
+      tags: [],
+      people: [],
+      ratings: [4],
+      mediaTypes: [],
+      hasUnnamedPeople: false,
+      hasFavorites: false,
+      hasAssetsInAlbum: false,
+      hasAssetsNotInAlbum: false,
+    });
+    sdkMock.getSearchOptions.mockResolvedValue({ people: [] } as never);
+    sdkMock.getSearchSuggestions.mockResolvedValue([] as never);
+    timelineStub.assetCount = 1;
   });
 
   it('loads person metadata without fetching a separate asset id grid', async () => {
@@ -268,7 +284,7 @@ describe('Spaces person detail page', () => {
     expect(JSON.parse(page.getByTestId('timeline-options').element().textContent ?? '{}')).toEqual(
       expect.objectContaining({
         spaceId: 'space-1',
-        spacePersonId: 'person-1',
+        spacePersonIds: ['person-1'],
         withStacked: true,
         grouping: 'day',
       }),
@@ -303,6 +319,17 @@ describe('Spaces person detail page', () => {
       .toHaveTextContent(JSON.stringify({ grouping: 'day', hasHandler: true }));
   });
 
+  it('filters the photos of the space person inside the space', async () => {
+    await renderPage();
+
+    await userEvent.click(page.getByTestId('rating-star-4'));
+
+    await expect.element(page.getByTestId('timeline-options')).toMatchTextContent('"rating":4');
+    await expect.element(page.getByTestId('timeline-options')).toMatchTextContent('"spacePersonIds":["person-1"]');
+    await expect.element(page.getByTestId('active-filters-bar')).toBeInTheDocument();
+    await expect.element(page.getByTestId('person-timeline-header')).toMatchTextContent('5 assets');
+  });
+
   it('keeps the grouping control outside the scrolling timeline so it stays visible while scrolling', async () => {
     const { container } = await renderPage();
 
@@ -328,7 +355,7 @@ describe('Spaces person detail page', () => {
 
     await expect.element(page.getByTestId('timeline-options')).toMatchTextContent('"grouping":"year"');
     await expect.element(page.getByTestId('timeline-options')).toMatchTextContent('"spaceId":"space-1"');
-    await expect.element(page.getByTestId('timeline-options')).toMatchTextContent('"spacePersonId":"person-1"');
+    await expect.element(page.getByTestId('timeline-options')).toMatchTextContent('"spacePersonIds":["person-1"]');
     await expect.element(page.getByTestId('timeline-options')).toMatchTextContent('"withStacked":true');
     await expect.element(page.getByTestId('active-filters-bar')).not.toBeInTheDocument();
     await expect.element(page.getByTestId('timeline-anchor')).toHaveTextContent('null');
@@ -340,7 +367,7 @@ describe('Spaces person detail page', () => {
     await userEvent.click(page.getByTestId('activate-year-bucket'));
     await expect.element(page.getByTestId('timeline-options')).toMatchTextContent('"grouping":"month"');
     await expect.element(page.getByTestId('timeline-options')).toMatchTextContent('"spaceId":"space-1"');
-    await expect.element(page.getByTestId('timeline-options')).toMatchTextContent('"spacePersonId":"person-1"');
+    await expect.element(page.getByTestId('timeline-options')).toMatchTextContent('"spacePersonIds":["person-1"]');
     await expect.element(page.getByTestId('timeline-options')).toMatchTextContent('"withStacked":true');
     await expect.element(page.getByTestId('timeline-options')).not.toMatchTextContent('"takenAfter"');
     await expect.element(page.getByTestId('timeline-options')).not.toMatchTextContent('"takenBefore"');
@@ -350,7 +377,7 @@ describe('Spaces person detail page', () => {
     await userEvent.click(page.getByTestId('activate-month-bucket'));
     await expect.element(page.getByTestId('timeline-options')).toMatchTextContent('"grouping":"day"');
     await expect.element(page.getByTestId('timeline-options')).toMatchTextContent('"spaceId":"space-1"');
-    await expect.element(page.getByTestId('timeline-options')).toMatchTextContent('"spacePersonId":"person-1"');
+    await expect.element(page.getByTestId('timeline-options')).toMatchTextContent('"spacePersonIds":["person-1"]');
     await expect.element(page.getByTestId('timeline-options')).toMatchTextContent('"withStacked":true');
     await expect.element(page.getByTestId('timeline-options')).not.toMatchTextContent('"takenAfter"');
     await expect.element(page.getByTestId('timeline-options')).not.toMatchTextContent('"takenBefore"');
@@ -365,7 +392,7 @@ describe('Spaces person detail page', () => {
 
     await expect.element(page.getByTestId('timeline-options')).toMatchTextContent('"grouping":"month"');
     await expect.element(page.getByTestId('timeline-options')).toMatchTextContent('"spaceId":"space-1"');
-    await expect.element(page.getByTestId('timeline-options')).toMatchTextContent('"spacePersonId":"person-1"');
+    await expect.element(page.getByTestId('timeline-options')).toMatchTextContent('"spacePersonIds":["person-1"]');
     await expect.element(page.getByTestId('timeline-options')).toMatchTextContent('"withStacked":true');
     await expect.element(page.getByTestId('active-filters-bar')).not.toBeInTheDocument();
     await expect.element(page.getByTestId('timeline-anchor')).toHaveTextContent('{"year":2015}');
