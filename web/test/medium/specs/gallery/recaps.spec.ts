@@ -48,6 +48,33 @@ test('turns the page by itself until it is paused', async ({ page, api }) => {
   await expect(page.getByTestId('recap-page-count')).toBeVisible();
 });
 
+test('holding a page pauses it, and letting go stays on it', async ({ page, api }) => {
+  api.on({ getRecap: () => ({ json: fullRecap({ pages: ['cover', 'count', 'hours', 'poster'] }) }) });
+  await page.goto('/recaps/2025');
+  const next = page.getByRole('button', { name: 'next' });
+  const touch = async (hold: number, ends: string[]) => {
+    await next.dispatchEvent('pointerdown', { pointerType: 'touch' });
+    await page.waitForTimeout(hold);
+    for (const type of ends) {
+      await next.dispatchEvent(type, { pointerType: 'touch' });
+    }
+  };
+
+  // a finger leaves the button before its click comes, a mouse stays on it, and a long touch may end without a click
+  await touch(400, ['pointerup', 'pointerleave', 'click']);
+  await expect(page.getByTestId('recap-page-cover')).toBeVisible();
+  await touch(400, ['pointerup', 'click']);
+  await expect(page.getByTestId('recap-page-cover')).toBeVisible();
+  await touch(400, ['pointerup', 'pointerleave']);
+  await expect(page.getByTestId('recap-page-cover')).toBeVisible();
+
+  await touch(0, ['pointerup', 'pointerleave', 'click']);
+  await expect(page.getByTestId('recap-page-count')).toBeVisible();
+  await touch(400, ['pointerup', 'pointerleave']);
+  await next.press('Enter');
+  await expect(page.getByTestId('recap-page-hours')).toBeVisible();
+});
+
 test('saves the last page as a picture', async ({ page, api }) => {
   api.on({ getRecap: () => ({ json: fullRecap({ pages: ['poster'] }) }) });
   await page.goto('/recaps/2025');

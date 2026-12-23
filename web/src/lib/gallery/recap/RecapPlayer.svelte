@@ -34,6 +34,8 @@
   let isHidden = $state(false);
   let seconds = $state(PAGE_SECONDS);
   let holdTimer: ReturnType<typeof setTimeout> | undefined;
+  // Whether the next click only ends a hold. On touch the finger has "left" the button before its click comes.
+  let isHoldClick = false;
 
   const isLast = $derived(index === pages.length - 1);
   const isLight = $derived(['count', 'days', 'cameras'].includes(pages[index]));
@@ -53,7 +55,12 @@
   const close = () => goto(Route.memories());
 
   const onpointerdown = () => {
-    holdTimer = setTimeout(() => (isHeld = true), HOLD_MS);
+    clearTimeout(holdTimer);
+    isHoldClick = false;
+    holdTimer = setTimeout(() => {
+      isHeld = true;
+      isHoldClick = true;
+    }, HOLD_MS);
   };
   const onpointerup = () => clearTimeout(holdTimer);
   const release = () => {
@@ -61,15 +68,16 @@
     isHeld = false;
   };
   const turn = (step: number) => {
-    // the click that ends a hold only lets go
-    if (isHeld) {
-      release();
-      return;
+    release();
+    if (!isHoldClick) {
+      go(step);
     }
-    go(step);
+    isHoldClick = false;
   };
 
   const onkeydown = (event: KeyboardEvent) => {
+    // a long hold may end without a click, and a key's click is never one of a hold
+    isHoldClick = false;
     if (event.ctrlKey || event.metaKey || event.altKey) {
       return;
     }

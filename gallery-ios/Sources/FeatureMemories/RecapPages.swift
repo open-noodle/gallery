@@ -27,7 +27,8 @@ enum RecapInk {
   static func ink(_ page: RecapPage) -> Color { isLight(page) ? Color(rgb: 0x1D1A14) : .white }
 }
 
-/// One page of a recap: a big thing to look at, and little to read.
+/// One page of a recap: a big thing to look at, and little to read. Its paper and full photos reach the edges of the
+/// screen; what is read stays clear of the status bar and the home indicator.
 struct RecapPageView: View {
   let recap: Recap, page: RecapPage, words: RecapWords, pictures: MemoryPictures, face: RecapPorts.Face
   private var tr: Strings { words.strings }
@@ -35,7 +36,7 @@ struct RecapPageView: View {
 
   var body: some View {
     ZStack {
-      RecapInk.paper(page)
+      RecapInk.paper(page).ignoresSafeArea(edges: .vertical)
       content.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
     .foregroundStyle(RecapInk.ink(page))
@@ -113,10 +114,12 @@ struct RecapPageView: View {
 
   private func full(_ photo: RecapPhoto, _ heading: String, _ title: String, _ text: String = "") -> some View {
     ZStack {
-      RecapPicture(photo: photo, size: .screen, pictures: pictures).modifier(Zooms())
+      RecapPicture(photo: photo, size: .screen, pictures: pictures).modifier(Zooms()).clipped().ignoresSafeArea(edges: .vertical)
       LinearGradient(
         stops: [.init(color: .black.opacity(0.5), location: 0), .init(color: .clear, location: 0.4), .init(color: .black.opacity(0.75), location: 1)],
-        startPoint: .top, endPoint: .bottom)
+        startPoint: .top, endPoint: .bottom
+      )
+      .ignoresSafeArea(edges: .vertical)
       self.text {
         self.heading(heading)
         Spacer()
@@ -406,6 +409,7 @@ struct RecapPageView: View {
         }
         .frame(maxHeight: .infinity, alignment: .bottom)
       }
+      .ignoresSafeArea(edges: .bottom)
       .accessibilityHidden(true)
       text { big(tr(S.recap_colors)) }
     }
