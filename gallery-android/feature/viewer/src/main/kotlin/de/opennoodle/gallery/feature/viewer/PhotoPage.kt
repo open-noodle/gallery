@@ -325,14 +325,23 @@ internal fun PhotoPage(
                 val s1 = b.pinched(s0, factor)
                 val relX = centre.x - w / 2
                 val relY = centre.y - h / 2
-                val x = (zoom.x.value - relX) * (s1 / s0) + relX
-                val y = (zoom.y.value - relY) * (s1 / s0) + relY
+                // Zoomed in, two fingers leave the photo within its edges, so that it has nowhere to slide back to once it is let go. One
+                // finger pulls it past them against a resistance, and pinched below its size it goes with the fingers.
+                val x: Float
+                val y: Float
+                if (down.size > 1 && s1 >= 1f) {
+                  x = b.pinchedX(zoom.x.value, relX, delta.x, s0, s1)
+                  y = b.pinchedY(zoom.y.value, relY, delta.y, s0, s1)
+                } else {
+                  x = b.rubberX((zoom.x.value - relX) * (s1 / s0) + relX, delta.x, s1)
+                  y = b.rubberY((zoom.y.value - relY) * (s1 / s0) + relY, delta.y, s1)
+                }
                 // Nothing from the event in which a finger comes or goes: of one that has just come the middle knows nothing yet.
                 if (!leaps) tracker.addPosition(event.changes.first().uptimeMillis, centre)
                 scope.launch {
                   zoom.scale.snapTo(s1)
-                  zoom.x.snapTo(b.rubberX(x, delta.x, s1))
-                  zoom.y.snapTo(b.rubberY(y, delta.y, s1))
+                  zoom.x.snapTo(x)
+                  zoom.y.snapTo(y)
                 }
                 event.changes.forEach { if (it.positionChange() != Offset.Zero) it.consume() }
               }
