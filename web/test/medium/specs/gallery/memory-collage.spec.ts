@@ -50,6 +50,70 @@ test('photos share pages, and the arrows still go photo by photo', async ({ page
   await expect(collage.locator('.arrived')).toHaveCount(1);
 });
 
+test('a photo that is taken out of the memory leaves its page, and so does the next', async ({ page, data, api }) => {
+  const { id, assets } = addTrip(data);
+  await page.goto(Route.viewMemory({ id, assetId: assets[2].id }));
+  const viewer = page.getByTestId('memory-viewer');
+  await viewer.getByRole('button', { name: 'pause_memories' }).click();
+  const current = page.getByTestId('memory-collage').last().locator('.current img');
+  await expect(current).toHaveAttribute('src', new RegExp(assets[2].id));
+
+  for (const [removed, next] of [
+    [assets[2], assets[3]],
+    [assets[3], assets[4]],
+  ]) {
+    await page.getByRole('button', { name: 'menu' }).click();
+    await page.getByRole('menuitem', { name: 'remove_photo_from_memory', exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(next.id));
+    await expect(current).toHaveAttribute('src', new RegExp(next.id));
+    await expect(page.getByTestId('memory-collage').locator(`img[src*="${removed.id}"]`)).toHaveCount(0);
+    expect(api.removeMemoryAssets).toHaveBeenCalledWith({ params: { id }, body: { ids: [removed.id] } });
+  }
+  expect(data.getMemory(id)!.assets.map((asset) => asset.id)).toEqual([0, 1, 4, 5].map((index) => assets[index].id));
+});
+
+test('with the collage off, photos come one at a time', async ({ page, data }) => {
+  const { id, assets } = addTrip(data);
+  await page.goto(Route.viewMemory({ id, assetId: assets[0].id }));
+  await page.evaluate(() => localStorage.setItem('memory-collages', 'false'));
+  await page.goto(Route.viewMemory({ id, assetId: assets[0].id }));
+  await page.getByTestId('memory-viewer').getByRole('button', { name: 'pause_memories' }).click();
+  const collage = page.getByTestId('memory-collage').last();
+  for (const asset of assets.slice(1)) {
+    await page.keyboard.press('ArrowRight');
+    await expect(collage.locator('img')).toHaveCount(1);
+    await expect(collage.locator('.current img')).toHaveAttribute('src', new RegExp(asset.id));
+    await expect(collage).toHaveAttribute('data-kind', 'single');
+  }
+  // the tests of a worker share their page
+  await page.evaluate(() => localStorage.removeItem('memory-collages'));
+});
+
+test('choosing music leaves a paused memory paused, and a playing one goes on', async ({ page, data }) => {
+  const { id, assets } = addTrip(data);
+  await page.setViewportSize({ width: 1400, height: 800 });
+  await page.goto(Route.viewMemory({ id, assetId: assets[0].id }));
+  const viewer = page.getByTestId('memory-viewer');
+  const pause = viewer.getByRole('button', { name: 'pause_memories' });
+  const play = viewer.getByRole('button', { name: 'play_memories' });
+  const sheet = page.getByTestId('recap-music');
+  await expect(page.getByTestId('memory-collage').last().locator('.arrived')).toHaveCount(1);
+
+  await viewer.getByRole('button', { name: 'recap_music' }).click();
+  await expect(play).toBeVisible();
+  // the whole page is darkened, so a click beside the list closes it
+  await page.mouse.click(40, 400);
+  await expect(sheet).toBeHidden();
+  await expect(pause).toBeVisible();
+
+  await pause.click();
+  await viewer.getByRole('button', { name: 'recap_music' }).click();
+  await expect(sheet).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(sheet).toBeHidden();
+  await expect(play).toBeVisible();
+});
+
 test('goes on by itself, through a page and to the next', async ({ page, data }) => {
   const { id, assets } = addTrip(data);
   await page.goto(Route.viewMemory({ id, assetId: assets[1].id }));

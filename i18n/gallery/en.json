@@ -1679,6 +1679,8 @@
   "memory_birthday_subtitle_across_years": "Photos from different years",
   "memory_birthday_subtitle_recent": "Recent photos of {name}",
   "memory_birthday_title": "Happy birthday, {name}",
+  "memory_collage": "Living collage",
+  "memory_collage_description": "Show several photos of a memory together. Turn this off to see them one at a time.",
   "memory_favorites_throwback_subtitle": "{count, plural, one {# favorite} other {# favorites}}",
   "memory_favorites_throwback_title": "Favorite moments from {monthYear}",
   "memory_music_picked": "Picked for each memory",

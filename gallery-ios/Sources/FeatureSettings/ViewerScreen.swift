@@ -35,6 +35,9 @@ struct ViewerScreen: View {
           \.tapToNavigate, S.setting_image_navigation_enable_title, S.setting_image_navigation_enable_subtitle, "tap-to-navigate"
         )
       }
+      Section(tr(S.memories)) {
+        toggle(\.memoryCollages, S.memory_collage, S.memory_collage_description, "memory-collages")
+      }
       Section(tr(S.videos)) {
         toggle(\.autoplay, S.setting_video_viewer_auto_play_title, S.setting_video_viewer_auto_play_subtitle, "autoplay")
         toggle(\.loopVideos, S.setting_video_viewer_looping_title, S.loop_videos_description, "loop")

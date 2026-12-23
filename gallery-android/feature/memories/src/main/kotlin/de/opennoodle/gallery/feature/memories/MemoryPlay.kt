@@ -95,7 +95,7 @@ internal class Shot(val photo: MemoryPhoto, val k: Int, private val pictures: Me
 }
 
 @Stable
-internal class Reel(val memory: Memory, pictures: MemoryPictures) {
+internal class Reel(val memory: Memory, pictures: MemoryPictures, isCollage: Boolean) {
   val shots = memory.photos.mapIndexed { k, photo -> Shot(photo, k, pictures) }
   var at by mutableIntStateOf(0)
   val shot: Shot get() = shots[at]
@@ -107,7 +107,8 @@ internal class Reel(val memory: Memory, pictures: MemoryPictures) {
   val seen: Float get() = arriving ?: at.toFloat()
 
   init {
-    for (page in CollagePage.pages(shots.map { CollagePhoto(it.details) })) Sheet(page, shots.slice(page.photos)).let { sheet -> sheet.shots.forEach { it.sheet = sheet } }
+    val pages = if (isCollage) CollagePage.pages(shots.map { CollagePhoto(it.details) }) else shots.map { CollagePage(CollagePage.Kind.Single, it.k, 1) }
+    for (page in pages) Sheet(page, shots.slice(page.photos)).let { sheet -> sheet.shots.forEach { it.sheet = sheet } }
   }
 }
 
@@ -122,7 +123,15 @@ internal sealed interface Step {
 
 /** Which memories are open, and which one and which photo of it is seen. One past the last is the closing page. */
 @Stable
-class MemoryPlay internal constructor(val memories: List<Memory>, at: Int, photo: Int, internal val cards: MemoryCards?, private val pictures: MemoryPictures) {
+class MemoryPlay internal constructor(
+  val memories: List<Memory>,
+  at: Int,
+  photo: Int,
+  internal val cards: MemoryCards?,
+  private val pictures: MemoryPictures,
+  /** Photos share pages. */
+  private val isCollage: Boolean = true,
+) {
   init {
     require(memories.isNotEmpty())
   }
@@ -140,7 +149,7 @@ class MemoryPlay internal constructor(val memories: List<Memory>, at: Int, photo
   /** The card everything goes back to. */
   internal val card: Memory get() = memories[at.coerceAtMost(memories.lastIndex)]
 
-  internal fun reel(k: Int): Reel? = if (k in memories.indices) reels.getOrPut(k) { Reel(memories[k], pictures) } else null
+  internal fun reel(k: Int): Reel? = if (k in memories.indices) reels.getOrPut(k) { Reel(memories[k], pictures, isCollage) } else null
 
   internal val now: Reel? get() = reel(at)
 

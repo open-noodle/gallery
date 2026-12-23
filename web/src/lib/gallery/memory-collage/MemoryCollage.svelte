@@ -16,12 +16,13 @@
   const { collage, onImageLoad }: Props = $props();
 
   // The page this was made for. While it fades out, the next one is already the current one.
-  const { page, assets, photos } = untrack(() => ({
+  const { key, page, assets, photos } = untrack(() => ({
+    key: collage.key,
     page: collage.page,
     assets: collage.assets,
     photos: collage.photos,
   }));
-  const isMine = $derived(collage.page?.start === page?.start);
+  const isMine = $derived(collage.key === key);
   let at = $state(untrack(() => collage.at));
   $effect.pre(() => {
     if (isMine) {

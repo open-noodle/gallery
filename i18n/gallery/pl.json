@@ -1674,6 +1674,8 @@
   "memory_birthday_subtitle_across_years": "Zdjęcia z różnych lat",
   "memory_birthday_subtitle_recent": "Ostatnie zdjęcia: {name}",
   "memory_birthday_title": "Wszystkiego najlepszego, {name}",
+  "memory_collage": "Żywy kolaż",
+  "memory_collage_description": "Pokazuje kilka zdjęć ze wspomnienia razem. Wyłącz, aby oglądać je pojedynczo.",
   "memory_favorites_throwback_subtitle": "{count, plural, one {# ulubione} few {# ulubione} many {# ulubionych} other {# ulubionych}}",
   "memory_favorites_throwback_title": "Ulubione chwile z {monthYear}",
   "memory_music_picked": "Dobrana do każdego wspomnienia",

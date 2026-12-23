@@ -73,6 +73,10 @@ export const collagePages = (photos: CollagePhoto[]): CollagePage[] => {
   return pages;
 };
 
+/** With the collage turned off: every photo on its own. */
+export const singlePages = (photos: CollagePhoto[]): CollagePage[] =>
+  photos.map((_, start) => ({ kind: 'single', start, count: 1 }));
+
 export const pageOf = (pages: CollagePage[], photo: number) =>
   pages.findIndex(({ start, count }) => photo >= start && photo < start + count);
 

@@ -1,4 +1,4 @@
-import { cropFacesFromAsset, showSpaceBadges } from '#lib/gallery/stores/preferences.store.ts';
+import { cropFacesFromAsset, memoryCollages, showSpaceBadges } from '#lib/gallery/stores/preferences.store.ts';
 import { renderWithTooltips } from '#test/unit/helpers.ts';
 import { get } from 'svelte/store';
 import { expect } from 'vitest';
@@ -50,5 +50,19 @@ describe('AppSettings — space icons switch', () => {
     await userEvent.click(page.getByRole('switch', { name: 'show_space_badges' }));
 
     await expect.poll(() => get(showSpaceBadges)).toBe(false);
+  });
+});
+
+describe('AppSettings — living collage switch', () => {
+  it('is on by default, and writes false to the store when switched off', async () => {
+    memoryCollages.set(true);
+    await renderWithTooltips(AppSettings, {});
+    const toggle = page.getByRole('switch', { name: 'memory_collage' });
+    await expect.element(toggle).toBeChecked();
+
+    await userEvent.click(toggle);
+
+    await expect.poll(() => get(memoryCollages)).toBe(false);
+    memoryCollages.set(true);
   });
 });

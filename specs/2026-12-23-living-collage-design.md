@@ -55,6 +55,13 @@ loop it picked. The choice is kept per device and apart from the recaps': somebo
 only. As in a recap, music nobody chose does not start while another app plays, and the iPhone's silent switch counts.
 A video of a memory plays without sound unless it is unmuted; then the music pauses for it.
 
+### It can be turned off
+
+**Living collage** is a switch of each device, on by default: in the App settings on the web, in the photo viewer's
+settings in the apps. Off, every photo is a page of its own, so the player is the one from before with the same music.
+It is not kept with the account: it is about a screen and a taste, like the other settings of the viewer, and needs
+nothing from the server, so it works with every version of it. The apps read it when a memory is opened.
+
 ### Less motion
 
 With reduced motion the photos of a page do not slide or turn: they fade in at their places, and a pile lies straight.

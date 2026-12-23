@@ -31,13 +31,15 @@ public final class MemoryPlay {
   /// Its picture, or the first of its video, is not here yet.
   public private(set) var isWaiting = false
   private var waited = 0.0
+  private let isCollage: Bool
   private var pages: [Int: [CollagePage]] = [:]
   /// How long what is seen stays, once it has begun.
   private var length: Double?
   /// How long a photo that begins now stays when it should stay so long, in seconds. Music makes it end on a beat.
   public var stay: (Double) -> Double = { $0 }
 
-  public init(_ memories: [Memory], at memory: Int, photo: Int = 0) {
+  public init(_ memories: [Memory], at memory: Int, photo: Int = 0, isCollage: Bool = true) {
+    self.isCollage = isCollage
     self.memories = memories
     self.memory = min(max(memory, 0), memories.count)
     self.photo = min(max(photo, 0), max(0, (memories.indices.contains(memory) ? memories[memory].photos.count : 1) - 1))
@@ -57,7 +59,8 @@ public final class MemoryPlay {
   /// How the photos of a memory share pages.
   func pages(_ memory: Int) -> [CollagePage] {
     if let known = pages[memory] { return known }
-    let new = CollagePage.pages(photos(memory).map(CollagePhoto.init))
+    let photos = photos(memory)
+    let new = isCollage ? CollagePage.pages(photos.map(CollagePhoto.init)) : photos.indices.map { CollagePage(kind: .single, start: $0, count: 1) }
     pages[memory] = new
     return new
   }

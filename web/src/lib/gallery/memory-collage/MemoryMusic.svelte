@@ -39,9 +39,16 @@
     choice.music.pause(isHidden || (!isChoosing && (paused || (videoPlayer !== undefined && !$videoViewerMuted))));
   $effect(follow);
 
+  let wasPlaying = false;
   const show = (isOpen: boolean) => {
     isChoosing = isOpen;
-    onChoosing(isOpen);
+    if (isOpen) {
+      wasPlaying = !paused;
+    }
+    // a memory that was paused stays so
+    if (wasPlaying) {
+      onChoosing(isOpen);
+    }
   };
 </script>
 
@@ -62,16 +69,14 @@
 />
 
 {#if isChoosing}
-  <div class="fixed inset-0 z-10 flex justify-center">
-    <div class="relative size-full max-w-md">
-      <RecapMusicSheet
-        selected={choice.selected}
-        picked={collage.track}
-        songName={choice.songName}
-        onSelect={(id) => choice.choose(id)}
-        onSong={(file) => choice.add(file)}
-        onClose={() => show(false)}
-      />
-    </div>
+  <div class="fixed inset-0 z-10">
+    <RecapMusicSheet
+      selected={choice.selected}
+      picked={collage.track}
+      songName={choice.songName}
+      onSelect={(id) => choice.choose(id)}
+      onSong={(file) => choice.add(file)}
+      onClose={() => show(false)}
+    />
   </div>
 {/if}

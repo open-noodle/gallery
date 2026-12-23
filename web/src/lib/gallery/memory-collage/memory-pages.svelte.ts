@@ -1,7 +1,15 @@
-import { collagePages, collageStay, pageOf, type CollagePhoto } from '#lib/gallery/memory-collage/collage.ts';
+import {
+  collagePages,
+  collageStay,
+  pageOf,
+  singlePages,
+  type CollagePhoto,
+} from '#lib/gallery/memory-collage/collage.ts';
 import { pickMusic } from '#lib/gallery/memory-collage/memory-music.ts';
 import type { RecapMusic } from '#lib/gallery/recap/recap-music.ts';
+import { memoryCollages } from '#lib/gallery/stores/preferences.store.ts';
 import { AssetTypeEnum, type AssetResponseDto, type MemoryResponseDto } from '@immich/sdk';
+import { fromStore } from 'svelte/store';
 
 const toCollagePhoto = ({ width, height, type, localDateTime }: AssetResponseDto): CollagePhoto => ({
   width,
@@ -9,6 +17,8 @@ const toCollagePhoto = ({ width, height, type, localDateTime }: AssetResponseDto
   isVideo: type === AssetTypeEnum.Video,
   at: Date.parse(localDateTime),
 });
+
+const isCollage = fromStore(memoryCollages);
 
 const textOf = (value: unknown) => (typeof value === 'string' ? value : undefined);
 
@@ -20,12 +30,14 @@ export class MemoryPages {
   music?: RecapMusic;
 
   readonly #photos = $derived.by(() => (this.#memory()?.assets ?? []).map((asset) => toCollagePhoto(asset)));
-  readonly #pages = $derived(collagePages(this.#photos));
+  readonly #pages = $derived(isCollage.current ? collagePages(this.#photos) : singlePages(this.#photos));
   readonly page = $derived.by(() => this.#pages[pageOf(this.#pages, this.#photo())]);
-  /** The same while a page fills. */
-  readonly key = $derived.by(() => `${this.#memory()?.id}-${this.page?.start}`);
   readonly assets = $derived.by(() =>
     this.page ? (this.#memory()?.assets ?? []).slice(this.page.start, this.page.start + this.page.count) : [],
+  );
+  /** The same while a page fills, another when one of its photos is taken out of the memory. */
+  readonly key = $derived.by(() =>
+    [this.#memory()?.id, this.page?.start, ...this.assets.map(({ id }) => id)].join(' '),
   );
   readonly photos = $derived(this.page ? this.#photos.slice(this.page.start, this.page.start + this.page.count) : []);
   /** Which photo of the page is the current one: those after it are not there yet. */

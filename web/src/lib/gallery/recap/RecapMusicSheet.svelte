@@ -58,10 +58,10 @@
 </script>
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-<div class="absolute inset-0 flex items-end bg-black/40" onclick={onClose}>
+<div class="absolute inset-0 flex items-end justify-center bg-black/40" onclick={onClose}>
   <div
     bind:this={form}
-    class="dark max-h-full w-full overflow-y-auto rounded-t-3xl bg-light p-4 pb-6 text-dark"
+    class="dark max-h-full w-full max-w-md overflow-y-auto rounded-t-3xl bg-light p-4 pb-6 text-dark"
     role="dialog"
     aria-modal="true"
     aria-labelledby="recap-music-title"

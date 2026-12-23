@@ -1674,6 +1674,8 @@
   "memory_birthday_subtitle_across_years": "Фото разных лет",
   "memory_birthday_subtitle_recent": "Недавние фото: {name}",
   "memory_birthday_title": "С днём рождения, {name}",
+  "memory_collage": "Живой коллаж",
+  "memory_collage_description": "Показывает несколько фото из воспоминания вместе. Выключите, чтобы смотреть их по одному.",
   "memory_favorites_throwback_subtitle": "{count, plural, one {# избранное} few {# избранных} many {# избранных} other {# избранных}}",
   "memory_favorites_throwback_title": "Избранные моменты за {monthYear}",
   "memory_music_picked": "Подобрана к каждому воспоминанию",

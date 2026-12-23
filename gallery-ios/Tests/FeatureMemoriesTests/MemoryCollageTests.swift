@@ -75,14 +75,14 @@ struct MemoryCollageTests {
   }
 
   /// Four photos of a known size: the first alone, then three on a page.
-  @MainActor private func shared() throws -> MemoryPlay {
+  @MainActor private func shared(isCollage: Bool = true) throws -> MemoryPlay {
     let photos = (0..<4).map { k in
       var one = photo(Int64(k + 1))
       (one.facts.width, one.facts.height) = (4000, 3000)
       one.localDateTime = Int64(k) * 3_600_000
       return one
     }
-    let play = MemoryPlay([FeatureMemoriesTests.memory(1, photos: photos)], at: 0)
+    let play = MemoryPlay([FeatureMemoriesTests.memory(1, photos: photos)], at: 0, isCollage: isCollage)
     play.isReady = true
     return play
   }
@@ -96,6 +96,13 @@ struct MemoryCollageTests {
     #expect(play.seconds == 2.5 && play.isJoined == (true, true))
     _ = play.next()
     #expect(play.seconds == 5 && play.isJoined == (false, true) && play.next() == .done)
+  }
+
+  @MainActor @Test func withTheCollageOffEveryPhotoIsOnItsOwnForItsWholeTime() throws {
+    let play = try shared(isCollage: false)
+    #expect(play.pages(0) == (0..<4).map { CollagePage(kind: .single, start: $0, count: 1) })
+    _ = play.next()
+    #expect(play.seconds == 5 && play.isJoined == (false, false) && play.page(of: play.photo, in: 0) == 1)
   }
 
   @MainActor @Test func theMusicDecidesOnceHowLongAPhotoStays() throws {

@@ -1685,6 +1685,8 @@
   "memory_birthday_subtitle_across_years": "不同年份的相片",
   "memory_birthday_subtitle_recent": "{name} 的近期相片",
   "memory_birthday_title": "生日快樂，{name}",
+  "memory_collage": "動態拼貼",
+  "memory_collage_description": "將一段回憶中的多張照片放在一起顯示。關閉後會逐張顯示。",
   "memory_favorites_throwback_subtitle": "{count, plural, one {# 張收藏} other {# 張收藏}}",
   "memory_favorites_throwback_title": "{monthYear}的收藏時刻",
   "memory_music_picked": "為每段回憶挑選",

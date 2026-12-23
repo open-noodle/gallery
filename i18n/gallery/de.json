@@ -1675,6 +1675,8 @@
   "memory_birthday_subtitle_across_years": "Fotos aus verschiedenen Jahren",
   "memory_birthday_subtitle_recent": "Aktuelle Fotos von {name}",
   "memory_birthday_title": "Alles Gute zum Geburtstag, {name}",
+  "memory_collage": "Lebendige Collage",
+  "memory_collage_description": "Zeigt mehrere Fotos einer Erinnerung zusammen. Schalte es aus, um sie einzeln zu sehen.",
   "memory_favorites_throwback_subtitle": "{count, plural, one {# Favorit} other {# Favoriten}}",
   "memory_favorites_throwback_title": "Lieblingsmomente aus {monthYear}",
   "memory_music_picked": "Passend zu jeder Erinnerung",

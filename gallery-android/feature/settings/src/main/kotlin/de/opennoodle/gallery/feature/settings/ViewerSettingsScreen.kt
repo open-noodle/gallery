@@ -35,6 +35,9 @@ fun ViewerSettingsScreen(
         SwitchRow(null, tr(S.setting_video_viewer_data_saver_title), tr(S.setting_video_viewer_data_saver_subtitle), settings.dataSaver, "data-saver") { on -> onChange { it.copy(dataSaver = on) } }
       }
     }
+    Group {
+      SwitchRow(null, tr(S.memory_collage), tr(S.memory_collage_description), settings.memoryCollages, "memory-collages") { on -> onChange { it.copy(memoryCollages = on) } }
+    }
     Column { slideshow() }
   }
 }

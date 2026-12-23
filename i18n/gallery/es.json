@@ -1673,6 +1673,8 @@
   "memory_birthday_subtitle_across_years": "Fotos de diferentes años",
   "memory_birthday_subtitle_recent": "Fotos recientes de {name}",
   "memory_birthday_title": "Feliz cumpleaños, {name}",
+  "memory_collage": "Collage animado",
+  "memory_collage_description": "Muestra varias fotos de un recuerdo juntas. Desactívalo para verlas de una en una.",
   "memory_favorites_throwback_subtitle": "{count, plural, one {# favorita} other {# favoritas}}",
   "memory_favorites_throwback_title": "Momentos favoritos de {monthYear}",
   "memory_music_picked": "Elegida para cada recuerdo",

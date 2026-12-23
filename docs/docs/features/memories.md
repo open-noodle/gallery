@@ -27,6 +27,9 @@ On the web and in the native iOS and Android apps, a memory plays as a living co
 The brightest photo is the current one. The caption, the heart, sharing and **View in timeline** always mean that one. With
 reduced motion turned on for your device, photos fade in and piles lie straight.
 
+To see photos one at a time instead, turn off **Living collage**. On the web it is in `Account Settings > App Settings`, in
+the apps under `Settings > Photo Viewer`. Each device has its own switch.
+
 ### Music
 
 Each memory starts with one of five loops, picked to suit it from what kind of memory it is, when the photos were taken and

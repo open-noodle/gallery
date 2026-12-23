@@ -1690,6 +1690,8 @@
   "memory_birthday_subtitle_across_years": "不同年份的照片",
   "memory_birthday_subtitle_recent": "{name} 的近期照片",
   "memory_birthday_title": "生日快乐，{name}",
+  "memory_collage": "动态拼贴",
+  "memory_collage_description": "将一段回忆中的多张照片放在一起显示。关闭后将逐张显示。",
   "memory_favorites_throwback_subtitle": "{count, plural, one {# 张收藏} other {# 张收藏}}",
   "memory_favorites_throwback_title": "{monthYear}的收藏时刻",
   "memory_music_picked": "为每段回忆挑选",

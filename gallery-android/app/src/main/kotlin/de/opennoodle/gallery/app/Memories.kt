@@ -61,7 +61,7 @@ fun rememberMemories(core: AppCore, session: Session, model: MainViewModel, acti
       scope, core.collections.memories, core.memoryPictures, ExoClips(activity.applicationContext, SessionClips(activity.applicationContext, core).memories),
       AppMemoryActions(core, model, activity),
       core.connection.link.map { it?.isAvailable == true }.stateIn(scope, SharingStarted.Eagerly, core.connection.link.value?.isAvailable == true),
-      AppRecaps(core, activity),
+      AppRecaps(core, activity), { core.appSettings.state.value.viewer.memoryCollages },
     )
   }
 

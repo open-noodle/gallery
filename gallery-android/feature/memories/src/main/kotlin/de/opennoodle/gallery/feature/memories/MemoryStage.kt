@@ -71,6 +71,8 @@ class MemoryStage(
   val actions: MemoryActions,
   val online: StateFlow<Boolean>,
   val recaps: RecapPorts = RecapPorts.None,
+  /** Whether photos share pages in a memory that opens now. */
+  private val isCollage: () -> Boolean = { true },
 ) {
   /** What is open. Null: nothing is. */
   var play by mutableStateOf<MemoryPlay?>(null)
@@ -104,7 +106,7 @@ class MemoryStage(
     if (play != null || recap != null || k !in list.indices) return false
     waiting = null
     isMissing = false
-    play = MemoryPlay(list, k, 0, cards, pictures)
+    play = MemoryPlay(list, k, 0, cards, pictures, isCollage())
     return true
   }
 
@@ -166,7 +168,7 @@ class MemoryStage(
     waiting = null
     val wanted = ids.getOrNull(at)
     val k = if (wanted == null) found.size else found.indexOfFirst { it.id == wanted }
-    if (found.isNotEmpty() && k >= 0 && play == null) play = MemoryPlay(found, k, photo, null, pictures)
+    if (found.isNotEmpty() && k >= 0 && play == null) play = MemoryPlay(found, k, photo, null, pictures, isCollage())
   }
 
   private companion object {

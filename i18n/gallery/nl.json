@@ -1674,6 +1674,8 @@
   "memory_birthday_subtitle_across_years": "Foto's uit verschillende jaren",
   "memory_birthday_subtitle_recent": "Recente foto's van {name}",
   "memory_birthday_title": "Fijne verjaardag, {name}",
+  "memory_collage": "Levende collage",
+  "memory_collage_description": "Toont meerdere foto's van een herinnering samen. Zet dit uit om ze één voor één te zien.",
   "memory_favorites_throwback_subtitle": "{count, plural, one {# favoriet} other {# favorieten}}",
   "memory_favorites_throwback_title": "Favoriete momenten uit {monthYear}",
   "memory_music_picked": "Gekozen bij elke herinnering",
