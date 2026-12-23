@@ -42,7 +42,7 @@ class ByteStream {
     return false;
   }
 
-  async #take(length: number, use?: (chunk: Uint8Array<ArrayBuffer>) => void): Promise<void> {
+  async #take(length: number, use?: (chunk: Uint8Array<ArrayBuffer>) => void | Promise<void>): Promise<void> {
     const end = this.position + length;
     while (this.position < end) {
       if (await this.isAtEnd()) {
@@ -51,7 +51,7 @@ class ByteStream {
       const chunk = this.#rest.subarray(0, end - this.position);
       this.#rest = this.#rest.subarray(chunk.length);
       this.position += chunk.length;
-      use?.(chunk);
+      await use?.(chunk);
     }
   }
 

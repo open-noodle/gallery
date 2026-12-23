@@ -36,6 +36,12 @@ is mounted.
 **Sources are indexed one by one and matched together.** Google can put a photo and its sidecar in different
 parts. Each source is parsed once; adding or removing one repeats only the matching.
 
+**A photo is only skipped as added twice when its checksum matches.** The same path and size are not enough: the
+exports of two accounts can hold different photos at one path, and RAW files often share a size. Zips list a CRC-32
+for every file. For folders and .tgz files it is worked out only for photos that look like one in another source
+(`takeout-lookalikes.ts`), since it means reading them whole. If that fails both are kept, and the server turns
+away the second if it is the same. Matching prefers the sidecar of a photo's own source for the same reason.
+
 **The two zips read last stay open.** Closing the reader after the scan meant parsing the zip's whole file table
 again for every upload. Only table entries are kept, never photo bytes.
 
@@ -51,7 +57,12 @@ storage would allow random access, but needs as much free space again as the exp
 its archives, so a video cannot be sliced out of the zip as it is. Entries from 64 MB on are collected as 32 MB
 Blobs (`blob-collector.ts`), which the browser keeps on disk. Private windows keep them in memory and run out at
 about 2 GB. That only shows when the file is read, where the upload would report a lost connection, so the
-collector reads one byte first and says that there is no room.
+collector reads one byte of every piece and says that there is no room.
+
+A normal window has a limit of its own at first: Chrome starts keeping Blobs on disk only some seconds after the
+page's first one, and until then refuses what does not fit into about 500 MB of memory. A refused piece is
+therefore built again from its bytes, which are still at hand, for up to 15 seconds before the import gives up.
+Playwright's headless shell does not have this limit; it takes Chrome itself to see it.
 
 **Albums are filled into an existing album of the same name.** Only albums the user owns count, and of several
 the oldest is used. This is what makes repeating an import safe. The cost is that photos can land in an album
