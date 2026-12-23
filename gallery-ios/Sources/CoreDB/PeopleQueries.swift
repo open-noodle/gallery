@@ -111,11 +111,35 @@ private let ownPeople = """
   HAVING count(f.id) >= ?2 OR trim(p.name) <> ''
   """
 
+/// Who the viewer's person `p` is in the spaces on their timeline, by the identity both are of (`hydrateAccessiblePeople`): nobody
+/// hidden there, and nobody without a face that is shown.
+private let spaceProfiles = """
+  FROM person_identity pi CROSS JOIN shared_space_member m ON m.user_id = p.owner_id AND m.show_in_timeline = 1
+  CROSS JOIN shared_space_person sp ON sp.space_id = m.space_id AND sp.identity_id = pi.identity_id AND sp.is_hidden = 0
+  LEFT JOIN shared_space_person_alias a ON a.person_id = sp.id AND a.user_id = m.user_id
+  WHERE pi.person_id = p.id AND EXISTS (
+    SELECT 1 FROM shared_space_person_face l CROSS JOIN asset_face lf ON lf.id = l.asset_face_id
+    WHERE l.person_id = sp.id AND lf.is_visible = 1 AND lf.deleted_at IS NULL
+  )
+  """
+
+// A name or a birthday given in a space stays there, so a person without one of their own takes it from the space, as the server
+// answers (#1444). The viewer's own comes first, then their alias, then the space's name.
 private let peopleOnAsset = """
-  SELECT DISTINCT p.id, p.name, p.birth_date, p.updated_at, NULL, p.is_favorite
-  FROM asset_face f JOIN person p ON p.id = f.person_id
-  WHERE f.asset_id = ?1 AND f.is_visible = 1 AND f.deleted_at IS NULL AND p.is_hidden = 0
-  ORDER BY p.name = '', p.name, p.id
+  SELECT id, name, birth_date, updated_at, NULL, is_favorite FROM (
+    SELECT p.id AS id,
+      CASE WHEN trim(p.name) <> '' THEN p.name ELSE coalesce((
+        SELECT CASE WHEN trim(a.alias) <> '' THEN a.alias ELSE sp.name END AS given \(spaceProfiles)
+        AND (trim(a.alias) <> '' OR trim(sp.name) <> '')
+        ORDER BY coalesce(trim(a.alias), '') = '', lower(given), sp.updated_at DESC, sp.id LIMIT 1
+      ), p.name) END AS name,
+      coalesce(p.birth_date, (
+        SELECT sp.birth_date \(spaceProfiles) AND sp.birth_date IS NOT NULL ORDER BY sp.updated_at DESC, sp.id LIMIT 1
+      )) AS birth_date,
+      p.updated_at AS updated_at, p.is_favorite AS is_favorite
+    FROM person p WHERE p.is_hidden = 0
+    AND p.id IN (SELECT f.person_id FROM asset_face f WHERE f.asset_id = ?1 AND f.is_visible = 1 AND f.deleted_at IS NULL)
+  ) ORDER BY name = '', name, id
   """
 
 /// As the server writes a time: in UTC, to the millisecond. The picture of a face is asked for with it, so the same face read
