@@ -1,5 +1,7 @@
 package de.opennoodle.gallery.core.api
 
+import de.opennoodle.gallery.core.model.RemoteId
+import de.opennoodle.gallery.core.model.RowKey
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -88,9 +90,28 @@ class PageTimelines(private val port: TimelinePort, private val work: CoroutineS
     open.entries.firstOrNull { (page, timelines) -> page in shown && timelines.any { it.own.scope == scope } }?.let { shown[it.key] }
   }
 
-  /** Another's timeline, which closing leaves open. */
-  private class Borrowed(private val of: TimelineSource) : TimelineSource by of {
+  /** Another's timeline, which closing leaves open. Its photos have the file names and sizes that were synced where it has none. */
+  private inner class Borrowed(private val of: TimelineSource) : TimelineSource by of {
+    override suspend fun details(rows: Collection<RowKey>): List<AssetDetails> = withFiles(of.details(rows))
     override fun close() = Unit
+  }
+
+  /**
+   * [photos] with the name and size of their files. A search's months come without either (`/timeline/bucket`), its pages without
+   * the size, and the viewer's details show both. One that is not synced stays as the answer has it, and all of them keep their rows.
+   */
+  private suspend fun withFiles(photos: List<AssetDetails>): List<AssetDetails> {
+    val synced = HashMap<RowKey, RowKey>()
+    val assets = ArrayList<RemoteId>()
+    for (photo in photos) {
+      if (photo.name.isNotEmpty() && photo.width != null && photo.height != null) continue
+      val asset = photo.ref.remote ?: continue
+      synced[photo.ref.row] = port.rowOf(asset) ?: continue
+      assets += asset
+    }
+    if (assets.isEmpty()) return photos
+    val files = port.open(TimelineScope.RemoteAssets(assets))?.use { it.details(synced.values) }.orEmpty().associateBy { it.ref.row }
+    return photos.map { photo -> synced[photo.ref.row]?.let(files::get)?.let(photo::withFile) ?: photo }
   }
 
   /** What [page]'s own photos are, as it opened them first; null while it has none open. A slideshow of what it shows plays it. */
