@@ -230,7 +230,7 @@ class _SpaceAlbumDetailPageState extends ConsumerState<SpaceAlbumDetailPage> {
           onAddPhotos: widget.canEdit ? _addPhotos : () {},
           onToggleTimeline: widget.canEdit ? _toggleTimeline : () {},
           onUnlink: widget.canEdit ? _unlink : () {},
-          onCreateSharedLink: widget.canEdit
+          onCreateSharedLink: widget.canEdit && ref.watch(spaceLinkPublisherProvider(widget.spaceId))
               ? () => unawaited(context.pushRoute(spaceAlbumSharedLinkRoute(widget.albumId, widget.spaceId)))
               : null,
         ),

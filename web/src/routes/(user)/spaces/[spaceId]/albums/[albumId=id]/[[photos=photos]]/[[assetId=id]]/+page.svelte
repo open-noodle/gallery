@@ -272,7 +272,7 @@
       `canManage`: the server authorizes a space-scoped link against Owner/Editor of the space, so an
       album editor who is only a space Viewer would be rejected.
     -->
-    {#if isSpaceEditor && mode === 'browse'}
+    {#if authority.canPublishLinks && mode === 'browse'}
       <IconButton
         variant="ghost"
         shape="round"
@@ -466,7 +466,7 @@
     timelineManager={filtered.showSearchResults ? undefined : timelineManager}
     assetInteraction={assetMultiSelectManager}
     {album}
-    space={{ id: space.id, canWrite: isSpaceEditor, members }}
+    space={{ id: space.id, canWrite: isSpaceEditor, canPublishLinks: authority.canPublishLinks, members }}
     downloadFilename={`${album.albumName}.zip`}
     onSelectAll={filtered.onSelectAll}
     onRemove={handleRemoveAssets}

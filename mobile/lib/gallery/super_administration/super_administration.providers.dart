@@ -1,5 +1,6 @@
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:immich_mobile/gallery/super_administration/super_administration.repository.dart';
+import 'package:immich_mobile/providers/infrastructure/people.provider.dart';
 import 'package:immich_mobile/providers/shared_space.provider.dart';
 import 'package:immich_mobile/providers/user.provider.dart';
 import 'package:openapi/api.dart';
@@ -36,6 +37,14 @@ final superAdministrationOtherSpacesProvider = Provider<List<SuperAdministration
 /// server. False until the list is known, and for every member.
 final spaceReadFromServerProvider = Provider.family<bool, String>(
   (ref, spaceId) => ref.watch(superAdministrationOtherSpacesProvider).any((space) => space.id == spaceId),
+);
+
+/// Whether the viewer may publish a share link from [spaceId], for a page they can already edit. The server asks for a
+/// real Owner or Editor membership, which super-administration does not stand in for. Open until the role is known.
+final spaceLinkPublisherProvider = Provider.family<bool, String>(
+  (ref, spaceId) =>
+      !ref.watch(spaceReadFromServerProvider(spaceId)) &&
+      (ref.watch(driftSpaceEditableProvider(spaceId)).valueOrNull ?? true),
 );
 
 /// The authority the viewer has in a Space, mirroring the web app's `spaceAuthority`: a super-administrator acts as

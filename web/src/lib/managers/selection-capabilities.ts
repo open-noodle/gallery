@@ -99,6 +99,9 @@ export function getSelectionCapabilities(ctx: CommandContext, tagsEnabled: boole
   // so this arm is deliberately keyed on `space`, not on `isEditorOfContext`.
   const isSpaceEditor = space !== null && space.canWrite;
 
+  // A super-administrator writes in a Space without being its Owner/Editor, which a Space link needs.
+  const canShareThroughSpace = isSpaceEditor && (space.canPublishLinks ?? true);
+
   // #734: an editable subset, not all-or-nothing — the same shape canShare already uses for
   // the owned subset. `undefined` means unresolved, which SelectionToolbar treats as denied
   // (hidden) rather than pending — see that component's resolution effect.
@@ -111,8 +114,8 @@ export function getSelectionCapabilities(ctx: CommandContext, tagsEnabled: boole
     // Not `isAllUserOwned`: the action sends only the owned subset, so it stays useful on a
     // mixed selection and is denied only when nothing in the selection is the user's — unless the
     // space editor arm (#1018) covers the rest through the space.
-    canShare: sel.ownedSelectedAssetIds.length > 0 || isSpaceEditor,
-    shareScopedToSpace: isSpaceEditor && !sel.isAllUserOwned,
+    canShare: sel.ownedSelectedAssetIds.length > 0 || canShareThroughSpace,
+    shareScopedToSpace: canShareThroughSpace && !sel.isAllUserOwned,
     canAddToAlbum: sel.isAllUserOwned || isSpaceEditor,
     // Not `isAllUserOwned` (#763): a favorite is a per-user row in the `asset_favorite` overlay,
     // not a flag on the asset, so favoriting never mutates someone else's asset. Any viewer who

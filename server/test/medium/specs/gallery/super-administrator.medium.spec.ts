@@ -3,8 +3,17 @@ import { Kysely } from 'kysely';
 import { randomUUID } from 'node:crypto';
 import type { AuthDto } from 'src/dtos/auth.dto.js';
 import type { UserAdminUpdateDto } from 'src/dtos/user.dto.js';
-import { AssetStatus, AssetVisibility, Permission, SharedSpaceRole, UserStatus } from 'src/enum.js';
+import {
+  AlbumUserRole,
+  AssetStatus,
+  AssetVisibility,
+  Permission,
+  SharedLinkType,
+  SharedSpaceRole,
+  UserStatus,
+} from 'src/enum.js';
 import { GalleryDuplicateRepository } from 'src/gallery/repositories/gallery-duplicate.repository.js';
+import { SpaceAlbumRepository } from 'src/gallery/repositories/space-album.repository.js';
 import { SuperAdministratorRepository } from 'src/gallery/repositories/super-administrator.repository.js';
 import { SuperAdministratorService } from 'src/gallery/services/super-administrator.service.js';
 import { requireSpaceShareAccess } from 'src/gallery/utils/access-grants.js';
@@ -26,6 +35,7 @@ import { PartnerRepository } from 'src/repositories/partner.repository.js';
 import { PersonRepository } from 'src/repositories/person.repository.js';
 import { ResourceRepository } from 'src/repositories/resource.repository.js';
 import { SharedLinkAssetRepository } from 'src/repositories/shared-link-asset.repository.js';
+import { SharedLinkRepository } from 'src/repositories/shared-link.repository.js';
 import { SharedSpaceRepository } from 'src/repositories/shared-space.repository.js';
 import { StackRepository } from 'src/repositories/stack.repository.js';
 import { StorageRepository } from 'src/repositories/storage.repository.js';
@@ -36,6 +46,7 @@ import { WebsocketRepository } from 'src/repositories/websocket.repository.js';
 import { DB } from 'src/schema/index.js';
 import { AssetService } from 'src/services/asset.service.js';
 import { BaseService } from 'src/services/base.service.js';
+import { SharedLinkService } from 'src/services/shared-link.service.js';
 import { SharedSpaceService } from 'src/services/shared-space.service.js';
 import { TimelineService } from 'src/services/timeline.service.js';
 import { TrashService } from 'src/services/trash.service.js';
@@ -64,12 +75,15 @@ const newContext = () => {
       AssetJobRepository,
       AssetRepository,
       ConfigRepository,
+      CryptoRepository,
       DuplicateRepository,
       GalleryDuplicateRepository,
       PartnerRepository,
       PersonRepository,
       SharedLinkAssetRepository,
+      SharedLinkRepository,
       SharedSpaceRepository,
+      SpaceAlbumRepository,
       StackRepository,
       SuperAdministratorRepository,
       SystemMetadataRepository,
@@ -435,6 +449,103 @@ describe('super-administrator access to other users content', () => {
       ['asset.restore', owner.id, asset.id],
     ]);
   });
+});
+
+describe('super-administrator share links', () => {
+  // A link is public, is not in its subject's list of links and outlives the role, so the role never publishes one.
+  // Truth table: only what the caller could link without the role, which is their own content or, for an album, one
+  // whose owner made them an editor.
+  const linkOperations = [
+    'link a photo',
+    'add a photo to a link',
+    'link an album',
+    'link a photo through a Space',
+    'link an album through a Space',
+    'link own photo',
+    'link an album shared as editor',
+  ] as const;
+  type LinkOperation = (typeof linkOperations)[number];
+  const ownAuthority = new Set<LinkOperation>(['link own photo', 'link an album shared as editor']);
+  const signedIn = requesters.filter((requester) => requester !== 'super-administrator / shared link');
+
+  it('publishes only what the caller could share without the role', async () => {
+    const grid: string[] = [];
+    for (const requester of signedIn) {
+      const ctx = newContext();
+      const auth = await newRequester(ctx, requester);
+      const links = ctx.getService(SharedLinkService);
+      const { user: owner } = await ctx.newUser();
+      const { asset } = await ctx.newAsset({ ownerId: owner.id });
+      const { asset: own } = await ctx.newAsset({ ownerId: auth.user.id });
+      for (const { id } of [asset, own]) {
+        await ctx.newExif({ assetId: id, description: 'original' });
+      }
+      const { album } = await ctx.newAlbum({ ownerId: owner.id });
+      const { album: edited } = await ctx.newAlbum({ ownerId: owner.id });
+      await ctx.newAlbumUser({ albumId: edited.id, userId: auth.user.id, role: AlbumUserRole.Editor });
+      const { space } = await ctx.newSharedSpace({ createdById: owner.id });
+      await ctx.newSharedSpaceMember({ spaceId: space.id, userId: owner.id, role: SharedSpaceRole.Owner });
+      await ctx.newSharedSpaceAsset({ spaceId: space.id, assetId: asset.id });
+      await ctx.newSharedSpaceAlbum({ spaceId: space.id, albumId: album.id, addedById: owner.id });
+      const ownLink = await links.create(auth, { type: SharedLinkType.Individual, assetIds: [own.id] });
+
+      const individual = SharedLinkType.Individual;
+      const run: Record<LinkOperation, () => Promise<unknown>> = {
+        'link a photo': () => links.create(auth, { type: individual, assetIds: [asset.id] }),
+        'add a photo to a link': async () => {
+          const [result] = await links.addAssets(auth, ownLink.id, { assetIds: [asset.id] });
+          if (!result.success) {
+            throw new BadRequestException(result.error);
+          }
+        },
+        'link an album': () => links.create(auth, { type: SharedLinkType.Album, albumId: album.id }),
+        'link a photo through a Space': () =>
+          links.create(auth, { type: individual, assetIds: [asset.id], spaceId: space.id }),
+        'link an album through a Space': () =>
+          links.create(auth, { type: SharedLinkType.Album, albumId: album.id, spaceId: space.id }),
+        'link own photo': () => links.create(auth, { type: individual, assetIds: [own.id] }),
+        'link an album shared as editor': () => links.create(auth, { type: SharedLinkType.Album, albumId: edited.id }),
+      };
+      const published = () =>
+        database
+          .selectFrom('shared_link')
+          .leftJoin('shared_link_asset', 'shared_link_asset.sharedLinkId', 'shared_link.id')
+          .select(['shared_link.id', 'shared_link.albumId', 'shared_link_asset.assetId'])
+          .where('shared_link.userId', '=', auth.user.id)
+          .execute();
+
+      for (const operation of linkOperations) {
+        const label = `${requester}: ${operation}`;
+        const before = await published();
+        const outcome = await attempt(run[operation]);
+        expect(outcome, label).toBe(ownAuthority.has(operation) ? 'allowed' : 'denied');
+        grid.push(`${label} = ${outcome}`);
+        const after = await published();
+        expect(after.length, label).toBe(before.length + (outcome === 'allowed' ? 1 : 0));
+      }
+      // Refused links leave no entry, and links made without the role never had one.
+      expect(await contentAudit(auth.user.id), requester).toEqual([]);
+      expect(await ownerNotifications(owner.id), requester).toEqual([]);
+    }
+    expect(grid.filter((line) => line.endsWith('= allowed'))).toMatchInlineSnapshot(`
+      [
+        "super-administrator: link own photo = allowed",
+        "super-administrator: link an album shared as editor = allowed",
+        "super-administrator / api key: link own photo = allowed",
+        "super-administrator / api key: link an album shared as editor = allowed",
+        "revoked super-administrator: link own photo = allowed",
+        "revoked super-administrator: link an album shared as editor = allowed",
+        "demoted super-administrator: link own photo = allowed",
+        "demoted super-administrator: link an album shared as editor = allowed",
+        "deactivated super-administrator: link own photo = allowed",
+        "deactivated super-administrator: link an album shared as editor = allowed",
+        "ordinary administrator: link own photo = allowed",
+        "ordinary administrator: link an album shared as editor = allowed",
+        "normal user: link own photo = allowed",
+        "normal user: link an album shared as editor = allowed",
+      ]
+    `);
+  }, 60_000);
 });
 
 const checkAccessOrFail = async (access: AccessRepository, auth: AuthDto, permission: Permission, id: string) => {

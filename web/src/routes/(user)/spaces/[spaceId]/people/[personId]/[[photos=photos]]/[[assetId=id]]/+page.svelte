@@ -802,7 +802,7 @@
     <SelectionToolbar
       {timelineManager}
       assetInteraction={assetMultiSelectManager}
-      space={{ id: space.id, canWrite: isEditor, members }}
+      space={{ id: space.id, canWrite: isEditor, canPublishLinks: authority.canPublishLinks, members }}
       downloadFilename={`${person.name || space.name || 'immich'}.zip`}
       onRemove={handleRemoveAssets}
       onFavorite={(ids, isFavorite) => timelineManager.update(ids, (asset) => (asset.isFavorite = isFavorite))}

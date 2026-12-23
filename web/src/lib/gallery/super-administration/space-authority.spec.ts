@@ -10,8 +10,14 @@ describe('spaceAuthority', () => {
       member: members[1],
       role: SharedSpaceRole.Viewer,
       managing: false,
+      canPublishLinks: false,
     });
-    expect(spaceAuthority(members, 'stranger', false)).toEqual({ member: undefined, role: undefined, managing: false });
+    expect(spaceAuthority(members, 'stranger', false)).toEqual({
+      member: undefined,
+      role: undefined,
+      managing: false,
+      canPublishLinks: false,
+    });
     expect(spaceAuthority(members, 'stranger', undefined).role).toBeUndefined();
   });
 
@@ -20,11 +26,13 @@ describe('spaceAuthority', () => {
       member: undefined,
       role: SharedSpaceRole.Owner,
       managing: true,
+      canPublishLinks: false,
     });
     expect(spaceAuthority(members, 'viewer', true)).toEqual({
       member: members[1],
       role: SharedSpaceRole.Owner,
       managing: true,
+      canPublishLinks: false,
     });
   });
 
@@ -33,6 +41,16 @@ describe('spaceAuthority', () => {
       member: members[0],
       role: SharedSpaceRole.Owner,
       managing: false,
+      canPublishLinks: true,
     });
+  });
+
+  it('leaves share links to real owners and editors, whoever manages the Space', () => {
+    const roles = [SharedSpaceRole.Owner, SharedSpaceRole.Editor, SharedSpaceRole.Viewer, undefined];
+    for (const superAdministrator of [true, false]) {
+      expect(
+        roles.map((role) => spaceAuthority(role ? [member('me', role)] : [], 'me', superAdministrator).canPublishLinks),
+      ).toEqual([true, true, false, false]);
+    }
   });
 });

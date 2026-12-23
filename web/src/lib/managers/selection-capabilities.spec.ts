@@ -663,6 +663,20 @@ describe('getSelectionCapabilities — share from a space (#1018)', () => {
     expect(caps.shareScopedToSpace).toBe(true);
   });
 
+  it('shares only their own photos for a super-administrator, who writes without being an editor', () => {
+    const space = makeSpace({ canWrite: true, canPublishLinks: false });
+    const theirs = makeSelection({ isAllUserOwned: false, selectedAssetIds: ['theirs-1'] });
+
+    const none = getSelectionCapabilities(makeCtx({ space, selection: theirs }), true);
+    expect(none.canShare).toBe(false);
+    expect(none.shareScopedToSpace).toBe(false);
+    expect(none.canAddToAlbum).toBe(true);
+
+    const mixed = getSelectionCapabilities(makeCtx({ space, selection: makeMixedSelection() }), true);
+    expect(mixed.canShare).toBe(true);
+    expect(mixed.shareScopedToSpace).toBe(false);
+  });
+
   it('scopes a mixed space-editor selection to the space', () => {
     const ctx = makeCtx({ space: makeSpace({ canWrite: true }), selection: makeMixedSelection() });
 

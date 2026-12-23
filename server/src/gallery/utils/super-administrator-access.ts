@@ -27,7 +27,7 @@ export const superAdministratorRules: Partial<Record<Permission, Rule>> = {
   [Permission.AssetEditGet]: read('asset'),
   [Permission.AssetEditCreate]: write('asset'),
   [Permission.AssetEditDelete]: write('asset'),
-  // Adding another user's photo to an album or a shared link. The album or link stays the caller's own.
+  // Adding another user's photo to an album. The album stays the caller's own. Share links use linkPublisher below.
   [Permission.AssetShare]: write('asset'),
 
   [Permission.AlbumRead]: read('album'),
@@ -55,6 +55,12 @@ export const isSuperAdministrator = async (access: AccessRepository, auth: AuthD
   !auth.sharedLink &&
   auth.user.isAdmin &&
   access.superAdministrator.isActive(auth.user.id);
+
+/**
+The caller as the publisher of a share link: without the super-administrator grant, which needs a session. A link is
+public, is missing from the owner's list of links and would outlive the role, so it takes the caller's own authority.
+*/
+export const linkPublisher = (auth: AuthDto): AuthDto => ({ ...auth, session: undefined });
 
 const lookup = (access: AccessRepository, kind: Kind, ids: Set<string>) => {
   switch (kind) {

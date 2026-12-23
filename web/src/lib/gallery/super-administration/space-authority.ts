@@ -7,6 +7,11 @@ export type SpaceAuthority = {
   role: SharedSpaceRole | undefined;
   /** True when that role comes from super-administration rather than the caller's membership. */
   managing: boolean;
+  /**
+  Whether the caller may publish a share link from the Space. The server asks for a real Owner or Editor membership,
+  which super-administration does not stand in for.
+  */
+  canPublishLinks: boolean;
 };
 
 /**
@@ -20,5 +25,6 @@ export const spaceAuthority = (
 ): SpaceAuthority => {
   const member = members.find((m) => m.userId === userId);
   const managing = !!superAdministrator && member?.role !== SharedSpaceRole.Owner;
-  return { member, role: managing ? SharedSpaceRole.Owner : member?.role, managing };
+  const canPublishLinks = member?.role === SharedSpaceRole.Owner || member?.role === SharedSpaceRole.Editor;
+  return { member, role: managing ? SharedSpaceRole.Owner : member?.role, managing, canPublishLinks };
 };

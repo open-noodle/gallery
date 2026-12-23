@@ -7,6 +7,7 @@ import 'package:immich_mobile/domain/models/user.model.dart';
 import 'package:immich_mobile/domain/services/user.service.dart';
 import 'package:immich_mobile/gallery/super_administration/super_administration.providers.dart';
 import 'package:immich_mobile/gallery/super_administration/super_administration.repository.dart';
+import 'package:immich_mobile/providers/infrastructure/people.provider.dart';
 import 'package:immich_mobile/providers/shared_space.provider.dart';
 import 'package:immich_mobile/providers/user.provider.dart';
 import 'package:immich_mobile/services/api.service.dart';
@@ -172,6 +173,29 @@ void main() {
       expect(c.read(spaceReadFromServerProvider('family')), isFalse);
       expect(c.read(spaceReadFromServerProvider('unknown')), isFalse);
     });
+  });
+
+  group('spaceLinkPublisherProvider', () {
+    // A share link from a Space needs a real Owner or Editor membership, like the web app's canPublishLinks.
+    for (final (readFromServer, editable, expected) in [
+      (false, true, true),
+      (false, false, false),
+      (true, true, false),
+      (true, false, false),
+    ]) {
+      test('not a member $readFromServer, own role can edit $editable', () async {
+        final c = ProviderContainer(
+          overrides: [
+            spaceReadFromServerProvider.overrideWith((ref, spaceId) => readFromServer),
+            driftSpaceEditableProvider.overrideWith((ref, spaceId) async => editable),
+          ],
+        );
+        addTearDown(c.dispose);
+        await c.read(driftSpaceEditableProvider('garden').future);
+
+        expect(c.read(spaceLinkPublisherProvider('garden')), expected);
+      });
+    }
   });
 
   group('spaceAuthority', () {

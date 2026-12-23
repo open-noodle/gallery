@@ -32,6 +32,8 @@ export interface SpaceContext {
   isOwner: boolean;
   isMember: boolean;
   canWrite: boolean;
+  /** False when `canWrite` comes from super-administration, which publishes no share links. Defaults to `canWrite`. */
+  canPublishLinks?: boolean;
   addPhotosToCurrentSpace?: () => void;
   /** Original DTO. */
   raw: SharedSpaceResponseDto;

@@ -364,7 +364,7 @@
       timelineManager={filtered.showSearchResults ? undefined : timelineManager}
       assetInteraction={assetMultiSelectManager}
       onSelectAll={filtered.onSelectAll}
-      space={{ id: space.id, canWrite: isEditor, members }}
+      space={{ id: space.id, canWrite: isEditor, canPublishLinks: authority.canPublishLinks, members }}
       onRemove={handleRemoveAssets}
       onSetCover={handleSetAsCover}
       onFavorite={filtered.onFavorite}

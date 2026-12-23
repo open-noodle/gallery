@@ -14,6 +14,7 @@ import {
 } from 'src/dtos/shared-link.dto.js';
 import { Permission, SharedLinkType, SharedSpaceRole } from 'src/enum.js';
 import { AlbumMetadataScope, sharedLinkAlbumMetadataScope } from 'src/gallery/utils/album-metadata-scope.js';
+import { linkPublisher } from 'src/gallery/utils/super-administrator-access.js';
 import { Resource } from 'src/resource-paths.js';
 import { BaseService } from 'src/services/base.service.js';
 import { asDateTimeString } from 'src/utils/date.js';
@@ -109,7 +110,11 @@ export class SharedLinkService extends BaseService {
             throw new BadRequestException('Album is not linked to this space');
           }
         } else {
-          await this.requireAccess({ auth, permission: Permission.AlbumShare, ids: [dto.albumId] });
+          await this.requireAccess({
+            auth: linkPublisher(auth),
+            permission: Permission.AlbumShare,
+            ids: [dto.albumId],
+          });
         }
         break;
       }
@@ -134,7 +139,7 @@ export class SharedLinkService extends BaseService {
             throw new BadRequestException('Not found or not visible in this space');
           }
         } else {
-          await this.requireAccess({ auth, permission: Permission.AssetShare, ids: dto.assetIds });
+          await this.requireAccess({ auth: linkPublisher(auth), permission: Permission.AssetShare, ids: dto.assetIds });
         }
 
         break;
@@ -242,7 +247,7 @@ export class SharedLinkService extends BaseService {
     const existingAssetIds = new Set(sharedLink.assets.map((asset) => asset.id));
     const notPresentAssetIds = dto.assetIds.filter((assetId) => !existingAssetIds.has(assetId));
     const allowedAssetIds = await this.checkAccess({
-      auth,
+      auth: linkPublisher(auth),
       permission: Permission.AssetShare,
       ids: notPresentAssetIds,
     });

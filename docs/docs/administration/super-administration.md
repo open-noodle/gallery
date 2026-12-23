@@ -7,11 +7,11 @@ What a super-administrator can do with another user's photos and albums:
 - Browse a user's timeline from **Administration → Super-administration**, and open any of their photos, albums or Spaces.
 - Change a photo's date, description, location and rating, rotate or crop it, and run its jobs.
 - Archive, hide or unarchive photos, move them to trash and restore them.
-- Add photos to an album, to a shared link or to a Space, and manage other users' albums and their sharing.
+- Add photos to an album or to a Space, and manage other users' albums and who they are shared with.
 - Manage any Space as its owner: change its settings, add and remove members and change their roles, add and remove photos, link albums, libraries and folders, name, merge and hide its people and fix their faces, or delete it.
 - Grant the role to other administrators, and revoke the roles they granted.
 
-A super-administrator can never see or change photos in someone's locked folder, move a photo into the locked folder, or permanently delete another user's photo. Trashed photos go to their owner's trash, where the owner can restore them until the trash is emptied. Photos of deleted or deactivated accounts are not reachable.
+A super-administrator can never see or change photos in someone's locked folder, move a photo into the locked folder, or permanently delete another user's photo. The role also does not create public share links to other users' photos or albums: a super-administrator can only make the links they could make without it. Trashed photos go to their owner's trash, where the owner can restore them until the trash is emptied. Photos of deleted or deactivated accounts are not reachable.
 
 ## Granting the first role
 
@@ -63,4 +63,4 @@ Anyone who can change the server's OAuth settings could still sign in as a super
 
 ## Audit
 
-Every grant and revocation, and every change a super-administrator makes to another user's content, is recorded in the `super_administrator_activity` table with the acting account, the content owner, the photo, album or Space, the operation, what changed and the time. The [activity log](#activity-log) shows the same entries. Gallery refuses to roll back to an earlier release, or to run the [switch-back guide](/guides/switch-back-to-immich), while that table has rows. Export it from PostgreSQL first, then clear it.
+Every grant and revocation, and every change a super-administrator makes to another user's content, is recorded in the `super_administrator_activity` table with the acting account, the content owner, the photo, album or Space, the operation, what changed and the time. The [activity log](#activity-log) shows the same entries. Gallery refuses to roll back to an earlier release, or to run the [switch-back guide](/guides/switch-back-to-immich), while that table has rows. [Save a copy and empty it](/guides/switch-back-to-immich#save-the-super-administration-log) first.
