@@ -3,7 +3,7 @@ import SwiftUI
 import UIDesign
 import UniformTypeIdentifiers
 
-/// Which music plays under the recap, or none. It plays while one chooses.
+/// Which music plays under the recap or the memory, or none. It plays while one chooses.
 struct RecapMusicSheet: View {
   let music: RecapMusic
   @Environment(\.strings) private var tr
@@ -13,6 +13,9 @@ struct RecapMusicSheet: View {
   var body: some View {
     NavigationStack {
       List {
+        if let suited = music.suited {
+          row("picked", music.isPicked, "wand.and.stars", tr(S.memory_music_picked), suited.words(tr).name) { music.choosePicked() }
+        }
         ForEach(RecapTrack.all) { track in
           let words = track.words(tr)
           row(.loop(track), "music.note", words.name, words.mood)
@@ -59,11 +62,14 @@ struct RecapMusicSheet: View {
   }
 
   private func row(_ song: RecapSong?, _ symbol: String, _ name: String, _ mood: String) -> some View {
-    let isChosen = music.chosen == song
-    return Button { music.choose(song) } label: { label(symbol, name, mood, isChosen: isChosen) }
+    row(song?.id ?? "none", !music.isPicked && music.chosen == song, symbol, name, mood) { music.choose(song) }
+  }
+
+  private func row(_ id: String, _ isChosen: Bool, _ symbol: String, _ name: String, _ mood: String, choose: @escaping () -> Void) -> some View {
+    Button(action: choose) { label(symbol, name, mood, isChosen: isChosen) }
       .buttonStyle(.plain)
       .accessibilityElement(children: .combine)
       .accessibilityAddTraits(isChosen ? [.isButton, .isSelected] : .isButton)
-      .accessibilityIdentifier("recap-music:\(song?.id ?? "none")")
+      .accessibilityIdentifier("recap-music:\(id)")
   }
 }

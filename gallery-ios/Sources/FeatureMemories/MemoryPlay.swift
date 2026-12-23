@@ -31,6 +31,11 @@ public final class MemoryPlay {
   /// Its picture, or the first of its video, is not here yet.
   public private(set) var isWaiting = false
   private var waited = 0.0
+  private var pages: [Int: [CollagePage]] = [:]
+  /// How long what is seen stays, once it has begun.
+  private var length: Double?
+  /// How long a photo that begins now stays when it should stay so long, in seconds. Music makes it end on a beat.
+  public var stay: (Double) -> Double = { $0 }
 
   public init(_ memories: [Memory], at memory: Int, photo: Int = 0) {
     self.memories = memories
@@ -49,8 +54,29 @@ public final class MemoryPlay {
   /// The memory whose card everything goes back to.
   public var card: Int { min(memory, max(0, memories.count - 1)) }
 
+  /// How the photos of a memory share pages.
+  func pages(_ memory: Int) -> [CollagePage] {
+    if let known = pages[memory] { return known }
+    let new = CollagePage.pages(photos(memory).map(CollagePhoto.init))
+    pages[memory] = new
+    return new
+  }
+
+  /// Which page of its memory a photo is on.
+  func page(of photo: Int, in memory: Int) -> Int { pages(memory).firstIndex { $0.photos.contains(photo) } ?? 0 }
+
+  /// The page that is seen fills; the next photo, or the one before, is on it.
+  var isJoined: (next: Bool, previous: Bool) {
+    let pages = pages(memory), page = page(of: photo, in: memory)
+    guard pages.indices.contains(page) else { return (false, false) }
+    return (pages[page].photos.contains(photo + 1), pages[page].photos.contains(photo - 1))
+  }
+
   public var seconds: Double {
-    guard let facts = shown?.facts, facts.kind == .video else { return Approved.Memory.photo }
+    guard let facts = shown?.facts, facts.kind == .video else {
+      let pages = pages(memory), page = page(of: photo, in: memory)
+      return Approved.Memory.photo * (pages.indices.contains(page) ? pages[page].stay(photo) : 1)
+    }
     return min(max(Double(facts.milliseconds ?? 0) / 1000, Approved.Memory.videoShortest), Approved.Memory.videoLongest)
   }
 
@@ -66,7 +92,9 @@ public final class MemoryPlay {
       if waited < MemoryTimes.patience { return nil }
       isWaiting = false
     }
-    progress += passed / self.seconds
+    let length = length ?? max(1, stay(self.seconds))
+    self.length = length
+    progress += passed / length
     return progress >= 1 ? next() : nil
   }
 
@@ -86,11 +114,13 @@ public final class MemoryPlay {
   public func previous() -> Step {
     if photo > 0 { return go(photo - 1) }
     progress = 0
+    length = nil
     return .again
   }
 
   private func go(_ to: Int) -> Step {
     progress = 0
+    length = nil
     photo = to
     wait(false)
     return .photo(to)
@@ -103,6 +133,7 @@ public final class MemoryPlay {
     self.memory = memory
     photo = 0
     progress = 0
+    length = nil
     wait(false)
   }
 

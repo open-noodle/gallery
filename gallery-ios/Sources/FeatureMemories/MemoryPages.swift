@@ -5,17 +5,21 @@ import GalleryStrings
 import UIKit
 import UIMotion
 
-/// One memory: the photo that is seen and those beside it, and over the first its title.
+/// One memory: the page of photos that is seen and those beside it, and over the first its title.
 final class MemoryPageView: UIView {
   let memory: Memory
+  private let pages: [CollagePage]
+  private var places: [Int: [CollagePlace]] = [:]
+  private var shape = 0.0
   private let make: (MemoryPhoto, Int) -> MemoryShot
   private var shots: [Int: MemoryShot] = [:]
   private let title = UILabel()
   private let isRightToLeft: Bool
   private var titleRoom = -1.0
 
-  init(_ memory: Memory, title text: String, isRightToLeft: Bool, make: @escaping (MemoryPhoto, Int) -> MemoryShot) {
+  init(_ memory: Memory, _ pages: [CollagePage], title text: String, isRightToLeft: Bool, make: @escaping (MemoryPhoto, Int) -> MemoryShot) {
     self.memory = memory
+    self.pages = pages
     self.make = make
     self.isRightToLeft = isRightToLeft
     super.init(frame: .zero)
@@ -43,24 +47,44 @@ final class MemoryPageView: UIView {
   var all: [MemoryShot] { Array(shots.values) }
   func shot(_ photo: Int) -> MemoryShot? { shots[photo] }
 
-  /// `offset`: of a photo, in widths, forwards. The title stays where the finger has it and fades as the first photo leaves.
-  func place(photo: Int, offset: (Int) -> Double, screen: CGSize, titleAlpha: Double, titleShift: Double) {
-    let first = max(0, photo - 1), last = min(memory.photos.count - 1, photo + 1)
-    for (k, shot) in shots where k < first || k > last {
+  private func places(_ page: Int, on screen: CGSize) -> [CollagePlace] {
+    let shape = screen.width / max(1, screen.height)
+    if shape != self.shape { (self.shape, places) = (shape, [:]) }
+    if let known = places[page] { return known }
+    let new = CollagePlace.places(pages[page].kind, pages[page].photos.map { CollagePhoto(memory.photos[$0]) }, shape: shape)
+    places[page] = new
+    return new
+  }
+
+  /// `offset`: of a page, in widths, forwards. The title stays where the finger has it and fades as the first page leaves.
+  func place(photo: Int, offset: (Int) -> Double, screen: CGSize, titleAlpha: Double, titleShift: Double, reduced: Bool) {
+    let page = pages.firstIndex { $0.photos.contains(photo) } ?? 0
+    let near = max(0, page - 1)...min(pages.count - 1, page + 1)
+    for (k, shot) in shots where !near.contains(where: { pages[$0].photos.contains(k) }) {
       shot.removeFromSuperview()
       shots[k] = nil
     }
-    for k in first...max(first, last) {
-      let shot = shots[k] ?? {
-        let new = make(memory.photos[k], k)
-        shots[k] = new
-        insertSubview(new, belowSubview: title)
-        return new
-      }()
-      let x = offset(k) * screen.width * (isRightToLeft ? -1 : 1)
-      shot.layer.zPosition = k == photo ? 1 : 0
-      shot.place(CGRect(x: x, y: 0, width: bounds.width, height: bounds.height), screen: screen)
-      shot.isHidden = abs(x) >= max(bounds.width, screen.width) && k != photo
+    for at in near {
+      let one = pages[at], places = places(at, on: screen), x = offset(at) * screen.width * (isRightToLeft ? -1 : 1)
+      // Of a page beside it, the first photo is there, or all of them.
+      let last = at == page ? photo : at < page ? one.start + one.count - 1 : one.start
+      for (k, cell) in zip(one.photos, places) {
+        let isHere = k <= last
+        let shot = shots[k] ?? {
+          let new = make(memory.photos[k], k)
+          shots[k] = new
+          new.share(one.kind, cell, isHere: isHere)
+          insertSubview(new, belowSubview: title)
+          return new
+        }()
+        var frame = cell.frame(in: bounds.size, isRightToLeft: isRightToLeft)
+        if one.kind == .collage { frame = frame.insetBy(dx: MemoryShape.seam, dy: MemoryShape.seam) }
+        // A later one of a pile lies on the ones before.
+        shot.layer.zPosition = (at == page ? 1 : 0) + Double(k - one.start) / 100
+        shot.place(frame.offsetBy(dx: x, dy: 0), screen: screen)
+        shot.set(isHere: isHere, isLast: k == last, reduced: reduced)
+        shot.isHidden = abs(x) >= max(bounds.width, screen.width) && at != page
+      }
     }
     title.alpha = titleAlpha
     title.isHidden = titleAlpha <= 0

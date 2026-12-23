@@ -111,11 +111,14 @@ enum RecapSong: Equatable, Sendable {
   }
 }
 
-/// The music under a recap: what was chosen last on this device. Until then a loop, unless another app plays.
+/// The music under a recap or a memory: what was chosen last on this device, for each its own. Until then a loop, unless another app plays.
 @MainActor @Observable
 final class RecapMusic {
   private(set) var chosen: RecapSong?
   private(set) var own: OwnSong?
+  /// The loop that suits what is shown, where one is picked, and whether that is what is chosen.
+  private(set) var suited: RecapTrack?
+  private(set) var isPicked = false
   /// The user's file could not be read or played.
   private(set) var hasFailed = false
   @ObservationIgnored private var player: AVAudioPlayer?
@@ -124,24 +127,44 @@ final class RecapMusic {
   @ObservationIgnored private let defaults: UserDefaults
   @ObservationIgnored private let folder: URL
   /// Nothing is a choice too, and is kept.
-  private static let none = "", first = "finish"
-  private static let key = "recap.music", nameKey = "recap.song.name", fileKey = "recap.song.file"
+  private static let none = "", first = "finish", picked = "picked"
+  @ObservationIgnored private let key: String
+  private static let nameKey = "recap.song.name", fileKey = "recap.song.file"
 
-  init(_ defaults: UserDefaults = .standard, folder: URL = .applicationSupportDirectory.appendingPathComponent("RecapSong"), othersPlay: Bool = RecapMusic.othersPlay) {
+  /// `picks`: until something is chosen, a loop is picked for each thing that is shown (`suggest`).
+  init(
+    _ defaults: UserDefaults = .standard, key: String = "recap.music", picks: Bool = false,
+    folder: URL = .applicationSupportDirectory.appendingPathComponent("RecapSong"), othersPlay: Bool = RecapMusic.othersPlay
+  ) {
     self.defaults = defaults
+    self.key = key
     self.folder = folder
     if let name = defaults.string(forKey: Self.nameKey), let file = defaults.string(forKey: Self.fileKey),
        FileManager.default.fileExists(atPath: folder.appendingPathComponent(file).path) {
       own = OwnSong(name: name, file: file)
     }
-    let id = defaults.string(forKey: Self.key) ?? (othersPlay ? Self.none : Self.first)
+    let id = defaults.string(forKey: key) ?? (othersPlay ? Self.none : picks ? Self.picked : Self.first)
     let songs = RecapTrack.all.map(RecapSong.loop) + (own.map { [.own($0)] } ?? [])
     chosen = songs.first { $0.id == id }
+    isPicked = picks && id == Self.picked
   }
 
   func choose(_ song: RecapSong?) {
+    isPicked = false
     chosen = song
-    defaults.set(song?.id ?? Self.none, forKey: Self.key)
+    defaults.set(song?.id ?? Self.none, forKey: key)
+  }
+
+  /// What suits what is shown from now on.
+  func suggest(_ track: String) {
+    suited = RecapTrack.all.first { $0.id == track }
+    if isPicked { chosen = suited.map(RecapSong.loop) }
+  }
+
+  func choosePicked() {
+    isPicked = true
+    chosen = suited.map(RecapSong.loop)
+    defaults.set(Self.picked, forKey: key)
   }
 
   /// Takes a file of the user's in place of the one before, and chooses it.
