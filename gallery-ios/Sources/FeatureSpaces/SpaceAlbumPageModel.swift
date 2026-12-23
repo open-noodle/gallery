@@ -18,6 +18,7 @@ public final class SpaceAlbumPageModel {
   public private(set) var isBusy = false
   /// Shown at once and put back when the server refuses.
   public private(set) var showsNow: Bool?
+  public private(set) var hiddenNow: Bool?
   /// Unlinked here, or gone from the space: the page closes.
   public private(set) var isGone = false
 
@@ -55,6 +56,7 @@ public final class SpaceAlbumPageModel {
     if found == nil, hasRead || current != nil { isGone = true }
     hasRead = true
     if let found, showsNow == found.showsInSpace { showsNow = nil }
+    if let found, hiddenNow == found.isHiddenFromMyTimeline { hiddenNow = nil }
     if current != found { current = found }
     recount()
   }
@@ -87,6 +89,7 @@ public final class SpaceAlbumPageModel {
   }
 
   public var showsInSpace: Bool { showsNow ?? current?.showsInSpace ?? true }
+  public var isHiddenFromMyTimeline: Bool { hiddenNow ?? current?.isHiddenFromMyTimeline ?? false }
 
   private func allowed(_ operation: SpaceAlbumOperation) -> AppError? {
     switch access(operation) {
@@ -111,6 +114,16 @@ public final class SpaceAlbumPageModel {
     showsNow = next
     let error = await start(.showInSpace(space, album: album, next))
     if error != nil { showsNow = nil }
+    return error
+  }
+
+  /// In the viewer's own timeline only; the space's photos stay as they are.
+  public func toggleMine() async -> AppError? {
+    if let refused = allowed(.showInMyTimeline) { return refused }
+    let hide = !isHiddenFromMyTimeline
+    hiddenNow = hide
+    let error = await start(.showInMyTimeline(space, album: album, !hide))
+    if error != nil { hiddenNow = nil }
     return error
   }
 

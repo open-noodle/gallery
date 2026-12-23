@@ -136,7 +136,8 @@ public struct SpaceAlbumsScreen: View {
   }
 
   private func card(_ album: SpaceAlbum, path: [String]) -> some View {
-    let shown = model.showsInSpace(album)
+    // Out of the space's photos or out of the viewer's own timeline, as Android marks it.
+    let inSpace = model.showsInSpace(album), shown = inSpace && !model.isHiddenFromMyTimeline(album)
     return NavigationLink(value: Route.spaceAlbum(model.space, album: album.id)) {
       VStack(alignment: .leading, spacing: 3) {
         PhotoCover(spaces.pictures.thumbs, album.cover, color: album.coverColor)
@@ -155,7 +156,7 @@ public struct SpaceAlbumsScreen: View {
     .disabled(model.busy.contains(album.id))
     .contextMenu { albumMenu(album) }
     .accessibilityElement(children: .combine)
-    .accessibilityValue(shown ? "" : tr(S.space_albums_hidden_from_space_photos))
+    .accessibilityValue(shown ? "" : tr(inSpace ? S.space_albums_hidden_from_timeline : S.space_albums_hidden_from_space_photos))
     .accessibilityActions { albumMenu(album) }
     .accessibilityIdentifier("space-album")
   }
@@ -164,6 +165,13 @@ public struct SpaceAlbumsScreen: View {
     let shown = model.showsInSpace(album)
     item(model.access(.showInSpace, album), shown ? S.space_albums_hide_from_space_photos : S.spaces_linked_albums_show_in_timeline, shown ? "eye.slash" : "eye") {
       act(.toggle, shown: !shown) { SpaceAlbumResult(error: await model.toggleShown(album)) }
+    }
+    let hidden = model.isHiddenFromMyTimeline(album)
+    item(
+      model.access(.showInMyTimeline, album), hidden ? S.space_albums_show_in_my_timeline : S.space_albums_hide_from_my_timeline,
+      hidden ? "calendar" : "calendar.badge.minus"
+    ) {
+      act(.toggle, shown: hidden) { SpaceAlbumResult(error: await model.toggleMine(album)) }
     }
     item(model.access(.moveAlbum, album), S.space_album_folder_move, "folder") { moving = .album(album) }
     item(model.access(.unlink, album), S.space_album_unlink_from_space, "personalhotspot.slash", .destructive) { unlinking = album }
