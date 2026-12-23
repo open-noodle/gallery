@@ -114,6 +114,9 @@ public final class TypingModel {
   /// The ids of the selection's actions, before their entries' (`TypingAction.selection`).
   static let selectionPrefix = "selection:"
 
+  /// Nothing is typed and no picker stands in for the list: the quick filters stay above the field.
+  public var isUntouched: Bool { text.isEmpty && panel == nil }
+
   /// The keyboard went: a picker gives way to the list for next time.
   public func closePanel() { if panel != nil { panel = nil } }
 

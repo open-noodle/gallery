@@ -69,6 +69,18 @@ import de.opennoodle.gallery.core.rest.search.withouts
 import de.opennoodle.gallery.ui.design.shell.BackLayer
 import de.opennoodle.gallery.ui.design.shell.OnBack
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.offset
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.unit.IntOffset
+import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -115,8 +127,8 @@ private fun told(model: SearchModel): Told {
 
 /**
  * The bottom of a search: the field, 56 dp, with the filters' tokens and the page's placeholder, and the round ✕
- * that ends the search, which hides the keyboard instead while typing is open. Return runs what typing says. [typing] is the
- * session's; without it the field has one of its own.
+ * that ends the search, which hides the keyboard instead while typing is open with anything asked, typed or selected. Return runs
+ * what typing says. [typing] is the session's; without it the field has one of its own.
  */
 @Composable
 fun SearchBar(model: SearchModel, onClose: () -> Unit, modifier: Modifier = Modifier, selected: Int = 0, typing: TypingModel? = null) {
@@ -130,17 +142,15 @@ fun SearchBar(model: SearchModel, onClose: () -> Unit, modifier: Modifier = Modi
 internal fun SearchBar(model: SearchModel, onClose: () -> Unit, ui: TypingUi, modifier: Modifier = Modifier, selected: Int = 0) {
   val words = Words(LocalStrings.current)
   val text by ui.model.text.collectAsStateWithLifecycle()
+  val panel by ui.model.panel.collectAsStateWithLifecycle()
   val state by model.state.collectAsStateWithLifecycle()
   val keys = LocalSoftwareKeyboardController.current
   val focus = LocalFocusManager.current
   val colors = MaterialTheme.colorScheme
-  fun hide() {
-    focus.clearFocus()
-    keys?.hide()
-  }
+  val hide = rememberHide()
   // Back closes the keyboard first, back to the bar with the tokens kept. The system's own Back hides a soft keyboard by
   // itself: typing closes with it.
-  OnBack(BackLayer.Typing, ui.isOpen) { hide() }
+  OnBack(BackLayer.Typing, ui.isOpen, hide)
   // The search moved to another page: the keyboard goes, and the page shows what it found.
   var searched by remember { mutableStateOf(model) }
   LaunchedEffect(model) {
@@ -156,7 +166,7 @@ internal fun SearchBar(model: SearchModel, onClose: () -> Unit, ui: TypingUi, mo
   LaunchedEffect(ui.isOpen) { if (!ui.isOpen) ui.model.closePanel() }
   // An action ran, or an add was done: the keyboard goes and the results show.
   LaunchedEffect(ui) { ui.model.finished.collect { hide() } }
-  // The selection bar's Search: typing opens at once, after the keyboard went for the page the search opened on.
+  // The dock's Search and the selection bar's: typing opens at once, after the keyboard went for the page the search opened on.
   val wanted by ui.model.wanted.collectAsStateWithLifecycle()
   LaunchedEffect(model, wanted) {
     if (!wanted) return@LaunchedEffect
@@ -172,7 +182,7 @@ internal fun SearchBar(model: SearchModel, onClose: () -> Unit, ui: TypingUi, mo
     Surface(Modifier.weight(1f).height(56.dp), CircleShape, colors.surfaceContainerHigh, shadowElevation = 9.dp, border = ring()) {
       Row(Modifier.padding(start = 16.dp, end = 4.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
         Icon(Icons.Search, null, tint = colors.onSurface)
-        TypingField(model, ui, selected, ::hide, Modifier.weight(1f))
+        TypingField(model, ui, selected, hide, Modifier.weight(1f))
         // The text and every filter, in one tap: the way to start the search over (issue 1420). The round button beside the field
         // closes search.
         if (text.isNotEmpty() || !state.isEmpty) {
@@ -184,20 +194,24 @@ internal fun SearchBar(model: SearchModel, onClose: () -> Unit, ui: TypingUi, mo
       }
     }
     Surface(Modifier.size(56.dp), CircleShape, colors.surfaceContainerHigh, shadowElevation = 9.dp, border = ring()) {
-      if (ui.isOpen) {
-        RoundButton(Icons.KeyboardHide, words.hideKeyboard, "search-hide-keyboard", Modifier.size(56.dp), onClick = ::hide)
+      // An unused search is left in one tap, though it opened with the keyboard.
+      val unused = text.isEmpty() && panel == null && state.isEmpty && selected == 0
+      if (ui.isOpen && !unused) {
+        RoundButton(Icons.KeyboardHide, words.hideKeyboard, "search-hide-keyboard", Modifier.size(56.dp), onClick = hide)
       } else {
-        RoundButton(Icons.Close, words.close, "search-close", Modifier.size(56.dp), onClick = onClose)
+        RoundButton(Icons.Close, words.close, "search-close", Modifier.size(56.dp)) {
+          hide()
+          onClose()
+        }
       }
     }
   }
 }
 
 /**
- * The bottom of a search with its filters: the quick bar above the field and its ✕, while typing the
- * panel in the bar's place, the Filters page over everything while it is open, and a widget's picker over all of them while one is
- * open. The bar gives way while the keyboard is up. [typing] is the session's. An open picker, panel or Filters page is not kept across
- * process death.
+ * The bottom of a search with its filters: the quick bar above the field and its ✕, while typing the panel on it until something is
+ * typed and then in its place, the Filters page over everything while it is open, and a widget's picker over all of them while one
+ * is open. [typing] is the session's. An open picker, panel or Filters page is not kept across process death.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -227,11 +241,15 @@ fun SearchControls(
   val ui = remember(typing) { TypingUi(typing ?: TypingModel(work)) }
   val keyboard = WindowInsets.isImeVisible
   val policy = LocalMotionPolicy.current
+  val hide = rememberHide()
+  val text by ui.model.text.collectAsStateWithLifecycle()
+  val panel by ui.model.panel.collectAsStateWithLifecycle()
+  val hasRoom = hasRoomForQuickBar()
   Box(modifier.fillMaxSize()) {
     Column(
       // The panel stands at most up to the Header's foot (y 106).
       Modifier.align(Alignment.BottomCenter).fillMaxHeight().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top)).padding(top = 74.dp)
-        .widthIn(max = 512.dp).fillMaxWidth(),
+        .widthIn(max = 512.dp).fillMaxWidth().rising(),
       Arrangement.Bottom,
     ) {
       AnimatedVisibility(
@@ -245,12 +263,15 @@ fun SearchControls(
         exit = slideOutVertically(policy.movement(Spring.ChromeOut)) { it / 2 } + fadeOut(policy.fade()),
       ) { selectionBar?.invoke() }
       AnimatedVisibility(
-        !keyboard && !ui.isOpen && selected == 0, Modifier.padding(start = 16.dp, top = 2.dp),
-        enter = slideInVertically(policy.movement(Spring.ChromeIn)) { it / 2 } + fadeIn(policy.fade()),
-        exit = slideOutVertically(policy.movement(Spring.ChromeOut)) { it / 2 } + fadeOut(policy.fade()),
+        selected == 0 && hasRoom && (!ui.isOpen || (text.isEmpty() && panel == null)), Modifier.padding(start = 16.dp, top = 8.dp),
+        // Its height comes and goes with it: the panel on it does not jump as it takes its place.
+        enter = expandVertically(policy.movement(Spring.ChromeOut), Alignment.Top, clip = false) + fadeIn(policy.fade()),
+        exit = shrinkVertically(policy.movement(Spring.ChromeOut), Alignment.Top, clip = false) + fadeOut(policy.fade()),
       ) {
+        // A toggle leaves the keyboard up; a picker and the Filters page put it away first.
         QuickBar(
-          model, { editing = false; filters = true }, { picker = it }, onEdit = { editing = true; filters = true }, onFiltersAt = { button = it },
+          model, { hide(); editing = false; filters = true }, { hide(); picker = it }, onEdit = { hide(); editing = true; filters = true },
+          onFiltersAt = { button = it },
         )
       }
       SearchBar(model, onClose, ui, selected = selected)
@@ -273,6 +294,50 @@ fun SearchControls(
     }
   }
 }
+
+/** The focus out of the field and the keyboard away. */
+@Composable
+private fun rememberHide(): () -> Unit {
+  val keys = LocalSoftwareKeyboardController.current
+  val focus = LocalFocusManager.current
+  return remember(keys, focus) {
+    {
+      focus.clearFocus()
+      keys?.hide()
+    }
+  }
+}
+
+/** The window has the height for the quick bar over the field and the keyboard: a phone lying down with it up does not. */
+@Composable
+private fun hasRoomForQuickBar(): Boolean {
+  val density = LocalDensity.current
+  val window = LocalWindowInfo.current
+  val ime = WindowInsets.ime
+  val has by remember(density, window, ime) {
+    derivedStateOf { window.containerSize.height - ime.getBottom(density) >= with(density) { WITH_QUICK_BAR.roundToPx() } }
+  }
+  return has
+}
+
+/** The page's title and the status bar, the quick bar, the field. */
+private val WITH_QUICK_BAR = (74 + 24 + 64 + 72).dp
+
+/** Rises into place and fades in as search opens, once; with reduced motion it only fades. */
+@Composable
+internal fun Modifier.rising(): Modifier {
+  val policy = LocalMotionPolicy.current
+  val risen = remember { Animatable(if (policy.reduced) 1f else 0f) }
+  val shown = remember { Animatable(0f) }
+  LaunchedEffect(Unit) {
+    launch { risen.animateTo(1f, policy.movement(Spring.ChromeIn)) }
+    policy.fading { shown.animateTo(1f, policy.fade()) }
+  }
+  return offset { IntOffset(0, ((1 - risen.value) * RISE.toPx()).roundToInt()) }.graphicsLayer { alpha = shown.value.coerceIn(0f, 1f) }
+}
+
+/** How far below its place the field starts. */
+private val RISE = 56.dp
 
 /**
  * What lies over the page's photos while it is searched: the previous answer dimmed while the next is asked,

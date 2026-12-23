@@ -178,7 +178,7 @@ fun startSearch(core: AppCore, navigation: Navigation, policy: Policy, state: Se
 
 /** The dock's Search, its quick bar, field and ✕, the pickers, and the count in the searched page's title. */
 fun searchPage(core: () -> AppCore, search: SearchSession): SearchPage = SearchPage(
-  start = { navigation, policy -> startSearch(core(), navigation, policy) },
+  start = PageSearch.typing(search.typing) { navigation, policy -> startSearch(core(), navigation, policy) },
   chrome = { close -> SearchChrome(core(), search, close) },
   count = { grouping -> PageSearchCount(search, core().pageTimelines, grouping) { page -> selectedOn(core(), page) } },
   holdsSelection = { page -> core().pageSelections[page] != null },

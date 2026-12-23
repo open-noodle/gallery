@@ -42,6 +42,10 @@ final class SearchTests: XCTestCase {
     tap("Search", line: line)
     XCTAssertTrue(field.waitToExist(timeout: 10), "the field came", line: line)
     XCTAssertTrue(count.waitToExist(timeout: 10), "the count came", line: line)
+    // Search opens with the keyboard; Return with nothing typed puts it away, so that swipes land on the photos.
+    XCTAssertTrue(app.keyboards.firstMatch.waitToExist(timeout: 5), "the keyboard came with it", line: line)
+    field.typeText("\n")
+    XCTAssertTrue(app.keyboards.firstMatch.waitToGo(timeout: 5), "the keyboard went", line: line)
   }
 
   private func closeSearch(line: UInt = #line) {

@@ -144,7 +144,7 @@ class TypingModel(private val work: CoroutineScope) {
 
   private val _wanted = MutableStateFlow(false)
 
-  /** Typing is asked to open (the selection bar's Search): the field takes the focus once it shows, and says so with [opened]. */
+  /** Typing is asked to open (the dock's Search, the selection bar's): the field takes the focus once it shows, and says so with [opened]. */
   val wanted: StateFlow<Boolean> = _wanted.asStateFlow()
 
   private var following: Job? = null
@@ -212,7 +212,7 @@ class TypingModel(private val work: CoroutineScope) {
     _finished.tryEmit(Unit)
   }
 
-  /** Opens typing as soon as the field shows (the selection bar's Search). */
+  /** Opens typing as soon as the field shows (the dock's Search, the selection bar's). */
   fun want() {
     _wanted.value = true
   }

@@ -238,7 +238,8 @@ class QuickBarTest {
     compose.waitUntil(5_000) { compose.onAllNodesWithTag("picker-text").fetchSemanticsNodes().isEmpty() }
     assertEquals(de.opennoodle.gallery.core.rest.search.TextFilters(), model.state.value.filters.text)
   }
-
-  private fun layout(vararg quick: String) =
-    """{"hidden":[],"quick":[${quick.joinToString(",") { "\"$it\"" }}],"v":1,"widgets":[{"id":"people","size":"small"},{"id":"when","size":"small"},{"id":"places","size":"medium"},{"id":"favorites","size":"tile"},{"id":"mediaType","size":"strip"},{"id":"archived","size":"tile"},{"id":"rating","size":"row"},{"id":"tags","size":"strip"},{"id":"camera","size":"strip"},{"id":"text","size":"row"},{"id":"albums","size":"tile"},{"id":"untagged","size":"tile"}]}"""
 }
+
+/** A layout with [quick] as its quick filters, as the settings keep it. */
+internal fun layout(vararg quick: String) =
+  """{"hidden":[],"quick":[${quick.joinToString(",") { "\"$it\"" }}],"v":1,"widgets":[{"id":"people","size":"small"},{"id":"when","size":"small"},{"id":"places","size":"medium"},{"id":"favorites","size":"tile"},{"id":"mediaType","size":"strip"},{"id":"archived","size":"tile"},{"id":"rating","size":"row"},{"id":"tags","size":"strip"},{"id":"camera","size":"strip"},{"id":"text","size":"row"},{"id":"albums","size":"tile"},{"id":"untagged","size":"tile"}]}"""

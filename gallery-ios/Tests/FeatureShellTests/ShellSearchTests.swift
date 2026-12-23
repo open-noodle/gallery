@@ -77,6 +77,62 @@ struct ShellSearchTests {
     #expect(lists.place == .spaces && lists.search == nil && lists.listSearch?.route == .spaces)
   }
 
+  /// Given the bar's Search, when it opens a search of photos, then App is told, to open the keyboard with it: on a page of its own,
+  /// and from a page that sends it to the Library. A tap while it is open tells nothing more.
+  @Test func aSearchOpenedFromTheBarIsTold() {
+    let m = model()
+    var told: [SearchScope?] = []
+    m.searchStarted = { [unowned m] in told.append(m.search?.scope) }
+    m.select(.search)
+    #expect(told == [.photos(.both)], "told once the search is there")
+    m.select(.search)
+    #expect(told.count == 1, "already open")
+    m.endSearch()
+    m.select(.spaces)
+    m.open(Self.space)
+    m.select(.search)
+    #expect(told == [.photos(.both), .space(Self.spaceId)])
+    m.endSearch()
+    m.select(.library)
+    m.open(.settings)
+    m.select(.search)
+    #expect(told.last == .photos(.both) && told.count == 3, "a page without a scope searches the Library")
+    m.endSearch()
+    m.select(.spaces)
+    m.open(.person(Self.albumId))
+    m.select(.search)
+    #expect(told.last == .person(Self.albumId) && told.count == 4, "a person's page, in any tab")
+  }
+
+  /// Given a search that opens another way, then App is not told and the keyboard stays down: a list's search opens its own, a
+  /// search from elsewhere, moved or restored shows its results first, and read-only mode opens none.
+  @Test func otherSearchesAreNotTold() {
+    var told = 0
+    let lists = model()
+    lists.searchStarted = { told += 1 }
+    lists.select(.spaces)
+    lists.select(.search)
+    #expect(lists.listSearch != nil && told == 0, "a list")
+
+    let elsewhere = model()
+    elsewhere.searchStarted = { told += 1 }
+    elsewhere.searchLibrary(.similar(to: Self.albumId))
+    #expect(elsewhere.search != nil && told == 0, "similar photos")
+    elsewhere.open(Self.space)
+    #expect(elsewhere.search?.scope == .space(Self.spaceId) && told == 0, "moved into a space")
+
+    let restored = model(ShellBar(registered: Set(ShellPlace.allCases)), elsewhere.saved)
+    restored.searchStarted = { told += 1 }
+    #expect(restored.search != nil && told == 0, "restored")
+
+    var bar = ShellBar(registered: Set(ShellPlace.allCases))
+    bar.readOnly = true
+    let readOnly = model(bar)
+    readOnly.searchStarted = { told += 1 }
+    readOnly.select(.search)
+    #expect(told == 0, "read-only")
+  }
+
   /// Given read-only mode, Search is refused; and a search that is open ends when read-only comes on.
   @Test func readOnlyHasNoSearch() {
     let m = model()
