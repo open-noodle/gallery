@@ -1550,6 +1550,7 @@
   "import_drop_hint": "ZIP 或 TGZ 檔案，或已解壓縮的資料夾。請加入匯出檔的所有部分。",
   "import_drop_title": "將您的 Takeout 檔案拖曳至此",
   "import_error_network": "無法連線到伺服器",
+  "import_error_no_room": "瀏覽器沒有足夠的空間解壓縮此檔案。請釋出磁碟空間，並且不要使用無痕視窗",
   "import_error_too_large": "檔案超過伺服器允許的大小",
   "import_estimating": "正在估算時間…",
   "import_eta": "約剩 {time}",

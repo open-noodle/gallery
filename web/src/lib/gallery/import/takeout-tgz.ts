@@ -1,3 +1,4 @@
+import { BlobCollector } from '#lib/gallery/import/blob-collector.ts';
 import { isPreviewable } from '#lib/gallery/import/takeout-albums.ts';
 import { drawThumbnail } from '#lib/gallery/import/takeout-thumbnail.ts';
 import {
@@ -9,8 +10,6 @@ import {
 } from '#lib/utils/google-takeout-scanner.ts';
 
 const BLOCK = 512;
-/** Collected bytes are handed to a Blob this often, which the browser can keep on disk. */
-const PART_BYTES = 32 * 1024 * 1024;
 /** Google names some HEIC photos `.jpg`, so the first photo of an album may not be drawable. */
 const COVER_ATTEMPTS = 5;
 
@@ -71,19 +70,9 @@ class ByteStream {
   }
 
   async blob(length: number): Promise<Blob> {
-    const parts: Blob[] = [];
-    let chunks: Uint8Array<ArrayBuffer>[] = [];
-    let collected = 0;
-    await this.#take(length, (chunk) => {
-      chunks.push(chunk);
-      collected += chunk.length;
-      if (collected >= PART_BYTES) {
-        parts.push(new Blob(chunks));
-        chunks = [];
-        collected = 0;
-      }
-    });
-    return new Blob([...parts, ...chunks]);
+    const content = new BlobCollector();
+    await this.#take(length, (chunk) => content.add(chunk));
+    return content.toBlob();
   }
 
   close(): void {

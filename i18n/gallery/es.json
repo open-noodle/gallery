@@ -1537,6 +1537,7 @@
   "import_drop_hint": "Archivos zip o tgz, o carpetas extraídas. Añade todas las partes de tu exportación.",
   "import_drop_title": "Arrastra aquí tus archivos de Takeout",
   "import_error_network": "Sin conexión con el servidor",
+  "import_error_no_room": "Tu navegador no tiene espacio para descomprimir este archivo. Libera espacio en el disco y no uses una ventana privada",
   "import_error_too_large": "El archivo supera el tamaño que admite el servidor",
   "import_estimating": "Calculando el tiempo…",
   "import_eta": "~{time} restante",

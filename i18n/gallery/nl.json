@@ -1539,6 +1539,7 @@
   "import_drop_hint": "Zip- of tgz-bestanden, of uitgepakte mappen. Voeg elk deel van je export toe.",
   "import_drop_title": "Sleep je Takeout-bestanden hierheen",
   "import_error_network": "Geen verbinding met de server",
+  "import_error_no_room": "Je browser heeft geen ruimte om dit bestand uit te pakken. Maak schijfruimte vrij en gebruik geen privévenster",
   "import_error_too_large": "Het bestand is groter dan de server toestaat",
   "import_estimating": "Tijd schatten…",
   "import_eta": "nog ~{time}",

@@ -1540,6 +1540,7 @@
   "import_drop_hint": "Pliki zip lub tgz albo rozpakowane foldery. Dodaj wszystkie części eksportu.",
   "import_drop_title": "Upuść tutaj pliki Takeout",
   "import_error_network": "Brak połączenia z serwerem",
+  "import_error_no_room": "Przeglądarka nie ma miejsca na rozpakowanie tego pliku. Zwolnij miejsce na dysku i nie używaj okna prywatnego",
   "import_error_too_large": "Plik jest większy, niż dopuszcza serwer",
   "import_estimating": "Szacowanie czasu…",
   "import_eta": "pozostało ~{time}",

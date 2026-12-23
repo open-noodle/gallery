@@ -1,3 +1,4 @@
+import { BlobCollector } from '#lib/gallery/import/blob-collector.ts';
 import {
   MEDIA_EXTENSIONS,
   derivePhotoRoots,
@@ -99,9 +100,17 @@ function dirname(path: string): string {
   return path.slice(0, Math.max(0, path.lastIndexOf('/')));
 }
 
+/** Videos from this size on are unpacked in pieces: a single buffer holds about 2 GB at most. */
+const STREAMED_BYTES = 64 * 1024 * 1024;
+
 // Prefer arrayBuffer(), which creates a fresh TransformStream per call, avoiding the BlobWriter
 // stream lifecycle issues that cause "Can not close stream after closing or error" in browsers.
 async function extractZipEntry(entry: ZipEntry): Promise<ArrayBuffer | Blob> {
+  if (entry.getData && (entry.uncompressedSize ?? 0) >= STREAMED_BYTES) {
+    const content = new BlobCollector();
+    await entry.getData(new WritableStream<Uint8Array<ArrayBuffer>>({ write: (chunk) => content.add(chunk) }));
+    return content.toBlob();
+  }
   if (entry.arrayBuffer) {
     return entry.arrayBuffer();
   }

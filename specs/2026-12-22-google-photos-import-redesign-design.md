@@ -47,6 +47,12 @@ would do that for every album, so they are drawn during the first pass, from the
 album that the browser can decode: Google gives some HEIC photos the name `.jpg`. Unpacking into the browser's own
 storage would allow random access, but needs as much free space again as the export.
 
+**Large files are unpacked in pieces.** Browsers cap one buffer at about 2 GB, and Google compresses everything in
+its archives, so a video cannot be sliced out of the zip as it is. Entries from 64 MB on are collected as 32 MB
+Blobs (`blob-collector.ts`), which the browser keeps on disk. Private windows keep them in memory and run out at
+about 2 GB. That only shows when the file is read, where the upload would report a lost connection, so the
+collector reads one byte first and says that there is no room.
+
 **Albums are filled into an existing album of the same name.** Only albums the user owns count, and of several
 the oldest is used. This is what makes repeating an import safe. The cost is that photos can land in an album
 that merely shares its name, or that other people can see, so the review marks both cases before anything is

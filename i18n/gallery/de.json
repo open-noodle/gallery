@@ -1539,6 +1539,7 @@
   "import_drop_hint": "ZIP- oder TGZ-Dateien oder entpackte Ordner. Füge alle Teile deines Exports hinzu.",
   "import_drop_title": "Lege deine Takeout-Dateien hier ab",
   "import_error_network": "Keine Verbindung zum Server",
+  "import_error_no_room": "Dein Browser hat keinen Platz, um diese Datei zu entpacken. Gib Speicherplatz frei und verwende kein privates Fenster",
   "import_error_too_large": "Die Datei ist größer, als der Server zulässt",
   "import_estimating": "Zeit wird geschätzt …",
   "import_eta": "~{time} verbleibend",

@@ -712,4 +712,21 @@ describe('reading photos out of a zip', () => {
     expect(contents).toEqual(paths);
     expect(zip.ZipReader).toHaveBeenCalledOnce();
   });
+
+  it('unpacks a large video in pieces, not into one buffer', async () => {
+    const video = new Uint8Array(70 * 1024 * 1024);
+    for (let i = 0; i < video.length; i += 4096) {
+      video[i] = i / 4096;
+    }
+    const { BlobReader, BlobWriter, ZipWriter } = zip;
+    const writer = new ZipWriter(new BlobWriter('application/zip'));
+    await writer.add('Takeout/Google Photos/Trip/VID_1.mp4', new BlobReader(new Blob([video])), { level: 1 });
+    const { media } = await indexTakeoutZip(blobToFile(await writer.close(), 'takeout-001.zip'));
+
+    const file = await media[0].getFile();
+
+    expect(file.size).toBe(video.length);
+    const digest = async (bytes: BufferSource) => new Uint8Array(await crypto.subtle.digest('SHA-1', bytes));
+    expect(await digest(await file.arrayBuffer())).toEqual(await digest(video));
+  });
 });

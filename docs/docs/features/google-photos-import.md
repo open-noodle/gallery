@@ -79,6 +79,7 @@ Before uploading a photo, Gallery checks whether your library already has the sa
 ## Limits
 
 - The import runs in the browser, so very large Takeouts are limited by browser memory and tab lifetime.
+- Large videos are unpacked to your computer's disk while they upload, so leave a few GB free. Private browser windows can't do that and fail on videos over about 2 GB.
 - A `.tgz` file can only be read from start to finish, so continuing or retrying an import may have to read it again up to the photo it needs.
 - Uploads run one at a time, and closing the tab stops the import.
 - Live Photo edge cases, where the video sidecar uses a different duplicate index than the still photo, may still need manual review.

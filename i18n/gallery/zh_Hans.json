@@ -1552,6 +1552,7 @@
   "import_drop_hint": "ZIP 或 TGZ 文件，或已解压的文件夹。请添加导出的所有部分。",
   "import_drop_title": "将您的 Takeout 文件拖到此处",
   "import_error_network": "无法连接到服务器",
+  "import_error_no_room": "浏览器没有足够的空间解压此文件。请释放磁盘空间，并且不要使用无痕窗口",
   "import_error_too_large": "文件超出了服务器允许的大小",
   "import_estimating": "正在估算时间…",
   "import_eta": "约剩 {time}",

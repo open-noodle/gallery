@@ -1540,6 +1540,7 @@
   "import_drop_hint": "Zip or tgz files, or extracted folders. Add every part of your export.",
   "import_drop_title": "Drop your Takeout files here",
   "import_error_network": "No connection to the server",
+  "import_error_no_room": "Your browser has no room to unpack this file. Free up disk space, and don’t use a private window",
   "import_error_too_large": "The file is larger than the server accepts",
   "import_estimating": "Estimating time…",
   "import_eta": "~{time} remaining",
