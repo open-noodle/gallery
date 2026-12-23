@@ -41,8 +41,8 @@ again for every upload. Only table entries are kept, never photo bytes.
 
 **A .tgz is read forwards, twice.** It is one gzip stream without a table of contents, so a photo cannot be
 fetched on its own. Adding it unpacks it once, to list the files and parse the sidecars. The import unpacks it a
-second time and takes each photo as it passes, which works because the queue keeps the stored order. Nothing is
-written to disk and only the current photo is held. Going back, for a retry, starts the archive over. Album covers
+second time and takes each photo as it passes, which works because the queue keeps the stored order. Only
+the current photo is held. Going back, for a retry, starts the archive over. Album covers
 would do that for every album, so they are drawn during the first pass, from the first of up to five photos per
 album that the browser can decode: Google gives some HEIC photos the name `.jpg`. Unpacking into the browser's own
 storage would allow random access, but needs as much free space again as the export.
