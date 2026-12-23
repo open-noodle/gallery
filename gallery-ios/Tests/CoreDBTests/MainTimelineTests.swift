@@ -120,6 +120,42 @@ struct MainTimelineTests {
     }
   }
 
+  /// #1455: the same photo from the phone and from a space.
+  @Test func aCopyInASpaceStandsForTheDevicePhotoWhereTheSpaceShowsIt() async throws {
+    try await world { w in
+      try await w.selectRecents()
+      try await w.member("family")
+      try await w.member("off", shown: false)
+      for (name, visibility, deleted) in [("shown", "timeline", false), ("archived", "archive", false), ("trashed", "timeline", true)] {
+        try await w.asset(name, owner: "stranger", checksum: name, visibility: visibility, deleted: deleted)
+        try await w.inSpace("family", name)
+        try await w.photo("photo \(name)", checksum: name)
+      }
+      try await w.asset("off", owner: "stranger", checksum: "off")
+      try await w.inSpace("off", "off")
+      try await w.photo("photo off", checksum: "off")
+      #expect(try await w.timeline().sorted() == ["photo archived", "photo off", "photo trashed", "shown"])
+      #expect(try await w.timeline(.personal).sorted() == ["photo archived", "photo off", "photo shown", "photo trashed"])
+      #expect(try await w.timeline(.spaces) == ["shown"])
+      try await w.member("family", shown: false)
+      #expect(try await w.timeline().sorted() == ["photo archived", "photo off", "photo shown", "photo trashed"], "hiding the space brings it back")
+    }
+  }
+
+  @Test func aCopyInAStackStandsForTheDevicePhotoOnlyAsItsCover() async throws {
+    try await world { w in
+      try await w.selectRecents()
+      try await w.member("family")
+      for name in ["cover", "under"] {
+        try await w.asset(name, owner: "stranger", checksum: name, stack: "stack")
+        try await w.inSpace("family", name)
+        try await w.photo("photo \(name)", checksum: name)
+      }
+      try await w.stack("stack", cover: "cover", owner: "stranger")
+      #expect(try await w.timeline().sorted() == ["cover", "photo under"])
+    }
+  }
+
   @Test func aPartnerOutsideTheTimelineDoesNotShow() async throws {
     try await world { w in
       try await w.partner("partner", inTimeline: false)

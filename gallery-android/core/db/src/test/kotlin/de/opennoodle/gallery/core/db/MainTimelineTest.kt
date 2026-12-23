@@ -133,6 +133,39 @@ class MainTimelineTest {
     assertEquals(listOf("partner's", "same as shy", "same as stranger's"), timeline().sorted())
   }
 
+  /** #1455: the same photo from the phone and from a space. */
+  @Test
+  fun `a copy in a space stands for the device file where the space shows it`() = world {
+    album("selected", AlbumSelection.Selected)
+    member("family")
+    member("off", shown = false)
+    asset("shown", owner = "stranger", checksum = "shown")
+    asset("archived", owner = "stranger", checksum = "archived", visibility = "archive")
+    asset("trashed", owner = "stranger", checksum = "trashed", deleted = true)
+    asset("off", owner = "stranger", checksum = "off")
+    inSpace("family", "shown", "archived", "trashed")
+    inSpace("off", "off")
+    for (name in listOf("shown", "archived", "trashed", "off")) file("file $name", "selected", checksum = name)
+    assertEquals(listOf("file archived", "file off", "file trashed", "shown"), timeline().sorted())
+    assertEquals(listOf("file archived", "file off", "file shown", "file trashed"), timeline(LibraryView.Personal).sorted())
+    assertEquals(listOf("shown"), timeline(LibraryView.Spaces))
+    member("family", shown = false)
+    assertEquals("hiding the space brings it back", listOf("file archived", "file off", "file shown", "file trashed"), timeline().sorted())
+  }
+
+  @Test
+  fun `a copy in a stack stands for the device file only as its cover`() = world {
+    album("selected", AlbumSelection.Selected)
+    member("family")
+    for (name in listOf("cover", "under")) {
+      asset(name, owner = "stranger", checksum = name, stack = "stack")
+      inSpace("family", name)
+      file("file $name", "selected", checksum = name)
+    }
+    stack("stack", cover = "cover")
+    assertEquals(listOf("cover", "file under"), timeline().sorted())
+  }
+
   @Test
   fun `a partner outside the timeline does not show`() = world {
     partner("partner", inTimeline = false)

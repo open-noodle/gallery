@@ -78,7 +78,8 @@ struct OracleTests {
     return sql
   }
 
-  /// Both halves of what Flutter shows. Of device photos with the same bytes the first stored one is left.
+  /// Both halves of what Flutter shows, but for two deliberate differences: of device photos with the same bytes the first stored
+  /// one is left, and none beside a server photo with its bytes, whoever's it is (#1455).
   private func shown(_ w: World, _ sql: Sql, _ query: String, _ args: [(any Bindable)?]) throws -> (names: [String], order: [String]) {
     let rows = try sql.query(query, args) { row in
       var columns: [String: Int32] = [:]
@@ -96,7 +97,8 @@ struct OracleTests {
       if let other = first[checksum], keys[other, default: 0] < keys[local, default: 0] { continue }
       first[checksum] = local
     }
-    let kept = rows.filter { row in row.remote != nil || row.checksum.map { first[$0] == row.local } ?? true }
+    let onServer = Set(rows.filter { $0.remote != nil }.compactMap(\.checksum))
+    let kept = rows.filter { row in row.remote != nil || row.checksum.map { first[$0] == row.local && !onServer.contains($0) } ?? true }
     return (kept.map { $0.remote ?? $0.local ?? "?" }, kept.map(\.order))
   }
 
