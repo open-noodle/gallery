@@ -300,6 +300,7 @@ export const GalleryServerExtension = {
   spaceEditorsCanChangeRoles: galleryConfigBool.describe(
     'Let editors of a shared space switch members between viewer and editor. A space owner can override this per space.',
   ),
+  familyTrees: galleryConfigBool.describe('Let users create family trees and share them'),
 };
 
 export const galleryJobDefaults = {
@@ -373,6 +374,7 @@ export const galleryServerDefaults = {
   mergePeopleAcrossOwners: false,
   spaceEditorsCanAddMembers: false,
   spaceEditorsCanChangeRoles: false,
+  familyTrees: true,
 };
 
 export const galleryTopLevelDefaults = {

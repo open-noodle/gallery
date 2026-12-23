@@ -22,6 +22,7 @@ Gallery checks the caller's role on every endpoint. The three roles (Owner, Edit
 - **Search within a space.** Smart search scoped to a single space's assets.
 - **Connected libraries.** Admins can link external libraries to spaces, which pulls in every photo the library holds.
 - **Space albums.** Link whole albums into a space and collaborate across owners. See [Space Albums](space-albums.md).
+- **Family trees.** Link a [family tree](family-trees.md) into a space: members open it, editors change it.
 - **Album folders.** Group a space's albums into nested folders so a busy space stays navigable. See [Space Album Folders](space-album-folders.md).
 
 ## Roles and Permissions
@@ -49,6 +50,10 @@ Gallery checks the caller's role on every endpoint. The three roles (Owner, Edit
 | Show/hide people            | Yes   | Yes               | No     |
 | Toggle timeline integration | Yes   | Yes               | Yes    |
 | Link/unlink libraries\*     | Yes   | Yes               | No     |
+| Open linked family trees    | Yes   | Yes               | Yes    |
+| Edit linked family trees    | Yes   | Yes               | No     |
+| Link own family trees       | Yes   | Yes               | No     |
+| Unlink family trees         | Yes   | Yes               | No     |
 
 \* Requires server admin privileges in addition to the space role.
 

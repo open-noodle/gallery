@@ -11,6 +11,7 @@ import { UserPreferencesResponseDto, UserPreferencesUpdateDto, mapPreferences } 
 import { CreateProfileImageResponseDto } from 'src/dtos/user-profile.dto.js';
 import { UserAdminResponseDto, UserResponseDto, UserUpdateMeDto, mapUser, mapUserAdmin } from 'src/dtos/user.dto.js';
 import { CacheControl, JobName, JobStatus, QueueName, StorageFolder, UserMetadataKey } from 'src/enum.js';
+import { handOverFamilyTrees } from 'src/gallery/utils/family-succession.js';
 import { getDeletableUserS3Prefixes } from 'src/gallery/utils/storage-usage.js';
 import { getPasswordUpdate } from 'src/gallery/utils/update-me-password.js';
 import type { ArgOf } from 'src/repositories/event.repository.js';
@@ -323,6 +324,7 @@ export class UserService extends BaseService {
     }
 
     await this.albumRepository.deleteAll(user.id);
+    await handOverFamilyTrees(this.galleryRepositories, user.id);
     await this.userRepository.delete(user, true);
 
     await this.eventRepository.emit('UserDelete', user);

@@ -156,6 +156,7 @@ describe(ServerService.name, () => {
         configFile: false,
         trash: true,
         email: false,
+        familyTrees: true,
         realtimeTranscoding: false,
         peopleStatistics: false,
         s3Storage: false,

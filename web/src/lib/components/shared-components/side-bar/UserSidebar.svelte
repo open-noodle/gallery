@@ -3,6 +3,7 @@
   import NavbarGroup from '#lib/components/sidebar/sidebar-nav-group.svelte';
   import NavbarItem from '#lib/components/sidebar/sidebar-nav-item.svelte';
   import Sidebar from '#lib/components/sidebar/sidebar-shell.svelte';
+  import FamilyTreesNavItem from '#lib/gallery/family/FamilyTreesNavItem.svelte';
   import BottomInfo from '#lib/gallery/sidebar/SidebarBottomInfo.svelte';
   import SpacesNavItem from '#lib/gallery/sidebar/SpacesNavItem.svelte';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
@@ -64,6 +65,8 @@
   {#if authManager.preferences.people.enabled && authManager.preferences.people.sidebarWeb}
     <NavbarItem title={$t('people')} href={Route.people()} icon={mdiAccountOutline} activeIcon={mdiAccount} />
   {/if}
+
+  <FamilyTreesNavItem />
 
   {#if authManager.preferences.sharedLinks.enabled && authManager.preferences.sharedLinks.sidebarWeb}
     <NavbarItem title={$t('shared_links')} href={Route.sharedLinks()} icon={mdiLink} />
