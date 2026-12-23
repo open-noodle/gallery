@@ -16,6 +16,7 @@
   import SetVisibilityAction from '#lib/components/timeline/actions/SetVisibilityAction.svelte';
   import SkipLink from '#lib/elements/SkipLink.svelte';
   import { timelineGroupingProps } from '#lib/gallery/filtered-timeline/timeline-grouping.svelte.ts';
+  import * as tagExplorer from '#lib/gallery/utils/tag-explorer.ts';
   import { assetMultiSelectManager } from '#lib/managers/asset-multi-select-manager.svelte.ts';
   import { registerSelectionContext } from '#lib/managers/command-context-manager.svelte.ts';
   import { TimelineManager } from '#lib/managers/timeline-manager/timeline-manager.svelte.ts';
@@ -38,7 +39,9 @@
   let { data }: Props = $props();
 
   const query = createPreloadedQuery(getAllTagsQuery);
-  const tree = $derived(TreeNode.fromTags(query.data));
+  const tags = $derived(query.data);
+  const ownIds = $derived(tagExplorer.ownTagIds(tags));
+  const tree = $derived(TreeNode.fromTags(tagExplorer.orderForExplorer(tags, ownIds)));
   const tag = $derived(tree.traverse(data.path));
 
   let timelineManager = $state<TimelineManager>() as TimelineManager;
@@ -49,6 +52,7 @@
   const options = $derived({
     deferInit: !tag,
     tagId: tag?.id,
+    tagIds: tagExplorer.tagIdsOfValue(tags, tag.path),
     visibility: AssetVisibility.Timeline,
     withSharedSpaces: true,
     grouping: timelineGrouping.grouping,
@@ -79,7 +83,7 @@
     getOnUndoDelete: () => (timelineManager ? (assets) => timelineManager.upsertAssets(assets) : undefined),
   });
 
-  const { Create, Update, Delete } = $derived(getTagActions($t, tag));
+  const { Create, Update, Delete } = $derived(tagExplorer.explorerTagActions(getTagActions($t, tag), tag, ownIds));
 </script>
 
 <UserPageLayout title={data.meta.title} actions={[Create, Update, Delete]}>

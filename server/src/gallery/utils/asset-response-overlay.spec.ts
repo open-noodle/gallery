@@ -1,6 +1,7 @@
 import type { AssetResponseDto } from 'src/dtos/asset-response.dto.js';
 import { galleryMachineLearningDefaults } from 'src/gallery/dtos/config.dto.js';
 import { applyAssetResponseOverlay } from 'src/gallery/utils/asset-response-overlay.js';
+import { newAccessRepositoryMock } from 'test/repositories/access.repository.mock.js';
 import { factory } from 'test/small.factory.js';
 
 // The Spatial Scene half of the overlay (specs/2026-10-29-spatial-scene-design.md, "Per-photo actions"). A shared-link
@@ -72,5 +73,36 @@ describe('applyAssetResponseOverlay, Spatial Scene', () => {
     const { data } = await resolve({ scene: undefined, offer: true });
     expect(data).toMatchObject({ spatialScene: false, spatialSceneChoice: true });
     expect(data.spatialSceneDepthMapCreatedAt).toBeUndefined();
+  });
+});
+
+// specs/2026-12-12-tag-remove-own-on-others-photo-design.md: the caller's own tags on the asset, for a logged-in reader
+// only.
+describe('applyAssetResponseOverlay, removableTagIds', () => {
+  const tags = [{ id: 'own-tag' }, { id: 'other-tag' }] as AssetResponseDto['tags'];
+
+  it("reports the reader's own tags on a member's asset", async () => {
+    const access = newAccessRepositoryMock();
+    access.tag.checkOwnerAccess.mockResolvedValue(new Set(['own-tag']));
+    const auth = factory.auth();
+    const data = { ownerId: 'someone-else', tags, people: [] } as unknown as AssetResponseDto;
+
+    await applyAssetResponseOverlay(
+      {
+        access,
+        sharedSpace: { findSpaceForAssetAndUser: vi.fn().mockResolvedValue(undefined) },
+        spatialScene: { get: vi.fn().mockResolvedValue(undefined), getOffer: vi.fn().mockResolvedValue(null) },
+        getConfig: () => Promise.resolve({ machineLearning: { enabled: false, spatialScene: { enabled: false } } }),
+      } as any,
+      { auth, id: 'asset-1', data, faces: [] },
+    );
+
+    expect(data.removableTagIds).toEqual(['own-tag']);
+    expect(access.tag.checkOwnerAccess).toHaveBeenCalledWith(auth.user.id, new Set(['own-tag', 'other-tag']));
+  });
+
+  it('leaves the field out for a shared-link session', async () => {
+    const { data } = await resolve({ enabled: false });
+    expect(data).not.toHaveProperty('removableTagIds');
   });
 });

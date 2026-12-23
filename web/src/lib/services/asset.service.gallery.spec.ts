@@ -470,3 +470,61 @@ describe('bulk favorite actions are not limited to owned assets (#763)', () => {
     expect(clear).toHaveBeenCalled();
   });
 });
+
+// specs/2026-12-12-tag-picker-own-tag-design.md: the single-photo Tag action also answers the `t` shortcut and the
+// command palette, so it is offered only where the detail panel offers its add-tag button: on an editable photo. Each
+// row is an actor of the design's truth table as the web sees it, the server's `canEdit` on the photo.
+describe('single-photo Tag action (shortcut t and command palette)', () => {
+  const tagsOn = () => factory.preferences({ tags: { enabled: true, sidebarWeb: false } });
+
+  beforeEach(() => {
+    resetAuth();
+    setSharedLink(undefined);
+  });
+
+  afterEach(() => {
+    resetAuth();
+    setSharedLink(undefined);
+  });
+
+  const offered = (asset: AssetResponseDto) => getAssetActions(() => '', asset).Tag.$if?.();
+
+  it.each([
+    { actor: 'photo owner', owns: true, canEdit: true, expected: true },
+    { actor: 'space owner', owns: false, canEdit: true, expected: true },
+    { actor: 'space editor', owns: false, canEdit: true, expected: true },
+    { actor: 'space viewer', owns: false, canEdit: false, expected: false },
+    { actor: 'partner', owns: false, canEdit: false, expected: false },
+    { actor: 'album editor', owns: false, canEdit: false, expected: false },
+    { actor: 'album viewer', owns: false, canEdit: false, expected: false },
+    { actor: 'owner, canEdit not resolved', owns: true, canEdit: undefined, expected: true },
+    { actor: 'non-owner, canEdit not resolved', owns: false, canEdit: undefined, expected: false },
+  ])('$actor: offered is $expected', ({ owns, canEdit, expected }) => {
+    const user = factory.user({ id: 'actor' });
+    authManager.setPreferences(tagsOn());
+    authManager.setUser(user);
+
+    expect(offered(factory.asset({ ownerId: owns ? user.id : 'owner', canEdit }))).toBe(expected);
+  });
+
+  it('shared link session: not offered', () => {
+    const user = factory.user({ id: 'actor' });
+    authManager.setPreferences(tagsOn());
+    authManager.setUser(user);
+    setSharedLink(factory.sharedLink());
+
+    expect(offered(factory.asset({ ownerId: 'owner', canEdit: false }))).toBe(false);
+  });
+
+  it('logged out: not offered, even with canEdit set', () => {
+    expect(offered(factory.asset({ ownerId: 'owner', canEdit: true }))).toBe(false);
+  });
+
+  it('tags disabled: not offered to the owner', () => {
+    const user = factory.user({ id: 'actor' });
+    authManager.setPreferences(factory.preferences());
+    authManager.setUser(user);
+
+    expect(offered(factory.asset({ ownerId: user.id, canEdit: true }))).toBe(false);
+  });
+});
