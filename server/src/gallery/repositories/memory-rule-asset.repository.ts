@@ -80,6 +80,9 @@ export interface MemoryPeriodOptions {
   takenBefore: Date;
 }
 
+/** Midnight UTC, with its zone: a timestamp without one would be read in the zone the server runs in. */
+const utcDay = sql<Date>`date_trunc('day', asset."localDateTime", 'UTC')`;
+
 @Injectable()
 export class MemoryRuleAssetRepository {
   constructor(@InjectKysely() private db: Kysely<DB>) {}
@@ -266,7 +269,7 @@ export class MemoryRuleAssetRepository {
       .selectFrom('asset')
       .innerJoin('asset_face', 'asset_face.assetId', 'asset.id')
       .select('asset_face.personGroupId as personId')
-      .select(sql<Date>`date_trunc('day', asset."localDateTime" at time zone 'UTC')`.as('day'))
+      .select(utcDay.as('day'))
       .select((eb) =>
         eb.fn
           .count(eb.fn('distinct', ['asset.id']))
@@ -344,7 +347,7 @@ export class MemoryRuleAssetRepository {
   getMemoryDailyCounts(ownerId: string, { takenBefore }: { takenBefore: Date }): Promise<MemoryDayCount[]> {
     return this.db
       .selectFrom('asset')
-      .select(sql<Date>`date_trunc('day', asset."localDateTime" at time zone 'UTC')`.as('day'))
+      .select(utcDay.as('day'))
       .select(sql<number>`count(*)::int`.as('count'))
       .where('asset.ownerId', '=', ownerId)
       .where('asset.visibility', '=', AssetVisibility.Timeline)

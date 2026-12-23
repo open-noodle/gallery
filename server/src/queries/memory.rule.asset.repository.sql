@@ -154,7 +154,7 @@ order by
 -- MemoryRuleAssetRepository.getMemoryPersonDailyCounts
 select
   "asset_face"."personGroupId" as "personId",
-  date_trunc('day', asset."localDateTime" at time zone 'UTC') as "day",
+  date_trunc('day', asset."localDateTime", 'UTC') as "day",
   count(distinct ("asset"."id")) as "count"
 from
   "asset"
@@ -214,7 +214,7 @@ order by
 
 -- MemoryRuleAssetRepository.getMemoryDailyCounts
 select
-  date_trunc('day', asset."localDateTime" at time zone 'UTC') as "day",
+  date_trunc('day', asset."localDateTime", 'UTC') as "day",
   count(*)::int as "count"
 from
   "asset"

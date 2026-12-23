@@ -16,6 +16,8 @@ export const ASSET_CAP = 16;
 export const VISIBLE_FOR_DAYS = 4;
 export const SCORE_BASE = 95;
 export const MAX_YEAR_BONUS = 30;
+/** Not the epoch: scans carry the date the picture was taken. */
+export const BEFORE_PHOTOGRAPHY = new Date(Date.UTC(1800, 0, 1));
 
 /**
 "Anna over the years": one person or pet, a few photos from every year they are in. Each comes round once a calendar
@@ -50,7 +52,7 @@ export class PersonOverYearsMemoryRule implements MemoryRule {
       }
 
       const assets = await this.assetRepository.getMemoryAssetsForPersonWindow(ownerId, person.id, {
-        from: new Date(0),
+        from: BEFORE_PHOTOGRAPHY,
         to: target.startOf('day').toJSDate(),
       });
       const byYear = groupByYear(assets);

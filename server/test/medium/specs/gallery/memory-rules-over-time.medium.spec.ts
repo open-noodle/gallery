@@ -101,6 +101,7 @@ describe('memory rules that look over the years', () => {
 
   afterEach(() => {
     vi.useRealTimers();
+    vi.unstubAllEnvs();
   });
 
   describe('person_over_years', () => {
@@ -155,6 +156,64 @@ describe('memory rules that look over the years', () => {
       await photos(ctx, other.id, '2024-03-05', 5, { personGroupId });
 
       await expect(generate(world, target, 'person_over_years')).resolves.toEqual([]);
+    });
+
+    it('goes back to before 1970', async () => {
+      const world = await setup();
+      const { ctx, user } = world;
+      const { person } = await ctx.newPerson({ ownerId: user.id, name: 'Anna' });
+      for (const year of [1948, 1955, 1961, 1968]) {
+        await photos(ctx, user.id, `${year}-03-05`, 5, { personGroupId: person.personGroupId });
+      }
+
+      const [memory, ...others] = await generate(world, target, 'person_over_years');
+
+      expect(others).toEqual([]);
+      expect(contextOf(memory)).toMatchObject({ firstYear: 1948, lastYear: 1968, count: 20 });
+    });
+  });
+
+  // The days are UTC days, whatever zone the server runs in.
+  describe.each(['UTC', 'Europe/Berlin', 'America/New_York', 'Pacific/Auckland'])('on a server in %s', (zone) => {
+    beforeEach(() => {
+      vi.stubEnv('TZ', zone);
+    });
+
+    it('random_day names the day its photos are from, and shows all of them', async () => {
+      const world = await setup();
+      const { ctx, user } = world;
+      const day = await photos(ctx, user.id, '2019-03-15', 24);
+      await photos(ctx, user.id, '2019-03-14', 1);
+      await photos(ctx, user.id, '2019-03-16', 1);
+
+      const [memory] = await generate(world, DateTime.utc(2026, 6, 2), 'random_day');
+
+      expect(contextOf(memory)).toEqual({ year: 2019, month: 3, day: 15, count: 24 });
+      expect(day).toEqual(expect.arrayContaining(memory!.assets.map(({ id }) => id)));
+    });
+
+    it('back_in_the_day keeps to its month and shows its first and last day whole', async () => {
+      const world = await setup();
+      const { ctx, user } = world;
+      await photos(ctx, user.id, '2014-03-01', 24);
+      await photos(ctx, user.id, '2014-03-07', 24);
+
+      const memories = await generate(world, DateTime.utc(2026, 6, 27), 'back_in_the_day');
+
+      expect(memories.map((memory) => contextOf(memory))).toEqual([{ year: 2014, month: 3, count: 48 }]);
+    });
+
+    it('counts the days of a person as the days their photos are from', async () => {
+      const { ctx, user } = await setup();
+      const { person } = await ctx.newPerson({ ownerId: user.id, name: 'Anna' });
+      const { personGroupId } = person;
+      await photos(ctx, user.id, '2019-03-15', 3, { personGroupId });
+
+      await expect(
+        ctx
+          .get(MemoryRuleAssetRepository)
+          .getMemoryPersonDailyCounts(user.id, [personGroupId], { takenBefore: new Date('2020-01-01T00:00:00.000Z') }),
+      ).resolves.toEqual([{ personId: personGroupId, day: new Date('2019-03-15T00:00:00.000Z'), count: 3 }]);
     });
   });
 
