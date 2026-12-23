@@ -1,7 +1,7 @@
 import XCTest
 
 /// Typing in the field, in the bench's shell over the bundled library with its stand-in server:
-/// the panel instead of the quick bar while the keyboard is up, the prefixes typed by hand, a filter added from the panel as a token and
+/// the keyboard up as search opens, the panel on the quick bar until something is typed and then in its place, the prefixes typed by hand, a filter added from the panel as a token and
 /// taken away by Backspace, Return applying the one exact name or else photos that look like the text, the recent searches,
 /// and the top hit.
 final class TypingTests: XCTestCase {
@@ -45,26 +45,52 @@ final class TypingTests: XCTestCase {
     return count.label
   }
 
+  /// The keyboard up: search opened with it, and a tap on the field brings it back.
   private func startTyping(line: UInt = #line) {
-    field.tap()
-    XCTAssertTrue(id("search-hide-keyboard").waitToExist(timeout: 5), "the round button hides the keyboard", line: line)
+    if !app.keyboards.firstMatch.waitToExist(timeout: 2) { field.tap() }
     XCTAssertTrue(app.keyboards.firstMatch.waitToExist(timeout: 5), "the keyboard is up", line: line)
   }
 
-  /// Given a search, when the field is tapped, then the keyboard opens and the quick bar gives way; the round button hides the
-  /// keyboard, and the bar comes back.
-  func testTheFieldOpensTypingAndHidingTheKeyboardBringsTheBarBack() {
+  /// Given Search tapped, then the keyboard is up with the quick bar above the field and ✕ beside it; something typed takes the
+  /// bar's place and the round button hides the keyboard; the text deleted, the bar is back; ✕ leaves search in one tap.
+  func testSearchOpensWithTheKeyboardAndTheQuickBarUntilSomethingIsTyped() {
     launch()
     openSearch()
-    XCTAssertTrue(id("search-quick-bar").waitToExist(timeout: 10), "the quick bar before typing")
-    XCTAssertFalse(app.keyboards.firstMatch.exists, "the keyboard does not open by itself")
-    startTyping()
-    XCTAssertFalse(id("search-quick-bar").exists, "the panel stands where the bar was")
+    XCTAssertTrue(app.keyboards.firstMatch.waitToExist(timeout: 5), "the keyboard opens with the search")
+    let bar = id("search-quick-bar")
+    XCTAssertTrue(bar.waitToExist(timeout: 10), "the quick bar with the keyboard up")
+    settleScreen(1)
+    XCTAssertTrue(bar.frame.maxY <= field.frame.minY && field.frame.maxY <= app.keyboards.firstMatch.frame.minY, "bar, field, keyboard, from the top")
     XCTAssertFalse(labelled("identifier BEGINSWITH 'search-prefix-'").exists, "no row of prefixes over the keyboard")
+    XCTAssertTrue(id("search-close").exists && !id("search-hide-keyboard").exists, "nothing asked: ✕")
+    field.typeText("k")
+    XCTAssertTrue(bar.waitToGo(timeout: 5), "the suggestions stand where the bar was")
+    XCTAssertTrue(id("search-hide-keyboard").exists && !id("search-close").exists, "something typed: hide the keyboard")
+    field.typeText(XCUIKeyboardKey.delete.rawValue)
+    XCTAssertTrue(bar.waitToExist(timeout: 5), "the bar is back")
+    id("search-close").tap()
+    XCTAssertTrue(field.waitToGo(timeout: 5), "one tap leaves search")
+    XCTAssertTrue(app.keyboards.firstMatch.waitToGo(timeout: 5), "and the keyboard goes with it")
+  }
+
+  /// Given the keyboard up, when a quick filter that opens a picker is tapped, then the keyboard goes and the picker comes; a toggle
+  /// flips and the keyboard stays, and the round button then hides it and keeps the search.
+  func testQuickFiltersFromAboveTheKeyboard() {
+    launch(["-searchQuick", "people,favorites,when"])
+    openSearch()
+    startTyping()
+    let favorites = id("quick-favorites")
+    XCTAssertTrue(favorites.waitToExist(timeout: 10))
+    favorites.tap()
+    waitUntil(NSPredicate(format: "isSelected == true"), favorites, timeout: 10)
+    XCTAssertTrue(app.keyboards.firstMatch.exists, "the keyboard stays for a toggle")
     id("search-hide-keyboard").tap()
-    XCTAssertTrue(id("search-quick-bar").waitToExist(timeout: 5), "the bar is back")
     XCTAssertTrue(app.keyboards.firstMatch.waitToGo(timeout: 5), "the keyboard went")
-    XCTAssertTrue(id("search-close").exists, "✕ is back")
+    XCTAssertTrue(field.exists && favorites.isSelected, "the search and its filter stay")
+    startTyping()
+    id("quick-people").tap()
+    XCTAssertTrue(app.keyboards.firstMatch.waitToGo(timeout: 5), "the keyboard gives way to the picker")
+    XCTAssertTrue(id("picker-people").waitToExist(timeout: 5), "the picker")
   }
 
   /// Given typing, when @ is typed, then only people are listed; tapping one adds them as a token, empties the text

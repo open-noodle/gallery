@@ -504,7 +504,7 @@ class BenchApp(private val activity: ComponentActivity, val core: FakeCore, val 
         }
       }
       val searchPage = de.opennoodle.gallery.feature.shell.SearchPage(
-        start = ::startSearch,
+        start = PageSearch.typing(search.typing, ::startSearch),
         chrome = { close ->
           CompositionLocalProvider(LocalSearchFaces provides faces, LocalSearchCovers provides covers) {
             PageSearchChrome(search, close, filtersOpened = filtersAtStart, filtersEditing = filtersAtStart)

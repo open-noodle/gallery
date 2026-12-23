@@ -171,6 +171,11 @@ final class ScrollSearchTests: ScrollCase {
 
   fileprivate func resultsDownAndBack(_ page: String) {
     XCTAssertTrue(searching, "\(page): searching")
+    // Search opened by the bar has the keyboard up: Return with nothing typed puts it away.
+    if app.keyboards.firstMatch.waitToExist(timeout: 2) {
+      app.descendants(matching: .any).matching(identifier: "search-field").firstMatch.typeText("\n")
+      XCTAssertTrue(app.keyboards.firstMatch.waitToGo(timeout: 5), "\(page): the keyboard went")
+    }
     for mode in ["All", "Months"] {
       if mode != "All" {
         app.descendants(matching: .any).matching(identifier: "search-count").firstMatch.tap()

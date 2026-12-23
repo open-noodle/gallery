@@ -14,6 +14,7 @@ import de.opennoodle.gallery.core.rest.search.SearchScope
 import de.opennoodle.gallery.core.rest.search.SearchState
 import de.opennoodle.gallery.core.rest.search.SearchJson
 import de.opennoodle.gallery.core.rest.search.SearchedList
+import de.opennoodle.gallery.core.rest.search.TypingModel
 
 /**
  * What the dock's Search does on a page (iOS `PageSearch`): a search of the page's photos where it has a scope,
@@ -100,6 +101,15 @@ object PageSearch {
     val scope = here ?: SearchScope.Photos(view)
     val page = on.topPage
     return on.search(SearchAt(on.tab, on.pages.size, page, encode(scope), encode(state), place(page)), policy)
+  }
+
+  /**
+   * [start], with the keyboard: a search of photos it opens takes the focus at once, as the lists' own searches do. A search opened
+   * with something to show (similar photos, a tag) goes another way and leaves the keyboard down.
+   */
+  fun typing(typing: TypingModel, start: (Navigation, Policy) -> Navigation): (Navigation, Policy) -> Navigation = { now, policy ->
+    // Not where a list's search opened: nothing would take what is asked for, and the next search of photos would.
+    start(now, policy).also { if (it.searching && !now.searching) typing.want() }
   }
 
   /**

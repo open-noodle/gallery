@@ -168,14 +168,18 @@ public struct SearchLayer: View {
         if !model.isTyping, isSelecting, let grid = model.grid, let bar = model.selectionBar {
           // Selecting replaces the quick filter bar with the selection's own.
           bar(grid).transition(.opacity)
-        } else if !model.isTyping, !isSelecting, let bar = model.quickBar {
+        } else if !isSelecting, !model.isTyping || model.typing.isUntouched, let bar = model.quickBar {
+          // Above the keyboard too, until something is typed: the suggestions then take its place. A toggle leaves the keyboard
+          // up; a picker and the Filters page put it away first.
           QuickFilterBar(model: model, bar: bar, zoom: zoom, open: { shown in
+            model.isTyping = false
             if shown == .filters {
               filtering = .browse
             } else {
               sheet = shown
             }
           }, edit: {
+            model.isTyping = false
             sheet = nil
             filtering = .edit
           })
@@ -184,13 +188,12 @@ public struct SearchLayer: View {
         }
         HStack(spacing: 10) {
           field
-          if model.isTyping { hideKeyboard } else { close }
+          if model.isTyping, !model.leavesAtOnce { hideKeyboard } else { close }
         }
       }
       .frame(maxWidth: Approved.Selection.barWidth)
       .padding(.horizontal, 20)
       .padding(.bottom, Approved.Search.bottom)
-      .transition(policy.reduced ? .opacity : .move(edge: .bottom).combined(with: .opacity))
     }
     .sheet(item: $sheet) { shown in
       if case let .picker(id) = shown { PickerSheet(model: model, widget: id.descriptor) { sheet = nil } }
@@ -203,6 +206,7 @@ public struct SearchLayer: View {
     .animation(policy.fade(Motion.quick), value: model.quickBar == nil)
     .animation(policy.fade(Motion.quick), value: model.isFailed)
     .animation(policy.fade(Motion.quick), value: isSelecting)
+    .animation(policy.fade(Motion.quick), value: model.typing.isUntouched)
     .animation(policy.move(Motion.snappy), value: model.isTyping)
     .onChange(of: model.showsOther, initial: true) { _, other in model.grid?.isDimmed = other }
     .onDisappear { shell.isSearching = false }
@@ -310,7 +314,7 @@ public struct SearchLayer: View {
     .transition(policy.reduced ? .opacity : .move(edge: .bottom).combined(with: .opacity))
   }
 
-  /// While typing, the round button hides the keyboard: back to the bar, the tokens kept.
+  /// While typing, with something asked, typed or selected, the round button hides the keyboard: back to the bar, the tokens kept.
   private var hideKeyboard: some View {
     SearchRoundButton(symbol: "chevron.down", label: tr(S.search_hide_keyboard), identifier: "search-hide-keyboard") { model.isTyping = false }
   }
@@ -744,6 +748,7 @@ public struct SearchOverlay: View {
   private let model: SearchSessionModel
   private let session: SearchSession?
   private let grid: TimelineModel?
+  @Environment(\.motionPolicy) private var policy
 
   public init(_ model: SearchSessionModel, session: SearchSession?, grid: TimelineModel?) {
     self.model = model
@@ -758,8 +763,14 @@ public struct SearchOverlay: View {
 
   public var body: some View {
     ZStack {
-      if let session { SearchLayer(model, session: session, isSelecting: grid?.selecting ?? false) }
+      if let session {
+        // The field rises as search opens, as a list's does; moved to another page it is the same layer and stands still. ✕ takes
+        // it away at once.
+        SearchLayer(model, session: session, isSelecting: grid?.selecting ?? false)
+          .transition(.asymmetric(insertion: policy.reduced ? .opacity : .move(edge: .bottom).combined(with: .opacity), removal: .identity))
+      }
     }
+    .animation(policy.move(Motion.snappy) ?? policy.fade(Motion.quick), value: session != nil)
     .onChange(of: Followed(session: session, grid: grid.map(ObjectIdentifier.init)), initial: true) {
       model.follow(session, grid: grid)
     }

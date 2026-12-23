@@ -15,9 +15,13 @@ import de.opennoodle.gallery.core.rest.search.PlacePick
 import de.opennoodle.gallery.core.rest.search.SearchScope
 import de.opennoodle.gallery.core.rest.search.SearchState
 import de.opennoodle.gallery.core.rest.search.SearchedList
+import de.opennoodle.gallery.core.rest.search.TypingModel
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** What the dock's Search does on each page (iOS `PageSearch`). */
@@ -209,5 +213,23 @@ class PageSearchTest {
 
     val fromLibrary = PageSearch.library(Navigation(), free, LibraryView.Both, me, de.opennoodle.gallery.core.rest.search.SearchStart.tag("t1", "Kyoto"), spaces)!!
     assertEquals(emptyList<de.opennoodle.gallery.core.model.SearchStopAt>(), fromLibrary.search!!.trail)
+  }
+
+  @Test
+  fun `the dock's Search opens typing with a search of photos, and only then`() = runTest {
+    fun opens(from: Navigation, policy: Policy = free): Boolean {
+      val typing = TypingModel(backgroundScope)
+      PageSearch.typing(typing) { now, with -> PageSearch.start(now, with, LibraryView.Both, me) }(from, policy)
+      return typing.wanted.value
+    }
+    assertTrue("the Library", opens(Navigation()))
+    assertTrue("an album", opens(Navigation(Tab.Albums).push(Route.Album(a))))
+    assertTrue("a person", opens(Navigation(Tab.Library).push(Route.People).push(Route.Person(a))))
+    assertTrue("a list of photos", opens(Navigation(Tab.Library).push(Route.Photos(PhotoList.Favorites))))
+    assertTrue("a page without a scope searches the Library", opens(Navigation(Tab.Library)))
+    assertFalse("a list opens its own keyboard: the next search of photos must not find it asked for", opens(Navigation(Tab.Albums)))
+    assertFalse("read-only mode opens nothing", opens(Navigation(), Policy(readOnly = true)))
+    val open = PageSearch.start(Navigation(), free, LibraryView.Both, me)
+    assertFalse("already open", opens(open))
   }
 }

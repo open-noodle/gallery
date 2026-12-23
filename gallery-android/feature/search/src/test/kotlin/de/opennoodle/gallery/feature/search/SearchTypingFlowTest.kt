@@ -195,12 +195,12 @@ class SearchTypingFlowTest {
     compose.onNodeWithTag("search-token-places-place").assertDoesNotExist()
 
     // Closed and opened three times: one reader at most while open, none once closed.
-    compose.onNodeWithTag("search-hide-keyboard").performClick()
+    compose.onNodeWithTag("search-close").performClick()
     compose.waitUntil(5_000) { readers.get() == 0 }
     repeat(3) {
       compose.onNodeWithTag("search-field").performClick()
       compose.waitUntil(5_000) { readers.get() == 1 }
-      compose.onNodeWithTag("search-hide-keyboard").performClick()
+      compose.onNodeWithTag("search-close").performClick()
       compose.waitUntil(5_000) { readers.get() == 0 }
     }
     assertEquals(1, most)

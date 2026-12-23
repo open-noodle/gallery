@@ -52,7 +52,7 @@ public final class SearchSessionModel {
   @ObservationIgnored public var recentPeople: () -> [String] = { [] }
   /// Typing in the field: its text, the panel's list, the recent searches.
   public let typing = TypingModel()
-  /// The keyboard is up: the typing panel stands where the quick filter bar was.
+  /// The keyboard is up: the typing panel shows, on the quick filter bar until something is typed, then in its place.
   public var isTyping = false {
     didSet {
       if isTyping, !oldValue { typing.opened() }
@@ -109,6 +109,9 @@ public final class SearchSessionModel {
   /// The grid shows something else than the answer: it is still to come, or it failed before any of it came. The photos
   /// there are dimmed, and no count is given of them.
   public var showsOther: Bool { isBusy || isFailed && results?.hasAnswer != true }
+
+  /// The keyboard is up with nothing asked, typed or selected: ✕ leaves search in one tap instead of hiding the keyboard.
+  public var leavesAtOnce: Bool { typing.isUntouched && session?.state.isEmpty != false && selectedCount == 0 }
 
   /// Photos are selected in the grid searched.
   public var selectedCount: Int { grid?.selected ?? 0 }

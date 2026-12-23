@@ -46,7 +46,7 @@ final class SearchScopeTests: XCTestCase {
   }
 
   private func startTyping(line: UInt = #line) {
-    field.tap()
+    if !app.keyboards.firstMatch.waitToExist(timeout: 2) { field.tap() }
     XCTAssertTrue(app.keyboards.firstMatch.waitToExist(timeout: 5), "the keyboard is up", line: line)
   }
 
@@ -201,7 +201,8 @@ final class SearchScopeTests: XCTestCase {
     XCTAssertEqual(scope.label, "Dolomites", "VoiceOver still reads it")
     startTyping()
     field.typeText(XCUIKeyboardKey.delete.rawValue)
-    id("search-hide-keyboard").tap()
+    // Nothing asked any more: Return puts the keyboard away, where ✕ would leave search.
+    field.typeText("\n")
     waitUntil(NSPredicate(format: "isSelected == false"), id("quick-places"), timeout: 10)
     settleScreen(1)
     XCTAssertEqual(scope.frame.width, named, accuracy: 1, "the name is back")
