@@ -161,23 +161,35 @@ describe('recognition with maxPersonDistance', () => {
   });
 });
 
-describe('FaceIdentityRepository.isFaceNearPerson', () => {
-  it('compares the face with the average of the person, and passes when there is nothing to compare', async () => {
+const personOf = async (ctx: MediumTestContext, faceId: string) => {
+  const { personGroupId } = await ctx.database
+    .selectFrom('asset_face')
+    .select('personGroupId')
+    .where('id', '=', faceId)
+    .executeTakeFirstOrThrow();
+  return personGroupId!;
+};
+
+describe('FaceIdentityRepository.getPersonsNearFace', () => {
+  it('compares the face with the average of each person, and passes when there is nothing to compare', async () => {
     const { ctx, sut } = setup(0);
-    const [first, second, face] = await newFaces(ctx, [0, 40, 80]);
-    await recognise(sut, [first, second]);
-    const { personGroupId } = await ctx.database
-      .selectFrom('asset_face')
-      .select('personGroupId')
-      .where('id', '=', first)
-      .executeTakeFirstOrThrow();
+    const [a1, a2, b1, b2, face] = await newFaces(ctx, [0, 40, 180, 200, 80]);
+    await recognise(sut, [a1, a2, b1, b2]);
+    const near = await personOf(ctx, a1);
+    const far = await personOf(ctx, b1);
+    expect(far).not.toBe(near);
     const identities = ctx.get(FaceIdentityRepository);
 
-    // The average is at 20 degrees: 1 - cos(60) = 0.5 from the face.
-    await expect(identities.isFaceNearPerson(face, personGroupId!, 0.51)).resolves.toBe(true);
-    await expect(identities.isFaceNearPerson(face, personGroupId!, 0.49)).resolves.toBe(false);
+    // The averages are at 20 and 190 degrees: 1 - cos(60) = 0.5 and 1 - cos(110) = 1.34 from the face.
+    await expect(identities.getPersonsNearFace(face, [far, near], 0.51)).resolves.toEqual(new Set([near]));
+    await expect(identities.getPersonsNearFace(face, [far, near], 0.49)).resolves.toEqual(new Set());
+    await expect(identities.getPersonsNearFace(face, [far, near], 1.4)).resolves.toEqual(new Set([far, near]));
+    await expect(identities.getPersonsNearFace(face, [], 1.4)).resolves.toEqual(new Set());
+
+    await ctx.database.deleteFrom('face_search').where('faceId', 'in', [b1, b2]).execute();
+    await expect(identities.getPersonsNearFace(face, [far, near], 0.1)).resolves.toEqual(new Set([far]));
 
     await ctx.database.deleteFrom('face_search').where('faceId', '=', face).execute();
-    await expect(identities.isFaceNearPerson(face, personGroupId!, 0.1)).resolves.toBe(true);
+    await expect(identities.getPersonsNearFace(face, [far, near], 0.1)).resolves.toEqual(new Set([far, near]));
   });
 });

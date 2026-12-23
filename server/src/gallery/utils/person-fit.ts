@@ -24,7 +24,7 @@ A face that fits none of them may still start a person, but only on faces that h
 persons that just turned it down would give every such face a person of its own.
 */
 export const findFittingPerson = async (
-  faceIdentityRepository: Pick<FaceIdentityRepository, 'isFaceNearPerson'>,
+  faceIdentityRepository: Pick<FaceIdentityRepository, 'getPersonsNearFace'>,
   searchRepository: Pick<SearchRepository, 'searchFaces'>,
   { facialRecognition }: SystemConfig['machineLearning'],
   { faceId, personGroupId, search }: PersonFitInput,
@@ -34,18 +34,19 @@ export const findFittingPerson = async (
     return { personGroupId: personGroupId ?? undefined, mayStartPerson: true };
   }
 
-  if (await faceIdentityRepository.isFaceNearPerson(faceId, personGroupId, maxDistance)) {
+  const picked = await faceIdentityRepository.getPersonsNearFace(faceId, [personGroupId], maxDistance);
+  if (picked.has(personGroupId)) {
     return { personGroupId, mayStartPerson: true };
   }
 
   const { minFaces } = facialRecognition;
   const neighbours = await searchRepository.searchFaces({ ...search, numResults: Math.max(NEIGHBOURS, minFaces) });
-  const others = new Set(neighbours.map((neighbour) => neighbour.personGroupId));
+  const others = new Set(neighbours.flatMap((neighbour) => neighbour.personGroupId ?? []));
   others.delete(personGroupId);
-  for (const candidate of others) {
-    if (candidate && (await faceIdentityRepository.isFaceNearPerson(faceId, candidate, maxDistance))) {
-      return { personGroupId: candidate, mayStartPerson: true };
-    }
+  const fitting = await faceIdentityRepository.getPersonsNearFace(faceId, [...others], maxDistance);
+  const nearest = [...others].find((candidate) => fitting.has(candidate));
+  if (nearest) {
+    return { personGroupId: nearest, mayStartPerson: true };
   }
 
   // The face itself is one of these, as it is in recognition's own count.

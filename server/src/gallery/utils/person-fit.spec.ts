@@ -17,7 +17,9 @@ const search = { clusterGroupId: 'cluster', embedding: '[1]', maxDistance: 0.5 }
 
 const newRepositories = (nearPeople: string[], neighbours: ReturnType<typeof match>[] = []) => ({
   identity: {
-    isFaceNearPerson: vi.fn((_: string, person: string) => Promise.resolve(nearPeople.includes(person))),
+    getPersonsNearFace: vi.fn((_: string, persons: string[]) =>
+      Promise.resolve(new Set(persons.filter((person) => nearPeople.includes(person)))),
+    ),
   },
   search: { searchFaces: vi.fn(() => Promise.resolve(neighbours)) },
 });
@@ -30,7 +32,7 @@ describe('findFittingPerson', () => {
     await expect(
       findFittingPerson(identity, faces, configWith(0), { faceId: 'face', personGroupId: 'anna', search }),
     ).resolves.toEqual({ personGroupId: 'anna', mayStartPerson: true });
-    expect(identity.isFaceNearPerson).not.toHaveBeenCalled();
+    expect(identity.getPersonsNearFace).not.toHaveBeenCalled();
     expect(faces.searchFaces).not.toHaveBeenCalled();
   });
 
@@ -40,7 +42,7 @@ describe('findFittingPerson', () => {
     await expect(
       findFittingPerson(identity, faces, configWith(0.6), { faceId: 'face', personGroupId: null, search }),
     ).resolves.toEqual({ personGroupId: undefined, mayStartPerson: true });
-    expect(identity.isFaceNearPerson).not.toHaveBeenCalled();
+    expect(identity.getPersonsNearFace).not.toHaveBeenCalled();
     expect(faces.searchFaces).not.toHaveBeenCalled();
   });
 
@@ -53,20 +55,27 @@ describe('findFittingPerson', () => {
     expect(faces.searchFaces).not.toHaveBeenCalled();
   });
 
-  it('searches wider for another person when the first does not fit, asking about each once', async () => {
+  it('searches wider for another person when the first does not fit, and takes the nearest that fits', async () => {
     const { identity, search: faces } = newRepositories(
-      ['ben'],
-      [match('face', null), match('a1', 'anna'), match('a2', 'anna'), match('c', 'carl'), match('b', 'ben')],
+      ['dora', 'ben'],
+      [
+        match('face', null),
+        match('a1', 'anna'),
+        match('a2', 'anna'),
+        match('c', 'carl'),
+        match('b', 'ben'),
+        match('d', 'dora'),
+      ],
     );
 
     await expect(
       findFittingPerson(identity, faces, configWith(0.6), { faceId: 'face', personGroupId: 'anna', search }),
     ).resolves.toEqual({ personGroupId: 'ben', mayStartPerson: true });
     expect(faces.searchFaces).toHaveBeenCalledExactlyOnceWith({ ...search, numResults: 100 });
-    expect(identity.isFaceNearPerson.mock.calls).toEqual([
-      ['face', 'anna', 0.6],
-      ['face', 'carl', 0.6],
-      ['face', 'ben', 0.6],
+    // One query for the person that was picked, and one for all the others.
+    expect(identity.getPersonsNearFace.mock.calls).toEqual([
+      ['face', ['anna'], 0.6],
+      ['face', ['carl', 'ben', 'dora'], 0.6],
     ]);
   });
 

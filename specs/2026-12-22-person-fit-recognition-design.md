@@ -87,9 +87,17 @@ average of the person's faces:
 
 It applies to photo and video faces. Faces that already have a person are never touched.
 
-The comparison is the one the identity repair already uses (`filterFacesResemblingPerson`): up to 200 of the person's
-faces, and a pass when there is nothing to compare. It runs only for a face that found a person, the wider
-search only for a face that was turned down, and neither when off.
+The comparison works like the one in the identity repair (`filterFacesResemblingPerson`): the average of up to 200 of the
+person's faces that have an embedding, and a pass when there is nothing to compare. It runs only for a face that found a
+person, the wider search only for a face that was turned down, and neither when off.
+
+**Cost.** Recognition handles one face at a time, so each check adds to the length of a full run. The average is Postgres's
+own `avg()`, and `getPersonsNearFace` checks all the other people in one query. On 512-dimension test embeddings with 200
+sampled faces per person, one check takes about 1 ms and 99 people together about 95 ms. Averaging each dimension by hand,
+as the repair did while pgvecto.rs was supported, took 15 ms and 1.6 s.
+
+**pgvector.** An HNSW index scan returns at most `hnsw.ef_search` rows, 40 by default, so the wider search raises it for its
+transaction (`src/gallery/utils/hnsw-search.ts`). VectorChord has no such limit.
 
 **Suggestions.** The suggestion scan and lists skip faces within `maxDistance`, because those are assumed to be assigned
 already. With the setting on, a close face may have been turned down, so `suggestionMinDistance` drops that lower bound.
