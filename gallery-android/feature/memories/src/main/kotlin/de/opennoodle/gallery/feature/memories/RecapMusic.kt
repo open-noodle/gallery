@@ -2,6 +2,7 @@ package de.opennoodle.gallery.feature.memories
 
 import android.content.Context
 import android.content.Intent
+import android.media.AudioManager
 import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
@@ -69,7 +70,7 @@ data class RecapTrack(override val id: String, val bpm: Int, val samples: Int) :
   }
 }
 
-/** The music under a recap: off until someone turns it on, then what they chose last on this phone. Main thread. */
+/** The music under a recap: what was chosen last on this phone. Until then a loop, unless another app plays. Main thread. */
 interface RecapMusic {
   /** Without any there is no music to choose. */
   val tracks: List<RecapTrack>
@@ -105,6 +106,13 @@ interface RecapMusic {
   }
 }
 
+/** What a recap begins with. [kept] is the id of the last choice: empty for no music, null before there was one. */
+internal fun firstSong(kept: String?, tracks: List<RecapTrack>, own: OwnSong?, othersPlay: Boolean): RecapSong? = when (kept) {
+  null -> if (othersPlay) null else tracks.firstOrNull { it.id == "finish" }
+  OwnSong.ID -> own
+  else -> tracks.firstOrNull { it.id == kept }
+}
+
 /** Plays with ExoPlayer, which gives way to calls and to headphones that are pulled out. */
 @Stable
 @OptIn(UnstableApi::class)
@@ -125,7 +133,7 @@ class ExoRecapMusic(private val context: Context) : RecapMusic {
 
   override fun choose(song: RecapSong?) {
     chosen = song
-    preferences.edit { putString(CHOSEN, song?.id) }
+    preferences.edit { putString(CHOSEN, song?.id.orEmpty()) }
   }
 
   override suspend fun add(uri: Uri) {
@@ -178,7 +186,7 @@ class ExoRecapMusic(private val context: Context) : RecapMusic {
       val (all, last) = withContext(Dispatchers.IO) { RecapTrack.all(context) to preferences.getString(CHOSEN, null) }
       own = preferences.getString(SONG, null)?.let { OwnSong(it.toUri(), preferences.getString(SONG_NAME, null) ?: it) }
       tracks = all
-      chosen = if (last == OwnSong.ID) own else all.firstOrNull { it.id == last }
+      chosen = firstSong(last, all, own, othersPlay = context.getSystemService(AudioManager::class.java).isMusicActive)
     }
     val song = chosen
     if (song == playing) return

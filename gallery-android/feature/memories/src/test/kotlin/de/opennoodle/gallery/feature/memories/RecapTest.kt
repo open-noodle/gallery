@@ -7,6 +7,7 @@ import android.graphics.Color
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.core.net.toUri
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.opennoodle.gallery.core.api.Recap
@@ -229,6 +230,18 @@ class RecapTest {
         assertEquals(0.0, abs((position + stay) / step - ((position + stay) / step).roundToLong()), 1e-6)
       }
     }
+  }
+
+  @Test
+  fun `music begins by itself, unless another app plays or it was turned off`() {
+    val tracks = RecapTrack.all(context)
+    val own = OwnSong("content://songs/1".toUri(), "ours")
+    assertEquals("finish", firstSong(null, tracks, null, othersPlay = false)?.id)
+    assertNull(firstSong(null, tracks, null, othersPlay = true))
+    assertNull(firstSong("", tracks, own, othersPlay = false))
+    assertEquals("neon", firstSong("neon", tracks, own, othersPlay = true)?.id)
+    assertEquals(own, firstSong(OwnSong.ID, tracks, own, othersPlay = true))
+    assertNull("a song that is gone is no song", firstSong(OwnSong.ID, tracks, null, othersPlay = false))
   }
 
   @Test
