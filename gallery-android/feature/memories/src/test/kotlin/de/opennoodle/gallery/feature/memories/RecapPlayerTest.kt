@@ -1,5 +1,8 @@
 package de.opennoodle.gallery.feature.memories
 
+import android.app.Activity
+import android.content.Intent
+import android.net.Uri
 import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
@@ -47,6 +50,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /** A recap over everything, with the clock in the test's hands. */
@@ -181,6 +185,30 @@ class RecapPlayerTest {
     compose.runOnIdle { world.stage.closed(world.stage.recap!!) }
     pass(600)
     assertEquals(1, music.closings)
+  }
+
+  @Test
+  fun `a song of one's own is picked from the phone, and one that fails says so`() {
+    show()
+    val music = world.recaps.sound
+    compose.runOnIdle { music.tracks = listOf(RecapTrack("neon", 112, 755_968)) }
+    pass(100)
+    compose.onNodeWithTag("recap-music").performClick()
+    pass(1_000)
+    compose.onNodeWithTag("recap-music-add").performClick()
+    pass(100)
+    val asked = shadowOf(compose.activity).nextStartedActivityForResult
+    assertEquals(Intent.ACTION_OPEN_DOCUMENT, asked.intent.action)
+    val song = Uri.parse("content://songs/1")
+    compose.runOnIdle { shadowOf(compose.activity).receiveResult(asked.intent, Activity.RESULT_OK, Intent().setData(song)) }
+    pass(1_000)
+    assertEquals(OwnSong(song, "ours"), music.chosen)
+    compose.onNodeWithTag("recap-music:own").assertTextContains("ours")
+    compose.onNodeWithTag("recap-music-change").assertIsDisplayed()
+
+    compose.runOnIdle { music.own = null; music.chosen = null; music.hasFailed = true }
+    pass(100)
+    compose.onNodeWithTag("recap-music-add").assertTextContains("The music could not be loaded")
   }
 
   @Test

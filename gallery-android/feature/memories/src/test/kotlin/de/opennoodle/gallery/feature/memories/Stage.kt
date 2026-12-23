@@ -7,6 +7,7 @@ import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Shader
+import android.net.Uri
 import android.view.TextureView
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -271,13 +272,19 @@ class FakeRecaps : Recaps, RecapPorts {
 /** Says what would be heard. */
 class FakeMusic : RecapMusic {
   override var tracks by mutableStateOf(emptyList<RecapTrack>())
-  override var chosen by mutableStateOf<RecapTrack?>(null)
+  override var own by mutableStateOf<OwnSong?>(null)
+  override var hasFailed by mutableStateOf(false)
+  override var chosen by mutableStateOf<RecapSong?>(null)
   var isSilent = true
   var closings = 0
   var stays = 5_000f
   val played = ArrayList<String?>()
-  override fun choose(track: RecapTrack?) {
-    chosen = track
+  override fun choose(song: RecapSong?) {
+    chosen = song
+  }
+
+  override suspend fun add(uri: Uri) {
+    own = OwnSong(uri, "ours").also(::choose)
   }
 
   override suspend fun play() {

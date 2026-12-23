@@ -1,9 +1,12 @@
 package de.opennoodle.gallery.feature.memories
 
 import android.content.Context
+import android.content.Intent
 import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
+import android.net.Uri
+import android.provider.OpenableColumns
 import androidx.annotation.OptIn
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -14,6 +17,7 @@ import androidx.core.net.toUri
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.ByteArrayDataSource
@@ -30,8 +34,22 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.roundToLong
 
+/** What can play under a recap. [id] is kept of the choice. */
+sealed interface RecapSong {
+  val id: String
+}
+
+/** A music file of the user's. It stays where it is. */
+data class OwnSong(val uri: Uri, val name: String) : RecapSong {
+  override val id get() = ID
+
+  companion object {
+    const val ID = "own"
+  }
+}
+
 /** One of the loops under a recap, [samples] long at 44.1 kHz. */
-data class RecapTrack(val id: String, val bpm: Int, val samples: Int) {
+data class RecapTrack(override val id: String, val bpm: Int, val samples: Int) : RecapSong {
   /** How long a page stays that begins [position] ms into the loop, so that it ends on every other beat and near [wanted]. */
   fun fitting(position: Double, wanted: Double): Double {
     // Not 60 / bpm: a loop is a whole number of samples, so its beats are a hair off.
@@ -55,8 +73,15 @@ data class RecapTrack(val id: String, val bpm: Int, val samples: Int) {
 interface RecapMusic {
   /** Without any there is no music to choose. */
   val tracks: List<RecapTrack>
-  val chosen: RecapTrack?
-  fun choose(track: RecapTrack?)
+  val own: OwnSong?
+
+  /** The user's file could not be read or played. */
+  val hasFailed: Boolean
+  val chosen: RecapSong?
+  fun choose(song: RecapSong?)
+
+  /** Takes a file of the user's in place of the one before, and chooses it. */
+  suspend fun add(uri: Uri)
 
   /** Reads what there is and was chosen, and plays that. It returns once [chosen] plays, and is called again after every choice. */
   suspend fun play()
@@ -68,8 +93,11 @@ interface RecapMusic {
 
   object None : RecapMusic {
     override val tracks = emptyList<RecapTrack>()
-    override val chosen: RecapTrack? = null
-    override fun choose(track: RecapTrack?) = Unit
+    override val own: OwnSong? = null
+    override val hasFailed = false
+    override val chosen: RecapSong? = null
+    override fun choose(song: RecapSong?) = Unit
+    override suspend fun add(uri: Uri) = Unit
     override suspend fun play() = Unit
     override fun pause(on: Boolean) = Unit
     override fun stay(wanted: Float) = wanted
@@ -83,29 +111,86 @@ interface RecapMusic {
 class ExoRecapMusic(private val context: Context) : RecapMusic {
   override var tracks by mutableStateOf(emptyList<RecapTrack>())
     private set
-  override var chosen by mutableStateOf<RecapTrack?>(null)
+  override var own by mutableStateOf<OwnSong?>(null)
+    private set
+  override var hasFailed by mutableStateOf(false)
+    private set
+  override var chosen by mutableStateOf<RecapSong?>(null)
     private set
   private var player: ExoPlayer? = null
-  private var playing: RecapTrack? = null
+  private var playing: RecapSong? = null
   private var isPaused = true
   private var isClosed = false
   private val preferences by lazy { context.getSharedPreferences("recaps", Context.MODE_PRIVATE) }
 
-  override fun choose(track: RecapTrack?) {
-    chosen = track
-    preferences.edit { putString(CHOSEN, track?.id) }
+  override fun choose(song: RecapSong?) {
+    chosen = song
+    preferences.edit { putString(CHOSEN, song?.id) }
+  }
+
+  override suspend fun add(uri: Uri) {
+    val before = own
+    val name = try {
+      withContext(Dispatchers.IO) {
+        // Without it the file is gone when the app is started again.
+        context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        nameOf(uri)
+      }
+    } catch (_: SecurityException) {
+      hasFailed = true
+      return
+    }
+    if (before != null && before.uri != uri) letGo(before.uri)
+    hasFailed = false
+    val song = OwnSong(uri, name)
+    own = song
+    preferences.edit { putString(SONG, uri.toString()).putString(SONG_NAME, name) }
+    // The same file again is no other choice, and may have failed before.
+    if (playing == song) stop()
+    choose(song)
+  }
+
+  private fun nameOf(uri: Uri): String {
+    val name = context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }
+    return (name ?: uri.lastPathSegment ?: uri.toString()).substringBeforeLast('.')
+  }
+
+  private fun letGo(uri: Uri) {
+    try {
+      context.contentResolver.releasePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    } catch (_: SecurityException) {
+      // It was taken back already.
+    }
+  }
+
+  /** It was moved, deleted, or is no music. */
+  private fun failed() {
+    stop()
+    own?.let { letGo(it.uri) }
+    own = null
+    hasFailed = true
+    preferences.edit { remove(SONG).remove(SONG_NAME) }
+    choose(null)
   }
 
   override suspend fun play() {
     if (tracks.isEmpty()) {
       val (all, last) = withContext(Dispatchers.IO) { RecapTrack.all(context) to preferences.getString(CHOSEN, null) }
+      own = preferences.getString(SONG, null)?.let { OwnSong(it.toUri(), preferences.getString(SONG_NAME, null) ?: it) }
       tracks = all
-      chosen = all.firstOrNull { it.id == last }
+      chosen = if (last == OwnSong.ID) own else all.firstOrNull { it.id == last }
     }
-    val track = chosen
-    if (track == playing) return
+    val song = chosen
+    if (song == playing) return
     stop()
-    if (track == null) return
+    when (song) {
+      null -> return
+      is OwnSong -> play(song) { setMediaItem(MediaItem.fromUri(song.uri)) }
+      is RecapTrack -> play(song)
+    }
+  }
+
+  private suspend fun play(track: RecapTrack) {
     val loop = try {
       withContext(Dispatchers.Default) { RecapLoop.read(context, track) }
     } catch (_: IOException) {
@@ -115,12 +200,22 @@ class ExoRecapMusic(private val context: Context) : RecapMusic {
       return
     }
     if (isClosed || chosen != track) return
-    playing = track
+    val source = ProgressiveMediaSource.Factory(DataSource.Factory { ByteArrayDataSource(loop) }).createMediaSource(MediaItem.fromUri("memory:${track.id}".toUri()))
+    play(track) { setMediaSource(source) }
+  }
+
+  private fun play(song: RecapSong, load: ExoPlayer.() -> Unit) {
+    playing = song
     player = ExoPlayer.Builder(context).setHandleAudioBecomingNoisy(true).build().apply {
       setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), true)
       repeatMode = Player.REPEAT_MODE_ONE
       volume = VOLUME
-      setMediaSource(ProgressiveMediaSource.Factory(DataSource.Factory { ByteArrayDataSource(loop) }).createMediaSource(MediaItem.fromUri("memory:${track.id}".toUri())))
+      addListener(object : Player.Listener {
+        override fun onPlayerError(error: PlaybackException) {
+          if (playing == song && song is OwnSong) failed()
+        }
+      })
+      load()
       prepare()
       playWhenReady = !isPaused
     }
@@ -132,7 +227,8 @@ class ExoRecapMusic(private val context: Context) : RecapMusic {
   }
 
   override fun stay(wanted: Float): Float {
-    val track = playing ?: return wanted
+    // The beat of the user's own is not known.
+    val track = playing as? RecapTrack ?: return wanted
     val at = player?.takeIf { it.isPlaying } ?: return wanted
     return track.fitting(at.currentPosition + RecapLoop.CUT * 1000.0 / RecapTrack.RATE, wanted.toDouble()).toFloat()
   }
@@ -150,6 +246,8 @@ class ExoRecapMusic(private val context: Context) : RecapMusic {
 
   private companion object {
     const val CHOSEN = "music"
+    const val SONG = "song"
+    const val SONG_NAME = "song-name"
     const val VOLUME = .8f
   }
 }
