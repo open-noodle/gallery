@@ -52,6 +52,28 @@ Trip memories show a few representative photos instead of every near-duplicate b
 - Medium trips use 7 or 8 photos depending on day and photo count.
 - Long trips use up to 10 photos and preserve coverage across the trip window.
 
+## Recaps
+
+A recap plays the story of a year, page by page: how many photos you took, your busiest day and longest streak, where you
+went, who you were with, the cameras you used and more, with a poster to save at the end. **All time** does the same for
+your whole library.
+
+Find them at the top of the **Memories** page, on the web and in the native apps. Every year with at least 10 photos has one,
+including all past years, and there is nothing to generate first: a recap is counted when you open it, so it is always
+up to date.
+
+- Recaps count your own photos and videos on the timeline. Archived, locked and trashed items are left out, and so is
+  everything partners and Shared Spaces share with you.
+- A page appears only when there is something to show. The map needs photos with locations, and the pages about people
+  need [named people](/features/facial-recognition). A year with fewer than 150 photos gets a shorter recap.
+- **Home** is the city you photographed on the most days that year. Distances are straight lines between the places in
+  your photos, so the real ones are longer.
+- Photos dated 1 January 1970 or 1904, or in the future, are left out, because that is what a camera with a wrong clock
+  writes.
+- The poster is drawn on your device. Nothing is uploaded or shared until you do it.
+
+Tap the right side for the next page and the left side to go back; press and hold to pause.
+
 ## Nightly generation
 
 The **Generate memories** nightly task creates both classic **On this day** memories and rule memories.
