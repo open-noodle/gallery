@@ -4,6 +4,12 @@ import type { AssetFaceResponseDto, PersonResponseDto } from 'src/dtos/person.dt
 import { Permission } from 'src/enum.js';
 import type { GalleryPersonRepository } from 'src/gallery/repositories/gallery-person.repository.js';
 import type { BackendMediaServer } from 'src/gallery/utils/backend-media-server.js';
+import {
+  fillFromUploader,
+  forOtherMember,
+  lacksDetails,
+  readsThroughAlbumOrPartner,
+} from 'src/gallery/utils/uploader-person-details.js';
 import type { AccessRepository } from 'src/repositories/access.repository.js';
 import type { SharedSpaceRepository } from 'src/repositories/shared-space.repository.js';
 import { checkAccess } from 'src/utils/access.js';
@@ -14,20 +20,9 @@ What a member reads about a person another account owns (#1317). `person` is the
 the person only through a profile one of their spaces shows: a visible space person for it, which the owner has not
 hidden. They then get the name and birthday that profile shows, and never the
 owner's favorite, color or file path. Shared albums and partner sharing have no space to show a name, so `GET /faces`
-keeps #796's behaviour for them, and the person itself stays closed to them.
+keeps #796's behaviour for them, and the person itself stays closed to them. A member who also has the photo through one
+of those keeps the owner's name and birthday on `GET /faces` where the space has none (#917).
 */
-const forOtherMember = (
-  response: PersonResponseDto,
-  metadata?: { name: string; birthDate: string | null },
-): PersonResponseDto => ({
-  ...response,
-  name: metadata?.name ?? '',
-  birthDate: metadata?.birthDate ?? null,
-  isFavorite: false,
-  color: undefined,
-  thumbnailPath: '',
-});
-
 const denied = () => new BadRequestException('Not found or no person.read access');
 
 type ViewedPerson = { personGroupId: string; ownerId: string; isHidden: boolean };
@@ -89,7 +84,8 @@ export class PersonViewerReads {
 
   /**
   `GET /faces`: replaces another member's person on each face with what the asset's space shows them, and leaves a
-  face whose person the space does not show without a person.
+  face whose person the space does not show without a person. A viewer who also reads the photo through a shared album
+  or partner sharing keeps what that shows where the space has nothing, except for a person hidden in the space.
   */
   async faces(auth: AuthDto, assetId: string, rows: FaceRow[], faces: AssetFaceResponseDto[]): Promise<void> {
     const ownerByPersonId = new Map(
@@ -108,10 +104,29 @@ export class PersonViewerReads {
       spaceId: space.spaceId,
       personIds: others.map((face) => face.person!.id),
     });
-    for (const face of others) {
+    const lacking = others.filter((face) => {
       const shown = metadata.get(face.person!.id);
-      // A person the space does not show stays off the face: its id leads only to reads that refuse the member.
-      face.person = shown ? forOtherMember(face.person!, shown) : null;
+      return !shown || lacksDetails(shown);
+    });
+    const canFill = lacking.length > 0 && (await readsThroughAlbumOrPartner(this.access, auth.user.id, assetId));
+    // `metadata` leaves out people hidden in the space, so ask which of the rest have a profile there at all.
+    const profiles = canFill
+      ? await this.sharedSpace.findSpacePersonsByLinkedPersonIds(
+          space.spaceId,
+          lacking.map((face) => face.person!.id),
+        )
+      : undefined;
+    for (const face of others) {
+      const person = face.person!;
+      const shown = metadata.get(person.id);
+      if (shown) {
+        face.person = forOtherMember(person, canFill ? fillFromUploader(shown, person) : shown);
+      } else if (profiles && !profiles.has(person.id)) {
+        face.person = forOtherMember(person, person);
+      } else {
+        // A person the space does not show stays off the face: its id leads only to reads that refuse the member.
+        face.person = null;
+      }
     }
   }
 
