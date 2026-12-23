@@ -45,7 +45,7 @@ export const describeSuperAdministratorChange = (actorName: string, operation: s
         return 'deleted one of your albums';
       }
     }
-    if (operation.startsWith('Album')) {
+    if (operation.startsWith('album')) {
       return 'changed one of your albums';
     }
     if (operation.startsWith('sharedSpace.')) {
