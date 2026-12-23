@@ -91,11 +91,12 @@ internal class PagePicture(first: Bitmap?, /** What [bitmap] is, where that is k
   var isKnown by mutableStateOf(false)
 
   /**
-   * Loading [purpose] would gain nothing. Never a less sharp one over what is shown: a preview may be SDR where the original is HDR.
-   * Nor the same again for one the window before gave: originals are kept nowhere, so each turn would download it.
+   * Loading [purpose] for [side] pixels would gain nothing. Never a less sharp one over what is shown: a preview may be SDR where the
+   * original is HDR. Nor the same again for one the window before gave: originals are kept nowhere, so each turn would download it.
+   * One made for a smaller window is not enough in a larger one.
    */
-  fun has(purpose: ImagePurpose, version: Long, isGiven: Boolean): Boolean {
-    val made = made?.takeIf { it.version == version } ?: return false
+  fun has(purpose: ImagePurpose, side: Int, version: Long, isGiven: Boolean): Boolean {
+    val made = made?.takeIf { it.version == version && it.side >= side } ?: return false
     return made.purpose > purpose || isGiven && made.purpose == purpose
   }
 }
@@ -155,13 +156,14 @@ internal fun PhotoPage(
   LaunchedEffect(picture, photo?.contentVersion, wantsOriginal, online) {
     val details = photo ?: return@LaunchedEffect
     if (!isCurrent) delay(NEIGHBOUR_DELAY_MS)
-    val side = stage.screenSide()
+    val screen = stage.screenSide()
     val wanted = pictures(details.isVideo(), if (wantsOriginal) Float.MAX_VALUE else 0f, false)
     for (purpose in wanted) {
       if (purpose == ImagePurpose.Whole && picture.bitmap != null) continue
-      if (picture.has(purpose, details.contentVersion, isGiven = m.isGiven && picture.bitmap === m.first)) continue
+      val side = if (purpose == ImagePurpose.Original) screen * ORIGINAL_TIMES else if (purpose == ImagePurpose.Whole) CELL_SIDE else screen
+      if (picture.has(purpose, side, details.contentVersion, isGiven = m.isGiven && picture.bitmap === m.first)) continue
       val loaded = try {
-        stage.pictures.load(details, purpose, if (purpose == ImagePurpose.Original) side * ORIGINAL_TIMES else if (purpose == ImagePurpose.Whole) CELL_SIDE else side)
+        stage.pictures.load(details, purpose, side)
       } catch (e: CancellationException) {
         throw e
       } catch (_: Exception) {
@@ -174,7 +176,7 @@ internal fun PhotoPage(
       // The tile's own small picture may come during the flight; larger ones wait until it has landed.
       if (purpose != ImagePurpose.Whole) snapshotFlow { m.landed || !isCurrent }.first { it }
       if (purpose != ImagePurpose.Whole) picture.isExact = loaded.isExact
-      picture.made = if (loaded.isExact) PictureMade(purpose, details.contentVersion) else null
+      picture.made = if (loaded.isExact) PictureMade(purpose, side, details.contentVersion) else null
       if (loaded.bitmap === picture.bitmap) {
         if (purpose != ImagePurpose.Whole) picture.isKnown = true
         continue

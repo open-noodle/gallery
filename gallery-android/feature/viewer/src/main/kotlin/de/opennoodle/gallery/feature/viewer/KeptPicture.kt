@@ -4,8 +4,8 @@ import android.graphics.Bitmap
 import de.opennoodle.gallery.core.image.ImagePurpose
 import de.opennoodle.gallery.core.model.RowKey
 
-/** What a loaded picture is: as sharp as [purpose], of the photo's content [version]. */
-data class PictureMade(val purpose: ImagePurpose, val version: Long)
+/** What a loaded picture is: as sharp as [purpose], made for [side] pixels on its shorter side, of the photo's content [version]. */
+data class PictureMade(val purpose: ImagePurpose, val side: Int, val version: Long)
 
 /**
  * The picture of the open photo while its window is made again (a turn): the next window shows it from its first frame. It outlives the

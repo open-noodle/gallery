@@ -23,6 +23,7 @@ Android makes the Activity again when the phone turns, and nothing of the pictur
 - **Given** it is turned again, also before everything is loaded, **then** the same holds.
 - **Given** the original is shown, **when** the phone is turned or the photo is zoomed out again, **then** the original stays: no
   preview takes its place, and it is not downloaded again. With servers before v6, only the original of a photo is HDR.
+- **Given** the new window is larger, **then** the photo is there from the first frame too, and gets as sharp as the larger window needs.
 - **Given** the user swiped to another photo before, **then** it is that photo's picture.
 - **Given** the app is opened, or somebody signs in, **then** the app fades in as before.
 
@@ -37,10 +38,11 @@ Android's own turning animation stays as it is.
   the change for videos, #1483). A window that goes for good keeps nothing.
 - **The new window** takes it if it is of the photo it opens on, and lets go of it if not. The viewer then starts open instead of
   fading in, and draws the picture where the page will have it, until the list is read. The page starts with it.
-- **What the picture is** goes with it (`PictureMade`: its size and the version of the photo's content). The page never loads one that
-  is less sharp than what it shows, also without a turn, so zooming out keeps the original until the page goes. The same size again it
-  skips only for a given picture: otherwise it reads it anew when the connection comes or goes, as before. Newer content, and an
-  offline stand-in of another size, are always loaded.
+- **What the picture is** goes with it (`PictureMade`: preview or original, the pixels it was made for, and the version of the photo's
+  content). The page never loads one that is less sharp than what it shows, also without a turn, so zooming out keeps the original until
+  the page goes. The same again it skips only for a given picture: otherwise it reads it anew when the connection comes or goes, as
+  before. Newer content, and an offline stand-in of another size, are always loaded. So is a picture made for a smaller window than the
+  one it is in now (a foldable that opens, a split screen that ends, another display size): it stands in until the larger one is there.
 - **One owner at a time:** who puts a bitmap in does not touch it again, and who takes it out recycles it, when a
   sharper one has come or when its page goes. Closing the viewer lets go
   of one that nobody took.
@@ -54,7 +56,7 @@ Android's own turning animation stays as it is.
 ## Tests
 
 - `PhotoTurnTest` (JVM): the picture is there before the list is read and survives repeated turns; an original is neither loaded again
-  nor given up for a preview, also after a zoom; what is missing, stood in for or edited is loaded; the picture is recycled with its
+  nor given up for a preview, also after a zoom; a larger window loads for its size, a smaller one nothing; what is missing, stood in for or edited is loaded; the picture is recycled with its
   page; a swipe, another photo, and a window that goes for good.
 - `ArrivalTest` (JVM): the app fades in once, and is there in every frame of a window that is made again.
 

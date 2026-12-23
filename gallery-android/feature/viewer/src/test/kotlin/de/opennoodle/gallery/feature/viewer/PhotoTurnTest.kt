@@ -42,6 +42,9 @@ class PhotoTurnTest {
 
   /** The setting to load originals, for the windows made from then on. */
   private var originals = false
+
+  /** The shorter side of the screen, for the windows made from then on. */
+  private var side = 1080
   private lateinit var scene: Scene
 
   private fun show(vararg photos: AssetDetails) {
@@ -49,7 +52,7 @@ class PhotoTurnTest {
       val scope = rememberCoroutineScope()
       Window {
         val made = remember {
-          Scene(scope, isMadeAgain = { madeAgain }, keptPicture = keeper).also {
+          Scene(scope, isMadeAgain = { madeAgain }, keptPicture = keeper, side = side).also {
             scene = it
             it.pictures.held = slow
             it.settings.value = it.settings.value.copy(loadOriginal = originals)
@@ -121,6 +124,50 @@ class PhotoTurnTest {
       read(photo(1))
       load()
       assertEquals("turn $it", emptyList<Any>(), scene.pictures.asked)
+      assertFalse(picture.isRecycled)
+    }
+  }
+
+  @Test
+  fun `in a larger window it is loaded for that size, and stays until then`() {
+    show(photo(1))
+    val small = shown()
+    side = 1440
+    turn()
+    read(photo(1))
+    assertFalse("it stands in", small.isRecycled)
+    load()
+    assertEquals(listOf(row(1) to ImagePurpose.Preview), scene.pictures.asked)
+    assertTrue(small.isRecycled)
+    val large = shown()
+    turn()
+    read(photo(1))
+    load()
+    assertEquals("of that size now", emptyList<Any>(), scene.pictures.asked)
+    assertFalse(large.isRecycled)
+  }
+
+  @Test
+  fun `an original is loaded for a larger window too, with no preview in between`() {
+    originals = true
+    show(photo(1))
+    side = 1440
+    turn()
+    read(photo(1))
+    load()
+    assertEquals(listOf(row(1) to ImagePurpose.Original), scene.pictures.asked)
+  }
+
+  @Test
+  fun `a smaller window and back load nothing`() {
+    show(photo(1))
+    val picture = shown()
+    for (next in listOf(720, 1080)) {
+      side = next
+      turn()
+      read(photo(1))
+      load()
+      assertEquals("$next", emptyList<Any>(), scene.pictures.asked)
       assertFalse(picture.isRecycled)
     }
   }
