@@ -18,16 +18,20 @@ close the viewer.
 ## Behaviour
 
 - **Given** a photo zoomed with a pinch, **when** the fingers are lifted one shortly after the other, in either order, **then** it stays
-  where it is.
+  where it is. If the last finger still moves, the photo glides on with that movement only.
 - **Given** one finger of a pinch is lifted and the other moves on, **when** that one is lifted too, **then** the photo glides on with
   its speed, as before.
 - **Given** a photo pulled down a little with two fingers, **when** they are lifted one after the other, **then** it comes back, as it
   does with one finger.
+- **Given** a photo is pulled quickly to close it or to open its details, **when** a second finger touches the screen and leaves it first,
+  **then** the pull counts as it does with one finger, as before.
+- **Given** a second finger has just come down on a zoomed photo, **when** the system cancels the touch, **then** the photo stays where it is.
 
 ## Design
 
-The tracker starts afresh whenever the number of fingers on the screen changes. The speed at the end is then that of the fingers that
-were there last, and never includes the leap.
+The tracker starts afresh whenever what it follows leaps: in a pinch, when the number of fingers changes; in a pull, which follows one
+finger, when that finger is another one. In a pinch, the event in which a finger comes or goes is left out as well, since the middle does not
+know a finger that has just come. The speed at the end is then that of the fingers that were there last, and never includes the leap.
 
 A quick move of two fingers no longer throws the photo, unless one of them moves on. Before, the leap decided where such a throw went.
 
@@ -38,13 +42,15 @@ another cause and another change.
 
 ## iOS and Flutter
 
-No change needed. iOS zooms with a `UIScrollView`. In Flutter, `photo_view_core.dart` throws a photo only after a gesture that did not
+No change needed. iOS zooms with a `UIScrollView`, and its pull takes one finger only (`maximumNumberOfTouches` in
+`ViewerController.swift`). In Flutter, `photo_view_core.dart` throws a photo only after a gesture that did not
 change its size.
 
 ## Tests
 
-`PinchTest` (JVM) has a test for each line under "Behaviour". Without the change, four of its five fail. The fifth, that a moving finger
-still throws the photo, fails when the tracker is reset at every event.
+`PinchTest` (JVM) has a test for each line under "Behaviour". Five of its eight fail without the change. The other three guard what worked
+before: that a moving finger still throws the photo fails when the tracker is reset at every event, and that a quick pull closes the photo
+or opens its details although a second finger touched the screen fails when it is reset at every change of the number of fingers.
 
 ## Version pairings
 

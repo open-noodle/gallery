@@ -16,6 +16,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.opennoodle.gallery.core.api.PhotoText
 import de.opennoodle.gallery.core.api.TimelineScope
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -120,6 +121,7 @@ class PinchTest {
   @Test
   fun `a photo pulled down a little with two fingers comes back when they leave one after the other`() {
     show()
+    val before = box()
     touch {
       down(0, percentOffset(.5f, .3f))
       // Past the slop, and slowly: not far or fast enough to close.
@@ -142,5 +144,67 @@ class PinchTest {
     settle()
     compose.onNodeWithTag("viewer").assertIsDisplayed()
     assertEquals(row(1), scene.stage.opened?.row)
+    assertEquals("$before to ${box()}", before.center.y, box().center.y, 2f)
+  }
+
+  /** One finger moves quickly by [step] of the height at a time. A second one touches the screen on the way, and leaves it just before the first. */
+  private fun flick(step: Float) = touch {
+    val by = percentOffset(0f, step)
+    down(0, percentOffset(.5f, .5f))
+    // Past the slop, before the second finger would make it a pinch. All of it is too short to count by its length.
+    repeat(5) {
+      updatePointerBy(0, by)
+      move(8)
+    }
+    down(1, percentOffset(.6f, .6f))
+    repeat(2) {
+      updatePointerBy(0, by)
+      updatePointerBy(1, by)
+      move(8)
+    }
+    up(1)
+    updatePointerBy(0, by)
+    move(8)
+    up(0)
+  }
+
+  @Test
+  fun `a quick pull down closes the photo, also when a second finger touched the screen and has just left it`() {
+    show()
+    flick(.01f)
+    settle()
+    assertNull("closed", scene.stage.opened)
+  }
+
+  @Test
+  fun `a quick pull up opens the details, also when a second finger touched the screen and has just left it`() {
+    show()
+    flick(-.01f)
+    settle()
+    compose.onNodeWithTag("viewer-details").assertIsDisplayed()
+  }
+
+  @Test
+  fun `a zoomed photo stays where it is when the touch is cancelled just after a second finger came`() {
+    show()
+    spread()
+    lift(0)
+    settle()
+    val held = box()
+    touch {
+      down(0, percentOffset(.2f, .3f))
+      repeat(2) { move(8) }
+      down(1, percentOffset(.8f, .7f))
+      // The middle between them stays where it is.
+      repeat(3) {
+        updatePointerBy(0, Offset(-1f, 0f))
+        updatePointerBy(1, Offset(1f, 0f))
+        move(8)
+      }
+      cancel()
+    }
+    settle()
+    assertEquals("across: $held to ${box()}", held.center.x, box().center.x, 2f)
+    assertEquals("down: $held to ${box()}", held.center.y, box().center.y, 2f)
   }
 }
