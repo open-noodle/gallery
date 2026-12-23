@@ -1,6 +1,7 @@
 package de.opennoodle.gallery.app
 
 import android.graphics.Bitmap
+import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalView
@@ -10,6 +11,7 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.DpSize
@@ -69,7 +71,9 @@ import org.junit.After
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import java.time.Duration
 
 /**
  * A search result's details end to end across the real seams: a month of a browse answer as the server sends it, the real index over
@@ -135,7 +139,8 @@ class SearchedPhotoDetailsFlowTest {
     val pages = PageTimelines(Phone(), work)
     pages.of(PAGE).open(TimelineScope.Main())
     val results = Results(source = ResultsSource.Timeline, buckets = listOf(SearchBucket("2024-06-01", 1)), total = 1, forState = SearchState(), round = 1)
-    pages.show(PAGE, ResultsIndex(results, work) { listOf(hit) })
+    val index = ResultsIndex(results, work) { listOf(hit) }
+    pages.show(PAGE, index)
     val stage = ViewerStage(work, pages.viewing(), Pictures, ClipSources.None, Actions(), MutableStateFlow(true), MutableStateFlow(ViewerSettings()), { 1080 })
     compose.setContent {
       DeviceConfigurationOverride(DeviceConfigurationOverride.ForcedSize(DpSize(412.dp, 915.dp))) {
@@ -146,15 +151,22 @@ class SearchedPhotoDetailsFlowTest {
         }
       }
     }
-    compose.waitForIdle()
+    // Its month is read: until then the photo is not in the list, and a viewer opened on it closes.
+    until { index.shownIds() == listOf(asset) }
     compose.runOnIdle { stage.open(TimelineScope.Main(), ResultsIndex.keyOf(hit)!!) }
-    compose.waitForIdle()
+    until { compose.onAllNodesWithTag("viewer-menu").fetchSemanticsNodes().isNotEmpty() }
     compose.onNodeWithTag("viewer-menu").performClick()
     compose.onNodeWithTag("menu:OpenInfo").performClick()
     compose.waitForIdle()
     val file = hasAnyAncestor(hasTestTag("details-file"))
     compose.onNode(file and hasText("IMG_0001.jpg"), useUnmergedTree = true).assertExists()
     compose.onNode(file and hasText("3000 × 2000"), useUnmergedTree = true).assertExists()
+  }
+
+  /** The index paces its lists on the main looper, whose clock only moves when it is told to. */
+  private fun until(condition: () -> Boolean) = compose.waitUntil(5_000) {
+    shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(50))
+    condition()
   }
 
   private companion object {
