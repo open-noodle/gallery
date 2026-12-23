@@ -167,10 +167,89 @@ struct RecapPlayTests {
     #expect(play.page == 1)
   }
 
+  /// The pages wait for the choice and the music does not; whatever stops the pages otherwise stops it too.
+  @Test func theMusicIsHeardWhileItIsChosen() {
+    let play = RecapPlay(count: 3)
+    #expect(!play.isSilent)
+    play.isPaused = true
+    #expect(play.isSilent)
+    play.isChoosing = true
+    #expect(!play.isSilent)
+    run(play, 20)
+    #expect(play.page == 0)
+    play.isCovered = true
+    #expect(play.isSilent)
+  }
+
+  @Test func musicSaysHowLongAPageStays() {
+    let play = RecapPlay(count: 4)
+    play.stay = { 3 }
+    run(play, Approved.Memory.photo + 0.1)
+    #expect(play.page == 1, "the first began without it")
+    run(play, 2.8)
+    #expect(play.page == 1)
+    run(play, 0.2)
+    #expect(play.page == 2)
+  }
+
   @Test func aStallDoesNotTakeAPageWithIt() {
     let play = RecapPlay(count: 2)
     play.tick(60)
     #expect(play.page == 0)
+  }
+}
+
+/// The same cases as the web's `recap-music.spec.ts`.
+struct RecapMusicTests {
+  @Test func theFilesAreTheWebs() throws {
+    let repo = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../..").standardized
+    let ours = repo.appendingPathComponent("gallery-ios/Sources/FeatureMemories/Music"), webs = repo.appendingPathComponent("web/src/lib/gallery/recap/music")
+    let names = try FileManager.default.contentsOfDirectory(atPath: webs.path).sorted()
+    #expect(try FileManager.default.contentsOfDirectory(atPath: ours.path).sorted() == names)
+    for name in names { #expect(try Data(contentsOf: ours.appendingPathComponent(name)) == Data(contentsOf: webs.appendingPathComponent(name)), "\(name)") }
+    #expect(names == (RecapTrack.all.map { "\($0.id).mp3" } + ["tracks.json"]).sorted())
+  }
+
+  /// A loop whose end does not lead into its start is heard as a jump.
+  @Test(arguments: RecapTrack.all) func aLoopLeadsIntoItself(_ track: RecapTrack) throws {
+    #expect(abs(Double(track.samples) / 44_100 - 32 * 60 / track.bpm) < 0.01)
+    let loop = try track.loop()
+    #expect(loop.count == 44 + track.samples * 2)
+    let bytes = [UInt8](loop.dropFirst(44))
+    let sound = stride(from: 0, to: bytes.count, by: 2).map { Int(Int16(bitPattern: UInt16(bytes[$0]) | UInt16(bytes[$0 + 1]) << 8)) }
+    let steps = zip(sound, sound.dropFirst()).map { abs($1 - $0) }
+    let loudest = sound.map(abs).max() ?? 0, steepest = steps.max() ?? 0
+    #expect(loudest > 1600)
+    #expect(abs(sound[0] - sound[sound.count - 1]) <= steepest)
+  }
+
+  @Test(arguments: RecapTrack.all) func aPageEndsOnEveryOtherBeat(_ track: RecapTrack) {
+    let step = Double(track.samples) / 44_100 / 16
+    for position in [0, 1.3, 17] {
+      let seconds = track.fitting(position, 5)
+      #expect(abs(seconds - 5) <= step / 2 + 1e-9)
+      let beats = (position + seconds) / step
+      #expect(abs(beats - beats.rounded()) < 1e-6)
+    }
+  }
+
+  @Test func everyTrackHasAName() {
+    let words = StringCatalog.shared.strings(AppLocale("de"))
+    for track in RecapTrack.all { #expect(track.words(words).name != track.id && !track.words(words).mood.isEmpty) }
+  }
+
+  @MainActor @Test func theChoiceIsKeptAndNothingIsHeardUntilThen() throws {
+    let name = "recap-music-tests", defaults = try #require(UserDefaults(suiteName: name))
+    defaults.removePersistentDomain(forName: name)
+    defer { defaults.removePersistentDomain(forName: name) }
+    let music = RecapMusic(defaults)
+    #expect(music.chosen == nil && music.stay(5) == 5)
+    music.choose(RecapTrack.all[1])
+    #expect(RecapMusic(defaults).chosen == RecapTrack.all[1])
+    music.choose(nil)
+    #expect(RecapMusic(defaults).chosen == nil)
+    defaults.set("gone", forKey: "recap.music")
+    #expect(RecapMusic(defaults).chosen == nil)
   }
 }
 

@@ -82,16 +82,23 @@ public final class RecapPlay {
   public var isHeard = false
   /// Another app is in front, or a sheet.
   public var isCovered = false
+  /// The music is being chosen: the pages wait, and it is heard.
+  public var isChoosing = false
+  /// How long a page that begins now stays, in seconds. Music makes it end on a beat.
+  @ObservationIgnored public var stay: () -> Double = { Approved.Memory.photo }
+  @ObservationIgnored private var length = Approved.Memory.photo
 
   public init(count: Int) { self.count = count }
 
   public var isLast: Bool { page >= count - 1 }
-  public var isRunning: Bool { !isPaused && !isHeld && !isHeard && !isCovered && !isLast }
+  public var isRunning: Bool { !isPaused && !isHeld && !isHeard && !isCovered && !isChoosing && !isLast }
+  /// The music waits too. On the last page it goes on.
+  public var isSilent: Bool { isCovered || !isChoosing && (isPaused || isHeld) }
 
   public func tick(_ seconds: Double) {
     guard isRunning else { return }
     // A stall does not take a page with it.
-    progress += min(max(seconds, 0), 0.1) / Approved.Memory.photo
+    progress += min(max(seconds, 0), 0.1) / length
     if progress >= 1 { go(1) }
   }
 
@@ -100,6 +107,7 @@ public final class RecapPlay {
     if to == page, step > 0 { return }
     page = to
     progress = 0
+    length = max(stay(), 1)
   }
 
   /// How full the mark of a page is.

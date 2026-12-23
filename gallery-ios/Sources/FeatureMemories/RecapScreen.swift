@@ -70,6 +70,7 @@ private struct RecapPlayer: View {
   @State private var play: RecapPlay
   @State private var poster: URL?
   @State private var downAt: Date?
+  @State private var music = RecapMusic()
   @Environment(\.strings) private var tr
   @Environment(\.scenePhase) private var phase
   @Environment(\.layoutDirection) private var direction
@@ -105,6 +106,11 @@ private struct RecapPlayer: View {
     .keepsScreenOn()
     .onChange(of: phase, initial: true) { play.isCovered = phase != .active }
     .onChange(of: isHeard, initial: true) { play.isHeard = isHeard }
+    .onChange(of: play.isSilent, initial: true) { music.pause(play.isSilent) }
+    .task(id: music.chosen) { await music.play() }
+    .onAppear { play.stay = { [music] in music.stay(Approved.Memory.photo) } }
+    .onDisappear { music.close() }
+    .sheet(isPresented: $play.isChoosing) { RecapMusicSheet(music: music) }
     .task(id: play.page) { await warm() }
     .task { poster = await RecapPicture.file(of: recap, words, pictures) }
     .focusable()
@@ -163,6 +169,8 @@ private struct RecapPlayer: View {
       HStack {
         CloseButton(ink: ink, close: close)
         Spacer()
+        RecapButton(symbol: music.chosen == nil ? "speaker.slash.fill" : "music.note", label: tr(S.recap_music), ink: ink) { play.isChoosing = true }
+          .accessibilityIdentifier("recap-music")
         if !play.isLast {
           RecapButton(symbol: play.isPaused ? "play.fill" : "pause.fill", label: tr(play.isPaused ? S.play : S.pause), ink: ink) { play.isPaused.toggle() }
             .accessibilityIdentifier("recap-pause")
