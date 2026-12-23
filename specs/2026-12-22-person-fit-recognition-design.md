@@ -1,7 +1,7 @@
 # A face must fit the whole person, not just one of their faces
 
 **Date:** 2026-12-22
-**Status:** Implemented with this doc, measured with two full recognition runs on one library.
+**Status:** Implemented with this doc, measured with full recognition runs on one library.
 **Issue:** #1228, prevention only. Cleaning up people that already exist is #1080
 (`specs/2026-09-06-dissolve-person-design.md`).
 
@@ -48,23 +48,26 @@ Two full recognition resets of that library on v6.0.0-rc.1 with this change, abo
 
 | | Off | 0.6 |
 | --- | --- | --- |
-| Faces recognition gave the 13 reference people | 2,627 | 807 |
+| Faces recognition gave the 13 reference people | 2,627 | 942 |
 | ... of those, over 0.9 from the person (strangers) | 1,440 | 0 |
-| Faces within 0.5 of a reference person, given to that person | 801 | 696 |
-| ... given to someone else | 175 | 280 |
+| Faces within 0.5 of a reference person, given to that person | 801 | 803 |
+| ... given to someone else | 175 | 173 |
 | ... unassigned | 48 | 48 |
-| Largest person | 1,265 | 847 |
+| Largest person | 1,265 | 830 |
 | People of 30+ faces whose faces average over 0.5 from their own average | 1 | 0 |
-| Pairs of faces in one photo given to the same person | 88 | 75 |
-| People | 2,730 | 2,743 |
-| Faces assigned | 19,036 | 18,942 |
+| Pairs of faces in one photo given to the same person | 88 | 82 |
+| People | 2,730 | 2,745 |
+| Faces assigned | 19,036 | 18,947 |
 
 - **The strangers are gone from the reference people, also in a fresh run.** They were not left over from old versions:
   with the setting off, recognition put them there again.
-- **The cost is splitting.** 105 more faces that are close to a reference person ended up with someone else. Most of
-  the 280 (224) are in 22 people whose average is within 0.4 of the right one, so probably the same person twice, which
-  the owner merges.
-- **Hardly anything is left unassigned.** Turned-down faces joined or started other people; 94 fewer faces have one.
+- **No extra splitting in this run.** About as many faces close to a reference person ended up with someone else as with
+  the setting off. Most of the 173 (115) are in 19 people whose average is within 0.4 of the right one, so probably the
+  same person twice, which the owner merges; with the setting off it is 117 of 175, in 20 people.
+- **Which faces are averaged probably matters.** One run of an earlier version of the check, whose sample of 200 could
+  include faces without an embedding, also gave 0 strangers but 696 and 280 in the two rows for close faces: more
+  splitting. The run with the setting off is from that version too, which does the same when off.
+- **Hardly anything is left unassigned.** Turned-down faces joined or started other people; 89 fewer faces have one.
 
 The first two rows are partly circular, because the check limits the kind of distance they measure. The pairs in one
 photo do not depend on distance, and there the gain is small. Each setting was run once, so differences of a few faces
