@@ -1,5 +1,13 @@
 import { sql, type ExpressionBuilder, type Kysely, type ReferenceExpression } from 'kysely';
-import { Chunked, ChunkedSet, DummyValue, GenerateSql } from 'src/decorators.js';
+import { chunk } from 'lodash-es';
+import {
+  Chunked,
+  ChunkedArray,
+  ChunkedSet,
+  DATABASE_PARAMETER_CHUNK_SIZE,
+  DummyValue,
+  GenerateSql,
+} from 'src/decorators.js';
 import { AlbumUserRole, AssetVisibility, SharedSpaceRole, UserStatus } from 'src/enum.js';
 import { notifyOwnersOfSuperAdministratorChange } from 'src/gallery/utils/super-administrator-notification.js';
 import { DB } from 'src/schema/index.js';
@@ -16,6 +24,9 @@ import {
 // Fork access checks, mounted on AccessRepository next to upstream's inner classes (spaceAlbum, spaceAsset,
 // galleryPerson, sharedSpace) so upstream's classes keep only upstream methods. The grants built on them live in
 // src/gallery/utils/access-grants.ts.
+
+// The space asset checks name every id six times: by id and by live photo video, in each of three branches.
+const SPACE_ASSET_CHUNK_SIZE = Math.floor(DATABASE_PARAMETER_CHUNK_SIZE / 6);
 
 export class SpaceAlbumAccess {
   constructor(private db: Kysely<DB>) {}
@@ -66,7 +77,7 @@ export class SpaceAssetAccess {
   constructor(private db: Kysely<DB>) {}
 
   @GenerateSql({ params: [DummyValue.UUID, DummyValue.UUID_SET] })
-  @ChunkedSet({ paramIndex: 1 })
+  @ChunkedSet({ paramIndex: 1, chunkSize: SPACE_ASSET_CHUNK_SIZE })
   async checkSpaceAccess(userId: string, assetIds: Set<string>) {
     if (assetIds.size === 0) {
       return new Set<string>();
@@ -171,7 +182,7 @@ export class SpaceAssetAccess {
   }
 
   @GenerateSql({ params: [DummyValue.UUID, DummyValue.UUID, DummyValue.UUID_SET] })
-  @ChunkedSet({ paramIndex: 2 })
+  @ChunkedSet({ paramIndex: 2, chunkSize: SPACE_ASSET_CHUNK_SIZE })
   async checkSpaceAccessForSpace(userId: string, spaceId: string, assetIds: Set<string>) {
     if (assetIds.size === 0) {
       return new Set<string>();
@@ -248,7 +259,7 @@ export class SpaceAssetAccess {
   }
 
   @GenerateSql({ params: [DummyValue.UUID, DummyValue.UUID_SET] })
-  @ChunkedSet({ paramIndex: 1 })
+  @ChunkedSet({ paramIndex: 1, chunkSize: SPACE_ASSET_CHUNK_SIZE })
   async checkSpaceEditAccess(userId: string, assetIds: Set<string>) {
     if (assetIds.size === 0) {
       return new Set<string>();
@@ -661,10 +672,10 @@ export class SuperAdministratorAccess {
     return new Map(rows.map((row) => [row.id, row.ownerId]));
   }
 
-  /** Records a write that only the super-administrator grant allowed: the real actor, the content owner and the target. */
   /**
-  Records one entry per target and tells each owner reached, once per call. `details` is shared by every target, or
-  built per target when each has its own values before the change.
+  Records a write that only the super-administrator grant allowed: one entry per target, with the real actor, the
+  content owner and the target, and one notification for each owner reached. `details` is shared by every target, or
+  built per target when each has its own values before the change. All of it is stored or none, at one `createdAt`.
   */
   async audit(
     actorId: string,
@@ -677,23 +688,25 @@ export class SuperAdministratorAccess {
       return;
     }
     const detailsFor = typeof details === 'function' ? details : () => details;
-    await this.db
-      .insertInto('super_administrator_activity')
-      .values(
-        [...targets].map(([targetId, ownerId]) => ({
-          actorId,
-          operation,
-          targetId,
-          ownerId,
-          details: detailsFor(targetId),
-        })),
-      )
-      .execute();
-    await notifyOwnersOfSuperAdministratorChange(this.db, actorId, operation, targets.values());
+    const entries = [...targets].map(([targetId, ownerId]) => ({
+      actorId,
+      operation,
+      targetId,
+      ownerId,
+      details: detailsFor(targetId),
+    }));
+    await this.db.transaction().execute(async (trx) => {
+      // Five parameters an entry.
+      for (const batch of chunk(entries, Math.floor(DATABASE_PARAMETER_CHUNK_SIZE / 5))) {
+        await trx.insertInto('super_administrator_activity').values(batch).execute();
+      }
+      await notifyOwnersOfSuperAdministratorChange(trx, actorId, operation, targets.values());
+    });
   }
 
   /** What an asset edit can change, read before the edit so the log shows each value before and after. */
   @GenerateSql({ params: [DummyValue.UUID_SET] })
+  @ChunkedArray()
   async getAssetValues(assetIds: Set<string>) {
     if (assetIds.size === 0) {
       return [];

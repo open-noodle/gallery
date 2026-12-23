@@ -548,6 +548,102 @@ describe('super-administrator share links', () => {
   }, 60_000);
 });
 
+describe('super-administrator bulk changes', () => {
+  // Postgres binds at most 65535 parameters per statement, and a log entry takes five.
+  const count = 14_000;
+
+  const newLibrary = async (ctx: Context) => {
+    const { user: owner } = await ctx.newUser();
+    const { asset: first } = await ctx.newAsset({ ownerId: owner.id });
+    await ctx.newExif({ assetId: first.id, description: 'original' });
+    const {
+      id: _,
+      checksum: __,
+      ...row
+    } = await database
+      .selectFrom('asset')
+      .select(['id', 'checksum', 'ownerId', 'type', 'originalPath', 'originalFileName', 'checksumAlgorithm'])
+      .select(['fileCreatedAt', 'fileModifiedAt', 'localDateTime'])
+      .where('id', '=', first.id)
+      .executeTakeFirstOrThrow();
+    const ids = [first.id];
+    while (ids.length < count) {
+      const rows = Array.from({ length: Math.min(2000, count - ids.length) }, () => ({ ...row, id: randomUUID() }));
+      await database
+        .insertInto('asset')
+        .values(rows.map((asset) => ({ ...asset, checksum: Buffer.from(asset.id) })))
+        .execute();
+      await database
+        .insertInto('asset_exif')
+        .values(rows.map(({ id }) => ({ assetId: id })))
+        .execute();
+      ids.push(...rows.map(({ id }) => id));
+    }
+    return { owner, ids };
+  };
+
+  it('rates, trashes and restores as many photos at once as their owner can, with one entry each', async () => {
+    const ctx = newContext();
+    const auth = await newRequester(ctx, 'super-administrator');
+    const { owner, ids } = await newLibrary(ctx);
+    const assets = ctx.getService(AssetService);
+
+    await assets.updateAll(auth, { ids, rating: 4 });
+    await assets.deleteAll(auth, { ids });
+    await expect(ctx.getService(TrashService).restoreAssets(auth, { ids })).resolves.toEqual({ count });
+
+    const entries = await contentAudit(auth.user.id);
+    for (const operation of [Permission.AssetUpdate, 'asset.trash', 'asset.restore']) {
+      const written = entries.filter((entry) => entry.operation === operation);
+      expect(new Set(written.map(({ targetId }) => targetId)), operation).toEqual(new Set(ids));
+      expect(written.length, operation).toBe(count);
+      // One change, one time: the log pages by (createdAt, id).
+      expect(new Set(written.map(({ createdAt }) => createdAt.getTime())).size, operation).toBe(1);
+    }
+    expect(entries.find(({ operation }) => operation === Permission.AssetUpdate)?.details).toEqual({
+      fields: ['rating'],
+      changes: { rating: { from: null, to: 4 } },
+    });
+    const notifications = await ownerNotifications(owner.id);
+    const { name } = await database
+      .selectFrom('user')
+      .select('name')
+      .where('id', '=', auth.user.id)
+      .executeTakeFirstOrThrow();
+    expect(new Set(notifications.map(({ description }) => description))).toEqual(
+      new Set([
+        `${name} edited ${count} photos of yours.`,
+        `${name} moved ${count} photos of yours to the trash.`,
+        `${name} restored ${count} photos of yours from the trash.`,
+      ]),
+    );
+    expect(notifications.length).toBe(3);
+  }, 180_000);
+
+  it('records every entry of a change or none', async () => {
+    const ctx = newContext();
+    const auth = await newRequester(ctx, 'super-administrator');
+    const { user: owner } = await ctx.newUser();
+    const targets = new Map(Array.from({ length: count }, () => [randomUUID() as string, owner.id]));
+    // The last entry cannot be stored, after an earlier batch was written.
+    targets.set('not-a-uuid', owner.id);
+    await expect(
+      ctx.get(AccessRepository).superAdministrator.audit(auth.user.id, 'asset.trash', targets),
+    ).rejects.toThrow();
+    expect(await contentAudit(auth.user.id)).toEqual([]);
+    expect(await ownerNotifications(owner.id)).toEqual([]);
+  }, 60_000);
+
+  it('reads the values before an edit of more photos than one statement can name', async () => {
+    const ctx = newContext();
+    const { user: owner } = await ctx.newUser();
+    const { asset } = await ctx.newAsset({ ownerId: owner.id });
+    const ids = new Set([...Array.from({ length: 70_000 }, () => randomUUID() as string), asset.id]);
+    const values = await ctx.get(AccessRepository).superAdministrator.getAssetValues(ids);
+    expect(values.map(({ id }) => id)).toEqual([asset.id]);
+  }, 60_000);
+});
+
 const checkAccessOrFail = async (access: AccessRepository, auth: AuthDto, permission: Permission, id: string) => {
   const granted = await checkAccess(access, { auth, permission, ids: [id] });
   if (!granted.has(id)) {
