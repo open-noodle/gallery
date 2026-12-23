@@ -1676,6 +1676,7 @@
   "memory_birthday_title": "С днём рождения, {name}",
   "memory_favorites_throwback_subtitle": "{count, plural, one {# избранное} few {# избранных} many {# избранных} other {# избранных}}",
   "memory_favorites_throwback_title": "Избранные моменты за {monthYear}",
+  "memory_music_picked": "Подобрана к каждому воспоминанию",
   "memory_on_this_day_place_subtitle_many_years": "{count, plural, one {# фото} few {# фото} many {# фото} other {# фото}} за {yearCount} лет",
   "memory_on_this_day_place_subtitle_three_years": "{count, plural, one {# фото} few {# фото} many {# фото} other {# фото}} за {firstYear}, {secondYear} и {thirdYear}",
   "memory_on_this_day_place_subtitle_two_years": "{count, plural, one {# фото} few {# фото} many {# фото} other {# фото}} за {firstYear} и {secondYear}",

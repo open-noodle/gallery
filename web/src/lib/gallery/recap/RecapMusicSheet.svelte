@@ -1,18 +1,21 @@
 <script lang="ts">
+  import { PICKED } from '#lib/gallery/recap/music-choice.svelte.ts';
   import { OWN_SONG, RECAP_TRACKS } from '#lib/gallery/recap/recap-music.ts';
   import { Button, Icon } from '@immich/ui';
-  import { mdiMusicNote, mdiMusicNoteOff, mdiMusicNotePlus } from '@mdi/js';
+  import { mdiAutoFix, mdiMusicNote, mdiMusicNoteOff, mdiMusicNotePlus } from '@mdi/js';
   import { onMount, tick } from 'svelte';
   import { t } from 'svelte-i18n';
 
   type Props = {
     selected: string | null;
+    /** The loop that suits what is shown, where one is picked. */
+    picked?: string;
     songName?: string;
     onSelect: (id: string | null) => void;
     onSong: (file: File) => Promise<void>;
     onClose: () => void;
   };
-  const { selected, songName, onSelect, onSong, onClose }: Props = $props();
+  const { selected, picked, songName, onSelect, onSong, onClose }: Props = $props();
 
   // spelled out, so the check for unused strings finds them
   const names = $derived<Record<string, [name: string, mood: string]>>({
@@ -23,6 +26,7 @@
     finish: [$t('recap_music_finish'), $t('recap_music_finish_mood')],
   });
   const options = $derived([
+    ...(picked ? [{ id: PICKED, name: $t('memory_music_picked'), mood: names[picked][0] }] : []),
     ...RECAP_TRACKS.map(({ id }) => ({ id, name: names[id][0], mood: names[id][1] })),
     ...(songName ? [{ id: OWN_SONG, name: songName, mood: $t('recap_music_own') }] : []),
     { id: null, name: $t('recap_music_none'), mood: $t('recap_music_none_mood') },
@@ -87,7 +91,7 @@
               ? 'bg-primary text-light'
               : 'bg-subtle'}"
           >
-            <Icon icon={id ? mdiMusicNote : mdiMusicNoteOff} size="22" aria-hidden />
+            <Icon icon={id === PICKED ? mdiAutoFix : id ? mdiMusicNote : mdiMusicNoteOff} size="22" aria-hidden />
           </span>
           <span class="min-w-0 flex-1">
             <span class="block font-medium wrap-anywhere">{name}</span>

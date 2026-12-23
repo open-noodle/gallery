@@ -1677,6 +1677,7 @@
   "memory_birthday_title": "Alles Gute zum Geburtstag, {name}",
   "memory_favorites_throwback_subtitle": "{count, plural, one {# Favorit} other {# Favoriten}}",
   "memory_favorites_throwback_title": "Lieblingsmomente aus {monthYear}",
+  "memory_music_picked": "Passend zu jeder Erinnerung",
   "memory_on_this_day_place_subtitle_many_years": "{count, plural, one {# Foto} other {# Fotos}} aus {yearCount} Jahren",
   "memory_on_this_day_place_subtitle_three_years": "{count, plural, one {# Foto} other {# Fotos}} aus {firstYear}, {secondYear} und {thirdYear}",
   "memory_on_this_day_place_subtitle_two_years": "{count, plural, one {# Foto} other {# Fotos}} aus {firstYear} und {secondYear}",

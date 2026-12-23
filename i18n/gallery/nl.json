@@ -1676,6 +1676,7 @@
   "memory_birthday_title": "Fijne verjaardag, {name}",
   "memory_favorites_throwback_subtitle": "{count, plural, one {# favoriet} other {# favorieten}}",
   "memory_favorites_throwback_title": "Favoriete momenten uit {monthYear}",
+  "memory_music_picked": "Gekozen bij elke herinnering",
   "memory_on_this_day_place_subtitle_many_years": "{count, plural, one {# foto} other {# foto's}} uit {yearCount} jaren",
   "memory_on_this_day_place_subtitle_three_years": "{count, plural, one {# foto} other {# foto's}} uit {firstYear}, {secondYear} en {thirdYear}",
   "memory_on_this_day_place_subtitle_two_years": "{count, plural, one {# foto} other {# foto's}} uit {firstYear} en {secondYear}",

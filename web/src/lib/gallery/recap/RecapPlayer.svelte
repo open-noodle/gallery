@@ -1,9 +1,9 @@
 <script lang="ts">
   import RecapMusicSheet from '#lib/gallery/recap/RecapMusicSheet.svelte';
   import RecapPage from '#lib/gallery/recap/RecapPage.svelte';
-  import { FIRST_TRACK, OWN_SONG, RecapMusic, findTrack } from '#lib/gallery/recap/recap-music.ts';
+  import { MusicChoice } from '#lib/gallery/recap/music-choice.svelte.ts';
+  import { FIRST_TRACK } from '#lib/gallery/recap/recap-music.ts';
   import { saveRecapPoster } from '#lib/gallery/recap/recap-poster.ts';
-  import { loadSong, saveSong, type OwnSong } from '#lib/gallery/recap/recap-song.ts';
   import { knownPages } from '#lib/gallery/recap/recap.ts';
   import { Route } from '#lib/route.ts';
   import { locale } from '#lib/stores/preferences.store.ts';
@@ -13,7 +13,6 @@
   import { mdiClose, mdiMusicNote, mdiMusicNoteOff, mdiPause, mdiPlay } from '@mdi/js';
   import { onMount } from 'svelte';
   import { t } from 'svelte-i18n';
-  import { persisted } from 'svelte-persisted-store';
   import { goto } from '$app/navigation';
 
   type Props = { recap: RecapResponseDto };
@@ -23,13 +22,8 @@
   const HOLD_MS = 250;
   const PAGE_SECONDS = 5;
 
-  // What was chosen last on this device; '' is no music, because a kept null reads as nothing chosen.
-  const chosenMusic = persisted('recap-music', FIRST_TRACK);
-  const music = new RecapMusic();
-  let ownSong = $state.raw<OwnSong>();
-  const selectedMusic = $derived(
-    $chosenMusic === OWN_SONG ? (ownSong ? OWN_SONG : null) : (findTrack($chosenMusic)?.id ?? null),
-  );
+  const choice = new MusicChoice('recap-music', FIRST_TRACK);
+  const { music } = choice;
 
   const pages = $derived(knownPages(recap.pages));
   let index = $state(0);
@@ -52,50 +46,7 @@
     }
   };
 
-  const playMusic = async (id: string | null) => {
-    try {
-      await music.play(id, ownSong);
-    } catch (error) {
-      handleError(error, $t('recap_music_failed'));
-    }
-  };
-  const chooseMusic = (id: string | null) => {
-    $chosenMusic = id ?? '';
-    void playMusic(id);
-  };
-  const addSong = async (file: File) => {
-    const before = selectedMusic;
-    const song = { name: file.name, file };
-    try {
-      await music.play(OWN_SONG, song);
-    } catch (error) {
-      handleError(error, $t('recap_music_failed'));
-      void playMusic(before);
-      return;
-    }
-    ownSong = song;
-    $chosenMusic = OWN_SONG;
-    // without room for it, it is there until the page is left
-    await saveSong(song).catch(() => {});
-  };
-  onMount(() => {
-    let isOpen = true;
-    void playMusic(selectedMusic);
-    void loadSong()
-      .catch(() => undefined)
-      .then((song) => {
-        if (isOpen && song && !ownSong) {
-          ownSong = song;
-          if (selectedMusic === OWN_SONG) {
-            void playMusic(OWN_SONG);
-          }
-        }
-      });
-    return () => {
-      isOpen = false;
-      music.close();
-    };
-  });
+  onMount(() => choice.start());
   // while choosing, the pages wait and the music is what one listens to
   const followMusic = () => music.pause(isHidden || (!isChoosing && (isPaused || isHeld)));
   $effect(followMusic);
@@ -234,7 +185,7 @@
           shape="round"
           color="secondary"
           variant="ghost"
-          icon={selectedMusic ? mdiMusicNote : mdiMusicNoteOff}
+          icon={choice.selected ? mdiMusicNote : mdiMusicNoteOff}
           aria-label={$t('recap_music')}
           onclick={() => (isChoosing = true)}
         />
@@ -262,10 +213,10 @@
 
     {#if isChoosing}
       <RecapMusicSheet
-        selected={selectedMusic}
-        songName={ownSong?.name}
-        onSelect={chooseMusic}
-        onSong={addSong}
+        selected={choice.selected}
+        songName={choice.songName}
+        onSelect={(id) => choice.choose(id)}
+        onSong={(file) => choice.add(file)}
         onClose={() => (isChoosing = false)}
       />
     {/if}

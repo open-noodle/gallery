@@ -1692,6 +1692,7 @@
   "memory_birthday_title": "生日快乐，{name}",
   "memory_favorites_throwback_subtitle": "{count, plural, one {# 张收藏} other {# 张收藏}}",
   "memory_favorites_throwback_title": "{monthYear}的收藏时刻",
+  "memory_music_picked": "为每段回忆挑选",
   "memory_on_this_day_place_subtitle_many_years": "{count, plural, one {# 张照片} other {# 张照片}}，跨越 {yearCount} 年",
   "memory_on_this_day_place_subtitle_three_years": "{count, plural, one {# 张照片} other {# 张照片}}，来自 {firstYear} 年、{secondYear} 年和 {thirdYear} 年",
   "memory_on_this_day_place_subtitle_two_years": "{count, plural, one {# 张照片} other {# 张照片}}，来自 {firstYear} 年和 {secondYear} 年",
