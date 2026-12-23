@@ -1,5 +1,6 @@
 import { describeImportError } from '#lib/gallery/import/import-error.ts';
 import { groupByAlbum, summarizeAlbums, type AlbumSummary } from '#lib/gallery/import/takeout-albums.ts';
+import { checksumLookalikes } from '#lib/gallery/import/takeout-lookalikes.ts';
 import type { ImportOptions } from '#lib/gallery/import/takeout-metadata.ts';
 import type { TakeoutSelection, TakeoutSourceInput } from '#lib/gallery/import/takeout-sources.ts';
 import { indexTakeoutTgz, releaseTakeoutTgz } from '#lib/gallery/import/takeout-tgz.ts';
@@ -197,6 +198,7 @@ class TakeoutImportManager {
         source.size = files.reduce((sum, { file }) => sum + file.size, 0);
         index = await indexTakeoutFiles(files, { onProgress, signal });
       }
+      await checksumLookalikes(index, [...this.#indexes.values()], signal);
       if (this.#scan !== scan) {
         return;
       }

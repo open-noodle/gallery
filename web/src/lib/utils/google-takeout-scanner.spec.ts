@@ -651,14 +651,15 @@ describe('sidecars and media split across sources', () => {
 });
 
 describe('combining indexed sources', () => {
-  const media = (path: string, size = 5) => ({
+  const media = (path: string, size = 5, crc32?: number) => ({
     path,
+    crc32,
     name: path.split('/').at(-1)!,
     size,
     lastModified: 0,
     getFile: () => Promise.resolve(new File([], 'x')),
   });
-  const photo: TakeoutSourceIndex = { media: [media('Takeout/Google Photos/Trip/IMG_001.jpg')], sidecars: [] };
+  const photo: TakeoutSourceIndex = { media: [media('Takeout/Google Photos/Trip/IMG_001.jpg', 5, 1)], sidecars: [] };
   const sidecar: TakeoutSourceIndex = {
     media: [],
     sidecars: [
@@ -691,6 +692,51 @@ describe('combining indexed sources', () => {
   it('keeps two different files that share a path', () => {
     const other: TakeoutSourceIndex = { media: [media(photo.media[0].path, 9)], sidecars: [] };
     expect(combineTakeoutSources([photo, other]).items).toHaveLength(2);
+  });
+
+  it.each([
+    ['their contents differ', 2],
+    ['their contents could not be compared', undefined],
+  ])('keeps two photos of the same path and size when %s', (_label, crc32) => {
+    const other: TakeoutSourceIndex = { media: [media(photo.media[0].path, 5, crc32)], sidecars: [] };
+    const { items, stats, albums } = combineTakeoutSources([photo, other]);
+    expect(items).toHaveLength(2);
+    expect(stats.totalMedia).toBe(2);
+    expect(albums).toEqual([]);
+  });
+
+  describe('with a photo of another account at the same path', () => {
+    const { path } = photo.media[0];
+    const sidecarOf = (title: string) => ({
+      path: `${path}.json`,
+      metadata: { ...sidecar.sidecars[0].metadata, description: title },
+    });
+    const descriptions = (sources: TakeoutSourceIndex[]) =>
+      combineTakeoutSources(sources).items.map(({ crc32, metadata }) => [crc32, metadata?.description]);
+    const mine = { media: [media(path, 5, 1)], sidecars: [] };
+    const mySidecar = { media: [], sidecars: [sidecarOf('mine')] };
+    const theirs = { media: [media(path, 5, 2)], sidecars: [sidecarOf('theirs')] };
+
+    it.each([
+      ['photo part first', [mine, theirs, mySidecar]],
+      ['sidecar part first', [mySidecar, theirs, mine]],
+    ])('gives each photo its own details (%s)', (_label, sources) => {
+      expect(descriptions(sources)).toEqual(
+        expect.arrayContaining([
+          [1, 'mine'],
+          [2, 'theirs'],
+        ]),
+      );
+    });
+
+    it('keeps both when neither has its details yet', () => {
+      const other = { media: [media(path, 5, 2)], sidecars: [] };
+      const theirSidecar = { media: [], sidecars: [sidecarOf('theirs')] };
+      expect(descriptions([mine, other, mySidecar, theirSidecar])).toEqual([
+        [1, 'mine'],
+        [2, 'theirs'],
+      ]);
+    });
   });
 });
 

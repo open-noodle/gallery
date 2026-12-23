@@ -1,4 +1,5 @@
 import { BlobCollector } from '#lib/gallery/import/blob-collector.ts';
+import { lookalikeKey } from '#lib/gallery/import/takeout-lookalikes.ts';
 import {
   MEDIA_EXTENSIONS,
   derivePhotoRoots,
@@ -85,6 +86,7 @@ interface ZipEntry {
   filename: string;
   directory?: boolean;
   uncompressedSize?: number;
+  crc32?: number;
   lastModDate?: Date;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   getData?: (...args: any[]) => Promise<any>;
@@ -190,6 +192,7 @@ export async function indexTakeoutZip(
             name,
             size: entry.uncompressedSize ?? 0,
             lastModified,
+            crc32: entry.crc32,
             getFile: () => getZipEntryFile(zipFile, path, name, lastModified),
           });
         } else if (isSidecarFile(path)) {
@@ -248,7 +251,8 @@ Media and sidecars still missing their partner. A Takeout split across parts can
 photo and its sidecar in different sources, so these wait for a later source.
 */
 interface UnmatchedPool {
-  media: Map<string, TakeoutMediaItem>;
+  /** By path. The exports of two accounts can hold different photos at the same one. */
+  media: Map<string, TakeoutMediaItem[]>;
   sidecars: ParsedSidecar[];
 }
 
@@ -267,50 +271,60 @@ Match one source's sidecars and media against each other and the leftovers of ea
 Items are mutated in place; whatever is still unmatched stays in the pool.
 */
 function matchWithPool(pool: UnmatchedPool, items: TakeoutMediaItem[], sidecars: ParsedSidecar[]): void {
-  const candidates = new Map(pool.media);
+  const own = new Map(items.map((item) => [item.path, item]));
   const allByDir = new Map<string, string[]>();
-  const newByDir = new Map<string, string[]>();
-  for (const path of pool.media.keys()) {
+  const ownByDir = new Map<string, string[]>();
+  for (const path of new Set([...pool.media.keys(), ...own.keys()])) {
     indexByDir(allByDir, path);
   }
-  for (const item of items) {
-    candidates.set(item.path, item);
-    indexByDir(allByDir, item.path);
-    indexByDir(newByDir, item.path);
+  for (const path of own.keys()) {
+    indexByDir(ownByDir, path);
   }
 
-  const matched = new Map<string, TakeoutMetadata>();
+  const matched = new Map<TakeoutMediaItem, TakeoutMetadata>();
   const stillUnmatched: ParsedSidecar[] = [];
+  const findMatches = ({ path, metadata }: ParsedSidecar, byDir: Map<string, string[]>) =>
+    matchParsedSidecarToMedia(path, metadata, byDir.get(dirname(path)) ?? []);
 
-  const tryMatch = (sidecar: ParsedSidecar, byDir: Map<string, string[]>) => {
-    const matches = matchParsedSidecarToMedia(sidecar.path, sidecar.metadata, byDir.get(dirname(sidecar.path)) ?? []);
+  // Its own photo comes first: one of an earlier source at the same path has its sidecar elsewhere.
+  for (const sidecar of sidecars) {
+    const matches = findMatches(sidecar, allByDir);
+    for (const path of matches) {
+      matched.set(own.get(path) ?? pool.media.get(path)![0], sidecar.metadata);
+    }
     if (matches.length === 0) {
       stillUnmatched.push(sidecar);
-      return;
     }
-    for (const path of matches) {
-      matched.set(path, sidecar.metadata);
-    }
-  };
-
+  }
   // A pooled sidecar already failed against the pooled media, so only new media can match it.
+  const unclaimed: ParsedSidecar[] = [];
   for (const sidecar of pool.sidecars) {
-    tryMatch(sidecar, newByDir);
+    const matches = findMatches(sidecar, ownByDir)
+      .map((path) => own.get(path)!)
+      .filter((item) => !matched.has(item));
+    for (const item of matches) {
+      matched.set(item, sidecar.metadata);
+    }
+    if (matches.length === 0) {
+      unclaimed.push(sidecar);
+    }
   }
-  for (const sidecar of sidecars) {
-    tryMatch(sidecar, allByDir);
-  }
+  pool.sidecars = [...unclaimed, ...stillUnmatched];
 
-  for (const [path, metadata] of matched) {
-    candidates.get(path)!.metadata = metadata;
-    pool.media.delete(path);
+  for (const [item, metadata] of matched) {
+    item.metadata = metadata;
+    const waiting = pool.media.get(item.path)?.filter((other) => other !== item);
+    if (waiting?.length) {
+      pool.media.set(item.path, waiting);
+    } else {
+      pool.media.delete(item.path);
+    }
   }
   for (const item of items) {
     if (!item.metadata) {
-      pool.media.set(item.path, item);
+      pool.media.set(item.path, [...(pool.media.get(item.path) ?? []), item]);
     }
   }
-  pool.sidecars = stillUnmatched;
 }
 
 function getDateRange(items: TakeoutMediaItem[]): ScanResult['stats']['dateRange'] {
@@ -335,17 +349,20 @@ function getDateRange(items: TakeoutMediaItem[]): ScanResult['stats']['dateRange
 export function combineTakeoutSources(sources: TakeoutSourceIndex[]): ScanResult {
   const items: TakeoutMediaItem[] = [];
   const pool: UnmatchedPool = { media: new Map(), sidecars: [] };
-  const seen = new Set<string>();
+  const seen = new Map<string, Set<number>>();
 
   for (const { media, sidecars } of sources) {
     const sourceItems: TakeoutMediaItem[] = [];
     for (const item of media) {
       // The same part added twice, or added both as an archive and extracted.
-      const key = `${item.size}:${item.path}`;
-      if (seen.has(key)) {
-        continue;
+      if (item.crc32 !== undefined) {
+        const key = lookalikeKey(item);
+        const checksums = seen.get(key) ?? new Set();
+        if (checksums.has(item.crc32)) {
+          continue;
+        }
+        seen.set(key, checksums.add(item.crc32));
       }
-      seen.add(key);
       sourceItems.push({ ...item, metadata: undefined, albumName: undefined });
     }
     for (const item of sourceItems) {

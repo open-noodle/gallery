@@ -68,6 +68,8 @@ export interface TakeoutMediaItem {
   size: number;
   lastModified: number;
   getFile: () => Promise<File>;
+  /** Of the content. Zips list it; for other sources it is only worked out when it is needed to compare photos. */
+  crc32?: number;
   /** Drawn while a source was read that is slow to go back to. `null` if there is none. */
   thumbnail?: Blob | null;
   metadata?: TakeoutMetadata;

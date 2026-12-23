@@ -7,6 +7,7 @@ import { uploadTakeoutItem, type UploadResult } from '#lib/utils/google-takeout-
 import { factory } from '#test/unit/factories.ts';
 import { test } from '#test/unit/fixtures.ts';
 import { BulkIdErrorReason } from '@immich/sdk';
+import { BlobReader, BlobWriter, ZipWriter } from '@zip.js/zip.js';
 
 vi.mock('#lib/utils/google-takeout-uploader.ts', { spy: true });
 
@@ -19,6 +20,21 @@ const photo = (album: string, name: string): TakeoutFile[] => {
     { path, file: new File([`${album}-${name}`], name) },
     { path: `${path}.json`, file: new File([sidecar], `${name}.json`) },
   ];
+};
+/** A file as a tar archive stores it. */
+const tarFile = async (path: string, file: File) => {
+  const header = new Uint8Array(512);
+  const write = (text: string, offset: number) => header.set(new TextEncoder().encode(text), offset);
+  write(path, 0);
+  write(file.size.toString(8).padStart(11, '0'), 124);
+  write('00000000000', 136);
+  write('0', 156);
+  write('ustar\u{0}00', 257);
+  const sum = header.reduce((total, byte) => total + byte, 8 * 32);
+  write(sum.toString(8).padStart(6, '0'), 148);
+  const content = new Uint8Array(Math.ceil(file.size / 512) * 512);
+  content.set(new Uint8Array(await file.arrayBuffer()));
+  return new Blob([header, content]);
 };
 const folder = (name: string, files: TakeoutFile[]) => ({
   sources: [{ kind: 'folder' as const, name, load: () => Promise.resolve(files) }],
@@ -69,6 +85,42 @@ test.describe('adding files', () => {
 
     manager.removeSource(manager.sources[1].id);
     expect(manager.result?.stats.withDate).toBe(0);
+  });
+
+  test('imports two photos that share a path and a size', async () => {
+    const [image, sidecar] = photo('Trip', '1.jpg');
+    const twin = { path: image.path, file: new File(['TRIP-1.JPG'], '1.jpg') };
+    expect(twin.file.size).toBe(image.file.size);
+    manager.addSources(folder('my export', [image, sidecar]));
+    manager.addSources(folder('your export', [twin, sidecar]));
+    await scanned();
+    expect(manager.total).toBe(2);
+    expect(manager.result?.stats.withDate).toBe(2);
+    expect(manager.albums).toMatchObject([{ name: 'Trip', itemCount: 2 }]);
+  });
+
+  test('counts the same photos once when they are added in another form', async () => {
+    const files = [...photo('Trip', '1.jpg'), ...photo('Trip', '2.jpg')];
+    const writer = new ZipWriter(new BlobWriter());
+    for (const { path, file } of files) {
+      await writer.add(path, new BlobReader(file));
+    }
+    const zip = new File([await writer.close()], 'takeout-001.zip');
+    const chunks = files.flatMap(({ path, file }) => tarFile(path, file));
+    const tar = new Blob([...(await Promise.all(chunks)), new Uint8Array(1024)]);
+    const tgz = await new Response(tar.stream().pipeThrough(new CompressionStream('gzip'))).blob();
+
+    manager.addSources(folder('Takeout', files));
+    manager.addSources({ sources: [{ kind: 'zip', name: zip.name, file: zip }], unsupported: [] });
+    const archive = new File([tgz], 'takeout-001.tgz');
+    manager.addSources({ sources: [{ kind: 'tgz', name: archive.name, file: archive }], unsupported: [] });
+    await scanned();
+    expect(manager.sources.map(({ status, mediaCount }) => [status, mediaCount])).toEqual([
+      ['ready', 2],
+      ['ready', 2],
+      ['ready', 2],
+    ]);
+    expect(manager.total).toBe(2);
   });
 
   test('keeps album choices when another part is added', async () => {
