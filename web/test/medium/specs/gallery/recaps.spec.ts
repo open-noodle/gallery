@@ -85,7 +85,7 @@ test('plays the music one chooses, and the same the next time', async ({ page, a
   await page.getByRole('button', { name: 'recap_music', exact: true }).click();
   const sheet = page.getByTestId('recap-music');
   await expect(sheet.getByRole('radio')).toHaveCount(6);
-  await expect(sheet.getByRole('radio', { name: 'recap_music_none' })).toBeChecked();
+  await expect(sheet.getByRole('radio', { name: /recap_music_none/ })).toBeChecked();
 
   // the arrows choose here, they do not turn the page behind it
   const file = page.waitForResponse(/finish.*\.mp3/);
@@ -115,4 +115,29 @@ test('waits on its page while music is chosen', async ({ page, api }) => {
   await expect(page.getByTestId('recap-page-cover')).toBeVisible();
   await page.getByRole('button', { name: 'done' }).click();
   await expect(page.getByTestId('recap-page-count')).toBeVisible({ timeout: 8000 });
+});
+
+test('plays a song of one’s own, and keeps it', async ({ page, api, logger }) => {
+  api.on({ getRecap: () => ({ json: fullRecap({ pages: ['cover', 'count', 'poster'] }) }) });
+  await page.goto('/recaps/2025');
+  await page.getByRole('button', { name: 'pause' }).click();
+  await page.getByRole('button', { name: 'recap_music', exact: true }).click();
+  const sheet = page.getByTestId('recap-music');
+  await expect(sheet.getByRole('button', { name: /recap_music_own/ })).toBeVisible();
+
+  // what cannot be played is not kept
+  const picker = sheet.getByTestId('recap-song');
+  await picker.setInputFiles({ name: 'notes.mp3', mimeType: 'audio/mpeg', buffer: Buffer.from('no music at all') });
+  await expect(page.getByText('recap_music_failed')).toBeVisible();
+  expect(logger.error).toHaveBeenCalledWith(/Could not load the song/);
+  await expect(sheet.getByRole('radio', { name: /recap_music_none/ })).toBeChecked();
+
+  await picker.setInputFiles('src/lib/gallery/recap/music/daylight.mp3');
+  await expect(sheet.getByRole('radio', { name: /daylight\.mp3/ })).toBeChecked();
+  await expect(sheet.getByRole('radio', { name: /daylight\.mp3/ })).toBeFocused();
+  await expect(sheet.getByRole('radio')).toHaveCount(7);
+
+  await page.reload();
+  await page.getByRole('button', { name: 'recap_music', exact: true }).click();
+  await expect(sheet.getByRole('radio', { name: /daylight\.mp3/ })).toBeChecked();
 });

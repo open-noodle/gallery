@@ -77,6 +77,10 @@ Tap the right side for the next page and the left side to go back; press and hol
 A recap is silent until you choose its music with the note button at the top. There are five loops, all made for Gallery,
 and the pages turn on the beat. Your choice is remembered on that device.
 
+You can also use a song of your own: choose **Your own song** and pick a music file from the device. It stays on that
+device and is not uploaded. With **No music**, whatever another app is playing, such as Spotify or Apple Music, keeps
+playing under the recap. Gallery cannot play songs from streaming services itself.
+
 ## Nightly generation
 
 The **Generate memories** nightly task creates both classic **On this day** memories and rule memories.

@@ -1,4 +1,5 @@
 import tracks from '#lib/gallery/recap/music/tracks.json';
+import type { OwnSong } from '#lib/gallery/recap/recap-song.ts';
 
 const files = import.meta.glob<string>('./music/*.mp3', { query: '?url', import: 'default', eager: true });
 
@@ -11,6 +12,8 @@ const FADE_SECONDS = 0.1;
 const VOLUME = 0.8;
 
 export type RecapTrack = { id: string; bpm: number; samples: number };
+/** The choice of a song of one's own, next to the ids of the tracks. */
+export const OWN_SONG = 'own';
 export const RECAP_TRACKS: RecapTrack[] = tracks;
 
 export const findTrack = (id: string | null) => RECAP_TRACKS.find((track) => track.id === id);
@@ -22,16 +25,21 @@ export const fitToBeat = (track: RecapTrack, position: number, wanted: number) =
   return Math.round((position + wanted) / step) * step - position;
 };
 
-/** The music under a recap: one loop, without a gap. Nothing is loaded until one is chosen. */
+/** The music under a recap: one loop without a gap, or a file of the user's. Nothing is loaded until one is chosen. */
 export class RecapMusic {
   #context?: AudioContext;
   #playing?: { track: RecapTrack; source: AudioBufferSourceNode; gain: GainNode; startedAt: number };
-  #wanted: string | null = null;
+  #file?: HTMLAudioElement;
+  #choice = 0;
   #isPaused = false;
 
-  /** Rejects when the file cannot be loaded; a track chosen since then is not touched. */
-  async play(id: string | null) {
-    this.#wanted = id;
+  /** Rejects when the file cannot be loaded; what was chosen since then is not touched. */
+  async play(id: string | null, song?: OwnSong) {
+    const choice = ++this.#choice;
+    if (id === OWN_SONG && song) {
+      await this.#playFile(song.file);
+      return;
+    }
     const track = findTrack(id);
     if (!track) {
       this.#stop();
@@ -45,7 +53,7 @@ export class RecapMusic {
       throw new Error(`Could not load ${track.id}: ${response.status}`);
     }
     const buffer = await context.decodeAudioData(await response.arrayBuffer());
-    if (this.#wanted !== id || context.state === 'closed') {
+    if (this.#choice !== choice || context.state === 'closed') {
       return;
     }
 
@@ -78,7 +86,7 @@ export class RecapMusic {
   }
 
   close() {
-    this.#wanted = null;
+    this.#choice++;
     this.#stop();
     void this.#context?.close();
     this.#context = undefined;
@@ -87,9 +95,39 @@ export class RecapMusic {
   #follow() {
     // a browser refuses until the first click or key on the page; the player calls again on each
     void (this.#isPaused ? this.#context?.suspend() : this.#context?.resume())?.catch(() => {});
+    if (this.#isPaused) {
+      this.#file?.pause();
+    } else {
+      void this.#file?.play().catch(() => {});
+    }
+  }
+
+  // An element, because a whole song decoded for the audio context takes a hundred megabytes. Its beat is not known.
+  #playFile(file: Blob) {
+    this.#stop();
+    const element = new Audio(URL.createObjectURL(file));
+    element.loop = true;
+    element.volume = VOLUME;
+    this.#file = element;
+    this.#follow();
+    return new Promise<void>((resolve, reject) => {
+      element.addEventListener('loadedmetadata', () => resolve());
+      element.addEventListener('error', () => {
+        // letting go of it is an error to the element too
+        if (this.#file === element) {
+          reject(new Error(`Could not load the song: ${element.error?.message}`));
+        }
+      });
+    });
   }
 
   #stop() {
+    if (this.#file) {
+      const url = this.#file.src;
+      this.#file.pause();
+      this.#file = undefined;
+      URL.revokeObjectURL(url);
+    }
     if (!this.#playing || !this.#context) {
       return;
     }

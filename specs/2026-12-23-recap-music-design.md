@@ -9,14 +9,44 @@ for the films and collages that come later.
 
 The loops were synthesised for this project (`tools/recap-music/` makes them again, not byte for byte), so there is no licence, no attribution and nothing to
 download from anyone. Commercial or "royalty free" tracks would tie an AGPL project to terms that forbid handing the
-files on. A user's own song is left for later: it needs a file picker, and a second player for files too long to hold in
-memory.
+files on.
+
+### A song of one's own
+
+A music file from the device can be chosen next to the loops. It never leaves the device: nothing is uploaded, and
+another device does not have it.
+
+- Web: the file is kept in IndexedDB, because the Cache API needs HTTPS, which many home servers do not have. An audio
+  element plays it; decoded for the audio context, a song would take a hundred megabytes.
+- iPhone: a copy in Application Support, left out of backups. The original may be in a cloud or go away.
+- Android: the file stays where it is and the app keeps the permission to read it.
+
+One song at a time; the next takes its place. A file that cannot be played is not kept, and the list says so. Its beat
+is not known, so the pages keep their five seconds.
+
+### Streaming services: what plays, keeps playing
+
+Without music of its own a recap makes no sound and takes nothing from other apps, so whatever Spotify, Apple Music or
+any other app is playing goes on under it. The list says so at "No music". That works with every service, without an
+account or a key, and is as far as their rules let us go (read in December 2026, not legal advice):
+
+- **Spotify**: its developer policy forbids syncing its recordings with visual media and names slideshows.
+- **YouTube Music**: YouTube does not allow separating sound from video, or playing it in a player one cannot see.
+- **Amazon Music**: its web API is a closed beta.
+- **Deezer**: its native SDK is no longer supported.
+- **Tidal**: has a player SDK; whether full songs are open to any app is not confirmed.
+- **Apple Music**: the only one that could be built in, for subscribers, with MusicKit on iPhone, Android and the web. It
+  needs a key from the project's Apple developer account. App Review Guideline 4.5.2 sends apps that play "a specific
+  song at a particular moment", or save music into a video, to the rights holders. Whether a song that someone picks for
+  their own recap counts as that is the project's call, so it is not built.
+
+None of them may end up in a saved film.
 
 ### Off until it is turned on
 
 The first recap is silent. The choice is then kept per device (`localStorage`, `UserDefaults`, `SharedPreferences`), not
 per account: a phone in a meeting and a living room TV want different answers. On the iPhone the silent switch is
-respected. On both phones another app's music gives way while the recap plays.
+respected. On both phones another app's music gives way while the recap plays music, and only then.
 
 ### One set of files
 

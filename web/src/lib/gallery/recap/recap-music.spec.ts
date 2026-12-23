@@ -1,4 +1,5 @@
 import { RECAP_TRACKS, RecapMusic, findTrack, fitToBeat } from '#lib/gallery/recap/recap-music.ts';
+import { loadSong, saveSong } from '#lib/gallery/recap/recap-song.ts';
 
 const files = import.meta.glob<string>('./music/*.mp3', { query: '?url', import: 'default', eager: true });
 
@@ -51,5 +52,25 @@ describe('recap music', () => {
     await music.play(null);
     expect(music.pageSeconds(5)).toBe(5);
     music.close();
+  });
+
+  it('says when a song cannot be played, and not when it was let go', async () => {
+    const music = new RecapMusic();
+    await expect(music.play('own', { name: 'notes.mp3', file: new Blob(['no music at all']) })).rejects.toBeDefined();
+
+    const response = await fetch(files['./music/neon.mp3']);
+    await music.play('own', { name: 'neon.mp3', file: await response.blob() });
+    expect(music.pageSeconds(5)).toBe(5);
+    await music.play(null);
+    music.close();
+  });
+});
+
+describe('own song', () => {
+  it('is kept with its name', async () => {
+    await saveSong({ name: 'ours.mp3', file: new Blob(['la la']) });
+    const song = await loadSong();
+    expect(song?.name).toBe('ours.mp3');
+    expect(await song?.file.text()).toBe('la la');
   });
 });

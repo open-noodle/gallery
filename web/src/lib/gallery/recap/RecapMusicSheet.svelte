@@ -1,12 +1,18 @@
 <script lang="ts">
-  import { RECAP_TRACKS } from '#lib/gallery/recap/recap-music.ts';
+  import { OWN_SONG, RECAP_TRACKS } from '#lib/gallery/recap/recap-music.ts';
   import { Button, Icon } from '@immich/ui';
-  import { mdiMusicNote, mdiMusicNoteOff } from '@mdi/js';
-  import { onMount } from 'svelte';
+  import { mdiMusicNote, mdiMusicNoteOff, mdiMusicNotePlus } from '@mdi/js';
+  import { onMount, tick } from 'svelte';
   import { t } from 'svelte-i18n';
 
-  type Props = { selected: string | null; onSelect: (id: string | null) => void; onClose: () => void };
-  const { selected, onSelect, onClose }: Props = $props();
+  type Props = {
+    selected: string | null;
+    songName?: string;
+    onSelect: (id: string | null) => void;
+    onSong: (file: File) => Promise<void>;
+    onClose: () => void;
+  };
+  const { selected, songName, onSelect, onSong, onClose }: Props = $props();
 
   // spelled out, so the check for unused strings finds them
   const names = $derived<Record<string, [name: string, mood: string]>>({
@@ -18,11 +24,25 @@
   });
   const options = $derived([
     ...RECAP_TRACKS.map(({ id }) => ({ id, name: names[id][0], mood: names[id][1] })),
-    { id: null, name: $t('recap_music_none'), mood: '' },
+    ...(songName ? [{ id: OWN_SONG, name: songName, mood: $t('recap_music_own') }] : []),
+    { id: null, name: $t('recap_music_none'), mood: $t('recap_music_none_mood') },
   ]);
 
   let form: HTMLElement;
-  onMount(() => form.querySelector<HTMLInputElement>('input:checked')?.focus());
+  let picker: HTMLInputElement;
+  const focusChosen = () => form.querySelector<HTMLInputElement>('input:checked')?.focus();
+  onMount(focusChosen);
+
+  const onpick = async () => {
+    const file = picker.files?.[0];
+    // the same file can be picked again
+    picker.value = '';
+    if (file) {
+      await onSong(file);
+      await tick();
+      focusChosen();
+    }
+  };
 
   const onkeydown = (event: KeyboardEvent) => {
     // the player's own keys: the arrows choose a track here instead of turning the page
@@ -69,12 +89,33 @@
           >
             <Icon icon={id ? mdiMusicNote : mdiMusicNoteOff} size="22" aria-hidden />
           </span>
-          <span>
-            <span class="block font-medium">{name}</span>
-            {#if mood}<span class="block text-sm text-dark/70">{mood}</span>{/if}
+          <span class="min-w-0 flex-1">
+            <span class="block font-medium wrap-anywhere">{name}</span>
+            <span class="block text-sm text-dark/70">{mood}</span>
           </span>
+          {#if id === OWN_SONG}
+            <Button shape="round" size="small" color="secondary" variant="ghost" onclick={() => picker.click()}>
+              {$t('change')}
+            </Button>
+          {/if}
         </label>
       {/each}
     </div>
+    {#if !songName}
+      <button
+        type="button"
+        class="flex w-full items-center gap-4 rounded-2xl p-2 text-start hover:bg-subtle"
+        onclick={() => picker.click()}
+      >
+        <span class="flex size-11 shrink-0 items-center justify-center rounded-full bg-subtle">
+          <Icon icon={mdiMusicNotePlus} size="22" aria-hidden />
+        </span>
+        <span>
+          <span class="block font-medium">{$t('recap_music_own')}</span>
+          <span class="block text-sm text-dark/70">{$t('recap_music_own_mood')}</span>
+        </span>
+      </button>
+    {/if}
+    <input bind:this={picker} type="file" accept="audio/*" class="hidden" data-testid="recap-song" onchange={onpick} />
   </div>
 </div>
