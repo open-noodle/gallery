@@ -131,6 +131,19 @@ class MapScreenTest {
   }
 
   @Test
+  fun `a photo that is not on the list yet opens among those of its own spot`() {
+    // The map moved, and the list below is still that of where it was.
+    state = MapPageState(MapSettings(), server, index, clusters, shown(9, scope, first = 100))
+    show()
+    compose.waitUntil(5_000) { engine.content.markers.size == 2 }
+    compose.runOnIdle { engine.listener!!.onMarker(engine.content.markers.single { it.at.latitude == 52.5 }.id) }
+    compose.waitForIdle()
+    val (photo, among) = photos.single()
+    assertEquals(RowKey(0, 1), photo.row)
+    assertEquals(TimelineScope.Map(clusters.single { it.count == 1 }.bounds), among)
+  }
+
+  @Test
   fun `the list opens photos too, and nothing does without a viewer`() {
     hasViewer = false
     show()

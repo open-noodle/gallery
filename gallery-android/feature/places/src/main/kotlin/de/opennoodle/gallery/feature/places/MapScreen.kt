@@ -249,8 +249,9 @@ private fun Map(frame: Frame, modifier: Modifier, sheet: Dp) {
 
       private suspend fun openPhoto(row: RowKey, cluster: MapCluster) {
         val photo: AssetRef = frame.actions.details(listOf(row)).firstOrNull()?.ref ?: return
-        // Among those in sight, where it is one of them.
-        val among = (photos as? PhotosState.Shown)?.photos?.scope ?: TimelineScope.Map(cluster.bounds, filter)
+        // Among those in sight, where it is one of them: the list may still be that of where the map was before.
+        val seen = (photos as? PhotosState.Shown)?.photos?.takeIf { it.snapshot.positionOf(row) >= 0 }
+        val among = seen?.scope ?: TimelineScope.Map(cluster.bounds, filter)
         open?.open(photo, among)
       }
     }

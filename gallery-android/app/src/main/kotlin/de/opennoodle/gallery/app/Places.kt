@@ -8,10 +8,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.opennoodle.gallery.core.api.MutationResult
 import de.opennoodle.gallery.core.api.ServerLink
+import de.opennoodle.gallery.core.api.TimelineScope
 import de.opennoodle.gallery.core.model.Capability
 import de.opennoodle.gallery.core.model.GeoPoint
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.Route
+import de.opennoodle.gallery.core.model.RowKey
 import de.opennoodle.gallery.core.rest.connect.ServerFacts
 import de.opennoodle.gallery.core.rest.search.SearchScope
 import de.opennoodle.gallery.feature.places.EditLocation
@@ -50,13 +52,16 @@ fun EditLocationOf(assets: List<RemoteId>, core: AppCore, onEdited: (MutationRes
   EditLocation(assets, remember(core) { LocationEdits(core.collections, core.mutations) }, core.mapKit, server, onEdited, onClose)
 }
 
+/** A photo of a place or of the map opens in the viewer among those it is seen with, so that a swipe goes on to the next (#1473). */
+internal fun openAmong(view: (TimelineScope, RowKey) -> Unit) = OpenPhoto { photo, among -> view(among, photo.row) }
+
 /** Places and the map. */
 @Composable
 fun PlacesDestination(page: Int, route: Route, core: AppCore, model: MainViewModel, leave: () -> Unit) {
   val scope = rememberCoroutineScope()
   val pictures = core.placePictures
   fun open(to: Route) = model.navigate { it.push(to) }
-  val onOpen: OpenPhoto? = remember(model) { OpenPhoto { photo, _ -> photo.remote?.let { open(Route.Asset(it)) } }.takeIf { Registry.canOpen(Route.Asset(RemoteId(0, 0))) } }
+  val onOpen = remember(core) { openAmong { scope, row -> core.viewer?.open(scope, row) } }
   val host = remember(core, onOpen) { PlainPhotos(pictures, core.images::covers, onOpen) }
   when (route) {
     Route.Places -> PlacesPage(rememberPlaces(core), core.mapEngine, pictures, { open(Route.Place(it)) }, { open(Route.Map()) }, leave, search = core.listSearch)
