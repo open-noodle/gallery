@@ -2,12 +2,15 @@ package de.opennoodle.gallery.app
 
 import android.app.Activity
 import android.content.ActivityNotFoundException
+import android.content.ClipData
 import android.content.Intent
+import android.graphics.Bitmap
 import android.graphics.RectF
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
+import androidx.core.content.FileProvider
 import de.opennoodle.gallery.app.platform.shareIntent
 import de.opennoodle.gallery.core.api.ActionContext
 import de.opennoodle.gallery.core.api.AssetAction
@@ -18,8 +21,13 @@ import de.opennoodle.gallery.core.api.ShareQuality
 import de.opennoodle.gallery.core.api.Surface
 import de.opennoodle.gallery.core.api.eligibility
 import de.opennoodle.gallery.core.api.facts
+import de.opennoodle.gallery.core.image.ImageError
+import de.opennoodle.gallery.core.image.ImagePurpose
+import de.opennoodle.gallery.core.image.ImageRequest
+import de.opennoodle.gallery.core.image.ImageSubject
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.Policy
+import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.Route
 import de.opennoodle.gallery.core.model.RowKey
 import de.opennoodle.gallery.core.model.SessionState
@@ -32,12 +40,17 @@ import de.opennoodle.gallery.feature.memories.MemoryActions
 import de.opennoodle.gallery.feature.memories.MemoryListPage
 import de.opennoodle.gallery.feature.memories.MemoryStage
 import de.opennoodle.gallery.feature.memories.Offer
+import de.opennoodle.gallery.feature.memories.RecapPorts
 import de.opennoodle.gallery.feature.memories.TimelineVisit
 import de.opennoodle.gallery.feature.memories.rememberMemoryStage
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.IOException
 
 /** Memories. Of the session: whoever signs in next has another. */
 @Composable
@@ -47,6 +60,7 @@ fun rememberMemories(core: AppCore, session: Session, model: MainViewModel, acti
       scope, core.collections.memories, core.memoryPictures, ExoClips(activity.applicationContext, SessionClips(activity.applicationContext, core).memories),
       AppMemoryActions(core, model, activity),
       core.connection.link.map { it?.isAvailable == true }.stateIn(scope, SharingStarted.Eagerly, core.connection.link.value?.isAvailable == true),
+      AppRecaps(core, activity),
     )
   }
 
@@ -121,6 +135,39 @@ private class AppMemoryActions(private val core: AppCore, private val model: Mai
     model.navigate { it.copy(tab = Tab.Photos, search = null, pages = emptyList()) }
     core.shownInTimeline.tryEmit(row)
     return InGrid(core, row)
+  }
+}
+
+/** The last pages that were handed to another app. They go with the session. */
+internal fun sharedRecaps(cache: File) = cache.resolve("shared/recaps")
+
+private class AppRecaps(private val core: AppCore, private val activity: Activity) : RecapPorts {
+  override val recaps get() = core.recaps
+
+  override suspend fun face(person: RemoteId, side: Int): Bitmap? = try {
+    core.images.loader.load(ImageRequest(ImageSubject.Face(person), ImagePurpose.Cell, side)).picture
+  } catch (_: ImageError) {
+    null
+  }
+
+  override suspend fun share(poster: Bitmap, name: String): Boolean {
+    val file = sharedRecaps(activity.cacheDir).resolve(name)
+    return try {
+      withContext(Dispatchers.IO) {
+        file.parentFile?.mkdirs()
+        file.outputStream().use { poster.compress(Bitmap.CompressFormat.JPEG, 92, it) }
+      }
+      val uri = FileProvider.getUriForFile(activity, "${BuildConfig.APPLICATION_ID}.files", file)
+      val send = Intent(Intent.ACTION_SEND).setType("image/jpeg").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+      // A grant goes with the clip, not with the extra.
+      send.clipData = ClipData.newUri(activity.contentResolver, name, uri)
+      activity.startActivity(Intent.createChooser(send, null))
+      true
+    } catch (_: IOException) {
+      false
+    } catch (_: ActivityNotFoundException) {
+      false
+    }
   }
 }
 

@@ -35,6 +35,14 @@ import de.opennoodle.gallery.core.api.MemoryFacts
 import de.opennoodle.gallery.core.api.MemoryKind
 import de.opennoodle.gallery.core.api.MemoryPage
 import de.opennoodle.gallery.core.api.MemoryPhoto
+import de.opennoodle.gallery.core.api.Recap
+import de.opennoodle.gallery.core.api.RecapList
+import de.opennoodle.gallery.core.api.RecapPage
+import de.opennoodle.gallery.core.api.RecapPerson
+import de.opennoodle.gallery.core.api.RecapPeriod
+import de.opennoodle.gallery.core.api.RecapPhoto
+import de.opennoodle.gallery.core.api.RecapPlace
+import de.opennoodle.gallery.core.api.Recaps
 import de.opennoodle.gallery.core.api.ServerMemoryPhoto
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.RemoteId
@@ -198,13 +206,70 @@ class FakeMemories : Memories {
   override fun again() = Unit
 }
 
+/** A photo of a recap. */
+fun shot(name: String, day: LocalDate = LocalDate.of(2025, 7, 4)) = RecapPhoto(ServerMemoryPhoto(id(name), id("me")), day)
+
+/** One with something on every page. The people are nobody. */
+fun fullRecap(year: Int? = 2025): Recap {
+  val at = year ?: 2025
+  fun day(month: Int, day: Int) = LocalDate.of(at, month, day)
+  fun person(name: String, count: Int, isPet: Boolean = false) = RecapPerson(id(name), name, isPet, count, count / 3, day(3, 9))
+  val hamburg = RecapPlace("Germany", "Hamburg", 53.55, 9.99, 610, day(1, 1), listOf(at), 0, shot("hamburg"))
+  val lisbon = RecapPlace("Portugal", "Lisbon", 38.72, -9.14, 214, day(5, 2), listOf(at - 4, at - 1, at), 2190, shot("lisbon", day(5, 2)))
+  val vik = RecapPlace("Iceland", "Vík", 63.42, -19.0, 98, day(8, 11), listOf(at), 2110, shot("vik", day(8, 11)))
+  val oslo = RecapPlace("Norway", "Oslo", 59.91, 10.75, 61, day(10, 3), listOf(at - 2, at), 710, shot("oslo", day(10, 3)))
+  val people = listOf(person("Alice", 312), person("Bob", 208), person("Charlotte", 97), person("Dan", 41))
+  return Recap(
+    year, RecapPage.entries, count = 1302, previousCount = 1000, videoSeconds = 7_300.0,
+    periods = if (year == null) (2016..2025).map { RecapPeriod(it, (it - 2010) * 90, shot("p$it", LocalDate.of(it, 6, 1))) } else (1..12).map { RecapPeriod(it, 40 + it * it % 7 * 30, shot("p$it", day(it, 3))) },
+    dayCount = 180, days = if (year == null) emptyList() else (0 until 180).map { day(1, 1).plusDays(it * 2L) }, longestStreak = 14, longestBreak = 9,
+    busiestDay = Recap.BusiestDay(day(8, 11), 143, "Vík", shot("busy", day(8, 11))), hours = (0 until 24).map { if (it < 6) 1 else 20 + it * 13 % 60 },
+    countryCount = 4, cityCount = 9, kilometers = 7800, tripCount = 3, home = hamburg, places = listOf(hamburg, lisbon, vik, oslo), furthest = lisbon,
+    newPlaces = listOf(vik, oslo), newPlaceCount = 5, returnedPlaces = listOf(lisbon, oslo), people = people, pets = listOf(person("Rex", 77, true)),
+    newPeople = people.takeLast(2), newPeopleCount = 6, pair = Recap.Pair(people[0], people[1], 88, shot("pair")), biggestGroup = Recap.Group(11, shot("group")),
+    cameras = listOf(Recap.Camera("Pixel 9 Pro", 902), Recap.Camera("X-T5", 311), Recap.Camera("HERO12 Black", 89)),
+    milestones = listOf(Recap.Milestone(5_000, shot("mile", day(4, 2)))), firstPhoto = shot("p1", day(1, 1)), lastPhoto = shot("last", day(12, 31)),
+    colors = listOf(0x2F6690, 0x81C3D7, 0xE9C46A, 0xE76F51, 0x264653),
+  )
+}
+
+/** A server that has the recaps a test gives it, and a phone to share to. */
+class FakeRecaps : Recaps, RecapPorts {
+  override val list = MutableStateFlow(RecapList())
+  val asked = ArrayList<String>()
+  var known: Recap? = null
+  var waits: CompletableDeferred<Unit>? = null
+  override suspend fun refresh() {
+    asked += "list"
+  }
+
+  override suspend fun recap(year: Int?): Recap? {
+    asked += "${year ?: "all time"}"
+    waits?.await()
+    return known?.copy(year = year)
+  }
+
+  override val recaps get() = this
+  val shared = ArrayList<Pair<String, Bitmap>>()
+  var shares = true
+  override suspend fun share(poster: Bitmap, name: String): Boolean {
+    shared += name to poster
+    return shares
+  }
+
+  override suspend fun face(person: RemoteId, side: Int): Bitmap = Bitmap.createBitmap(60, 60, Bitmap.Config.ARGB_8888).also {
+    Canvas(it).drawColor(Color.HSVToColor(floatArrayOf((person.high and 0xff) * 1.4f, .35f, .8f)))
+  }
+}
+
 class World(scope: CoroutineScope) {
   val memories = FakeMemories()
   val pictures = DrawnPictures()
   val clips = FakeClips()
   val actions = FakeActions()
   val online = MutableStateFlow(true)
-  val stage = MemoryStage(scope, memories, pictures, clips, actions, online)
+  val recaps = FakeRecaps()
+  val stage = MemoryStage(scope, memories, pictures, clips, actions, online, recaps)
 }
 
 /** Cards of a test's own. */

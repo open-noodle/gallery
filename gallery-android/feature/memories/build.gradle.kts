@@ -1,8 +1,19 @@
+import de.opennoodle.gallery.buildlogic.CopyAssets
+
 plugins {
   id("gallery.android-library")
   id("gallery.compose")
   id("gallery.ui-test")
 }
+
+// The coasts of a recap's map: Natural Earth, 1:110m, which is in the public domain. The web's own file.
+val coasts = tasks.register<CopyAssets>("recapCoasts") {
+  files.from(layout.settingsDirectory.file("../web/src/lib/gallery/recap/land.json"))
+  folder = "recap"
+  output = layout.buildDirectory.dir("recap-coasts")
+}
+
+androidComponents.onVariants { variant -> variant.sources.assets?.addGeneratedSourceDirectory(coasts) { it.output } }
 
 dependencies {
   implementation(project(":core:api"))
