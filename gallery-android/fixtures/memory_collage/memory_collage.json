@@ -1,0 +1,2710 @@
+{
+  "format": 1,
+  "suite": "memory_collage",
+  "source": "web/src/lib/gallery/memory-collage",
+  "notes": "How a memory's photos share pages, where they go, how long each stays and which music plays. pages: photos -> pages. places: kind, photos and the shape of the page (width by height) -> x, y, width, height as shares of the page, and turn in degrees; compared to 0.001. stay: the share of a photo's time. music: the memory's type, rule and theme as the server names them -> the id of a loop. look: a thumbhash -> light and colour, 0 to 1. Times are wall clocks written as if they were UTC, in milliseconds.",
+  "cases": [
+    {
+      "id": "pages > one photo",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "pages",
+          "input": {
+            "photos": [
+              {
+                "width": 4000,
+                "height": 3000,
+                "isVideo": false,
+                "at": 1699920000000
+              }
+            ]
+          },
+          "expected": [
+            {
+              "kind": "single",
+              "start": 0,
+              "count": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pages > three, two, one, over and over",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "pages",
+          "input": {
+            "photos": [
+              {
+                "width": 4000,
+                "height": 3000,
+                "isVideo": false,
+                "at": 1699920000000
+              },
+              {
+                "width": 3000,
+                "height": 4000,
+                "isVideo": false,
+                "at": 1699923600000
+              },
+              {
+                "width": 4000,
+                "height": 3000,
+                "isVideo": false,
+                "at": 1699927200000
+              },
+              {
+                "width": 3000,
+                "height": 4000,
+                "isVideo": false,
+                "at": 1699930800000
+              },
+              {
+                "width": 4000,
+                "height": 3000,
+                "isVideo": false,
+                "at": 1699934400000
+              },
+              {
+                "width": 3000,
+                "height": 4000,
+                "isVideo": false,
+                "at": 1699938000000
+              },
+              {
+                "width": 4000,
+                "height": 3000,
+                "isVideo": false,
+                "at": 1699941600000
+              },
+              {
+                "width": 3000,
+                "height": 4000,
+                "isVideo": false,
+                "at": 1699945200000
+              },
+              {
+                "width": 4000,
+                "height": 3000,
+                "isVideo": false,
+                "at": 1699948800000
+              },
+              {
+                "width": 3000,
+                "height": 4000,
+                "isVideo": false,
+                "at": 1699952400000
+              }
+            ]
+          },
+          "expected": [
+            {
+              "kind": "single",
+              "start": 0,
+              "count": 1
+            },
+            {
+              "kind": "collage",
+              "start": 1,
+              "count": 3
+            },
+            {
+              "kind": "collage",
+              "start": 4,
+              "count": 2
+            },
+            {
+              "kind": "single",
+              "start": 6,
+              "count": 1
+            },
+            {
+              "kind": "collage",
+              "start": 7,
+              "count": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pages > what is left is a page of its own",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "pages",
+          "input": {
+            "photos": [
+              {
+                "width": 4000,
+                "height": 3000,
+                "isVideo": false,
+                "at": 1699920000000
+              },
+              {
+                "width": 4000,
+                "height": 3000,
+                "isVideo": false,
+                "at": 1699923600000
+              },
+              {
+                "width": 4000,
+                "height": 3000,
+                "isVideo": false,
+                "at": 1699927200000
+              }
+            ]
+          },
+          "expected": [
+            {
+              "kind": "single",
+              "start": 0,
+              "count": 1
+            },
+            {
+              "kind": "collage",
+              "start": 1,
+              "count": 2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pages > one that is left is alone",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "pages",
+          "input": {
+            "photos": [
+              {
+                "width": 4000,
+                "height": 3000,
+                "isVideo": false,
+                "at": 1699920000000
+              },
+              {
+                "width": 4000,
+                "height": 3000,
+                "isVideo": false,
+                "at": 1699923600000
+              },
+              {
+                "width": 4000,
+                "height": 3000,
+                "isVideo": false,
+                "at": 1699927200000
+              },
+              {
+                "width": 4000,
+                "height": 3000,
+                "isVideo": false,
+                "at": 1699930800000
+              },
+              {
+                "width": 4000,
+                "height": 3000,
+                "isVideo": false,
+                "at": 1699934400000
+              }
+            ]
+          },
+          "expected": [
+            {
+              "kind": "single",
+              "start": 0,
+              "count": 1
+            },
+            {
+              "kind": "collage",
+              "start": 1,
+              "count": 3
+            },
+            {
+              "kind": "single",
+              "start": 4,
+              "count": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pages > a video is alone",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "pages",
+          "input": {
+            "photos": [
+              {
+                "width": 4000,
+                "height": 3000,
+                "isVideo": false,
+                "at": 1699920000000
+              },
+              {
+                "width": 4000,
+                "height": 3000,
+                "isVideo": false,
+                "at": 1699923600000
+              },
+              {
+                "width": 4000,
+                "height": 3000,
+                "isVideo": true,
+                "at": 1699927200000
+              },
+              {
+                "width": 4000,
+                "height": 3000,
+                "isVideo": false,
+                "at": 1699930800000
+              },
+              {
+                "width": 4000,
+                "height": 3000,
+                "isVideo": false,
+                "at": 1699934400000
+              },
+              {
+                "width": 4000,
+                "height": 3000,
+                "isVideo": false,
+                "at": 1699938000000
+              }
+            ]
+          },
+          "expected": [
+            {
+              "kind": "single",
+              "start": 0,
+              "count": 1
+            },
+            {
+              "kind": "single",
+              "start": 1,
+              "count": 1
+            },
+            {
+              "kind": "single",
+              "start": 2,
+              "count": 1
+            },
+            {
+              "kind": "collage",
+              "start": 3,
+              "count": 2
+            },
+            {
+              "kind": "single",
+              "start": 5,
+              "count": 1
+            }
+          ]
+        }
+      ],
+      "note": "The turn of three finds one before the video; the next turn is two."
+    },
+    {
+      "id": "pages > a panorama and one of unknown size are alone",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "pages",
+          "input": {
+            "photos": [
+              {
+                "width": 4000,
+                "height": 3000,
+                "isVideo": false,
+                "at": 1699920000000
+              },
+              {
+                "width": 9000,
+                "height": 3000,
+                "isVideo": false,
+                "at": 1699923600000
+              },
+              {
+                "width": null,
+                "height": null,
+                "isVideo": false,
+                "at": 1699927200000
+              },
+              {
+                "width": 4000,
+                "height": 3000,
+                "isVideo": false,
+                "at": 1699930800000
+              },
+              {
+                "width": 4000,
+                "height": 3000,
+                "isVideo": false,
+                "at": 1699934400000
+              }
+            ]
+          },
+          "expected": [
+            {
+              "kind": "single",
+              "start": 0,
+              "count": 1
+            },
+            {
+              "kind": "single",
+              "start": 1,
+              "count": 1
+            },
+            {
+              "kind": "single",
+              "start": 2,
+              "count": 1
+            },
+            {
+              "kind": "collage",
+              "start": 3,
+              "count": 2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pages > photos of one moment are a pile",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "pages",
+          "input": {
+            "photos": [
+              {
+                "width": 4000,
+                "height": 3000,
+                "isVideo": false,
+                "at": 1699920000000
+              },
+              {
+                "width": 4000,
+                "height": 3000,
+                "isVideo": false,
+                "at": 1699923600000
+              },
+              {
+                "width": 4000,
+                "height": 3000,
+                "isVideo": false,
+                "at": 1699927200000
+              },
+              {
+                "width": 4000,
+                "height": 3000,
+                "isVideo": false,
+                "at": 1699927220000
+              },
+              {
+                "width": 4000,
+                "height": 3000,
+                "isVideo": false,
+                "at": 1699927240000
+              },
+              {
+                "width": 4000,
+                "height": 3000,
+                "isVideo": false,
+                "at": 1699938000000
+              },
+              {
+                "width": 4000,
+                "height": 3000,
+                "isVideo": false,
+                "at": 1699941600000
+              }
+            ]
+          },
+          "expected": [
+            {
+              "kind": "single",
+              "start": 0,
+              "count": 1
+            },
+            {
+              "kind": "single",
+              "start": 1,
+              "count": 1
+            },
+            {
+              "kind": "pile",
+              "start": 2,
+              "count": 3
+            },
+            {
+              "kind": "collage",
+              "start": 5,
+              "count": 2
+            }
+          ]
+        }
+      ],
+      "note": "Twenty seconds after each other still counts."
+    },
+    {
+      "id": "pages > a long burst is piles of four at most",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "pages",
+          "input": {
+            "photos": [
+              {
+                "width": 3000,
+                "height": 4000,
+                "isVideo": false,
+                "at": 1699920000000
+              },
+              {
+                "width": 3000,
+                "height": 4000,
+                "isVideo": false,
+                "at": 1699923600000
+              },
+              {
+                "width": 3000,
+                "height": 4000,
+                "isVideo": false,
+                "at": 1699923601000
+              },
+              {
+                "width": 3000,
+                "height": 4000,
+                "isVideo": false,
+                "at": 1699923602000
+              },
+              {
+                "width": 3000,
+                "height": 4000,
+                "isVideo": false,
+                "at": 1699923603000
+              },
+              {
+                "width": 3000,
+                "height": 4000,
+                "isVideo": false,
+                "at": 1699923604000
+              },
+              {
+                "width": 3000,
+                "height": 4000,
+                "isVideo": false,
+                "at": 1699923605000
+              }
+            ]
+          },
+          "expected": [
+            {
+              "kind": "single",
+              "start": 0,
+              "count": 1
+            },
+            {
+              "kind": "pile",
+              "start": 1,
+              "count": 4
+            },
+            {
+              "kind": "pile",
+              "start": 5,
+              "count": 2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pages > another orientation or a later time is another moment",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "pages",
+          "input": {
+            "photos": [
+              {
+                "width": 4000,
+                "height": 3000,
+                "isVideo": false,
+                "at": 1699920000000
+              },
+              {
+                "width": 4000,
+                "height": 3000,
+                "isVideo": false,
+                "at": 1699923600000
+              },
+              {
+                "width": 3000,
+                "height": 4000,
+                "isVideo": false,
+                "at": 1699923605000
+              },
+              {
+                "width": 4000,
+                "height": 3000,
+                "isVideo": false,
+                "at": 1699923630000
+              }
+            ]
+          },
+          "expected": [
+            {
+              "kind": "single",
+              "start": 0,
+              "count": 1
+            },
+            {
+              "kind": "collage",
+              "start": 1,
+              "count": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pages > the first is alone even in a burst",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "pages",
+          "input": {
+            "photos": [
+              {
+                "width": 4000,
+                "height": 3000,
+                "isVideo": false,
+                "at": 1699920000000
+              },
+              {
+                "width": 4000,
+                "height": 3000,
+                "isVideo": false,
+                "at": 1699920001000
+              },
+              {
+                "width": 4000,
+                "height": 3000,
+                "isVideo": false,
+                "at": 1699920002000
+              }
+            ]
+          },
+          "expected": [
+            {
+              "kind": "single",
+              "start": 0,
+              "count": 1
+            },
+            {
+              "kind": "pile",
+              "start": 1,
+              "count": 2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "places > two wide on a phone",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "places",
+          "input": {
+            "kind": "collage",
+            "photos": [
+              {
+                "width": 4000,
+                "height": 3000,
+                "isVideo": false,
+                "at": 1699920000000
+              },
+              {
+                "width": 4000,
+                "height": 3000,
+                "isVideo": false,
+                "at": 1699923600000
+              }
+            ],
+            "shape": 0.46
+          },
+          "expected": [
+            {
+              "x": 0,
+              "y": 0,
+              "width": 1,
+              "height": 0.5,
+              "turn": 0
+            },
+            {
+              "x": 0,
+              "y": 0.5,
+              "width": 1,
+              "height": 0.5,
+              "turn": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "places > two upright on a phone",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "places",
+          "input": {
+            "kind": "collage",
+            "photos": [
+              {
+                "width": 3000,
+                "height": 4000,
+                "isVideo": false,
+                "at": 1699920000000
+              },
+              {
+                "width": 3000,
+                "height": 4000,
+                "isVideo": false,
+                "at": 1699923600000
+              }
+            ],
+            "shape": 0.46
+          },
+          "expected": [
+            {
+              "x": 0,
+              "y": 0,
+              "width": 1,
+              "height": 0.5,
+              "turn": 0
+            },
+            {
+              "x": 0,
+              "y": 0.5,
+              "width": 1,
+              "height": 0.5,
+              "turn": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "places > two upright on a wide screen",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "places",
+          "input": {
+            "kind": "collage",
+            "photos": [
+              {
+                "width": 3000,
+                "height": 4000,
+                "isVideo": false,
+                "at": 1699920000000
+              },
+              {
+                "width": 3000,
+                "height": 4000,
+                "isVideo": false,
+                "at": 1699923600000
+              }
+            ],
+            "shape": 1.78
+          },
+          "expected": [
+            {
+              "x": 0,
+              "y": 0,
+              "width": 0.5,
+              "height": 1,
+              "turn": 0
+            },
+            {
+              "x": 0.5,
+              "y": 0,
+              "width": 0.5,
+              "height": 1,
+              "turn": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "places > two wide on a wide screen",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "places",
+          "input": {
+            "kind": "collage",
+            "photos": [
+              {
+                "width": 4000,
+                "height": 3000,
+                "isVideo": false,
+                "at": 1699920000000
+              },
+              {
+                "width": 4000,
+                "height": 3000,
+                "isVideo": false,
+                "at": 1699923600000
+              }
+            ],
+            "shape": 1.78
+          },
+          "expected": [
+            {
+              "x": 0,
+              "y": 0,
+              "width": 0.5,
+              "height": 1,
+              "turn": 0
+            },
+            {
+              "x": 0.5,
+              "y": 0,
+              "width": 0.5,
+              "height": 1,
+              "turn": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "places > three wide on a phone",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "places",
+          "input": {
+            "kind": "collage",
+            "photos": [
+              {
+                "width": 4000,
+                "height": 3000,
+                "isVideo": false,
+                "at": 1699920000000
+              },
+              {
+                "width": 4000,
+                "height": 3000,
+                "isVideo": false,
+                "at": 1699923600000
+              },
+              {
+                "width": 4000,
+                "height": 3000,
+                "isVideo": false,
+                "at": 1699927200000
+              }
+            ],
+            "shape": 0.46
+          },
+          "expected": [
+            {
+              "x": 0,
+              "y": 0,
+              "width": 1,
+              "height": 0.3333,
+              "turn": 0
+            },
+            {
+              "x": 0,
+              "y": 0.3333,
+              "width": 1,
+              "height": 0.3333,
+              "turn": 0
+            },
+            {
+              "x": 0,
+              "y": 0.6667,
+              "width": 1,
+              "height": 0.3333,
+              "turn": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "places > three upright on a phone",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "places",
+          "input": {
+            "kind": "collage",
+            "photos": [
+              {
+                "width": 3000,
+                "height": 4000,
+                "isVideo": false,
+                "at": 1699920000000
+              },
+              {
+                "width": 3000,
+                "height": 4000,
+                "isVideo": false,
+                "at": 1699923600000
+              },
+              {
+                "width": 3000,
+                "height": 4000,
+                "isVideo": false,
+                "at": 1699927200000
+              }
+            ],
+            "shape": 0.46
+          },
+          "expected": [
+            {
+              "x": 0,
+              "y": 0,
+              "width": 1,
+              "height": 0.56,
+              "turn": 0
+            },
+            {
+              "x": 0,
+              "y": 0.56,
+              "width": 0.5,
+              "height": 0.44,
+              "turn": 0
+            },
+            {
+              "x": 0.5,
+              "y": 0.56,
+              "width": 0.5,
+              "height": 0.44,
+              "turn": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "places > three upright on a wide screen",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "places",
+          "input": {
+            "kind": "collage",
+            "photos": [
+              {
+                "width": 3000,
+                "height": 4000,
+                "isVideo": false,
+                "at": 1699920000000
+              },
+              {
+                "width": 3000,
+                "height": 4000,
+                "isVideo": false,
+                "at": 1699923600000
+              },
+              {
+                "width": 3000,
+                "height": 4000,
+                "isVideo": false,
+                "at": 1699927200000
+              }
+            ],
+            "shape": 1.78
+          },
+          "expected": [
+            {
+              "x": 0,
+              "y": 0,
+              "width": 0.3333,
+              "height": 1,
+              "turn": 0
+            },
+            {
+              "x": 0.3333,
+              "y": 0,
+              "width": 0.3333,
+              "height": 1,
+              "turn": 0
+            },
+            {
+              "x": 0.6667,
+              "y": 0,
+              "width": 0.3333,
+              "height": 1,
+              "turn": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "places > one wide and two upright on a phone",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "places",
+          "input": {
+            "kind": "collage",
+            "photos": [
+              {
+                "width": 4000,
+                "height": 3000,
+                "isVideo": false,
+                "at": 1699920000000
+              },
+              {
+                "width": 3000,
+                "height": 4000,
+                "isVideo": false,
+                "at": 1699923600000
+              },
+              {
+                "width": 3000,
+                "height": 4000,
+                "isVideo": false,
+                "at": 1699927200000
+              }
+            ],
+            "shape": 0.46
+          },
+          "expected": [
+            {
+              "x": 0,
+              "y": 0,
+              "width": 1,
+              "height": 0.56,
+              "turn": 0
+            },
+            {
+              "x": 0,
+              "y": 0.56,
+              "width": 0.5,
+              "height": 0.44,
+              "turn": 0
+            },
+            {
+              "x": 0.5,
+              "y": 0.56,
+              "width": 0.5,
+              "height": 0.44,
+              "turn": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "places > two upright and one wide on a phone",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "places",
+          "input": {
+            "kind": "collage",
+            "photos": [
+              {
+                "width": 3000,
+                "height": 4000,
+                "isVideo": false,
+                "at": 1699920000000
+              },
+              {
+                "width": 3000,
+                "height": 4000,
+                "isVideo": false,
+                "at": 1699923600000
+              },
+              {
+                "width": 4000,
+                "height": 3000,
+                "isVideo": false,
+                "at": 1699927200000
+              }
+            ],
+            "shape": 0.46
+          },
+          "expected": [
+            {
+              "x": 0,
+              "y": 0,
+              "width": 0.5,
+              "height": 0.44,
+              "turn": 0
+            },
+            {
+              "x": 0.5,
+              "y": 0,
+              "width": 0.5,
+              "height": 0.44,
+              "turn": 0
+            },
+            {
+              "x": 0,
+              "y": 0.44,
+              "width": 1,
+              "height": 0.56,
+              "turn": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "places > three square on a square page",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "places",
+          "input": {
+            "kind": "collage",
+            "photos": [
+              {
+                "width": 3000,
+                "height": 3000,
+                "isVideo": false,
+                "at": 1699920000000
+              },
+              {
+                "width": 3000,
+                "height": 3000,
+                "isVideo": false,
+                "at": 1699923600000
+              },
+              {
+                "width": 3000,
+                "height": 3000,
+                "isVideo": false,
+                "at": 1699927200000
+              }
+            ],
+            "shape": 1
+          },
+          "expected": [
+            {
+              "x": 0,
+              "y": 0,
+              "width": 1,
+              "height": 0.56,
+              "turn": 0
+            },
+            {
+              "x": 0,
+              "y": 0.56,
+              "width": 0.5,
+              "height": 0.44,
+              "turn": 0
+            },
+            {
+              "x": 0.5,
+              "y": 0.56,
+              "width": 0.5,
+              "height": 0.44,
+              "turn": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "places > a pile of four wide on a phone",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "places",
+          "input": {
+            "kind": "pile",
+            "photos": [
+              {
+                "width": 4000,
+                "height": 3000,
+                "isVideo": false,
+                "at": 1699920000000
+              },
+              {
+                "width": 4000,
+                "height": 3000,
+                "isVideo": false,
+                "at": 1699923600000
+              },
+              {
+                "width": 4000,
+                "height": 3000,
+                "isVideo": false,
+                "at": 1699927200000
+              },
+              {
+                "width": 4000,
+                "height": 3000,
+                "isVideo": false,
+                "at": 1699930800000
+              }
+            ],
+            "shape": 0.46
+          },
+          "expected": [
+            {
+              "x": 0.11,
+              "y": 0.2708,
+              "width": 0.72,
+              "height": 0.2484,
+              "turn": -5
+            },
+            {
+              "x": 0.17,
+              "y": 0.3408,
+              "width": 0.72,
+              "height": 0.2484,
+              "turn": 4
+            },
+            {
+              "x": 0.11,
+              "y": 0.4108,
+              "width": 0.72,
+              "height": 0.2484,
+              "turn": -2
+            },
+            {
+              "x": 0.17,
+              "y": 0.4808,
+              "width": 0.72,
+              "height": 0.2484,
+              "turn": 6
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "places > a pile of two upright on a wide screen",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "places",
+          "input": {
+            "kind": "pile",
+            "photos": [
+              {
+                "width": 3000,
+                "height": 4000,
+                "isVideo": false,
+                "at": 1699920000000
+              },
+              {
+                "width": 3000,
+                "height": 4000,
+                "isVideo": false,
+                "at": 1699923600000
+              }
+            ],
+            "shape": 1.78
+          },
+          "expected": [
+            {
+              "x": 0.3183,
+              "y": 0.105,
+              "width": 0.3034,
+              "height": 0.72,
+              "turn": -5
+            },
+            {
+              "x": 0.3783,
+              "y": 0.175,
+              "width": 0.3034,
+              "height": 0.72,
+              "turn": 4
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "stay > those that are joined are quick",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "stay",
+          "input": {
+            "photos": [
+              {
+                "width": 4000,
+                "height": 3000,
+                "isVideo": false,
+                "at": 1699920000000
+              },
+              {
+                "width": 3000,
+                "height": 4000,
+                "isVideo": false,
+                "at": 1699923600000
+              },
+              {
+                "width": 4000,
+                "height": 3000,
+                "isVideo": false,
+                "at": 1699927200000
+              },
+              {
+                "width": 3000,
+                "height": 4000,
+                "isVideo": false,
+                "at": 1699930800000
+              },
+              {
+                "width": 4000,
+                "height": 3000,
+                "isVideo": false,
+                "at": 1699934400000
+              },
+              {
+                "width": 3000,
+                "height": 4000,
+                "isVideo": false,
+                "at": 1699938000000
+              },
+              {
+                "width": 4000,
+                "height": 3000,
+                "isVideo": false,
+                "at": 1699941600000
+              },
+              {
+                "width": 3000,
+                "height": 4000,
+                "isVideo": false,
+                "at": 1699945200000
+              }
+            ],
+            "photo": 0
+          },
+          "expected": 1
+        },
+        {
+          "fn": "stay",
+          "input": {
+            "photos": [
+              {
+                "width": 4000,
+                "height": 3000,
+                "isVideo": false,
+                "at": 1699920000000
+              },
+              {
+                "width": 3000,
+                "height": 4000,
+                "isVideo": false,
+                "at": 1699923600000
+              },
+              {
+                "width": 4000,
+                "height": 3000,
+                "isVideo": false,
+                "at": 1699927200000
+              },
+              {
+                "width": 3000,
+                "height": 4000,
+                "isVideo": false,
+                "at": 1699930800000
+              },
+              {
+                "width": 4000,
+                "height": 3000,
+                "isVideo": false,
+                "at": 1699934400000
+              },
+              {
+                "width": 3000,
+                "height": 4000,
+                "isVideo": false,
+                "at": 1699938000000
+              },
+              {
+                "width": 4000,
+                "height": 3000,
+                "isVideo": false,
+                "at": 1699941600000
+              },
+              {
+                "width": 3000,
+                "height": 4000,
+                "isVideo": false,
+                "at": 1699945200000
+              }
+            ],
+            "photo": 1
+          },
+          "expected": 0.5
+        },
+        {
+          "fn": "stay",
+          "input": {
+            "photos": [
+              {
+                "width": 4000,
+                "height": 3000,
+                "isVideo": false,
+                "at": 1699920000000
+              },
+              {
+                "width": 3000,
+                "height": 4000,
+                "isVideo": false,
+                "at": 1699923600000
+              },
+              {
+                "width": 4000,
+                "height": 3000,
+                "isVideo": false,
+                "at": 1699927200000
+              },
+              {
+                "width": 3000,
+                "height": 4000,
+                "isVideo": false,
+                "at": 1699930800000
+              },
+              {
+                "width": 4000,
+                "height": 3000,
+                "isVideo": false,
+                "at": 1699934400000
+              },
+              {
+                "width": 3000,
+                "height": 4000,
+                "isVideo": false,
+                "at": 1699938000000
+              },
+              {
+                "width": 4000,
+                "height": 3000,
+                "isVideo": false,
+                "at": 1699941600000
+              },
+              {
+                "width": 3000,
+                "height": 4000,
+                "isVideo": false,
+                "at": 1699945200000
+              }
+            ],
+            "photo": 2
+          },
+          "expected": 0.5
+        },
+        {
+          "fn": "stay",
+          "input": {
+            "photos": [
+              {
+                "width": 4000,
+                "height": 3000,
+                "isVideo": false,
+                "at": 1699920000000
+              },
+              {
+                "width": 3000,
+                "height": 4000,
+                "isVideo": false,
+                "at": 1699923600000
+              },
+              {
+                "width": 4000,
+                "height": 3000,
+                "isVideo": false,
+                "at": 1699927200000
+              },
+              {
+                "width": 3000,
+                "height": 4000,
+                "isVideo": false,
+                "at": 1699930800000
+              },
+              {
+                "width": 4000,
+                "height": 3000,
+                "isVideo": false,
+                "at": 1699934400000
+              },
+              {
+                "width": 3000,
+                "height": 4000,
+                "isVideo": false,
+                "at": 1699938000000
+              },
+              {
+                "width": 4000,
+                "height": 3000,
+                "isVideo": false,
+                "at": 1699941600000
+              },
+              {
+                "width": 3000,
+                "height": 4000,
+                "isVideo": false,
+                "at": 1699945200000
+              }
+            ],
+            "photo": 3
+          },
+          "expected": 1
+        },
+        {
+          "fn": "stay",
+          "input": {
+            "photos": [
+              {
+                "width": 4000,
+                "height": 3000,
+                "isVideo": false,
+                "at": 1699920000000
+              },
+              {
+                "width": 3000,
+                "height": 4000,
+                "isVideo": false,
+                "at": 1699923600000
+              },
+              {
+                "width": 4000,
+                "height": 3000,
+                "isVideo": false,
+                "at": 1699927200000
+              },
+              {
+                "width": 3000,
+                "height": 4000,
+                "isVideo": false,
+                "at": 1699930800000
+              },
+              {
+                "width": 4000,
+                "height": 3000,
+                "isVideo": false,
+                "at": 1699934400000
+              },
+              {
+                "width": 3000,
+                "height": 4000,
+                "isVideo": false,
+                "at": 1699938000000
+              },
+              {
+                "width": 4000,
+                "height": 3000,
+                "isVideo": false,
+                "at": 1699941600000
+              },
+              {
+                "width": 3000,
+                "height": 4000,
+                "isVideo": false,
+                "at": 1699945200000
+              }
+            ],
+            "photo": 4
+          },
+          "expected": 0.5
+        },
+        {
+          "fn": "stay",
+          "input": {
+            "photos": [
+              {
+                "width": 4000,
+                "height": 3000,
+                "isVideo": false,
+                "at": 1699920000000
+              },
+              {
+                "width": 3000,
+                "height": 4000,
+                "isVideo": false,
+                "at": 1699923600000
+              },
+              {
+                "width": 4000,
+                "height": 3000,
+                "isVideo": false,
+                "at": 1699927200000
+              },
+              {
+                "width": 3000,
+                "height": 4000,
+                "isVideo": false,
+                "at": 1699930800000
+              },
+              {
+                "width": 4000,
+                "height": 3000,
+                "isVideo": false,
+                "at": 1699934400000
+              },
+              {
+                "width": 3000,
+                "height": 4000,
+                "isVideo": false,
+                "at": 1699938000000
+              },
+              {
+                "width": 4000,
+                "height": 3000,
+                "isVideo": false,
+                "at": 1699941600000
+              },
+              {
+                "width": 3000,
+                "height": 4000,
+                "isVideo": false,
+                "at": 1699945200000
+              }
+            ],
+            "photo": 5
+          },
+          "expected": 1
+        },
+        {
+          "fn": "stay",
+          "input": {
+            "photos": [
+              {
+                "width": 4000,
+                "height": 3000,
+                "isVideo": false,
+                "at": 1699920000000
+              },
+              {
+                "width": 3000,
+                "height": 4000,
+                "isVideo": false,
+                "at": 1699923600000
+              },
+              {
+                "width": 4000,
+                "height": 3000,
+                "isVideo": false,
+                "at": 1699927200000
+              },
+              {
+                "width": 3000,
+                "height": 4000,
+                "isVideo": false,
+                "at": 1699930800000
+              },
+              {
+                "width": 4000,
+                "height": 3000,
+                "isVideo": false,
+                "at": 1699934400000
+              },
+              {
+                "width": 3000,
+                "height": 4000,
+                "isVideo": false,
+                "at": 1699938000000
+              },
+              {
+                "width": 4000,
+                "height": 3000,
+                "isVideo": false,
+                "at": 1699941600000
+              },
+              {
+                "width": 3000,
+                "height": 4000,
+                "isVideo": false,
+                "at": 1699945200000
+              }
+            ],
+            "photo": 6
+          },
+          "expected": 1
+        },
+        {
+          "fn": "stay",
+          "input": {
+            "photos": [
+              {
+                "width": 4000,
+                "height": 3000,
+                "isVideo": false,
+                "at": 1699920000000
+              },
+              {
+                "width": 3000,
+                "height": 4000,
+                "isVideo": false,
+                "at": 1699923600000
+              },
+              {
+                "width": 4000,
+                "height": 3000,
+                "isVideo": false,
+                "at": 1699927200000
+              },
+              {
+                "width": 3000,
+                "height": 4000,
+                "isVideo": false,
+                "at": 1699930800000
+              },
+              {
+                "width": 4000,
+                "height": 3000,
+                "isVideo": false,
+                "at": 1699934400000
+              },
+              {
+                "width": 3000,
+                "height": 4000,
+                "isVideo": false,
+                "at": 1699938000000
+              },
+              {
+                "width": 4000,
+                "height": 3000,
+                "isVideo": false,
+                "at": 1699941600000
+              },
+              {
+                "width": 3000,
+                "height": 4000,
+                "isVideo": false,
+                "at": 1699945200000
+              }
+            ],
+            "photo": 7
+          },
+          "expected": 1
+        }
+      ]
+    },
+    {
+      "id": "music > a trip by day",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "music",
+          "input": {
+            "type": "rule",
+            "rule": "recent_trip",
+            "theme": null,
+            "now": 1798027200000,
+            "photos": [
+              {
+                "isVideo": false,
+                "at": 1717243200000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1717329600000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1717416000000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1717502400000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1717588800000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1717675200000,
+                "thumbhash": "YDoCAAA="
+              }
+            ]
+          },
+          "expected": "daylight"
+        }
+      ]
+    },
+    {
+      "id": "music > a day two years ago, when nothing stands out",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "music",
+          "input": {
+            "type": "on_this_day",
+            "rule": null,
+            "theme": null,
+            "now": 1798027200000,
+            "photos": [
+              {
+                "isVideo": false,
+                "at": 1717243200000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1717329600000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1717416000000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1717502400000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1717588800000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1717675200000,
+                "thumbhash": "YDoCAAA="
+              }
+            ]
+          },
+          "expected": "daylight"
+        }
+      ]
+    },
+    {
+      "id": "music > twelve years ago",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "music",
+          "input": {
+            "type": "on_this_day",
+            "rule": null,
+            "theme": null,
+            "now": 1798027200000,
+            "photos": [
+              {
+                "isVideo": false,
+                "at": 1401624000000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1401710400000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1401796800000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1401883200000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1401969600000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1402056000000,
+                "thumbhash": "YDoCAAA="
+              }
+            ]
+          },
+          "expected": "sunday"
+        }
+      ]
+    },
+    {
+      "id": "music > eight years ago",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "music",
+          "input": {
+            "type": "on_this_day",
+            "rule": null,
+            "theme": null,
+            "now": 1798027200000,
+            "photos": [
+              {
+                "isVideo": false,
+                "at": 1527854400000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1527940800000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1528027200000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1528113600000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1528200000000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1528286400000,
+                "thumbhash": "YDoCAAA="
+              }
+            ]
+          },
+          "expected": "sunday"
+        }
+      ]
+    },
+    {
+      "id": "music > seven years ago",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "music",
+          "input": {
+            "type": "on_this_day",
+            "rule": null,
+            "theme": null,
+            "now": 1798027200000,
+            "photos": [
+              {
+                "isVideo": false,
+                "at": 1559390400000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1559476800000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1559563200000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1559649600000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1559736000000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1559822400000,
+                "thumbhash": "YDoCAAA="
+              }
+            ]
+          },
+          "expected": "daylight"
+        }
+      ]
+    },
+    {
+      "id": "music > a trip twelve years ago",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "music",
+          "input": {
+            "type": "rule",
+            "rule": "trip_anniversary",
+            "theme": null,
+            "now": 1798027200000,
+            "photos": [
+              {
+                "isVideo": false,
+                "at": 1401624000000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1401710400000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1401796800000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1401883200000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1401969600000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1402056000000,
+                "thumbhash": "YDoCAAA="
+              }
+            ]
+          },
+          "expected": "daylight"
+        }
+      ]
+    },
+    {
+      "id": "music > a trip by night",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "music",
+          "input": {
+            "type": "rule",
+            "rule": "recent_trip",
+            "theme": null,
+            "now": 1798027200000,
+            "photos": [
+              {
+                "isVideo": false,
+                "at": 1717279200000,
+                "thumbhash": "TToCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1717365600000,
+                "thumbhash": "TToCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1717452000000,
+                "thumbhash": "TToCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1717538400000,
+                "thumbhash": "TToCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1717624800000,
+                "thumbhash": "TToCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1717711200000,
+                "thumbhash": "TToCAAA="
+              }
+            ]
+          },
+          "expected": "neon"
+        }
+      ],
+      "note": "Three for the night and one for the dark photos are more than three for the trip."
+    },
+    {
+      "id": "music > a trip by night with light photos",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "music",
+          "input": {
+            "type": "rule",
+            "rule": "recent_trip",
+            "theme": null,
+            "now": 1798027200000,
+            "photos": [
+              {
+                "isVideo": false,
+                "at": 1717279200000,
+                "thumbhash": "bDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1717365600000,
+                "thumbhash": "bDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1717452000000,
+                "thumbhash": "bDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1717538400000,
+                "thumbhash": "bDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1717624800000,
+                "thumbhash": "bDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1717711200000,
+                "thumbhash": "bDoCAAA="
+              }
+            ]
+          },
+          "expected": "daylight"
+        }
+      ]
+    },
+    {
+      "id": "music > an evening until five in the morning",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "music",
+          "input": {
+            "type": "on_this_day",
+            "rule": null,
+            "theme": null,
+            "now": 1798027200000,
+            "photos": [
+              {
+                "isVideo": false,
+                "at": 1717214400000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1717300800000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1717387200000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1717473600000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1717560000000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1717646400000,
+                "thumbhash": "YDoCAAA="
+              }
+            ]
+          },
+          "expected": "neon"
+        }
+      ]
+    },
+    {
+      "id": "music > five in the morning is day",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "music",
+          "input": {
+            "type": "on_this_day",
+            "rule": null,
+            "theme": null,
+            "now": 1798027200000,
+            "photos": [
+              {
+                "isVideo": false,
+                "at": 1717218000000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1717304400000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1717390800000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1717477200000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1717563600000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1717650000000,
+                "thumbhash": "YDoCAAA="
+              }
+            ]
+          },
+          "expected": "daylight"
+        }
+      ]
+    },
+    {
+      "id": "music > snow",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "music",
+          "input": {
+            "type": "rule",
+            "rule": "themed",
+            "theme": "snow",
+            "now": 1798027200000,
+            "photos": [
+              {
+                "isVideo": false,
+                "at": 1717243200000,
+                "thumbhash": "bDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1717329600000,
+                "thumbhash": "bDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1717416000000,
+                "thumbhash": "bDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1717502400000,
+                "thumbhash": "bDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1717588800000,
+                "thumbhash": "bDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1717675200000,
+                "thumbhash": "bDoCAAA="
+              }
+            ]
+          },
+          "expected": "stars"
+        }
+      ]
+    },
+    {
+      "id": "music > the city at night",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "music",
+          "input": {
+            "type": "rule",
+            "rule": "themed",
+            "theme": "city_night",
+            "now": 1798027200000,
+            "photos": [
+              {
+                "isVideo": false,
+                "at": 1717279200000,
+                "thumbhash": "TToCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1717365600000,
+                "thumbhash": "TToCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1717452000000,
+                "thumbhash": "TToCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1717538400000,
+                "thumbhash": "TToCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1717624800000,
+                "thumbhash": "TToCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1717711200000,
+                "thumbhash": "TToCAAA="
+              }
+            ]
+          },
+          "expected": "neon"
+        }
+      ]
+    },
+    {
+      "id": "music > a sunset",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "music",
+          "input": {
+            "type": "rule",
+            "rule": "themed",
+            "theme": "sunset",
+            "now": 1798027200000,
+            "photos": [
+              {
+                "isVideo": false,
+                "at": 1717243200000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1717329600000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1717416000000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1717502400000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1717588800000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1717675200000,
+                "thumbhash": "YDoCAAA="
+              }
+            ]
+          },
+          "expected": "sunday"
+        }
+      ]
+    },
+    {
+      "id": "music > somebody over time",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "music",
+          "input": {
+            "type": "rule",
+            "rule": "person_throwback",
+            "theme": null,
+            "now": 1798027200000,
+            "photos": [
+              {
+                "isVideo": false,
+                "at": 1717243200000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1717329600000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1717416000000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1717502400000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1717588800000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1717675200000,
+                "thumbhash": "YDoCAAA="
+              }
+            ]
+          },
+          "expected": "stars"
+        }
+      ]
+    },
+    {
+      "id": "music > a birthday",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "music",
+          "input": {
+            "type": "birthday",
+            "rule": null,
+            "theme": null,
+            "now": 1798027200000,
+            "photos": [
+              {
+                "isVideo": false,
+                "at": 1717243200000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1717329600000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1717416000000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1717502400000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1717588800000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1717675200000,
+                "thumbhash": "YDoCAAA="
+              }
+            ]
+          },
+          "expected": "finish"
+        }
+      ]
+    },
+    {
+      "id": "music > a birthday long ago, by night",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "music",
+          "input": {
+            "type": "birthday",
+            "rule": null,
+            "theme": null,
+            "now": 1798027200000,
+            "photos": [
+              {
+                "isVideo": false,
+                "at": 1401660000000,
+                "thumbhash": "IAgCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1401746400000,
+                "thumbhash": "IAgCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1401832800000,
+                "thumbhash": "IAgCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1401919200000,
+                "thumbhash": "IAgCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1402005600000,
+                "thumbhash": "IAgCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1402092000000,
+                "thumbhash": "IAgCAAA="
+              }
+            ]
+          },
+          "expected": "finish"
+        }
+      ]
+    },
+    {
+      "id": "music > videos of a month",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "music",
+          "input": {
+            "type": "rule",
+            "rule": "video_moments",
+            "theme": null,
+            "now": 1798027200000,
+            "photos": [
+              {
+                "isVideo": true,
+                "at": 1717243200000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": true,
+                "at": 1717329600000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": true,
+                "at": 1717416000000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": true,
+                "at": 1717502400000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1717588800000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1717675200000,
+                "thumbhash": "YDoCAAA="
+              }
+            ]
+          },
+          "expected": "finish"
+        }
+      ]
+    },
+    {
+      "id": "music > a rule and a theme of a later server",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "music",
+          "input": {
+            "type": "rule",
+            "rule": "from_the_future",
+            "theme": "volcano",
+            "now": 1798027200000,
+            "photos": [
+              {
+                "isVideo": false,
+                "at": 1717243200000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1717329600000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1717416000000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1717502400000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1717588800000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1717675200000,
+                "thumbhash": "YDoCAAA="
+              }
+            ]
+          },
+          "expected": "daylight"
+        }
+      ]
+    },
+    {
+      "id": "music > no thumbhash",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "music",
+          "input": {
+            "type": "on_this_day",
+            "rule": null,
+            "theme": null,
+            "now": 1798027200000,
+            "photos": [
+              {
+                "isVideo": false,
+                "at": 1717243200000,
+                "thumbhash": null
+              },
+              {
+                "isVideo": false,
+                "at": 1717329600000,
+                "thumbhash": null
+              },
+              {
+                "isVideo": false,
+                "at": 1717416000000,
+                "thumbhash": null
+              },
+              {
+                "isVideo": false,
+                "at": 1717502400000,
+                "thumbhash": null
+              },
+              {
+                "isVideo": false,
+                "at": 1717588800000,
+                "thumbhash": null
+              },
+              {
+                "isVideo": false,
+                "at": 1717675200000,
+                "thumbhash": null
+              }
+            ]
+          },
+          "expected": "daylight"
+        }
+      ]
+    },
+    {
+      "id": "music > grey photos by day",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "music",
+          "input": {
+            "type": "on_this_day",
+            "rule": null,
+            "theme": null,
+            "now": 1798027200000,
+            "photos": [
+              {
+                "isVideo": false,
+                "at": 1717243200000,
+                "thumbhash": "IAgCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1717329600000,
+                "thumbhash": "IAgCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1717416000000,
+                "thumbhash": "IAgCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1717502400000,
+                "thumbhash": "IAgCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1717588800000,
+                "thumbhash": "IAgCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1717675200000,
+                "thumbhash": "IAgCAAA="
+              }
+            ]
+          },
+          "expected": "daylight"
+        }
+      ],
+      "note": "A draw: the first in the order wins."
+    },
+    {
+      "id": "look > a middle colour",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "look",
+          "input": {
+            "thumbhash": "YDoCAAA="
+          },
+          "expected": {
+            "light": 0.5079,
+            "colour": 0.3571
+          }
+        }
+      ]
+    },
+    {
+      "id": "look > grey",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "look",
+          "input": {
+            "thumbhash": "IAgCAAA="
+          },
+          "expected": {
+            "light": 0.5079,
+            "colour": 0.0238
+          }
+        }
+      ]
+    },
+    {
+      "id": "look > too short",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "look",
+          "input": {
+            "thumbhash": "YWJj"
+          },
+          "expected": null
+        }
+      ]
+    }
+  ]
+}
