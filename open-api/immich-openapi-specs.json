@@ -16830,6 +16830,155 @@
         "x-immich-state": "Alpha"
       }
     },
+    "/recaps": {
+      "get": {
+        "description": "Return every year of the caller’s own timeline that has enough photos for a recap.",
+        "operationId": "getRecaps",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecapListResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "List recaps",
+        "tags": [
+          "Memories"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v6.0.0"
+          },
+          {
+            "state": "Alpha",
+            "version": "v6.0.0"
+          }
+        ],
+        "x-immich-permission": "memory.read",
+        "x-immich-state": "Alpha"
+      }
+    },
+    "/recaps/all-time": {
+      "get": {
+        "description": "Return the numbers and photos of the recap of the caller’s whole timeline, counted on request.",
+        "operationId": "getAllTimeRecap",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecapResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Get the all-time recap",
+        "tags": [
+          "Memories"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v6.0.0"
+          },
+          {
+            "state": "Alpha",
+            "version": "v6.0.0"
+          }
+        ],
+        "x-immich-permission": "memory.read",
+        "x-immich-state": "Alpha"
+      }
+    },
+    "/recaps/{year}": {
+      "get": {
+        "description": "Return the numbers and photos of one year of the caller’s timeline, counted on request.",
+        "operationId": "getRecap",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "year",
+            "required": true,
+            "schema": {
+              "maximum": 9999,
+              "minimum": 1800,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecapResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Get the recap of a year",
+        "tags": [
+          "Memories"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v6.0.0"
+          },
+          {
+            "state": "Alpha",
+            "version": "v6.0.0"
+          }
+        ],
+        "x-immich-permission": "memory.read",
+        "x-immich-state": "Alpha"
+      }
+    },
     "/search/cities": {
       "get": {
         "description": "Retrieve a list of assets with each asset belonging to a different city. This endpoint is used on the places pages to show a single thumbnail for each city the user has assets in.",
@@ -44467,6 +44616,689 @@
           "like"
         ],
         "type": "string"
+      },
+      "RecapAssetDto": {
+        "properties": {
+          "date": {
+            "description": "Local date, YYYY-MM-DD",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          },
+          "thumbhash": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "type": {
+            "$ref": "#/components/schemas/AssetTypeEnum"
+          }
+        },
+        "required": [
+          "date",
+          "id",
+          "thumbhash",
+          "type"
+        ],
+        "type": "object"
+      },
+      "RecapBusiestDayDto": {
+        "properties": {
+          "asset": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RecapAssetDto"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "city": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "count": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "date": {
+            "description": "Local date, YYYY-MM-DD",
+            "type": "string"
+          }
+        },
+        "required": [
+          "asset",
+          "city",
+          "count",
+          "date"
+        ],
+        "type": "object"
+      },
+      "RecapCameraDto": {
+        "properties": {
+          "count": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "count",
+          "name"
+        ],
+        "type": "object"
+      },
+      "RecapGroupDto": {
+        "properties": {
+          "asset": {
+            "$ref": "#/components/schemas/RecapAssetDto"
+          },
+          "people": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "asset",
+          "people"
+        ],
+        "type": "object"
+      },
+      "RecapListResponseDto": {
+        "properties": {
+          "allTimeCount": {
+            "description": "Photos in the all-time recap, 0 when there is none",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "since": {
+            "description": "Date of the first photo, YYYY-MM-DD",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "years": {
+            "description": "Years with enough photos for a recap, newest first",
+            "items": {
+              "$ref": "#/components/schemas/RecapSummaryDto"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "allTimeCount",
+          "since",
+          "years"
+        ],
+        "type": "object"
+      },
+      "RecapMilestoneDto": {
+        "properties": {
+          "asset": {
+            "$ref": "#/components/schemas/RecapAssetDto"
+          },
+          "number": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "asset",
+          "number"
+        ],
+        "type": "object"
+      },
+      "RecapPairDto": {
+        "properties": {
+          "asset": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RecapAssetDto"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "count": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "people": {
+            "items": {
+              "$ref": "#/components/schemas/RecapPersonDto"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "asset",
+          "count",
+          "people"
+        ],
+        "type": "object"
+      },
+      "RecapPeriodDto": {
+        "properties": {
+          "asset": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RecapAssetDto"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "count": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "period": {
+            "description": "Month (1-12) in a year recap, year in the all-time recap",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "asset",
+          "count",
+          "period"
+        ],
+        "type": "object"
+      },
+      "RecapPersonDto": {
+        "properties": {
+          "count": {
+            "description": "Photos they are in",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "days": {
+            "description": "Days with a photo of them",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "firstDate": {
+            "description": "Date of the first photo of them in the whole library, YYYY-MM-DD",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          },
+          "isPet": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "count",
+          "days",
+          "firstDate",
+          "id",
+          "isPet",
+          "name"
+        ],
+        "type": "object"
+      },
+      "RecapPlaceDto": {
+        "properties": {
+          "asset": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RecapAssetDto"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "city": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "count": {
+            "description": "Photos taken there",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "country": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "days": {
+            "description": "Days with a photo there",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "distanceKm": {
+            "description": "Distance from that year’s home, if known",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "firstDate": {
+            "description": "Local date, YYYY-MM-DD",
+            "type": "string"
+          },
+          "latitude": {
+            "format": "double",
+            "type": "number"
+          },
+          "longitude": {
+            "format": "double",
+            "type": "number"
+          },
+          "years": {
+            "description": "Years with a photo there, oldest first",
+            "items": {
+              "maximum": 9007199254740991,
+              "minimum": -9007199254740991,
+              "type": "integer"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "asset",
+          "city",
+          "count",
+          "country",
+          "days",
+          "distanceKm",
+          "firstDate",
+          "latitude",
+          "longitude",
+          "years"
+        ],
+        "type": "object"
+      },
+      "RecapResponseDto": {
+        "properties": {
+          "biggestGroup": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RecapGroupDto"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "busiestDay": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RecapBusiestDayDto"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cameras": {
+            "items": {
+              "$ref": "#/components/schemas/RecapCameraDto"
+            },
+            "type": "array"
+          },
+          "cityCount": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "colors": {
+            "description": "Average colours of the period photos, #rrggbb",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "count": {
+            "description": "Photos and videos",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "countries": {
+            "description": "Countries, the most photographed first",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "dayCount": {
+            "description": "Days with a photo",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "days": {
+            "description": "The days with a photo. Empty in the all-time recap",
+            "items": {
+              "description": "Local date, YYYY-MM-DD",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "distanceKm": {
+            "description": "Straight-line distance between the places, in order",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "firstAsset": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RecapAssetDto"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "furthest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RecapPlaceDto"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "home": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RecapPlaceDto"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "hours": {
+            "description": "Photos per hour of the day, 24 numbers",
+            "items": {
+              "maximum": 9007199254740991,
+              "minimum": -9007199254740991,
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "lastAsset": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RecapAssetDto"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "longestBreak": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RecapSpanDto"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "longestStreak": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RecapSpanDto"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "milestones": {
+            "items": {
+              "$ref": "#/components/schemas/RecapMilestoneDto"
+            },
+            "type": "array"
+          },
+          "newPeople": {
+            "description": "People and pets first photographed this year",
+            "items": {
+              "$ref": "#/components/schemas/RecapPersonDto"
+            },
+            "type": "array"
+          },
+          "newPeopleCount": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "newPlaceCount": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "newPlaces": {
+            "description": "Places never photographed before this year",
+            "items": {
+              "$ref": "#/components/schemas/RecapPlaceDto"
+            },
+            "type": "array"
+          },
+          "pages": {
+            "description": "The pages worth showing, in order. Skip a name you do not know: later versions add pages",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "pair": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RecapPairDto"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "people": {
+            "description": "Named people, the most photographed first",
+            "items": {
+              "$ref": "#/components/schemas/RecapPersonDto"
+            },
+            "type": "array"
+          },
+          "peopleCount": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "periods": {
+            "description": "Every month, or every year with a photo",
+            "items": {
+              "$ref": "#/components/schemas/RecapPeriodDto"
+            },
+            "type": "array"
+          },
+          "pets": {
+            "description": "Named pets, the most photographed first",
+            "items": {
+              "$ref": "#/components/schemas/RecapPersonDto"
+            },
+            "type": "array"
+          },
+          "places": {
+            "description": "The places with the most days, for the map",
+            "items": {
+              "$ref": "#/components/schemas/RecapPlaceDto"
+            },
+            "type": "array"
+          },
+          "previousCount": {
+            "description": "Count of the year before, or null when it has none",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "returnedPlaces": {
+            "description": "Places photographed in several years. All-time recap only",
+            "items": {
+              "$ref": "#/components/schemas/RecapPlaceDto"
+            },
+            "type": "array"
+          },
+          "tripCount": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "videoCount": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "videoSeconds": {
+            "format": "double",
+            "type": "number"
+          },
+          "year": {
+            "description": "Null for the all-time recap",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "biggestGroup",
+          "busiestDay",
+          "cameras",
+          "cityCount",
+          "colors",
+          "count",
+          "countries",
+          "dayCount",
+          "days",
+          "distanceKm",
+          "firstAsset",
+          "furthest",
+          "home",
+          "hours",
+          "lastAsset",
+          "longestBreak",
+          "longestStreak",
+          "milestones",
+          "newPeople",
+          "newPeopleCount",
+          "newPlaceCount",
+          "newPlaces",
+          "pages",
+          "pair",
+          "people",
+          "peopleCount",
+          "periods",
+          "pets",
+          "places",
+          "previousCount",
+          "returnedPlaces",
+          "tripCount",
+          "videoCount",
+          "videoSeconds",
+          "year"
+        ],
+        "type": "object"
+      },
+      "RecapSpanDto": {
+        "properties": {
+          "days": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "end": {
+            "description": "Local date, YYYY-MM-DD",
+            "type": "string"
+          },
+          "start": {
+            "description": "Local date, YYYY-MM-DD",
+            "type": "string"
+          }
+        },
+        "required": [
+          "days",
+          "end",
+          "start"
+        ],
+        "type": "object"
+      },
+      "RecapSummaryDto": {
+        "properties": {
+          "asset": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RecapAssetDto"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "count": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "year": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "asset",
+          "count",
+          "year"
+        ],
+        "type": "object"
       },
       "RecentlyAddedResponse": {
         "properties": {

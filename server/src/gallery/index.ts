@@ -17,6 +17,7 @@ import { GalleryServerController } from 'src/gallery/controllers/gallery-server.
 import { GallerySpacePersonController } from 'src/gallery/controllers/gallery-space-person.controller.js';
 import { GalleryTimelineController } from 'src/gallery/controllers/gallery-timeline.controller.js';
 import { GalleryRawUploadController } from 'src/gallery/controllers/raw-upload.controller.js';
+import { RecapController } from 'src/gallery/controllers/recap.controller.js';
 import { SpatialSceneAdminController } from 'src/gallery/controllers/spatial-scene-admin.controller.js';
 import { CleanupRepository } from 'src/gallery/repositories/cleanup.repository.js';
 import { DataSaverVideoRepository } from 'src/gallery/repositories/data-saver-video.repository.js';
@@ -33,6 +34,7 @@ import { MemoryRuleAssetRepository } from 'src/gallery/repositories/memory-rule-
 import { PersonCoverRepository } from 'src/gallery/repositories/person-cover.repository.js';
 import { PetFaceRepository } from 'src/gallery/repositories/pet-face.repository.js';
 import { QueueMaintenanceRepository } from 'src/gallery/repositories/queue-maintenance.repository.js';
+import { RecapRepository } from 'src/gallery/repositories/recap.repository.js';
 import { SmartFacetRepository } from 'src/gallery/repositories/smart-facet.repository.js';
 import { SpaceAlbumRepository } from 'src/gallery/repositories/space-album.repository.js';
 import { SpatialSceneRepository } from 'src/gallery/repositories/spatial-scene.repository.js';
@@ -50,6 +52,7 @@ import { GallerySearchService } from 'src/gallery/services/gallery-search.servic
 import { GalleryStackService } from 'src/gallery/services/gallery-stack.service.js';
 import { PersonCoverService } from 'src/gallery/services/person-cover.service.js';
 import { GalleryRawUploadService } from 'src/gallery/services/raw-upload.service.js';
+import { RecapService } from 'src/gallery/services/recap.service.js';
 import { RuleMemoryService } from 'src/gallery/services/rule-memory.service.js';
 import { SpatialSceneService } from 'src/gallery/services/spatial-scene.service.js';
 import { StorageTemplateS3Service } from 'src/gallery/services/storage-template-s3.service.js';
@@ -99,6 +102,7 @@ export const galleryControllers = [
   GallerySearchController,
   GallerySpacePersonController,
   LibraryManifestController,
+  RecapController,
   SharedSpaceController,
   StorageMigrationController,
   UserGroupController,
@@ -142,6 +146,7 @@ export const galleryRepositories = [
   DataSaverVideoRepository,
   VideoFaceRepository,
   PersonCoverRepository,
+  RecapRepository,
 ];
 
 export const galleryServices = [
@@ -163,6 +168,7 @@ export const galleryServices = [
   LibraryManifestService,
   PersonCoverService,
   PetDetectionService,
+  RecapService,
   SpatialSceneService,
   DataSaverVideoService,
   PetRecognitionService,
