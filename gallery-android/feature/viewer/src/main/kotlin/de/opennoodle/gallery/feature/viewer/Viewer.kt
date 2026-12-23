@@ -519,7 +519,7 @@ private fun ViewerContent(
       )
       LaunchedEffect(row, current.stack) { session.needStack(row, current) }
       val showDetails by remember { derivedStateOf { m.info.value > 0f } }
-      if (showDetails) DetailsPanel(m, w, h, photo, detailsSlot)
+      if (showDetails) DetailsPanel(m, scope, w, h, photo, detailsSlot)
     }
   }
 }
