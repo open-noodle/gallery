@@ -28,7 +28,7 @@ The brightest photo is the current one. The caption, the heart, sharing and **Vi
 reduced motion turned on for your device, photos fade in and piles lie straight.
 
 To see photos one at a time instead, turn off **Living collage**. On the web it is in `Account Settings > App Settings`, in
-the apps under `Settings > Photo Viewer`. Each device has its own switch.
+the iOS app under `Settings > Photo Viewer`, in the Android app under `Settings > Asset Viewer`. Each device has its own switch.
 
 ### Music
 
