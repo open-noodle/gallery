@@ -114,6 +114,9 @@ export const Route = {
   viewMemoryAsset: ({ id, assetId, ...params }: { id: string; assetId: string; isSaved?: boolean }) =>
     `/memories/${id}/photos/${assetId}` + asQueryString({ assetId, ...params }),
 
+  // recaps
+  viewRecap: ({ year }: { year: number | null }) => `/recaps/${year ?? 'all-time'}`,
+
   // partners
   viewPartner: ({ id }: { id: string }) => `/partners/${id}`,
 
