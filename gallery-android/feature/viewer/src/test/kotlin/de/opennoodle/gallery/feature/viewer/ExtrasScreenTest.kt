@@ -17,6 +17,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.unit.dp
@@ -343,6 +344,21 @@ class ExtrasScreenTest {
     compose.onNodeWithTag("viewer-details").assertExists()
     assertTrue("up with it", place("viewer-face-box").center.y < whole.center.y * .6f)
     assertTrue("smaller with it", place("viewer-face-box").width < whole.width * .8f)
+    assertEquals(place("viewer-clip"), place("viewer-face-box"))
+  }
+
+  @Test
+  fun `zoomed, the box stays over the face`() {
+    show(video(1), person = alex.person) {
+      clips.on = true
+      extras.people[row(1)] = listOf(alex)
+      extras.seen[alex.person] = listOf(early)
+    }
+    fun place(tag: String) = compose.onNodeWithTag(tag).fetchSemanticsNode().layoutInfo.coordinates.let { it.localToRoot(Offset.Zero) to it.localToRoot(Offset(it.size.width.toFloat(), it.size.height.toFloat())) }
+    val whole = place("viewer-face-box")
+    compose.onNodeWithTag("viewer-pages").performTouchInput { doubleClick(center) }
+    compose.waitForIdle()
+    assertTrue("larger with it", place("viewer-face-box").first.x < whole.first.x - 50)
     assertEquals(place("viewer-clip"), place("viewer-face-box"))
   }
 
