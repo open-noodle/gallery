@@ -44,8 +44,8 @@ Android's own turning animation stays as it is.
   before. Newer content, and an offline stand-in of another size, are always loaded. So is a picture made for a smaller window than the
   one it is in now (a foldable that opens, a split screen that ends, another display size): it stands in until the larger one is there.
 - **One owner at a time:** who puts a bitmap in does not touch it again, and who takes it out recycles it, when a
-  sharper one has come or when its page goes. Closing the viewer lets go
-  of one that nobody took.
+  sharper one has come or when its page goes. Before the list is read there is no page: the viewer itself hands the picture on if the
+  window is made again by then. Closing the viewer lets go of one that nobody took.
 
 ## Not chosen
 
@@ -55,9 +55,10 @@ Android's own turning animation stays as it is.
 
 ## Tests
 
-- `PhotoTurnTest` (JVM): the picture is there before the list is read and survives repeated turns; an original is neither loaded again
-  nor given up for a preview, also after a zoom; a larger window loads for its size, a smaller one nothing; what is missing, stood in for or edited is loaded; the picture is recycled with its
-  page; a swipe, another photo, and a window that goes for good.
+- `PhotoTurnTest` (JVM): the picture is there before the list is read and survives repeated turns, also ones before the list is read; an
+  original is neither loaded again nor given up for a preview, also after a zoom; a larger window loads for its size, a smaller one
+  nothing; what is missing, stood in for or edited is loaded; the picture is recycled with its page; a swipe, another photo, and a
+  window that goes for good.
 - `ArrivalTest` (JVM): the app fades in once, and is there in every frame of a window that is made again.
 
 ## Version pairings

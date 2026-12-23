@@ -135,6 +135,7 @@ internal fun PhotoPage(
   val picture = remember(row, shownAs?.ref) {
     val prepared = if (shownAs == null) stage.prepared(row) else null
     val first = if (shownAs == null && row == firstRow) m.first else null
+    if (first != null) m.hasPage = true
     PagePicture(prepared ?: first, if (prepared == null && first != null) m.made else null)
   }
   val zoom = remember(row) { PageZoom() }

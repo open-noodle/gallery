@@ -173,6 +173,32 @@ class PhotoTurnTest {
   }
 
   @Test
+  fun `turned again before the list is read, it is still there`() {
+    show(photo(1))
+    val picture = shown()
+    repeat(3) {
+      turn()
+      standIns(1)
+      assertFalse("turn $it", picture.isRecycled)
+    }
+    read(photo(1))
+    standIns(0)
+    assertFalse(picture.isRecycled)
+    assertEquals("it has all there is", emptyList<Any>(), scene.pictures.asked)
+  }
+
+  @Test
+  fun `closed before the list is read, it is let go of`() {
+    show(photo(1))
+    val picture = shown()
+    repeat(2) { turn() }
+    compose.runOnIdle { scene.stage.close() }
+    compose.waitForIdle()
+    assertTrue(picture.isRecycled)
+    assertNull(keeper.take(row(1)))
+  }
+
+  @Test
   fun `turned before all of it came, the rest is loaded`() {
     show(photo(1))
     originals = true

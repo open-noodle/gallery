@@ -186,6 +186,9 @@ internal class ViewerMotion(
   /** What the given one is. */
   val made = given?.made
 
+  /** [first] is a page's now, which hands it on or lets go of it. Until then the viewer does. */
+  var hasPage = false
+
   /** Where the viewer is in the window. */
   var origin = Offset.Zero
 
@@ -212,7 +215,16 @@ private fun Viewer(stage: ViewerStage, opened: OpenPhoto, onCovers: (Boolean) ->
   val snapshot = session.snapshot
   LaunchedEffect(Unit) { if (!m.isGiven) m.first = stage.prepared(opened.row) }
   // The flight's picture goes with the viewer; the stage let go of what it had prepared when it closed.
-  DisposableEffect(Unit) { onDispose { m.first?.takeIf { stage.opened == null }?.recycle() } }
+  DisposableEffect(Unit) {
+    onDispose {
+      // Made again before its list was read, no page had what the window before left: it goes on to the next one.
+      if (given != null && !m.hasPage && stage.isMadeAgain() && stage.opened?.row == given.row) {
+        stage.keptPicture?.put(given)
+      } else {
+        m.first?.takeIf { stage.opened == null }?.recycle()
+      }
+    }
+  }
   // A list that is still being read after a start may be empty at first: it is waited for, not taken for one that emptied.
   val seen = remember { BooleanArray(1) }
   if (snapshot == null || snapshot.size == 0) {
