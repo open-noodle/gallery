@@ -39,6 +39,7 @@ import {
   spaceContributedAssetExists,
   spaceVisibilityGate,
   spaceVisibleAssetVisibilities,
+  type SpacePathBranchOptions,
 } from 'src/utils/shared-space-album-scope.js';
 
 export const visibleSpaceAssetVisibilities = spaceVisibleAssetVisibilities;
@@ -5083,6 +5084,12 @@ export class SharedSpaceRepository {
   */
   @GenerateSql({ params: [DummyValue.UUID, DummyValue.UUID] })
   async isUploaderWithholdingNames(assetId: string, viewerId: string): Promise<boolean> {
+    const inMemberSpace: SpacePathBranchOptions = {
+      correlateAssetId: 'asset.id',
+      correlateLibraryId: 'asset.libraryId',
+      scope: { spaceIdRef: 'shared_space_member.spaceId' },
+      albumTimelineGate: 'none',
+    };
     const row = await this.db
       .selectFrom('asset')
       .innerJoin('shared_space_member', 'shared_space_member.userId', 'asset.ownerId')
@@ -5092,16 +5099,7 @@ export class SharedSpaceRepository {
       .where('shared_space_member.spaceId', 'in', (eb) =>
         eb.selectFrom('shared_space_member as viewer').select('viewer.spaceId').where('viewer.userId', '=', viewerId),
       )
-      .where((eb) =>
-        eb.or(
-          spaceAssetPathBranches(eb, {
-            correlateAssetId: 'asset.id',
-            correlateLibraryId: 'asset.libraryId',
-            scope: { spaceIdRef: 'shared_space_member.spaceId' },
-            albumTimelineGate: 'none',
-          }),
-        ),
-      )
+      .where((eb) => eb.or(spaceAssetPathBranches(eb, inMemberSpace)))
       .limit(1)
       .executeTakeFirst();
     return !!row;
