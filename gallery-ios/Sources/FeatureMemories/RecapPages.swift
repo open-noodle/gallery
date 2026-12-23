@@ -211,7 +211,7 @@ struct RecapPageView: View {
 
   private var map: some View {
     ZStack {
-      RecapMapView(recap: recap).padding(.bottom, 150).accessibilityHidden(true)
+      RecapMapView(recap: recap).accessibilityHidden(true)
       text {
         Spacer()
         let said = words.travels(recap)
@@ -464,28 +464,36 @@ struct RecapPoster<Picture: View>: View {
   }
 }
 
+/// The places lie above what the page says, and the coasts go on to its edges.
 private struct RecapMapView: View {
   let recap: Recap
   private static let labels = 5
+  /// What the page says under the places.
+  private static let words = 150.0
 
   var body: some View {
-    Canvas { context, size in
-      let map = RecapMap([recap.home].compactMap { $0 } + recap.places, in: size)
-      context.fill(Path(map.land(RecapMap.coasts)), with: .color(RecapInk.land))
-      let away = recap.places.filter { !$0.isSamePlace(as: recap.home) }, home = recap.home.map { map.point($0) }
-      if let home {
-        for place in away { context.stroke(Path(RecapMap.way(from: home, to: map.point(place))), with: .color(RecapInk.yellow), style: StrokeStyle(lineWidth: 2, lineCap: .round)) }
+    GeometryReader { page in
+      Canvas { context, _ in
+        context.translateBy(x: 0, y: page.safeAreaInsets.top)
+        let room = CGSize(width: page.size.width, height: page.size.height - Self.words)
+        let map = RecapMap([recap.home].compactMap { $0 } + recap.places, in: room)
+        context.fill(Path(map.land(RecapMap.coasts)), with: .color(RecapInk.land))
+        let away = recap.places.filter { !$0.isSamePlace(as: recap.home) }, home = recap.home.map { map.point($0) }
+        if let home {
+          for place in away { context.stroke(Path(RecapMap.way(from: home, to: map.point(place))), with: .color(RecapInk.yellow), style: StrokeStyle(lineWidth: 2, lineCap: .round)) }
+        }
+        for (k, place) in away.enumerated() {
+          let at = map.point(place)
+          context.fill(Path(ellipseIn: CGRect(x: at.x - 4.5, y: at.y - 4.5, width: 9, height: 9)), with: .color(RecapInk.yellow))
+          guard k < Self.labels, let city = place.city else { continue }
+          let isLeft = RecapMap.isNamedOnLeft(city, at: at, home: home, width: room.width)
+          var label = context
+          label.addFilter(.shadow(color: RecapInk.night, radius: 2))
+          label.draw(Text(city).font(.system(size: 13, weight: .bold)).foregroundStyle(.white), at: CGPoint(x: at.x + (isLeft ? -9 : 9), y: at.y), anchor: isLeft ? .trailing : .leading)
+        }
+        if let home { context.fill(Path(ellipseIn: CGRect(x: home.x - 6, y: home.y - 6, width: 12, height: 12)), with: .color(.white)) }
       }
-      for (k, place) in away.enumerated() {
-        let at = map.point(place)
-        context.fill(Path(ellipseIn: CGRect(x: at.x - 4.5, y: at.y - 4.5, width: 9, height: 9)), with: .color(RecapInk.yellow))
-        guard k < Self.labels, let city = place.city else { continue }
-        let isLeft = RecapMap.isNamedOnLeft(city, at: at, home: home, width: size.width)
-        var label = context
-        label.addFilter(.shadow(color: RecapInk.night, radius: 2))
-        label.draw(Text(city).font(.system(size: 13, weight: .bold)).foregroundStyle(.white), at: CGPoint(x: at.x + (isLeft ? -9 : 9), y: at.y), anchor: isLeft ? .trailing : .leading)
-      }
-      if let home { context.fill(Path(ellipseIn: CGRect(x: home.x - 6, y: home.y - 6, width: 12, height: 12)), with: .color(.white)) }
+      .ignoresSafeArea(edges: .vertical)
     }
   }
 }
