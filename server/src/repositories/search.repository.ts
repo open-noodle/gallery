@@ -510,7 +510,7 @@ export class SearchRepository {
   }: FaceEmbeddingSearch) {
     return this.db.transaction().execute(async (trx) => {
       await sql`set local vchordrq.probes = ${sql.lit(probes[VectorIndex.Face])}`.execute(trx);
-      await widenHnswSearch(trx, numResults); // Gallery: pgvector returns at most 40 rows otherwise
+      await widenHnswSearch(trx, numResults, !!minFaceSize); // Gallery: pgvector looks at 40 rows otherwise
       return await trx
         .with('cte', (qb) =>
           qb

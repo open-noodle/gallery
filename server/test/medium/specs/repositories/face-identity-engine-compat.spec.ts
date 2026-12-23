@@ -3,7 +3,7 @@ import { GenericContainer, Wait, type StartedTestContainer } from 'testcontainer
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DatabaseExtension, VectorIndex } from 'src/enum.js';
 import { FaceIdentityRepository } from 'src/repositories/face-identity.repository.js';
-import { SearchRepository } from 'src/repositories/search.repository.js';
+import { SearchRepository, type FaceEmbeddingSearch } from 'src/repositories/search.repository.js';
 import { DB } from 'src/schema/index.js';
 import { getKyselyConfig, vectorIndexQuery } from 'src/utils/database.js';
 
@@ -95,9 +95,16 @@ beforeAll(async () => {
     "assetId" uuid,
     "personGroupId" uuid,
     "deletedAt" timestamptz,
-    "isVisible" boolean NOT NULL DEFAULT true
+    "isVisible" boolean NOT NULL DEFAULT true,
+    "sourceType" text NOT NULL DEFAULT 'machine-learning',
+    "imageWidth" integer NOT NULL DEFAULT 1500,
+    "imageHeight" integer NOT NULL DEFAULT 1000,
+    "boundingBoxX1" integer NOT NULL DEFAULT 0,
+    "boundingBoxX2" integer NOT NULL DEFAULT 100
   )`.execute(db);
-  await sql`CREATE TABLE face_identity_face ("assetFaceId" uuid PRIMARY KEY, "identityId" uuid)`.execute(db);
+  await sql`CREATE TABLE face_identity_face ("assetFaceId" uuid PRIMARY KEY, "identityId" uuid, source text)`.execute(
+    db,
+  );
   await sql`CREATE TABLE "user" (id uuid PRIMARY KEY, "clusterGroupId" uuid)`.execute(db);
   await sql`CREATE TABLE asset (id uuid PRIMARY KEY, "ownerId" uuid, "deletedAt" timestamptz)`.execute(db);
 
@@ -247,19 +254,29 @@ describe('SearchRepository.searchFaces on pgvector', () => {
     await sql`ANALYZE`.execute(db);
   });
 
-  it.each([3, 40, 100])('returns %i faces when asked for them', async (numResults) => {
+  const search = (options: Pick<FaceEmbeddingSearch, 'numResults' | 'minFaceSize'>) =>
     // On this few rows Postgres would sort the table instead of using the index, as it does on a real library.
-    const matches = await db.connection().execute(async (connection) => {
+    db.connection().execute(async (connection) => {
       await sql`SET enable_seqscan = off`.execute(connection);
       await sql`SET enable_sort = off`.execute(connection);
       return new SearchRepository(connection).searchFaces({
         clusterGroupId,
         embedding: vec(1, 0, 0),
-        numResults,
         maxDistance: 2,
+        ...options,
       });
     });
 
-    expect(matches).toHaveLength(numResults);
+  it.each([3, 40, 100])('returns %i faces when asked for them', async (numResults) => {
+    await expect(search({ numResults })).resolves.toHaveLength(numResults);
+  });
+
+  it.each([3, 100])('finds %i normal faces behind a crowd of small ones', async (numResults) => {
+    // The 200 nearest faces are 20 px wide, the 100 after them 100 px.
+    await sql`UPDATE asset_face SET "boundingBoxX2" = 20 WHERE id < ${uuid(5200)}::uuid`.execute(db);
+
+    const matches = await search({ numResults, minFaceSize: { width: 60, previewSize: 1000 } });
+
+    expect(matches.map(({ id }) => id)).toEqual(Array.from({ length: numResults }, (_, index) => uuid(5200 + index)));
   });
 });

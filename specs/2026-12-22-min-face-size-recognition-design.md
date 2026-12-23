@@ -33,6 +33,12 @@ up. Without that, one and the same face would pass once its photo had been cropp
 **Only detected faces.** Faces imported from metadata or drawn by hand were placed by somebody. Video faces count as
 detected faces and keep their own score rule as well.
 
+**pgvector.** An HNSW index scan looks at `hnsw.ef_search` rows, 40 by default, and the size condition only applies to
+those. Among many small faces a normal one would find too few neighbours and stay unassigned, so the search looks at 400
+while this setting is on (`src/gallery/utils/hnsw-search.ts`). On 40,000 test embeddings where 97% of the faces near the
+searched one were small, a search for three faces came back short 86% of the time with 40 and never with 400, and took
+about 3 ms instead of 0.4. An even denser crowd can still hide a neighbour. VectorChord has no such limit.
+
 **Suggestions.** They skip faces close enough to have been assigned already. A small face can be close and unassigned, so
 that lower bound is dropped while this setting is on, as it is for `maxPersonDistance`.
 
