@@ -242,12 +242,14 @@ struct RecapMusicTests {
     let name = "recap-music-tests", defaults = try #require(UserDefaults(suiteName: name))
     defaults.removePersistentDomain(forName: name)
     defer { defaults.removePersistentDomain(forName: name) }
-    let music = RecapMusic(defaults)
-    #expect(music.chosen == nil && music.stay(5) == 5)
+    #expect(RecapMusic(defaults, othersPlay: true).chosen == nil, "another app's music goes on")
+    let music = RecapMusic(defaults, othersPlay: false)
+    #expect(music.chosen?.id == "finish" && music.stay(5) == 5)
     music.choose(.loop(RecapTrack.all[1]))
     #expect(RecapMusic(defaults).chosen == .loop(RecapTrack.all[1]))
+    #expect(RecapMusic(defaults, othersPlay: true).chosen == .loop(RecapTrack.all[1]), "what was chosen plays")
     music.choose(nil)
-    #expect(RecapMusic(defaults).chosen == nil)
+    #expect(RecapMusic(defaults, othersPlay: false).chosen == nil, "so does nothing")
     defaults.set("gone", forKey: "recap.music")
     #expect(RecapMusic(defaults).chosen == nil)
   }
@@ -263,7 +265,7 @@ struct RecapMusicTests {
     let kept = folder.appendingPathComponent("kept"), notes = folder.appendingPathComponent("notes.mp3")
     try files.createDirectory(at: folder, withIntermediateDirectories: true)
     try Data("no music at all".utf8).write(to: notes)
-    let music = RecapMusic(defaults, folder: kept)
+    let music = RecapMusic(defaults, folder: kept, othersPlay: true)
 
     await music.add(notes)
     #expect(music.hasFailed && music.own == nil && music.chosen == nil)

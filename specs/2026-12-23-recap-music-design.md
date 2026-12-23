@@ -26,7 +26,7 @@ is not known, so the pages keep their five seconds.
 
 ### Streaming services: what plays, keeps playing
 
-Without music of its own a recap makes no sound and takes nothing from other apps, so whatever Spotify, Apple Music or
+With "No music" a recap makes no sound and takes nothing from other apps, so whatever Spotify, Apple Music or
 any other app is playing goes on under it. The list says so at "No music". That works with every service, without an
 account or a key, and is as far as their rules let us go (read in December 2026, not legal advice):
 
@@ -41,11 +41,19 @@ account or a key, and is as far as their rules let us go (read in December 2026,
 
 So no streaming service is built in, and none of them may end up in a saved film.
 
-### Off until it is turned on
+### It starts by itself
 
-The first recap is silent. The choice is then kept per device (`localStorage`, `UserDefaults`, `SharedPreferences`), not
-per account: a phone in a meeting and a living room TV want different answers. On the iPhone the silent switch is
-respected. On both phones another app's music gives way while the recap plays music, and only then.
+A recap nobody has changed begins with "Big Finish": the music is half of the mood, and hardly anyone would look for it
+behind a button. This was first built the other way round, silent until a loop was chosen, so that nobody is surprised in
+a quiet room. Three things keep that small: the button that stops it is on every page, "No music" is a choice that is
+kept, and the iPhone's silent switch is respected.
+
+Where another app is already playing, a recap nobody has changed stays silent. Music somebody chose does play, and the
+other app gives way while it does. A browser does not tell whether something else plays, so the web always begins with
+music. Opened from a link, it is silent until the first tap or key, because browsers do not allow more.
+
+The choice is kept per device (`localStorage`, `UserDefaults`, `SharedPreferences`), not per account: a phone in a meeting
+and a living room TV want different answers.
 
 ### One set of files
 

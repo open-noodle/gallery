@@ -74,8 +74,9 @@ up to date.
 
 Tap the right side for the next page and the left side to go back; press and hold to pause.
 
-A recap is silent until you choose its music with the note button at the top. There are five loops, all made for Gallery,
-and the pages turn on the beat. Your choice is remembered on that device.
+A recap starts with music, and the pages turn on the beat. The note button at the top changes it: there are five loops, all
+made for Gallery, or choose **No music**. Your choice is remembered on that device. In the iOS and Android apps, a recap
+stays silent if another app is already playing, unless you have chosen its music before.
 
 You can also use a song of your own: choose **Your own song** and pick a music file from the device. It stays on that
 device and is not uploaded. With **No music**, whatever another app is playing, such as Spotify or Apple Music, keeps

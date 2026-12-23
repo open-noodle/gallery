@@ -15,6 +15,8 @@ export type RecapTrack = { id: string; bpm: number; samples: number };
 /** The choice of a song of one's own, next to the ids of the tracks. */
 export const OWN_SONG = 'own';
 export const RECAP_TRACKS: RecapTrack[] = tracks;
+/** What plays until something else, or nothing, is chosen on this device. */
+export const FIRST_TRACK = 'finish';
 
 export const findTrack = (id: string | null) => RECAP_TRACKS.find((track) => track.id === id);
 
@@ -25,7 +27,7 @@ export const fitToBeat = (track: RecapTrack, position: number, wanted: number) =
   return Math.round((position + wanted) / step) * step - position;
 };
 
-/** The music under a recap: one loop without a gap, or a file of the user's. Nothing is loaded until one is chosen. */
+/** The music under a recap: one loop without a gap, or a file of the user's. */
 export class RecapMusic {
   #context?: AudioContext;
   #playing?: { track: RecapTrack; source: AudioBufferSourceNode; gain: GainNode; startedAt: number };

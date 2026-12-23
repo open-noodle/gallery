@@ -77,22 +77,25 @@ test('shows no shelf without recaps', async ({ page }) => {
   await expect(page.getByTestId('recap-shelf')).toHaveCount(0);
 });
 
-test('plays the music one chooses, and the same the next time', async ({ page, api }) => {
+test('begins with music, and remembers another choice or none', async ({ page, api }) => {
   api.on({ getRecap: () => ({ json: fullRecap({ pages: ['cover', 'count', 'poster'] }) }) });
+  const first = page.waitForResponse(/finish.*\.mp3/);
   await page.goto('/recaps/2025');
+  await first;
   await page.getByRole('button', { name: 'pause' }).click();
 
-  await page.getByRole('button', { name: 'recap_music', exact: true }).click();
+  const openMusic = () => page.getByRole('button', { name: 'recap_music', exact: true }).click();
+  await openMusic();
   const sheet = page.getByTestId('recap-music');
   await expect(sheet.getByRole('radio')).toHaveCount(6);
-  await expect(sheet.getByRole('radio', { name: /recap_music_none/ })).toBeChecked();
+  await expect(sheet.getByRole('radio', { name: /recap_music_finish/ })).toBeChecked();
 
   // the arrows choose here, they do not turn the page behind it
-  const file = page.waitForResponse(/finish.*\.mp3/);
+  const other = page.waitForResponse(/stars.*\.mp3/);
   await page.keyboard.press('ArrowUp');
-  const response = await file;
-  expect(response.ok()).toBe(true);
-  await expect(sheet.getByRole('radio', { name: /recap_music_finish/ })).toBeChecked();
+  const file = await other;
+  expect(file.ok()).toBe(true);
+  await expect(sheet.getByRole('radio', { name: /recap_music_stars/ })).toBeChecked();
   await expect(page.getByTestId('recap-page-cover')).toBeVisible();
 
   // Escape closes the choice, not the recap
@@ -100,11 +103,16 @@ test('plays the music one chooses, and the same the next time', async ({ page, a
   await expect(sheet).toBeHidden();
   await expect(page.getByTestId('recap-page-cover')).toBeVisible();
 
-  const again = page.waitForResponse(/finish.*\.mp3/);
+  const again = page.waitForResponse(/stars.*\.mp3/);
   await page.reload();
   await again;
-  await page.getByRole('button', { name: 'recap_music', exact: true }).click();
-  await expect(sheet.getByRole('radio', { name: /recap_music_finish/ })).toBeChecked();
+  await openMusic();
+  await expect(sheet.getByRole('radio', { name: /recap_music_stars/ })).toBeChecked();
+
+  await sheet.getByText('recap_music_none', { exact: true }).click();
+  await page.reload();
+  await openMusic();
+  await expect(sheet.getByRole('radio', { name: /recap_music_none/ })).toBeChecked();
 });
 
 test('waits on its page while music is chosen', async ({ page, api }) => {
@@ -130,7 +138,7 @@ test('plays a song of one’s own, and keeps it', async ({ page, api, logger }) 
   await picker.setInputFiles({ name: 'notes.mp3', mimeType: 'audio/mpeg', buffer: Buffer.from('no music at all') });
   await expect(page.getByText('recap_music_failed')).toBeVisible();
   expect(logger.error).toHaveBeenCalledWith(/Could not load the song/);
-  await expect(sheet.getByRole('radio', { name: /recap_music_none/ })).toBeChecked();
+  await expect(sheet.getByRole('radio', { name: /recap_music_finish/ })).toBeChecked();
 
   await picker.setInputFiles('src/lib/gallery/recap/music/daylight.mp3');
   await expect(sheet.getByRole('radio', { name: /daylight\.mp3/ })).toBeChecked();

@@ -111,7 +111,7 @@ enum RecapSong: Equatable, Sendable {
   }
 }
 
-/// The music under a recap: off until someone turns it on, then what they chose last on this device.
+/// The music under a recap: what was chosen last on this device. Until then a loop, unless another app plays.
 @MainActor @Observable
 final class RecapMusic {
   private(set) var chosen: RecapSong?
@@ -123,23 +123,25 @@ final class RecapMusic {
   @ObservationIgnored private var isPaused = true
   @ObservationIgnored private let defaults: UserDefaults
   @ObservationIgnored private let folder: URL
+  /// Nothing is a choice too, and is kept.
+  private static let none = "", first = "finish"
   private static let key = "recap.music", nameKey = "recap.song.name", fileKey = "recap.song.file"
 
-  init(_ defaults: UserDefaults = .standard, folder: URL = .applicationSupportDirectory.appendingPathComponent("RecapSong")) {
+  init(_ defaults: UserDefaults = .standard, folder: URL = .applicationSupportDirectory.appendingPathComponent("RecapSong"), othersPlay: Bool = RecapMusic.othersPlay) {
     self.defaults = defaults
     self.folder = folder
     if let name = defaults.string(forKey: Self.nameKey), let file = defaults.string(forKey: Self.fileKey),
        FileManager.default.fileExists(atPath: folder.appendingPathComponent(file).path) {
       own = OwnSong(name: name, file: file)
     }
-    let id = defaults.string(forKey: Self.key)
+    let id = defaults.string(forKey: Self.key) ?? (othersPlay ? Self.none : Self.first)
     let songs = RecapTrack.all.map(RecapSong.loop) + (own.map { [.own($0)] } ?? [])
     chosen = songs.first { $0.id == id }
   }
 
   func choose(_ song: RecapSong?) {
     chosen = song
-    defaults.set(song?.id, forKey: Self.key)
+    defaults.set(song?.id ?? Self.none, forKey: Self.key)
   }
 
   /// Takes a file of the user's in place of the one before, and chooses it.
@@ -186,6 +188,14 @@ final class RecapMusic {
     isPaused = true
     stop()
     release()
+  }
+
+  nonisolated static var othersPlay: Bool {
+    #if os(iOS)
+    AVAudioSession.sharedInstance().isOtherAudioPlaying
+    #else
+    false
+    #endif
   }
 
   /// Another app's music goes on.

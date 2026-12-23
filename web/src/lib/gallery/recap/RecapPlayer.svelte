@@ -1,7 +1,7 @@
 <script lang="ts">
   import RecapMusicSheet from '#lib/gallery/recap/RecapMusicSheet.svelte';
   import RecapPage from '#lib/gallery/recap/RecapPage.svelte';
-  import { OWN_SONG, RecapMusic, findTrack } from '#lib/gallery/recap/recap-music.ts';
+  import { FIRST_TRACK, OWN_SONG, RecapMusic, findTrack } from '#lib/gallery/recap/recap-music.ts';
   import { saveRecapPoster } from '#lib/gallery/recap/recap-poster.ts';
   import { loadSong, saveSong, type OwnSong } from '#lib/gallery/recap/recap-song.ts';
   import { knownPages } from '#lib/gallery/recap/recap.ts';
@@ -23,8 +23,8 @@
   const HOLD_MS = 250;
   const PAGE_SECONDS = 5;
 
-  // Off until someone turns it on, then what they chose last on this device.
-  const chosenMusic = persisted<string | null>('recap-music', null);
+  // What was chosen last on this device; '' is no music, because a kept null reads as nothing chosen.
+  const chosenMusic = persisted('recap-music', FIRST_TRACK);
   const music = new RecapMusic();
   let ownSong = $state.raw<OwnSong>();
   const selectedMusic = $derived(
@@ -60,7 +60,7 @@
     }
   };
   const chooseMusic = (id: string | null) => {
-    $chosenMusic = id;
+    $chosenMusic = id ?? '';
     void playMusic(id);
   };
   const addSong = async (file: File) => {
