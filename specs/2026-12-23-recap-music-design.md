@@ -35,12 +35,11 @@ account or a key, and is as far as their rules let us go (read in December 2026,
 - **Amazon Music**: its web API is a closed beta.
 - **Deezer**: its native SDK is no longer supported.
 - **Tidal**: has a player SDK; whether full songs are open to any app is not confirmed.
-- **Apple Music**: the only one that could be built in, for subscribers, with MusicKit on iPhone, Android and the web. It
-  needs a key from the project's Apple developer account. App Review Guideline 4.5.2 sends apps that play "a specific
-  song at a particular moment", or save music into a video, to the rights holders. Whether a song that someone picks for
-  their own recap counts as that is the project's call, so it is not built.
+- **Apple Music**: MusicKit could play it for subscribers on iPhone, Android and the web, with a key from the project's
+  Apple developer account. App Review Guideline 4.5.2 sends apps that play "a specific song at a particular moment", or
+  save music into a video, to the rights holders. That doubt is too much for a feature only subscribers could use.
 
-None of them may end up in a saved film.
+So no streaming service is built in, and none of them may end up in a saved film.
 
 ### Off until it is turned on
 
