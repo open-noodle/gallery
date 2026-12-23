@@ -16,6 +16,27 @@ On this day and each rule memory type can be enabled or disabled both globally b
 
 Saved memories stay available after their normal display window. Hidden or deleted assets are excluded from generated memories.
 
+## Playing a memory
+
+On the web and in the native iOS and Android apps, a memory plays as a living collage:
+
+- It opens with the photo from its card. After that, up to three photos share a page and arrive one after another.
+- Photos taken within 20 seconds of each other, such as a burst, land in a pile of up to four.
+- Videos, panoramas and photos of unknown size have a page to themselves.
+
+The brightest photo is the current one. The caption, the heart, sharing and **View in timeline** always mean that one. With
+reduced motion turned on for your device, photos fade in and piles lie straight.
+
+### Music
+
+Each memory starts with one of five loops, picked to suit it from what kind of memory it is, when the photos were taken and
+how bright and colorful they are. A birthday gets something festive, for example, and photos from many years ago something
+slower. This happens on your device.
+
+The note button changes it: keep **Picked for each memory**, choose one loop for all memories, use a song of your own, or
+choose **No music**. The choice is remembered on that device, separately from the one for [recaps](#recaps). In the iOS and
+Android apps, memories stay silent if another app is already playing, unless you have chosen their music before.
+
 ## Birthday memories
 
 Birthday memories use the upstream memory type, so stock upstream apps show them too. They are generated for every named, visible person or pet in your own people with a birthday set, from the year after they were born.
