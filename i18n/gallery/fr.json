@@ -1526,6 +1526,7 @@
   "filter_to": "Au",
   "filter_unidentified_people": "Personnes non identifiées",
   "filter_unidentified_people_hint": "Photos et vidéos avec au moins un visage que vous n’avez pas nommé",
+  "filtered_empty_clear_hint": "Effacez les filtres pour revoir vos photos.",
   "folder_subfolders_count": "{count, plural, one {# dossier} other {# dossiers}}",
   "folders_count": "{count, plural, one {# dossier} other {# dossiers}}",
   "folders_needs_server": "Seul votre serveur connaît les dossiers. Ils apparaîtront ici dès qu'il sera joignable.",

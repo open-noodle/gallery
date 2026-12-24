@@ -1539,6 +1539,7 @@
   "filter_to": "到",
   "filter_unidentified_people": "未識別的人物",
   "filter_unidentified_people_hint": "至少有一張未命名臉孔的相片和影片",
+  "filtered_empty_clear_hint": "清除篩選條件即可重新查看相片。",
   "folder_subfolders_count": "{count, plural, one {# 個資料夾} other {# 個資料夾}}",
   "folders_count": "{count, plural, other {# 個資料夾}}",
   "folders_needs_server": "資料夾只有您的伺服器知道。伺服器可以連線後，它們就會顯示在這裡。",

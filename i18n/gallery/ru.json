@@ -1526,6 +1526,7 @@
   "filter_to": "По",
   "filter_unidentified_people": "Неопознанные люди",
   "filter_unidentified_people_hint": "Фото и видео, где есть хотя бы одно лицо без имени",
+  "filtered_empty_clear_hint": "Сбросьте фильтры, чтобы снова увидеть свои фото.",
   "folder_subfolders_count": "{count, plural, one {# папка} few {# папки} many {# папок} other {# папки}}",
   "folders_count": "{count, plural, one {# папка} few {# папки} many {# папок} other {# папки}}",
   "folders_needs_server": "Папки известны только вашему серверу. Они появятся здесь, как только он станет доступен.",

@@ -1528,6 +1528,7 @@
   "filter_to": "To",
   "filter_unidentified_people": "Unidentified people",
   "filter_unidentified_people_hint": "Photos and videos with at least one face you have not named",
+  "filtered_empty_clear_hint": "Clear the filters to see your photos again.",
   "folder_subfolders_count": "{count, plural, one {# folder} other {# folders}}",
   "folders_count": "{count, plural, one {# folder} other {# folders}}",
   "folders_needs_server": "Folders are known only to your server. They appear here once it can be reached.",

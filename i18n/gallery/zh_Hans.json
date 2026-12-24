@@ -1541,6 +1541,7 @@
   "filter_to": "到",
   "filter_unidentified_people": "未识别的人物",
   "filter_unidentified_people_hint": "至少有一张未命名人脸的照片和视频",
+  "filtered_empty_clear_hint": "清除筛选条件即可重新查看照片。",
   "folder_subfolders_count": "{count, plural, one {# 个文件夹} other {# 个文件夹}}",
   "folders_count": "{count, plural, other {# 个文件夹}}",
   "folders_needs_server": "文件夹只有您的服务器知道。服务器可以连接后，它们就会显示在这里。",

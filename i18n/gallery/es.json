@@ -1526,6 +1526,7 @@
   "filter_to": "Hasta",
   "filter_unidentified_people": "Personas sin identificar",
   "filter_unidentified_people_hint": "Fotos y vídeos con al menos una cara a la que no le has puesto nombre",
+  "filtered_empty_clear_hint": "Borra los filtros para volver a ver tus fotos.",
   "folder_subfolders_count": "{count, plural, one {# carpeta} other {# carpetas}}",
   "folders_count": "{count, plural, one {# carpeta} other {# carpetas}}",
   "folders_needs_server": "Solo tu servidor conoce las carpetas. Aparecerán aquí en cuanto se pueda conectar con él.",

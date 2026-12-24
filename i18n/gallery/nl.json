@@ -1527,6 +1527,7 @@
   "filter_to": "Tot",
   "filter_unidentified_people": "Onbekende mensen",
   "filter_unidentified_people_hint": "Foto's en video's met minstens één gezicht dat je geen naam hebt gegeven",
+  "filtered_empty_clear_hint": "Wis de filters om je foto's weer te zien.",
   "folder_subfolders_count": "{count, plural, one {# map} other {# mappen}}",
   "folders_count": "{count, plural, one {# map} other {# mappen}}",
   "folders_needs_server": "Alleen je server kent de mappen. Ze verschijnen hier zodra hij bereikbaar is.",
