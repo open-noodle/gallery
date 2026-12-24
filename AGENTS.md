@@ -256,6 +256,8 @@ git log origin/main..HEAD --format=%B | grep -nE '(^|[^0-9A-Za-z_/-])#[0-9]{5,}|
 
 `make commit-autolink-check` covers every autolink form GitHub honours.
 
+**A PR with a visual change shows it.** When a change alters anything a user sees (web, iOS or Android), the PR description contains screenshots of before and after, or a video when the change is a movement, a gesture or a transition. A new screen has no before: show the new one. A change made in both native apps shows both. Reviewing such a PR includes checking that they are there.
+
 ## i18n
 
 `i18n/` at the repo root is shared by web and mobile. Grep both before deleting or renaming a key.
