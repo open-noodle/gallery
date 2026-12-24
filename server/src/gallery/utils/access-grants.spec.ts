@@ -1,6 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import {
-  checkAssetEditAccess,
+  peekAssetEditAccess,
   requireAssetEditAccess,
   requireSpaceShareAccess,
 } from 'src/gallery/utils/access-grants.js';
@@ -8,7 +8,7 @@ import { AccessRepository } from 'src/repositories/access.repository.js';
 import { newAccessRepositoryMock } from 'test/repositories/access.repository.mock.js';
 import { factory, newUuid } from 'test/small.factory.js';
 
-describe('checkAssetEditAccess', () => {
+describe('peekAssetEditAccess', () => {
   it('grants owned assets, then space Owner/Editor assets over the rest', async () => {
     const access = newAccessRepositoryMock();
     const auth = factory.auth();
@@ -16,7 +16,7 @@ describe('checkAssetEditAccess', () => {
     access.asset.checkOwnerAccess.mockResolvedValue(new Set([owned]));
     access.spaceAsset.checkSpaceEditAccess.mockResolvedValue(new Set([edited]));
 
-    const result = await checkAssetEditAccess(access as unknown as AccessRepository, {
+    const result = await peekAssetEditAccess(access as unknown as AccessRepository, {
       auth,
       ids: [owned, edited, other],
     });
@@ -32,7 +32,7 @@ describe('checkAssetEditAccess', () => {
     access.asset.checkOwnerAccess.mockResolvedValue(new Set([id]));
     access.spaceAsset.checkSpaceEditAccess.mockResolvedValue(new Set([id]));
 
-    await expect(checkAssetEditAccess(access as unknown as AccessRepository, { auth, ids: [id] })).resolves.toEqual(
+    await expect(peekAssetEditAccess(access as unknown as AccessRepository, { auth, ids: [id] })).resolves.toEqual(
       new Set(),
     );
     expect(access.spaceAsset.checkSpaceEditAccess).not.toHaveBeenCalled();

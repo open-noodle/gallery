@@ -3,6 +3,7 @@
   import RoleBadge from '#lib/components/spaces/role-badge.svelte';
   import SpaceMemberPermissionSettings from '#lib/gallery/components/spaces/space-member-permission-settings.svelte';
   import { showAddSpaceMembersModal } from '#lib/gallery/spaces/add-space-members.ts';
+  import { spaceAuthority } from '#lib/gallery/super-administration/space-authority.ts';
   import { formatTimeAgo } from '#lib/gallery/utils/time-ago.ts';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import { getAssetMediaUrl } from '#lib/utils.ts';
@@ -25,8 +26,9 @@
   let { data }: { data: PageData } = $props();
   const space = $derived(data.space);
   const members = $derived(data.members);
-  const currentMember = $derived(members.find((m) => m.userId === authManager.user.id));
-  const isOwner = $derived(currentMember?.role === SharedSpaceRole.Owner);
+  const authority = $derived(spaceAuthority(members, authManager.user.id, data.superAdministrator));
+  const currentMember = $derived(authority.member);
+  const isOwner = $derived(authority.role === SharedSpaceRole.Owner);
 
   // An absent memberManagement block (older server) falls back to today's rule: owners only, no owner controls.
   const canAddMembers = $derived(space.memberManagement?.canAddMembers ?? isOwner);

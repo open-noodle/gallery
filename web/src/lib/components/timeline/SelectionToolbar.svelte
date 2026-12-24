@@ -64,7 +64,12 @@
     editable-subset fallback (`canEditAsset`'s space derivation) when `POST /assets/editable`
     is unreachable — absent it, the fallback narrows to the owned subset, same as pre-#734.
     */
-    space?: { id: string; canWrite: boolean; members?: SharedSpaceMemberResponseDto[] };
+    space?: {
+      id: string;
+      canWrite: boolean;
+      canPublishLinks?: boolean;
+      members?: SharedSpaceMemberResponseDto[];
+    };
     downloadFilename?: string;
     /** Remove-from-album / remove-from-space result handler. */
     onRemove?: (assetIds: string[]) => void;
@@ -133,6 +138,7 @@
       isOwner: false,
       isMember: true,
       canWrite: space.canWrite,
+      canPublishLinks: space.canPublishLinks,
       raw: {} as SharedSpaceResponseDto,
       members: space.members ?? [],
     };

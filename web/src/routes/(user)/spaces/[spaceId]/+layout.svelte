@@ -5,6 +5,7 @@
   import SpaceHero from '#lib/components/spaces/space-hero.svelte';
   import SpaceTabs from '#lib/components/spaces/space-tabs.svelte';
   import { invalidateSpaces } from '#lib/gallery/spaces/space.query.ts';
+  import { spaceAuthority } from '#lib/gallery/super-administration/space-authority.ts';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import { spaceUiManager } from '#lib/managers/space-ui-manager.svelte.ts';
   import SpaceEditModal from '#lib/modals/SpaceEditModal.svelte';
@@ -23,7 +24,7 @@
     updateMemberTimeline,
     updateSpace,
   } from '@immich/sdk';
-  import { Button, IconButton, modalManager, toastManager } from '@immich/ui';
+  import { Button, Icon, IconButton, modalManager, toastManager } from '@immich/ui';
   import {
     mdiArrowLeft,
     mdiDeleteOutline,
@@ -36,6 +37,7 @@
     mdiImagePlusOutline,
     mdiPaw,
     mdiPencilOutline,
+    mdiShieldAccountOutline,
   } from '@mdi/js';
   import type { Snippet } from 'svelte';
   import { t } from 'svelte-i18n';
@@ -54,11 +56,11 @@
   const members = $derived(data.members);
   const base = $derived(`/spaces/${space.id}`);
 
-  const currentMember = $derived(members.find((m) => m.userId === authManager.user.id));
-  const isOwner = $derived(currentMember?.role === SharedSpaceRole.Owner);
-  const isEditor = $derived(
-    currentMember?.role === SharedSpaceRole.Owner || currentMember?.role === SharedSpaceRole.Editor,
-  );
+  // A super-administrator manages the Space as its owner; their own member settings still follow their membership.
+  const authority = $derived(spaceAuthority(members, authManager.user.id, data.superAdministrator));
+  const currentMember = $derived(authority.member);
+  const isOwner = $derived(authority.role === SharedSpaceRole.Owner);
+  const isEditor = $derived(authority.role === SharedSpaceRole.Owner || authority.role === SharedSpaceRole.Editor);
   const showInTimeline = $derived(currentMember?.showInTimeline ?? true);
   const sharePersonMetadata = $derived(currentMember?.sharePersonMetadata ?? true);
 
@@ -271,24 +273,28 @@
             icon={mdiDotsVertical}
             data-testid="space-overflow"
           >
-            <MenuOption
-              text={showInTimeline ? $t('spaces_hide_from_timeline') : $t('spaces_show_on_timeline')}
-              icon={showInTimeline ? mdiEyeOutline : mdiEyeOffOutline}
-              onClick={handleToggleTimeline}
-            />
-            <MenuOption
-              text={sharePersonMetadata
-                ? $t('spaces_stop_sharing_person_metadata')
-                : $t('spaces_share_person_metadata')}
-              icon={mdiFaceRecognition}
-              onClick={handleTogglePersonMetadataSharing}
-            />
+            {#if currentMember}
+              <MenuOption
+                text={showInTimeline ? $t('spaces_hide_from_timeline') : $t('spaces_show_on_timeline')}
+                icon={showInTimeline ? mdiEyeOutline : mdiEyeOffOutline}
+                onClick={handleToggleTimeline}
+              />
+              <MenuOption
+                text={sharePersonMetadata
+                  ? $t('spaces_stop_sharing_person_metadata')
+                  : $t('spaces_share_person_metadata')}
+                icon={mdiFaceRecognition}
+                onClick={handleTogglePersonMetadataSharing}
+              />
+            {/if}
             {#if isEditor}
               <hr class="my-1 border-gray-300" />
               <MenuOption text={$t('spaces_edit')} icon={mdiPencilOutline} onClick={handleEditSpace} />
-              <MenuOption text={$t('add_all_photos')} icon={mdiImageMultipleOutline} onClick={handleBulkAddAssets} />
+              {#if !authority.managing}
+                <MenuOption text={$t('add_all_photos')} icon={mdiImageMultipleOutline} onClick={handleBulkAddAssets} />
+              {/if}
             {/if}
-            {#if currentMember && !isOwner}
+            {#if currentMember && currentMember.role !== SharedSpaceRole.Owner}
               <hr class="my-1 border-gray-300" />
               <MenuOption
                 text={$t('spaces_leave')}
@@ -320,6 +326,16 @@
     {/snippet}
 
     <div class="flex h-full flex-col">
+      {#if authority.managing}
+        <div
+          class="mx-2 mt-2 flex items-center gap-2 rounded-lg bg-primary/10 px-3 py-2 text-sm"
+          role="status"
+          data-testid="space-super-administration-banner"
+        >
+          <Icon icon={mdiShieldAccountOutline} size="1.25em" class="shrink-0 text-primary" />
+          <span>{$t('super_administration.space_banner')}</span>
+        </div>
+      {/if}
       {#if showChrome}
         <SpaceHero
           {space}

@@ -9,6 +9,7 @@
   import { MAX_SPACE_ASSETS_PER_REQUEST } from '#lib/constants.ts';
   import FilteredTimeline from '#lib/gallery/filtered-timeline/FilteredTimeline.svelte';
   import { createSpaceTimeline } from '#lib/gallery/filtered-timeline/space-timeline.ts';
+  import { spaceAuthority } from '#lib/gallery/super-administration/space-authority.ts';
   import { assetMultiSelectManager } from '#lib/managers/asset-multi-select-manager.svelte.ts';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import { registerSpaceContext } from '#lib/managers/command-context-manager.svelte.ts';
@@ -75,11 +76,10 @@
     assetMultiSelectManager.clear();
   });
 
-  const currentMember = $derived(members.find((m) => m.userId === authManager.user.id));
-  const isOwner = $derived(currentMember?.role === SharedSpaceRole.Owner);
-  const isEditor = $derived(
-    currentMember?.role === SharedSpaceRole.Owner || currentMember?.role === SharedSpaceRole.Editor,
-  );
+  const authority = $derived(spaceAuthority(members, authManager.user.id, data.superAdministrator));
+  const currentMember = $derived(authority.member);
+  const isOwner = $derived(authority.role === SharedSpaceRole.Owner);
+  const isEditor = $derived(authority.role === SharedSpaceRole.Owner || authority.role === SharedSpaceRole.Editor);
 
   registerSpaceContext(
     () => space,
@@ -364,7 +364,7 @@
       timelineManager={filtered.showSearchResults ? undefined : timelineManager}
       assetInteraction={assetMultiSelectManager}
       onSelectAll={filtered.onSelectAll}
-      space={{ id: space.id, canWrite: isEditor, members }}
+      space={{ id: space.id, canWrite: isEditor, canPublishLinks: authority.canPublishLinks, members }}
       onRemove={handleRemoveAssets}
       onSetCover={handleSetAsCover}
       onFavorite={filtered.onFavorite}

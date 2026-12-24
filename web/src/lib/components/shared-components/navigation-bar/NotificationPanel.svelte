@@ -2,6 +2,7 @@
   import { focusTrap } from '#lib/actions/focus-trap.ts';
   import NotificationItem from '#lib/components/shared-components/navigation-bar/NotificationItem.svelte';
   import { OpenQueryParam } from '#lib/constants.ts';
+  import { galleryNotificationLink } from '#lib/gallery/super-administration/changes-link.ts';
   import { createQuery, executeMutation } from '#lib/queries/client.ts';
   import {
     getNotificationsQuery,
@@ -48,6 +49,14 @@
 
       case NotificationType.ClusterGroupRequest: {
         await goto(Route.userSettings({ isOpen: OpenQueryParam.SHARING }));
+        break;
+      }
+
+      case NotificationType.Custom: {
+        const link = galleryNotificationLink(notification);
+        if (link) {
+          await goto(link);
+        }
         break;
       }
 

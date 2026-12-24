@@ -84,6 +84,8 @@ Three older Gallery migrations do not move their data back, so going back to a r
 
    The earlier release works with the split people. To run `revert-to-immich.sql` later, upgrade to this release again first: the earlier release's copy of the script does not put shared people back together.
 
+   `1801600000000-AddSuperAdministrator` stops with `Export and clear super_administrator_activity before downgrading` while the [super-administration](/administration/super-administration) activity log has entries, which it has as soon as anyone was given the role. [Save and empty the log](/guides/switch-back-to-immich#save-the-super-administration-log), then run the command again. Undoing this migration also removes the roles, so grant them again after you upgrade.
+
 6. Releases before the separate `gallery_migrations` table (all of 5.7 and the 5.8 release candidates) look for their migration records in `kysely_migrations`. For those, copy the records back:
 
    ```bash

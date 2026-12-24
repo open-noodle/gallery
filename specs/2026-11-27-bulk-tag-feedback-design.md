@@ -24,7 +24,7 @@ upstream method.
    `toastManager.primary` with `tagged_assets` and `response.count` whatever the count is.
 3. **`count` cannot say what was skipped.** It counts newly inserted tag×asset pairs (`upsertAssetIds` inserts with
    `ON CONFLICT DO NOTHING`, `tag.repository.ts:212-224`), so an asset that already carried the tag counts 0 as well,
-   and assets the caller may not edit (`checkAssetEditAccess`, `:97`) are not reported at all.
+   and assets the caller may not edit (`resolveAssetEditAccess`, `:97`) are not reported at all.
 
 ## Goals and non-goals
 
@@ -50,7 +50,7 @@ Non-goals, left for a later design on top of #1344:
 | Step         | Code                                                                                            | Behaviour                                                                                  |
 | ------------ | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
 | Tag access   | `tag.service.ts:96` → `access.ts:339-343`                                                       | tag ids the caller owns                                                                    |
-| Asset access | `tag.service.ts:97` → `checkAssetEditAccess`, `server/src/gallery/utils/access-grants.ts:60-68` | owner, or Owner/Editor of a space whose member owns the asset                              |
+| Asset access | `tag.service.ts:97` → `resolveAssetEditAccess`, `server/src/gallery/utils/access-grants.ts:60-68` | owner, or Owner/Editor of a space whose member owns the asset                              |
 | Links        | `tag.service.ts:100-107`, `upsertAssetIds`                                                      | every permitted tag × every permitted asset, existing pairs kept                           |
 | Side effects | `tag.service.ts:108-111`                                                                        | per newly linked asset: `updateTags` (exif tag list), then `AssetTag` with the caller's id |
 | Response     | `tag.service.ts:113`, `TagBulkAssetsResponseSchema` (`server/src/dtos/tag.dto.ts:43-47`)        | `{ count }`                                                                                |

@@ -4,7 +4,7 @@ An asset workflow runs only on its own owner's assets: ACTOR × STEP matrix (CLA
 The asset workflow job runs as the asset's owner, with an elevated session and a host-function token signed for that
 owner (WorkflowExecutionService.execute). Upstream can rely on that because every event that queues it names the
 asset's owner. In the fork a space Owner or Editor may tag a member's asset (bulkTagAssets through
-checkAssetEditAccess, #992), and `AssetTag` names the tagger, which queues the TAGGER's "asset tagged" workflows on the
+resolveAssetEditAccess, #992), and `AssetTag` names the tagger, which queues the TAGGER's "asset tagged" workflows on the
 member's asset. The gate under test is the owner check in `execute()`: a workflow runs only when its owner is the
 identity the run acts as.
 

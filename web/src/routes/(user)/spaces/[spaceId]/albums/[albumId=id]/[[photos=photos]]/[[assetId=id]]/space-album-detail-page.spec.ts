@@ -220,6 +220,7 @@ function makePageData(
   members: SharedSpaceMemberResponseDto[] = [makeMember()],
   space: SharedSpaceResponseDto = BASE_SPACE,
   folderId: string | null = null,
+  superAdministrator = false,
 ) {
   return {
     error: undefined,
@@ -229,6 +230,7 @@ function makePageData(
     members,
     album,
     folderId,
+    superAdministrator,
     meta: { title: album.albumName },
   };
 }
@@ -238,11 +240,13 @@ function renderPage({
   members = [makeMember()],
   space = BASE_SPACE,
   folderId = null,
+  superAdministrator = false,
 }: {
   album?: AlbumResponseDto;
   members?: SharedSpaceMemberResponseDto[];
   space?: SharedSpaceResponseDto;
   folderId?: string | null;
+  superAdministrator?: boolean;
 } = {}) {
   authManager.setUser(factory.user({ id: 'current-user-id' }));
   authManager.setPreferences(factory.preferences());
@@ -259,7 +263,7 @@ function renderPage({
     }>,
     {
       component: SpaceAlbumDetailPage,
-      componentProps: { data: makePageData(album, members, space, folderId) },
+      componentProps: { data: makePageData(album, members, space, folderId, superAdministrator) },
     },
   );
 }
@@ -358,6 +362,17 @@ describe('Space album detail page', () => {
   it('owner sees the "Add photos" button', async () => {
     await renderPage({ members: [makeMember(SharedSpaceRole.Owner)] });
     await expect.element(page.getByTestId('add-photos-button')).toBeInTheDocument();
+  });
+
+  it('offers a share link to an editor, not to a super-administrator managing the Space', async () => {
+    const { unmount } = await renderPage({ members: [makeMember(SharedSpaceRole.Editor)], superAdministrator: true });
+    await expect.element(page.getByTestId('space-album-create-link-button')).toBeInTheDocument();
+    await unmount();
+
+    // The server asks for a real Owner or Editor membership (SharedLinkService.requireSpaceEditor).
+    await renderPage({ members: [], superAdministrator: true });
+    await expect.element(page.getByTestId('add-photos-button')).toBeInTheDocument();
+    await expect.element(page.getByTestId('space-album-create-link-button')).not.toBeInTheDocument();
   });
 
   it('viewer does NOT see the "Add photos" button when not an album editor', async () => {

@@ -9,6 +9,7 @@ import {
   SharedSpaceAccess,
   SpaceAlbumAccess,
   SpaceAssetAccess,
+  SuperAdministratorAccess,
 } from 'src/gallery/repositories/access.repository.js';
 import { PersonId } from 'src/repositories/person.repository.js';
 import { DB } from 'src/schema/index.js';
@@ -748,6 +749,7 @@ export class AccessRepository {
   spaceAsset: SpaceAssetAccess;
   galleryPerson: GalleryPersonAccess;
   sharedSpace: SharedSpaceAccess;
+  superAdministrator: SuperAdministratorAccess;
 
   constructor(@InjectKysely() db: Kysely<DB>) {
     this.activity = new ActivityAccess(db);
@@ -772,5 +774,6 @@ export class AccessRepository {
     this.spaceAsset = new SpaceAssetAccess(db);
     this.galleryPerson = new GalleryPersonAccess(db);
     this.sharedSpace = new SharedSpaceAccess(db);
+    this.superAdministrator = new SuperAdministratorAccess(db);
   }
 }
