@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import de.opennoodle.gallery.ui.design.components.ActionRow
 import de.opennoodle.gallery.ui.design.components.Group
 import de.opennoodle.gallery.ui.design.components.GroupHeading
+import de.opennoodle.gallery.ui.design.components.Icons
 import de.opennoodle.gallery.ui.design.components.LargePage
 import de.opennoodle.gallery.ui.design.components.QuietButton
 import de.opennoodle.gallery.ui.design.components.StatusIcons
@@ -64,6 +65,8 @@ data class BackupOptions(
   /** Each chosen device album into a server album of its name. */
   val syncAlbums: Boolean = false,
   val organizing: Organizing = Organizing.Idle,
+  /** Photos that a partner or a space already shows the user are not backed up. */
+  val skipShared: Boolean = false,
 )
 
 /** "Organize into albums", as far as it came. */
@@ -88,6 +91,7 @@ interface OptionsActions {
   fun openAlbums()
   fun setSyncAlbums(on: Boolean)
   fun organizeNow()
+  fun setSkipShared(on: Boolean)
 
   /** Asks where Android lets us, else its settings. */
   fun allowNotifications()
@@ -119,6 +123,7 @@ fun OptionsScreen(state: BackupOptions?, actions: OptionsActions, modifier: Modi
       GroupHeading(tr(S.albums))
       Group {
         ActionRow(StatusIcons.PhotoAlbum, tr(S.backup_what), "albums", sub = state.albums, onClick = actions::openAlbums)
+        SwitchRow(Icons.Spaces, tr(S.backup_skip_shared), tr(S.backup_skip_shared_sub), state.skipShared, "skip-shared", onChange = actions::setSkipShared)
         SwitchRow(StatusIcons.Sync, tr(S.sync_albums), tr(S.sync_upload_album_setting_subtitle), state.syncAlbums, "sync-albums", onChange = actions::setSyncAlbums)
         if (state.syncAlbums) Organize(state.organizing, actions::organizeNow)
       }

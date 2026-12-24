@@ -58,6 +58,10 @@ class BackupScreens(
   val settings: StateFlow<BackupSettings?> =
     account.flatMapLatest { if (it == null) flowOf(null) else engine.settings(it) }.stateIn(scope, SharingStarted.WhileSubscribed(STAY), null)
 
+  /** Whether photos others share are left out. Null while nobody is signed in, or it is not read yet. */
+  val skipShared: StateFlow<Boolean?> =
+    account.flatMapLatest { if (it == null) flowOf(null) else engine.skipsShared(it) }.stateIn(scope, SharingStarted.WhileSubscribed(STAY), null)
+
   private val albums = account.flatMapLatest { device.albums(it) }
 
   private val unseen: Flow<Background> = combine(background.changes.onStart { emit(Unit) }, settings) { _, settings ->

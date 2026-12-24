@@ -347,6 +347,7 @@ class ScreensTest {
     override fun openAlbums() { done += "albums" }
     override fun setSyncAlbums(on: Boolean) { done += "sync albums $on" }
     override fun organizeNow() { done += "organize" }
+    override fun setSkipShared(on: Boolean) { done += "skip shared $on" }
     override fun allowNotifications() { done += "allow" }
     override fun openChannel(channel: NoticeChannel) { done += "$channel" }
     override fun back() { done += "back" }
@@ -360,8 +361,8 @@ class ScreensTest {
     node("mobile-photos").assertIsOff()
     node("mobile-videos").assertIsOn()
     node("delay:30").assertIsSelected()
-    for (tag in listOf("enabled", "mobile-photos", "mobile-videos", "charging", "delay:600", "albums", "stale-notice", "channel:Progress", "channel:Problems")) node(tag).performScrollTo().performClick()
-    assertEquals(listOf("on false", "photos true", "videos false", "charging true", "delay 600", "albums", "stale false", "Progress", "Problems"), done)
+    for (tag in listOf("enabled", "mobile-photos", "mobile-videos", "charging", "delay:600", "albums", "skip-shared", "stale-notice", "channel:Progress", "channel:Problems")) node(tag).performScrollTo().performClick()
+    assertEquals(listOf("on false", "photos true", "videos false", "charging true", "delay 600", "albums", "skip shared true", "stale false", "Progress", "Problems"), done)
     gone("allow-notifications")
   }
 
@@ -375,6 +376,7 @@ class ScreensTest {
     compose.waitForIdle()
     gone("charging")
     gone("delay:30")
+    node("skip-shared").assertIsOff()
     node("stale-notice").assertIsNotEnabled()
     node("allow-notifications").performScrollTo().performClick()
     assertEquals(listOf("allow"), done)
@@ -410,6 +412,7 @@ class ScreensTest {
     override suspend fun load(after: BackupCursor?) = pages(after)
     override fun retry(photos: List<BackupPhoto>) { done += "retry " + photos.joinToString { it.item.name } }
     override fun leaveOut(photo: BackupPhoto) { done += "leave out ${photo.item.name}" }
+    override fun upload(photo: BackupPhoto) { done += "upload ${photo.item.name}" }
     override fun restore(photo: BackupPhoto) { done += "restore ${photo.item.name}" }
     override fun back() { done += "back" }
   }
@@ -510,6 +513,15 @@ class ScreensTest {
   }
 
   @Test
+  fun `what others share says so, and can be uploaded all the same, once`() {
+    list(BackupGroup.Shared, listOf(photo(1, reason = null), photo(2, reason = null)), busy = setOf(photo(2).item.row))
+    compose.onNodeWithText("A partner or a space already shows you these photos", substring = true).assertIsDisplayed()
+    node("upload:IMG_2.jpg").assertIsNotEnabled()
+    tap("upload:IMG_1.jpg")
+    assertEquals(listOf("upload IMG_1.jpg"), done)
+  }
+
+  @Test
   fun `an empty list says so`() {
     list(BackupGroup.Failed, emptyList())
     node("nothing-left").assertIsDisplayed()
@@ -558,7 +570,7 @@ class ScreensTest {
     )
     compose.waitForIdle()
     assertEquals(Haptic.Confirm.constant(), view.lastHaptic)
-    assertEquals("3 of 36 photos are on your server", node("result").fetchSemanticsNode().config[SemanticsProperties.ContentDescription].single())
+    assertEquals("3 of 38 photos are on your server", node("result").fetchSemanticsNode().config[SemanticsProperties.ContentDescription].single())
     node("resynced").assertExists()
     for (group in VerifyGroup.entries) node("result:$group").performScrollTo().performClick()
     node("upload-missing").performScrollTo().performClick()
@@ -569,8 +581,8 @@ class ScreensTest {
   @Test
   fun `all of them are only said to be there when all are`() {
     fun result(vararg counts: Pair<VerifyGroup, Int>) = VerifyResult(mapOf(*counts), emptyMap(), NOW, false).safe()
-    assertEquals(10 to 10, result(VerifyGroup.BackedUp to 8, VerifyGroup.BackedUpNotCheckable to 2, VerifyGroup.NotSupported to 4))
-    for (group in VerifyGroup.entries.drop(2) - VerifyGroup.NotSupported) assertEquals("$group", 8 to 9, result(VerifyGroup.BackedUp to 8, group to 1))
+    assertEquals(10 to 10, result(VerifyGroup.BackedUp to 8, VerifyGroup.BackedUpNotCheckable to 2, VerifyGroup.NotSupported to 4, VerifyGroup.Shared to 3))
+    for (group in VerifyGroup.entries.drop(2) - setOf(VerifyGroup.NotSupported, VerifyGroup.Shared)) assertEquals("$group", 8 to 9, result(VerifyGroup.BackedUp to 8, group to 1))
   }
 
   @Test

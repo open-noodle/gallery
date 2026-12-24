@@ -76,6 +76,9 @@ interface PhotoActions {
   fun retry(photos: List<BackupPhoto>)
   fun leaveOut(photo: BackupPhoto)
 
+  /** Of [BackupGroup.Shared]: the user wants a copy of their own all the same. */
+  fun upload(photo: BackupPhoto)
+
   /** Of the server's trash. */
   fun restore(photo: BackupPhoto)
   fun back()
@@ -138,6 +141,7 @@ internal val BackupGroup.title: StringKey
     BackupGroup.NotSupported -> S.backup_group_unsupported
     BackupGroup.LeftOut -> S.backup_group_left_out
     BackupGroup.KeptOff -> S.backup_group_kept_off
+    BackupGroup.Shared -> S.backup_group_shared
   }
 
 private val BackupGroup.lead: StringKey?
@@ -151,6 +155,7 @@ private val BackupGroup.lead: StringKey?
     BackupGroup.NotSupported -> S.backup_lead_unsupported
     BackupGroup.LeftOut -> S.backup_lead_left_out
     BackupGroup.KeptOff -> S.backup_lead_kept_off
+    BackupGroup.Shared -> S.backup_lead_shared
   }
 
 @Composable
@@ -260,6 +265,7 @@ private fun PhotoRow(photo: BackupPhoto, state: PhotosState, modifier: Modifier,
       BackupGroup.InServerTrash -> if (photo.remote != null) QuietButton(tr(S.restore), "restore:${photo.item.name}", enabled = !state.away && !busy) { actions.restore(photo) }
       BackupGroup.LeftOut -> QuietButton(tr(S.backup_after_all), "take-back:${photo.item.name}") { actions.retry(listOf(photo)) }
       BackupGroup.KeptOff -> QuietButton(tr(S.backup_allow_again), "upload-again:${photo.item.name}") { actions.retry(listOf(photo)) }
+      BackupGroup.Shared -> QuietButton(tr(S.backup_after_all), "upload:${photo.item.name}", enabled = !busy) { actions.upload(photo) }
       else -> Unit
     }
   }

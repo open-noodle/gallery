@@ -48,12 +48,12 @@ internal val SomeAlbums = listOf(
 /** [ready] wait with nothing of their own in the way, [failing] and [hashing] wait too. */
 internal fun totals(
   backedUp: Int = 12_480, ready: Int = 0, trashed: Int = 0, confirming: Int = 0, kept: Int = 0, attention: Int = 0, unreadable: Int = 0, unsupported: Int = 0,
-  hashing: Int = 0, failing: Int = 0, leftOut: Int = 0, keptOff: Int = 0,
+  hashing: Int = 0, failing: Int = 0, leftOut: Int = 0, keptOff: Int = 0, shared: Int = 0,
 ): BackupTotals {
   val waiting = ready + hashing + failing
   return BackupTotals(
     backedUp + trashed + confirming + kept + attention + waiting + unreadable, backedUp, trashed, confirming, kept, attention, waiting, unreadable, unsupported, hashing,
-    if (failing == 0) emptyMap() else mapOf(AttemptError.TooLarge to failing), leftOut, keptOff,
+    if (failing == 0) emptyMap() else mapOf(AttemptError.TooLarge to failing), leftOut, keptOff, shared = shared,
   )
 }
 
@@ -141,7 +141,7 @@ internal val States: Map<String, Pair<Situation, SystemFacts>> = buildMap {
   state("trashed", situation(totals(12_478, trashed = 2)))
   state("empty", situation(totals(0), albums = listOf(album("Camera", 0, AlbumSelection.Selected))))
   state("only-picked", situation(totals(214), onlyPicked = true, albums = listOf(album("Camera", 214, AlbumSelection.Selected))))
-  state("some", situation(totals(12_460, kept = 12, leftOut = 2, unsupported = 4, keptOff = 3)))
+  state("some", situation(totals(12_460, kept = 12, leftOut = 2, unsupported = 4, keptOff = 3, shared = 5)))
   state("kept", situation(totals(0, kept = 3)))
   state("done", situation(totals()))
   state("done-one", situation(totals(1)))

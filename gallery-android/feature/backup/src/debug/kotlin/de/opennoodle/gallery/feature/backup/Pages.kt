@@ -60,6 +60,7 @@ internal object Pages {
     override fun openAlbums() = Unit
     override fun setSyncAlbums(on: Boolean) = Unit
     override fun organizeNow() = Unit
+    override fun setSkipShared(on: Boolean) = Unit
     override fun allowNotifications() = Unit
     override fun openChannel(channel: NoticeChannel) = Unit
     override fun start() = Unit
@@ -76,6 +77,7 @@ internal object Pages {
     override suspend fun load(after: BackupCursor?): BackupPhotos = photos?.let { BackupPhotos(it, null) } ?: awaitCancellation()
     override fun retry(photos: List<BackupPhoto>) = Unit
     override fun leaveOut(photo: BackupPhoto) = Unit
+    override fun upload(photo: BackupPhoto) = Unit
     override fun restore(photo: BackupPhoto) = Unit
     override fun back() = Unit
   }
@@ -86,7 +88,7 @@ internal object Pages {
 
   private val tooLong = "A very long name of a file that somebody gave to it on another computer.jpg"
 
-  private val lists: Map<String, PhotosState> = BackupGroup.entries.associate { "list-$it".lowercase() to PhotosState(it, 0, SomeAlbums, NOW, false) }
+  private val lists: Map<String, PhotosState> = (BackupGroup.entries - BackupGroup.Shared).associate { "list-$it".lowercase() to PhotosState(it, 0, SomeAlbums, NOW, false) }
 
   private fun photos(group: BackupGroup): List<BackupPhoto> = when (group) {
     BackupGroup.Failed -> listOf(
@@ -103,7 +105,7 @@ internal object Pages {
   private val some = VerifyResult(
     mapOf(
       VerifyGroup.BackedUp to 1_224, VerifyGroup.BackedUpNotCheckable to 8, VerifyGroup.Missing to 2, VerifyGroup.KeptAsDuplicate to 12, VerifyGroup.InServerTrash to 2,
-      VerifyGroup.NotHashed to 3, VerifyGroup.Unreadable to 1, VerifyGroup.NeedsAttention to 1, VerifyGroup.NotSupported to 4,
+      VerifyGroup.NotHashed to 3, VerifyGroup.Unreadable to 1, VerifyGroup.NeedsAttention to 1, VerifyGroup.Shared to 5, VerifyGroup.NotSupported to 4,
     ),
     emptyMap(), NOW, resynced = true,
   )
@@ -148,5 +150,7 @@ internal object Pages {
     put("intro-notifications", intro(MediaAccess.Full, asked = true))
     put("intro-location", intro(MediaAccess.Full, asked = true, notifications = true))
     put("intro-albums", intro(MediaAccess.Full, asked = true, originals = true, notifications = true))
+    // What is new goes last: a page's place decides which setups draw it.
+    put("list-shared") { PhotosScreen(PhotosState(BackupGroup.Shared, 0, SomeAlbums, NOW, false), Photos(photos(BackupGroup.Shared))) }
   }
 }

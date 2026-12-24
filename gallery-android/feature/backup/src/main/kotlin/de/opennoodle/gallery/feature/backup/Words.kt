@@ -131,12 +131,12 @@ fun Strings.detail(said: Said, moments: Moments, now: Long, carriesOn: Boolean):
   Case.Confirming -> get(S.backup_detail_confirming)
   Case.Failed, Case.NeedsAttention -> count(S.backup_detail_safe, said.safe)
   Case.Trashed -> get(S.backup_detail_trashed) + " " + count(S.backup_detail_safe, said.safe)
-  Case.Empty -> get(S.backup_detail_empty)
+  Case.Empty -> if (said.shared > 0) count(S.backup_detail_shared, said.shared) else get(S.backup_detail_empty)
   Case.OnlyPicked -> get(S.backup_detail_only_picked)
   Case.Kept -> get(S.backup_lead_kept)
   Case.Some -> listOfNotNull(
     if (said.kept > 0) count(S.backup_detail_kept, said.kept) else null, if (said.leftOut > 0) count(S.backup_detail_left_out, said.leftOut) else null,
-    if (said.keptOff > 0) count(S.backup_detail_kept_off, said.keptOff) else null,
+    if (said.keptOff > 0) count(S.backup_detail_kept_off, said.keptOff) else null, if (said.shared > 0) count(S.backup_detail_shared, said.shared) else null,
     if (said.cardOut) get(S.backup_problem_card_text) else null,
   ).joinToString(" ")
   Case.Done -> said.since?.let { get(S.backup_detail_checked, "time" to moments.past(it, now)) }

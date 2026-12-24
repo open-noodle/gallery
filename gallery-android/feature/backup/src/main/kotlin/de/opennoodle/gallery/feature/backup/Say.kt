@@ -93,6 +93,8 @@ data class Said(
   val leftOut: Int = 0,
   /** Kept on this phone after the server deleted them. */
   val keptOff: Int = 0,
+  /** Shared with the user by others, and by their choice not backed up. */
+  val shared: Int = 0,
   /** Whether [count] and [safe] are known. */
   val known: Boolean = false,
   /** A card with chosen photos is not in this phone, and they are not counted. */
@@ -191,15 +193,15 @@ private fun settled(s: Situation, totals: BackupTotals, progress: Float?, checke
   val failed = totals.failingCount + totals.unreadable
   val cardOut = s.chosen.any { !it.mounted }
   fun said(case: Case, count: Int, remedy: Remedy? = null) =
-    Said(case, count, totals.backedUp, checkedAt, null, progress, remedy, totals.keptAsDuplicate, totals.leftOut, totals.keptOff, known = true, cardOut = cardOut)
+    Said(case, count, totals.backedUp, checkedAt, null, progress, remedy, totals.keptAsDuplicate, totals.leftOut, totals.keptOff, totals.shared, known = true, cardOut = cardOut)
   return when {
     failed > 0 -> said(Case.Failed, failed, Remedy.SeeFailed)
     totals.needsAttention > 0 -> said(Case.NeedsAttention, totals.needsAttention, Remedy.SeeAttention)
     totals.inServerTrash > 0 -> said(Case.Trashed, totals.inServerTrash, Remedy.SeeTrash)
-    totals.backedUp == 0 && totals.keptAsDuplicate == 0 -> said(Case.Empty, totals.leftOut + totals.keptOff)
+    totals.backedUp == 0 && totals.keptAsDuplicate == 0 -> said(Case.Empty, totals.leftOut + totals.keptOff + totals.shared)
     totals.backedUp == 0 -> said(Case.Kept, totals.keptAsDuplicate)
     s.status?.onlyPicked == true -> said(Case.OnlyPicked, totals.backedUp)
-    totals.keptAsDuplicate > 0 || totals.leftOut > 0 || totals.keptOff > 0 || totals.heldForAnswer > 0 || cardOut -> said(Case.Some, totals.backedUp)
+    totals.keptAsDuplicate > 0 || totals.leftOut > 0 || totals.keptOff > 0 || totals.shared > 0 || totals.heldForAnswer > 0 || cardOut -> said(Case.Some, totals.backedUp)
     else -> said(Case.Done, totals.backedUp)
   }
 }
