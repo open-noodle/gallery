@@ -1322,6 +1322,7 @@
   "collage_title": "標題",
   "collage_too_few": "拼貼至少需要兩張相片。",
   "collage_view": "檢視",
+  "collage_waiting": "連線到伺服器後，拼貼就會儲存到您的相片。",
   "collage_zoom": "縮放",
   "collections": "精選集",
   "confirm_delete_unassigned_face": "您確定要從該項目中刪除這張未指派的臉孔嗎？",

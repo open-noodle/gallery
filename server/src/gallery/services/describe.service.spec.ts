@@ -103,6 +103,27 @@ describe(DescribeService.name, () => {
     expect(result.assets).toHaveLength(1);
   });
 
+  it('searches for the words that were picked, and only where something is left', async () => {
+    mocks.search.searchSmart.mockResolvedValue({ hasNextPage: false, items: [photo()] as never });
+
+    const text = 'it snowed the whole time in Paris';
+    const result = await sut.describe(auth, { text, language: 'en', look: 'snowed', size: 24 });
+
+    expect(mocks.machineLearning.encodeText).toHaveBeenCalledWith('snowed', expect.anything());
+    expect(mocks.search.searchSmart.mock.calls[0][1]).toMatchObject({ city: 'Paris' });
+    expect(result.title).toBe('Paris, snowed');
+    const [left] = result.parts;
+    expect(left).toMatchObject({ kind: 'search', label: 'snowed', isUsed: true });
+    expect(text).toContain(left.text.split(' ', 1)[0]);
+    expect(left.text).not.toBe('snowed');
+
+    mocks.search.searchSmart.mockClear();
+    mocks.search.searchRandom.mockResolvedValue([photo()] as never);
+    const place = await sut.describe(auth, { text: 'Paris', language: 'en', look: 'snowed', size: 24 });
+    expect(mocks.search.searchSmart).not.toHaveBeenCalled();
+    expect(place.parts.map(({ kind }) => kind)).toEqual(['place']);
+  });
+
   it('leaves out what it cannot search for without machine learning, and says so', async () => {
     mocks.systemMetadata.get.mockImplementation((key) =>
       Promise.resolve(

@@ -205,6 +205,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -273,7 +274,7 @@ class AppCore(
   private val network: NetworkState,
   foreground: AppForeground,
   private val conditions: AndroidBackupConditions,
-  strings: () -> Strings,
+  private val strings: () -> Strings,
   notifications: BackupNotifications,
   questions: SystemQuestions,
 ) {
@@ -454,6 +455,11 @@ class AppCore(
 
   /** What other apps share with this one or open with it. */
   val incoming = AppIncoming(app, scope, backup, tasks, strings)
+
+  /** Collages made here, until they are uploaded. */
+  private val collages = CollageUploads(app.noBackupFilesDir.resolve("collages"), scope, incoming.uploads, { connection.link.value?.isAvailable == true })
+
+  fun createPorts() = AppCreatePorts(this, scope, collages, strings)
 
   /** The one way to the media store's deletion; Android asks the user each time. */
   private val deleter = MediaStoreDeleter(app, questions)
@@ -675,8 +681,15 @@ class AppCore(
     clearLater += {
       tasks.clear()
       taskNotices.clear()
-      withContext(Dispatchers.IO) { incoming.store.batches().forEach { incoming.store.delete(it.id) } }
+      withContext(Dispatchers.IO) {
+        incoming.store.batches().forEach { incoming.store.delete(it.id) }
+        collages.clear()
+      }
       casting.disconnect()
+    }
+    scope.launch {
+      sessions.state.first { it is SessionState.Active }
+      collages.start()
     }
     val chosen = sessions.state.flatMapLatest { state -> (state as? SessionState.Active)?.let { backup.settings(it.session.account) } ?: flowOf(null) }
     scope.launch(Dispatchers.IO) {

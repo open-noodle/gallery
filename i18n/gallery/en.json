@@ -1309,6 +1309,7 @@
   "collage_title": "Title",
   "collage_too_few": "A collage needs at least two photos.",
   "collage_view": "View it",
+  "collage_waiting": "The collage goes to your photos as soon as your server can be reached.",
   "collage_zoom": "Zoom",
   "collections": "Collections",
   "confirm_delete_unassigned_face": "Are you sure you want to delete this unassigned face from the asset?",

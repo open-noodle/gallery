@@ -68,11 +68,36 @@ does that again; swapping two photos by hand stays until then.
 
 A page stays at six photos: more are too small on a phone.
 
+### The same collage on the phones
+
+The iPhone and Android apps work out frames, crops and drags themselves, so that a drag follows the finger. The three
+versions (`collage.ts`, `Collage.swift`, `Collage.kt`) must agree, or a collage would change with the device it is made
+on. The web exports what it computes to `gallery-android/fixtures/collage`, and all three replay it. A layout added to one
+of them fails the others' tests.
+
+A finished collage goes the way of a picture shared into the app from another one: the uploader both apps already have,
+with its retries and its place in the list of uploads. It is not written to the phone's own photo library.
+
+### The phone's own model is an extra
+
+The apps send the sentence to `POST /search/describe` as the web does. Only if a long, loose remainder is left does the
+phone's model, where there is one, copy out the words that name something visible, and the server is asked again with
+those in `look`. A word that was not typed is dropped, so the model cannot add anything, whatever the sentence tells it.
+Dates stay with the server's rules, because the model gets them wrong. Without a model, when it takes longer than four
+seconds, or when its words find fewer than two photos, the first answer stands, so no phone is without the feature.
+
+"Long" is three words or more. The model answers in about half a second, and it is not asked for "red car".
+
+On the iPhone this is Apple's `SystemLanguageModel`. On the Mac it was tried on, it knew eight of the ten languages, not
+Polish or Russian. Android's counterpart (ML Kit GenAI, on some newer phones) needs a Google library, and the app has none
+so far. That is the maintainers' decision, so Android uses the server's rules alone for now.
+
 ## Upstream files
 
 Two hooks: the item in `UserSidebar.svelte`, and one line in the selection menu of the Photos page.
 
 ## Which versions see what
 
-The endpoint is new and no response changes. Only the web app of the same server uses it. Older apps, stock Immich apps and
-the Flutter app see a collage as the photo it is.
+The endpoint is new and no response changes. Older apps, stock Immich apps and the Flutter app see a collage as the photo it
+is. The native apps say that a server without the endpoint cannot describe photos; picked photos and memories still work
+there. A server from before `look` ignores it and answers as it does for the web.

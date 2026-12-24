@@ -37708,6 +37708,12 @@
             "maxLength": 35,
             "type": "string"
           },
+          "look": {
+            "description": "Words of the text that say what can be seen, to search for in place of all that is left of it",
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string"
+          },
           "size": {
             "default": 24,
             "description": "Number of photos to return at most",

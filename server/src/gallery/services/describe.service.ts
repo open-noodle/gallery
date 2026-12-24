@@ -34,7 +34,7 @@ export class DescribeService extends BaseService {
     return (this._search ??= BaseService.create(SearchService, this));
   }
 
-  async describe(auth: AuthDto, { text, language, size }: DescribeRequestDto): Promise<DescribeResponseDto> {
+  async describe(auth: AuthDto, { text, language, look, size }: DescribeRequestDto): Promise<DescribeResponseDto> {
     if (auth.sharedLink) {
       throw new ForbiddenException('Forbidden');
     }
@@ -50,9 +50,9 @@ export class DescribeService extends BaseService {
       suggest(SearchSuggestionType.COUNTRY),
       this.getConfig({ withCache: true }),
     ]);
-    const { title, parts } = describe(text, { people, cities, states, countries }, DateTime.utc(), language);
+    const { title, parts } = describe(text, { people, cities, states, countries }, DateTime.utc(), language, look);
 
-    const query = parts.find((part) => part.kind === 'search')?.text;
+    const query = parts.find((part) => part.kind === 'search')?.label;
     const canSearch = isSmartSearchEnabled(machineLearning);
     const isUsed = (part: DescribePart) => part.kind !== 'unclear' && (part.kind !== 'search' || canSearch);
     const used = parts.filter((part) => isUsed(part));
