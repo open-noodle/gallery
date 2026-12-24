@@ -29,7 +29,7 @@ fn photo(width: usize, height: usize) -> Vec<u8> {
                 [210, 150, 110]
             } else if (x - 0.12).abs() < 0.05 && (y - 0.2).abs() < 0.08 {
                 [255, 250, 240]
-            } else if (x * 12.0) as usize % 2 == 0 {
+            } else if ((x * 12.0) as usize).is_multiple_of(2) {
                 [40, 70, 110]
             } else {
                 [90, 140, 70]
