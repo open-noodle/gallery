@@ -82,7 +82,7 @@ struct DetailsSheet: View {
         HStack {
           ForEach(marks, id: \.self) { kind in
             Button(kind.name(tr), systemImage: kind.symbol) { mark(kind) }
-              .button(.main, wide: true).tint(kind.color)
+              .button(.main, wide: true, tint: kind.color)
           }
         }
         .padding()
