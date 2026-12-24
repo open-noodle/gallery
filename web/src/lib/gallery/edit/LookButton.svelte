@@ -33,8 +33,10 @@
   <canvas
     bind:this={canvas}
     class={[
-      'aspect-square w-full rounded-xl bg-white/10 object-cover ring-offset-2 ring-offset-black transition-shadow',
-      isSelected ? 'ring-2 ring-primary' : 'group-hover:ring-1 group-hover:ring-white/60',
+      'aspect-square w-full rounded-xl bg-gray-200 object-cover ring-offset-2 ring-offset-white transition-shadow dark:bg-white/10 dark:ring-offset-black',
+      isSelected
+        ? 'ring-2 ring-primary'
+        : 'group-hover:ring-1 group-hover:ring-gray-500 dark:group-hover:ring-white/60',
     ]}
     aria-hidden="true"
   ></canvas>

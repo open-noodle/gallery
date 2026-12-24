@@ -16,6 +16,10 @@ export const editorCropGuide = persisted<{ guide: CropGuide; turn: number }>('ed
 /** A signature for the photo editor, on this device only: its lines as parts of its box, and the shape of that box. */
 export const editorSignature = persisted<{ strokes: number[][]; ratio: number } | null>('editor-signature', null);
 
+/** The stickers used last, the newest first, and the skin tone to show them in. */
+export const editorStickers = persisted<string[]>('editor-stickers', []);
+export const editorStickerTone = persisted<number>('editor-sticker-tone', 0);
+
 export enum PeopleSortBy {
   PhotoCount = 'photoCount',
   Name = 'name',

@@ -1,4 +1,12 @@
-import { drawMarks, isHighlight, markupFont, photoMatrix, type Layer, type View } from '#lib/gallery/edit/markup.ts';
+import {
+  appFont,
+  drawMarks,
+  isHighlight,
+  loadMarkupFonts,
+  photoMatrix,
+  type Layer,
+  type View,
+} from '#lib/gallery/edit/markup.ts';
 import { transformManager } from '#lib/managers/edit/transform-manager.svelte.ts';
 import type { AssetMarkupDto, MarkupMark } from '@immich/sdk';
 
@@ -10,16 +18,6 @@ const MAX_LENGTH = 4_400_000;
 export const currentView = (degrees: number): View => {
   const { previewImageSize, mirrorHorizontal, mirrorVertical, normalizedRotation: rotation } = transformManager;
   return { ...previewImageSize, degrees, mirrorHorizontal, mirrorVertical, rotation };
-};
-
-export const appFont = () => getComputedStyle(document.body).fontFamily || 'sans-serif';
-
-/** A canvas draws with another font while the wanted one is still loading. */
-export const loadMarkupFonts = (marks: MarkupMark[]) => {
-  const fonts = new Set(marks.filter(({ text }) => text !== undefined).map(({ font }) => font));
-  const loads = [...fonts].map((font) => document.fonts.load(markupFont(font, 20, appFont())));
-  // One that can't be loaded is drawn with what its family falls back to.
-  return Promise.allSettled(loads);
 };
 
 const toBase64 = (file: Blob) =>

@@ -1,14 +1,22 @@
 <script lang="ts">
-  import { imageAdjustManager } from '#lib/gallery/edit/image-adjust-manager.svelte.ts';
-  import { appFont, loadMarkupFonts } from '#lib/gallery/edit/markup-drawing.ts';
-  import { markupTools } from '#lib/gallery/edit/markup-tools.svelte.ts';
-  import { boxOf, drawMarks, isHighlight, unitOf, type Layer } from '#lib/gallery/edit/markup.ts';
-  import { transformManager } from '#lib/managers/edit/transform-manager.svelte.ts';
+  import type { MarkupTools } from '#lib/gallery/edit/markup-tools.svelte.ts';
+  import {
+    appFont,
+    boxOf,
+    drawMarks,
+    isHighlight,
+    loadMarkupFonts,
+    unitOf,
+    type Layer,
+  } from '#lib/gallery/edit/markup.ts';
   import { MarkupKind } from '@immich/sdk';
   import { onDestroy } from 'svelte';
   import { t } from 'svelte-i18n';
 
-  /** Shows what is drawn over the photo in the editor, and takes the drawing in the Markup tab. */
+  /** Shows what is drawn over a photo or a collage, and takes the drawing while it is active. */
+  type Props = { tools: MarkupTools; isActive: boolean; isShown?: boolean };
+  let { tools, isActive, isShown = true }: Props = $props();
+
   let highlight = $state<HTMLCanvasElement>();
   let ink = $state<HTMLCanvasElement>();
   let pad = $state<HTMLElement>();
@@ -25,13 +33,12 @@
     ArrowDown: [0, 1],
   };
 
-  const { view } = $derived(markupTools);
-  const isActive = $derived(imageAdjustManager.mode === 'markup');
-  const isShown = $derived(!imageAdjustManager.isComparing && !imageAdjustManager.isShowingDepth);
-  const hasHighlight = $derived(imageAdjustManager.marks.some((mark) => isHighlight(mark)));
+  const { view } = $derived(tools);
+  const { marks } = $derived(tools.target);
+  const hasHighlight = $derived(marks.some((mark) => isHighlight(mark)));
   const box = $derived.by(() => {
     void fontsLoaded;
-    const { selected } = markupTools;
+    const { selected } = tools;
     if (!isActive || !selected) {
       return;
     }
@@ -40,10 +47,10 @@
     return { x: x - line / 2, y: y - line / 2, width: width + line, height: height + line };
   });
 
-  const fonts = $derived([...new Set(imageAdjustManager.marks.map(({ font }) => font))].join(','));
+  const fonts = $derived([...new Set(marks.map(({ font }) => font))].join(','));
   $effect(() => {
     if (fonts) {
-      void loadMarkupFonts(imageAdjustManager.marks).then(() => fontsLoaded++);
+      void loadMarkupFonts(marks).then(() => fontsLoaded++);
     }
   });
 
@@ -56,7 +63,7 @@
     canvas.height = Math.round(view.height * scale);
     const context = canvas.getContext('2d')!;
     context.scale(canvas.width / view.width, canvas.height / view.height);
-    drawMarks(context, isShown ? imageAdjustManager.marks : [], view, layer, appFont());
+    drawMarks(context, isShown ? marks : [], view, layer, appFont());
   };
   $effect(() => {
     void fontsLoaded;
@@ -68,13 +75,14 @@
 
   let isPressed = false;
   const at = (event: PointerEvent) => {
-    const { mouseX, mouseY } = transformManager.getMousePosition(event);
-    return [mouseX, mouseY, event.pointerType === 'touch' ? SLACK.touch : SLACK.mouse] as const;
+    const rect = pad!.getBoundingClientRect();
+    const [x, y] = tools.target.positionOf?.(event) ?? [event.clientX - rect.left, event.clientY - rect.top];
+    return [x, y, event.pointerType === 'touch' ? SLACK.touch : SLACK.mouse] as const;
   };
   const press = (event: PointerEvent & { currentTarget: HTMLElement }) => {
     if (!event.isPrimary) {
       isPressed = false;
-      markupTools.cancel();
+      tools.cancel();
       return;
     }
     if (event.button !== 0) {
@@ -86,8 +94,8 @@
     isPressed = true;
     const [x, y, slack] = at(event);
     const reach = HANDLE + (event.pointerType === 'touch' ? 6 : 0) - 10;
-    const handle = markupTools.handles.find((each) => Math.hypot(each.x - x, each.y - y) < reach);
-    markupTools.press(x, y, slack, handle?.index);
+    const handle = tools.handles.find((each) => Math.hypot(each.x - x, each.y - y) < reach);
+    tools.press(x, y, slack, handle?.index);
   };
   const move = (event: PointerEvent) => {
     if (isPressed && event.isPrimary) {
@@ -95,7 +103,7 @@
       // eslint-disable-next-line tscompat/tscompat -- a browser without it draws the last place only
       const events = event.getCoalescedEvents?.() ?? [];
       for (const each of events.length > 0 ? events : [event]) {
-        markupTools.drag(...at(each));
+        tools.drag(...at(each));
       }
     }
   };
@@ -103,22 +111,22 @@
     if (isPressed && event.isPrimary) {
       isPressed = false;
       if (event.type === 'pointerup') {
-        markupTools.release();
+        tools.release();
       } else {
-        markupTools.cancel();
+        tools.cancel();
       }
     }
   };
   const onkeydown = (event: KeyboardEvent) => {
-    if (!markupTools.selected || event.ctrlKey || event.metaKey || event.altKey) {
+    if (!tools.selected || event.ctrlKey || event.metaKey || event.altKey) {
       return;
     }
     const step = KEYS[event.key];
     if (step) {
       const distance = event.shiftKey ? 10 : 2;
-      markupTools.nudge(step[0] * distance, step[1] * distance);
+      tools.nudge(step[0] * distance, step[1] * distance);
     } else if (event.key === 'Delete' || event.key === 'Backspace') {
-      markupTools.removeSelected();
+      tools.removeSelected();
     } else {
       return;
     }
@@ -126,7 +134,7 @@
     event.stopPropagation();
   };
 
-  onDestroy(() => markupTools.reset());
+  onDestroy(() => tools.reset());
 </script>
 
 <canvas
@@ -147,7 +155,7 @@
     bind:this={pad}
     class={[
       'absolute inset-0 touch-none outline-none',
-      markupTools.tool === 'select' ? 'cursor-default' : 'cursor-crosshair',
+      tools.tool === 'select' ? 'cursor-default' : 'cursor-crosshair',
     ]}
     role="group"
     tabindex="0"
@@ -169,7 +177,7 @@
         style:filter="drop-shadow(0 0 1px black)"
         data-testid="markup-selection"
       ></div>
-      {#each markupTools.handles as { index, x, y } (index)}
+      {#each tools.handles as { index, x, y } (index)}
         <div
           class="absolute size-4 -translate-1/2 cursor-move rounded-full border-2 border-white bg-primary shadow-sm"
           style:left="{x}px"

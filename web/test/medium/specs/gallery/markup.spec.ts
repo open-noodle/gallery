@@ -142,6 +142,23 @@ test.describe('markup', () => {
     expect(api.editAsset).toHaveBeenCalledWith({ params: { id: asset.id }, body: expect.anything() });
   });
 
+  test('puts a sticker on the photo', async ({ page, api, app }) => {
+    await open(page, app);
+    await button(page, 'editor_markup_sticker').click();
+    await button(page, 'editor_sticker_animals').click();
+    await page.getByRole('button', { name: 'dog face' }).click();
+    await expect(page.getByTestId('markup-selection')).toBeVisible();
+    await app.viewer.editor.saveButton.click();
+
+    await expect.poll(() => api.updateAssetMarkup.calls).toHaveLength(1);
+    const body = api.updateAssetMarkup.calls[0].body as AssetMarkupDto;
+    expect(api.updateAssetMarkup).toHaveBeenCalledWith({ params: { id: asset.id }, body });
+    expect(body.marks).toMatchObject([{ kind: 'text', text: '🐶', points: [0.5, 0.5] }]);
+    const { left, right } = await drawnBox(page, body.ink!);
+    expect((left + right) / 2).toBeCloseTo(0.5, 1);
+    expect(right - left).toBeGreaterThan(0.1);
+  });
+
   test('erases, undoes, and changes what is drawn already', async ({ page, api, app }) => {
     api.on({ getAssetMarkup: () => ({ json: { marks: [marked] } }) });
     await open(page, app);

@@ -1,4 +1,6 @@
 import { pageOf, type CollageDesign, type CollagePhoto } from '#lib/gallery/create/collage-draw.ts';
+import type { Look } from '#lib/gallery/create/collage-looks.ts';
+import { CollageMarkup } from '#lib/gallery/create/collage-markup.svelte.ts';
 import {
   BACKGROUNDS,
   MAX_PHOTOS,
@@ -41,13 +43,21 @@ export class CollageEditor {
     background: BACKGROUNDS[0],
     title: '',
   });
+  readonly markup = new CollageMarkup(() => this.design.ratio);
   #views = new SvelteMap<string, View>();
+  /** The look of every photo that has none of its own. */
+  #sharedLook = $state.raw<Look>();
+  #looks = new SvelteMap<string, Look | undefined>();
 
   frames = $derived(getFrames(this.design.layoutId, this.chosen.length, pageOf(this.design)));
   lines = $derived(getLines(this.design.layoutId, this.chosen.length, pageOf(this.design)));
   canAdd = $derived(this.chosen.length < MAX_PHOTOS);
   canRemove = $derived(this.chosen.length > MIN_PHOTOS);
-  drawn: CollagePhoto[] = $derived(this.chosen.map((id) => ({ image: this.images.get(id), view: this.viewOf(id) })));
+  drawn: CollagePhoto[] = $derived(
+    this.chosen.map((id) => ({ image: this.images.get(id), view: this.viewOf(id), look: this.lookOf(id) })),
+  );
+  /** The look of the selected photo, or what all of them share. */
+  look = $derived(this.selected === undefined ? this.#sharedLook : this.lookOf(this.chosen[this.selected]));
 
   constructor(photos: AssetResponseDto[], count: number) {
     this.photos = photos;
@@ -62,6 +72,20 @@ export class CollageEditor {
 
   viewOf(id: string) {
     return this.#views.get(id) ?? START_VIEW;
+  }
+
+  lookOf(id: string) {
+    return this.#looks.has(id) ? this.#looks.get(id) : this.#sharedLook;
+  }
+
+  /** Gives the selected photo a look, or all of them when none is selected. Without one they are as they were taken. */
+  setLook(look?: Look) {
+    if (this.selected === undefined) {
+      this.#sharedLook = look;
+      this.#looks.clear();
+    } else {
+      this.#looks.set(this.chosen[this.selected], look);
+    }
   }
 
   setLayout(layoutId: string) {

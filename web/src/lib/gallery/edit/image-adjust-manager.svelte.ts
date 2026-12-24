@@ -43,7 +43,7 @@ export type AdjustControl =
   | 'reset'
   | 'opened';
 /** What was drawn, or what happened to something that was. */
-export type MarkStep = MarkupKind | 'changed' | 'erased';
+export type MarkStep = MarkupKind | 'sticker' | 'changed' | 'erased';
 type StepDetails = {
   look?: LookId;
   strength?: number;

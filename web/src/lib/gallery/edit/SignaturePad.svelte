@@ -1,9 +1,11 @@
 <script lang="ts">
-  import { markupTools } from '#lib/gallery/edit/markup-tools.svelte.ts';
+  import type { MarkupTools } from '#lib/gallery/edit/markup-tools.svelte.ts';
   import { Button, HStack } from '@immich/ui';
   import { t } from 'svelte-i18n';
 
   /** Signing with a finger, a pen or a mouse. The signature stays on this device. */
+  let { tools }: { tools: MarkupTools } = $props();
+
   const WIDTH = 900;
   const HEIGHT = 360;
 
@@ -51,7 +53,7 @@
     const [left, top] = [Math.min(...xs), Math.min(...ys)];
     const [width, height] = [Math.max(Math.max(...xs) - left, 1), Math.max(Math.max(...ys) - top, 1)];
     const part = (value: number) => Math.round(value * 10_000) / 10_000;
-    markupTools.sign({
+    tools.sign({
       strokes: strokes.map((stroke) =>
         stroke.flatMap(([x, y]) => [part((x - left) / width), part((y - top) / height)]),
       ),
@@ -86,13 +88,7 @@
     >
       {$t('clear')}
     </Button>
-    <Button
-      shape="round"
-      size="small"
-      variant="ghost"
-      color="secondary"
-      onclick={() => (markupTools.isSigning = false)}
-    >
+    <Button shape="round" size="small" variant="ghost" color="secondary" onclick={() => (tools.isSigning = false)}>
       {$t('cancel')}
     </Button>
   </HStack>

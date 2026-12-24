@@ -10,6 +10,8 @@
     type TitleFont,
   } from '#lib/gallery/create/collage-draw.ts';
   import { CollageEditor } from '#lib/gallery/create/collage-editor.svelte.ts';
+  import { lookSample } from '#lib/gallery/create/collage-looks.ts';
+  import { drawOnCollage } from '#lib/gallery/create/collage-markup.svelte.ts';
   import {
     BACKGROUNDS,
     LAYOUTS,
@@ -28,6 +30,12 @@
   } from '#lib/gallery/create/collage.ts';
   import { CreateRoute } from '#lib/gallery/create/create-route.ts';
   import { loadImageForCanvas } from '#lib/gallery/create/load-image.ts';
+  import LookButton from '#lib/gallery/edit/LookButton.svelte';
+  import MarkupLayer from '#lib/gallery/edit/MarkupLayer.svelte';
+  import MarkupPanel from '#lib/gallery/edit/MarkupPanel.svelte';
+  import { LOOK_IDS } from '#lib/gallery/edit/looks.ts';
+  import { MarkupTools } from '#lib/gallery/edit/markup-tools.svelte.ts';
+  import { loadMarkupFonts } from '#lib/gallery/edit/markup.ts';
   import { Route } from '#lib/route.ts';
   import { getAssetMediaUrl } from '#lib/utils.ts';
   import { fileUploadHandler } from '#lib/utils/file-uploader.ts';
@@ -35,8 +43,8 @@
   import { getAltText } from '#lib/utils/thumbnail-util.ts';
   import { toTimelineAsset } from '#lib/utils/timeline-util.ts';
   import { AssetMediaSize, type AssetResponseDto } from '@immich/sdk';
-  import { Alert, Button, Field, Icon, IconButton, Input } from '@immich/ui';
-  import { mdiCheckCircle, mdiClose, mdiDownload } from '@mdi/js';
+  import { Alert, Button, Field, HStack, Icon, IconButton, Input, shortcuts } from '@immich/ui';
+  import { mdiCheckCircle, mdiClose, mdiDownload, mdiRedo, mdiUndo } from '@mdi/js';
   import { DateTime } from 'luxon';
   import { untrack } from 'svelte';
   import { t, type Translations } from 'svelte-i18n';
@@ -55,6 +63,22 @@
   if (editor) {
     editor.design.title = untrack(() => title);
   }
+
+  const markup = editor?.markup;
+  const tools = markup && new MarkupTools(markup);
+
+  const TABS: { id: 'design' | 'looks' | 'markup'; label: Translations }[] = [
+    { id: 'design', label: 'collage_design' },
+    { id: 'looks', label: 'editor_looks' },
+    { id: 'markup', label: 'editor_markup' },
+  ];
+  let tab = $state<(typeof TABS)[number]['id']>('design');
+  const openTab = (id: typeof tab) => {
+    tab = id;
+    if (id === 'markup') {
+      editor!.selected = undefined;
+    }
+  };
 
   let canvas = $state<HTMLCanvasElement>();
   let shownWidth = $state(0);
@@ -113,26 +137,41 @@
     }
   });
 
+  $effect(() => {
+    if (markup) {
+      markup.width = shownWidth;
+    }
+  });
+
+  /** What the buttons of the looks show: the selected photo, or the first one that is there. */
+  const sample = $derived.by(() => {
+    const shown = editor?.drawn[editor.selected ?? 0]?.image ?? editor?.drawn.find(({ image }) => image)?.image;
+    return tab === 'looks' && shown ? lookSample(shown) : null;
+  });
+
   // A saved collage that is changed again is not the saved one anymore.
   $effect(() => {
-    void [JSON.stringify(editor?.design), editor?.drawn];
+    void [JSON.stringify(editor?.design), editor?.drawn, markup?.marks];
     savedId = undefined;
   });
 
   /** The collage in full size. A photo whose large version the browser cannot show is drawn from its preview. */
   const render = async () => {
     const large = await Promise.all(
-      editor!.drawn.map(async ({ view }, index) => {
+      editor!.drawn.map(async ({ view, look }, index) => {
         const asset = photos.find(({ id }) => id === editor!.chosen[index])!;
         const image = await loadImage(asset, AssetMediaSize.Fullsize).catch(() =>
           loadImage(asset, AssetMediaSize.Preview),
         );
-        return { image, view };
+        return { image, view, look };
       }),
     );
     await loadTitleFont().catch(() => {});
+    const marks = markup!.marks.filter(({ text }) => text === undefined || text.trim() !== '');
+    await loadMarkupFonts(marks);
     const target = document.createElement('canvas');
     drawCollage(target, editor!.design, large, { width: savedWidth(editor!.design.ratio), font: fontOf(canvas!) });
+    drawOnCollage(target, marks);
     const name = `collage-${DateTime.now().toFormat('yyyy-MM-dd-HHmmss')}.jpg`;
     return new File([await toJpeg(target)], name, { type: 'image/jpeg', lastModified: Date.now() });
   };
@@ -364,6 +403,15 @@
   </label>
 {/snippet}
 
+<svelte:window
+  {@attach shortcuts([
+    { shortcut: { key: 'z', ctrl: true }, onShortcut: () => markup?.undo() },
+    { shortcut: { key: 'z', meta: true }, onShortcut: () => markup?.undo() },
+    { shortcut: { key: 'z', ctrl: true, shift: true }, onShortcut: () => markup?.redo() },
+    { shortcut: { key: 'z', meta: true, shift: true }, onShortcut: () => markup?.redo() },
+  ])}
+/>
+
 <UserPageLayout title={pageTitle}>
   {#snippet buttons()}
     {#if editor}
@@ -380,7 +428,7 @@
     {/if}
   {/snippet}
 
-  {#if editor}
+  {#if editor && markup && tools}
     {const design = $derived(editor.design)}
     {const frames = $derived(editor.frames)}
     {const selected = $derived(editor.selected)}
@@ -412,6 +460,7 @@
                 style={placeOf(frame, design.ratio)}
                 aria-label={$t('collage_photo_number', { values: { number: index + 1 } })}
                 aria-pressed={selected === index}
+                disabled={tab === 'markup'}
                 onpointerdown={(event) => onPointerDown(event, index)}
                 onpointermove={onPointerMove}
                 onpointerup={onPointerEnd}
@@ -430,7 +479,7 @@
                 {/if}
               </button>
             {/each}
-            {#if selected === undefined}
+            {#if selected === undefined && tab === 'design'}
               {#each editor.lines as line, index (`${line.id} ${index}`)}
                 <div
                   role="slider"
@@ -460,7 +509,7 @@
                 </div>
               {/each}
             {/if}
-            {#if titleRect}
+            {#if titleRect && tab !== 'markup'}
               {const rect = $derived(titleRect)}
               <button
                 type="button"
@@ -471,234 +520,323 @@
                 onkeydown={(event) => onTitleKeyDown(event, rect)}
               ></button>
             {/if}
+            <MarkupLayer {tools} isActive={tab === 'markup'} />
           </div>
         </div>
 
-        <div class="flex min-h-14 w-full max-w-xl items-center gap-4">
-          {#if selected === undefined}
-            <p class="grow text-center text-sm text-gray-600 dark:text-gray-300">
-              {$t('collage_hint')}
-              {#if editor.lines.length > 0}
-                {$t('collage_line_hint')}
-              {/if}
-            </p>
-          {:else}
-            <div class="grow">
-              {@render slider(
-                $t('collage_zoom'),
-                editor.viewOf(editor.chosen[selected]).zoom,
-                MAX_ZOOM,
-                (value) => editor.zoom(selected, value),
-                1,
-                0.01,
-              )}
-            </div>
-            <Button
-              size="small"
-              shape="round"
-              variant="outline"
-              color="secondary"
-              disabled={!editor.canRemove}
-              onclick={() => editor.remove(selected)}
-            >
-              {$t('remove')}
-            </Button>
-            <IconButton
-              icon={mdiClose}
-              aria-label={$t('close')}
-              shape="round"
-              variant="ghost"
-              color="secondary"
-              onclick={() => (editor.selected = undefined)}
-            />
-          {/if}
-        </div>
-
-        <div class="w-full">
-          <p class="mb-2 text-sm">
-            {selected === undefined
-              ? $t('collage_count', { values: { count: editor.chosen.length, total: MAX_PHOTOS } })
-              : $t('collage_replace_hint')}
-          </p>
-          <div class="flex immich-scrollbar gap-2 overflow-x-auto p-1 pb-2" data-testid="collage-strip">
-            {#each photos as photo (photo.id)}
-              {const isChosen = $derived(editor.chosen.includes(photo.id))}
-              <button
-                type="button"
-                class="relative size-16 shrink-0 overflow-hidden rounded-lg outline-offset-1 disabled:opacity-40 aria-pressed:outline-2 aria-pressed:outline-primary"
-                aria-pressed={isChosen}
-                aria-label={$getAltText(toTimelineAsset(photo))}
-                disabled={selected === undefined && (isChosen ? !editor.canRemove : !editor.canAdd)}
-                onclick={() => editor.choose(photo.id)}
-              >
-                <img
-                  src={getAssetMediaUrl({ id: photo.id, cacheKey: photo.thumbhash })}
-                  alt=""
-                  class="size-full object-cover"
-                />
-                {#if isChosen}
-                  <span class="absolute inset-e-0.5 top-0.5 rounded-full bg-white text-primary">
-                    <Icon icon={mdiCheckCircle} size="18" aria-hidden />
-                  </span>
+        {#if tab === 'design'}
+          <div class="flex min-h-14 w-full max-w-xl items-center gap-4 max-lg:order-2">
+            {#if selected === undefined}
+              <p class="grow text-center text-sm text-gray-600 dark:text-gray-300">
+                {$t('collage_hint')}
+                {#if editor.lines.length > 0}
+                  {$t('collage_line_hint')}
                 {/if}
-              </button>
-            {/each}
-          </div>
-        </div>
-      </div>
-
-      <div
-        class="flex shrink-0 flex-col gap-5 lg:w-72 max-lg:[&_button]:scroll-mt-[48vh] max-lg:[&_input]:scroll-mt-[48vh]"
-      >
-        <div role="group" aria-label={$t('collage_layout')}>
-          <p class="mb-2 text-sm">{$t('collage_layout')}</p>
-          <div class="grid grid-cols-6 gap-2 lg:grid-cols-3">
-            {#each LAYOUTS as layout, index (layout.id)}
-              <button
-                type="button"
-                class={chip}
-                aria-pressed={design.layoutId === layout.id}
-                aria-label={$t('collage_layout_number', { values: { number: index + 1 } })}
-                onclick={() => editor.setLayout(layout.id)}
-              >
-                <svg viewBox="0 0 {PAGE_WIDTH} {pageHeight(design)}" class="h-14 w-full" aria-hidden="true">
-                  {#each getFrames( layout.id, editor.chosen.length, { ratio: design.ratio, gap: 30, hasTitle: false } ) as { x, y, width, height, turn = 0, isRound, outline, rim } (`${x} ${y}`)}
-                    {#if outline}
-                      <polygon
-                        points={outline.map((point) => `${point.x},${point.y}`).join(' ')}
-                        class="fill-gray-500 dark:fill-gray-300"
-                      />
-                    {:else}
-                      <rect
-                        {x}
-                        {y}
-                        {width}
-                        {height}
-                        rx={isRound ? width / 2 : 20}
-                        transform="rotate({turn} {x + width / 2} {y + height / 2})"
-                        class="fill-gray-500 dark:fill-gray-300 {rim ? 'stroke-gray-200 dark:stroke-gray-700' : ''}"
-                        stroke-width={rim ? 60 : 0}
-                        paint-order="stroke"
-                      />
-                    {/if}
-                  {/each}
-                </svg>
-              </button>
-            {/each}
-          </div>
-        </div>
-
-        <div role="group" aria-label={$t('collage_shape')}>
-          <p class="mb-2 text-sm">{$t('collage_shape')}</p>
-          <div class="flex gap-2">
-            {#each SHAPES as shape (shape.id)}
-              <button
-                type="button"
-                class="{chip} h-14 grow flex-col gap-1 text-xs"
-                aria-pressed={design.ratio === shape.ratio}
-                onclick={() => (design.ratio = shape.ratio)}
-              >
-                <span
-                  class="block rounded-sm border-2 border-current"
-                  style="aspect-ratio: {shape.ratio}; {shape.ratio > 1 ? 'width' : 'height'}: 22px"
-                ></span>
-                {shape.label}
-              </button>
-            {/each}
-          </div>
-        </div>
-
-        <div role="group" aria-label={$t('collage_background')}>
-          <p class="mb-2 text-sm">{$t('collage_background')}</p>
-          <div class="flex flex-wrap gap-1.5">
-            {#each BACKGROUNDS as background, index (background)}
-              <button
-                type="button"
-                class={swatch}
-                style="background: {background}"
-                aria-pressed={design.background === background}
-                aria-label={$t('collage_background_number', { values: { number: index + 1 } })}
-                onclick={() => (design.background = background)}
-              ></button>
-            {/each}
-            {@render anyColor(
-              design.background,
-              BACKGROUNDS.every((background) => background !== design.background),
-              (color) => (design.background = color),
-            )}
-          </div>
-        </div>
-
-        {@render slider($t('collage_spacing'), design.gap, 40, (value) => (design.gap = value))}
-        {@render slider($t('collage_corners'), design.corners, 80, (value) => (design.corners = value))}
-
-        <Field label={$t('collage_title')}>
-          <Input bind:value={design.title} bind:ref={titleInput} maxlength={80} />
-        </Field>
-        {#if design.title.trim()}
-          <div class="flex flex-col gap-4">
-            <div class="flex flex-wrap gap-2">
-              {#each TITLE_PLACES as place (place.id)}
-                <button
-                  type="button"
-                  class="{chip} grow px-2 text-sm"
-                  aria-pressed={(design.titlePlace ?? 'below') === place.id}
-                  onclick={() => (design.titlePlace = place.id)}
-                >
-                  {$t(place.label)}
-                </button>
-              {/each}
-            </div>
-            {@render slider(
-              $t('collage_title_size'),
-              design.titleSize ?? TITLE_SIZE.start,
-              TITLE_SIZE.max,
-              (value) => (design.titleSize = value),
-              TITLE_SIZE.min,
-            )}
-            <div class="grid grid-cols-2 gap-2">
-              {#each Object.keys(TITLE_FONTS) as TitleFont[] as font (font)}
-                <button
-                  type="button"
-                  class="{chip} min-h-10 px-2"
-                  style="font: {titleFont(font, 15, 'inherit')}"
-                  aria-pressed={(design.titleFont ?? 'plain') === font}
-                  onclick={() => (design.titleFont = font)}
-                >
-                  {$t(FONT_NAMES[font])}
-                </button>
-              {/each}
-            </div>
-            <div role="group" aria-label={$t('collage_title_color')}>
-              <p class="mb-2 text-sm">{$t('collage_title_color')}</p>
-              <div class="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  class="{chip} px-2 text-sm"
-                  aria-pressed={!design.titleColor}
-                  onclick={() => (design.titleColor = undefined)}
-                >
-                  {$t('collage_color_auto')}
-                </button>
-                {#each TITLE_COLORS as color, index (color)}
-                  <button
-                    type="button"
-                    class={swatch}
-                    style="background: {color}"
-                    aria-pressed={design.titleColor === color}
-                    aria-label={$t('collage_color_number', { values: { number: index + 1 } })}
-                    onclick={() => (design.titleColor = color)}
-                  ></button>
-                {/each}
-                {@render anyColor(
-                  design.titleColor ?? inkOn(design.background),
-                  !!design.titleColor && !TITLE_COLORS.includes(design.titleColor),
-                  (color) => (design.titleColor = color),
+              </p>
+            {:else}
+              <div class="grow">
+                {@render slider(
+                  $t('collage_zoom'),
+                  editor.viewOf(editor.chosen[selected]).zoom,
+                  MAX_ZOOM,
+                  (value) => editor.zoom(selected, value),
+                  1,
+                  0.01,
                 )}
               </div>
+              <Button
+                size="small"
+                shape="round"
+                variant="outline"
+                color="secondary"
+                disabled={!editor.canRemove}
+                onclick={() => editor.remove(selected)}
+              >
+                {$t('remove')}
+              </Button>
+              <IconButton
+                icon={mdiClose}
+                aria-label={$t('close')}
+                shape="round"
+                variant="ghost"
+                color="secondary"
+                onclick={() => (editor.selected = undefined)}
+              />
+            {/if}
+          </div>
+
+          <div class="w-full max-lg:order-2">
+            <p class="mb-2 text-sm">
+              {selected === undefined
+                ? $t('collage_count', { values: { count: editor.chosen.length, total: MAX_PHOTOS } })
+                : $t('collage_replace_hint')}
+            </p>
+            <div class="flex immich-scrollbar gap-2 overflow-x-auto p-1 pb-2" data-testid="collage-strip">
+              {#each photos as photo (photo.id)}
+                {const isChosen = $derived(editor.chosen.includes(photo.id))}
+                <button
+                  type="button"
+                  class="relative size-16 shrink-0 overflow-hidden rounded-lg outline-offset-1 disabled:opacity-40 aria-pressed:outline-2 aria-pressed:outline-primary"
+                  aria-pressed={isChosen}
+                  aria-label={$getAltText(toTimelineAsset(photo))}
+                  disabled={selected === undefined && (isChosen ? !editor.canRemove : !editor.canAdd)}
+                  onclick={() => editor.choose(photo.id)}
+                >
+                  <img
+                    src={getAssetMediaUrl({ id: photo.id, cacheKey: photo.thumbhash })}
+                    alt=""
+                    class="size-full object-cover"
+                  />
+                  {#if isChosen}
+                    <span class="absolute inset-e-0.5 top-0.5 rounded-full bg-white text-primary">
+                      <Icon icon={mdiCheckCircle} size="18" aria-hidden />
+                    </span>
+                  {/if}
+                </button>
+              {/each}
             </div>
           </div>
         {/if}
+      </div>
+
+      <div
+        class="flex shrink-0 flex-col gap-5 max-lg:contents lg:w-72 max-lg:[&_button]:scroll-mt-[48vh] max-lg:[&_input]:scroll-mt-[48vh]"
+      >
+        <div class="flex flex-wrap gap-2 max-lg:order-1" role="group" aria-label={$t('collage_tabs')}>
+          {#each TABS as { id, label } (id)}
+            <Button
+              class="min-w-fit flex-1"
+              shape="round"
+              size="small"
+              aria-pressed={tab === id}
+              color={tab === id ? 'primary' : 'secondary'}
+              variant={tab === id ? 'filled' : 'outline'}
+              onclick={() => openTab(id)}
+            >
+              {$t(label)}
+            </Button>
+          {/each}
+        </div>
+        <div class="flex flex-col gap-5 max-lg:order-3">
+          {#if tab === 'design'}
+            <div role="group" aria-label={$t('collage_layout')}>
+              <p class="mb-2 text-sm">{$t('collage_layout')}</p>
+              <div class="grid grid-cols-6 gap-2 lg:grid-cols-3">
+                {#each LAYOUTS as layout, index (layout.id)}
+                  <button
+                    type="button"
+                    class={chip}
+                    aria-pressed={design.layoutId === layout.id}
+                    aria-label={$t('collage_layout_number', { values: { number: index + 1 } })}
+                    onclick={() => editor.setLayout(layout.id)}
+                  >
+                    <svg viewBox="0 0 {PAGE_WIDTH} {pageHeight(design)}" class="h-14 w-full" aria-hidden="true">
+                      {#each getFrames( layout.id, editor.chosen.length, { ratio: design.ratio, gap: 30, hasTitle: false } ) as { x, y, width, height, turn = 0, isRound, outline, rim } (`${x} ${y}`)}
+                        {#if outline}
+                          <polygon
+                            points={outline.map((point) => `${point.x},${point.y}`).join(' ')}
+                            class="fill-gray-500 dark:fill-gray-300"
+                          />
+                        {:else}
+                          <rect
+                            {x}
+                            {y}
+                            {width}
+                            {height}
+                            rx={isRound ? width / 2 : 20}
+                            transform="rotate({turn} {x + width / 2} {y + height / 2})"
+                            class="fill-gray-500 dark:fill-gray-300 {rim ? 'stroke-gray-200 dark:stroke-gray-700' : ''}"
+                            stroke-width={rim ? 60 : 0}
+                            paint-order="stroke"
+                          />
+                        {/if}
+                      {/each}
+                    </svg>
+                  </button>
+                {/each}
+              </div>
+            </div>
+
+            <div role="group" aria-label={$t('collage_shape')}>
+              <p class="mb-2 text-sm">{$t('collage_shape')}</p>
+              <div class="flex gap-2">
+                {#each SHAPES as shape (shape.id)}
+                  <button
+                    type="button"
+                    class="{chip} h-14 grow flex-col gap-1 text-xs"
+                    aria-pressed={design.ratio === shape.ratio}
+                    onclick={() => (design.ratio = shape.ratio)}
+                  >
+                    <span
+                      class="block rounded-sm border-2 border-current"
+                      style="aspect-ratio: {shape.ratio}; {shape.ratio > 1 ? 'width' : 'height'}: 22px"
+                    ></span>
+                    {shape.label}
+                  </button>
+                {/each}
+              </div>
+            </div>
+
+            <div role="group" aria-label={$t('collage_background')}>
+              <p class="mb-2 text-sm">{$t('collage_background')}</p>
+              <div class="flex flex-wrap gap-1.5">
+                {#each BACKGROUNDS as background, index (background)}
+                  <button
+                    type="button"
+                    class={swatch}
+                    style="background: {background}"
+                    aria-pressed={design.background === background}
+                    aria-label={$t('collage_background_number', { values: { number: index + 1 } })}
+                    onclick={() => (design.background = background)}
+                  ></button>
+                {/each}
+                {@render anyColor(
+                  design.background,
+                  BACKGROUNDS.every((background) => background !== design.background),
+                  (color) => (design.background = color),
+                )}
+              </div>
+            </div>
+
+            {@render slider($t('collage_spacing'), design.gap, 40, (value) => (design.gap = value))}
+            {@render slider($t('collage_corners'), design.corners, 80, (value) => (design.corners = value))}
+
+            <Field label={$t('collage_title')}>
+              <Input bind:value={design.title} bind:ref={titleInput} maxlength={80} />
+            </Field>
+            {#if design.title.trim()}
+              <div class="flex flex-col gap-4">
+                <div class="flex flex-wrap gap-2">
+                  {#each TITLE_PLACES as place (place.id)}
+                    <button
+                      type="button"
+                      class="{chip} grow px-2 text-sm"
+                      aria-pressed={(design.titlePlace ?? 'below') === place.id}
+                      onclick={() => (design.titlePlace = place.id)}
+                    >
+                      {$t(place.label)}
+                    </button>
+                  {/each}
+                </div>
+                {@render slider(
+                  $t('collage_title_size'),
+                  design.titleSize ?? TITLE_SIZE.start,
+                  TITLE_SIZE.max,
+                  (value) => (design.titleSize = value),
+                  TITLE_SIZE.min,
+                )}
+                <div class="grid grid-cols-2 gap-2">
+                  {#each Object.keys(TITLE_FONTS) as TitleFont[] as font (font)}
+                    <button
+                      type="button"
+                      class="{chip} min-h-10 px-2"
+                      style="font: {titleFont(font, 15, 'inherit')}"
+                      aria-pressed={(design.titleFont ?? 'plain') === font}
+                      onclick={() => (design.titleFont = font)}
+                    >
+                      {$t(FONT_NAMES[font])}
+                    </button>
+                  {/each}
+                </div>
+                <div role="group" aria-label={$t('collage_title_color')}>
+                  <p class="mb-2 text-sm">{$t('collage_title_color')}</p>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      class="{chip} px-2 text-sm"
+                      aria-pressed={!design.titleColor}
+                      onclick={() => (design.titleColor = undefined)}
+                    >
+                      {$t('collage_color_auto')}
+                    </button>
+                    {#each TITLE_COLORS as color, index (color)}
+                      <button
+                        type="button"
+                        class={swatch}
+                        style="background: {color}"
+                        aria-pressed={design.titleColor === color}
+                        aria-label={$t('collage_color_number', { values: { number: index + 1 } })}
+                        onclick={() => (design.titleColor = color)}
+                      ></button>
+                    {/each}
+                    {@render anyColor(
+                      design.titleColor ?? inkOn(design.background),
+                      !!design.titleColor && !TITLE_COLORS.includes(design.titleColor),
+                      (color) => (design.titleColor = color),
+                    )}
+                  </div>
+                </div>
+              </div>
+            {/if}
+          {:else if tab === 'looks'}
+            {const look = $derived(editor.look)}
+            <HStack class="justify-between gap-3">
+              <p class="text-sm">
+                {selected === undefined
+                  ? $t('collage_look_all')
+                  : $t('collage_look_one', { values: { number: selected + 1 } })}
+              </p>
+              {#if selected !== undefined}
+                <Button
+                  size="small"
+                  shape="round"
+                  variant="outline"
+                  color="secondary"
+                  class="shrink-0"
+                  onclick={() => (editor.selected = undefined)}
+                >
+                  {$t('all_photos')}
+                </Button>
+              {/if}
+            </HStack>
+            <div class="grid grid-cols-4 gap-3 lg:grid-cols-3">
+              <LookButton {sample} invert={false} isSelected={!look} onclick={() => editor.setLook()} />
+              {#each LOOK_IDS as id (id)}
+                <LookButton
+                  look={id}
+                  {sample}
+                  invert={false}
+                  isSelected={look?.id === id}
+                  onclick={() => editor.setLook({ id, strength: 100 })}
+                />
+              {/each}
+            </div>
+            {#if look}
+              {@render slider(
+                $t('editor_strength'),
+                look.strength,
+                100,
+                (strength) => editor.setLook({ ...look, strength }),
+                10,
+              )}
+            {/if}
+          {:else}
+            <MarkupPanel {tools}>
+              {#snippet history()}
+                <IconButton
+                  shape="round"
+                  variant="ghost"
+                  color="secondary"
+                  size="small"
+                  icon={mdiUndo}
+                  aria-label={$t('undo')}
+                  disabled={!markup.canUndo}
+                  onclick={() => markup.undo()}
+                />
+                <IconButton
+                  shape="round"
+                  variant="ghost"
+                  color="secondary"
+                  size="small"
+                  icon={mdiRedo}
+                  aria-label={$t('redo')}
+                  disabled={!markup.canRedo}
+                  onclick={() => markup.redo()}
+                />
+              {/snippet}
+            </MarkupPanel>
+          {/if}
+        </div>
       </div>
     </div>
   {:else}
