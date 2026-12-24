@@ -66,6 +66,49 @@ describe('CollageEditor', () => {
     expect(editor.viewOf(third)).toEqual(START_VIEW);
   });
 
+  it('holds a moved line where a photo would get too narrow, and lets it go back to its place', () => {
+    const editor = make(2, 2);
+    editor.setLayout('grid-1');
+    editor.moveLine(editor.lines[0], 0.99);
+
+    expect(editor.lines[0].at).toBeCloseTo(0.85);
+    expect(editor.frames[0].width).toBeGreaterThan(5 * editor.frames[1].width);
+
+    editor.moveLine(editor.lines[0], 0.49);
+    expect(editor.lines[0].at).toBe(0.5);
+  });
+
+  it('forgets moved lines with another layout or number of photos', () => {
+    const editor = make(4, 3);
+    editor.setLayout('grid-1');
+    editor.moveLine(editor.lines[0], 0.7);
+    editor.choose(editor.photos.find(({ id }) => !editor.chosen.includes(id))!.id);
+    expect(editor.lines.every(({ at, start }) => at === start)).toBe(true);
+
+    editor.moveLine(editor.lines[0], 0.7);
+    editor.setLayout('grid-2');
+    expect(editor.lines.every(({ at, start }) => at === start)).toBe(true);
+  });
+
+  it('keeps moved lines when two photos swap', () => {
+    const editor = make(2, 2);
+    editor.setLayout('grid-1');
+    editor.moveLine(editor.lines[0], 0.7);
+    editor.select(0);
+    editor.choose(editor.chosen[1]);
+
+    expect(editor.lines[0].at).toBe(0.7);
+  });
+
+  it('keeps a moved title on the page, and catches it in the middle', () => {
+    const editor = make(2, 2);
+    editor.moveTitle({ x: 1.4, y: -1 });
+    expect(editor.design).toMatchObject({ titlePlace: 'free', titleAt: { x: 0.96, y: 0.04 } });
+
+    editor.moveTitle({ x: 0.49, y: 0.3 });
+    expect(editor.design.titleAt).toEqual({ x: 0.5, y: 0.3 });
+  });
+
   it('works with photos whose size is not known', () => {
     const photos = ['a', 'b'].map((id) => factory.asset({ id, width: null, height: null }));
 

@@ -1,11 +1,16 @@
 import {
   PAGE_WIDTH,
+  TITLE_SIZE,
   cropFor,
   getFrames,
   pageHeight,
   titleBox,
+  type Box,
+  type Cuts,
   type Frame,
   type Page,
+  type Point,
+  type TitlePlace,
   type View,
 } from '#lib/gallery/create/collage.ts';
 
@@ -17,16 +22,49 @@ export type CollageDesign = {
   corners: number;
   background: string;
   title: string;
+  titlePlace?: TitlePlace;
+  /** The middle of a title that is anywhere, in parts of the page. */
+  titleAt?: Point;
+  titleSize?: number;
+  titleFont?: TitleFont;
+  /** Whatever can be read there when there is none. */
+  titleColor?: string;
+  cuts?: Cuts;
 };
 export type CollagePhoto = { image?: HTMLImageElement; view: View };
 
-export const pageOf = ({ ratio, gap, title }: CollageDesign): Page => ({ ratio, gap, hasTitle: !!title.trim() });
+/** `plain` is the font of the app. The others fall back to what the device has. */
+export const TITLE_FONTS = {
+  plain: { family: '', weight: 600 },
+  serif: { family: "Georgia, 'Times New Roman', serif", weight: 700 },
+  hand: { family: "'Bradley Hand', 'Segoe Print', 'Comic Sans MS', cursive", weight: 700 },
+  typed: { family: "'GoogleSansCode', 'Courier New', monospace", weight: 600 },
+} as const;
+export type TitleFont = keyof typeof TITLE_FONTS;
+
+export const titleFont = (id: TitleFont | undefined, size: number, appFont: string) => {
+  const { family, weight } = TITLE_FONTS[id ?? 'plain'];
+  return `${weight} ${size}px ${family || appFont}`;
+};
+
+export const TITLE_START: Point = { x: 0.5, y: 0.82 };
+
+export const pageOf = ({ ratio, gap, title, titlePlace, titleSize, cuts }: CollageDesign): Page => ({
+  ratio,
+  gap,
+  hasTitle: !!title.trim(),
+  ...(titlePlace && { titlePlace }),
+  ...(titleSize && { titleSize }),
+  ...(cuts && { cuts }),
+});
+
+const isLight = (color: string) => {
+  const [red, green, blue] = [1, 3, 5].map((start) => Number.parseInt(color.slice(start, start + 2), 16));
+  return red * 0.299 + green * 0.587 + blue * 0.114 > 140;
+};
 
 /** Black or white, whichever can be read on the background. */
-export const inkOn = (background: string) => {
-  const [red, green, blue] = [1, 3, 5].map((start) => Number.parseInt(background.slice(start, start + 2), 16));
-  return red * 0.299 + green * 0.587 + blue * 0.114 > 140 ? '#18191c' : '#ffffff';
-};
+export const inkOn = (background: string) => (isLight(background) ? '#18191c' : '#ffffff');
 
 /** Puts the origin at the middle of a frame, turned with it. */
 const moveTo = (context: CanvasRenderingContext2D, { x, y, width, height, turn = 0 }: Frame) => {
@@ -56,16 +94,40 @@ const drawPaper = (context: CanvasRenderingContext2D, frame: Frame) => {
   context.restore();
 };
 
-const drawPhoto = (context: CanvasRenderingContext2D, frame: Frame, corners: number, { image, view }: CollagePhoto) => {
-  const { width, height, isRound, isSquare } = frame;
+const outlineOf = ({ x, y, width, height, isRound, isSquare, outline }: Frame, corners: number) => {
+  const path = new Path2D();
+  if (outline) {
+    const [middleX, middleY] = [x + width / 2, y + height / 2];
+    for (const point of outline) {
+      path.lineTo(point.x - middleX, point.y - middleY);
+    }
+    path.closePath();
+  } else if (isRound) {
+    path.arc(0, 0, width / 2, 0, 2 * Math.PI);
+  } else {
+    path.roundRect(-width / 2, -height / 2, width, height, isSquare ? 0 : Math.min(corners, width / 2, height / 2));
+  }
+  return path;
+};
+
+const drawRim = (context: CanvasRenderingContext2D, frame: Frame, background: string) => {
+  if (!frame.rim) {
+    return;
+  }
   context.save();
   moveTo(context, frame);
-  const outline = new Path2D();
-  if (isRound) {
-    outline.arc(0, 0, width / 2, 0, 2 * Math.PI);
-  } else {
-    outline.roundRect(-width / 2, -height / 2, width, height, isSquare ? 0 : Math.min(corners, width / 2, height / 2));
-  }
+  context.fillStyle = background;
+  context.beginPath();
+  context.arc(0, 0, frame.width / 2 + frame.rim, 0, 2 * Math.PI);
+  context.fill();
+  context.restore();
+};
+
+const drawPhoto = (context: CanvasRenderingContext2D, frame: Frame, corners: number, { image, view }: CollagePhoto) => {
+  const { width, height } = frame;
+  context.save();
+  moveTo(context, frame);
+  const outline = outlineOf(frame, corners);
   context.clip(outline);
   if (image) {
     const crop = cropFor({ width: image.naturalWidth, height: image.naturalHeight }, frame, view);
@@ -77,27 +139,54 @@ const drawPhoto = (context: CanvasRenderingContext2D, frame: Frame, corners: num
   context.restore();
 };
 
-const drawTitle = (context: CanvasRenderingContext2D, design: CollageDesign, font: string) => {
-  const box = titleBox(pageOf(design));
-  let size = 60;
-  do {
-    // eslint-disable-next-line tscompat/tscompat -- Safari lacks only the system font keywords
-    context.font = `600 ${size}px ${font}`;
-    size -= 2;
-  } while (size > 18 && context.measureText(design.title.trim()).width > box.width);
-  context.fillStyle = inkOn(design.background);
+/** Draws the title and returns where it is, in units of the page. */
+const drawTitle = (context: CanvasRenderingContext2D, design: CollageDesign, font: string): Box => {
+  const page = pageOf(design);
+  const text = design.title.trim();
+  const isFree = design.titlePlace === 'free';
+  const box = titleBox(page);
+  const at = design.titleAt ?? TITLE_START;
+  const middle = isFree
+    ? { x: at.x * PAGE_WIDTH, y: at.y * pageHeight(page) }
+    : { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  let size = design.titleSize ?? TITLE_SIZE.start;
+  if (!isFree) {
+    // Its band is not as high as the largest letters on a low page.
+    size = Math.min(size, (box.height * 2) / 3);
+  }
+  context.save();
+  // eslint-disable-next-line tscompat/tscompat -- Safari lacks only the system font keywords
+  context.font = titleFont(design.titleFont, size, font);
+  const wide = context.measureText(text).width;
+  if (wide > box.width) {
+    size *= box.width / wide;
+    // eslint-disable-next-line tscompat/tscompat -- as above
+    context.font = titleFont(design.titleFont, size, font);
+  }
+  const color = design.titleColor ?? (isFree ? '#ffffff' : inkOn(design.background));
+  if (isFree && isLight(color)) {
+    // Light letters have to be readable on a light photo. Shadows ignore the canvas's scale.
+    const scale = context.canvas.width / PAGE_WIDTH;
+    context.shadowColor = 'rgba(0, 0, 0, 0.55)';
+    context.shadowBlur = size * 0.25 * scale;
+    context.shadowOffsetY = size * 0.03 * scale;
+  }
+  context.fillStyle = color;
   context.textAlign = 'center';
   context.textBaseline = 'middle';
-  context.fillText(design.title.trim(), box.x + box.width / 2, box.y + box.height / 2, box.width);
+  context.fillText(text, middle.x, middle.y);
+  context.restore();
+  const width = Math.min(wide, box.width);
+  return { x: middle.x - width / 2, y: middle.y - size * 0.65, width, height: size * 1.3 };
 };
 
-/** Draws the whole collage, `width` pixels wide. */
+/** Draws the whole collage, `width` pixels wide, and returns where its title is. */
 export const drawCollage = (
   canvas: HTMLCanvasElement,
   design: CollageDesign,
   photos: CollagePhoto[],
   { width, font }: { width: number; font: string },
-) => {
+): Box | undefined => {
   const page = pageOf(design);
   canvas.width = Math.round(width);
   canvas.height = Math.round(width / design.ratio);
@@ -114,11 +203,10 @@ export const drawCollage = (
     drawPaper(context, frame);
   }
   for (const [index, frame] of frames.entries()) {
+    drawRim(context, frame, design.background);
     drawPhoto(context, frame, design.corners, photos[index]);
   }
-  if (page.hasTitle) {
-    drawTitle(context, design, font);
-  }
+  return page.hasTitle ? drawTitle(context, design, font) : undefined;
 };
 
 /** Pixels of the saved photo's longer side: sharp in print, and within what a phone's browser can draw. */

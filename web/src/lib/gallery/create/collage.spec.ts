@@ -9,10 +9,12 @@ import {
   cropFor,
   dragView,
   getFrames,
+  getLines,
   pageHeight,
   suggestLayout,
   titleBox,
   type Frame,
+  type Page,
 } from '#lib/gallery/create/collage.ts';
 
 /** The corners of a frame with its paper, turned. */
@@ -29,9 +31,40 @@ const corners = ({ x, y, width, height, turn = 0, paper = { edge: 0, bottom: 0 }
   );
 };
 
-const overlap = (a: Frame, b: Frame) =>
-  Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x) > 0.01 &&
-  Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y) > 0.01;
+const middleOf = ({ x, y, width, height }: Frame) => ({ x: x + width / 2, y: y + height / 2 });
+
+/** Points of a grid over a frame that are in what it shows. */
+const pointsIn = (frame: Frame) =>
+  Array.from({ length: 21 * 21 }, (_, index) => ({
+    x: frame.x + (((index % 21) + 0.01) / 20.02) * frame.width,
+    y: frame.y + ((Math.floor(index / 21) + 0.01) / 20.02) * frame.height,
+  })).filter((point) => shows(frame, point));
+
+const shows = (frame: Frame, { x, y }: { x: number; y: number }) => {
+  if (frame.outline) {
+    // Clockwise, so what is inside is to the right of every side.
+    const sides = frame.outline.map((from, index, all) => {
+      const to = all[(index + 1) % all.length];
+      return (to.x - from.x) * (y - from.y) - (to.y - from.y) * (x - from.x);
+    });
+    return sides.every((side) => side > 0) || sides.every((side) => side < 0);
+  }
+  return x > frame.x && x < frame.x + frame.width && y > frame.y && y < frame.y + frame.height;
+};
+
+const overlap = (a: Frame, b: Frame) => {
+  if (a.isRound && b.isRound) {
+    const [from, to] = [middleOf(a), middleOf(b)];
+    return Math.hypot(from.x - to.x, from.y - to.y) < (a.width + b.width) / 2 - 0.01;
+  }
+  if (a.outline && b.outline) {
+    return pointsIn(a).some((point) => shows(b, point));
+  }
+  return (
+    Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x) > 0.01 &&
+    Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y) > 0.01
+  );
+};
 
 const counts = Array.from({ length: MAX_PHOTOS - MIN_PHOTOS + 1 }, (_, index) => MIN_PHOTOS + index);
 const cases = LAYOUTS.flatMap(({ id }) => SHAPES.map((shape) => ({ id, shape: shape.id, ratio: shape.ratio })));
@@ -40,21 +73,28 @@ describe('collage layouts', () => {
   it.each(cases)('$id on a $shape page keeps every photo on the page and apart', ({ id, ratio }) => {
     for (const count of counts) {
       for (const gap of [0, 12, 40]) {
-        for (const hasTitle of [false, true]) {
-          const page = { ratio, gap, hasTitle };
+        for (const title of [
+          { hasTitle: false },
+          { hasTitle: true },
+          { hasTitle: true, titlePlace: 'above', titleSize: 180 },
+          { hasTitle: true, titlePlace: 'free', titleSize: 180 },
+        ] as const) {
+          const page: Page = { ratio, gap, ...title };
           const frames = getFrames(id, count, page);
-          const bottom = hasTitle ? titleBox(page).y : pageHeight(page);
+          const box = titleBox(page);
+          const top = page.titlePlace === 'above' ? box.y + box.height : 0;
+          const bottom = page.hasTitle && !page.titlePlace ? box.y : pageHeight(page);
 
           expect(frames).toHaveLength(count);
           for (const [index, frame] of frames.entries()) {
-            expect(Math.min(frame.width, frame.height)).toBeGreaterThan(90);
+            expect(Math.min(frame.width, frame.height)).toBeGreaterThan(75);
             for (const corner of corners(frame)) {
               expect(corner.x).toBeGreaterThanOrEqual(-0.01);
               expect(corner.x).toBeLessThanOrEqual(PAGE_WIDTH + 0.01);
-              expect(corner.y).toBeGreaterThanOrEqual(-0.01);
+              expect(corner.y).toBeGreaterThanOrEqual(top - 0.01);
               expect(corner.y).toBeLessThanOrEqual(bottom + 0.01);
             }
-            expect(frames.slice(index + 1).some((other) => overlap(frame, other))).toBe(false);
+            expect(frames.slice(index + 1).some((other) => !other.rim && overlap(frame, other))).toBe(false);
           }
         }
       }
@@ -67,6 +107,50 @@ describe('collage layouts', () => {
     expect(left).toEqual({ x: 20, y: 20, width: 470, height: 960 });
     expect(right.x - left.x - left.width).toBeCloseTo(20);
     expect(PAGE_WIDTH - right.x - right.width).toBeCloseTo(20);
+  });
+});
+
+describe('getLines', () => {
+  const page = { ratio: 1, gap: 20, hasTitle: false };
+  const grids = LAYOUTS.slice(0, 3).flatMap(({ id }) => counts.map((count) => ({ id, count })));
+
+  it.each(grids)('moves every line of $id with $count photos without photos overlapping or vanishing', (grid) => {
+    for (const { id, min, max, start } of getLines(grid.id, grid.count, page)) {
+      expect(start).toBeGreaterThanOrEqual(min);
+      expect(start).toBeLessThanOrEqual(max);
+      for (const at of [min, max]) {
+        const frames = getFrames(grid.id, grid.count, { ...page, cuts: { [id]: at } });
+        for (const [index, frame] of frames.entries()) {
+          expect(Math.min(frame.width, frame.height)).toBeGreaterThan(100);
+          expect(frames.slice(index + 1).some((other) => overlap(frame, other))).toBe(false);
+        }
+      }
+    }
+  });
+
+  it('is in the middle of the gap, and only where there are photos on both sides', () => {
+    // Three columns: the outer two are cut at one height, the middle one at another.
+    const lines = getLines('grid-3', 6, page);
+    const frames = getFrames('grid-3', 6, page);
+
+    const upper = lines.filter(({ id }) => id === 'y42');
+    expect(upper).toHaveLength(2);
+    expect(upper[0].box.y).toBeCloseTo(frames[0].y + frames[0].height + 10);
+    expect(upper[0].box.width).toBeCloseTo(frames[0].width + 20);
+    expect(upper[1].box.x).toBeCloseTo(frames[2].x - 10);
+  });
+
+  it('follows a line that was moved, and a title above the photos', () => {
+    const cuts = { x50: 0.7 };
+    const [line] = getLines('grid-1', 2, { ...page, hasTitle: true, titlePlace: 'above', cuts });
+
+    expect(line).toMatchObject({ id: 'x50', at: 0.7, start: 0.5 });
+    expect(line.box.x).toBeCloseTo(10 + 0.7 * 980);
+    expect(line.box.y).toBeCloseTo(110 + 10);
+  });
+
+  it('has none in the other layouts', () => {
+    expect(getLines('prints', 4, page)).toEqual([]);
   });
 });
 
