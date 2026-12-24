@@ -233,11 +233,12 @@ describe(RecapService.name, () => {
     const { person: unnamed } = await ctx.newPerson({ ownerId: user.id, name: '' });
     const [a, b] = [ada.personGroupId, ben.personGroupId];
     await newPhoto(ctx, user.id, '2022-01-01T10:00:00', { people: [a] });
-    for (let day = 1; day <= 3; day++) {
+    for (const day of [1, 2]) {
       await newPhoto(ctx, user.id, `2023-02-0${day}T10:00:00`, {
         people: [a, b, hidden.personGroupId, unnamed.personGroupId],
       });
     }
+    const together = await newPhoto(ctx, user.id, '2023-02-03T10:00:00', { people: [a, b, unnamed.personGroupId] });
     await newPhoto(ctx, user.id, '2023-02-03T11:00:00', { people: [a] });
     const party = await newPhoto(ctx, user.id, '2023-07-01T11:00:00', { strangers: 7 });
 
@@ -250,7 +251,8 @@ describe(RecapService.name, () => {
     expect(recap.newPeople.map(({ name }) => name)).toEqual(['Ben']);
     expect(recap.pair).toMatchObject({ count: 3 });
     expect(recap.pair!.people.map(({ name }) => name).toSorted()).toEqual(['Ada', 'Ben']);
-    expect(recap.pair!.asset).not.toBeNull();
+    // The only photo of the two without the hidden person.
+    expect(recap.pair!.asset?.id).toBe(together);
     expect(recap.biggestGroup).toMatchObject({ people: 7, asset: { id: party } });
   });
 
