@@ -16,15 +16,17 @@ export type DescribeKnown = {
 
 type Period = { after: Date; before: Date; label: string };
 
-export type DescribePart = { text: string; label: string } & (
-  | { kind: 'person'; id: string }
-  /** More than one person has this first name, so nobody was chosen. */
-  | { kind: 'unclear'; options: string[] }
-  | { kind: 'place'; place: DescribePlaceKind }
-  | { kind: 'time'; after: Date; before: Date }
-  | { kind: 'favorite' }
-  | { kind: 'search' }
-);
+export type DescribePart = { text: string; label: string } &
+  /** Everyone of that name: people who are called exactly the same cannot be told apart by asking. */
+  (
+    | { kind: 'person'; ids: string[] }
+    /** People of different names share this first name, so nobody was chosen. */
+    | { kind: 'unclear'; options: string[] }
+    | { kind: 'place'; place: DescribePlaceKind }
+    | { kind: 'time'; after: Date; before: Date }
+    | { kind: 'favorite' }
+    | { kind: 'search' }
+  );
 
 export type Description = { title: string; parts: DescribePart[] };
 
@@ -590,27 +592,38 @@ const findTime = (sentence: Sentence, words: DescribeWords, now: DateTime, langu
 type Named = { phrase: string[]; part: (text: string) => DescribePart };
 
 const peopleNames = (people: DescribeKnown['people']): Named[] => {
-  const named = people.filter(({ name }) => name.trim() !== '');
-  const names: Named[] = named.map(({ id, name }) => ({
-    phrase: split(name).map(({ folded }) => folded),
-    part: (text) => ({ kind: 'person', text, label: name, id }),
-  }));
-  const whole = new Set(names.map(({ phrase }) => phrase.join(' ')));
-  const byFirst = new Map<string, DescribeKnown['people']>();
-  for (const person of named) {
-    const [first, ...rest] = split(person.name);
+  const byName = new Map<string, { phrase: string[]; name: string; ids: string[] }>();
+  for (const { id, name } of people) {
+    const phrase = split(name).map(({ folded }) => folded);
+    const key = phrase.join(' ');
+    if (key === '') {
+      continue;
+    }
+    const same = byName.get(key);
+    byName.set(key, same ? { ...same, ids: [...same.ids, id] } : { phrase, name, ids: [id] });
+  }
+  const names: Named[] = byName
+    .values()
+    .map(({ phrase, name, ids }): Named => ({
+      phrase,
+      part: (text) => ({ kind: 'person', text, label: name, ids }),
+    }))
+    .toArray();
+  const byFirst = new Map<string, { name: string; ids: string[] }[]>();
+  for (const { phrase, name, ids } of byName.values()) {
+    const [first, ...rest] = phrase;
     // Two letters could be an initial or a word.
-    if (first && rest.length > 0 && first.folded.length > 2 && !whole.has(first.folded)) {
-      byFirst.set(first.folded, [...(byFirst.get(first.folded) ?? []), person]);
+    if (rest.length > 0 && first.length > 2 && !byName.has(first)) {
+      byFirst.set(first, [...(byFirst.get(first) ?? []), { name, ids }]);
     }
   }
   for (const [first, list] of byFirst) {
-    const [{ id, name }] = list;
+    const [{ name, ids }] = list;
     names.push({
       phrase: [first],
       part: (text) =>
         list.length === 1
-          ? { kind: 'person', text, label: name, id }
+          ? { kind: 'person', text, label: name, ids }
           : { kind: 'unclear', text, label: text, options: list.map(({ name }) => name) },
     });
   }

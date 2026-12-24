@@ -133,6 +133,37 @@ describe(DescribeService.name, () => {
     expect(mocks.search.searchRandom).not.toHaveBeenCalled();
   });
 
+  describe('two people with the same full name', () => {
+    const otherAnna = 'person:44444444-4444-4444-8444-444444444444';
+    beforeEach(async () => {
+      const known = await mocks.filterSuggestion.getFilterSuggestions([], {} as never);
+      const people = [...known.people, { id: otherAnna, name: 'Anna Berg' }];
+      mocks.filterSuggestion.getFilterSuggestions.mockResolvedValue({ ...known, people });
+    });
+
+    it.each(['Anna', 'Anna Berg'])('finds photos of either for "%s", and does not ask', async (text) => {
+      const [first, second] = [photo(), photo()];
+      mocks.search.searchRandom.mockImplementation((_, { personIds }) =>
+        Promise.resolve([personIds?.[0] === anna ? first : second] as never),
+      );
+
+      const result = await ask(text);
+
+      expect(result.parts).toEqual([{ kind: 'person', text, label: 'Anna Berg', isUsed: true }]);
+      expect(requests().map(({ personIds }) => personIds)).toEqual([[anna], [otherAnna]]);
+      expect(new Set(result.assets.map(({ id }) => id))).toEqual(new Set([first.id, second.id]));
+    });
+
+    it('finds either of them together with somebody else', async () => {
+      mocks.search.searchRandom.mockResolvedValue([photo()] as never);
+      await ask('Anna and Ben Alder');
+      expect(requests().map(({ personIds }) => personIds)).toEqual([
+        [anna, ben],
+        [otherAnna, ben],
+      ]);
+    });
+  });
+
   it('takes photos of each when nobody is on one together', async () => {
     const [first, second] = [photo(), photo()];
     mocks.search.searchRandom.mockImplementation((_, { personIds }) =>

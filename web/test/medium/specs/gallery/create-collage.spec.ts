@@ -1,6 +1,7 @@
 import type { MockData } from '#test/common/data.ts';
 import { factory } from '#test/common/factories.ts';
 import { expect, test } from '#test/medium/fixtures.ts';
+import { servePhotosFromStorage } from '#test/medium/gallery/storage-host.ts';
 import { AssetMediaStatus, DescribePartKind } from '@immich/sdk';
 import type { Page } from '@playwright/test';
 
@@ -100,6 +101,46 @@ test('asks which person is meant', async ({ page, api }) => {
   await expect(page.getByText('create_describe_which')).toBeHidden();
   await expect(page.getByText('create_describe_nothing')).toBeVisible();
   expect(asked).toEqual(['Max in Paris', 'Max Birch in Paris']);
+});
+
+test('saves a collage of photos that a storage host serves', async ({ page, data, api }) => {
+  await using storage = await servePhotosFromStorage(page);
+  const assets = addPhotos(data, 3);
+  api.on({
+    uploadAsset: () => ({ status: 201, json: { id: assets[0].id, status: AssetMediaStatus.Created } }),
+  });
+  await page.goto(`/create/collage?count=3&ids=${assets.map(({ id }) => id).join(',')}`);
+  await expect.poll(() => colorsOf(page)).toBeGreaterThan(4);
+
+  await page.getByRole('button', { name: 'save', exact: true }).click();
+
+  await expect(page.getByRole('link', { name: 'collage_view' })).toBeVisible();
+  expect(api.uploadAsset).toHaveBeenCalled();
+  expect(storage.requests.some(({ hasOrigin }) => hasOrigin)).toBe(true);
+});
+
+test('offers a name once when two people share it', async ({ page, api }) => {
+  api.on({
+    describePhotos: () => ({
+      json: {
+        title: '',
+        parts: [
+          {
+            kind: DescribePartKind.Person,
+            text: 'Lena',
+            label: 'Lena',
+            isUsed: false,
+            options: ['Lena Meyer', 'Lena Meyer', 'Lena Schmidt'],
+          },
+        ],
+        assets: [],
+      },
+    }),
+  });
+  await page.goto('/create?describe=Lena');
+
+  await expect(page.getByRole('button', { name: /^Lena/ })).toHaveText(['Lena Meyer', 'Lena Schmidt']);
+  await expect(page.getByRole('button', { name: 'create_describe_find' })).toBeEnabled();
 });
 
 test('changes the layout, moves, replaces and removes photos', async ({ page, data }) => {

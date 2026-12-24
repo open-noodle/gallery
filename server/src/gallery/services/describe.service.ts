@@ -73,7 +73,7 @@ export class DescribeService extends BaseService {
 
   /** Photos that fit everything. Where there are none, those of each person and each place. */
   private async find(auth: AuthDto, parts: DescribePart[], query: string | undefined, language?: string) {
-    const people = parts.filter((part) => part.kind === 'person').map(({ id }) => id);
+    const people = parts.filter((part) => part.kind === 'person').map(({ ids }) => ids);
     const places = parts.filter((part) => part.kind === 'place').map((part): Place => ({ [part.place]: part.label }));
     const time = parts.find((part) => part.kind === 'time');
     const rest: Filters = {
@@ -82,14 +82,19 @@ export class DescribeService extends BaseService {
     };
 
     // A city and its country are one place; two cities are two.
-    const together = Object.assign({}, ...places) as Place;
-    const isOnePlace = Object.keys(together).length === places.length;
+    const combined = Object.assign({}, ...places) as Place;
+    const isOnePlace = Object.keys(combined).length === places.length;
     const each = places.length > 0 ? places : [{}];
-    const everyone = people.length > 0 ? { personIds: people } : {};
+    // Of two people with the same name it can be either, together with everybody else.
+    let together: string[][] = [[]];
+    for (const ids of people) {
+      together = together.flatMap((chosen) => ids.map((id) => [...chosen, id]));
+    }
+    const everyone = together.map((personIds): Filters => (personIds.length > 0 ? { personIds } : {}));
     const attempts: Filters[][] = [
-      (isOnePlace ? [together] : each).map((place) => ({ ...everyone, ...place })),
-      each.map((place) => ({ ...everyone, ...place })),
-      people.flatMap((id) => each.map((place) => ({ personIds: [id], ...place }))),
+      everyone.flatMap((who) => (isOnePlace ? [combined] : each).map((place) => ({ ...who, ...place }))),
+      everyone.flatMap((who) => each.map((place) => ({ ...who, ...place }))),
+      people.flat().flatMap((id) => each.map((place) => ({ personIds: [id], ...place }))),
     ];
 
     for (const attempt of attempts) {
