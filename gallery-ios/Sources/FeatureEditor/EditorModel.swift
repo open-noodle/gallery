@@ -20,6 +20,9 @@ import UIMotion
     case ready
   }
 
+  /// What Auto-straighten has to say when it moves nothing.
+  public enum Straightened: Equatable, Sendable { case already, unclear }
+
   @ObservationIgnored public let services: EditorServices
   public let id: RemoteId
   public private(set) var phase = Phase.loading
@@ -35,6 +38,22 @@ import UIMotion
   public private(set) var hasUnknownEdits = false
   public private(set) var adjustBase = ImageAdjust.neutral
   public var adjust = ImageAdjust.neutral
+  /// Which of its values the server knows; the controls of the others are hidden.
+  public private(set) var support = AdjustSupport()
+  /// The look the colours are, until one of them is moved by hand.
+  public private(set) var look: Look?
+  public private(set) var lookStrength = 100.0
+  /// Reset takes away what the server holds, also values this app does not know.
+  private var wasReset = false
+  /// Small copies of the untouched photo, for Auto, the looks' pictures and finding a horizon.
+  @ObservationIgnored private var sample: PixelSample?
+  @ObservationIgnored private var levelSample: PixelSample?
+  /// The next drag over the photo draws the crop.
+  public var isDrawing = false
+  /// The straighten slider is held, which is when lines to compare with help most.
+  public var isStraightening = false
+  public private(set) var straightened: Straightened?
+  public var guide: CropGuideChoice { didSet { if guide != oldValue { services.keepCropGuide(guide) } } }
   public private(set) var trimBase: TrimRange?
   public var trim: TrimRange? {
     didSet {
@@ -55,6 +74,7 @@ import UIMotion
   public init(_ services: EditorServices, id: RemoteId) {
     self.services = services
     self.id = id
+    guide = services.cropGuide()
   }
 
   var strings: Strings { services.strings }
@@ -88,8 +108,13 @@ import UIMotion
           hasUnknownEdits = list.hasUnknown
           if list.hasUnknown { offered[.transform] = .hidden } else { transformBase = TransformDraft(size: a.size, edits: list.edits) }
         }
-        adjustBase = try await colours ?? .neutral
-        picture = try await image
+        let read = try await colours ?? AdjustRead()
+        adjustBase = read.adjust
+        self.support = read.support
+        if read.support.looks { offered[.looks] = offered[.adjust] }
+        let loaded = try await image
+        picture = loaded
+        (sample, levelSample) = await Task.detached { (PixelSample(loaded, longest: 200), PixelSample(loaded, longest: 320)) }.value
       }
       if offered[.trim] != .hidden {
         let whole = trimmed?.originalDuration ?? a.durationSeconds ?? 0
@@ -98,8 +123,13 @@ import UIMotion
       transform = transformBase
       adjust = adjustBase
       trim = trimBase
+      look = nil
+      lookStrength = 100
+      wasReset = false
+      straightened = nil
+      isDrawing = false
       tools = offered
-      guard let first = [EditorTool.transform, .adjust, .trim].first(where: { offered[$0] != .hidden }) else {
+      guard let first = [EditorTool.looks, .transform, .adjust, .trim].first(where: { offered[$0] != .hidden }) else {
         phase = .unsupported(hasUnknownEdits ? S.editor_unknown_edits : S.editor_unsupported)
         return
       }
@@ -117,7 +147,9 @@ import UIMotion
     return !now.isSame(as: was)
   }
 
-  var adjustChanged: Bool { tools[.adjust, default: .hidden] != .hidden && adjust != adjustBase }
+  var adjustChanged: Bool {
+    tools[.adjust, default: .hidden] != .hidden && (adjust != adjustBase || wasReset && support.hasMore)
+  }
 
   var trimChanged: Bool {
     guard let now = trim, let was = trimBase else { return false }
@@ -139,9 +171,84 @@ import UIMotion
   public func reset() {
     transform?.reset()
     adjust = .neutral
+    look = nil
+    straightened = nil
+    isDrawing = false
+    wasReset = true
     trim?.reset()
     services.feel(.toggle)
   }
+
+  // MARK: Colours
+
+  /// One slider moved by hand: the colours are no look any more.
+  public func set(_ amount: ImageAdjust.Amount, _ value: Double) {
+    guard adjust[amount] != value.rounded() else { return }
+    adjust[amount] = value.rounded()
+    look = nil
+  }
+
+  /// A look takes the place of the other colours; nil is the photo's own. A negative stays inverted.
+  public func choose(_ look: Look?, strength: Double = 100) {
+    let strength = strength.rounded()
+    self.look = look
+    lookStrength = strength
+    adjust = adjust.colours(of: look?.adjust(strength: strength, invert: adjust.invert) ?? ImageAdjust(invert: adjust.invert))
+  }
+
+  /// The photo in its own colours, turned from a negative or not.
+  public var isOriginal: Bool { adjust.colours(of: ImageAdjust(invert: adjust.invert)) == adjust }
+
+  /// Values for the sliders worked out from the photo.
+  public func applyAuto() {
+    guard let sample else { return }
+    look = nil
+    adjust = adjust.colours(of: autoAdjust(rgba: sample.rgba, invert: adjust.invert))
+    services.feel(.tick)
+  }
+
+  /// Small pictures of the photo with each look, nil as it was taken.
+  public func lookPictures() async -> [Look?: CGImage] {
+    guard let sample else { return [:] }
+    let invert = adjust.invert
+    return await Task.detached {
+      var out: [Look?: CGImage] = [:]
+      out[Look?.none] = sample.image(ImageAdjust(invert: invert))
+      for look in Look.allCases { out[look] = sample.image(look.adjust(strength: 100, invert: invert)) }
+      return out
+    }.value
+  }
+
+  // MARK: Straightening
+
+  /// A mirrored photo turns the other way on screen than the original that is stored turned.
+  private var sign: Double { transform?.turn.mirrored ?? false ? -1 : 1 }
+
+  /// As the photo is seen: a higher number turns it clockwise.
+  public var shownDegrees: Double {
+    get { adjust.straighten * sign + 0 }
+    set {
+      straightened = nil
+      adjust.straighten = (newValue * 10).rounded() / 10 * sign + 0
+    }
+  }
+
+  public func straightenAutomatically() async {
+    guard let sample = levelSample else { return }
+    let found = await Task.detached { Straighten.find(rgba: sample.rgba, width: sample.width, height: sample.height) }.value
+    guard let found else {
+      straightened = .unclear
+      return
+    }
+    // Less than this is not worth softening the photo for.
+    let isStraight = abs(found) < 0.4
+    straightened = isStraight ? .already : nil
+    adjust.straighten = isStraight ? 0 : found
+    services.feel(.tick)
+  }
+
+  /// The crop on the photo before it is turned and mirrored, which is where the vignette lies.
+  public var crop: UnitRect { transform?.crop ?? transformBase?.crop ?? .whole }
 
   /// Leaving asks first when something is unsaved.
   public func close() {
@@ -155,6 +262,8 @@ import UIMotion
   }
 
   private enum Step {
+    /// Everything the server holds of the adjustment, before new values are sent.
+    case clear
     case adjust(ImageAdjust), transform(TransformDraft), trim(TrimRange)
   }
 
@@ -168,7 +277,10 @@ import UIMotion
       return false
     }
     var steps: [Step] = []
-    if adjustChanged { steps.append(.adjust(adjust)) }
+    if adjustChanged {
+      if wasReset, support.hasMore, !adjust.isNeutral { steps.append(.clear) }
+      steps.append(.adjust(adjust))
+    }
     if transformChanged, let transform { steps.append(.transform(transform)) }
     if trimChanged, let trim { steps.append(.trim(trim)) }
     isSaving = true
@@ -183,7 +295,12 @@ import UIMotion
         return false
       }
       switch step {
-      case let .adjust(value): adjustBase = value
+      case .clear:
+        adjustBase = .neutral
+        wasReset = false
+      case let .adjust(value):
+        adjustBase = value
+        wasReset = false
       case let .transform(value): transformBase = value
       case let .trim(value): trimBase = value
       }
@@ -198,8 +315,14 @@ import UIMotion
   private func send(_ step: Step) async throws {
     let server = services.server, id = id
     switch step {
+    case .clear: try await server.removeAdjust(id)
     case let .adjust(value):
-      if value.isNeutral { try await server.removeAdjust(id) } else { try await server.setAdjust(id, value) }
+      // Zeros are sent like any other value, so that what this app does not know stays; only a reset takes that away too.
+      if value.isNeutral, wasReset || !support.looks {
+        try await server.removeAdjust(id)
+      } else {
+        try await server.setAdjust(id, value, support)
+      }
     case let .transform(value):
       let edits = value.edits
       if edits.isEmpty { try await server.removeEdits(id) } else { try await server.setEdits(id, edits) }

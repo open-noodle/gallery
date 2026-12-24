@@ -94,6 +94,7 @@ public struct EditorScreen: View {
             .accessibilityIdentifier("editor-tools")
           }
           switch model.tool {
+          case .looks: LooksControls(model: model)
           case .transform: CropControls(model: model)
           case .adjust: AdjustControls(model: model)
           case .trim: TrimControls(model: model)
@@ -122,11 +123,13 @@ public struct EditorScreen: View {
   }
 
   private var imageTools: [EditorTool] {
-    [EditorTool.transform, .adjust].filter { model.tools[$0, default: .hidden] != .hidden }
+    let all: [EditorTool] = model.support.looks ? [.looks, .adjust, .transform] : [.transform, .adjust]
+    return all.filter { model.tools[$0, default: .hidden] != .hidden }
   }
 
   private func title(_ tool: EditorTool) -> StringKey {
     switch tool {
+    case .looks: S.editor_looks
     case .transform: S.crop
     case .adjust: S.editor_adjust
     case .trim: S.edit

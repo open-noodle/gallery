@@ -45,9 +45,9 @@ struct EditorCallsTests {
       }
     }
     let calls = EditorCalls(ApiCaller(server))
-    #expect(try await calls.adjust(Self.a) == ImageAdjust(exposure: 12.5, contrast: -3, invert: true))
+    #expect(try await calls.adjust(Self.a) == AdjustRead(ImageAdjust(exposure: 12.5, contrast: -3, invert: true)), "an older server")
     #expect(try await calls.trim(Self.a) == nil, "404 is a video that is not trimmed")
-    try await calls.setAdjust(Self.a, ImageAdjust(exposure: 10, saturation: -20))
+    try await calls.setAdjust(Self.a, ImageAdjust(exposure: 10, saturation: -20), AdjustSupport())
     try await calls.removeAdjust(Self.a)
     try await calls.setTrim(Self.a, start: 1.5, end: 4)
     try await calls.removeTrim(Self.a)
@@ -61,6 +61,21 @@ struct EditorCallsTests {
     ])
     let trimmed = Server { _ in #"{"startTime":1,"endTime":3.5,"originalDuration":9.25}"# }
     #expect(try await EditorCalls(ApiCaller(trimmed)).trim(Self.a) == TrimRead(start: 1, end: 3.5, originalDuration: 9.25))
+  }
+
+  @Test func aServerIsSentWhatItsAnswerKnows() async throws {
+    let answer = #"{"exposure":0,"contrast":0,"saturation":0,"invert":false,"highlights":-20,"shadows":0,"warmth":7,"tint":0,"vibrance":0,"fade":5,"vignette":0"#
+    let looks = try await EditorCalls(ApiCaller(Server { _ in answer + "}" })).adjust(Self.a)
+    #expect(looks == AdjustRead(ImageAdjust([.highlights: -20, .warmth: 7, .fade: 5]), support: AdjustSupport(looks: true)))
+    let all = try await EditorCalls(ApiCaller(Server { _ in answer + #","straighten":-2.5,"blur":40}"# })).adjust(Self.a)
+    #expect(all.adjust.straighten == -2.5 && all.support == AdjustSupport(looks: true, straighten: true, hasMore: true))
+    let server = Server { _ in "{}" }
+    let calls = EditorCalls(ApiCaller(server))
+    try await calls.setAdjust(Self.a, all.adjust, looks.support)
+    try await calls.setAdjust(Self.a, all.adjust, all.support)
+    let sent = server.requests.map(body)
+    #expect(sent[0].contains(#""warmth":7"#) && !sent[0].contains("straighten"))
+    #expect(sent[1].contains(#""straighten":-2.5"#) && !sent[1].contains("blur"))
   }
 
   @Test func whoMayEditIsAskedAndOnlyWhatWasAskedCounts() async throws {

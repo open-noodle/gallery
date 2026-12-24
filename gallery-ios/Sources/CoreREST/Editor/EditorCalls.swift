@@ -29,16 +29,16 @@ public struct EditorCalls: EditorServer {
     try await caller.send(ApiRequest(method: "DELETE", path: ["assets", id.description, "edits"]))
   }
 
-  public func adjust(_ id: RemoteId) async throws -> ImageAdjust {
-    let a: WireAdjust = try await caller.fetch(ApiRequest(method: "GET", path: ["assets", id.description, "adjust"]))
-    return ImageAdjust(exposure: a.exposure ?? 0, contrast: a.contrast ?? 0, saturation: a.saturation ?? 0, invert: a.invert ?? false)
+  public func adjust(_ id: RemoteId) async throws -> AdjustRead {
+    let answer: [String: JSONValue] = try await caller.fetch(ApiRequest(method: "GET", path: ["assets", id.description, "adjust"]))
+    return adjustRead(answer)
   }
 
-  public func setAdjust(_ id: RemoteId, _ adjust: ImageAdjust) async throws {
-    let body = try caller.encode(JSONValue.object([
-      "exposure": .double(adjust.exposure), "contrast": .double(adjust.contrast), "saturation": .double(adjust.saturation),
-      "invert": .bool(adjust.invert),
-    ]))
+  public func setAdjust(_ id: RemoteId, _ adjust: ImageAdjust, _ support: AdjustSupport) async throws {
+    var values: [String: JSONValue] = ["invert": .bool(adjust.invert)]
+    for amount in ImageAdjust.Amount.allCases where amount.isFirst || support.looks { values[amount.rawValue] = .double(adjust[amount]) }
+    if support.straighten { values["straighten"] = .double(adjust.straighten) }
+    let body = try caller.encode(JSONValue.object(values))
     try await caller.send(ApiRequest(method: "PUT", path: ["assets", id.description, "adjust"], body: body))
   }
 
@@ -198,11 +198,21 @@ struct WireEdit: Decodable {
   }
 }
 
-struct WireAdjust: Decodable {
-  var exposure: Double?
-  var contrast: Double?
-  var saturation: Double?
-  var invert: Bool?
+/// The answer names every value its server knows, so what is missing is what it cannot do.
+func adjustRead(_ answer: [String: JSONValue]) -> AdjustRead {
+  func number(_ name: String) -> Double {
+    switch answer[name] {
+    case let .int(n): Double(n)
+    case let .double(n): n
+    default: 0
+    }
+  }
+  var adjust = ImageAdjust(straighten: number("straighten"))
+  if case .bool(true) = answer["invert"] { adjust.invert = true }
+  for amount in ImageAdjust.Amount.allCases { adjust[amount] = number(amount.rawValue) }
+  let known = Set(ImageAdjust.Amount.allCases.map(\.rawValue) + ["invert", "straighten"])
+  return AdjustRead(adjust, support: AdjustSupport(
+    looks: answer["highlights"] != nil, straighten: answer["straighten"] != nil, hasMore: !known.isSuperset(of: answer.keys)))
 }
 
 struct WireTrim: Decodable {

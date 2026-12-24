@@ -6,16 +6,38 @@ import SwiftUI
 import UIDesign
 import UIMotion
 
-/// The photo as it will be: turned, mirrored and in its new colours, drawn here (Core Image) from the unedited original, with
+/// The photo as it will be: straightened, turned, mirrored and in its new colours, drawn here from the unedited original, with
 /// the crop on top. A photo is never mirrored for right to left; its handles stay where they are on it.
 struct CropStage: View {
   @Bindable var model: EditorModel
-  @State private var shown: CGImage?
+  @State private var shown: Shown?
   /// Quarter turns as they were turned, so a turn from 270 to 0 goes on clockwise instead of back.
   @State private var spin = 0
   @State private var dragging = false
   @Environment(\.motionPolicy) private var policy
-  private nonisolated static let preview = AdjustPreview()
+  @State private var preview = AdjustPreview()
+
+  private struct Shown {
+    let image: CGImage
+    /// Already straightened by this much; the rest is turned on screen.
+    let straightened: Double
+  }
+
+  /// What the drawn picture depends on. Without a vignette the photo is straightened on screen, which keeps up with a finger.
+  private struct Look: Equatable {
+    var adjust: ImageAdjust
+    var region = UnitRect.whole
+    var picture: ObjectIdentifier?
+  }
+
+  private var look: Look {
+    var adjust = model.adjust
+    if adjust[.vignette] == 0 {
+      adjust.straighten = 0
+      return Look(adjust: adjust, picture: model.picture.map(ObjectIdentifier.init))
+    }
+    return Look(adjust: adjust, region: model.crop, picture: model.picture.map(ObjectIdentifier.init))
+  }
 
   var body: some View {
     GeometryReader { geo in
@@ -30,8 +52,7 @@ struct CropStage: View {
     }
     .environment(\.layoutDirection, .leftToRight)
     .padding(16)
-    .task(id: model.adjust) { await render() }
-    .task(id: model.picture.map(ObjectIdentifier.init)) { await render() }
+    .task(id: look) { await render(look) }
     .onAppear { spin = model.transform?.turn.quarterTurns ?? 0 }
     .onChange(of: model.transform?.turn) { old, new in
       guard let old, let new else { return }
@@ -60,28 +81,31 @@ struct CropStage: View {
     let w = sideways ? box.height : box.width, h = sideways ? box.width : box.height
     Group {
       if let shown {
-        Image(decorative: shown, scale: 1).resizable()
+        let degrees = model.adjust.straighten - shown.straightened
+        Image(decorative: shown.image, scale: 1).resizable()
+          .scaleEffect(degrees == 0 ? 1 : Straighten.zoom(width: w, height: h, degrees: degrees))
+          .rotationEffect(.degrees(degrees))
       } else {
         Color(white: 0.12)
       }
     }
     .frame(width: w, height: h)
+    .clipped()
     .scaleEffect(x: draft.turn.mirrored ? -1 : 1, y: 1)
     .rotationEffect(.degrees(Double(spin) * 90))
     .position(x: box.midX, y: box.midY)
     .accessibilityHidden(true)
   }
 
-  private func render() async {
+  private func render(_ look: Look) async {
     guard let source = model.picture else { return }
-    let adjust = model.adjust
-    let made = await Task.detached(priority: .userInitiated) { Self.preview.image(source, adjust) }.value ?? source
-    // A slower one for an earlier value never replaces a later one.
-    if model.adjust == adjust { shown = made }
+    // Nil when a later value came first: a slower picture never replaces a later one.
+    guard let made = await preview.image(source, look.adjust, region: look.region), !Task.isCancelled else { return }
+    shown = Shown(image: made, straightened: look.adjust.straighten)
   }
 }
 
-/// The crop on the turned photo: dimmed outside, thirds while dragging, corner and edge handles. With a shape chosen only the
+/// The crop on the turned photo: dimmed outside, guide lines, corner and edge handles. With a shape chosen only the
 /// corners resize. VoiceOver moves each handle in steps.
 private struct CropOverlay: View {
   @Bindable var model: EditorModel
@@ -111,11 +135,16 @@ private struct CropOverlay: View {
       if editing {
         Rectangle().strokeBorder(Color.white, lineWidth: 1.5).frame(width: rect.width, height: rect.height)
           .position(x: rect.midX, y: rect.midY)
-          .overlay { if dragging { thirds } }
+          .overlay { guide }
           .contentShape(Rectangle())
           .gesture(drag { dx, dy in model.transform?.move(by: dx, dy) })
           .accessibilityHidden(true)
         ForEach(handles, id: \.self) { handle(_: $0) }
+        if model.isDrawing {
+          Color.clear.contentShape(Rectangle()).frame(width: box.width, height: box.height).position(x: box.midX, y: box.midY)
+            .gesture(draw)
+            .accessibilityHidden(true)
+        }
       }
     }
     .disabled(model.tools[.transform] != .available)
@@ -125,18 +154,32 @@ private struct CropOverlay: View {
     draft.lockedAspect == nil ? TransformDraft.Handle.corners + TransformDraft.Handle.edges : TransformDraft.Handle.corners
   }
 
-  private var thirds: some View {
-    Path { p in
-      for i in 1...2 {
-        let x = rect.minX + rect.width * Double(i) / 3, y = rect.minY + rect.height * Double(i) / 3
-        p.move(to: CGPoint(x: x, y: rect.minY))
-        p.addLine(to: CGPoint(x: x, y: rect.maxY))
-        p.move(to: CGPoint(x: rect.minX, y: y))
-        p.addLine(to: CGPoint(x: rect.maxX, y: y))
-      }
+  private var guide: some View {
+    let shown = model.guide.shown(isMoving: dragging, isStraightening: model.isStraightening)
+    let path = guidePath(shown, turn: model.guide.turn, in: rect)
+    return ZStack {
+      // Seen on a white sky too.
+      path.stroke(Color.black.opacity(0.4), lineWidth: 2)
+      path.stroke(Color.white.opacity(0.7), lineWidth: 0.8)
     }
-    .stroke(Color.white.opacity(0.5), lineWidth: 0.5)
     .allowsHitTesting(false)
+  }
+
+  /// A box from where the finger went down to where it is. A tap is not a box.
+  private var draw: some Gesture {
+    DragGesture(minimumDistance: 8)
+      .onChanged { g in
+        if !dragging { model.services.feel(.dragStart) }
+        dragging = true
+        model.transform?.draw(
+          from: (g.startLocation.x / max(box.width, 1), g.startLocation.y / max(box.height, 1)),
+          to: (g.location.x / max(box.width, 1), g.location.y / max(box.height, 1)),
+          least: (50 / max(box.width, 1), 50 / max(box.height, 1)))
+      }
+      .onEnded { _ in
+        dragging = false
+        model.isDrawing = false
+      }
   }
 
   private func point(_ h: TransformDraft.Handle) -> CGPoint {
@@ -196,6 +239,39 @@ private struct CropOverlay: View {
         last = .zero
         dragging = false
       }
+  }
+}
+
+/// A guide laid over the crop; the ones that can lie four ways are mirrored for it.
+func guidePath(_ guide: CropGuide, turn: Int, in rect: CGRect) -> Path {
+  let turn = guide.canTurn ? turn : 0
+  func at(_ p: CropGuide.Point) -> CGPoint {
+    CGPoint(
+      x: turn % 2 == 0 ? rect.minX + p.x : rect.maxX - p.x, y: turn < 2 ? rect.minY + p.y : rect.maxY - p.y)
+  }
+  return Path { path in
+    var here = CropGuide.Point(0, 0), arcs = 0
+    // How far a cubic's handles reach to draw a quarter of an ellipse.
+    let k = 0.5523
+    for step in guide.steps(width: rect.width, height: rect.height) {
+      switch step {
+      case let .move(p):
+        path.move(to: at(p))
+        here = p
+      case let .line(p):
+        path.addLine(to: at(p))
+        here = p
+      case let .arc(p):
+        let corner = arcs % 2 == 0 ? CropGuide.Point(here.x, p.y) : CropGuide.Point(p.x, here.y)
+        func toward(_ from: CropGuide.Point) -> CGPoint {
+          at(CropGuide.Point(from.x + (corner.x - from.x) * k, from.y + (corner.y - from.y) * k))
+        }
+        path.addCurve(to: at(p), control1: toward(here), control2: toward(p))
+        here = p
+        arcs += 1
+      case .close: path.closeSubpath()
+      }
+    }
   }
 }
 #endif
