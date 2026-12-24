@@ -139,6 +139,31 @@ class PhotoTurnTest {
   }
 
   @Test
+  fun `they come back for whichever photo was opened, and for that one only`() {
+    fun open() {
+      compose.runOnIdle { scene.stage.close() }
+      compose.waitForIdle()
+      compose.runOnIdle { scene.stage.open(TimelineScope.Main(), row(1)) }
+      compose.waitForIdle()
+    }
+    show(photo(1))
+    // Each window counts its openings anew: this is the third of the first one.
+    repeat(2) { open() }
+    compose.onNodeWithTag("viewer-menu").performClick()
+    compose.onNodeWithTag("menu:OpenInfo").performClick()
+    compose.waitForIdle()
+    repeat(2) {
+      turn()
+      read(photo(1))
+      compose.onNodeWithTag("viewer-details").assertExists()
+    }
+    repeat(3) {
+      open()
+      compose.onNodeWithTag("viewer-details").assertDoesNotExist()
+    }
+  }
+
+  @Test
   fun `an original is neither loaded again nor given up for a preview`() {
     originals = true
     show(photo(1))

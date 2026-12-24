@@ -96,6 +96,9 @@ class FakeTimelines : TimelinePort {
   var opened = 0
   var closed = 0
 
+  /** While set, what is known of photos waits for it, as in a busy database. */
+  var held: kotlinx.coroutines.CompletableDeferred<Unit>? = null
+
   fun show(vararg photos: AssetDetails) {
     for (one in photos) this.photos[one.ref.row] = one
     val shown = list(*photos.map { it.ref.row.low }.toLongArray())
@@ -111,7 +114,10 @@ class FakeTimelines : TimelinePort {
       override val capabilities = emptySet<de.opennoodle.gallery.core.api.TimelineCapability>()
       override val state = this@FakeTimelines.state
       override val changes = emptyFlow<RowChange>()
-      override suspend fun details(rows: Collection<RowKey>) = rows.mapNotNull { photos[it] }
+      override suspend fun details(rows: Collection<RowKey>): List<AssetDetails> {
+        held?.await()
+        return rows.mapNotNull { photos[it] }
+      }
       override suspend fun stack(stack: RemoteId) = stacks[stack].orEmpty()
       override fun refresh() = Unit
       override fun close() {
@@ -136,13 +142,17 @@ class FakePictures(var inexact: Boolean = false, var missing: Boolean = false) :
   /** Previews that wait, or fail with what theirs is completed with. */
   val heldPreviews = HashMap<RowKey, kotlinx.coroutines.CompletableDeferred<Unit>>()
 
+  /** How high the previews of these photos are; they are 40 wide, and all others 30 high. */
+  val previewHeights = HashMap<RowKey, Int>()
+
   override suspend fun load(photo: AssetDetails, purpose: ImagePurpose, side: Int): ViewerPicture {
     asked += photo.ref.row to purpose
     held?.await()
     if (purpose == ImagePurpose.Preview) heldPreviews[photo.ref.row]?.await()
     // As a server answers for a photo whose small pictures it has not made yet.
     if (missing) throw IllegalStateException("not there")
-    val bitmap = Bitmap.createBitmap(40, 30, Bitmap.Config.ARGB_8888).also { made += it }
+    val height = previewHeights[photo.ref.row]?.takeIf { purpose != ImagePurpose.Whole } ?: 30
+    val bitmap = Bitmap.createBitmap(40, height, Bitmap.Config.ARGB_8888).also { made += it }
     Canvas(bitmap).drawColor(Color.HSVToColor(floatArrayOf(photo.ref.row.low * 40f % 360, .5f, .8f)))
     if (photo.ref.row in hdr && purpose != ImagePurpose.Whole) bitmap.gainmap = android.graphics.Gainmap(Bitmap.createBitmap(10, 8, Bitmap.Config.ARGB_8888))
     return ViewerPicture(bitmap, isExact = !inexact)

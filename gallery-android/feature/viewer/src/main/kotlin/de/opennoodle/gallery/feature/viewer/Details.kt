@@ -31,7 +31,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -39,6 +43,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import de.opennoodle.gallery.core.api.AssetDetails
 import de.opennoodle.gallery.ui.design.strings.LocalStrings
@@ -63,6 +68,7 @@ internal fun DetailsScroller(details: PageDetails, fling: FlingBehavior, onPictu
   val picked by rememberUpdatedState(onPicture)
   val title = tr(S.details)
   LaunchedEffect(details) { details.arrive() }
+  val rows = remember { RowKeepsItsSwipe() }
   Column(
     // Shorter while the keyboard is up, so that the field that is written in is scrolled above it. No stretch at its ends: the picture
     // beneath would not stretch along.
@@ -76,7 +82,7 @@ internal fun DetailsScroller(details: PageDetails, fling: FlingBehavior, onPictu
       Modifier.fillMaxWidth().heightIn(min = with(density) { shape.least.toDp() })
         // A picture as high as the window has them over its lower edge from the start.
         .graphicsLayer { alpha = (details.scroll.value / shape.overlap).coerceIn(0f, 1f) }
-        .background(MaterialTheme.colorScheme.surface, corners).semantics { paneTitle = title }.testTag("viewer-details")
+        .background(MaterialTheme.colorScheme.surface, corners).semantics { paneTitle = title }.testTag("viewer-details").nestedScroll(rows)
         .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
         .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)),
       horizontalAlignment = Alignment.CenterHorizontally,
@@ -84,6 +90,26 @@ internal fun DetailsScroller(details: PageDetails, fling: FlingBehavior, onPictu
       Box(Modifier.padding(top = 10.dp).size(36.dp, 4.dp).background(MaterialTheme.colorScheme.outlineVariant, CircleShape))
       Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 28.dp)) { content() }
     }
+  }
+}
+
+/**
+ * A row in the details that a swipe has moved keeps the whole of it: the page turns only with one that begins at the row's end. The pager
+ * would take what the row leaves over, in the same swipe.
+ */
+private class RowKeepsItsSwipe : NestedScrollConnection {
+  private var hasMoved = false
+
+  override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+    if (consumed.x != 0f) hasMoved = true
+    return if (hasMoved) Offset(available.x, 0f) else Offset.Zero
+  }
+
+  /** Every swipe ends with one, also without speed. */
+  override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
+    if (!hasMoved) return Velocity.Zero
+    hasMoved = false
+    return Velocity(available.x, 0f)
   }
 }
 

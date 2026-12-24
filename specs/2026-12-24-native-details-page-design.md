@@ -30,6 +30,8 @@ scrolls inside it.
 - **Given** a swipe that brings the page back to the picture, **then** it ends there. Closing the viewer takes a new pull down.
 - **Given** open details, **when** Back, the round back button or the picture is tapped, **then** the page goes back to the picture. The
   viewer stays open. (The Flutter app leaves the viewer on Back and does nothing on a tap.)
+- **Given** a finger that pulls the page up from the picture, **when** the system takes the touch away, **then** the page goes back to the
+  picture.
 - **Given** open details, **then** the picture can't be zoomed. A zoomed picture can't be swiped to its details, as today.
 
 ### Sideways
@@ -38,7 +40,7 @@ scrolls inside it.
 - **Given** a picture whose details were scrolled, **when** one swipes to a neighbour and back, **then** they are where they were left.
 - **Given** the details are closed, **then** all those positions are forgotten, and details opened again start at the stop.
 - **Given** the row of people is wider than the window, **when** it is swiped sideways, **then** the row scrolls. The page turns with a
-  swipe that begins anywhere else, or on a row that is at its end.
+  swipe that begins anywhere else, or on a row that is at its end. A swipe that brings the row to its end does not turn it.
 
 ### Videos
 
@@ -55,6 +57,7 @@ scrolls inside it.
   beside the picture is gone. Text keeps clear of a camera cutout.
 - **Given** the window is turned with its details open, **then** they are open in the new one, as far into the details as before. Android also
   brings them back after it ended the app. iOS brings them back at the stop.
+- **Given** open details, **when** the list of photos changes (a backup, a sync), **then** they stay where they are, and a video on its frame.
 - **Given** a text field in the details is being written in, **then** it stays above the keyboard.
 - **Given** reduced motion, **then** buttons and Back move the page at once. It still follows a finger.
 - **Given** a screen reader, **then** opening the details moves its focus to them, and closing them moves it back to the picture.
@@ -121,9 +124,9 @@ the apps.
   over a face follow `placed()` already. A swipe up on the picture moves the scroller, and letting go ends in the same fling. Once the
   page rests, the scroller has the touches itself.
 - **`Viewer.kt`:** keeps one fact for all pages, whether the details are open, and the positions of pages that were scrolled, as a distance from
-  their stop. Both are saved with the window. `ViewerMotion.info` stays as "how far open", 0 to 1, now read from the page in front, so the
-  bars, Back and the pausing of videos work as before. Pages can be swiped while the details are open. The neighbours get their details once
-  the page rests, not during the swipe.
+  their stop. Both are saved with the window, and found again in the next one for whichever photo was opened. `ViewerMotion.info` stays as
+  "how far open", 0 to 1, now read from the page in front, so the bars, Back and the pausing of videos work as before. Pages can be swiped
+  while the details are open. The neighbours get their details once the page rests, not during the swipe.
 - **`VideoLayer.kt`:** no change expected beyond what follows from `placed()`.
 - **The round back button and the dark strip** are new and in a file of their own.
 
@@ -143,6 +146,7 @@ the apps.
 - On Android, a video swiped sideways shows its still picture as soon as the swipe begins, and starts anew when it is come back to. That is so
   with closed details as well.
 - What the details show, and how it is loaded.
+- A photo of the phone whose upload ends while its details are open becomes another entry of the list. Its details stay open, but at the stop.
 
 ## Tests
 

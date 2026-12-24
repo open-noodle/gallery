@@ -58,7 +58,9 @@ import de.opennoodle.gallery.ui.motion.LocalMotionPolicy
 import de.opennoodle.gallery.ui.motion.Spring
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -286,7 +288,13 @@ internal fun PhotoPage(
   // Something else than a finger scrolled the page (a screen reader, a wheel): it does not stay between its stops.
   if (isCurrent) LaunchedEffect(page) {
     snapshotFlow { page.scroll.isScrollInProgress || page.isPulled }.collect { moves ->
-      if (!moves && !page.isOpen && (page.scroll.value > 0 || m.details.isOpen)) page.letGo(0f, fling)
+      if (moves || page.isOpen || page.scroll.value == 0 && !m.details.isOpen) return@collect
+      try {
+        page.letGo(0f, fling)
+      } catch (_: CancellationException) {
+        // Scrolled again on its way: it is looked at once more when that has ended.
+        currentCoroutineContext().ensureActive()
+      }
     }
   }
   // The neighbours' details open and close with those of the picture in front, and are made once nothing moves, or when they are seen.
@@ -349,10 +357,15 @@ internal fun PhotoPage(
           var lead = first.id
           val tracker = VelocityTracker()
           tracker.addPosition(first.uptimeMillis, first.position)
+          var isTakenAway = false
           while (true) {
             val event = awaitPointerEvent()
             val down = event.changes.filter { it.pressed }
-            if (down.isEmpty()) break
+            if (down.isEmpty()) {
+              // Compose tells of a touch the system took, as for a screenshot with three fingers, by fingers that are up and used already.
+              isTakenAway = event.changes.all { it.isConsumed }
+              break
+            }
             // What the speed is measured on leaps when a finger comes or goes: the middle between them, or in a drag the finger it follows
             // when that is another one. That is no movement: a photo let go would shoot to its edge.
             val leaps = if (mode == 2 || mode == 4) down.first().id != lead else down.size != fingers
@@ -418,7 +431,7 @@ internal fun PhotoPage(
             1 -> settle(zoom, box(), speed, scope, policy)
             4 -> scope.launch {
               try {
-                page.letGo(-speed.y, fling)
+                if (isTakenAway) page.goTo(0, policy.movement(Spring.Photo)) else page.letGo(-speed.y, fling)
               } finally {
                 page.isPulled = false
               }
