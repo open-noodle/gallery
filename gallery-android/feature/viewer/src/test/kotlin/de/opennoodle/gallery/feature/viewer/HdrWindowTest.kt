@@ -159,6 +159,33 @@ class HdrWindowTest {
   }
 
   @Test
+  fun `turned - a photo whose picture came from the window before is followed as any other`() {
+    val restoration = StateRestorationTester(compose)
+    val keeper = KeptPicture()
+    restoration.setContent {
+      val scope = rememberCoroutineScope()
+      Window {
+        val made = remember { if (::scene.isInitialized) scene else Scene(scope, isMadeAgain = { true }, keptPicture = keeper).also { scene = it } }
+        ViewerOverlay(made.stage, { made.covers = it })
+      }
+    }
+    compose.runOnIdle {
+      scene.settings.value = ViewerSettings(hdr = true)
+      scene.pictures.hdr += row(2)
+      scene.timelines.show(photo(1), photo(2))
+      scene.stage.open(TimelineScope.Main(), row(1))
+    }
+    compose.waitForIdle()
+    restoration.emulateSavedInstanceStateRestore()
+    compose.waitForIdle()
+    assertAsBefore("SDR")
+    pages { swipeLeft() }
+    assertHdr("the next one")
+    pages { swipeRight() }
+    assertAsBefore("SDR again")
+  }
+
+  @Test
   fun `turned - over an SDR photo the next window is not HDR`() = turned(photo(1), prepare = { }) { assertAsBefore() }
 
   @Test

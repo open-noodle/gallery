@@ -162,7 +162,10 @@ internal fun PhotoPage(
     for (purpose in wanted) {
       if (purpose == ImagePurpose.Whole && picture.bitmap != null) continue
       val side = if (purpose == ImagePurpose.Original) screen * ORIGINAL_TIMES else if (purpose == ImagePurpose.Whole) CELL_SIDE else screen
-      if (picture.has(purpose, side, details.contentVersion, isGiven = m.isGiven && picture.bitmap === m.first)) continue
+      if (picture.has(purpose, side, details.contentVersion, isGiven = m.isGiven && picture.bitmap === m.first)) {
+        if (purpose != ImagePurpose.Whole) picture.isKnown = true
+        continue
+      }
       val loaded = try {
         stage.pictures.load(details, purpose, side)
       } catch (e: CancellationException) {

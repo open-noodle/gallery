@@ -43,6 +43,8 @@ Android's own turning animation stays as it is.
   the page goes. The same again it skips only for a given picture: otherwise it reads it anew when the connection comes or goes, as
   before. Newer content, and an offline stand-in of another size, are always loaded. So is a picture made for a smaller window than the
   one it is in now (a foldable that opens, a split screen that ends, another display size): it stands in until the larger one is there.
+- **HDR** (`specs/2026-12-22-android-view-full-hdr-design.md`): a page that loads nothing, as it has it all, says that its picture is
+  known, or the window would not follow it from HDR to SDR and back.
 - **One owner at a time:** who puts a bitmap in does not touch it again, and who takes it out recycles it, when a
   sharper one has come or when its page goes. Before the list is read there is no page: the viewer itself hands the picture on if the
   window is made again by then. Closing the viewer lets go of one that nobody took.
@@ -59,6 +61,7 @@ Android's own turning animation stays as it is.
   original is neither loaded again nor given up for a preview, also after a zoom; a larger window loads for its size, a smaller one
   nothing; what is missing, stood in for or edited is loaded; the picture is recycled with its page; a swipe, another photo, and a
   window that goes for good.
+- `HdrWindowTest` (JVM): after a turn, the window's color mode follows a photo whose picture was kept like any other.
 - `ArrivalTest` (JVM): the app fades in once, and is there in every frame of a window that is made again.
 
 ## Version pairings
