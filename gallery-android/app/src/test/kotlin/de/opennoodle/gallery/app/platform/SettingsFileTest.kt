@@ -2,6 +2,7 @@ package de.opennoodle.gallery.app.platform
 
 import de.opennoodle.gallery.core.api.AppSettings
 import de.opennoodle.gallery.core.api.ThemeChoice
+import de.opennoodle.gallery.core.api.ViewerSettings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -57,6 +58,15 @@ class SettingsFileTest {
     file.writeText("""{"theme":"Sepia","readOnly":true,"later":{"a":1}}""")
     assertEquals(AppSettings(readOnly = true), open().state.value)
     assertTrue(problems.isEmpty())
+  }
+
+  @Test
+  fun `full HDR is off for settings stored before it, and kept once chosen`() {
+    file.parentFile!!.mkdirs()
+    file.writeText("""{"viewer":{"loadOriginal":true}}""")
+    assertEquals(ViewerSettings(loadOriginal = true, hdr = false), open().state.value.viewer)
+    open().change { it.copy(viewer = it.viewer.copy(hdr = true)) }
+    assertEquals(ViewerSettings(loadOriginal = true, hdr = true), open().state.value.viewer)
   }
 
   @Test

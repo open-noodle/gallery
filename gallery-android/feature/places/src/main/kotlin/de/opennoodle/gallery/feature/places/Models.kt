@@ -7,6 +7,7 @@ import de.opennoodle.gallery.core.api.AssetMutationsPort
 import de.opennoodle.gallery.core.api.CollectionsPort
 import de.opennoodle.gallery.core.api.IndexSnapshot
 import de.opennoodle.gallery.core.api.MapFilter
+import de.opennoodle.gallery.core.api.MapMarkers
 import de.opennoodle.gallery.core.api.MapSettings
 import de.opennoodle.gallery.core.api.Mutation
 import de.opennoodle.gallery.core.api.MutationResult
@@ -19,6 +20,8 @@ import de.opennoodle.gallery.core.model.GeoBounds
 import de.opennoodle.gallery.core.model.GeoPoint
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.RowKey
+import de.opennoodle.gallery.core.rest.search.mapPlacesMatching
+import de.opennoodle.gallery.core.rest.search.markersIn
 import de.opennoodle.gallery.ui.map.MapCluster
 import de.opennoodle.gallery.ui.map.MapLook
 import de.opennoodle.gallery.ui.map.MarkerIndex
@@ -40,6 +43,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import java.text.Collator
@@ -131,11 +135,14 @@ class MapPageState(
   val index: MarkerIndex? = null,
   val clusters: List<MapCluster> = emptyList(),
   val photos: PhotosState = PhotosState.Loading,
+  /** The cities and countries the map's search found, which all of the above are of; null while nothing is typed. */
+  val places: Set<String>? = null,
 )
 
 /**
  * The map of all photos. [shows] is told where it rests; what lies there is marked, and listed a moment later. While another page lies
- * over it ([cover]) nothing is read and nothing changes: an open viewer keeps the list it was opened from (`map.widget.dart`).
+ * over it ([cover]) nothing is read and nothing changes: an open viewer keeps the list it was opened from (`map.widget.dart`). Its
+ * [search] narrows the photos to the places that match.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class MapModel(
@@ -148,18 +155,33 @@ class MapModel(
 ) {
   private data class View(val bounds: GeoBounds, val zoom: Double)
 
+  /** [all] the photos as read, and those of them at [places] by where they are. */
+  private class Found(val all: MapMarkers, val places: Set<String>?, val index: MarkerIndex)
+
   private val view = MutableStateFlow<View?>(null)
   private val covered = MutableStateFlow(false)
+  private val typed = MutableStateFlow("")
+
+  /** What [found] found last, which the list is read by. */
+  private val places = MutableStateFlow<Set<String>?>(null)
   private val chosen: Flow<MapSettings> = settings.state.map { it.map }.distinctUntilChanged()
   private val filter: Flow<MapFilter> = chosen.map { it.filter }.distinctUntilChanged()
 
-  private val index: Flow<MarkerIndex> = filter.flatMapLatest { collections.places.markers(it) }.distinctUntilChanged { a, b -> a === b }.conflate()
-    .map(::MarkerIndex).flowOn(worker)
+  private val found: Flow<Found> = flow {
+    val read = filter.flatMapLatest { collections.places.markers(it) }.distinctUntilChanged { a, b -> a === b }
+    var last: Found? = null
+    combine(read, typed, ::Pair).conflate().collect { (all, typed) ->
+      val places = mapPlacesMatching(all, typed)
+      // Letters that name the same places change nothing.
+      if (last?.all === all && last?.places == places) return@collect
+      emit(Found(all, places, MarkerIndex(markersIn(all, places))).also { last = it })
+    }
+  }.flowOn(worker).onEach { places.value = it.places }
 
-  private val marked: Flow<Pair<MarkerIndex?, List<MapCluster>>> = combine(index, view, ::Pair).conflate()
-    .map { (index, view) -> index to view?.let { index.clusters(it.bounds, it.zoom) }.orEmpty() }.flowOn(worker)
+  private val marked: Flow<Pair<Found?, List<MapCluster>>> = combine(found, view, ::Pair).conflate()
+    .map { (found, view) -> found to view?.let { found.index.clusters(it.bounds, it.zoom) }.orEmpty() }.flowOn(worker)
 
-  private val photos: Flow<PhotosState> = combine(view.filterNotNull(), filter) { view, filter -> TimelineScope.Map(view.bounds, filter) }.distinctUntilChanged()
+  private val photos: Flow<PhotosState> = combine(view.filterNotNull(), filter, places) { view, filter, places -> TimelineScope.Map(view.bounds, filter, places) }.distinctUntilChanged()
     .flatMapLatest { scope ->
       flow {
         // While it is moved from one place to the next, those between are not read.
@@ -168,8 +190,8 @@ class MapModel(
       }.flatMapLatest { timelines.photos(it) }
     }
 
-  private val live: Flow<MapPageState> = combine(chosen, server, marked.onStart { emit(null to emptyList()) }, photos.onStart { emit(PhotosState.Loading) }) { chosen, server, (index, clusters), photos ->
-    MapPageState(chosen, server, index, clusters, photos)
+  private val live: Flow<MapPageState> = combine(chosen, server, marked.onStart { emit(null to emptyList()) }, photos.onStart { emit(PhotosState.Loading) }) { chosen, server, (found, clusters), photos ->
+    MapPageState(chosen, server, found?.index, clusters, photos, found?.places)
   }
 
   private var last = MapPageState()
@@ -179,11 +201,17 @@ class MapModel(
     MapPageState(
       now.settings, now.server, now.index ?: last.index, if (now.index == null) last.clusters else now.clusters,
       if (now.photos == PhotosState.Loading && last.photos is PhotosState.Shown) last.photos else now.photos,
+      if (now.index == null) last.places else now.places,
     ).also { last = it }
   }.stateIn(scope, SharingStarted.WhileSubscribed(KEPT_MS), last)
 
   fun shows(bounds: GeoBounds, zoom: Double) {
     if (!covered.value) view.value = View(bounds, zoom)
+  }
+
+  /** What the map's search holds; null or blank: every photo. */
+  fun search(text: String?) {
+    typed.value = text.orEmpty()
   }
 
   /** Another page lies over this one. */

@@ -10,6 +10,7 @@ import de.opennoodle.gallery.core.model.Navigation
 import de.opennoodle.gallery.core.model.Policy
 import de.opennoodle.gallery.core.model.Route
 import de.opennoodle.gallery.core.model.SessionState
+import de.opennoodle.gallery.feature.viewer.KeptClip
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -71,6 +72,9 @@ class MainViewModel(
     )
   }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
+  /** The viewer's video while the window is made again (a turn): it goes on in the next one. */
+  val keptClip = KeptClip(viewModelScope)
+
   init {
     // After the process ended, a search comes back only where it was open.
     navigation.value?.let { text -> saved[NAVIGATION] = Json.encodeToString(navigation(text).restored(Policy(readOnly = readOnly()))) }
@@ -83,11 +87,14 @@ class MainViewModel(
         if (was is SessionState.Active && (it as? SessionState.Active)?.session?.account != was.session.account) {
           saved[PENDING] = null
           saved[NAVIGATION] = null
+          keptClip.release()
         }
         if (it is SessionState.Active) follow()
       }
     }
   }
+
+  override fun onCleared() = keptClip.release()
 
   fun open(link: String) {
     viewModelScope.launch {

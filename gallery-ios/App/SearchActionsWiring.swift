@@ -105,6 +105,7 @@ extension Features {
       nav.searchLibrary(.tag(tag))
     }
     people.hooks.search = { person in nav.searchLibrary(.person(person)) }
+    map.hooks.searchEverywhere = { typed in nav.searchLibrary(.words(typed)) }
   }
 
   /// Search with the selection: the typing panel opens on the page selected in, its actions first; closing it keeps the

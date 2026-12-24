@@ -442,4 +442,23 @@ import UITimeline
     #expect(SharingEntries.viewerItems(b, place: { _ in nil }).map(\.id) == [.action(.likeActivity)])
     #expect(SharingEntries.viewerItems(b, place: { _ in nil }, newLink: { _ in }).map(\.id) == [.action(.likeActivity), .action(.shareLink)])
   }
+
+  /// The lists' searches: a link by the title its row shows or its description, a partner by name or address, in the list's order.
+  @Test func linksAndPartnersAreFoundByWhatTheirRowsSay() {
+    let text = SharingText(strings: StringCatalog.shared.strings(.english))
+    func link(_ n: UInt64, album: String? = nil, _ description: String = "") -> SharedLink {
+      SharedLink(
+        id: RemoteId(high: 77, low: n), key: "k\(n)", isOfAlbum: album != nil, albumName: album, options: LinkOptions(description: description))
+    }
+    let links = [link(1, album: "Summer", "for grandma"), link(2, "Garden"), link(3)]
+    #expect(text.matching(links, "").count == 3)
+    #expect(text.matching(links, "sumer").map(\.id.low) == [1])
+    #expect(text.matching(links, "grandma").map(\.id.low) == [1])
+    #expect(text.matching(links, "garden").map(\.id.low) == [2])
+    let partners = [Partner(SharingUser(id: RemoteId(high: 1, low: 1), name: "Zoë", email: "z@example.com")),
+                    Partner(SharingUser(id: RemoteId(high: 1, low: 2), name: "Ben", email: "ben@example.com"))]
+    #expect(SharingText.matching(partners, "zoe").map(\.user.name) == ["Zoë"])
+    #expect(SharingText.matching(partners, "ben").map(\.user.name) == ["Ben"])
+    #expect(SharingText.matching(partners, "").count == 2)
+  }
 }

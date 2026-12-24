@@ -139,4 +139,20 @@ struct ListSearchTests {
     #expect(placesMatching(all, "zurich").map(\.city) == ["Zürich"])
     #expect(placesMatching(all, "").count == 4)
   }
+
+  /// Given the map's photos, then a city, a country or a near miss names the places to show, and a word that is no place names
+  /// none; with nothing typed every photo stays, those without a place too.
+  @Test func theMapsPhotosByCityOrCountry() {
+    func marker(_ n: Int64, _ city: String?, _ country: String?) -> MapMarker {
+      MapMarker(row: RowKey(low: n), asset: RemoteId(high: 1, low: UInt64(n)), latitude: 1, longitude: 1, city: city, country: country)
+    }
+    let all = [marker(1, "Kyoto", "Japan"), marker(2, "Lisbon", "Portugal"), marker(3, nil, "Portugal"), marker(4, "Porto", "Portugal"),
+               marker(5, nil, nil)]
+    func found(_ typed: String) -> [Int64] { markersIn(all, mapPlacesMatching(all, typed)).map(\.row.low) }
+    #expect(mapPlacesMatching(all, "portugal") == ["Portugal"])
+    #expect(found("portugal") == [2, 3, 4])
+    #expect(found("lisbn") == [2])
+    #expect(mapPlacesMatching(all, "dog") == [] && found("dog").isEmpty)
+    #expect(mapPlacesMatching(all, " ") == nil && found("").count == 5)
+  }
 }

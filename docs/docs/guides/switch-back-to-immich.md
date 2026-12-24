@@ -173,7 +173,7 @@ Upstream Immich uses the same [postgres image](https://github.com/immich-app/bas
 Remove any Gallery-only environment variables from your `.env` file, such as `IMMICH_STORAGE_BACKEND` and the `IMMICH_S3_*` settings. Upstream Immich ignores variables it does not know without any warning, so they do no harm today. They share Immich's `IMMICH_` prefix, though, and a later Immich release could give one of those names a meaning.
 
 ```yaml title=".env"
-#IMMICH_VERSION=v5
+#IMMICH_VERSION=v6
 // highlight-next-line
 IMMICH_VERSION=v4.0.1
 ```
