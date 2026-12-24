@@ -7,6 +7,7 @@ import {
   type FilterState,
   type FilterSuggestionsResponse,
 } from '#lib/components/filter-panel/filter-panel.ts';
+import type { ScopedSuggestion } from '#lib/components/search/scoped-search.ts';
 import { getTimelineTopVisibleAnchor } from '#lib/gallery/timeline/timeline-anchor.ts';
 import { assetMultiSelectManager } from '#lib/managers/asset-multi-select-manager.svelte.ts';
 import {
@@ -335,6 +336,62 @@ export class FilteredTimelineController {
     if (nextUrl) {
       replaceUrl(nextUrl);
     }
+  };
+
+  // --- the in-place search field ---------------------------------------------------------------
+
+  /**
+  What the in-place field may suggest: this page's own filter options (people, countries, tags), from the
+  same browse call the filter panel makes, so nothing from outside the album or space appears. Options
+  already applied are left out.
+  */
+  loadScopedSuggestions = async (): Promise<ScopedSuggestion[]> => {
+    const browse = this.config.browseConfig();
+    const options = await (browse.suggestionsProvider?.(this.filters) ?? browse.baselineProvider?.());
+    if (!options) {
+      return [];
+    }
+    return [
+      ...options.people
+        .filter((person) => person.name.trim() && !this.filters.personIds.includes(person.id))
+        .map((person) => ({
+          kind: 'person' as const,
+          id: person.id,
+          label: person.name,
+          thumbnailUrl: person.thumbnailUrl,
+        })),
+      ...options.countries
+        .filter((country) => country && country !== this.filters.country)
+        .map((country) => ({ kind: 'place' as const, id: country, label: country })),
+      ...options.tags
+        .filter((tag) => tag.name && !this.filters.tagIds.includes(tag.id))
+        .map((tag) => ({ kind: 'tag' as const, id: tag.id, label: tag.name })),
+    ];
+  };
+
+  /** Enter in the field: run the page's search (`?q=`), keeping the filters. */
+  submitSearch = (text: string) => {
+    const nextUrl = buildSearchablePageUrl(currentPageUrl(), text, 'relevance', this.filters);
+    return nextUrl ? goto(nextUrl) : undefined;
+  };
+
+  /** A suggestion picked in the field becomes a filter, the way the panel would set it. */
+  applyScopedSuggestion = (suggestion: ScopedSuggestion) => {
+    const filters = { ...this.filters };
+    if (suggestion.kind === 'person') {
+      this.personNames.set(suggestion.id, suggestion.label);
+      filters.personIds = [...filters.personIds, suggestion.id];
+    } else if (suggestion.kind === 'tag') {
+      this.tagNames.set(suggestion.id, suggestion.label);
+      filters.tagIds = [...filters.tagIds, suggestion.id];
+    } else {
+      // A new country replaces the old one and the places inside it.
+      filters.country = suggestion.id;
+      filters.state = undefined;
+      filters.city = undefined;
+    }
+    this.filters = filters;
+    this.onFiltersChange(filters);
   };
 
   /** Re-seeds everything from the URL, for a route whose component persists across entities. */

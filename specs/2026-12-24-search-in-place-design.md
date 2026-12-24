@@ -9,7 +9,7 @@ That window is the general search: it never said it would search only the album,
 
 ## What it does now
 
-- The magnifier grows in place, beside Years / Months / All, into a search field. On a phone the field takes the width of its row.
+- The magnifier grows in place, beside Years / Months / All, into a search field. Desktop only: below `md` the magnifier stays hidden, as in the official version. The phone gets its own change (filters left, magnifier right, in a bottom bar).
 - The placeholder names the scope: `Search in "Summer trip"` (album or space name); on Photos, `Search in your photos`. The same text is the field's accessible name.
 - Typing shows suggestions right under the field, in a list box. Only what the page itself can narrow to is shown:
 
@@ -35,8 +35,8 @@ That window is the general search: it never said it would search only the album,
   nothing about the page: it gets the scope name, the current query, a function that loads suggestions, and two callbacks.
 - `FilteredTimelineController` supplies them: `loadScopedSuggestions` reads the page's browse config, `submitSearch` goes to
   `buildSearchablePageUrl`, and `applyScopedSuggestion` changes the filters the way the panel does.
-- `FilterToolbar` and the space album page use `ScopedSearch` instead of calling `globalSearchManager.open()`. The magnifier now also
-  shows below `md`, in the same toolbar row, so the phone has the same affordance.
+- `FilterToolbar` and the space album page use `ScopedSearch` instead of calling `globalSearchManager.open()`. The magnifier stays desktop-only
+  (`hidden md:flex`), as before; this change does nothing on a phone.
 - New strings: `search_in_scope`, `search_in_photos`, `search_scope_suggestion_count`, in every language of `i18n/gallery`.
 
 ## Tests

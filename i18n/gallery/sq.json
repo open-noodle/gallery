@@ -1,3 +1,6 @@
 {
-  "background_location_permission_content": "Për të ndërruar rrjete kur ekzekutohet në sfond, Noodle Gallery duhet *gjithmonë* të ketë qasje të saktë në vendndodhje që aplikacioni të mund të lexojë emrin e rrjetit Wi-Fi"
+  "background_location_permission_content": "Për të ndërruar rrjete kur ekzekutohet në sfond, Noodle Gallery duhet *gjithmonë* të ketë qasje të saktë në vendndodhje që aplikacioni të mund të lexojë emrin e rrjetit Wi-Fi",
+  "search_in_photos": "Kërko te fotot e tua",
+  "search_in_scope": "Kërko te “{name}”",
+  "search_scope_suggestion_count": "Sugjerime: {count}"
 }

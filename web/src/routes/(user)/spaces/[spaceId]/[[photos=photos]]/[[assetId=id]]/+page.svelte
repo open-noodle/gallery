@@ -310,6 +310,7 @@
 <FilteredTimeline
   controller={filtered}
   chrome={viewMode === 'view'}
+  searchScope={space.name}
   testId="discovery-timeline"
   searchResults={{ space: { id: space.id, canWrite: isEditor }, isShared: true, onScroll: handleSurfaceScroll }}
   filteredEmpty={{ message: $t('spaces_no_filtered_assets'), clearLabel: $t('spaces_clear_all_filters') }}
