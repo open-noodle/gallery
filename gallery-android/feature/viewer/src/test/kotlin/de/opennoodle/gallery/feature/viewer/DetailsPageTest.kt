@@ -24,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.platform.InspectableValue
 import androidx.compose.ui.platform.LocalDensity
@@ -443,6 +444,31 @@ class DetailsPageTest {
     touch { moveBy(Offset(0f, -more)) }
     compose.waitForIdle()
     assertEquals(1f, alpha())
+  }
+
+  /** A layer that is half there is drawn into a buffer of its own, and one as large as the window held up the swipe's first frame (#1532). */
+  @Test
+  fun `nothing large that fades with the page takes a buffer of its own`() {
+    show()
+    fun fading(tag: String): List<String> {
+      val node = compose.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode()
+      return generateSequence(node.layoutInfo) { it.parentInfo }.flatMap { info ->
+        info.getModifierInfo().map { it.modifier }.filterIsInstance<InspectableValue>().filter { it.nameFallback == "graphicsLayer" }.mapNotNull { layer ->
+          @Suppress("UNCHECKED_CAST")
+          val block = layer.inspectableElements.singleOrNull { it.name == "block" }?.value as? GraphicsLayerScope.() -> Unit ?: return@mapNotNull null
+          val scope = compose.runOnIdle { GraphicsLayerScope().apply(block) }
+          val isLarge = info.width > 100 * dp && info.height > 100 * dp
+          "alpha ${scope.alpha} ${info.width}x${info.height}".takeIf { isLarge && scope.alpha > 0f && scope.alpha < 1f && scope.compositingStrategy != CompositingStrategy.ModulateAlpha }
+        }
+      }.toList()
+    }
+    drag(-12f, lift = false)
+    assertEquals("the details", emptyList<String>(), fading("viewer-details"))
+    val more = window.height / 4
+    touch { moveBy(Offset(0f, -more)) }
+    compose.waitForIdle()
+    assertEquals("the strip under the status bar", emptyList<String>(), fading("viewer-details-strip"))
+    assertEquals("the way back", emptyList<String>(), fading("viewer-details-back"))
   }
 
   @Test
