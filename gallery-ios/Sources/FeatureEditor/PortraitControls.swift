@@ -39,25 +39,7 @@ struct PortraitControls: View {
   @ViewBuilder private var ready: some View {
     let portrait = model.adjust.portrait
     Text(tr(S.editor_portrait_hint)).font(.footnote).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
-    ValueSlider(
-      S.editor_adjust_blur, portrait.blur, in: 0...100, shown: portrait.blur == 0 ? "0" : Portrait.aperture(portrait.blur), id: "portrait-blur"
-    ) { model.set(\.blur, to: $0) }
-    ValueSlider(S.editor_adjust_backdrop, portrait.backdrop, in: -100...100, isSigned: true, id: "portrait-backdrop") {
-      model.set(\.backdrop, to: $0)
-    }
-    ValueSlider(S.editor_adjust_focus, model.focusShown, in: 0...100, id: "portrait-focus") { model.set(\.focus, to: $0) }
-      .disabled(!portrait.isActive)
-    HStack {
-      Button(tr(S.editor_depth_show), systemImage: "cube.transparent") {
-        model.showsDepth.toggle()
-        model.services.feel(.tick)
-      }
-      .button(model.showsDepth ? .main : .secondary)
-      .accessibilityAddTraits(model.showsDepth ? .isSelected : [])
-      .accessibilityIdentifier("editor-depth-show")
-      Spacer()
-    }
-    Text(tr(S.editor_light)).font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity, alignment: .leading).padding(.top, 6)
+    Text(tr(S.editor_light)).font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity, alignment: .leading)
       .accessibilityAddTraits(.isHeader)
     ScrollView(.horizontal, showsIndicators: false) {
       HStack(alignment: .top, spacing: 10) {
@@ -78,6 +60,24 @@ struct PortraitControls: View {
         S.editor_strength, portrait.lightStrength, in: 10...100,
         shown: (portrait.lightStrength / 100).formatted(.percent.precision(.fractionLength(0)).locale(tr.locale.locale)), id: "light-strength"
       ) { model.set(\.lightStrength, to: $0) }
+    }
+    ValueSlider(
+      S.editor_adjust_blur, portrait.blur, in: 0...100, shown: portrait.blur == 0 ? "0" : Portrait.aperture(portrait.blur), id: "portrait-blur"
+    ) { model.set(\.blur, to: $0) }
+    ValueSlider(S.editor_adjust_backdrop, portrait.backdrop, in: -100...100, isSigned: true, id: "portrait-backdrop") {
+      model.set(\.backdrop, to: $0)
+    }
+    ValueSlider(S.editor_adjust_focus, model.focusShown, in: 0...100, id: "portrait-focus") { model.set(\.focus, to: $0) }
+      .disabled(!portrait.isActive)
+    HStack {
+      Button(tr(S.editor_depth_show), systemImage: "cube.transparent") {
+        model.showsDepth.toggle()
+        model.services.feel(.tick)
+      }
+      .button(model.showsDepth ? .main : .secondary)
+      .accessibilityAddTraits(model.showsDepth ? .isSelected : [])
+      .accessibilityIdentifier("editor-depth-show")
+      Spacer()
     }
   }
 
