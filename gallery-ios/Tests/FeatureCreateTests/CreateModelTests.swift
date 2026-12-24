@@ -153,7 +153,7 @@ struct CreateModelTests {
     #expect(model.found?.title == "Fast" && !model.isFinding)
   }
 
-  @Test(arguments: [(AppError.unsupported, S.actions_reason_unsupported), (.offline, S.sharing_changes_need_server), (.forbidden, S.failed_to_load_assets)])
+  @Test(arguments: [(AppError.unsupported, S.actions_reason_unsupported), (.offline, S.backup_say_away), (.forbidden, S.failed_to_load_assets)])
   func whyThereAreNoPhotosIsSaid(_ error: AppError, _ words: StringKey) async {
     server.answers.withLock { $0["x"] = .failure(error) }
     let model = CreateModel(ports())

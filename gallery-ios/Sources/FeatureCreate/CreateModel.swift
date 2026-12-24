@@ -70,7 +70,7 @@ public final class CreateModel {
   static func words(_ error: any Error) -> StringKey {
     switch error as? AppError {
     case .unsupported: S.actions_reason_unsupported
-    case .offline, .unreachable, .localNetworkNotAllowed, .unverifiedNetwork: S.sharing_changes_need_server
+    case .offline, .unreachable, .localNetworkNotAllowed, .unverifiedNetwork: S.backup_say_away
     default: S.failed_to_load_assets
     }
   }
