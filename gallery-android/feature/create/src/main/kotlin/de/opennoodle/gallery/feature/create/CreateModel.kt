@@ -93,7 +93,7 @@ class CreateModel(private val scope: CoroutineScope, val ports: CreatePorts, pri
       val known = (error as? AppException)?.error
       return when {
         known == AppError.Unsupported -> S.actions_reason_unsupported
-        known?.isServerAway == true -> S.sharing_changes_need_server
+        known?.isServerAway == true -> S.backup_say_away
         else -> S.failed_to_load_assets
       }
     }

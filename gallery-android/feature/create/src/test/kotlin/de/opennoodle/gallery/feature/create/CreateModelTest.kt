@@ -89,7 +89,7 @@ class CreateModelTest {
   fun `why there are no photos is said`() = runTest {
     val model = model()
     val words = mapOf(
-      AppError.Unsupported to S.actions_reason_unsupported, AppError.Offline to S.sharing_changes_need_server, AppError.Unreachable to S.sharing_changes_need_server,
+      AppError.Unsupported to S.actions_reason_unsupported, AppError.Offline to S.backup_say_away, AppError.Unreachable to S.backup_say_away,
       AppError.Forbidden to S.failed_to_load_assets,
     )
     for ((error, said) in words) {

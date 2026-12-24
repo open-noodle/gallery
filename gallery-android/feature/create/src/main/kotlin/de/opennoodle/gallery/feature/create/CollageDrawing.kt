@@ -7,6 +7,8 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Typeface
+import androidx.core.graphics.createBitmap
+import androidx.core.graphics.withScale
 import de.opennoodle.gallery.core.model.create.Collage
 import de.opennoodle.gallery.core.model.create.CollageDesign
 import de.opennoodle.gallery.core.model.create.CollageFrame
@@ -92,22 +94,18 @@ internal class CollageDrawing(private val design: CollageDesign, private val fra
     while (paint.textSize > 18 && paint.measureText(text) > box.width) paint.textSize -= 2
     // One that is still too long is pressed together, as a browser does.
     paint.textScaleX = min(1f, box.width.toFloat() / max(paint.measureText(text), 1f))
-    canvas.save()
-    canvas.scale(scale, scale)
     val middle = (box.y + box.height / 2).toFloat() - (paint.ascent() + paint.descent()) / 2
-    canvas.drawText(text, (box.x + box.width / 2).toFloat(), middle, paint)
-    canvas.restore()
+    canvas.withScale(scale, scale) { drawText(text, (box.x + box.width / 2).toFloat(), middle, paint) }
   }
 
   /** With the origin at the middle of a frame, turned with it, in units of the page. */
   private inline fun inFrame(canvas: Canvas, frame: CollageFrame, draw: (RectF) -> Unit) {
     val box = frame.box
-    canvas.save()
-    canvas.scale(scale, scale)
-    canvas.translate((box.x + box.width / 2).toFloat(), (box.y + box.height / 2).toFloat())
-    canvas.rotate(frame.turn.toFloat())
-    draw(RectF((-box.width / 2).toFloat(), (-box.height / 2).toFloat(), (box.width / 2).toFloat(), (box.height / 2).toFloat()))
-    canvas.restore()
+    canvas.withScale(scale, scale) {
+      translate((box.x + box.width / 2).toFloat(), (box.y + box.height / 2).toFloat())
+      rotate(frame.turn.toFloat())
+      draw(RectF((-box.width / 2).toFloat(), (-box.height / 2).toFloat(), (box.width / 2).toFloat(), (box.height / 2).toFloat()))
+    }
   }
 
   companion object {
@@ -147,7 +145,7 @@ internal class CollageDrawing(private val design: CollageDesign, private val fra
     internal suspend fun draw(maker: CollageMaker, picture: suspend (CreatePhoto, Int) -> Bitmap): Bitmap {
       val width = savedWidth(maker.design.ratio)
       val frames = maker.frames
-      val page = Bitmap.createBitmap(width, (width / maker.design.ratio).roundToInt(), Bitmap.Config.ARGB_8888)
+      val page = createBitmap(width, (width / maker.design.ratio).roundToInt())
       val canvas = Canvas(page)
       val drawing = CollageDrawing(maker.design, frames, width.toDouble())
       drawing.begin(canvas)
