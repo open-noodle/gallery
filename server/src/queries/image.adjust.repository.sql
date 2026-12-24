@@ -13,7 +13,15 @@ select
   "vibrance",
   "fade",
   "vignette",
-  "straighten"
+  "straighten",
+  "blur",
+  "backdrop",
+  "focus",
+  "light",
+  "lightStrength",
+  "lightX",
+  "lightY",
+  "lightSize"
 from
   "asset_image_adjust"
 where
@@ -35,7 +43,15 @@ insert into
     "vibrance",
     "fade",
     "vignette",
-    "straighten"
+    "straighten",
+    "blur",
+    "backdrop",
+    "focus",
+    "light",
+    "lightStrength",
+    "lightX",
+    "lightY",
+    "lightSize"
   )
 values
   (
@@ -51,23 +67,64 @@ values
     $10,
     $11,
     $12,
-    $13
+    $13,
+    $14,
+    $15,
+    $16,
+    $17,
+    $18,
+    $19,
+    $20,
+    $21
   )
 on conflict ("assetId") do update
 set
-  "exposure" = $14,
-  "contrast" = $15,
-  "saturation" = $16,
-  "invert" = $17,
-  "highlights" = $18,
-  "shadows" = $19,
-  "warmth" = $20,
-  "tint" = $21,
-  "vibrance" = $22,
-  "fade" = $23,
-  "vignette" = $24,
-  "straighten" = $25
+  "exposure" = $22,
+  "contrast" = $23,
+  "saturation" = $24,
+  "invert" = $25,
+  "highlights" = $26,
+  "shadows" = $27,
+  "warmth" = $28,
+  "tint" = $29,
+  "vibrance" = $30,
+  "fade" = $31,
+  "vignette" = $32,
+  "straighten" = $33,
+  "blur" = $34,
+  "backdrop" = $35,
+  "focus" = $36,
+  "light" = $37,
+  "lightStrength" = $38,
+  "lightX" = $39,
+  "lightY" = $40,
+  "lightSize" = $41
 rollback
+
+-- ImageAdjustRepository.getDepthMap
+select
+  "depth"
+from
+  "asset_image_depth"
+where
+  "assetId" = $1::uuid
+
+-- ImageAdjustRepository.addDepthMap
+insert into
+  "asset_image_depth" ("assetId", "depth")
+values
+  ($1, $2)
+on conflict ("assetId") do nothing
+
+-- ImageAdjustRepository.getOriginalPreview
+select
+  "path"
+from
+  "asset_file"
+where
+  "assetId" = $1::uuid
+  and "type" = 'preview'
+  and "isEdited" = $2
 
 -- ImageAdjustRepository.markEdited
 update "asset"

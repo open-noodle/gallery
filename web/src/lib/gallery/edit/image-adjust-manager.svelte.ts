@@ -10,6 +10,7 @@ import {
   type ImageAdjust,
 } from '#lib/gallery/edit/image-adjust.ts';
 import { lookAdjust, type LookId } from '#lib/gallery/edit/looks.ts';
+import { PORTRAIT_KEYS, hasPortrait, type PortraitKey } from '#lib/gallery/edit/portrait.ts';
 import type { Channel } from '#lib/gallery/edit/tones.ts';
 import type { EditActions, EditToolManager } from '#lib/managers/edit/edit-manager.svelte.ts';
 import { waitForWebsocketEvent } from '#lib/stores/websocket.ts';
@@ -24,7 +25,15 @@ import {
 } from '@immich/sdk';
 
 /** What a step in the history was made with. */
-export type AdjustControl = AdjustValue | 'invert' | 'straighten' | 'look' | 'auto' | 'reset' | 'opened';
+export type AdjustControl =
+  | AdjustValue
+  | Exclude<PortraitKey, 'lightX' | 'lightY' | 'lightSize'>
+  | 'invert'
+  | 'straighten'
+  | 'look'
+  | 'auto'
+  | 'reset'
+  | 'opened';
 export type AdjustStep = { control: AdjustControl; look?: LookId; strength?: number; state: ImageAdjust };
 
 const complete = (adjust: AssetImageAdjustResponseDto): ImageAdjust => ({
@@ -38,8 +47,11 @@ it, so stock Immich clients never see an action they cannot decode), and the ste
 long as the editor is open: the server keeps only the result.
 */
 export class ImageAdjustManager {
-  /** Which half of the transform panel shows: the Adjust sliders or Immich's crop grid. */
-  mode = $state<'edit' | 'crop'>('edit');
+  /** Which part of the transform panel shows: the Adjust sliders, the blur and lights, or Immich's crop grid. */
+  mode = $state<'edit' | 'portrait' | 'crop'>('edit');
+  assetId = $state<string>();
+  /** Faces are found in the photo as it is shown, so they are only where the original has them without a crop. */
+  isUncropped = $state(false);
 
   current = $state<ImageAdjust>({ ...NEUTRAL_IMAGE_ADJUST });
 
@@ -51,6 +63,8 @@ export class ImageAdjustManager {
 
   /** Shows the photo without the adjustment while the compare button is held. */
   isComparing = $state(false);
+  /** Shows how near everything is instead of the photo, until something is changed. */
+  isShowingDepth = $state(false);
   /** The colors the preview shows. This never changes the saved photo. */
   channels = $state<Record<Channel, boolean>>({ red: true, green: true, blue: true });
   /** A small copy of the untouched photo for the looks, the histogram and Auto; `null` until it has loaded. */
@@ -65,13 +79,14 @@ export class ImageAdjustManager {
   hasChanges = $derived(!isSameImageAdjust(this.current, this.#saved));
   canReset = $derived(!isNeutralImageAdjust(this.current));
   hasColors = $derived(!hasNeutralColors(this.current));
+  hasPortrait = $derived(hasPortrait(this.current));
   canUndo = $derived(this.position > 0);
   canRedo = $derived(this.position < this.steps.length - 1);
   step = $derived(this.steps[this.position]);
 
   needsPixels = $derived(needsPixels(this.current) || Object.values(this.channels).includes(false));
   /** The drawn preview covers the photo; otherwise the CSS filter shows the adjustment. */
-  isDrawn = $derived(this.hasPixels && this.needsPixels && !this.isComparing);
+  isDrawn = $derived(this.hasPixels && (this.needsPixels || this.isShowingDepth) && !this.isComparing);
   filter = $derived.by(() => {
     if (this.isComparing) {
       return '';
@@ -80,6 +95,7 @@ export class ImageAdjustManager {
   });
 
   async load(assetId: string) {
+    this.assetId = assetId;
     this.#open(NEUTRAL_IMAGE_ADJUST);
     try {
       this.#open(complete(await getAssetAdjust({ id: assetId })));
@@ -107,6 +123,7 @@ export class ImageAdjustManager {
   new step after an undo drops the steps that were undone.
   */
   commit(control: AdjustControl, details: Pick<AdjustStep, 'look' | 'strength'> = {}) {
+    this.isShowingDepth = false;
     if (isSameImageAdjust(this.step.state, this.current)) {
       return;
     }
@@ -121,6 +138,7 @@ export class ImageAdjustManager {
     if (position < 0 || position >= this.steps.length) {
       return;
     }
+    this.isShowingDepth = false;
     this.position = position;
     this.current = { ...this.steps[position].state };
   }
@@ -134,20 +152,20 @@ export class ImageAdjustManager {
   }
 
   applyLook(look: LookId, strength = 100) {
-    this.current = this.#straightened(lookAdjust(look, strength, this.current.invert));
+    this.current = this.#recolored(lookAdjust(look, strength, this.current.invert));
     this.commit('look', { look, strength });
   }
 
   applyAuto() {
     if (this.sample) {
-      this.current = this.#straightened(autoAdjust(this.sample.data, this.current.invert));
+      this.current = this.#recolored(autoAdjust(this.sample.data, this.current.invert));
       this.commit('auto');
     }
   }
 
   /** Back to the photo's own colors. */
   removeLook() {
-    this.current = this.#straightened(NEUTRAL_IMAGE_ADJUST);
+    this.current = this.#recolored(NEUTRAL_IMAGE_ADJUST);
     this.commit('reset');
   }
 
@@ -158,6 +176,9 @@ export class ImageAdjustManager {
 
   reset() {
     this.mode = 'edit';
+    this.assetId = undefined;
+    this.isUncropped = false;
+    this.isShowingDepth = false;
     this.isComparing = false;
     this.channels = { red: true, green: true, blue: true };
     this.sample = null;
@@ -167,9 +188,10 @@ export class ImageAdjustManager {
     this.#open(NEUTRAL_IMAGE_ADJUST);
   }
 
-  /** Colors that are chosen as a whole leave the photo as straight as it is. */
-  #straightened(colors: ImageAdjust): ImageAdjust {
-    return { ...colors, straighten: this.current.straighten };
+  /** Colors that are chosen as a whole leave the photo as straight as it is, and its blur and light. */
+  #recolored(colors: ImageAdjust): ImageAdjust {
+    const portrait = Object.fromEntries(PORTRAIT_KEYS.map((key) => [key, this.current[key]]));
+    return { ...colors, ...portrait, straighten: this.current.straighten };
   }
 
   #open(adjust: ImageAdjust) {
@@ -208,6 +230,7 @@ export const withImageAdjust = (transform: EditToolManager, adjust = imageAdjust
   return {
     async onActivate(asset: AssetResponseDto, edits: EditActions) {
       opened = editsKey(edits);
+      adjust.isUncropped = edits.length === 0;
       await Promise.all([transform.onActivate(asset, edits), adjust.load(asset.id)]);
     },
     onDeactivate() {

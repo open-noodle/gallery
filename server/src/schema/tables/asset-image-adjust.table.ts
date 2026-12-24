@@ -1,4 +1,5 @@
 import { Column, ForeignKeyColumn, Table } from '@immich/sql-tools';
+import type { ImageAdjust } from 'src/gallery/dtos/image-adjust.dto.js';
 import { AssetTable } from 'src/schema/tables/asset.table.js';
 
 // An image's colour adjustment (the editor's Adjust panel), kept beside the asset so asset_edit stays upstream-shaped:
@@ -46,4 +47,30 @@ export class AssetImageAdjustTable {
   // Degrees, -45..45, applied before the crop (src/gallery/utils/straighten.ts).
   @Column({ type: 'double precision', default: 0 })
   straighten!: number;
+
+  // Portrait: a blur and a light by the photo's depth map (asset_image_depth), drawn before the colours.
+  @Column({ type: 'double precision', default: 0 })
+  blur!: number;
+
+  @Column({ type: 'double precision', default: 0 })
+  backdrop!: number;
+
+  @Column({ type: 'double precision', default: 0 })
+  focus!: number;
+
+  @Column({ type: 'text', default: 'natural' })
+  light!: ImageAdjust['light'];
+
+  @Column({ type: 'double precision', default: 0 })
+  lightStrength!: number;
+
+  // Parts of the original photo, 0..1.
+  @Column({ type: 'double precision', default: 0.5 })
+  lightX!: number;
+
+  @Column({ type: 'double precision', default: 0.5 })
+  lightY!: number;
+
+  @Column({ type: 'double precision', default: 0.25 })
+  lightSize!: number;
 }

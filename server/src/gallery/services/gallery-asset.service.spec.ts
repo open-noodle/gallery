@@ -1,8 +1,9 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
-import { AssetType, JobName } from 'src/enum.js';
+import { BadRequestException, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
+import { AssetType, CacheControl, JobName } from 'src/enum.js';
 import { NEUTRAL_IMAGE_ADJUST } from 'src/gallery/dtos/image-adjust.dto.js';
 import { GalleryAssetService } from 'src/gallery/services/gallery-asset.service.js';
 import { Resource } from 'src/resource-paths.js';
+import { ImmichStreamResponse, type ImmichMediaResponse } from 'src/utils/file.js';
 import { AuthFactory } from 'test/factories/auth.factory.js';
 import { authStub } from 'test/fixtures/auth.stub.js';
 import { newUuid } from 'test/small.factory.js';
@@ -520,6 +521,115 @@ describe(GalleryAssetService.name, () => {
         expect(mocks.sharedSpace.logActivity).toHaveBeenCalledWith(
           expect.objectContaining({ spaceId, userId: auth.user.id, data: { count: 1, assetIds: [assetId] } }),
         );
+      });
+    });
+
+    describe('a portrait', () => {
+      const map = Buffer.from('a depth map');
+      const blurred = { ...NEUTRAL_IMAGE_ADJUST, blur: 60, focus: 88 };
+      const enabled = {
+        machineLearning: { enabled: true, spatialScene: { enabled: true, modelName: 'depth-model' } },
+      };
+
+      const read = async (response: ImmichMediaResponse) => {
+        expect(response).toBeInstanceOf(ImmichStreamResponse);
+        const { stream, length, contentType, cacheControl } = response as ImmichStreamResponse;
+        const chunks = await Array.fromAsync<Buffer>(stream);
+        return { body: Buffer.concat(chunks), length, contentType, cacheControl };
+      };
+
+      beforeEach(() => {
+        mocks.asset.getForEdit.mockResolvedValue(image());
+        mocks.systemMetadata.get.mockResolvedValue(enabled);
+      });
+
+      it('answers the kept depth map itself, also while Spatial Scene is off', async () => {
+        mocks.systemMetadata.get.mockResolvedValue({ machineLearning: { enabled: false } });
+        mocks.imageAdjust.getDepthMap.mockResolvedValue(map);
+
+        await expect(sut.getAdjustDepth(authStub.admin, assetId).then(read)).resolves.toEqual({
+          body: map,
+          length: map.length,
+          contentType: 'image/png',
+          cacheControl: CacheControl.PrivateWithoutCache,
+        });
+        expect(mocks.machineLearning.estimateDepth).not.toHaveBeenCalled();
+      });
+
+      it('makes a map of the photo without its edits, once, and keeps it', async () => {
+        mocks.imageAdjust.getOriginalPreview.mockResolvedValue('/data/preview.jpeg');
+        mocks.machineLearning.estimateDepth.mockResolvedValue({ depth: map.toString('base64') } as any);
+
+        const { body } = await read(await sut.getAdjustDepth(authStub.admin, assetId));
+
+        expect(body).toEqual(map);
+        expect(mocks.machineLearning.estimateDepth).toHaveBeenCalledWith('/data/preview.jpeg', {
+          modelName: 'depth-model',
+        });
+        expect(mocks.imageAdjust.addDepthMap).toHaveBeenCalledWith(assetId, map);
+      });
+
+      it('needs the right to edit the photo, not only to see it', async () => {
+        mocks.access.asset.checkOwnerAccess.mockResolvedValue(new Set());
+        mocks.access.asset.checkAlbumAccess.mockResolvedValue(new Set([assetId]));
+        mocks.access.asset.checkPartnerAccess.mockResolvedValue(new Set([assetId]));
+
+        await expect(sut.getAdjustDepth(authStub.admin, assetId)).rejects.toBeInstanceOf(BadRequestException);
+        expect(mocks.imageAdjust.getDepthMap).not.toHaveBeenCalled();
+      });
+
+      it('says so when a map cannot be made', async () => {
+        mocks.imageAdjust.getOriginalPreview.mockResolvedValue(void 0);
+        await expect(sut.getAdjustDepth(authStub.admin, assetId)).rejects.toBeInstanceOf(NotFoundException);
+
+        mocks.imageAdjust.getOriginalPreview.mockResolvedValue('/data/preview.jpeg');
+        mocks.machineLearning.estimateDepth.mockRejectedValue(new Error('no answer'));
+        await expect(sut.getAdjustDepth(authStub.admin, assetId)).rejects.toBeInstanceOf(ServiceUnavailableException);
+
+        mocks.asset.getForEdit.mockResolvedValue(image({ type: AssetType.Video }));
+        await expect(sut.getAdjustDepth(authStub.admin, assetId)).rejects.toThrow('Only images can be adjusted');
+        expect(mocks.imageAdjust.addDepthMap).not.toHaveBeenCalled();
+      });
+
+      it.each([{ enabled: false }, { enabled: true, spatialScene: { enabled: false } }])(
+        'makes no map while Spatial Scene is off: %j',
+        async (machineLearning) => {
+          mocks.systemMetadata.get.mockResolvedValue({ machineLearning });
+          mocks.imageAdjust.getOriginalPreview.mockResolvedValue('/data/preview.jpeg');
+
+          await expect(sut.getAdjustDepth(authStub.admin, assetId)).rejects.toThrow('Spatial Scene is disabled');
+          expect(mocks.machineLearning.estimateDepth).not.toHaveBeenCalled();
+        },
+      );
+
+      it('is stored only for a photo with a depth map', async () => {
+        await expect(sut.setAdjust(authStub.admin, assetId, blurred)).rejects.toThrow('needs the depth map');
+        expect(mocks.imageAdjust.upsert).not.toHaveBeenCalled();
+        expect(mocks.job.queue).not.toHaveBeenCalled();
+
+        mocks.imageAdjust.getDepthMap.mockResolvedValue(map);
+        await expect(sut.setAdjust(authStub.admin, assetId, blurred)).resolves.toEqual(blurred);
+        expect(mocks.imageAdjust.upsert).toHaveBeenCalledWith(assetId, blurred);
+      });
+
+      it('stays when an app that does not know it changes the exposure', async () => {
+        mocks.imageAdjust.get.mockResolvedValue(blurred);
+        mocks.imageAdjust.getDepthMap.mockResolvedValue(map);
+
+        await sut.setAdjust(authStub.admin, assetId, { exposure: 10, contrast: 0, saturation: 0, invert: false });
+
+        expect(mocks.imageAdjust.upsert).toHaveBeenCalledWith(assetId, { ...blurred, exposure: 10 });
+      });
+
+      it('is no edit without a blur or a light', async () => {
+        mocks.imageAdjust.delete.mockResolvedValue(true);
+
+        await expect(
+          sut.setAdjust(authStub.admin, assetId, { ...blurred, blur: 0, light: 'studio' as any, lightX: 0.2 }),
+        ).resolves.toEqual(NEUTRAL_IMAGE_ADJUST);
+
+        expect(mocks.imageAdjust.delete).toHaveBeenCalledWith(assetId);
+        expect(mocks.imageAdjust.upsert).not.toHaveBeenCalled();
       });
     });
 

@@ -6,8 +6,9 @@ use rs_vips::voption::{Setter, VOption};
 use rs_vips::{VipsImage as Image, VipsInterpolate};
 
 use crate::colour::{self, Encoding, Profile};
-use crate::image::{Bitmap, Decode, Fit, Transform};
+use crate::image::{Bitmap, Decode, Fit, Step, Transform};
 use crate::io::{Encode, Source};
+use crate::portrait::{Depth, Place, Portrait};
 use crate::vips::{self, Result};
 
 /// The Adjust panel's colour adjustment, applied to the encoded pixels of an already edited and resized image exactly
@@ -157,6 +158,56 @@ pub fn straighten_factors(width: f64, height: f64, degrees: f64) -> (f64, f64) {
     (zoom * cos, zoom * sin)
 }
 
+/// The Portrait tab's part of an adjustment, with what it is drawn from.
+pub struct PortraitJob {
+    pub portrait: Portrait,
+    /// The depth map of the photo as it was taken, in any format libvips reads.
+    pub depth: Vec<u8>,
+    /// How far the picture was straightened before it came here.
+    pub straighten: f64,
+}
+
+/// Where the pixels of `transform`'s output are in the photo of `width` by `height`, before it was straightened.
+pub fn place_of(transform: &Transform, width: f64, height: f64, degrees: f64) -> Place {
+    let crop = transform.crop.as_ref();
+    let (cos, sin) = straighten_factors(width, height, degrees);
+    let size = cos * cos + sin * sin;
+    let find = |x: f64, y: f64| {
+        let (mut x, mut y) = (x, y);
+        for step in transform.steps.iter().rev() {
+            (x, y) = match step {
+                Step::Rotate90 => (y, 1.0 - x),
+                Step::Rotate180 => (1.0 - x, 1.0 - y),
+                Step::Rotate270 => (1.0 - y, x),
+                Step::MirrorHorizontal => (1.0 - x, y),
+                Step::MirrorVertical => (x, 1.0 - y),
+            };
+        }
+        if let Some(crop) = crop {
+            x = (f64::from(crop.left) + x * f64::from(crop.width)) / width;
+            y = (f64::from(crop.top) + y * f64::from(crop.height)) / height;
+        }
+        let (dx, dy) = ((x - 0.5) * width, (y - 0.5) * height);
+        (
+            (cos * dx + sin * dy) / size / width + 0.5,
+            (cos * dy - sin * dx) / size / height + 0.5,
+        )
+    };
+    let (origin, right, down) = (find(0.0, 0.0), find(1.0, 0.0), find(0.0, 1.0));
+    Place {
+        matrix: [
+            right.0 - origin.0,
+            down.0 - origin.0,
+            origin.0,
+            right.1 - origin.1,
+            down.1 - origin.1,
+            origin.1,
+        ],
+        width,
+        height,
+    }
+}
+
 impl Bitmap {
     /// The picture straightened by `degrees`, at its own size. It comes before the crop, so a crop means the same place
     /// in the frame whether the picture was straightened or not.
@@ -197,10 +248,30 @@ impl Bitmap {
         })
     }
 
-    fn adjusted(&self, transform: &Transform, adjust: &Adjust) -> Result<Image> {
+    fn adjusted(
+        &self,
+        transform: &Transform,
+        adjust: &Adjust,
+        portrait: Option<&PortraitJob>,
+    ) -> Result<Image> {
         let image = self.output(transform, None)?;
         let bands = image.get_bands();
         let mut pixels = vips::read::<u8>(&image)?;
+        if let Some(job) = portrait {
+            let map = Image::new_from_buffer(&job.depth, "")?
+                .extract_band(0)?
+                .cast(BandFormat::Uchar)?;
+            let depth = Depth {
+                data: vips::read(&map)?,
+                width: map.get_width() as usize,
+                height: map.get_height() as usize,
+            };
+            let (width, height) = (f64::from(self.width()), f64::from(self.height()));
+            let place = place_of(transform, width, height, job.straighten);
+            let width = image.get_width() as usize;
+            job.portrait
+                .apply(&mut pixels, bands as usize, width, &depth, &place);
+        }
         adjust.apply(&mut pixels, bands as usize, image.get_width() as usize);
         let mut adjusted = vips::owned(
             pixels,
@@ -220,18 +291,20 @@ impl Bitmap {
         &self,
         transform: &Transform,
         adjust: &Adjust,
+        portrait: Option<&PortraitJob>,
         encode: Encode,
         path: &str,
     ) -> Result<()> {
-        encode.save(&self.adjusted(transform, adjust)?, path)
+        encode.save(&self.adjusted(transform, adjust, portrait)?, path)
     }
 
     pub fn rgba_adjusted(
         &self,
         transform: &Transform,
         adjust: &Adjust,
+        portrait: Option<&PortraitJob>,
     ) -> Result<(Vec<u8>, u32, u32)> {
-        let mut image = self.adjusted(transform, adjust)?;
+        let mut image = self.adjusted(transform, adjust, portrait)?;
         if !image.hasalpha() {
             image = image.bandjoin_const(&[255.0])?;
         }

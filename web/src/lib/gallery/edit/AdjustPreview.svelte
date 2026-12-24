@@ -1,9 +1,19 @@
 <script lang="ts">
+  import PortraitTap from '#lib/gallery/edit/PortraitTap.svelte';
   import { imageAdjustManager } from '#lib/gallery/edit/image-adjust-manager.svelte.ts';
   import { adjustPixels } from '#lib/gallery/edit/image-adjust.ts';
+  import { portraitTools } from '#lib/gallery/edit/portrait-tools.svelte.ts';
+  import {
+    PORTRAIT_KEYS,
+    drawPortrait,
+    hasPortrait,
+    preparePortrait,
+    type PortraitWork,
+  } from '#lib/gallery/edit/portrait.ts';
   import { straightenZoom } from '#lib/gallery/edit/straighten.ts';
   import { CHANNELS } from '#lib/gallery/edit/tones.ts';
   import { transformManager } from '#lib/managers/edit/transform-manager.svelte.ts';
+  import { onDestroy } from 'svelte';
 
   /**
   Draws the photo with the values no CSS filter can show, over the editor's own image. The size keeps a slider smooth:
@@ -13,6 +23,9 @@
   let { src, transform }: Props = $props();
 
   const LONG_EDGE = 1280;
+  const DRAFT_EDGE = 420;
+  /** Milliseconds without a change after which a blur is drawn at full size. */
+  const SETTLED = 150;
   const SAMPLE_EDGE = 200;
   const LEVEL_EDGE = 320;
 
@@ -61,6 +74,44 @@
     };
   });
 
+  onDestroy(() => portraitTools.reset());
+
+  // A saved blur is drawn as soon as the editor opens, before anyone looks at the Portrait tab.
+  $effect(() => {
+    if (imageAdjustManager.hasPortrait && portraitTools.status === 'idle') {
+      void portraitTools.open();
+    }
+  });
+
+  type Drawing = {
+    /** The photo turned straight, with what the blur is worked out from: only turning it more makes these again. */
+    turned?: { of: ImageData; degrees: number; photo: ImageData; work?: PortraitWork };
+    /** The last blur and light: changing a color does not draw them again. */
+    portrait?: { of: PortraitWork; key: string; data: Uint8ClampedArray };
+  };
+  const full: Drawing = {};
+  /** A blur takes too long to follow a slider at full size, so it does that smaller. */
+  const draft: Drawing = {};
+
+  const turn = (drawing: Drawing, untouched: ImageData, image: HTMLImageElement, degrees: number) => {
+    if (drawing.turned?.of !== untouched || drawing.turned.degrees !== degrees) {
+      const photo =
+        drawing === full && degrees === 0 ? untouched : read(image, drawing === full ? LONG_EDGE : DRAFT_EDGE, degrees);
+      drawing.turned = { of: untouched, degrees, photo };
+    }
+    return drawing.turned;
+  };
+
+  const drawDepth = (target: HTMLCanvasElement, { width, height, near }: PortraitWork) => {
+    const pixels = new ImageData(width, height);
+    for (const [i, value] of near.entries()) {
+      pixels.data.set([value * 255, value * 255, value * 255, 255], i * 4);
+    }
+    target.width = width;
+    target.height = height;
+    target.getContext('2d')!.putImageData(pixels, 0, 0);
+  };
+
   /** The crop as fractions of the photo before it is mirrored: the vignette belongs to what is kept. */
   const cropRegion = () => {
     const { width, height } = transformManager.previewImageSize;
@@ -90,10 +141,27 @@
     const adjust = { ...imageAdjustManager.current };
     const hidden = CHANNELS.flatMap((channel, index) => (imageAdjustManager.channels[channel] ? [] : index));
     const region = adjust.vignette === 0 ? undefined : cropRegion();
+    const { depth } = portraitTools;
+    const { isShowingDepth } = imageAdjustManager;
 
-    const frame = requestAnimationFrame(() => {
+    const draw = (drawing: Drawing) => {
       // Turned before the colors, as on the server, so that a vignette stays with the crop.
-      const { width, height, data } = adjust.straighten === 0 ? untouched : read(image, LONG_EDGE, adjust.straighten);
+      const current = turn(drawing, untouched, image, adjust.straighten);
+      const { width, height } = current.photo;
+      let { data } = current.photo;
+      if (depth && (isShowingDepth || hasPortrait(adjust))) {
+        current.work ??= preparePortrait(current.photo, depth, adjust.straighten);
+        if (isShowingDepth) {
+          drawDepth(target, current.work);
+          return;
+        }
+        const key = PORTRAIT_KEYS.map((name) => adjust[name]).join(',');
+        if (drawing.portrait?.of !== current.work || drawing.portrait.key !== key) {
+          drawing.portrait = { of: current.work, key, data: new Uint8ClampedArray(data) };
+          drawPortrait(drawing.portrait.data, width, current.work, adjust);
+        }
+        data = drawing.portrait.data as typeof data;
+      }
       const pixels = new ImageData(new Uint8ClampedArray(data), width, height);
       adjustPixels(pixels.data, width, adjust, region);
       for (const channel of hidden) {
@@ -106,8 +174,23 @@
         target.height = height;
       }
       target.getContext('2d')!.putImageData(pixels, 0, 0);
+    };
+
+    const blurs = full.turned?.degrees === adjust.straighten ? full.turned.work?.blurs : undefined;
+    const isNewBlur = blurs?.blur !== adjust.blur / 100 || blurs.focus !== adjust.focus / 100;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const frame = requestAnimationFrame(() => {
+      if (!depth || isShowingDepth || adjust.blur === 0 || !isNewBlur) {
+        draw(full);
+        return;
+      }
+      draw(draft);
+      timer = setTimeout(() => draw(full), SETTLED);
     });
-    return () => cancelAnimationFrame(frame);
+    return () => {
+      cancelAnimationFrame(frame);
+      clearTimeout(timer);
+    };
   });
 </script>
 
@@ -121,3 +204,6 @@
   aria-hidden="true"
   data-testid="adjust-preview"
 ></canvas>
+{#if imageAdjustManager.mode === 'portrait' && portraitTools.depth}
+  <PortraitTap />
+{/if}

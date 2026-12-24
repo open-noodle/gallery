@@ -2,9 +2,10 @@
 
 use napi::bindgen_prelude::{AsyncTask, Buffer, Result};
 use napi_derive::napi;
-use native_core::gallery::{self, Adjust, FaceBox, Grey};
+use native_core::gallery::{self, Adjust, FaceBox, Grey, PortraitJob};
 use native_core::image::Transform;
 use native_core::io::Encode;
+use native_core::portrait::Portrait;
 
 use crate::{Bitmap, Pixels, Work};
 
@@ -13,6 +14,24 @@ fn pixels((data, width, height): (Vec<u8>, u32, u32)) -> Pixels {
         data: Buffer::from(data),
         width,
         height,
+    }
+}
+
+/// The Portrait tab's settings, the photo's depth map as an image file, and the degrees it was straightened by.
+#[napi(object)]
+pub struct PortraitDrawing {
+    pub portrait: Portrait,
+    pub depth: Buffer,
+    pub straighten: f64,
+}
+
+impl From<PortraitDrawing> for PortraitJob {
+    fn from(drawing: PortraitDrawing) -> Self {
+        Self {
+            portrait: drawing.portrait,
+            depth: drawing.depth.to_vec(),
+            straighten: drawing.straighten,
+        }
     }
 }
 
@@ -39,10 +58,12 @@ impl Bitmap {
         encode: Encode,
         transform: Transform,
         adjust: Adjust,
+        portrait: Option<PortraitDrawing>,
     ) -> Result<AsyncTask<Work<()>>> {
         let bitmap = self.open()?.clone();
+        let portrait = portrait.map(PortraitJob::from);
         Ok(Work::new(move || {
-            bitmap.save_adjusted(&transform, &adjust, encode, &output)
+            bitmap.save_adjusted(&transform, &adjust, portrait.as_ref(), encode, &output)
         }))
     }
 
@@ -51,10 +72,16 @@ impl Bitmap {
         &self,
         transform: Transform,
         adjust: Adjust,
+        portrait: Option<PortraitDrawing>,
     ) -> Result<AsyncTask<Work<Pixels>>> {
         let bitmap = self.open()?.clone();
+        let portrait = portrait.map(PortraitJob::from);
         Ok(Work::new(move || {
-            Ok(pixels(bitmap.rgba_adjusted(&transform, &adjust)?))
+            Ok(pixels(bitmap.rgba_adjusted(
+                &transform,
+                &adjust,
+                portrait.as_ref(),
+            )?))
         }))
     }
 }

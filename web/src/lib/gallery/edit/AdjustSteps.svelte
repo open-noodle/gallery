@@ -2,6 +2,7 @@
   import { cropTools } from '#lib/gallery/edit/crop-tools.svelte.ts';
   import { imageAdjustManager, type AdjustStep } from '#lib/gallery/edit/image-adjust-manager.svelte.ts';
   import { ADJUST_VALUES, type AdjustValue } from '#lib/gallery/edit/image-adjust.ts';
+  import { aperture } from '#lib/gallery/edit/portrait.ts';
   import { t } from 'svelte-i18n';
 
   /** The changes since the editor was opened, newest first. Choosing one goes back to it. */
@@ -35,6 +36,18 @@
     }
     if (control === 'straighten') {
       return `${signed(cropTools.toShown(state.straighten))}°`;
+    }
+    if (control === 'blur') {
+      return state.blur === 0 ? '0' : aperture(state.blur);
+    }
+    if (control === 'light') {
+      return $t(`editor_portrait_${state.light}`);
+    }
+    if (control === 'lightStrength') {
+      return `${state.lightStrength}%`;
+    }
+    if (control === 'backdrop' || control === 'focus') {
+      return signed(state[control]);
     }
     return isValue(control) ? signed(state[control]) : '';
   };

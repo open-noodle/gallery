@@ -6,6 +6,14 @@ import z from 'zod';
 // The newer values below have no CSS function; the editor draws those itself.
 const amount = (description: string) => z.number().meta({ format: 'double' }).min(-100).max(100).describe(description);
 
+const part = (description: string) =>
+  z.number().meta({ format: 'double' }).min(0).max(1).describe(`${description}, 0 to 1`);
+
+const PortraitLightSchema = z
+  .enum(['natural', 'studio', 'contour', 'stage', 'stageMono', 'highKey'])
+  .describe('Portrait: the light on the subject')
+  .meta({ id: 'PortraitLight' });
+
 // Optional both ways: an app that does not send one of these keeps what is stored (see `mergeImageAdjust`), and an app
 // that does not get one from an older server reads it as 0.
 const newer = {
@@ -23,6 +31,14 @@ const newer = {
     .max(45)
     .describe('Degrees the photo is turned clockwise before its crop, enlarged to still fill its frame (0 = unchanged)')
     .optional(),
+  blur: amount('Portrait: how much is blurred by its distance from the focus, 0 to 100').min(0).optional(),
+  backdrop: amount('Portrait: darkens (-100) or lightens (100) what is behind the focus, 0 = unchanged').optional(),
+  focus: amount('Portrait: the depth that stays sharp, 0 (far) to 100 (near)').min(0).optional(),
+  light: PortraitLightSchema.optional(),
+  lightStrength: amount('Portrait: how strong the light is, 0 to 100').min(0).optional(),
+  lightX: part('Portrait: where the lit face is, from the left of the original photo').optional(),
+  lightY: part('Portrait: where the lit face is, from the top of the original photo').optional(),
+  lightSize: part('Portrait: how tall the lit face is, as part of the height of the original photo').optional(),
 };
 
 const AssetImageAdjustSchema = z
@@ -63,12 +79,27 @@ export const NEUTRAL_IMAGE_ADJUST: ImageAdjust = Object.freeze({
   fade: 0,
   vignette: 0,
   straighten: 0,
+  blur: 0,
+  backdrop: 0,
+  focus: 0,
+  light: 'natural',
+  lightStrength: 0,
+  lightX: 0.5,
+  lightY: 0.5,
+  lightSize: 0.25,
 });
 
 const keys = Object.keys(NEUTRAL_IMAGE_ADJUST) as (keyof ImageAdjust)[];
 
 export const isNeutralImageAdjust = (adjust: ImageAdjust) =>
   keys.every((key) => adjust[key] === NEUTRAL_IMAGE_ADJUST[key]);
+
+/** Whether the adjustment needs the photo's depth map (native/crates/native_core/src/portrait.rs). */
+export const hasPortrait = ({ blur, backdrop, light, lightStrength }: ImageAdjust) =>
+  blur !== 0 || backdrop !== 0 || (light !== 'natural' && lightStrength !== 0);
+
+const { blur, backdrop, focus, light, lightStrength, lightX, lightY, lightSize } = NEUTRAL_IMAGE_ADJUST;
+const NEUTRAL_PORTRAIT = { blur, backdrop, focus, light, lightStrength, lightX, lightY, lightSize };
 
 /** Whether the adjustment changes no pixel's colour: straightening alone keeps an HDR photo HDR. */
 export const isNeutralColor = (adjust: ImageAdjust) => isNeutralImageAdjust({ ...adjust, straighten: 0 });
@@ -79,5 +110,7 @@ what the web editor stored, so changing the exposure on a phone does not take th
 */
 export const mergeImageAdjust = (stored: ImageAdjust | undefined, dto: AssetImageAdjustDto): ImageAdjust => {
   const sent = Object.fromEntries(Object.entries(dto).filter(([, value]) => value !== undefined));
-  return { ...NEUTRAL_IMAGE_ADJUST, ...stored, ...sent };
+  const adjust = { ...NEUTRAL_IMAGE_ADJUST, ...stored, ...sent };
+  // A focus or a place without a blur or a light is no edit.
+  return hasPortrait(adjust) ? adjust : { ...adjust, ...NEUTRAL_PORTRAIT };
 };

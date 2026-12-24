@@ -122,7 +122,7 @@ Nothing changes. The endpoints, their permissions and the Space editor rule are 
 ## Left for later
 
 - Crop: straightening by small angles, more grids, drawing the crop box: `2026-12-24-crop-tools-design.md`.
-- Portrait blur and studio light from a photo's depth map.
+- Portrait blur and studio light from a photo's depth map: `2026-12-24-portrait-design.md`.
 - Stickers and lenses.
 - Saved presets, preset files, and applying one to many photos.
 - Stored steps, including crop and rotate.

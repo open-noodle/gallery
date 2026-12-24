@@ -1,9 +1,10 @@
-import type { AssetImageAdjustResponseDto } from '@immich/sdk';
+import { PORTRAIT_KEYS, hasPortrait, type PortraitKey } from '#lib/gallery/edit/portrait.ts';
+import { PortraitLight, type AssetImageAdjustResponseDto } from '@immich/sdk';
 
 /** Every value of an adjustment. A server from before the newer ones leaves them out, which means zero. */
 export type ImageAdjust = Required<AssetImageAdjustResponseDto>;
-/** The values that change colors. Straightening moves the photo instead: `straighten.ts`. */
-export type AdjustValue = Exclude<keyof ImageAdjust, 'invert' | 'straighten'>;
+/** The values that change colors. Straightening (`straighten.ts`) and a portrait (`portrait.ts`) come before them. */
+export type AdjustValue = Exclude<keyof ImageAdjust, 'invert' | 'straighten' | PortraitKey>;
 
 /** In the order they are drawn, with the lowest and highest value of each. */
 export const ADJUST_VALUES: Record<AdjustValue, { min: number; max: number }> = {
@@ -35,13 +36,25 @@ export const NEUTRAL_IMAGE_ADJUST: Readonly<ImageAdjust> = Object.freeze({
   fade: 0,
   vignette: 0,
   straighten: 0,
+  blur: 0,
+  backdrop: 0,
+  focus: 0,
+  light: PortraitLight.Natural,
+  lightStrength: 0,
+  lightX: 0.5,
+  lightY: 0.5,
+  lightSize: 0.25,
 });
 
 const hasSameColors = (a: ImageAdjust, b: ImageAdjust) =>
   a.invert === b.invert && VALUES.every((key) => a[key] === b[key]);
 
+/** A focus or a place without a blur or a light changes nothing. */
+const hasSamePortrait = (a: ImageAdjust, b: ImageAdjust) =>
+  (!hasPortrait(a) && !hasPortrait(b)) || PORTRAIT_KEYS.every((key) => a[key] === b[key]);
+
 export const isSameImageAdjust = (a: ImageAdjust, b: ImageAdjust) =>
-  a.straighten === b.straighten && hasSameColors(a, b);
+  a.straighten === b.straighten && hasSameColors(a, b) && hasSamePortrait(a, b);
 
 export const isNeutralImageAdjust = (adjust: ImageAdjust) => isSameImageAdjust(adjust, NEUTRAL_IMAGE_ADJUST);
 
@@ -49,7 +62,8 @@ export const isNeutralImageAdjust = (adjust: ImageAdjust) => isSameImageAdjust(a
 export const hasNeutralColors = (adjust: ImageAdjust) => hasSameColors(adjust, NEUTRAL_IMAGE_ADJUST);
 
 /** Whether an adjustment has a value no CSS filter can show, so its preview must be drawn pixel by pixel. */
-export const needsPixels = (adjust: ImageAdjust) => VALUES.some((key) => !CSS_VALUES.has(key) && adjust[key] !== 0);
+export const needsPixels = (adjust: ImageAdjust) =>
+  hasPortrait(adjust) || VALUES.some((key) => !CSS_VALUES.has(key) && adjust[key] !== 0);
 
 /**
 The CSS filter the editor previews exposure, contrast, saturation and invert with. The server renders the saved
