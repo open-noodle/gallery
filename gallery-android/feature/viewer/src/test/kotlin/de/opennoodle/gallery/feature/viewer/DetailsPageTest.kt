@@ -518,6 +518,38 @@ class DetailsPageTest {
   // ---- around it
 
   @Test
+  fun `the bars make way for a round button, and come back as they were`() {
+    show(photo(1), photo(2, kind = AssetKind.Video))
+    compose.onNodeWithTag("viewer-back").assertIsDisplayed()
+    val usual = bounds("viewer-back")
+    flick(-160f)
+    compose.onNodeWithTag("viewer-back").assertDoesNotExist()
+    compose.onNodeWithTag("viewer-menu").assertDoesNotExist()
+    assertEquals("in the same place", usual, bounds("viewer-details-back"))
+    compose.onNodeWithTag("viewer-details-strip").assertExists()
+    back()
+    compose.onNodeWithTag("viewer-back").assertIsDisplayed()
+    compose.onNodeWithTag("viewer-details-back").assertDoesNotExist()
+    // Away before, they stay away.
+    touch { click(center) }
+    compose.mainClock.advanceTimeBy(1_000)
+    flick(-160f)
+    back()
+    compose.onNodeWithTag("viewer-back").assertDoesNotExist()
+  }
+
+  @Test
+  fun `the round button goes back to the picture, also from far below`() {
+    show()
+    val whole = picture
+    flick(-160f)
+    drag(-300f, from = .9f)
+    compose.onNodeWithTag("viewer-details-back").performClick()
+    compose.waitForIdle()
+    assertClosed(whole)
+  }
+
+  @Test
   fun `made again, the window has them open where they were`() {
     val restoration = StateRestorationTester(compose)
     restoration.setContent(content(Phone))

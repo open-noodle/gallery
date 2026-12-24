@@ -443,7 +443,7 @@ private fun ViewerContent(
   val covers by remember { derivedStateOf { m.open.value >= 1f && m.fade.value >= 1f && !m.isClosing && !m.peeking && m.drag.value == Offset.Zero } }
   LaunchedEffect(covers) { onCovers(covers) }
   DisposableEffect(Unit) { onDispose { onCovers(false) } }
-  SystemBars(!immersive || chromeShown && !zoomed)
+  SystemBars(!immersive || chromeShown && !zoomed || m.details.isOpen, isNavigationLight = !m.details.isOpen)
   val light by remember { derivedStateOf { windowLight(settings.hdr, m.landed, m.isClosing, stage.show != null, note.settled) } }
   WindowBrightness(light)
 
@@ -585,6 +585,7 @@ private fun ViewerContent(
         onTold = { told = null },
       )
       LaunchedEffect(row, current.stack) { session.needStack(row, current) }
+      DetailsBars(m) { showDetails(false) }
     }
   }
 }
@@ -647,12 +648,16 @@ private fun catchClose(m: ViewerMotion, scope: CoroutineScope) {
 
 /** The system's bars: light while the viewer is open, away while its own are. */
 @Composable
-internal fun SystemBars(shown: Boolean) {
+internal fun SystemBars(
+  shown: Boolean,
+  /** What lies behind the navigation bar is dark too, and not details in the colors of the theme. */
+  isNavigationLight: Boolean = true,
+) {
   val view = LocalView.current
   val window = LocalContext.current.findActivity()?.window ?: return
   val controller = remember(window) { WindowCompat.getInsetsController(window, view) }
   // Over everything: what lies behind the bars is the viewer's dark ground, whatever page is beneath.
-  LightBarIcons(navigation = true)
+  LightBarIcons(navigation = isNavigationLight)
   DisposableEffect(controller) {
     onDispose { controller.show(WindowInsetsCompat.Type.systemBars()) }
   }
