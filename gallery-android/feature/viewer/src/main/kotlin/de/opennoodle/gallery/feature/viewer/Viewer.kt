@@ -53,6 +53,9 @@ import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.opennoodle.gallery.core.api.AssetDetails
 import de.opennoodle.gallery.core.api.AssetKind
@@ -92,6 +95,13 @@ fun ViewerOverlay(
   immersive: Boolean = true,
   details: @Composable (AssetDetails) -> Unit = { BasicDetails(it) },
 ) {
+  // A video this window did not take yet does not play on unseen once the app is left.
+  val lifecycle = LocalLifecycleOwner.current.lifecycle
+  DisposableEffect(stage, lifecycle) {
+    val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_STOP && !stage.isMadeAgain()) stage.kept?.release() }
+    lifecycle.addObserver(observer)
+    onDispose { lifecycle.removeObserver(observer) }
+  }
   val opened = stage.opened
   if (opened == null) {
     LaunchedEffect(Unit) { onCovers(false) }
@@ -262,6 +272,8 @@ private fun ViewerContent(
     }
   }
   val current = session.details[row]
+  // The window before left the video of another photo: it is not shown any more.
+  LaunchedEffect(current?.ref) { current?.let { stage.kept?.only(it.ref) } }
   LaunchedEffect(settled, snapshot) {
     val around = (settled - 2..settled + 2).filter { it in 0 until snapshot.size }.map(snapshot::key)
     session.need(around)
@@ -289,6 +301,8 @@ private fun ViewerContent(
   }
   var motionPlaying by remember { mutableStateOf(false) }
   LaunchedEffect(row) { motionPlaying = false }
+  // The window before left the video that plays here (#1480): it is taken up where it is, without an opening of its own.
+  val handed = remember { stage.kept?.of(firstRow) }
   val player = remember { Player() }
   // The motion of a motion photo plays once, and then it is the photo again.
   LaunchedEffect(player) { snapshotFlow { player.ended }.collect { if (it) motionPlaying = false } }
@@ -298,7 +312,9 @@ private fun ViewerContent(
 
   // ---- Spatial Scene and people's moments in videos
   val spatial = remember { SpatialState(stage.extras, scope) }
-  val moments = remember { MomentsState(stage.extras, scope, firstRow.takeIf { opened.person != null }, opened.person) }
+  val moments = remember {
+    MomentsState(stage.extras, scope, firstRow.takeIf { opened.person != null }, opened.person, goes = handed?.hasArrived != true, boxed = handed?.face)
+  }
   DisposableEffect(spatial) { onDispose { spatial.close() } }
   LaunchedEffect(row, current, online) {
     val photo = current ?: return@LaunchedEffect
@@ -318,6 +334,7 @@ private fun ViewerContent(
   LaunchedEffect(row, player) {
     snapshotFlow { listOf(player.playing, player.position, player.isStarted, player.hasClip, moments.moments.size, moments.pending) }.collect {
       moments.arrive(row, player)
+      player.hasArrived = moments.hasArrived
       moments.followed(row, player)
     }
   }
@@ -353,7 +370,10 @@ private fun ViewerContent(
       }
     }
     m.started = true
-    if (policy.reduced) {
+    if (handed != null) {
+      m.open.snapTo(1f)
+      m.fade.snapTo(1f)
+    } else if (policy.reduced) {
       m.open.snapTo(1f)
       policy.fading { m.fade.animateTo(1f, policy.fade()) }
     } else {

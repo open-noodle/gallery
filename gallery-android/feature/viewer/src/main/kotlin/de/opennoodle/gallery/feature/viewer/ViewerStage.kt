@@ -48,6 +48,10 @@ class ViewerStage(
   internal val extras: ViewerExtras = ViewerExtras.None,
   /** The text the server read in photos, for the overlay that shows it. */
   internal val texts: PhotoTexts = PhotoTexts.None,
+  /** Has the video while the window is made again; without one it ends with its window. */
+  internal val kept: KeptClip? = null,
+  /** The window goes only to be made again: the phone turned, or the theme or the language changed. */
+  internal val isMadeAgain: () -> Boolean = { false },
 ) {
   /** The open photo; null when the viewer is closed. */
   var opened by mutableStateOf<OpenPhoto?>(null)
@@ -104,6 +108,7 @@ class ViewerStage(
     opened = null
     places = { null }
     ready.clear()
+    kept?.release()
   }
 
   internal fun closed(visit: Int) {

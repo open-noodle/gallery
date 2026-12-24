@@ -61,6 +61,7 @@ import de.opennoodle.gallery.ui.motion.Duration
 import de.opennoodle.gallery.ui.motion.LocalMotionPolicy
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlin.math.roundToInt
 
@@ -79,6 +80,9 @@ internal class Player {
 
   /** It was told to play or not on its first frame: what is asked of it now stays. */
   var isStarted by mutableStateOf(false)
+
+  /** It is not to be taken to the moment it was opened for any more ([MomentsState.hasArrived]). */
+  var hasArrived = false
 
   val hasClip get() = clip != null
 
@@ -138,7 +142,10 @@ internal fun VideoLayer(
   if (!wanted) return
   // The network coming and going leaves a clip that plays alone; one that could not be had is tried again when it comes.
   var attempt by remember(photo.ref, settings.originalVideo) { mutableIntStateOf(0) }
-  val clip = remember(photo.ref, settings.originalVideo, attempt) { stage.clips.open(photo, settings.originalVideo && isFilm) }
+  val original = settings.originalVideo && isFilm
+  // The clip the window before left for this one, which goes on where it is (#1480); else a new one.
+  val given = remember(photo.ref, settings.originalVideo, attempt) { stage.kept?.take(photo.ref, original) }
+  val clip = remember(photo.ref, settings.originalVideo, attempt) { given?.clip ?: stage.clips.open(photo, original) }
   var failed by remember(clip) { mutableStateOf(false) }
   val isOnline by rememberUpdatedState(online)
   LaunchedEffect(clip, failed) {
@@ -151,57 +158,84 @@ internal fun VideoLayer(
   val view = remember(clip) { mutableStateOf<TextureView?>(null) }
   val policy = LocalMotionPolicy.current
   val seen = remember(clip) { Animatable(0f) }
+  // It played when the app was left.
+  var resume by remember(clip) { mutableStateOf(false) }
+  val face by rememberUpdatedState(faceBox)
   DisposableEffect(clip) {
     player.clip = clip
     player.ended = false
+    if (given != null) {
+      player.muted = given.muted
+      // Not first at 0: the box over a face goes where the video has left its moment.
+      player.position = clip.position
+      player.duration = clip.duration
+      player.playing = clip.isPlaying || given.waits
+      player.isStarted = true
+    }
     onDispose {
+      val waits = (player.playing || resume) && !clip.isPlaying
       if (player.clip === clip) {
         player.clip = null
         player.playing = false
         player.isStarted = false
       }
-      clip.release()
+      val kept = stage.kept
+      if (kept != null && stage.isMadeAgain() && isFilm && !failed) {
+        kept.put(
+          KeptClip.Kept(clip, photo.ref, original, player.muted, waits).also {
+            it.face = face
+            it.hasArrived = player.hasArrived
+          },
+        )
+      } else {
+        clip.release()
+      }
     }
   }
-  LaunchedEffect(clip, view.value) {
-    val into = view.value ?: return@LaunchedEffect
-    clip.loop(isFilm && settings.loop)
-    clip.mute(player.muted)
-    clip.start(into, object : Clip.Listener {
-      override fun onFrame() {
-        frame = true
-      }
+  fun isHeld() = m.info.value > 0f || player.held
+  LaunchedEffect(clip) {
+    // Once for each view, as soon as it is there.
+    snapshotFlow { view.value }.filterNotNull().collect { into ->
+      clip.loop(isFilm && settings.loop)
+      clip.mute(player.muted)
+      clip.start(into, object : Clip.Listener {
+        override fun onFrame() {
+          frame = true
+        }
 
-      override fun onEnd() {
-        player.playing = false
-        player.ended = true
-      }
+        override fun onEnd() {
+          // A finger that passes the end may come back from it, and lets it play on.
+          if (!isHeld()) player.playing = false
+          player.ended = true
+        }
 
-      override fun onFailed() {
-        player.playing = false
-        failed = true
-      }
+        override fun onFailed() {
+          player.playing = false
+          failed = true
+        }
 
-      override fun onInterrupted() {
-        player.playing = false
-      }
-    })
-    // A view made again (the layer was laid out anew) goes on as it was: playing, or paused where a moment put it.
-    val start = if (player.isStarted) player.playing else !isFilm || settings.autoplay
-    clip.play(start)
-    player.playing = start
-    player.isStarted = true
+        override fun onInterrupted() {
+          player.playing = false
+        }
+      })
+      // A view made again (the layer was laid out anew, or its window was) goes on as it was: playing, or paused where a moment put it.
+      val start = if (player.isStarted) player.playing else !isFilm || settings.autoplay
+      clip.play(start && !isHeld())
+      player.playing = start
+      player.isStarted = true
+    }
   }
   // Details hold it, and give it back.
   LaunchedEffect(clip) {
     var before = false
-    snapshotFlow { m.info.value > 0f || player.held }.collect { hold ->
+    snapshotFlow(::isHeld).collect { hold ->
       if (hold) {
-        before = player.playing
         clip.play(false)
-      } else if (before) {
+      } else if (before && player.playing) {
         clip.play(true)
+        player.ended = false
       }
+      before = hold
     }
   }
   LaunchedEffect(clip) {
@@ -213,10 +247,10 @@ internal fun VideoLayer(
   }
   val lifecycle = LocalLifecycleOwner.current.lifecycle
   DisposableEffect(clip, lifecycle) {
-    var resume = false
     val observer = LifecycleEventObserver { _, event ->
       when (event) {
-        Lifecycle.Event.ON_STOP -> {
+        // Made again, the window is there at once: it plays on.
+        Lifecycle.Event.ON_STOP -> if (!stage.isMadeAgain()) {
           resume = player.playing
           clip.play(false)
           player.playing = false
@@ -240,7 +274,16 @@ internal fun VideoLayer(
     onDispose { host.keepScreenOn = false }
   }
   val shown = frame && m.drag.value == Offset.Zero
-  LaunchedEffect(shown) { policy.fading { seen.animateTo(if (shown) 1f else 0f, policy.fade(Duration.Quick)) } }
+  // One that went on over a turn is there on its first frame; from then on it comes and goes like the others.
+  var isAtOnce by remember(clip) { mutableStateOf(given != null) }
+  LaunchedEffect(shown) {
+    if (shown && isAtOnce) {
+      isAtOnce = false
+      seen.snapTo(1f)
+    } else {
+      policy.fading { seen.animateTo(if (shown) 1f else 0f, policy.fade(Duration.Quick)) }
+    }
+  }
   val density = LocalDensity.current
   val now = remember { RectF() }
   // Moved and scaled as its picture is, and laid out only once: a view of another size would show its frame at the old one first.
