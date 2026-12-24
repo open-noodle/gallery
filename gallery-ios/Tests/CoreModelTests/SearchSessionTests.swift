@@ -118,11 +118,17 @@ struct SearchSessionTests {
     #expect(page(.photoList(.recentlyAdded)) == .scope(.recentlyAdded(owner: Self.me)))
     #expect(page(.photoList(.recentlyTaken)) == .scope(.recentlyTaken(owner: Self.me)))
     // Lists search themselves.
-    for list in [Route.albums, .spaces, .people(), .people(space: Self.id(3)), .places] { #expect(page(list) == .list) }
+    for list in [
+      Route.albums, .spaces, .people(), .people(space: Self.id(3)), .places, .map, .mapAt(latitude: 1, longitude: 2), .memories,
+      .spaceAlbums(Self.id(3)), .spaceAlbums(Self.id(3), folder: Self.id(4)), .sharedLinks, .partners, .folder("/"), .folder("/a"),
+      .deviceAlbums,
+    ] {
+      #expect(page(list) == .list, "\(list)")
+    }
     // Nothing to search: the Library is searched instead.
     for none in [
-      Route.photoList(.trash), .settings, .library, .lockedFolder, .folder("/"), .map, .partner(Self.id(9)), .deviceAlbums,
-      .deviceAlbum("x"), .backup, .cleanup, .memories, .sharedLinks, .partners, .spaceAlbums(Self.id(3)), .albumActivity(Self.id(1)),
+      Route.photoList(.trash), .settings, .library, .lockedFolder, .partner(Self.id(9)), .deviceAlbum("x"), .backup, .cleanup,
+      .memory(), .sharedLink(Self.id(1)), .albumActivity(Self.id(1)),
     ] {
       #expect(page(none) == .none, "\(none)")
     }

@@ -1,6 +1,7 @@
 package de.opennoodle.gallery.feature.folders
 
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -25,6 +26,8 @@ import de.opennoodle.gallery.core.api.TimelineScope
 import de.opennoodle.gallery.core.api.folderTree
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.RemoteId
+import de.opennoodle.gallery.ui.design.shell.LocalPageDock
+import de.opennoodle.gallery.ui.design.shell.PageDock
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -66,6 +69,14 @@ class FolderScreenTest {
   }
 
   @Test
+  fun `it stands over the dock, whose Search searches it`() {
+    val dock = PageDock()
+    compose.setContent { CompositionLocalProvider(LocalPageDock provides dock) { Window { FolderScreen(state, pictures, actions, { }, { }, { }) } } }
+    compose.waitForIdle()
+    assertTrue(dock.wanted)
+  }
+
+  @Test
   fun `the folders at the top, with how many each holds, and a tap opens one`() {
     show("")
     compose.onNodeWithText("Folders").assertIsDisplayed()
@@ -75,6 +86,16 @@ class FolderScreenTest {
     assertTrue("the top has no way back to itself", compose.onAllNodes(androidx.compose.ui.test.hasTestTag("crumbs")).fetchSemanticsNodes().isEmpty())
     compose.onNodeWithTag("back").performClick()
     assertEquals(1, backs)
+  }
+
+  @Test
+  fun `a search leaves the folders that match, or says that nothing does`() {
+    show("data/upload")
+    state = FolderState("data/upload", FolderOrder.Ascending, state.content, typed = "b")
+    compose.onNodeWithTag("folder:b").assertIsDisplayed()
+    assertTrue(compose.onAllNodes(androidx.compose.ui.test.hasTestTag("folder:a")).fetchSemanticsNodes().isEmpty())
+    state = FolderState("data/upload", FolderOrder.Ascending, state.content, typed = "xyz")
+    compose.onNodeWithTag("no-match").assertIsDisplayed()
   }
 
   @Test

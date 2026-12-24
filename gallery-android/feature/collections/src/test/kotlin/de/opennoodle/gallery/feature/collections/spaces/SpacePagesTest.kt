@@ -2,6 +2,7 @@ package de.opennoodle.gallery.feature.collections.spaces
 
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
@@ -30,6 +31,9 @@ import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.LinkSource
 import de.opennoodle.gallery.core.model.Route
 import de.opennoodle.gallery.core.model.SpaceRole
+import de.opennoodle.gallery.core.rest.search.ListQuery
+import de.opennoodle.gallery.core.rest.search.ListSearch
+import de.opennoodle.gallery.core.rest.search.SearchedList
 import de.opennoodle.gallery.feature.collections.FakeCollections
 import de.opennoodle.gallery.feature.collections.FakeMutations
 import de.opennoodle.gallery.feature.collections.FakeSettings
@@ -43,8 +47,11 @@ import de.opennoodle.gallery.feature.collections.folder
 import de.opennoodle.gallery.feature.collections.id
 import de.opennoodle.gallery.feature.collections.space
 import de.opennoodle.gallery.feature.collections.spaceAlbum
+import de.opennoodle.gallery.ui.design.shell.LocalPageDock
+import de.opennoodle.gallery.ui.design.shell.PageDock
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -84,6 +91,14 @@ class SpacePagesTest {
   private fun spacePage(role: SpaceRole = SpaceRole.Owner, online: Boolean = true) {
     collections.showSpace(space("Family", role, description = "Our photos"))
     page(role, online) { SpacePage(it, collections, PlainGrid, NoPictures, hooks()) { left++ } }
+  }
+
+  @Test
+  fun `the albums stand over the dock, whose Search searches them`() {
+    val dock = PageDock()
+    collections.showSpace(space("Family", SpaceRole.Owner, description = "Our photos"))
+    page { CompositionLocalProvider(LocalPageDock provides dock) { SpaceAlbumsPage(it, null, collections, FakeSettings(), NoPictures, hooks()) { left++ } } }
+    assertTrue(dock.wanted)
   }
 
   @Test
@@ -241,7 +256,7 @@ class SpacePagesTest {
 
   // Albums and folders.
 
-  private fun albums(folder: RemoteId? = null, role: SpaceRole = SpaceRole.Owner) {
+  private fun albums(folder: RemoteId? = null, role: SpaceRole = SpaceRole.Owner, search: ListSearch? = null) {
     collections.showSpace(space("Family", role))
     collections.spaceAlbumList[family] = MutableStateFlow(
       SpaceAlbums(
@@ -249,7 +264,7 @@ class SpacePagesTest {
         listOf(folder("Trips"), folder("Winter", parent = "Trips")),
       ),
     )
-    page(role) { SpaceAlbumsPage(it, folder, collections, FakeSettings(), NoPictures, hooks()) { left++ } }
+    page(role) { SpaceAlbumsPage(it, folder, collections, FakeSettings(), NoPictures, hooks(), search) { left++ } }
   }
 
   @Test
@@ -271,9 +286,16 @@ class SpacePagesTest {
 
   @Test
   fun `search looks into every folder and says where an album lies`() {
-    albums()
-    compose.onNodeWithTag("space-albums-query").performTextInput("ski")
+    val search = ListSearch()
+    albums(search = search)
+    search.follow(SearchedList.SpaceAlbums("$family"))
+    search.set(ListQuery("ski"))
     compose.onNodeWithText("Trips › Winter").assertIsDisplayed()
+    search.set(ListQuery("zzz"))
+    compose.onNodeWithTag("space-albums-none").assertIsDisplayed()
+    search.follow(SearchedList.SpaceAlbums("$family", "${id("Trips")}"))
+    search.set(ListQuery("ski"))
+    compose.onNodeWithTag("folder:${id("Trips")}").assertIsDisplayed()
   }
 
   @Test

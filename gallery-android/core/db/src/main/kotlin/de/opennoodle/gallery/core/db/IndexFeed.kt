@@ -83,6 +83,7 @@ internal class IndexFeed(private val db: CoreDatabase, private val query: IndexQ
     (query.isPatchable || changes.retiled.isEmpty() && changes.left.isNotEmpty()) && (query.showsTimelineOnly || changes.left.isEmpty())
 
   private fun Sql.patched(before: IndexSnapshot, changes: Changes, version: Long): IndexSnapshot? {
+    if (changes.left.isNotEmpty() && query.uncovers(this, before, changes.left)) return null
     val retiled = changes.retiled!! - changes.left
     val rest = if (changes.left.isEmpty()) before else before.without(version, changes.left)
     return if (retiled.isEmpty() && rest !== before) rest else query.retiled(this, rest, retiled, version)

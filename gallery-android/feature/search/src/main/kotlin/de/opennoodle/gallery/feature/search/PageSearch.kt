@@ -17,8 +17,8 @@ import de.opennoodle.gallery.core.rest.search.SearchedList
 
 /**
  * What the dock's Search does on a page (iOS `PageSearch`): a search of the page's photos where it has a scope,
- * else a search of the Library on the Photos tab. The lists (Albums, Spaces, People and a space's People, Places) search themselves
- * where they are.
+ * else a search of the Library on the Photos tab. The lists (Albums, Spaces, People, Places, the map, Memories and the others
+ * [listOf] names) search themselves where they are.
  */
 object PageSearch {
   /**
@@ -54,7 +54,25 @@ object PageSearch {
     Route.People -> SearchedList.People()
     is Route.SpacePeople -> SearchedList.People("${shown.space}")
     Route.Places -> SearchedList.Places
-    else -> null
+    is Route.Map -> SearchedList.Map
+    is Route.SpaceAlbums -> SearchedList.SpaceAlbums("${shown.space}", shown.folder?.toString())
+    Route.Memories -> SearchedList.Memories
+    Route.SharedLinks -> SearchedList.SharedLinks
+    Route.Partners -> SearchedList.Partners
+    is Route.Folder -> SearchedList.Folder(shown.path)
+    Route.DeviceAlbums -> SearchedList.DeviceAlbums
+    // Every page is named, so that a new one has to say what Search does on it. These have a scope of their own ([scopeOf]).
+    is Route.Album, is Route.Space, is Route.SpaceAlbum, is Route.Person, is Route.Place, is Route.Photos -> null
+    // Photos the server's search has no scope for: a partner's, a device album's and the locked ones.
+    is Route.Partner, is Route.DeviceAlbum, Route.LockedFolder -> null
+    // One photo or one memory, forms and the settings have nothing to narrow, nor has the Library's first page.
+    Route.Connect, Route.Settings, Route.LanguageSettings, Route.PreferenceSettings, Route.PhotoGridSettings, Route.ViewerSettings, Route.AdvancedSettings,
+    is Route.HeaderSettings, Route.NetworkingSettings, Route.SyncStatus, Route.WhatsNew, Route.BarSettings, Route.Collections, is Route.Troubleshoot, Route.Logs,
+    Route.Licenses, Route.DeviceIndex, Route.Backup, Route.BackupAlbums, Route.BackupOptions, Route.BackupVerify, Route.FreeUpSpace, is Route.BackupPhotos,
+    is Route.BackupChecked, Route.NotificationSettings, is Route.Asset, is Route.AlbumActivity, is Route.SpaceMembers, is Route.AddPhotos, is Route.Memory,
+    is Route.SharedLink, is Route.NewLink, is Route.Search, Route.Cleanup, is Route.CleanupRewind, is Route.CleanupQueue, is Route.CleanupYear, is Route.Incoming,
+    is Route.OpenedFile,
+    -> null
   }
 
   /** The list [navigation] searches, as App holds what is typed in it; null while none is. */
@@ -100,7 +118,7 @@ object PageSearch {
   ): Navigation? {
     if (!policy.canSearch) return null
     val move = start.into(SearchScope.Photos(view), spaces) ?: return null
-    val base = navigation.copy(tab = Tab.Photos, pages = emptyList(), search = null)
+    val base = navigation.copy(tab = Tab.Photos, pages = emptyList(), search = null).endList()
     val started = start(base, policy, view, user, start.state.copy(filters = move.kept), place)
     // Android keeps one stack, the shown tab's: the one left is kept as the search's way back, which ending the search returns to
     // (Navigation.endSearch), and typing's "Back to …" too. The Photos tab's first page leaves nothing behind.

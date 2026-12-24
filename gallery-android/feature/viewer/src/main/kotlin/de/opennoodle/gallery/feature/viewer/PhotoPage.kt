@@ -5,6 +5,7 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Rect
 import android.graphics.RectF
+import android.os.Build
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.exponentialDecay
 import androidx.compose.foundation.Canvas
@@ -77,7 +78,7 @@ internal class PageZoom {
 
 /** The pictures of one photo so far, sharpest last. */
 @Stable
-internal class PagePicture(first: Bitmap?) {
+internal class PagePicture(first: Bitmap?, /** What [bitmap] is, where that is known. */ var made: PictureMade? = null) {
   var bitmap by mutableStateOf(first)
   var before by mutableStateOf<Bitmap?>(null)
   val swap = Animatable(1f)
@@ -85,6 +86,19 @@ internal class PagePicture(first: Bitmap?) {
   /** What was asked for came; otherwise another size, kept from before, stands in (offline). */
   var isExact by mutableStateOf(true)
   var failed by mutableStateOf(false)
+
+  /** Its preview came, or could not be had: what is shown now is what it is. */
+  var isKnown by mutableStateOf(false)
+
+  /**
+   * Loading [purpose] for [side] pixels would gain nothing. Never a less sharp one over what is shown: a preview may be SDR where the
+   * original is HDR. Nor the same again for one the window before gave: originals are kept nowhere, so each turn would download it.
+   * One made for a smaller window is not enough in a larger one.
+   */
+  fun has(purpose: ImagePurpose, side: Int, version: Long, isGiven: Boolean): Boolean {
+    val made = made?.takeIf { it.version == version && it.side >= side } ?: return false
+    return made.purpose > purpose || isGiven && made.purpose == purpose
+  }
 }
 
 @Composable
@@ -119,7 +133,10 @@ internal fun PhotoPage(
   val photo = shownAs ?: session.details[row]
   // What the finger prepared and what the viewer flew in with are pictures of that row's photo, never of a member of its stack.
   val picture = remember(row, shownAs?.ref) {
-    PagePicture(if (shownAs != null) null else stage.prepared(row) ?: m.first?.takeIf { row == firstRow })
+    val prepared = if (shownAs == null) stage.prepared(row) else null
+    val first = if (shownAs == null && row == firstRow) m.first else null
+    if (first != null) m.hasPage = true
+    PagePicture(prepared ?: first, if (prepared == null && first != null) m.made else null)
   }
   val zoom = remember(row) { PageZoom() }
   val fit = remember(row) { RectF() }
@@ -140,43 +157,72 @@ internal fun PhotoPage(
   LaunchedEffect(picture, photo?.contentVersion, wantsOriginal, online) {
     val details = photo ?: return@LaunchedEffect
     if (!isCurrent) delay(NEIGHBOUR_DELAY_MS)
-    val side = stage.screenSide()
+    val screen = stage.screenSide()
     val wanted = pictures(details.isVideo(), if (wantsOriginal) Float.MAX_VALUE else 0f, false)
     for (purpose in wanted) {
       if (purpose == ImagePurpose.Whole && picture.bitmap != null) continue
+      val side = if (purpose == ImagePurpose.Original) screen * ORIGINAL_TIMES else if (purpose == ImagePurpose.Whole) CELL_SIDE else screen
+      if (picture.has(purpose, side, details.contentVersion, isGiven = m.isGiven && picture.bitmap === m.first)) {
+        if (purpose != ImagePurpose.Whole) picture.isKnown = true
+        continue
+      }
       val loaded = try {
-        stage.pictures.load(details, purpose, if (purpose == ImagePurpose.Original) side * ORIGINAL_TIMES else if (purpose == ImagePurpose.Whole) CELL_SIDE else side)
+        stage.pictures.load(details, purpose, side)
       } catch (e: CancellationException) {
         throw e
       } catch (_: Exception) {
-        if (purpose != ImagePurpose.Whole) picture.failed = true
+        if (purpose != ImagePurpose.Whole) {
+          picture.failed = true
+          picture.isKnown = true
+        }
         continue
       }
       // The tile's own small picture may come during the flight; larger ones wait until it has landed.
       if (purpose != ImagePurpose.Whole) snapshotFlow { m.landed || !isCurrent }.first { it }
       if (purpose != ImagePurpose.Whole) picture.isExact = loaded.isExact
-      if (loaded.bitmap === picture.bitmap) continue
+      picture.made = if (loaded.isExact) PictureMade(purpose, side, details.contentVersion) else null
+      if (loaded.bitmap === picture.bitmap) {
+        if (purpose != ImagePurpose.Whole) picture.isKnown = true
+        continue
+      }
       picture.before = picture.bitmap
       picture.bitmap = loaded.bitmap
+      if (purpose != ImagePurpose.Whole) picture.isKnown = true
       picture.swap.snapTo(0f)
       policy.fading { picture.swap.animateTo(1f, policy.fade(de.opennoodle.gallery.ui.motion.Duration.Quick)) }
       val gone = picture.before
       picture.before = null
       // The page's own, drawn no more after this frame.
-      if (gone != null && gone !== stage.prepared(row) && gone !== m.first) {
+      if (gone != null && gone !== stage.prepared(row) && (gone !== m.first || m.isGiven)) {
         withFrameNanos { }
+        if (gone === m.first) m.first = null
         gone.recycle()
       }
     }
   }
-  // What a page decoded is its own, and goes with it; the picture a finger prepared is the stage's.
+  // What a page decoded is its own, and goes with it; the picture a finger prepared is the stage's. That of the open photo goes to the
+  // next window when this one is made again; not a member of its stack, as the next one opens on the cover.
   DisposableEffect(picture) {
     onDispose {
       val prepared = stage.prepared(row)
-      for (b in listOfNotNull(picture.bitmap, picture.before)) if (b !== prepared && b !== m.first) b.recycle()
+      val left = picture.bitmap?.takeIf { shownAs == null && stage.keptPicture != null && stage.isMadeAgain() && stage.opened?.row == row && !it.isRecycled }
+      if (left != null) stage.keptPicture?.put(KeptPicture.Kept(row, left, color, picture.made))
+      for (b in listOfNotNull(picture.bitmap, picture.before)) {
+        if (b === prepared || b === left || b === m.first && !m.isGiven) continue
+        if (b === m.first) m.first = null
+        b.recycle()
+      }
     }
   }
   if (isCurrent) LaunchedEffect(picture) { snapshotFlow { picture.isExact && !picture.failed }.collect { note.isExact = it } }
+  // What the window's brightness follows: only the photo at rest, and between two of them neither.
+  if (isSettled && photo != null) {
+    val isFilm = photo.isVideo()
+    LaunchedEffect(picture, isFilm) {
+      snapshotFlow { SettledPicture(row, isKnown = isFilm || picture.isKnown, hasGainmap = !isFilm && picture.bitmap?.isHdr() == true) }.collect { note.settled = it }
+    }
+    DisposableEffect(picture) { onDispose { if (note.settled?.row == row) note.settled = null } }
+  }
   LaunchedEffect(isCurrent) {
     if (!isCurrent) {
       zoom.fling?.cancel()
@@ -198,11 +244,14 @@ internal fun PhotoPage(
     val info = if (isCurrent) m.info.value else 0f
     val drag = if (isCurrent) m.drag.value else Offset.Zero
     val pl = if (isCurrent) pull() else 0f
-    // Details push the photo up and make it smaller with them; on a wide window they push it aside.
+    // Details push the photo up, on a wide window aside. It gets smaller with them only as far as it does not fit beside or above them.
     val side = isSide(w, h)
     val beside = if (side) sideWidth(w, density) * info else 0f
     val area = if (side) h else h - h * DETAILS_SHARE * info
-    val shrink = min(1f, min(area / h.coerceAtLeast(1f), (w - beside) / w.coerceAtLeast(1f))).let { 1f - (1f - it) * info.coerceIn(0f, 1f) }
+    val roomX = if (side) w - sideWidth(w, density) else w
+    val roomY = if (side) h else h * (1f - DETAILS_SHARE)
+    val fits = min(1f, min(roomX / f.width().coerceAtLeast(1f), roomY / f.height().coerceAtLeast(1f)))
+    val shrink = 1f - (1f - fits) * info.coerceIn(0f, 1f)
     val k = zoom.scale.value * (1f - PULL_SHRINK * pl) * shrink
     val cx = (if (rtl) beside + (w - beside) / 2 else (w - beside) / 2) + zoom.x.value + drag.x
     val cy = (if (info > 0f) area / 2 else h / 2) + zoom.y.value + drag.y
@@ -232,6 +281,8 @@ internal fun PhotoPage(
     }
       .pointerInput(row, isCurrent) {
         if (!isCurrent) return@pointerInput
+        // The finger that began the motion ends it. Not [motionPlaying]: in here it stays what it was at the first touch.
+        var holdsMotion = false
         detectTapGestures(
           // With the text shown a tap chooses a box, or lets go of it beside them, and leaves the bars as they are.
           onTap = {
@@ -239,7 +290,6 @@ internal fun PhotoPage(
             if (place != null) text.choose(lineAt(text.lines, place, it.x, it.y)) else actions.onTap(it.x)
           },
           onDoubleTap = { at ->
-            if (photo?.isVideo() == true) return@detectTapGestures
             val (s, x, y) = box().doubleTap(zoom.scale.value, at.x, at.y)
             scope.launch { zoom.scale.animateTo(s, policy.movement(Spring.Photo)) }
             scope.launch { zoom.x.animateTo(x, policy.movement(Spring.Photo)) }
@@ -249,12 +299,14 @@ internal fun PhotoPage(
             // In depth a held finger steers the scene instead.
             if (photo?.isMotion == true && !inDepth) {
               haptics.play(Haptic.LongPress)
+              holdsMotion = true
               actions.onMotion(true)
             }
           },
           onPress = {
             tryAwaitRelease()
-            if (motionPlaying) actions.onMotion(false)
+            if (holdsMotion) actions.onMotion(false)
+            holdsMotion = false
           },
         )
       }
@@ -268,15 +320,23 @@ internal fun PhotoPage(
           // 0 undecided, 1 zoom and pan, 2 up or down, 3 the pager's.
           var mode = if (caught) 2 else 0
           var total = Offset.Zero
+          var fingers = 1
+          var lead = first.id
           val tracker = VelocityTracker()
           tracker.addPosition(first.uptimeMillis, first.position)
           while (true) {
             val event = awaitPointerEvent()
             val down = event.changes.filter { it.pressed }
             if (down.isEmpty()) break
+            // What the speed is measured on leaps when a finger comes or goes: the middle between them, or in a drag the finger it follows
+            // when that is another one. That is no movement: a photo let go would shoot to its edge.
+            val leaps = if (mode == 2) down.first().id != lead else down.size != fingers
+            if (leaps) tracker.resetTracking()
+            fingers = down.size
+            lead = down.first().id
             if (mode == 0 && event.changes.any { it.isConsumed }) mode = 3
             if (mode == 3) break
-            if (mode != 2 && (down.size > 1 || zoom.isZoomed) && photo?.isVideo() != true) {
+            if (mode != 2 && (down.size > 1 || zoom.isZoomed)) {
               if (mode == 0) tracker.resetTracking()
               mode = 1
             }
@@ -292,13 +352,23 @@ internal fun PhotoPage(
                 val s1 = b.pinched(s0, factor)
                 val relX = centre.x - w / 2
                 val relY = centre.y - h / 2
-                val x = (zoom.x.value - relX) * (s1 / s0) + relX
-                val y = (zoom.y.value - relY) * (s1 / s0) + relY
-                tracker.addPosition(event.changes.first().uptimeMillis, centre)
+                // Zoomed in, two fingers leave the photo within its edges, so that it has nowhere to slide back to once it is let go. One
+                // finger pulls it past them against a resistance, and pinched below its size it goes with the fingers.
+                val x: Float
+                val y: Float
+                if (down.size > 1 && s1 >= 1f) {
+                  x = b.pinchedX(zoom.x.value, relX, delta.x, s0, s1)
+                  y = b.pinchedY(zoom.y.value, relY, delta.y, s0, s1)
+                } else {
+                  x = b.rubberX((zoom.x.value - relX) * (s1 / s0) + relX, delta.x, s1)
+                  y = b.rubberY((zoom.y.value - relY) * (s1 / s0) + relY, delta.y, s1)
+                }
+                // Nothing from the event in which a finger comes or goes: of one that has just come the middle knows nothing yet.
+                if (!leaps) tracker.addPosition(event.changes.first().uptimeMillis, centre)
                 scope.launch {
                   zoom.scale.snapTo(s1)
-                  zoom.x.snapTo(b.rubberX(x, delta.x, s1))
-                  zoom.y.snapTo(b.rubberY(y, delta.y, s1))
+                  zoom.x.snapTo(x)
+                  zoom.y.snapTo(y)
                 }
                 event.changes.forEach { if (it.positionChange() != Offset.Zero) it.consume() }
               }
@@ -355,7 +425,7 @@ internal fun PhotoPage(
     }
     if (textShown) TextOverlay(text, ::textPlace)
     if (isCurrent && photo != null) {
-      VideoLayer(stage, m, photo, isSettled, settings, online, motionPlaying, fitNow(), zoom.isZoomed, player, faceBox)
+      VideoLayer(stage, m, photo, isSettled, settings, online, motionPlaying, fitNow(), { placed(it, pixels) }, player, faceBox)
     }
   }
 }
@@ -444,3 +514,6 @@ private const val PULL_SHRINK = .3f
 private const val PULL_CORNER = 28f
 private const val RUBBER_SPEED = .3f
 private const val GREY = 0xFF303030.toInt()
+
+/** It is brighter than SDR in places. Asked of a recycled one, Android throws. */
+internal fun Bitmap.isHdr(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && !isRecycled && hasGainmap()

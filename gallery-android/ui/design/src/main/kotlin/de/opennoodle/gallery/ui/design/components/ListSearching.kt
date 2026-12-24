@@ -3,16 +3,21 @@ package de.opennoodle.gallery.ui.design.components
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import de.opennoodle.gallery.ui.design.shell.LocalPageDock
 import kotlinx.coroutines.flow.first
 
 // A list while its search is open (iOS `listSearching`): its last rows clear the field at the bottom, and
@@ -21,6 +26,31 @@ import kotlinx.coroutines.flow.first
 /** Below a list searched: the field's room, above the keyboard while it is up (iOS `Approved.Search.listRoom`). */
 @Composable
 fun listSearchRoom(isOn: Boolean): Dp = if (isOn) LIST_ROOM + WindowInsets.ime.asPaddingValues().calculateBottomPadding() else 0.dp
+
+/**
+ * For a page that is a list with a search of its own: it stands over the dock, whose Search is the only way to that search on a phone
+ * (iOS keeps its tab bar over every page). Called once, for as long as the page is there, whatever it shows. What the dock takes at the
+ * bottom, or the field while [isSearched], above what the system's bar and the keyboard take.
+ */
+@Composable
+fun dockedListRoom(isSearched: Boolean): Dp {
+  val dock = LocalPageDock.current
+  DisposableEffect(dock) {
+    dock?.wanted = true
+    onDispose { dock?.wanted = false }
+  }
+  val system = WindowInsets.safeDrawing.asPaddingValues().calculateBottomPadding()
+  return when {
+    isSearched -> LIST_ROOM
+    dock?.isShown == true -> (dock.room - system).coerceAtLeast(0.dp)
+    else -> 0.dp
+  }
+}
+
+/** For what stands in the middle of such a page, as "No results" does: in the middle of what [room] and the keyboard leave of it. */
+@Composable
+fun Modifier.aboveDock(room: Dp): Modifier =
+  if (room > 0.dp) padding(bottom = room + WindowInsets.safeDrawing.asPaddingValues().calculateBottomPadding()) else this
 
 /** [grid] is back where it stood when [isOn] began, once it ends and the whole list is there again. */
 @Composable
@@ -40,4 +70,5 @@ fun KeepsPlaceWhileSearched(isOn: Boolean, grid: LazyGridState) {
   }
 }
 
+/** The field's own height with its margins. */
 private val LIST_ROOM = 72.dp

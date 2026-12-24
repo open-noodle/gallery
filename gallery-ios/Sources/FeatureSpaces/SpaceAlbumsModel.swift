@@ -35,6 +35,7 @@ public final class SpaceAlbumsModel {
   @ObservationIgnored let ports: SpacesPorts
   /// What the viewer turned over, shown at once and put back when the server refuses.
   private var shownNow: [RemoteId: Bool] = [:]
+  private var hiddenNow: [RemoteId: Bool] = [:]
   @ObservationIgnored private var hasRead = false
   @ObservationIgnored private var hadSpace = false
 
@@ -70,6 +71,7 @@ public final class SpaceAlbumsModel {
     if let folder, !content.folders.contains(where: { $0.id == folder }), hasRead { isGone = true }
     hasRead = true
     for album in content.albums where shownNow[album.id] == album.showsInSpace { shownNow[album.id] = nil }
+    for album in content.albums where hiddenNow[album.id] == album.isHiddenFromMyTimeline { hiddenNow[album.id] = nil }
     if state != now { state = now }
   }
 
@@ -98,6 +100,8 @@ public final class SpaceAlbumsModel {
   }
 
   public func showsInSpace(_ album: SpaceAlbum) -> Bool { shownNow[album.id] ?? album.showsInSpace }
+
+  public func isHiddenFromMyTimeline(_ album: SpaceAlbum) -> Bool { hiddenNow[album.id] ?? album.isHiddenFromMyTimeline }
 
   private var trimmed: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
   public var isSearching: Bool { !trimmed.isEmpty }
@@ -222,6 +226,16 @@ public final class SpaceAlbumsModel {
     shownNow[album.id] = next
     let error = await run(.showInSpace(space, album: album.id, next), on: album.id).error
     if error != nil { shownNow[album.id] = nil }
+    return error
+  }
+
+  /// In the viewer's own timeline only; the space's photos stay as they are.
+  public func toggleMine(_ album: SpaceAlbum) async -> AppError? {
+    if let refused = allowed(.showInMyTimeline, album) { return refused }
+    let hide = !isHiddenFromMyTimeline(album)
+    hiddenNow[album.id] = hide
+    let error = await run(.showInMyTimeline(space, album: album.id, !hide), on: album.id).error
+    if error != nil { hiddenNow[album.id] = nil }
     return error
   }
 

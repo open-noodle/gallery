@@ -3,7 +3,9 @@ package de.opennoodle.gallery.feature.viewer
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.pm.ActivityInfo
 import android.graphics.Bitmap
+import android.graphics.Paint
 import android.graphics.RectF
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.VectorConverter
@@ -28,6 +30,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -35,7 +38,9 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalContext
@@ -51,6 +56,9 @@ import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.opennoodle.gallery.core.api.AssetDetails
 import de.opennoodle.gallery.core.api.AssetKind
@@ -90,12 +98,20 @@ fun ViewerOverlay(
   immersive: Boolean = true,
   details: @Composable (AssetDetails) -> Unit = { BasicDetails(it) },
 ) {
+  // A video this window did not take yet does not play on unseen once the app is left.
+  val lifecycle = LocalLifecycleOwner.current.lifecycle
+  DisposableEffect(stage, lifecycle) {
+    val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_STOP && !stage.isMadeAgain()) stage.kept?.release() }
+    lifecycle.addObserver(observer)
+    onDispose { lifecycle.removeObserver(observer) }
+  }
   val opened = stage.opened
   if (opened == null) {
     LaunchedEffect(Unit) { onCovers(false) }
     if (!stage.isWarm) Warm(stage)
     return
   }
+  WindowLightOverATurn()
   key(stage.visit) { Viewer(stage, opened, onCovers, modifier, immersive, details) }
 }
 
@@ -132,12 +148,16 @@ private fun Warm(stage: ViewerStage) {
 
 /** What moves while the viewer is open. */
 @Stable
-internal class ViewerMotion(reduced: Boolean) {
+internal class ViewerMotion(
+  reduced: Boolean,
+  /** What the window before left of the photo (a turn): it is there at once, without a flight. */
+  given: KeptPicture.Kept? = null,
+) {
   /** 0 in its cell, 1 on the screen. Below 0 and above 1 while a spring overshoots. */
-  val open = Animatable(0f)
+  val open = Animatable(if (given != null) 1f else 0f)
 
   /** Reduced motion has a fade instead of the flight. */
-  val fade = Animatable(if (reduced) 0f else 1f)
+  val fade = Animatable(if (reduced && given == null) 0f else 1f)
   val drag = Animatable(Offset.Zero, Offset.VectorConverter)
 
   /** 0 the photo alone, 1 its details. */
@@ -149,16 +169,25 @@ internal class ViewerMotion(reduced: Boolean) {
   var isClosing by mutableStateOf(false)
 
   /** It has arrived once: from now on pictures may be decoded and swapped. */
-  var landed by mutableStateOf(false)
+  var landed by mutableStateOf(given != null)
 
   /** Something beneath must show: a drag or a back gesture has begun. */
   var peeking by mutableStateOf(false)
 
   /** The picture the flight starts with. */
-  var first by mutableStateOf<Bitmap?>(null)
+  var first by mutableStateOf(given?.bitmap)
 
   /** The flight has begun: until then nothing of the viewer is drawn and its tile stays, so no grey stand-in shows while the picture is read. */
-  var started by mutableStateOf(false)
+  var started by mutableStateOf(given != null)
+
+  /** [first] was given: the page lets go of it, once it has a sharper one or goes. */
+  val isGiven = given != null
+
+  /** What the given one is. */
+  val made = given?.made
+
+  /** [first] is a page's now, which hands it on or lets go of it. Until then the viewer does. */
+  var hasPage = false
 
   /** Where the viewer is in the window. */
   var origin = Offset.Zero
@@ -181,14 +210,25 @@ private fun Viewer(stage: ViewerStage, opened: OpenPhoto, onCovers: (Boolean) ->
   DisposableEffect(session) { onDispose { session.source.close() } }
   LaunchedEffect(session) { session.follow() }
   val policy = LocalMotionPolicy.current
-  val m = remember { ViewerMotion(policy.reduced) }
+  val given = remember { stage.keptPicture?.take(opened.row) }
+  val m = remember { ViewerMotion(policy.reduced, given) }
   val snapshot = session.snapshot
-  LaunchedEffect(Unit) { m.first = stage.prepared(opened.row) }
+  LaunchedEffect(Unit) { if (!m.isGiven) m.first = stage.prepared(opened.row) }
   // The flight's picture goes with the viewer; the stage let go of what it had prepared when it closed.
-  DisposableEffect(Unit) { onDispose { m.first?.takeIf { stage.opened == null }?.recycle() } }
+  DisposableEffect(Unit) {
+    onDispose {
+      // Made again before its list was read, no page had what the window before left: it goes on to the next one.
+      if (given != null && !m.hasPage && stage.isMadeAgain() && stage.opened?.row == given.row) {
+        stage.keptPicture?.put(given)
+      } else {
+        m.first?.takeIf { stage.opened == null }?.recycle()
+      }
+    }
+  }
   // A list that is still being read after a start may be empty at first: it is waited for, not taken for one that emptied.
   val seen = remember { BooleanArray(1) }
   if (snapshot == null || snapshot.size == 0) {
+    given?.let { StandIn(it, modifier) }
     // One that had photos and has none now closes at once (`asset_viewer.page.dart`).
     LaunchedEffect(session.failed, seen[0]) {
       if (!session.failed && !seen[0]) delay(FIRST_LIST_MS)
@@ -198,13 +238,28 @@ private fun Viewer(stage: ViewerStage, opened: OpenPhoto, onCovers: (Boolean) ->
   }
   seen[0] = true
   val start = remember { follow(snapshot, opened.row, 0) }
-  if (start !is Follow.At) {
+  // A restored opening whose photo is not in its list closes rather than show another (#1474).
+  if (start !is Follow.At || stage.isRestored && !start.isSame) {
     LaunchedEffect(Unit) { stage.closed(visit) }
     return
   }
-  val pager = rememberPagerState(start.position) { session.snapshot?.size ?: 0 }
+  // Not saved with the window: the stage keeps which photo is open, and where it is now is found from that (#1474).
+  val pager = remember { PagerState(start.position) { session.snapshot?.size ?: 0 } }
   ViewerContent(stage, opened, session, m, pager, start.row, onCovers, modifier, immersive, details)
 }
+
+/** Where the photo of the window before lies in this one, while its list is still being read: the page draws it in the same place. */
+@Composable
+private fun StandIn(kept: KeptPicture.Kept, modifier: Modifier) {
+  Canvas(modifier.fillMaxSize().testTag("viewer-turned")) {
+    drawRect(backdrop(kept.color.takeIf { it != 0 } ?: 0xFF000000.toInt()))
+    val fit = RectF().also { fitRect(kept.bitmap.width, kept.bitmap.height, size.width, size.height, it) }
+    drawIntoCanvas { if (!kept.bitmap.isRecycled) it.nativeCanvas.drawBitmap(kept.bitmap, null, fit, Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)) }
+  }
+}
+
+/** Black, a little of the photo's own color in it. */
+private fun backdrop(color: Int) = androidx.compose.ui.graphics.lerp(Color.Black, Color(color), BACKDROP_TINT)
 
 @Composable
 private fun ViewerContent(
@@ -241,6 +296,8 @@ private fun ViewerContent(
       stage.moved(now)
     }
   }
+  // It started on another photo than it was asked (a neighbour, or the same photo's server row): that is the one saved.
+  LaunchedEffect(Unit) { if (firstRow != opened.row) stage.moved(firstRow) }
   // The list changed under it: it follows its photo, and closes when nothing is left.
   LaunchedEffect(snapshot) {
     when (val next = follow(snapshot, row, pager.currentPage)) {
@@ -255,6 +312,8 @@ private fun ViewerContent(
     }
   }
   val current = session.details[row]
+  // The window before left the video of another photo: it is not shown any more.
+  LaunchedEffect(current?.ref) { current?.let { stage.kept?.only(it.ref) } }
   LaunchedEffect(settled, snapshot) {
     val around = (settled - 2..settled + 2).filter { it in 0 until snapshot.size }.map(snapshot::key)
     session.need(around)
@@ -282,14 +341,20 @@ private fun ViewerContent(
   }
   var motionPlaying by remember { mutableStateOf(false) }
   LaunchedEffect(row) { motionPlaying = false }
+  // The window before left the video that plays here (#1480): it is taken up where it is, without an opening of its own.
+  val handed = remember { stage.kept?.of(firstRow) }
   val player = remember { Player() }
+  // The motion of a motion photo plays once, and then it is the photo again.
+  LaunchedEffect(player) { snapshotFlow { player.ended }.collect { if (it) motionPlaying = false } }
   val note = remember { PictureNote() }
   // The picture of a stack that is shown instead of its cover.
   val stackShown = remember { mutableStateMapOf<RowKey, AssetDetails>() }
 
   // ---- Spatial Scene and people's moments in videos
   val spatial = remember { SpatialState(stage.extras, scope) }
-  val moments = remember { MomentsState(stage.extras, scope, firstRow.takeIf { opened.person != null }, opened.person) }
+  val moments = remember {
+    MomentsState(stage.extras, scope, firstRow.takeIf { opened.person != null }, opened.person, goes = handed?.hasArrived != true, boxed = handed?.face)
+  }
   DisposableEffect(spatial) { onDispose { spatial.close() } }
   LaunchedEffect(row, current, online) {
     val photo = current ?: return@LaunchedEffect
@@ -309,6 +374,7 @@ private fun ViewerContent(
   LaunchedEffect(row, player) {
     snapshotFlow { listOf(player.playing, player.position, player.isStarted, player.hasClip, moments.moments.size, moments.pending) }.collect {
       moments.arrive(row, player)
+      player.hasArrived = moments.hasArrived
       moments.followed(row, player)
     }
   }
@@ -344,7 +410,10 @@ private fun ViewerContent(
       }
     }
     m.started = true
-    if (policy.reduced) {
+    if (handed != null || m.isGiven) {
+      m.open.snapTo(1f)
+      m.fade.snapTo(1f)
+    } else if (policy.reduced) {
       m.open.snapTo(1f)
       policy.fading { m.fade.animateTo(1f, policy.fade()) }
     } else {
@@ -369,6 +438,8 @@ private fun ViewerContent(
   LaunchedEffect(covers) { onCovers(covers) }
   DisposableEffect(Unit) { onDispose { onCovers(false) } }
   SystemBars(!immersive || chromeShown && !zoomed)
+  val light by remember { derivedStateOf { windowLight(settings.hdr, m.landed, m.isClosing, stage.show != null, note.settled) } }
+  WindowBrightness(light)
 
   val infoOpen by remember { derivedStateOf { m.info.value > .5f } }
   // Open details come back after the process was ended, as does what is typed into them.
@@ -380,7 +451,6 @@ private fun ViewerContent(
     }
     snapshotFlow { infoOpen }.collect { detailsWereOpen = it }
   }
-  OnBack(BackLayer.Zoom, zoomed) { zoomed = false }
   OnBack(BackLayer.Details, infoOpen && !m.isClosing) { scope.launch { m.info.animateTo(0f, policy.movement(Spring.Photo)) } }
   OnBackGesture(BackLayer.Viewer, !m.isClosing) { gesture ->
     try {
@@ -408,8 +478,7 @@ private fun ViewerContent(
     val color = snapshot.colors.getOrNull(settled)?.takeIf { it != 0 } ?: 0xFF000000.toInt()
     // Black, a little of the photo's own color in it, giving way as it is dragged.
     Canvas(Modifier.fillMaxSize()) {
-      val backdrop = androidx.compose.ui.graphics.lerp(Color.Black, Color(color), BACKDROP_TINT)
-      drawRect(backdrop, alpha = (m.open.value * (1 - pull() * .85f)).coerceIn(0f, 1f))
+      drawRect(backdrop(color), alpha = (m.open.value * (1 - pull() * .85f)).coerceIn(0f, 1f))
     }
     val actions = remember(stage, scope) { PageActions() }
     actions.onTap = { x ->
@@ -519,7 +588,7 @@ private fun ViewerContent(
       )
       LaunchedEffect(row, current.stack) { session.needStack(row, current) }
       val showDetails by remember { derivedStateOf { m.info.value > 0f } }
-      if (showDetails) DetailsPanel(m, w, h, photo, detailsSlot)
+      if (showDetails) DetailsPanel(m, scope, w, h, photo, detailsSlot)
     }
   }
 }
@@ -594,6 +663,36 @@ internal fun SystemBars(shown: Boolean) {
     controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
     if (shown) controller.show(WindowInsetsCompat.Type.systemBars()) else controller.hide(WindowInsetsCompat.Type.systemBars())
   }
+}
+
+/** HDR photos are brighter than the rest of the screen only in a window that says so, and it says so only while one is open. */
+@Composable
+internal fun WindowBrightness(light: WindowLight) {
+  val window = LocalContext.current.findActivity()?.window ?: return
+  LaunchedEffect(window, light) {
+    when (light) {
+      WindowLight.Full -> window.colorMode = ActivityInfo.COLOR_MODE_HDR
+      WindowLight.Standard -> window.colorMode = ActivityInfo.COLOR_MODE_DEFAULT
+      WindowLight.AsItIs -> Unit
+    }
+  }
+}
+
+/**
+ * The window is given back as it was when the viewer goes. Made again (the phone turned), it hands its HDR to the next window, which has it
+ * from the start, not only once the photo's preview is there: the screen would go dark and bright again.
+ */
+@Composable
+private fun WindowLightOverATurn() {
+  val activity = LocalContext.current.findActivity() ?: return
+  val window = activity.window
+  rememberSaveable(
+    saver = Saver<Unit, Boolean>(
+      save = { window.colorMode == ActivityInfo.COLOR_MODE_HDR },
+      restore = { wasHdr -> if (wasHdr) window.colorMode = ActivityInfo.COLOR_MODE_HDR },
+    ),
+  ) { }
+  DisposableEffect(window) { onDispose { if (!activity.isChangingConfigurations) window.colorMode = ActivityInfo.COLOR_MODE_DEFAULT } }
 }
 
 internal tailrec fun Context.findActivity(): Activity? = when (this) {

@@ -101,6 +101,14 @@ struct SayTests {
     #expect(say(s).kind == wanted, "\(name)")
   }
 
+  /// Before backup is on there is one step at a time: the albums, and with one chosen, turning it on.
+  @Test func albumsAreChosenBeforeBackupIsTurnedOn() {
+    let first = say(Self.situation(Self.totals(), reason: .off, chosen: false))
+    #expect(first.kind == .notSetUp && first.remedy == .chooseAlbums)
+    let then = say(Self.situation(Self.totals(), reason: .off))
+    #expect(then.kind == .off && then.remedy == .turnOn)
+  }
+
   /// Photos in the server's trash were put there by the user: the status is not a warning and has no button of its own; the
   /// one thing to do about them is the card of those still on this device.
   @Test func photosInTheServersTrashAreNoProblem() {

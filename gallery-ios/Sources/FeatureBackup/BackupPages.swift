@@ -4,7 +4,8 @@ import GalleryStrings
 import SwiftUI
 import UIDesign
 
-/// Before backup was ever on: what it does, what iCloud means, then albums and the switch.
+/// Before backup was ever on and while no album is chosen: what it does, what iCloud means, then the choice of albums. With one
+/// chosen, `StatusView` takes over and offers to turn it on.
 struct FirstRunView: View {
   let model: BackupModel
   let chooseAlbums: () -> Void
@@ -32,19 +33,9 @@ struct FirstRunView: View {
         point("icloud", S.backup_point_cloud, S.backup_point_cloud_text)
         point("lock.shield", S.backup_point_device_kept, S.backup_point_kept_text_ios)
       }
-      Section {
-        Button { chooseAlbums() } label: {
-          LabeledContent(tr(S.backup_what), value: model.situation.chosen.map(\.name).joined(separator: ", "))
-        }
-        .foregroundStyle(.primary)
-        .accessibilityIdentifier("albums")
-      } footer: {
-        if model.situation.chosen.isEmpty { Text(tr(S.backup_pick_one)) }
-      }
-      Section {
-        MainButton(tr(S.backup_turn_on)) { Task { await model.turnOn(true) } }
-          .disabled(model.situation.chosen.isEmpty)
-          .accessibilityIdentifier("turn-on")
+      // Without access there are no albums to choose from, and allowing it is the one thing to do.
+      if model.situation.index?.access.canRead != false {
+        Section { MainButton(tr(S.backup_choose), action: chooseAlbums).accessibilityIdentifier("albums") }
       }
     }
     .formWidth()
