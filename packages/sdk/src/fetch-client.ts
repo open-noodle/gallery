@@ -2499,6 +2499,95 @@ export type UserConfigDto = {
     trash: UserConfigTrashDto;
     user: UserConfigUserDto;
 };
+export type CreationPhotoDto = {
+    /** Asset ID */
+    id: string;
+    /** When it was taken, in its own local time written as UTC */
+    takenAt: string;
+    /** Thumbhash, base64 encoded */
+    thumbhash: string | null;
+};
+export type CreationRuleResponseDto = {
+    /** Which of the rules everybody has, or null for one you wrote. Of a fixed rule only the switch changes */
+    fixedKey: string | null;
+    /** Rule ID */
+    id: string;
+    /** Whether the rule is on */
+    isEnabled: boolean;
+    look: CreationLook;
+    make: CreationMake;
+    /** Name you gave it; empty for a fixed rule, which clients name by its key */
+    name: string;
+    often: CreationOften;
+    /** Whom it is about */
+    personId: string | null;
+    when: CreationWhen;
+    /** What the photos show */
+    words: string | null;
+};
+export type CreationResponseDto = {
+    /** When it was suggested */
+    createdAt: string;
+    /** Creation ID */
+    id: string;
+    look: CreationLook;
+    make: CreationMake;
+    /** The photos, in the order they are drawn */
+    photos: CreationPhotoDto[];
+    /** City or country, for a trip or a place */
+    place: string | null;
+    /** The rule behind it */
+    rule: CreationRuleResponseDto | null;
+    when: CreationWhen;
+};
+export type CreationRuleCreateDto = {
+    /** Whether the rule is on */
+    isEnabled?: boolean;
+    look: CreationLook;
+    make: CreationMake;
+    /** Name of the rule */
+    name: string;
+    often: CreationOften;
+    /** Whom it is about, for `person`: a person or pet of your own library */
+    personId?: string | null;
+    when: CreationWhen;
+    /** What the photos show, for `words` */
+    words?: string | null;
+};
+export type CreationRecipeDto = {
+    look: CreationLook;
+    make: CreationMake;
+    /** Whom it is about, for `person`: a person or pet of your own library */
+    personId?: string | null;
+    when: CreationWhen;
+    /** What the photos show, for `words` */
+    words?: string | null;
+};
+export type CreationPreviewResponseDto = {
+    /** The photos, in the order they are drawn */
+    photos: CreationPhotoDto[];
+    /** City or country, for a trip or a place */
+    place: string | null;
+};
+export type CreationRuleUpdateDto = {
+    /** Whether the rule is on */
+    isEnabled?: boolean;
+    look?: CreationLook;
+    make?: CreationMake;
+    /** Name of the rule */
+    name?: string;
+    often?: CreationOften;
+    /** Whom it is about, for `person`: a person or pet of your own library */
+    personId?: string | null;
+    when?: CreationWhen;
+    /** What the photos show, for `words` */
+    words?: string | null;
+};
+export type CreationUpdateDto = {
+    /** The uploaded photo, so that no later creation is made of it */
+    assetId?: string;
+    status: CreationAnswer;
+};
 export type DownloadArchiveDto = {
     /** The name of the archive to download, without extension */
     archiveName?: string;
@@ -8410,6 +8499,98 @@ export function getUserConfigDefaults(opts?: Oazapfts.RequestOpts) {
     }));
 }
 /**
+ * Retrieve creations
+ */
+export function getCreations(opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: CreationResponseDto[];
+    }>("/creations", {
+        ...opts
+    }));
+}
+/**
+ * Retrieve creation rules
+ */
+export function getCreationRules(opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: CreationRuleResponseDto[];
+    }>("/creations/rules", {
+        ...opts
+    }));
+}
+/**
+ * Create a creation rule
+ */
+export function createCreationRule({ creationRuleCreateDto }: {
+    creationRuleCreateDto: CreationRuleCreateDto;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 201;
+        data: CreationRuleResponseDto;
+    }>("/creations/rules", oazapfts.json({
+        ...opts,
+        method: "POST",
+        body: creationRuleCreateDto
+    })));
+}
+/**
+ * Try a creation rule
+ */
+export function previewCreationRule({ creationRecipeDto }: {
+    creationRecipeDto: CreationRecipeDto;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: CreationPreviewResponseDto;
+    }>("/creations/rules/preview", oazapfts.json({
+        ...opts,
+        method: "POST",
+        body: creationRecipeDto
+    })));
+}
+/**
+ * Delete a creation rule
+ */
+export function deleteCreationRule({ id }: {
+    id: string;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchText(`/creations/rules/${encodeURIComponent(id)}`, {
+        ...opts,
+        method: "DELETE"
+    }));
+}
+/**
+ * Update a creation rule
+ */
+export function updateCreationRule({ id, creationRuleUpdateDto }: {
+    id: string;
+    creationRuleUpdateDto: CreationRuleUpdateDto;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: CreationRuleResponseDto;
+    }>(`/creations/rules/${encodeURIComponent(id)}`, oazapfts.json({
+        ...opts,
+        method: "PUT",
+        body: creationRuleUpdateDto
+    })));
+}
+/**
+ * Answer a creation
+ */
+export function updateCreation({ id, creationUpdateDto }: {
+    id: string;
+    creationUpdateDto: CreationUpdateDto;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchText(`/creations/${encodeURIComponent(id)}`, oazapfts.json({
+        ...opts,
+        method: "PUT",
+        body: creationUpdateDto
+    })));
+}
+/**
  * Download asset archive
  */
 export function downloadArchive({ key, slug, downloadArchiveDto }: {
@@ -13638,6 +13819,38 @@ export enum CleanupCountQueue {
     Blurry = "blurry",
     Duplicates = "duplicates"
 }
+export enum CreationLook {
+    None = "none",
+    Golden = "golden",
+    Film = "film",
+    Noir = "noir",
+    Lively = "lively",
+    Candy = "candy"
+}
+export enum CreationMake {
+    Collage = "collage",
+    Strip = "strip",
+    Styled = "styled",
+    ThenAndNow = "then_and_now"
+}
+export enum CreationOften {
+    Day = "day",
+    Week = "week",
+    Month = "month"
+}
+export enum CreationWhen {
+    Trip = "trip",
+    Person = "person",
+    Pet = "pet",
+    Favorite = "favorite",
+    Words = "words",
+    Burst = "burst",
+    Place = "place"
+}
+export enum CreationAnswer {
+    Saved = "saved",
+    Dismissed = "dismissed"
+}
 export enum SourceType {
     MachineLearning = "machine-learning",
     Exif = "exif",
@@ -13861,6 +14074,7 @@ export enum JobName {
     AssetAnalyzeQualityQueueAll = "AssetAnalyzeQualityQueueAll",
     AssetAnalyzeQuality = "AssetAnalyzeQuality",
     MemoryRuleGenerate = "MemoryRuleGenerate",
+    CreationGenerate = "CreationGenerate",
     AssetVideoTrimGenerate = "AssetVideoTrimGenerate"
 }
 export enum QueueJobStatus {

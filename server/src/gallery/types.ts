@@ -212,6 +212,7 @@ export type GalleryJobItem =
 
   // Rule memories
   | { name: JobName.MemoryRuleGenerate; data?: IBaseJob }
+  | { name: JobName.CreationGenerate; data?: IBaseJob }
 
   // Video trim
   | { name: JobName.AssetVideoTrimGenerate; data: IAssetEditJob };

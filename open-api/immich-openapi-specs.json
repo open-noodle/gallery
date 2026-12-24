@@ -9595,6 +9595,389 @@
         "x-immich-state": "Alpha"
       }
     },
+    "/creations": {
+      "get": {
+        "description": "What your rules suggest making of your photos, the newest first. Each is a recipe for the client to draw: nothing is stored until it is saved.",
+        "operationId": "getCreations",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CreationResponseDto"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Retrieve creations",
+        "tags": [
+          "Memories"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v4"
+          },
+          {
+            "state": "Beta",
+            "version": "v4"
+          }
+        ],
+        "x-immich-permission": "memory.read",
+        "x-immich-state": "Beta"
+      }
+    },
+    "/creations/rules": {
+      "get": {
+        "description": "The rules you wrote, then those everybody has.",
+        "operationId": "getCreationRules",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CreationRuleResponseDto"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Retrieve creation rules",
+        "tags": [
+          "Memories"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v4"
+          },
+          {
+            "state": "Beta",
+            "version": "v4"
+          }
+        ],
+        "x-immich-permission": "memory.read",
+        "x-immich-state": "Beta"
+      },
+      "post": {
+        "description": "Write a rule of your own. It looks only at your own photos.",
+        "operationId": "createCreationRule",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreationRuleCreateDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreationRuleResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Create a creation rule",
+        "tags": [
+          "Memories"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v4"
+          },
+          {
+            "state": "Beta",
+            "version": "v4"
+          }
+        ],
+        "x-immich-permission": "memory.create",
+        "x-immich-state": "Beta"
+      }
+    },
+    "/creations/rules/preview": {
+      "post": {
+        "description": "What a rule would have made of the last year. No photos when it would have made nothing.",
+        "operationId": "previewCreationRule",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreationRecipeDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreationPreviewResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Try a creation rule",
+        "tags": [
+          "Memories"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v4"
+          },
+          {
+            "state": "Beta",
+            "version": "v4"
+          }
+        ],
+        "x-immich-permission": "memory.read",
+        "x-immich-state": "Beta"
+      }
+    },
+    "/creations/rules/{id}": {
+      "delete": {
+        "description": "Delete a rule you wrote, with what it suggested. What you saved stays.",
+        "operationId": "deleteCreationRule",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Delete a creation rule",
+        "tags": [
+          "Memories"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v4"
+          },
+          {
+            "state": "Beta",
+            "version": "v4"
+          }
+        ],
+        "x-immich-permission": "memory.delete",
+        "x-immich-state": "Beta"
+      },
+      "put": {
+        "description": "Change a rule you wrote, or turn a fixed rule on or off.",
+        "operationId": "updateCreationRule",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreationRuleUpdateDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreationRuleResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Update a creation rule",
+        "tags": [
+          "Memories"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v4"
+          },
+          {
+            "state": "Beta",
+            "version": "v4"
+          }
+        ],
+        "x-immich-permission": "memory.update",
+        "x-immich-state": "Beta"
+      }
+    },
+    "/creations/{id}": {
+      "put": {
+        "description": "Say that a creation was saved, or that it is not wanted. Either way it is not suggested again.",
+        "operationId": "updateCreation",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreationUpdateDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Answer a creation",
+        "tags": [
+          "Memories"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v4"
+          },
+          {
+            "state": "Beta",
+            "version": "v4"
+          }
+        ],
+        "x-immich-permission": "memory.update",
+        "x-immich-state": "Beta"
+      }
+    },
     "/download/archive": {
       "post": {
         "description": "Download a ZIP archive containing the specified assets. The assets must have been previously requested via the \"getDownloadInfo\" endpoint.",
@@ -36660,6 +37043,387 @@
         ],
         "type": "object"
       },
+      "CreationAnswer": {
+        "description": "`saved` once its photo is uploaded, `dismissed` when it is not wanted",
+        "enum": [
+          "saved",
+          "dismissed"
+        ],
+        "type": "string"
+      },
+      "CreationLook": {
+        "description": "Colors of the photos",
+        "enum": [
+          "none",
+          "golden",
+          "film",
+          "noir",
+          "lively",
+          "candy"
+        ],
+        "type": "string"
+      },
+      "CreationMake": {
+        "description": "What is made: a collage, a photo booth strip, one photo with a look, or a then and now",
+        "enum": [
+          "collage",
+          "strip",
+          "styled",
+          "then_and_now"
+        ],
+        "type": "string"
+      },
+      "CreationOften": {
+        "description": "At most once in this time",
+        "enum": [
+          "day",
+          "week",
+          "month"
+        ],
+        "type": "string"
+      },
+      "CreationPhotoDto": {
+        "properties": {
+          "id": {
+            "description": "Asset ID",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          },
+          "takenAt": {
+            "description": "When it was taken, in its own local time written as UTC",
+            "example": "2024-01-01T00:00:00.000Z",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+            "type": "string"
+          },
+          "thumbhash": {
+            "description": "Thumbhash, base64 encoded",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "takenAt",
+          "thumbhash"
+        ],
+        "type": "object"
+      },
+      "CreationPreviewResponseDto": {
+        "properties": {
+          "photos": {
+            "description": "The photos, in the order they are drawn",
+            "items": {
+              "$ref": "#/components/schemas/CreationPhotoDto"
+            },
+            "type": "array"
+          },
+          "place": {
+            "description": "City or country, for a trip or a place",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "photos",
+          "place"
+        ],
+        "type": "object"
+      },
+      "CreationRecipeDto": {
+        "properties": {
+          "look": {
+            "$ref": "#/components/schemas/CreationLook"
+          },
+          "make": {
+            "$ref": "#/components/schemas/CreationMake"
+          },
+          "personId": {
+            "description": "Whom it is about, for `person`: a person or pet of your own library",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "when": {
+            "$ref": "#/components/schemas/CreationWhen"
+          },
+          "words": {
+            "description": "What the photos show, for `words`",
+            "maxLength": 100,
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "look",
+          "make",
+          "when"
+        ],
+        "type": "object"
+      },
+      "CreationResponseDto": {
+        "properties": {
+          "createdAt": {
+            "description": "When it was suggested",
+            "example": "2024-01-01T00:00:00.000Z",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+            "type": "string"
+          },
+          "id": {
+            "description": "Creation ID",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          },
+          "look": {
+            "$ref": "#/components/schemas/CreationLook"
+          },
+          "make": {
+            "$ref": "#/components/schemas/CreationMake"
+          },
+          "photos": {
+            "description": "The photos, in the order they are drawn",
+            "items": {
+              "$ref": "#/components/schemas/CreationPhotoDto"
+            },
+            "type": "array"
+          },
+          "place": {
+            "description": "City or country, for a trip or a place",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "rule": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CreationRuleResponseDto"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The rule behind it"
+          },
+          "when": {
+            "$ref": "#/components/schemas/CreationWhen"
+          }
+        },
+        "required": [
+          "createdAt",
+          "id",
+          "look",
+          "make",
+          "photos",
+          "place",
+          "rule",
+          "when"
+        ],
+        "type": "object"
+      },
+      "CreationRuleCreateDto": {
+        "properties": {
+          "isEnabled": {
+            "description": "Whether the rule is on",
+            "type": "boolean"
+          },
+          "look": {
+            "$ref": "#/components/schemas/CreationLook"
+          },
+          "make": {
+            "$ref": "#/components/schemas/CreationMake"
+          },
+          "name": {
+            "description": "Name of the rule",
+            "maxLength": 60,
+            "minLength": 1,
+            "type": "string"
+          },
+          "often": {
+            "$ref": "#/components/schemas/CreationOften"
+          },
+          "personId": {
+            "description": "Whom it is about, for `person`: a person or pet of your own library",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "when": {
+            "$ref": "#/components/schemas/CreationWhen"
+          },
+          "words": {
+            "description": "What the photos show, for `words`",
+            "maxLength": 100,
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "look",
+          "make",
+          "name",
+          "often",
+          "when"
+        ],
+        "type": "object"
+      },
+      "CreationRuleResponseDto": {
+        "properties": {
+          "fixedKey": {
+            "description": "Which of the rules everybody has, or null for one you wrote. Of a fixed rule only the switch changes",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "description": "Rule ID",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          },
+          "isEnabled": {
+            "description": "Whether the rule is on",
+            "type": "boolean"
+          },
+          "look": {
+            "$ref": "#/components/schemas/CreationLook"
+          },
+          "make": {
+            "$ref": "#/components/schemas/CreationMake"
+          },
+          "name": {
+            "description": "Name you gave it; empty for a fixed rule, which clients name by its key",
+            "type": "string"
+          },
+          "often": {
+            "$ref": "#/components/schemas/CreationOften"
+          },
+          "personId": {
+            "description": "Whom it is about",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "when": {
+            "$ref": "#/components/schemas/CreationWhen"
+          },
+          "words": {
+            "description": "What the photos show",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "fixedKey",
+          "id",
+          "isEnabled",
+          "look",
+          "make",
+          "name",
+          "often",
+          "personId",
+          "when",
+          "words"
+        ],
+        "type": "object"
+      },
+      "CreationRuleUpdateDto": {
+        "properties": {
+          "isEnabled": {
+            "description": "Whether the rule is on",
+            "type": "boolean"
+          },
+          "look": {
+            "$ref": "#/components/schemas/CreationLook"
+          },
+          "make": {
+            "$ref": "#/components/schemas/CreationMake"
+          },
+          "name": {
+            "description": "Name of the rule",
+            "maxLength": 60,
+            "minLength": 1,
+            "type": "string"
+          },
+          "often": {
+            "$ref": "#/components/schemas/CreationOften"
+          },
+          "personId": {
+            "description": "Whom it is about, for `person`: a person or pet of your own library",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "when": {
+            "$ref": "#/components/schemas/CreationWhen"
+          },
+          "words": {
+            "description": "What the photos show, for `words`",
+            "maxLength": 100,
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "CreationUpdateDto": {
+        "properties": {
+          "assetId": {
+            "description": "The uploaded photo, so that no later creation is made of it",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/CreationAnswer"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "type": "object"
+      },
+      "CreationWhen": {
+        "description": "What a rule waits for: a trip that ended, a person, any pet, a new favorite, photos that show some words, a burst, or a place photographed again",
+        "enum": [
+          "trip",
+          "person",
+          "pet",
+          "favorite",
+          "words",
+          "burst",
+          "place"
+        ],
+        "type": "string"
+      },
       "CropParameters": {
         "properties": {
           "height": {
@@ -39230,6 +39994,7 @@
           "AssetAnalyzeQualityQueueAll",
           "AssetAnalyzeQuality",
           "MemoryRuleGenerate",
+          "CreationGenerate",
           "AssetVideoTrimGenerate"
         ],
         "type": "string"

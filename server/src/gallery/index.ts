@@ -7,6 +7,7 @@ import { SharedSpaceController } from 'src/controllers/shared-space.controller.j
 import { StorageMigrationController } from 'src/controllers/storage-migration.controller.js';
 import { UserGroupController } from 'src/controllers/user-group.controller.js';
 import { CleanupController } from 'src/gallery/controllers/cleanup.controller.js';
+import { CreationController } from 'src/gallery/controllers/creation.controller.js';
 import { GalleryAlbumController } from 'src/gallery/controllers/gallery-album.controller.js';
 import { GalleryAssetController } from 'src/gallery/controllers/gallery-asset.controller.js';
 import { GalleryClusterGroupController } from 'src/gallery/controllers/gallery-cluster-group.controller.js';
@@ -19,6 +20,7 @@ import { GalleryTimelineController } from 'src/gallery/controllers/gallery-timel
 import { GalleryRawUploadController } from 'src/gallery/controllers/raw-upload.controller.js';
 import { SpatialSceneAdminController } from 'src/gallery/controllers/spatial-scene-admin.controller.js';
 import { CleanupRepository } from 'src/gallery/repositories/cleanup.repository.js';
+import { CreationRepository } from 'src/gallery/repositories/creation.repository.js';
 import { DataSaverVideoRepository } from 'src/gallery/repositories/data-saver-video.repository.js';
 import { FaceSearchRepository } from 'src/gallery/repositories/face-search.repository.js';
 import { FilterSuggestionRepository } from 'src/gallery/repositories/filter-suggestion.repository.js';
@@ -41,6 +43,7 @@ import { VideoFaceRepository } from 'src/gallery/repositories/video-face.reposit
 import { VideoTrimRepository } from 'src/gallery/repositories/video-trim.repository.js';
 import { AssetVisibilityTransitionService } from 'src/gallery/services/asset-visibility-transition.service.js';
 import { CleanupService } from 'src/gallery/services/cleanup.service.js';
+import { CreationService } from 'src/gallery/services/creation.service.js';
 import { DataSaverVideoService } from 'src/gallery/services/data-saver-video.service.js';
 import { DescribeService } from 'src/gallery/services/describe.service.js';
 import { FaceIdentityMaintenanceService } from 'src/gallery/services/face-identity-maintenance.service.js';
@@ -88,6 +91,7 @@ import { UserGroupService } from 'src/services/user-group.service.js';
 export const galleryControllers = [
   ClassificationController,
   CleanupController,
+  CreationController,
   FaceRepairAdminController,
   FaceSuggestionController,
   GalleryAlbumController,
@@ -143,6 +147,7 @@ export const galleryRepositories = [
   DataSaverVideoRepository,
   VideoFaceRepository,
   PersonCoverRepository,
+  CreationRepository,
 ];
 
 export const galleryServices = [
@@ -152,6 +157,7 @@ export const galleryServices = [
   AssetVisibilityTransitionService,
   ClassificationService,
   CleanupService,
+  CreationService,
   FaceIdentityMaintenanceService,
   FaceRepairService,
   FaceSuggestionService,
