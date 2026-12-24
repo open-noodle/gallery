@@ -191,7 +191,7 @@ File `server/src/schema/migrations-gallery/1800800000000-AddAssetAspectClassInde
 #### Panorama boundary
 
 File `server/src/schema/migrations-gallery/1802000000000-RaiseAspectClassPanoramaThreshold.ts`, numbered with a gap above
-the newest fork migration on main (`1801400000000-AddSpacePersonMetadataAuthor`).
+the newest fork migration on main (`1801500000000-AddSpacePeopleSync`).
 
 - Why: a reviewer of the first release found phone screenshots in Tall panorama. Phone screens range from 18:9 (2.0:1)
   to about 22:9; the widest found are foldables, for example a 2640 x 1080 main screen (about 2.44:1) and a 968 x 2376
