@@ -1,4 +1,5 @@
 <script lang="ts">
+  import AdjustPreview from '#lib/gallery/edit/AdjustPreview.svelte';
   import { imageAdjustManager } from '#lib/gallery/edit/image-adjust-manager.svelte.ts';
   import { ResizeBoundary, transformManager } from '#lib/managers/edit/transform-manager.svelte.ts';
   import { getAssetMediaUrl } from '#lib/utils.ts';
@@ -61,7 +62,10 @@
   });
 </script>
 
-<div class="flex size-full flex-col items-center justify-center p-8" bind:this={canvasContainer}>
+<div
+  class="flex size-full flex-col items-center justify-center p-8 max-md:h-1/2 max-md:p-4"
+  bind:this={canvasContainer}
+>
   <div
     class="crop-area max-h-full max-w-full transition-transform motion-reduce:transition-none"
     class:rotated={transformManager.normalizedRotation % 180 > 0}
@@ -77,6 +81,7 @@
       style:transform={imageTransform}
       style:filter={imageAdjustManager.filter}
     />
+    <AdjustPreview src={imageSrc} transform={imageTransform} />
     <div
       class={[
         'overlay pointer-events-none absolute top-0 size-full transition-colors motion-reduce:transition-none',
@@ -190,6 +195,11 @@
   .crop-area.rotated {
     max-width: calc(100vh - 16 * var(--spacing));
     max-height: calc(100vw - 400px - 16 * var(--spacing));
+
+    @media (max-width: 767px) {
+      max-width: calc(50vh - 8 * var(--spacing));
+      max-height: calc(100vw - 8 * var(--spacing));
+    }
 
     .left,
     .right {

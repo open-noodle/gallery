@@ -64,8 +64,9 @@
   ])}
 />
 
-<section class="dark relative flex h-full flex-col p-2 pt-3 dark:bg-immich-dark-bg dark:text-immich-dark-fg">
-  <HStack class="me-4 justify-between">
+<!-- Gallery: the panel can be longer than the screen, so its background grows with it and Save stays in reach. -->
+<section class="dark relative flex min-h-full flex-col p-2 pt-0 dark:bg-immich-dark-bg dark:text-immich-dark-fg">
+  <HStack class="sticky top-0 z-10 justify-between bg-immich-dark-bg pe-4 pt-3 pb-1">
     <HStack>
       <IconButton
         shape="round"
