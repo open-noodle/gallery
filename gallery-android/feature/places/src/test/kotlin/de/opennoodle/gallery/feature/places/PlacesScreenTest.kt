@@ -141,6 +141,19 @@ class PlacesScreenTest {
     compose.onAllNodesWithTag("places-shelf").assertCountEquals(0)
   }
 
+  @Test
+  fun `a card that may not draw yet has its words, and asks for its map once it may`() {
+    var mayDraw by mutableStateOf(false)
+    compose.setContent { Window { MapCard(berlin, server, engine, "Location", { maps++ }, mayDraw = mayDraw) } }
+    compose.onNodeWithText("Location").assertExists()
+    compose.onNodeWithTag("map-card").performClick()
+    assertEquals(1, maps)
+    assertEquals(0, engine.pictured.size)
+    mayDraw = true
+    compose.waitForIdle()
+    assertEquals(1, engine.pictured.size)
+  }
+
   // One place
 
   private var place by mutableStateOf(PlaceState("Berlin", shown(40), berlin, server))
