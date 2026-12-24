@@ -228,6 +228,8 @@ public struct DeletePlan: Hashable, Sendable {
   public let device: [DeviceKey]
   /// Some are only on this device: deleting them there deletes the only copy.
   public let hasDeviceOnly: Bool
+  /// Some are someone else's on the server, where the user has no say over them.
+  public let hasOthers: Bool
 
   /// What is already in the trash or locked is deleted for good, whatever the server's trash says; one photo that is
   /// neither makes the whole selection go to the trash.
@@ -239,6 +241,7 @@ public struct DeletePlan: Hashable, Sendable {
     let canTrash = mine.isEmpty || (trashEnabled && !mine.allSatisfy { $0.isTrashed || $0.visibility == .locked })
     kind = canTrash ? .trash : .forGood
     hasDeviceOnly = selection.contains { $0.ref.remote == nil }
+    hasOthers = selection.contains { $0.isRemote && !$0.isOwned }
   }
 }
 

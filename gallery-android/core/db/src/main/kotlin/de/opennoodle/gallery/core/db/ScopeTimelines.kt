@@ -7,6 +7,8 @@ import de.opennoodle.gallery.core.api.TimelineOrder
 import de.opennoodle.gallery.core.api.TimelineScope
 import de.opennoodle.gallery.core.model.AccountKey
 import kotlinx.coroutines.ensureActive
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonPrimitive
 import java.time.Instant
 import java.time.ZoneId
 import kotlin.coroutines.coroutineContext
@@ -93,7 +95,7 @@ private class MapTimeline(private val account: AccountKey, private val scope: Ti
   override suspend fun snapshot(sql: Sql, version: Long): IndexSnapshot {
     val out = IndexBuilder(version, 1024)
     val within = scope.bounds
-    val arguments = mapArguments(account, scope.filter, now()) + listOf(within.south, within.north, within.west, within.east)
+    val arguments = mapArguments(account, scope.filter, now()) + listOf(within.south, within.north, within.west, within.east, scope.places?.let(::jsonOf))
     sql.use(this.sql, arguments.toTypedArray()) {
       var row = 0
       while (step()) {
@@ -209,6 +211,9 @@ AND (NOT ?3 OR r.is_favorite = 1)
 AND (?5 IS NULL OR r.created_at >= ?5) AND (?6 IS NULL OR r.created_at <= ?6)
 AND (r.owner_id = ?1 OR ?4 AND r.owner_id IN $OWNERS OR $THROUGH_SPACE)"""
 
+/** [names] as one parameter, read with `json_each`. A server may name a place anything. */
+private fun jsonOf(names: Set<String>): String = JsonArray(names.map { JsonPrimitive(it) }).toString()
+
 internal fun mapArguments(account: AccountKey, filter: MapFilter, now: Long): List<Any?> =
   listOf(account.userId, filter.archived, filter.onlyFavorites, filter.partners, filter.since(now), filter.until)
 
@@ -318,6 +323,8 @@ private const val MAP = """
 SELECT $COLUMNS FROM remote_exif e CROSS JOIN remote_asset r ON r.id = e.asset_id
 WHERE e.latitude BETWEEN ?7 AND ?8 AND (
   CASE WHEN ?9 <= ?10 THEN e.longitude BETWEEN ?9 AND ?10 ELSE e.longitude >= ?9 OR e.longitude <= ?10 END
+) AND (
+  ?11 IS NULL OR e.city IN (SELECT value FROM json_each(?11)) OR e.country IN (SELECT value FROM json_each(?11))
 ) AND $ON_MAP
 $ORDER"""
 

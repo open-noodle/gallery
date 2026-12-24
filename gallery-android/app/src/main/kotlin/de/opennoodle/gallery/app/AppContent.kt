@@ -298,12 +298,16 @@ private fun SignedIn(
   }
 }
 
-/** The form gives way to what follows: once, after a sign-in, and not when the app starts. */
+/** The form gives way to what follows: once, and not again in a window that is made again, which would go blank with every turn. */
 @Composable
-private fun Arrival(modifier: Modifier, content: @Composable () -> Unit) {
+internal fun Arrival(modifier: Modifier, content: @Composable () -> Unit) {
   val policy = LocalMotionPolicy.current
-  val shown = remember { Animatable(0f) }
-  LaunchedEffect(Unit) { policy.fading { shown.animateTo(1f, policy.fade(Duration.Slow)) } }
+  var hasArrived by rememberSaveable { mutableStateOf(false) }
+  val shown = remember { Animatable(if (hasArrived) 1f else 0f) }
+  LaunchedEffect(Unit) {
+    hasArrived = true
+    policy.fading { shown.animateTo(1f, policy.fade(Duration.Slow)) }
+  }
   Box(modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).graphicsLayer { alpha = shown.value }) { content() }
 }
 

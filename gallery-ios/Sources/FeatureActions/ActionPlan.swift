@@ -134,7 +134,8 @@ extension PlannedAction {
     if plan.remote.isEmpty {
       // Nothing of mine is on the server: off, there is nothing left to do.
       guard !copies.isEmpty else { return nil }
-      let text = plan.hasDeviceOnly ? S.action_delete_device_only_alert : S.action_remove_copies_alert
+      let text = plan.hasDeviceOnly
+        ? S.action_delete_device_only_alert : plan.hasOthers ? S.action_delete_others_copies_alert : S.action_remove_copies_alert
       let question = ActionQuestion(title: S.delete, text: [text], button: S.delete, isDestructive: true)
       return make(.deleteDevice, .deleteDevicePhotos(copies), all, question, 0)
     }

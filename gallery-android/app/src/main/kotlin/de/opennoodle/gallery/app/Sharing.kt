@@ -131,13 +131,13 @@ fun SharingDestination(route: Route, core: AppCore, model: MainViewModel, activi
   val pictures = core.sharingPictures
   fun open(to: Route) = model.navigate { it.push(to) }
   when (route) {
-    Route.SharedLinks -> SharedLinksScreen(core.links, context, outlet, pictures, { open(Route.SharedLink(it)) }, leave)
+    Route.SharedLinks -> SharedLinksScreen(core.links, context, outlet, pictures, { open(Route.SharedLink(it)) }, leave, search = core.listSearch)
     is Route.SharedLink -> EditLinkScreen(route.id, core.links, context, outlet, leave)
     is Route.NewLink -> {
       val draft by produceState<LinkDraft?>(null, route) { value = core.linkPhotos.draftOf(route.of) ?: run { leave(); null } }
       NewLinkScreen(draft, core.links, context, outlet, { core.facts.refresh() }, leave)
     }
-    Route.Partners -> PartnersScreen(core.collections, context, pictures, { open(Route.Partner(it)) }, leave)
+    Route.Partners -> PartnersScreen(core.collections, context, pictures, { open(Route.Partner(it)) }, leave, search = core.listSearch)
     is Route.Partner -> {
       val photo = { ref: AssetRef -> ref.remote?.let { open(Route.Asset(it)) } ?: Unit }
       val host = remember(pictures) { PlainTimeline(pictures, photo.takeIf { Registry.canOpen(ANY_PHOTO) }) }

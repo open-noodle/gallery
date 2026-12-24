@@ -76,9 +76,10 @@ fun photo(
   width: Int = 4000,
   height: Int = 3000,
   orientation: Int = 0,
+  edited: Boolean = false,
 ) = AssetDetails(
   AssetRef(row(n), if (remote) RemoteId(1, n) else null, if (device) DeviceKey("external_primary", "1", n) else null), owner, kind, "IMG_$n.jpg",
-  1_764_590_400_000 + n * 60_000, 1_764_590_400_000 + n * 60_000, width, height, if (kind == AssetKind.Video) 61_000 else null, favorite, false,
+  1_764_590_400_000 + n * 60_000, 1_764_590_400_000 + n * 60_000, width, height, if (kind == AssetKind.Video) 61_000 else null, favorite, edited,
   if (motion) RemoteId(2, n) else null, motion, false, visibility, if (deleted) 1L else null, null, stack, null, null, null, orientation,
 )
 
@@ -313,7 +314,9 @@ class FakeExtras : ViewerExtras {
 
 class Scene(
   scope: CoroutineScope, casting: de.opennoodle.gallery.core.api.Casting = de.opennoodle.gallery.core.api.Casting.None, given: ClipSources? = null,
-  kept: KeptClip? = null, isMadeAgain: () -> Boolean = { false },
+  kept: KeptClip? = null, isMadeAgain: () -> Boolean = { false }, keptPicture: KeptPicture? = null,
+  /** The shorter side of its screen. */
+  side: Int = 1080,
 ) {
   val timelines = FakeTimelines()
   val pictures = FakePictures()
@@ -323,7 +326,7 @@ class Scene(
   val clips = MomentClips()
   val extras = FakeExtras()
   val texts = FakeTexts()
-  val stage = ViewerStage(scope, timelines, pictures, given ?: clips, actions, online, settings, { 1080 }, casting, { edit -> settings.value = edit(settings.value) }, extras, texts, kept, isMadeAgain)
+  val stage = ViewerStage(scope, timelines, pictures, given ?: clips, actions, online, settings, { side }, casting, { edit -> settings.value = edit(settings.value) }, extras, texts, kept, isMadeAgain, keptPicture)
   var covers = false
   val places = FakePlaces { timelines.photos.keys.sortedBy { it.low } }
 }

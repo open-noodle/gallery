@@ -317,6 +317,7 @@ public struct DeviceAlbumsPage: View {
   private let model: LibraryModel
   private let open: (Route) -> Void
   @Environment(\.strings) private var tr
+  @Environment(ShellContext.self) private var shell: ShellContext?
 
   public init(_ model: LibraryModel, open: @escaping (Route) -> Void) {
     self.model = model
@@ -325,9 +326,12 @@ public struct DeviceAlbumsPage: View {
 
   public var body: some View {
     Group {
-      if let albums = model.deviceAlbums {
-        if albums.isEmpty {
+      if let all = model.deviceAlbums {
+        let albums = LibraryModel.matching(all, shell?.typed(on: Route.deviceAlbums) ?? "", tr)
+        if all.isEmpty {
           EmptyMessage("iphone", tr(S.on_this_device), tr(S.nothing_here_yet))
+        } else if albums.isEmpty {
+          EmptyMessage("magnifyingglass", tr(S.no_albums_found), "")
         } else {
           List(albums) { album in
             Button { open(.deviceAlbum(album.id)) } label: {

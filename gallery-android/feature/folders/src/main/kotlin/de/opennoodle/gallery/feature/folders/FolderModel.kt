@@ -2,6 +2,7 @@ package de.opennoodle.gallery.feature.folders
 
 import androidx.compose.runtime.Immutable
 import de.opennoodle.gallery.core.api.AppSettingsPort
+import de.opennoodle.gallery.core.api.AssetDetails
 import de.opennoodle.gallery.core.api.Folder
 import de.opennoodle.gallery.core.api.FolderLists
 import de.opennoodle.gallery.core.api.FolderOrder
@@ -15,11 +16,13 @@ import de.opennoodle.gallery.core.api.TimelinePort
 import de.opennoodle.gallery.core.api.TimelineSource
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.RemoteId
+import de.opennoodle.gallery.core.rest.search.ListMatch
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.channelFlow
@@ -28,6 +31,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
@@ -63,7 +67,14 @@ sealed interface FolderPhotos {
 }
 
 @Immutable
-class FolderState(val path: String, val order: FolderOrder, val content: FolderContent = FolderContent.Loading, val photos: FolderPhotos = FolderPhotos.None)
+class FolderState(
+  val path: String, val order: FolderOrder, val content: FolderContent = FolderContent.Loading, val photos: FolderPhotos = FolderPhotos.None,
+  /** What is typed in the folder's search, which [photos] are of. */
+  val typed: String = "",
+) {
+  /** The folders in this one, those whose name matches while something is typed. */
+  val folders: List<Folder> by lazy(LazyThreadSafetyMode.PUBLICATION) { ListMatch.kept((content as? FolderContent.Shown)?.folder?.children.orEmpty(), typed) { listOf(it.name) } }
+}
 
 /**
  * One folder of the server and the photos in it (`folder.page.dart`). [path] is the [Folder.path], so a page that comes back after the
@@ -81,6 +92,7 @@ class FolderModel(
 ) {
   private val order: Flow<FolderOrder> = settings.state.map { it.folderOrder }.distinctUntilChanged()
   private val online: Flow<Boolean> = isOnline.distinctUntilChanged()
+  private val typed = MutableStateFlow("")
 
   /** The tree is made again only when the paths or the order change, off the main thread: there may be many thousands. */
   private val content: Flow<FolderContent> = combine(lists.paths.state, order, ::Pair).distinctUntilChanged().conflate()
@@ -104,8 +116,14 @@ class FolderModel(
    */
   private fun photosOf(list: ServerList<List<RemoteId>>): Flow<FolderPhotos> = channelFlow {
     var kept: TimelineSource? = null
+    var names: Pair<List<RemoteId>, List<AssetDetails>>? = null
     try {
-      combine(list.state.map { it.value }.distinctUntilChanged(), order, ::Pair).distinctUntilChanged().collectLatest { (ids, order) ->
+      combine(list.state.map { it.value }.distinctUntilChanged(), order, typed, ::Triple).distinctUntilChanged().collectLatest { (listed, order, typed) ->
+        // The files' names are read once, when a search first asks for them.
+        val ids = if (listed == null || typed.isBlank()) listed else {
+          val read = names?.takeIf { it.first == listed } ?: (listed to detailsOf(listed)).also { names = it }
+          ListMatch.kept(read.second, typed) { listOf(it.name) }.mapNotNull { it.ref.remote }
+        }
         if (ids == null) {
           kept?.close()
           kept = null
@@ -139,12 +157,23 @@ class FolderModel(
     }
   }
 
-  val state: StateFlow<FolderState> = combine(content, photos, order) { content, photos, order -> FolderState(path, order, content, photos) }
+  /** What is known of those of [ids] that are here. */
+  private suspend fun detailsOf(ids: List<RemoteId>): List<AssetDetails> = timelines.open(TimelineScope.RemoteAssets(ids))?.use { source ->
+    val snapshot = (source.state.first { it != TimelineState.Loading } as? TimelineState.Ready)?.snapshot ?: return@use emptyList()
+    (0 until snapshot.size).map(snapshot::key).chunked(READ_AT_ONCE).flatMap { source.details(it) }
+  }.orEmpty()
+
+  val state: StateFlow<FolderState> = combine(content, photos, order, typed) { content, photos, order, typed -> FolderState(path, order, content, photos, typed) }
     .stateIn(scope, SharingStarted.WhileSubscribed(KEPT_MS), FolderState(path, settings.state.value.folderOrder))
 
   init {
     // folder_provider_test.dart: what sync brought may have moved photos into or out of folders.
     scope.launch { synced.distinctUntilChanged().drop(1).collect { lists.again() } }
+  }
+
+  /** What the folder's search holds, for the folders and photos in it, by name; null or blank: all of them. */
+  fun search(text: String?) {
+    typed.value = text.orEmpty()
   }
 
   fun toggleOrder() = settings.change { it.copy(folderOrder = if (it.folderOrder == FolderOrder.Ascending) FolderOrder.Descending else FolderOrder.Ascending) }
@@ -164,5 +193,6 @@ class FolderModel(
   private companion object {
     /** Through a turn of the window, and a viewer opened over it. */
     const val KEPT_MS = 5_000L
+    const val READ_AT_ONCE = 1_000
   }
 }

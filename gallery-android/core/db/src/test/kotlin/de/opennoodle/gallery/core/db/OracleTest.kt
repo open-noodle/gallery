@@ -10,7 +10,8 @@ import java.util.SplittableRandom
 /**
  * `spaceMergedAsset` of mobile/lib/data/db/main/query/shared_space_timeline.drift, word for word but for table and column
  * names, over many small random worlds. [MainTimeline] asks the same question in another shape; here it has to get the same
- * answer. The two deliberate differences (the camera folder always shown, one row per set of bytes) are added to the local half.
+ * answer. The three deliberate differences (the camera folder always shown, one row per set of bytes, and none beside a server photo
+ * with its bytes, whoever's it is, #1455) are added to the local half.
  */
 class OracleTest {
   private val remote = """
@@ -140,7 +141,13 @@ class OracleTest {
           LibraryView.Personal -> "personal"
           LibraryView.Spaces -> "spaces"
         }
-        val expected = db.read { query(remote, id(viewer), name) { nameOf(it.id(0)) } + query(local, id(viewer), name) { fileName(it.long(0)) } }
+        val expected = db.read {
+          val shown = query(remote, id(viewer), name) { it.id(0) }
+          val copies = shown.flatMap { asset ->
+            query("SELECT d.row_key FROM remote_asset r JOIN device_asset d ON d.checksum = r.checksum WHERE r.id = ?1", asset) { it.long(0) }
+          }.toSet()
+          shown.map { nameOf(it) } + query(local, id(viewer), name) { it.long(0) }.filter { it !in copies }.map { fileName(it) }
+        }
         assertEquals("seed $seed, $view", expected.sorted(), timeline(view).sorted())
         val snapshot = snapshot(view)
         val order = List(snapshot.size) { i ->

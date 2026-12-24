@@ -76,13 +76,18 @@ import de.opennoodle.gallery.core.model.AssetRef
 import de.opennoodle.gallery.core.model.GeoBounds
 import de.opennoodle.gallery.core.model.GeoPoint
 import de.opennoodle.gallery.core.model.RowKey
+import de.opennoodle.gallery.core.rest.search.ListSearch
+import de.opennoodle.gallery.core.rest.search.SearchedList
 import de.opennoodle.gallery.ui.design.components.Icons
+import de.opennoodle.gallery.ui.design.components.dockedListRoom
 import de.opennoodle.gallery.ui.design.components.StatusIcons
 import de.opennoodle.gallery.ui.design.components.LargePage
+import de.opennoodle.gallery.ui.design.components.SecondButton
 import de.opennoodle.gallery.ui.design.components.ToastHost
 import de.opennoodle.gallery.ui.design.components.largePageTop
 import de.opennoodle.gallery.ui.design.shell.BackLayer
 import de.opennoodle.gallery.ui.design.shell.GroupingRow
+import de.opennoodle.gallery.ui.design.shell.LocalPageDock
 import de.opennoodle.gallery.ui.design.shell.OnBack
 import de.opennoodle.gallery.ui.design.strings.LocalStrings
 import de.opennoodle.gallery.ui.design.strings.S
@@ -97,6 +102,7 @@ import de.opennoodle.gallery.ui.map.MapState
 import de.opennoodle.gallery.ui.map.MarkerPictures
 import de.opennoodle.gallery.ui.map.rememberMapState
 import de.opennoodle.gallery.ui.timeline.overview.rememberOverviewState
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
@@ -108,10 +114,18 @@ interface MapActions {
   fun back()
 }
 
-/** [isOnTop]: no other page lies over it. Null [onOpen]: there is no viewer yet. */
+/**
+ * [isOnTop]: no other page lies over it. Null [onOpen]: there is no viewer yet. [search]: the dock's Search, which searches the map
+ * where it is; what is no place there is offered to [onSearchEverywhere], the Library.
+ */
 @Composable
-fun MapPage(model: MapModel, at: GeoPoint?, kit: MapKit, pictures: PlacePictures, host: PhotosHost, onOpen: OpenPhoto?, isOnTop: Boolean, onBack: () -> Unit, modifier: Modifier = Modifier) {
+fun MapPage(
+  model: MapModel, at: GeoPoint?, kit: MapKit, pictures: PlacePictures, host: PhotosHost, onOpen: OpenPhoto?, isOnTop: Boolean, onBack: () -> Unit, modifier: Modifier = Modifier,
+  search: ListSearch? = null, onSearchEverywhere: ((String) -> Unit)? = null,
+) {
   LaunchedEffect(model, isOnTop) { model.cover(!isOnTop) }
+  val searched = search?.open?.collectAsStateWithLifecycle()?.value?.takeIf { it.list == SearchedList.Map }?.query?.text
+  LaunchedEffect(model, searched) { model.search(searched) }
   val state by model.state.collectAsStateWithLifecycle()
   val actions = remember(model, onBack) {
     object : MapActions {
@@ -121,15 +135,22 @@ fun MapPage(model: MapModel, at: GeoPoint?, kit: MapKit, pictures: PlacePictures
       override fun back() = onBack()
     }
   }
-  MapScreen(state, at, kit, pictures, host, onOpen, actions, modifier, isOnTop)
+  MapScreen(state, at, kit, pictures, host, onOpen, actions, modifier, isOnTop, searched, onSearchEverywhere)
 }
 
-/** Every photo where it was taken, and those in sight as a list: below the map, or beside it where there is room. */
+/**
+ * Every photo where it was taken, and those in sight as a list: below the map, or beside it where there is room. [searched]: what the
+ * map's search holds while it is open, else null; its field is the dock's Search, at the bottom.
+ */
 @Composable
 fun MapScreen(
   state: MapPageState, at: GeoPoint?, kit: MapKit, pictures: PlacePictures, host: PhotosHost, onOpen: OpenPhoto?, actions: MapActions, modifier: Modifier = Modifier,
-  isOnTop: Boolean = true,
+  isOnTop: Boolean = true, searched: String? = null, onSearchEverywhere: ((String) -> Unit)? = null,
 ) {
+  val room = dockedListRoom(searched != null)
+  // The search's field and the keyboard lie over the map and its sheet, which stay where they are: else opening them would show less
+  // of the map, and count the photos in sight anew.
+  val dock = LocalPageDock.current?.takeIf { it.isShown }?.room ?: 0.dp
   if (state.server.isOff) return TurnedOff(actions::back, modifier)
   val map = rememberMapState(at?.let { MapPosition(it, AT_ZOOM) })
   val messages = remember { SnackbarHostState() }
@@ -144,6 +165,7 @@ fun MapScreen(
     isPlaced = true
     map.fit(bounds)
   }
+  GoesToPlaces(state, map)
   val told by rememberUpdatedState(actions)
   LaunchedEffect(map) {
     snapshotFlow { map.visible?.let { it to (map.position?.zoom ?: 0.0) } }.filterNotNull().collect { (bounds, zoom) -> told.shows(bounds, zoom) }
@@ -155,21 +177,56 @@ fun MapScreen(
   }
   val markers = rememberMarkers(state, pictures, actions)
   val content = remember(markers, here) { MapContent(markers, here = here) }
-  val frame = Frame(state, map, kit, content, onOpen, actions, locating, isOnTop) { settings = true }
+  // Nothing on the map is called what is typed: the Library may still have photos of it.
+  val everywhere = onSearchEverywhere?.takeIf { state.places?.isEmpty() == true }?.let { go -> { go(searched.orEmpty()) } }
+  val frame = Frame(state, map, kit, content, onOpen, actions, locating, isOnTop, dock, room, everywhere) { settings = true }
   val shown = (state.photos as? PhotosState.Shown)?.photos
   Surface(modifier.fillMaxSize().testTag("map-page"), color = MaterialTheme.colorScheme.surface) {
     BoxWithConstraints {
       if (maxWidth >= WIDE) Beside(frame, shown, host, (maxWidth * .42f).coerceIn(320.dp, 420.dp)) else Below(frame, shown, host, maxHeight)
-      ToastHost(messages, Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing))
+      ToastHost(messages, Modifier.align(Alignment.BottomCenter).padding(bottom = room).windowInsetsPadding(WindowInsets.safeDrawing))
     }
   }
   if (settings) MapSettingsSheet(state.settings, actions::choose) { settings = false }
 }
 
+/**
+ * The map goes to what its search found once the typing rests, so it does not jump at every letter, and back where it was when nothing
+ * is typed any more. Each once: from then on where it is stays the user's.
+ */
+@Composable
+private fun GoesToPlaces(state: MapPageState, map: MapState) {
+  // Kept when the page is covered and drawn again, so that it does not go there anew.
+  var shown by rememberSaveable { mutableStateOf<List<String>?>(null) }
+  // Latitude, longitude and zoom from before.
+  var before by rememberSaveable { mutableStateOf<List<Double>?>(null) }
+  val index by rememberUpdatedState(state.index)
+  LaunchedEffect(state.places) {
+    val places = state.places?.sorted()
+    if (places == shown) return@LaunchedEffect
+    if (places == null) {
+      shown = null
+      before?.let { (latitude, longitude, zoom) -> map.moveTo(MapPosition(GeoPoint(latitude, longitude), zoom)) }
+      before = null
+      return@LaunchedEffect
+    }
+    delay(TYPED_MS)
+    shown = places
+    val bounds = index?.bounds ?: return@LaunchedEffect
+    if (before == null) before = map.position?.let { listOf(it.at.latitude, it.at.longitude, it.zoom) }
+    map.fit(bounds)
+  }
+}
+
 private class Frame(
   val state: MapPageState, val map: MapState, val kit: MapKit, val content: MapContent, val onOpen: OpenPhoto?, val actions: MapActions, val locating: Locating,
-  val isOnTop: Boolean, val onSettings: () -> Unit,
+  val isOnTop: Boolean, val dock: Dp, val room: Dp, val onEverywhere: (() -> Unit)?, val onSettings: () -> Unit,
 )
+
+/** What the dock or the search's field covers at the bottom, above the keyboard while it is up. */
+@Composable
+private fun covered(room: Dp): Dp =
+  if (room > 0.dp) room + WindowInsets.safeDrawing.asPaddingValues().calculateBottomPadding() else 0.dp
 
 /** Phones: a sheet over the map, that shows how many there are, and more when it is pulled up. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -177,7 +234,8 @@ private class Frame(
 private fun Below(frame: Frame, photos: ShownPhotos?, host: PhotosHost, height: Dp) {
   val sheet = rememberBottomSheetScaffoldState()
   val scope = rememberCoroutineScope()
-  val peek = maxOf(height * .25f, 148.dp)
+  // How many there are stays in sight above the dock.
+  val peek = minOf(maxOf(height * .25f, 148.dp) + frame.dock, height * .75f)
   OnBack(BackLayer.Details, sheet.bottomSheetState.currentValue == SheetValue.Expanded) { scope.launch { sheet.bottomSheetState.partialExpand() } }
   BottomSheetScaffold(
     sheetContent = {
@@ -192,7 +250,7 @@ private fun Below(frame: Frame, photos: ShownPhotos?, host: PhotosHost, height: 
 @Composable
 private fun Beside(frame: Frame, photos: ShownPhotos?, host: PhotosHost, width: Dp) {
   Row {
-    Box(Modifier.weight(1f).fillMaxHeight()) { Map(frame, Modifier.fillMaxSize(), 0.dp) }
+    Box(Modifier.weight(1f).fillMaxHeight()) { Map(frame, Modifier.fillMaxSize(), frame.dock) }
     Column(
       Modifier.width(width).fillMaxHeight()
         .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.End)).padding(top = 12.dp),
@@ -217,7 +275,7 @@ private fun List(frame: Frame, photos: ShownPhotos?, host: PhotosHost, modifier:
     Surface(Modifier.padding(horizontal = 16.dp, vertical = 10.dp).align(Alignment.CenterHorizontally), CircleShape, MaterialTheme.colorScheme.surfaceContainerHigh) {
       GroupingRow(grouping, Modifier.width(300.dp).height(48.dp))
     }
-    val bottom = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom).asPaddingValues().calculateBottomPadding()
+    val bottom = if (frame.room > 0.dp) covered(frame.room) else WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom).asPaddingValues().calculateBottomPadding()
     Box(Modifier.weight(1f).fillMaxWidth()) {
       when {
         frame.state.photos is PhotosState.Failed -> Note(Icons.Warning, tr(S.failed_to_load_assets), "photos-failed", onRetry = frame.state.photos.retry)
@@ -238,6 +296,7 @@ private fun Map(frame: Frame, modifier: Modifier, sheet: Dp) {
   val photos by rememberUpdatedState(state.photos)
   val open by rememberUpdatedState(frame.onOpen)
   val filter by rememberUpdatedState(state.settings.filter)
+  val places by rememberUpdatedState(state.places)
   val listener = remember(map, frame.actions) {
     object : MapListener {
       override fun onMarker(id: String) {
@@ -251,7 +310,7 @@ private fun Map(frame: Frame, modifier: Modifier, sheet: Dp) {
         val photo: AssetRef = frame.actions.details(listOf(row)).firstOrNull()?.ref ?: return
         // Among those in sight, where it is one of them: the list may still be that of where the map was before.
         val seen = (photos as? PhotosState.Shown)?.photos?.takeIf { it.snapshot.positionOf(row) >= 0 }
-        val among = seen?.scope ?: TimelineScope.Map(cluster.bounds, filter)
+        val among = seen?.scope ?: TimelineScope.Map(cluster.bounds, filter, places)
         open?.open(photo, among)
       }
     }
@@ -274,7 +333,9 @@ private fun Map(frame: Frame, modifier: Modifier, sheet: Dp) {
         map, state.server.look(state.settings.isDark(isSystemInDarkTheme())), frame.content, listener, Modifier.fillMaxSize(), PaddingValues(bottom = sheet), frame.isOnTop,
       )
     }
-    Over(frame, sheet)
+    // What can be pressed moves up from under the search's field; the map does not.
+    val below = maxOf(sheet, covered(frame.room))
+    BoxWithConstraints(Modifier.fillMaxSize()) { Over(frame, below, maxHeight - below) }
   }
 }
 
@@ -284,7 +345,7 @@ private fun zoomed(label: String, map: MapState, by: Double) = CustomAccessibili
 }
 
 @Composable
-private fun BoxScope.Over(frame: Frame, sheet: Dp) {
+private fun BoxScope.Over(frame: Frame, sheet: Dp, height: Dp) {
   val map = frame.map
   val state = frame.state
   Row(
@@ -295,6 +356,7 @@ private fun BoxScope.Over(frame: Frame, sheet: Dp) {
     FloatingButton(Icons.Back, tr(S.back), "back", onClick = frame.actions::back)
     Box(Modifier.weight(1f), Alignment.Center) {
       val text = when {
+        state.places?.isEmpty() == true -> tr(S.search_mode_places_none)
         state.index?.markers?.size == 0 -> tr(S.map_no_photos)
         map.ground == Ground.Missing -> tr(S.map_needs_connection)
         else -> null
@@ -302,18 +364,15 @@ private fun BoxScope.Over(frame: Frame, sheet: Dp) {
       if (text == null && !state.server.isOnline) Surface(Modifier.testTag("map-offline"), CircleShape, MaterialTheme.colorScheme.surfaceContainerHigh, shadowElevation = 4.dp) {
         Icon(Icons.CloudOff, tr(S.offline), Modifier.padding(10.dp).size(20.dp))
       }
-      if (text != null) Surface(
-        Modifier.testTag("map-note").semantics { liveRegion = LiveRegionMode.Polite }, MaterialTheme.shapes.large, MaterialTheme.colorScheme.surfaceContainerHigh, shadowElevation = 4.dp,
-      ) {
-        Row(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-          if (map.ground == Ground.Missing && !state.server.isOnline) Icon(Icons.CloudOff, tr(S.offline), Modifier.size(18.dp))
-          Text(text, style = MaterialTheme.typography.bodyMedium)
-        }
+      if (text != null) Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Said(text, map, state)
+        frame.onEverywhere?.let { SecondButton(tr(S.search_everywhere), it, Modifier.testTag("map-search-everywhere"), icon = Icons.Search, fill = false) }
       }
     }
     FloatingButton(Icons.Tune, tr(S.map_settings), "map-settings", onClick = frame.onSettings)
   }
-  Column(
+  // Little is left of the map while the keyboard is up: they would lie over the settings' button.
+  if (height - WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding() >= BUTTONS) Column(
     Modifier.align(Alignment.BottomEnd).windowInsetsPadding(WindowInsets.safeDrawing.only(if (sheet > 0.dp) WindowInsetsSides.End else WindowInsetsSides.End + WindowInsetsSides.Bottom))
       .padding(end = 14.dp, bottom = sheet + 14.dp),
     Arrangement.spacedBy(10.dp),
@@ -323,6 +382,17 @@ private fun BoxScope.Over(frame: Frame, sheet: Dp) {
     FloatingButton(PlacesIcons.Here, tr(S.map_my_location), "my-location", enabled = !frame.locating.isBusy) { frame.locating.begin() }
   }
   Credits(map, Modifier.align(Alignment.BottomStart).padding(start = 12.dp, end = 76.dp, bottom = sheet + 6.dp))
+}
+
+/** Why there is nothing, over the map. */
+@Composable
+private fun Said(text: String, map: MapState, state: MapPageState) = Surface(
+  Modifier.testTag("map-note").semantics { liveRegion = LiveRegionMode.Polite }, MaterialTheme.shapes.large, MaterialTheme.colorScheme.surfaceContainerHigh, shadowElevation = 4.dp,
+) {
+  Row(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+    if (map.ground == Ground.Missing && !state.server.isOnline) Icon(Icons.CloudOff, tr(S.offline), Modifier.size(18.dp))
+    Text(text, style = MaterialTheme.typography.bodyMedium)
+  }
 }
 
 /** Who made the map, as their licenses ask. */
@@ -393,4 +463,10 @@ private fun rememberMarkers(state: MapPageState, pictures: PlacePictures, action
 
 private val WIDE = 720.dp
 private val HANDLE = 48.dp
+
+/** The height of the row at the top, and of the three buttons below it with their margins. */
+private val BUTTONS = 250.dp
 private const val AT_ZOOM = 12.0
+
+/** Typing that rests this long has said where to go. */
+private const val TYPED_MS = 200L

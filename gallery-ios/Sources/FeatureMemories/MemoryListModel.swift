@@ -59,6 +59,19 @@ public final class MemoryListModel {
     if page != nil, found.isEmpty, next != nil { await more() }
   }
 
+  /// Every page that is left, for a search. It stops where one cannot be read, and when it is cancelled.
+  public func all() async {
+    while hasMore, !moreFailed, !Task.isCancelled {
+      let before = next
+      await more()
+      // Another read is under way, or the server gave the same page again.
+      if next == before {
+        guard isLoadingMore else { return }
+        try? await Task.sleep(for: .milliseconds(50))
+      }
+    }
+  }
+
   /// The end of the list comes into sight.
   public func more() async {
     guard let cursor = next, !isLoadingMore else { return }

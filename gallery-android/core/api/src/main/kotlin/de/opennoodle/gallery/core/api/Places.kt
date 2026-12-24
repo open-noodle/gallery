@@ -56,6 +56,8 @@ class MapMarkers(
   private val latitudes: DoubleArray,
   private val longitudes: DoubleArray,
   private val own: BooleanArray,
+  private val cities: Array<String?>? = null,
+  private val countries: Array<String?>? = null,
 ) {
   fun row(at: Int) = RowKey(0, rows[at])
   fun latitude(at: Int) = latitudes[at]
@@ -64,6 +66,19 @@ class MapMarkers(
 
   /** The viewer's own photo. */
   fun isOwn(at: Int) = own[at]
+
+  /** Where it was taken, as the server names it; null where it named nothing. */
+  fun city(at: Int): String? = cities?.get(at)
+  fun country(at: Int): String? = countries?.get(at)
+
+  /** Those [keep] says, in the same order. */
+  fun only(keep: (Int) -> Boolean): MapMarkers {
+    val kept = (0 until size).filter(keep).toIntArray()
+    return MapMarkers(
+      kept.size, LongArray(kept.size) { rows[kept[it]] }, DoubleArray(kept.size) { latitudes[kept[it]] }, DoubleArray(kept.size) { longitudes[kept[it]] },
+      BooleanArray(kept.size) { own[kept[it]] }, cities?.let { all -> Array(kept.size) { all[kept[it]] } }, countries?.let { all -> Array(kept.size) { all[kept[it]] } },
+    )
+  }
 
   companion object {
     val None = MapMarkers(0, LongArray(0), DoubleArray(0), DoubleArray(0), BooleanArray(0))

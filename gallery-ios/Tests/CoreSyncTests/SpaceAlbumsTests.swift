@@ -60,7 +60,7 @@ private final class AlbumPlace: Sendable {
     }
   }
 
-  static let spaceTables = ["shared_space_album", "shared_space_album_asset", "shared_space_album_link", "shared_space_album_folder"]
+  static let spaceTables = ["shared_space_album", "shared_space_album_asset", "shared_space_album_link", "shared_space_album_folder", "shared_space_album_hidden"]
 
   func content(_ space: RemoteId) async throws -> SpaceAlbumsContent {
     let viewer = session.account.userId
@@ -83,7 +83,7 @@ private func asset(_ id: RemoteId, owner: RemoteId, local: String) -> RemoteAsse
 /// `access-grants.ts`; the app's offer comes from the policy, and the two must agree. A refusal writes nothing.
 struct SpaceAlbumCallMatrixTests {
   private enum Call: CaseIterable {
-    case link, createAlbum, unlink, showInSpace, createFolder, renameFolder, moveFolder, deleteFolder, moveAlbum, addPhotos, removePhotos
+    case link, createAlbum, unlink, showInSpace, showInMyTimeline, createFolder, renameFolder, moveFolder, deleteFolder, moveAlbum, addPhotos, removePhotos
 
     var control: SpaceAlbumOperation {
       switch self {
@@ -91,6 +91,7 @@ struct SpaceAlbumCallMatrixTests {
       case .createAlbum: .createAlbum
       case .unlink: .unlink
       case .showInSpace: .showInSpace
+      case .showInMyTimeline: .showInMyTimeline
       case .createFolder, .renameFolder, .moveFolder, .deleteFolder: .manageFolders
       case .moveAlbum: .moveAlbum
       case .addPhotos: .addPhotos
@@ -105,6 +106,7 @@ struct SpaceAlbumCallMatrixTests {
     .createAlbum: "aa aa -- --",
     .unlink: "aa aa a- --",
     .showInSpace: "aa aa -- --",
+    .showInMyTimeline: "aa aa aa --",
     .createFolder: "aa aa -- --",
     .renameFolder: "aa aa -- --",
     .moveFolder: "aa aa -- --",
@@ -122,7 +124,7 @@ struct SpaceAlbumCallMatrixTests {
     let viewer = remoteId("viewer"), creator = remoteId("creator"), space = remoteId("space"), linked = remoteId("linked")
     let fresh = remoteId("fresh"), made = remoteId("made"), there = remoteId("there"), mine = remoteId("mine")
     let trips = remoteId("trips"), year = remoteId("year"), newFolder = remoteId("newFolder")
-    let context = SpaceContext(Capabilities([.sharedSpaces, .spaceAlbums, .spaceAlbumFolders], loaded: true))
+    let context = SpaceContext(Capabilities([.sharedSpaces, .spaceAlbums, .spaceAlbumFolders, .spaceAlbumHiding], loaded: true))
     for (s, role) in Self.roles.enumerated() {
       for (a, albumRole) in Self.albumRoles.enumerated() {
         for call in Call.allCases {
@@ -175,6 +177,7 @@ struct SpaceAlbumCallMatrixTests {
           case .createAlbum: result = await run(.createAlbum(space, name: "New", folder: year))
           case .unlink: result = await run(.unlink(space, album: linked))
           case .showInSpace: result = await run(.showInSpace(space, album: linked, false))
+          case .showInMyTimeline: result = await run(.showInMyTimeline(space, album: linked, false))
           case .createFolder: result = await run(.createFolder(space, name: "New", parent: trips))
           case .renameFolder: result = await run(.renameFolder(space, folder: year, name: "2025"))
           case .moveFolder: result = await run(.moveFolder(space, folder: year, parent: nil))
@@ -229,6 +232,41 @@ struct SpaceAlbumChangesTests {
     #expect(first.cover != nil && first.role == .editor)
     #expect(second.photos == 0 && second.firstDay == nil && second.cover == nil && second.role == nil && second.showsInSpace)
     #expect(content.folders == [SpaceAlbumFolder(id: trips, name: "Trips")], "another space's folders are not this one's")
+    await p.db.close()
+  }
+
+  /// #1461: what `updateAlbumTimelineForMember` takes, and what the page and the timeline read at once, before any sync.
+  @Test func hidingAnAlbumFromTheViewersTimelineIsAskedOfTheServerAndShownAtOnceForThemAlone() async throws {
+    let viewer = remoteId("viewer"), other = remoteId("other"), space = remoteId("space"), album = remoteId("album"), photo = remoteId("photo")
+    let p = try await AlbumPlace(viewer: viewer) { _ in Data() }
+    try await p.db.write { tx in
+      try tx.upsert(.sharedSpace, space, "Space", nil, nil, other, nil, nil, true, true, nil, 0, 0)
+      try tx.upsert(.sharedSpaceMember, space, viewer, "viewer", 0, true)
+      try tx.upsert(.sharedSpaceAlbum, album, "Album", nil, nil, 0, 0, true, "desc")
+      try tx.upsert(.sharedSpaceAlbumLink, space, album, true, nil, other, 0, 0)
+      try tx.upsert(.sharedSpaceAlbumAsset, album, photo)
+      try tx.upsert(.sharedSpaceAlbumHidden, space, album, other)
+      try tx.upsertAssets(
+        [asset(photo, owner: other, local: "2026-01-01T00:00:00Z")], viewer: viewer, now: 0, zone: TimeZone(identifier: "UTC")!)
+    }
+    func hidden() async throws -> Bool? { try await p.content(space).albums.first?.isHiddenFromMyTimeline }
+    func timeline() async throws -> Int {
+      let account = p.session.account
+      return try await p.db.read { try MainTimeline(account: account).snapshot($0, version: 1).count }
+    }
+    #expect(try await hidden() == false, "what another member hid is theirs")
+    #expect(try await timeline() == 1)
+    #expect(await p.port.start(.showInMyTimeline(space, album: album, false)).value.error == nil)
+    #expect(try await hidden() == true)
+    #expect(try await timeline() == 0)
+    #expect(try await p.content(space).albums.first?.showsInSpace == true, "the space's photos stay")
+    #expect(await p.port.start(.showInMyTimeline(space, album: album, true)).value.error == nil)
+    #expect(try await hidden() == false)
+    #expect(try await timeline() == 1)
+    #expect(try await p.db.read { try $0.long("SELECT count(*) FROM shared_space_album_hidden") } == 1, "the other member's stays")
+    #expect(p.server.requests.map(\.method) == ["PATCH", "PATCH"])
+    #expect(p.server.requests.allSatisfy { $0.path == ["shared-spaces", "\(space)", "albums", "\(album)", "me", "timeline"] })
+    #expect(p.server.requests.map { String(decoding: $0.body ?? Data(), as: UTF8.self) } == [#"{"showInTimeline":false}"#, #"{"showInTimeline":true}"#])
     await p.db.close()
   }
 

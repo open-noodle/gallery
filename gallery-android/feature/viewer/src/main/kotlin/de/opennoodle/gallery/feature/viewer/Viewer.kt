@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.pm.ActivityInfo
 import android.graphics.Bitmap
+import android.graphics.Paint
 import android.graphics.RectF
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.VectorConverter
@@ -37,7 +38,9 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalContext
@@ -145,12 +148,16 @@ private fun Warm(stage: ViewerStage) {
 
 /** What moves while the viewer is open. */
 @Stable
-internal class ViewerMotion(reduced: Boolean) {
+internal class ViewerMotion(
+  reduced: Boolean,
+  /** What the window before left of the photo (a turn): it is there at once, without a flight. */
+  given: KeptPicture.Kept? = null,
+) {
   /** 0 in its cell, 1 on the screen. Below 0 and above 1 while a spring overshoots. */
-  val open = Animatable(0f)
+  val open = Animatable(if (given != null) 1f else 0f)
 
   /** Reduced motion has a fade instead of the flight. */
-  val fade = Animatable(if (reduced) 0f else 1f)
+  val fade = Animatable(if (reduced && given == null) 0f else 1f)
   val drag = Animatable(Offset.Zero, Offset.VectorConverter)
 
   /** 0 the photo alone, 1 its details. */
@@ -162,16 +169,25 @@ internal class ViewerMotion(reduced: Boolean) {
   var isClosing by mutableStateOf(false)
 
   /** It has arrived once: from now on pictures may be decoded and swapped. */
-  var landed by mutableStateOf(false)
+  var landed by mutableStateOf(given != null)
 
   /** Something beneath must show: a drag or a back gesture has begun. */
   var peeking by mutableStateOf(false)
 
   /** The picture the flight starts with. */
-  var first by mutableStateOf<Bitmap?>(null)
+  var first by mutableStateOf(given?.bitmap)
 
   /** The flight has begun: until then nothing of the viewer is drawn and its tile stays, so no grey stand-in shows while the picture is read. */
-  var started by mutableStateOf(false)
+  var started by mutableStateOf(given != null)
+
+  /** [first] was given: the page lets go of it, once it has a sharper one or goes. */
+  val isGiven = given != null
+
+  /** What the given one is. */
+  val made = given?.made
+
+  /** [first] is a page's now, which hands it on or lets go of it. Until then the viewer does. */
+  var hasPage = false
 
   /** Where the viewer is in the window. */
   var origin = Offset.Zero
@@ -194,14 +210,25 @@ private fun Viewer(stage: ViewerStage, opened: OpenPhoto, onCovers: (Boolean) ->
   DisposableEffect(session) { onDispose { session.source.close() } }
   LaunchedEffect(session) { session.follow() }
   val policy = LocalMotionPolicy.current
-  val m = remember { ViewerMotion(policy.reduced) }
+  val given = remember { stage.keptPicture?.take(opened.row) }
+  val m = remember { ViewerMotion(policy.reduced, given) }
   val snapshot = session.snapshot
-  LaunchedEffect(Unit) { m.first = stage.prepared(opened.row) }
+  LaunchedEffect(Unit) { if (!m.isGiven) m.first = stage.prepared(opened.row) }
   // The flight's picture goes with the viewer; the stage let go of what it had prepared when it closed.
-  DisposableEffect(Unit) { onDispose { m.first?.takeIf { stage.opened == null }?.recycle() } }
+  DisposableEffect(Unit) {
+    onDispose {
+      // Made again before its list was read, no page had what the window before left: it goes on to the next one.
+      if (given != null && !m.hasPage && stage.isMadeAgain() && stage.opened?.row == given.row) {
+        stage.keptPicture?.put(given)
+      } else {
+        m.first?.takeIf { stage.opened == null }?.recycle()
+      }
+    }
+  }
   // A list that is still being read after a start may be empty at first: it is waited for, not taken for one that emptied.
   val seen = remember { BooleanArray(1) }
   if (snapshot == null || snapshot.size == 0) {
+    given?.let { StandIn(it, modifier) }
     // One that had photos and has none now closes at once (`asset_viewer.page.dart`).
     LaunchedEffect(session.failed, seen[0]) {
       if (!session.failed && !seen[0]) delay(FIRST_LIST_MS)
@@ -220,6 +247,19 @@ private fun Viewer(stage: ViewerStage, opened: OpenPhoto, onCovers: (Boolean) ->
   val pager = remember { PagerState(start.position) { session.snapshot?.size ?: 0 } }
   ViewerContent(stage, opened, session, m, pager, start.row, onCovers, modifier, immersive, details)
 }
+
+/** Where the photo of the window before lies in this one, while its list is still being read: the page draws it in the same place. */
+@Composable
+private fun StandIn(kept: KeptPicture.Kept, modifier: Modifier) {
+  Canvas(modifier.fillMaxSize().testTag("viewer-turned")) {
+    drawRect(backdrop(kept.color.takeIf { it != 0 } ?: 0xFF000000.toInt()))
+    val fit = RectF().also { fitRect(kept.bitmap.width, kept.bitmap.height, size.width, size.height, it) }
+    drawIntoCanvas { if (!kept.bitmap.isRecycled) it.nativeCanvas.drawBitmap(kept.bitmap, null, fit, Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)) }
+  }
+}
+
+/** Black, a little of the photo's own color in it. */
+private fun backdrop(color: Int) = androidx.compose.ui.graphics.lerp(Color.Black, Color(color), BACKDROP_TINT)
 
 @Composable
 private fun ViewerContent(
@@ -370,7 +410,7 @@ private fun ViewerContent(
       }
     }
     m.started = true
-    if (handed != null) {
+    if (handed != null || m.isGiven) {
       m.open.snapTo(1f)
       m.fade.snapTo(1f)
     } else if (policy.reduced) {
@@ -438,8 +478,7 @@ private fun ViewerContent(
     val color = snapshot.colors.getOrNull(settled)?.takeIf { it != 0 } ?: 0xFF000000.toInt()
     // Black, a little of the photo's own color in it, giving way as it is dragged.
     Canvas(Modifier.fillMaxSize()) {
-      val backdrop = androidx.compose.ui.graphics.lerp(Color.Black, Color(color), BACKDROP_TINT)
-      drawRect(backdrop, alpha = (m.open.value * (1 - pull() * .85f)).coerceIn(0f, 1f))
+      drawRect(backdrop(color), alpha = (m.open.value * (1 - pull() * .85f)).coerceIn(0f, 1f))
     }
     val actions = remember(stage, scope) { PageActions() }
     actions.onTap = { x ->
