@@ -600,7 +600,7 @@
       </div>
 
       <div
-        class="flex shrink-0 flex-col gap-5 max-lg:contents lg:w-72 max-lg:[&_button]:scroll-mt-[48vh] max-lg:[&_input]:scroll-mt-[48vh]"
+        class="flex shrink-0 flex-col gap-5 max-lg:contents lg:w-80 max-lg:[&_button]:scroll-mt-[48vh] max-lg:[&_input]:scroll-mt-[48vh]"
       >
         <div class="flex flex-wrap gap-2 max-lg:order-1" role="group" aria-label={$t('collage_tabs')}>
           {#each TABS as { id, label } (id)}
@@ -617,7 +617,7 @@
             </Button>
           {/each}
         </div>
-        <div class="flex flex-col gap-5 max-lg:order-3">
+        <div class="flex flex-col gap-5 max-lg:order-3 max-lg:[--markup-top:48vh]">
           {#if tab === 'design'}
             <div role="group" aria-label={$t('collage_layout')}>
               <p class="mb-2 text-sm">{$t('collage_layout')}</p>

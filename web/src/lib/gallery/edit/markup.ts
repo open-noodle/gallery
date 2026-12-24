@@ -131,11 +131,25 @@ let measuring: OffscreenCanvasRenderingContext2D | undefined;
 const setFont = (context: Context, font: string) => {
   context.font = font;
 };
+/** How far a text reaches from where it is drawn. The line an emoji is on has much more room under it than over it. */
+const inkOf = (context: Context, text: string) => {
+  const ink = context.measureText(text);
+  return {
+    left: ink.actualBoundingBoxLeft,
+    right: ink.actualBoundingBoxRight,
+    top: ink.actualBoundingBoxAscent,
+    bottom: ink.actualBoundingBoxDescent,
+  };
+};
 /** How much room a text takes, upright. */
 const textSize = ({ text = '', font, width }: MarkupMark, view: View, appFont?: string): Point => {
   measuring ??= new OffscreenCanvas(1, 1).getContext('2d')!;
   const size = width * unitOf(view);
   setFont(measuring, markupFont(font, size, appFont));
+  if (EMOJI.test(text)) {
+    const { left, right, top, bottom } = inkOf(measuring, text);
+    return [left + right, top + bottom];
+  }
   const lines = text.split('\n');
   return [Math.max(...lines.map((line) => measuring!.measureText(line).width)), lines.length * size * LINE_HEIGHT];
 };
@@ -241,6 +255,11 @@ const drawText = (context: Context, mark: MarkupMark, view: View, appFont?: stri
     context.fillStyle = isDark(mark.color) ? '#ffffff' : '#111111';
   }
   setFont(context, markupFont(mark.font, size, appFont));
+  if (isSticker(mark)) {
+    const { left, right, top, bottom } = inkOf(context, mark.text!);
+    context.fillText(mark.text!, (left - right) / 2, (top - bottom) / 2);
+    return;
+  }
   context.textAlign = 'center';
   context.textBaseline = 'middle';
   const lines = (mark.text ?? '').split('\n');

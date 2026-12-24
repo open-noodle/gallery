@@ -1,6 +1,6 @@
 import { EMOJI_GROUPS, emojiOf, findEmoji, withTone } from '#lib/gallery/edit/emoji.ts';
 import { MarkupTools, type MarkupTarget } from '#lib/gallery/edit/markup-tools.svelte.ts';
-import { TEXT_SIZE, appFont, boxOf, isSticker } from '#lib/gallery/edit/markup.ts';
+import { TEXT_SIZE, appFont, boxOf, drawMarks, isSticker } from '#lib/gallery/edit/markup.ts';
 import { MarkupKind, type MarkupMark } from '@immich/sdk';
 
 const text = (value: string): MarkupMark => ({
@@ -69,6 +69,32 @@ describe('stickers in Markup', () => {
     expect(target.selectedMark).toBe(0);
     expect(target.marks).toMatchObject([{ kind: 'text', text: '🎉', points: [0.5, 0.5] }]);
     expect(commitMarks).toHaveBeenCalledExactlyOnceWith('sticker');
+  });
+
+  it('draws one in the middle of its box, and fills it', () => {
+    const view = { ...target.view };
+    for (const emoji of ['🎉', '👋🏿', '⭐', '🇩🇪']) {
+      const mark = { ...text(emoji), width: 500 };
+      const context = new OffscreenCanvas(400, 300).getContext('2d')!;
+      drawMarks(context, [mark], view, 'ink', appFont());
+      const { data } = context.getImageData(0, 0, 400, 300);
+      const [xs, ys]: [number[], number[]] = [[], []];
+      for (let i = 3; i < data.length; i += 4) {
+        if (!(data[i] > 60)) {
+          continue;
+        }
+
+        xs.push(((i - 3) / 4) % 400);
+        ys.push(Math.floor((i - 3) / 4 / 400));
+      }
+      const [left, right] = [Math.min(...xs), Math.max(...xs)];
+      const [top, bottom] = [Math.min(...ys), Math.max(...ys)];
+      const box = boxOf(mark, view, appFont());
+      expect(Math.abs((left + right) / 2 - 200), `${emoji} across`).toBeLessThan(box.width * 0.08);
+      expect(Math.abs((top + bottom) / 2 - 150), `${emoji} down`).toBeLessThan(box.height * 0.12);
+      expect((right - left) / box.width, `${emoji} width`).toBeGreaterThan(0.75);
+      expect((right - left) / box.width, `${emoji} width`).toBeLessThan(1.05);
+    }
   });
 
   it('closes the list for another tool', () => {

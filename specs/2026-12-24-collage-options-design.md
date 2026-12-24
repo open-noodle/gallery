@@ -30,5 +30,5 @@ People who tried the collage maker asked for control over the title (where, how 
 
 ## Not in this change
 
-Looks, stickers and drawing on a collage. They share their code with the photo editor and come with it. The iPhone and
+Looks, stickers and drawing on a collage: see `2026-12-24-collage-looks-markup-design.md`. The iPhone and
 Android apps get these options in their own change, with the same cases in the shared fixture.

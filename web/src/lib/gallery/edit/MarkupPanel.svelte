@@ -173,7 +173,7 @@
     </button>
   </div>
 
-  <div bind:this={options} class="flex scroll-mt-20 flex-col gap-5">
+  <div bind:this={options} class="flex scroll-mt-(--markup-top,5rem) flex-col gap-5">
     {#if tools.isSigning}
       <SignaturePad {tools} />
     {:else if tools.isPickingSticker}

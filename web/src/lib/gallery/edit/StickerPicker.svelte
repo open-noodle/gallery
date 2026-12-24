@@ -20,7 +20,7 @@
   };
 
   const chip =
-    'flex size-9 shrink-0 items-center justify-center rounded-lg border-2 border-transparent text-xl hover:bg-gray-200 aria-pressed:border-primary dark:hover:bg-white/10';
+    'flex size-8 shrink-0 items-center justify-center rounded-lg border-2 border-transparent text-xl hover:bg-gray-200 aria-pressed:border-primary dark:hover:bg-white/10';
 </script>
 
 {#await loading}
@@ -41,7 +41,7 @@
       bind:value={query}
     />
     {#if !query.trim()}
-      <div class="flex flex-wrap gap-1" role="group" aria-label={$t('editor_sticker_groups')}>
+      <div class="flex flex-wrap gap-0.5" role="group" aria-label={$t('editor_sticker_groups')}>
         {#if $editorStickers.length > 0}
           <button
             type="button"
