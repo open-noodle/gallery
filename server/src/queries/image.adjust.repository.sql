@@ -12,7 +12,8 @@ select
   "tint",
   "vibrance",
   "fade",
-  "vignette"
+  "vignette",
+  "straighten"
 from
   "asset_image_adjust"
 where
@@ -33,23 +34,39 @@ insert into
     "tint",
     "vibrance",
     "fade",
-    "vignette"
+    "vignette",
+    "straighten"
   )
 values
-  ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+  (
+    $1,
+    $2,
+    $3,
+    $4,
+    $5,
+    $6,
+    $7,
+    $8,
+    $9,
+    $10,
+    $11,
+    $12,
+    $13
+  )
 on conflict ("assetId") do update
 set
-  "exposure" = $13,
-  "contrast" = $14,
-  "saturation" = $15,
-  "invert" = $16,
-  "highlights" = $17,
-  "shadows" = $18,
-  "warmth" = $19,
-  "tint" = $20,
-  "vibrance" = $21,
-  "fade" = $22,
-  "vignette" = $23
+  "exposure" = $14,
+  "contrast" = $15,
+  "saturation" = $16,
+  "invert" = $17,
+  "highlights" = $18,
+  "shadows" = $19,
+  "warmth" = $20,
+  "tint" = $21,
+  "vibrance" = $22,
+  "fade" = $23,
+  "vignette" = $24,
+  "straighten" = $25
 rollback
 
 -- ImageAdjustRepository.markEdited

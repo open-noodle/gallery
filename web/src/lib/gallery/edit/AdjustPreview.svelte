@@ -1,6 +1,7 @@
 <script lang="ts">
   import { imageAdjustManager } from '#lib/gallery/edit/image-adjust-manager.svelte.ts';
   import { adjustPixels } from '#lib/gallery/edit/image-adjust.ts';
+  import { straightenZoom } from '#lib/gallery/edit/straighten.ts';
   import { CHANNELS } from '#lib/gallery/edit/tones.ts';
   import { transformManager } from '#lib/managers/edit/transform-manager.svelte.ts';
 
@@ -13,15 +14,24 @@
 
   const LONG_EDGE = 1280;
   const SAMPLE_EDGE = 200;
+  const LEVEL_EDGE = 320;
 
   let canvas = $state<HTMLCanvasElement>();
   let source = $state.raw<ImageData | null>(null);
+  let loaded = $state.raw<HTMLImageElement | null>(null);
 
-  const read = (image: HTMLImageElement, longEdge: number) => {
+  const read = (image: HTMLImageElement, longEdge: number, degrees = 0) => {
     const scale = Math.min(longEdge / Math.max(image.naturalWidth, image.naturalHeight), 1);
     const width = Math.max(Math.round(image.naturalWidth * scale), 1);
     const height = Math.max(Math.round(image.naturalHeight * scale), 1);
     const context = new OffscreenCanvas(width, height).getContext('2d', { willReadFrequently: true })!;
+    if (degrees !== 0) {
+      const zoom = straightenZoom({ width, height }, degrees);
+      context.translate(width / 2, height / 2);
+      context.rotate((degrees * Math.PI) / 180);
+      context.scale(zoom, zoom);
+      context.translate(-width / 2, -height / 2);
+    }
     context.drawImage(image, 0, 0, width, height);
     return context.getImageData(0, 0, width, height);
   };
@@ -34,8 +44,10 @@
       if (!isCurrent) {
         return;
       }
+      loaded = image;
       source = read(image, LONG_EDGE);
       imageAdjustManager.sample = read(image, SAMPLE_EDGE);
+      imageAdjustManager.levelSample = read(image, LEVEL_EDGE);
       imageAdjustManager.hasPixels = true;
     });
     image.addEventListener('error', () => {
@@ -70,16 +82,18 @@
   };
 
   $effect(() => {
-    if (!source || !canvas || !imageAdjustManager.isDrawn) {
+    if (!source || !loaded || !canvas || !imageAdjustManager.isDrawn) {
       return;
     }
     const target = canvas;
-    const { width, height, data } = source;
+    const [untouched, image] = [source, loaded];
     const adjust = { ...imageAdjustManager.current };
     const hidden = CHANNELS.flatMap((channel, index) => (imageAdjustManager.channels[channel] ? [] : index));
     const region = adjust.vignette === 0 ? undefined : cropRegion();
 
     const frame = requestAnimationFrame(() => {
+      // Turned before the colors, as on the server, so that a vignette stays with the crop.
+      const { width, height, data } = adjust.straighten === 0 ? untouched : read(image, LONG_EDGE, adjust.straighten);
       const pixels = new ImageData(new Uint8ClampedArray(data), width, height);
       adjustPixels(pixels.data, width, adjust, region);
       for (const channel of hidden) {

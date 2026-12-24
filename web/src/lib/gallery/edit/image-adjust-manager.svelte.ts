@@ -1,6 +1,7 @@
 import { autoAdjust } from '#lib/gallery/edit/auto-adjust.ts';
 import {
   NEUTRAL_IMAGE_ADJUST,
+  hasNeutralColors,
   imageAdjustFilter,
   isNeutralImageAdjust,
   isSameImageAdjust,
@@ -23,7 +24,7 @@ import {
 } from '@immich/sdk';
 
 /** What a step in the history was made with. */
-export type AdjustControl = AdjustValue | 'invert' | 'look' | 'auto' | 'reset' | 'opened';
+export type AdjustControl = AdjustValue | 'invert' | 'straighten' | 'look' | 'auto' | 'reset' | 'opened';
 export type AdjustStep = { control: AdjustControl; look?: LookId; strength?: number; state: ImageAdjust };
 
 const complete = (adjust: AssetImageAdjustResponseDto): ImageAdjust => ({
@@ -54,6 +55,8 @@ export class ImageAdjustManager {
   channels = $state<Record<Channel, boolean>>({ red: true, green: true, blue: true });
   /** A small copy of the untouched photo for the looks, the histogram and Auto; `null` until it has loaded. */
   sample = $state.raw<ImageData | null>(null);
+  /** A larger copy, in which a horizon can still be found. */
+  levelSample = $state.raw<ImageData | null>(null);
   /** The preview has the photo's pixels, so it can show what no CSS filter can. */
   hasPixels = $state(false);
   /** The browser may not read the pixels of a photo that a storage host serves without allowing it. */
@@ -61,6 +64,7 @@ export class ImageAdjustManager {
 
   hasChanges = $derived(!isSameImageAdjust(this.current, this.#saved));
   canReset = $derived(!isNeutralImageAdjust(this.current));
+  hasColors = $derived(!hasNeutralColors(this.current));
   canUndo = $derived(this.position > 0);
   canRedo = $derived(this.position < this.steps.length - 1);
   step = $derived(this.steps[this.position]);
@@ -130,15 +134,21 @@ export class ImageAdjustManager {
   }
 
   applyLook(look: LookId, strength = 100) {
-    this.current = lookAdjust(look, strength, this.current.invert);
+    this.current = this.#straightened(lookAdjust(look, strength, this.current.invert));
     this.commit('look', { look, strength });
   }
 
   applyAuto() {
     if (this.sample) {
-      this.current = autoAdjust(this.sample.data, this.current.invert);
+      this.current = this.#straightened(autoAdjust(this.sample.data, this.current.invert));
       this.commit('auto');
     }
+  }
+
+  /** Back to the photo's own colors. */
+  removeLook() {
+    this.current = this.#straightened(NEUTRAL_IMAGE_ADJUST);
+    this.commit('reset');
   }
 
   resetAllChanges() {
@@ -151,9 +161,15 @@ export class ImageAdjustManager {
     this.isComparing = false;
     this.channels = { red: true, green: true, blue: true };
     this.sample = null;
+    this.levelSample = null;
     this.hasPixels = false;
     this.isPixelsBlocked = false;
     this.#open(NEUTRAL_IMAGE_ADJUST);
+  }
+
+  /** Colors that are chosen as a whole leave the photo as straight as it is. */
+  #straightened(colors: ImageAdjust): ImageAdjust {
+    return { ...colors, straighten: this.current.straighten };
   }
 
   #open(adjust: ImageAdjust) {

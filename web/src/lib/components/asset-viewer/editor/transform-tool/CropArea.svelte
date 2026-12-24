@@ -1,6 +1,11 @@
 <script lang="ts">
   import AdjustPreview from '#lib/gallery/edit/AdjustPreview.svelte';
+  import CropDraw from '#lib/gallery/edit/CropDraw.svelte';
+  import CropGuides from '#lib/gallery/edit/CropGuides.svelte';
+  import { cropTools } from '#lib/gallery/edit/crop-tools.svelte.ts';
   import { imageAdjustManager } from '#lib/gallery/edit/image-adjust-manager.svelte.ts';
+  import { straightenStyle } from '#lib/gallery/edit/straighten.ts';
+  import { editorCropGuide } from '#lib/gallery/stores/preferences.store.ts';
   import { ResizeBoundary, transformManager } from '#lib/managers/edit/transform-manager.svelte.ts';
   import { getAssetMediaUrl } from '#lib/utils.ts';
   import { getAltText } from '#lib/utils/thumbnail-util.ts';
@@ -37,6 +42,8 @@
 
     return transforms.join(' ');
   });
+
+  let straightened = $derived(straightenStyle(transformManager.cropImageSize, imageAdjustManager.current.straighten));
 
   const edges = [ResizeBoundary.Top, ResizeBoundary.Right, ResizeBoundary.Bottom, ResizeBoundary.Left];
   const corners = [
@@ -78,7 +85,9 @@
       src={imageSrc}
       alt={$getAltText(toTimelineAsset(asset))}
       class="h-full transition-transform select-none motion-reduce:transition-none"
-      style:transform={imageTransform}
+      style:transform={`${imageTransform} ${straightened.transform}`}
+      style:clip-path={straightened.clipPath}
+      style:transition={straightened.clipPath && 'none'}
       style:filter={imageAdjustManager.filter}
     />
     <AdjustPreview src={imageSrc} transform={imageTransform} />
@@ -100,10 +109,11 @@
       <div
         class={[
           'grid size-full cursor-move transition-opacity motion-reduce:transition-none',
-          transformManager.isInteracting ? 'opacity-100' : 'opacity-0',
+          transformManager.isInteracting && $editorCropGuide.guide === 'thirds' ? 'opacity-100' : 'opacity-0',
         ]}
         onmousedown={(e) => transformManager.handleMouseDownOn(e, ResizeBoundary.None)}
       ></div>
+      <CropGuides />
 
       {#each edges as edge (edge)}
         {const rotatedEdge = $derived(rotateBoundary(edges, edge, transformManager.normalizedRotation / 90))}
@@ -128,6 +138,9 @@
         </button>
       {/each}
     </div>
+    {#if cropTools.isDrawing}
+      <CropDraw />
+    {/if}
   </div>
 </div>
 

@@ -56,7 +56,7 @@ describe('adjustPixels', () => {
 describe('looks', () => {
   it.each(LOOK_IDS)('%s stays inside the range the server accepts', (id) => {
     for (const [key, value] of Object.entries(lookAdjust(id, 100))) {
-      if (key === 'invert') {
+      if (key === 'invert' || key === 'straighten') {
         continue;
       }
       const { min, max } = ADJUST_VALUES[key as keyof typeof ADJUST_VALUES];

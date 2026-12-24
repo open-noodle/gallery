@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 import { Socket } from 'socket.io-client';
 import { createUserDto } from 'src/fixtures.js';
 import { errorDto } from 'src/responses.js';
-import { app, asBearerAuth, utils } from 'src/utils.js';
+import { app, asBearerAuth, testAssetDir, utils } from 'src/utils.js';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -180,7 +180,14 @@ describe('/assets/:id/adjust', () => {
   });
 
   it('straightens a photo at its own size, beside its other edits', async () => {
-    const id = await uploadImage();
+    // A real photo: the random ones are a single color, which looks the same at any angle.
+    const { id } = await utils.createAsset(owner.accessToken, {
+      assetData: {
+        bytes: await readFile(`${testAssetDir}/metadata/gps-position/thompson-springs.jpg`),
+        filename: 'a.jpg',
+      },
+    });
+    await utils.waitForWebsocketEvent({ event: 'assetUpload', id });
     const original = await editedPreview(id);
     const before = await getAsset(id);
     const put = (adjust: object) =>

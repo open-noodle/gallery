@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { cropTools } from '#lib/gallery/edit/crop-tools.svelte.ts';
   import { imageAdjustManager, type AdjustStep } from '#lib/gallery/edit/image-adjust-manager.svelte.ts';
   import { ADJUST_VALUES, type AdjustValue } from '#lib/gallery/edit/image-adjust.ts';
   import { t } from 'svelte-i18n';
@@ -31,6 +32,9 @@
   const amountOf = ({ control, strength, state }: AdjustStep) => {
     if (strength !== undefined) {
       return `${strength}%`;
+    }
+    if (control === 'straighten') {
+      return `${signed(cropTools.toShown(state.straighten))}°`;
     }
     return isValue(control) ? signed(state[control]) : '';
   };

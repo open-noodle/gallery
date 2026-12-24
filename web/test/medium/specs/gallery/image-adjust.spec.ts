@@ -17,6 +17,7 @@ const neutral = {
   vibrance: 0,
   fade: 0,
   vignette: 0,
+  straighten: 0,
 };
 
 /** The drawn preview's color in the middle of its left half. */

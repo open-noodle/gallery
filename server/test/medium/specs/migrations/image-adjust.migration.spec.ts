@@ -158,7 +158,6 @@ describe('1801800000000-AddImageAdjustLooks', () => {
 
 describe('1801900000000-AddImageAdjustStraighten', () => {
   it('drops the angle on a downgrade, keeps the rest, and redraws only what was straightened', async () => {
-    await addLooks.up(db);
     await addStraighten.up(db);
     const ctx = new SyncTestContext(db);
     const { user } = await ctx.newUser();

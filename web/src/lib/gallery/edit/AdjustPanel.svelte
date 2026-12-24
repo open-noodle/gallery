@@ -1,5 +1,6 @@
 <script lang="ts">
   import AdjustSteps from '#lib/gallery/edit/AdjustSteps.svelte';
+  import CropTools from '#lib/gallery/edit/CropTools.svelte';
   import LookButton from '#lib/gallery/edit/LookButton.svelte';
   import ToneChart from '#lib/gallery/edit/ToneChart.svelte';
   import { imageAdjustManager } from '#lib/gallery/edit/image-adjust-manager.svelte.ts';
@@ -78,7 +79,7 @@
           icon={mdiCompare}
           aria-label={$t('editor_compare')}
           title={$t('editor_compare')}
-          disabled={!imageAdjustManager.canReset}
+          disabled={!imageAdjustManager.hasColors}
           onpointerdown={() => compare(true)}
           onkeydown={(event: KeyboardEvent) => event.key === ' ' && compare(true)}
           onkeyup={() => compare(false)}
@@ -112,8 +113,8 @@
         <LookButton
           sample={imageAdjustManager.sample}
           invert={imageAdjustManager.current.invert}
-          isSelected={!imageAdjustManager.canReset}
-          onclick={() => imageAdjustManager.resetAllChanges()}
+          isSelected={!imageAdjustManager.hasColors}
+          onclick={() => imageAdjustManager.removeLook()}
         />
         {#each LOOK_IDS as id (id)}
           <LookButton
@@ -203,4 +204,6 @@
       <AdjustSteps />
     {/if}
   </div>
+{:else}
+  <CropTools />
 {/if}
