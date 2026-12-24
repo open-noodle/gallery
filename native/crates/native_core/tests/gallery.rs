@@ -1,9 +1,12 @@
 #![cfg(feature = "server")]
 
 use native_core::colour::Profile;
-use native_core::gallery::{Adjust, FaceBox, grey_face, grey_within, straighten_factors};
+use native_core::gallery::{
+    Adjust, FaceBox, PortraitJob, grey_face, grey_within, straighten_factors,
+};
 use native_core::image::{Bitmap, Crop, Decode, Fit, Transform};
 use native_core::io::{Effort, Encode, Format, Source};
+use native_core::portrait::{Light, Portrait};
 use native_core::vips;
 use rs_vips::VipsImage as Image;
 use rs_vips::enums::BandFormat;
@@ -217,7 +220,7 @@ fn adjusts_after_cropping_and_resizing() {
         exposure: 50.0,
         ..Adjust::default()
     };
-    let (pixels, width, height) = bitmap.rgba_adjusted(&transform, &adjust).unwrap();
+    let (pixels, width, height) = bitmap.rgba_adjusted(&transform, &adjust, None).unwrap();
     assert_eq!((width, height), (4, 3));
     near(&pixels[..4], &[150, 150, 150, 255]);
 }
@@ -229,8 +232,54 @@ fn keeps_semi_transparent_pixels_straight() {
         invert: true,
         ..Adjust::default()
     };
-    let (pixels, ..) = bitmap.rgba_adjusted(&transform(), &invert).unwrap();
+    let (pixels, ..) = bitmap.rgba_adjusted(&transform(), &invert, None).unwrap();
     near(&pixels[..4], &[155, 205, 55, 128]);
+}
+
+/// The depth map is small and of the photo as it was taken; the crop keeps only its right half, which is far away.
+#[test]
+fn lights_a_crop_by_the_depth_of_the_whole_photo() {
+    let bitmap = decode(&solid(&[120, 110, 100], 400, 200), Profile::Srgb);
+    let map: Vec<u8> = (0..20 * 10)
+        .map(|i| if i % 20 < 10 { 230 } else { 20 })
+        .collect();
+    let job = PortraitJob {
+        portrait: Portrait {
+            focus: 90.0,
+            light: Light::Stage,
+            light_strength: 100.0,
+            light_x: 0.25,
+            light_y: 0.5,
+            light_size: 0.3,
+            ..Portrait::default()
+        },
+        depth: png(&map, 20, 10, 1),
+        straighten: 0.0,
+    };
+    let crop = |left| Transform {
+        crop: Some(Crop {
+            left,
+            top: 0,
+            width: 200,
+            height: 200,
+        }),
+        size: Some(100),
+        ..transform()
+    };
+    // An exposure on top: colors come after the light.
+    let adjust = Adjust {
+        exposure: 50.0,
+        ..Adjust::default()
+    };
+    let middle = |left| {
+        let (pixels, width, height) = bitmap
+            .rgba_adjusted(&crop(left), &adjust, Some(&job))
+            .unwrap();
+        assert_eq!((width, height), (100, 100));
+        pixels[(50 * 100 + 50) * 4]
+    };
+    assert_eq!(middle(0), 255);
+    assert!(middle(200) < 12);
 }
 
 #[test]
@@ -249,7 +298,7 @@ fn saves_with_the_profile_it_was_decoded_to() {
     };
     let path = std::env::temp_dir().join("gallery-adjusted-p3.jpeg");
     bitmap
-        .save_adjusted(&transform(), &adjust, encode, path.to_str().unwrap())
+        .save_adjusted(&transform(), &adjust, None, encode, path.to_str().unwrap())
         .unwrap();
     let saved = Image::new_from_file(&path).unwrap();
     assert_ne!(saved.get_typeof("icc-profile-data").unwrap(), 0);

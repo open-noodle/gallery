@@ -211,6 +211,24 @@ export class GalleryAssetController {
     return this.service.setAdjust(auth, id, dto);
   }
 
+  @Get(':id/adjust/depth')
+  @FileResponse()
+  @Authenticated({ permission: Permission.AssetEditCreate })
+  @Endpoint({
+    summary: 'Retrieve the depth map for portrait adjustments',
+    description:
+      'Returns a depth map of the photo without its edits, which a portrait blur or light is drawn by: an 8-bit greyscale PNG, normalised per photo, brighter is nearer. Made on the first request, which may take some seconds. Needs edit access to the photo. Responds 400 when it has none yet and Spatial Scene is disabled.',
+    history: new HistoryBuilder().added('v1').beta('v1'),
+  })
+  async getAssetAdjustDepth(
+    @Auth() auth: AuthDto,
+    @Param() { id }: UUIDParamDto,
+    @Res() res: Response,
+    @Next() next: NextFunction,
+  ) {
+    await sendFile(res, next, () => this.service.getAdjustDepth(auth, id), this.logger);
+  }
+
   @Delete(':id/adjust')
   @Authenticated({ permission: Permission.AssetEditDelete })
   @HttpCode(HttpStatus.NO_CONTENT)

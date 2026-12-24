@@ -1,6 +1,7 @@
 import { Kysely } from 'kysely';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { AssetEditAction } from 'src/dtos/editing.dto.js';
+import { AssetFileType } from 'src/enum.js';
 import { NEUTRAL_IMAGE_ADJUST } from 'src/gallery/dtos/image-adjust.dto.js';
 import { ImageAdjustRepository } from 'src/gallery/repositories/image-adjust.repository.js';
 import { straightenItem } from 'src/gallery/utils/straighten.js';
@@ -125,10 +126,61 @@ describe(ImageAdjustRepository.name, () => {
   it('cascades with the asset', async () => {
     const { ctx, asset, sut } = await setup();
     await sut.upsert(asset.id, adjust);
+    await sut.addDepthMap(asset.id, Buffer.from('map'));
 
     await ctx.database.deleteFrom('asset').where('id', '=', asset.id).execute();
 
     await expect(sut.get(asset.id)).resolves.toBeUndefined();
+    await expect(sut.getDepthMap(asset.id)).resolves.toBeUndefined();
+  });
+
+  describe('a portrait', () => {
+    const portrait = {
+      ...NEUTRAL_IMAGE_ADJUST,
+      blur: 62,
+      backdrop: -20,
+      focus: 81,
+      light: 'stageMono' as const,
+      lightStrength: 70,
+      lightX: 0.42,
+      lightY: 0.3,
+      lightSize: 0.2,
+    };
+
+    it('comes with its depth map for rendering, and another adjustment without', async () => {
+      const { asset, sut } = await setup();
+      await sut.upsert(asset.id, portrait);
+      await sut.addDepthMap(asset.id, Buffer.from('map'));
+
+      await expect(sut.get(asset.id)).resolves.toEqual(portrait);
+      await expect(sut.getForRender(asset.id)).resolves.toEqual({ ...portrait, depthMap: Buffer.from('map') });
+
+      await sut.upsert(asset.id, adjust);
+      await expect(sut.getForRender(asset.id)).resolves.toEqual(adjust);
+    });
+
+    it('keeps the first depth map, also after the adjustment is removed', async () => {
+      const { asset, sut } = await setup();
+      await expect(sut.getDepthMap(asset.id)).resolves.toBeUndefined();
+      await sut.upsert(asset.id, portrait);
+
+      await sut.addDepthMap(asset.id, Buffer.from('first'));
+      await sut.addDepthMap(asset.id, Buffer.from('second'));
+      await sut.delete(asset.id);
+
+      await expect(sut.getDepthMap(asset.id)).resolves.toEqual(Buffer.from('first'));
+    });
+
+    it('is measured on the preview without the edits', async () => {
+      const { ctx, asset, sut } = await setup();
+      await expect(sut.getOriginalPreview(asset.id)).resolves.toBeUndefined();
+      const file = { assetId: asset.id, type: AssetFileType.Preview };
+      await ctx.newAssetFile({ ...file, path: '/edited.jpeg', isEdited: true });
+      await expect(sut.getOriginalPreview(asset.id)).resolves.toBeUndefined();
+      await ctx.newAssetFile({ ...file, path: '/preview.jpeg', isEdited: false });
+
+      await expect(sut.getOriginalPreview(asset.id)).resolves.toBe('/preview.jpeg');
+    });
   });
 
   describe('straightening', () => {

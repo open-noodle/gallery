@@ -1,6 +1,7 @@
 import { Kysely, sql } from 'kysely';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { DB } from 'src/schema/index.js';
+import * as addPortrait from 'src/schema/migrations-gallery/1802200000000-AddImageAdjustPortrait.js';
 import * as addStraighten from 'src/schema/migrations-gallery/1801900000000-AddImageAdjustStraighten.js';
 import * as addLooks from 'src/schema/migrations-gallery/1801800000000-AddImageAdjustLooks.js';
 import * as addImageAdjust from 'src/schema/migrations-gallery/1799000000000-AddAssetImageAdjustTable.js';
@@ -14,6 +15,7 @@ let db: Kysely<DB>;
 beforeAll(async () => {
   db = await getKyselyDB();
   // Newest first, as a real downgrade runs them.
+  await addPortrait.down(db);
   await addStraighten.down(db);
   await addLooks.down(db);
 });
@@ -195,5 +197,59 @@ describe('1801900000000-AddImageAdjustStraighten', () => {
     expect(files).toEqual([{ assetId: warm }]);
 
     await addStraighten.up(db);
+  });
+});
+
+describe('1802200000000-AddImageAdjustPortrait', () => {
+  it('drops blurs and lights on a downgrade, keeps the rest, and redraws only what had one', async () => {
+    await addPortrait.up(db);
+    const ctx = new SyncTestContext(db);
+    const { user } = await ctx.newUser();
+    const newPhoto = async () => {
+      const { asset } = await ctx.newAsset({ ownerId: user.id, thumbhash: Buffer.from('hash') });
+      await sql`UPDATE asset SET "isEdited" = true WHERE id = ${asset.id}`.execute(db);
+      await sql`INSERT INTO asset_file ("assetId", type, path, "isEdited") VALUES (${asset.id}, 'preview', ${`/edited/${asset.id}.jpg`}, true)`.execute(
+        db,
+      );
+      return asset.id;
+    };
+    const [warm, both, blurred, cropped, unlit] = [
+      await newPhoto(),
+      await newPhoto(),
+      await newPhoto(),
+      await newPhoto(),
+      await newPhoto(),
+    ];
+    const ids = [warm, both, blurred, cropped, unlit];
+    await sql`INSERT INTO asset_image_adjust ("assetId", warmth, blur, light, "lightStrength")
+      VALUES (${warm}, 10, 0, 'natural', 0), (${both}, 20, 0, 'studio', 60), (${blurred}, 0, 50, 'natural', 0),
+             (${cropped}, 0, 50, 'natural', 0), (${unlit}, 30, 0, 'studio', 0)`.execute(db);
+    await sql`INSERT INTO asset_image_depth ("assetId", depth) VALUES (${both}, ${Buffer.from('map')})`.execute(db);
+    await insertEdit(cropped, 'crop', { x: 0, y: 0, width: 10, height: 10 });
+
+    await addPortrait.down(db);
+
+    const { rows } = await sql<{ assetId: string; warmth: number }>`
+      SELECT "assetId", warmth FROM asset_image_adjust WHERE "assetId" = ANY(${ids}::uuid[]) ORDER BY warmth
+    `.execute(db);
+    expect(rows).toEqual([
+      { assetId: warm, warmth: 10 },
+      { assetId: both, warmth: 20 },
+      { assetId: unlit, warmth: 30 },
+    ]);
+    const after = await assetRows(ids);
+    expect(after[warm]).toMatchObject({ isEdited: true, thumbhash: Buffer.from('hash') });
+    expect(after[unlit]).toMatchObject({ isEdited: true, thumbhash: Buffer.from('hash') });
+    expect(after[both]).toMatchObject({ isEdited: true, thumbhash: null });
+    expect(after[blurred]).toMatchObject({ isEdited: false, thumbhash: null });
+    expect(after[cropped]).toMatchObject({ isEdited: true, thumbhash: null });
+    const { rows: files } = await sql<{ assetId: string }>`
+      SELECT "assetId" FROM asset_file WHERE "isEdited" AND "assetId" = ANY(${ids}::uuid[])
+    `.execute(db);
+    expect(files.map(({ assetId }) => assetId).toSorted()).toEqual([warm, unlit].toSorted());
+    const { rows: table } = await sql<{ name: string | null }>`SELECT to_regclass('asset_image_depth') AS name`.execute(db);
+    expect(table[0].name).toBeNull();
+
+    await addPortrait.up(db);
   });
 });
