@@ -380,7 +380,6 @@ private fun ViewerContent(
     }
     snapshotFlow { infoOpen }.collect { detailsWereOpen = it }
   }
-  OnBack(BackLayer.Zoom, zoomed) { zoomed = false }
   OnBack(BackLayer.Details, infoOpen && !m.isClosing) { scope.launch { m.info.animateTo(0f, policy.movement(Spring.Photo)) } }
   OnBackGesture(BackLayer.Viewer, !m.isClosing) { gesture ->
     try {
