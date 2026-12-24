@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
@@ -202,7 +201,7 @@ private fun Moments(model: CreateModel, open: (Route) -> Unit) = Column(Modifier
 @Composable
 private fun MomentCard(ports: CreatePorts, moment: CreateModel.Moment, modifier: Modifier, open: () -> Unit) {
   val source = remember { MutableInteractionSource() }
-  val shape = RoundedCornerShape(18.dp)
+  val shape = MaterialTheme.shapes.medium
   Column(
     modifier.testTag("create-moment").focusRing(source, shape).pressed(source, Press.Card).clickable(source, null, role = Role.Button, onClick = open)
       .clearAndSetSemantics {

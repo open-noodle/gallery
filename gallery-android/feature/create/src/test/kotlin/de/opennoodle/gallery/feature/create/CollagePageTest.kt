@@ -4,14 +4,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
@@ -46,6 +49,12 @@ class CollagePageTest {
     }
   }
 
+  /** One of the photos in the row under the collage. */
+  private fun choice(index: Int): SemanticsNodeInteraction {
+    compose.onNodeWithTag("collage-choices").performScrollTo().performScrollToNode(hasTestTag("collage-choice-$index"))
+    return compose.onNodeWithTag("collage-choice-$index")
+  }
+
   @Test
   fun `a selected photo is moved, zoomed, replaced and removed`() {
     show()
@@ -60,7 +69,7 @@ class CollagePageTest {
       up()
     }
     compose.runOnIdle { assertTrue("the photo follows the finger", model.maker.viewOf(shown).x < zoomed.x) }
-    compose.onNodeWithTag("collage-choice-7").performScrollTo().performClick()
+    choice(7).performClick()
     compose.runOnIdle { assertEquals(id(8), model.maker.chosen[0]) }
     compose.onNodeWithTag("collage-frame-1").performClick()
     compose.onNodeWithTag("collage-remove").performScrollTo().performClick()
@@ -104,7 +113,7 @@ class CollagePageTest {
   @Test
   fun `no fewer photos than a collage has, and no more than fit`() {
     show(count = 6)
-    compose.onNodeWithTag("collage-choice-7").performScrollTo().assertIsNotEnabled()
+    choice(7).assertIsNotEnabled()
     compose.runOnIdle { model.change { maker -> generateSequence(maker) { it.remove(0) }.first { !it.canRemove }.select(0) } }
     compose.onNodeWithTag("collage-remove").performScrollTo().assertIsNotEnabled()
   }
@@ -114,7 +123,9 @@ class CollagePageTest {
     show()
     compose.onNodeWithTag("collage-layout-prints").performScrollTo().performClick().assertIsSelected()
     compose.onNodeWithTag("collage-shape-1:1").performScrollTo().performClick()
-    compose.onNodeWithTag("collage-background-2").performScrollTo().performClick()
+    // The chips lie in rows of their own: this brings their row up from below.
+    compose.onNodeWithTag("collage-spacing").performScrollTo()
+    compose.onNodeWithTag("collage-background-2").performScrollTo().performClick().assertIsSelected()
     compose.onNodeWithTag("collage-title").performScrollTo().performTextInput("Iceland".repeat(20))
     compose.runOnIdle {
       val design = model.maker.design

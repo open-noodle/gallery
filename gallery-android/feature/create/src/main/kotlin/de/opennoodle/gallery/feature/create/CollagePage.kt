@@ -32,7 +32,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
@@ -172,7 +171,7 @@ private fun PageAndPhotos(model: CollageModel, most: Dp) {
 private fun Page(model: CollageModel, modifier: Modifier) {
   val maker = model.maker
   val frames = maker.frames
-  BoxWithConstraints(modifier.shadow(8.dp, RoundedCornerShape(4.dp)).clip(RoundedCornerShape(4.dp))) {
+  BoxWithConstraints(modifier.shadow(8.dp, MaterialTheme.shapes.extraSmall).clip(MaterialTheme.shapes.extraSmall)) {
     val unit = maxWidth / Collage.PAGE_WIDTH.toFloat()
     val pixels = with(LocalDensity.current) { unit.toPx() }
     Canvas(Modifier.fillMaxSize()) {
@@ -194,7 +193,7 @@ private fun Page(model: CollageModel, modifier: Modifier) {
 private fun Spot(model: CollageModel, index: Int, frame: CollageFrame, unit: Dp, pixels: Float, isSelected: Boolean) {
   val haptics = LocalHaptics.current
   val box = frame.box
-  val shape: Shape = if (frame.isRound) CircleShape else RoundedCornerShape(3.dp)
+  val shape: Shape = if (frame.isRound) CircleShape else MaterialTheme.shapes.extraSmall
   val label = tr(S.collage_photo_number, "number" to index + 1)
   val turn by rememberUpdatedState(Math.toRadians(frame.turn))
   val perUnit by rememberUpdatedState(pixels)
@@ -280,7 +279,7 @@ private fun Choice(model: CollageModel, index: Int, photo: CreatePhoto) {
   val isChosen = photo.id in maker.chosen
   val isOff = maker.selected == null && (if (isChosen) !maker.canRemove else !maker.canAdd)
   val source = remember { MutableInteractionSource() }
-  val shape = RoundedCornerShape(10.dp)
+  val shape = MaterialTheme.shapes.small
   val label = tr(S.collage_photo_number, "number" to index + 1)
   LaunchedEffect(model, photo.id) { model.loadSmall(photo) }
   Box(
@@ -316,7 +315,7 @@ private fun Design(model: CollageModel) {
       Chip(design.ratio == ratio, label, "collage-shape-$label", { model.change { it.with(it.design.copy(ratio = ratio)) } }) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
           Box(Modifier.size(24.dp), Alignment.Center) {
-            Box(Modifier.aspectRatio(ratio.toFloat(), matchHeightConstraintsFirst = ratio < 1).border(2.dp, MaterialTheme.colorScheme.onSurface, RoundedCornerShape(3.dp)))
+            Box(Modifier.aspectRatio(ratio.toFloat(), matchHeightConstraintsFirst = ratio < 1).border(2.dp, MaterialTheme.colorScheme.onSurface, MaterialTheme.shapes.extraSmall))
           }
           Text(label, style = MaterialTheme.typography.labelSmall)
         }
@@ -355,7 +354,7 @@ private fun Chip(isOn: Boolean, label: String, tag: String, onClick: () -> Unit,
   val haptics = LocalHaptics.current
   val colors = MaterialTheme.colorScheme
   val source = remember { MutableInteractionSource() }
-  val shape: Shape = if (isRound) CircleShape else RoundedCornerShape(12.dp)
+  val shape: Shape = if (isRound) CircleShape else MaterialTheme.shapes.small
   Box(
     Modifier.size(if (isRound) 48.dp else 64.dp).testTag(tag).focusRing(source, shape).pressed(source, Press.Control).clip(shape)
       .then(if (isRound) Modifier else Modifier.background(colors.surfaceContainerHighest))
