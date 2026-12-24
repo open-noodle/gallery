@@ -852,7 +852,8 @@ export class GalleryPersonRepository {
   (specs/2026-12-22-scattered-people-design.md). Reads every user's people, so callers must be admin-only.
 
   Only detected faces count, and only a sample per person is measured. The sample follows the face id, which is
-  random, so it is not biased by date and stays the same between calls. Pets are skipped.
+  random, so it is not biased by date and stays the same between calls. Faces without an embedding cannot be measured
+  and do not use up the sample. Pets are skipped.
   */
   @GenerateSql({
     params: [{ minFaces: 50, minAverageDistance: 0.5, sampleSize: 200, previewSize: 1440, limit: 100 }],
@@ -875,23 +876,20 @@ export class GalleryPersonRepository {
         FROM candidate
         CROSS JOIN LATERAL (
           WITH sampled AS MATERIALIZED (
-            SELECT face_search.embedding, picked.width
-            FROM (
-              SELECT
-                asset_face.id,
-                (asset_face."boundingBoxX2" - asset_face."boundingBoxX1") * least(
-                  1,
-                  ${options.previewSize}::float8 / nullif(least(asset_face."imageWidth", asset_face."imageHeight"), 0)
-                ) AS width
-              FROM asset_face
-              WHERE asset_face."personGroupId" = candidate.id
-                AND asset_face."deletedAt" IS NULL
-                AND asset_face."isVisible" = true
-                AND asset_face."sourceType" = ${sql.lit(SourceType.MachineLearning)}
-              ORDER BY asset_face.id
-              LIMIT ${options.sampleSize}
-            ) AS picked
-            INNER JOIN face_search ON face_search."faceId" = picked.id
+            SELECT
+              face_search.embedding,
+              (asset_face."boundingBoxX2" - asset_face."boundingBoxX1") * least(
+                1,
+                ${options.previewSize}::float8 / nullif(least(asset_face."imageWidth", asset_face."imageHeight"), 0)
+              ) AS width
+            FROM asset_face
+            INNER JOIN face_search ON face_search."faceId" = asset_face.id
+            WHERE asset_face."personGroupId" = candidate.id
+              AND asset_face."deletedAt" IS NULL
+              AND asset_face."isVisible" = true
+              AND asset_face."sourceType" = ${sql.lit(SourceType.MachineLearning)}
+            ORDER BY asset_face.id
+            LIMIT ${options.sampleSize}
           ),
           centre AS (
             SELECT avg(sampled.embedding) AS embedding FROM sampled

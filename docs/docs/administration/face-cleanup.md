@@ -179,6 +179,9 @@ person's own average (up to 200 faces per person). People above 0.5 are listed, 
 them. Each row also shows the typical face width in the preview image: a large person with a high distance and small
 faces is the usual sign of such a collection.
 
+A mixed-up person can also stay below 0.5, mostly when it formed around one real person, and is then not listed. A lower
+limit would list many real people as well.
+
 The list changes nothing. Select a row to open that person in [Manual review](#manual-review).
 
 :::note

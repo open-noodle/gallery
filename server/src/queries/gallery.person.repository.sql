@@ -587,33 +587,27 @@ WITH
           sampled AS MATERIALIZED (
             SELECT
               face_search.embedding,
-              picked.width
-            FROM
               (
-                SELECT
-                  asset_face.id,
-                  (
-                    asset_face."boundingBoxX2" - asset_face."boundingBoxX1"
-                  ) * least(
-                    1,
-                    $2::float8 / nullif(
-                      least(asset_face."imageWidth", asset_face."imageHeight"),
-                      0
-                    )
-                  ) AS width
-                FROM
-                  asset_face
-                WHERE
-                  asset_face."personGroupId" = candidate.id
-                  AND asset_face."deletedAt" IS NULL
-                  AND asset_face."isVisible" = true
-                  AND asset_face."sourceType" = 'machine-learning'
-                ORDER BY
-                  asset_face.id
-                LIMIT
-                  $3
-              ) AS picked
-              INNER JOIN face_search ON face_search."faceId" = picked.id
+                asset_face."boundingBoxX2" - asset_face."boundingBoxX1"
+              ) * least(
+                1,
+                $2::float8 / nullif(
+                  least(asset_face."imageWidth", asset_face."imageHeight"),
+                  0
+                )
+              ) AS width
+            FROM
+              asset_face
+              INNER JOIN face_search ON face_search."faceId" = asset_face.id
+            WHERE
+              asset_face."personGroupId" = candidate.id
+              AND asset_face."deletedAt" IS NULL
+              AND asset_face."isVisible" = true
+              AND asset_face."sourceType" = 'machine-learning'
+            ORDER BY
+              asset_face.id
+            LIMIT
+              $3
           ),
           centre AS (
             SELECT

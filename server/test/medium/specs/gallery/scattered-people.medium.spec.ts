@@ -1,4 +1,5 @@
 import { Kysely } from 'kysely';
+import { randomBytes } from 'node:crypto';
 import { SourceType } from 'src/enum.js';
 import { GalleryPersonRepository } from 'src/gallery/repositories/gallery-person.repository.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
@@ -150,6 +151,23 @@ describe('GalleryPersonRepository.getScatteredPeople', () => {
 
     expect(ids.indexOf(more.personGroupId)).toBeLessThan(ids.indexOf(less.personGroupId));
     await expect(sut.getScatteredPeople({ ...options, limit: 1 })).resolves.toHaveLength(1);
+  });
+
+  it('does not let faces without an embedding use up the sample', async () => {
+    const { ctx, sut } = setup();
+    const { user } = await ctx.newUser();
+    const { person } = await ctx.newPerson({ ownerId: user.id });
+    const { asset } = await ctx.newAsset({ ownerId: user.id });
+    // The sample follows the face id, so these come first.
+    for (let index = 0; index < 5; index++) {
+      const id = `00000000-0000-4000-8000-${randomBytes(6).toString('hex')}`;
+      await ctx.newAssetFace({ id, assetId: asset.id, personGroupId: person.personGroupId });
+    }
+    await addFaces(ctx, person, SCATTERED);
+
+    const row = await listed(sut, person.personGroupId, { sampleSize: 5 });
+
+    expect(row).toMatchObject({ faceCount: 14, averageDistance: expect.closeTo(1 - 1 / Math.sqrt(5), 2) });
   });
 
   it('measures a sample but counts every face', async () => {

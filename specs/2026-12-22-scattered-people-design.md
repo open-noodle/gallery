@@ -37,7 +37,8 @@ show, number of detected faces, average distance, and median face width in previ
 - **Detected faces only.** Faces drawn by hand or imported from metadata were placed by somebody.
 - **Removed and hidden faces are left out**, so a person that was cleaned up leaves the list.
 - **Pets are left out.** Their faces are not compared this way.
-- **The sample follows the face id**, which is random: not biased by date, and the same on every call.
+- **The sample follows the face id**, which is random: not biased by date, and the same on every call. Faces without an
+  embedding are skipped before the sample is taken, so they cannot use it up.
 
 **0.5** is also where automatic identity repair stops trusting that a face belongs to a person
 (`REPAIR_FACE_MAX_PERSON_DISTANCE`). The issue measured 0.60 for its largest junk person. On another library the largest
@@ -51,6 +52,8 @@ not depend on it.
 
 - **It cannot tell junk from a hard case.** Someone photographed from childhood on, or two people merged into one, can
   be on the list. That is why it only lists, and why the page says so.
+- **It misses mixed-up people below 0.5.** The reporter of #1228 has a large one at 0.41. The limit stays, because real
+  people reach 0.46 (above).
 - It does not list people with fewer than 50 detected faces.
 - The limits are not settings. They can become ones if a library shows it needs that.
 
