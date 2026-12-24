@@ -13,6 +13,7 @@ export const galleryReadOperations: OperationId[] = [
   'getFaceRepairClusterFaces',
   'getSearchOptions',
   'getSharedSpaceAssetLinkedAlbums',
+  'previewCreationRule',
   'searchSmartFacets',
 ];
 
@@ -22,6 +23,9 @@ export const galleryReadOperations: OperationId[] = [
 export const galleryHandlers = (data: MockData): Handlers => ({
   ...galleryTimeBucketHandlers(data),
   describePhotos: () => ({ json: { title: '', parts: [], assets: [] } }),
+  getCreationRules: () => ({ json: [] }),
+  getCreations: () => ({ json: [] }),
+  previewCreationRule: () => ({ json: { photos: [], place: null } }),
   getAllGroups: () => ({ json: [] }),
   getAllSpaces: () => ({ json: [] }),
   // The editor loads the stored image adjustment, and the person page its face suggestions; neither here.

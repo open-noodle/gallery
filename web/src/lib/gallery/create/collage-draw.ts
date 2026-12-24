@@ -6,6 +6,7 @@ import {
   titleBox,
   type Frame,
   type Page,
+  type Size,
   type View,
 } from '#lib/gallery/create/collage.ts';
 
@@ -18,7 +19,13 @@ export type CollageDesign = {
   background: string;
   title: string;
 };
-export type CollagePhoto = { image?: HTMLImageElement; view: View };
+export type CollageImage = HTMLImageElement | HTMLCanvasElement;
+export type CollagePhoto = { image?: CollageImage; view: View };
+
+const sizeOf = (image: CollageImage): Size =>
+  image instanceof HTMLCanvasElement
+    ? { width: image.width, height: image.height }
+    : { width: image.naturalWidth, height: image.naturalHeight };
 
 export const pageOf = ({ ratio, gap, title }: CollageDesign): Page => ({ ratio, gap, hasTitle: !!title.trim() });
 
@@ -68,7 +75,7 @@ const drawPhoto = (context: CanvasRenderingContext2D, frame: Frame, corners: num
   }
   context.clip(outline);
   if (image) {
-    const crop = cropFor({ width: image.naturalWidth, height: image.naturalHeight }, frame, view);
+    const crop = cropFor(sizeOf(image), frame, view);
     context.drawImage(image, crop.x, crop.y, crop.width, crop.height, -width / 2, -height / 2, width, height);
   } else {
     context.fillStyle = 'rgba(128, 128, 128, 0.3)';

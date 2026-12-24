@@ -25,6 +25,8 @@ fork_surface:
     web:
       - web/src/lib/gallery/**
       - web/src/routes/(user)/create/**
+      - web/test/common/gallery/**
+      - web/test/medium/specs/gallery/**
       # FUTO Backups is hidden: its pages redirect (web/src/lib/gallery/futo-backups.ts)
       - web/src/routes/admin/backups/+layout.ts
       - web/src/**/*.gallery.spec.ts

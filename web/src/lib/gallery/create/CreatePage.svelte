@@ -10,7 +10,7 @@
   import { Route } from '#lib/route.ts';
   import { getAssetMediaUrl, memoryLaneTitle } from '#lib/utils.ts';
   import { Button } from '@immich/ui';
-  import { mdiImageMultipleOutline } from '@mdi/js';
+  import { mdiCreation, mdiImageMultipleOutline } from '@mdi/js';
   import { DateTime } from 'luxon';
   import { t } from 'svelte-i18n';
   import { page } from '$app/state';
@@ -65,6 +65,19 @@
         </div>
       </section>
     {/if}
+
+    <section aria-labelledby="creations-title">
+      <h2 id="creations-title" class="text-lg font-medium">{$t('creations')}</h2>
+      <p class="mb-3 text-sm text-gray-600 dark:text-gray-300">{$t('creations_hint')}</p>
+      <div class="flex flex-wrap gap-2">
+        <Button href={CreateRoute.creations()} shape="round" variant="outline" leadingIcon={mdiCreation}>
+          {$t('creations')}
+        </Button>
+        <Button href={CreateRoute.creationRules()} shape="round" variant="ghost" color="secondary">
+          {$t('creation_rules')}
+        </Button>
+      </div>
+    </section>
 
     <section aria-labelledby="own-title">
       <h2 id="own-title" class="text-lg font-medium">{$t('create_pick')}</h2>

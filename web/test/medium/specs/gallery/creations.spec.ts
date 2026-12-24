@@ -1,0 +1,273 @@
+import type { MockData } from '#test/common/data.ts';
+import { factory } from '#test/common/factories.ts';
+import { expect, test } from '#test/medium/fixtures.ts';
+import {
+  AssetMediaStatus,
+  CreationLook,
+  CreationMake,
+  CreationOften,
+  CreationWhen,
+  type CreationResponseDto,
+  type CreationRuleResponseDto,
+} from '@immich/sdk';
+import type { Locator } from '@playwright/test';
+
+// Creations: suggestions next to the memories, saved or turned down, and the rules behind them.
+
+const RULE_ID = '6e0f5b1c-3c35-4b43-8d2e-000000000001';
+const OWN_ID = '6e0f5b1c-3c35-4b43-8d2e-000000000002';
+const CREATION_ID = '6e0f5b1c-3c35-4b43-8d2e-0000000000aa';
+
+const rule = (values: Partial<CreationRuleResponseDto> = {}): CreationRuleResponseDto => ({
+  id: RULE_ID,
+  fixedKey: 'trip_collage',
+  name: '',
+  when: CreationWhen.Trip,
+  personId: null,
+  words: null,
+  make: CreationMake.Collage,
+  look: CreationLook.None,
+  often: CreationOften.Month,
+  isEnabled: true,
+  ...values,
+});
+const own = (values: Partial<CreationRuleResponseDto> = {}) =>
+  rule({ id: OWN_ID, fixedKey: null, name: 'Garden', when: CreationWhen.Words, words: 'flowers', ...values });
+
+const addPhotos = (data: MockData, count: number) => {
+  const assets = Array.from({ length: count }, (_, index) =>
+    factory.asset({ width: index % 2 ? 4000 : 3000, height: index % 2 ? 3000 : 4000 }),
+  );
+  data.addAssets(assets);
+  return assets.map(({ id, thumbhash }) => ({ id, thumbhash, takenAt: '2026-12-20T10:00:00.000Z' }));
+};
+
+const creation = (
+  photos: CreationResponseDto['photos'],
+  values: Partial<CreationResponseDto> = {},
+): CreationResponseDto => ({
+  id: CREATION_ID,
+  rule: rule(),
+  when: CreationWhen.Trip,
+  make: CreationMake.Collage,
+  look: CreationLook.None,
+  place: 'Oslo',
+  photos,
+  createdAt: '2026-12-24T00:00:00.000Z',
+  ...values,
+});
+
+const pixelsOf = (art: Locator) =>
+  art.evaluate((element) => {
+    const canvas = element as HTMLCanvasElement;
+    const { data } = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height);
+    return Array.from({ length: Math.floor(data.length / 388) }, (_, index) => [
+      ...data.slice(index * 388, index * 388 + 3),
+    ]);
+  });
+/** How many different colors a drawing shows: 1 is an empty page. */
+const countColors = async (art: Locator) => {
+  const pixels = await pixelsOf(art);
+  return new Set(pixels.map((color) => color.join(','))).size;
+};
+/** How far its colors are from gray at most: 0 is black and white. */
+const colorfulness = async (art: Locator) => {
+  const pixels = await pixelsOf(art);
+  return Math.max(...pixels.map((color) => Math.max(...color) - Math.min(...color)));
+};
+
+test('a creation stands in the memories row and is saved as a new photo', async ({ page, data, api }) => {
+  const photos = addPhotos(data, 5);
+  let open = [creation(photos.slice(0, 4))];
+  api.on({
+    getCreations: () => ({ json: open }),
+    uploadAsset: () => ({ status: 201, json: { id: photos[4].id, status: AssetMediaStatus.Created } }),
+    updateCreation: () => {
+      open = [];
+      return { status: 204 };
+    },
+  });
+  await page.goto('/photos');
+  const card = page.getByTestId('creation-card');
+  await expect(card).toContainText('creation_make_collage');
+  await expect(card).toContainText('creation_when_trip · Oslo');
+  await expect.poll(() => countColors(card.getByTestId('creation-art'))).toBeGreaterThan(4);
+  await card.click();
+
+  await expect(page).toHaveURL(/\/create\/creations#/);
+  const item = page.getByRole('article', { name: 'creation_make_collage' });
+  await expect.poll(() => countColors(item.getByTestId('creation-art'))).toBeGreaterThan(4);
+  expect(api.uploadAsset).not.toHaveBeenCalled();
+  await item.getByRole('button', { name: 'save', exact: true }).click();
+
+  await expect(item.getByRole('link', { name: 'collage_view' })).toHaveAttribute('href', new RegExp(photos[4].id));
+  expect(api.uploadAsset).toHaveBeenCalled();
+  expect(api.updateCreation).toHaveBeenCalledWith({
+    params: { id: CREATION_ID },
+    body: { status: 'saved', assetId: photos[4].id },
+  });
+
+  await page.goBack();
+  await expect(page.getByTestId('creation-card')).toHaveCount(0);
+});
+
+test('a photo with a look is stacked with its original, in the stack that one is in', async ({ page, data, api }) => {
+  const [original, copy, top] = addPhotos(data, 3);
+  data.createStack({ assetIds: [top.id, original.id] });
+  api.on({
+    getCreations: () => ({
+      json: [creation([original], { when: CreationWhen.Favorite, make: CreationMake.Styled, look: CreationLook.Noir })],
+    }),
+    uploadAsset: () => ({ status: 201, json: { id: copy.id, status: AssetMediaStatus.Created } }),
+    updateCreation: () => ({ status: 204 }),
+  });
+  await page.goto('/create/creations');
+  const item = page.getByTestId('creation');
+  await expect.poll(() => countColors(item.getByTestId('creation-art'))).toBeGreaterThan(4);
+  await item.getByRole('button', { name: 'save', exact: true }).click();
+
+  await expect(item).toContainText('creation_saved_stacked');
+  expect(api.uploadAsset).toHaveBeenCalled();
+  expect(api.updateCreation).toHaveBeenCalledWith({
+    params: { id: CREATION_ID },
+    body: { status: 'saved', assetId: copy.id },
+  });
+  expect(api.createStack).toHaveBeenCalledWith({ body: { assetIds: [top.id, original.id, copy.id] } });
+});
+
+test('one that is not wanted offers to turn its rule off', async ({ page, data, api }) => {
+  const photos = addPhotos(data, 2);
+  let open = [
+    creation(photos.slice(0, 1), {
+      make: CreationMake.Styled,
+      look: CreationLook.Noir,
+      when: CreationWhen.Words,
+      rule: own(),
+      place: null,
+    }),
+    creation(photos, { id: OWN_ID, rule: rule({ fixedKey: 'then_and_now' }), make: CreationMake.ThenAndNow }),
+  ];
+  api.on({
+    getCreations: () => ({ json: open }),
+    updateCreation: ({ params }) => {
+      open = open.filter(({ id }) => id !== params.id);
+      return { status: 204 };
+    },
+    updateCreationRule: () => ({ json: own({ isEnabled: false }) }),
+  });
+  await page.goto('/create/creations');
+  const noir = page.getByRole('article', { name: 'creation_look_noir' });
+  await expect.poll(() => countColors(noir.getByTestId('creation-art'))).toBeGreaterThan(1);
+  expect(await colorfulness(noir.getByTestId('creation-art'))).toBe(0);
+
+  await noir.getByRole('button', { name: 'creation_not_for_me' }).click();
+  await noir.getByRole('button', { name: 'creation_turn_rule_off' }).click();
+  await expect(noir).toHaveCount(0);
+  const body = { status: 'dismissed' };
+  expect(api.updateCreation).toHaveBeenCalledWith({ params: { id: CREATION_ID }, body });
+  expect(api.updateCreationRule).toHaveBeenCalledWith({ params: { id: OWN_ID }, body: { isEnabled: false } });
+
+  const then = page.getByRole('article', { name: 'creation_make_then_and_now' });
+  await then.getByRole('button', { name: 'creation_not_for_me' }).click();
+  await then.getByRole('button', { name: 'creation_just_this' }).click();
+  await expect(page.getByText('creations_empty')).toBeVisible();
+  // Its rule stays on: another call would fail the test.
+  expect(api.updateCreation).toHaveBeenCalledWith({ params: { id: OWN_ID }, body });
+});
+
+test('writes a rule with a preview of what it finds', async ({ page, data, api }) => {
+  const photos = addPhotos(data, 4);
+  const looked: string[] = [];
+  api.on({
+    getCreationRules: () => ({ json: [rule()] }),
+    previewCreationRule: ({ body }) => {
+      looked.push(`${body.when} ${body.words ?? ''}`.trim());
+      return { json: { photos: body.words ? photos : [], place: null } };
+    },
+    createCreationRule: ({ body }) => ({
+      status: 201,
+      json: own({ ...body, words: 'flowers in a garden', personId: null }),
+    }),
+  });
+  await page.goto('/create/creations/rules');
+  await page.getByRole('button', { name: 'creation_rule_new' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByText('creation_rule_preview_none')).toBeVisible();
+
+  const choose = async (field: string, option: string) => {
+    await dialog.getByLabel(field).click();
+    await page.getByRole('option', { name: option }).click();
+  };
+  await choose('creation_rule_when', 'creation_when_words');
+  await expect(dialog.getByRole('button', { name: 'save' })).toBeDisabled();
+  await dialog.getByLabel('creation_rule_words').fill('flowers in a garden');
+  await expect(dialog.getByTestId('creation-art')).toBeVisible();
+  await choose('creation_rule_make', 'creation_make_strip');
+  await choose('creation_rule_look', 'creation_look_candy');
+  await choose('creation_rule_often', 'creation_often_day');
+  await expect.poll(() => countColors(dialog.getByTestId('creation-art'))).toBeGreaterThan(4);
+  expect(looked).not.toContain('words flowers');
+
+  await dialog.getByRole('button', { name: 'save' }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(api.createCreationRule).toHaveBeenCalledWith({
+    body: {
+      name: 'flowers in a garden',
+      when: 'words',
+      words: 'flowers in a garden',
+      make: 'strip',
+      look: 'candy',
+      often: 'day',
+    },
+  });
+  await expect(page.getByRole('region', { name: 'creation_rules_own' }).getByRole('listitem')).toContainText(
+    'flowers in a garden · creation_make_strip · creation_look_candy · creation_often_day',
+  );
+});
+
+test('a then and now is only offered where it can be made', async ({ page, api }) => {
+  api.on({
+    getCreationRules: () => ({ json: [own({ when: CreationWhen.Place, words: null, make: CreationMake.ThenAndNow })] }),
+  });
+  await page.goto('/create/creations/rules');
+  await page.getByRole('button', { name: 'edit' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('creation_rule_when').click();
+  await page.getByRole('option', { name: 'creation_when_pet' }).click();
+  await dialog.getByLabel('creation_rule_make').click();
+  await expect(page.getByRole('option')).toHaveText([
+    'creation_make_collage',
+    'creation_make_strip',
+    'creation_make_styled',
+  ]);
+});
+
+test('turns a ready-made rule off, and back when that fails', async ({ page, api, logger }) => {
+  let isBroken = false;
+  api.on({
+    getCreationRules: () => ({ json: [rule(), own()] }),
+    updateCreationRule: ({ body }) =>
+      isBroken
+        ? { status: 500, json: { message: 'Server error', statusCode: 500 } }
+        : { json: rule({ isEnabled: body.isEnabled }) },
+    deleteCreationRule: () => ({ status: 204 }),
+  });
+  await page.goto('/create/creations/rules');
+  const trips = page.getByRole('switch', { name: 'creation_fixed_trip_collage' });
+  await trips.click();
+  await expect(trips).not.toBeChecked();
+  expect(api.updateCreationRule).toHaveBeenCalledWith({ params: { id: RULE_ID }, body: { isEnabled: false } });
+  isBroken = true;
+  await trips.click();
+  await expect(page.getByText('Server error')).toBeVisible();
+  expect(logger.error).toHaveBeenCalledWith(/500/);
+  expect(api.updateCreationRule).toHaveBeenCalledWith({ params: { id: RULE_ID }, body: { isEnabled: true } });
+  await expect(trips).not.toBeChecked();
+
+  // Only a rule of one's own can be changed or deleted.
+  await expect(page.getByRole('button', { name: 'delete' })).toHaveCount(1);
+  await page.getByRole('button', { name: 'delete' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'delete' }).click();
+  await expect(page.getByRole('region', { name: 'creation_rules_own' })).toHaveCount(0);
+  expect(api.deleteCreationRule).toHaveBeenCalledWith({ params: { id: OWN_ID } });
+});
