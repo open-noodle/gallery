@@ -26,6 +26,12 @@ class PageTimelines(private val port: TimelinePort, private val work: CoroutineS
   private val grids = HashMap<Int, GridPlace>()
   private val shown = HashMap<Int, TimelineSource>()
   private val anchors = HashMap<Int, TimelineAnchor>()
+
+  /**
+   * The scope of each searched page's own photos, kept while the search is shown: a window made again closes the page's
+   * timelines before the next window opens them, and its viewer finds the search by this scope meanwhile (#1474).
+   */
+  private val scopes = HashMap<Int, TimelineScope>()
   private val _searched = MutableStateFlow<Set<Int>>(emptySet())
 
   /** The pages that show a search in place of their photos. */
@@ -42,6 +48,7 @@ class PageTimelines(private val port: TimelinePort, private val work: CoroutineS
     synchronized(this) {
       open.getOrPut(page) { mutableListOf() } += made
       shown[page]?.let(made::show)
+      if (page in shown) scopes.putIfAbsent(page, own.scope)
     }
     return made
   }
@@ -67,8 +74,10 @@ class PageTimelines(private val port: TimelinePort, private val work: CoroutineS
         val first = (other.state.value as? TimelineState.Ready)?.snapshot?.takeIf { it.size > 0 }?.let { TimelineAnchor(it.key(0), it.days[0], 0) }
         if (shown[page] !== other && first != null) grids[page]?.show(first)
         shown[page] = other
+        open[page]?.firstOrNull()?.own?.scope?.let { scopes.putIfAbsent(page, it) }
       } else {
         shown.remove(page)
+        scopes.remove(page)
       }
       _searched.value = shown.keys.toSet()
       Triple(open[page].orEmpty().toList(), if (other == null) anchors.remove(page) else null, grids[page])
@@ -87,7 +96,7 @@ class PageTimelines(private val port: TimelinePort, private val work: CoroutineS
 
   /** The search shown on a page whose own photos are those of [scope]. */
   fun shownFor(scope: TimelineScope): TimelineSource? = synchronized(this) {
-    open.entries.firstOrNull { (page, timelines) -> page in shown && timelines.any { it.own.scope == scope } }?.let { shown[it.key] }
+    shown.keys.firstOrNull { page -> scopes[page] == scope || open[page].orEmpty().any { it.own.scope == scope } }?.let(shown::get)
   }
 
   /** Another's timeline, which closing leaves open. Its photos have the file names and sizes that were synced where it has none. */

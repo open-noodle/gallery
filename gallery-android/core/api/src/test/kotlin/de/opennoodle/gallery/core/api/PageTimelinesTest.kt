@@ -17,8 +17,7 @@ import org.junit.Test
 /** A search shown on the page it was started on, and nowhere else. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class PageTimelinesTest {
-  private class Source(vararg rows: Long) : TimelineSource {
-    override val scope: TimelineScope = TimelineScope.Main()
+  private class Source(vararg rows: Long, override val scope: TimelineScope = TimelineScope.Main()) : TimelineSource {
     override val capabilities = emptySet<TimelineCapability>()
     override val state = MutableStateFlow<TimelineState>(
       TimelineState.Ready(IndexSnapshot(1, rows.size, null, rows, IntArray(rows.size), IntArray(rows.size), IntArray(rows.size), IntArray(if (rows.isEmpty()) 0 else 1))),
@@ -29,7 +28,7 @@ class PageTimelinesTest {
   }
 
   private class Port(val made: MutableList<Source> = mutableListOf()) : TimelinePort {
-    override fun open(scope: TimelineScope): TimelineSource = Source(1, 2).also { made += it }
+    override fun open(scope: TimelineScope): TimelineSource = Source(1, 2, scope = scope).also { made += it }
     override suspend fun rowOf(asset: RemoteId): RowKey? = null
   }
 
@@ -163,5 +162,32 @@ class PageTimelinesTest {
     val shown = pages.viewing().open(TimelineScope.Main())!!.details(listOf(answered(here))).single()
     assertEquals("said.jpg", shown.name)
     assertEquals(3000 to 2000, shown.width to shown.height)
+  }
+
+  @Test
+  fun `a searched page is found by its scope while its own timeline is closed and opened again`() = runTest {
+    val pages = PageTimelines(Port(), backgroundScope)
+    val trip = TimelineScope.Album(RemoteId(1, 1))
+    val album = pages.of(4).open(trip)!!
+    val answer = Source(7, 8)
+    pages.show(4, answer)
+    album.close()
+    assertSame("the window that drew the page is gone", answer, pages.shownFor(trip))
+    assertNull("another album", pages.shownFor(TimelineScope.Album(RemoteId(1, 2))))
+    val again = pages.of(4).open(trip)!!
+    assertSame("the next window's", answer, pages.shownFor(trip))
+    again.close()
+    pages.show(4, null)
+    assertNull("the search ended", pages.shownFor(trip))
+  }
+
+  @Test
+  fun `a page searched before it opens its photos is found by their scope once it has opened them`() = runTest {
+    val pages = PageTimelines(Port(), backgroundScope)
+    val trip = TimelineScope.Album(RemoteId(1, 1))
+    val answer = Source(7)
+    pages.show(4, answer, TimelineAnchor(RowKey(0, 1), 5, 0))
+    pages.of(4).open(trip)!!.close()
+    assertSame(answer, pages.shownFor(trip))
   }
 }
