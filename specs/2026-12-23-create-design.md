@@ -17,6 +17,15 @@ browsers (Apple's, Android's, Chrome's) exist on some devices only and would eac
 the same answer in every client, take no time, and can say exactly what they used. A model in a client can later turn
 free text into the same kind of sentence without a change here.
 
+Tried on 23 December 2026 with Apple's model on a Mac and 21 sentences: it is good at telling who, where and what apart in
+loose wording, and bad at dates. It put "last summer" and "five years ago" in the wrong year, and added times nobody asked
+for ("sunsets" became "sunsets, last month"). So dates stay with the rules in any client, and a model may only point at
+words that were typed.
+
+Times counted from today are understood too: "three years ago" is that calendar year, "the last five years" goes back
+from today to the day, "the summer before last", "since 2015" and "2015 till now" mean what they say, and "2019 or 2020" is
+both. "Around 2019" is 2019.
+
 The words for dates are written out for the ten languages the app is maintained in. In another language names and years
 still work, and the rest is searched for as it is. English is always understood too.
 

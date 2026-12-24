@@ -83,6 +83,70 @@ describe('describe', () => {
     expect(parts(text)).toEqual(expected);
   });
 
+  // Today is Wednesday, 23 December 2026.
+  it.each([
+    ['three years ago', ['time 2023-01-01 2024-01-01']],
+    ['a year ago in Paris', ['time 2025-01-01 2026-01-01', 'city Paris']],
+    ['Ben 5 years ago', ['person:ben', 'time 2021-01-01 2022-01-01']],
+    ['two months ago', ['time 2026-10-01 2026-11-01']],
+    ['two weeks ago', ['time 2026-12-07 2026-12-14']],
+    ['ten days ago', ['time 2026-12-13 2026-12-14']],
+    ['a couple of years ago', ['time 2024-01-01 2025-01-01']],
+    ['in the spring two years ago', ['time 2024-03-01 2024-06-01']],
+    ['April three years ago', ['time 2023-04-01 2023-05-01']],
+    ['Anna in the last 5 years', ['person:anna', 'time 2021-12-23 2026-12-24']],
+    ['the past six months', ['time 2026-06-23 2026-12-24']],
+    ['the last two weeks', ['time 2026-12-09 2026-12-24']],
+    ['the summer before last with Biscuit', ['time 2025-06-01 2025-09-01', 'person:biscuit']],
+    ['the year before last', ['time 2024-01-01 2025-01-01']],
+    ['the month before last', ['time 2026-10-01 2026-11-01']],
+    ['Ben from 2015 till now', ['person:ben', 'time 2015-01-01 2026-12-24']],
+    ['since 2015', ['time 2015-01-01 2026-12-24']],
+    ['since June 2023', ['time 2023-06-01 2026-12-24']],
+    ['since last summer', ['time 2026-06-01 2026-12-24']],
+    ['puppy, around 2019 or 2020', ['search puppy', 'time 2019-01-01 2021-01-01']],
+    ['around 2019', ['time 2019-01-01 2020-01-01']],
+    // Not a time counted from today.
+    ['June 4 last year', ['time 2025-06-04 2025-06-05']],
+    ['two dogs', ['search two dogs']],
+    ['5 years', ['search 5 years']],
+    ['walk around the lake', ['search walk around the lake']],
+    ['today', ['time 2026-12-23 2026-12-24']],
+  ])('counts from today: %j', (text, expected) => {
+    expect(parts(text)).toEqual(expected);
+  });
+
+  it.each([
+    ['de', 'vor drei Jahren', 'in den letzten fünf Jahren', 'im vorletzten Sommer', 'seit 2015', '2019 oder 2020'],
+    ['fr', 'il y a trois ans', 'les cinq dernières années', 'l’avant-dernier été', 'depuis 2015', '2019 ou 2020'],
+    ['it', 'tre anni fa', 'negli ultimi cinque anni', 'la penultima estate', 'dal 2015 a oggi', '2019 o 2020'],
+    ['nl', 'drie jaar geleden', 'de afgelopen vijf jaar', 'voorvorige zomer', 'sinds 2015', '2019 of 2020'],
+    ['pl', 'trzy lata temu', 'ostatnie pięć lat', 'przedostatnie lato', 'od 2015', '2019 lub 2020'],
+    ['es', 'hace tres años', 'los últimos cinco años', 'el verano antepasado', 'desde 2015', '2019 o 2020'],
+    ['ru', 'три года назад', 'последние пять лет', 'позапрошлым летом', 'с 2015', '2019 или 2020'],
+    ['zh_Hans', '三年前', '最近五年', '前年夏天', '2015年至今', '2019年或2020年'],
+    ['zh_Hant', '三年前', '過去五年', '前年夏天', '2015年以來', '2019年或2020年'],
+  ])('counts from today in %s', (language, ago, few, beforeLast, since, or) => {
+    const summer = language.startsWith('zh') ? 'time 2024-06-01 2024-09-01' : 'time 2025-06-01 2025-09-01';
+    expect([ago, few, beforeLast, since, or].map((text) => parts(text, language))).toEqual([
+      ['time 2023-01-01 2024-01-01'],
+      ['time 2021-12-23 2026-12-24'],
+      [summer],
+      ['time 2015-01-01 2026-12-24'],
+      ['time 2019-01-01 2021-01-01'],
+    ]);
+  });
+
+  it.each([
+    ['ru', 'год назад', ['time 2025-01-01 2026-01-01']],
+    ['pl', 'rok temu', ['time 2025-01-01 2026-01-01']],
+    ['pl', 'zeszłego lata', ['time 2026-06-01 2026-09-01']],
+    ['zh_Hans', '两个月前', ['time 2026-10-01 2026-11-01']],
+    ['es', 'desde hace dos años', ['time 2024-01-01 2026-12-24']],
+  ])('knows how %s says it: %j', (language, text, expected) => {
+    expect(parts(text, language)).toEqual(expected);
+  });
+
   it.each([
     ['de', 'Biscuit in Island letzten Sommer', ['person:biscuit', 'country Iceland', 'time 2026-06-01 2026-09-01']],
     ['de', 'Anna im März 2024 am Strand', ['person:anna', 'time 2024-03-01 2024-04-01', 'search Strand']],
@@ -114,6 +178,8 @@ describe('describe', () => {
     ['anna and ben, june 2023', 'en', 'Anna Berg and Ben, June 2023'],
     ['sunsets', 'en', 'Sunsets'],
     ['last winter', 'en', 'Winter 2025/26'],
+    ['Ben in the last 5 years', 'en', 'Ben, Dec 2021\u{2009}–\u{2009}Dec 2026'],
+    ['Ben since 2015', 'en', 'Ben, 2015 – 2026'],
     ['Anna und Ben im März 2024', 'de', 'Anna Berg und Ben, März 2024'],
     ['make a collage', 'en', ''],
   ])('names it: %j', (text, language, expected) => {

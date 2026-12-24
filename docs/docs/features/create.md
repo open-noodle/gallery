@@ -14,7 +14,7 @@ Gallery looks for:
 
 - **People and pets** you have named
 - **Places**: cities, states and countries where your photos were taken
-- **Dates**: years, months, seasons, and words like "yesterday" or "last week"
+- **Dates**: years, months, seasons, and words like "yesterday", "last week", "three years ago", "the last five years" or "since 2015"
 - **Favorites**
 - **Anything else**, such as "beach", with [smart search](/features/searching)
 

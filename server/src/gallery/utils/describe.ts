@@ -1,6 +1,6 @@
 import { DateTime } from 'luxon';
 import { SEASON_MONTHS, Season, seasonYearOf } from 'src/gallery/services/memory-rules/season.util.js';
-import { DescribeWords, describeWords } from 'src/gallery/utils/describe-words.js';
+import { DescribeRelative, DescribeWords, describeWords } from 'src/gallery/utils/describe-words.js';
 
 // `POST /search/describe`: a sentence becomes search filters by comparing its words with what this viewer has: the names of
 // people, the places photos were taken, and dates. No language model. What is left over is searched for as it is.
@@ -82,7 +82,9 @@ const DOUBTFUL_MONTHS = new Set(['may', 'march']);
 /** Their months change with the grammar in more ways than Intl knows. */
 const INFLECTED = new Set(['ru', 'uk', 'be', 'pl', 'cs', 'sk', 'hr', 'sr', 'bg', 'sl']);
 
-export const fold = (text: string) => text.normalize('NFKD').replaceAll(/\p{M}/gu, '').toLowerCase();
+/** Without accents and case. The Polish ł is a letter of its own to Unicode, but people leave its stroke out too. */
+export const fold = (text: string) =>
+  text.normalize('NFKD').replaceAll(/\p{M}/gu, '').toLowerCase().replaceAll('ł', 'l');
 
 /** Words, and every Chinese character as one: names and dates are then found the same way in every language. */
 const split = (text: string): Word[] =>
@@ -114,13 +116,36 @@ const languageOf = (wanted = 'en') => {
 /** `zh` of `zh-Hans`. */
 const baseOf = (language: string) => new Intl.Locale(language).language;
 
+const relativeFor = (own: DescribeRelative, en: DescribeRelative): DescribeRelative => {
+  const both = (key: keyof Omit<DescribeRelative, 'counts'>) => [...(own[key] ?? []), ...(en[key] ?? [])];
+  return {
+    counts: en.counts.map((count, k) => [...(own.counts[k] ?? []), ...count]),
+    years: both('years'),
+    months: both('months'),
+    weeks: both('weeks'),
+    days: both('days'),
+    agoBefore: both('agoBefore'),
+    agoAfter: both('agoAfter'),
+    lastFew: both('lastFew'),
+    beforeLast: both('beforeLast'),
+    yearBeforeLast: both('yearBeforeLast'),
+    since: both('since'),
+    tillNow: both('tillNow'),
+    about: both('about'),
+    or: both('or'),
+  };
+};
+
 const wordsFor = (language: string): DescribeWords => {
   const own = describeWords[baseOf(language)];
   const en = describeWords.en;
   if (!own || own === en) {
     return en;
   }
-  const both = <K extends keyof Omit<DescribeWords, 'seasons'>>(key: K) => [...(own[key] ?? []), ...(en[key] ?? [])];
+  const both = <K extends keyof Omit<DescribeWords, 'seasons' | 'relative'>>(key: K) => [
+    ...(own[key] ?? []),
+    ...(en[key] ?? []),
+  ];
   const season = (key: Season) => [...own.seasons[key], ...en.seasons[key]];
   return {
     now: both('now'),
@@ -134,6 +159,7 @@ const wordsFor = (language: string): DescribeWords => {
     yesterday: both('yesterday'),
     seasons: { spring: season('spring'), summer: season('summer'), autumn: season('autumn'), winter: season('winter') },
     favorites: both('favorites'),
+    relative: relativeFor(own.relative, en.relative),
     noise: both('noise'),
   };
 };
@@ -160,6 +186,14 @@ class Sentence {
     return Math.max(0, ...phrases.filter((phrase) => this.has(at, phrase)).map((phrase) => phrase.length));
   }
 
+  /** How many words the longest of the phrases has that ends right before `at`, or 0. */
+  longestBefore(at: number, phrases: string[][]) {
+    return Math.max(
+      0,
+      ...phrases.filter((phrase) => this.has(at - phrase.length, phrase)).map((phrase) => phrase.length),
+    );
+  }
+
   /** The words `from` up to `to`, as they were typed. */
   slice(from: number, to: number) {
     return this.text.slice(this.words[from].start, this.words[to - 1].end);
@@ -179,8 +213,10 @@ class Sentence {
 
 const phrasesOf = (texts: string[] = []) => texts.map((text) => split(text).map(({ folded }) => folded));
 
+type Which = 'now' | 'last' | 'beforeLast';
+
 /** What is given of a time, before it is put together. */
-type Given = { year?: number; until?: number; month?: number; day?: number; season?: Season; which?: 'now' | 'last' };
+type Given = { year?: number; until?: number; month?: number; day?: number; season?: Season; which?: Which };
 
 const periodOf = (
   given: Given,
@@ -210,15 +246,16 @@ const periodOf = (
   const length = { months: month === undefined ? 3 : 1 };
   let year = given.year;
   if (year === undefined) {
-    // The last one that has begun; after "last", the last one that is over.
+    // The last one that has begun; after "last", the last one that is over; "before last", the one before that.
     year = now.year;
-    const isPast = (from: DateTime) => (given.which === 'last' ? from.plus(length) <= now : from <= now);
+    const isPast = (from: DateTime) => (given.which ? from.plus(length) <= now : from <= now);
     if (given.which === 'now' && season) {
       year = seasonYearOf(now.month, now.year);
     } else if (given.which !== 'now') {
       while (!isPast(startIn(year))) {
         year--;
       }
+      year -= given.which === 'beforeLast' ? 1 : 0;
     }
   }
 
@@ -283,10 +320,51 @@ const findMonth = (sentence: Sentence, at: number, months: ReturnType<typeof mon
   return inflected && { month: inflected.month, length: 1 };
 };
 
+/** "three years ago", "the last five years": how many of what, and from where to where it stands. */
+const findAmount = (sentence: Sentence, at: number, { relative, ...words }: DescribeWords) => {
+  const word = sentence.words[at].folded;
+  let count = /^[1-9]\d?$/.test(word) ? Number(word) : 0;
+  let length = count > 0 ? 1 : 0;
+  for (const [k, names] of relative.counts.entries()) {
+    const longest = sentence.longest(at, phrasesOf(names));
+    if (longest > length) {
+      [count, length] = [k + 1, longest];
+    }
+  }
+
+  const lastFew = phrasesOf(relative.lastFew);
+  // French has it in between: "les cinq dernières années".
+  const between = count > 1 ? sentence.longest(at + length, lastFew) : 0;
+  const start = at + length + between;
+  const alone = { year: words.year, month: words.month, week: words.week, day: [] };
+  const units = { year: relative.years, month: relative.months, week: relative.weeks, day: relative.days };
+  for (const unit of ['year', 'month', 'week', 'day'] as const) {
+    const isOne = count === 0 || between > 0;
+    const single = sentence.longest(start, phrasesOf(alone[unit]));
+    const size = count === 0 ? single : sentence.longest(start, phrasesOf(units[unit]));
+    // "4 last year" are two things.
+    if (size === 0 || (isOne && between > 0 && single > 0)) {
+      continue;
+    }
+    const end = start + size;
+    const agoAfter = sentence.longest(end, phrasesOf(relative.agoAfter));
+    const agoBefore = sentence.longestBefore(at, phrasesOf(relative.agoBefore));
+    if (agoAfter > 0 || agoBefore > 0) {
+      return { unit, count: count || 1, isAgo: true, from: at - agoBefore, to: end + agoAfter };
+    }
+    const before = sentence.longestBefore(at, [...lastFew, ...phrasesOf(relative.since)]);
+    if (count > 0 && (before > 0 || between > 0)) {
+      return { unit, count, isAgo: false, from: at - before, to: end };
+    }
+  }
+};
+
 const findTime = (sentence: Sentence, words: DescribeWords, now: DateTime, language: string, names: Set<string>) => {
+  const { relative } = words;
   const lists = {
     now: phrasesOf(words.now),
     last: phrasesOf(words.last),
+    beforeLast: phrasesOf(relative.beforeLast),
     year: phrasesOf(words.year),
     month: phrasesOf(words.month),
     week: phrasesOf(words.week),
@@ -294,6 +372,7 @@ const findTime = (sentence: Sentence, words: DescribeWords, now: DateTime, langu
   const taken = new Set<number>();
   const given: Given = {};
   let whole: Period | undefined;
+  let isTillNow = false;
   let seasonWord: string | undefined;
   const mark = (from: number, to: number) => {
     for (let k = from; k < to; k++) {
@@ -301,9 +380,9 @@ const findTime = (sentence: Sentence, words: DescribeWords, now: DateTime, langu
     }
   };
 
-  /** "last" or "this" beside `from` up to `to`, on either side. */
+  /** "last", "before last" or "this" beside `from` up to `to`, on either side. */
   const whichBeside = (from: number, to: number) => {
-    for (const which of ['last', 'now'] as const) {
+    for (const which of ['beforeLast', 'last', 'now'] as const) {
       const after = sentence.longest(to, lists[which]);
       if (after > 0) {
         mark(to, to + after);
@@ -328,11 +407,48 @@ const findTime = (sentence: Sentence, words: DescribeWords, now: DateTime, langu
     return { after: from.toJSDate(), before: to.toJSDate(), label };
   };
 
+  const day = now.startOf('day');
+  const tomorrow = day.plus({ days: 1 });
+  const orWords = phrasesOf(relative.or);
+
   for (let at = 0; at < sentence.words.length; at++) {
     if (!sentence.isFree(at) || taken.has(at)) {
       continue;
     }
     const word = sentence.words[at];
+
+    const amount = findAmount(sentence, at, words);
+    if (amount) {
+      const { unit, count, isAgo, from, to } = amount;
+      mark(from, to);
+      const start = now.startOf(unit).minus({ [unit]: count });
+      if (!isAgo) {
+        const first = day.minus({ [unit]: count });
+        const format = new Intl.DateTimeFormat(language, {
+          ...(unit === 'year' || unit === 'month' ? { year: 'numeric', month: 'short' } : { dateStyle: 'medium' }),
+          timeZone: 'UTC',
+        });
+        const label = format.formatRange(first.toJSDate(), day.toJSDate());
+        whole ??= { after: first.toJSDate(), before: tomorrow.toJSDate(), label };
+      } else if (unit === 'year') {
+        given.year ??= start.year;
+      } else if (unit === 'month') {
+        given.month ??= start.month;
+        given.year ??= start.year;
+      } else {
+        whole ??= single(start, unit);
+      }
+      at = to - 1;
+      continue;
+    }
+
+    const tillNow = taken.size > 0 ? sentence.longest(at, phrasesOf(relative.tillNow)) : 0;
+    if (tillNow > 0) {
+      isTillNow = true;
+      mark(at, at + tillNow);
+      at += tillNow - 1;
+      continue;
+    }
 
     if (YEAR.test(word.folded) && given.year === undefined) {
       given.year = Number(word.folded);
@@ -341,14 +457,14 @@ const findTime = (sentence: Sentence, words: DescribeWords, now: DateTime, langu
         mark(at + 1, at + 2);
       }
       const isBeside = /^\s*[-–—]\s*$/.test(sentence.text.slice(word.end, sentence.words[at + 1]?.start ?? word.end));
-      const end = isBeside ? at + 1 : UNTIL.has(sentence.words[at + 1]?.folded) ? at + 2 : 0;
-      if (
-        end > 0 &&
-        sentence.isFree(end) &&
-        YEAR.test(sentence.words[end].folded) &&
-        Number(sentence.words[end].folded) > given.year
-      ) {
-        given.until = Number(sentence.words[end].folded);
+      const next = taken.has(at + 1) ? at + 2 : at + 1;
+      const or = sentence.longest(next, orWords);
+      const end = isBeside ? at + 1 : UNTIL.has(sentence.words[next]?.folded) ? next + 1 : or > 0 ? next + or : 0;
+      const until = end > 0 && sentence.isFree(end) ? Number(sentence.words[end].folded) : 0;
+      // "2019 or 2020" is a time; "2015 or 2020" is two.
+      if (YEAR.test(String(until)) && until > given.year && (or === 0 || until === given.year + 1)) {
+        given.until = until;
+        mark(end + 1, end + 1 + sentence.longest(end + 1, [['年']]));
         mark(at, end + 1);
       }
       continue;
@@ -396,7 +512,6 @@ const findTime = (sentence: Sentence, words: DescribeWords, now: DateTime, langu
       mark(at, at + length);
     }
 
-    const day = now.startOf('day');
     const found = (length: number, period: Period) => {
       if (!(length > 0)) {
         return;
@@ -411,6 +526,7 @@ const findTime = (sentence: Sentence, words: DescribeWords, now: DateTime, langu
     for (const [phrases, year] of [
       [words.thisYear, now.year],
       [words.lastYear, now.year - 1],
+      [relative.yearBeforeLast, now.year - 2],
     ] as const) {
       const length = sentence.longest(at, phrasesOf(phrases));
       if (!(length > 0)) {
@@ -428,7 +544,7 @@ const findTime = (sentence: Sentence, words: DescribeWords, now: DateTime, langu
         continue;
       }
       mark(at, at + length);
-      const start = now.startOf(unit).minus({ [unit]: which === 'last' ? 1 : 0 });
+      const start = now.startOf(unit).minus({ [unit]: { now: 0, last: 1, beforeLast: 2 }[which] });
       if (unit === 'year') {
         given.year ??= start.year;
       } else if (unit === 'week') {
@@ -440,9 +556,24 @@ const findTime = (sentence: Sentence, words: DescribeWords, now: DateTime, langu
     }
   }
 
-  const period = whole ?? periodOf(given, seasonWord, now, language);
+  let period = whole ?? periodOf(given, seasonWord, now, language);
   if (!period || taken.size === 0) {
     return;
+  }
+
+  // "around" and "since" stand in front of all of it.
+  const start = Math.min(...taken);
+  const since = given.until === undefined ? sentence.longestBefore(start, phrasesOf(relative.since)) : 0;
+  const about = sentence.longestBefore(start - since, phrasesOf(relative.about));
+  mark(start - since - about, start);
+  if ((since > 0 || isTillNow) && given.until === undefined && period.after <= day.toJSDate()) {
+    const isYear = given.month === undefined && given.season === undefined && !whole;
+    const format = new Intl.DateTimeFormat(language, {
+      year: 'numeric',
+      ...(!isYear && { month: 'long' }),
+      timeZone: 'UTC',
+    });
+    period = { ...period, before: tomorrow.toJSDate(), label: `${period.label} – ${format.format(day.toJSDate())}` };
   }
   const from = Math.min(...taken);
   const text = [...taken]
