@@ -13,20 +13,12 @@ import { rejectSharedLinkFavoriteFilter } from 'src/utils/favorite.js';
 import { normalizeTimeBucketForBucketSize } from 'src/utils/timeline-bucket.js';
 import type { ViewerScopeRequest } from 'src/utils/viewer-scope.js';
 
+// Fork hooks in TimelineService: one call in timeBucketChecks (after upstream's access checks, before its withPartners
+// check), one in buildTimeBucketOptions' return.
+
 export type PersonPageOptions = Pick<ViewerScopeRequest, 'isPersonPage'>;
 
 type GalleryTimeBucketDto = Partial<TimeBucketDto> & Pick<TimeBucketOptions, 'assetType'> & { timeBucket?: string };
-
-/** Photos explicitly targets a user even with a person filter. The person page leaves the user implicit. */
-export const setBucketUser = (dto: Partial<TimeBucketDto> & PersonPageOptions, userId: string): void => {
-  if (dto.userId) {
-    return;
-  }
-  dto.userId = userId;
-  if (dto.personId || dto.personIds?.length) {
-    dto.isPersonPage = true;
-  }
-};
 
 /**
 The fork's checks, run after upstream's access checks. Mutates `dto` like upstream's checks do: folds the deprecated single-value
@@ -88,6 +80,10 @@ export const galleryTimeBucketChecks = async (access: AccessRepository, auth: Au
   }
   if (dto.tagId && !dto.tagIds?.length) {
     dto.tagIds = [dto.tagId];
+  }
+  // Only a person's photos have a person page: anything else keeps the viewer's timeline hides.
+  if (!dto.personIds?.length) {
+    delete dto.isPersonPage;
   }
   // Map type to assetType
   if (dto.type) {

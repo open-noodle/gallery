@@ -100,6 +100,7 @@
   const baseTimelineOptions = $derived({
     visibility: AssetVisibility.Timeline,
     personIds: [data.person.filterId ?? data.person.id],
+    isPersonPage: true,
     withPartners: true,
     withSharedSpaces: true,
   });
