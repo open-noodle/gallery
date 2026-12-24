@@ -412,6 +412,15 @@ public actor BackupEngine: Backup {
     try await handOver?.apply(account, settings)
   }
 
+  public nonisolated func skipsShared(_ account: AccountKey) -> AsyncThrowingStream<Bool, any Error> { parts.facts.skipsShared(account) }
+
+  public func skipShared(_ account: AccountKey, _ skip: Bool) async throws {
+    try await parts.facts.skipShared(account, skip)
+    if let session = active, session.account == account { try await handOver?.takeBackShared(session, parts.facts) }
+    gates.moves.update { $0 += 1 }
+    await refreshStatus()
+  }
+
   public func upload(_ photos: [AssetRef]) async throws -> [ManualUpload] {
     guard let account = active?.account else { return [] }
     var found: [BackupItem] = []
@@ -606,13 +615,18 @@ public actor BackupEngine: Backup {
     totals.hashing = counts.hashing
     totals.unreadable = counts.unreadable
     totals.notSupported = counts.unsupported
+    totals.shared = counts.shared
     for (accepted, waiting) in zip(accepted, bySha1) {
       totals.waiting -= waiting.all
       totals.inCloud -= waiting.inCloud
+      // What the server took, or keeps another asset for, is the user's own now, whoever else shares it.
+      totals.shared -= waiting.shared
+      totals.total += waiting.shared
+      let all = waiting.all + waiting.shared
       switch accepted.fact {
-      case .accepted: totals.confirming += waiting.all
-      case .keptDuplicate: totals.keptAsDuplicate += waiting.all
-      case .trashedDuplicate: totals.inServerTrash += waiting.all
+      case .accepted: totals.confirming += all
+      case .keptDuplicate: totals.keptAsDuplicate += all
+      case .trashedDuplicate: totals.inServerTrash += all
       case .none: break
       }
     }
@@ -626,7 +640,7 @@ public actor BackupEngine: Backup {
     for photo in try await facts.selected(session, keys: keptOff).compactMap(\.self) {
       let facts = PhotoFacts(
         copy: photo.copy, lacksVideo: photo.lacksVideo, journal: photo.item.sha1.flatMap { bySha1Fact[$0] } ?? .none,
-        isSupported: photo.isSupported, hash: photo.hash, isKeptOff: true
+        isSupported: photo.isSupported, isShared: photo.isShared, hash: photo.hash, isKeptOff: true
       )
       guard facts.standing == .keptOff else { continue }
       totals.keptOff += 1
@@ -645,7 +659,7 @@ public actor BackupEngine: Backup {
     for photo in try await facts.selected(session, keys: Array(held)).compactMap(\.self) {
       let facts = PhotoFacts(
         copy: photo.copy, lacksVideo: photo.lacksVideo, journal: photo.item.sha1.flatMap { bySha1Fact[$0] } ?? .none,
-        isSupported: photo.isSupported, hash: photo.hash
+        isSupported: photo.isSupported, isShared: photo.isShared, hash: photo.hash
       )
       guard facts.standing == .waiting else { continue }
       totals.heldForAnswer += 1
@@ -657,7 +671,7 @@ public actor BackupEngine: Backup {
       guard let photo, photo.item.version == attempt.version else { continue }
       let facts = PhotoFacts(
         copy: photo.copy, lacksVideo: photo.lacksVideo, journal: photo.item.sha1.flatMap { bySha1Fact[$0] } ?? .none,
-        isSupported: photo.isSupported, hash: photo.hash, motion: .unreadable
+        isSupported: photo.isSupported, isShared: photo.isShared, hash: photo.hash, motion: .unreadable
       )
       guard facts.standing == .noMotion else { continue }
       totals.noMotion += 1
@@ -698,7 +712,7 @@ public actor BackupEngine: Backup {
       let unread = attempts[i].map { $0.version == item.version && $0.error == .noMotion && $0.failedAt > 0 } ?? false
       let facts = PhotoFacts(
         copy: photo.copy, lacksVideo: photo.lacksVideo, journal: accepted[i]?.fact ?? .none, isSupported: photo.isSupported,
-        hash: photo.hash, isKeptOff: keptOff.contains(item.device),
+        isShared: photo.isShared, hash: photo.hash, isKeptOff: keptOff.contains(item.device),
         motion: withoutMotion[item.device] == item.version ? .left : unread ? .unreadable : .none
       )
       if facts.standing == .backedUp { continue }

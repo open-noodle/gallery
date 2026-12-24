@@ -83,7 +83,7 @@ public enum BackupWork: Sendable {
 }
 
 /// Photos selected for backup. `total` = `backedUp` + `inServerTrash` + `needsVideo` + `waiting` + `unreadable`; `unsupported`
-/// are outside it. What only the upload journal knows (accepted, resolved duplicates) still counts as waiting here.
+/// and `shared` are outside it. What only the upload journal knows (accepted, resolved duplicates) still counts as waiting here.
 public struct BackupCounts: Hashable, Sendable {
   public var total = 0
   public var backedUp = 0
@@ -99,6 +99,8 @@ public struct BackupCounts: Hashable, Sendable {
   public var hashing = 0
   public var unreadable = 0
   public var unsupported = 0
+  /// Left out because others share them with the user, who chose so (`BackupFacts.skipShared`).
+  public var shared = 0
 
   /// Of `waiting`: can be sent now.
   public var ready: Int { waiting - inCloud - hashing }

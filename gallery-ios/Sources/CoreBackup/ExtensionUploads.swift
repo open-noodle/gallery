@@ -10,7 +10,7 @@ import ShareHandOver
 /// The extension sends with the share extension's upload key, which exists only while `ShareUploadKeys.isOn`; without it it
 /// is never offered: the rules are never written, the system never calls it, and background backup takes over. The rest of the conditions: iOS 27, signed in, backup on, a complete sync of
 /// the session, full access to the library, an address the share extension may send to, and a server that declares
-/// `rawUpload`. Any one missing removes the rules and turns the system's switch off.
+/// `rawUpload`; and photos that others share are not left out. Any one missing removes the rules and turns the system's switch off.
 public actor ExtensionUploads {
   public struct Parts: Sendable {
     let folder: UploadJobsFolder
@@ -69,6 +69,11 @@ public actor ExtensionUploads {
     guard parts.isOffered, case let .active(session) = backup.sessions.state.value else { return try await stop(.none) }
     guard try await parts.engine.settings(session.account).isOn else { return try await stop(.none) }
     guard parts.system.isAvailable else { return try await stop(.oldSystem) }
+    // The extension has no database: it cannot tell a shared photo from any other, and would upload it. The app itself can.
+    for try await skips in parts.engine.skipsShared(session.account) {
+      if skips { return try await stop(.skipsShared) }
+      break
+    }
     let synced = backup.sync.status.value
     // Before a complete sync, or while a held type decides what the server has, the extension would send what it has.
     let index = backup.device.index.value

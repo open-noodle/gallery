@@ -37,6 +37,27 @@ struct RulesTests {
     #expect(off(.none, .accepted) == .confirming && off(.none, .keptDuplicate) == .keptAsDuplicate)
   }
 
+  @Test func whatOthersShareIsLeftOutOnlyWhileTheServerHasNothingOfTheUsersOwn() {
+    for copy in ServerCopy.allCases {
+      for journal in JournalFact.allCases {
+        for supported in [false, true] {
+          for hash in PhotoHash.allCases {
+            for keptOff in [false, true] {
+              for motion in [MotionFact.none, .unreadable, .left] {
+                var facts = PhotoFacts(
+                  copy: copy, journal: journal, isSupported: supported, hash: hash, isKeptOff: keptOff, motion: motion)
+                let before = facts.standing
+                facts.isShared = true
+                let isLeftOut = copy == .none && journal == .none && supported
+                #expect(facts.standing == (isLeftOut ? .shared : before), "\(facts)")
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
   @Test func inEveryCombinationOnlyWhatTheServerHasIsBackedUpAndOnlyWhatItHasInNoFormIsUploaded() {
     for copy in ServerCopy.allCases {
       for journal in JournalFact.allCases {
