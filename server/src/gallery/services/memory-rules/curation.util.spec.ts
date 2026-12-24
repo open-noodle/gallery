@@ -1,9 +1,12 @@
 import { DateTime } from 'luxon';
 import {
   FaceRow,
+  OVER_YEARS_CAP,
+  OVER_YEARS_MAX,
   dominantBy,
   medianTime,
   pairCounts,
+  pickAcrossYears,
   pickEvenlySpaced,
   recencyBonus,
   sampleAssetsAcrossGroups,
@@ -119,6 +122,53 @@ describe('sampleAssetsAcrossGroups', () => {
   it('skips an empty group without stalling the round-robin', () => {
     const groups = [group('a', 4, '2021-07-01T00:00:00'), [], group('b', 4, '2023-07-01T00:00:00')];
     expect(sampleAssetsAcrossGroups(groups, 4)).toEqual(['a0', 'a3', 'b0', 'b3']);
+  });
+});
+
+/** The years from 1980 on, each with `photos` assets called "1980-0", "1980-1" and so on. */
+const years = (count: number, photos: number) =>
+  Array.from({ length: count }, (_, index) => group(`${1980 + index}-`, photos, `${1980 + index}-07-01T00:00:00`));
+const yearsOf = (ids: string[]) => ids.map((id) => Number(id.slice(0, 4)));
+
+describe(pickAcrossYears.name, () => {
+  it('returns [] for no years', () => {
+    expect(pickAcrossYears([], 'seed')).toEqual([]);
+  });
+
+  it.each([3, 16, 17, 18, 30])('shows every one of %i years, in order', (count) => {
+    const picked = pickAcrossYears(years(count, 8), 'seed');
+    expect(picked).toHaveLength(Math.max(OVER_YEARS_CAP, count));
+    expect(new Set(picked).size).toBe(picked.length);
+    expect([...new Set(yearsOf(picked))]).toEqual(Array.from({ length: count }, (_, index) => 1980 + index));
+    expect(yearsOf(picked)).toEqual(yearsOf(picked).toSorted((left, right) => left - right));
+  });
+
+  it('spreads more years than fit evenly, with the first and the last', () => {
+    const picked = yearsOf(pickAcrossYears(years(40, 8), 'seed'));
+    expect(picked).toHaveLength(OVER_YEARS_MAX);
+    expect(new Set(picked).size).toBe(OVER_YEARS_MAX);
+    expect(picked[0]).toBe(1980);
+    expect(picked.at(-1)).toBe(2019);
+    expect(Math.max(...picked.slice(1).map((year, index) => year - picked[index]!))).toBe(2);
+  });
+
+  it('spreads the photos of a year over that year, whatever the seed', () => {
+    for (const seed of ['a', 'b', 'c', 'd']) {
+      // Eight slots for sixteen photos: one of every two neighbours.
+      const stretches = pickAcrossYears(years(2, 16), seed).map((id) => Math.floor(Number(id.slice(5)) / 2));
+      expect(stretches).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7]);
+    }
+  });
+
+  it('picks the same photos for the same seed, and others for another', () => {
+    const library = years(18, 8);
+    expect(pickAcrossYears(library, '2026')).toEqual(pickAcrossYears(library, '2026'));
+    const [one, other] = [pickAcrossYears(library, '2026'), pickAcrossYears(library, '2027')];
+    expect(one.filter((id) => other.includes(id)).length).toBeLessThan(one.length / 2);
+  });
+
+  it('gives all there is when the years hold fewer photos than the card', () => {
+    expect(pickAcrossYears(years(3, 2), 'seed')).toHaveLength(6);
   });
 });
 

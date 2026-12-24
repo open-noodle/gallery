@@ -1,6 +1,6 @@
 import { DateTime } from 'luxon';
 import { MemoryRuleAssetRepository } from 'src/gallery/repositories/memory-rule-asset.repository.js';
-import { groupByYear, medianTime, sampleAssetsAcrossGroups } from 'src/gallery/services/memory-rules/curation.util.js';
+import { groupByYear, medianTime, pickAcrossYears } from 'src/gallery/services/memory-rules/curation.util.js';
 import {
   MemoryRule,
   MemoryRuleCandidate,
@@ -12,7 +12,6 @@ export const TRIGGER_DAY = 10;
 export const MIN_YEARS = 3;
 /** A year counts with at least this many photos there: one photo from a train window is not a visit. */
 export const MIN_ASSETS_PER_YEAR = 4;
-export const ASSET_CAP = 16;
 export const VISIBLE_FOR_DAYS = 3;
 export const SCORE_BASE = 90;
 export const MAX_YEAR_BONUS = 30;
@@ -70,7 +69,7 @@ export class PlaceOverYearsMemoryRule implements MemoryRule {
           ruleId: this.id,
           dedupeKey,
           score: SCORE_BASE + Math.min(years.length * 3, MAX_YEAR_BONUS),
-          assetIds: sampleAssetsAcrossGroups(groups, ASSET_CAP),
+          assetIds: pickAcrossYears(groups, `${ownerId}:${dedupeKey}`),
           memoryAt: DateTime.fromJSDate(medianTime(assets), { zone: 'utc' }),
           visibleForDays: VISIBLE_FOR_DAYS,
           context: {

@@ -8,8 +8,8 @@ and again, and most of it was never shown.
 
 | Key                 | Runs on  | Stays  | Shows                                                                 | Needs                                                    |
 | ------------------- | -------- | ------ | --------------------------------------------------------------------- | -------------------------------------------------------- |
-| `person_over_years` | the 4th  | 4 days | one person or pet, up to 16 photos spread over every year they are in | 12 photos in 3 years, a name, not hidden                 |
-| `place_over_years`  | the 10th | 3 days | one city, up to 16 photos spread over the years it was visited        | 3 years with 4 photos each, not home, not everyday       |
+| `person_over_years` | the 4th  | 4 days | one person or pet, 16 to 30 photos spread over every year they are in | 12 photos in 3 years, a name, not hidden                 |
+| `place_over_years`  | the 10th | 3 days | one city, 16 to 30 photos spread over the years it was visited        | 3 years with 4 photos each, not home, not everyday       |
 | `back_in_the_day`   | the 27th | 5 days | the fullest 7 days of one month at least 5 years ago                  | 10 photos in that week                                   |
 | `random_day`        | Tuesday  | 2 days | one day more than a year ago                                          | 8 photos, more than 7 days from today's date             |
 | `random_place`      | Friday   | 3 days | one city, the year with the most photos there                         | 8 photos, no visit for 12 months, not home, not everyday |
@@ -30,6 +30,11 @@ years and never the first camera's.
 two ends in the target year, because the set grows. A day, a week or a random place that has been shown is not new the
 second time. The memory row is the only record of what was shown, so any of the five can return once its row is deleted,
 by the user or by `memories.retentionDays`. Remembering longer would need new storage.
+
+**Every year has a photo, and next year's card has other photos.** A card "over the years" has 16 photos and grows to one
+a year when there are more years, up to 30, as `season_recap` has. Beyond 30 years the years are spread evenly and the
+first and the last always stay. Past years do not change, so a fixed choice would bring the same photos back every year:
+within a year the photos are picked by `shuffleBySeed` with the user, the person or place and the target year.
 
 **The most photographed person first, not a random one.** The rule runs twelve times a year. Starting from the top, the
 people who matter are shown before the year is over.

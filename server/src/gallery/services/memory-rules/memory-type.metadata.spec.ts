@@ -1,5 +1,6 @@
 import { MemoryType } from 'src/enum.js';
 import * as backInTheDay from 'src/gallery/services/memory-rules/back-in-the-day.rule.js';
+import { OVER_YEARS_CAP } from 'src/gallery/services/memory-rules/curation.util.js';
 import * as favoritesThrowback from 'src/gallery/services/memory-rules/favorites-throwback.rule.js';
 import {
   MEMORY_TYPE_KEYS,
@@ -305,8 +306,8 @@ describe('memory-type.metadata', () => {
         trip_anniversary: tripAnniversary.ASSET_CAP,
         themed: themed.ASSET_CAP,
         person_throwback: personThrowback.ASSET_CAP,
-        person_over_years: personOverYears.ASSET_CAP,
-        place_over_years: placeOverYears.ASSET_CAP,
+        person_over_years: OVER_YEARS_CAP,
+        place_over_years: OVER_YEARS_CAP,
         back_in_the_day: backInTheDay.ASSET_CAP,
         random_day: randomDay.ASSET_CAP,
         random_place: randomPlace.ASSET_CAP,

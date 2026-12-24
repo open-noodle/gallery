@@ -67,6 +67,20 @@ describe(PlaceOverYearsMemoryRule.name, () => {
     ).resolves.toEqual([]);
   });
 
+  it('grows to show every year, the newest too, with other photos the next year', async () => {
+    const years = Array.from({ length: 18 }, (_, index) => 2009 + index);
+    const { rule } = setup([home, ...years.map((year) => row('Lisbon', 'Portugal', year, 5))]);
+    const idsOn = async (date: DateTime) => {
+      const [candidate] = await rule.evaluate({ ownerId: 'user-1', target: date as DateTime<true> });
+      return candidate!.assetIds;
+    };
+
+    const ids = await idsOn(target);
+    expect(ids.map((id) => Number(id.slice(0, 4)))).toEqual(years);
+    await expect(idsOn(target)).resolves.toEqual(ids);
+    await expect(idsOn(target.plus({ years: 1 }))).resolves.not.toEqual(ids);
+  });
+
   it('goes on to the next place when one had its turn this year', async () => {
     const porto = [2018, 2020, 2022].map((year) => row('Porto', 'Portugal', year, 5));
     const { rule, assetRepository } = setup([home, ...lisbon, ...porto]);

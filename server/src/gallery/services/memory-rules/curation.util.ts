@@ -1,3 +1,5 @@
+import { shuffleBySeed } from 'src/gallery/services/memory-rules/pick.util.js';
+
 /**
 Small, dependency-free helpers shared by the memory rules for curating and scoring
 candidate asset sets. Kept pure so the rules stay trivially unit-testable.
@@ -47,14 +49,14 @@ export const groupByYear = <T extends Pick<TimedAsset, 'localDateTime'>>(assets:
   Map.groupBy(assets, ({ localDateTime }) => localDateTime.getUTCFullYear());
 
 /**
-Sample up to `cap` ids spread evenly across `groups`, and evenly in time within each group.
+How many of `cap` slots each of `groups` gets.
 
 A multi-year card must show every year it claims, not just the busiest one, so slots are
 handed out one at a time in round-robin order: every group is served once before any group
 gets a second. A group smaller than its share simply stops taking slots and the rest absorb
-them. Group order is preserved in the result.
+them. With more groups than slots, the last groups get none.
 */
-export const sampleAssetsAcrossGroups = <T extends TimedAsset>(groups: T[][], cap: number): string[] => {
+const shareSlots = (groups: unknown[][], cap: number): number[] => {
   const quotas = Array.from({ length: groups.length }, () => 0);
   let remaining = Math.min(
     cap,
@@ -77,7 +79,46 @@ export const sampleAssetsAcrossGroups = <T extends TimedAsset>(groups: T[][], ca
     }
   }
 
+  return quotas;
+};
+
+/**
+Sample up to `cap` ids spread evenly across `groups` (see `shareSlots`), and evenly in time within
+each group. Group order is preserved in the result.
+*/
+export const sampleAssetsAcrossGroups = <T extends TimedAsset>(groups: T[][], cap: number): string[] => {
+  const quotas = shareSlots(groups, cap);
   return groups.flatMap((group, index) => sampleAssetsByTime(group, quotas[index]!));
+};
+
+/** How many photos an "over the years" card has, and how far it grows to fit one of every year. */
+export const OVER_YEARS_CAP = 16;
+export const OVER_YEARS_MAX = 30;
+
+/**
+The photos of an "over the years" card, from `years` in order, oldest first.
+
+Every year has at least one photo, so a card of more than `OVER_YEARS_CAP` years grows, up to
+`OVER_YEARS_MAX`. Beyond that the years themselves are spread evenly, always with the first and the last.
+
+Past years do not change, so the same person or place would come back with the same photos. Each year is therefore
+cut into as many stretches as it has slots, and `seed` picks one photo of each: spread over the year, the same when a
+night runs twice, and different for another seed.
+*/
+export const pickAcrossYears = <T extends TimedAsset>(years: T[][], seed: string): string[] => {
+  const shown = pickEvenlySpaced(years, OVER_YEARS_MAX);
+  const quotas = shareSlots(shown, Math.max(OVER_YEARS_CAP, shown.length));
+  return shown.flatMap((year, index) => {
+    const sorted = year.toSorted((left, right) => left.localDateTime.getTime() - right.localDateTime.getTime());
+    const slots = quotas[index]!;
+    return Array.from({ length: slots }, (_, slot) => {
+      const stretch = sorted.slice(
+        Math.floor((slot * sorted.length) / slots),
+        Math.floor(((slot + 1) * sorted.length) / slots),
+      );
+      return shuffleBySeed(stretch, seed, ({ id }) => id)[0]!.id;
+    });
+  });
 };
 
 export interface DominantGroup<T> {

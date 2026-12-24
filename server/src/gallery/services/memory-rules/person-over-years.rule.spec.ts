@@ -1,6 +1,6 @@
 import { DateTime } from 'luxon';
+import { OVER_YEARS_CAP } from 'src/gallery/services/memory-rules/curation.util.js';
 import {
-  ASSET_CAP,
   MIN_ASSETS,
   PersonOverYearsMemoryRule,
   TRIGGER_DAY,
@@ -47,8 +47,33 @@ describe(PersonOverYearsMemoryRule.name, () => {
       context: { personId: 'p1', personName: 'Anna', firstYear: 2019, lastYear: 2025, count: 30 },
     });
     expect(candidate!.title).toBeUndefined();
-    expect(candidate!.assetIds).toHaveLength(ASSET_CAP);
+    expect(candidate!.assetIds).toHaveLength(OVER_YEARS_CAP);
     expect(new Set(candidate!.assetIds.map((id) => id.slice(0, 4)))).toEqual(new Set(['2019', '2022', '2025']));
+  });
+
+  it('grows to show every year, the newest too', async () => {
+    const years = Array.from({ length: 18 }, (_, index) => 2009 + index);
+    const { rule } = setup(
+      [anna],
+      years.flatMap((year) => photos(year, 5)),
+    );
+    const [candidate] = await rule.evaluate({ ownerId: 'user-1', target: target.set({ month: 12 }) });
+
+    expect(candidate!.context).toMatchObject({ firstYear: 2009, lastYear: 2026 });
+    expect(candidate!.assetIds.map((id) => Number(id.slice(0, 4)))).toEqual(years);
+  });
+
+  it('shows other photos the next year, and the same ones when a night runs twice', async () => {
+    const { rule } = setup([anna]);
+    const idsOn = async (date: DateTime, ownerId = 'user-1') => {
+      const [candidate] = await rule.evaluate({ ownerId, target: date as DateTime<true> });
+      return candidate!.assetIds;
+    };
+
+    const ids = await idsOn(target);
+    await expect(idsOn(target)).resolves.toEqual(ids);
+    await expect(idsOn(target.plus({ years: 1 }))).resolves.not.toEqual(ids);
+    await expect(idsOn(target, 'user-2')).resolves.not.toEqual(ids);
   });
 
   it('goes on to the next person when one had their turn this year, reading only the photos of who is shown', async () => {
