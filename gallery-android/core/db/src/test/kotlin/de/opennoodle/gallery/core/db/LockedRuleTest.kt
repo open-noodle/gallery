@@ -164,7 +164,7 @@ class LockedRuleTest {
       "DatabaseCollections.MARKERS", "MemoryRows.COLUMNS", "MemoryRows.PHOTOS", "ScopeTimelines.NAMED", "ScopeTimelines.OWNED", "ScopeTimelines.PERSON", "ScopeTimelines.PLACE",
       "ScopeTimelines.RECENTLY_ADDED", "ScopeTimelines.SPACE_ALBUM", "ScopeTimelines.SPACE_PATH", "ScopeTimelines.SPACE_SHOWN", "ScopeTimelines.TRASH",
       "ScopeTimelines.VIDEOS", "ScopeTimelines.ownStacks", "Timeline.ALBUM_PATHS", "Timeline.ANY_PATHS", "Timeline.DIRECT_PATHS",
-      "Timeline.LIBRARY_PATHS", "Timeline.REMOTE",
+      "Timeline.LIBRARY_PATHS", "Timeline.REMOTE", "Timeline.DISPLAYED",
       // Troubleshooting: nothing of a locked photo, nor of its copy on the phone.
       "Inspection.REMOTE", "Inspection.checksum",
       // How many there are at most, or at all.
@@ -174,7 +174,7 @@ class LockedRuleTest {
     Reads.Matches to setOf(
       "BackupQueries.COPY", "BackupQueries.COUNTS", "BackupQueries.DELETED_ON_SERVER", "BackupQueries.FILES", "BackupQueries.ON_SERVER", "BackupQueries.UNTRASHED_ON_SERVER", "BackupQueries.WAITING", "BackupQueries.WORK", "BackupQueries.syncedAsset",
       "DatabaseLockedPhotos.IS_LOCKED", "DatabaseLockedPhotos.ROWS", "FreeUpQueries.FREE_UP", "FreeUpQueries.MIRROR_TO_RESTORE", "FreeUpQueries.MIRROR_TO_TRASH",
-      "ScopeTimelines.DEVICE_ALBUM", "Timeline.COPIES",
+      "ScopeTimelines.DEVICE_ALBUM", "Timeline.COPIES", "Timeline.STANDS_ALWAYS",
     ),
     Reads.Keeps to setOf(
       // Which tables memories are watched by; it reads nothing.

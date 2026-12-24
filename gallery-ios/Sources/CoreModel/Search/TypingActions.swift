@@ -137,6 +137,13 @@ public struct SearchStart: Hashable, Sendable {
     return SearchStart(state)
   }
 
+  /// Words that named nothing where they were typed (the map), as a search of the Library.
+  public static func words(_ typed: String) -> SearchStart {
+    var state = SearchState()
+    state.submit(typed)
+    return SearchStart(state)
+  }
+
   /// A tag chip of a photo's details.
   public static func tag(_ tag: PhotoTag) -> SearchStart {
     var state = SearchState()

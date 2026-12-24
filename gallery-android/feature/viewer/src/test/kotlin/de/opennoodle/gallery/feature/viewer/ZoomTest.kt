@@ -47,6 +47,25 @@ class ZoomTest {
   }
 
   @Test
+  fun `two fingers zoom around their spot, but take the photo no further past its edge than it was`() {
+    // Across, 100 right of the middle: 1 to 2 moves it by 100, half of what there is.
+    assertEquals(-100f, box.pinchedX(0f, 100f, 0f, 1f, 2f), .001f)
+    // Moved with them as far as the edge, and not beyond.
+    assertEquals(-130f, box.pinchedX(0f, 100f, -30f, 1f, 2f), .001f)
+    assertEquals(-200f, box.pinchedX(0f, 100f, -500f, 1f, 2f), .001f)
+    // 600 high in 800: it stays in the middle.
+    assertEquals(0f, box.pinchedY(0f, 100f, 40f, 1f, 2f), .001f)
+    // 1200 high: there is room again, 200 each way.
+    assertEquals(-100f, box.pinchedY(0f, 100f, 0f, 2f, 4f), .001f)
+    // One finger had pulled it 30 past its edge: it does not leap back, and goes no further.
+    assertEquals(230f, box.pinchedX(230f, 0f, 40f, 2f, 2f), .001f)
+    assertEquals(210f, box.pinchedX(230f, 0f, -20f, 2f, 2f), .001f)
+    // What it is past one edge gives it nothing at the other.
+    assertEquals(-200f, box.pinchedX(230f, 0f, -500f, 2f, 2f), .001f)
+    assertEquals(200f, box.pinchedX(-230f, 0f, 500f, 2f, 2f), .001f)
+  }
+
+  @Test
   fun `a flight goes from the cell to the photo, and past the cell no further than its own size`() {
     val cell = RectF(10f, 20f, 110f, 120f)
     val full = RectF(0f, 250f, 400f, 550f)

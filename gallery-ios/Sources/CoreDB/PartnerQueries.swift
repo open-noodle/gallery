@@ -67,9 +67,18 @@ public struct PartnerTimeline: DatabaseTimeline {
     """
 }
 
+/// A list whose photos are the server's alone, for a grid that search fills: a space's person.
+public struct NoPhotos: DatabaseTimeline {
+  public init() {}
+
+  public var statements: [String] { ["SELECT row_key FROM remote_asset WHERE 0"] }
+
+  public func snapshot(_ sql: Sql, version: Int64) throws -> IndexSnapshot { IndexBuilder(expected: 0).build(version: version) }
+}
+
 /// The photos one of the viewer's own people is in, from the faces synced with them (`asset_face`, the owner's only): as
 /// Flutter's person page reads them locally, in the timeline, once each however many faces they have in a photo. A space's
-/// people have no faces here; their page waits for the server's search.
+/// people have no faces here (`NoPhotos`).
 public struct PersonTimeline: DatabaseTimeline {
   private let person: RemoteId
 

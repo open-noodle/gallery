@@ -129,7 +129,7 @@ class DatabaseCollections internal constructor(private val db: CoreDatabase, pri
     use(MARKERS, mapArguments(account, filter, now()).toTypedArray()) {
       while (step()) {
         if (out.size and 0xfff == 0) coroutineContext.ensureActive()
-        out.add(getLong(0), getDouble(1), getDouble(2), getLong(3) != 0L)
+        out.add(getLong(0), getDouble(1), getDouble(2), getLong(3) != 0L, if (isNull(4)) null else getText(4), if (isNull(5)) null else getText(5))
       }
     }
     out.build()
@@ -502,7 +502,7 @@ GROUP BY e.city"""
 
 // A server may say anything.
 private const val MARKERS = """
-SELECT r.row_key, e.latitude, e.longitude, r.owner_id = ?1 FROM remote_exif e CROSS JOIN remote_asset r ON r.id = e.asset_id
+SELECT r.row_key, e.latitude, e.longitude, r.owner_id = ?1, e.city, e.country FROM remote_exif e CROSS JOIN remote_asset r ON r.id = e.asset_id
 WHERE e.latitude BETWEEN -90 AND 90 AND e.longitude BETWEEN -180 AND 180 AND $ON_MAP
 ORDER BY r.created_at DESC, r.row_key DESC"""
 
@@ -514,21 +514,32 @@ private class MarkerBuilder {
   private var latitudes = DoubleArray(rows.size)
   private var longitudes = DoubleArray(rows.size)
   private var own = BooleanArray(rows.size)
+  private var cities = arrayOfNulls<String>(rows.size)
+  private var countries = arrayOfNulls<String>(rows.size)
 
-  fun add(row: Long, latitude: Double, longitude: Double, isOwn: Boolean) {
+  /** Each name once, however many photos were taken there. */
+  private val names = HashMap<String, String>()
+
+  fun add(row: Long, latitude: Double, longitude: Double, isOwn: Boolean, city: String?, country: String?) {
     if (size == rows.size) {
       rows = rows.copyOf(size * 2)
       latitudes = latitudes.copyOf(size * 2)
       longitudes = longitudes.copyOf(size * 2)
       own = own.copyOf(size * 2)
+      cities = cities.copyOf(size * 2)
+      countries = countries.copyOf(size * 2)
     }
     rows[size] = row
     latitudes[size] = latitude
     longitudes[size] = longitude
+    cities[size] = city?.let { names.getOrPut(it) { it } }
+    countries[size] = country?.let { names.getOrPut(it) { it } }
     own[size++] = isOwn
   }
 
-  fun build() = MapMarkers(size, rows.copyOf(size), latitudes.copyOf(size), longitudes.copyOf(size), own.copyOf(size))
+  fun build() = MapMarkers(
+    size, rows.copyOf(size), latitudes.copyOf(size), longitudes.copyOf(size), own.copyOf(size), cities.copyOf(size), countries.copyOf(size),
+  )
 }
 
 private const val PERSON_COLUMNS = "p.id, p.name, p.birth_date, p.updated_at, p.is_favorite"
@@ -541,10 +552,35 @@ GROUP BY p.id HAVING count(*) >= ?2 OR trim(p.name) <> ''"""
 
 private const val PERSON = "SELECT $PERSON_COLUMNS FROM person p WHERE p.owner_id = ?1 AND p.id = ?2"
 
+/**
+ * Who the viewer's person `p` is in the spaces on their timeline, by the identity both are of (`hydrateAccessiblePeople`): nobody
+ * hidden there, and nobody without a face that is shown.
+ */
+private const val SPACE_PROFILES = """
+FROM person_identity pi CROSS JOIN shared_space_member m ON m.user_id = p.owner_id AND m.show_in_timeline = 1
+CROSS JOIN shared_space_person sp ON sp.space_id = m.space_id AND sp.identity_id = pi.identity_id AND sp.is_hidden = 0
+LEFT JOIN shared_space_person_alias a ON a.person_id = sp.id AND a.user_id = m.user_id
+WHERE pi.person_id = p.id AND EXISTS (
+  SELECT 1 FROM shared_space_person_face l CROSS JOIN asset_face f ON f.id = l.asset_face_id
+  WHERE l.person_id = sp.id AND f.is_visible = 1 AND f.deleted_at IS NULL
+)"""
+
+// A name or a birthday given in a space stays there, so a person without one of their own takes it from the space, as the server
+// answers (#1444). The viewer's own comes first, then their alias, then the space's name.
 private const val PEOPLE_ON = """
-SELECT $PERSON_COLUMNS FROM person p WHERE p.owner_id = ?1 AND p.is_hidden = 0
-AND p.id IN (SELECT f.person_id FROM asset_face f WHERE f.asset_id = ?2 AND f.is_visible = 1 AND f.deleted_at IS NULL)
-ORDER BY p.name = '', p.name COLLATE NOCASE, p.id"""
+SELECT id, name, birth_date, updated_at, is_favorite FROM (
+  SELECT p.id AS id,
+    CASE WHEN trim(p.name) <> '' THEN p.name ELSE coalesce((
+      SELECT CASE WHEN trim(a.alias) <> '' THEN a.alias ELSE sp.name END AS given $SPACE_PROFILES AND (trim(a.alias) <> '' OR trim(sp.name) <> '')
+      ORDER BY coalesce(trim(a.alias), '') = '', lower(given), sp.updated_at DESC, sp.id LIMIT 1
+    ), p.name) END AS name,
+    coalesce(p.birth_date, (
+      SELECT sp.birth_date $SPACE_PROFILES AND sp.birth_date IS NOT NULL ORDER BY sp.updated_at DESC, sp.id LIMIT 1
+    )) AS birth_date,
+    p.updated_at AS updated_at, p.is_favorite AS is_favorite
+  FROM person p WHERE p.owner_id = ?1 AND p.is_hidden = 0
+  AND p.id IN (SELECT f.person_id FROM asset_face f WHERE f.asset_id = ?2 AND f.is_visible = 1 AND f.deleted_at IS NULL)
+) ORDER BY name = '', name COLLATE NOCASE, id"""
 
 /** Of the viewer's own people, their faces, which spaces' people they see, and those people as synced. */
 private val PEOPLE_TABLES = setOf(

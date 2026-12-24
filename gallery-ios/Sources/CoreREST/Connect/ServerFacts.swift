@@ -162,6 +162,8 @@ public struct ServerFacts: Hashable, Codable, Sendable {
     if syncs("SharedSpaceAlbumsV1") { available.insert(.spaceAlbums) }
     // Only a server that declares the folders has them: 5.1 takes the calls' neighbours and answers 404 to these.
     if features.syncRequestTypes?.contains("SharedSpaceAlbumFoldersV1") == true { available.insert(.spaceAlbumFolders) }
+    // Undeclared, it came with 5.6.0, which is when the sync asks for what is hidden (`requestTypes`).
+    if features.syncRequestTypes?.contains("SharedSpaceAlbumHiddensV1") ?? (version >= ServerVersion(5, 6, 0)) { available.insert(.spaceAlbumHiding) }
     // By the level alone, as the sync asks for `AlbumsV3` (`SyncRequests.swift`) and the Flutter app offers it
     // (`supportsAlbumPinning`): a Gallery server's level is Immich's.
     if (featureLevel ?? 0) >= DTO.ServerFeatureLevel.albumPinning.rawValue { available.insert(.albumPinning) }

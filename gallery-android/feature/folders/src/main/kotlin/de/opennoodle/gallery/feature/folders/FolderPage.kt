@@ -52,6 +52,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.opennoodle.gallery.core.api.AssetDetails
@@ -62,7 +63,11 @@ import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.RowKey
 import de.opennoodle.gallery.core.model.ServerText
 import de.opennoodle.gallery.core.model.isServerAway
+import de.opennoodle.gallery.core.rest.search.ListSearch
+import de.opennoodle.gallery.core.rest.search.SearchedList
 import de.opennoodle.gallery.ui.design.components.EmptyState
+import de.opennoodle.gallery.ui.design.components.aboveDock
+import de.opennoodle.gallery.ui.design.components.dockedListRoom
 import de.opennoodle.gallery.ui.design.components.LargePage
 import de.opennoodle.gallery.ui.design.components.LoadingSpinner
 import de.opennoodle.gallery.ui.design.components.Notice
@@ -109,22 +114,26 @@ class FolderActions(
 )
 
 @Composable
-fun FolderPage(model: FolderModel, pictures: FolderPictures, actions: FolderActions, onBack: () -> Unit, modifier: Modifier = Modifier) {
+fun FolderPage(model: FolderModel, pictures: FolderPictures, actions: FolderActions, onBack: () -> Unit, modifier: Modifier = Modifier, search: ListSearch? = null) {
   val state by model.state.collectAsStateWithLifecycle()
-  FolderScreen(state, pictures, actions, model::toggleOrder, model::retry, onBack, modifier)
+  val searched = search?.open?.collectAsStateWithLifecycle()?.value?.takeIf { it.list == SearchedList.Folder(model.path) }?.query?.text
+  LaunchedEffect(model, searched) { model.search(searched) }
+  FolderScreen(state, pictures, actions, model::toggleOrder, model::retry, onBack, modifier, isSearched = searched != null)
 }
 
-/** One folder: the folders in it, then its own photos (`folder.page.dart`). */
+/** One folder: the folders in it, then its own photos (`folder.page.dart`). [isSearched]: the search's field is at the bottom. */
 @Composable
 fun FolderScreen(
   state: FolderState, pictures: FolderPictures, actions: FolderActions, onOrder: () -> Unit, onRetry: () -> Unit, onBack: () -> Unit, modifier: Modifier = Modifier,
+  isSearched: Boolean = false,
 ) {
+  val room = dockedListRoom(isSearched)
   val content = state.content
   val folder = (content as? FolderContent.Shown)?.folder
   val photos = state.photos
   LargePage(folder?.takeIf { !it.isRoot }?.let { ServerText.line(it.name) } ?: tr(S.folders), onBack, modifier, actions = { OrderButton(state.order, onOrder) }) {
     Column(Modifier.padding(top = largePageTop()).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) {
-      folder?.let { counts(it, photos) }?.let { line ->
+      folder?.let { counts(state.folders.size, photos) }?.let { line ->
         Text(
           line, Modifier.padding(start = 24.dp, end = 24.dp, bottom = 4.dp).testTag("counts"), color = MaterialTheme.colorScheme.onSurfaceVariant,
           style = MaterialTheme.typography.bodyMedium, maxLines = 2,
@@ -137,7 +146,7 @@ fun FolderScreen(
           FolderContent.Loading -> LoadingSpinner()
           is FolderContent.Missing -> Missing(content.error, onRetry)
           FolderContent.Gone -> Note(FolderIcons.Folder, tr(S.folder_not_found), "gone")
-          is FolderContent.Shown -> Contents(content.folder, photos, pictures, actions, onRetry, state)
+          is FolderContent.Shown -> Contents(state.folders, photos, pictures, actions, onRetry, state, room)
         }
       }
     }
@@ -145,17 +154,20 @@ fun FolderScreen(
 }
 
 @Composable
-private fun Contents(folder: Folder, photos: FolderPhotos, pictures: FolderPictures, actions: FolderActions, onRetry: () -> Unit, state: FolderState) {
+private fun Contents(
+  folders: List<Folder>, photos: FolderPhotos, pictures: FolderPictures, actions: FolderActions, onRetry: () -> Unit, state: FolderState, room: Dp,
+) {
   val shown = photos as? FolderPhotos.Shown
   val hasPhotos = shown != null && shown.snapshot.size > 0
-  val isEmpty = folder.children.isEmpty() && (photos == FolderPhotos.None || shown != null && shown.snapshot.size == 0 && shown.notHere == 0)
+  val isEmpty = folders.isEmpty() && (photos == FolderPhotos.None || shown != null && shown.snapshot.size == 0 && shown.notHere == 0)
   when {
+    isEmpty && state.typed.isNotBlank() -> Box(Modifier.aboveDock(room)) { Note(Icons.Search, tr(S.no_results), "no-match") }
     isEmpty -> Note(FolderIcons.Folder, tr(S.empty_folder), "empty")
-    hasPhotos -> Photos(shown, folder, pictures, actions, state)
+    hasPhotos -> Photos(shown, folders, pictures, actions, state, room)
     else -> {
       val bottom = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom).asPaddingValues().calculateBottomPadding()
-      LazyColumn(Modifier.fillMaxSize().testTag("folders"), contentPadding = PaddingValues(bottom = bottom + 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        items(folder.children, { it.path }, { "folder" }) { child -> FolderRow(child, actions.openFolder, Modifier.widthIn(max = MOST_WIDTH)) }
+      LazyColumn(Modifier.fillMaxSize().testTag("folders"), contentPadding = PaddingValues(bottom = bottom + 24.dp + room), horizontalAlignment = Alignment.CenterHorizontally) {
+        items(folders, { it.path }, { "folder" }) { child -> FolderRow(child, actions.openFolder, Modifier.widthIn(max = MOST_WIDTH)) }
         item("photos", "photos") { PhotosLine(photos, onRetry, Modifier.widthIn(max = MOST_WIDTH)) }
       }
     }
@@ -164,7 +176,7 @@ private fun Contents(folder: Folder, photos: FolderPhotos, pictures: FolderPictu
 
 /** The grid of the timeline, without a selection, with the folders in it riding above the photos. */
 @Composable
-private fun Photos(photos: FolderPhotos.Shown, folder: Folder, pictures: FolderPictures, actions: FolderActions, state: FolderState) {
+private fun Photos(photos: FolderPhotos.Shown, folders: List<Folder>, pictures: FolderPictures, actions: FolderActions, state: FolderState, room: Dp) {
   val timeline = rememberTimelineState()
   val current by rememberUpdatedState(photos)
   val grid = remember(pictures) { pictures.grid { rows -> current.source.details(rows) } }
@@ -182,11 +194,11 @@ private fun Photos(photos: FolderPhotos.Shown, folder: Folder, pictures: FolderP
       }
     }
   }
-  val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+  val bottom = if (room > 0.dp) WindowInsets.safeDrawing.asPaddingValues().calculateBottomPadding() + room else WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
   // The lane is a view of its own, which takes its direction from the window and not from the page.
   val direction = LocalLayoutDirection.current
-  val lane: (@Composable () -> Unit)? = if (folder.children.isEmpty() && photos.notHere == 0) null else ({
-    CompositionLocalProvider(LocalLayoutDirection provides direction) { Lane(folder, photos, actions) }
+  val lane: (@Composable () -> Unit)? = if (folders.isEmpty() && photos.notHere == 0) null else ({
+    CompositionLocalProvider(LocalLayoutDirection provides direction) { Lane(folders, photos, actions) }
   })
   Timeline(
     timeline, photos.snapshot, grid, list = state.path to state.order, modifier = Modifier.fillMaxSize().testTag("grid"), room = GridRoom(bottomInset = bottom),
@@ -195,9 +207,9 @@ private fun Photos(photos: FolderPhotos.Shown, folder: Folder, pictures: FolderP
 }
 
 @Composable
-private fun Lane(folder: Folder, photos: FolderPhotos.Shown, actions: FolderActions) {
+private fun Lane(folders: List<Folder>, photos: FolderPhotos.Shown, actions: FolderActions) {
   Column(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-    for (child in folder.children) FolderRow(child, actions.openFolder, Modifier.widthIn(max = MOST_WIDTH))
+    for (child in folders) FolderRow(child, actions.openFolder, Modifier.widthIn(max = MOST_WIDTH))
     if (photos.notHere > 0) NotHere(photos.notHere, Modifier.widthIn(max = MOST_WIDTH))
   }
 }
@@ -288,9 +300,9 @@ private fun OrderButton(order: FolderOrder, onClick: () -> Unit) {
 
 /** "3 folders · 12 photos": what is here, as far as it is known. */
 @Composable
-private fun counts(folder: Folder, photos: FolderPhotos): String? {
+private fun counts(folders: Int, photos: FolderPhotos): String? {
   val parts = listOfNotNull(
-    folder.children.size.takeIf { it > 0 }?.let { tr(S.folders_count, "count" to it) },
+    folders.takeIf { it > 0 }?.let { tr(S.folders_count, "count" to it) },
     (photos as? FolderPhotos.Shown)?.snapshot?.size?.takeIf { it > 0 }?.let { tr(S.backup_photos, "count" to it) },
   )
   return parts.takeIf { it.isNotEmpty() }?.joinToString(" · ")

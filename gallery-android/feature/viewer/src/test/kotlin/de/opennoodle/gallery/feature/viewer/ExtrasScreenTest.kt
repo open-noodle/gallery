@@ -6,6 +6,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -16,6 +17,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.unit.dp
@@ -320,6 +322,44 @@ class ExtrasScreenTest {
     compose.onNodeWithTag("viewer-play").performClick()
     compose.waitForIdle()
     compose.onNodeWithTag("viewer-face-box").assertDoesNotExist()
+  }
+
+  @Test
+  fun `the box over a face goes along with the video when its details open`() {
+    // So low a window that the video has to get smaller.
+    show(video(1), person = alex.person, size = androidx.compose.ui.unit.DpSize(400.dp, 500.dp)) {
+      clips.on = true
+      extras.people[row(1)] = listOf(alex)
+      extras.seen[alex.person] = listOf(early)
+    }
+    fun place(tag: String) = compose.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
+    val whole = place("viewer-face-box")
+    assertEquals(place("viewer-clip"), whole)
+    compose.onNodeWithTag("viewer-pages").performTouchInput {
+      down(center)
+      repeat(10) { moveBy(Offset(0f, -height / 20f)) }
+      up()
+    }
+    compose.waitForIdle()
+    compose.onNodeWithTag("viewer-details").assertExists()
+    assertTrue("up with it", place("viewer-face-box").center.y < whole.center.y * .6f)
+    assertTrue("smaller with it", place("viewer-face-box").width < whole.width * .8f)
+    assertEquals(place("viewer-clip"), place("viewer-face-box"))
+  }
+
+  @Test
+  fun `zoomed, the box stays over the face`() {
+    show(video(1), person = alex.person) {
+      clips.on = true
+      extras.people[row(1)] = listOf(alex)
+      extras.seen[alex.person] = listOf(early)
+    }
+    fun place(tag: String) = compose.onNodeWithTag(tag).fetchSemanticsNode().layoutInfo.coordinates.let { it.localToRoot(Offset.Zero) to it.localToRoot(Offset(it.size.width.toFloat(), it.size.height.toFloat())) }
+    val whole = place("viewer-face-box")
+    compose.onNodeWithTag("viewer-pages").performTouchInput { doubleClick(center) }
+    compose.waitForIdle()
+    assertTrue("larger with it", place("viewer-face-box").first.x < whole.first.x - 50)
+    assertEquals(place("viewer-clip"), place("viewer-face-box"))
   }
 
   @Test
