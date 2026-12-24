@@ -57,6 +57,7 @@ import de.opennoodle.gallery.ui.motion.LocalHaptics
 import de.opennoodle.gallery.ui.motion.LocalMotionPolicy
 import de.opennoodle.gallery.ui.motion.Spring
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
@@ -246,7 +247,7 @@ internal fun PhotoPage(
   }
   LaunchedEffect(isCurrent) {
     if (!isCurrent) {
-      page.isPulled = false
+      page.released()
       zoom.fling?.cancel()
       zoom.scale.snapTo(1f)
       zoom.x.snapTo(0f)
@@ -285,9 +286,10 @@ internal fun PhotoPage(
   val label = photo?.let { strings.get(if (inDepth) S.spatial_scene else if (it.isVideo()) S.video else S.image) } ?: ""
   val lookAround = strings.get(S.spatial_scene_look_around)
 
-  // Something else than a finger scrolled the page (a screen reader, a wheel): it does not stay between its stops.
+  // Something else than a finger scrolled the page (a screen reader, a wheel): it does not stay between its stops. Where it is counts as well: a
+  // key scrolls it in one step, which is over before it is seen to move.
   if (isCurrent) LaunchedEffect(page) {
-    snapshotFlow { page.scroll.isScrollInProgress || page.isPulled }.collect { moves ->
+    snapshotFlow { (page.scroll.isScrollInProgress || page.isPulled) to page.scroll.value }.collect { (moves, _) ->
       if (moves || page.isOpen || page.scroll.value == 0 && !m.details.isOpen) return@collect
       try {
         page.letGo(0f, fling)
@@ -382,7 +384,7 @@ internal fun PhotoPage(
             total += delta
             if (mode == 0 && total.getDistance() > viewConfiguration.touchSlop) {
               mode = if (abs(total.y) <= abs(total.x) * 1.2f) 3 else if (total.y < 0f && m.drag.value == Offset.Zero && m.open.value > .99f) 4 else 2
-              if (mode == 4) page.isPulled = true
+              if (mode == 4) scope.launch(start = CoroutineStart.UNDISPATCHED) { page.grab(tracker) }
             }
             when (mode) {
               1 -> {
@@ -433,7 +435,7 @@ internal fun PhotoPage(
               try {
                 if (isTakenAway) page.goTo(0, policy.ofPage()) else page.letGo(-speed.y, fling)
               } finally {
-                page.isPulled = false
+                page.released(tracker)
               }
             }
           }

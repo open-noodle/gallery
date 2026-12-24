@@ -6,10 +6,12 @@ import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.animateTo
 import androidx.compose.animation.core.calculateTargetValue
 import androidx.compose.animation.rememberSplineBasedDecay
+import androidx.compose.foundation.MutatePriority
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.gestures.FlingBehavior
 import androidx.compose.foundation.gestures.ScrollScope
 import androidx.compose.foundation.gestures.ScrollableDefaults
+import androidx.compose.foundation.gestures.stopScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -36,11 +38,12 @@ internal class PageDetails(shape: DetailsPage, at: Int) {
     private set
   val scroll = ScrollState(at)
 
-  /** A finger on the picture pulls the page, whose scroller has not been there to take it. */
-  var isPulled by mutableStateOf(false)
+  /** What a finger on the picture pulls the page with, whose scroller was not there to take it; null when none does. */
+  private var pull by mutableStateOf<Any?>(null)
+  val isPulled get() = pull != null
 
   /** Where it was left, while what the server says of the picture is still on its way and the page is not that long yet. */
-  private var wanted by mutableStateOf(at.takeIf { it > shape.stop.roundToInt() })
+  private var wanted by mutableStateOf(at.takeIf { it >= shape.stop.roundToInt() })
 
   val stop get() = shape.stop.roundToInt()
 
@@ -60,7 +63,7 @@ internal class PageDetails(shape: DetailsPage, at: Int) {
   fun jump(to: Int) {
     scroll.dispatchRawDelta((to - scroll.value).toFloat())
     // Until it was laid out once, a page takes any position.
-    wanted = to.takeIf { it > stop && (scroll.maxValue == Int.MAX_VALUE || it > scroll.maxValue) }
+    wanted = to.takeIf { it >= stop && (scroll.maxValue == Int.MAX_VALUE || it > scroll.maxValue) }
   }
 
   /** The window or the picture's shape is another: it stays as far into its details as it was. */
@@ -76,10 +79,21 @@ internal class PageDetails(shape: DetailsPage, at: Int) {
     scroll.scroll { glide(scroll.value, to, 0f, spring) }
   }
 
+  /** [by]: this pull, and no later one, ends with [released]. What still moved the page stops. */
+  suspend fun grab(by: Any) {
+    pull = by
+    scroll.stopScroll(MutatePriority.UserInput)
+  }
+
+  /** The finger is gone, or the page is not in front any more. Null: whichever it was. */
+  fun released(by: Any? = null) {
+    if (by == null || pull === by) pull = null
+  }
+
   /** Lets the page go that a finger on the picture pulled, or something else left between its stops. */
   suspend fun letGo(speed: Float, fling: FlingBehavior) = scroll.scroll {
     // From here on it is the scroller that moves it: once that is back at the picture, it is not in the way of the next touch.
-    isPulled = false
+    pull = null
     with(fling) { performFling(speed) }
   }
 

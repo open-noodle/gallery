@@ -211,11 +211,15 @@ internal class ViewerSession(val source: TimelineSource, private val scope: Coro
   val stacks = mutableStateMapOf<RowKey, List<AssetDetails>>()
   private val asking = HashSet<RowKey>()
 
+  /** Told of another list just before it is there, for what has to change in the same frame. */
+  var onList: (IndexSnapshot) -> Unit = {}
+
   suspend fun follow() {
     source.state.collect { state ->
       when (state) {
         is TimelineState.Ready -> {
           val before = snapshot
+          if (before != null) onList(state.snapshot)
           snapshot = state.snapshot
           failed = false
           // Flags changed with the list: what is known of the shown photos is read again.

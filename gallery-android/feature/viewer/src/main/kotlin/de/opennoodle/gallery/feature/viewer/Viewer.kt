@@ -254,6 +254,17 @@ private fun Viewer(stage: ViewerStage, opened: OpenPhoto, onCovers: (Boolean) ->
   }
   // Not saved with the window: the stage keeps which photo is open, and where it is now is found from that (#1474).
   val pager = remember { PagerState(start.position) { session.snapshot?.size ?: 0 } }
+  // The pager finds the open photo in another list by itself, but only once it is laid out. Until then its page would not be the one in front,
+  // and a video in it would start anew.
+  DisposableEffect(session, pager) {
+    session.onList = { next ->
+      val page = pager.currentPage
+      val open = session.snapshot?.takeIf { page < it.size }?.key(page)
+      val to = if (open == null || pager.isScrollInProgress) null else follow(next, open, page) as? Follow.At
+      if (to != null && to.position != page) pager.requestScrollToPage(to.position)
+    }
+    onDispose { session.onList = {} }
+  }
   ViewerContent(stage, opened, session, m, pager, start.row, onCovers, modifier, immersive, details)
 }
 
