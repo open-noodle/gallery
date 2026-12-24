@@ -8,6 +8,7 @@ import { ApiTag, Permission, RouteKey } from 'src/enum.js';
 import { AssetSpacesDto, AssetSpacesResponseDto } from 'src/gallery/dtos/asset-spaces.dto.js';
 import { AssetEditCopyDto, AssetEditCopyResponseDto } from 'src/gallery/dtos/edit-copy.dto.js';
 import { AssetImageAdjustDto, AssetImageAdjustResponseDto } from 'src/gallery/dtos/image-adjust.dto.js';
+import { AssetMarkupDto, AssetMarkupResponseDto } from 'src/gallery/dtos/markup.dto.js';
 import { SpatialSceneOfferDto } from 'src/gallery/dtos/spatial-scene.dto.js';
 import { AssetVideoTrimDto, AssetVideoTrimResponseDto } from 'src/gallery/dtos/video-trim.dto.js';
 import { DataSaverVideoService } from 'src/gallery/services/data-saver-video.service.js';
@@ -246,6 +247,45 @@ export class GalleryAssetController {
     @Next() next: NextFunction,
   ) {
     await sendFile(res, next, () => this.service.getAdjustDepth(auth, id), this.logger);
+  }
+
+  @Get(':id/markup')
+  @Authenticated({ permission: Permission.AssetEditGet })
+  @Endpoint({
+    summary: 'Retrieve what is drawn on an image',
+    description: 'Returns the lines, shapes, texts and magnifiers drawn on the image; none when there are none.',
+    history: new HistoryBuilder().added('v1').beta('v1'),
+  })
+  getAssetMarkup(@Auth() auth: AuthDto, @Param() { id }: UUIDParamDto): Promise<AssetMarkupResponseDto> {
+    return this.service.getMarkup(auth, id);
+  }
+
+  @Put(':id/markup')
+  @Authenticated({ permission: Permission.AssetEditCreate })
+  @Endpoint({
+    summary: 'Draw on an image',
+    description:
+      'Sets what is drawn on the image, over its crop, turns and colours, replacing an earlier drawing. The client sends the marks, to change them later, and pictures of them, which the server puts on the image. No marks remove the drawing. The original file is not changed.',
+    history: new HistoryBuilder().added('v1').beta('v1'),
+  })
+  updateAssetMarkup(
+    @Auth() auth: AuthDto,
+    @Param() { id }: UUIDParamDto,
+    @Body() dto: AssetMarkupDto,
+  ): Promise<AssetMarkupResponseDto> {
+    return this.service.setMarkup(auth, id, dto);
+  }
+
+  @Delete(':id/markup')
+  @Authenticated({ permission: Permission.AssetEditDelete })
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @Endpoint({
+    summary: 'Remove what is drawn on an image',
+    description: 'Removes the drawing; any crop, rotate, mirror or colour adjustment stays.',
+    history: new HistoryBuilder().added('v1').beta('v1'),
+  })
+  removeAssetMarkup(@Auth() auth: AuthDto, @Param() { id }: UUIDParamDto): Promise<void> {
+    return this.service.removeMarkup(auth, id);
   }
 
   @Delete(':id/adjust')

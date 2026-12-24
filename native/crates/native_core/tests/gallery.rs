@@ -2,7 +2,7 @@
 
 use native_core::colour::Profile;
 use native_core::gallery::{
-    Adjust, FaceBox, PortraitJob, grey_face, grey_within, straighten_factors,
+    Adjust, Drawings, FaceBox, PortraitJob, grey_face, grey_within, straighten_factors,
 };
 use native_core::image::{Bitmap, Crop, Decode, Fit, Transform};
 use native_core::io::{Effort, Encode, Format, Source};
@@ -220,7 +220,9 @@ fn adjusts_after_cropping_and_resizing() {
         exposure: 50.0,
         ..Adjust::default()
     };
-    let (pixels, width, height) = bitmap.rgba_adjusted(&transform, &adjust, None).unwrap();
+    let (pixels, width, height) = bitmap
+        .rgba_adjusted(&transform, &adjust, Drawings::default())
+        .unwrap();
     assert_eq!((width, height), (4, 3));
     near(&pixels[..4], &[150, 150, 150, 255]);
 }
@@ -232,7 +234,9 @@ fn keeps_semi_transparent_pixels_straight() {
         invert: true,
         ..Adjust::default()
     };
-    let (pixels, ..) = bitmap.rgba_adjusted(&transform(), &invert, None).unwrap();
+    let (pixels, ..) = bitmap
+        .rgba_adjusted(&transform(), &invert, Drawings::default())
+        .unwrap();
     near(&pixels[..4], &[155, 205, 55, 128]);
 }
 
@@ -272,8 +276,12 @@ fn lights_a_crop_by_the_depth_of_the_whole_photo() {
         ..Adjust::default()
     };
     let middle = |left| {
+        let drawings = Drawings {
+            portrait: Some(&job),
+            markup: None,
+        };
         let (pixels, width, height) = bitmap
-            .rgba_adjusted(&crop(left), &adjust, Some(&job))
+            .rgba_adjusted(&crop(left), &adjust, drawings)
             .unwrap();
         assert_eq!((width, height), (100, 100));
         pixels[(50 * 100 + 50) * 4]
@@ -298,7 +306,13 @@ fn saves_with_the_profile_it_was_decoded_to() {
     };
     let path = std::env::temp_dir().join("gallery-adjusted-p3.jpeg");
     bitmap
-        .save_adjusted(&transform(), &adjust, None, encode, path.to_str().unwrap())
+        .save_adjusted(
+            &transform(),
+            &adjust,
+            Drawings::default(),
+            encode,
+            path.to_str().unwrap(),
+        )
         .unwrap();
     let saved = Image::new_from_file(&path).unwrap();
     assert_ne!(saved.get_typeof("icc-profile-data").unwrap(), 0);

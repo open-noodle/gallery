@@ -8,6 +8,7 @@ use rs_vips::{VipsImage as Image, VipsInterpolate};
 use crate::colour::{self, Encoding, Profile};
 use crate::image::{Bitmap, Decode, Fit, Step, Transform};
 use crate::io::{Encode, Source};
+use crate::markup::{self, Blend, Layer, Loupe};
 use crate::portrait::{Depth, Place, Portrait};
 use crate::vips::{self, Result};
 
@@ -167,6 +168,46 @@ pub struct PortraitJob {
     pub straighten: f64,
 }
 
+/// What the Markup tab draws, over the whole photo as it was taken.
+pub struct MarkupJob {
+    pub loupes: Vec<Loupe>,
+    /// PNG files the client drew: the highlighter, and everything else.
+    pub highlight: Option<Vec<u8>>,
+    pub ink: Option<Vec<u8>>,
+    /// How far the picture was straightened before it came here.
+    pub straighten: f64,
+}
+
+/// What an adjustment draws besides its colors.
+#[derive(Clone, Copy, Default)]
+pub struct Drawings<'a> {
+    pub portrait: Option<&'a PortraitJob>,
+    pub markup: Option<&'a MarkupJob>,
+}
+
+/// A client's drawing, shrunk to about the size it is shown at: a thin line would break up otherwise.
+fn layer(png: &[u8], long_edge: f64) -> Result<Layer> {
+    let image = Image::pngload_buffer(png)?.colourspace(Interpretation::Srgb)?;
+    let image = if image.hasalpha() {
+        image
+    } else {
+        image.addalpha()?
+    };
+    let mut image = image.cast(BandFormat::Uchar)?.premultiply()?;
+    let scale = long_edge / f64::from(image.get_width().max(image.get_height()));
+    if scale < 1.0 {
+        image =
+            image.resize_with_opts(scale, VOption::new().set("kernel", Kernel::Linear as i32))?;
+    }
+    // Casting cuts the fraction off.
+    let image = image.linear(&[1.0], &[0.5])?.cast(BandFormat::Uchar)?;
+    Ok(Layer {
+        data: vips::read(&image)?,
+        width: image.get_width() as usize,
+        height: image.get_height() as usize,
+    })
+}
+
 /// Where the pixels of `transform`'s output are in the photo of `width` by `height`, before it was straightened.
 pub fn place_of(transform: &Transform, width: f64, height: f64, degrees: f64) -> Place {
     let crop = transform.crop.as_ref();
@@ -252,12 +293,12 @@ impl Bitmap {
         &self,
         transform: &Transform,
         adjust: &Adjust,
-        portrait: Option<&PortraitJob>,
+        drawings: Drawings,
     ) -> Result<Image> {
         let image = self.output(transform, None)?;
         let bands = image.get_bands();
         let mut pixels = vips::read::<u8>(&image)?;
-        if let Some(job) = portrait {
+        if let Some(job) = drawings.portrait {
             let map = Image::new_from_buffer(&job.depth, "")?
                 .extract_band(0)?
                 .cast(BandFormat::Uchar)?;
@@ -273,6 +314,18 @@ impl Bitmap {
                 .apply(&mut pixels, bands as usize, width, &depth, &place);
         }
         adjust.apply(&mut pixels, bands as usize, image.get_width() as usize);
+        if let Some(job) = drawings.markup {
+            let (width, height) = (f64::from(self.width()), f64::from(self.height()));
+            let place = place_of(transform, width, height, job.straighten);
+            let (bands, width) = (bands as usize, image.get_width() as usize);
+            markup::magnify(&mut pixels, bands, width, &job.loupes, &place);
+            for (png, blend) in [(&job.highlight, Blend::Multiply), (&job.ink, Blend::Over)] {
+                if let Some(png) = png {
+                    let layer = layer(png, place.long_edge(width))?;
+                    markup::lay(&mut pixels, bands, width, &layer, &place, blend);
+                }
+            }
+        }
         let mut adjusted = vips::owned(
             pixels,
             image.get_width(),
@@ -291,20 +344,20 @@ impl Bitmap {
         &self,
         transform: &Transform,
         adjust: &Adjust,
-        portrait: Option<&PortraitJob>,
+        drawings: Drawings,
         encode: Encode,
         path: &str,
     ) -> Result<()> {
-        encode.save(&self.adjusted(transform, adjust, portrait)?, path)
+        encode.save(&self.adjusted(transform, adjust, drawings)?, path)
     }
 
     pub fn rgba_adjusted(
         &self,
         transform: &Transform,
         adjust: &Adjust,
-        portrait: Option<&PortraitJob>,
+        drawings: Drawings,
     ) -> Result<(Vec<u8>, u32, u32)> {
-        let mut image = self.adjusted(transform, adjust, portrait)?;
+        let mut image = self.adjusted(transform, adjust, drawings)?;
         if !image.hasalpha() {
             image = image.bandjoin_const(&[255.0])?;
         }

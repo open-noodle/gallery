@@ -134,6 +134,70 @@ describe(ImageAdjustRepository.name, () => {
     await expect(sut.getDepthMap(asset.id)).resolves.toBeUndefined();
   });
 
+  describe('a drawing', () => {
+    const markup = {
+      marks: [
+        { kind: 'text' as const, color: '#ff0000', width: 70, opacity: 100, points: [0.5, 0.5], text: 'It\'s "us"' },
+      ],
+      highlight: null,
+      ink: Buffer.from('a picture'),
+    };
+
+    it('is stored beside the adjustment, replaced and rendered with it', async () => {
+      const { asset, sut } = await setup();
+      await expect(sut.getMarks(asset.id)).resolves.toEqual([]);
+
+      await sut.upsertMarkup(asset.id, { ...markup, highlight: Buffer.from('another'), marks: [] });
+      await sut.upsertMarkup(asset.id, markup);
+
+      await expect(sut.getMarks(asset.id)).resolves.toEqual(markup.marks);
+      await expect(isEdited(asset.id)).resolves.toBe(true);
+      await expect(sut.get(asset.id)).resolves.toBeUndefined();
+      await expect(sut.getForRender(asset.id)).resolves.toEqual({ ...NEUTRAL_IMAGE_ADJUST, markup });
+
+      await sut.upsert(asset.id, adjust);
+      await expect(sut.getForRender(asset.id)).resolves.toEqual({ ...adjust, markup });
+    });
+
+    it('keeps the photo edited until the last edit of any kind is gone', async () => {
+      const { asset, sut } = await setup();
+      await sut.upsert(asset.id, adjust);
+      await sut.upsertMarkup(asset.id, markup);
+
+      await expect(sut.delete(asset.id)).resolves.toBe(true);
+      await expect(isEdited(asset.id)).resolves.toBe(true);
+
+      await sut.upsert(asset.id, adjust);
+      await expect(sut.deleteMarkup(asset.id)).resolves.toBe(true);
+      await expect(isEdited(asset.id)).resolves.toBe(true);
+
+      await sut.delete(asset.id);
+      await expect(isEdited(asset.id)).resolves.toBe(false);
+      await expect(sut.deleteMarkup(asset.id)).resolves.toBe(false);
+    });
+
+    it('marks the photo edited again after its last crop is removed', async () => {
+      const { asset, sut } = await setup();
+      await addCrop(asset.id);
+      await sut.upsertMarkup(asset.id, markup);
+      await defaultDatabase.deleteFrom('asset_edit').where('assetId', '=', asset.id).execute();
+      await expect(isEdited(asset.id)).resolves.toBe(false);
+
+      await sut.getForRender(asset.id);
+
+      await expect(isEdited(asset.id)).resolves.toBe(true);
+    });
+
+    it('goes with the asset', async () => {
+      const { ctx, asset, sut } = await setup();
+      await sut.upsertMarkup(asset.id, markup);
+
+      await ctx.database.deleteFrom('asset').where('id', '=', asset.id).execute();
+
+      await expect(sut.getMarkup(asset.id)).resolves.toBeUndefined();
+    });
+  });
+
   describe('a portrait', () => {
     const portrait = {
       ...NEUTRAL_IMAGE_ADJUST,

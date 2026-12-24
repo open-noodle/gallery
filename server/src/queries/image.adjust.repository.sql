@@ -101,6 +101,46 @@ set
   "lightSize" = $41
 rollback
 
+-- ImageAdjustRepository.getMarkup
+select
+  "marks",
+  "highlight",
+  "ink"
+from
+  "asset_markup"
+where
+  "assetId" = $1::uuid
+
+-- ImageAdjustRepository.getMarks
+select
+  "marks"
+from
+  "asset_markup"
+where
+  "assetId" = $1::uuid
+
+-- ImageAdjustRepository.upsertMarkup
+begin
+insert into
+  "asset_markup" ("assetId", "marks", "highlight", "ink")
+values
+  ($1, $2::jsonb, $3, $4)
+on conflict ("assetId") do update
+set
+  "marks" = $5::jsonb,
+  "highlight" = $6,
+  "ink" = $7
+rollback
+
+-- ImageAdjustRepository.deleteMarkup
+begin
+delete from "asset_markup"
+where
+  "assetId" = $1::uuid
+returning
+  "assetId"
+commit
+
 -- ImageAdjustRepository.getDepthMap
 select
   "depth"

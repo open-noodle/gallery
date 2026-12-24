@@ -2193,17 +2193,49 @@ export type AssetEditsCreateDto = {
     /** List of edit actions to apply (crop, rotate, or mirror) */
     edits: AssetEditActionItemDto[];
 };
+export type MarkupMark = {
+    /** The color, as #rrggbb in lower case */
+    color: string;
+    /** Whether a shape is filled, or a text has a background */
+    filled?: boolean;
+    font?: MarkupFont;
+    kind: MarkupKind;
+    /** How opaque it is, 1 to 100 */
+    opacity: number;
+    /** Places as parts of the width and height of the photo before all its edits: x, y, x, y and so on. All points of a line drawn by hand; the two ends of a line or an arrow; two opposite corners of a box, an oval, a star, a bubble or a signature; the middle of a text; the middle of a magnifier and a point on its edge */
+    points: number[];
+    /** The lines of a signature */
+    strokes?: number[][];
+    /** What a text says */
+    text?: string;
+    /** How thick the lines are, or how large a text is, in thousandths of the long edge of the photo */
+    width: number;
+};
+export type AssetMarkupDto = {
+    /** What the highlighter drew, which darkens the photo: a PNG with transparency that covers the whole photo before all its edits, at most 4096 pixels long */
+    highlight?: string;
+    /** Everything else that was drawn, without what a magnifier shows: a PNG like `highlight` */
+    ink?: string;
+    /** Everything drawn on the photo, the lowest first, so that it can be changed later. None removes it */
+    marks: MarkupMark[];
+};
 export type AssetEditCopyDto = {
     /** The colour, straighten and portrait values to apply; none when left out */
     adjust?: AssetImageAdjustDto;
     /** List of edit actions to apply (crop, rotate, or mirror); none when left out */
     edits?: AssetEditActionItemDto[];
+    /** What to draw on the copy; nothing when left out */
+    markup?: AssetMarkupDto;
 };
 export type AssetEditCopyResponseDto = {
     /** Asset ID of the copy */
     id: string;
     /** The stack that holds the original and the copy, if there is one */
     stackId: string | null;
+};
+export type AssetMarkupResponseDto = {
+    /** Everything drawn on the photo, the lowest first */
+    marks: MarkupMark[];
 };
 export type AssetMetadataResponseDto = {
     /** Metadata key */
@@ -7836,6 +7868,46 @@ export function createAssetEditCopy({ id, assetEditCopyDto }: {
         ...opts,
         method: "POST",
         body: assetEditCopyDto
+    })));
+}
+/**
+ * Remove what is drawn on an image
+ */
+export function removeAssetMarkup({ id }: {
+    id: string;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchText(`/assets/${encodeURIComponent(id)}/markup`, {
+        ...opts,
+        method: "DELETE"
+    }));
+}
+/**
+ * Retrieve what is drawn on an image
+ */
+export function getAssetMarkup({ id }: {
+    id: string;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: AssetMarkupResponseDto;
+    }>(`/assets/${encodeURIComponent(id)}/markup`, {
+        ...opts
+    }));
+}
+/**
+ * Draw on an image
+ */
+export function updateAssetMarkup({ id, assetMarkupDto }: {
+    id: string;
+    assetMarkupDto: AssetMarkupDto;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: AssetMarkupResponseDto;
+    }>(`/assets/${encodeURIComponent(id)}/markup`, oazapfts.json({
+        ...opts,
+        method: "PUT",
+        body: assetMarkupDto
     })));
 }
 /**
@@ -13662,6 +13734,27 @@ export enum AssetEditAction {
 export enum MirrorAxis {
     Horizontal = "horizontal",
     Vertical = "vertical"
+}
+export enum MarkupFont {
+    Plain = "plain",
+    Round = "round",
+    Serif = "serif",
+    Hand = "hand",
+    Typed = "typed"
+}
+export enum MarkupKind {
+    Pen = "pen",
+    Highlighter = "highlighter",
+    Pencil = "pencil",
+    Line = "line",
+    Arrow = "arrow",
+    Box = "box",
+    Oval = "oval",
+    Star = "star",
+    Bubble = "bubble",
+    Text = "text",
+    Signature = "signature",
+    Magnifier = "magnifier"
 }
 export enum AssetMediaSize {
     Fullsize = "fullsize",

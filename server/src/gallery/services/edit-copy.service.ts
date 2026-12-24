@@ -5,14 +5,11 @@ import type { AuthDto } from 'src/dtos/auth.dto.js';
 import type { AssetEditActionItem } from 'src/dtos/editing.dto.js';
 import { AssetVisibility, ImageFormat, Permission, StorageFolder } from 'src/enum.js';
 import type { AssetEditCopyDto, AssetEditCopyResponseDto } from 'src/gallery/dtos/edit-copy.dto.js';
-import {
-  NEUTRAL_IMAGE_ADJUST,
-  hasPortrait,
-  mergeImageAdjust,
-  type ImageAdjust,
-} from 'src/gallery/dtos/image-adjust.dto.js';
+import { NEUTRAL_IMAGE_ADJUST, hasPortrait, mergeImageAdjust } from 'src/gallery/dtos/image-adjust.dto.js';
 import { getCopyTags } from 'src/gallery/utils/copy-tags.js';
 import { requireCropInBounds, requireEditableImage } from 'src/gallery/utils/editable-image.js';
+import type { RenderedAdjust } from 'src/gallery/utils/image-adjust.js';
+import { readMarkup } from 'src/gallery/utils/markup.js';
 import { straightenBitmap } from 'src/gallery/utils/straighten.js';
 import { Resource } from 'src/resource-paths.js';
 import { AssetMediaService } from 'src/services/asset-media.service.js';
@@ -49,6 +46,8 @@ export class EditCopyService extends MediaService {
     const edits = (dto.edits ?? []) as AssetEditActionItem[];
     requireCropInBounds(edits, getDimensions(original.exifInfo));
 
+    const markup = dto.markup && readMarkup(dto.markup);
+
     // As when saving, a value the client does not know keeps what is stored.
     const adjust = dto.adjust
       ? mergeImageAdjust(await this.imageAdjustRepository.get(id), dto.adjust)
@@ -59,7 +58,7 @@ export class EditCopyService extends MediaService {
     }
 
     const isOwner = original.ownerId === auth.user.id;
-    const file = await this.render(auth, original, edits, { ...adjust, depthMap });
+    const file = await this.render(auth, original, edits, { ...adjust, depthMap, markup });
 
     const visibility = isOwner ? original.visibility : AssetVisibility.Timeline;
     const copyId = await this.upload(auth, original, file, visibility);
@@ -79,7 +78,7 @@ export class EditCopyService extends MediaService {
     auth: AuthDto,
     original: Original,
     edits: AssetEditActionItem[],
-    adjust: ImageAdjust & { depthMap?: Buffer },
+    adjust: RenderedAdjust,
   ): Promise<UploadFile> {
     const { image } = await this.getConfig({ withCache: true });
     await using source = await this.backendMedia.ensureLocalFile(original.originalPath);

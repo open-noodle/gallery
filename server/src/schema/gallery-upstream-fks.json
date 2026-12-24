@@ -42,6 +42,7 @@
         "asset_image_adjust_assetId_fkey",
         "asset_image_depth_assetId_fkey",
         "asset_job_status_gallery_assetId_fkey",
+        "asset_markup_assetId_fkey",
         "asset_quality_assetId_fkey",
         "asset_spatial_scene_assetId_fkey",
         "asset_spatial_scene_offer_assetId_fkey",
