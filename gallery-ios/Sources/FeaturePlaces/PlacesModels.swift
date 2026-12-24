@@ -43,6 +43,8 @@ import UIMotion
   public var openMap: ((Coordinate?) -> Void)?
   /// A photo of the map, among those in sight (the viewer).
   public var openPhoto: ((RowKey, MapBounds) -> Void)?
+  /// What the map has no place for is searched in the Library: "dog" is no place, but may well be in a photo.
+  public var searchEverywhere: ((String) -> Void)?
   /// Shows a sheet above whatever is on screen; `dismiss` is called by the sheet when it is done.
   public var present: ((AnyView) -> Void)?
   public var dismiss: (() -> Void)?
@@ -126,6 +128,23 @@ enum Loaded<Value> {
   @ObservationIgnored public let services: PlacesServices
   @ObservationIgnored public var hooks = PlacesHooks()
   public private(set) var options: MapOptions
+  /// What is typed in the map's search, which the shell's field drives.
+  public var search = "" { didSet { if search != oldValue { find() } } }
+  /// The map's search is open.
+  public private(set) var isSearching = false
+  /// The cities and countries the search found, for the photos listed; nil while nothing is typed.
+  public private(set) var places: Set<String>?
+  /// Where the search wants the map: around what it found, and back where it was once it ends. A number, so that the same
+  /// place asked for twice is gone to twice.
+  private(set) var aim: (at: Aim, number: Int)?
+  enum Aim: Equatable {
+    case found(MapBounds)
+    /// Where the map was before its search moved it, which the page kept.
+    case back
+  }
+  /// Every photo of the map as read, whatever is searched.
+  @ObservationIgnored private var all: [MapMarker]?
+  /// Those that show: with a search, the ones it found.
   private(set) var markers: Loaded<[MapMarker]> = .loading
   private(set) var index: MarkerIndex?
   /// Where the map rests, and its zoom.
@@ -140,6 +159,9 @@ enum Loaded<Value> {
   public var showsList = false
   @ObservationIgnored private var reading: Task<Void, Never>?
   @ObservationIgnored private var resting: Task<Void, Never>?
+  @ObservationIgnored private var finding: Task<Void, Never>?
+  /// The places it went to last; nil while the map is where the user left it.
+  @ObservationIgnored private var gone: Set<String>?
   /// While moved from one place to the next, those between are not read.
   static let rest: Duration = .milliseconds(200)
 
@@ -158,12 +180,15 @@ enum Loaded<Value> {
 
   /// What the page says over the map; nil when the map speaks for itself.
   var note: String? {
-    if markers.value?.isEmpty == true { return strings(S.map_no_photos) }
+    if markers.value?.isEmpty == true { return strings(places == nil ? S.map_no_photos : S.search_mode_places_none) }
     if ground == .failed || styles.style(dark: false) == nil && styles.style(dark: true) == nil {
       return strings(S.map_needs_connection)
     }
     return nil
   }
+
+  /// Nothing on the map is called what is typed: the Library may still have photos of it.
+  var offersEverywhere: Bool { places?.isEmpty == true && all?.isEmpty == false && hooks.searchEverywhere != nil }
 
   /// How many photos are listed below the map: those of the markers in the area, which the list reads by the same rule.
   var areaCount: Int? {
@@ -187,6 +212,58 @@ enum Loaded<Value> {
     reading?.cancel()
     reading = nil
     resting?.cancel()
+    finding?.cancel()
+  }
+
+  // MARK: its search
+
+  public func startSearch() { isSearching = true }
+
+  /// ✕: every photo again, and the map where it was before the search moved it.
+  public func endSearch() {
+    isSearching = false
+    search = ""
+  }
+
+  /// What is typed narrows the pins at once; the map goes to them when the typing rests, so it does not jump at every letter.
+  private func find() {
+    finding?.cancel()
+    guard let all else { return }
+    let typed = search
+    finding = Task { [weak self] in
+      let found = await Task.detached(priority: .userInitiated) { mapPlacesMatching(all, typed) }.value
+      guard let self, !Task.isCancelled else { return }
+      if found != places { await narrow(all, to: found) }
+      // Letters that name the same places keep the map where it went for them.
+      guard !Task.isCancelled, isSearching, found != nil, found != gone else { return }
+      try? await Task.sleep(for: Self.rest)
+      guard !Task.isCancelled else { return }
+      guard let bounds = index?.bounds else { return }
+      gone = found
+      go(.found(bounds))
+    }
+  }
+
+  private func go(_ at: Aim) { aim = (at, (aim?.number ?? 0) + 1) }
+
+  /// The photos of `places` on the map: its pins, their count and the places in sight are all made of them.
+  private func narrow(_ list: [MapMarker], to found: Set<String>?) async {
+    let (shown, made) = await Task.detached(priority: .userInitiated) { () -> ([MapMarker], MarkerIndex) in
+      let shown = markersIn(list, found)
+      let index = MarkerIndex(shown)
+      _ = index.bounds
+      return (shown, index)
+    }.value
+    guard !Task.isCancelled else { return }
+    places = found
+    markers = .ready(shown)
+    index = made
+    recluster()
+    // Nothing is typed any more: back where the map was.
+    if found == nil, gone != nil {
+      gone = nil
+      go(.back)
+    }
   }
 
   private func read() {
@@ -202,15 +279,12 @@ enum Loaded<Value> {
           guard let self, !Task.isCancelled else { return }
           // Under another page what was there stays; the next look reads it again.
           if isCovered { continue }
-          let made = await Task.detached(priority: .userInitiated) { () -> MarkerIndex in
-            let index = MarkerIndex(list)
-            _ = index.bounds
-            return index
-          }.value
-          guard !Task.isCancelled else { return }
-          markers = .ready(list)
-          index = made
-          recluster()
+          all = list
+          let typed = search
+          let found = await Task.detached(priority: .userInitiated) { mapPlacesMatching(list, typed) }.value
+          await narrow(list, to: found)
+          // Typed meanwhile: that search looked through the photos of before.
+          if typed != search { find() }
         }
       } catch {
         if self?.markers.value == nil { self?.markers = .failed }
@@ -255,6 +329,7 @@ enum Loaded<Value> {
     options = next
     services.setOptions(next)
     if filterChanged {
+      all = nil
       markers = .loading
       read()
     }

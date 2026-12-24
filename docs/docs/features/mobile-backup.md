@@ -4,8 +4,8 @@ sidebar_position: 1
 
 # Mobile backup
 
-:::info Native apps in beta
-New native apps for iPhone, iPad and Android are in beta. This page describes backup in the current mobile app; the native apps back up differently. See [Backup in the native apps](/features/native-apps/backup).
+:::info Previous mobile app
+This page describes the previous mobile app, which the native iPhone, iPad and Android apps replaced in v6.0.0. The native apps back up differently: see [Backup in the native apps](/features/native-apps/backup).
 :::
 
 ## Overview

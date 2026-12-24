@@ -390,24 +390,56 @@ class FakeClips : ClipSources {
 class FakeClip : Clip {
   var listener: Clip.Listener? = null
   var playing = false
+
+  /** "play" and "pause", as they were asked for. */
+  val asked = ArrayList<String>()
+  val sought = ArrayList<Long>()
+  var into: android.view.TextureView? = null
+  var starts = 0
+  var detached = false
+  var released = 0
+  var muted = false
+  private var ended = false
+
   override fun start(into: android.view.TextureView, listener: Clip.Listener) {
     this.listener = listener
+    this.into = into
+    starts++
+    if (detached && ended) listener.onEnd()
+    detached = false
+  }
+
+  override fun detach() {
+    listener = null
+    detached = true
   }
 
   override fun play(on: Boolean) {
     playing = on
+    if (on) ended = false
+    asked += if (on) "play" else "pause"
   }
 
   override val isPlaying get() = playing
   override fun loop(on: Boolean) = Unit
-  override fun mute(on: Boolean) = Unit
+  override fun mute(on: Boolean) {
+    muted = on
+  }
+
   override var position = 0L
   override val duration = 10_000L
-  override fun seek(to: Long) = Unit
-  override fun release() = Unit
+  override fun seek(to: Long) {
+    sought += to
+  }
+
+  override fun release() {
+    playing = false
+    released++
+  }
 
   fun end() {
     playing = false
+    ended = true
     listener?.onEnd()
   }
 

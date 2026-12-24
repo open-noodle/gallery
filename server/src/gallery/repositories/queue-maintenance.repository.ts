@@ -334,6 +334,13 @@ export class QueueMaintenanceRepository {
       case JobName.FacialRecognitionQueueAll: {
         return { jobId: JobName.FacialRecognitionQueueAll, removeOnComplete: true };
       }
+      case JobName.StorageTemplateMigrationSingle: {
+        // Upstream uses the asset id for every source, so a job queued by a metadata save right after the upload
+        // made BullMQ ignore the upload's own. Only these two sources go on to the thumbnails, faces and search
+        // (JobService.onDone), and the asset never got them.
+        const { id, source } = item.data;
+        return source === 'upload' || source === 'copy' ? { jobId: `${id}/${source}` } : null;
+      }
       case JobName.FaceIdentityBackfill: {
         const data = item.data as { stage?: string; cursor?: string; continuationId?: string };
         if (data.cursor) {

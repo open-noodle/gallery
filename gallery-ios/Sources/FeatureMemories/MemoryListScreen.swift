@@ -50,9 +50,9 @@ public struct MemoryListScreen: View {
       }
   }
 
-  /// Above all memories, and not above the saved ones, which are a choice of them.
+  /// Above all memories, and not above the saved ones or what a search finds, which are a choice of them.
   @ViewBuilder private var shelf: some View {
-    if let recaps, !list.isSaved {
+    if let recaps, !list.isSaved, typed.isEmpty {
       RecapShelf(list: recaps.list, words: RecapWords(model.ports.strings, year: nil), pictures: model.ports.pictures) { openRecap = OpenRecap(year: $0) }
     }
   }
@@ -75,8 +75,14 @@ public struct MemoryListScreen: View {
     }
   }
 
+  private var typed: String { shell?.typed(on: Route.memories) ?? "" }
+
+  /// Those whose title matches what is typed, in the list's order.
+  private var shown: [Memory] { ListMatch.kept(list.memories, typed) { [model.words.listTitle($0)] } }
+
   private var grid: some View {
-    ScrollView {
+    let shown = shown
+    return ScrollView {
       shelf
       if list.isLocal {
         Text(tr(S.memories_offline_own)).font(.subheadline).foregroundStyle(.secondary)
@@ -84,19 +90,21 @@ public struct MemoryListScreen: View {
           .accessibilityIdentifier("memories-local")
       }
       LazyVGrid(columns: MemoryCardView.columns, spacing: 12) {
-        ForEach(Array(list.memories.enumerated()), id: \.element.id) { index, memory in
-          MemoryCardView(model, memory, cards) { model.open(list.memories, at: index, from: cards) }
-            .onAppear { if index >= list.memories.count - 12 { Task { await list.more() } } }
+        ForEach(Array(shown.enumerated()), id: \.element.id) { index, memory in
+          MemoryCardView(model, memory, cards) { model.open(shown, at: index, from: cards) }
+            .onAppear { if index >= shown.count - 12 { Task { await list.more() } } }
         }
       }
       .scrollTargetLayout()
       .padding(16)
-      if list.isLoadingMore { ProgressView().padding() }
+      if list.isLoadingMore { ProgressView().padding() } else if shown.isEmpty { EmptyMessage("magnifyingglass", tr(S.no_results), "") }
       if list.moreFailed {
         Button(tr(S.retry)) { Task { await list.more() } }.button(.secondary).padding().accessibilityIdentifier("memories-more")
       }
     }
     .scrollPosition($scroll)
+    // A search looks through every memory, so the pages not read yet are read.
+    .task(id: typed.isEmpty) { if !typed.isEmpty { await list.all() } }
     .refreshable {
       await list.load()
       await recaps?.load()

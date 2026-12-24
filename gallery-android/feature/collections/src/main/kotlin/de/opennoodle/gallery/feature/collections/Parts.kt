@@ -147,6 +147,8 @@ internal fun <T> ServerListState<T>.content(isOnline: Boolean = true): Content<T
 @Composable
 internal fun CollectionPage(
   title: String, onBack: () -> Unit, modifier: Modifier = Modifier, line: String? = null, messages: SnackbarHostState? = null,
+  /** What the dock or a search's field takes at the bottom: [messages] stand above it. */
+  room: Dp = 0.dp,
   actions: @Composable RowScope.() -> Unit = {}, content: @Composable BoxScope.() -> Unit,
 ) {
   LargePage(title, onBack, modifier, actions) {
@@ -159,7 +161,7 @@ internal fun CollectionPage(
       }
       Box(Modifier.weight(1f).fillMaxWidth(), content = content)
     }
-    if (messages != null) Messages(messages, Modifier.align(Alignment.BottomCenter))
+    if (messages != null) Messages(messages, Modifier.align(Alignment.BottomCenter).padding(bottom = room))
   }
 }
 

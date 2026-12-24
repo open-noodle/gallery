@@ -315,4 +315,83 @@ struct SpacePeopleQueriesTests {
       #expect(try await w.count(.assetFace) == 1)
     }
   }
+
+  // MARK: On a photo of the viewer's own (#1444)
+
+  /// The viewer's own person of `identity`, on their photo "mine".
+  private func own(_ g: Given, _ name: String, title: String = "", identity: String?, birth: Int64? = nil) async throws {
+    let person = g.w.id("own \(name)")
+    try await g.w.asset("mine")
+    try await g.w.upsert(.person, person, 0, 7, g.w.id(g.w.viewer), title, nil, false, false, nil, birth)
+    if let identity { try await g.w.upsert(.personIdentity, person, g.w.id(identity)) }
+    try await g.w.upsert(
+      .assetFace, g.w.id("own face of \(name)"), g.w.id("mine"), person, 100, 100, 1, 1, 2, 2, "machine-learning", true, nil)
+  }
+
+  private func onMine(_ g: Given) async throws -> [Person] { try await g.read.people(on: g.w.id("mine")) }
+
+  @Test func onTheViewersOwnPhotoAPersonWithoutANameIsNamedAsInASpaceAndStaysTheViewersOwn() async throws {
+    try await given { g in
+      try await g.space()
+      try await g.w.member("Family")
+      try await g.someone("Ann", photos: 1, identity: "Ann", birth: 86_400_000 * 365)
+      try await own(g, "Ann", identity: "Ann")
+      let on = try await onMine(g)
+      let ann = try #require(on.first)
+      #expect(on.count == 1 && ann.name == "Ann")
+      #expect(ann.birthDate == BirthDay(year: 1971, month: 1, day: 1))
+      #expect(ann.ref == PersonRef(g.w.id("own Ann")), "a tap and an edit are of the viewer's own")
+      #expect(ann.updatedAt == "1970-01-01T00:00:00.007Z", "the face is asked for by the time of the viewer's own")
+    }
+  }
+
+  @Test func theViewersOwnNameAndBirthdayComeFirstEachForItselfThenTheirAliasThenTheSpacesName() async throws {
+    try await given { g in
+      for space in ["Family", "Work"] {
+        try await g.space(space)
+        try await g.w.member(space)
+      }
+      try await g.someone("Ann", photos: 1, identity: "Ann", birth: 86_400_000 * 365)
+      try await own(g, "Ann", title: "Anna", identity: "Ann")
+      var on = try await onMine(g)
+      #expect(on.map(\.name) == ["Anna"] && on.map(\.birthDate) == [BirthDay(year: 1971, month: 1, day: 1)])
+      try await own(g, "Ann", identity: "Ann", birth: 0)
+      on = try await onMine(g)
+      #expect(on.map(\.name) == ["Ann"] && on.map(\.birthDate) == [BirthDay(year: 1970, month: 1, day: 1)])
+      try await g.someone("Ann at work", title: "Aaron", space: "Work", photos: 1, identity: "Ann")
+      #expect(try await onMine(g).map(\.name) == ["Aaron"], "of two spaces the first by name")
+      try await g.alias("Ann", "Mum")
+      #expect(try await onMine(g).map(\.name) == ["Mum"])
+    }
+  }
+
+  @Test func nobodyIsNamedByASpaceNotOnTheTimelineOrNotTheViewersByAHiddenPersonOrByOneWithoutAFace() async throws {
+    try await given { g in
+      for space in ["Family", "Off", "Theirs"] { try await g.space(space) }
+      try await g.w.member("Family")
+      try await g.w.member("Off", shown: false)
+      try await g.w.member("Theirs", user: "owner")
+      try await g.someone("off", space: "Off", photos: 1, identity: "off")
+      try await g.someone("theirs", space: "Theirs", photos: 1, identity: "theirs")
+      try await g.someone("hidden", photos: 1, hidden: true, identity: "hidden")
+      try await g.someone("faceless", identity: "faceless")
+      try await g.someone("no identity", photos: 1)
+      for name in ["off", "theirs", "hidden", "faceless"] { try await own(g, name, identity: name) }
+      try await own(g, "no identity", identity: nil)
+      #expect(try await onMine(g).map(\.name) == ["", "", "", "", ""])
+    }
+  }
+
+  @Test func peopleOnAPhotoAreInTheOrderOfTheNamesTheyShow() async throws {
+    try await given { g in
+      try await g.space()
+      try await g.w.member("Family")
+      try await g.someone("Ben", photos: 1, identity: "Ben")
+      try await own(g, "nobody", identity: nil)
+      try await own(g, "Ben", identity: "Ben")
+      try await own(g, "Cleo", title: "Cleo", identity: nil)
+      try await own(g, "Ann", title: "Ann", identity: nil)
+      #expect(try await onMine(g).map(\.name) == ["Ann", "Ben", "Cleo", ""])
+    }
+  }
 }

@@ -29,7 +29,7 @@ class ThemeTest {
       for (dark in listOf(false, true)) {
         for (s: ColorScheme in listOf(preset.scheme(dark), preset.scheme(dark).greySurfaces(dark))) for ((on, under) in listOf(
           s.onSurface to s.surface, s.onSurfaceVariant to s.surface, s.onSurface to s.surfaceContainerHighest,
-          s.onPrimaryContainer to s.primaryContainer, s.onErrorContainer to s.errorContainer,
+          s.onPrimary to s.primary, s.onPrimaryContainer to s.primaryContainer, s.onErrorContainer to s.errorContainer,
           s.inverseOnSurface to s.inverseSurface,
         )) assertTrue("$preset dark=$dark ${contrast(on, under)}", contrast(on, under) >= 4.5f)
         assertEquals("$preset", dark, preset.scheme(dark).surface.luminance() < .5f)
