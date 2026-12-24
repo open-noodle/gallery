@@ -1,11 +1,14 @@
 import {
+  LIFT_SCALE,
   ORIGIN_VAR,
+  SCALE_VAR,
   SETTLE_MS,
   SETTLING_ATTR,
   TITLE_LIFT_ATTR,
   TITLE_LIFT_VAR,
   installThumbnailLift,
   liftOrigin,
+  liftScale,
   topEdgeRise,
 } from '#lib/gallery/motion/thumbnail-lift.ts';
 
@@ -43,6 +46,23 @@ describe('topEdgeRise', () => {
     expect(topEdgeRise('center center', 200)).toBeCloseTo(10);
     expect(topEdgeRise('left bottom', 200)).toBeCloseTo(20);
     expect(topEdgeRise('right top', 200)).toBe(0);
+  });
+});
+
+describe('liftScale', () => {
+  it('is the full lift with room above and below', () => {
+    expect(liftScale('center center', 200, Infinity, Infinity)).toBeCloseTo(LIFT_SCALE);
+    expect(liftScale('center center', 200, 10, 10)).toBeCloseTo(LIFT_SCALE);
+  });
+
+  it('grows only into the free space on the side it grows to', () => {
+    expect(liftScale('center bottom', 200, 10, 0)).toBeCloseTo(1.05);
+    expect(liftScale('center top', 200, 0, 10)).toBeCloseTo(1.05);
+    expect(liftScale('center center', 200, 5, 100)).toBeCloseTo(1.05);
+  });
+
+  it('never shrinks a photo', () => {
+    expect(liftScale('center bottom', 200, -5, 0)).toBe(1);
   });
 });
 
@@ -89,26 +109,75 @@ describe('installThumbnailLift', () => {
     vi.restoreAllMocks();
   });
 
+  // Days as Month.svelte lays them out: a 48px header whose 20px line of text has 18px above it and 10px below.
+  const day = (id: string, left: number, top: number, height: number) =>
+    `<section data-testid="timeline-day" id="${id}" style="position:absolute;left:${left}px;top:${top}px;width:200px">
+      <div style="box-sizing:border-box;height:48px;padding:18px 0 10px;font-size:14px;line-height:20px">
+        <span title="date" style="display:block;height:20px;overflow:hidden;white-space:nowrap">Sun, Nov 23</span>
+      </div>
+      <div data-image-grid style="height:${height}px">
+        <div data-thumbnail-focus-container style="width:200px;height:${height}px"><div><img /></div></div>
+      </div>
+    </section>`;
+
+  const setupDays = (scrollHeight: number, ...days: string[]) => {
+    document.body.innerHTML = `<div style="position:fixed;inset:0 auto auto 0;width:900px;height:${scrollHeight}px;overflow:hidden">
+      <div>${days.join('')}</div></div><p id="outside"></p>`;
+    const get = (id: string) => document.querySelector<HTMLElement>(`#${id}`)!;
+    return {
+      get,
+      photo: (id: string) => get(id).querySelector<HTMLElement>('[data-thumbnail-focus-container]')!,
+      enter: (id: string) =>
+        get(id)
+          .querySelector('img')!
+          .dispatchEvent(new MouseEvent('mouseover', { bubbles: true, relatedTarget: get('outside') })),
+    };
+  };
+
   it("moves the day's date up with a first-row photo, and back when it is left", () => {
-    document.body.innerHTML =
-      '<section data-group id="day"><div>Sun, Nov 23</div><div data-image-grid>' +
-      '<div data-thumbnail-focus-container id="photo"><div><img id="img" /></div></div></div></section>' +
-      '<p id="outside"></p>';
-    // Every box at (400, 300), 200x200: the photo is in the grid's first row, with room on every side.
-    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(box(400, 300, 200, 200) as DOMRect);
-    const day = document.querySelector<HTMLElement>('#day')!;
-    const img = document.querySelector('#img')!;
-    const outside = document.querySelector('#outside')!;
+    const { get, photo, enter } = setupDays(600, day('a', 300, 100, 200));
     const uninstall = installThumbnailLift();
 
-    img.dispatchEvent(new MouseEvent('mouseover', { bubbles: true, relatedTarget: outside }));
-    expect(day.hasAttribute(TITLE_LIFT_ATTR)).toBe(true);
-    expect(day.style.getPropertyValue(TITLE_LIFT_VAR)).toBe('10.0px');
+    enter('a');
+    expect(photo('a').style.getPropertyValue(SCALE_VAR)).toBe('1.1000');
+    expect(get('a').hasAttribute(TITLE_LIFT_ATTR)).toBe(true);
+    expect(get('a').style.getPropertyValue(TITLE_LIFT_VAR)).toBe('10.0px');
 
-    leave(img, outside);
-    expect(day.hasAttribute(TITLE_LIFT_ATTR)).toBe(false);
+    leave(get('a').querySelector('img')!, get('outside'));
+    expect(get('a').hasAttribute(TITLE_LIFT_ATTR)).toBe(false);
     uninstall();
-    vi.restoreAllMocks();
+  });
+
+  it('moves the date of the day beside it that the photo grows over, and no other', () => {
+    const { get, enter } = setupDays(
+      600,
+      day('a', 0, 0, 200),
+      day('beside', 212, 0, 200),
+      day('far', 424, 0, 200),
+      day('below', 0, 248, 200),
+    );
+    const uninstall = installThumbnailLift();
+
+    // Against the left edge the photo grows 20px to the right, over the 12px gap and the next date.
+    enter('a');
+    const lifted = ['a', 'beside', 'far', 'below'].filter((id) => get(id).hasAttribute(TITLE_LIFT_ATTR));
+    expect(lifted).toEqual(['a', 'beside']);
+
+    leave(get('a').querySelector('img')!, get('outside'));
+    expect(document.querySelectorAll('[data-motion-title-lift]')).toHaveLength(0);
+    uninstall();
+  });
+
+  it('grows a tall photo less, and its date moves no further than its header', () => {
+    // The photo ends at the bottom of the view, so all of its growth goes up: 40px in full, 24px without reaching the date.
+    const { get, photo, enter } = setupDays(548, day('a', 300, 100, 400));
+    const uninstall = installThumbnailLift();
+
+    enter('a');
+    expect(photo('a').style.getPropertyValue(ORIGIN_VAR)).toBe('center bottom');
+    expect(Number(photo('a').style.getPropertyValue(SCALE_VAR))).toBeCloseTo(1.06, 1);
+    expect(Number(get('a').style.getPropertyValue(TITLE_LIFT_VAR).replace('px', ''))).toBeLessThanOrEqual(20);
+    uninstall();
   });
 
   it('ignores moves between parts of the same photo', () => {

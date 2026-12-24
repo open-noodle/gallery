@@ -1,0 +1,119 @@
+import { Route } from '#lib/route.ts';
+import { factory } from '#test/common/factories.ts';
+import type { App } from '#test/medium/app.ts';
+import { expect, test } from '#test/medium/fixtures.ts';
+import type { AssetResponseDto } from '@immich/sdk';
+import type { Page } from '@playwright/test';
+
+// A hovered timeline photo lifts out of the grid (lib/gallery/motion/thumbnail-lift.ts and motion.css). Those rules
+// reach into upstream's timeline by selector, so only the real timeline shows whether they still match it.
+const photos = (date: string, count: number) =>
+  Array.from({ length: count }, (_, index) =>
+    factory.asset({ fileCreatedAt: `${date}T12:00:${59 - index}.000Z`, width: 1500, height: 1000 }),
+  );
+
+/** Hovers a photo, waits for the lift to finish, and reports what of it is cut off and which dates it touches. */
+const lift = async (page: Page, app: App, asset: AssetResponseDto) => {
+  const thumbnail = app.timeline.thumbnail(asset);
+  await thumbnail.hover();
+  await page.evaluate(() => Promise.all(document.getAnimations().map((animation) => animation.finished)));
+
+  return thumbnail.evaluate((element) => {
+    const frame = element.getBoundingClientRect();
+    const photo = element.firstElementChild!.getBoundingClientRect();
+    const x = photo.left + photo.width / 2;
+    const y = photo.top + photo.height / 2;
+    // Hit testing honours clipping: a cut-off edge finds whatever is behind it.
+    const edges = {
+      left: [photo.left + 1.5, y],
+      right: [photo.right - 1.5, y],
+      top: [x, photo.top + 1.5],
+      bottom: [x, photo.bottom - 1.5],
+    };
+    const cutOff = Object.entries(edges)
+      .filter(([, [left, top]]) => document.elementFromPoint(left, top)?.closest('[data-asset]') !== element)
+      .map(([edge]) => edge);
+
+    const coveredDates = [...document.querySelectorAll('[data-testid="timeline-day"] span[title]')]
+      .filter((title) => {
+        const range = document.createRange();
+        range.selectNodeContents(title);
+        const text = range.getBoundingClientRect();
+        return text.left < photo.right && text.right > photo.left && text.top < photo.bottom && text.bottom > photo.top;
+      })
+      .map((title) => title.textContent.trim());
+
+    return { grown: photo.width / frame.width, cutOff, coveredDates };
+  });
+};
+
+const clean = { cutOff: [], coveredDates: [] };
+
+test.describe('hovering a timeline photo', () => {
+  test.beforeEach(({ page }) => page.emulateMedia({ reducedMotion: 'no-preference' }));
+  test.afterEach(({ page }) => page.emulateMedia({ reducedMotion: 'reduce' }));
+
+  test('lifts the only photo of a day like any other, clear of the dates around it', async ({ page, data, app }) => {
+    const [first] = photos('2026-07-20', 1);
+    const [beside] = photos('2026-07-19', 1);
+    const group = photos('2026-07-10', 6);
+    data.addAssets([first, beside, ...group]);
+    await page.goto(Route.photos());
+
+    // `first` has a day beside it, `beside` has one on its left, and `group` starts a row below them.
+    for (const asset of [first, beside, group[0]]) {
+      const { grown, ...rest } = await lift(page, app, asset);
+      expect(grown).toBeCloseTo(1.1);
+      expect(rest).toEqual(clean);
+    }
+  });
+
+  test('lets the date back down when the hovered photo is selected', async ({ page, data, app }) => {
+    const [asset] = photos('2026-07-20', 1);
+    data.addAssets(asset);
+    await page.goto(Route.photos());
+    const header = page.getByTestId('timeline-day').locator('> div').first();
+
+    await app.timeline.thumbnail(asset).hover();
+    await expect(header).not.toHaveCSS('translate', 'none');
+    await app.timeline.select(asset);
+    await expect(app.timeline.selected).toHaveCount(1);
+    await expect(header).toHaveCSS('translate', 'none');
+  });
+
+  test('is not cut off at the end of a month', async ({ page, data, app }) => {
+    const july = photos('2026-07-10', 2);
+    const june = photos('2026-06-10', 6);
+    data.addAssets([...july, ...june]);
+    await page.goto(Route.photos());
+
+    expect(await lift(page, app, july[0])).toMatchObject(clean);
+    expect(await lift(page, app, july[1])).toMatchObject(clean);
+  });
+
+  test('stays clear of the dates at the top and bottom of the view', async ({ page, data, app }) => {
+    const days = ['20', '16', '12', '08', '04'].map((day) => photos(`2026-07-${day}`, 2));
+    data.addAssets(days.flat());
+    await page.goto(Route.photos());
+    const asset = days[2][0];
+    await app.timeline.thumbnail(days[0][0]).waitFor();
+
+    for (const edge of ['top', 'bottom'] as const) {
+      await expect(async () => {
+        await app.timeline.grid.evaluate(
+          (grid, { id, edge }) => {
+            const view = grid.getBoundingClientRect();
+            const photo = grid.querySelector(`[data-asset="${CSS.escape(id)}"]`)?.getBoundingClientRect();
+            grid.scrollTop += photo ? photo[edge] - view[edge] : view.height / 2;
+          },
+          { id: asset.id, edge },
+        );
+        await (edge === 'top' ? app.timeline.expectAtTop(asset) : app.timeline.expectAtBottom(asset));
+      }).toPass();
+
+      const { grown, ...rest } = await lift(page, app, asset);
+      expect(grown).toBeGreaterThan(1.03);
+      expect(rest).toEqual(clean);
+    }
+  });
+});

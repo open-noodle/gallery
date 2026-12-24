@@ -22,7 +22,7 @@ by taste.
 | Selecting a photo                          | Spring + layout            | Photo shrinks into its frame on the gentle spring; the check pops                                         | `motion.css`                                      |
 | Something appearing (modal, menu, popover) | Keyframes                  | Modals rise 32px from 82% on the bouncy spring; menus grow from 85% out of their trigger (`--bits-floating-transform-origin`) | `motion.css`                                   |
 | Hovering a button                          | Spring                     | Grows ~5px (`hoverScale`, 1.02–1.1) on the bouncy spring; mouse only; menu rows, tabs and checkboxes highlight instead | `press.ts`, site-wide |
-| Hovering a timeline photo                  | Keyframes (transition)     | The photo, its gradient and icons lift 10% out of the grid over their neighbours with a shadow (not while selected). The clipping/stacking ancestors (image grid, day section, month) are raised while hovered and while it shrinks back. A photo at the scroll area's edge grows only toward the open side | `motion.css`, `thumbnail-lift.ts`                 |
+| Hovering a timeline photo                  | Keyframes (transition)     | The photo, its gradient and icons lift 10% out of the grid over their neighbours with a shadow (not while selected). The clipping/stacking ancestors (image grid, day section, month) are raised while hovered and while it shrinks back. A photo at the scroll area's edge grows only toward the open side. It never covers a date: the dates it would reach move up within their header, and where that is not enough it grows a little less than 10% | `motion.css`, `thumbnail-lift.ts`                 |
 | Hovering a card                            | Spring                     | Picture lifts 8px and grows 4% with a deeper shadow; the card rises above its neighbours                  | `motion.css`, `data-motion-lift`                  |
 | Hovering a sidebar item                    | Spring                     | Pill fades in; icon grows 25% and tilts 8° on the bouncy spring                                          | `motion.css`                                      |
 | Hovering a memory card                     | Spring                     | The card grows 4% down and sideways from a fixed top edge (every list of them clips above, and a gap to make room was rejected), tilts toward the mouse with a pointer-following glare and a deep shadow; colour deepens and the title floats up | `motion.css`, `tilt.ts`, `data-motion-memory`     |
@@ -105,7 +105,10 @@ console.log(Math.round(T * 1000), `linear(${Array.from({ length: n + 1 }, (_, i)
 8. **Upstream layering.** All logic lives in `web/src/lib/gallery/motion/`; `motion.css` is imported by
    the fork-owned `gallery-theme.css`. Upstream components are reached by stable hooks they already
    expose (bits-ui `data-*-content`/`data-state`, `data-thumbnail-focus-container`, `data-testid`,
-   `#sidebar`) rather than by editing them. Fork components opt in with attributes
+   `#sidebar`) rather than by editing them. Those hooks can be renamed upstream without a conflict: v4.0 dropped the day
+   section's `data-group`, so v6.0.0 shipped with hovered photos clipped to their day. A rule that depends on one needs a
+   test on the real page (`web/test/medium/specs/gallery/timeline-hover.spec.ts`), not on hand-written
+   markup. Fork components opt in with attributes
    (`data-motion-lift`, `data-motion-lift-group`, `data-press`, `data-no-press`).
 
 ## Upstream hooks
