@@ -80,15 +80,32 @@ and their permissions do not change.
 | Stock Immich app             | Sees the finished photo.                                                                          |
 | Stock Immich server          | `scripts/revert-to-immich.sql` drops both tables and has the photos drawn again without the edit. |
 
-Until the iPhone and Android editors know the values, their preview shows the photo without the blur, and setting their
+App versions whose editor does not know the values show the preview without the blur. In the oldest of them, setting the
 four values back to 0 removes it, as with looks and straightening.
 
 `down()` cannot keep a blur anywhere an older Gallery could read. It has those photos drawn again without it, keeps every
 other value, and drops the depth maps, which can be made again.
 
+## On iPhone and Android
+
+The apps have the same tab, with the lights first, because one tap on a light is the easy way in and the panel of a phone
+shows about half of the controls at once.
+
+- **The same arithmetic.** The Swift and Kotlin ports of `portrait.rs` replay `gallery-android/fixtures/portrait/portrait.json`,
+  which the web writes from its own functions: the pictures of `portrait.csv`, where the subject is, what a tap means on a
+  straightened photo, and the names of the apertures. A value of a pixel may be one off.
+- **When the tab shows.** The server's adjustment holds the portrait values, and either it makes depth maps (Spatial Scene
+  is on) or the photo has a blur or a light already.
+- **The depth map** is fetched when the tab opens, or at once for a photo that has a blur. The request may take a minute,
+  because the first one makes the map. If it fails, the panel says so and offers to try again; the rest of the editor
+  works meanwhile.
+- **A light this app does not know** (from a newer server) makes the app leave the whole portrait alone: it shows no tab
+  and sends none of the values, so the server keeps them.
+- **Tapping** is turned back through the crop, the mirroring, the quarter turns and the straightening to a place on the
+  photo as it was taken, which is what is stored.
+
 ## Left for later
 
-- The tab in the iPhone and Android apps.
 - RapidRAW's **Relight** (lamps placed in the scene, with shadows) needs a second model that knows which way each surface
   faces. Its **fog** needs only the depth map and would be the smaller step.
 - The depth map the iPhone stores in its own portrait photos, which is more precise than an estimated one.

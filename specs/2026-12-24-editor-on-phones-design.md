@@ -42,10 +42,10 @@ A slider at zero is sent as zero. `DELETE` is sent for Reset, or when an older s
 followed by new values on a server that holds something the app does not know, the app removes first and then saves, so that
 Reset means the photo as it was taken.
 
-Drawing a box and guide lines need nothing from the server and are always there.
+Drawing a box and guide lines need nothing from the server and are always there. The Portrait tab is described in
+`2026-12-24-portrait-design.md`.
 
 ## Left for later
 
-- Portrait blur and light on the phones.
 - The histogram, the color switches and the History list.
 - Holding the photo to compare it with the original.
