@@ -12,8 +12,9 @@ It's a monorepo managed with **pnpm workspaces** containing:
 
 - **server/**: NestJS 12 backend (TypeScript), package name `immich`
 - **web/**: SvelteKit frontend with Svelte 5 (TypeScript), package name `immich-web`
-- **mobile/**: Flutter/Dart app with Riverpod state management
-- **gallery-ios/** and **gallery-android/**: the native apps (Swift/SwiftUI and Kotlin/Compose) built to replace the Flutter app; see Native apps below
+- **gallery-ios/** and **gallery-android/**: the mobile apps (Swift/SwiftUI and Kotlin/Compose), in the stores since v6.0.0; see Native apps below
+- **mobile/**: the previous Flutter/Dart app, **deprecated**; see Mobile (Flutter) below
+- **native/**: Immich's Rust core, used by the server and the Flutter app, not by the native apps; see Rust core below
 - **machine-learning/**: Python FastAPI service (CLIP, facial recognition, OCR, YOLO pet detection via ONNX Runtime)
 - **packages/**: `@immich/sdk` (generated TypeScript SDK), `@immich/cli` and the plugin packages
 - **open-api/**: OpenAPI spec
@@ -171,7 +172,9 @@ Tested from this layout down to `v5.8.0-rc.1` on a seeded database and back up a
 - **Testing**: Vitest browser mode (headless Chromium via Playwright) with `vitest-browser-svelte`; see `web/AGENTS.md`, "Unit tests". Fork-only SDK mocking goes through `src/lib/gallery/__mocks__/sdk.mock.ts`
 - **Styling**: Tailwind CSS 4 with `@immich/ui` theme system
 
-### Mobile (Flutter)
+### Mobile (Flutter), deprecated
+
+**The Flutter app is deprecated.** Do not add features to `mobile/` or fix bugs there, and do not ask for either in a review: mobile work goes into the native apps. `mobile/` changes only when an Immich rebase brings a change, or when something else in the repository would stop building or passing without it. The notes below are for those cases, and for looking up how a feature behaved.
 
 - **State management**: Riverpod (hooks_riverpod)
 - **Local DB**: Drift (SQLite)
@@ -189,14 +192,22 @@ Tested from this layout down to `v5.8.0-rc.1` on a seeded database and back up a
 
 ### Native apps (iOS and Android)
 
-`gallery-ios/` (Swift and SwiftUI: a Swift package plus an XcodeGen `project.yml`) and `gallery-android/` (Kotlin and Compose, Gradle) are the fork's own apps, built to replace the Flutter app in `mobile/`. Until they do, `mobile/` is the app Release Mobile ships; the native apps ship through `gallery-release-native-mobile.yml`.
+`gallery-ios/` (Swift and SwiftUI: a Swift package plus an XcodeGen `project.yml`) and `gallery-android/` (Kotlin and Compose, Gradle) are the fork's own apps. They replaced the Flutter app in the stores with v6.0.0 and ship through `gallery-release-native-mobile.yml`.
 
 - **A mobile change goes into both apps, in the same PR.** A feature, fix or behaviour change made in one native app is made in the other too: the same behaviour, the same strings and the same server calls, each in its platform's idiom. A change that only one platform can have (a platform API, a platform-only bug) says why in the PR description. Reviewing a native PR includes checking that the other app got the same change.
+- **There is no shared mobile core.** Each app is written fully in its own language; the two share fixtures and strings, not code. Neither uses the Rust core in `native/`: do not link it, or another shared library, into them (see Rust core below).
 - **Shared behaviour is pinned by shared fixtures.** `gallery-android/fixtures/` holds JSON cases both apps replay (sync, actions, sorting, search); a change to such behaviour edits the fixture and both runners. iOS lists the fixtures it does not run yet in `Tests/FixtureTests/FixtureCoverageTests.swift`. Each app's parity ledger (`gallery-ios/parity/`, `gallery-android/parity/`) records which Flutter test each native test stands for: `node <app>/parity/ledger.mjs check`.
 - **Strings** are in the shared overlay (`i18n/gallery/`, en plus the nine locales, as under i18n below), and both apps use the same key for the same text. Where a screen genuinely differs, the iOS copy has an `_ios` suffix.
 - **iOS:** from `gallery-ios/`, `node tools/openapi.mjs && node tools/strings.mjs && node tools/fetch-sqlite.mjs` (generated sources and the SQLite amalgamation, none in git), then `swift test --manifest-cache none`; `tools/build.sh [scheme ...]` builds for the simulator. `gallery-ios/README.md` has the device and simulator tooling.
 - **Android:** from `gallery-android/`, `./gradlew --no-daemon check assembleDebug assembleRelease compileDebugAndroidTestKotlin` (JDK 21). `gallery-android/AGENTS.md` has the rules for the app, its devices and its benchmarks.
 - **CI** runs on pull requests that touch an app: "Gallery iOS" runs the Swift package tests and fixtures on macOS (no simulator) except the suites in `gallery-ios/tools/slow-suites.txt` and the seeded backup kills, which run nightly in "Gallery iOS backup kills" (run them locally before changing sync, HTTP or backup), "Gallery Android" runs its unit tests beside lint and the APK builds, "Gallery Android Nightly" the slower tier (`-Pscale`, more random fault runs), and "Gallery Android Ledger" checks the ledger. Tests that need a simulator, an emulator or a phone (the iOS screen tests, Android's instrumented tests, the benchmarks) do not run on pull requests: run them locally, or dispatch the iOS workflow for its screen tests.
+
+### Rust core (`native/`)
+
+`native/` is Immich's. The Flutter app uses it to decode images, and since Immich v4.0 the server does all its image work through it (`@immich/native-core`, in `media.repository.ts`), so it stays as long as Immich has it.
+
+- **The native apps do not use it for now.** Immich is still developing it; whether the apps should is decided once it has settled, not in a feature PR.
+- **The server may.** Gallery's image work there goes in the `gallery.rs` files `docs/fork/ownership.yml` lists, not in Immich's Rust files. They hold the editor's colour adjustments, and the grey pixels that Library Cleanup and the choice of person covers score.
 
 ### Machine learning (Python)
 
@@ -245,6 +256,10 @@ git log origin/main..HEAD --format=%B | grep -nE '(^|[^0-9A-Za-z_/-])#[0-9]{5,}|
 
 `make commit-autolink-check` covers every autolink form GitHub honours.
 
+**A PR with a visual change shows it.** When a change alters anything a user sees (web, iOS or Android), the PR description contains screenshots of before and after, or a video when the change is a movement, a gesture or a transition. A new screen has no before: show the new one. A change made in both native apps shows both. Reviewing such a PR includes checking that they are there.
+
+**A PR with an architectural change has a diagram.** When a change alters how parts of the system fit together (a new service, table, job, sync stream or dependency, or moved responsibility), the PR description contains a simple, high-level diagram of the change and what it affects: the parts that are new or changed, and the parts that touch them (server, web, each app, existing data, older clients). Use a Mermaid code block, which GitHub draws, and keep it small enough to follow without having read the code. Details belong in the design doc, which the description links.
+
 ## i18n
 
 `i18n/` at the repo root is shared by web and mobile. Grep both before deleting or renaming a key.
@@ -284,7 +299,7 @@ Upstream Immich references are rewritten to Gallery at build time by `branding/s
 ## Releases and deploys
 
 - **Release workflows** (manual `workflow_dispatch`, triggered from `main`): mobile and server release **independently**: no draft handoff, no auto-versioning (versions are always supplied manually).
-  - **Release Mobile** (`.github/workflows/gallery-release-mobile.yml`): takes a required `version`, builds + signs the Android AAB/APK and iOS IPA, uploads the AAB to Play internal and the IPA to TestFlight, keeps the APK as a workflow artifact, and records the built commit SHA in the run summary. Creates no GitHub Release or git tag.
+  - **Release Mobile** (`.github/workflows/gallery-release-mobile.yml`), the deprecated Flutter app: takes a required `version`, builds + signs the Android AAB/APK and iOS IPA, uploads the AAB to Play internal and the IPA to TestFlight, keeps the APK as a workflow artifact, and records the built commit SHA in the run summary. Creates no GitHub Release or git tag.
   - **Release Gallery Server** (`.github/workflows/gallery-release-server-only.yml`): takes a required `version` and an optional `commit` (defaults to branch HEAD; pass the SHA the mobile run recorded to ship a matching build). Builds + pushes `gallery-server` / `gallery-ml` / `gallery-ml:*-cuda`, moves the `vX.Y.Z` / `vX` / `release` tags, creates the GitHub Release, and flips the version endpoint self-hosted instances poll. See `specs/2026-05-18-decoupled-release-design.md`.
 - **Deploy targets**: `demo.opennoodle.de` (demo), `docs.opennoodle.de` (Docusaurus). The `/deploy-gallery-*` skills are maintainer-local; they are not in this repository.
 - **RC builds**: the maintainer-local `rc-personal` skill ships a tagged server image to the personal instance via a compose override; remove the override after merge, or release deploys will ship stale RC images.
