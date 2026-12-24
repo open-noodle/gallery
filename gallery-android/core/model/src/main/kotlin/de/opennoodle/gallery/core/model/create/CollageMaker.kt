@@ -27,6 +27,7 @@ data class CollageDesign(
  * One collage while it is made: which photo is in which frame, and how the page looks. Every change is a new value. The web's is
  * `web/src/lib/gallery/create/collage-editor.svelte.ts`, the iPhone app's `CollageMaker.swift`.
  */
+@ConsistentCopyVisibility
 data class CollageMaker private constructor(
   val photos: List<CreatePhoto>,
   /** Ids in the order of the frames. */
