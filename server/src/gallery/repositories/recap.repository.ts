@@ -6,6 +6,19 @@ import { AssetFileType, AssetType, AssetVisibility } from 'src/enum.js';
 import { projectedDuration } from 'src/gallery/utils/projected-duration.js';
 import { DB } from 'src/schema/index.js';
 import { favoriteExistsFor } from 'src/utils/favorite.js';
+import {
+  hiddenFromOwnTimeline,
+  timelineHiddenScopeIsEmpty,
+  type TimelineHiddenScope,
+} from 'src/utils/shared-space-album-scope.js';
+
+/** Whose recap it is, and what they keep off their own timeline. */
+export interface RecapOwner {
+  id: string;
+  hiddenScope?: TimelineHiddenScope;
+  /** The spaces on their timeline: a photo in one of these stays, whatever else hides it. */
+  visibleSpaceIds?: string[];
+}
 
 /** Photos taken from `from` (inclusive) to `before` (exclusive), in the photo's own local time. */
 export interface RecapRange {
@@ -57,20 +70,22 @@ const localDay = sql<string>`to_char(asset."localDateTime" at time zone 'UTC', '
 // What a camera or a scanner writes when it has no clock. Nobody's first photo ever.
 const NO_CLOCK_DAYS = ['1904-01-01', '1970-01-01'];
 
+const dummyOwner: RecapOwner = { id: DummyValue.UUID };
 const range: RecapRange = { from: DummyValue.DATE, before: DummyValue.DATE };
 
 /**
 Counts behind the recaps. Every query reads the owner's own timeline: nothing archived, locked, hidden or in the
-trash, and nothing shared by others, so a recap never says more than the Photos page already shows.
+trash, nothing in a space or album they keep off their timeline, and nothing shared by others, so a recap never says
+more than the Photos page already shows.
 */
 @Injectable()
 export class RecapRepository {
   constructor(@InjectKysely() private db: Kysely<DB>) {}
 
   /** Every day with a photo or video, oldest first. */
-  @GenerateSql({ params: [DummyValue.UUID, range] })
-  getDays(ownerId: string, range: RecapRange): Promise<RecapDay[]> {
-    return this.counted(ownerId, range)
+  @GenerateSql({ params: [dummyOwner, range] })
+  getDays(owner: RecapOwner, range: RecapRange): Promise<RecapDay[]> {
+    return this.counted(owner, range)
       .select(localDay.as('day'))
       .select((eb) => eb.fn.countAll<number>().$castTo<number>().as('count'))
       .groupBy(localDay)
@@ -79,9 +94,9 @@ export class RecapRepository {
   }
 
   /** Where each day was spent: one row per day and city, oldest first, the most photographed city of a day first. */
-  @GenerateSql({ params: [DummyValue.UUID, range] })
-  getDayPlaces(ownerId: string, range: RecapRange): Promise<RecapDayPlace[]> {
-    return this.counted(ownerId, range)
+  @GenerateSql({ params: [dummyOwner, range] })
+  getDayPlaces(owner: RecapOwner, range: RecapRange): Promise<RecapDayPlace[]> {
+    return this.counted(owner, range)
       .innerJoin('asset_exif', 'asset_exif.assetId', 'asset.id')
       .select(localDay.as('day'))
       .select(['asset_exif.country', 'asset_exif.city'])
@@ -99,19 +114,19 @@ export class RecapRepository {
       .execute();
   }
 
-  @GenerateSql({ params: [DummyValue.UUID, range] })
-  getHours(ownerId: string, range: RecapRange) {
+  @GenerateSql({ params: [dummyOwner, range] })
+  getHours(owner: RecapOwner, range: RecapRange) {
     const hour = sql<number>`extract(hour from asset."localDateTime" at time zone 'UTC')::int`;
-    return this.counted(ownerId, range)
+    return this.counted(owner, range)
       .select(hour.as('hour'))
       .select((eb) => eb.fn.countAll<number>().$castTo<number>().as('count'))
       .groupBy(hour)
       .execute();
   }
 
-  @GenerateSql({ params: [DummyValue.UUID, range] })
-  getCameras(ownerId: string, range: RecapRange) {
-    return this.counted(ownerId, range)
+  @GenerateSql({ params: [dummyOwner, range] })
+  getCameras(owner: RecapOwner, range: RecapRange) {
+    return this.counted(owner, range)
       .innerJoin('asset_exif', 'asset_exif.assetId', 'asset.id')
       .select(['asset_exif.make', 'asset_exif.model'])
       .select((eb) => eb.fn.countAll<number>().$castTo<number>().as('count'))
@@ -123,11 +138,11 @@ export class RecapRepository {
       .execute();
   }
 
-  @GenerateSql({ params: [DummyValue.UUID, range] })
-  getVideos(ownerId: string, range: RecapRange) {
+  @GenerateSql({ params: [dummyOwner, range] })
+  getVideos(owner: RecapOwner, range: RecapRange) {
     return this.db
       .selectFrom(
-        this.counted(ownerId, range)
+        this.counted(owner, range)
           .select((eb) => projectedDuration(eb))
           .where('asset.type', '=', AssetType.Video)
           .as('video'),
@@ -141,11 +156,11 @@ export class RecapRepository {
   }
 
   /** Named, not hidden people and pets in the range, the most photographed first. */
-  @GenerateSql({ params: [DummyValue.UUID, range] })
-  getPeople(ownerId: string, { from, before }: RecapRange): Promise<RecapPersonRow[]> {
+  @GenerateSql({ params: [dummyOwner, range] })
+  getPeople(owner: RecapOwner, { from, before }: RecapRange): Promise<RecapPersonRow[]> {
     const inRange = sql`asset."localDateTime" >= ${from}`;
     const count = sql<number>`(count(distinct asset.id) filter (where ${inRange}))::int`;
-    return this.counted(ownerId, { from: new Date(-8_640_000_000_000), before })
+    return this.counted(owner, { from: new Date(-8_640_000_000_000), before })
       .innerJoin('asset_face', 'asset_face.assetId', 'asset.id')
       .innerJoin('person', 'person.personGroupId', 'asset_face.personGroupId')
       .leftJoin('person_pet', 'person_pet.personGroupId', 'person.personGroupId')
@@ -154,7 +169,7 @@ export class RecapRepository {
       .select(count.as('count'))
       .select(sql<number>`(count(distinct ${localDay}) filter (where ${inRange}))::int`.as('days'))
       .select(sql<string>`min(${localDay})`.as('firstDay'))
-      .where((eb) => this.knownFace(eb, ownerId))
+      .where((eb) => this.knownFace(eb, owner.id))
       .groupBy(['person.personGroupId', 'person.name', 'person_pet.personGroupId'])
       .having(count, '>', 0)
       .orderBy('count', 'desc')
@@ -164,15 +179,15 @@ export class RecapRepository {
   }
 
   /** The two named people in the most photos together. */
-  @GenerateSql({ params: [DummyValue.UUID, range] })
-  getPair(ownerId: string, range: RecapRange) {
+  @GenerateSql({ params: [dummyOwner, range] })
+  getPair(owner: RecapOwner, range: RecapRange) {
     return this.db
       .with('appearance', () =>
-        this.counted(ownerId, range)
+        this.counted(owner, range)
           .innerJoin('asset_face', 'asset_face.assetId', 'asset.id')
           .innerJoin('person', 'person.personGroupId', 'asset_face.personGroupId')
           .select(['asset.id as assetId', 'person.personGroupId as personId'])
-          .where((eb) => this.knownFace(eb, ownerId))
+          .where((eb) => this.knownFace(eb, owner.id))
           .distinct(),
       )
       .selectFrom('appearance as first')
@@ -190,9 +205,9 @@ export class RecapRepository {
   }
 
   /** The photo with the most faces, named or not. Pets do not count. */
-  @GenerateSql({ params: [DummyValue.UUID, range] })
-  getBiggestGroup(ownerId: string, range: RecapRange) {
-    return this.pickable(ownerId, range)
+  @GenerateSql({ params: [dummyOwner, range] })
+  getBiggestGroup(owner: RecapOwner, range: RecapRange) {
+    return this.pickable(owner, range)
       .innerJoin('asset_face', 'asset_face.assetId', 'asset.id')
       .leftJoin('person_pet', 'person_pet.personGroupId', 'asset_face.personGroupId')
       .select((eb) => eb.fn.countAll<number>().$castTo<number>().as('people'))
@@ -209,11 +224,11 @@ export class RecapRepository {
   }
 
   /** The nth photos of the whole library, counted in the order they were taken. */
-  @GenerateSql({ params: [DummyValue.UUID, DummyValue.DATE, [1000]] })
-  getMilestones(ownerId: string, before: Date, numbers: number[]) {
+  @GenerateSql({ params: [dummyOwner, DummyValue.DATE, [1000]] })
+  getMilestones(owner: RecapOwner, before: Date, numbers: number[]) {
     return this.db
       .with('numbered', () =>
-        this.counted(ownerId, { from: new Date(-8_640_000_000_000), before })
+        this.counted(owner, { from: new Date(-8_640_000_000_000), before })
           .select('asset.id')
           .select(sql<number>`(row_number() over (order by asset."localDateTime", asset.id))::int`.as('number')),
       )
@@ -226,15 +241,15 @@ export class RecapRepository {
   }
 
   /** The best photo of every month or year: a favourite if there is one, else one a camera took. */
-  @GenerateSql({ params: [DummyValue.UUID, range, 'month'] })
-  getPicks(ownerId: string, range: RecapRange, per: 'month' | 'year') {
+  @GenerateSql({ params: [dummyOwner, range, 'month'] })
+  getPicks(owner: RecapOwner, range: RecapRange, per: 'month' | 'year') {
     const period = sql<number>`extract(${sql.raw(per)} from asset."localDateTime" at time zone 'UTC')::int`;
-    return this.pickable(ownerId, range)
+    return this.pickable(owner, range)
       .leftJoin('asset_exif', 'asset_exif.assetId', 'asset.id')
       .distinctOn(period)
       .select(period.as('period'))
       .orderBy(period)
-      .orderBy((eb) => favoriteExistsFor(eb as unknown as ExpressionBuilder<DB, keyof DB>, ownerId), 'desc')
+      .orderBy((eb) => favoriteExistsFor(eb as unknown as ExpressionBuilder<DB, keyof DB>, owner.id), 'desc')
       .orderBy(sql`asset_exif.model is not null`, 'desc')
       .orderBy(sql`asset.type = ${sql.lit(AssetType.Image)}`, 'desc')
       .orderBy(sql`md5(asset.id::text)`)
@@ -243,12 +258,12 @@ export class RecapRepository {
 
   /** The best photo of one day, place or group of people, by the same order as `getPicks`. */
   @GenerateSql(
-    { name: 'day', params: [DummyValue.UUID, range, { day: DummyValue.STRING }] },
-    { name: 'place', params: [DummyValue.UUID, range, { country: DummyValue.STRING, city: DummyValue.STRING }] },
-    { name: 'people', params: [DummyValue.UUID, range, { personIds: [DummyValue.UUID] }] },
+    { name: 'day', params: [dummyOwner, range, { day: DummyValue.STRING }] },
+    { name: 'place', params: [dummyOwner, range, { country: DummyValue.STRING, city: DummyValue.STRING }] },
+    { name: 'people', params: [dummyOwner, range, { personIds: [DummyValue.UUID] }] },
   )
-  getPick(ownerId: string, range: RecapRange, { day, country, city, personIds }: RecapPickFilter) {
-    return this.pickable(ownerId, range)
+  getPick(owner: RecapOwner, range: RecapRange, { day, country, city, personIds }: RecapPickFilter) {
+    return this.pickable(owner, range)
       .leftJoin('asset_exif', 'asset_exif.assetId', 'asset.id')
       .$if(day !== undefined, (qb) => qb.where(localDay, '=', day!))
       .$if(country !== undefined, (qb) => qb.where('asset_exif.country', 'is not distinct from', country!))
@@ -270,7 +285,7 @@ export class RecapRepository {
           ),
         ),
       )
-      .orderBy((eb) => favoriteExistsFor(eb as unknown as ExpressionBuilder<DB, keyof DB>, ownerId), 'desc')
+      .orderBy((eb) => favoriteExistsFor(eb as unknown as ExpressionBuilder<DB, keyof DB>, owner.id), 'desc')
       .orderBy(sql`asset_exif.model is not null`, 'desc')
       .orderBy(sql`asset.type = ${sql.lit(AssetType.Image)}`, 'desc')
       .orderBy(sql`md5(asset.id::text)`)
@@ -279,29 +294,38 @@ export class RecapRepository {
   }
 
   /** The first or last photo of the range. */
-  @GenerateSql({ params: [DummyValue.UUID, range, 'asc'] })
-  getEnd(ownerId: string, range: RecapRange, order: 'asc' | 'desc') {
-    return this.pickable(ownerId, range)
+  @GenerateSql({ params: [dummyOwner, range, 'asc'] })
+  getEnd(owner: RecapOwner, range: RecapRange, order: 'asc' | 'desc') {
+    return this.pickable(owner, range)
       .orderBy('asset.localDateTime', order)
       .orderBy('asset.id', order)
       .limit(1)
       .executeTakeFirst();
   }
 
-  private counted(ownerId: string, { from, before }: RecapRange) {
+  private counted({ id, hiddenScope, visibleSpaceIds = [] }: RecapOwner, { from, before }: RecapRange) {
     return this.db
       .selectFrom('asset')
-      .where('asset.ownerId', '=', ownerId)
+      .where('asset.ownerId', '=', id)
       .where('asset.visibility', '=', AssetVisibility.Timeline)
       .where('asset.deletedAt', 'is', null)
       .where('asset.localDateTime', '>=', from)
       .where('asset.localDateTime', '<', before)
-      .where(localDay, 'not in', NO_CLOCK_DAYS);
+      .where(localDay, 'not in', NO_CLOCK_DAYS)
+      .$if(!!hiddenScope && !timelineHiddenScopeIsEmpty(hiddenScope), (qb) =>
+        qb.where((eb) =>
+          hiddenFromOwnTimeline(eb as unknown as ExpressionBuilder<DB, keyof DB>, hiddenScope!, {
+            kind: 'inline',
+            visibleSpaceIds,
+            viewerId: id,
+          })!,
+        ),
+      );
   }
 
-  /** Photos a page can show: they have a preview. */
-  private pickable(ownerId: string, range: RecapRange) {
-    return this.counted(ownerId, range)
+  /** Photos a page can show: they have a preview, and nobody in them is hidden, as in the memories. */
+  private pickable(owner: RecapOwner, range: RecapRange) {
+    return this.counted(owner, range)
       .select(['asset.id', 'asset.type', 'asset.localDateTime', 'asset.thumbhash'])
       .where((eb) =>
         eb.exists(
@@ -310,6 +334,20 @@ export class RecapRepository {
             .select('asset_file.assetId')
             .whereRef('asset_file.assetId', '=', 'asset.id')
             .where('asset_file.type', '=', AssetFileType.Preview),
+        ),
+      )
+      .where((eb) =>
+        eb.not(
+          eb.exists(
+            eb
+              .selectFrom('asset_face as hidden_face')
+              .innerJoin('person as hidden_person', 'hidden_person.personGroupId', 'hidden_face.personGroupId')
+              .select('hidden_face.id')
+              .whereRef('hidden_face.assetId', '=', 'asset.id')
+              .where('hidden_face.deletedAt', 'is', null)
+              .where('hidden_person.ownerId', '=', owner.id)
+              .where('hidden_person.isHidden', '=', true),
+          ),
         ),
       );
   }
