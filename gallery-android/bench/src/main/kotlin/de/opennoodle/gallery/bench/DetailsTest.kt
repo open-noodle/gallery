@@ -106,7 +106,7 @@ class DetailsTest(private val variant: String, private val server: Int) {
       for (way in listOf(Direction.DOWN)) {
         if (has(tag)) return tag(tag)
         try {
-          device.findObject(By.res("viewer-details"))?.findObject(By.scrollable(true))?.scrollUntil(way, Until.findObject(By.res(tag)))
+          device.findObject(By.res("viewer-details-page"))?.scrollUntil(way, Until.findObject(By.res(tag)))
         } catch (_: StaleObjectException) {
         }
       }
