@@ -283,6 +283,8 @@ private fun ViewerContent(
   var motionPlaying by remember { mutableStateOf(false) }
   LaunchedEffect(row) { motionPlaying = false }
   val player = remember { Player() }
+  // The motion of a motion photo plays once, and then it is the photo again.
+  LaunchedEffect(player) { snapshotFlow { player.ended }.collect { if (it) motionPlaying = false } }
   val note = remember { PictureNote() }
   // The picture of a stack that is shown instead of its cover.
   val stackShown = remember { mutableStateMapOf<RowKey, AssetDetails>() }

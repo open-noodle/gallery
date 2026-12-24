@@ -232,6 +232,8 @@ internal fun PhotoPage(
     }
       .pointerInput(row, isCurrent) {
         if (!isCurrent) return@pointerInput
+        // The finger that began the motion ends it. Not [motionPlaying]: in here it stays what it was at the first touch.
+        var holdsMotion = false
         detectTapGestures(
           // With the text shown a tap chooses a box, or lets go of it beside them, and leaves the bars as they are.
           onTap = {
@@ -249,12 +251,14 @@ internal fun PhotoPage(
             // In depth a held finger steers the scene instead.
             if (photo?.isMotion == true && !inDepth) {
               haptics.play(Haptic.LongPress)
+              holdsMotion = true
               actions.onMotion(true)
             }
           },
           onPress = {
             tryAwaitRelease()
-            if (motionPlaying) actions.onMotion(false)
+            if (holdsMotion) actions.onMotion(false)
+            holdsMotion = false
           },
         )
       }
