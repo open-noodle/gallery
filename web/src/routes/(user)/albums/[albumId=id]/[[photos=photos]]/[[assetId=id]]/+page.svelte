@@ -359,6 +359,7 @@
       {picker}
       picking={viewMode === AlbumPageViewMode.SELECT_ASSETS}
       searchResults={{ isShared }}
+      searchScope={album.albumName}
       filteredEmpty={{
         message:
           viewMode === AlbumPageViewMode.SELECT_ASSETS

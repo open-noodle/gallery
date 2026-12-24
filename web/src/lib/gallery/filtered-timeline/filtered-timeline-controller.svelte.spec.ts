@@ -412,6 +412,64 @@ describe('FilteredTimelineController', () => {
     });
   });
 
+  describe('in-place search', () => {
+    const scopedOptions = () => ({
+      ...emptySuggestions(),
+      people: [
+        { id: 'p1', name: 'Alice', thumbnailUrl: '/a.jpg' },
+        { id: 'p2', name: '' },
+      ],
+      countries: ['France', 'Spain'],
+      tags: [{ id: 't1', name: 'Beach' }],
+    });
+
+    it("suggests only the page's own people, countries and tags, and not what is already applied", async () => {
+      browseConfig.suggestionsProvider = vi.fn(() => Promise.resolve(scopedOptions()));
+      const sut = createController();
+      sut.filters = { ...sut.filters, country: 'Spain' };
+
+      expect(await sut.loadScopedSuggestions()).toEqual([
+        { kind: 'person', id: 'p1', label: 'Alice', thumbnailUrl: '/a.jpg' },
+        { kind: 'place', id: 'France', label: 'France' },
+        { kind: 'tag', id: 't1', label: 'Beach' },
+      ]);
+    });
+
+    it('asks the browse config, never the library-wide search', async () => {
+      browseConfig.suggestionsProvider = vi.fn(() => Promise.resolve(scopedOptions()));
+      const sut = createController();
+
+      await sut.loadScopedSuggestions();
+
+      expect(browseConfig.suggestionsProvider).toHaveBeenCalledWith(sut.filters);
+      expect(sdkMock.searchSmart).not.toHaveBeenCalled();
+    });
+
+    it('goes to ?q= on the current page, keeping the filters', () => {
+      navigate('/albums/a1?favorite=true');
+      const sut = createController();
+
+      void sut.submitSearch('sunset');
+
+      expect(gotoMock).toHaveBeenCalledWith(expect.stringMatching(/^\/albums\/a1\?.*q=sunset/));
+      expect(gotoMock.mock.calls[0][0]).toContain('favorite=true');
+    });
+
+    it('applies a picked person, tag or country as a filter', () => {
+      const sut = createController();
+
+      sut.applyScopedSuggestion({ kind: 'person', id: 'p1', label: 'Alice' });
+      sut.applyScopedSuggestion({ kind: 'tag', id: 't1', label: 'Beach' });
+      sut.applyScopedSuggestion({ kind: 'place', id: 'France', label: 'France' });
+
+      expect(sut.filters.personIds).toEqual(['p1']);
+      expect(sut.filters.tagIds).toEqual(['t1']);
+      expect(sut.filters.country).toBe('France');
+      expect(sut.personNames.get('p1')).toBe('Alice');
+      expect(sut.tagNames.get('t1')).toBe('Beach');
+    });
+  });
+
   // 8
   describe('bulk handlers', () => {
     it('act on the search results in query mode and the timeline in browse mode', () => {

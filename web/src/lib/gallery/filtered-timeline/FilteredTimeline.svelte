@@ -7,9 +7,9 @@
   import LibraryViewFilter from '#lib/gallery/library-view/LibraryViewFilter.svelte';
   import { libraryViewChips } from '#lib/gallery/library-view/library-view.svelte.ts';
   import { assetMultiSelectManager } from '#lib/managers/asset-multi-select-manager.svelte.ts';
-  import { globalSearchManager } from '#lib/managers/global-search-manager.svelte.ts';
   import { lang } from '#lib/stores/preferences.store.ts';
   import type { ComponentProps, Snippet } from 'svelte';
+  import { t } from 'svelte-i18n';
   import TimelineHold from './TimelineHold.svelte';
   import type { AssetPickerFilters } from './asset-picker-filters.svelte';
   import type { FilteredTimelineController } from './filtered-timeline-controller.svelte';
@@ -27,6 +27,8 @@
     resultCount?: boolean;
     /** The page-scoped "search here" button (#1051). */
     searchButton?: boolean;
+    /** Name of the album or space the in-place search is limited to; omit on Photos. */
+    searchScope?: string;
     /** Remount the timeline when assets go to a space hidden from my timeline (#1041). */
     reloadOnHiddenSpaceAdd?: boolean;
     testId?: string;
@@ -51,6 +53,7 @@
     chrome = true,
     resultCount = true,
     searchButton = true,
+    searchScope,
     reloadOnHiddenSpaceAdd = false,
     testId,
     surface = false,
@@ -64,6 +67,13 @@
 
   const selecting = $derived(assetMultiSelectManager.selectionActive);
   const pickerOpen = $derived(!!picker && picking);
+  const scopedSearch = $derived({
+    placeholder: searchScope ? $t('search_in_scope', { values: { name: searchScope } }) : $t('search_in_photos'),
+    query: controller.query,
+    loadSuggestions: controller.loadScopedSuggestions,
+    onSubmit: controller.submitSearch,
+    onPick: controller.applyScopedSuggestion,
+  });
   const pinnedChips = $derived(controller.libraryViewActive ? libraryViewChips() : []);
 </script>
 
@@ -162,7 +172,7 @@
           filterActive={controller.activeFilterCount > 0 || controller.libraryViewActive}
           onExpandFilters={() => (controller.filterCollapsed = false)}
           showSearchButton={searchButton && controller.isBrowse && !selecting}
-          onSearch={searchButton ? () => globalSearchManager.open() : undefined}
+          {scopedSearch}
         />
       {/if}
       <!-- A filter change rebuilds what is below: the old view stays up until the new one has loaded. -->

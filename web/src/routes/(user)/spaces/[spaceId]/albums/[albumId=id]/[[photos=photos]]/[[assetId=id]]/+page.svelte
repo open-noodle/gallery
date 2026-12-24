@@ -7,7 +7,7 @@
   import FilterPanel from '#lib/components/filter-panel/filter-panel.svelte';
   import FilterToggleButton from '#lib/components/filter-panel/filter-toggle-button.svelte';
   import UserPageLayout from '#lib/components/layouts/UserPageLayout.svelte';
-  import ScopedSearchButton from '#lib/components/search/scoped-search-button.svelte';
+  import ScopedSearch from '#lib/components/search/scoped-search.svelte';
   import SmartSearchResults from '#lib/components/search/smart-search-results.svelte';
   import ControlAppBar from '#lib/components/shared-components/ControlAppBar.svelte';
   import ButtonContextMenu from '#lib/components/shared-components/context-menu/ButtonContextMenu.svelte';
@@ -21,7 +21,6 @@
   import AlbumStackMenuOptions from '#lib/gallery/stack/AlbumStackMenuOptions.svelte';
   import { AssetMultiSelectManager, assetMultiSelectManager } from '#lib/managers/asset-multi-select-manager.svelte.ts';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
-  import { globalSearchManager } from '#lib/managers/global-search-manager.svelte.ts';
   import { TimelineManager } from '#lib/managers/timeline-manager/timeline-manager.svelte.ts';
   import type { TimelineAsset } from '#lib/managers/timeline-manager/types.ts';
   import SharedLinkCreateModal from '#lib/modals/SharedLinkCreateModal.svelte';
@@ -337,10 +336,15 @@
             <div class="hidden md:flex md:items-center" data-testid="timeline-desktop-grouping-control">
               <TimelineGroupingControl grouping={filtered.grouping} onGroupingChange={filtered.onGroupingChange} />
             </div>
-            <!-- #1051: the "search here" affordance, desktop-only to match the grouping pill beside it.
-                 Below md the nav bar's own magnifier opens the same page-scoped palette. -->
+            <!-- #1051: the "search here" field, grown in place from the magnifier. -->
             <div class="hidden md:flex md:items-center" data-testid="space-album-toolbar-search">
-              <ScopedSearchButton onclick={() => globalSearchManager.open()} />
+              <ScopedSearch
+                placeholder={$t('search_in_scope', { values: { name: album.albumName } })}
+                query={filtered.query}
+                loadSuggestions={filtered.loadScopedSuggestions}
+                onSubmit={filtered.submitSearch}
+                onPick={filtered.applyScopedSuggestion}
+              />
             </div>
           </div>
         {/if}

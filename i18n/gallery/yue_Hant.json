@@ -1,3 +1,6 @@
 {
-  "background_location_permission_content": "為咗可以喺後台行緊嗰陣時換網絡，Noodle Gallery喺任何時間都一定要有精確位置嘅權限，咁個程式先可以讀取你用緊 Wi-Fi 個名"
+  "background_location_permission_content": "為咗可以喺後台行緊嗰陣時換網絡，Noodle Gallery喺任何時間都一定要有精確位置嘅權限，咁個程式先可以讀取你用緊 Wi-Fi 個名",
+  "search_in_photos": "喺你嘅相入面搜尋",
+  "search_in_scope": "喺「{name}」搜尋",
+  "search_scope_suggestion_count": "建議：{count}"
 }

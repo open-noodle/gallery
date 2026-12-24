@@ -1115,13 +1115,15 @@ describe('Photos page search URL state', () => {
       ).toBeInTheDocument();
     });
 
-    it('opens the page-scoped search palette when clicked', async () => {
+    it('grows into a search field in place, and leaves the general search closed', async () => {
       mockPage.url = new URL('https://gallery.test/photos');
 
       await renderPage();
       await userEvent.click(page.getByTestId('scoped-search-button'));
 
-      expect(mockOpenSearchPalette).toHaveBeenCalledOnce();
+      await expect.element(page.getByTestId('scoped-search-input')).toBeInTheDocument();
+      expect(page.getByTestId('scoped-search-input').element().getAttribute('placeholder')).toMatch(/^search[ _]in/i);
+      expect(mockOpenSearchPalette).not.toHaveBeenCalled();
     });
 
     it('is hidden while photos selection mode is active', async () => {
