@@ -19,6 +19,11 @@ use crate::vips::{self, Result};
 /// Each function clamps its output before the next one runs, as browsers do, so the steps cannot be folded into one
 /// linear map. They are defined on encoded values and straight alpha, so this runs on the SDR output, never in linear
 /// light; an adjusted image is always SDR.
+///
+/// The other values have no CSS function. They run around those four, on the same encoded values, and the web editor
+/// previews them with the same arithmetic in `adjustPixels` (image-adjust.ts): vibrance after saturation, then warmth
+/// and tint, shadows and highlights, fade and the vignette after contrast. Zero leaves the pixels alone, so an
+/// adjustment stored before they existed renders as it always did. `tests/fixtures/image_adjust.csv` pins both sides.
 #[napi(object)]
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Adjust {
@@ -26,21 +31,77 @@ pub struct Adjust {
     pub contrast: f64,
     pub saturation: f64,
     pub invert: bool,
+    pub highlights: f64,
+    pub shadows: f64,
+    pub warmth: f64,
+    pub tint: f64,
+    pub vibrance: f64,
+    /// 0 to 100; the others are -100 to 100.
+    pub fade: f64,
+    /// Above zero darkens the corners, below lightens them.
+    pub vignette: f64,
 }
 
+/// The luminance weights of the CSS filters.
+const LUMA: [f64; 3] = [0.213, 0.715, 0.072];
+/// The peak of `v * (1 - v)^3`, so the shadow and highlight curves reach their full height.
+const CURVE_PEAK: f64 = 27.0 / 256.0;
+
 impl Adjust {
-    fn tone(&self, value: f64) -> u8 {
+    /// What warmth and tint multiply each channel by.
+    fn gains(&self) -> [f64; 3] {
+        let (warmth, tint) = (self.warmth / 100.0, self.tint / 100.0);
+        [
+            (1.0 + 0.2 * warmth) * (1.0 + 0.075 * tint),
+            1.0 - 0.15 * tint,
+            (1.0 - 0.2 * warmth) * (1.0 + 0.075 * tint),
+        ]
+    }
+
+    /// Everything that looks at one channel only.
+    fn tone(&self, value: f64, gain: f64) -> f64 {
         let brightness = 1.0 + self.exposure / 100.0;
         let contrast = 1.0 + self.contrast / 100.0;
         let mut value = if self.invert { 1.0 - value } else { value };
         value = (value * brightness).clamp(0.0, 1.0);
         value = ((value - 0.5) * contrast + 0.5).clamp(0.0, 1.0);
-        (value * 255.0).round() as u8
+        value = (value * gain).clamp(0.0, 1.0);
+        // Lifting shadows and pulling highlights down has twice the reach of the opposite, which would otherwise
+        // flatten the darkest or brightest tones into one.
+        let (shadows, highlights) = (self.shadows / 100.0, self.highlights / 100.0);
+        let shadows = shadows * if shadows > 0.0 { 0.2 } else { 0.1 };
+        let highlights = highlights * if highlights < 0.0 { 0.2 } else { 0.1 };
+        let rest = 1.0 - value;
+        value += (shadows * value * rest * rest * rest + highlights * value * value * value * rest)
+            / CURVE_PEAK;
+        let fade = self.fade / 100.0;
+        (value * (1.0 - 0.25 * fade) + 0.12 * fade).clamp(0.0, 1.0)
     }
 
-    /// Pixels of three or four bands; alpha is left as it is.
-    pub fn apply(&self, pixels: &mut [u8], bands: usize) {
-        let table: [u8; 256] = std::array::from_fn(|code| self.tone(code as f64 / 255.0));
+    /// Nearly grey colours change most, strong ones least.
+    fn vibrant(&self, rgb: [f64; 3]) -> [f64; 3] {
+        let chroma = rgb[0].max(rgb[1]).max(rgb[2]) - rgb[0].min(rgb[1]).min(rgb[2]);
+        let luma = LUMA[0] * rgb[0] + LUMA[1] * rgb[1] + LUMA[2] * rgb[2];
+        let amount = 1.0 + self.vibrance / 100.0 * (1.0 - chroma);
+        rgb.map(|value| (luma + (value - luma) * amount).clamp(0.0, 1.0))
+    }
+
+    /// How far the vignette reaches at `position` of `length`, squared: 0 in the middle, 0.5 at the edge.
+    fn reach(position: usize, length: usize) -> f64 {
+        let offset = (position as f64 + 0.5) / length as f64 * 2.0 - 1.0;
+        offset * offset / 2.0
+    }
+
+    /// Pixels of three or four bands in rows of `width`; alpha is left as it is.
+    pub fn apply(&self, pixels: &mut [u8], bands: usize, width: usize) {
+        let gains = self.gains();
+        let code = |value: f64| (value * 255.0).round() as u8;
+        let table: [[f64; 256]; 3] = std::array::from_fn(|band| {
+            std::array::from_fn(|code| self.tone(code as f64 / 255.0, gains[band]))
+        });
+        let mixes = self.saturation != 0.0 || self.vibrance != 0.0;
+        let height = pixels.len() / bands / width;
+        let vignette = self.vignette / 100.0 * 0.8;
         let s = 1.0 + self.saturation / 100.0;
         // https://www.w3.org/TR/filter-effects-1/#saturateEquivalent
         let matrix = [
@@ -48,21 +109,37 @@ impl Adjust {
             [0.213 - 0.213 * s, 0.715 + 0.285 * s, 0.072 - 0.072 * s],
             [0.213 - 0.213 * s, 0.715 - 0.715 * s, 0.072 + 0.928 * s],
         ];
-        for pixel in pixels.chunks_exact_mut(bands) {
-            if self.saturation == 0.0 {
-                for value in &mut pixel[..3] {
-                    *value = table[usize::from(*value)];
+        for (y, row) in pixels.chunks_exact_mut(bands * width).enumerate() {
+            let down = Self::reach(y, height);
+            for (x, pixel) in row.chunks_exact_mut(bands).enumerate() {
+                let codes = [pixel[0], pixel[1], pixel[2]];
+                let mut rgb: [f64; 3] = if mixes {
+                    let rgb = codes.map(|value| f64::from(value) / 255.0);
+                    let mut mixed = matrix.map(|row| {
+                        let sum: f64 = row.iter().zip(&rgb).map(|(w, value)| w * value).sum();
+                        sum.clamp(0.0, 1.0)
+                    });
+                    if self.vibrance != 0.0 {
+                        mixed = self.vibrant(mixed);
+                    }
+                    std::array::from_fn(|band| self.tone(mixed[band], gains[band]))
+                } else {
+                    std::array::from_fn(|band| table[band][usize::from(codes[band])])
+                };
+                if vignette != 0.0 {
+                    let reach = down + Self::reach(x, width);
+                    let amount = vignette * reach * reach;
+                    rgb = rgb.map(|value| {
+                        if amount > 0.0 {
+                            value * (1.0 - amount)
+                        } else {
+                            value - (1.0 - value) * amount
+                        }
+                    });
                 }
-                continue;
-            }
-            let rgb = [pixel[0], pixel[1], pixel[2]].map(|value| f64::from(value) / 255.0);
-            for (value, row) in pixel.iter_mut().zip(&matrix) {
-                let saturated: f64 = row
-                    .iter()
-                    .zip(&rgb)
-                    .map(|(weight, code)| weight * code)
-                    .sum();
-                *value = self.tone(saturated.clamp(0.0, 1.0));
+                for (value, rgb) in pixel.iter_mut().zip(rgb) {
+                    *value = code(rgb);
+                }
             }
         }
     }
@@ -73,7 +150,7 @@ impl Bitmap {
         let image = self.output(transform, None)?;
         let bands = image.get_bands();
         let mut pixels = vips::read::<u8>(&image)?;
-        adjust.apply(&mut pixels, bands as usize);
+        adjust.apply(&mut pixels, bands as usize, image.get_width() as usize);
         let mut adjusted = vips::owned(
             pixels,
             image.get_width(),

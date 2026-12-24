@@ -34731,6 +34731,20 @@
             "minimum": -100,
             "type": "number"
           },
+          "fade": {
+            "description": "Fade, 0 to 100: lifts black and dims white (0 = unchanged)",
+            "format": "double",
+            "maximum": 100,
+            "minimum": 0,
+            "type": "number"
+          },
+          "highlights": {
+            "description": "Highlights, -100 to 100 (0 = unchanged)",
+            "format": "double",
+            "maximum": 100,
+            "minimum": -100,
+            "type": "number"
+          },
           "invert": {
             "default": false,
             "description": "Invert the colours, for scanned film negatives",
@@ -34739,6 +34753,41 @@
           "saturation": {
             "default": 0,
             "description": "Saturation, -100 to 100 (CSS saturate, 0 = unchanged)",
+            "format": "double",
+            "maximum": 100,
+            "minimum": -100,
+            "type": "number"
+          },
+          "shadows": {
+            "description": "Shadows, -100 to 100 (0 = unchanged)",
+            "format": "double",
+            "maximum": 100,
+            "minimum": -100,
+            "type": "number"
+          },
+          "tint": {
+            "description": "Tint, -100 (green) to 100 (magenta), 0 = unchanged",
+            "format": "double",
+            "maximum": 100,
+            "minimum": -100,
+            "type": "number"
+          },
+          "vibrance": {
+            "description": "Vibrance, -100 to 100: saturation that spares strong colours (0 = unchanged)",
+            "format": "double",
+            "maximum": 100,
+            "minimum": -100,
+            "type": "number"
+          },
+          "vignette": {
+            "description": "Vignette, -100 (light corners) to 100 (dark corners), 0 = unchanged",
+            "format": "double",
+            "maximum": 100,
+            "minimum": -100,
+            "type": "number"
+          },
+          "warmth": {
+            "description": "Warmth, -100 (blue) to 100 (yellow), 0 = unchanged",
             "format": "double",
             "maximum": 100,
             "minimum": -100,
@@ -34763,12 +34812,61 @@
             "minimum": -100,
             "type": "number"
           },
+          "fade": {
+            "description": "Fade, 0 to 100: lifts black and dims white (0 = unchanged)",
+            "format": "double",
+            "maximum": 100,
+            "minimum": 0,
+            "type": "number"
+          },
+          "highlights": {
+            "description": "Highlights, -100 to 100 (0 = unchanged)",
+            "format": "double",
+            "maximum": 100,
+            "minimum": -100,
+            "type": "number"
+          },
           "invert": {
             "description": "Invert the colours, for scanned film negatives",
             "type": "boolean"
           },
           "saturation": {
             "description": "Saturation, -100 to 100 (CSS saturate, 0 = unchanged)",
+            "format": "double",
+            "maximum": 100,
+            "minimum": -100,
+            "type": "number"
+          },
+          "shadows": {
+            "description": "Shadows, -100 to 100 (0 = unchanged)",
+            "format": "double",
+            "maximum": 100,
+            "minimum": -100,
+            "type": "number"
+          },
+          "tint": {
+            "description": "Tint, -100 (green) to 100 (magenta), 0 = unchanged",
+            "format": "double",
+            "maximum": 100,
+            "minimum": -100,
+            "type": "number"
+          },
+          "vibrance": {
+            "description": "Vibrance, -100 to 100: saturation that spares strong colours (0 = unchanged)",
+            "format": "double",
+            "maximum": 100,
+            "minimum": -100,
+            "type": "number"
+          },
+          "vignette": {
+            "description": "Vignette, -100 (light corners) to 100 (dark corners), 0 = unchanged",
+            "format": "double",
+            "maximum": 100,
+            "minimum": -100,
+            "type": "number"
+          },
+          "warmth": {
+            "description": "Warmth, -100 (blue) to 100 (yellow), 0 = unchanged",
             "format": "double",
             "maximum": 100,
             "minimum": -100,

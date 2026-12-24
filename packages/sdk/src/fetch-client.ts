@@ -2077,20 +2077,48 @@ export type AssetImageAdjustResponseDto = {
     contrast: number;
     /** Exposure, -100 to 100 (CSS brightness, 0 = unchanged) */
     exposure: number;
+    /** Fade, 0 to 100: lifts black and dims white (0 = unchanged) */
+    fade?: number;
+    /** Highlights, -100 to 100 (0 = unchanged) */
+    highlights?: number;
     /** Invert the colours, for scanned film negatives */
     invert: boolean;
     /** Saturation, -100 to 100 (CSS saturate, 0 = unchanged) */
     saturation: number;
+    /** Shadows, -100 to 100 (0 = unchanged) */
+    shadows?: number;
+    /** Tint, -100 (green) to 100 (magenta), 0 = unchanged */
+    tint?: number;
+    /** Vibrance, -100 to 100: saturation that spares strong colours (0 = unchanged) */
+    vibrance?: number;
+    /** Vignette, -100 (light corners) to 100 (dark corners), 0 = unchanged */
+    vignette?: number;
+    /** Warmth, -100 (blue) to 100 (yellow), 0 = unchanged */
+    warmth?: number;
 };
 export type AssetImageAdjustDto = {
     /** Contrast, -100 to 100 (CSS contrast, 0 = unchanged) */
     contrast?: number;
     /** Exposure, -100 to 100 (CSS brightness, 0 = unchanged) */
     exposure?: number;
+    /** Fade, 0 to 100: lifts black and dims white (0 = unchanged) */
+    fade?: number;
+    /** Highlights, -100 to 100 (0 = unchanged) */
+    highlights?: number;
     /** Invert the colours, for scanned film negatives */
     invert?: boolean;
     /** Saturation, -100 to 100 (CSS saturate, 0 = unchanged) */
     saturation?: number;
+    /** Shadows, -100 to 100 (0 = unchanged) */
+    shadows?: number;
+    /** Tint, -100 (green) to 100 (magenta), 0 = unchanged */
+    tint?: number;
+    /** Vibrance, -100 to 100: saturation that spares strong colours (0 = unchanged) */
+    vibrance?: number;
+    /** Vignette, -100 (light corners) to 100 (dark corners), 0 = unchanged */
+    vignette?: number;
+    /** Warmth, -100 (blue) to 100 (yellow), 0 = unchanged */
+    warmth?: number;
 };
 export type CropParameters = {
     /** Height of the crop */

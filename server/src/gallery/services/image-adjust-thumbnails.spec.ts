@@ -1,5 +1,6 @@
 import { AssetEditAction } from 'src/dtos/editing.dto.js';
 import { AssetFileType, AssetType } from 'src/enum.js';
+import { NEUTRAL_IMAGE_ADJUST } from 'src/gallery/dtos/image-adjust.dto.js';
 import { MediaService } from 'src/services/media.service.js';
 import type { Bitmap } from 'src/types.js';
 import { AssetFactory } from 'test/factories/asset.factory.js';
@@ -24,7 +25,7 @@ describe('MediaService (image adjust)', () => {
     mocks.media.getImageMetadata.mockResolvedValue({ width: 100, height: 100 });
   });
 
-  const adjust = { exposure: 20, contrast: 0, saturation: 0, invert: true };
+  const adjust = { ...NEUTRAL_IMAGE_ADJUST, exposure: 20, invert: true, vignette: 30 };
 
   it('should generate the edited files for an image whose only edit is the adjustment', async () => {
     const asset = AssetFactory.from().exif().build();
