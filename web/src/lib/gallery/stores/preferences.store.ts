@@ -3,6 +3,9 @@ import { persisted } from 'svelte-persisted-store';
 export const videoViewerVolume = persisted<number>('video-viewer-volume', 1, {});
 export const videoViewerMuted = persisted<boolean>('video-viewer-muted', false, {});
 
+/** The photo editor shows every slider, the histogram and the history, not only the one-tap looks. */
+export const editorShowsEverything = persisted<boolean>('editor-shows-everything', false, {});
+
 export enum PeopleSortBy {
   PhotoCount = 'photoCount',
   Name = 'name',

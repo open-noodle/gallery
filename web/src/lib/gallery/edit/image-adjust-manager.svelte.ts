@@ -1,10 +1,15 @@
+import { autoAdjust } from '#lib/gallery/edit/auto-adjust.ts';
 import {
   NEUTRAL_IMAGE_ADJUST,
   imageAdjustFilter,
   isNeutralImageAdjust,
   isSameImageAdjust,
+  needsPixels,
+  type AdjustValue,
   type ImageAdjust,
 } from '#lib/gallery/edit/image-adjust.ts';
+import { lookAdjust, type LookId } from '#lib/gallery/edit/looks.ts';
+import type { Channel } from '#lib/gallery/edit/tones.ts';
 import type { EditActions, EditToolManager } from '#lib/managers/edit/edit-manager.svelte.ts';
 import { waitForWebsocketEvent } from '#lib/stores/websocket.ts';
 import {
@@ -13,43 +18,67 @@ import {
   removeAssetAdjust,
   removeAssetEdits,
   updateAssetAdjust,
+  type AssetImageAdjustResponseDto,
   type AssetResponseDto,
 } from '@immich/sdk';
 
+/** What a step in the history was made with. */
+export type AdjustControl = AdjustValue | 'invert' | 'look' | 'auto' | 'reset' | 'opened';
+export type AdjustStep = { control: AdjustControl; look?: LookId; strength?: number; state: ImageAdjust };
+
+const complete = (adjust: AssetImageAdjustResponseDto): ImageAdjust => ({
+  ...NEUTRAL_IMAGE_ADJUST,
+  ...Object.fromEntries(Object.entries(adjust).filter(([, value]) => value !== undefined && value !== null)),
+});
+
 /**
-The Adjust panel's state: exposure, contrast, saturation and invert, saved through `PUT /assets/{id}/adjust`
-(stored beside asset_edit, not in it, so stock Immich clients never see an action they cannot decode).
+The Adjust panel's state: the slider values, saved through `PUT /assets/{id}/adjust` (stored beside asset_edit, not in
+it, so stock Immich clients never see an action they cannot decode), and the steps that led to them. The steps last as
+long as the editor is open: the server keeps only the result.
 */
 export class ImageAdjustManager {
   /** Which half of the transform panel shows: the Adjust sliders or Immich's crop grid. */
   mode = $state<'edit' | 'crop'>('edit');
 
-  exposure = $state(0);
-  contrast = $state(0);
-  saturation = $state(0);
-  invert = $state(false);
+  current = $state<ImageAdjust>({ ...NEUTRAL_IMAGE_ADJUST });
 
   /** The adjustment the server holds, so an unchanged panel saves nothing. */
   #saved = $state<ImageAdjust>({ ...NEUTRAL_IMAGE_ADJUST });
 
-  current: ImageAdjust = $derived({
-    exposure: this.exposure,
-    contrast: this.contrast,
-    saturation: this.saturation,
-    invert: this.invert,
-  });
+  steps = $state<AdjustStep[]>([{ control: 'opened', state: { ...NEUTRAL_IMAGE_ADJUST } }]);
+  position = $state(0);
+
+  /** Shows the photo without the adjustment while the compare button is held. */
+  isComparing = $state(false);
+  /** The colors the preview shows. This never changes the saved photo. */
+  channels = $state<Record<Channel, boolean>>({ red: true, green: true, blue: true });
+  /** A small copy of the untouched photo for the looks, the histogram and Auto; `null` until it has loaded. */
+  sample = $state.raw<ImageData | null>(null);
+  /** The preview has the photo's pixels, so it can show what no CSS filter can. */
+  hasPixels = $state(false);
+  /** The browser may not read the pixels of a photo that a storage host serves without allowing it. */
+  isPixelsBlocked = $state(false);
 
   hasChanges = $derived(!isSameImageAdjust(this.current, this.#saved));
   canReset = $derived(!isNeutralImageAdjust(this.current));
-  filter = $derived(imageAdjustFilter(this.current));
+  canUndo = $derived(this.position > 0);
+  canRedo = $derived(this.position < this.steps.length - 1);
+  step = $derived(this.steps[this.position]);
+
+  needsPixels = $derived(needsPixels(this.current) || Object.values(this.channels).includes(false));
+  /** The drawn preview covers the photo; otherwise the CSS filter shows the adjustment. */
+  isDrawn = $derived(this.hasPixels && this.needsPixels && !this.isComparing);
+  filter = $derived.by(() => {
+    if (this.isComparing) {
+      return '';
+    }
+    return this.isDrawn ? 'opacity(0)' : imageAdjustFilter(this.current);
+  });
 
   async load(assetId: string) {
-    this.#set(NEUTRAL_IMAGE_ADJUST);
-    this.#saved = { ...NEUTRAL_IMAGE_ADJUST };
+    this.#open(NEUTRAL_IMAGE_ADJUST);
     try {
-      const adjust = await getAssetAdjust({ id: assetId });
-      this.#saved = { ...adjust };
-      this.#set(adjust);
+      this.#open(complete(await getAssetAdjust({ id: assetId })));
     } catch (error) {
       console.error('Failed to load the image adjustment', error);
     }
@@ -61,29 +90,77 @@ export class ImageAdjustManager {
       return false;
     }
 
-    const adjust = this.current;
+    const adjust = { ...this.current };
     await (isNeutralImageAdjust(adjust)
       ? removeAssetAdjust({ id: assetId })
       : updateAssetAdjust({ id: assetId, assetImageAdjustDto: adjust }));
-    this.#saved = { ...adjust };
+    this.#saved = adjust;
     return true;
   }
 
+  /**
+  Adds what is on screen to the history. Moving the same control again changes its step instead of adding one, and a
+  new step after an undo drops the steps that were undone.
+  */
+  commit(control: AdjustControl, details: Pick<AdjustStep, 'look' | 'strength'> = {}) {
+    if (isSameImageAdjust(this.step.state, this.current)) {
+      return;
+    }
+    const step = { control, ...details, state: { ...this.current } };
+    const isSame = this.position > 0 && this.step.control === control && this.step.look === details.look;
+    const kept = isSame ? this.position : this.position + 1;
+    this.steps = [...this.steps.slice(0, kept), step];
+    this.position = kept;
+  }
+
+  jumpTo(position: number) {
+    if (position < 0 || position >= this.steps.length) {
+      return;
+    }
+    this.position = position;
+    this.current = { ...this.steps[position].state };
+  }
+
+  undo() {
+    this.jumpTo(this.position - 1);
+  }
+
+  redo() {
+    this.jumpTo(this.position + 1);
+  }
+
+  applyLook(look: LookId, strength = 100) {
+    this.current = lookAdjust(look, strength, this.current.invert);
+    this.commit('look', { look, strength });
+  }
+
+  applyAuto() {
+    if (this.sample) {
+      this.current = autoAdjust(this.sample.data, this.current.invert);
+      this.commit('auto');
+    }
+  }
+
   resetAllChanges() {
-    this.#set(NEUTRAL_IMAGE_ADJUST);
+    this.current = { ...NEUTRAL_IMAGE_ADJUST };
+    this.commit('reset');
   }
 
   reset() {
     this.mode = 'edit';
-    this.#set(NEUTRAL_IMAGE_ADJUST);
-    this.#saved = { ...NEUTRAL_IMAGE_ADJUST };
+    this.isComparing = false;
+    this.channels = { red: true, green: true, blue: true };
+    this.sample = null;
+    this.hasPixels = false;
+    this.isPixelsBlocked = false;
+    this.#open(NEUTRAL_IMAGE_ADJUST);
   }
 
-  #set({ exposure, contrast, saturation, invert }: ImageAdjust) {
-    this.exposure = exposure;
-    this.contrast = contrast;
-    this.saturation = saturation;
-    this.invert = invert;
+  #open(adjust: ImageAdjust) {
+    this.current = { ...adjust };
+    this.#saved = { ...adjust };
+    this.steps = [{ control: 'opened', state: { ...adjust } }];
+    this.position = 0;
   }
 }
 
