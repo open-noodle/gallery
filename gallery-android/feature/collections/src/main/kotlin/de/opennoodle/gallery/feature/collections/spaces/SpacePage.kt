@@ -135,8 +135,12 @@ fun SpacePage(model: SpaceModel, collections: CollectionsPort, grid: PhotoGrid, 
     docked = true,
     canSelect = space != null && !state.context.policy.readOnly,
     onOpen = space?.let { shown -> hooks.openSpacePhoto?.let { open -> { id: RemoteId -> open(id, shown.id) } } } ?: hooks.openPhoto?.let { open -> { id: RemoteId -> open(id, null) } },
-    actions = {
+    actions = { headerShown ->
       if (space == null) return@PhotosPage
+      // The space's people: on the bar while the header is on screen, in the menu otherwise, never in both.
+      val people = if (hooks.canOpen(Route.SpacePeople(space.id))) access(SpaceOperation.ViewPeople) else CollectionAccess.Hidden
+      val openPeople = { hooks.open(Route.SpacePeople(space.id)) }
+      if (headerShown && people != CollectionAccess.Hidden) BarIcon(Icons.Person, tr(S.people), "space-view-people", people == CollectionAccess.Allowed, openPeople)
       if (state.context.isOnline) hooks.search?.let { search -> BarIcon(Icons.Search, tr(S.search), "space-search") { search(null, space.id, space.name) } }
       val add = access(SpaceOperation.AddPhotos)
       if (add != CollectionAccess.Hidden) BarIcon(CollectionIcons.AddPhoto, tr(S.add_photos), "space-add", add == CollectionAccess.Allowed) {
@@ -158,9 +162,7 @@ fun SpacePage(model: SpaceModel, collections: CollectionsPort, grid: PhotoGrid, 
             },
           )
           MenuEntry(tr(S.members), CollectionIcons.Group, "menu-members", access(SpaceOperation.ViewMembers), pick { hooks.open(Route.SpaceMembers(space.id)) })
-          if (hooks.canOpen(Route.SpacePeople(space.id))) {
-            MenuEntry(tr(S.people), Icons.Person, "menu-people", access(SpaceOperation.ViewPeople), pick { hooks.open(Route.SpacePeople(space.id)) })
-          }
+          if (!headerShown) MenuEntry(tr(S.people), Icons.Person, "menu-people", people, pick(openPeople))
           MenuEntry(tr(S.space_albums_page_title), CollectionIcons.Folder, "menu-albums", access(SpaceOperation.ViewAlbums), pick { hooks.open(Route.SpaceAlbums(space.id)) })
           MenuEntry(tr(S.spaces_edit), CollectionIcons.Edit, "menu-edit", access(SpaceOperation.Edit), pick { dialog = SpaceDialog.Edit })
           // One of its photos: there are some to choose from.

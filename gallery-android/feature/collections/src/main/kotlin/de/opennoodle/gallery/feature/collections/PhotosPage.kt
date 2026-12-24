@@ -101,7 +101,8 @@ internal fun PhotosPage(
   tapSelects: Boolean = false,
   onOpen: ((RemoteId) -> Unit)? = null,
   overview: OverviewState = rememberOverviewState(),
-  actions: @Composable RowScope.() -> Unit = {},
+  /** Told whether the page's header is on screen: once it is not, the bar says the name, which needs the room. */
+  actions: @Composable RowScope.(headerShown: Boolean) -> Unit = {},
   bar: SelectionBar? = null,
   empty: @Composable () -> Unit = {},
   cover: PageCover? = null,
@@ -156,6 +157,7 @@ internal fun PhotosPage(
   val underBar by remember(heroPx, headPx) { derivedStateOf { heroPx != null && heroPx - scrolled() > headPx } }
   val over by animateFloatAsState(if (underBar) 1f else 0f, LocalMotionPolicy.current.fade(Duration.Base), label = "over")
   LightBarIcons(underBar)
+  val headerShown = !searched && (hero == null || underBar)
   val top: Dp = (hero ?: head) + if (hasGrouping) GROUPING else 0.dp
   val bottom: Dp = when {
     barShown -> system.calculateBottomPadding() + BAR
@@ -172,7 +174,7 @@ internal fun PhotosPage(
   val dates = scroll.time.takeIf { hero != null && count == 0 && !underBar && overview.current == Grouping.All }
   LargePage(
     named, onBack.takeIf { count == 0 }, modifier.testTag("photos-page"),
-    actions = { if (count > 0) RoundButton(Icons.Close, tr(S.close), "stop-selecting") { chosen?.clear() } else actions() },
+    actions = { if (count > 0) RoundButton(Icons.Close, tr(S.close), "stop-selecting") { chosen?.clear() } else actions(headerShown) },
     subtitle = dates, overCover = over,
   ) {
     Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) {
