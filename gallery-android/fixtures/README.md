@@ -196,7 +196,7 @@ strings or App (`aNewSourceFindsItsPlace`, the entry points, `TypingModelTests`,
 | | `sections` | `context`, `text`, `show`, `rows` | `{sections}` |
 | | `returnEffect` | `context`, `text` | `{effect}` Return runs, or null |
 | | `prefixes` | | `{chars, labels}` |
-| | `apply` | `effects` (an effect, or `recall` of a search), optional `fixed` (a filter id) | `{applied, states}` after each |
+| | `apply` | `effects` (an effect each), optional `fixed` (a filter id) | `{applied, states}` after each |
 | | `submit` | `text` | `{query}` the field submits, or null |
 | | `asks` | `target: [selection or results, n]` | `{asks}` before adding all |
 | | `suggest` | `widget` (or `all`), `text`, `options`, `words`, `rows` | `{rows}` |
@@ -204,18 +204,18 @@ strings or App (`aNewSourceFindsItsPlace`, the entry points, `TypingModelTests`,
 **Context.** `scope` and `back` are scopes written `photos`, `album:<id>`, `space:<id>`, `person:<id>`, `favorites`; `backName`;
 `words` maps string keys to names (a key not in it is itself, `N stars`, dates as below); `options` the loaded lists (`none`: nothing
 loaded), with `merge` replacing some of them; `server`: `none` before the server answers, else a Gallery with options; `scopes`: the
-albums and spaces (`scope`, `name`, `count`, `canAdd`); `recents.ops`: `record` a search, `opened` a scope, `clear`, in order; `state`:
+albums and spaces (`scope`, `name`, `count`, `canAdd`); `state`:
 the search; `selected`, `total`, `adds` (`none`, `albumsOnly`, `albumsAndSpaces`, `albumsAndOtherSpaces`), `isOffline`, `isReadOnly`,
 `panel: {id, target}`; `actions`: `{id, title: "key k" or "counted k", target, destructive, offered: "notReadOnly", effect: "open <page>"}`,
 and `selectionOffer`, the selection bar's entries, which put the selection's own actions (`TypingAction.selection`) in front of the
 others that are not the selection's; `runnable`, with `*actions` for every action's id and `*panels` for the three pickers.
 
-**Rows.** `show` names the section's fields (`id`, `title`, `style`, `canClear`, `canClose`), `rows` the row's: `title` (in the
+**Rows.** `show` names the section's fields (`id`, `title`, `style`, `canClose`), `rows` the row's: `title` (in the
 context's words: a count after its name, `looks like x`, `Back to x`, `name “x”`), `subtitle` and section titles as the model holds them
 (`key k`, `verbatim v`, `counted k n`, `named k v`), `primary`, `secondary`, `count`, `icon` (`symbol`, `widget`, `face`, `pet`,
 `cover album`, `cover space`: which symbol is each app's own), `name`, `greyed`, `chosen`, `here`, `return`, `destructive`. One field is
 written bare; several as an object without the empty ones (null, false, `[]`). **Effects:** `addFilter <widget> <option id>`,
-`lookLike <text>`, `recall`, `moveScope <scope>`, `back`, `open <page>`, `action <id>`, `subpanel <id>`, `type <text>`,
+`lookLike <text>`, `moveScope <scope>`, `back`, `open <page>`, `action <id>`, `subpanel <id>`, `type <text>`,
 `addTo <scope>`, `create <name>`, `closePanel`. **Dates:** `year 2024`, `month 2024-6`, `decade 2020`. **Searches:** `people:
 [[filterId, name, profile]]`, `tags: [[id, value]]`, `place: [country, city]`, `favoritesOnly`, `query`; written back without their
 defaults, with `date` and `order`.

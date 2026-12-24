@@ -224,7 +224,6 @@ public final class ShellModel {
     didSet {
       followPaths()
       followListSearch()
-      for (place, path) in paths where path.count > (oldValue[place]?.count ?? 0) { if let top = path.last { opened(top) } }
     }
   }
   public private(set) var bar: ShellBar
@@ -236,8 +235,6 @@ public final class ShellModel {
   /// Search was tapped and a search of photos opened, asking nothing yet: the app opens the keyboard with it. Not told of a
   /// list's search, which opens its own, nor of a search from elsewhere, moved or restored, whose results come first.
   @ObservationIgnored public var searchStarted: () -> Void = {}
-  /// A page was opened on top of a place: typing's "Recently opened" keeps its albums and spaces.
-  @ObservationIgnored public var opened: (Route) -> Void = { _ in }
   /// The search that is open, on a page of the place it names. One at a time; the shell owns it, and the
   /// pages show its results.
   public private(set) var search: SearchSession?

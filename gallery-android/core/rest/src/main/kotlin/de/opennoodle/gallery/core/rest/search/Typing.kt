@@ -16,9 +16,6 @@ sealed interface TypingEffect {
   /** The text as a file name, where the server can't search by look-alike: the file name filter set to it, any text search ended. */
   data class FileName(val text: String) : TypingEffect
 
-  /** A recent search replaces the filters and the text; its people are translated to the scope. */
-  data class Recall(val recent: SearchRecent) : TypingEffect
-
   /** Moves the search into an album or a space, or to the Library. */
   data class MoveScope(val scope: SearchScope) : TypingEffect
 
@@ -55,9 +52,6 @@ enum class GoToPage(val wire: String) {
 /** What a row or a section says, for the screen to put in words. The model has no strings. */
 sealed interface TypingText {
   data class Plain(val text: WidgetText) : TypingText
-
-  /** A recent: its values one after the other, "Anna · Kyoto". */
-  data class Joined(val texts: List<WidgetText>) : TypingText
 
   /** A string key with a `count`: "12 selected", "Select all 1,234". */
   data class Counted(val key: String, val count: Int) : TypingText
@@ -129,8 +123,6 @@ data class TypingSection(
   val title: TypingText?,
   val style: Style,
   val items: List<TypingItem>,
-  /** Recent's Clear. */
-  val canClear: Boolean = false,
   /** A picker's way back to the list ("‹ Add 12 photos to"). */
   val canClose: Boolean = false,
 ) {
@@ -197,7 +189,6 @@ data class TypingContext(
   val server: SearchCapabilities? = null,
   val options: Options = Options(),
   val scopes: List<SearchScopeEntry> = emptyList(),
-  val recents: SearchRecents = SearchRecents(),
   /** Photos selected. */
   val selected: Int = 0,
   /** Where the selection may go, as its bar says: no "+ N", "Add N" or Add to without it. */
@@ -222,7 +213,7 @@ data class TypingContext(
 ) {
   /** The effect has someone to run it. */
   fun canRun(effect: TypingEffect): Boolean = when (effect) {
-    is TypingEffect.AddFilter, is TypingEffect.LookLike, is TypingEffect.FileName, is TypingEffect.Recall, is TypingEffect.Type, TypingEffect.ClosePanel -> true
+    is TypingEffect.AddFilter, is TypingEffect.LookLike, is TypingEffect.FileName, is TypingEffect.Type, TypingEffect.ClosePanel -> true
     is TypingEffect.AddTo -> (if (effect.scope is SearchScope.Space) TypingSubpanel.PICK_SPACE else TypingSubpanel.PICK_ALBUM) in runnable
     is TypingEffect.Create -> TypingSubpanel.CREATE_ALBUM in runnable
     is TypingEffect.MoveScope -> "moveScope" in runnable
@@ -271,7 +262,6 @@ class TypingSource(
   /** Without a prefix: before typing, while typing, or neither (it lists under a prefix only). */
   val shows: Set<Shows>,
   val style: TypingSection.Style = TypingSection.Style.List,
-  val canClear: Boolean = false,
   /** The [TypingSubpanel] it lists in, and only there; null for the list itself. */
   val panel: String? = null,
   val match: (TypingQuery, TypingContext) -> List<TypingItem>,
@@ -358,7 +348,7 @@ data class TypingRegistry(val sources: List<TypingSource>, val prefixes: List<Ty
     }
     val list = chosen.sortedBy { it.order }.mapNotNull { source ->
       val items = source.match(query, context)
-      if (items.isEmpty()) null else TypingSection(source.id, source.title(context), source.style, items, source.canClear)
+      if (items.isEmpty()) null else TypingSection(source.id, source.title(context), source.style, items)
     }
     // A picker's first section has the way back, and the picker marks its own row for Return.
     if (panel != null) return list.mapIndexed { i, s -> if (i == 0) s.copy(canClose = true) else s }
@@ -390,12 +380,6 @@ fun SearchState.apply(effect: TypingEffect, fixed: PersonPick? = null): SearchSt
   is TypingEffect.AddFilter -> add(effect.option, effect.widget, fixed)
   is TypingEffect.LookLike -> submit(effect.text)
   is TypingEffect.FileName -> clearQuery().text(filters.text.copy(fileName = effect.text.trim()))
-  is TypingEffect.Recall -> copy(filters = effect.recent.filters).let { s ->
-    when (val query = effect.recent.query) {
-      is Query.Text -> s.submit(query.text)
-      else -> s.clearQuery()
-    }
-  }
   else -> null
 }
 

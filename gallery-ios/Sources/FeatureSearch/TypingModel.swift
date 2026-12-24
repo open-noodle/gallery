@@ -34,13 +34,12 @@ public struct SearchActOutcome: Hashable, Sendable {
   public init() {}
 }
 
-/// Typing in the field: what is typed, the panel's list over what is already loaded, the recent searches,
+/// Typing in the field: what is typed, the panel's list over what is already loaded,
 /// and what a row does. The open search's filters belong to the session; a row changes them through `change`.
 @MainActor @Observable
 public final class TypingModel {
   /// What is in the field, after its tokens.
   public var text = ""
-  public private(set) var recents = SearchRecents()
   /// Where the sources and prefixes come from; features add theirs here (6.7.2).
   @ObservationIgnored public var registry = TypingRegistry.standard
   /// The actions offered: App registers the results actions and Go to, and the selection's (6.7.1).
@@ -51,15 +50,8 @@ public final class TypingModel {
   @ObservationIgnored public var readScopes: () async -> Void = {}
   /// The reader's names of string keys and months, for matching (`TypingWords`).
   @ObservationIgnored public var words = TypingWords.plain
-  /// Writes the recents to the account's cache.
-  @ObservationIgnored public var keep: (SearchRecents) -> Void = { _ in }
   /// The session's: what a row changes in the search.
   @ObservationIgnored public var change: ((inout SearchSession) -> Void) -> Void = { _ in }
-  /// Which spaces the timeline shows, for the people a recent brings into this scope.
-  @ObservationIgnored public var spaces: () -> SearchSpaces = { SearchSpaces() }
-  /// A recent's people this scope cannot take were dropped: App says so, as on a move.
-  @ObservationIgnored public var dropped: (SearchFilters, SearchScope) -> Void = { _, _ in }
-
   // The effects a row asks of App. Nil: the row is greyed.
 
   /// Moves the search into an album or a space, or to the Library.
@@ -86,29 +78,10 @@ public final class TypingModel {
 
   public init() {}
 
-  /// The recents kept for the account, read when it signs in. Recents recorded before they came (a search ended within the
-  /// first moments) are newer, and stand.
-  public func restore(_ kept: SearchRecents) {
-    guard recents == SearchRecents() else { return }
-    recents = kept
-  }
-
-  /// The session went from `was` to `now`: a search that ended or moved is a recent. The field empties when it ends.
-  public func follow(from was: SearchSession?, to now: SearchSession?) {
-    let before = recents
-    recents.follow(from: was, to: now)
-    if recents != before { keep(recents) }
-    if now == nil {
-      text = ""
-      panel = nil
-    }
-  }
-
-  /// An album or a space was opened: "Recently opened".
-  public func opened(_ scope: SearchScope) {
-    let before = recents
-    recents.opened(scope)
-    if recents != before { keep(recents) }
+  /// The search ended: the field empties.
+  public func ended() {
+    text = ""
+    panel = nil
   }
 
   /// The ids of the selection's actions, before their entries' (`TypingAction.selection`).
@@ -137,11 +110,6 @@ public final class TypingModel {
 
   @ObservationIgnored private var following: Task<Void, Never>?
 
-  public func clearRecents() {
-    recents.clear()
-    keep(recents)
-  }
-
   /// What the sources match against now.
   public func context(
     _ session: SearchSession, options: SearchOptions, server: SearchServer?, selected: Int = 0, total: Int? = nil,
@@ -152,7 +120,6 @@ public final class TypingModel {
     c.server = server
     c.options = options
     c.scopes = scopes()
-    c.recents = recents
     c.selected = selected
     c.total = total
     c.fixed = fixed
@@ -175,7 +142,7 @@ public final class TypingModel {
 
   public func sections(_ context: TypingContext) -> [TypingSection] { registry.sections(text, context) }
 
-  /// A row was tapped. A filter, a recent or "Photos that look like" changes the search and empties the field; the
+  /// A row was tapped. A filter or "Photos that look like" changes the search and empties the field; the
   /// keyboard stays for more. A picker opens on the photos `context` acts on; adding and creating run on them, and the task
   /// returned ends when the toast has said how it went.
   @discardableResult
@@ -185,19 +152,6 @@ public final class TypingModel {
     case .addFilter, .lookLike:
       change { $0.state.apply(effect, fixed: fixed) }
       text = ""
-    case .recall:
-      // A recent keeps no scope: its people are translated to this one, as a move would.
-      var dropped = SearchFilters(), into: SearchScope?
-      let spaces = spaces()
-      change { session in
-        session.state.apply(effect, fixed: fixed)
-        let moved = session.state.filters.moved(
-          from: nil, to: session.scope, isQuery: session.state.isQueryMode, spaces: spaces, keepsFixed: true)
-        session.state.filters = moved.kept
-        (dropped, into) = (moved.dropped, session.scope)
-      }
-      text = ""
-      if let into, !dropped.people.isEmpty { self.dropped(dropped, into) }
     case let .type(typed): text = typed
     case let .moveScope(scope): moveScope?(scope)
     case .back: back?()

@@ -53,19 +53,18 @@ class TypingWordsTest {
     for (title in actions + picks + sections) assertFalse(title, title.contains("_") || title.contains("{"))
     assertTrue(actions.containsAll(listOf("Select all 1,234", "Add all 1,234 to an album…", "Settings", "Trash", "Backup", "Map", "Archive")))
     assertEquals(listOf("Add to album…", "Create album", "Add to space…"), picks.take(3))
-    assertTrue(sections.containsAll(listOf("Top hit", "Albums & spaces", "Recently opened", "Recent", "12 selected", "Space · 2 photos", "Library", "Go to")))
+    assertTrue(sections.containsAll(listOf("Top hit", "Albums & spaces", "12 selected", "Space · 2 photos", "Library", "Go to")))
     assertEquals(listOf("People", "Tags", "Albums", "Actions"), TypingRegistry.standard.prefixes.map { words.typingKey(it.label) })
     assertEquals("Photos that look like “dogs”", words.typing(TypingText.LooksLike("dogs")))
     assertEquals("Add 12 photos to", words.typing(TypingText.Counted("search_add_photos_to", 12)))
     assertEquals("New album “Road trip”", words.typing(TypingText.Named("search_new_album_named", "Road trip")))
     assertEquals("with 1 photo", words.typing(TypingText.Counted("search_with_photos", 1)))
     assertEquals("Back to Library", words.typing(TypingText.BackTo(WidgetText.Key("library"))))
-    assertEquals("Anna · Favorites", words.typing(TypingText.Joined(listOf(WidgetText.Verbatim("Anna"), WidgetText.Key("favorites")))))
   }
 
   @Test fun `every symbol typing names is drawn`() {
     val names = TypingAction.standard.map { it.icon } + TypingAction.selection(emptyList()).map { it.icon } + scopes.map { it.symbol } +
-      listOf("History", "Search", "MoreHoriz", "AddCircle", "PhotoLibrary")
+      listOf("Search", "MoreHoriz", "AddCircle", "PhotoLibrary")
     for (name in names.toSet()) assertNotNull(name, typingSymbol(name))
   }
 }

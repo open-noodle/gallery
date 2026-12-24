@@ -43,8 +43,6 @@ import de.opennoodle.gallery.core.model.SearchAt
 import de.opennoodle.gallery.core.model.Tab
 import de.opennoodle.gallery.core.rest.search.PlacePick
 import de.opennoodle.gallery.core.rest.search.SearchScope
-import de.opennoodle.gallery.core.rest.search.recentsOf
-import de.opennoodle.gallery.core.rest.search.withRecents
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.flow
 import java.util.concurrent.atomic.AtomicInteger
@@ -65,19 +63,23 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import java.time.LocalDate
+import de.opennoodle.gallery.core.rest.search.OpenSearch
+import de.opennoodle.gallery.core.rest.search.Options
+import de.opennoodle.gallery.core.rest.search.SearchState
 
 /**
  * Typing in search end to end, across the real seams below the screen: the navigation's search of the Library ([SearchSession]) with its
- * typing ([SearchSession.typing]) kept in the settings, the page's timeline ([PageTimelines]) that its grid draws, the search engine
+ * typing ([SearchSession.typing]), the page's timeline ([PageTimelines]) that its grid draws, the search engine
  * over a server that narrows as Gallery's does, and the field, its tokens and the typing panel. "kyto" finds Kyoto; "kyoto" exactly,
  * Return applies it as a token and the grid narrows; Backspace in the empty field takes it away. The panel, opened and closed three
- * times, follows the albums and spaces by one reader at most, and none once it is closed; the search, ended, is a recent.
+ * times, follows the albums and spaces by one reader at most, and none once it is closed; the search, ended, is not offered again.
  */
 @RunWith(AndroidJUnit4::class)
 @Config(qualifiers = "w360dp-h800dp-mdpi")
@@ -117,12 +119,10 @@ class SearchTypingFlowTest {
     val server = LibraryServer()
     val settings = Settings()
     val pages = PageTimelines(Port, work)
-    // As App wires it: the recents kept in the user's settings, the albums and spaces followed through [lists].
+    // As App wires it: the albums and spaces followed through [lists].
     val readers = AtomicInteger()
     var most = 0
     val typing = de.opennoodle.gallery.core.rest.search.TypingModel(work).apply {
-      keep = { recents -> settings.change { it.copy(search = it.search.withRecents("me", recents)) } }
-      restore(settings.state.value.search.recentsOf("me"))
       lists = flow {
         most = maxOf(most, readers.incrementAndGet())
         try {
@@ -205,17 +205,17 @@ class SearchTypingFlowTest {
     }
     assertEquals(1, most)
 
-    // The search, once more on Kyoto, ends: a recent in the settings, offered before typing next time.
+    // The search, once more on Kyoto, ends: nothing is kept of it, and typing offers nothing before a letter next time.
     model.update { it.place(PlacePick("Japan", city = "Kyoto")) }
     compose.waitUntil(5_000) { rows() == 2 }
     compose.runOnIdle { session.follow(null) }
     compose.waitUntil(5_000) { rows() == 3 }
-    assertEquals(PlacePick("Japan", city = "Kyoto"), settings.state.value.search.recentsOf("me").searches.single().filters.place)
+    assertEquals(AppSettings().search, settings.state.value.search)
     compose.runOnIdle { session.follow(at) }
     compose.waitUntil(5_000) { session.model.value?.index?.value != null }
     compose.onNodeWithTag("search-field").performClick()
-    compose.waitUntil(5_000) { exists("typing-recent-0") }
-    compose.onNodeWithTag("typing-recent-0").performClick()
-    compose.waitUntil(5_000) { rows() == 2 }
+    compose.waitUntil(5_000) { typing.isOpen.value }
+    assertFalse(exists("search-typing"))
+    assertEquals(emptyList<String>(), typing.sections(typing.context(OpenSearch(SearchScope.Photos(), SearchState()), Options(), null)).map { it.id })
   }
 }

@@ -99,7 +99,7 @@ extension ListMatch {
         icon: .symbol("person.crop.circle"),
         primary: .addFilter(.people, WidgetOption(id: person.id, label: .verbatim(person.name), count: person.count)))
     }
-    return [TypingSection(id: "list-people", title: .plain(.key("people")), style: .list, items: items, canClear: false)]
+    return [TypingSection(id: "list-people", title: .plain(.key("people")), style: .list, items: items)]
   }
 }
 

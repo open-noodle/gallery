@@ -95,9 +95,8 @@ extension Features {
     }
   }
 
-  /// Typing: the albums and spaces it lists from their own lists, the covers, the recents kept for the
-  /// account, the albums and spaces opened, and the actions it offers. Picking an album or a space moves the search there
-  ///: its page is pushed without the zoom, and the shell takes the search along with its filters. Running actions and
+  /// Typing: the albums and spaces it lists from their own lists, the covers, and the actions it offers. Picking an album or a
+  /// space moves the search there: its page is pushed without the zoom, and the shell takes the search along with its filters. Running actions and
   /// going to a page are wired in `SearchActionsWiring.swift`.
   private func connectTyping() {
     let typing = searchSession.typing, albums = albums, spaces = spaces, nav = main.nav
@@ -107,14 +106,12 @@ extension Features {
       return SearchSpaces(timeline: Set(list.all.filter(\.showsInTimeline).map { "\($0.id)" }))
     }
     nav.searchSpaces = shown
-    typing.spaces = shown
     // A move that dropped people says so briefly.
     let toasts = toasts, strings = main.strings
     let say = { (dropped: SearchFilters, into: SearchScope) in
       if let text = SearchWords.dropped(dropped, into: into, strings) { toasts.say(text) }
     }
     nav.searchMoved = say
-    typing.dropped = say
     searchSession.thumbs = main.photos.grid.thumbs
     searchSession.isOffline = { [weak self] in self?.core.connection.link.value?.isAvailable != true }
     typing.scopes = {
@@ -145,18 +142,10 @@ extension Features {
       }
     }
     typing.back = { [weak nav] in nav?.searchBack() }
-    let log = core.log
-    let kept = KeptSearchRecents(core.cache, core.sessions, session) { log.error("search", $0, $1) }
-    typing.keep = { recents in Task { await kept.keep(recents) } }
-    Task { [weak typing] in
-      let read = await kept.read()
-      typing?.restore(read)
-    }
-    nav.opened = { [weak typing] route in
-      switch route {
-      case let .album(id): typing?.opened(.album(id))
-      case let .space(id): typing?.opened(.space(id))
-      default: break
+    let log = core.log, cache = core.cache, sessions = core.sessions, session = session
+    Task {
+      do { try await OldSearchRecents.erase(cache, sessions, session) } catch is CancellationError {} catch {
+        log.error("search", "the old recent searches cannot be erased", error)
       }
     }
     typing.actions = TypingAction.standard

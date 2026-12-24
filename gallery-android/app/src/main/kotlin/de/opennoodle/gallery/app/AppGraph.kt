@@ -314,7 +314,7 @@ class AppCore(
 
   val appSettings: AppSettingsPort =
     SettingsFile(app.noBackupFilesDir.resolve("settings.json"), Dispatchers.IO.limitedParallelism(1).asExecutor(), problem("app settings")).apply {
-      // Search's hidden sections become the Filters page's Hidden widgets, once.
+      // Search's hidden sections become the Filters page's Hidden widgets, and the searches it remembered are erased, once.
       if (state.value.search.needsMigration) change { it.copy(search = it.search.migrated()) }
     }
 

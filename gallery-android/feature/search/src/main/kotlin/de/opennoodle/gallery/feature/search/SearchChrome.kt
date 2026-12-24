@@ -222,8 +222,8 @@ fun PhotoPutsKeyboardAway(typing: TypingModel, isOpen: () -> Boolean) {
 }
 
 /**
- * The bottom of a search with its filters: the quick bar above the field and its ✕, while typing the panel on it until something is
- * typed and then in its place, the Filters page over everything while it is open, and a widget's picker over all of them while one
+ * The bottom of a search with its filters: the quick bar above the field and its ✕, the panel in its place once something is
+ * typed, the Filters page over everything while it is open, and a widget's picker over all of them while one
  * is open. [typing] is the session's. An open picker, panel or Filters page is not kept across process death.
  */
 @OptIn(ExperimentalLayoutApi::class)

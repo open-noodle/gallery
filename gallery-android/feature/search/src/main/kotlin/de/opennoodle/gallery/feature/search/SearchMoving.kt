@@ -4,18 +4,15 @@ import de.opennoodle.gallery.core.model.Navigation
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.Route
 import de.opennoodle.gallery.core.model.SearchAnchor
-import de.opennoodle.gallery.core.rest.search.Filters
-import de.opennoodle.gallery.core.rest.search.FiltersMove
 import de.opennoodle.gallery.core.rest.search.SearchMoved
 import de.opennoodle.gallery.core.rest.search.SearchMoves
 import de.opennoodle.gallery.core.rest.search.SearchScope
 import de.opennoodle.gallery.core.rest.search.SearchSpaces
 import de.opennoodle.gallery.core.rest.search.TypingModel
-import de.opennoodle.gallery.core.rest.search.moved
 
 /**
  * Albums and spaces as where the search looks: the search follows the pages, typing's `/`
- * rows open an album or a space over the search, or go to the Library, or back, and a recent's people are translated to the scope.
+ * rows open an album or a space over the search, or go to the Library, or back.
  * Every move that drops people says so through the session ([SearchSession.tell]). App wires one per signed-in session.
  */
 class SearchMoving(
@@ -42,15 +39,11 @@ class SearchMoving(
     }
   }
   private val back: () -> Unit = { navigate { now -> SearchMoves.back(now, scopeOf, spaces()).told() ?: now } }
-  // A recent keeps no scope: its people are taken as a move would take them, and those this scope can't take are said.
-  private val translate: (Filters, SearchScope, Boolean) -> FiltersMove = { filters, into, isQuery -> filters.moved(null, into, isQuery, spaces(), keepsFixed = true) }
 
   /** Typing's moves: an album or a space is pushed as any page is, without a cover growing out of a card, and the search follows. */
   fun wire(typing: TypingModel) {
     typing.moveScope = moveScope
     typing.back = back
-    typing.translate = translate
-    typing.dropped = session::tell
   }
 
   /**
@@ -60,7 +53,6 @@ class SearchMoving(
   fun unwire(typing: TypingModel) {
     if (typing.moveScope === moveScope) typing.moveScope = null
     if (typing.back === back) typing.back = null
-    if (typing.translate === translate) typing.translate = { filters, _, _ -> FiltersMove(filters) }
   }
 
   private fun SearchMoved?.told(): Navigation? = this?.also { session.tell(it.dropped, it.into) }?.navigation

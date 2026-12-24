@@ -12,7 +12,6 @@ extension ListSearchModel: TypingHost {
   var thumbs: Thumbs? { nil }
   var isActing: Bool { false }
   var panelSelected: Int { 0 }
-  func clearRecents() {}
 }
 
 /// A list's search at the bottom, where the tab bar was: the same field as a search's and ✕ beside it, and,

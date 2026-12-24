@@ -72,7 +72,6 @@ object TypingRender {
   fun raw(text: TypingText?): String? = when (text) {
     null -> null
     is TypingText.Plain -> raw(text.text)
-    is TypingText.Joined -> "joined " + text.texts.joinToString(" · ") { raw(it) }
     is TypingText.Counted -> "counted ${text.key} ${text.count}"
     is TypingText.LooksLike -> "looksLike ${text.text}"
     is TypingText.BackTo -> "backTo ${raw(text.name)}"
@@ -82,7 +81,6 @@ object TypingRender {
   /** A row's title, in the test's words. */
   fun title(text: TypingText, words: TypingWords): String = when (text) {
     is TypingText.Plain -> words.name(text.text)
-    is TypingText.Joined -> text.texts.joinToString(" · ") { words.name(it) }
     is TypingText.Counted -> "${words.name(WidgetText.Key(text.key))} ${text.count}"
     is TypingText.LooksLike -> "looks like ${text.text}"
     is TypingText.BackTo -> "Back to ${words.name(text.name)}"
@@ -94,7 +92,6 @@ object TypingRender {
     is TypingEffect.AddFilter -> "addFilter ${effect.widget.wire} ${effect.option.id}"
     is TypingEffect.LookLike -> "lookLike ${effect.text}"
     is TypingEffect.FileName -> "fileName ${effect.text}"
-    is TypingEffect.Recall -> "recall"
     is TypingEffect.MoveScope -> "moveScope ${scope(effect.scope)}"
     TypingEffect.Back -> "back"
     is TypingEffect.Open -> "open ${effect.page.wire}"
@@ -256,17 +253,6 @@ object SearchTypingRunner : SuiteRunner {
     return TypingAction.selection(entries) + listed.filter { it.target != TypingAction.Target.Selection }
   }
 
-  private fun recents(e: JsonElement?): SearchRecents {
-    var r = SearchRecents()
-    for (op in e?.jsonObject?.get("ops")?.jsonArray.orEmpty()) {
-      val o = op.jsonObject
-      o["record"]?.let { r = r.record(TypingRender.state(it.jsonObject)) }
-      o["opened"]?.let { r = r.opened(TypingRender.scope(it.text())) }
-      if (o["clear"] != null) r = r.clear()
-    }
-    return r
-  }
-
   private fun context(c: JsonObject): TypingContext {
     val selected = c["selected"]?.jsonPrimitive?.int ?: 0
     val actions = actions(c["actions"], c["selectionOffer"])
@@ -290,7 +276,6 @@ object SearchTypingRunner : SuiteRunner {
         val o = s.jsonObject
         SearchScopeEntry(TypingRender.scope(o.getValue("scope").text()), o.getValue("name").text(), o.getValue("count").jsonPrimitive.int, canAdd = o["canAdd"]?.jsonPrimitive?.boolean == true)
       }.orEmpty(),
-      recents = recents(c["recents"]),
       selected = selected,
       adds = c["adds"]?.text()?.let { a -> AddsTo.entries.first { it.name.equals(a, ignoreCase = true) } } ?: AddsTo.None,
       panel = c["panel"]?.jsonObject?.let { TypingSubpanel(it.getValue("id").text(), target(it.getValue("target"))) },
@@ -341,7 +326,6 @@ object SearchTypingRunner : SuiteRunner {
         "id" -> put("id", s.id)
         "title" -> put("title", TypingRender.raw(s.title))
         "style" -> put("style", s.style.name.lowercase())
-        "canClear" -> put("canClear", s.canClear)
         "canClose" -> put("canClose", s.canClose)
         else -> error("no section field '$f'")
       }
@@ -378,7 +362,7 @@ object SearchTypingRunner : SuiteRunner {
       val states = mutableListOf<JsonObject>()
       for (e in input.getValue("effects").jsonArray) {
         val o = e.jsonObject
-        val effect = o["recall"]?.let { TypingEffect.Recall(SearchRecent.of(TypingRender.state(it.jsonObject))) } ?: TypingRender.effect(o.getValue("effect").text())
+        val effect = TypingRender.effect(o.getValue("effect").text())
         val next = state.apply(effect, fixed)
         applied += next != null
         if (next != null) state = next

@@ -12,7 +12,7 @@ extension TypingRegistry {
   public static var standard: TypingRegistry {
     TypingRegistry(
       sources: [
-        selection, recent, opened, topHit, filters, searchIn, scopes, actions, goTo, smart, people, tags, pickAlbum, pickSpace,
+        selection, topHit, filters, searchIn, scopes, actions, goTo, smart, people, tags, pickAlbum, pickSpace,
         createAlbum, exists,
       ],
       prefixes: [
@@ -35,27 +35,6 @@ extension TypingRegistry {
     var more = TypingItem(id: "more", title: .plain(.key("search_more_actions")), icon: .symbol("ellipsis.circle"), primary: .type(">"))
     more.name = nil
     return offered + [more]
-  }
-
-  /// The last ten searches, without counts; one whose people, places or tags are not in the loaded lists is greyed.
-  static let recent = TypingSource(
-    "recent", order: 5, title: { _ in .plain(.key("recent")) }, shows: [.empty], canClear: true
-  ) { _, context in
-    context.recents.searches.enumerated().map { at, recent in
-      var texts = SearchWidget.all.flatMap { $0.tokens(recent.filters) }.map(\.text)
-      if case let .text(query) = recent.query { texts.insert(.verbatim("“\(query)”"), at: 0) }
-      var row = TypingItem(id: "recent-\(at)", title: .joined(texts), icon: .symbol("clock"), primary: .recall(recent))
-      row.isGreyed = isMissing(recent.filters, from: context.options)
-      return row
-    }
-  }
-
-  /// The two albums or spaces opened last.
-  static let opened = TypingSource(
-    "opened", order: 8, title: { _ in .plain(.key("search_recently_opened")) }, shows: [.empty]
-  ) { _, context in
-    let entries = context.recents.openedScopes.compactMap { scope in context.scopes.first { $0.scope == scope } }
-    return entries.prefix(2).map { scopeItem($0, context) }
   }
 
   // MARK: While typing
@@ -340,29 +319,10 @@ extension TypingRegistry {
   private static func plainWords(_ title: TypingText, _ context: TypingContext) -> String {
     switch title {
     case let .plain(text): context.words.name(text)
-    case let .joined(texts): texts.map(context.words.name).joined(separator: " ")
     case let .counted(key, _): context.words.name(.key(key))
     case let .looksLike(text): text
     case let .backTo(name): context.words.name(name)
     case let .named(key, name): "\(context.words.name(.key(key))) \(name)"
     }
-  }
-
-  /// Someone or something of the recent is not in the lists loaded; a list not loaded tells nothing.
-  private static func isMissing(_ filters: SearchFilters, from options: SearchOptions) -> Bool {
-    let lists = options.lists
-    if let people = lists.people {
-      let ids = Set(people.map(\.person.filterId))
-      if filters.people.contains(where: { !ids.contains($0.filterId) }) { return true }
-    }
-    if let tags = lists.tags {
-      let ids = Set(tags.map(\.tag.id))
-      if filters.tags.contains(where: { !ids.contains($0.id) }) { return true }
-    }
-    if let countries = lists.countries, let place = filters.place {
-      guard let country = countries.first(where: { $0.name == place.country }) else { return true }
-      if let city = place.city, let cities = country.cities, !cities.contains(where: { $0.name == city }) { return true }
-    }
-    return false
   }
 }

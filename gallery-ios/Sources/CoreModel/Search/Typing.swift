@@ -7,8 +7,6 @@ public enum TypingEffect: Hashable, Sendable {
   case addFilter(SearchWidgetID, WidgetOption)
   /// "Photos that look like …": a smart search with the text.
   case lookLike(String)
-  /// A recent search replaces the filters and the text.
-  case recall(SearchRecent)
   /// Moves the search into an album or a space, or to the Library.
   case moveScope(SearchScope)
   /// Back to the page the search moved on from, keeping the filters.
@@ -32,8 +30,6 @@ public enum TypingEffect: Hashable, Sendable {
 /// What a row or a section says, for the screen to put in words. The model has no strings.
 public enum TypingText: Hashable, Sendable {
   case plain(WidgetText)
-  /// A recent: its values one after the other, "Anna · Kyoto".
-  case joined([WidgetText])
   /// A string key with a `count`: "12 selected", "Select all 1,234".
   case counted(String, Int)
   /// "Photos that look like “…”".
@@ -106,8 +102,6 @@ public struct TypingSection: Hashable, Sendable, Identifiable {
   public let title: TypingText?
   public let style: Style
   public var items: [TypingItem]
-  /// Recent's Clear.
-  public let canClear: Bool
   /// A picker's way back to the list ("‹ Add 12 photos to").
   public var canClose = false
 }
@@ -168,7 +162,6 @@ public struct TypingContext: Sendable {
   public var server: SearchServer?
   public var options = SearchOptions()
   public var scopes: [SearchScopeEntry] = []
-  public var recents = SearchRecents()
   /// Photos selected.
   public var selected = 0
   /// Where the selection may go, as its bar says (`offeredActions`): no "+ N", "Add N" or Add to without it.
@@ -198,7 +191,7 @@ public struct TypingContext: Sendable {
   /// The effect has someone to run it.
   public func canRun(_ effect: TypingEffect) -> Bool {
     switch effect {
-    case .addFilter, .lookLike, .recall, .type, .closePanel: true
+    case .addFilter, .lookLike, .type, .closePanel: true
     case let .addTo(scope): runnable.contains(scope.isSpaceScope ? TypingSubpanel.pickSpace : TypingSubpanel.pickAlbum)
     case .create: runnable.contains(TypingSubpanel.createAlbum)
     case .moveScope: runnable.contains("moveScope")
@@ -233,7 +226,6 @@ public struct TypingSource: Sendable {
   public let order: Int
   public let title: @Sendable (TypingContext) -> TypingText?
   public let style: TypingSection.Style
-  public let canClear: Bool
   /// Without a prefix: before typing, while typing, or neither (it lists under a prefix only).
   public let shows: Set<Shows>
   /// The `TypingSubpanel` it lists in, and only there; nil for the list itself.
@@ -242,14 +234,13 @@ public struct TypingSource: Sendable {
 
   public init(
     _ id: String, order: Int, title: @escaping @Sendable (TypingContext) -> TypingText?, shows: Set<Shows>,
-    style: TypingSection.Style = .list, canClear: Bool = false, panel: String? = nil,
+    style: TypingSection.Style = .list, panel: String? = nil,
     match: @escaping @Sendable (TypingQuery, TypingContext) -> [TypingItem]
   ) {
     self.id = id
     self.order = order
     self.title = title
     self.style = style
-    self.canClear = canClear
     self.shows = shows
     self.panel = panel
     self.match = match
@@ -366,7 +357,7 @@ public struct TypingRegistry: Sendable {
       let items = source.match(query, context)
       guard !items.isEmpty else { return nil }
       return TypingSection(
-        id: source.id, title: source.title(context), style: source.style, items: items, canClear: source.canClear)
+        id: source.id, title: source.title(context), style: source.style, items: items)
     }
     // A picker's first section has the way back, and the picker marks its own row for Return.
     if panel != nil {
@@ -409,10 +400,6 @@ extension SearchState {
       return true
     case let .lookLike(text):
       return submit(text)
-    case let .recall(recent):
-      filters = recent.filters
-      if case let .text(text) = recent.query { submit(text) } else { clearQuery() }
-      return true
     case .moveScope, .back, .open, .action, .subpanel, .type, .addTo, .create, .closePanel:
       return false
     }

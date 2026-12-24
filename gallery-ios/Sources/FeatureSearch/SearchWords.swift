@@ -157,11 +157,10 @@ extension SearchWords {
 // MARK: Typing's words
 
 extension SearchWords {
-  /// A row's or a section's words: names as they are, keys in this locale, a recent's values joined, "Photos that look like".
+  /// A row's or a section's words: names as they are, keys in this locale, "Photos that look like".
   public static func typing(_ text: TypingText, _ tr: Strings) -> String {
     switch text {
     case let .plain(words): self.text(words, tr)
-    case let .joined(texts): texts.map { self.text($0, tr) }.joined(separator: " · ")
     case let .counted(key, n): S.named(key).map { tr($0, ["count": .number(n)]) } ?? key
     case let .looksLike(query): tr(S.search_mode_smart_search, ["query": .text(query)])
     case let .backTo(name): tr(S.search_back_to, ["name": .text(self.text(name, tr))])

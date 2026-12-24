@@ -11,7 +11,7 @@ import Testing
 /// field, the fuzzy matcher and the registered sources building the panel's sections from the options the real REST calls
 /// loaded, a tap on a Filters row and Return on an exact name changing the session's filters, and the requests `SearchCalls`
 /// builds from them, each one the real server answered. "ana" finds Anna by one typo, "24" finds 2024 by its ending, and
-/// "Kyoto" + Return applies the place rather than a smart search. The search, ended, is a recent that brings it all back.
+/// "Kyoto" + Return applies the place rather than a smart search. The search, ended, leaves nothing to list before a letter.
 @MainActor
 @Suite(.timeLimit(.minutes(2)))
 struct SearchTypingFlowTests {
@@ -37,8 +37,6 @@ struct SearchTypingFlowTests {
     var session = SearchSession(place: "photos", depth: 0, scope: .photos())
     let typing = TypingModel()
     typing.change = { edit in edit(&session) }
-    var kept: [SearchRecents] = []
-    typing.keep = { kept.append($0) }
 
     func load(_ step: String) async {
       options.load(session.scope, session.state, on: newest, clock: clock, warmed: nil)
@@ -80,13 +78,9 @@ struct SearchTypingFlowTests {
     let seen = await states(of: source) { $0.count == total }
     #expect(seen.last?.count == total && server.unmatched == [])
 
-    // Ended, it is a recent, kept for the account; tapping it brings the whole search back.
-    let ended = session
-    typing.follow(from: ended, to: nil)
-    #expect(kept.last?.searches.first == SearchRecent(ended.state))
+    // Ended, nothing of it is offered before a letter is typed.
+    typing.ended()
     session.state = SearchState()
-    let recent = try #require(sections().first { $0.id == "recent" }?.items.first)
-    typing.perform(try #require(recent.primary))
-    #expect(session.state.filters == ended.state.filters)
+    #expect(sections().isEmpty)
   }
 }

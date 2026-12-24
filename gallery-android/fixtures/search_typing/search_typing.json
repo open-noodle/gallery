@@ -427,7 +427,7 @@
   },
   "cases": [
     {
-      "id": "gallery-ios/Tests/CoreModelTests/TypingTests.swift > beforeTypingRecentThenRecentlyOpened",
+      "id": "gallery-ios/Tests/CoreModelTests/TypingTests.swift > beforeTypingNothing",
       "tags": [],
       "steps": [
         {
@@ -452,273 +452,12 @@
                 "moveScope",
                 "back",
                 "open"
-              ],
-              "recents": {
-                "ops": [
-                  {
-                    "record": {
-                      "place": [
-                        "Japan",
-                        "Kyoto"
-                      ],
-                      "people": [
-                        [
-                          "person:anna",
-                          "Anna",
-                          "anna"
-                        ]
-                      ]
-                    }
-                  },
-                  {
-                    "record": {
-                      "query": "receipt"
-                    }
-                  },
-                  {
-                    "opened": "album:dolomites"
-                  },
-                  {
-                    "opened": "space:family"
-                  },
-                  {
-                    "opened": "album:summer"
-                  }
-                ]
-              }
+              ]
             },
             "text": ""
           },
           "expected": {
-            "ids": [
-              "recent",
-              "opened"
-            ]
-          }
-        },
-        {
-          "fn": "section",
-          "input": {
-            "context": {
-              "words": {
-                "dataset": "names"
-              },
-              "options": {
-                "dataset": "library"
-              },
-              "scopes": {
-                "dataset": "albums"
-              },
-              "total": 1234,
-              "actions": {
-                "dataset": "actions"
-              },
-              "runnable": [
-                "*actions",
-                "moveScope",
-                "back",
-                "open"
-              ],
-              "recents": {
-                "ops": [
-                  {
-                    "record": {
-                      "place": [
-                        "Japan",
-                        "Kyoto"
-                      ],
-                      "people": [
-                        [
-                          "person:anna",
-                          "Anna",
-                          "anna"
-                        ]
-                      ]
-                    }
-                  },
-                  {
-                    "record": {
-                      "query": "receipt"
-                    }
-                  },
-                  {
-                    "opened": "album:dolomites"
-                  },
-                  {
-                    "opened": "space:family"
-                  },
-                  {
-                    "opened": "album:summer"
-                  }
-                ]
-              }
-            },
-            "text": "",
-            "only": "recent",
-            "rows": [
-              "title",
-              "count"
-            ],
-            "show": [
-              "canClear"
-            ]
-          },
-          "expected": {
-            "section": {
-              "canClear": true,
-              "rows": [
-                {
-                  "title": "“receipt”"
-                },
-                {
-                  "title": "Anna · Kyoto"
-                }
-              ]
-            }
-          }
-        },
-        {
-          "fn": "section",
-          "input": {
-            "context": {
-              "words": {
-                "dataset": "names"
-              },
-              "options": {
-                "dataset": "library"
-              },
-              "scopes": {
-                "dataset": "albums"
-              },
-              "total": 1234,
-              "actions": {
-                "dataset": "actions"
-              },
-              "runnable": [
-                "*actions",
-                "moveScope",
-                "back",
-                "open"
-              ],
-              "recents": {
-                "ops": [
-                  {
-                    "record": {
-                      "place": [
-                        "Japan",
-                        "Kyoto"
-                      ],
-                      "people": [
-                        [
-                          "person:anna",
-                          "Anna",
-                          "anna"
-                        ]
-                      ]
-                    }
-                  },
-                  {
-                    "record": {
-                      "query": "receipt"
-                    }
-                  },
-                  {
-                    "opened": "album:dolomites"
-                  },
-                  {
-                    "opened": "space:family"
-                  },
-                  {
-                    "opened": "album:summer"
-                  }
-                ]
-              }
-            },
-            "text": "",
-            "only": "opened",
-            "rows": [
-              "title"
-            ]
-          },
-          "expected": {
-            "section": {
-              "rows": [
-                "Summer 2024",
-                "Family"
-              ]
-            }
-          }
-        },
-        {
-          "fn": "section",
-          "input": {
-            "context": {
-              "words": {
-                "dataset": "names"
-              },
-              "options": {
-                "dataset": "library"
-              },
-              "scopes": {
-                "dataset": "albums"
-              },
-              "total": 1234,
-              "actions": {
-                "dataset": "actions"
-              },
-              "runnable": [
-                "*actions",
-                "moveScope",
-                "back",
-                "open"
-              ],
-              "recents": {
-                "ops": [
-                  {
-                    "record": {
-                      "place": [
-                        "Japan",
-                        "Kyoto"
-                      ],
-                      "people": [
-                        [
-                          "person:anna",
-                          "Anna",
-                          "anna"
-                        ]
-                      ]
-                    }
-                  },
-                  {
-                    "record": {
-                      "query": "receipt"
-                    }
-                  },
-                  {
-                    "opened": "album:dolomites"
-                  },
-                  {
-                    "opened": "space:family"
-                  },
-                  {
-                    "opened": "album:summer"
-                  }
-                ]
-              }
-            },
-            "text": "",
-            "only": "opened",
-            "rows": [
-              "primary"
-            ]
-          },
-          "expected": {
-            "section": {
-              "rows": [
-                "moveScope album:summer",
-                "moveScope space:family"
-              ]
-            }
+            "ids": []
           }
         }
       ]
@@ -852,259 +591,6 @@
         }
       ],
       "note": "The test's own actions run as actions; TypingAction.selection's (TypingActionsTests) open pickers."
-    },
-    {
-      "id": "gallery-ios/Tests/CoreModelTests/TypingTests.swift > clearingHidesRecent",
-      "tags": [],
-      "steps": [
-        {
-          "fn": "section",
-          "input": {
-            "context": {
-              "words": {
-                "dataset": "names"
-              },
-              "options": {
-                "dataset": "library"
-              },
-              "scopes": {
-                "dataset": "albums"
-              },
-              "total": 1234,
-              "actions": {
-                "dataset": "actions"
-              },
-              "runnable": [
-                "*actions",
-                "moveScope",
-                "back",
-                "open"
-              ],
-              "recents": {
-                "ops": [
-                  {
-                    "record": {
-                      "query": "dogs"
-                    }
-                  },
-                  {
-                    "clear": true
-                  }
-                ]
-              }
-            },
-            "text": "",
-            "only": "recent"
-          },
-          "expected": {
-            "section": null
-          }
-        },
-        {
-          "fn": "section",
-          "input": {
-            "context": {
-              "words": {
-                "dataset": "names"
-              },
-              "options": {
-                "dataset": "library"
-              },
-              "scopes": {
-                "dataset": "albums"
-              },
-              "total": 1234,
-              "actions": {
-                "dataset": "actions"
-              },
-              "runnable": [
-                "*actions",
-                "moveScope",
-                "back",
-                "open"
-              ],
-              "recents": {
-                "ops": [
-                  {
-                    "record": {
-                      "query": "dogs"
-                    }
-                  },
-                  {
-                    "clear": true
-                  },
-                  {
-                    "record": {
-                      "query": "dogs"
-                    }
-                  }
-                ]
-              }
-            },
-            "text": "",
-            "only": "recent",
-            "rows": [
-              "title"
-            ]
-          },
-          "expected": {
-            "section": {
-              "rows": [
-                "“dogs”"
-              ]
-            }
-          }
-        }
-      ]
-    },
-    {
-      "id": "gallery-ios/Tests/CoreModelTests/TypingTests.swift > recentsMissingFromTheOptionsAreGreyed",
-      "tags": [],
-      "steps": [
-        {
-          "fn": "section",
-          "input": {
-            "context": {
-              "words": {
-                "dataset": "names"
-              },
-              "options": {
-                "dataset": "library"
-              },
-              "scopes": {
-                "dataset": "albums"
-              },
-              "total": 1234,
-              "actions": {
-                "dataset": "actions"
-              },
-              "runnable": [
-                "*actions",
-                "moveScope",
-                "back",
-                "open"
-              ],
-              "recents": {
-                "ops": [
-                  {
-                    "record": {
-                      "people": [
-                        [
-                          "person:zed",
-                          "Zed"
-                        ]
-                      ]
-                    }
-                  },
-                  {
-                    "record": {
-                      "people": [
-                        [
-                          "person:anna",
-                          "Anna",
-                          "anna"
-                        ]
-                      ]
-                    }
-                  },
-                  {
-                    "record": {
-                      "place": [
-                        "Peru"
-                      ]
-                    }
-                  }
-                ]
-              }
-            },
-            "text": "",
-            "only": "recent",
-            "rows": [
-              "greyed"
-            ]
-          },
-          "expected": {
-            "section": {
-              "rows": [
-                true,
-                false,
-                true
-              ]
-            }
-          }
-        },
-        {
-          "fn": "section",
-          "input": {
-            "context": {
-              "words": {
-                "dataset": "names"
-              },
-              "options": "none",
-              "scopes": {
-                "dataset": "albums"
-              },
-              "total": 1234,
-              "actions": {
-                "dataset": "actions"
-              },
-              "runnable": [
-                "*actions",
-                "moveScope",
-                "back",
-                "open"
-              ],
-              "recents": {
-                "ops": [
-                  {
-                    "record": {
-                      "people": [
-                        [
-                          "person:zed",
-                          "Zed"
-                        ]
-                      ]
-                    }
-                  },
-                  {
-                    "record": {
-                      "people": [
-                        [
-                          "person:anna",
-                          "Anna",
-                          "anna"
-                        ]
-                      ]
-                    }
-                  },
-                  {
-                    "record": {
-                      "place": [
-                        "Peru"
-                      ]
-                    }
-                  }
-                ]
-              }
-            },
-            "text": "",
-            "only": "recent",
-            "rows": [
-              "greyed"
-            ]
-          },
-          "expected": {
-            "section": {
-              "rows": [
-                false,
-                false,
-                false
-              ]
-            }
-          }
-        }
-      ],
-      "note": "Newest first: Peru, Anna, Zed."
     },
     {
       "id": "gallery-ios/Tests/CoreModelTests/TypingTests.swift > whileTypingTheSectionsComeInOrder",
@@ -4484,11 +3970,6 @@
                 "effect": "lookLike dogs"
               },
               {
-                "recall": {
-                  "favoritesOnly": true
-                }
-              },
-              {
                 "effect": "moveScope album:dolomites"
               },
               {
@@ -4498,7 +3979,6 @@
           },
           "expected": {
             "applied": [
-              true,
               true,
               true,
               true,
@@ -4557,13 +4037,26 @@
                 "order": "relevance"
               },
               {
-                "favoritesOnly": true
+                "people": [
+                  "person:anna"
+                ],
+                "place": [
+                  "Portugal"
+                ],
+                "date": "decade 2020",
+                "query": "dogs",
+                "order": "relevance"
               },
               {
-                "favoritesOnly": true
-              },
-              {
-                "favoritesOnly": true
+                "people": [
+                  "person:anna"
+                ],
+                "place": [
+                  "Portugal"
+                ],
+                "date": "decade 2020",
+                "query": "dogs",
+                "order": "relevance"
               }
             ]
           }

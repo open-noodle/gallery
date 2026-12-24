@@ -30,11 +30,8 @@ import de.opennoodle.gallery.core.model.SpaceRole
 import de.opennoodle.gallery.core.rest.search.SearchScopeEntry
 import de.opennoodle.gallery.core.rest.search.TypingAction
 import de.opennoodle.gallery.core.rest.search.TypingModel
-import de.opennoodle.gallery.core.rest.search.recentsOf
 import de.opennoodle.gallery.core.rest.search.standard
-import de.opennoodle.gallery.core.rest.search.withRecents
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
 import de.opennoodle.gallery.feature.search.LocalSearchFaces
 import de.opennoodle.gallery.feature.search.PeopleChoices
 import de.opennoodle.gallery.ui.design.components.FacePicture
@@ -110,18 +107,6 @@ fun rememberSearchSession(core: AppCore, session: Session, model: MainViewModel)
       moving.unwire(search.typing)
     }
   }
-  // An album or a space opened is one of "Recently opened".
-  LaunchedEffect(search) {
-    model.state.map { it?.navigation?.pages?.lastOrNull()?.route }.distinctUntilChanged().collect { route ->
-      val scope = when (route) {
-        is Route.Album -> SearchScope.Album("${route.id}")
-        is Route.Space -> SearchScope.Space("${route.id}")
-        is Route.SpaceAlbum -> SearchScope.SpaceAlbum("${route.album}")
-        else -> null
-      }
-      scope?.let(search.typing::opened)
-    }
-  }
   return search
 }
 
@@ -137,18 +122,16 @@ internal fun searchSessionOf(core: AppCore, session: Session, work: kotlinx.coro
     },
     warmed = { core.searchWarmUp()?.warmed(it) },
     save = save,
-    typing = typingOf(core, user, work),
+    typing = typingOf(core, work),
     clearSelection = { page -> core.pageSelections[page]?.selection?.clear() },
   )
 }
 
 /**
- * Typing for [user]'s searches: its recents kept in their settings, and the albums and spaces it moves to, followed only
+ * Typing for the searches: the albums and spaces it moves to, followed only
  * while its panel shows. Actions, moves and the add-to pickers come from `SearchActions.kt`.
  */
-private fun typingOf(core: AppCore, user: String, work: kotlinx.coroutines.CoroutineScope) = TypingModel(work).apply {
-  keep = { recents -> core.appSettings.change { it.copy(search = it.search.withRecents(user, recents)) } }
-  restore(core.appSettings.state.value.search.recentsOf(user))
+private fun typingOf(core: AppCore, work: kotlinx.coroutines.CoroutineScope) = TypingModel(work).apply {
   actions = TypingAction.standard
   lists = combine(core.collections.albums, core.collections.spaces) { albums, spaces ->
     albums.map { album ->

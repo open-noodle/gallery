@@ -18,13 +18,11 @@ import UITimeline
   var isActing: Bool { get }
   /// The photos selected, for a row's "+ N".
   var panelSelected: Int { get }
-  func clearRecents()
 }
 
 extension SearchSessionModel: TypingHost {
   var isActing: Bool { typing.isActing }
   var panelSelected: Int { typingContext?.selected ?? 0 }
-  func clearRecents() { typing.clearRecents() }
 }
 
 /// The typing panel: a glass surface above the field, with no dim behind it, drawing the sections the
@@ -125,11 +123,6 @@ struct TypingPanel: View {
         }
         Spacer(minLength: 0)
         if section.canClose, model.isActing { ProgressView().controlSize(.small) }
-        if section.canClear {
-          Button(tr(S.clear)) { model.clearRecents() }
-            .font(.footnote.weight(.semibold)).buttonStyle(.plain).foregroundStyle(.tint)
-            .accessibilityIdentifier("search-recent-clear")
-        }
       }
       .padding(.horizontal, 6).padding(.top, 6)
     }

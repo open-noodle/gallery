@@ -92,7 +92,6 @@ struct TypingTests {
   func title(_ item: TypingItem) -> String {
     switch item.title {
     case let .plain(text): Self.words.name(text)
-    case let .joined(texts): texts.map(Self.words.name).joined(separator: " · ")
     case let .counted(key, n): "\(Self.words.name(.key(key))) \(n)"
     case let .looksLike(text): "looks like \(text)"
     case let .backTo(name): "Back to \(Self.words.name(name))"
@@ -106,26 +105,9 @@ struct TypingTests {
 
   // MARK: Before typing
 
-  /// Given recents and albums opened, when the field is empty and nothing is selected, then Recent (with Clear) comes, then
-  /// the two albums or spaces opened last.
-  @Test func beforeTypingRecentThenRecentlyOpened() {
-    var recents = SearchRecents()
-    var older = SearchState(), newer = SearchState()
-    older.filters.place = SearchPlace(country: "Japan", city: "Kyoto")
-    older.filters.toggle(Self.anna.person)
-    newer.submit("receipt")
-    recents.record(older)
-    recents.record(newer)
-    recents.opened(.album(Self.dolomites))
-    recents.opened(.space(Self.family))
-    recents.opened(.album(Self.summer))
-    let list = sections("", Self.context { $0.recents = recents })
-    #expect(list.map(\.id) == ["recent", "opened"])
-    #expect(list[0].canClear)
-    #expect(titles(list[0]) == ["“receipt”", "Anna · Kyoto"])
-    #expect(list[0].items.allSatisfy { $0.count == nil }, "recents carry no count")
-    #expect(titles(list[1]) == ["Summer 2024", "Family"], "the two opened last, newest first")
-    #expect(list[1].items.first?.primary == .moveScope(.album(Self.summer)))
+  /// Given nothing selected, when the field is empty, then nothing is listed.
+  @Test func beforeTypingNothing() {
+    #expect(sections("").isEmpty)
   }
 
   /// Given photos selected, when the field is empty, then "12 selected" comes first with the first four actions and More
@@ -135,35 +117,6 @@ struct TypingTests {
     #expect(list.first?.id == "selection" && list.first?.title == .counted("selected_count", 12))
     #expect(list.first.map(titles) == ["Add to album", "Create album", "Add to space", "Share", "search_more_actions"])
     #expect(list.first?.items.last?.primary == .type(">"))
-  }
-
-  /// Given no recents, or recents cleared, then there is no Recent section until a new one.
-  @Test func clearingHidesRecent() {
-    var recents = SearchRecents()
-    var state = SearchState()
-    state.submit("dogs")
-    recents.record(state)
-    recents.clear()
-    #expect(section("recent", sections("", Self.context { $0.recents = recents })) == nil)
-    recents.record(state)
-    #expect(titles(section("recent", sections("", Self.context { $0.recents = recents }))) == ["“dogs”"])
-  }
-
-  /// Given a recent with a person, place or tag the loaded options do not have, then it is greyed; a list not loaded greys
-  /// nothing.
-  @Test func recentsMissingFromTheOptionsAreGreyed() {
-    var recents = SearchRecents()
-    var gone = SearchState(), here = SearchState(), place = SearchState()
-    gone.filters.toggle(SearchPerson(filterId: "person:zed", name: "Zed"))
-    here.filters.toggle(Self.anna.person)
-    place.filters.place = SearchPlace(country: "Peru")
-    recents.record(gone)
-    recents.record(here)
-    recents.record(place)
-    let list = section("recent", sections("", Self.context { $0.recents = recents }))
-    #expect(list?.items.map(\.isGreyed) == [true, false, true])
-    let unloaded = section("recent", sections("", Self.context { $0.recents = recents; $0.options = SearchOptions() }))
-    #expect(unloaded?.items.map(\.isGreyed) == [false, false, false])
   }
 
   // MARK: While typing
@@ -437,10 +390,6 @@ struct TypingTests {
     #expect(fixed.filters.people.isEmpty)
     let looked = state.apply(.lookLike("dogs"))
     #expect(looked && state.query == .text("dogs") && state.sort == .relevance)
-    var recent = SearchState()
-    recent.filters.favoritesOnly = true
-    let recalled = state.apply(.recall(SearchRecent(recent)))
-    #expect(recalled && state.filters == recent.filters && state.query == .none && state.sort == .newest)
     let moved = state.apply(.moveScope(.album(Self.dolomites))), acted = state.apply(.action("share"))
     #expect(!moved && !acted, "not the search's to do")
   }

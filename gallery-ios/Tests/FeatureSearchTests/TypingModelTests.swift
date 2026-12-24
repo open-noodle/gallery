@@ -3,7 +3,7 @@ import CoreModel
 import GalleryStrings
 import Testing
 
-/// Typing's model and words: what a row does to the session, the recents it keeps, the effects only
+/// Typing's model and words: what a row does to the session, the effects only
 /// App can run greyed until App wires them, and every title in English.
 @MainActor
 struct TypingModelTests {
@@ -20,7 +20,7 @@ struct TypingModelTests {
     sections += TypingRegistry.standard.prefixes.map { SearchWords.key($0.label, en) }
     sections += [SearchWords.typing(.counted("selected_count", 12), en), SearchWords.typing(.counted("search_kind_space", 2), en)]
     for title in titles + sections { #expect(!title.contains("_"), "\(title)") }
-    #expect(sections.contains("Top hit") && sections.contains("Albums & spaces") && sections.contains("Recently opened"))
+    #expect(sections.contains("Top hit") && sections.contains("Albums & spaces"))
     #expect(sections.contains("12 selected") && sections.contains("Space · 2 photos"))
     #expect(SearchWords.typing(.looksLike("dogs"), en) == "Photos that look like “dogs”")
     // The pickers' words (6.7.1).
@@ -29,7 +29,6 @@ struct TypingModelTests {
     #expect(SearchWords.typing(.counted("search_with_photos", 1), en) == "with 1 photo")
     let picks = TypingAction.selection([]).map { SearchWords.typing($0.title(c), en) }
     #expect(picks == ["Add to album…", "Create album", "Add to space…"])
-    #expect(SearchWords.typing(.joined([.verbatim("Anna"), .key("favorites")]), en) == "Anna · Favorites")
   }
 
   /// Given "kyo" typed and not run, when the keyboard is hidden, then the text goes with it, so the field never shows words
@@ -123,42 +122,11 @@ struct TypingModelTests {
     #expect(asked == 1)
   }
 
-  /// Given a recent with Anna and a space's Pia, when it is tapped in the Family space, then it is translated as a move would
-  /// be: Pia by her bare id, Anna dropped and said to be.
-  @Test func aRecentIsTranslatedToTheScope() {
-    let family = RemoteId(high: 2, low: 1)
-    var session = SearchSession(place: "spaces", depth: 1, scope: .space(family))
+  /// Given a search that ends, then the field empties.
+  @Test func theFieldEmptiesWhenTheSearchEnds() {
     let typing = TypingModel()
-    typing.change = { $0(&session) }
-    var said: [(SearchFilters, SearchScope)] = []
-    typing.dropped = { said.append(($0, $1)) }
-    var recent = SearchState()
-    recent.filters.toggle(SearchPerson(filterId: "person:anna", name: "Anna", profile: PersonProfile(id: "anna", kind: .person)))
-    recent.filters.toggle(
-      SearchPerson(filterId: "space-person:pia", name: "Pia", profile: PersonProfile(id: "pia", kind: .spacePerson, space: "\(family)")))
-    recent.filters.minRating = 3
-    typing.perform(.recall(SearchRecent(recent)))
-    #expect(session.state.filters.people.map(\.filterId) == ["pia"] && session.state.filters.minRating == 3)
-    #expect(said.count == 1 && said.first?.0.people.map(\.name) == ["Anna"] && said.first?.1 == .space(family))
-  }
-
-  /// Given a search that ends, then it is kept once; the same session changing on its page keeps nothing, and the field
-  /// empties when the search ends.
-  @Test func recentsAreKeptWhenTheSearchEnds() {
-    let typing = TypingModel()
-    var kept: [SearchRecents] = []
-    typing.keep = { kept.append($0) }
-    var session = SearchSession(place: "photos", depth: 0, scope: .photos())
-    session.state.submit("dogs")
-    typing.follow(from: nil, to: session)
-    var changed = session
-    changed.state.filters.favoritesOnly = true
-    typing.follow(from: session, to: changed)
-    #expect(kept.isEmpty)
     typing.text = "ca"
-    typing.follow(from: changed, to: nil)
-    #expect(kept.count == 1 && kept[0].searches.first == SearchRecent(changed.state) && typing.text == "")
-    typing.clearRecents()
-    #expect(kept.last?.searches.isEmpty == true && typing.recents.searches.isEmpty)
+    typing.ended()
+    #expect(typing.text == "" && typing.panel == nil)
   }
 }

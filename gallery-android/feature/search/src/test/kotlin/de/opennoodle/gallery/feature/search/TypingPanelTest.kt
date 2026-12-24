@@ -43,8 +43,6 @@ import de.opennoodle.gallery.core.rest.search.AlbumFilter
 import de.opennoodle.gallery.core.rest.search.PersonPick
 import de.opennoodle.gallery.core.rest.search.PlacePick
 import de.opennoodle.gallery.core.rest.search.Query
-import de.opennoodle.gallery.core.rest.search.SearchRecent
-import de.opennoodle.gallery.core.rest.search.SearchRecents
 import de.opennoodle.gallery.core.rest.search.SearchScope
 import de.opennoodle.gallery.core.rest.search.SearchState
 import de.opennoodle.gallery.core.rest.search.SearchTiming
@@ -82,10 +80,11 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import java.time.LocalDate
 import java.util.concurrent.atomic.AtomicInteger
+import de.opennoodle.gallery.core.rest.search.OpenSearch
 
 /**
- * Typing's screen (iOS `TypingPanel`, Bench `TypingTests`): the panel while the field has the focus, on the quick filters until
- * something is typed, the rows a filter or a recent comes from, the tokens, Backspace in empty text,
+ * Typing's screen (iOS `TypingPanel`, Bench `TypingTests`): the quick filters while the field has the focus until something is
+ * typed, then the panel in their place, the rows a filter comes from, the tokens, Backspace in empty text,
  * Return, and the lists typing follows only while the panel shows.
  */
 @RunWith(AndroidJUnit4::class)
@@ -127,31 +126,29 @@ class TypingPanelTest {
 
   private fun type() = compose.onNodeWithTag("search-field").performClick()
 
-  // Typing with a recent search to list.
-  private fun remembering() = TypingModel(work).apply { restore(SearchRecents(listOf(SearchRecent(query = Query.Text("dogs"))))) }
-
   private fun row(id: String) = compose.onNodeWithTag("typing-$id")
 
-  @Test fun `the field opens typing, the panel stands with no row of prefixes on the quick filters while nothing is typed, and suggestions take their place`() {
+  @Test fun `the field opens typing, the quick filters stay with nothing listed while nothing is typed, and suggestions with no row of prefixes take their place`() {
     val model = model()
-    val typing = remembering()
+    val typing = TypingModel(work)
     show(model, typing)
     compose.onNodeWithTag("search-quick-bar").assertExists()
-    compose.onNodeWithTag("search-typing").assertDoesNotExist()
     type()
-    compose.onNodeWithTag("search-typing").assertExists()
-    for (c in "@#/>") compose.onNodeWithTag("search-prefix-$c").assertDoesNotExist()
-    val panel = compose.onNodeWithTag("search-typing").getBoundsInRoot()
+    compose.waitForIdle()
+    assertTrue(typing.isOpen.value)
+    compose.onNodeWithTag("search-typing").assertDoesNotExist()
     val bar = compose.onNodeWithTag("search-quick-bar").getBoundsInRoot()
     val field = compose.onNodeWithTag("search-bar").getBoundsInRoot()
-    assertTrue("panel ${panel.bottom}, bar ${bar.top} to ${bar.bottom}, field ${field.top}", panel.bottom <= bar.top && bar.bottom <= field.top)
+    assertTrue("bar ${bar.top} to ${bar.bottom}, field ${field.top}", bar.bottom <= field.top)
     compose.onNodeWithTag("search-field").performTextInput("k")
-    compose.waitUntil(5_000) { typing.text.value == "k" }
+    compose.waitUntil(5_000) { compose.onAllNodes(hasTestTag("typing-smart")).fetchSemanticsNodes().isNotEmpty() }
+    compose.onNodeWithTag("search-typing").assertExists()
     compose.onNodeWithTag("search-quick-bar").assertDoesNotExist()
+    for (c in "@#/>") compose.onNodeWithTag("search-prefix-$c").assertDoesNotExist()
     compose.onNodeWithTag("search-field").performKeyInput { pressKey(Key.Backspace) }
     compose.waitUntil(5_000) { typing.text.value == "" }
     compose.onNodeWithTag("search-quick-bar").assertExists()
-    compose.onNodeWithTag("search-typing").assertExists()
+    compose.onNodeWithTag("search-typing").assertDoesNotExist()
   }
 
   @Test fun `with nothing asked or typed the round button leaves search in one tap, with anything it hides the keyboard`() {
@@ -185,24 +182,29 @@ class TypingPanelTest {
 
   @Test fun `a toggle flips from above the keyboard and typing stays, a picker and the Filters page close typing first`() {
     val model = model()
+    val typing = TypingModel(work)
     model.prefs { it.copy(searchLayout = layout("people", "favorites", "when")) }
-    show(model, remembering())
+    show(model, typing)
     type()
     compose.onNodeWithTag("quick-favorites").performClick()
     compose.waitUntil(5_000) { model.state.value.filters.favoritesOnly }
-    compose.onNodeWithTag("search-typing").assertExists()
+    compose.waitForIdle()
+    assertTrue("typing stays open", typing.isOpen.value)
     compose.onNodeWithTag("quick-people").performClick()
     compose.onNodeWithTag("picker-people").assertExists()
-    compose.onNodeWithTag("search-typing").assertDoesNotExist()
+    assertFalse(typing.isOpen.value)
     compose.onNodeWithTag("search-field").assertIsNotFocused()
   }
 
   @Test fun `the Filters button closes typing and opens the Filters page`() {
-    show(model(), TypingModel(work))
+    val typing = TypingModel(work)
+    show(model(), typing)
     type()
+    compose.waitForIdle()
+    assertTrue(typing.isOpen.value)
     compose.onNodeWithTag("search-filters").performClick()
     compose.onNodeWithTag("filters-page").assertExists()
-    compose.onNodeWithTag("search-typing").assertDoesNotExist()
+    assertFalse(typing.isOpen.value)
   }
 
   private fun bar() = compose.onNodeWithTag("search-bar").getBoundsInRoot()
@@ -313,9 +315,8 @@ class TypingPanelTest {
   }
 
   @Test fun `with photos selected the quick filters stay away and the round button hides the keyboard`() {
-    show(model(), remembering(), selected = 2)
+    show(model(), TypingModel(work), selected = 2)
     type()
-    compose.onNodeWithTag("search-typing").assertExists()
     compose.onNodeWithTag("search-quick-bar").assertDoesNotExist()
     compose.onNodeWithTag("search-close").assertDoesNotExist()
     compose.onNodeWithTag("search-hide-keyboard").assertExists()
@@ -521,31 +522,16 @@ class TypingPanelTest {
     compose.onNodeWithTag("search-typing").assertExists()
   }
 
-  @Test fun `before typing, the recent searches, one tapped comes back, Clear empties them`() {
+  @Test fun `before typing nothing is listed, not even a search that ended`() {
     val model = model()
     val typing = TypingModel(work)
-    val kept = mutableListOf<SearchRecents>()
-    typing.keep = { kept += it }
-    val zoe = PersonPick("person:z9", "Zoe", "z9", "user-person")
-    typing.restore(
-      SearchRecents(listOf(SearchRecent(query = Query.Text("dogs")), SearchRecent(SearchState().filters.copy(people = listOf(zoe))))),
-    )
+    typing.follow(OpenSearch(SearchScope.Photos(), SearchState().submit("dogs")), null)
     show(model, typing)
     type()
-    compose.onNodeWithText("Recent").assertExists()
-    row("recent-0").assertExists()
-    compose.onNodeWithText("“dogs”").assertExists()
-    compose.onNodeWithText("Zoe").assertExists()
-    row("recent-0").performClick()
-    compose.waitUntil(5_000) { model.state.value.query == Query.Text("dogs") }
-    compose.onNodeWithTag("search-hide-keyboard").performClick()
-    model.update { SearchState() }
-    compose.waitUntil(5_000) { model.state.value == SearchState() }
-    type()
-    compose.onNodeWithTag("search-recent-clear").performClick()
-    compose.waitUntil(5_000) { typing.recents.value.searches.isEmpty() }
     compose.onNodeWithText("Recent").assertDoesNotExist()
-    assertTrue(kept.last().searches.isEmpty())
+    compose.onNodeWithText("“dogs”").assertDoesNotExist()
+    compose.onNodeWithTag("search-field").performTextInput("k")
+    compose.waitUntil(5_000) { compose.onAllNodes(hasTestTag("typing-smart")).fetchSemanticsNodes().isNotEmpty() }
   }
 
   @Test fun `the lists typing moves to are followed only while the panel shows, by one reader at most`() {

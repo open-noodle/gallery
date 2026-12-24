@@ -25,19 +25,6 @@ struct ShellSearchTests {
     return m
   }
 
-  /// Given pages opened, then each one put on top of a place is told, for typing's "Recently opened"; going
-  /// back tells nothing.
-  @Test func eachPageOpenedIsTold() {
-    let m = model()
-    var told: [Route] = []
-    m.opened = { told.append($0) }
-    m.select(.albums)
-    m.open(Self.album)
-    m.open(Self.space)
-    m.paths[m.place] = [Self.album]
-    #expect(told == [Self.album, Self.space])
-  }
-
   /// Given the Photos tab, when Search is tapped, then the tab stays and the Library is searched there, from where its grid stood.
   @Test func searchOpensOnThePhotosTabWithoutGoingAnywhere() {
     let m = model()

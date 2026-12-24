@@ -1,9 +1,9 @@
 import XCTest
 
 /// Typing in the field, in the bench's shell over the bundled library with its stand-in server:
-/// the keyboard up as search opens, the panel on the quick bar until something is typed and then in its place, the prefixes typed by hand, a filter added from the panel as a token and
-/// taken away by Backspace, Return applying the one exact name or else photos that look like the text, the recent searches,
-/// and the top hit.
+/// the keyboard up as search opens, the quick bar until something is typed and then the panel in its place, the prefixes typed by hand, a filter added from the panel as a token and
+/// taken away by Backspace, Return applying the one exact name or else photos that look like the text, nothing listed
+/// before a letter, and the top hit.
 final class TypingTests: XCTestCase {
   private var app: XCUIApplication!
 
@@ -247,28 +247,24 @@ final class TypingTests: XCTestCase {
     XCTAssertTrue(id("quick-places").waitToExist(timeout: 5) && id("quick-places").isSelected, "the place stayed")
   }
 
-  /// Given a search that ended, when typing opens before anything is typed, then it is a recent; tapping it brings it back;
-  /// Clear takes the section away.
-  func testARecentComesBackAndClears() {
+  /// Given a search that ended, when typing opens before anything is typed, then nothing is listed; a letter brings the panel, and
+  /// the text deleted, it goes again.
+  func testTheEmptyFieldListsNothing() {
     launch()
     openSearch()
     let all = count.label
     startTyping()
     field.typeText("dogs\n")
-    let dogs = changes(from: all)
+    _ = changes(from: all)
     id("search-close").tap()
     XCTAssertTrue(field.waitToGo(timeout: 5))
     openSearch()
-    XCTAssertEqual(count.label, all)
     startTyping()
-    let recent = labelled("identifier BEGINSWITH 'typing-recent-' AND label CONTAINS 'dogs'")
-    XCTAssertTrue(recent.waitToExist(timeout: 5), "the search is a recent")
-    XCTAssertTrue(labelled("label == 'Recent'").exists)
-    recent.tap()
-    XCTAssertEqual(changes(from: all), dogs, "the recent ran again")
-    startTyping()
-    id("search-recent-clear").tap()
-    XCTAssertTrue(recent.waitToGo(timeout: 5), "cleared")
+    XCTAssertFalse(id("search-typing").waitToExist(timeout: 2), "nothing before a letter")
+    field.typeText("k")
+    XCTAssertTrue(id("search-typing").waitToExist(timeout: 5), "the panel")
+    field.typeText(XCUIKeyboardKey.delete.rawValue)
+    XCTAssertTrue(id("search-typing").waitToGo(timeout: 5), "gone with the text")
   }
 
   /// Given three letters of an album's name, then it is the top hit with Search in it, which moves the search into the album
@@ -291,11 +287,10 @@ final class TypingTests: XCTestCase {
     id("search-hide-keyboard").tap()
     id("search-close").tap()
     XCTAssertTrue(field.waitToGo(timeout: 5))
-    // Opened, it is the first of "Recently opened".
+    // Opened, it is not offered before anything is typed.
     openSearch()
     startTyping()
-    XCTAssertTrue(labelled("label == 'Recently opened'").waitToExist(timeout: 5))
-    XCTAssertTrue(labelled("identifier BEGINSWITH 'typing-scope-' AND label BEGINSWITH 'Dolomites'").exists)
+    XCTAssertFalse(labelled("identifier BEGINSWITH 'typing-scope-'").waitToExist(timeout: 2))
   }
 
   /// Given a server with smart search off, when "kyo" is typed, then Photos that look like is greyed and says why, and Return

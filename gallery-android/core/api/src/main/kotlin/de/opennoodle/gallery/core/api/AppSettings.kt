@@ -168,12 +168,11 @@ enum class SlideshowOrder { Forward, Backward, Shuffle }
 /**
  * What search remembers. [searchLayout] is the Filters page and the quick bar as the user arranged
  * them, iOS's JSON text (`SearchLayout` in `core:rest` reads and writes it); null while never arranged. The orders of the people and
- * places lists and the people type stay as Flutter's `search_filter_prefs.dart` had them. [recent] holds each account's recent
- * searches and opened albums and spaces, by its user id, so nobody else's turn up after a sign-in: `{"searches":[…],"opened":[…]}`,
- * which `SearchRecents` reads; a list of texts, as earlier versions kept them, reads as searches of those texts alone.
+ * places lists and the people type stay as Flutter's `search_filter_prefs.dart` had them.
  *
  * Earlier versions also kept `folded` (gone with the sections it folded) and `pane` (gone with the pane): they are dropped when read.
- * Their `hidden` sections are [oldHidden], which `SearchSettings.migrated` moves into [searchLayout] once.
+ * Their `hidden` sections are [oldHidden], which `SearchSettings.migrated` moves into [searchLayout] once. The searches they
+ * remembered for each account are [oldRecent], which it erases.
  */
 @Serializable
 data class SearchSettings(
@@ -181,9 +180,10 @@ data class SearchSettings(
   val peopleByName: Boolean = false,
   val placesByName: Boolean = false,
   val peopleType: PeopleFilter = PeopleFilter.All,
-  val recent: Map<String, JsonElement> = emptyMap(),
   /** The sections hidden by name (`People`, `MediaType`, ..., `dateRange`) before [searchLayout]; empty once moved there. */
   @SerialName("hidden") val oldHidden: Set<String> = emptySet(),
+  /** The recent searches by user id, no longer kept or shown: only there to be erased. */
+  @SerialName("recent") val oldRecent: Map<String, JsonElement> = emptyMap(),
 )
 
 /**

@@ -21,9 +21,6 @@ import de.opennoodle.gallery.core.model.Tab
 import de.opennoodle.gallery.core.rest.search.CityOption
 import de.opennoodle.gallery.core.rest.search.OptionsPart
 import de.opennoodle.gallery.core.rest.search.PlacePick
-import de.opennoodle.gallery.core.rest.search.Query
-import de.opennoodle.gallery.core.rest.search.SearchRecent
-import de.opennoodle.gallery.core.rest.search.SearchRecents
 import de.opennoodle.gallery.core.rest.search.TypingModel
 import de.opennoodle.gallery.core.rest.search.SearchBucket
 import de.opennoodle.gallery.core.rest.search.SearchCapabilities
@@ -271,10 +268,9 @@ class SearchSessionTest {
   }
 
   @Test
-  fun `a search is kept among the recents when it ends or moves, once, and the field empties when it ends`() = runTest {
+  fun `the field empties when a search moves or ends, not while it changes on its page`() = runTest {
     val work = CoroutineScope(StandardTestDispatcher(testScheduler) + Job())
-    val kept = mutableListOf<SearchRecents>()
-    val typing = TypingModel(work).apply { keep = { kept += it } }
+    val typing = TypingModel(work)
     val session = SearchSession(
       work, PageTimelines(Port(), work),
       open = { scope, state, warmed, inside ->
@@ -285,21 +281,19 @@ class SearchSessionTest {
     val album = SearchAt(Tab.Photos, 1, 4, PageSearch.encode(SearchScope.Album("al")))
     val japan = SearchState().place(PlacePick("Japan"))
     session.follow(album)
+    typing.type("ca")
     session.follow(album.copy(state = PageSearch.encode(japan)))
     advanceUntilIdle()
-    assertEquals("a change on its page keeps nothing", emptyList<SearchRecents>(), kept)
+    assertEquals("a change on its page leaves it", "ca", typing.text.value)
 
-    // Moved to the Library: the album's search is a recent.
     val library = SearchAt(Tab.Photos, 0, PageSearch.photosRoot, PageSearch.encode(SearchScope.Photos()), PageSearch.encode(japan.submit("dogs")))
     session.follow(library)
     advanceUntilIdle()
-    assertEquals(listOf(SearchRecent(japan.filters)), kept.single().searches)
+    assertEquals("", typing.text.value)
 
     typing.type("ca")
     session.follow(null)
     advanceUntilIdle()
-    assertEquals(listOf(SearchRecent(japan.filters, Query.Text("dogs")), SearchRecent(japan.filters)), kept.last().searches)
-    assertEquals(2, kept.size)
     assertEquals("the field empties when the search ends", "", typing.text.value)
     work.cancel()
   }

@@ -110,7 +110,6 @@ import de.opennoodle.gallery.ui.design.components.FacePicture
 import de.opennoodle.gallery.ui.design.components.Icons
 import de.opennoodle.gallery.ui.design.components.MainButton
 import de.opennoodle.gallery.ui.design.components.PillButton
-import de.opennoodle.gallery.ui.design.components.QuietButton
 import de.opennoodle.gallery.ui.design.components.RoundButton
 import de.opennoodle.gallery.ui.design.components.SecondButton
 import de.opennoodle.gallery.ui.design.strings.LocalStrings
@@ -139,7 +138,7 @@ val LocalSearchCovers = staticCompositionLocalOf<(String, Int) -> FacePicture?> 
  */
 @Stable
 internal class TypingUi(val model: TypingModel) {
-  /** The field has the focus: the panel shows, on the quick bar until something is typed, then in its place. */
+  /** The field has the focus: the quick bar stays until something is typed, then the panel shows in its place. */
   var isOpen by mutableStateOf(false)
 
   /**
@@ -216,7 +215,6 @@ internal fun SearchState.without(token: ShownToken): SearchState = token.token?.
 
 /** A symbol search draws, by its name in `Icons.kt`, as typing names them (`TypingIcon.Symbol`, an action's icon). Null: none drawn. */
 internal fun typingSymbol(name: String): ImageVector? = when (name) {
-  "History" -> Icons.History
   "Search" -> Icons.Search
   "MoreHoriz" -> Icons.MoreHoriz
   "PhotoLibrary" -> Icons.PhotoLibrary
@@ -257,11 +255,10 @@ internal fun rememberTypingContext(model: SearchModel, typing: TypingModel, sele
   val server by model.core.capabilities.collectAsStateWithLifecycle()
   val total by model.total.collectAsStateWithLifecycle()
   val online by model.online.collectAsStateWithLifecycle()
-  val recents by typing.recents.collectAsStateWithLifecycle()
   val scopes by typing.scopes.collectAsStateWithLifecycle()
   val panel by typing.panel.collectAsStateWithLifecycle()
   val back by typing.wayBack.collectAsStateWithLifecycle()
-  return remember(model, typing, state, options, server, total, online, recents, scopes, panel, selected, back) {
+  return remember(model, typing, state, options, server, total, online, scopes, panel, selected, back) {
     typing.context(OpenSearch(model.scope, state), options, server ?: SearchModel.UNREAD, selected, total, model.scope.fixedPerson(), isOffline = !online, back = back)
   }
 }
@@ -412,8 +409,8 @@ internal fun TypingPanel(model: SearchModel, ui: TypingUi, selected: Int, modifi
   fun perform(item: TypingItem, effect: TypingEffect, from: Rect?) {
     if (acting) return
     haptics.play(Haptic.Tick)
-    // A filter or a recent flies into the field.
-    if (from != null && (effect is TypingEffect.AddFilter || effect is TypingEffect.Recall)) ui.flight = Flight(words.typing(item.title), item.icon, from)
+    // A filter flies into the field.
+    if (from != null && effect is TypingEffect.AddFilter) ui.flight = Flight(words.typing(item.title), item.icon, from)
     typing.perform(effect, context)
   }
   val quick = policy.fade<Float>(Duration.Quick)
@@ -460,8 +457,6 @@ private fun Section(
           style = MaterialTheme.typography.labelMedium,
         )
       }
-      Spacer(Modifier.weight(1f))
-      if (section.canClear) QuietButton(words.clear, "search-recent-clear") { typing.clearRecents() }
     }
   }
   when (section.style) {

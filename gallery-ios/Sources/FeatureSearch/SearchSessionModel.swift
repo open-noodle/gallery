@@ -50,9 +50,9 @@ public final class SearchSessionModel {
   @ObservationIgnored public var faces: Faces?
   /// Profile ids of the people updated last, newest first: the People picker's Recent row.
   @ObservationIgnored public var recentPeople: () -> [String] = { [] }
-  /// Typing in the field: its text, the panel's list, the recent searches.
+  /// Typing in the field: its text and the panel's list.
   public let typing = TypingModel()
-  /// The keyboard is up: the typing panel shows, on the quick filter bar until something is typed, then in its place.
+  /// The keyboard is up: the quick filter bar stays until something is typed, then the typing panel shows in its place.
   public var isTyping = false {
     didSet {
       if isTyping, !oldValue {
@@ -128,7 +128,7 @@ public final class SearchSessionModel {
   public func follow(_ now: SearchSession?, grid: TimelineModel?) {
     let was = session
     session = now
-    if was != now { typing.follow(from: was, to: now) }
+    if was != nil, now == nil { typing.ended() }
     guard let now else {
       isTyping = false
       typesOn = false

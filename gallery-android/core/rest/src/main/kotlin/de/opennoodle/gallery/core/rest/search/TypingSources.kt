@@ -16,17 +16,14 @@ const val MOST_ACTIONS = 3
 /** Selection actions before typing, before "More actions". */
 const val MOST_SELECTION = 4
 
-/** Recently opened albums and spaces shown. */
-const val SHOWN_OPENED = 2
-
 /**
- * Sources in this order: selection, recent, opened, top hit, filters, search in, scopes, actions, go to, looks like, people, tags,
+ * Sources in this order: selection, top hit, filters, search in, scopes, actions, go to, looks like, people, tags,
  * and the album, space and create subpanels. Prefixes `@` People, `#` Tags, `/` Albums, `>` Actions.
  */
 val TypingRegistry.Companion.standard: TypingRegistry
   get() = TypingRegistry(
     sources = listOf(
-      Sources.selection, Sources.recent, Sources.opened, Sources.topHit, Sources.filters, Sources.searchIn, Sources.scopes, Sources.actions,
+      Sources.selection, Sources.topHit, Sources.filters, Sources.searchIn, Sources.scopes, Sources.actions,
       Sources.goTo, Sources.smart, Sources.people, Sources.tags, Sources.pickAlbum, Sources.pickSpace, Sources.createAlbum, Sources.exists,
     ),
     prefixes = listOf(
@@ -49,23 +46,6 @@ private object Sources {
     if (context.selected <= 0) return@TypingSource emptyList()
     val offered = context.actions.filter { it.target == TypingAction.Target.Selection && it.offered(context) }.take(MOST_SELECTION).map { item(it, context) }
     offered + TypingItem("more", TypingText.key("search_more_actions"), icon = TypingIcon.Symbol("MoreHoriz"), primary = TypingEffect.Type(">"))
-  }
-
-  /** The last ten searches, without counts; one whose people, places or tags are not in the loaded lists is greyed. */
-  val recent = TypingSource("recent", 5, { TypingText.key("recent") }, Empty, canClear = true) { _, context ->
-    context.recents.searches.mapIndexed { at, recent ->
-      val texts = SearchWidget.all.flatMap { it.tokens(recent.filters) }.map { it.text }.toMutableList()
-      (recent.query as? Query.Text)?.let { texts.add(0, WidgetText.Verbatim("“${it.text}”")) }
-      TypingItem(
-        "recent-$at", TypingText.Joined(texts), icon = TypingIcon.Symbol("History"), primary = TypingEffect.Recall(recent),
-        isGreyed = isMissing(recent.filters, context.options),
-      )
-    }
-  }
-
-  /** The two albums or spaces opened last. */
-  val opened = TypingSource("opened", 8, { TypingText.key("search_recently_opened") }, Empty) { _, context ->
-    context.recents.opened.mapNotNull { scope -> context.scopes.firstOrNull { it.scope.samePage(scope) } }.take(SHOWN_OPENED).map { scopeItem(it, context) }
   }
 
   // ---- While typing
@@ -287,31 +267,9 @@ private object Sources {
   /** The words an action is found by, in the reader's language: its title without its number. */
   private fun plainWords(title: TypingText, context: TypingContext): String = when (title) {
     is TypingText.Plain -> context.words.name(title.text)
-    is TypingText.Joined -> title.texts.joinToString(" ") { context.words.name(it) }
     is TypingText.Counted -> context.words.name(WidgetText.Key(title.key))
     is TypingText.LooksLike -> title.text
     is TypingText.BackTo -> context.words.name(title.name)
     is TypingText.Named -> "${context.words.name(WidgetText.Key(title.key))} ${title.name}"
-  }
-
-  /** Someone or something of the recent is not in the lists loaded; a list not loaded tells nothing. */
-  private fun isMissing(filters: Filters, options: Options): Boolean {
-    options.people?.let { people ->
-      val ids = people.map { it.filterId }.toSet()
-      if (filters.people.any { it.filterId !in ids }) return true
-    }
-    options.tags?.let { tags ->
-      val ids = tags.map { it.id }.toSet()
-      if (filters.tags.any { it.id !in ids }) return true
-    }
-    val place = filters.place
-    val countries = options.countries
-    if (countries != null && place != null) {
-      val country = countries.firstOrNull { it.country == place.country } ?: return true
-      val city = place.city
-      val cities = country.cities
-      if (city != null && cities != null && cities.none { it.city == city }) return true
-    }
-    return false
   }
 }

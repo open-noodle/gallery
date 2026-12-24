@@ -7,6 +7,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlinx.serialization.json.Json
 
 /**
  * What the shared fixture (`fixtures/search_layout`, [SearchLayoutFixtureTest]) cannot hold: the iOS tests' random layouts, which
@@ -120,5 +121,24 @@ class SearchLayoutTest {
     val arranged = """{"hidden":[],"quick":[],"v":1,"widgets":[]}"""
     assertEquals(SearchSettings(searchLayout = arranged), SearchSettings(searchLayout = arranged, oldHidden = setOf("Tags")).migrated())
     assertEquals(SearchSettings(), SearchSettings(oldHidden = setOf("dateRange")).migrated())
+  }
+
+  @Test
+  fun `the searches an earlier version remembered are erased once, and the rest of its settings stays`() {
+    val json = Json { ignoreUnknownKeys = true }
+    val earlier = json.decodeFromString(
+      SearchSettings.serializer(),
+      """{"folded":["People"],"hidden":["Tags"],"peopleByName":true,"pane":false,"recent":{"me":["red car"],"you":{"searches":[{"filters":{}}],"opened":[]}}}""",
+    )
+    assertTrue(earlier.needsMigration)
+    val moved = earlier.migrated()
+    assertFalse(moved.needsMigration)
+    assertTrue(moved.peopleByName)
+    assertEquals(listOf(SearchWidgetId.Tags), SearchLayout.read(moved.searchLayout).hiddenIds { true })
+    assertFalse("red car" in json.encodeToString(SearchSettings.serializer(), moved))
+    // Alone, they leave a layout never arranged as it is.
+    val only = json.decodeFromString(SearchSettings.serializer(), """{"recent":{"me":["red car"]}}""")
+    assertTrue(only.needsMigration)
+    assertEquals(SearchSettings(), only.migrated())
   }
 }
