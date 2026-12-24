@@ -53,19 +53,15 @@ import de.opennoodle.gallery.ui.map.MapPosition
 
 /**
  * A picture of the map around [home], which opens the map. A still picture and not a map: it scrolls with what is around it. Without
- * tiles it is a plain ground, and so it is until it [mayDraw]: a map that is made holds up what moves.
+ * tiles it is a plain ground.
  */
 @Composable
-fun MapCard(
-  home: GeoPoint?, server: MapServer, engine: MapEngine, label: String, onOpen: () -> Unit, modifier: Modifier = Modifier, height: Dp = 180.dp, zoom: Double = CARD_ZOOM,
-  mayDraw: Boolean = true,
-) {
+fun MapCard(home: GeoPoint?, server: MapServer, engine: MapEngine, label: String, onOpen: () -> Unit, modifier: Modifier = Modifier, height: Dp = 180.dp, zoom: Double = CARD_ZOOM) {
   val look = server.look(isSystemInDarkTheme())
   val density = LocalDensity.current.density
   var size by remember { mutableStateOf(IntSize.Zero) }
   // Offline it may be in the cache: then it comes, and otherwise again when the server does.
-  val picture by produceState<ImageBitmap?>(null, home, look, size, server.isOnline, mayDraw) {
-    if (!mayDraw) return@produceState
+  val picture by produceState<ImageBitmap?>(null, home, look, size, server.isOnline) {
     value = if (home == null || size == IntSize.Zero) null else engine.picture(look, MapPosition(home, zoom), (size.width / density).toInt(), (size.height / density).toInt(), density) ?: value
   }
   val source = remember { MutableInteractionSource() }

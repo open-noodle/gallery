@@ -13,7 +13,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -91,13 +90,9 @@ class DetailsPageTest {
   /** How many lines the details of each photo have; more than any window holds, if nothing else is said. */
   private val lines = mutableStateMapOf<Long, Int>()
 
-  /** Whose details were told that they may make what is costly. */
-  private val rested = ArrayList<Long>()
-
   @Composable
   private fun Lines(photo: AssetDetails) = Column(Modifier.fillMaxWidth()) {
     val n = photo.ref.row.low
-    if (LocalDetailsHaveRested.current) SideEffect { if (n !in rested) rested += n }
     Row(Modifier.horizontalScroll(rememberScrollState()).testTag("people-$n")) { repeat(20) { Text("$it", Modifier.width(80.dp).height(64.dp)) } }
     var text by remember { mutableStateOf("") }
     repeat(lines[n] ?: 40) {
@@ -542,30 +537,6 @@ class DetailsPageTest {
     compose.mainClock.autoAdvance = true
     compose.waitForIdle()
     compose.onAllNodesWithTag("viewer-details").assertCountEquals(2)
-  }
-
-  @Test
-  fun `what is costly in the details waits until they are in front and at rest`() {
-    show(film, photo(2))
-    drag(-100f, lift = false)
-    assertEquals("under the finger", emptyList<Long>(), rested)
-    compose.mainClock.autoAdvance = false
-    touch { up() }
-    repeat(5) { compose.mainClock.advanceTimeByFrame() }
-    assertTrue("on its way", details > window.height / 3 + 10 * dp)
-    assertEquals(emptyList<Long>(), rested)
-    compose.mainClock.autoAdvance = true
-    compose.waitForIdle()
-    assertEquals("its neighbour has its details, but is not in front", listOf(1L), rested)
-    drag(-100f, from = .9f, lift = false)
-    touch { up() }
-    sideways(forward = true)
-    assertEquals(listOf(1L, 2L), rested)
-    // Opened again, they are made anew, and wait as before.
-    back()
-    rested.clear()
-    drag(-100f, lift = false)
-    assertEquals(emptyList<Long>(), rested)
   }
 
   @Test
