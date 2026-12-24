@@ -1,7 +1,7 @@
 import { DateTime } from 'luxon';
 import { GalleryPersonRepository } from 'src/gallery/repositories/gallery-person.repository.js';
-import { MemoryAsset, MemoryRuleAssetRepository } from 'src/gallery/repositories/memory-rule-asset.repository.js';
-import { medianTime, sampleAssetsAcrossGroups } from 'src/gallery/services/memory-rules/curation.util.js';
+import { MemoryRuleAssetRepository } from 'src/gallery/repositories/memory-rule-asset.repository.js';
+import { groupByYear, medianTime, sampleAssetsAcrossGroups } from 'src/gallery/services/memory-rules/curation.util.js';
 import {
   MemoryRule,
   MemoryRuleCandidate,
@@ -87,6 +87,3 @@ export class PersonOverYearsMemoryRule implements MemoryRule {
     return [];
   }
 }
-
-export const groupByYear = <T extends MemoryAsset>(assets: T[]): Map<number, T[]> =>
-  Map.groupBy(assets, ({ localDateTime }) => localDateTime.getUTCFullYear());

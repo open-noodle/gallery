@@ -140,7 +140,7 @@ Five types look at the whole library instead of one past year:
 - **`random_day`** picks a day more than a year ago with at least 8 photos. Days within a week of today's date are left to **On this day**.
 - **`random_place`** picks a city you have not photographed for at least 12 months, and shows the year you took the most photos there, if it has at least 8.
 
-Weeks, days and random places are shown once and not picked again. The two place types leave out your home and places you photograph on more than 20 days a year, such as the town you work in. They are skipped when Gallery cannot tell where home is.
+Weeks, days and random places are not picked again while their memory exists. Gallery remembers what it has shown by the memory itself, so once a memory is deleted, by you or by `memories.retentionDays`, any of these five types can pick the same thing again. The two place types leave out your home and places you photograph on more than 20 days a year, such as the town you work in. They are skipped when Gallery cannot tell where home is.
 
 `on_this_day_place` is deliberately narrow, because it sits on top of what `on_this_day` already shows. A year counts towards it only if that year has at least 4 photos on this date and at least 60% of that year's geotagged photos for the day are in one place, and the memory is only created when **two or more** years qualify for the same place. One year in one city is what the plain **On this day** card already shows, so naming the city would add nothing. Two years in one place is something no other memory type tells you. The result is a single card covering all the qualifying years ("11 photos from 2021 and 2023"), with its photos drawn evenly from each year rather than from whichever year you shot most.
 

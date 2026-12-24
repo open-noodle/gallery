@@ -1,12 +1,11 @@
 import { DateTime } from 'luxon';
 import { MemoryRuleAssetRepository } from 'src/gallery/repositories/memory-rule-asset.repository.js';
-import { medianTime, sampleAssetsAcrossGroups } from 'src/gallery/services/memory-rules/curation.util.js';
+import { groupByYear, medianTime, sampleAssetsAcrossGroups } from 'src/gallery/services/memory-rules/curation.util.js';
 import {
   MemoryRule,
   MemoryRuleCandidate,
   MemoryRuleContext,
 } from 'src/gallery/services/memory-rules/memory-rule.interface.js';
-import { groupByYear } from 'src/gallery/services/memory-rules/person-over-years.rule.js';
 import { placesWorthRemembering } from 'src/gallery/services/memory-rules/place-years.util.js';
 
 export const TRIGGER_DAY = 10;

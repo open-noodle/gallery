@@ -26,8 +26,10 @@ share an order.
 **Months have the same chance in `back_in_the_day`, not photos.** Weighting by photos would show the last phone's
 years and never the first camera's.
 
-**A person and a place come back once a year; the others never.** The dedupe key of the first two ends in the target
-year, because the set grows. A day, a week or a random place that has been shown is not new the second time.
+**A person and a place come back once a year; the others not while their memory exists.** The dedupe key of the first
+two ends in the target year, because the set grows. A day, a week or a random place that has been shown is not new the
+second time. The memory row is the only record of what was shown, so any of the five can return once its row is deleted,
+by the user or by `memories.retentionDays`. Remembering longer would need new storage.
 
 **The most photographed person first, not a random one.** The rule runs twelve times a year. Starting from the top, the
 people who matter are shown before the year is over.

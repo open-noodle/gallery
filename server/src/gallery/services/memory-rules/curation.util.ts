@@ -42,6 +42,10 @@ export const medianTime = (assets: Pick<TimedAsset, 'localDateTime'>[]): Date =>
   return sorted[Math.floor((sorted.length - 1) / 2)]!.localDateTime;
 };
 
+/** Assets by the year they were taken in, in their own local time. */
+export const groupByYear = <T extends Pick<TimedAsset, 'localDateTime'>>(assets: T[]): Map<number, T[]> =>
+  Map.groupBy(assets, ({ localDateTime }) => localDateTime.getUTCFullYear());
+
 /**
 Sample up to `cap` ids spread evenly across `groups`, and evenly in time within each group.
 
