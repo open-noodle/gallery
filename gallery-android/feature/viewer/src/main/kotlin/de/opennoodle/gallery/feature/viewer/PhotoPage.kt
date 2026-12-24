@@ -431,7 +431,7 @@ internal fun PhotoPage(
             1 -> settle(zoom, box(), speed, scope, policy)
             4 -> scope.launch {
               try {
-                if (isTakenAway) page.goTo(0, policy.movement(Spring.Photo)) else page.letGo(-speed.y, fling)
+                if (isTakenAway) page.goTo(0, policy.ofPage()) else page.letGo(-speed.y, fling)
               } finally {
                 page.isPulled = false
               }
