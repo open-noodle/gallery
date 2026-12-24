@@ -8,6 +8,7 @@ import {
   type CollageImage,
 } from '#lib/gallery/create/collage-draw.ts';
 import { START_VIEW, getFrames, suggestLayout, type Size } from '#lib/gallery/create/collage.ts';
+import { loadImageForCanvas } from '#lib/gallery/create/load-image.ts';
 import { applyLook } from '#lib/gallery/creations/looks.ts';
 import { getAssetMediaUrl } from '#lib/utils.ts';
 import {
@@ -58,12 +59,8 @@ export const designOf = (
   }
 };
 
-export const loadPhoto = async ({ id, thumbhash }: CreationPhotoDto, size: AssetMediaSize) => {
-  const image = new Image();
-  image.src = getAssetMediaUrl({ id, size, cacheKey: thumbhash });
-  await image.decode();
-  return image;
-};
+export const loadPhoto = ({ id, thumbhash }: CreationPhotoDto, size: AssetMediaSize) =>
+  loadImageForCanvas(getAssetMediaUrl({ id, size, cacheKey: thumbhash }));
 
 /** No larger than it is drawn, so a look has fewer pixels to change. */
 const withLook = (image: HTMLImageElement, look: CreationLook, maxSide: number): CollageImage => {

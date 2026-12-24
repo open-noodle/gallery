@@ -1,6 +1,7 @@
 import type { MockData } from '#test/common/data.ts';
 import { factory } from '#test/common/factories.ts';
 import { expect, test } from '#test/medium/fixtures.ts';
+import { servePhotosFromStorage } from '#test/medium/gallery/storage-host.ts';
 import {
   AssetMediaStatus,
   CreationLook,
@@ -133,6 +134,33 @@ test('a photo with a look is stacked with its original, in the stack that one is
     body: { status: 'saved', assetId: copy.id },
   });
   expect(api.createStack).toHaveBeenCalledWith({ body: { assetIds: [top.id, original.id, copy.id] } });
+});
+
+test('draws a look on a photo that a storage host serves, and saves it', async ({ page, data, api }) => {
+  await using storage = await servePhotosFromStorage(page);
+  const [original, copy] = addPhotos(data, 2);
+  api.on({
+    getCreations: () => ({
+      json: [creation([original], { when: CreationWhen.Favorite, make: CreationMake.Styled, look: CreationLook.Noir })],
+    }),
+    uploadAsset: () => ({ status: 201, json: { id: copy.id, status: AssetMediaStatus.Created } }),
+    updateCreation: () => ({ status: 204 }),
+  });
+  await page.goto('/create/creations');
+  const item = page.getByTestId('creation');
+  await expect.poll(() => countColors(item.getByTestId('creation-art'))).toBeGreaterThan(4);
+  expect(await colorfulness(item.getByTestId('creation-art'))).toBeLessThan(3);
+
+  await item.getByRole('button', { name: 'save', exact: true }).click();
+
+  await expect(item).toContainText('creation_saved_stacked');
+  expect(storage.requests.some(({ hasOrigin }) => hasOrigin)).toBe(true);
+  expect(api.uploadAsset).toHaveBeenCalled();
+  expect(api.updateCreation).toHaveBeenCalledWith({
+    params: { id: CREATION_ID },
+    body: { status: 'saved', assetId: copy.id },
+  });
+  expect(api.createStack).toHaveBeenCalledWith({ body: { assetIds: [original.id, copy.id] } });
 });
 
 test('one that is not wanted offers to turn its rule off', async ({ page, data, api }) => {
