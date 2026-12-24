@@ -174,6 +174,7 @@
     "face_cleanup_dissolve_warn_hand_drawn_kept": "{count} von Hand gezeichnete Gesichter bleiben erhalten, ihre Zuordnung wird aufgehoben. Ein von Hand gezeichneter Bereich bleibt ohne Namen auf dem Foto und kann wieder zugeordnet werden.",
     "face_cleanup_dissolve_warn_metadata_import_on": "„Import von Gesichtern aktivieren“ ist eingeschaltet. Eine erzwungene Metadaten-Extraktion oder ein erneuter Scan der Bibliothek kann diese Bereiche neu anlegen.",
     "face_cleanup_dissolve_warn_not_redetectable": "Bei {count} Fotos wird nichts wiederhergestellt. Sie sind ausgeblendet, im Papierkorb oder haben keine Vorschaudatei.",
+    "face_cleanup_dissolve_warn_rescan_off": "Die Gesichtserkennung ist ausgeschaltet, daher werden die Fotos der {count} gelöschten Gesichter vorerst nicht erneut durchsucht. Schalte sie ein und starte dann unter „Gesichtserfassung“ die Aufgabe „Fehlende“.",
     "face_cleanup_dissolve_warn_shared_assets": "{count} dieser Fotos enthalten auch andere Personen. Die erneute Erkennung erfasst sie ebenfalls.",
     "face_cleanup_dissolve_warn_space_persons_kept": "{count} Personen in Spaces enthalten auch andere Fotos und bleiben bestehen.",
     "face_cleanup_dissolved": "Aufgelöst",

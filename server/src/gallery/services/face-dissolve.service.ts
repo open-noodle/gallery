@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { AuthDto } from 'src/dtos/auth.dto.js';
-import { JobName, QueueName } from 'src/enum.js';
+import { DatabaseLock, JobName, QueueName } from 'src/enum.js';
 import {
   DissolveListQuery,
   DissolveListResponse,
@@ -16,6 +16,7 @@ import {
   PersonHealthRow,
 } from 'src/gallery/repositories/face-dissolve.repository.js';
 import { BaseService } from 'src/services/base.service.js';
+import { isFacialRecognitionEnabled } from 'src/utils/misc.js';
 
 @Injectable()
 export class FaceDissolveService extends BaseService {
@@ -49,28 +50,33 @@ export class FaceDissolveService extends BaseService {
     const person = await this.requirePerson(personId);
     await this.refuseWhileRecognitionRuns();
 
-    const counts = await this.faceDissolveRepository.getCounts(personId, dto.scope);
-    if (counts.faces !== dto.expectedFaceCount) {
-      throw new ConflictException('The faces changed since the preview. Review the preview again.');
-    }
+    // The check above is a snapshot: recognition can start right after it. Every recognition job takes this lock, so
+    // none can add a face to the person between the count and the commit.
+    const { counts, result } = await this.databaseRepository.withLock(DatabaseLock.FacialRecognition, async () => {
+      const counts = await this.faceDissolveRepository.getCounts(personId, dto.scope);
+      if (counts.faces !== dto.expectedFaceCount) {
+        throw new ConflictException('The faces changed since the preview. Review the preview again.');
+      }
 
-    // One transaction: the write, and the pending suggestions of the faces it hid. A hidden face's stale suggestion
-    // must clear iff the hide commits, the same pairing the console's "Not a face" detach uses.
-    const result: DissolveWriteResult = await this.databaseRepository.runInTransaction(async (trx) => {
-      const written = await this.faceDissolveRepository.dissolve(
-        {
-          personGroupId: personId,
-          scope: dto.scope,
-          ownerId: person.ownerId,
-          personName: person.name,
-          actorId: auth.user.id,
-        },
-        trx,
-      );
-      await this.facePersonVerdictRepository.drainPendingForFaces(written.hiddenFaceIds, trx);
-      // A Space person that lost faces but survives would otherwise keep showing, and sorting by, its old counts.
-      await this.sharedSpaceRepository.recountPersons(written.keptSpacePersonIds, trx);
-      return written;
+      // One transaction: the write, and the pending suggestions of the faces it hid. A hidden face's stale suggestion
+      // must clear iff the hide commits, the same pairing the console's "Not a face" detach uses.
+      const result: DissolveWriteResult = await this.databaseRepository.runInTransaction(async (trx) => {
+        const written = await this.faceDissolveRepository.dissolve(
+          {
+            personGroupId: personId,
+            scope: dto.scope,
+            ownerId: person.ownerId,
+            personName: person.name,
+            actorId: auth.user.id,
+          },
+          trx,
+        );
+        await this.facePersonVerdictRepository.drainPendingForFaces(written.hiddenFaceIds, trx);
+        // A Space person that lost faces but survives would otherwise keep showing, and sorting by, its old counts.
+        await this.sharedSpaceRepository.recountPersons(written.keptSpacePersonIds, trx);
+        return written;
+      });
+      return { counts, result };
     });
 
     if (result.deletedThumbnailPath) {
@@ -137,8 +143,8 @@ export class FaceDissolveService extends BaseService {
     }
     await this.refuseWhileRecognitionRuns();
 
-    const result = await this.databaseRepository.runInTransaction((trx) =>
-      this.faceDissolveRepository.restore(dissolveId, trx),
+    const result = await this.databaseRepository.withLock(DatabaseLock.FacialRecognition, () =>
+      this.databaseRepository.runInTransaction((trx) => this.faceDissolveRepository.restore(dissolveId, trx)),
     );
     if (!result) {
       throw new NotFoundException('Dissolve not found');
@@ -194,7 +200,11 @@ export class FaceDissolveService extends BaseService {
     // Imported faces prove the setting was on when the files were imported, NOT that it is on now: read the
     // current setting before telling the admin a re-import will bring them back.
     if (counts.delete > 0) {
-      const { metadata } = await this.getConfig({ withCache: true });
+      const { machineLearning, metadata } = await this.getConfig({ withCache: true });
+      // The re-scan job skips itself while recognition is off, so the promised new scan would not happen.
+      if (!isFacialRecognitionEnabled(machineLearning)) {
+        warnings.push({ code: 'rescan-off', count: counts.delete });
+      }
       if (metadata.faces.import) {
         warnings.push({ code: 'metadata-import-on', count: counts.delete });
       }

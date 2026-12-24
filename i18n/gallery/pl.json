@@ -174,6 +174,7 @@
     "face_cleanup_dissolve_warn_hand_drawn_kept": "Twarze narysowane ręcznie ({count}) zostaną zachowane, a ich przypisanie usunięte. Obszar narysowany ręcznie zostaje na zdjęciu, bez nazwy, gotowy do ponownego przypisania.",
     "face_cleanup_dissolve_warn_metadata_import_on": "„Włącz import twarzy” jest włączone. Wymuszone wyodrębnienie metadanych lub ponowne skanowanie biblioteki może odtworzyć te obszary.",
     "face_cleanup_dissolve_warn_not_redetectable": "W przypadku {count} zdjęć nic nie zostanie odzyskane. Są ukryte, w koszu albo nie mają pliku podglądu.",
+    "face_cleanup_dissolve_warn_rescan_off": "Rozpoznawanie twarzy jest wyłączone, więc zdjęcia usuniętych twarzy ({count}) na razie nie zostaną przeskanowane ponownie. Włącz je, a potem uruchom „Brakujące” w sekcji „Wykrywanie twarzy”.",
     "face_cleanup_dissolve_warn_shared_assets": "{count} z tych zdjęć zawiera także inne osoby. Ponowne wykrywanie obejmie również je.",
     "face_cleanup_dissolve_warn_space_persons_kept": "Osoby w Spaces ({count}) zawierają też inne zdjęcia i pozostaną.",
     "face_cleanup_dissolved": "Rozwiązane",

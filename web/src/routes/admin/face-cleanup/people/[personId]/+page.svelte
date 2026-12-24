@@ -199,9 +199,8 @@
     if (!dissolved) {
       return;
     }
-    // Same refresh contract as a successful apply: `delete-faces-and-person` removes the person outright, and
-    // an emptied cluster that was never named is deleted server-side, so a 404 here means "it is gone", not
-    // "the load failed". Nothing is left to review either way.
+    // Same refresh contract as a successful apply: a dissolve that leaves the person without faces removes the
+    // person too, so a 404 here means "it is gone", not "the load failed". Nothing is left to review either way.
     const outcome = await loadPersonData({ allowMissing: true });
     if (outcome === 'missing' || (outcome === 'ok' && vm.total === 0)) {
       void goto(Route.faceCleanupPeople());

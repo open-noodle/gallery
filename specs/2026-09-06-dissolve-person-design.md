@@ -126,12 +126,15 @@ A surviving person must never show a hidden face as its thumbnail.
   - Every FK onto an upstream key (`user.id`, `asset_face.id`) is listed in
     `server/src/schema/gallery-upstream-fks.json`. `scripts/revert-to-immich.sql` drops both tables. The
     migration's `down()` drops them: the data has no upstream home, and the tombstones themselves stay in
-    upstream's own column, so nothing is lost that stock Immich could use. Say so in the migration.
+    upstream's own column, so nothing is lost that stock Immich could use. Say so in the migration. This is an
+    exception to the rule that a fork migration's `down()` moves its data back: after a rollback the hidden faces
+    stay hidden and cannot be restored. The user docs tell admins to restore first.
 - **Restore** sets `deletedAt = NULL` on the recorded faces that still exist and are still hidden
   (`deletedAt IS NOT NULL AND personGroupId IS NULL`), stamps `restoredAt`, then queues
   `FacialRecognitionQueueAll { force: false }`. Faces return unnamed; the dissolved person is not recreated;
   Space links come back only if Space matching re-links them. Restoring an already-restored dissolve is a
-  409. It refuses while recognition or detection is active, like the dissolve.
+  409. It refuses while recognition or detection is active, like the dissolve, and both write under the facial
+  recognition lock, so a recognition job that starts after that check waits until the write is committed.
 - **What breaks a restore, accepted:** a forced "Detect faces (all)" hard-deletes every ML face, hidden ones
   included, and the cascade empties the record. A photo deleted later takes its faces with it. A re-scan
   that no longer detects a hidden face (for example after raising the detection score) hard-deletes it. The
@@ -326,6 +329,9 @@ to a human". The two numbers can therefore disagree for the same person; that is
 number is the authoritative one for the operation. `expectedFaceCount` is `getCounts`'s number, so the
 concurrency guard is never compared against the health row's.
 
+**[revision 2]** `getPeopleHealth` counts every face too, hidden and soft-deleted ones included, so its number and
+the preview's agree for the same person.
+
 Four warnings are load-bearing honesty rather than decoration:
 
 - On N assets the junk will be deleted but **nothing will be recovered**, because they are hidden, trashed
@@ -369,6 +375,9 @@ dissolve of the same person → second gets 409" holds for anything slower than 
 statements, and the L13 refusal covers the one racer that actually matters (a running recognition pass) —
 but two simultaneous applies can in principle both pass the guard. Accepted: the console is admin-only and
 single-operator, and the alternative is a `SELECT … FOR UPDATE` over every in-scope face row.
+
+**[revision 2]** The count and the write now run under the facial recognition lock, so two simultaneous applies run one
+after the other and the second one gets the 409.
 
 - **unassign** — `personId = NULL` on matching faces, **plus** delete their `face_identity_face` rows. Skipping
   the second half is the exact bug documented at `person.repository.ts:327`: stale manual links make faces

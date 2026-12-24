@@ -175,6 +175,7 @@
     "face_cleanup_dissolve_warn_hand_drawn_kept": "{count} 張手動繪製的臉孔將被保留並取消關聯。手動繪製的區域會以未命名狀態保留在相片上，可再次關聯。",
     "face_cleanup_dissolve_warn_metadata_import_on": "「啟用臉孔匯入」已開啟。強制擷取詮釋資料或重新掃描媒體庫會重新建立這些區域。",
     "face_cleanup_dissolve_warn_not_redetectable": "有 {count} 張相片什麼也無法復原。它們已隱藏、在垃圾桶中，或沒有預覽檔案。",
+    "face_cleanup_dissolve_warn_rescan_off": "人臉辨識已關閉，因此 {count} 張被刪除臉孔的相片暫時不會重新掃描。請先開啟人臉辨識，然後在「臉孔偵測」中執行「排入未處理」。",
     "face_cleanup_dissolve_warn_shared_assets": "其中 {count} 張相片還包含其他人物。重新偵測也會涵蓋它們。",
     "face_cleanup_dissolve_warn_space_persons_kept": "{count} 個 Spaces 中的人物還包含其他相片，將被保留。",
     "face_cleanup_dissolved": "已解散",

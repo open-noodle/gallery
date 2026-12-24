@@ -187,6 +187,14 @@ describe('PersonDissolveModal', () => {
     );
   });
 
+  it('warns that deleted faces are not scanned again while recognition is off', async () => {
+    withCounts({ delete: 3 }, [{ code: 'rescan-off', count: 3 }]);
+    await open();
+    expect(await findOne(page.getByTestId('dissolve-warning-rescan-off'))).toHaveTextContent(
+      'admin.face_cleanup_dissolve_warn_rescan_off',
+    );
+  });
+
   it('tells the admin to move real faces out first', async () => {
     await open();
     expect(await findOne(page.getByTestId('dissolve-real-faces-note'))).toHaveTextContent(

@@ -30,12 +30,13 @@
     { value: 'without-embedding', label: 'admin.face_cleanup_dissolve_scope_no_embedding' },
   ];
 
-  // Contract with buildWarnings() in face-dissolve.service.ts — those five codes and no others. Typed
+  // Contract with buildWarnings() in face-dissolve.service.ts — those six codes and no others. Typed
   // `Translations`, not `string`: `$t` only accepts keys that exist in en.json, so a typo here is a build
   // error rather than a raw key rendered at an admin. An unknown code renders nothing at all.
   const WARNING_KEY_BY_CODE: Record<string, Translations | undefined> = {
     'not-redetectable': 'admin.face_cleanup_dissolve_warn_not_redetectable',
     'shared-assets': 'admin.face_cleanup_dissolve_warn_shared_assets',
+    'rescan-off': 'admin.face_cleanup_dissolve_warn_rescan_off',
     'metadata-import-on': 'admin.face_cleanup_dissolve_warn_metadata_import_on',
     'hand-drawn-kept': 'admin.face_cleanup_dissolve_warn_hand_drawn_kept',
     'space-persons-kept': 'admin.face_cleanup_dissolve_warn_space_persons_kept',
@@ -65,7 +66,7 @@
   // set the moment a chip is clicked and only cleared by a preview that LANDS. A failed preview therefore
   // leaves `preview` holding the PREVIOUS scope's response, and without this gate the panel renders those
   // numbers under the newly highlighted chip: the dialog then confidently describes a different face set
-  // than the one the button would delete, on an operation with no undo. Blank beats wrong here.
+  // than the one the button would dissolve, and only the hidden faces can be restored. Blank beats wrong here.
   const warnings = $derived(
     previewing
       ? []

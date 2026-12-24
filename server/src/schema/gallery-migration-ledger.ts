@@ -33,8 +33,8 @@ const renamedGalleryMigrations: Record<string, string | null> = {
   '1799400000000-ScopeJitOffToDatabase': '1799800000000-ScopeJitOffToDatabase',
   // Both shipped in the pr-1080 RC images: renumbered first off main's 1800000000000-AddAssetFaceVideoFrameTable, then
   // above the fork migrations main had shipped meanwhile.
-  '1800000000000-AddFaceDissolveTables': '1802000000000-AddFaceDissolveTables',
-  '1800200000000-AddFaceDissolveTables': '1802000000000-AddFaceDissolveTables',
+  '1800000000000-AddFaceDissolveTables': '1802100000000-AddFaceDissolveTables',
+  '1800200000000-AddFaceDissolveTables': '1802100000000-AddFaceDissolveTables',
 };
 
 const createGalleryMigrator = (db: Kysely<any>) =>

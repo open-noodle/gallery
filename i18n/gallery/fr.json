@@ -174,6 +174,7 @@
     "face_cleanup_dissolve_warn_hand_drawn_kept": "{count} visages dessinés à la main seront conservés et dissociés. Une zone dessinée à la main reste sur la photo, sans nom, prête à être de nouveau associée.",
     "face_cleanup_dissolve_warn_metadata_import_on": "« Active l'importation des visages » est activé. Une extraction des métadonnées forcée ou une nouvelle analyse de la bibliothèque peut recréer ces zones.",
     "face_cleanup_dissolve_warn_not_redetectable": "Sur {count} photos, rien ne sera récupéré. Elles sont masquées, dans la corbeille ou sans fichier d'aperçu.",
+    "face_cleanup_dissolve_warn_rescan_off": "La reconnaissance faciale est désactivée : les photos des {count} visages supprimés ne seront pas analysées à nouveau pour l'instant. Activez-la, puis lancez « Manquant » sous « Détection des visages ».",
     "face_cleanup_dissolve_warn_shared_assets": "{count} de ces photos contiennent aussi d'autres personnes. La nouvelle détection les couvre également.",
     "face_cleanup_dissolve_warn_space_persons_kept": "{count} personnes d'Espaces contiennent aussi d'autres photos et seront conservées.",
     "face_cleanup_dissolved": "Dissous",

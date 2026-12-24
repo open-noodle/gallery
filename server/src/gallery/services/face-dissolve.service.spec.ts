@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { JobName, QueueName } from 'src/enum.js';
+import { DatabaseLock, JobName, QueueName } from 'src/enum.js';
 import { DissolveCounts, DissolveWriteResult } from 'src/gallery/repositories/face-dissolve.repository.js';
 import { FaceDissolveService } from 'src/gallery/services/face-dissolve.service.js';
 import { DissolveScope } from 'src/gallery/utils/face-dissolve.js';
@@ -191,6 +191,23 @@ describe(FaceDissolveService.name, () => {
     await expect(warningCodes({ delete: 2 })).resolves.toEqual([]);
   });
 
+  it.each([
+    ['facial recognition', { machineLearning: { facialRecognition: { enabled: false } } }],
+    ['machine learning', { machineLearning: { enabled: false } }],
+  ])('warns that the photos of deleted faces are not scanned while %s is off', async (_, config) => {
+    mocks.systemMetadata.get.mockResolvedValue(config);
+    await expect(warningCodes({ delete: 2 })).resolves.toEqual(['rescan-off']);
+    await expect(warningCodes({ hide: 2 })).resolves.toEqual([]);
+  });
+
+  it('counts and writes under the recognition lock', async () => {
+    mocks.database.withLock.mockResolvedValue({ counts, result: written });
+    await sut.apply(auth, 'person-1', dto());
+    expect(mocks.database.withLock).toHaveBeenCalledWith(DatabaseLock.FacialRecognition, expect.any(Function));
+    expect(mocks.faceDissolve.getCounts).not.toHaveBeenCalled();
+    expect(mocks.faceDissolve.dissolve).not.toHaveBeenCalled();
+  });
+
   it('warns that some Space persons remain', async () => {
     await expect(warningCodes({ spacePersonsKept: 2, spacesKept: 1 })).resolves.toEqual(['space-persons-kept']);
   });
@@ -248,6 +265,13 @@ describe(FaceDissolveService.name, () => {
         name: JobName.FacialRecognitionQueueAll,
         data: { force: false },
       });
+    });
+
+    it('writes under the recognition lock', async () => {
+      mocks.database.withLock.mockResolvedValue({ restored: 0, skipped: 0 });
+      await sut.restore('dissolve-1');
+      expect(mocks.database.withLock).toHaveBeenCalledWith(DatabaseLock.FacialRecognition, expect.any(Function));
+      expect(mocks.faceDissolve.restore).not.toHaveBeenCalled();
     });
 
     it('queues nothing when no face came back', async () => {

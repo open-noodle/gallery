@@ -1,6 +1,16 @@
+import { ConflictException } from '@nestjs/common';
 import { Kysely } from 'kysely';
+import { setTimeout } from 'node:timers/promises';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { AssetFileType, AssetVisibility, JobName, SharedSpaceRole, SourceType, SystemMetadataKey } from 'src/enum.js';
+import {
+  AssetFileType,
+  AssetVisibility,
+  DatabaseLock,
+  JobName,
+  SharedSpaceRole,
+  SourceType,
+  SystemMetadataKey,
+} from 'src/enum.js';
 import { FaceDissolveRepository } from 'src/gallery/repositories/face-dissolve.repository.js';
 import { FaceSearchRepository } from 'src/gallery/repositories/face-search.repository.js';
 import { QueueMaintenanceRepository } from 'src/gallery/repositories/queue-maintenance.repository.js';
@@ -195,6 +205,25 @@ const dissolveAll = (setup: Setup, ownerId: string, personGroupId: string, faces
     scope: DissolveScope.All,
     expectedFaceCount: faces,
   });
+
+describe('a dissolve and recognition do not interleave', () => {
+  it('waits for a recognition job that got in first, and then counts the face it added', async () => {
+    const context = setup();
+    const { user, junk, junkFaces } = await seedJunkBesideRealPerson(context);
+
+    let dissolved: Promise<unknown> | undefined;
+    await context.ctx.get(DatabaseRepository).withLock(DatabaseLock.FacialRecognition, async () => {
+      dissolved = dissolveAll(context, user.id, junk.personGroupId, junkFaces.length)
+        .then(() => 'dissolved')
+        .catch((error: Error) => error);
+      await expect(Promise.race([dissolved, setTimeout(500, 'waiting')])).resolves.toBe('waiting');
+      await seedFace(context, { ownerId: user.id, personGroupId: junk.personGroupId, degrees: 48 });
+    });
+
+    await expect(dissolved).resolves.toBeInstanceOf(ConflictException);
+    await expect(faceCount(junk.personGroupId)).resolves.toBe(junkFaces.length + 1);
+  });
+});
 
 describe('a dissolved person stays gone', () => {
   it('no-recluster: recognition does not rebuild it or hand its faces to the person next to it', async () => {

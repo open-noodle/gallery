@@ -197,6 +197,9 @@ When no face is left on the person, the person is removed. Its copies in Spaces 
 person with nothing left is removed too. The preview tells you how many Space people remain because they also
 hold other photos.
 
+The new scan of photos with imported faces needs facial recognition to be on. If it is off, the dialog says so: turn it
+on afterwards, then run **Missing** under **Face detection** on the Job Queues page.
+
 Real faces caught in a junk person are hidden along with it. To keep one, move it to the right person before you
 dissolve.
 
@@ -210,6 +213,12 @@ Restore brings back faces, not the person: the dissolved person's name and birth
 dissolve removed, are gone for good. Deleted imported faces cannot be restored either. The dissolve dialog lists
 these under **Cannot be undone** before you confirm. A full **Detect faces (All)** run deletes every detected face, hidden
 ones included, so after one a dissolve has nothing left to restore.
+
+:::warning
+Restore any faces you want back **before** you roll back to a Gallery release without this feature, or switch back to
+Immich. The hidden faces stay hidden there, and the list of what each dissolve hid is removed, so they can no longer be
+restored, not even after upgrading again.
+:::
 
 ## Advanced scan
 

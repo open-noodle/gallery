@@ -58,7 +58,7 @@ The full "which faces does this dissolve touch" predicate: the target person AND
 
 Shared deliberately. The preview (`getCounts`) and the apply (`dissolve`) MUST describe the same face set
 — a one-sided edit would make the dialog promise one thing and the transaction do another, on an
-operation with no undo, and no test would catch it. One definition, two call sites.
+operation that can only partly be undone, and no test would catch it. One definition, two call sites.
 */
 export const dissolveFacePredicate = (
   eb: ExpressionBuilder<DB, 'asset_face'>,
@@ -72,9 +72,8 @@ A box someone drew by hand. Its `asset_face_creator` row (`createdBy`) is the SO
 (specs/2026-08-23-space-editor-face-assignment-design.md §6.6): it is NULL for every detector face and every
 pre-existing row, and `sourceType` cannot stand in for it (owner-drawn boxes are `manual` with no `createdBy`).
 
-A dissolve never deletes one. Both delete outcomes UNASSIGN in-scope hand-drawn faces instead — the exact
-treatment the `unassign` outcome gives every face — so the box stays on the photo, unnamed, ready to assign.
-The preview counts them (`handDrawn`) with this same predicate, so the dialog and the transaction agree.
+A dissolve never deletes or hides one. It is unassigned (keepFacePredicate), so the box stays on the photo, unnamed,
+ready to assign. The preview counts it (`keep`) with the same predicate, so the dialog and the transaction agree.
 */
 export const handDrawnFacePredicate = (eb: ExpressionBuilder<DB, 'asset_face'>): Expression<SqlBool> =>
   eb.exists(eb.selectFrom('asset_face_creator').whereRef('asset_face_creator.assetFaceId', '=', 'asset_face.id'));

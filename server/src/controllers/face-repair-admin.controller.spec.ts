@@ -1055,6 +1055,29 @@ describe(FaceRepairAdminController.name, () => {
     });
   });
 
+  describe('POST /admin/face-repair/person/:personId/dissolve/preview', () => {
+    const body = { scope: 'exif', expectedFaceCount: 0 };
+
+    it('is an admin route', async () => {
+      await request(ctx.getHttpServer())
+        .post(`/admin/face-repair/person/${factory.uuid()}/dissolve/preview`)
+        .send(body);
+      expect(ctx.authenticate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          metadata: expect.objectContaining({ adminRoute: true }),
+        }),
+      );
+    });
+
+    it('rejects a non-uuid person id', async () => {
+      const { status } = await request(ctx.getHttpServer())
+        .post('/admin/face-repair/person/not-a-uuid/dissolve/preview')
+        .send(body);
+      expect(status).toBe(400);
+      expect(dissolveService.preview).not.toHaveBeenCalled();
+    });
+  });
+
   describe('POST /admin/face-repair/person/:personId/dissolve', () => {
     const body = { scope: 'exif', expectedFaceCount: 1 };
 
