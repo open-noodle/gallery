@@ -37,11 +37,13 @@ export const saveEditCopy = async (asset: AssetResponseDto): Promise<boolean> =>
 
   let copy: AssetEditCopyResponseDto;
   try {
+    const markup = await imageAdjustManager.drawMarkup();
     copy = await createAssetEditCopy({
       id: asset.id,
       assetEditCopyDto: {
         edits: edits.length > 0 ? edits : undefined,
         adjust: isSameImageAdjust(adjust, NEUTRAL_IMAGE_ADJUST) ? undefined : adjust,
+        markup,
       },
     });
   } catch (error) {

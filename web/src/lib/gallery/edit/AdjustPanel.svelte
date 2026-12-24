@@ -1,7 +1,9 @@
 <script lang="ts">
+  import AdjustHistory from '#lib/gallery/edit/AdjustHistory.svelte';
   import AdjustSteps from '#lib/gallery/edit/AdjustSteps.svelte';
   import CropTools from '#lib/gallery/edit/CropTools.svelte';
   import LookButton from '#lib/gallery/edit/LookButton.svelte';
+  import MarkupPanel from '#lib/gallery/edit/MarkupPanel.svelte';
   import PortraitPanel from '#lib/gallery/edit/PortraitPanel.svelte';
   import ToneChart from '#lib/gallery/edit/ToneChart.svelte';
   import { imageAdjustManager } from '#lib/gallery/edit/image-adjust-manager.svelte.ts';
@@ -9,8 +11,8 @@
   import { LOOK_IDS } from '#lib/gallery/edit/looks.ts';
   import { editorShowsEverything } from '#lib/gallery/stores/preferences.store.ts';
   import { featureFlagsManager } from '#lib/managers/feature-flags-manager.svelte.ts';
-  import { Button, Field, HStack, IconButton, Switch, shortcuts } from '@immich/ui';
-  import { mdiAutoFix, mdiCompare, mdiRedo, mdiTune, mdiUndo } from '@mdi/js';
+  import { Button, Field, HStack, Switch, shortcuts } from '@immich/ui';
+  import { mdiAutoFix, mdiTune } from '@mdi/js';
   import { t } from 'svelte-i18n';
 
   const groups: { label: string; values: AdjustValue[] }[] = $derived([
@@ -28,6 +30,7 @@
     ...(hasPortraitTab || imageAdjustManager.mode === 'portrait'
       ? [{ mode: 'portrait', label: $t('editor_portrait') } as const]
       : []),
+    ...(imageAdjustManager.canMarkUp ? [{ mode: 'markup', label: $t('editor_markup') } as const] : []),
     { mode: 'crop', label: $t('crop') },
   ] as const);
 
@@ -39,14 +42,11 @@
       event.stopPropagation();
     }
   };
-  const compare = (isComparing: boolean) => (imageAdjustManager.isComparing = isComparing);
   const undo = () => imageAdjustManager.undo();
   const redo = () => imageAdjustManager.redo();
 </script>
 
 <svelte:window
-  onpointerup={() => compare(false)}
-  onblur={() => compare(false)}
   {@attach shortcuts([
     { shortcut: { key: 'z', ctrl: true }, onShortcut: undo },
     { shortcut: { key: 'z', meta: true }, onShortcut: undo },
@@ -84,41 +84,7 @@
       >
         {$t('editor_auto')}
       </Button>
-      <HStack gap={1}>
-        <IconButton
-          shape="round"
-          variant="ghost"
-          color="secondary"
-          size="small"
-          icon={mdiCompare}
-          aria-label={$t('editor_compare')}
-          title={$t('editor_compare')}
-          disabled={!imageAdjustManager.hasColors && !imageAdjustManager.hasPortrait}
-          onpointerdown={() => compare(true)}
-          onkeydown={(event: KeyboardEvent) => event.key === ' ' && compare(true)}
-          onkeyup={() => compare(false)}
-        />
-        <IconButton
-          shape="round"
-          variant="ghost"
-          color="secondary"
-          size="small"
-          icon={mdiUndo}
-          aria-label={$t('undo')}
-          disabled={!imageAdjustManager.canUndo}
-          onclick={undo}
-        />
-        <IconButton
-          shape="round"
-          variant="ghost"
-          color="secondary"
-          size="small"
-          icon={mdiRedo}
-          aria-label={$t('redo')}
-          disabled={!imageAdjustManager.canRedo}
-          onclick={redo}
-        />
-      </HStack>
+      <AdjustHistory />
     </HStack>
 
     <section aria-labelledby="adjust-looks">
@@ -220,6 +186,8 @@
   </div>
 {:else if imageAdjustManager.mode === 'portrait'}
   <PortraitPanel />
+{:else if imageAdjustManager.mode === 'markup'}
+  <MarkupPanel />
 {:else}
   <CropTools />
 {/if}

@@ -2,6 +2,7 @@
   import AdjustPreview from '#lib/gallery/edit/AdjustPreview.svelte';
   import CropDraw from '#lib/gallery/edit/CropDraw.svelte';
   import CropGuides from '#lib/gallery/edit/CropGuides.svelte';
+  import MarkupLayer from '#lib/gallery/edit/MarkupLayer.svelte';
   import { cropTools } from '#lib/gallery/edit/crop-tools.svelte.ts';
   import { imageAdjustManager } from '#lib/gallery/edit/image-adjust-manager.svelte.ts';
   import { straightenStyle } from '#lib/gallery/edit/straighten.ts';
@@ -91,6 +92,7 @@
       style:filter={imageAdjustManager.filter}
     />
     <AdjustPreview src={imageSrc} transform={imageTransform} />
+    <MarkupLayer />
     <div
       class={[
         'overlay pointer-events-none absolute top-0 size-full transition-colors motion-reduce:transition-none',
