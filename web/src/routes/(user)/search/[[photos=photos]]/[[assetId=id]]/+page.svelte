@@ -13,6 +13,8 @@
   import ArchiveAction from '#lib/gallery/actions/ArchiveAction.svelte';
   import FavoriteAction from '#lib/gallery/actions/FavoriteAction.svelte';
   import SearchLegacyNotice from '#lib/gallery/search/SearchLegacyNotice.svelte';
+  import SimilarPhotosChip from '#lib/gallery/search/SimilarPhotosChip.svelte';
+  import SimilarPhotosTimeline from '#lib/gallery/search/SimilarPhotosTimeline.svelte';
   import { parseSearchTerms } from '#lib/gallery/search/parse-search-terms.ts';
   import {
     getScopedPersonNames,
@@ -20,6 +22,11 @@
     registerSearchSelection,
     sharedSpacesDefault,
   } from '#lib/gallery/search/search-page.ts';
+  import {
+    isSimilarPhotosSearch,
+    refreshSimilarPhotosOptions,
+    similarPhotosFilterTerms,
+  } from '#lib/gallery/search/similar-photos.ts';
   import { assetMultiSelectManager } from '#lib/managers/asset-multi-select-manager.svelte.ts';
   import type { TimelineAsset, Viewport } from '#lib/managers/timeline-manager/types.ts';
   import { createInfiniteQuery, createPreloadedQuery, queryClient } from '#lib/queries/client.ts';
@@ -67,12 +74,10 @@
   let searchTermKeys = $derived(getObjectKeys(terms).filter(isVisibleSearchKey));
 
   const isSmartSearch = $derived(('query' in terms || 'queryAssetId' in terms) && config.machineLearning.clip.enabled);
-  const searchDto = $derived({
-    withExif: true,
-    visibility: AssetVisibility.Timeline,
-    ...sharedSpacesDefault(terms),
-    ...terms,
-  });
+  const isSimilarPhotos = $derived(isSmartSearch && isSimilarPhotosSearch(terms));
+  const searchScope = $derived({ visibility: AssetVisibility.Timeline, ...sharedSpacesDefault(terms), ...terms });
+  const filterTerms = $derived(isSimilarPhotos ? similarPhotosFilterTerms(new URL(page.url.href)) : {});
+  const searchDto = $derived({ withExif: true, ...searchScope, ...filterTerms });
   const searchOptions = $derived(
     isSmartSearch ? searchSmartQuery({ ...searchDto, language: $lang }) : searchAssetsQuery(searchDto),
   );
@@ -85,7 +90,10 @@
     }
   };
 
-  const reloadResults = () => void queryClient.resetQueries({ queryKey: searchOptions.queryKey });
+  const reloadResults = () => {
+    void queryClient.resetQueries({ queryKey: searchOptions.queryKey });
+    refreshSimilarPhotosOptions();
+  };
 
   const replaceResult = (updated: AssetResponseDto) =>
     updateSearchResults(searchOptions.queryKey, (assets) =>
@@ -106,6 +114,7 @@
   const removeResults = (assetIds: string[]) => {
     const ids = new Set(assetIds);
     updateSearchResults(searchOptions.queryKey, (assets) => assets.filter(({ id }) => !ids.has(id)));
+    refreshSimilarPhotosOptions();
   };
 
   $effect(() => {
@@ -191,6 +200,7 @@
       description: $t('description'),
       queryAssetId: $t('query_asset_id'),
       ocr: $t('ocr'),
+      aspectClasses: $t('filter_aspect_ratio'),
     };
     return keyMap[key] || key;
   }
@@ -259,16 +269,19 @@
   function removeFilter(key: keyof SearchTerms) {
     delete terms[key];
     assetMultiSelectManager.clear();
-    void goto(Route.search(terms));
+    void goto(Route.search({ ...terms, ...filterTerms }));
   }
 </script>
 
 <svelte:window bind:scrollY />
 <OnEvents {onAlbumAddAssets} {onAssetsArchive} {onAssetsUnarchive} {onAssetsUpdate} />
 
-{#if searchTermKeys.length > 0}
+{#if !isSimilarPhotos && (searchTermKeys.length > 0 || terms.queryAssetId)}
   <section id="search-chips" class="mx-auto mt-24 w-full max-w-7xl px-4 sm:px-8 lg:px-12">
     <div class="flex w-full flex-wrap place-content-center place-items-center gap-2.5 sm:gap-3">
+      {#if terms.queryAssetId}
+        <SimilarPhotosChip assetId={terms.queryAssetId} onRemove={() => removeFilter('queryAssetId')} />
+      {/if}
       {#each searchTermKeys as searchKey (searchKey)}
         {const value = $derived(terms[searchKey])}
         <div
@@ -318,13 +331,30 @@
 {/if}
 
 <section
-  class={['m-4 mb-12 max-h-screen bg-immich-bg dark:bg-immich-dark-bg', searchTermKeys.length === 0 && 'mt-24']}
+  class={[
+    !isSimilarPhotos && 'm-4 mb-12 max-h-screen bg-immich-bg dark:bg-immich-dark-bg',
+    searchTermKeys.length === 0 && !terms.queryAssetId && 'mt-24',
+  ]}
   bind:clientHeight={viewport.height}
   bind:clientWidth={viewport.width}
   bind:this={searchResultsElement}
 >
   <section id="search-content">
-    {#if searchResultAssets.length > 0}
+    {#if isSimilarPhotos}
+      {#key terms.queryAssetId}
+        <SimilarPhotosTimeline
+          terms={{ ...searchScope, queryAssetId: terms.queryAssetId! }}
+          assets={searchResultAssets}
+          isLoading={resultsQuery.isLoading}
+          isLoadingMore={resultsQuery.isFetchingNextPage}
+          onEndReached={loadNextPage}
+          onReload={reloadResults}
+          onAssetChange={replaceResult}
+          onAssetRemove={(id) => removeResults([id])}
+          onRemoveSource={() => removeFilter('queryAssetId')}
+        />
+      {/key}
+    {:else if searchResultAssets.length > 0}
       <GalleryViewer
         assets={searchResultAssets}
         assetInteraction={assetMultiSelectManager}
@@ -347,7 +377,7 @@
       </div>
     {/if}
 
-    {#if resultsQuery.isLoading || resultsQuery.isFetchingNextPage}
+    {#if !isSimilarPhotos && (resultsQuery.isLoading || resultsQuery.isFetchingNextPage)}
       <div class="flex items-center justify-center py-16">
         <LoadingSpinner size="giant" />
       </div>

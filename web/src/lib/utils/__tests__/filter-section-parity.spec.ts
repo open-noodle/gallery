@@ -1,4 +1,5 @@
 import { ALL_FILTER_SECTIONS, type FilterSection } from '#lib/components/filter-panel/filter-panel.ts';
+import { SIMILAR_PHOTOS_FILTER_SECTIONS } from '#lib/gallery/search/similar-photos.ts';
 import { buildAlbumAssetPickerFilterConfig, buildAlbumDetailFilterConfig } from '#lib/utils/album-filter-config.ts';
 import { buildMapFilterConfig } from '#lib/utils/map-filter-config.ts';
 import { buildRecentlyAddedFilterConfig } from '#lib/utils/recently-added-filter-config.ts';
@@ -70,6 +71,10 @@ describe('filter section parity (#802)', () => {
     expect(buildAlbumDetailFilterConfig('album-1').sections).toEqual(
       ALL_FILTER_SECTIONS.filter((section) => !excluded.has(section)),
     );
+  });
+
+  it('exposes every section on similar photos', () => {
+    expect(SIMILAR_PHOTOS_FILTER_SECTIONS).toEqual([...ALL_FILTER_SECTIONS]);
   });
 
   it('includes the text section on every surface that is not documented as excluding it', () => {

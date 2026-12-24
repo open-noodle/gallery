@@ -163,7 +163,11 @@ export interface PinnedFilterChip {
   icon: string;
   labelKey: Translations;
   /** Tooltip saying the choice is remembered. */
-  titleKey: Translations;
+  titleKey?: Translations;
+  /** Name of the close button, when "Remove <label>" does not say it. */
+  removeLabelKey?: Translations;
+  /** A round picture in place of the icon; it opens something. Without a working picture the icon shows. */
+  thumbnail?: { url: string; labelKey: Translations; onOpen: () => void };
   onRemove: () => void;
 }
 

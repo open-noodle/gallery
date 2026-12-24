@@ -13,8 +13,11 @@ together with `withSharedSpaces`.
 */
 export const sharedSpacesDefault = (terms: { spaceId?: string }) => (terms.spaceId ? {} : { withSharedSpaces: true });
 
-/** `withSharedSpaces` is a scope default, not a filter the user chose, so it gets no chip. */
-export const isVisibleSearchKey = (key: string) => key !== 'withSharedSpaces';
+/**
+`withSharedSpaces` is a scope default, not a filter the user chose, so it gets no chip. `queryAssetId` has its own,
+`SimilarPhotosChip`, which shows the photo instead of its id.
+*/
+export const isVisibleSearchKey = (key: string) => key !== 'withSharedSpaces' && key !== 'queryAssetId';
 
 const isScopedPersonToken = (personId: string) =>
   personId.startsWith('person:') || personId.startsWith('space-person:');

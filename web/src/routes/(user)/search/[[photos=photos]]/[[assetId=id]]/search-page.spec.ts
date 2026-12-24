@@ -38,6 +38,7 @@ const {
   },
   mockGlobalSearchManager: {
     open: vi.fn(),
+    registerSearchablePageFilters: vi.fn(),
   },
   mockGetPerson: vi.fn(),
   mockPage: {

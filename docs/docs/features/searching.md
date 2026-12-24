@@ -41,6 +41,12 @@ Use this mode when you know a folder name or part of the original asset path.
 
 Example: for /John/Projects/3D_Printing/2026-07-01/IMG_0001.jpg, searches like Projects, 3D, Printing, or 2026 match the asset.
 
+### Similar photos
+
+**View similar photos** in a photo's menu lists the photos and videos that look most like it, closest match first. It needs Smart Search to be enabled. A **Similar photos** chip shows the photo you started from: click its thumbnail to open that photo, or the ✕ to drop it from the search.
+
+The page has the same filter panel as the Photos page and albums, with every section. Filters are kept in the page address, so they are still there after you open a photo, go back or reload.
+
 ## Configuration
 
 Navigating to `Administration > Settings > Machine Learning Settings > Smart Search` will show the options available.

@@ -96,7 +96,12 @@
     onRemove: () => void;
     testId: string;
     closeTestId: string;
+    removeLabel?: string;
+    thumbnail?: { url: string; label: string; onOpen: () => void };
   }
+
+  // Pictures that did not load: the chip shows its icon instead.
+  let failedThumbnails = $state<string[]>([]);
 
   function formatDateOnly(value: string): string {
     return DATE_FORMATTER.format(new Date(`${value}T00:00:00.000Z`));
@@ -254,19 +259,38 @@
   let showCountSeparator = $derived(resultCount !== undefined && (pinned.length > 0 || hasActiveFilters));
 </script>
 
-{#snippet chipPill({ label, icon, title, onRemove, testId, closeTestId }: ChipPill)}
+{#snippet chipPill({ label, icon, title, onRemove, testId, closeTestId, removeLabel, thumbnail }: ChipPill)}
   <span
     class="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-gray-200/70 bg-gray-100 py-1 pr-1 pl-2.5 text-xs font-medium text-gray-700 transition-colors hover:bg-gray-200 dark:border-white/10 dark:bg-white/6 dark:text-gray-200 dark:hover:bg-white/10"
     {title}
     data-testid={testId}
   >
-    <Icon {icon} size="14" class="text-gray-500 dark:text-gray-400" />
+    {#if thumbnail && !failedThumbnails.includes(thumbnail.url)}
+      <button
+        type="button"
+        class="size-[18px] shrink-0 overflow-hidden rounded-full bg-gray-300 outline-offset-2 outline-immich-primary focus-visible:outline-2 dark:bg-white/10 dark:outline-immich-dark-primary"
+        aria-label={thumbnail.label}
+        title={thumbnail.label}
+        onclick={thumbnail.onOpen}
+        data-testid="pinned-chip-thumbnail"
+      >
+        <img
+          src={thumbnail.url}
+          alt=""
+          class="size-full object-cover"
+          draggable="false"
+          onerror={() => (failedThumbnails = [...failedThumbnails, thumbnail.url])}
+        />
+      </button>
+    {:else}
+      <Icon {icon} size="14" class="text-gray-500 dark:text-gray-400" />
+    {/if}
     <span>{label}</span>
     <button
       type="button"
       class="flex size-[18px] items-center justify-center rounded-full text-gray-400 transition-colors hover:bg-gray-300/70 hover:text-gray-700 dark:text-gray-500 dark:hover:bg-white/10 dark:hover:text-gray-200"
       onclick={onRemove}
-      aria-label={$t('filter_remove_chip', { values: { label } })}
+      aria-label={removeLabel ?? $t('filter_remove_chip', { values: { label } })}
       data-testid={closeTestId}
     >
       <Icon icon={mdiClose} size="12" />
@@ -323,7 +347,11 @@
       {@render chipPill({
         label: $t(chip.labelKey),
         icon: chip.icon,
-        title: $t(chip.titleKey),
+        title: chip.titleKey ? $t(chip.titleKey) : undefined,
+        removeLabel: chip.removeLabelKey ? $t(chip.removeLabelKey) : undefined,
+        thumbnail: chip.thumbnail
+          ? { url: chip.thumbnail.url, label: $t(chip.thumbnail.labelKey), onOpen: chip.thumbnail.onOpen }
+          : undefined,
         onRemove: chip.onRemove,
         testId: 'pinned-chip',
         closeTestId: 'pinned-chip-close',

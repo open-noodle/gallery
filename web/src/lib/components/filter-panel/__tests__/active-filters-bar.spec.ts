@@ -989,6 +989,40 @@ describe('ActiveFiltersBar', () => {
       expect(onClearAll).toHaveBeenCalledOnce();
       expect(onRemove).not.toHaveBeenCalled();
     });
+
+    it('shows a picture that opens something instead of the icon, and the icon when the picture fails', async () => {
+      const pixel = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+      const onOpen = vi.fn();
+      const onRemove = vi.fn();
+      const chip = (url: string) => ({
+        type: 'similar-photos',
+        icon: mdiPin,
+        labelKey: 'similar_photos' as const,
+        removeLabelKey: 'search_mode_remove_similar' as const,
+        thumbnail: { url, labelKey: 'similar_photos_open_source' as const, onOpen },
+        onRemove,
+      });
+
+      const screen = await render(ActiveFiltersBar, {
+        props: { filters: createFilterState(), pinned: [chip(pixel)], onRemoveFilter: () => {}, onClearAll: () => {} },
+      });
+      await screen.getByRole('button', { name: 'Open the source photo' }).click();
+      expect(onOpen).toHaveBeenCalledOnce();
+      await screen.getByRole('button', { name: 'Remove similar photo search' }).click();
+      expect(onRemove).toHaveBeenCalledOnce();
+      await screen.unmount();
+
+      const broken = await render(ActiveFiltersBar, {
+        props: {
+          filters: createFilterState(),
+          pinned: [chip('data:image/gif;base64,broken')],
+          onRemoveFilter: () => {},
+          onClearAll: () => {},
+        },
+      });
+      await expect.element(broken.getByTestId('pinned-chip')).toHaveTextContent('Similar photos');
+      await expect.element(broken.getByTestId('pinned-chip-thumbnail')).not.toBeInTheDocument();
+    });
   });
 
   it('omits its own band and padding in embedded mode', async () => {

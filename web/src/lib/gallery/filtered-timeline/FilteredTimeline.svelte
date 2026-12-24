@@ -2,6 +2,7 @@
   import OnEvents from '#lib/components/OnEvents.svelte';
   import ActiveFiltersBar from '#lib/components/filter-panel/active-filters-bar.svelte';
   import FilterPanel from '#lib/components/filter-panel/filter-panel.svelte';
+  import type { PinnedFilterChip } from '#lib/components/filter-panel/filter-panel.ts';
   import FilterToolbar from '#lib/components/filter-panel/filter-toolbar.svelte';
   import SmartSearchResults from '#lib/components/search/smart-search-results.svelte';
   import LibraryViewFilter from '#lib/gallery/library-view/LibraryViewFilter.svelte';
@@ -40,6 +41,8 @@
     isFilteredEmpty?: boolean;
     /** Render as the route's `<main>` with this class, so the upstream `<Timeline>` keeps its place. */
     mainClass?: string;
+    /** Chips the page adds in front of the filters (Clear all leaves them). */
+    pinned?: PinnedFilterChip[];
     /** Content after the timeline column inside `<main>` (absolutely positioned overlays). */
     overlay?: Snippet;
   }
@@ -60,11 +63,12 @@
     isFilteredEmpty = false,
     mainClass,
     overlay,
+    pinned = [],
   }: Props = $props();
 
   const selecting = $derived(assetMultiSelectManager.selectionActive);
   const pickerOpen = $derived(!!picker && picking);
-  const pinnedChips = $derived(controller.libraryViewActive ? libraryViewChips() : []);
+  const pinnedChips = $derived([...pinned, ...(controller.libraryViewActive ? libraryViewChips() : [])]);
 </script>
 
 {#snippet libraryViewSection()}

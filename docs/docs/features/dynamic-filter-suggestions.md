@@ -107,6 +107,7 @@ All eight facet queries share a common `buildFilteredAssetIds` helper that appli
 | Photos       | Yes                  | Full cross-filter scoping                       |
 | Album detail | Yes                  | Scoped to assets already in the current album   |
 | Album picker | Yes                  | Filters the assets available to add to an album |
+| Similar photos | Yes | Counted over the similar results (`POST /search/options`) |
 | Map          | Partial              | Uses individual providers plus active filters   |
 | Spaces       | Partial              | Uses individual providers plus active filters   |
 

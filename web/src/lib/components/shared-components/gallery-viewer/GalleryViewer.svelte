@@ -59,6 +59,9 @@
     arrowNavigation?: boolean;
     allowDeletion?: boolean;
     enableGrouping?: boolean;
+    grouping?: TimelineGrouping;
+    /** The page shows the grouping control itself (with `enableGrouping` and `bind:grouping`). */
+    externalGroupingBar?: boolean;
     /**
     Element this gallery scrolls inside. Defaults to the document, which is what the
     full-page callers (search, folders, memory, shared link) use. Surfaces embedded in
@@ -93,12 +96,13 @@
     arrowNavigation = true,
     allowDeletion = true,
     enableGrouping = false,
+    grouping: galleryGrouping = $bindable('day'),
+    externalGroupingBar = false,
     scrollElement = undefined,
     onAssetOpen = undefined,
     withAssetViewer = true,
   }: Props = $props();
 
-  let galleryGrouping = $state<TimelineGrouping>('day');
   let galleryTemporalAnchor = $state<TimelineTemporalAnchor | undefined>();
   let galleryViewerElement: HTMLElement | undefined = $state();
   let galleryBuckets = $derived(galleryGrouping === 'day' ? [] : buildGalleryViewerBuckets(assets, galleryGrouping));
@@ -519,7 +523,7 @@
 <svelte:document onselectstart={onSelectStart} onscroll={() => updateSlidingWindow()} />
 
 <div bind:this={galleryViewerElement} data-testid="gallery-viewer">
-  {#if enableGrouping && assets.length > 0}
+  {#if enableGrouping && !externalGroupingBar && assets.length > 0}
     <TimelineRouteGroupingBar
       grouping={galleryGrouping}
       hidden={!showGalleryGroupingControls}
