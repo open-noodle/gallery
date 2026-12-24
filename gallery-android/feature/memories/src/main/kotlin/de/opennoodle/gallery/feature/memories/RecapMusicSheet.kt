@@ -18,17 +18,25 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.collapse
+import androidx.compose.ui.semantics.expand
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import de.opennoodle.gallery.ui.design.components.Icons
 import de.opennoodle.gallery.ui.design.components.QuietButton
 import de.opennoodle.gallery.ui.design.components.Sheet
+import de.opennoodle.gallery.ui.design.components.StatusIcons
 import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.tr
 import kotlinx.coroutines.launch
@@ -44,9 +52,8 @@ internal fun RecapMusicSheet(music: RecapMusic, onDismiss: () -> Unit) {
     Column(Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState()).selectableGroup()) {
       music.suited?.let { Choice(MemoryIcons.Memories, tr(S.memory_music_picked), it.words().first, PICKED, music.isPicked, onClick = music::choosePicked) }
       val chosen = if (music.isPicked) null else music.chosen
-      for (track in music.tracks) {
-        val (name, mood) = track.words()
-        Choice(MemoryIcons.Music, name, mood, track.id, chosen == track) { music.choose(track) }
+      for ((set, tracks) in music.tracks.groupBy { it.set }) {
+        if (set == null) Loops(tracks, chosen, music::choose) else Fold(set, tracks, chosen, music::choose)
       }
       val own = music.own
       if (own != null) {
@@ -61,6 +68,35 @@ internal fun RecapMusicSheet(music: RecapMusic, onDismiss: () -> Unit) {
       Choice(MemoryIcons.NoMusic, tr(S.recap_music_none), tr(S.recap_music_none_mood), "none", !music.isPicked && chosen == null) { music.choose(null) }
     }
   }
+}
+
+@Composable
+private fun Loops(tracks: List<RecapTrack>, chosen: RecapSong?, choose: (RecapTrack) -> Unit) {
+  for (track in tracks) {
+    val (name, mood) = track.words()
+    Choice(MemoryIcons.Music, name, mood, track.id, chosen == track) { choose(track) }
+  }
+}
+
+/** The loops of a set, away until it is tapped. Closed, it names the one of them that is chosen, which it opens for at first. */
+@Composable
+private fun Fold(set: String, tracks: List<RecapTrack>, chosen: RecapSong?, choose: (RecapTrack) -> Unit) {
+  val inside = tracks.firstOrNull { it == chosen }
+  var isOpen by rememberSaveable(set) { mutableStateOf(inside != null) }
+  val (name, mood) = setWords(set)
+  val turn = Modifier.testTag("recap-music-$set").clickable(role = Role.Button) { isOpen = !isOpen }.semantics {
+    if (isOpen) collapse { isOpen = false; true } else expand { isOpen = true; true }
+  }
+  val isHere = inside != null && !isOpen
+  Line(if (isOpen) MemoryIcons.Up else StatusIcons.ExpandMore, name, if (isHere) inside.words().first else mood, isHere, turn)
+  if (isOpen) Column(Modifier.padding(start = 24.dp)) { Loops(tracks, chosen, choose) }
+}
+
+@Composable
+private fun setWords(set: String): Pair<String, String?> = when (set) {
+  "holidays" -> tr(S.recap_music_holidays) to tr(S.recap_music_holidays_mood)
+  "seasons" -> tr(S.recap_music_seasons) to tr(S.recap_music_seasons_mood)
+  else -> set to null
 }
 
 @Composable
@@ -88,5 +124,16 @@ private fun RecapTrack.words(): Pair<String, String?> = when (id) {
   "sunday" -> tr(S.recap_music_sunday) to tr(S.recap_music_sunday_mood)
   "stars" -> tr(S.recap_music_stars) to tr(S.recap_music_stars_mood)
   "finish" -> tr(S.recap_music_finish) to tr(S.recap_music_finish_mood)
+  "sleigh" -> tr(S.recap_music_sleigh) to tr(S.recap_music_sleigh_mood)
+  "candle" -> tr(S.recap_music_candle) to tr(S.recap_music_candle_mood)
+  "midnight" -> tr(S.recap_music_midnight) to tr(S.recap_music_midnight_mood)
+  "moon" -> tr(S.recap_music_moon) to tr(S.recap_music_moon_mood)
+  "letter" -> tr(S.recap_music_letter) to tr(S.recap_music_letter_mood)
+  "parade" -> tr(S.recap_music_parade) to tr(S.recap_music_parade_mood)
+  "waves" -> tr(S.recap_music_waves) to tr(S.recap_music_waves_mood)
+  "spring" -> tr(S.recap_music_spring) to tr(S.recap_music_spring_mood)
+  "summer" -> tr(S.recap_music_summer) to tr(S.recap_music_summer_mood)
+  "fall" -> tr(S.recap_music_fall) to tr(S.recap_music_fall_mood)
+  "frost" -> tr(S.recap_music_frost) to tr(S.recap_music_frost_mood)
   else -> id to null
 }

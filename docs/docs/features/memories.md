@@ -32,12 +32,16 @@ the iOS app under `Settings > Photo Viewer`, in the Android app under `Settings 
 
 ### Music
 
-Each memory starts with one of five loops, picked to suit it from what kind of memory it is, when the photos were taken and
-how bright and colorful they are. A birthday gets something festive, for example, and photos from many years ago something
-slower. This happens on your device.
+Each memory starts with a loop picked to suit it from what kind of memory it is, when the photos were taken and how bright
+and colorful they are. A birthday gets something festive, for example, and photos from many years ago something slower.
+This happens on your device.
+
+Some loops belong to a day or a season. They play by themselves on memories whose photos are all from that day (Christmas,
+New Year, Halloween and Valentine's Day), and on season recaps, beach memories and snow memories. The one for the Fourth of
+July plays only if your device is set to the United States and the photos were taken in a time zone used there.
 
 The note button changes it: keep **Picked for each memory**, choose one loop for all memories, use a song of your own, or
-choose **No music**. The choice is remembered on that device, separately from the one for [recaps](#recaps). In the iOS and
+choose **No music**. More loops are under **Holidays** and **Seasons**. The choice is remembered on that device, separately from the one for [recaps](#recaps). In the iOS and
 Android apps, memories stay silent if another app is already playing, unless you have chosen their music before.
 
 ## Birthday memories
@@ -100,8 +104,8 @@ up to date.
 
 Tap the right side for the next page and the left side to go back; press and hold to pause.
 
-A recap starts with music, and the pages turn on the beat. The note button at the top changes it: there are five loops, all
-made for Gallery, or choose **No music**. Your choice is remembered on that device. In the iOS and Android apps, a recap
+A recap starts with music, and the pages turn on the beat. The note button at the top changes it: there are 16 loops, all
+made for Gallery and some of them folded away under **Holidays** and **Seasons**, or choose **No music**. Your choice is remembered on that device. In the iOS and Android apps, a recap
 stays silent if another app is already playing, unless you have chosen its music before.
 
 You can also use a song of your own: choose **Your own song** and pick a music file from the device. It stays on that

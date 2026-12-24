@@ -188,6 +188,28 @@ class RecapPlayerTest {
   }
 
   @Test
+  fun `the loops of a set are folded away until they are looked for, and say which one is chosen`() {
+    show()
+    val sleigh = RecapTrack("sleigh", 184, 920_320, set = "holidays")
+    val music = world.recaps.sound
+    compose.runOnIdle { music.tracks = listOf(RecapTrack("neon", 112, 755_968), sleigh, RecapTrack("fall", 84, 1_008_000, set = "seasons")) }
+    pass(100)
+    compose.onNodeWithTag("recap-music").performClick()
+    pass(1_000)
+    assertFalse(shows("recap-music:sleigh") || shows("recap-music:fall"))
+    compose.onNodeWithTag("recap-music-holidays").assertTextContains("Holidays").performClick()
+    pass(100)
+    assertFalse(shows("recap-music:fall"))
+    compose.onNodeWithTag("recap-music:sleigh").performClick()
+    pass(100)
+    assertEquals(sleigh, music.chosen)
+    compose.onNodeWithTag("recap-music-holidays").performClick()
+    pass(100)
+    assertFalse(shows("recap-music:sleigh"))
+    compose.onNodeWithTag("recap-music-holidays").assertTextContains("Sleigh Bells")
+  }
+
+  @Test
   fun `a song of one's own is picked from the phone, and one that fails says so`() {
     show()
     val music = world.recaps.sound

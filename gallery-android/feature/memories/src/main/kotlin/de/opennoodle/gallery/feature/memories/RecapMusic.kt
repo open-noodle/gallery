@@ -49,12 +49,13 @@ data class OwnSong(val uri: Uri, val name: String) : RecapSong {
   }
 }
 
-/** One of the loops under a recap, [samples] long at 44.1 kHz. */
-data class RecapTrack(override val id: String, val bpm: Int, val samples: Int) : RecapSong {
-  /** How long a page stays that begins [position] ms into the loop, so that it ends on every other beat and near [wanted]. */
+/** One of the loops under a recap, [samples] long at 44.1 kHz. A page turns after [beats]. The loops of a [set] are folded away in the list. */
+data class RecapTrack(override val id: String, val bpm: Int, val samples: Int, val beats: Int = 2, val set: String? = null) : RecapSong {
+  /** How long a page stays that begins [position] ms into the loop, so that it ends on a beat pages turn on and near [wanted]. */
   fun fitting(position: Double, wanted: Double): Double {
     // Not 60 / bpm: a loop is a whole number of samples, so its beats are a hair off.
-    val step = samples * 1000.0 / RATE / 16
+    val length = samples * 1000.0 / RATE
+    val step = length / (length * bpm / 60_000).roundToLong() * beats
     return ((position + wanted) / step).roundToLong() * step - position
   }
 
@@ -63,7 +64,9 @@ data class RecapTrack(override val id: String, val bpm: Int, val samples: Int) :
 
     fun all(context: Context): List<RecapTrack> {
       val list = JSONArray(context.assets.open("$FOLDER/tracks.json").use { it.readBytes().decodeToString() })
-      return List(list.length()) { list.getJSONObject(it).run { RecapTrack(getString("id"), getInt("bpm"), getInt("samples")) } }
+      return List(list.length()) {
+        list.getJSONObject(it).run { RecapTrack(getString("id"), getInt("bpm"), getInt("samples"), getInt("beats"), if (has("set")) getString("set") else null) }
+      }
     }
 
     internal const val FOLDER = "recap-music"

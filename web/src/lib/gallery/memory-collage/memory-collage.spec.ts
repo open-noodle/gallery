@@ -43,6 +43,9 @@ describe('memory collage', () => {
     const picks = fixture.cases.flatMap(({ steps }) =>
       steps.filter(({ fn }) => fn === 'music').map(({ expected }) => expected),
     );
-    expect(RECAP_TRACKS.map(({ id }) => id).toSorted()).toEqual([...new Set(picks as string[])].toSorted());
+    // these two only play when somebody chooses them
+    expect(RECAP_TRACKS.map(({ id }) => id).toSorted()).toEqual(
+      [...new Set(picks as string[]), 'candle', 'waves'].toSorted(),
+    );
   });
 });

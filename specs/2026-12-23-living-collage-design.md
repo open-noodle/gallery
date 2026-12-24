@@ -40,13 +40,14 @@ the most, so an upright phone and a wide screen show the same page differently. 
 
 Points for each loop from what every client already has: the kind of memory, its rule and theme, the hours and years the
 photos were taken, the number of videos, and how light and colourful the photos are (the first bytes of the thumbhash).
+Holidays and seasons are in `2026-12-24-holiday-loops-design.md`.
 Most points win and a fixed order decides a draw. No model, no request, and the same answer in every app.
 
 | Loop         | Gets points for                                                                  |
 | ------------ | -------------------------------------------------------------------------------- |
-| Daylight     | trips and places, beach and mountains, photos by day, light photos               |
+| Daylight     | trips and places, mountains, photos by day, light photos                         |
 | Slow Sunday  | eight years ago or more, sunsets and food, soft colours                          |
-| Paper Stars  | snow, one person over time                                                       |
+| Paper Stars  | one person over time                                                             |
 | Neon         | city at night, photos by night, dark photos                                      |
 | Big Finish   | birthdays, people together, videos                                               |
 

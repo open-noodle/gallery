@@ -258,7 +258,7 @@ Written by hand, with no exporter: the Flutter app shows one photo after another
 | `pages` | `photos` | `[{kind, start, count}]`, `kind` being `single`, `collage` or `pile` |
 | `places` | `kind`, `photos`, `shape` (width by height of the page) | `[{x, y, width, height, turn}]`, shares of the page and degrees, to 0.001 |
 | `stay` | `photos`, `photo` (its index) | the share of a photo's time it is up |
-| `music` | `type`, `rule`, `theme`, `now`, `photos` (`{isVideo, at, thumbhash}`) | the id of a loop |
+| `music` | `type`, `rule`, `theme`, `season`, `region`, `now`, `photos` (`{isVideo, at, taken, thumbhash}`) | the id of a loop |
 | `look` | `thumbhash` | `{light, colour}` from 0 to 1, to 0.001, or null |
 
 ## Kotlin runner

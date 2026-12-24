@@ -20,6 +20,8 @@ const toCollagePhoto = ({ width, height, type, localDateTime }: AssetResponseDto
 
 const isCollage = fromStore(memoryCollages);
 
+const regionOfDevice = () => new Intl.Locale(navigator.language).region;
+
 const textOf = (value: unknown) => (typeof value === 'string' ? value : undefined);
 
 /** The pages of the memory that is open, around its current photo. */
@@ -48,14 +50,17 @@ export class MemoryPages {
     if (!memory) {
       return;
     }
-    const data = memory.data as { ruleId?: unknown; context?: { theme?: unknown } };
+    const data = memory.data as { ruleId?: unknown; context?: { theme?: unknown; season?: unknown } };
     return pickMusic({
       type: memory.type,
       rule: textOf(data.ruleId),
       theme: textOf(data.context?.theme),
+      season: textOf(data.context?.season),
+      region: regionOfDevice(),
       photos: memory.assets.map((asset) => ({
         isVideo: asset.type === AssetTypeEnum.Video,
         at: Date.parse(asset.localDateTime),
+        taken: Date.parse(asset.fileCreatedAt),
         thumbhash: asset.thumbhash,
       })),
       now: Date.now(),

@@ -142,6 +142,36 @@ test('begins with music, and remembers another choice or none', async ({ page, a
   await expect(sheet.getByRole('radio', { name: /recap_music_none/ })).toBeChecked();
 });
 
+test('holiday and season loops are folded away until they are looked for', async ({ page, api }) => {
+  api.on({ getRecap: () => ({ json: fullRecap({ pages: ['cover', 'count', 'poster'] }) }) });
+  await page.goto('/recaps/2025');
+  await page.getByRole('button', { name: 'pause' }).click();
+  const music = page.getByRole('button', { name: 'recap_music', exact: true });
+  await music.click();
+  const sheet = page.getByTestId('recap-music');
+  const holidays = sheet.getByRole('button', { name: /recap_music_holidays/ });
+  const seasons = sheet.getByRole('button', { name: /recap_music_seasons/ });
+  await expect(holidays).toHaveAttribute('aria-expanded', 'false');
+  await expect(seasons).toHaveAttribute('aria-expanded', 'false');
+
+  await holidays.click();
+  await expect(sheet.getByRole('radio')).toHaveCount(13);
+  const file = page.waitForResponse(/sleigh.*\.mp3/);
+  await sheet.getByText('recap_music_sleigh', { exact: true }).click();
+  await file;
+  await expect(sheet.getByRole('radio', { name: /recap_music_sleigh/ })).toBeChecked();
+  // closed, it says what plays
+  await holidays.click();
+  await expect(sheet.getByRole('radio')).toHaveCount(6);
+  await expect(holidays).toHaveText(/recap_music_sleigh/);
+
+  // and it is open for the loop that was chosen
+  await page.reload();
+  await music.click();
+  await expect(sheet.getByRole('radio', { name: /recap_music_sleigh/ })).toBeChecked();
+  await expect(seasons).toHaveAttribute('aria-expanded', 'false');
+});
+
 test('waits on its page while music is chosen', async ({ page, api }) => {
   api.on({ getRecap: () => ({ json: fullRecap({ pages: ['cover', 'count', 'poster'] }) }) });
   await page.goto('/recaps/2025');

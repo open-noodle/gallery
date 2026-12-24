@@ -9,6 +9,7 @@ struct RecapMusicSheet: View {
   @Environment(\.strings) private var tr
   @Environment(\.dismiss) private var dismiss
   @State private var isPicking = false
+  @State private var unfolded: Set<RecapTrack.Set> = []
 
   var body: some View {
     NavigationStack {
@@ -16,10 +17,8 @@ struct RecapMusicSheet: View {
         if let suited = music.suited {
           row("picked", music.isPicked, "wand.and.stars", tr(S.memory_music_picked), suited.words(tr).name) { music.choosePicked() }
         }
-        ForEach(RecapTrack.all) { track in
-          let words = track.words(tr)
-          row(.loop(track), "music.note", words.name, words.mood)
-        }
+        ForEach(RecapTrack.all.filter { $0.set == nil }) { row($0) }
+        ForEach(RecapTrack.Set.allCases, id: \.self) { fold($0) }
         if let own = music.own {
           HStack(spacing: 8) {
             row(.own(own), "music.note", own.name, music.hasFailed ? tr(S.recap_music_failed) : tr(S.recap_music_own))
@@ -42,9 +41,27 @@ struct RecapMusicSheet: View {
       .inlineTitle()
       .toolbar { ConfirmButton { dismiss() } }
     }
+    .onAppear { if let set = chosen?.set { unfolded.insert(set) } }
     .presentationDetents([.medium, .large])
     .fileImporter(isPresented: $isPicking, allowedContentTypes: [.audio]) { result in
       if case .success(let url) = result { Task { await music.add(url) } }
+    }
+  }
+
+  /// The loop that was chosen by hand.
+  private var chosen: RecapTrack? {
+    if !music.isPicked, case .loop(let track) = music.chosen { track } else { nil }
+  }
+
+  /// The loops of a set, away until it is tapped. Closed, it names the one of them that is chosen.
+  private func fold(_ set: RecapTrack.Set) -> some View {
+    let words = set.words(tr), isOpen = unfolded.contains(set), inside = chosen.flatMap { $0.set == set ? $0 : nil }
+    return DisclosureGroup(isExpanded: Binding { isOpen } set: { if $0 { unfolded.insert(set) } else { unfolded.remove(set) } }) {
+      ForEach(RecapTrack.all.filter { $0.set == set }) { row($0) }
+    } label: {
+      label(set == .holidays ? "gift" : "leaf", words.name, isOpen ? words.mood : inside?.words(tr).name ?? words.mood, isChosen: !isOpen && inside != nil)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("recap-music-\(set.rawValue)")
     }
   }
 
@@ -59,6 +76,11 @@ struct RecapMusicSheet: View {
       if isChosen { Image(systemName: "checkmark").fontWeight(.semibold).foregroundStyle(.tint) }
     }
     .contentShape(.rect)
+  }
+
+  private func row(_ track: RecapTrack) -> some View {
+    let words = track.words(tr)
+    return row(.loop(track), "music.note", words.name, words.mood)
   }
 
   private func row(_ song: RecapSong?, _ symbol: String, _ name: String, _ mood: String) -> some View {

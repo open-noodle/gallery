@@ -57,7 +57,8 @@ and a living room TV want different answers.
 
 ### One set of files
 
-`web/src/lib/gallery/recap/music/` holds the MP3s and `tracks.json` (id, tempo, length in samples). The Android build
+`web/src/lib/gallery/recap/music/` holds the MP3s and `tracks.json` (id, tempo, length in samples, after how many
+beats a page turns, and the set a loop is folded into). The Android build
 copies them, the iPhone app has the same files and a test that compares them byte for byte. The apps do not ask the
 server for them, so music works with every server that has recaps, and offline once a recap is open.
 

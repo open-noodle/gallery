@@ -218,12 +218,14 @@ class RecapTest {
   }
 
   @Test
-  fun `every track has its file, and a page ends on every other beat of it`() {
+  fun `every track has its file, and a page ends on a beat of it`() {
     val tracks = RecapTrack.all(context)
     assertEquals(context.assets.list("recap-music")!!.toSet(), (tracks.map { "${it.id}.mp3" } + "tracks.json").toSet())
     for (track in tracks) {
-      val step = track.samples / 44.1 / 16
-      assertEquals(2 * 60_000.0 / track.bpm, step, 1.0)
+      val beats = track.samples / 44_100.0 * track.bpm / 60
+      assertEquals("${track.id} is whole bars", 0.0, beats.roundToLong() % (4.0 * track.beats), 0.0)
+      val step = track.samples / 44.1 / beats.roundToLong() * track.beats
+      assertEquals(track.beats * 60_000.0 / track.bpm, step, 1.0)
       for (position in listOf(0.0, 1_300.0, 17_000.0)) {
         val stay = track.fitting(position, 5_000.0)
         assertTrue(abs(stay - 5_000) <= step / 2 + 1e-6)

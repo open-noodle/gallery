@@ -15,8 +15,10 @@ describe('recap music', () => {
   });
 
   // The players cut a loop out of the file by its length in tracks.json, so a wrong one would be heard as a jump.
-  it.each(RECAP_TRACKS)('$id repeats after its length', async ({ id, bpm, samples }) => {
-    expect(samples / 44_100).toBeCloseTo((32 * 60) / bpm, 2);
+  it.each(RECAP_TRACKS)('$id repeats after its length', async ({ id, bpm, beats, samples }) => {
+    const length = ((samples / 44_100) * bpm) / 60;
+    expect(length).toBeCloseTo(Math.round(length), 1);
+    expect(Math.round(length) % (4 * beats)).toBe(0);
 
     const context = new OfflineAudioContext(1, 1, 44_100);
     const response = await fetch(files[`./music/${id}.mp3`]);
@@ -35,13 +37,15 @@ describe('recap music', () => {
     expect(apart).toBeLessThan(0.1);
   });
 
-  it('ends a page on every other beat, near the time asked for', () => {
+  it('ends a page on a beat, near the time asked for', () => {
     for (const track of RECAP_TRACKS) {
-      const twoBeats = track.samples / 44_100 / 16;
+      const length = track.samples / 44_100;
+      const step = (length / Math.round((length * track.bpm) / 60)) * track.beats;
+      expect(step).toBeCloseTo((track.beats * 60) / track.bpm, 2);
       for (const position of [0, 1.3, 17, 163.21]) {
         const seconds = fitToBeat(track, position, 5);
-        expect(Math.abs(seconds - 5)).toBeLessThanOrEqual(twoBeats / 2 + 1e-9);
-        const beats = (position + seconds) / twoBeats;
+        expect(Math.abs(seconds - 5)).toBeLessThanOrEqual(step / 2 + 1e-9);
+        const beats = (position + seconds) / step;
         expect(beats).toBeCloseTo(Math.round(beats), 6);
       }
     }

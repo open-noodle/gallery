@@ -212,7 +212,8 @@ struct RecapMusicTests {
 
   /// A loop whose end does not lead into its start is heard as a jump.
   @Test(arguments: RecapTrack.all) func aLoopLeadsIntoItself(_ track: RecapTrack) throws {
-    #expect(abs(Double(track.samples) / 44_100 - 32 * 60 / track.bpm) < 0.01)
+    let beats = Double(track.samples) / 44_100 * track.bpm / 60
+    #expect(abs(beats - beats.rounded()) < 0.02 && Int(beats.rounded()) % (4 * track.beats) == 0, "whole bars")
     let loop = try track.loop()
     #expect(loop.count == 44 + track.samples * 2)
     let bytes = [UInt8](loop.dropFirst(44))
@@ -223,19 +224,20 @@ struct RecapMusicTests {
     #expect(abs(sound[0] - sound[sound.count - 1]) <= steepest)
   }
 
-  @Test(arguments: RecapTrack.all) func aPageEndsOnEveryOtherBeat(_ track: RecapTrack) {
-    let step = Double(track.samples) / 44_100 / 16
+  @Test(arguments: RecapTrack.all) func aPageEndsOnABeat(_ track: RecapTrack) {
+    let step = Double(track.beats) * 60 / track.bpm
     for position in [0, 1.3, 17] {
       let seconds = track.fitting(position, 5)
       #expect(abs(seconds - 5) <= step / 2 + 1e-9)
       let beats = (position + seconds) / step
-      #expect(abs(beats - beats.rounded()) < 1e-6)
+      #expect(abs(beats - beats.rounded()) < 0.01)
     }
   }
 
   @Test func everyTrackHasAName() {
     let words = StringCatalog.shared.strings(AppLocale("de"))
     for track in RecapTrack.all { #expect(track.words(words).name != track.id && !track.words(words).mood.isEmpty) }
+    for set in RecapTrack.Set.allCases { #expect(!set.words(words).name.isEmpty && RecapTrack.all.contains { $0.set == set }) }
   }
 
   @MainActor @Test func theChoiceIsKeptAndNothingIsHeardUntilThen() throws {

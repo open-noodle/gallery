@@ -11,7 +11,8 @@ const CUT_SECONDS = 0.25;
 const FADE_SECONDS = 0.1;
 const VOLUME = 0.8;
 
-export type RecapTrack = { id: string; bpm: number; samples: number };
+/** A page turns after `beats`. The loops of a `set` are folded away in the list. */
+export type RecapTrack = { id: string; bpm: number; beats: number; samples: number; set?: string };
 /** The choice of a song of one's own, next to the ids of the tracks. */
 export const OWN_SONG = 'own';
 export const RECAP_TRACKS: RecapTrack[] = tracks;
@@ -20,10 +21,11 @@ export const FIRST_TRACK = 'finish';
 
 export const findTrack = (id: string | null) => RECAP_TRACKS.find((track) => track.id === id);
 
-/** How long a page that starts at `position` stays, so that it ends on every other beat and near `wanted` seconds. */
+/** How long a page that starts at `position` stays, so that it ends on a beat pages turn on and near `wanted` seconds. */
 export const fitToBeat = (track: RecapTrack, position: number, wanted: number) => {
   // not 60 / bpm: a loop is a whole number of samples, so its beats are a hair off
-  const step = (track.samples / SAMPLE_RATE / 32) * 2;
+  const seconds = track.samples / SAMPLE_RATE;
+  const step = (seconds / Math.round((seconds * track.bpm) / 60)) * track.beats;
   return Math.round((position + wanted) / step) * step - position;
 };
 

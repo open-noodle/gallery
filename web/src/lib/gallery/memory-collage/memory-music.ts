@@ -1,38 +1,63 @@
 // Which loop a memory gets. The apps have the same rules and run the same cases: gallery-android/fixtures/memory_collage.
 
-/** `at` is the wall clock where it was taken, in milliseconds. */
-export type MusicPhoto = { isVideo: boolean; at: number; thumbhash?: string | null };
-/** `rule` and `theme` are what the server names a memory that a rule made. `now` is today, in milliseconds. */
+/** `at` is the wall clock where it was taken, in milliseconds, and `taken` the moment. */
+export type MusicPhoto = { isVideo: boolean; at: number; taken?: number; thumbhash?: string | null };
+/**
+`rule`, `theme` and `season` are what the server names a memory that a rule made. `region` is the country this device is
+set to, such as US. `now` is today, in milliseconds.
+*/
 export type MusicFacts = {
   type: string;
   rule?: string | null;
   theme?: string | null;
+  season?: string | null;
+  region?: string | null;
   photos: MusicPhoto[];
   now: number;
 };
 
-type Known = MusicFacts & { videos: number; nights: number; years: number; light: number; colour: number };
+type Known = MusicFacts & {
+  videos: number;
+  nights: number;
+  years: number;
+  light: number;
+  colour: number;
+  holiday?: string;
+};
 type Rule = [track: string, points: number, applies: (facts: Known) => boolean];
 
 const TRIPS = new Set(['recent_trip', 'trip_anniversary', 'random_place', 'place_over_years', 'on_this_day_place']);
 
+// The day alone decides, so these are few, and days that mean the same nearly everywhere.
+const HOLIDAYS: Record<string, string[]> = {
+  sleigh: ['12-24', '12-25', '12-26'],
+  midnight: ['12-31', '01-01'],
+  moon: ['10-31'],
+  letter: ['02-14'],
+  parade: ['07-04'],
+};
+
 // The order decides a draw.
 const RULES: Rule[] = [
   ['daylight', 3, ({ rule }) => TRIPS.has(rule ?? '')],
-  ['daylight', 3, ({ theme }) => theme === 'beach' || theme === 'mountains'],
+  ['daylight', 3, ({ theme }) => theme === 'mountains'],
   ['daylight', 1, ({ nights }) => nights < 0.5],
   ['daylight', 1, ({ light }) => light >= 0.55],
   ['sunday', 3, ({ years }) => years >= 8],
   ['sunday', 3, ({ theme }) => theme === 'sunset' || theme === 'food'],
   ['sunday', 1, ({ colour }) => colour < 0.12],
-  ['stars', 4, ({ theme }) => theme === 'snow'],
   ['stars', 4, ({ rule }) => rule === 'person_throwback' || rule === 'person_over_years'],
   ['neon', 4, ({ theme }) => theme === 'city_night'],
   ['neon', 3, ({ nights }) => nights >= 0.5],
   ['neon', 1, ({ light }) => light < 0.35],
-  ['finish', 6, ({ type }) => type === 'birthday'],
+  ['finish', 10, ({ type }) => type === 'birthday'],
   ['finish', 4, ({ rule }) => rule === 'video_moments' || rule === 'people_together'],
   ['finish', 2, ({ videos }) => videos >= 3],
+  ...Object.keys(HOLIDAYS).map((track): Rule => [track, 9, ({ holiday }) => holiday === track]),
+  ['spring', 5, ({ season }) => season === 'spring'],
+  ['summer', 5, ({ season, theme }) => season === 'summer' || theme === 'beach'],
+  ['fall', 5, ({ season }) => season === 'autumn'],
+  ['frost', 5, ({ season, theme }) => season === 'winter' || theme === 'snow'],
 ];
 
 /** How light and how colourful a photo is on average, 0 to 1, from the first bytes of its thumbhash. */
@@ -62,6 +87,25 @@ const isNight = (at: number) => {
   return hour >= 20 || hour < 5;
 };
 
+const HOUR = 3_600_000;
+
+/** The holiday all the photos are from. The Fourth of July is one only in the United States: see the design doc. */
+const holidayOf = ({ photos, region }: MusicFacts) => {
+  if (photos.length === 0) {
+    return;
+  }
+  const days = photos.map(({ at }) => new Date(at).toISOString().slice(5, 10));
+  const holiday = Object.keys(HOLIDAYS).find((track) => days.every((day) => HOLIDAYS[track].includes(day)));
+  if (holiday !== 'parade') {
+    return holiday;
+  }
+  const isAmerican = photos.every(({ at, taken }) => {
+    const zone = taken === undefined ? 0 : (at - taken) / HOUR;
+    return zone >= -10 && zone <= -4;
+  });
+  return region === 'US' && isAmerican ? holiday : undefined;
+};
+
 /** The id of a loop. The same memory gets the same one every time it is opened on a day. */
 export const pickMusic = (facts: MusicFacts): string => {
   const { photos, now } = facts;
@@ -83,6 +127,7 @@ export const pickMusic = (facts: MusicFacts): string => {
       looks.map(({ colour }) => colour),
       0.25,
     ),
+    holiday: holidayOf(facts),
   };
   const points = new Map<string, number>();
   for (const [track, worth, applies] of RULES) {

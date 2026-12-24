@@ -61,8 +61,8 @@ class MemoryCollageFixtureTest(private val case: FixtureCase) {
         assertEquals(expected.jsonPrimitive.float, CollagePage.pages(photos(input)).single { photo in it.photos }.stay(photo), 0f)
       }
       "music" -> {
-        val photos = input.getValue("photos").jsonArray.map { it.jsonObject }.map { MusicFacts.Photo(it.getValue("isVideo").jsonPrimitive.boolean, it.getValue("at").jsonPrimitive.long, look(it)) }
-        val facts = MusicFacts(input.text("type") == "birthday", input.text("rule"), input.text("theme"), photos, input.getValue("now").jsonPrimitive.long)
+        val photos = input.getValue("photos").jsonArray.map { it.jsonObject }.map { MusicFacts.Photo(it.getValue("isVideo").jsonPrimitive.boolean, it.getValue("at").jsonPrimitive.long, (it["taken"] ?: it.getValue("at")).jsonPrimitive.long, look(it)) }
+        val facts = MusicFacts(input.text("type") == "birthday", input.text("rule"), input.text("theme"), input.text("season"), input.text("region"), photos, input.getValue("now").jsonPrimitive.long)
         assertEquals(expected.jsonPrimitive.content, facts.track)
       }
       "look" -> {

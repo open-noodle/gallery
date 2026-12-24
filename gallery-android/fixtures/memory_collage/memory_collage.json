@@ -2,7 +2,7 @@
   "format": 1,
   "suite": "memory_collage",
   "source": "web/src/lib/gallery/memory-collage",
-  "notes": "How a memory's photos share pages, where they go, how long each stays and which music plays. pages: photos -> pages. places: kind, photos and the shape of the page (width by height) -> x, y, width, height as shares of the page, and turn in degrees; compared to 0.001. stay: the share of a photo's time. music: the memory's type, rule and theme as the server names them -> the id of a loop. look: a thumbhash -> light and colour, 0 to 1. Times are wall clocks written as if they were UTC, in milliseconds.",
+  "notes": "How a memory's photos share pages, where they go, how long each stays and which music plays. pages: photos -> pages. places: kind, photos and the shape of the page (width by height) -> x, y, width, height as shares of the page, and turn in degrees; compared to 0.001. stay: the share of a photo's time. music: the memory's type, rule, theme and season as the server names them, and the region of the device -> the id of a loop; `taken` is the moment of a photo, `at` less its time zone. look: a thumbhash -> light and colour, 0 to 1. Times are wall clocks written as if they were UTC, in milliseconds.",
   "cases": [
     {
       "id": "pages > one photo",
@@ -2224,7 +2224,7 @@
               }
             ]
           },
-          "expected": "stars"
+          "expected": "frost"
         }
       ]
     },
@@ -2660,6 +2660,877 @@
         }
       ],
       "note": "A draw: the first in the order wins."
+    },
+    {
+      "id": "music > Christmas Day",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "music",
+          "input": {
+            "type": "on_this_day",
+            "rule": null,
+            "theme": null,
+            "now": 1798113600000,
+            "photos": [
+              {
+                "isVideo": false,
+                "at": 1703491200000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1703494800000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1703502000000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1703512800000,
+                "thumbhash": "YDoCAAA="
+              }
+            ]
+          },
+          "expected": "sleigh"
+        }
+      ]
+    },
+    {
+      "id": "music > from Christmas Eve to the day after",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "music",
+          "input": {
+            "type": "on_this_day",
+            "rule": null,
+            "theme": null,
+            "now": 1798113600000,
+            "photos": [
+              {
+                "isVideo": false,
+                "at": 1703444400000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1703494800000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1703595600000,
+                "thumbhash": "YDoCAAA="
+              }
+            ]
+          },
+          "expected": "sleigh"
+        }
+      ]
+    },
+    {
+      "id": "music > a trip over Christmas is a trip",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "music",
+          "input": {
+            "type": "rule",
+            "rule": "trip_anniversary",
+            "theme": null,
+            "now": 1798113600000,
+            "photos": [
+              {
+                "isVideo": false,
+                "at": 1703494800000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1703595600000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1703671200000,
+                "thumbhash": "YDoCAAA="
+              }
+            ]
+          },
+          "expected": "daylight"
+        }
+      ]
+    },
+    {
+      "id": "music > Christmas twelve years ago",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "music",
+          "input": {
+            "type": "on_this_day",
+            "rule": null,
+            "theme": null,
+            "now": 1798113600000,
+            "photos": [
+              {
+                "isVideo": false,
+                "at": 1419494400000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1419498000000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1419505200000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1419516000000,
+                "thumbhash": "YDoCAAA="
+              }
+            ]
+          },
+          "expected": "sleigh"
+        }
+      ]
+    },
+    {
+      "id": "music > a birthday on Christmas Day",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "music",
+          "input": {
+            "type": "birthday",
+            "rule": null,
+            "theme": null,
+            "now": 1798113600000,
+            "photos": [
+              {
+                "isVideo": false,
+                "at": 1703491200000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1703494800000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1703502000000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1703512800000,
+                "thumbhash": "YDoCAAA="
+              }
+            ]
+          },
+          "expected": "finish"
+        }
+      ]
+    },
+    {
+      "id": "music > New Year, before and after midnight",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "music",
+          "input": {
+            "type": "on_this_day",
+            "rule": null,
+            "theme": null,
+            "now": 1798113600000,
+            "photos": [
+              {
+                "isVideo": false,
+                "at": 1735678800000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1735686000000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1735689600000,
+                "thumbhash": "YDoCAAA="
+              }
+            ]
+          },
+          "expected": "midnight"
+        }
+      ]
+    },
+    {
+      "id": "music > Halloween, by night",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "music",
+          "input": {
+            "type": "on_this_day",
+            "rule": null,
+            "theme": null,
+            "now": 1798113600000,
+            "photos": [
+              {
+                "isVideo": false,
+                "at": 1698778800000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1698782400000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1698786000000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1698789600000,
+                "thumbhash": "YDoCAAA="
+              }
+            ]
+          },
+          "expected": "moon"
+        }
+      ]
+    },
+    {
+      "id": "music > the first of November",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "music",
+          "input": {
+            "type": "on_this_day",
+            "rule": null,
+            "theme": null,
+            "now": 1798113600000,
+            "photos": [
+              {
+                "isVideo": false,
+                "at": 1698829200000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1698832800000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1698836400000,
+                "thumbhash": "YDoCAAA="
+              }
+            ]
+          },
+          "expected": "daylight"
+        }
+      ]
+    },
+    {
+      "id": "music > Valentine's Day",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "music",
+          "input": {
+            "type": "on_this_day",
+            "rule": null,
+            "theme": null,
+            "now": 1798113600000,
+            "photos": [
+              {
+                "isVideo": false,
+                "at": 1707912000000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1707933600000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1707937200000,
+                "thumbhash": "YDoCAAA="
+              }
+            ]
+          },
+          "expected": "letter"
+        }
+      ]
+    },
+    {
+      "id": "music > the Fourth of July in New York, on a device set to the United States",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "music",
+          "input": {
+            "type": "on_this_day",
+            "rule": null,
+            "theme": null,
+            "region": "US",
+            "now": 1798113600000,
+            "photos": [
+              {
+                "isVideo": false,
+                "at": 1751626800000,
+                "taken": 1751641200000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1751641200000,
+                "taken": 1751655600000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1751655600000,
+                "taken": 1751670000000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1751662800000,
+                "taken": 1751677200000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1751666400000,
+                "taken": 1751680800000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1751670000000,
+                "taken": 1751684400000,
+                "thumbhash": "YDoCAAA="
+              }
+            ]
+          },
+          "expected": "parade"
+        }
+      ]
+    },
+    {
+      "id": "music > the Fourth of July in Honolulu",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "music",
+          "input": {
+            "type": "on_this_day",
+            "rule": null,
+            "theme": null,
+            "region": "US",
+            "now": 1798113600000,
+            "photos": [
+              {
+                "isVideo": false,
+                "at": 1751626800000,
+                "taken": 1751662800000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1751641200000,
+                "taken": 1751677200000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1751655600000,
+                "taken": 1751691600000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1751662800000,
+                "taken": 1751698800000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1751666400000,
+                "taken": 1751702400000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1751670000000,
+                "taken": 1751706000000,
+                "thumbhash": "YDoCAAA="
+              }
+            ]
+          },
+          "expected": "parade"
+        }
+      ]
+    },
+    {
+      "id": "music > the Fourth of July in Rome, on a device set to the United States",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "music",
+          "input": {
+            "type": "on_this_day",
+            "rule": null,
+            "theme": null,
+            "region": "US",
+            "now": 1798113600000,
+            "photos": [
+              {
+                "isVideo": false,
+                "at": 1751626800000,
+                "taken": 1751619600000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1751641200000,
+                "taken": 1751634000000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1751655600000,
+                "taken": 1751648400000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1751662800000,
+                "taken": 1751655600000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1751666400000,
+                "taken": 1751659200000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1751670000000,
+                "taken": 1751662800000,
+                "thumbhash": "YDoCAAA="
+              }
+            ]
+          },
+          "expected": "neon"
+        }
+      ]
+    },
+    {
+      "id": "music > the Fourth of July in New York, on a device set to the United Kingdom",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "music",
+          "input": {
+            "type": "on_this_day",
+            "rule": null,
+            "theme": null,
+            "region": "GB",
+            "now": 1798113600000,
+            "photos": [
+              {
+                "isVideo": false,
+                "at": 1751626800000,
+                "taken": 1751641200000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1751641200000,
+                "taken": 1751655600000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1751655600000,
+                "taken": 1751670000000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1751662800000,
+                "taken": 1751677200000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1751666400000,
+                "taken": 1751680800000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1751670000000,
+                "taken": 1751684400000,
+                "thumbhash": "YDoCAAA="
+              }
+            ]
+          },
+          "expected": "neon"
+        }
+      ]
+    },
+    {
+      "id": "music > the Fourth of July, where the photos do not know their zone",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "music",
+          "input": {
+            "type": "on_this_day",
+            "rule": null,
+            "theme": null,
+            "region": "US",
+            "now": 1798113600000,
+            "photos": [
+              {
+                "isVideo": false,
+                "at": 1751626800000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1751641200000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1751655600000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1751662800000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1751666400000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1751670000000,
+                "thumbhash": "YDoCAAA="
+              }
+            ]
+          },
+          "expected": "neon"
+        }
+      ]
+    },
+    {
+      "id": "music > a beach",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "music",
+          "input": {
+            "type": "rule",
+            "rule": "themed",
+            "theme": "beach",
+            "now": 1798113600000,
+            "photos": [
+              {
+                "isVideo": false,
+                "at": 1723284000000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1723291200000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1723302000000,
+                "thumbhash": "YDoCAAA="
+              }
+            ]
+          },
+          "expected": "summer"
+        }
+      ]
+    },
+    {
+      "id": "music > mountains",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "music",
+          "input": {
+            "type": "rule",
+            "rule": "themed",
+            "theme": "mountains",
+            "now": 1798113600000,
+            "photos": [
+              {
+                "isVideo": false,
+                "at": 1723284000000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1723291200000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1723302000000,
+                "thumbhash": "YDoCAAA="
+              }
+            ]
+          },
+          "expected": "daylight"
+        }
+      ]
+    },
+    {
+      "id": "music > a season: spring",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "music",
+          "input": {
+            "type": "rule",
+            "rule": "season_recap",
+            "theme": null,
+            "season": "spring",
+            "now": 1798113600000,
+            "photos": [
+              {
+                "isVideo": false,
+                "at": 1744279200000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1744286400000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1744297200000,
+                "thumbhash": "YDoCAAA="
+              }
+            ]
+          },
+          "expected": "spring"
+        }
+      ]
+    },
+    {
+      "id": "music > a season: summer",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "music",
+          "input": {
+            "type": "rule",
+            "rule": "season_recap",
+            "theme": null,
+            "season": "summer",
+            "now": 1798113600000,
+            "photos": [
+              {
+                "isVideo": false,
+                "at": 1752141600000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1752148800000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1752159600000,
+                "thumbhash": "YDoCAAA="
+              }
+            ]
+          },
+          "expected": "summer"
+        }
+      ]
+    },
+    {
+      "id": "music > a season: autumn",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "music",
+          "input": {
+            "type": "rule",
+            "rule": "season_recap",
+            "theme": null,
+            "season": "autumn",
+            "now": 1798113600000,
+            "photos": [
+              {
+                "isVideo": false,
+                "at": 1760090400000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1760097600000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1760108400000,
+                "thumbhash": "YDoCAAA="
+              }
+            ]
+          },
+          "expected": "fall"
+        }
+      ]
+    },
+    {
+      "id": "music > a season: winter",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "music",
+          "input": {
+            "type": "rule",
+            "rule": "season_recap",
+            "theme": null,
+            "season": "winter",
+            "now": 1798113600000,
+            "photos": [
+              {
+                "isVideo": false,
+                "at": 1736503200000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1736510400000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1736521200000,
+                "thumbhash": "YDoCAAA="
+              }
+            ]
+          },
+          "expected": "frost"
+        }
+      ]
+    },
+    {
+      "id": "music > a season of nights and videos",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "music",
+          "input": {
+            "type": "rule",
+            "rule": "season_recap",
+            "theme": null,
+            "season": "summer",
+            "now": 1798113600000,
+            "photos": [
+              {
+                "isVideo": true,
+                "at": 1752184800000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": true,
+                "at": 1752271200000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": true,
+                "at": 1752357600000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": true,
+                "at": 1752444000000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1752530400000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1752616800000,
+                "thumbhash": "YDoCAAA="
+              }
+            ]
+          },
+          "expected": "summer"
+        }
+      ]
+    },
+    {
+      "id": "music > a season of a later server",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "music",
+          "input": {
+            "type": "rule",
+            "rule": "season_recap",
+            "theme": null,
+            "season": "monsoon",
+            "now": 1798113600000,
+            "photos": [
+              {
+                "isVideo": false,
+                "at": 1752141600000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1752148800000,
+                "thumbhash": "YDoCAAA="
+              },
+              {
+                "isVideo": false,
+                "at": 1752159600000,
+                "thumbhash": "YDoCAAA="
+              }
+            ]
+          },
+          "expected": "daylight"
+        }
+      ]
     },
     {
       "id": "look > a middle colour",

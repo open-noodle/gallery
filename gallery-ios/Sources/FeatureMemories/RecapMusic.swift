@@ -7,8 +7,14 @@ import Observation
 struct RecapTrack: Decodable, Identifiable, Equatable, Sendable {
   let id: String
   let bpm: Double
+  /// A page turns after so many of them.
+  let beats: Int
   /// How long the loop is, at 44.1 kHz.
   let samples: Int
+  /// Those of a set are folded away in the list.
+  let set: Set?
+
+  enum Set: String, Decodable, CaseIterable { case holidays, seasons }
 
   private static let rate = 44_100.0
   /// Every file holds its loop and half a second more of the same, so it is cut where a decoder's silence at the start has ended.
@@ -21,10 +27,10 @@ struct RecapTrack: Decodable, Identifiable, Equatable, Sendable {
 
   static func file(_ name: String, _ type: String) -> URL? { Bundle.module.url(forResource: name, withExtension: type, subdirectory: "Music") }
 
-  /// How long a page stays that begins `position` seconds into the loop, so that it ends on every other beat and near `wanted`.
+  /// How long a page stays that begins `position` seconds into the loop, so that it ends on a beat pages turn on and near `wanted`.
   func fitting(_ position: Double, _ wanted: Double) -> Double {
     // Not 60 / bpm: a loop is a whole number of samples, so its beats are a hair off.
-    let step = Double(samples) / Self.rate / 16
+    let seconds = Double(samples) / Self.rate, step = seconds / (seconds * bpm / 60).rounded() * Double(beats)
     return ((position + wanted) / step).rounded() * step - position
   }
 
@@ -262,7 +268,27 @@ extension RecapTrack {
     case "sunday": (tr(S.recap_music_sunday), tr(S.recap_music_sunday_mood))
     case "stars": (tr(S.recap_music_stars), tr(S.recap_music_stars_mood))
     case "finish": (tr(S.recap_music_finish), tr(S.recap_music_finish_mood))
+    case "sleigh": (tr(S.recap_music_sleigh), tr(S.recap_music_sleigh_mood))
+    case "candle": (tr(S.recap_music_candle), tr(S.recap_music_candle_mood))
+    case "midnight": (tr(S.recap_music_midnight), tr(S.recap_music_midnight_mood))
+    case "moon": (tr(S.recap_music_moon), tr(S.recap_music_moon_mood))
+    case "letter": (tr(S.recap_music_letter), tr(S.recap_music_letter_mood))
+    case "parade": (tr(S.recap_music_parade), tr(S.recap_music_parade_mood))
+    case "waves": (tr(S.recap_music_waves), tr(S.recap_music_waves_mood))
+    case "spring": (tr(S.recap_music_spring), tr(S.recap_music_spring_mood))
+    case "summer": (tr(S.recap_music_summer), tr(S.recap_music_summer_mood))
+    case "fall": (tr(S.recap_music_fall), tr(S.recap_music_fall_mood))
+    case "frost": (tr(S.recap_music_frost), tr(S.recap_music_frost_mood))
     default: (id, "")
+    }
+  }
+}
+
+extension RecapTrack.Set {
+  func words(_ tr: Strings) -> (name: String, mood: String) {
+    switch self {
+    case .holidays: (tr(S.recap_music_holidays), tr(S.recap_music_holidays_mood))
+    case .seasons: (tr(S.recap_music_seasons), tr(S.recap_music_seasons_mood))
     }
   }
 }

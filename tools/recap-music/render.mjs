@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Writes the music of the recaps: node tools/recap-music/render.mjs
+// Writes the music of the recaps and memories: node tools/recap-music/render.mjs
 // Needs ffmpeg with libmp3lame, and the web package installed for its Chromium.
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -15,17 +15,49 @@ const { chromium } = createRequire(join(web, 'package.json'))('@playwright/test'
 
 const RATE = 44_100;
 // brings each to about -20 LUFS
-const GAIN = { daylight: 8.5, neon: 6, sunday: 8, stars: 6.5, finish: 4 };
+const GAIN = {
+  daylight: 8.5,
+  neon: 6,
+  sunday: 8,
+  stars: 6.5,
+  finish: 4,
+  sleigh: 8.5,
+  candle: 8.5,
+  midnight: 8,
+  moon: 9,
+  letter: 7.5,
+  parade: 8.5,
+  waves: 8,
+  spring: 9,
+  summer: 8.5,
+  fall: 8.5,
+  frost: 9,
+};
 
 const browser = await chromium.launch();
-const page = await browser.newPage();
-await page.addScriptTag({ content: readFileSync(new URL('loops.js', import.meta.url), 'utf8') });
-const tracks = await page.evaluate(() => TRACKS.map(({ id, bpm, bars }) => ({ id, bpm, bars })));
+const open = async () => {
+  const page = await browser.newPage();
+  for (const file of ['loops.js', 'holidays.js']) {
+    await page.addScriptTag({
+      content: readFileSync(new URL(file, import.meta.url), 'utf8'),
+    });
+  }
+  return page;
+};
+const first = await open();
+const tracks = await first.evaluate(() =>
+  TRACKS.map(({ id, bpm, bars, steps = 16, set }) => ({
+    id,
+    bpm,
+    bars,
+    bar: steps,
+    set,
+  })),
+);
 const work = mkdtempSync(join(tmpdir(), 'recap-music-'));
 
-const list = [];
-for (const { id, bpm, bars } of tracks) {
-  const steps = bars * 16;
+const render = async (page, { id, bpm, bars, bar, set }) => {
+  const steps = bars * bar;
   // whole blocks of 128 samples, which is what Web Audio computes at once, so every time round is the same
   const samples = Math.round((RATE * steps * 15) / bpm / 128) * 128;
   const sound = await page.evaluate(
@@ -58,7 +90,7 @@ for (const { id, bpm, bars } of tracks) {
     '-c:a',
     'libmp3lame',
     '-b:a',
-    '80k',
+    id === 'sleigh' ? '128k' : '80k', // its bells are noise, which 80k makes different every time round
     '-map_metadata',
     '-1',
     '-id3v2_version',
@@ -67,8 +99,21 @@ for (const { id, bpm, bars } of tracks) {
     '+bitexact',
   ];
   execFileSync('ffmpeg', ['-v', 'error', '-y', ...input, ...output, join(out, `${id}.mp3`)]);
-  list.push(`  { "bpm": ${bpm}, "id": "${id}", "samples": ${samples} }`);
-}
+  // pages turn after two beats, in a waltz after a bar
+  const beats = bar === 12 ? 3 : 2;
+  const group = set ? `, "set": "${set}"` : '';
+  return `  { "beats": ${beats}, "bpm": ${bpm}, "id": "${id}", "samples": ${samples}${group} }`;
+};
+
+// four at a time
+const list = [];
+const waiting = [...tracks.entries()];
+const worker = async (page) => {
+  for (let next = waiting.shift(); next; next = waiting.shift()) {
+    list[next[0]] = await render(page, next[1]);
+  }
+};
+await Promise.all([first, ...(await Promise.all([open(), open(), open()]))].map((page) => worker(page)));
 writeFileSync(join(out, 'tracks.json'), `[\n${list.join(',\n')}\n]\n`);
 
 rmSync(work, { recursive: true });

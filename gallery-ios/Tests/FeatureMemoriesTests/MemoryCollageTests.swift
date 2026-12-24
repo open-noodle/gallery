@@ -50,10 +50,12 @@ struct MemoryCollageTests {
         #expect(page.stay(photo) == expected as? Double)
       case "music":
         let photos = (input["photos"] as! [[String: Any]]).map {
-          MusicFacts.Photo(isVideo: $0["isVideo"] as! Bool, at: ($0["at"] as! NSNumber).int64Value, look: look($0["thumbhash"]))
+          MusicFacts.Photo(isVideo: $0["isVideo"] as! Bool, at: ($0["at"] as! NSNumber).int64Value, taken: (($0["taken"] ?? $0["at"]) as! NSNumber).int64Value,
+            look: look($0["thumbhash"]))
         }
         let facts = MusicFacts(
-          isBirthday: input["type"] as? String == "birthday", rule: input["rule"] as? String, theme: input["theme"] as? String, photos: photos,
+          isBirthday: input["type"] as? String == "birthday", rule: input["rule"] as? String, theme: input["theme"] as? String,
+          season: input["season"] as? String, region: input["region"] as? String, photos: photos,
           now: (input["now"] as! NSNumber).int64Value)
         #expect(facts.track == expected as? String)
         #expect(RecapTrack.all.contains { $0.id == facts.track })
@@ -70,7 +72,9 @@ struct MemoryCollageTests {
     let written = Data(#"{"ruleId":"themed","context":{"theme":"snow","year":2024,"count":12}}"#.utf8)
     let memory = try #require(Memory(id: FeatureMemoriesTests.memory(1).id, kind: .rule, data: written, photos: [photo(1)]))
     let facts = MusicFacts(memory)
-    #expect(facts.rule == "themed" && facts.theme == "snow" && facts.track == "stars")
+    #expect(facts.rule == "themed" && facts.theme == "snow" && facts.track == "frost")
+    let summer = Data(#"{"ruleId":"season_recap","context":{"season":"summer"}}"#.utf8)
+    #expect(MusicFacts(try #require(Memory(id: memory.id, kind: .rule, data: summer, photos: [photo(1)]))).track == "summer")
     #expect(MusicFacts(try #require(Memory(id: memory.id, kind: .onThisDay, data: Data("[]".utf8), photos: [photo(1)]))).rule == nil)
   }
 

@@ -1,4 +1,4 @@
-// The five loops of the recaps, for a small synth of the browser's own oscillators. Written for Gallery.
+// The five everyday loops of the recaps and memories, for a small synth of the browser's own oscillators. Written for Gallery.
 // `score` says what sounds on each sixteenth. render.mjs plays them into files.
 {
   const hz = (n) => 440 * 2 ** ((n - 69) / 12);
@@ -209,7 +209,10 @@
     return i;
   };
   window.musicStep = (c, out, tr, step, t) => {
-    const bar = Math.floor(step / 16) % tr.bars;
-    tr.score(c, out, t, step % 16, bar, tr.chords[bar % tr.chords.length]);
+    const { steps = 16 } = tr;
+    const bar = Math.floor(step / steps) % tr.bars;
+    tr.score(c, out, t, step % steps, bar, tr.chords[bar % tr.chords.length]);
   };
+  // for holidays.js
+  window.SYNTH = { tone, noise, kick, clap };
 }
