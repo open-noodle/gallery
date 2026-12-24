@@ -79,6 +79,8 @@ internal fun <T> ServerListState<T>.content(isOnline: Boolean = true): Content<T
 @Composable
 internal fun SharingPage(
   title: String, onBack: () -> Unit, modifier: Modifier = Modifier, line: String? = null, messages: SnackbarHostState? = null,
+  /** What the dock or a search's field takes at the bottom: [messages] stand above it. */
+  room: Dp = 0.dp,
   actions: @Composable RowScope.() -> Unit = {}, content: @Composable BoxScope.() -> Unit,
 ) {
   LargePage(title, onBack, modifier, actions) {
@@ -91,7 +93,7 @@ internal fun SharingPage(
       }
       Box(Modifier.weight(1f).fillMaxWidth(), content = content)
     }
-    if (messages != null) ToastHost(messages, Modifier.align(Alignment.BottomCenter).imePadding().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)))
+    if (messages != null) ToastHost(messages, Modifier.align(Alignment.BottomCenter).padding(bottom = room).imePadding().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)))
   }
 }
 

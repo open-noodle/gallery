@@ -273,7 +273,8 @@ fun PhotosTab(host: TabHost, model: PhotosModel, pictures: PhotosPictures, modif
         uploads = uploads,
         listener = listener,
         hold = !host.isShown || isCovered,
-        lane = hooks.lane.takeIf { snapshot != null && count == 0 && settings.memoryLane },
+        // Also while selecting: without it the photos would move up under the finger that holds one, and the drag select them (#1468).
+        lane = hooks.lane.takeIf { snapshot != null && settings.memoryLane },
         // Scrolled, the photos show blurred and darkened under the title, which the header draws white (host.overPhotos).
         seeThroughTop = true,
       )

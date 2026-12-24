@@ -265,6 +265,11 @@ public protocol LibraryTrash: Sendable {
   static func name(_ album: DeviceAlbum, _ s: Strings) -> String {
     album.name.isEmpty ? s(S.on_this_device) : album.name
   }
+
+  /// The device albums' search: by the name a row shows, in the list's order.
+  static func matching(_ albums: [DeviceAlbum], _ typed: String, _ s: Strings) -> [DeviceAlbum] {
+    ListMatch.kept(albums, typed) { [name($0, s)] }
+  }
 }
 
 /// The sections of what may be pinned, in their order. A page of its own (a list, the map, places…) is one of `pages`.

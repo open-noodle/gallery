@@ -3,6 +3,7 @@ package de.opennoodle.gallery.feature.sharing.partners
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -31,6 +32,9 @@ import de.opennoodle.gallery.core.api.TimelineScope
 import de.opennoodle.gallery.core.api.TimelineState
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.Route
+import de.opennoodle.gallery.core.rest.search.ListQuery
+import de.opennoodle.gallery.core.rest.search.ListSearch
+import de.opennoodle.gallery.core.rest.search.SearchedList
 import de.opennoodle.gallery.feature.sharing.FakeCollections
 import de.opennoodle.gallery.feature.sharing.FakeTimelines
 import de.opennoodle.gallery.feature.sharing.PaintedPictures
@@ -40,8 +44,11 @@ import de.opennoodle.gallery.feature.sharing.id
 import de.opennoodle.gallery.feature.sharing.partner
 import de.opennoodle.gallery.feature.sharing.sharingRows
 import de.opennoodle.gallery.ui.design.components.LibraryRowItem
+import de.opennoodle.gallery.ui.design.shell.LocalPageDock
+import de.opennoodle.gallery.ui.design.shell.PageDock
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -57,6 +64,7 @@ class PartnersTest {
   private var context by mutableStateOf(context())
   private val opened = ArrayList<String>()
   private var left = 0
+  private val search = ListSearch()
 
   private fun node(tag: String) = compose.onNodeWithTag(tag)
   private fun gone(tag: String) = compose.onAllNodesWithTag(tag).assertCountEquals(0)
@@ -64,11 +72,19 @@ class PartnersTest {
   // Who shares with whom
 
   @Composable
-  private fun List() = PartnersScreen(collections, context, PaintedPictures, { opened += "$it" }, { left++ })
+  private fun List() = PartnersScreen(collections, context, PaintedPictures, { opened += "$it" }, { left++ }, search = search)
 
   private fun list(vararg with: String, by: kotlin.collections.List<String> = emptyList()) {
     collections.known.value = Partners(with.map { partner(it) }, by.map { partner(it) })
     compose.setContent { Stage { List() } }
+  }
+
+  @Test
+  fun `it stands over the dock, whose Search searches it`() {
+    val dock = PageDock()
+    compose.setContent { CompositionLocalProvider(LocalPageDock provides dock) { Stage { List() } } }
+    compose.waitForIdle()
+    assertTrue(dock.wanted)
   }
 
   @Test
@@ -100,6 +116,23 @@ class PartnersTest {
     compose.onNodeWithText("Zoe's photos").performClick()
     assertEquals(listOf("${id("Zoe")}"), opened)
     gone("remove:${id("Zoe")}")
+  }
+
+  @Test
+  fun `a search narrows both sides by name or address`() {
+    list("Ann", "Ben", by = listOf("Zoe"))
+    search.follow(SearchedList.Partners)
+    search.set(ListQuery("ben"))
+    node("with:${id("Ben")}").assertIsDisplayed()
+    gone("with:${id("Ann")}")
+    gone("by:${id("Zoe")}")
+    search.set(ListQuery("zoe@test"))
+    node("by:${id("Zoe")}").assertIsDisplayed()
+    gone("add-first")
+    search.set(ListQuery("xyz"))
+    node("partners-none").assertIsDisplayed()
+    search.follow(null)
+    node("with:${id("Ann")}").assertIsDisplayed()
   }
 
   @Test

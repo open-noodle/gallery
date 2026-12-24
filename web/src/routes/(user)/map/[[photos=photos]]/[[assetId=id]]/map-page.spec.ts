@@ -173,7 +173,10 @@ describe('Map page query intersection', () => {
 
     await expect
       .element(page.getByTestId('filter-panel-stub'))
-      .toHaveAttribute('data-sections', 'timeline,people,location,camera,tags,rating,media,favorites,albums,text');
+      .toHaveAttribute(
+        'data-sections',
+        'timeline,people,location,camera,tags,rating,media,favorites,albums,aspect,text',
+      );
   });
 
   // #802 — the Text section is only a real fix if the value actually reaches the marker query.
