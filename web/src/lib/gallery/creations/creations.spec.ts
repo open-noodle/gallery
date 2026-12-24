@@ -1,5 +1,5 @@
-import { designOf } from '#lib/gallery/creations/creation-draw.ts';
-import { creationReason, creationTitle, makesFor, ruleName, ruleText } from '#lib/gallery/creations/creation-text.ts';
+import { designOf, makesFor } from '#lib/gallery/creations/creation-design.ts';
+import { creationReason, creationTitle, ruleName, ruleText } from '#lib/gallery/creations/creation-text.ts';
 import { applyLook } from '#lib/gallery/creations/looks.ts';
 import {
   CreationLook,

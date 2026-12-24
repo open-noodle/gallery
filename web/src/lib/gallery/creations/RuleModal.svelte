@@ -1,7 +1,8 @@
 <script lang="ts">
   import PeoplePickerModal from '#lib/gallery/asset-viewer/PeoplePickerModal.svelte';
   import CreationArt from '#lib/gallery/creations/CreationArt.svelte';
-  import { lookText, makeText, makesFor, oftenText, whenText } from '#lib/gallery/creations/creation-text.ts';
+  import { makesFor } from '#lib/gallery/creations/creation-design.ts';
+  import { lookText, makeText, oftenText, whenText } from '#lib/gallery/creations/creation-text.ts';
   import {
     createCreationRuleMutation,
     creationPreviewQuery,

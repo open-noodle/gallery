@@ -7,8 +7,9 @@ import {
   type CollageDesign,
   type CollageImage,
 } from '#lib/gallery/create/collage-draw.ts';
-import { START_VIEW, getFrames, suggestLayout, type Size } from '#lib/gallery/create/collage.ts';
+import { START_VIEW, getFrames } from '#lib/gallery/create/collage.ts';
 import { loadImageForCanvas } from '#lib/gallery/create/load-image.ts';
+import { PAPER, designOf } from '#lib/gallery/creations/creation-design.ts';
 import { applyLook } from '#lib/gallery/creations/looks.ts';
 import { getAssetMediaUrl } from '#lib/utils.ts';
 import {
@@ -22,42 +23,6 @@ import { DateTime } from 'luxon';
 
 /** What is needed to draw a creation, or the preview of a rule. */
 export type Recipe = Pick<CreationResponseDto, 'make' | 'look' | 'photos' | 'place'>;
-
-const PAPER = '#ffffff';
-const page = (design: Partial<CollageDesign>): CollageDesign => ({
-  layoutId: 'grid-1',
-  ratio: 4 / 5,
-  gap: 14,
-  corners: 0,
-  background: PAPER,
-  title: '',
-  ...design,
-});
-
-const isWide = ({ width, height }: Size) => width > height;
-
-/** How the photos are laid out: the design, and the photos in the order of its frames. */
-export const designOf = (
-  { make, place }: { make: Exclude<CreationMake, CreationMake.Styled>; place: string | null },
-  sizes: Size[],
-) => {
-  const order = sizes.map((_, index) => index);
-  switch (make) {
-    case CreationMake.Strip: {
-      return { design: page({ layoutId: 'booth', background: '#f6c9c4' }), order };
-    }
-    case CreationMake.ThenAndNow: {
-      // Wide photos above each other, others side by side: the page stays about square.
-      const isStacked = sizes.every((size) => isWide(size));
-      return { design: page({ layoutId: isStacked ? 'grid-2' : 'grid-1', ratio: isStacked ? 4 / 5 : 6 / 5 }), order };
-    }
-    case CreationMake.Collage: {
-      const design = page({ title: place ?? '' });
-      const { layoutId, order } = suggestLayout(sizes, pageOf(design));
-      return { design: { ...design, layoutId }, order };
-    }
-  }
-};
 
 export const loadPhoto = ({ id, thumbhash }: CreationPhotoDto, size: AssetMediaSize) =>
   loadImageForCanvas(getAssetMediaUrl({ id, size, cacheKey: thumbhash }));

@@ -99,9 +99,3 @@ export const creationReason = (
   }
   return place ? `${reason} · ${place}` : reason;
 };
-
-/** A then and now compares one person, or one place. */
-export const makesFor = (when: CreationWhen) =>
-  Object.values(CreationMake).filter(
-    (make) => make !== CreationMake.ThenAndNow || when === CreationWhen.Person || when === CreationWhen.Place,
-  );
