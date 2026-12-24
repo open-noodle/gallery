@@ -75,11 +75,12 @@ enum class EditorTool {
   Looks, Crop, Adjust, Trim;
 
   companion object {
-    /** Looks are made of the newer colours, so only a server that has them offers any. */
+    /** Looks are made of the newer colours, so only a server that has them offers any; the colours stand beside them then. */
     fun of(tools: EditTools, support: AdjustSupport): List<EditorTool> = buildList {
-      if (tools.adjust && support.looks) add(Looks)
+      val hasLooks = tools.adjust && support.looks
+      if (hasLooks) addAll(listOf(Looks, Adjust))
       if (tools.transforms) add(Crop)
-      if (tools.adjust) add(Adjust)
+      if (tools.adjust && !hasLooks) add(Adjust)
       if (tools.trim) add(Trim)
     }
   }

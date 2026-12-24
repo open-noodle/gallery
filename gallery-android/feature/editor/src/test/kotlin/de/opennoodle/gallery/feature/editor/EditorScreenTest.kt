@@ -218,6 +218,13 @@ class EditorScreenTest {
   }
 
   @Test
+  fun `the colours stand beside the looks, and after the crop on a server without them`() {
+    val tools = EditTools(transforms = true, adjust = true)
+    assertEquals(listOf(EditorTool.Looks, EditorTool.Adjust, EditorTool.Crop), EditorTool.of(tools, AdjustSupport(looks = true)))
+    assertEquals(listOf(EditorTool.Crop, EditorTool.Adjust), EditorTool.of(tools, AdjustSupport()))
+  }
+
+  @Test
   fun `a server without looks offers neither them nor straightening, and is sent only what it knows`() {
     show()
     assertTrue(compose.onAllNodes(hasTestTag("tool-Looks"), useUnmergedTree = true).fetchSemanticsNodes().isEmpty())

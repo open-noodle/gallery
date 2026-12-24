@@ -142,7 +142,7 @@ internal fun LevelPanel(
   onGuide: (CropGuideChoice) -> Unit,
 ) {
   var choosing by remember { mutableStateOf(false) }
-  Column(Modifier.fillMaxWidth()) {
+  Column(Modifier.fillMaxWidth().padding(top = 8.dp), Arrangement.spacedBy(4.dp)) {
     if (degrees != null) {
       val shown = decimal(degrees) + "°"
       LabelledSlider(
