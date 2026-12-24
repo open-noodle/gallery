@@ -23,7 +23,21 @@ import UITimeline
 
   /// What was chosen on another server must not reach one that has no pets.
   var asked: PeopleQuery { book.hasSpaces ? query : PeopleQuery(sort: query.sort, filter: .all) }
-  var canFilter: Bool { book.hasSpaces }
+  /// People and pets apart: only while there is a pet or a choice to undo, as in search.
+  var canFilter: Bool { book.hasSpaces && (asked.filter != .all || Self.hasPet(book.list(space, .pets).value) || hasPetInAll) }
+  private var hasPetInAll: Bool { Self.hasPet(book.list(space, .all).value) || Self.hasPet(own) }
+  /// They are looked at: an older server answers with everybody when asked for pets.
+  private static func hasPet(_ people: [Person]?) -> Bool { people?.contains(where: \.isPet) == true }
+
+  /// The list of everybody leaves out a pet without a name on few photos, which the pets' own list has. That one is asked for
+  /// only where the first, as the server said it, shows no pet: otherwise nothing would lead to them.
+  var looksForPets: Bool {
+    let said = book.list(space, .all)
+    return book.hasSpaces && asked.filter == .all && said.value != nil && (!said.isKept || said.error != nil) && !hasPetInAll
+  }
+
+  /// The page asks when `looksForPets` becomes true, a shelf never.
+  func lookForPets() { if looksForPets { book.refresh(space, .pets) } }
 
   var list: PeopleList {
     let server = book.list(space, asked.filter)
@@ -50,6 +64,7 @@ import UITimeline
 
   public func retry() {
     book.refresh(space, asked.filter)
+    lookForPets()
     readOwnIfNeeded()
   }
 

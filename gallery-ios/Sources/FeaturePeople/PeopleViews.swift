@@ -33,6 +33,7 @@ public struct PeoplePage: View {
       .toolbar { ToolbarItem(placement: .topBarTrailing) { choices } }
       .refreshable { model.retry() }
       .task { model.appear() }
+      .task(id: model.looksForPets) { model.lookForPets() }
       .sheet(item: $naming) { person in
         NameSheet(person: person, book: model.book) { naming = nil }
       }
@@ -77,8 +78,8 @@ public struct PeoplePage: View {
     }
   }
 
-  /// People, pets or both, in the Albums list's segmented style: always there where the server has pets, searching or
-  /// not, as Albums' row is.
+  /// People, pets or both, in the Albums list's segmented style, searching or not, as Albums' row is: while there is a pet or a
+  /// choice to undo.
   @ViewBuilder private var filterRow: some View {
     if model.canFilter {
       FilterRow(strings(S.filter_people_by), selection: Binding(get: { model.asked.filter }, set: { model.filter($0) }),
