@@ -146,7 +146,6 @@ public struct SearchLayer: View {
   @Namespace private var zoom
   @Environment(\.strings) private var tr
   @Environment(\.motionPolicy) private var policy
-  @Environment(\.accent) private var accent
   @Environment(\.dynamicTypeSize) private var typeSize
   @Environment(ShellContext.self) private var shell
 
@@ -291,8 +290,6 @@ public struct SearchLayer: View {
         ? tr(S.search_or_act_on, ["count": .number(model.selectedCount)])
         : SearchWords.placeholder(session.scope, name: model.name(session.scope), tr),
       tokens: tokens,
-      prefixes: typing.registry.prefixes.map { ($0.char, SearchWords.key($0.label, tr)) },
-      accent: UIColor(accent.color),
       removeLabel: { tr(S.filter_remove_chip, ["label": .text($0)]) },
       submit: { model.submit() },
       removed: { shown in model.remove(shown.token) },
@@ -568,15 +565,13 @@ struct FieldTokenShown: Hashable {
 }
 
 /// The system's search field in our glass capsule, with our magnifying glass (`SearchFieldBox`): its clear
-/// button and keyboard, the filters as its tokens, and the prefix row above the keyboard. A tap opens the
+/// button and keyboard, and the filters as its tokens. `@ # / >` are typed: no row of them stands over the keyboard. A tap opens the
 /// keyboard; Return runs what typing says. A token goes by Backspace in empty text, by a second tap on it once selected, or by VoiceOver's action.
 struct SystemSearchField: UIViewRepresentable {
   @Binding var text: String
   @Binding var isEditing: Bool
   let placeholder: String
   let tokens: [FieldTokenShown]
-  let prefixes: [(Character, String)]
-  let accent: UIColor
   let removeLabel: (String) -> String
   /// True when something ran: the keyboard goes.
   let submit: () -> Bool
@@ -605,8 +600,6 @@ struct SystemSearchField: UIViewRepresentable {
     field.setContentHuggingPriority(.defaultLow, for: .horizontal)
     field.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
     field.addTarget(context.coordinator, action: #selector(Coordinator.changed(_:)), for: .editingChanged)
-    // The prefix row is made when the keyboard is first asked for (`textFieldShouldBeginEditing`), not here: the field is
-    // made on every open of search, and the row's titles are costly to make.
     let tap = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.tapped(_:)))
     tap.cancelsTouchesInView = false
     tap.delegate = context.coordinator
@@ -693,27 +686,6 @@ struct SystemSearchField: UIViewRepresentable {
       guard !gone.isEmpty else { return }
       shown.removeAll { !keys.contains($0.key) }
       for token in gone { parent.removed(token) }
-    }
-
-    func prefix(_ char: Character, in field: UISearchTextField) {
-      var rest = field.text ?? ""
-      if let first = rest.first, parent.prefixes.contains(where: { $0.0 == first }) { rest.removeFirst() }
-      let text = String(char) + rest
-      field.text = text
-      parent.text = text
-    }
-
-    /// The row above the keyboard, made once per field just before its keyboard first shows: the keyboard reads it after this.
-    func textFieldShouldBeginEditing(_ field: UITextField) -> Bool {
-      // A list without people to pick has no prefixes, and no row.
-      guard field.inputAccessoryView == nil, !parent.prefixes.isEmpty, let field = field as? UISearchTextField else { return true }
-      let row = PrefixRow(parent.prefixes, accent: parent.accent)
-      row.tapped = { [weak field, weak self] char in
-        guard let field, let self else { return }
-        prefix(char, in: field)
-      }
-      field.inputAccessoryView = row
-      return true
     }
 
     func textFieldDidBeginEditing(_ field: UITextField) { if !parent.isEditing { parent.isEditing = true } }

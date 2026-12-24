@@ -312,7 +312,7 @@ struct TypingTests {
 
   // MARK: Prefixes
 
-  /// The prefix row reads @ People · # Tags · / Albums · > Actions, from the registry.
+  /// The prefixes are @ People · # Tags · / Albums · > Actions, from the registry.
   @Test func thePrefixRow() {
     #expect(registry.prefixes.map(\.char) == ["@", "#", "/", ">"])
     #expect(registry.prefixes.map(\.label) == ["people", "tags", "albums", "actions"])
