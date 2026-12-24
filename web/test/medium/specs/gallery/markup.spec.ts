@@ -20,8 +20,9 @@ const marked: MarkupMark = {
 /** The box around what a picture shows, as parts of it. */
 const drawnBox = (page: Page, base64: string) =>
   page.evaluate(async (base64) => {
-    const response = await fetch(`data:image/png;base64,${base64}`);
-    const picture = await createImageBitmap(await response.blob());
+    // Not fetch: the built app's security policy blocks data: addresses.
+    const bytes = Uint8Array.from(atob(base64), (character) => character.codePointAt(0)!);
+    const picture = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
     const { width, height } = picture;
     const context = new OffscreenCanvas(width, height).getContext('2d')!;
     context.drawImage(picture, 0, 0);

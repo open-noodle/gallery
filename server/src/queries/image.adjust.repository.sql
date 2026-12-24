@@ -124,10 +124,10 @@ begin
 insert into
   "asset_markup" ("assetId", "marks", "highlight", "ink")
 values
-  ($1, $2::jsonb, $3, $4)
+  ($1, $2::text::jsonb, $3, $4)
 on conflict ("assetId") do update
 set
-  "marks" = $5::jsonb,
+  "marks" = $5::text::jsonb,
   "highlight" = $6,
   "ink" = $7
 rollback
