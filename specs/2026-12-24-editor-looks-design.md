@@ -105,7 +105,7 @@ photo the upper half, for videos as well, and Save stays at the top of the panel
 A value the caller leaves out is kept rather than reset, so that an app that knows four sliders cannot take the rest of a
 look away by moving one of them. A client that wants to remove everything calls `DELETE`, or sends every value as 0.
 
-Two limits remain until the iPhone and Android editors know the new values:
+Two limits remain in app versions from before their editors knew the new values (`2026-12-24-editor-on-phones-design.md`):
 
 - Their own preview draws the four values they know, so a photo with a look appears without the rest of it while it is
   being edited there. The saved photo has it.
@@ -126,4 +126,3 @@ Nothing changes. The endpoints, their permissions and the Space editor rule are 
 - Stickers and lenses.
 - Saved presets, preset files, and applying one to many photos.
 - Stored steps, including crop and rotate.
-- Looks and the new sliders in the iPhone and Android apps, which also ends the two limits above.

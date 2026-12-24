@@ -87,12 +87,12 @@ in Immich's editor and does not depend on anything above.
 | Stock Immich app             | Sees the finished photo.                                                                  |
 | Stock Immich server          | `scripts/revert-to-immich.sql` drops the table and redraws photos that were straightened. |
 
-Until the iPhone and Android editors know the value:
+In app versions from before their editors knew the value (`2026-12-24-editor-on-phones-design.md`):
 
 - They open a straightened photo unstraightened, with its crop in the right place but on the leaning photo. The saved
   photo stays straight.
 - They send `DELETE` when their four values are back at 0, which removes the straightening as it removes a look.
-- Where an app moves face boxes by itself, they can be slightly off on a straightened photo.
+- Where an app moves face boxes by itself, they can be slightly off on a straightened photo. This is still so in current versions.
 
 `down()` cannot move an angle anywhere an older Gallery could read. It drops the edited files of straightened photos and
 clears their thumbhash, so the missing-thumbnails job draws them again from what is left.
@@ -103,6 +103,5 @@ Nothing changes: the endpoint, its permission and the Space editor rule are thos
 
 ## Left for later
 
-- The same tools in the iPhone and Android apps, which also ends the limits above.
 - Correcting perspective.
 - Crop, rotate and mirror in the History list. Straightening is in it already.
