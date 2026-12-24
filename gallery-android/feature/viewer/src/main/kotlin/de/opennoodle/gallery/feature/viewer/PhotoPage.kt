@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -31,8 +32,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
@@ -40,6 +39,7 @@ import androidx.core.graphics.withSave
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
@@ -49,6 +49,7 @@ import de.opennoodle.gallery.core.api.AssetDetails
 import de.opennoodle.gallery.core.api.ViewerSettings
 import de.opennoodle.gallery.core.image.ImagePurpose
 import de.opennoodle.gallery.core.model.RowKey
+import de.opennoodle.gallery.core.model.viewer.DetailsPage
 import de.opennoodle.gallery.ui.design.strings.LocalStrings
 import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.motion.Haptic
@@ -101,6 +102,7 @@ internal class PagePicture(first: Bitmap?, /** What [bitmap] is, where that is k
   }
 }
 
+/** One picture, and over it the scroller of its page once its details are open or on their way: two layers, for a box of the caller's. */
 @Composable
 internal fun PhotoPage(
   stage: ViewerStage,
@@ -124,12 +126,13 @@ internal fun PhotoPage(
   pull: () -> Float,
   spatial: SpatialState,
   faceBox: FaceBox?,
-  text: TextState = TextState(),
+  text: TextState,
+  onCloseDetails: () -> Unit,
+  details: @Composable (AssetDetails) -> Unit,
 ) {
   val scope = rememberCoroutineScope()
   val policy = LocalMotionPolicy.current
   val haptics = LocalHaptics.current
-  val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
   val photo = shownAs ?: session.details[row]
   // What the finger prepared and what the viewer flew in with are pictures of that row's photo, never of a member of its stack.
   val picture = remember(row, shownAs?.ref) {
@@ -146,6 +149,14 @@ internal fun PhotoPage(
     return fit
   }
   val box = { fitNow().let { ZoomBox(w, h, it.width(), it.height()) } }
+  val pixels = LocalDensity.current.density
+  val shape = DetailsPage(h, fitNow().height(), pixels)
+  val page = remember(row) { PageDetails(shape, if (isCurrent) m.details.at(row, shape) else 0) }
+  SideEffect {
+    page.fits(shape)
+    if (isCurrent) m.page = page
+  }
+  val fling = rememberDetailsFling(page) { if (it) m.details.open() else m.details.close() }
   val wantsOriginal by remember(row, photo) {
     derivedStateOf {
       val f = fitNow()
@@ -225,6 +236,7 @@ internal fun PhotoPage(
   }
   LaunchedEffect(isCurrent) {
     if (!isCurrent) {
+      page.isPulled = false
       zoom.fling?.cancel()
       zoom.scale.snapTo(1f)
       zoom.x.snapTo(0f)
@@ -236,32 +248,22 @@ internal fun PhotoPage(
   }
 
   /**
-   * Where the photo is drawn on the page now, as the canvas below draws it once it has landed: zoomed, moved, pulled and pushed by
-   * its details. Read where it is drawn or laid out, so that it is always this frame's.
+   * Where the photo is drawn now, as the canvas below draws it once it has landed: zoomed, moved, pulled, and scrolled up with its
+   * page. Read where it is drawn or laid out, so that it is always this frame's.
    */
-  fun placed(out: RectF, density: Float): RectF {
+  fun placed(out: RectF): RectF {
     val f = fitNow()
-    val info = if (isCurrent) m.info.value else 0f
     val drag = if (isCurrent) m.drag.value else Offset.Zero
     val pl = if (isCurrent) pull() else 0f
-    // Details push the photo up, on a wide window aside. It gets smaller with them only as far as it does not fit beside or above them.
-    val side = isSide(w, h)
-    val beside = if (side) sideWidth(w, density) * info else 0f
-    val area = if (side) h else h - h * DETAILS_SHARE * info
-    val roomX = if (side) w - sideWidth(w, density) else w
-    val roomY = if (side) h else h * (1f - DETAILS_SHARE)
-    val fits = min(1f, min(roomX / f.width().coerceAtLeast(1f), roomY / f.height().coerceAtLeast(1f)))
-    val shrink = 1f - (1f - fits) * info.coerceIn(0f, 1f)
-    val k = zoom.scale.value * (1f - PULL_SHRINK * pl) * shrink
-    val cx = (if (rtl) beside + (w - beside) / 2 else (w - beside) / 2) + zoom.x.value + drag.x
-    val cy = (if (info > 0f) area / 2 else h / 2) + zoom.y.value + drag.y
+    val k = zoom.scale.value * (1f - PULL_SHRINK * pl)
+    val cx = w / 2 + zoom.x.value + drag.x
+    val cy = h / 2 + zoom.y.value + drag.y - page.scroll.value
     return placedRect(cx, cy, f.width(), f.height(), k, out)
   }
-  val pixels = androidx.compose.ui.platform.LocalDensity.current.density
   // Its text is the one shown, and over it only where it stands still on the screen: not while it flies in or out.
   val textShown = isCurrent && photo != null && text.has(photo.ref.remote) && !photo.isVideo()
   val textAt = remember { RectF() }
-  fun textPlace(out: RectF): RectF? = if (m.open.value < .999f || m.isClosing) null else placed(out, pixels)
+  fun textPlace(out: RectF): RectF? = if (m.open.value < .999f || m.isClosing) null else placed(out)
 
   val paint = remember { Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG) }
   val source = remember { Rect() }
@@ -272,6 +274,14 @@ internal fun PhotoPage(
   val inDepth = isCurrent && spatial.on == row
   val label = photo?.let { strings.get(if (inDepth) S.spatial_scene else if (it.isVideo()) S.video else S.image) } ?: ""
   val lookAround = strings.get(S.spatial_scene_look_around)
+
+  // Something else than a finger scrolled the page (a screen reader, a wheel): it does not stay between its stops.
+  if (isCurrent) LaunchedEffect(page) {
+    snapshotFlow { page.scroll.isScrollInProgress || page.isPulled }.collect { moves ->
+      if (!moves && !page.isOpen && (page.scroll.value > 0 || m.details.isOpen)) page.letGo(0f, fling)
+    }
+  }
+  val hasDetails by remember(page, isCurrent) { derivedStateOf { isCurrent && m.landed && (page.isUp || m.details.isOpen) } }
 
   Box(
     Modifier.fillMaxSize().testTag("viewer-page").semantics {
@@ -317,7 +327,7 @@ internal fun PhotoPage(
           val caught = m.isClosing
           if (caught) actions.onCatch()
           zoom.fling?.cancel()
-          // 0 undecided, 1 zoom and pan, 2 up or down, 3 the pager's.
+          // 0 undecided, 1 zoom and pan, 2 down to close the viewer, 3 the pager's, 4 the page's, up to its details.
           var mode = if (caught) 2 else 0
           var total = Offset.Zero
           var fingers = 1
@@ -330,19 +340,22 @@ internal fun PhotoPage(
             if (down.isEmpty()) break
             // What the speed is measured on leaps when a finger comes or goes: the middle between them, or in a drag the finger it follows
             // when that is another one. That is no movement: a photo let go would shoot to its edge.
-            val leaps = if (mode == 2) down.first().id != lead else down.size != fingers
+            val leaps = if (mode == 2 || mode == 4) down.first().id != lead else down.size != fingers
             if (leaps) tracker.resetTracking()
             fingers = down.size
             lead = down.first().id
             if (mode == 0 && event.changes.any { it.isConsumed }) mode = 3
             if (mode == 3) break
-            if (mode != 2 && (down.size > 1 || zoom.isZoomed)) {
+            if (mode != 2 && mode != 4 && (down.size > 1 || zoom.isZoomed)) {
               if (mode == 0) tracker.resetTracking()
               mode = 1
             }
             val delta = event.calculatePan()
             total += delta
-            if (mode == 0 && total.getDistance() > viewConfiguration.touchSlop) mode = if (abs(total.y) > abs(total.x) * 1.2f) 2 else 3
+            if (mode == 0 && total.getDistance() > viewConfiguration.touchSlop) {
+              mode = if (abs(total.y) <= abs(total.x) * 1.2f) 3 else if (total.y < 0f && m.drag.value == Offset.Zero && m.open.value > .99f) 4 else 2
+              if (mode == 4) page.isPulled = true
+            }
             when (mode) {
               1 -> {
                 val b = box()
@@ -377,12 +390,24 @@ internal fun PhotoPage(
                 actions.onDrag(delta)
                 event.changes.forEach { it.consume() }
               }
+              4 -> {
+                tracker.addPosition(down.first().uptimeMillis, down.first().position)
+                page.scroll.dispatchRawDelta(-delta.y)
+                event.changes.forEach { it.consume() }
+              }
             }
           }
           val speed = tracker.calculateVelocity().let { Offset(it.x, it.y) }.takeIf { it.isFinite() } ?: Offset.Zero
           when (mode) {
             2 -> actions.onDragEnd(speed)
             1 -> settle(zoom, box(), speed, scope, policy)
+            4 -> scope.launch {
+              try {
+                page.letGo(-speed.y, fling)
+              } finally {
+                page.isPulled = false
+              }
+            }
           }
         }
       }
@@ -394,7 +419,7 @@ internal fun PhotoPage(
       val b = picture.bitmap
       val p = if (isCurrent) m.open.value else 1f
       val pl = if (isCurrent) pull() else 0f
-      placed(moved, density)
+      placed(moved)
       flightRect(if (isCurrent && (m.cell != null || !stage.fromTile)) m.cell else null, moved, p, dst)
       val radius = max(mix(m.corner, 0f, p.coerceIn(0f, 1f)), PULL_CORNER * density * pl)
       drawIntoCanvas { canvas ->
@@ -425,9 +450,11 @@ internal fun PhotoPage(
     }
     if (textShown) TextOverlay(text, ::textPlace)
     if (isCurrent && photo != null) {
-      VideoLayer(stage, m, photo, isSettled, settings, online, motionPlaying, fitNow(), { placed(it, pixels) }, player, faceBox)
+      VideoLayer(stage, m, photo, isSettled, settings, online, motionPlaying, fitNow(), { placed(it) }, player, faceBox)
     }
   }
+  // Beside the picture, not in it: a touch on the details is none on the picture.
+  if (hasDetails && photo != null) DetailsScroller(page, fling, onCloseDetails) { details(photo) }
 }
 
 /** After a held finger, its moves steer the scene, from the middle of the page; letting go gives it back to the tilt. */
@@ -509,7 +536,6 @@ internal fun AssetDetails.shownHeight(): Int? = height
 private const val NEIGHBOUR_DELAY_MS = 90L
 /** An original is decoded at most twice the screen: 25 MB on a phone, where three times took 56. */
 private const val ORIGINAL_TIMES = 2
-private const val DETAILS_SHARE = .56f
 private const val PULL_SHRINK = .3f
 private const val PULL_CORNER = 28f
 private const val RUBBER_SPEED = .3f
