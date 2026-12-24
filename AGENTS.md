@@ -258,7 +258,7 @@ git log origin/main..HEAD --format=%B | grep -nE '(^|[^0-9A-Za-z_/-])#[0-9]{5,}|
 
 **A PR with a visual change shows it.** When a change alters anything a user sees (web, iOS or Android), the PR description contains screenshots of before and after, or a video when the change is a movement, a gesture or a transition. A new screen has no before: show the new one. A change made in both native apps shows both. Reviewing such a PR includes checking that they are there.
 
-**A PR with an architectural change explains it simply.** When a change alters how parts of the system fit together (a new service, table, job, sync stream or dependency, or moved responsibility), the PR description opens with a short, high-level explanation in plain words: what changes, why, and what it affects (server, web, each app, existing data, older clients, switching back to Immich). Someone who has not read the code should be able to follow it. Details belong in the design doc, which the description links.
+**A PR with an architectural change has a diagram.** When a change alters how parts of the system fit together (a new service, table, job, sync stream or dependency, or moved responsibility), the PR description contains a simple, high-level diagram of the change and what it affects: the parts that are new or changed, and the parts that touch them (server, web, each app, existing data, older clients). Use a Mermaid code block, which GitHub draws, and keep it small enough to follow without having read the code. Details belong in the design doc, which the description links.
 
 ## i18n
 
