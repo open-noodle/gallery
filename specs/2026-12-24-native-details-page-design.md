@@ -152,8 +152,9 @@ Each is seen failing first.
   the stop.
 - **Android, JVM:** each behaviour above, for a photo and for a video. `VideoDetailsTest` and `VideoTurnTest` expect the 56% and the panel at
   the side, and are changed to the new places.
-- **Android, emulator:** while the page is dragged, flung and closed, screenshots compare the video's lower edge with the details' upper edge,
-  for a `SurfaceView` and a `TextureView`. It uses an 8-bit clip: the emulator draws part of the HDR one wrong.
+- **Android, emulator:** while the page is dragged, flung and closed, screenshots compare the video's lower edge with the details' upper edge.
+  This is for the `SurfaceView` of Android 14 and later. The `TextureView` of older versions is drawn by the window together with the details,
+  so it can't lag behind them. It uses an 8-bit clip: the emulator draws part of the HDR one wrong.
 - **Android, phone:** the feel, an HDR video beside an SDR one, and the time of the first frames of a swipe up compared with today's version,
   since the details are built then.
 - **iOS:** the rules and the viewer's state run in the PR's checks. The screen tests (`Bench/Tests/ViewerTests.swift`) need a simulator and don't
