@@ -1,5 +1,6 @@
 package de.opennoodle.gallery.core.api
 
+import de.opennoodle.gallery.core.model.AssetRef
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.RowKey
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -92,5 +93,75 @@ class PageTimelinesTest {
     photos.close()
     pages.show(3, Source(9))
     assertEquals("the page's own is closed with it", 1, port.made.size)
+  }
+
+  private fun photo(row: RowKey, remote: RemoteId, name: String = "", width: Int? = null, height: Int? = null, favorite: Boolean = false) = AssetDetails(
+    AssetRef(row, remote), null, AssetKind.Image, name, 1, 2, width, height, null, favorite, false, null, false, false, AssetVisibility.Timeline,
+    null, null, null, null, null, null, 0,
+  )
+
+  /** A server's answer: its rows are the photos' ids. */
+  private class Answer(private val photos: List<AssetDetails>) : TimelineSource by Source() {
+    override suspend fun details(rows: Collection<RowKey>) = photos.filter { it.ref.row in rows }
+  }
+
+  /** What was synced, by the rows of the database, and what was asked of it. */
+  private class Synced(private val photos: List<AssetDetails>) : TimelinePort {
+    val asked = mutableListOf<RemoteId>()
+    var open = 0
+    override fun open(scope: TimelineScope): TimelineSource = object : TimelineSource by Source() {
+      init {
+        open++
+      }
+
+      override val scope = scope
+      override suspend fun details(rows: Collection<RowKey>) =
+        photos.filter { it.ref.row in rows && (scope as? TimelineScope.RemoteAssets)?.assets?.contains(it.ref.remote) != false }
+
+      override fun close() {
+        open--
+      }
+    }
+
+    override suspend fun rowOf(asset: RemoteId): RowKey? {
+      asked += asset
+      return photos.firstOrNull { it.ref.remote == asset }?.ref?.row
+    }
+  }
+
+  private val here = RemoteId(9, 1)
+  private val elsewhere = RemoteId(9, 2)
+  private val whole = RemoteId(9, 3)
+  private fun answered(id: RemoteId) = RowKey(id.high, id.low)
+
+  /** Months of a search come without names and sizes (`/timeline/bucket`); the details sheet showed neither. */
+  @Test
+  fun `the viewer of a searched page has the names and sizes the answer left out, from what was synced`() = runTest {
+    val port = Synced(listOf(photo(RowKey(0, 5), here, "IMG_0001.jpg", 3000, 2000), photo(RowKey(0, 6), whole, "other.jpg", 1, 1)))
+    val pages = PageTimelines(port, backgroundScope)
+    pages.of(4).open(TimelineScope.Main())
+    val answer = Answer(
+      listOf(photo(answered(here), here, favorite = true), photo(answered(elsewhere), elsewhere), photo(answered(whole), whole, "said.jpg", 40, 30)),
+    )
+    pages.show(4, answer)
+    val viewed = pages.viewing().open(TimelineScope.Main())!!
+    val shown = viewed.details(listOf(here, elsewhere, whole).map(::answered))
+    assertEquals(listOf("IMG_0001.jpg", "", "said.jpg"), shown.map { it.name })
+    assertEquals(listOf(3000 to 2000, null to null, 40 to 30), shown.map { it.width to it.height })
+    assertEquals("the rows stay the answer's, which the viewer pages through", listOf(here, elsewhere, whole).map(::answered), shown.map { it.ref.row })
+    assertEquals("and so does all else it said", listOf(true, false, false), shown.map { it.isFavorite })
+    assertEquals("one that is whole is not looked up", listOf(here, elsewhere), port.asked)
+    assertEquals("only the page's own is still open", 1, port.open)
+  }
+
+  /** Smart and metadata searches name their photos, without a size. */
+  @Test
+  fun `a name the answer has stays where only the size is missing`() = runTest {
+    val pages = PageTimelines(Synced(listOf(photo(RowKey(0, 5), here, "synced.jpg", 3000, 2000))), backgroundScope)
+    pages.of(4).open(TimelineScope.Main())
+    pages.show(4, Answer(listOf(photo(answered(here), here, "said.jpg"))))
+    val shown = pages.viewing().open(TimelineScope.Main())!!.details(listOf(answered(here))).single()
+    assertEquals("said.jpg", shown.name)
+    assertEquals(3000 to 2000, shown.width to shown.height)
   }
 }

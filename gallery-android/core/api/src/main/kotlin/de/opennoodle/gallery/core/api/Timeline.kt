@@ -149,6 +149,15 @@ class AssetDetails(
    * to a position.
    */
   val contentVersion: Long get() = (thumbHash?.contentHashCode() ?: 0) * 31L + (deviceVersion ?: 0) * 1_000_003L + if (isEdited) 1 else 0
+
+  /** The same photo, with the name and size [file] has where this has none. */
+  internal fun withFile(file: AssetDetails): AssetDetails {
+    val isSized = width != null && height != null
+    return AssetDetails(
+      ref, owner, kind, name.ifEmpty { file.name }, createdAt, localDateTime, if (isSized) width else file.width, if (isSized) height else file.height, durationMs,
+      isFavorite, isEdited, motionVideo, isMotion, isAnimated, visibility, deletedAt, uploadedAt, stack, library, thumbHash, deviceVersion, orientation,
+    )
+  }
 }
 
 /** What a tile is marked with and its flags do not say. */
