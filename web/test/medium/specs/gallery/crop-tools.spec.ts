@@ -43,6 +43,9 @@ test.describe('crop tools', () => {
     await button(page, 'crop').click();
   });
 
+  // The page is reused by the next test, which brings its own photos.
+  test.afterEach(({ page }) => page.unrouteAll());
+
   test('straightens a leaning photo by itself, and saves it as an adjustment', async ({ page, api, app }) => {
     api.on({ updateAssetAdjust: ({ body }) => ({ json: body }) });
     await expect(button(page, 'editor_straighten_auto')).toBeEnabled();
