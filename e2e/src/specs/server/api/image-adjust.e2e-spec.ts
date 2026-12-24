@@ -23,6 +23,14 @@ const neutral = {
   fade: 0,
   vignette: 0,
   straighten: 0,
+  blur: 0,
+  backdrop: 0,
+  focus: 0,
+  light: 'natural',
+  lightStrength: 0,
+  lightX: 0.5,
+  lightY: 0.5,
+  lightSize: 0.25,
 };
 
 // The edit job runs after the request returns; wait for its outcome rather than for the queue.

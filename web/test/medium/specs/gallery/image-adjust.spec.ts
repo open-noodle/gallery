@@ -1,3 +1,4 @@
+import { NEUTRAL_IMAGE_ADJUST } from '#lib/gallery/edit/image-adjust.ts';
 import { Route } from '#lib/route.ts';
 import { factory } from '#test/common/factories.ts';
 import { expect, test } from '#test/medium/fixtures.ts';
@@ -5,20 +6,7 @@ import type { Page } from '@playwright/test';
 
 // The editor's looks, sliders and history. The arithmetic is tested in src/lib/gallery/edit/image-adjust.gallery.spec.ts.
 
-const neutral = {
-  exposure: 0,
-  contrast: 0,
-  saturation: 0,
-  invert: false,
-  highlights: 0,
-  shadows: 0,
-  warmth: 0,
-  tint: 0,
-  vibrance: 0,
-  fade: 0,
-  vignette: 0,
-  straighten: 0,
-};
+const neutral = NEUTRAL_IMAGE_ADJUST;
 
 /** The drawn preview's color in the middle of its left half. */
 const previewPixel = (page: Page) =>
