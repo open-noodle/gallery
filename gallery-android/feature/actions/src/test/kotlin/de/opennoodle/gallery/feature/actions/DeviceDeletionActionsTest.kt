@@ -52,11 +52,22 @@ class DeviceDeletionActionsTest {
   fun `delete on device, photos only on this phone, or others', go from the phone alone`() {
     val stage = stage(Photo(remote = false, device = true), Photo(owner = OTHER, device = true), surface = Surface.DeviceAlbum)
     stage.actions.run(AssetAction.Delete)
-    assertEquals(Question.DeleteFromDevice(2), stage.actions.asked.value)
+    assertEquals(Question.DeleteFromDevice(2, ofOthers = true), stage.actions.asked.value)
     stage.actions.answer(yes = true)
     val gone = stage.mutations.started.single() as Mutation.DeleteDeviceFiles
     assertEquals(2, gone.copies.size)
     assertEquals(ActionMessage.DeviceDeleted(2, 0), said.single())
+  }
+
+  /** #1455: the server's copy is not the viewer's, so it is not said to stay. */
+  @Test
+  fun `delete on device says whose the server's copies are`() {
+    val here = stage(Photo(remote = false, device = true))
+    here.actions.run(AssetAction.Delete)
+    assertEquals(Question.DeleteFromDevice(1, ofOthers = false), here.actions.asked.value)
+    val others = stage(Photo(owner = OTHER, device = true))
+    others.actions.run(AssetAction.Delete)
+    assertEquals(Question.DeleteFromDevice(1, ofOthers = true), others.actions.asked.value)
   }
 
   @Test
