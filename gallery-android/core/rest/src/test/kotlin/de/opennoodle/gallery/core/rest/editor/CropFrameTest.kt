@@ -106,4 +106,19 @@ class CropFrameTest {
     val dragged = tiny.copy(crop = tiny.dragged(tiny.frame, Grip.Right, -100.0, 0.0)).frame
     assertEquals(8.0, dragged.width, 1e-6)
   }
+
+  @Test
+  fun `a drawn box goes from where the finger came down to where it is, whichever way, and stays on the photo`() {
+    val frame = CropFrame(PhotoSize(400, 300), Orientation(), CropBox.Whole, CropRatio.Free)
+    fun drawn(x1: Int, y1: Int, x2: Int, y2: Int) = frame.drawn(x1.toDouble(), y1.toDouble(), x2.toDouble(), y2.toDouble(), 40.0)
+    assertEquals(CropBox(0.25, 0.1, 0.75, 0.5), drawn(100, 30, 300, 150))
+    assertEquals(CropBox(0.25, 0.1, 0.75, 0.5), drawn(300, 150, 100, 30))
+    assertEquals("past the edge", CropBox(0.5, 0.5, 1.0, 1.0), drawn(200, 150, 900, 900))
+    val least = drawn(399, 10, 400, 11)
+    assertEquals(0.1, least.width, 1e-9)
+    assertEquals(1.0, least.right, 1e-9)
+    // Drawn on the photo as it is seen, kept on it as it was taken.
+    val turned = CropFrame(PhotoSize(400, 300), Orientation(1), CropBox.Whole, CropRatio.Free)
+    assertEquals(turned.with(Frame(30.0, 100.0, 150.0, 300.0)), turned.drawn(30.0, 100.0, 150.0, 300.0, 40.0))
+  }
 }

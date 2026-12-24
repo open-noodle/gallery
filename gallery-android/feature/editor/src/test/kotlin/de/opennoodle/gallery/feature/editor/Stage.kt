@@ -24,6 +24,9 @@ import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.AppException
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.rest.editor.Adjust
+import de.opennoodle.gallery.core.rest.editor.AdjustRead
+import de.opennoodle.gallery.core.rest.editor.AdjustSupport
+import de.opennoodle.gallery.core.rest.editor.CropGuideChoice
 import de.opennoodle.gallery.core.rest.editor.EditAction
 import de.opennoodle.gallery.core.rest.editor.EditCalls
 import de.opennoodle.gallery.core.rest.editor.EditSession
@@ -69,6 +72,8 @@ class FakeCalls(
   var adjust: Adjust = Adjust.Neutral,
   var trim: Trim? = null,
   var lengthMs: Long = 4_000,
+  /** None of the newer colours, as an older server. */
+  var support: AdjustSupport = AdjustSupport(),
 ) : EditCalls {
   val calls = mutableListOf<String>()
   var failing: AppError? = null
@@ -94,11 +99,16 @@ class FakeCalls(
     edits = actions
   }
 
-  override suspend fun adjust(id: RemoteId) = adjust.also { check() }
+  override suspend fun adjust(id: RemoteId) = AdjustRead(adjust, support).also { check() }
 
-  override suspend fun saveAdjust(id: RemoteId, adjust: Adjust) {
+  override suspend fun saveAdjust(id: RemoteId, adjust: Adjust, support: AdjustSupport) {
     saving("adjust $adjust")
     this.adjust = adjust
+  }
+
+  override suspend fun removeAdjust(id: RemoteId) {
+    saving("no adjust")
+    adjust = Adjust.Neutral
   }
 
   override suspend fun trim(id: RemoteId) = trim.also { check() }
@@ -134,6 +144,7 @@ class FakePorts(val calls: FakeCalls = FakeCalls()) : EditorPorts {
   val saved = mutableListOf<RemoteId>()
   val clip = FakeClip()
   var pictureAsked = 0
+  override var cropGuide = CropGuideChoice()
 
   override fun session(photo: RemoteId, tools: EditTools, kept: EditSession.Kept?, scope: CoroutineScope) =
     EditSession(photo, tools, calls, edited, scope, kept, patienceMs = 50)

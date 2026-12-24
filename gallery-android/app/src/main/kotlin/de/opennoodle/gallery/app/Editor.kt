@@ -22,6 +22,7 @@ import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.AppException
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.SessionState
+import de.opennoodle.gallery.core.rest.editor.CropGuideChoice
 import de.opennoodle.gallery.core.rest.editor.EditServer
 import de.opennoodle.gallery.core.rest.editor.EditSession
 import de.opennoodle.gallery.core.rest.editor.EditTools
@@ -80,6 +81,10 @@ private class AppEditorPorts(private val core: AppCore, private val context: Con
     val source = ProgressiveMediaSource.Factory(OkHttpDataSource.Factory(calls)).createMediaSource(MediaItem.fromUri("$address".toUri()))
     return ExoEditorClip(context, source)
   }
+
+  override var cropGuide: CropGuideChoice
+    get() = CropGuideChoice.of(core.appSettings.state.value.cropGuide)
+    set(value) = core.appSettings.change { it.copy(cropGuide = value.text) }
 
   override fun saved(photo: RemoteId) {
     // The new pictures came with the edit's event, which the sync stored: the viewer and the grids follow on their own.

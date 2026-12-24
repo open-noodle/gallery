@@ -1,16 +1,24 @@
 package de.opennoodle.gallery.feature.editor
 
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.createBitmap
+import androidx.core.graphics.withSave
 import de.opennoodle.gallery.core.rest.editor.Adjust
 import de.opennoodle.gallery.core.rest.editor.AdjustPixels
+import de.opennoodle.gallery.core.rest.editor.CropBox
+import de.opennoodle.gallery.core.rest.editor.Straighten
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
+
+/** What the canvas draws: [image], straightened by [straightened] degrees already; the canvas turns it by the rest. */
+class Rendered(val image: ImageBitmap, val straightened: Double = 0.0)
 
 /**
  * The live preview of colours: [source] drawn as the server will save it ([AdjustPixels]), off the main thread, in as many parts as
@@ -27,21 +35,28 @@ class AdjustRenderer(private val source: Bitmap, private val parts: Int = Runtim
   // Two wrappers, one each: what is shown changes with every render, so Compose draws it.
   private val images = buffers.map { it.asImageBitmap() }
   private var next = 0
-  val original: ImageBitmap = source.asImageBitmap()
+  val original = Rendered(source.asImageBitmap())
+
+  // The photo straightened, for a vignette, which is drawn after it: made again only when the degrees change.
+  private var straight = pixels
+  private var straightDegrees = 0.0
 
   /** Milliseconds the last render took, for the benchmark. */
   var lastMillis: Double = 0.0
     private set
 
-  suspend fun render(adjust: Adjust): ImageBitmap {
-    if (adjust.isNeutral) return original
+  /** [region] is the crop, where a vignette sits. Without one the straightening is left to the canvas, which keeps up with a finger. */
+  suspend fun render(adjust: Adjust, region: CropBox = CropBox.Whole): Rendered {
+    if (adjust.hasNeutralColours) return original
     return withContext(Dispatchers.Default) {
       val started = System.nanoTime()
-      val drawer = AdjustPixels(adjust)
+      val drawer = AdjustPixels(adjust, width, height, region)
+      val degrees = if (adjust.vignette == 0.0) 0.0 else adjust.straighten
+      val from = straightened(degrees)
       val step = (pixels.size + parts - 1) / parts
       coroutineScope {
         (0 until parts).map { part ->
-          async { drawer.apply(pixels, out, part * step, minOf(pixels.size, (part + 1) * step)) }
+          async { drawer.apply(from, out, part * step, minOf(pixels.size, (part + 1) * step)) }
         }.awaitAll()
       }
       val target = next
@@ -51,8 +66,28 @@ class AdjustRenderer(private val source: Bitmap, private val parts: Int = Runtim
         buffers[target].setPixels(out, 0, width, 0, 0, width, height)
       }
       lastMillis = (System.nanoTime() - started) / 1e6
-      images[target]
+      Rendered(images[target], degrees)
     }
+  }
+
+  private fun straightened(degrees: Double): IntArray {
+    if (degrees == 0.0) return pixels
+    if (degrees != straightDegrees) {
+      val turned = createBitmap(width, height)
+      val zoom = Straighten.zoom(width.toDouble(), height.toDouble(), degrees).toFloat()
+      Canvas(turned).withSave {
+        translate(width / 2f, height / 2f)
+        rotate(degrees.toFloat())
+        scale(zoom, zoom)
+        drawBitmap(source, -width / 2f, -height / 2f, Paint(Paint.FILTER_BITMAP_FLAG))
+      }
+      val into = if (straight === pixels) IntArray(pixels.size) else straight
+      turned.getPixels(into, 0, width, 0, 0, width, height)
+      turned.recycle()
+      straight = into
+      straightDegrees = degrees
+    }
+    return straight
   }
 
   private var released = false

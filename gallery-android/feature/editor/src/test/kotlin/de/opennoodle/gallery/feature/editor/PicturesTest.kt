@@ -12,6 +12,9 @@ import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.rest.editor.Adjust
+import de.opennoodle.gallery.core.rest.editor.AdjustSupport
+import de.opennoodle.gallery.core.rest.editor.CropGuide
+import de.opennoodle.gallery.core.rest.editor.CropGuideChoice
 import de.opennoodle.gallery.core.rest.editor.EditAction
 import de.opennoodle.gallery.core.rest.editor.EditTools
 import de.opennoodle.gallery.core.rest.editor.EditorState
@@ -56,6 +59,12 @@ class PicturesTest {
 
   private fun edited() = FakePorts(FakeCalls(edits = listOf(EditAction.Crop(40, 30, 300, 220), EditAction.Rotate(90))))
 
+  /** A server with looks and straightening. */
+  private fun newest(adjust: Adjust = Adjust.Neutral, edits: List<EditAction> = emptyList(), guide: CropGuideChoice = CropGuideChoice()) =
+    FakePorts(FakeCalls(edits = edits, adjust = adjust, support = AdjustSupport(looks = true, straighten = true))).apply { cropGuide = guide }
+
+  private fun EditorStage.sampled() = compose.waitUntil(10_000) { opened?.samples != null }
+
   private fun tap(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = true).performClick()
 
   @Test fun crop() = picture("crop", ports = edited())
@@ -68,6 +77,13 @@ class PicturesTest {
   @Test fun adjust() = picture("adjust", ports = FakePorts(FakeCalls(adjust = Adjust(30.0, 20.0, -60.0)))) { tap("tool-Adjust") }
   @Test fun adjustInvertedRightToLeft() = picture("adjust-invert-rtl", language = "ar", ports = FakePorts(FakeCalls(adjust = Adjust(invert = true)))) { tap("tool-Adjust") }
   @Test fun adjustLargestFont() = picture("adjust-font-200", fontScale = 2f, ports = FakePorts(FakeCalls(adjust = Adjust(exposure = -20.0)))) { tap("tool-Adjust") }
+  @Test fun looks() = picture("looks", ports = newest()) { it.sampled(); compose.waitForIdle(); tap("look-Golden") }
+  @Test fun looksRightToLeft() = picture("looks-rtl", language = "ar", ports = newest()) { it.sampled() }
+  @Test fun looksLargestFont() = picture("looks-font-200", fontScale = 2f, language = "de", ports = newest()) { it.sampled(); compose.waitForIdle(); tap("look-Vivid") }
+  @Test fun looksTablet() = picture("looks-tablet", Tablet, ports = newest()) { it.sampled(); compose.waitForIdle(); tap("look-Film") }
+  @Test fun everySlider() = picture("adjust-all", Tablet, ports = newest(Adjust(exposure = 12.0, warmth = 30.0, vignette = 60.0))) { it.sampled(); tap("tool-Adjust") }
+  @Test fun straightened() = picture("crop-straightened", ports = newest(Adjust(straighten = 6.0), guide = CropGuideChoice(CropGuide.Spiral, 1))) { tap("tool-Crop") }
+  @Test fun straightenedUnderAVignette() = picture("crop-straightened-vignette", ports = newest(Adjust(vignette = 80.0, straighten = -8.0), listOf(EditAction.Crop(40, 30, 300, 220)))) { tap("tool-Crop") }
   @Test fun stockImmich() = picture("crop-stock", tools = EditTools(transforms = true))
   @Test fun trim() = picture("trim", tools = EditTools(trim = true), ports = FakePorts(FakeCalls(trim = Trim(500, 2_250, 4_000))))
   @Test fun trimRightToLeft() = picture("trim-rtl", language = "ar", tools = EditTools(trim = true), ports = FakePorts(FakeCalls(trim = Trim(500, 2_250, 4_000))))

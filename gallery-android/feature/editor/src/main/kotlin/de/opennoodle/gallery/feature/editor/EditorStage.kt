@@ -8,6 +8,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.rest.ApiCaller
+import de.opennoodle.gallery.core.rest.editor.AdjustSupport
+import de.opennoodle.gallery.core.rest.editor.CropGuideChoice
 import de.opennoodle.gallery.core.rest.editor.EditSession
 import de.opennoodle.gallery.core.rest.editor.EditTools
 import kotlinx.coroutines.CoroutineScope
@@ -42,6 +44,9 @@ interface EditorPorts {
   /** Null where it cannot be played now. */
   fun clip(photo: RemoteId): EditorClip?
 
+  /** The lines over a crop, as they were last chosen on this device. */
+  var cropGuide: CropGuideChoice
+
   /** Everything was saved: the new pictures arrive through the sync. */
   fun saved(photo: RemoteId)
 }
@@ -49,15 +54,30 @@ interface EditorPorts {
 /** One photo in the editor. Its session lives as long as it is open. */
 @Stable
 class OpenEdit internal constructor(val photo: RemoteId, val tools: EditTools, val session: EditSession, internal val scope: CoroutineScope) {
-  /** The tool shown, by its place in [EditorTool.of]. */
-  var tool by mutableStateOf(0)
+  /** The tool shown; null is the first there is. */
+  var tool by mutableStateOf<EditorTool?>(null)
+
+  /** Small copies of the untouched photo, for the looks, Auto and finding a horizon. Null until it is there. */
+  internal var samples by mutableStateOf<Samples?>(null)
+
+  /** The next drag over the photo draws the crop. */
+  internal var drawing by mutableStateOf(false)
+
+  /** The straighten slider is held, which is when lines to compare with help most. */
+  internal var straightening by mutableStateOf(false)
+  internal var straightened by mutableStateOf<Straightened?>(null)
 }
 
+/** What Auto-straighten has to say when it moves nothing. */
+internal enum class Straightened { Already, Unclear }
+
 enum class EditorTool {
-  Crop, Adjust, Trim;
+  Looks, Crop, Adjust, Trim;
 
   companion object {
-    fun of(tools: EditTools): List<EditorTool> = buildList {
+    /** Looks are made of the newer colours, so only a server that has them offers any. */
+    fun of(tools: EditTools, support: AdjustSupport): List<EditorTool> = buildList {
+      if (tools.adjust && support.looks) add(Looks)
       if (tools.transforms) add(Crop)
       if (tools.adjust) add(Adjust)
       if (tools.trim) add(Trim)
@@ -74,9 +94,9 @@ class EditorStage(private val scope: CoroutineScope, internal val ports: EditorP
   var opened by mutableStateOf<OpenEdit?>(null)
     private set
 
-  fun open(photo: RemoteId, tools: EditTools) = open(photo, tools, null, 0)
+  fun open(photo: RemoteId, tools: EditTools) = open(photo, tools, null, null)
 
-  private fun open(photo: RemoteId, tools: EditTools, kept: EditSession.Kept?, tool: Int) {
+  private fun open(photo: RemoteId, tools: EditTools, kept: EditSession.Kept?, tool: EditorTool?) {
     close()
     val own = CoroutineScope(scope.coroutineContext + SupervisorJob(scope.coroutineContext[Job]))
     opened = OpenEdit(photo, tools, ports.session(photo, tools, kept, own), own).also { it.tool = tool }
@@ -89,7 +109,7 @@ class EditorStage(private val scope: CoroutineScope, internal val ports: EditorP
   }
 
   @Serializable
-  private class Saved(val photo: String, val transforms: Boolean, val adjust: Boolean, val trim: Boolean, val tool: Int, val kept: String?)
+  private class Saved(val photo: String, val transforms: Boolean, val adjust: Boolean, val trim: Boolean, val tool: EditorTool?, val kept: String?)
 
   /** What to keep over a process death; empty while closed. */
   fun save(): String {
