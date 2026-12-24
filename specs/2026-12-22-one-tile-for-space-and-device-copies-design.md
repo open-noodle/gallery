@@ -32,6 +32,12 @@ visibility, so that archiving a photo does not bring its copy on the phone back.
 On Android a photo that leaves the timeline is taken out of the index in place. When it is another member's and stood for a
 photo on the phone, that one has to come back, so the index is read again (`IndexQuery.uncovers`). iOS has no such shortcut.
 
+## Deleting it
+
+Only the space's photo is left to select, and Delete on it takes the copy off the phone. The server's photo is another member's, so
+the question no longer says that it stays there: it says that it belongs to someone else, who can delete it. This holds for a
+partner's photo too. In Android's viewer only the system asks.
+
 ## What stays
 
 **Backup is unchanged.** A photo of another member is not a backup of the viewer's: they can delete it or leave the space, and
