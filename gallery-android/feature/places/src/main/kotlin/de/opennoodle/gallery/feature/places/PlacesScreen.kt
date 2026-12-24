@@ -50,12 +50,14 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.opennoodle.gallery.core.api.Place
 import de.opennoodle.gallery.ui.design.components.Icons
 import de.opennoodle.gallery.ui.design.components.LargePage
 import de.opennoodle.gallery.ui.design.components.RoundButton
+import de.opennoodle.gallery.ui.design.components.aboveDock
 import de.opennoodle.gallery.ui.design.components.largePageTop
 import de.opennoodle.gallery.ui.design.components.Press
 import de.opennoodle.gallery.ui.design.components.focusRing
@@ -69,6 +71,7 @@ import de.opennoodle.gallery.core.rest.search.ListSearch
 import de.opennoodle.gallery.core.rest.search.SearchedList
 import de.opennoodle.gallery.core.rest.search.placesMatching
 import de.opennoodle.gallery.ui.design.components.KeepsPlaceWhileSearched
+import de.opennoodle.gallery.ui.design.components.dockedListRoom
 
 @Composable
 fun PlacesPage(
@@ -89,15 +92,16 @@ fun PlacesScreen(
   state: PlacesState, engine: MapEngine, pictures: PlacePictures, onOpen: (String) -> Unit, onMap: () -> Unit, onBack: () -> Unit, modifier: Modifier = Modifier,
   searched: String? = null,
 ) {
+  val room = dockedListRoom(searched != null)
   LargePage(tr(S.places), onBack, modifier) {
     Column(Modifier.padding(top = largePageTop()).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) {
-      List(state, searched, engine, pictures, onOpen, onMap)
+      List(state, searched, engine, pictures, onOpen, onMap, room)
     }
   }
 }
 
 @Composable
-private fun List(state: PlacesState, search: String?, engine: MapEngine, pictures: PlacePictures, onOpen: (String) -> Unit, onMap: () -> Unit) {
+private fun List(state: PlacesState, search: String?, engine: MapEngine, pictures: PlacePictures, onOpen: (String) -> Unit, onMap: () -> Unit, room: Dp) {
   val places = state.places
   // By the city or its country, in the list's order.
   val found = remember(places, search) { placesMatching(places.orEmpty(), search.orEmpty()) }
@@ -109,10 +113,10 @@ private fun List(state: PlacesState, search: String?, engine: MapEngine, picture
   when {
     places == null -> Skeleton()
     places.isEmpty() && !hasMap -> Note(PlacesIcons.Place, tr(S.no_places), "places-empty", text = tr(S.places_empty_description))
-    found.isEmpty() && search != null -> Note(Icons.Search, tr(S.no_places), "places-none")
+    found.isEmpty() && search != null -> Note(Icons.Search, tr(S.no_places), "places-none", Modifier.aboveDock(room))
     else -> LazyVerticalGrid(
       GridCells.Adaptive(300.dp), Modifier.fillMaxSize().testTag("places"), grid,
-      PaddingValues(start = 14.dp, end = 14.dp, top = 4.dp, bottom = 24.dp + bottom.calculateBottomPadding() + if (search != null) LIST_ROOM else 0.dp),
+      PaddingValues(start = 14.dp, end = 14.dp, top = 4.dp, bottom = 24.dp + bottom.calculateBottomPadding() + room),
       horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
       if (hasMap) item("map", { GridItemSpan(maxLineSpan) }) { MapCard(state.home, state.server, engine, tr(S.map), onMap, Modifier.padding(bottom = 12.dp)) }
@@ -140,9 +144,6 @@ private fun Row(place: Place, pictures: PlacePictures, isSearching: Boolean, onO
     }
   }
 }
-
-/** The field's room below a list searched; the keyboard's is in the list's padding already. */
-private val LIST_ROOM = 72.dp
 
 /** The shape of the list to come, at rest. */
 @Composable

@@ -20,6 +20,7 @@ import de.opennoodle.gallery.core.rest.search.SearchWarmUp
 import de.opennoodle.gallery.core.rest.cleanup.LiveCleanupServer
 import de.opennoodle.gallery.core.rest.cleanup.MarksStore
 import de.opennoodle.gallery.core.rest.cleanup.ServerKind
+import de.opennoodle.gallery.feature.search.SearchSessions
 import de.opennoodle.gallery.feature.cleanup.CleanupPictures
 import de.opennoodle.gallery.core.model.Capability
 import android.app.Application
@@ -697,6 +698,11 @@ class AppCore(
 
   /** The selection of each page with a selection bar, for the search on it. */
   val pageSelections = PageSelections()
+
+  /** The signed-in session's page search, kept while the session lasts, on the main thread: a window made again finds it as it was. */
+  val searches = SearchSessions(CoroutineScope(scope.coroutineContext + Dispatchers.Main.immediate), sessions.state) { session, work, save ->
+    searchSessionOf(this, session, work, save)
+  }
 
   /** The Photos tab's, kept while the app runs: a window that turns finds them as they were. Nothing is read while it is not shown. */
   val photos = PhotosModel(

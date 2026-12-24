@@ -54,9 +54,12 @@ sealed interface TimelineScope {
   @Serializable
   data class Place(val city: String) : TimelineScope
 
-  /** What lies within [bounds] of a map that shows [filter]. */
+  /**
+   * What lies within [bounds] of a map that shows [filter]. [places]: only what was taken in one of these cities or countries, as the
+   * map's search found them; null: wherever it was taken.
+   */
   @Serializable
-  data class Map(val bounds: GeoBounds, val filter: MapFilter = MapFilter()) : TimelineScope
+  data class Map(val bounds: GeoBounds, val filter: MapFilter = MapFilter(), val places: Set<String>? = null) : TimelineScope
 
   @Serializable
   data class Partner(val user: RemoteId) : TimelineScope
@@ -149,6 +152,15 @@ class AssetDetails(
    * to a position.
    */
   val contentVersion: Long get() = (thumbHash?.contentHashCode() ?: 0) * 31L + (deviceVersion ?: 0) * 1_000_003L + if (isEdited) 1 else 0
+
+  /** The same photo, with the name and size [file] has where this has none. */
+  internal fun withFile(file: AssetDetails): AssetDetails {
+    val isSized = width != null && height != null
+    return AssetDetails(
+      ref, owner, kind, name.ifEmpty { file.name }, createdAt, localDateTime, if (isSized) width else file.width, if (isSized) height else file.height, durationMs,
+      isFavorite, isEdited, motionVideo, isMotion, isAnimated, visibility, deletedAt, uploadedAt, stack, library, thumbHash, deviceVersion, orientation,
+    )
+  }
 }
 
 /** What a tile is marked with and its flags do not say. */

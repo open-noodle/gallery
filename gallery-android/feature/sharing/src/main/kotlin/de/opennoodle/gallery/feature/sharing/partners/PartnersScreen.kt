@@ -45,6 +45,9 @@ import de.opennoodle.gallery.core.api.ServerUser
 import de.opennoodle.gallery.core.api.partnerAccess
 import de.opennoodle.gallery.core.api.partnerCandidates
 import de.opennoodle.gallery.core.model.RemoteId
+import de.opennoodle.gallery.core.rest.search.ListMatch
+import de.opennoodle.gallery.core.rest.search.ListSearch
+import de.opennoodle.gallery.core.rest.search.SearchedList
 import de.opennoodle.gallery.feature.sharing.Content
 import de.opennoodle.gallery.feature.sharing.Note
 import de.opennoodle.gallery.feature.sharing.SharingIcons
@@ -58,6 +61,8 @@ import de.opennoodle.gallery.ui.design.components.Confirm
 import de.opennoodle.gallery.ui.design.components.Group
 import de.opennoodle.gallery.ui.design.components.GroupHeading
 import de.opennoodle.gallery.ui.design.components.Icons
+import de.opennoodle.gallery.ui.design.components.aboveDock
+import de.opennoodle.gallery.ui.design.components.dockedListRoom
 import de.opennoodle.gallery.ui.design.components.Notice
 import de.opennoodle.gallery.ui.design.components.QuietButton
 import de.opennoodle.gallery.ui.design.components.RoundButton
@@ -71,11 +76,16 @@ import de.opennoodle.gallery.ui.motion.Haptic
 import de.opennoodle.gallery.ui.motion.LocalHaptics
 import kotlinx.coroutines.launch
 
-/** Who may see the viewer's photos, and who lets the viewer see theirs. */
+/** The partners' search: by name or address, in the list's order. */
+internal fun partnersMatching(partners: List<Partner>, typed: String): List<Partner> = ListMatch.kept(partners, typed) { listOf(it.user.name, it.user.email) }
+
+/** Who may see the viewer's photos, and who lets the viewer see theirs. [search]: the dock's Search, which narrows both. */
 @Composable
-fun PartnersScreen(collections: CollectionsPort, context: CollectionContext, pictures: SharingPictures, onOpen: (RemoteId) -> Unit, onBack: () -> Unit, modifier: Modifier = Modifier) {
+fun PartnersScreen(collections: CollectionsPort, context: CollectionContext, pictures: SharingPictures, onOpen: (RemoteId) -> Unit, onBack: () -> Unit, modifier: Modifier = Modifier, search: ListSearch? = null) {
   // Null until it was read.
   val partners by collections.partners.collectAsStateWithLifecycle(null as Partners?)
+  val searched = search?.open?.collectAsStateWithLifecycle()?.value?.takeIf { it.list == SearchedList.Partners }?.query?.text
+  val room = dockedListRoom(searched != null)
   val messages = remember { SnackbarHostState() }
   val scope = rememberCoroutineScope()
   val strings = LocalStrings.current
@@ -95,20 +105,23 @@ fun PartnersScreen(collections: CollectionsPort, context: CollectionContext, pic
   val access = partnerAccess(context)
   val mayChange = access == CollectionAccess.Allowed
   SharingPage(
-    tr(S.partners), onBack, modifier, messages = messages,
+    tr(S.partners), onBack, modifier, messages = messages, room = room,
     actions = { if (access != CollectionAccess.Hidden) RoundButton(SharingIcons.PersonAdd, tr(S.add_partner), "add", enabled = mayChange) { adding = true } },
   ) {
-    val shown = partners
+    val all = partners
+    val shown = remember(all, searched) { all?.let { Partners(partnersMatching(it.sharedWith, searched.orEmpty()), partnersMatching(it.sharedBy, searched.orEmpty())) } }
+    val isNarrowed = !searched.isNullOrBlank()
     Column(Modifier.fillMaxSize()) {
     if (access is CollectionAccess.Disabled) Notice(tr(S.sharing_changes_need_server), Modifier.padding(start = 24.dp, end = 24.dp, bottom = 8.dp).testTag("needs-server"), warning = false)
     when {
       shown == null -> SkeletonRows(72.dp, rows = 3)
+      isNarrowed && shown.sharedWith.isEmpty() && shown.sharedBy.isEmpty() -> Note(Icons.Search, tr(S.no_results), null, "partners-none", Modifier.aboveDock(room))
       shown.sharedWith.isEmpty() && shown.sharedBy.isEmpty() -> Note(
         Icons.SpacesOutline, tr(S.partner_page_empty_message), null, "empty", action = if (access != CollectionAccess.Hidden) tr(S.add_partner) else null,
         actionTag = "add-first", onAction = { adding = true }, actionEnabled = mayChange,
       )
-      else -> LazyColumn(Modifier.fillMaxSize().testTag("partners"), contentPadding = PaddingValues(start = 14.dp, end = 14.dp, bottom = bottomRoom()), horizontalAlignment = Alignment.CenterHorizontally) {
-        item("with") {
+      else -> LazyColumn(Modifier.fillMaxSize().testTag("partners"), contentPadding = PaddingValues(start = 14.dp, end = 14.dp, bottom = bottomRoom() + room), horizontalAlignment = Alignment.CenterHorizontally) {
+        if (!isNarrowed || shown.sharedWith.isNotEmpty()) item("with") {
           Column(Modifier.widthIn(max = 720.dp).fillMaxWidth()) {
             GroupHeading(tr(S.shared_by_you))
             if (shown.sharedWith.isEmpty()) {

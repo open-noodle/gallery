@@ -54,7 +54,8 @@ final class BenchSpaceLibrary: SpacesPort, SpaceAlbumsPort, TimelinePort, Collec
   static var capabilities: Set<Capability> {
     let defaults = UserDefaults.standard
     if defaults.bool(forKey: "noSpaceAlbums") { return [.sharedSpaces] }
-    return defaults.bool(forKey: "noFolders") ? [.sharedSpaces, .spaceAlbums] : [.sharedSpaces, .spaceAlbums, .spaceAlbumFolders]
+    let albums: Set<Capability> = [.sharedSpaces, .spaceAlbums, .spaceAlbumHiding]
+    return defaults.bool(forKey: "noFolders") ? albums : albums.union([.spaceAlbumFolders])
   }
 
   let state = UserDefaults.standard.string(forKey: "spacesState") ?? ""
@@ -334,6 +335,7 @@ final class BenchSpaceLibrary: SpacesPort, SpaceAlbumsPort, TimelinePort, Collec
           result.wasMade = true
         case let .unlink(_, id): linked[space]?.removeAll { $0.id == id }
         case let .showInSpace(_, id, show): album(id) { $0.showsInSpace = show }
+        case let .showInMyTimeline(_, id, show): album(id) { $0.isHiddenFromMyTimeline = !show }
         case let .createFolder(_, name, parent):
           if folders[space, default: []].contains(where: { $0.parent == parent && $0.name.lowercased() == name.lowercased() }) {
             result.error = .validation("A folder with that name already exists here")

@@ -120,7 +120,11 @@ struct PlannedActionTests {
     #expect(mixed.mutation == .trash([id(1)], copies: [DeviceKey("d1"), DeviceKey("d5"), DeviceKey("d3")]))
     #expect(mixed.rows == rows(1, 5, 3) && mixed.keys == [id(1): RowKey(low: 1), id(5): RowKey(low: 5)])
     let others = try #require(plan(.delete, [photo(5, mine: false, device: true)], deletes: true))
-    #expect(others.mutation == .deleteDevicePhotos([DeviceKey("d5")]) && others.question?.text == [S.action_remove_copies_alert])
+    #expect(others.mutation == .deleteDevicePhotos([DeviceKey("d5")]))
+    // Nothing is asked of the server, whose photo is not the user's: no word that it stays there (#1455).
+    #expect(others.question?.text == [S.action_delete_others_copies_alert])
+    let othersAndHere = try #require(plan(.delete, [photo(5, mine: false, device: true), photo(3, remote: false)], deletes: true))
+    #expect(othersAndHere.question?.text == [S.action_delete_device_only_alert])
     #expect(plan(.delete, [photo(5, mine: false)], deletes: true) == nil, "nothing of it is mine or here")
     let listed = try #require(plan(.delete, [photo(5, mine: false, device: true, deviceRow: true)], .deviceAlbum, deletes: true))
     #expect(listed.mutation == .deleteDevicePhotos([DeviceKey("d5")]) && listed.question?.text == [S.action_remove_copies_alert])
@@ -131,6 +135,7 @@ struct PlannedActionTests {
       let tr = StringCatalog.shared.strings(locale)
       for key in [
         S.action_trash_everywhere_alert, S.action_delete_everywhere_alert, S.action_delete_device_only_alert, S.action_remove_copies_alert,
+        S.action_delete_others_copies_alert,
       ] { #expect(tr(key).contains("iCloud"), "\(locale.tag)") }
     }
   }

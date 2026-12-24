@@ -45,7 +45,7 @@ you take are not backed up until you allow access to all of them.
 ### Photos your server already has
 
 Before uploading, the app works out a fingerprint (a checksum) of each photo and asks the server which ones it already has.
-Those are marked as backed up and not sent again, whoever uploaded them: the current mobile app, the web app, another phone
+Those are marked as backed up and not sent again, whoever uploaded them: the previous mobile app, the web app, another phone
 or another app that uploads to your server. This check runs once for every photo, so the first backup of a large library takes a while before uploads
 start ("Checking what your server already has" on Android, "Preparing _N_ photos" on iPhone and iPad).
 
@@ -182,8 +182,8 @@ and how much space that frees, and confirm. Only photos your server already has 
 from the iPhone also removes it from iCloud. See [Free Up Space](/features/mobile-backup) for what this means with apps
 like WhatsApp; the same applies here.
 
-## Backup and the current app
+## Backup and the previous app
 
-The native app keeps its own record of what it has backed up. After switching from the current app, it checks your library
-once against the server, as described [above](#photos-your-server-already-has), and uploads only what is missing. Do not run
-the current app's backup and the native app's backup on the same phone; the native app replaces the current one on update.
+The native app keeps its own record of what it has backed up. After switching from the previous app, it checks your library
+once against the server, as described [above](#photos-your-server-already-has), and uploads only what is missing. The
+native app replaces the previous one on update, so the two never back up from the same phone.
