@@ -19,6 +19,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -37,11 +38,13 @@ import de.opennoodle.gallery.ui.design.strings.tr
 internal fun DetailsBars(m: ViewerMotion, onBack: () -> Unit) {
   val isShown by remember(m) { derivedStateOf { m.info > .5f } }
   if (!isShown) return
-  Box(Modifier.fillMaxSize().graphicsLayer { alpha = m.info * 2 - 1 }) {
-    Box(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(Color.Black.copy(alpha = STRIP)).testTag("viewer-details-strip"))
+  fun there() = (m.info * 2 - 1).coerceAtLeast(0f)
+  Box(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).testTag("viewer-details-strip").drawBehind { drawRect(Color.Black, alpha = STRIP * there()) })
     RoundButton(
       Icons.Back, tr(S.back), "viewer-details-back",
-      Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)).padding(8.dp)
+      // Only the button fades as a whole, with room for its shadow: a layer over the window would need a buffer in that size.
+      Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)).graphicsLayer { alpha = there() }.padding(8.dp)
         .shadow(4.dp, CircleShape).background(MaterialTheme.colorScheme.surface, CircleShape),
       tint = MaterialTheme.colorScheme.onSurface, onClick = onBack,
     )

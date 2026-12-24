@@ -32,6 +32,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
@@ -80,8 +81,12 @@ internal fun DetailsScroller(details: PageDetails, fling: FlingBehavior, onPictu
     )
     Column(
       Modifier.fillMaxWidth().heightIn(min = with(density) { shape.least.toDp() })
-        // A picture as high as the window has them over its lower edge from the start.
-        .graphicsLayer { alpha = (details.scroll.value / shape.overlap).coerceIn(0f, 1f) }
+        // A picture as high as the window has them over its lower edge from the start. What is drawn fades by itself: a layer that fades as a whole
+        // needs a buffer in its size, made in the very frame in which the finger sets the page going.
+        .graphicsLayer {
+          compositingStrategy = CompositingStrategy.ModulateAlpha
+          alpha = (details.scroll.value / shape.overlap).coerceIn(0f, 1f)
+        }
         .background(MaterialTheme.colorScheme.surface, corners).semantics { paneTitle = title }.testTag("viewer-details").nestedScroll(rows)
         .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
         .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)),
