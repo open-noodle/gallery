@@ -454,7 +454,7 @@ private fun ViewerContent(
   fun showDetails(on: Boolean) {
     val page = m.page ?: return
     if (on) m.details.open() else m.details.close()
-    scope.launch { page.goTo(if (on) page.stop else 0, policy.movement(Spring.Photo)) }
+    scope.launch { page.goTo(if (on) page.stop else 0, policy.ofPage()) }
   }
   // What is written in the details of a photo is saved when it is swiped away.
   val focus = LocalFocusManager.current
@@ -624,7 +624,7 @@ private fun close(stage: ViewerStage, m: ViewerMotion, scope: CoroutineScope, po
     try {
       prepareClose(stage, m, row)
       m.details.close()
-      launch { m.page?.goTo(0, policy.movement(Spring.ChromeOut)) }
+      launch { m.page?.goTo(0, policy.ofPage(Spring.ChromeOut)) }
       if (policy.reduced) {
         withFrameNanos { }
         policy.fading { m.fade.animateTo(0f, policy.fade()) }

@@ -3,10 +3,8 @@ package de.opennoodle.gallery.feature.viewer
 import androidx.compose.animation.core.AnimationState
 import androidx.compose.animation.core.DecayAnimationSpec
 import androidx.compose.animation.core.FiniteAnimationSpec
-import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.core.animateTo
 import androidx.compose.animation.core.calculateTargetValue
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.rememberSplineBasedDecay
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.gestures.FlingBehavior
@@ -23,6 +21,7 @@ import androidx.compose.runtime.snapshotFlow
 import de.opennoodle.gallery.core.model.RowKey
 import de.opennoodle.gallery.core.model.viewer.DetailsPage
 import de.opennoodle.gallery.ui.motion.LocalMotionPolicy
+import de.opennoodle.gallery.ui.motion.MotionPolicy
 import de.opennoodle.gallery.ui.motion.Spring
 import kotlin.math.roundToInt
 
@@ -95,14 +94,14 @@ internal class PageDetails(shape: DetailsPage, at: Int) {
 /** To [to] with a spring. What the page did not take, at either end, is not made up for when the spring swings back. */
 private suspend fun ScrollScope.glide(from: Int, to: Int, speed: Float, spring: FiniteAnimationSpec<Float>) {
   var at = from.toFloat()
-  AnimationState(at, speed).animateTo(to.toFloat(), spring.toThePixel()) { at += scrollBy(value - at) }
+  AnimationState(at, speed).animateTo(to.toFloat(), spring) { at += scrollBy(value - at) }
 }
 
 /**
- * Ends within a pixel of its goal, not a hundredth of one: that takes half as long again, unseen, and a page that still moves takes the
- * next touch for itself, so that a swipe sideways or a tap would be lost.
+ * How a page moves. It is there within a pixel of its goal: the rest would take half as long again, unseen, and a page that still moves takes
+ * the next touch for itself, so that a swipe sideways or a tap would be lost.
  */
-private fun FiniteAnimationSpec<Float>.toThePixel(): FiniteAnimationSpec<Float> = if (this is SpringSpec) spring(dampingRatio, stiffness, 1f) else this
+internal fun MotionPolicy.ofPage(spring: Spring = Spring.Photo): FiniteAnimationSpec<Float> = movement(spring, visible = 1f)
 
 /** The details of every picture one swipes to: all of them are open, or none is. */
 @Stable
@@ -175,5 +174,5 @@ internal fun rememberDetailsFling(details: PageDetails, onRest: (Boolean) -> Uni
   val free = ScrollableDefaults.flingBehavior()
   val decay = rememberSplineBasedDecay<Float>()
   val policy = LocalMotionPolicy.current
-  return remember(details, free, decay, policy) { DetailsFling(details, free, decay, policy.movement(Spring.Photo), onRest) }
+  return remember(details, free, decay, policy) { DetailsFling(details, free, decay, policy.ofPage(), onRest) }
 }
