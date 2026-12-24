@@ -56,10 +56,11 @@
 />
 
 <!-- Edit (looks and sliders), Portrait (blur and light) or Crop (Immich's aspect-ratio grid, which TransformTool hides while Edit shows). -->
-<HStack class="mt-6">
+<!-- They wrap: four of them do not fit beside each other in every language. -->
+<div class="mt-6 flex flex-wrap gap-2">
   {#each modes as { mode, label } (mode)}
     <Button
-      class="w-full"
+      class="min-w-fit flex-1"
       shape="round"
       size="small"
       onclick={() => (imageAdjustManager.mode = mode)}
@@ -69,7 +70,7 @@
       {label}
     </Button>
   {/each}
-</HStack>
+</div>
 
 {#if imageAdjustManager.mode === 'edit'}
   <!-- svelte-ignore a11y_no_static_element_interactions -->
