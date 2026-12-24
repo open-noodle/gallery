@@ -272,12 +272,20 @@ internal fun PhotoPage(
           // 0 undecided, 1 zoom and pan, 2 up or down, 3 the pager's.
           var mode = if (caught) 2 else 0
           var total = Offset.Zero
+          var fingers = 1
+          var lead = first.id
           val tracker = VelocityTracker()
           tracker.addPosition(first.uptimeMillis, first.position)
           while (true) {
             val event = awaitPointerEvent()
             val down = event.changes.filter { it.pressed }
             if (down.isEmpty()) break
+            // What the speed is measured on leaps when a finger comes or goes: the middle between them, or in a drag the finger it follows
+            // when that is another one. That is no movement: a photo let go would shoot to its edge.
+            val leaps = if (mode == 2) down.first().id != lead else down.size != fingers
+            if (leaps) tracker.resetTracking()
+            fingers = down.size
+            lead = down.first().id
             if (mode == 0 && event.changes.any { it.isConsumed }) mode = 3
             if (mode == 3) break
             if (mode != 2 && (down.size > 1 || zoom.isZoomed) && photo?.isVideo() != true) {
@@ -298,7 +306,8 @@ internal fun PhotoPage(
                 val relY = centre.y - h / 2
                 val x = (zoom.x.value - relX) * (s1 / s0) + relX
                 val y = (zoom.y.value - relY) * (s1 / s0) + relY
-                tracker.addPosition(event.changes.first().uptimeMillis, centre)
+                // Nothing from the event in which a finger comes or goes: of one that has just come the middle knows nothing yet.
+                if (!leaps) tracker.addPosition(event.changes.first().uptimeMillis, centre)
                 scope.launch {
                   zoom.scale.snapTo(s1)
                   zoom.x.snapTo(b.rubberX(x, delta.x, s1))
