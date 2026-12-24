@@ -44,7 +44,7 @@ private final class Desk: SpacesPort, SpaceAlbumsPort, TimelinePort, CollectionU
   let settings = AppSettingsPort(Memory())
   let hasTimelineSpace = LiveValue<Bool?>(false)
 
-  init(_ capabilities: Set<Capability> = [.sharedSpaces, .spaceAlbums, .spaceAlbumFolders], online: Bool = true) {
+  init(_ capabilities: Set<Capability> = [.sharedSpaces, .spaceAlbums, .spaceAlbumFolders, .spaceAlbumHiding], online: Bool = true) {
     status = LiveValue(SpacesStatus(SpaceContext(Capabilities(capabilities, loaded: true), isOnline: online), hasSynced: true))
   }
 
@@ -264,12 +264,55 @@ struct SpaceAlbumsModelTests {
     }
   }
 
+  /// #1461: any member's own choice, and nothing of the space's photos turns with it.
+  @Test func hidingFromTheViewersTimelineTurnsAtOnceAndBackWhenTheServerRefuses() async throws {
+    let desk = Desk()
+    desk.role(.viewer)
+    desk.content.set(.ready(three))
+    try await level(desk) { model in
+      try await eventually { model.content != nil && model.role == .viewer }
+      let summer = try #require(model.level.albums.first { $0.name == "Summer" })
+      desk.s.withLock {
+        $0.holds = true
+        $0.error = .forbidden
+      }
+      let task = Task { await model.toggleMine(summer) }
+      try await eventually { !desk.asked.isEmpty }
+      #expect(model.isHiddenFromMyTimeline(summer) && model.busy.contains(summer.id), "at once, and its controls wait")
+      #expect(model.showsInSpace(summer), "for the viewer alone")
+      desk.release()
+      #expect(same(await task.value, .forbidden))
+      #expect(!model.isHiddenFromMyTimeline(summer) && model.busy.isEmpty, "put back")
+      desk.s.withLock { $0.error = nil }
+      #expect(await model.toggleMine(summer) == nil)
+      #expect(model.isHiddenFromMyTimeline(summer), "kept until the sync says so")
+      var now = three
+      for i in now.albums.indices where now.albums[i].name == "Summer" { now.albums[i].isHiddenFromMyTimeline = true }
+      desk.content.set(.ready(now))
+      try await eventually { model.level.albums.first { $0.name == "Summer" }?.isHiddenFromMyTimeline == true }
+      let synced = try #require(model.level.albums.first { $0.name == "Summer" })
+      #expect(await model.toggleMine(synced) == nil && !model.isHiddenFromMyTimeline(synced), "and shown again")
+    }
+  }
+
+  @Test func aServerThatCannotHideOneAlbumOffersNothingOfIt() async throws {
+    let desk = Desk([.sharedSpaces, .spaceAlbums, .spaceAlbumFolders])
+    desk.role(.owner)
+    desk.content.set(.ready(three))
+    try await level(desk) { model in
+      try await eventually { model.content != nil && model.role == .owner }
+      let first = try #require(model.content?.albums.first)
+      #expect(model.access(.showInMyTimeline, first) == .hidden && model.access(.showInSpace, first) == .allowed)
+      #expect(same(await model.toggleMine(first), .forbidden) && desk.asked.isEmpty)
+    }
+  }
+
   /// Every control of the page for every role, online and not: the model asks the server only for what is offered.
   @Test func nothingIsAskedThatIsNotOffered() async throws {
     // Owner, editor, viewer, viewer who owns the album: `a` asked of the server.
     let table: [(String, String)] = [
       ("createFolder", "aa--"), ("renameFolder", "aa--"), ("moveFolder", "aa--"), ("deleteFolder", "aa--"), ("moveAlbum", "aa--"),
-      ("createAlbum", "aa--"), ("link", "aa--"), ("unlink", "aa-a"), ("showInSpace", "aa--"),
+      ("createAlbum", "aa--"), ("link", "aa--"), ("unlink", "aa-a"), ("showInSpace", "aa--"), ("showInMyTimeline", "aaaa"),
     ]
     let roles: [(SpaceRole, AlbumRole?)] = [(.owner, nil), (.editor, nil), (.viewer, nil), (.viewer, .owner)]
     for online in [true, false] {
@@ -293,6 +336,7 @@ struct SpaceAlbumsModelTests {
           errors["link"] = await model.link([id(9)]).error
           errors.updateValue(await model.unlink(mine), forKey: "unlink")
           errors.updateValue(await model.toggleShown(mine), forKey: "showInSpace")
+          errors.updateValue(await model.toggleMine(mine), forKey: "showInMyTimeline")
           for (call, row) in table {
             let offered = Array(row)[column] == "a"
             let asked = desk.asked.contains(call)
@@ -397,6 +441,7 @@ struct SpaceAlbumPageModelTests {
         #expect((model.access(.addPhotos) == .allowed) == add, "add as \(role) \(String(describing: albumRole))")
         #expect((model.access(.removePhotos) == .allowed) == add)
         #expect((model.access(.showInSpace) == .allowed) == show, "show as \(role) \(String(describing: albumRole))")
+        #expect(model.access(.showInMyTimeline) == .allowed, "any member's own timeline, as \(role)")
         #expect((model.access(.unlink) == .allowed) == unlink, "unlink as \(role) \(String(describing: albumRole))")
         if !add {
           #expect(same(await model.add([AssetRef(row: RowKey(low: 1), remote: id(5))!]).error, .forbidden))
@@ -452,13 +497,33 @@ struct SpaceAlbumPageModelTests {
     }
   }
 
+  @Test func hidingFromTheViewersTimelineTurnsAtOnceAndBack() async throws {
+    let desk = Desk()
+    desk.role(.viewer)
+    desk.content.set(.ready(SpaceAlbumsContent(albums: [album(1, "Summer")])))
+    try await page(desk) { model in
+      try await eventually { model.current != nil && model.spaceValue != nil }
+      desk.s.withLock {
+        $0.holds = true
+        $0.error = .forbidden
+      }
+      let task = Task { await model.toggleMine() }
+      try await eventually { !desk.asked.isEmpty }
+      #expect(model.isHiddenFromMyTimeline && model.showsInSpace)
+      desk.release()
+      _ = await task.value
+      #expect(!model.isHiddenFromMyTimeline)
+      #expect(desk.asked == ["showInMyTimeline"])
+    }
+  }
+
   @Test func offlineTheControlsAreThereAndDisabled() async throws {
     let desk = Desk(online: false)
     desk.role(.editor)
     desk.content.set(.ready(SpaceAlbumsContent(albums: [album(1, "Summer")])))
     try await page(desk) { model in
       try await eventually { model.current != nil && model.spaceValue != nil }
-      for operation in [SpaceAlbumOperation.addPhotos, .showInSpace, .unlink] { #expect(model.access(operation) == .offline) }
+      for operation in [SpaceAlbumOperation.addPhotos, .showInSpace, .showInMyTimeline, .unlink] { #expect(model.access(operation) == .offline) }
       #expect(same(await model.toggleShown(), .offline) && model.showsInSpace, "nothing turns without the server")
       #expect(desk.asked.isEmpty)
     }

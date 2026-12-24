@@ -54,7 +54,7 @@ fun rememberMemories(core: AppCore, session: Session, model: MainViewModel, acti
 fun MemoryDestination(route: Route, core: AppCore, leave: () -> Unit) {
   val stage = LocalMemoryStage.current ?: return
   when (route) {
-    Route.Memories -> MemoryListPage(core.collections.memories, stage, leave)
+    Route.Memories -> MemoryListPage(core.collections.memories, stage, leave, search = core.listSearch)
     // It opens over whatever there is, and is no page of its own.
     is Route.Memory -> LaunchedEffect(route) {
       stage.openLink(route.id)

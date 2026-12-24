@@ -27079,6 +27079,15 @@
             }
           },
           {
+            "description": "With personIds: list the photos the person is counted with, including those hidden from the caller's timeline",
+            "in": "query",
+            "name": "isPersonPage",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "description": "Filter by trash status (true for trashed assets only, false for non-trashed only)",
             "in": "query",
             "name": "isTrashed",
@@ -27541,6 +27550,15 @@
             "description": "Filter assets not in any album",
             "in": "query",
             "name": "isNotInAlbum",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "With personIds: list the photos the person is counted with, including those hidden from the caller's timeline",
+            "in": "query",
+            "name": "isPersonPage",
             "required": false,
             "schema": {
               "type": "boolean"
@@ -28014,6 +28032,15 @@
             "description": "Filter assets not in any album",
             "in": "query",
             "name": "isNotInAlbum",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "With personIds: list the photos the person is counted with, including those hidden from the caller's timeline",
+            "in": "query",
+            "name": "isPersonPage",
             "required": false,
             "schema": {
               "type": "boolean"

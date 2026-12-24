@@ -7,7 +7,7 @@ import { ConfigRepository } from 'src/repositories/config.repository.js';
 import { EventRepository } from 'src/repositories/event.repository.js';
 import { JobRepository } from 'src/repositories/job.repository.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
-import { JobCounts } from 'src/types.js';
+import { JobCounts, JobItem, JobSource } from 'src/types.js';
 
 vi.mock('node:timers/promises', () => ({
   setTimeout: vi.fn().mockResolvedValue(void 0),
@@ -72,7 +72,49 @@ const setHandlers = (sut: JobRepository, jobs: JobName[]) => {
   ) as Record<JobName, { queueName: QueueName }>;
 };
 
+const templateJob = (source?: JobSource): JobItem => ({
+  name: JobName.StorageTemplateMigrationSingle,
+  data: { id: 'asset-1', source },
+});
+
+/** Queues the jobs like BullMQ does: a job whose id is taken is ignored without an error. */
+const queueTemplateJobs = async (...jobs: JobItem[]) => {
+  const { sut, queue } = setup();
+  setHandlers(sut, [JobName.StorageTemplateMigrationSingle]);
+  const added = new Map<string, JobItem['data']>();
+  queue.add.mockImplementation((_name: string, data: JobItem['data'], { jobId }: { jobId: string }) => {
+    if (!added.has(jobId)) {
+      added.set(jobId, data);
+    }
+    return Promise.resolve({});
+  });
+  for (const item of jobs) {
+    await sut.queue(item);
+  }
+  return added.values().toArray();
+};
+
 describe(JobRepository.name, () => {
+  describe('StorageTemplateMigrationSingle', () => {
+    // The job queues the thumbnails when it is done, but only for these two sources (JobService.onDone).
+    it.each(['upload', 'copy'] as const)('keeps the %s job when a metadata save queued one first', async (source) => {
+      const first = templateJob('sidecar-write');
+      const second = templateJob(source);
+
+      await expect(queueTemplateJobs(first, second)).resolves.toEqual([first.data, second.data]);
+    });
+
+    it('still queues repeated metadata saves of an asset once', async () => {
+      const added = await queueTemplateJobs(templateJob('sidecar-write'), templateJob(), templateJob('sidecar-write'));
+
+      expect(added).toHaveLength(1);
+    });
+
+    it('still queues a repeated upload job once', async () => {
+      await expect(queueTemplateJobs(templateJob('upload'), templateJob('upload'))).resolves.toHaveLength(1);
+    });
+  });
+
   beforeEach(() => {
     setTimeoutMock.mockClear();
   });

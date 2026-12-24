@@ -96,6 +96,11 @@ struct DescriptionPart: View {
             .focused($focused).disabled(access != .allowed || edits.isBusy(.description(row.ref.remote ?? RemoteId(high: 0, low: 0))))
             .submitLabel(.done)
             .onSubmit { focused = false }
+            .onChange(of: text) { old, new in
+              guard focused, let kept = endedByReturn(old, new) else { return }
+              text = kept
+              focused = false
+            }
             .onChange(of: focused) { _, on in if !on { save(said) } }
             .accessibilityLabel(strings(S.description))
             .accessibilityValue(access == .allowed ? "" : strings(S.offline))

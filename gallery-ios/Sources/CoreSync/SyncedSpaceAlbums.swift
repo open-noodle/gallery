@@ -81,6 +81,10 @@ public final class SyncedSpaceAlbums: SpaceAlbumsPort {
       return SpaceAlbumResult(error: await attempt { try await server.showInSpace(album, in: space, show) } patch: {
         try $0.patchAlbumShownInSpace(space: space, album: album, show)
       })
+    case let .showInMyTimeline(space, album, show):
+      return SpaceAlbumResult(error: await attempt { try await server.showInMyTimeline(album, in: space, show) } patch: {
+        try $0.patchAlbumShownInTimeline(space: space, album: album, of: viewer, show)
+      })
     case let .createFolder(space, typed, parent):
       guard let name = spaceFolderName(typed) else { return SpaceAlbumResult(error: .validation(nil)) }
       let made = Mutex<RemoteId?>(nil)

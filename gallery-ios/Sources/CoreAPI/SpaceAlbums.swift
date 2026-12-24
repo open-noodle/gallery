@@ -15,6 +15,8 @@ public struct SpaceAlbum: Hashable, Sendable, Identifiable {
   public var photos = 0
   /// In the space's own photos, for everyone.
   public var showsInSpace = true
+  /// The viewer took it out of their own timeline.
+  public var isHiddenFromMyTimeline = false
   public var folder: RemoteId?
   public var linkedAt: Int64 = 0
   public var createdAt: Int64 = 0
@@ -75,6 +77,8 @@ public enum SpaceAlbumChange: Hashable, Sendable {
   case createAlbum(RemoteId, name: String, folder: RemoteId? = nil)
   case unlink(RemoteId, album: RemoteId)
   case showInSpace(RemoteId, album: RemoteId, Bool)
+  /// For the viewer alone.
+  case showInMyTimeline(RemoteId, album: RemoteId, Bool)
   case createFolder(RemoteId, name: String, parent: RemoteId? = nil)
   case renameFolder(RemoteId, folder: RemoteId, name: String)
   /// Nil is the top.
@@ -85,7 +89,8 @@ public enum SpaceAlbumChange: Hashable, Sendable {
 
   public var space: RemoteId {
     switch self {
-    case let .link(id, _, _), let .createAlbum(id, _, _), let .unlink(id, _), let .showInSpace(id, _, _), let .createFolder(id, _, _),
+    case let .link(id, _, _), let .createAlbum(id, _, _), let .unlink(id, _), let .showInSpace(id, _, _),
+         let .showInMyTimeline(id, _, _), let .createFolder(id, _, _),
          let .renameFolder(id, _, _), let .moveFolder(id, _, _), let .deleteFolder(id, _), let .moveAlbum(id, _, _): id
     }
   }
