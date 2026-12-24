@@ -155,7 +155,7 @@ Small, blurry faces give the recognition model little to go on, and often look a
 
 It is off (0) by default. If your mixed-up people are mostly made of tiny faces, try 60. Higher values also leave more real faces without a person. You can still name a small face by hand, and recognition goes on learning from the ones you named. A small face that closely matches a named person can also be offered as a suggestion.
 
-The setting applies to faces recognized from then on. It does not remove faces a person already has.
+The setting applies to faces recognized from then on. It does not remove faces a person already has. To see its effect on existing people, run recognition on everything again: **Reset** under **Facial recognition** on the Job Queues page. That groups all detected faces from scratch. It also removes every person who only has detected faces, along with the name you gave them.
 
 ### Minimum recognized faces
 
