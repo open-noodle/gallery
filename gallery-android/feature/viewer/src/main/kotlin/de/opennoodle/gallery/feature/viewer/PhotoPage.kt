@@ -5,6 +5,7 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Rect
 import android.graphics.RectF
+import android.os.Build
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.exponentialDecay
 import androidx.compose.foundation.Canvas
@@ -85,6 +86,9 @@ internal class PagePicture(first: Bitmap?) {
   /** What was asked for came; otherwise another size, kept from before, stands in (offline). */
   var isExact by mutableStateOf(true)
   var failed by mutableStateOf(false)
+
+  /** Its preview came, or could not be had: what is shown now is what it is. */
+  var isKnown by mutableStateOf(false)
 }
 
 @Composable
@@ -149,15 +153,22 @@ internal fun PhotoPage(
       } catch (e: CancellationException) {
         throw e
       } catch (_: Exception) {
-        if (purpose != ImagePurpose.Whole) picture.failed = true
+        if (purpose != ImagePurpose.Whole) {
+          picture.failed = true
+          picture.isKnown = true
+        }
         continue
       }
       // The tile's own small picture may come during the flight; larger ones wait until it has landed.
       if (purpose != ImagePurpose.Whole) snapshotFlow { m.landed || !isCurrent }.first { it }
       if (purpose != ImagePurpose.Whole) picture.isExact = loaded.isExact
-      if (loaded.bitmap === picture.bitmap) continue
+      if (loaded.bitmap === picture.bitmap) {
+        if (purpose != ImagePurpose.Whole) picture.isKnown = true
+        continue
+      }
       picture.before = picture.bitmap
       picture.bitmap = loaded.bitmap
+      if (purpose != ImagePurpose.Whole) picture.isKnown = true
       picture.swap.snapTo(0f)
       policy.fading { picture.swap.animateTo(1f, policy.fade(de.opennoodle.gallery.ui.motion.Duration.Quick)) }
       val gone = picture.before
@@ -177,6 +188,14 @@ internal fun PhotoPage(
     }
   }
   if (isCurrent) LaunchedEffect(picture) { snapshotFlow { picture.isExact && !picture.failed }.collect { note.isExact = it } }
+  // What the window's brightness follows: only the photo at rest, and between two of them neither.
+  if (isSettled && photo != null) {
+    val isFilm = photo.isVideo()
+    LaunchedEffect(picture, isFilm) {
+      snapshotFlow { SettledPicture(row, isKnown = isFilm || picture.isKnown, hasGainmap = !isFilm && picture.bitmap?.isHdr() == true) }.collect { note.settled = it }
+    }
+    DisposableEffect(picture) { onDispose { if (note.settled?.row == row) note.settled = null } }
+  }
   LaunchedEffect(isCurrent) {
     if (!isCurrent) {
       zoom.fling?.cancel()
@@ -459,3 +478,6 @@ private const val PULL_SHRINK = .3f
 private const val PULL_CORNER = 28f
 private const val RUBBER_SPEED = .3f
 private const val GREY = 0xFF303030.toInt()
+
+/** It is brighter than SDR in places. Asked of a recycled one, Android throws. */
+internal fun Bitmap.isHdr(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && !isRecycled && hasGainmap()

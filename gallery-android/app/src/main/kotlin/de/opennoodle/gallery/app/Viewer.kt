@@ -8,7 +8,9 @@ import android.content.ActivityNotFoundException
 import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.net.Uri
+import android.os.Build
 import android.provider.MediaStore
 import androidx.annotation.OptIn
 import androidx.compose.runtime.Composable
@@ -149,6 +151,9 @@ fun rememberViewer(core: AppCore, model: MainViewModel, activity: Activity, adds
   }
   return stage
 }
+
+/** Whether View Full HDR is offered: gain maps are read from Android 14 on, and not every screen shows them. */
+internal fun showsHdr(screen: Configuration, sdk: Int = Build.VERSION.SDK_INT): Boolean = sdk >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && screen.isScreenHdr
 
 /** Where the photos of [scope] are drawn now: the Photos tab's grid, until other grids say so. */
 internal fun placesOf(core: AppCore, scope: TimelineScope) = if (scope is TimelineScope.Main) ({ core.photoPlaces() }) else ({ null })

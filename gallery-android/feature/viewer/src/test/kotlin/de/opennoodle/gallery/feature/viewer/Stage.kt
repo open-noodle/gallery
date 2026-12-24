@@ -128,13 +128,22 @@ class FakePictures(var inexact: Boolean = false, var missing: Boolean = false) :
   val made = ArrayList<Bitmap>()
   /** While set, every picture waits for it, as one read from a slow disk. */
   var held: kotlinx.coroutines.CompletableDeferred<Unit>? = null
+
+  /** Photos whose previews and originals have a gain map. */
+  val hdr = HashSet<RowKey>()
+
+  /** Previews that wait, or fail with what theirs is completed with. */
+  val heldPreviews = HashMap<RowKey, kotlinx.coroutines.CompletableDeferred<Unit>>()
+
   override suspend fun load(photo: AssetDetails, purpose: ImagePurpose, side: Int): ViewerPicture {
     asked += photo.ref.row to purpose
     held?.await()
+    if (purpose == ImagePurpose.Preview) heldPreviews[photo.ref.row]?.await()
     // As a server answers for a photo whose small pictures it has not made yet.
     if (missing) throw IllegalStateException("not there")
     val bitmap = Bitmap.createBitmap(40, 30, Bitmap.Config.ARGB_8888).also { made += it }
     Canvas(bitmap).drawColor(Color.HSVToColor(floatArrayOf(photo.ref.row.low * 40f % 360, .5f, .8f)))
+    if (photo.ref.row in hdr && purpose != ImagePurpose.Whole) bitmap.gainmap = android.graphics.Gainmap(Bitmap.createBitmap(10, 8, Bitmap.Config.ARGB_8888))
     return ViewerPicture(bitmap, isExact = !inexact)
   }
 }
