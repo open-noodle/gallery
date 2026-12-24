@@ -6,6 +6,7 @@ import FeatureSearch
 import FeatureShell
 import FeatureSpaces
 import GalleryStrings
+import UIDesign
 import UITimeline
 
 extension Features {
