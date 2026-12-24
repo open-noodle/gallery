@@ -31,7 +31,7 @@ enum Shown {
     let backup = ShownBackup(state)
     return BackupPorts(
       backup: backup, background: ShownBackground(state), catalog: catalog, links: ShownLinks(state), sessions: ShownSessions(),
-      device: ShownDevice(state), now: { now }, thumbnail: { row, side in picture(row, side) })
+      device: ShownDevice(state), now: { now }, closed: LiveValue(state == "shared" ? .skipsShared : .none), thumbnail: { row, side in picture(row, side) })
   }
 
   static let now: Int64 = Int64(Date().timeIntervalSince1970 * 1000)
