@@ -123,13 +123,14 @@ fun details(row: Long, name: String = "photo $row") = AssetDetails(
 fun place(city: String, photos: Int = 12, at: GeoPoint? = GeoPoint(52.5, 13.4), row: Long = city.hashCode().toLong(), country: String? = null) =
   Place(city, photos, details(row, city), at, country)
 
-/** The newest is today, three a day. */
-fun snapshot(size: Int) = IndexSnapshot(
-  1, size, null, LongArray(size) { size - it.toLong() }, IntArray(size) { 20_000 - it / 3 * 9 }, IntArray(size) { 0xFF000000.toInt() or (it * 7919 and 0xFFFFFF) }, IntArray(size) { 32 },
+/** The newest is today, three a day; the rows count up from the one after [first]. */
+fun snapshot(size: Int, first: Long = 0) = IndexSnapshot(
+  1, size, null, LongArray(size) { first + size - it }, IntArray(size) { 20_000 - it / 3 * 9 }, IntArray(size) { 0xFF000000.toInt() or (it * 7919 and 0xFFFFFF) }, IntArray(size) { 32 },
   IntArray((size + 2) / 3) { it * 3 },
 )
 
-fun shown(size: Int, scope: TimelineScope = TimelineScope.Place("Berlin")): PhotosState = PhotosState.Shown(ShownPhotos(scope, snapshot(size)))
+fun shown(size: Int, scope: TimelineScope = TimelineScope.Place("Berlin"), first: Long = 0): PhotosState =
+  PhotosState.Shown(ShownPhotos(scope, snapshot(size, first)))
 
 fun markers(vararg points: GeoPoint) = MapMarkers(
   points.size, LongArray(points.size) { it + 1L }, DoubleArray(points.size) { points[it].latitude }, DoubleArray(points.size) { points[it].longitude }, BooleanArray(points.size) { true },
