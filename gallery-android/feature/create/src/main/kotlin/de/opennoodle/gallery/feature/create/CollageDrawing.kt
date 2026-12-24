@@ -111,7 +111,7 @@ internal class CollageDrawing(private val design: CollageDesign, private val fra
   companion object {
     /** Pixels of the saved photo's longer side: sharp in print. */
     private const val SAVED_SIDE = 3200.0
-    private const val QUALITY = 92
+    const val QUALITY = 92
 
     /** As soft as a canvas' blur of 16 in a browser. */
     private const val SHADOW = 13f
@@ -160,6 +160,6 @@ internal class CollageDrawing(private val design: CollageDesign, private val fra
     }
 
     /** One that lies in the graphics memory cannot be drawn into a file. */
-    private fun Bitmap.software(): Bitmap = if (config == Bitmap.Config.HARDWARE) copy(Bitmap.Config.ARGB_8888, false) else this
+    fun Bitmap.software(): Bitmap = if (config == Bitmap.Config.HARDWARE) copy(Bitmap.Config.ARGB_8888, false) else this
   }
 }
