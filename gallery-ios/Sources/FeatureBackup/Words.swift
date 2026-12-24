@@ -84,7 +84,7 @@ extension Strings {
     case .trashed: return count(S.backup_say_some, said.safe)
     case .empty: return self(S.backup_say_empty)
     case .onlyPicked:
-      return count(said.kept + said.keptOff > 0 ? S.backup_say_some_picked : S.backup_say_only_picked, said.count)
+      return count(said.kept + said.keptOff + said.shared > 0 ? S.backup_say_some_picked : S.backup_say_only_picked, said.count)
     case .some: return count(S.backup_say_some, said.count)
     case .kept: return count(S.backup_say_kept, said.count)
     case .done: return count(S.backup_say_done, said.count)
@@ -133,13 +133,14 @@ extension Strings {
     case .confirming: return self(S.backup_detail_confirming)
     case .failed, .noMotion: return count(S.backup_detail_safe, said.safe)
     case .trashed: return count(S.backup_detail_in_trash, said.count)
-    case .empty: return self(S.backup_detail_empty)
+    case .empty: return said.shared > 0 ? count(S.backup_detail_shared, said.shared) : self(S.backup_detail_empty)
     case .onlyPicked: return self(S.backup_detail_only_picked)
     case .kept: return self(S.backup_lead_kept)
     case .some:
       let kept = said.kept > 0 ? count(S.backup_detail_kept, said.kept) : nil
       let off = said.keptOff > 0 ? count(S.backup_detail_kept_off, said.keptOff) : nil
-      return [kept, off].compactMap(\.self).joined(separator: " ")
+      let shared = said.shared > 0 ? count(S.backup_detail_shared, said.shared) : nil
+      return [kept, off, shared].compactMap(\.self).joined(separator: " ")
     case .done: return said.since.map { self(S.backup_detail_checked, ["time": .text(moments.past($0, now))]) }
     }
   }
@@ -230,6 +231,7 @@ extension Strings {
     case .kept: self(S.backup_group_kept)
     case .trash: self(S.backup_group_trash)
     case .keptOff: self(S.backup_group_kept_off)
+    case .shared: self(S.backup_group_shared)
     case .unsupported: self(S.backup_group_unsupported)
     }
   }
@@ -243,6 +245,7 @@ extension Strings {
     case .kept: self(S.backup_group_kept_sub)
     case .trash: self(S.backup_group_trash_sub)
     case .keptOff: self(S.backup_group_kept_off_sub)
+    case .shared: self(S.backup_group_shared_sub)
     case .unsupported: self(S.backup_group_outside)
     }
   }
@@ -256,6 +259,7 @@ extension Strings {
     case .kept: self(S.backup_lead_kept)
     case .trash: self(S.backup_lead_device_trash)
     case .keptOff: self(S.backup_lead_kept_off)
+    case .shared: self(S.backup_lead_shared)
     case .unsupported: self(S.backup_lead_unsupported)
     }
   }
@@ -298,6 +302,7 @@ extension Strings {
     case .needsAttention: (self(S.backup_group_attention), self(S.backup_group_attention_sub))
     case .inServerTrash: (self(S.backup_group_trash), self(S.backup_group_trash_sub))
     case .keptAsDuplicate: (self(S.backup_group_kept), self(S.backup_group_kept_sub))
+    case .shared: (self(S.backup_group_shared), self(S.backup_group_shared_sub))
     case .notHashed: (self(S.backup_why_preparing), self(S.backup_result_unhashed_sub))
     case .unreadable: (self(S.backup_result_unreadable), self(S.backup_why_device_unreadable))
     case .notSupported: (self(S.backup_group_unsupported), self(S.backup_group_outside))

@@ -621,6 +621,7 @@
   "backup_closed_old_server": "Twój serwer nie może przyjmować nowych zdjęć, gdy Gallery jest zamknięta. Pomoże aktualizacja.",
   "backup_closed_old_system": "Od iOS 27 iOS wysyła nowe zdjęcia także wtedy, gdy Gallery jest zamknięta.",
   "backup_closed_on": "iOS wysyła nowe zdjęcia także wtedy, gdy Gallery jest zamknięta.",
+  "backup_closed_skips_shared": "Dopóki zdjęcia udostępnione tobie są pomijane, iOS nie wysyła nowych zdjęć, gdy Gallery jest zamknięta, bo nie wie, które są udostępnione. Zostaną wysłane, gdy Gallery znów będzie działać.",
   "backup_delay": "Czekaj po zrobieniu zdjęcia",
   "backup_delay_sub": "Czas na usunięcie nieudanych",
   "backup_deleted_for_good": "Trwale usunięte na twoim serwerze",

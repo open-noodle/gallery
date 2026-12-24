@@ -86,6 +86,14 @@ struct OptionsScreen: View {
       } footer: {
         Text(tr(S.backup_cellular_footer))
       }
+      Section {
+        Toggle(isOn: Binding { model.skipsShared ?? false } set: { skip in Task { await model.skipShared(skip) } }) {
+          Text(tr(S.backup_skip_shared))
+          Text(tr(S.backup_skip_shared_sub))
+        }
+        .disabled(model.skipsShared == nil)
+        .accessibilityIdentifier("skip-shared")
+      }
       if model.ports.albumSync != nil { AlbumSyncSection(model: model, settings: settings) }
     }
     .formWidth()
@@ -166,7 +174,7 @@ struct VerifyScreen: View {
   let model: BackupModel
   @Environment(\.strings) private var tr
 
-  private var total: Int { model.situation.status?.totals.map { $0.total + $0.notSupported } ?? 0 }
+  private var total: Int { model.situation.status?.totals.map { $0.total + $0.notSupported + $0.shared } ?? 0 }
 
   var body: some View {
     List {
@@ -220,12 +228,19 @@ struct VerifyScreen: View {
 
   private static let order: [VerifyGroup] = [
     .backedUp, .backedUpOtherVideo, .backedUpNotCheckable, .missing, .unreadable, .notHashed, .needsAttention, .keptAsDuplicate,
-    .inServerTrash, .notSupported,
+    .inServerTrash, .shared, .notSupported,
   ]
 
+  /// How many are backed up, of how many should be.
+  static func safe(_ counts: [VerifyGroup: Int]) -> (safe: Int, all: Int) {
+    (
+      (counts[.backedUp] ?? 0) + (counts[.backedUpNotCheckable] ?? 0),
+      counts.values.reduce(0, +) - (counts[.notSupported] ?? 0) - (counts[.shared] ?? 0)
+    )
+  }
+
   @ViewBuilder private func results(_ result: VerifyResult) -> some View {
-    let safe = (result.counts[.backedUp] ?? 0) + (result.counts[.backedUpNotCheckable] ?? 0)
-    let all = result.counts.values.reduce(0, +) - (result.counts[.notSupported] ?? 0)
+    let (safe, all) = Self.safe(result.counts)
     Section {
       Text(safe == all ? tr.count(S.backup_verify_all, all) : tr(S.backup_verify_some, ["safe": .number(safe), "count": .number(all)]))
         .font(.title3.weight(.semibold))
@@ -317,7 +332,7 @@ struct UploadsScreen: View {
 
 /// The photos of one group, the newest first, with where they are, when, their checksum and why. Those in the
 /// server's trash say which copy is there and can be restored or kept off the server for good, all at once or one by one; those
-/// kept off can be let go again.
+/// kept off can be let go again, and those others share can be backed up all the same.
 struct PhotosScreen: View {
   let model: BackupModel
   let group: BackupGroup
@@ -327,6 +342,8 @@ struct PhotosScreen: View {
   @State private var next: BackupCursor?
   @State private var isEnded = false
   @State private var isActing = false
+  /// Of those others share: the user wants a copy of their own all the same.
+  @State private var asked = Set<DeviceKey>()
   @Environment(\.strings) private var tr
   @Environment(\.accent) private var accent
 
@@ -362,7 +379,7 @@ struct PhotosScreen: View {
         if let photos {
           if photos.isEmpty, isEnded { Text(tr(S.backup_nothing_left)).foregroundStyle(.secondary) }
           ForEach(photos, id: \.device) { photo in
-            Button { openPhoto(photo) } label: { PhotoRow(photo: photo, showsChecksum: group != .trash) }
+            Button { openPhoto(photo) } label: { PhotoRow(photo: photo, showsChecksum: group != .trash, isAsked: asked.contains(photo.device)) }
               .foregroundStyle(.primary)
               .onAppear { if photo.device == photos.last?.device { Task { await more() } } }
               .swipeActions(edge: .trailing) {
@@ -378,6 +395,9 @@ struct PhotosScreen: View {
                   }
                   .tint(accent.color)
                 }
+                if group == .shared, !asked.contains(photo.device) {
+                  Button(tr(S.backup_after_all), systemImage: "icloud.and.arrow.up") { upload(photo) }.tint(accent.color)
+                }
               }
               .contextMenu {
                 if photo.trashed != nil {
@@ -390,6 +410,9 @@ struct PhotosScreen: View {
                   Button(tr(S.backup_allow_again), systemImage: "icloud.and.arrow.up") {
                     choose { await model.allowAgain([photo]) }
                   }
+                }
+                if group == .shared, !asked.contains(photo.device) {
+                  Button(tr(S.backup_after_all), systemImage: "icloud.and.arrow.up") { upload(photo) }
                 }
               }
           }
@@ -415,6 +438,12 @@ struct PhotosScreen: View {
       isActing = false
       await reload()
     }
+  }
+
+  /// It leaves the group once the server has it.
+  private func upload(_ photo: StandingPhoto) {
+    asked.insert(photo.device)
+    Task { await model.upload([photo]) }
   }
 
   private func choose(_ body: @escaping @MainActor () async -> ChoiceOutcome) {
@@ -454,6 +483,8 @@ struct PhotosScreen: View {
 private struct PhotoRow: View {
   let photo: StandingPhoto
   var showsChecksum = true
+  /// The user asked for its upload.
+  var isAsked = false
   @Environment(\.strings) private var tr
 
   var body: some View {
@@ -465,6 +496,7 @@ private struct PhotoRow: View {
         Text(tr.short(reason)).font(.footnote).foregroundStyle(isQuiet(reason) ? Color.secondary : .red)
         if let long = tr.long(reason) { Text(long).font(.footnote).foregroundStyle(.secondary) }
       }
+      if isAsked { Text(tr(S.backup_why_next)).font(.footnote).foregroundStyle(.secondary) }
       if let trashed = photo.trashed { Text(tr.trashed(trashed)).font(.footnote).foregroundStyle(.secondary) }
       if showsChecksum, let sha1 = photo.sha1 {
         Text("SHA-1 " + sha1.map { String(format: "%02x", $0) }.joined())

@@ -83,6 +83,9 @@ enum Shown {
     case "nomotion":
       t.backedUp = 48_207
       t.noMotion = 6
+    // Left out, because others share them.
+    case "shared":
+      t.shared = 5
     default: break
     }
     return t
@@ -142,6 +145,11 @@ private final class ShownBackup: Backup {
 
   func settings(_: AccountKey) async throws -> BackupSettings { BackupSettings(isOn: !["never", "off"].contains(state)) }
   func choose(_: AccountKey, _: BackupSettings) async throws {}
+  func skipsShared(_: AccountKey) -> AsyncThrowingStream<Bool, any Error> {
+    let skips = state == "shared"
+    return AsyncThrowingStream { $0.yield(skips) }
+  }
+  func skipShared(_: AccountKey, _: Bool) async throws {}
   func run(_: RunReason, _: RunBudget) async throws -> RunResult { RunResult(stop: .done) }
   func upload(_: [AssetRef]) async throws -> [ManualUpload] { [] }
   func manualUploads() async throws -> [ManualUpload] { [] }
@@ -161,6 +169,14 @@ private final class ShownBackup: Backup {
           device: DeviceKey("m\(i)"), row: RowKey(low: Int64(i + 1)), name: "IMG_48\(20 + i).HEIC", createdAt: at,
           sha1: Data(repeating: UInt8(i + 1), count: 20), standing: .noMotion, reason: nil, albums: albums,
           photoIsOnServer: i == 1)
+      }
+      return StandingPage(photos: photos, next: nil)
+    }
+    if state == "shared" {
+      let photos: [StandingPhoto] = (0..<5).map { (i: Int) -> StandingPhoto in
+        StandingPhoto(
+          device: DeviceKey("s\(i)"), row: RowKey(low: Int64(i + 1)), name: "IMG_47\(20 + i).HEIC", createdAt: Shown.now - Int64(i) * 86_400_000,
+          sha1: Data(repeating: UInt8(i + 1), count: 20), standing: .shared, reason: nil, albums: ["Recents"])
       }
       return StandingPage(photos: photos, next: nil)
     }

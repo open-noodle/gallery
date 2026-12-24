@@ -625,6 +625,7 @@
   "backup_closed_old_server": "Gallery 关闭时，您的服务器无法接收新照片。更新服务器会有帮助。",
   "backup_closed_old_system": "从 iOS 27 起，即使 Gallery 已关闭，iOS 也会发送新照片。",
   "backup_closed_on": "即使 Gallery 已关闭，iOS 也会发送新照片。",
+  "backup_closed_skips_shared": "跳过与你共享的照片时，Gallery 关闭后 iOS 不会发送新照片，因为它无法判断哪些是共享的。Gallery 下次运行时会发送它们。",
   "backup_delay": "拍照后等待",
   "backup_delay_sub": "留出时间删除没拍好的照片",
   "backup_deleted_for_good": "已在你的服务器上永久删除",

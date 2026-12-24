@@ -621,6 +621,7 @@
   "backup_closed_old_server": "Je server kan geen nieuwe foto’s aannemen terwijl Gallery gesloten is. Bijwerken helpt.",
   "backup_closed_old_system": "Vanaf iOS 27 verstuurt iOS nieuwe foto’s ook als Gallery gesloten is.",
   "backup_closed_on": "iOS verstuurt nieuwe foto’s ook als Gallery gesloten is.",
+  "backup_closed_skips_shared": "Zolang met jou gedeelde foto’s worden overgeslagen, verstuurt iOS geen nieuwe foto’s als Gallery gesloten is, omdat het niet weet welke gedeeld zijn. Ze gaan zodra Gallery weer draait.",
   "backup_delay": "Wachten na het maken van een foto",
   "backup_delay_sub": "Tijd om mislukte foto's te verwijderen",
   "backup_deleted_for_good": "Definitief verwijderd op je server",
