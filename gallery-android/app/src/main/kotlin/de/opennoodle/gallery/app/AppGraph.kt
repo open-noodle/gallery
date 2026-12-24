@@ -273,7 +273,7 @@ class AppCore(
   private val network: NetworkState,
   foreground: AppForeground,
   private val conditions: AndroidBackupConditions,
-  strings: () -> Strings,
+  private val strings: () -> Strings,
   notifications: BackupNotifications,
   questions: SystemQuestions,
 ) {
