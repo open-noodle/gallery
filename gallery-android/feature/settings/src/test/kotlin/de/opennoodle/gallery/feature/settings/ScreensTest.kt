@@ -655,7 +655,7 @@ class ScreensTest {
 
   @Test
   fun `photos of a memory share pages until that is switched off`() {
-    compose.setContent { Host { ViewerSettingsScreen(settings.viewer, true, { edit -> settings = settings.copy(viewer = edit(settings.viewer)) }, {}) } }
+    compose.setContent { Host { ViewerSettingsScreen(settings.viewer, true, true, { edit -> settings = settings.copy(viewer = edit(settings.viewer)) }, {}) } }
     node("memory-collages").assertIsOn().performClick().assertIsOff()
     assertEquals(false, settings.viewer.memoryCollages)
   }
