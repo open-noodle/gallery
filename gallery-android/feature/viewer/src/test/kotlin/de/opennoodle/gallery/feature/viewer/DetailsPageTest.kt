@@ -1,0 +1,385 @@
+package de.opennoodle.gallery.feature.viewer
+
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.GraphicsLayerScope
+import androidx.compose.ui.platform.InspectableValue
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.TouchInjectionScope
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.toSize
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import de.opennoodle.gallery.core.api.AssetDetails
+import de.opennoodle.gallery.core.api.AssetKind
+import de.opennoodle.gallery.core.api.TimelineScope
+import de.opennoodle.gallery.core.api.ViewerSettings
+import de.opennoodle.gallery.ui.motion.LocalMotionPolicy
+import de.opennoodle.gallery.ui.motion.MotionPolicy
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** A picture and its details are one page that scrolls (`asset_page.widget.dart`). Where a video is shows where its picture is. */
+@RunWith(AndroidJUnit4::class)
+class DetailsPageTest {
+  @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+
+  private val clips = FakeClips()
+  private lateinit var scene: Scene
+  private val film = photo(1, kind = AssetKind.Video)
+  private var policy = MotionPolicy.Full
+
+  /** How many lines the details of each photo have; more than any window holds, if nothing else is said. */
+  private val lines = mutableStateMapOf<Long, Int>()
+
+  @Composable
+  private fun Lines(photo: AssetDetails) = Column(Modifier.fillMaxWidth()) {
+    val n = photo.ref.row.low
+    Row(Modifier.horizontalScroll(rememberScrollState()).testTag("people-$n")) { repeat(20) { Text("$it", Modifier.width(80.dp).height(64.dp)) } }
+    var text by remember { mutableStateOf("") }
+    repeat(lines[n] ?: 40) {
+      if (it == 12) BasicTextField(text, { new -> text = new }, Modifier.fillMaxWidth().height(40.dp).testTag("field-$n"))
+      Text("line $it", Modifier.height(40.dp).testTag("line-$n-$it"))
+    }
+  }
+
+  private fun content(size: DpSize): @Composable () -> Unit = {
+    val scope = rememberCoroutineScope()
+    Window(size) {
+      CompositionLocalProvider(LocalMotionPolicy provides policy) {
+        val made = remember { if (::scene.isInitialized) scene else Scene(scope, given = clips).also { scene = it } }
+        ViewerOverlay(made.stage, { made.covers = it }) { Lines(it) }
+      }
+    }
+  }
+
+  private fun open(vararg photos: AssetDetails) {
+    compose.runOnIdle {
+      scene.timelines.show(*photos)
+      scene.stage.open(TimelineScope.Main(), photos.first().ref.row)
+    }
+    compose.waitForIdle()
+    frame()
+  }
+
+  private fun show(vararg photos: AssetDetails = arrayOf(film), size: DpSize = Phone) {
+    val shown = content(size)
+    compose.setContent { shown() }
+    open(*photos)
+  }
+
+  private fun frame() {
+    compose.runOnIdle { clips.made.lastOrNull()?.listener?.onFrame() }
+    compose.waitForIdle()
+  }
+
+  private fun bounds(tag: String): Rect = compose.onNodeWithTag(tag).fetchSemanticsNode().let { Rect(it.positionInRoot, it.size.toSize()) }
+
+  private val window get() = bounds("viewer")
+  private val dp get() = with(compose.onNodeWithTag("viewer").fetchSemanticsNode().layoutInfo.density) { 1.dp.toPx() }
+  private val picture get() = bounds("viewer-clip")
+
+  /** Where the details begin on the screen: those of the picture in front, as its neighbours have theirs beside it. */
+  private val details get() = compose.onAllNodesWithTag("viewer-details").fetchSemanticsNodes().map { it.positionInRoot }.single { it.x == window.left }.y
+
+  private fun touch(block: TouchInjectionScope.() -> Unit) = compose.onNodeWithTag("viewer").performTouchInput(block)
+
+  /** A finger goes [by] dp down (or up, below 0) from [from] of the window's height, and stands still before it is lifted. */
+  private fun drag(by: Float, from: Float = .5f, lift: Boolean = true) {
+    val unit = dp
+    touch {
+      down(Offset(centerX, height * from))
+      // The touch slop first, which moves nothing.
+      moveBy(Offset(0f, if (by < 0) -viewConfiguration.touchSlop else viewConfiguration.touchSlop))
+      repeat(10) { moveBy(Offset(0f, by * unit / 10), 32) }
+      if (lift) {
+        advanceEventTime(500)
+        move()
+        up()
+      }
+    }
+    compose.waitForIdle()
+  }
+
+  /** Quicker than a drag: about 2000 dp a second. */
+  private fun flick(by: Float, from: Float = .5f) {
+    val unit = dp
+    touch {
+      down(Offset(centerX, height * from))
+      repeat(5) { moveBy(Offset(0f, by * unit / 5), 16) }
+      up()
+    }
+    compose.waitForIdle()
+  }
+
+  private fun back() {
+    compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }
+    compose.waitForIdle()
+  }
+
+  private fun assertAtStop() {
+    assertEquals("the details begin a third of the way down", window.height / 3, details, 1.5f)
+    if (scene.stage.opened?.row == row(1)) assertEquals("right below the picture, over its lowest edge", picture.bottom - 24 * dp, details, 1.5f)
+  }
+
+  private fun assertClosed(whole: Rect) {
+    compose.onNodeWithTag("viewer-details").assertDoesNotExist()
+    assertEquals(whole, picture)
+    assertNotNull("the viewer is still open", scene.stage.opened)
+  }
+
+  // ---- up and down
+
+  @Test
+  fun `swiped up, the page goes with the finger, and the picture keeps its size`() {
+    show()
+    val whole = picture
+    drag(-100f, lift = false)
+    assertEquals(whole.top - 100 * dp, picture.top, 2f)
+    assertEquals(whole.size, picture.size)
+    assertEquals("the details come up with it", picture.bottom - 24 * dp, details, 1.5f)
+    touch { up() }
+    compose.waitForIdle()
+    assertAtStop()
+    assertEquals(whole.size, picture.size)
+  }
+
+  @Test
+  fun `let go slowly, it goes back only if the picture is close`() {
+    show()
+    val whole = picture
+    drag(-25f)
+    assertClosed(whole)
+    drag(-40f)
+    assertAtStop()
+    // From the stop it is the scroller that has the finger.
+    drag(180f, from = .6f)
+    assertAtStop()
+    // 283 dp from there to the picture.
+    drag(260f, from = .4f)
+    assertClosed(whole)
+  }
+
+  @Test
+  fun `let go fast, it goes where it was heading`() {
+    show()
+    val whole = picture
+    flick(-160f)
+    assertAtStop()
+    flick(160f)
+    assertClosed(whole)
+  }
+
+  @Test
+  fun `beyond the stop it scrolls on, and the picture leaves at the top`() {
+    show()
+    flick(-160f)
+    drag(-400f, from = .9f)
+    assertEquals(window.height / 3 - 400 * dp, details, 3f)
+    assertTrue("the picture is gone: ${picture.bottom}", picture.bottom < 0f)
+    compose.onNodeWithTag("line-1-15").assertIsDisplayed()
+  }
+
+  @Test
+  fun `flung back from below, it halts at the stop, and the next swipe goes to the picture`() {
+    show()
+    val whole = picture
+    flick(-160f)
+    drag(-300f, from = .9f)
+    flick(300f, from = .3f)
+    assertAtStop()
+    flick(160f)
+    assertClosed(whole)
+  }
+
+  @Test
+  fun `a swipe that brings the picture back ends there, and closes no viewer`() {
+    show()
+    val whole = picture
+    flick(-160f)
+    drag(500f, from = .4f, lift = false)
+    assertEquals("not pulled further down", whole, picture)
+    assertTrue("nothing beneath shows", scene.covers)
+    touch { up() }
+    compose.waitForIdle()
+    assertClosed(whole)
+    // The same when the swipe began with the details closed.
+    touch {
+      down(center)
+      repeat(5) { moveBy(Offset(0f, -30f)) }
+      repeat(20) { moveBy(Offset(0f, 30f)) }
+    }
+    compose.waitForIdle()
+    assertEquals(whole, picture)
+    touch { up() }
+    compose.waitForIdle()
+    assertClosed(whole)
+  }
+
+  @Test
+  fun `a pull down on the picture still closes the viewer`() {
+    show()
+    flick(300f, from = .3f)
+    assertNull(scene.stage.opened)
+  }
+
+  @Test
+  fun `back and a tap on the picture go back to it, wherever the page is`() {
+    show()
+    val whole = picture
+    flick(-160f)
+    back()
+    assertClosed(whole)
+
+    flick(-160f)
+    drag(-300f, from = .9f)
+    back()
+    assertClosed(whole)
+
+    // The outer quarter would go to another photo while the details are closed.
+    compose.runOnIdle { scene.settings.value = ViewerSettings(tapToNavigate = true) }
+    flick(-160f)
+    touch { click(Offset(width * .95f, height * .2f)) }
+    compose.waitForIdle()
+    assertClosed(whole)
+    back()
+    assertNull("and the next back closes the viewer", scene.stage.opened)
+  }
+
+  @Test
+  fun `a tap in the details closes nothing`() {
+    show()
+    flick(-160f)
+    compose.onNodeWithTag("line-1-2").performTouchInput { click() }
+    compose.waitForIdle()
+    assertAtStop()
+  }
+
+  @Test
+  fun `what scrolls the page without a finger leaves it at its stops`() {
+    show()
+    val whole = picture
+    flick(-160f)
+    val page = compose.onNodeWithTag("viewer-details-page")
+    page.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, -100f) }
+    compose.waitForIdle()
+    assertAtStop()
+    page.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, -900f) }
+    compose.waitForIdle()
+    assertClosed(whole)
+  }
+
+  @Test
+  fun `details with little in them still reach the stop`() {
+    lines[1] = 1
+    show()
+    flick(-160f)
+    assertAtStop()
+    assertEquals("they fill the window", window.bottom, bounds("viewer-details").bottom, 1.5f)
+  }
+
+  @Test
+  fun `over a picture as high as the window, the details fade in`() {
+    show(size = DpSize(400.dp, 300.dp))
+    fun alpha(): Float {
+      val layer = compose.onNodeWithTag("viewer-details").fetchSemanticsNode().layoutInfo.getModifierInfo().map { it.modifier }
+        .filterIsInstance<InspectableValue>().single { it.nameFallback == "graphicsLayer" }
+      @Suppress("UNCHECKED_CAST")
+      val block = layer.inspectableElements.single { it.name == "block" }.value as GraphicsLayerScope.() -> Unit
+      return compose.runOnIdle { GraphicsLayerScope().apply(block).alpha }
+    }
+    drag(-12f, lift = false)
+    assertEquals("half of the 24 dp they lie over it", .5f, alpha(), .1f)
+    val more = 20 * dp
+    touch { moveBy(Offset(0f, -more)) }
+    compose.waitForIdle()
+    assertEquals(1f, alpha())
+  }
+
+  @Test
+  fun `the page is the same in a wide window`() {
+    show(size = DpSize(915.dp, 412.dp))
+    flick(-120f)
+    assertAtStop()
+    assertEquals("the whole width", window.width, bounds("viewer-details").width, 1f)
+  }
+
+  @Test
+  fun `in a very low window the details still come up`() {
+    // A third of the way down would be less than 60 dp up.
+    show(size = DpSize(400.dp, 120.dp))
+    val whole = picture
+    drag(-45f)
+    assertEquals("60 dp up", whole.top - 60 * dp, picture.top, 1.5f)
+    back()
+    assertClosed(whole)
+  }
+
+  // ---- videos
+
+  @Test
+  fun `a video waits on its frame, and plays on once the details are closed`() {
+    show()
+    assertTrue(clips.made.single().playing)
+    drag(-60f, lift = false)
+    assertFalse("from the first move", clips.made.single().playing)
+    touch { up() }
+    compose.waitForIdle()
+    assertEquals("the same video", 1, clips.made.size)
+    back()
+    assertTrue(clips.made.single().playing)
+  }
+
+  // ---- around it
+
+  @Test
+  fun `with reduced motion a button moves the page at once, and a finger still pulls it`() {
+    policy = MotionPolicy.Reduced
+    show(photo(1), photo(2))
+    compose.onNodeWithTag("viewer-menu").performClick()
+    compose.waitForIdle()
+    compose.mainClock.autoAdvance = false
+    compose.onNodeWithTag("menu:OpenInfo").performClick()
+    repeat(4) { compose.mainClock.advanceTimeByFrame() }
+    assertEquals(window.height / 3, details, 1.5f)
+    compose.mainClock.autoAdvance = true
+    back()
+    drag(-100f, lift = false)
+    compose.onNodeWithTag("viewer-details").assertExists()
+  }
+
+}
