@@ -5,12 +5,14 @@
   import Portal from '#lib/elements/Portal.svelte';
   import { setViewerSpace } from '#lib/gallery/viewer-space.ts';
   import { assetMultiSelectManager } from '#lib/managers/asset-multi-select-manager.svelte.ts';
+  import { assetViewerManager } from '#lib/managers/asset-viewer-manager.svelte.ts';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import type { Viewport } from '#lib/managers/timeline-manager/types.ts';
   import { handlePromiseError } from '#lib/utils.ts';
   import { lazyComponent } from '#lib/utils/lazy-component.svelte.ts';
   import { navigate } from '#lib/utils/navigation.ts';
   import { getAssetInfo, type AssetResponseDto } from '@immich/sdk';
+  import { onDestroy, tick } from 'svelte';
   import { t } from 'svelte-i18n';
   import { page } from '$app/state';
 
@@ -82,7 +84,11 @@
 
   let cursor = $state<AssetCursor | undefined>();
 
+  // Bumped on every request, on close and on destroy: an answer that arrives late is dropped.
+  let cursorRequest = 0;
+
   const buildCursor = async (assetId: string) => {
+    const request = ++cursorRequest;
     const idx = results.findIndex((a) => a.id === assetId);
     if (idx === -1) {
       return;
@@ -92,10 +98,20 @@
       idx > 0 ? getFullAsset(results[idx - 1].id) : Promise.resolve(undefined),
       idx < results.length - 1 ? getFullAsset(results[idx + 1].id) : Promise.resolve(undefined),
     ]);
+    if (request !== cursorRequest || !isViewerOpen) {
+      return;
+    }
     cursor = { current, previousAsset: prev, nextAsset: next };
+    // The route layout hides the page and the page's Escape action stands down only while the manager
+    // says a photo is open. Results open without a route change, so tell it here.
+    assetViewerManager.setAsset(current);
   };
 
+  // `display: none` on the page (see the route layout) forgets the scroll offset of this grid.
+  let scrollTopBeforeViewer = 0;
+
   const openAsset = async (asset: AssetResponseDto) => {
+    scrollTopBeforeViewer = scrollContainer?.scrollTop ?? 0;
     isViewerOpen = true;
     await buildCursor(asset.id);
   };
@@ -110,9 +126,22 @@
 
   const handleClose = async () => {
     isViewerOpen = false;
+    cursorRequest++;
     cursor = undefined;
+    assetViewerManager.showAssetViewer(false);
     await navigate({ targetRoute: 'current', assetId: null });
+    await tick();
+    scrollContainer?.scrollTo({ top: scrollTopBeforeViewer });
   };
+
+  // Leaving while a photo is open (the search was cleared) must not leave the page hidden.
+  onDestroy(() => {
+    cursorRequest++;
+    if (isViewerOpen) {
+      isViewerOpen = false;
+      assetViewerManager.showAssetViewer(false);
+    }
+  });
 
   const resultCount = $derived(total ?? totalLoaded);
   const hasExactTotal = $derived(total !== undefined);
