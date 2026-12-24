@@ -1,5 +1,6 @@
 import { Kysely } from 'kysely';
 import { randomBytes } from 'node:crypto';
+import { StorageCore } from 'src/cores/storage.core.js';
 import { AssetVisibility, SharedSpaceRole } from 'src/enum.js';
 import { NEUTRAL_IMAGE_ADJUST } from 'src/gallery/dtos/image-adjust.dto.js';
 import { ImageAdjustRepository } from 'src/gallery/repositories/image-adjust.repository.js';
@@ -56,6 +57,7 @@ const visibilityOf = (state: (typeof states)[number]) =>
 describe('Save a copy: actor × state of the original × timeline preference', () => {
   let db: Kysely<DB>;
   beforeAll(async () => {
+    StorageCore.setMediaLocation('/data');
     db = await getKyselyDB();
   });
   afterAll(async () => {
