@@ -13,12 +13,14 @@ describe('changeLines', () => {
         rating: { from: 0, to: 4 },
         visibility: { from: 'timeline', to: 'archive' },
         isHidden: { from: false, to: true },
+        tags: { from: null, to: 'beach, summer' },
       }),
     ).toEqual([
       { label: '[description]', from: '[none]', to: 'Grandma at the beach' },
       { label: '[rating]', from: '[none]', to: '★★★★' },
       { label: '[visibility]', from: '[timeline]', to: '[archived]' },
       { label: '[hidden]', from: '[super_administration.value_off]', to: '[super_administration.value_on]' },
+      { label: '[tags]', from: '[none]', to: 'beach, summer' },
     ]);
   });
 

@@ -7,7 +7,7 @@ A new upstream Permission adds a snapshot entry: review it, then update with `-u
 import { Kysely } from 'kysely';
 import { AuthDto } from 'src/dtos/auth.dto.js';
 import { AlbumUserRole, AssetVisibility, Permission, SharedLinkType } from 'src/enum.js';
-import { checkAssetEditAccess } from 'src/gallery/utils/access-grants.js';
+import { peekAssetEditAccess } from 'src/gallery/utils/access-grants.js';
 import { AccessRepository } from 'src/repositories/access.repository.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
 import { DB } from 'src/schema/index.js';
@@ -235,7 +235,7 @@ describe('checkAccess oracle', () => {
 
   // The space editor's asset edits (owner, then space Owner/Editor), granted at the call sites that want them.
   it('requireAssetEditAccess', async () => {
-    const granted = await grantedBy((auth, ids) => checkAssetEditAccess(world.accessRepo, { auth, ids }));
+    const granted = await grantedBy((auth, ids) => peekAssetEditAccess(world.accessRepo, { auth, ids }));
     expect(granted).toMatchSnapshot();
   });
 });

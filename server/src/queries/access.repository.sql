@@ -1053,7 +1053,16 @@ from
 where
   "asset"."id" in ($1)
   and "asset"."visibility" != $2
-  and "owner"."status" = $3
+  and not exists (
+    select
+      "still"."id"
+    from
+      "asset" as "still"
+    where
+      "still"."livePhotoVideoId" = "asset"."id"
+      and "still"."visibility" = $3
+  )
+  and "owner"."status" = $4
   and "owner"."deletedAt" is null
 
 -- AccessRepository.superAdministrator.checkAlbums
@@ -1103,6 +1112,18 @@ where
   and "primary"."visibility" != $2
   and "owner"."status" = $3
   and "owner"."deletedAt" is null
+
+-- AccessRepository.superAdministrator.getAssetTags
+select
+  "tag_asset"."assetId",
+  "tag_asset"."tagId",
+  "tag"."value"
+from
+  "tag_asset"
+  inner join "tag" on "tag"."id" = "tag_asset"."tagId"
+where
+  "tag_asset"."assetId" in ($1)
+  and "tag"."userId" = $2
 
 -- AccessRepository.superAdministrator.getAssetValues
 select

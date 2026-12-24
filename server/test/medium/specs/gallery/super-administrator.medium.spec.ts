@@ -1,6 +1,7 @@
 import { BadRequestException, ForbiddenException, HttpException } from '@nestjs/common';
 import { Kysely } from 'kysely';
 import { randomUUID } from 'node:crypto';
+import { AssetJobName } from 'src/dtos/asset.dto.js';
 import type { AuthDto } from 'src/dtos/auth.dto.js';
 import type { UserAdminUpdateDto } from 'src/dtos/user.dto.js';
 import {
@@ -16,7 +17,7 @@ import { GalleryDuplicateRepository } from 'src/gallery/repositories/gallery-dup
 import { SpaceAlbumRepository } from 'src/gallery/repositories/space-album.repository.js';
 import { SuperAdministratorRepository } from 'src/gallery/repositories/super-administrator.repository.js';
 import { SuperAdministratorService } from 'src/gallery/services/super-administrator.service.js';
-import { requireSpaceShareAccess } from 'src/gallery/utils/access-grants.js';
+import { peekAssetEditAccess, requireSpaceShareAccess } from 'src/gallery/utils/access-grants.js';
 import { AccessRepository } from 'src/repositories/access.repository.js';
 import { AlbumRepository } from 'src/repositories/album.repository.js';
 import { AssetEditRepository } from 'src/repositories/asset-edit.repository.js';
@@ -25,8 +26,11 @@ import { AssetJobRepository } from 'src/repositories/asset-job.repository.js';
 import { AssetRepository } from 'src/repositories/asset.repository.js';
 import { ConfigRepository } from 'src/repositories/config.repository.js';
 import { CryptoRepository } from 'src/repositories/crypto.repository.js';
+import { DatabaseRepository } from 'src/repositories/database.repository.js';
 import { DuplicateRepository } from 'src/repositories/duplicate.repository.js';
 import { EventRepository } from 'src/repositories/event.repository.js';
+import { FaceIdentityRepository } from 'src/repositories/face-identity.repository.js';
+import { FacePersonVerdictRepository } from 'src/repositories/face-person-verdict.repository.js';
 import { JobRepository } from 'src/repositories/job.repository.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
 import { MapRepository } from 'src/repositories/map.repository.js';
@@ -40,14 +44,17 @@ import { SharedSpaceRepository } from 'src/repositories/shared-space.repository.
 import { StackRepository } from 'src/repositories/stack.repository.js';
 import { StorageRepository } from 'src/repositories/storage.repository.js';
 import { SystemMetadataRepository } from 'src/repositories/system-metadata.repository.js';
+import { TagRepository } from 'src/repositories/tag.repository.js';
 import { TrashRepository } from 'src/repositories/trash.repository.js';
 import { UserRepository } from 'src/repositories/user.repository.js';
 import { WebsocketRepository } from 'src/repositories/websocket.repository.js';
 import { DB } from 'src/schema/index.js';
 import { AssetService } from 'src/services/asset.service.js';
 import { BaseService } from 'src/services/base.service.js';
+import { PersonService } from 'src/services/person.service.js';
 import { SharedLinkService } from 'src/services/shared-link.service.js';
 import { SharedSpaceService } from 'src/services/shared-space.service.js';
+import { TagService } from 'src/services/tag.service.js';
 import { TimelineService } from 'src/services/timeline.service.js';
 import { TrashService } from 'src/services/trash.service.js';
 import { UserAdminService } from 'src/services/user-admin.service.js';
@@ -76,7 +83,10 @@ const newContext = () => {
       AssetRepository,
       ConfigRepository,
       CryptoRepository,
+      DatabaseRepository,
       DuplicateRepository,
+      FaceIdentityRepository,
+      FacePersonVerdictRepository,
       GalleryDuplicateRepository,
       PartnerRepository,
       PersonRepository,
@@ -87,6 +97,7 @@ const newContext = () => {
       StackRepository,
       SuperAdministratorRepository,
       SystemMetadataRepository,
+      TagRepository,
       TrashRepository,
       UserRepository,
     ],
@@ -185,6 +196,23 @@ const assetState = (id: string) =>
     .selectFrom('asset')
     .leftJoin('asset_exif', 'asset_exif.assetId', 'asset.id')
     .select(['asset.ownerId', 'asset.visibility', 'asset.deletedAt', 'asset.status', 'asset_exif.description'])
+    .select((eb) => [
+      eb
+        .selectFrom('tag_asset')
+        .whereRef('tag_asset.assetId', '=', 'asset.id')
+        .select((eb) => eb.fn.countAll<number>().as('count'))
+        .as('tagCount'),
+      eb
+        .selectFrom('asset_face')
+        .whereRef('asset_face.assetId', '=', 'asset.id')
+        .select((eb) => eb.fn.countAll<number>().as('count'))
+        .as('faceCount'),
+      eb
+        .selectFrom('asset_metadata')
+        .whereRef('asset_metadata.assetId', '=', 'asset.id')
+        .select((eb) => eb.fn.countAll<number>().as('count'))
+        .as('metadataCount'),
+    ])
     .where('asset.id', '=', id)
     .executeTakeFirstOrThrow();
 
@@ -200,12 +228,24 @@ const attempt = async (action: () => Promise<unknown>): Promise<Outcome> => {
   }
 };
 
+const faceBox = { imageWidth: 200, imageHeight: 200, x: 10, y: 10, width: 50, height: 50 };
+
+const newPhoto = async (ctx: Context, dto: { ownerId: string; visibility?: AssetVisibility }) => {
+  const { asset } = await ctx.newAsset({ ...dto, width: 200, height: 200 });
+  await ctx.newExif({ assetId: asset.id, description: 'original', exifImageWidth: 200, exifImageHeight: 200 });
+  return asset;
+};
+
 describe('super-administrator access to other users content', () => {
   const states = ['timeline', 'archive', 'hidden', 'locked'] as const;
   const contentOperations = [
     'read',
     'download',
     'edit',
+    'tag',
+    'draw a face',
+    'set metadata',
+    'run a job',
     'archive',
     'move to locked',
     'add to album',
@@ -220,6 +260,10 @@ describe('super-administrator access to other users content', () => {
     'read',
     'download',
     'edit',
+    'tag',
+    'draw a face',
+    'set metadata',
+    'run a job',
     'archive',
     'add to album',
     'trash',
@@ -241,6 +285,13 @@ describe('super-administrator access to other users content', () => {
         changes: { description: { from: 'original', to: 'edited by an administrator' } },
       },
     },
+    tag: {
+      operation: Permission.AssetUpdate,
+      details: { fields: ['tags'], changes: { tags: { from: null, to: 'holiday' } } },
+    },
+    'draw a face': { operation: Permission.AssetUpdate, details: null },
+    'set metadata': { operation: Permission.AssetUpdate, details: null },
+    'run a job': { operation: Permission.AssetUpdate, details: null },
     archive: {
       operation: Permission.AssetUpdate,
       details:
@@ -261,10 +312,26 @@ describe('super-administrator access to other users content', () => {
         const auth = await newRequester(ctx, requester);
         const assets = ctx.getService(AssetService);
         const access = ctx.get(AccessRepository);
+        const { tag } = await ctx.newTag({ userId: auth.user.id, value: 'holiday' });
+        const { person } = await ctx.newPerson({ ownerId: auth.user.id });
+        const queued = () => ctx.getMock(JobRepository).queueAll.mock.calls.length;
         const run: Record<ContentOperation, (id: string) => Promise<unknown>> = {
           read: (id) => assets.get(auth, id),
           download: (id) => checkAccessOrFail(access, auth, Permission.AssetDownload, id),
           edit: (id) => assets.update(auth, id, { description: 'edited by an administrator' }),
+          // Tagging skips the photos the caller may not edit instead of failing.
+          tag: async (id) => {
+            const { count } = await ctx
+              .getService(TagService)
+              .bulkTagAssets(auth, { tagIds: [tag.id], assetIds: [id] });
+            if (count === 0) {
+              throw new BadRequestException('Nothing was tagged');
+            }
+          },
+          'draw a face': (id) =>
+            ctx.getService(PersonService).createFace(auth, { assetId: id, personId: person.personGroupId, ...faceBox }),
+          'set metadata': (id) => assets.upsertMetadata(auth, id, { items: [{ key: 'test', value: { a: 1 } }] }),
+          'run a job': (id) => assets.run(auth, { assetIds: [id], name: AssetJobName.REFRESH_METADATA }),
           archive: (id) => assets.updateAll(auth, { ids: [id], visibility: AssetVisibility.Archive }),
           'move to locked': (id) => assets.updateAll(auth, { ids: [id], visibility: AssetVisibility.Locked }),
           'add to album': (id) => checkAccessOrFail(access, auth, Permission.AssetShare, id),
@@ -273,9 +340,9 @@ describe('super-administrator access to other users content', () => {
         };
 
         for (const operation of contentOperations) {
-          const { asset } = await ctx.newAsset({ ownerId: owner.id, visibility: state as AssetVisibility });
-          await ctx.newExif({ assetId: asset.id, description: 'original' });
+          const asset = await newPhoto(ctx, { ownerId: owner.id, visibility: state as AssetVisibility });
           const before = await assetState(asset.id);
+          const queuedBefore = queued();
           const priorAudit = await contentAudit(auth.user.id);
 
           const outcome = await attempt(() => run[operation](asset.id));
@@ -290,11 +357,28 @@ describe('super-administrator access to other users content', () => {
           if (outcome === 'denied') {
             expect(after, label).toEqual(before);
             expect(newAudit, label).toEqual([]);
+            expect(queued(), label).toBe(queuedBefore);
             continue;
           }
           switch (operation) {
             case 'edit': {
               expect(after.description, label).toBe('edited by an administrator');
+              break;
+            }
+            case 'tag': {
+              expect(after.tagCount, label).toBe(1);
+              break;
+            }
+            case 'draw a face': {
+              expect(after.faceCount, label).toBe(1);
+              break;
+            }
+            case 'set metadata': {
+              expect(after.metadataCount, label).toBe(1);
+              break;
+            }
+            case 'run a job': {
+              expect(queued(), label).toBe(queuedBefore + 1);
               break;
             }
             case 'archive': {
@@ -323,24 +407,132 @@ describe('super-administrator access to other users content', () => {
         "super-administrator / timeline: read = allowed",
         "super-administrator / timeline: download = allowed",
         "super-administrator / timeline: edit = allowed",
+        "super-administrator / timeline: tag = allowed",
+        "super-administrator / timeline: draw a face = allowed",
+        "super-administrator / timeline: set metadata = allowed",
+        "super-administrator / timeline: run a job = allowed",
         "super-administrator / timeline: archive = allowed",
         "super-administrator / timeline: add to album = allowed",
         "super-administrator / timeline: trash = allowed",
         "super-administrator / archive: read = allowed",
         "super-administrator / archive: download = allowed",
         "super-administrator / archive: edit = allowed",
+        "super-administrator / archive: tag = allowed",
+        "super-administrator / archive: draw a face = allowed",
+        "super-administrator / archive: set metadata = allowed",
+        "super-administrator / archive: run a job = allowed",
         "super-administrator / archive: archive = allowed",
         "super-administrator / archive: add to album = allowed",
         "super-administrator / archive: trash = allowed",
         "super-administrator / hidden: read = allowed",
         "super-administrator / hidden: download = allowed",
         "super-administrator / hidden: edit = allowed",
+        "super-administrator / hidden: tag = allowed",
+        "super-administrator / hidden: draw a face = allowed",
+        "super-administrator / hidden: set metadata = allowed",
+        "super-administrator / hidden: run a job = allowed",
         "super-administrator / hidden: archive = allowed",
         "super-administrator / hidden: add to album = allowed",
         "super-administrator / hidden: trash = allowed",
       ]
     `);
   }, 60_000);
+
+  it('records only the photos a tagging changed, with their tags before and after, and tells each owner once', async () => {
+    const ctx = newContext();
+    const auth = await newRequester(ctx, 'super-administrator');
+    const { user: alice } = await ctx.newUser();
+    const { user: bob } = await ctx.newUser();
+    const [first, second, tagged, locked, bobs, own] = [
+      await newPhoto(ctx, { ownerId: alice.id }),
+      await newPhoto(ctx, { ownerId: alice.id }),
+      await newPhoto(ctx, { ownerId: alice.id }),
+      await newPhoto(ctx, { ownerId: alice.id, visibility: AssetVisibility.Locked }),
+      await newPhoto(ctx, { ownerId: bob.id }),
+      await newPhoto(ctx, { ownerId: auth.user.id }),
+    ];
+    const { tag: beach } = await ctx.newTag({ userId: auth.user.id, value: 'beach' });
+    const { tag: summer } = await ctx.newTag({ userId: auth.user.id, value: 'summer' });
+    const { tag: alices } = await ctx.newTag({ userId: alice.id, value: 'family' });
+    await ctx.newTagAsset({ tagIds: [alices.id, beach.id], assetIds: [first.id] });
+    await ctx.newTagAsset({ tagIds: [beach.id, summer.id], assetIds: [tagged.id] });
+    const tags = ctx.getService(TagService);
+    const assetIds = [first, second, tagged, locked, bobs, own].map(({ id }) => id);
+
+    // The owner's own tag on the photo stays out of the log. Someone else's tag links nothing, so there is nothing to record.
+    await expect(tags.bulkTagAssets(auth, { tagIds: [alices.id], assetIds })).resolves.toMatchObject({ count: 0 });
+    expect(await contentAudit(auth.user.id)).toEqual([]);
+
+    const request = { tagIds: [beach.id, summer.id], assetIds };
+    await expect(tags.bulkTagAssets(auth, request)).resolves.toMatchObject({ count: 4, skippedAssetIds: [locked.id] });
+    // Everything is tagged now: tagging again changes and records nothing.
+    await expect(tags.bulkTagAssets(auth, request)).resolves.toMatchObject({ count: 0 });
+
+    const entries = await contentAudit(auth.user.id);
+    const recorded = new Map(entries.map(({ targetId, ownerId, details }) => [targetId, { ownerId, details }]));
+    const fromNone = { fields: ['tags'], changes: { tags: { from: null, to: 'beach, summer' } } };
+    const fromBeach = { fields: ['tags'], changes: { tags: { from: 'beach', to: 'beach, summer' } } };
+    expect(entries.length).toBe(3);
+    expect(recorded).toEqual(
+      new Map([
+        [first.id, { ownerId: alice.id, details: fromBeach }],
+        [second.id, { ownerId: alice.id, details: fromNone }],
+        [bobs.id, { ownerId: bob.id, details: fromNone }],
+      ]),
+    );
+    expect(await ownerNotifications(alice.id)).toEqual([
+      expect.objectContaining({ description: expect.stringMatching(/ edited 2 photos of yours\.$/) }),
+    ]);
+    expect(await ownerNotifications(bob.id)).toEqual([
+      expect.objectContaining({ description: expect.stringMatching(/ edited a photo of yours\.$/) }),
+    ]);
+  });
+
+  it('records nothing when a face is refused because the person is not the caller’s', async () => {
+    const ctx = newContext();
+    const auth = await newRequester(ctx, 'super-administrator');
+    const { user: owner } = await ctx.newUser();
+    const asset = await newPhoto(ctx, { ownerId: owner.id });
+    const { person } = await ctx.newPerson({ ownerId: owner.id });
+    await expect(
+      ctx.getService(PersonService).createFace(auth, { assetId: asset.id, personId: person.personGroupId, ...faceBox }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    // A check still running when the request was refused would write its entry a moment later.
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    expect(await assetState(asset.id)).toMatchObject({ faceCount: 0 });
+    expect(await contentAudit(auth.user.id)).toEqual([]);
+    expect(await ownerNotifications(owner.id)).toEqual([]);
+  });
+
+  it('refuses the motion video of a live photo whose photo is locked', async () => {
+    const ctx = newContext();
+    const auth = await newRequester(ctx, 'super-administrator');
+    const access = ctx.get(AccessRepository);
+    const { user: owner } = await ctx.newUser();
+    const permissions = [
+      Permission.AssetRead,
+      Permission.AssetView,
+      Permission.AssetDownload,
+      Permission.AssetEditCreate,
+      Permission.AssetShare,
+    ];
+    for (const state of states) {
+      // The motion video is Hidden and stays so when its photo is locked.
+      const { asset: motion } = await ctx.newAsset({ ownerId: owner.id, visibility: AssetVisibility.Hidden });
+      const { asset: still } = await ctx.newAsset({
+        ownerId: owner.id,
+        visibility: state as AssetVisibility,
+        livePhotoVideoId: motion.id,
+      });
+      const ids = [still.id, motion.id];
+      const expected = new Set(state === 'locked' ? [] : ids);
+      for (const permission of permissions) {
+        expect(await checkAccess(access, { auth, permission, ids }), `${state}: ${permission}`).toEqual(expected);
+      }
+      const editable = await peekAssetEditAccess(access, { auth, ids });
+      expect(editable, `${state}: edit`).toEqual(expected);
+    }
+  });
 
   it('reaches another user’s albums, Spaces and timeline only as an active super-administrator', async () => {
     const collectionOperations = [

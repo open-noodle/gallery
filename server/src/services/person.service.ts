@@ -1066,12 +1066,11 @@ export class PersonService extends BaseService {
 
   // TODO return a asset face response
   async createFace(auth: AuthDto, dto: AssetFaceCreateDto): Promise<void> {
-    await Promise.all([
-      requireAssetEditAccess(this.accessRepository, { auth, ids: [dto.assetId] }),
-      // Upstream requires the caller's own person. PersonRead also admits space members, which would let them write
-      // faces into another member's person; space people go through SharedSpaceService.createSpaceAssetFace.
-      this.requireAccess({ auth, permission: Permission.PersonUpdate, ids: [dto.personId] }),
-    ]);
+    // Upstream requires the caller's own person. PersonRead also admits space members, which would let them write
+    // faces into another member's person; space people go through SharedSpaceService.createSpaceAssetFace.
+    await this.requireAccess({ auth, permission: Permission.PersonUpdate, ids: [dto.personId] });
+    // Last, because it records a super-administrator's change.
+    await requireAssetEditAccess(this.accessRepository, { auth, ids: [dto.assetId] });
 
     const [asset, person] = await Promise.all([
       this.assetRepository.getById(dto.assetId, { edits: true, exifInfo: true }),

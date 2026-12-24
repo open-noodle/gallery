@@ -14,7 +14,8 @@ import {
   mapTag,
 } from 'src/dtos/tag.dto.js';
 import { JobName, JobStatus, Permission, QueueName } from 'src/enum.js';
-import { checkAssetEditAccess } from 'src/gallery/utils/access-grants.js';
+import { resolveAssetEditAccess } from 'src/gallery/utils/access-grants.js';
+import { auditSuperAdministratorTags } from 'src/gallery/utils/super-administrator-access.js';
 import { galleryTagBulkFeedback } from 'src/gallery/utils/tag-bulk-feedback.js';
 import { Resource } from 'src/resource-paths.js';
 import { TagAssetTable } from 'src/schema/tables/tag-asset.table.js';
@@ -108,12 +109,13 @@ export class TagService extends BaseService {
   }
 
   async bulkTagAssets(auth: AuthDto, dto: TagBulkAssetsDto): Promise<TagBulkAssetsResponseDto> {
-    const [tagIds, assetIds] = await Promise.all([
+    const [tagIds, { allowed: assetIds, superAdministrator }] = await Promise.all([
       this.checkAccess({ auth, permission: Permission.TagAsset, ids: dto.tagIds }),
-      checkAssetEditAccess(this.accessRepository, { auth, ids: dto.assetIds }),
+      resolveAssetEditAccess(this.accessRepository, { auth, ids: dto.assetIds }),
     ]);
 
     const results = await this.tagRepository.upsertAssetIds(toTagAssets(tagIds, assetIds));
+    await auditSuperAdministratorTags(this.accessRepository, auth, superAdministrator, results);
     const changedAssetIds = new Set(results.map((item) => item.assetId));
     for (const assetId of changedAssetIds) {
       await this.updateTags(assetId);

@@ -65,8 +65,11 @@ export const withGalleryGrants = async (
 #734: the asset edits a space Owner/Editor may make on a member's asset (specs/2026-08-14-space-editor-asset-
 permissions-design.md): Permission.AssetUpdate (owner only, Immich's meaning), then the space edit grant over the
 rest. Called at each edit site the design grants, so a new upstream AssetUpdate call site stays owner-only.
+
+This only answers which assets the caller may edit: it does not record that the super-administrator role allowed one.
+A write uses requireAssetEditAccess, or resolveAssetEditAccess and then records the targets it returns.
 */
-export const checkAssetEditAccess = async (
+export const peekAssetEditAccess = async (
   access: AccessRepository,
   request: { auth: AuthDto; ids: string[] },
 ): Promise<Set<string>> => {
@@ -76,9 +79,12 @@ export const checkAssetEditAccess = async (
 
 type EditRequest = { auth: AuthDto; ids: string[]; change?: AssetManageChange };
 
-// Then a super-administrator over other users' unlocked assets, returned apart so a write can audit them. A change
-// only the owner may make (`isOwnerOnlyChange`) gets no super-administrator grant, so it is refused before any audit.
-const resolveAssetEditAccess = async (access: AccessRepository, { auth, ids, change }: EditRequest) => {
+/**
+The assets the caller may edit, for a write that skips the others. `superAdministrator` holds the ones only the
+super-administrator role allowed, with their owners: other users' unlocked assets, which the write must audit. A change
+only the owner may make (`isOwnerOnlyChange`) gets no super-administrator grant, so it is refused before any audit.
+*/
+export const resolveAssetEditAccess = async (access: AccessRepository, { auth, ids, change }: EditRequest) => {
   const owned = await checkAccess(access, { auth, permission: Permission.AssetUpdate, ids });
   if (auth.sharedLink) {
     return { allowed: owned, superAdministrator: new Map<string, string>() };

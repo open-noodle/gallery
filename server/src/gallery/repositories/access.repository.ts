@@ -592,6 +592,18 @@ export class SuperAdministratorAccess {
       .select(['asset.id', 'asset.ownerId'])
       .where('asset.id', 'in', [...assetIds])
       .where('asset.visibility', '!=', AssetVisibility.Locked)
+      // The motion video of a live photo stays Hidden when its photo is locked.
+      .where((eb) =>
+        eb.not(
+          eb.exists(
+            eb
+              .selectFrom('asset as still')
+              .select('still.id')
+              .whereRef('still.livePhotoVideoId', '=', 'asset.id')
+              .where('still.visibility', '=', AssetVisibility.Locked),
+          ),
+        ),
+      )
       .where('owner.status', '=', UserStatus.Active)
       .where('owner.deletedAt', 'is', null)
       .execute();
@@ -702,6 +714,22 @@ export class SuperAdministratorAccess {
       }
       await notifyOwnersOfSuperAdministratorChange(trx, actorId, operation, targets.values());
     });
+  }
+
+  /** The user's own tags on the given assets, for the log entry of a tagging. Other people's tags stay private. */
+  @GenerateSql({ params: [DummyValue.UUID, DummyValue.UUID_SET] })
+  @ChunkedArray({ paramIndex: 1 })
+  async getAssetTags(userId: string, assetIds: Set<string>) {
+    if (assetIds.size === 0) {
+      return [];
+    }
+    return this.db
+      .selectFrom('tag_asset')
+      .innerJoin('tag', 'tag.id', 'tag_asset.tagId')
+      .select(['tag_asset.assetId', 'tag_asset.tagId', 'tag.value'])
+      .where('tag_asset.assetId', 'in', [...assetIds])
+      .where('tag.userId', '=', userId)
+      .execute();
   }
 
   /** What an asset edit can change, read before the edit so the log shows each value before and after. */

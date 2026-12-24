@@ -14,6 +14,7 @@ const fieldLabels: Record<string, Translations> = {
   location: 'location',
   rating: 'rating',
   visibility: 'visibility',
+  tags: 'tags',
   isFavorite: 'favorite',
   name: 'name',
   color: 'color',

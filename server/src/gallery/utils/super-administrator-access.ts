@@ -202,6 +202,43 @@ export const assetEditDetails = async (access: AccessRepository, targets: Map<st
   };
 };
 
+const tagList = (tags: { value: string }[]) =>
+  tags
+    .map(({ value }) => value)
+    .toSorted()
+    .join(', ') || null;
+
+/**
+Records new tags on other users' photos, once they are linked: `linked` holds only the links the write added, so a photo
+that already had every tag leaves no entry. The log shows the caller's own tags on each photo before and after.
+*/
+export const auditSuperAdministratorTags = async (
+  access: AccessRepository,
+  auth: AuthDto,
+  targets: Map<string, string>,
+  linked: { tagId: string; assetId: string }[],
+) => {
+  const added = new Map<string, Set<string>>();
+  for (const { tagId, assetId } of linked) {
+    if (targets.has(assetId)) {
+      added.set(assetId, (added.get(assetId) ?? new Set()).add(tagId));
+    }
+  }
+  if (added.size === 0) {
+    return;
+  }
+  const tags = Map.groupBy(
+    await access.superAdministrator.getAssetTags(auth.user.id, new Set(added.keys())),
+    ({ assetId }) => assetId,
+  );
+  const changed = new Map([...targets].filter(([assetId]) => added.has(assetId)));
+  await auditSuperAdministratorAssets(access, auth, Permission.AssetUpdate, changed, (assetId) => {
+    const current = tags.get(assetId) ?? [];
+    const before = current.filter(({ tagId }) => !added.get(assetId)?.has(tagId));
+    return { fields: ['tags'], changes: { tags: { from: tagList(before), to: tagList(current) } } };
+  });
+};
+
 /** Each field a write set to a new value, before and after. Fields left as they were are skipped. */
 export const valueChanges = (before: object | undefined, after: object) => {
   const previous = (before ?? {}) as Record<string, unknown>;
