@@ -26,14 +26,19 @@ import androidx.compose.ui.platform.InspectableValue
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.TouchInjectionScope
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.pinch
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
@@ -144,6 +149,16 @@ class DetailsPageTest {
       up()
     }
     compose.waitForIdle()
+  }
+
+  private fun sideways(forward: Boolean, at: Float = .7f) {
+    touch {
+      down(Offset(if (forward) width * .8f else width * .2f, height * at))
+      repeat(10) { moveBy(Offset((if (forward) -width else width) * .06f, 0f), 16) }
+      up()
+    }
+    compose.waitForIdle()
+    frame()
   }
 
   private fun back() {
@@ -290,6 +305,20 @@ class DetailsPageTest {
   }
 
   @Test
+  fun `above its open details the picture is not zoomed`() {
+    show()
+    val whole = picture
+    flick(-160f)
+    touch {
+      val spot = Offset(centerX, height * .2f)
+      pinch(spot - Offset(10f, 0f), spot - Offset(60f, 0f), spot + Offset(10f, 0f), spot + Offset(60f, 0f))
+    }
+    compose.waitForIdle()
+    assertEquals(whole.size, picture.size)
+    assertAtStop()
+  }
+
+  @Test
   fun `what scrolls the page without a finger leaves it at its stops`() {
     show()
     val whole = picture
@@ -349,6 +378,97 @@ class DetailsPageTest {
     assertClosed(whole)
   }
 
+  // ---- sideways
+
+  @Test
+  fun `swiped sideways, the next one comes with its details at its stop`() {
+    show(film, photo(2), photo(3))
+    flick(-160f)
+    drag(-200f, from = .9f)
+    sideways(forward = true)
+    assertEquals(row(2), scene.stage.opened?.row)
+    compose.onNodeWithTag("line-2-0").assertIsDisplayed()
+    assertEquals(window.height / 3, compose.onNodeWithTag("line-2-0").top() - head(), 2f)
+  }
+
+  /** What is above the first line in the details. */
+  private fun head() = (10 + 4 + 16 + 64) * dp
+
+  private fun androidx.compose.ui.test.SemanticsNodeInteraction.top() = fetchSemanticsNode().positionInRoot.y
+
+  @Test
+  fun `each is where it was left, until the details are closed`() {
+    show(film, photo(2), photo(3), photo(4))
+    flick(-160f)
+    drag(-200f, from = .9f)
+    val left = compose.onNodeWithTag("line-1-10").top()
+    // So far away that its page is gone meanwhile.
+    repeat(3) { sideways(forward = true) }
+    assertEquals(row(4), scene.stage.opened?.row)
+    repeat(3) { sideways(forward = false) }
+    assertEquals(row(1), scene.stage.opened?.row)
+    assertEquals(left, compose.onNodeWithTag("line-1-10").top(), 2f)
+
+    sideways(forward = true)
+    back()
+    sideways(forward = false)
+    compose.onNodeWithTag("viewer-details").assertDoesNotExist()
+    flick(-160f)
+    assertAtStop()
+  }
+
+  @Test
+  fun `the neighbours' details are made once the page rests, not while it moves`() {
+    show(film, photo(2))
+    drag(-100f, lift = false)
+    compose.onAllNodesWithTag("viewer-details").assertCountEquals(1)
+    compose.mainClock.autoAdvance = false
+    touch { up() }
+    repeat(5) { compose.mainClock.advanceTimeByFrame() }
+    assertTrue("on its way", details > window.height / 3 + 10 * dp)
+    compose.onAllNodesWithTag("viewer-details").assertCountEquals(1)
+    compose.mainClock.autoAdvance = true
+    compose.waitForIdle()
+    compose.onAllNodesWithTag("viewer-details").assertCountEquals(2)
+  }
+
+  @Test
+  fun `where it was left, it is again once the details are as long as they were`() {
+    show(film, photo(2), photo(3), photo(4))
+    flick(-160f)
+    drag(-300f, from = .9f)
+    val left = compose.onNodeWithTag("line-1-10").top()
+    repeat(3) { sideways(forward = true) }
+    // What the server says of it has not come yet.
+    compose.runOnIdle { lines[1] = 11 }
+    repeat(3) { sideways(forward = false) }
+    assertTrue("too short", compose.onNodeWithTag("line-1-10").top() > left + 20 * dp)
+    compose.runOnIdle { lines[1] = 40 }
+    compose.waitForIdle()
+    assertEquals(left, compose.onNodeWithTag("line-1-10").top(), 2f)
+  }
+
+  @Test
+  fun `closed on one, they are closed on its neighbours`() {
+    show(film, photo(2))
+    val whole = picture
+    flick(-160f)
+    sideways(forward = true)
+    back()
+    assertEquals(row(2), scene.stage.opened?.row)
+    sideways(forward = false)
+    assertClosed(whole)
+  }
+
+  @Test
+  fun `a row in the details scrolls by itself, and at its end the next swipe turns the page`() {
+    show(film, photo(2))
+    flick(-160f)
+    val at = (bounds("people-1").center.y) / window.height
+    repeat(6) { sideways(forward = true, at = at) }
+    assertEquals("it scrolled, or the page would have turned at the first", row(2), scene.stage.opened?.row)
+  }
+
   // ---- videos
 
   @Test
@@ -364,7 +484,67 @@ class DetailsPageTest {
     assertTrue(clips.made.single().playing)
   }
 
+  @Test
+  fun `however its page is scrolled, it stays the same video`() {
+    show(film, photo(2))
+    flick(-160f)
+    // At the end of its own fling the scroller tells the pager around it.
+    flick(-300f, from = .9f)
+    flick(300f, from = .3f)
+    drag(-300f, from = .9f)
+    flick(300f, from = .3f)
+    assertAtStop()
+    val whole = picture.size
+    flick(160f)
+    compose.onNodeWithTag("viewer-details").assertDoesNotExist()
+    assertEquals(whole, picture.size)
+    assertEquals(1, clips.made.size)
+    assertEquals(0, clips.made.single().released)
+    assertTrue(clips.made.single().playing)
+  }
+
+  @Test
+  fun `a video swiped to waits on its first frame, and plays once the details are closed`() {
+    show(photo(1), photo(2, kind = AssetKind.Video))
+    flick(-160f)
+    sideways(forward = true)
+    val clip = clips.made.single()
+    assertFalse(clip.playing)
+    assertEquals("moved up with its page", window.height / 3 + 24 * dp, picture.bottom, 2f)
+    back()
+    assertTrue(clip.playing)
+  }
+
   // ---- around it
+
+  @Test
+  fun `made again, the window has them open where they were`() {
+    val restoration = StateRestorationTester(compose)
+    restoration.setContent(content(Phone))
+    open(film, photo(2), photo(3))
+    flick(-160f)
+    drag(-200f, from = .9f)
+    val left = compose.onNodeWithTag("line-1-10").top()
+    sideways(forward = true)
+    drag(-120f, from = .9f)
+    val second = compose.onNodeWithTag("line-2-10").top()
+    restoration.emulateSavedInstanceStateRestore()
+    compose.waitForIdle()
+    assertEquals(second, compose.onNodeWithTag("line-2-10").top(), 2f)
+    sideways(forward = false)
+    assertEquals("its neighbour too", left, compose.onNodeWithTag("line-1-10").top(), 2f)
+  }
+
+  @Test
+  fun `a field that is written in is left when the next picture comes, which saves it`() {
+    show(film, photo(2))
+    flick(-160f)
+    compose.onNodeWithTag("field-1").performClick()
+    compose.onNodeWithTag("field-1").assertIsFocused()
+    sideways(forward = true, at = .7f)
+    assertEquals(row(2), scene.stage.opened?.row)
+    compose.onNodeWithTag("field-1").assertIsNotFocused()
+  }
 
   @Test
   fun `with reduced motion a button moves the page at once, and a finger still pulls it`() {

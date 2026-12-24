@@ -43,6 +43,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
@@ -80,6 +81,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.max
 
@@ -450,6 +452,9 @@ private fun ViewerContent(
     if (on) m.details.open() else m.details.close()
     scope.launch { page.goTo(if (on) page.stop else 0, policy.movement(Spring.Photo)) }
   }
+  // What is written in the details of a photo is saved when it is swiped away.
+  val focus = LocalFocusManager.current
+  LaunchedEffect(row) { focus.clearFocus() }
   OnBack(BackLayer.Details, m.details.isOpen && !m.isClosing) { showDetails(false) }
   OnBackGesture(BackLayer.Viewer, !m.isClosing) { gesture ->
     try {
@@ -518,12 +523,15 @@ private fun ViewerContent(
     actions.onZoomed = { zoomed = it }
     actions.onMotion = { motionPlaying = it }
 
+    // Not only [PagerState.isScrollInProgress]: the end of a fling in the details reaches the pager, which moves for a moment and goes nowhere.
+    val isPagerStill by remember { derivedStateOf { !pager.isScrollInProgress || pager.currentPageOffsetFraction == 0f } }
+    val isStill by remember { derivedStateOf { isPagerStill && m.page?.scroll?.isScrollInProgress != true } }
     HorizontalPager(
       pager,
       Modifier.fillMaxSize().testTag("viewer-pages"),
       pageSpacing = PAGE_GAP,
       beyondViewportPageCount = 1,
-      userScrollEnabled = !zoomed && m.info < .01f && !m.isClosing && m.landed,
+      userScrollEnabled = !zoomed && !m.isClosing && m.landed,
       // Kept in a bundle: a key the system can store.
       key = { session.snapshot?.takeIf { s -> it < s.size }?.let { s -> "${s.keyHigh(it)}:${s.keyLow(it)}" } ?: "$it" },
     ) { index ->
@@ -534,8 +542,9 @@ private fun ViewerContent(
       Box(Modifier.fillMaxSize()) {
         PhotoPage(
           stage, session, m, actions, pageRow, firstRow, stackShown[pageRow], list.colors.getOrNull(index) ?: 0, isCurrent,
-          isCurrent && index == pager.settledPage && !pager.isScrollInProgress, settings, online, motionPlaying && pageRow == row, player, note, w, h, ::pull,
+          isCurrent && index == pager.settledPage && isPagerStill, settings, online, motionPlaying && pageRow == row, player, note, w, h, ::pull,
           spatial, moments.box?.takeIf { it.row == pageRow }, text,
+          isVisible = { abs(pager.currentPage + pager.currentPageOffsetFraction - index) < 1f }, isStill = { isStill },
           onCloseDetails = { showDetails(false) }, details = detailsSlot,
         )
       }
