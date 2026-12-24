@@ -401,15 +401,14 @@ private fun Ready(open: OpenEdit, ready: EditorState.Ready, online: Boolean, wid
 @Composable
 private fun ToolTabs(tools: List<EditorTool>, shown: EditorTool, onPick: (EditorTool) -> Unit) {
   // At a large font the tools scroll rather than break their names; otherwise they sit in the middle.
+  // Four side by side with their icons are wider than a phone, so then the names go under the icons.
+  val stacked = tools.size > 3
   Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
     Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp).selectableGroup()) {
       for (tool in tools) {
         val selected = tool == shown
         val color = if (selected) MaterialTheme.colorScheme.primary else OnPhoto.content.copy(alpha = .7f)
-        Row(
-          Modifier.heightIn(min = 48.dp).selectable(selected, role = Role.Tab) { onPick(tool) }.padding(horizontal = 16.dp).testTag("tool-${tool.name}"),
-          verticalAlignment = Alignment.CenterVertically,
-        ) {
+        val icon = @Composable {
           Icon(
             when (tool) {
               EditorTool.Looks -> EditorIcons.Looks
@@ -420,6 +419,8 @@ private fun ToolTabs(tools: List<EditorTool>, shown: EditorTool, onPick: (Editor
             },
             null, tint = color,
           )
+        }
+        val name = @Composable { modifier: Modifier ->
           Text(
             tr(
               when (tool) {
@@ -430,8 +431,21 @@ private fun ToolTabs(tools: List<EditorTool>, shown: EditorTool, onPick: (Editor
                 EditorTool.Portrait -> S.editor_portrait
               },
             ),
-            Modifier.padding(start = 8.dp), color = color, style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false,
+            modifier, color = color, style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false,
           )
+        }
+        val tab = Modifier.heightIn(min = 48.dp).selectable(selected, role = Role.Tab) { onPick(tool) }
+          .padding(horizontal = if (stacked) 12.dp else 16.dp).testTag("tool-${tool.name}")
+        if (stacked) {
+          Column(tab, verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+            icon()
+            name(Modifier)
+          }
+        } else {
+          Row(tab, verticalAlignment = Alignment.CenterVertically) {
+            icon()
+            name(Modifier.padding(start = 8.dp))
+          }
         }
       }
     }

@@ -304,7 +304,7 @@ class EditorScreenTest {
     ports.makesDepth = true
     show()
     tap("tool-Portrait")
-    compose.onNodeWithTag("depth-state").assertTextContains("depth map", substring = true)
+    compose.onNodeWithTag("depth-state").assertTextContains("couldn't be worked out", substring = true)
     ports.depthFailing = null
     tap("depth-retry")
     compose.onNodeWithTag("blur").assertExists()
