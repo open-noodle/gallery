@@ -1,8 +1,10 @@
 package de.opennoodle.gallery.core.model.create
 
 import de.opennoodle.gallery.core.model.RemoteId
+import kotlinx.serialization.Serializable
 
 /** A photo to make something of: its shape is known before its picture is. A server that does not say the size gives a square. */
+@Serializable
 data class CreatePhoto(val id: RemoteId, val size: CollageSize = CollageSize(1.0, 1.0), val thumbHash: String? = null) {
   constructor(id: RemoteId, width: Int?, height: Int?, thumbHash: String? = null) : this(
     id,
@@ -12,6 +14,7 @@ data class CreatePhoto(val id: RemoteId, val size: CollageSize = CollageSize(1.0
 }
 
 /** How the page looks. */
+@Serializable
 data class CollageDesign(
   val layout: CollageLayout = CollageLayout.Grid1,
   val ratio: Double = Collage.shapes[0].second,
@@ -27,6 +30,7 @@ data class CollageDesign(
  * One collage while it is made: which photo is in which frame, and how the page looks. Every change is a new value. The web's is
  * `web/src/lib/gallery/create/collage-editor.svelte.ts`, the iPhone app's `CollageMaker.swift`.
  */
+@Serializable
 @ConsistentCopyVisibility
 data class CollageMaker private constructor(
   val photos: List<CreatePhoto>,

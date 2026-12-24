@@ -1,5 +1,6 @@
 package de.opennoodle.gallery.core.model.create
 
+import kotlinx.serialization.Serializable
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.ln
@@ -7,6 +8,7 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
 
+@Serializable
 data class CollageSize(val width: Double, val height: Double)
 
 data class CollageBox(val x: Double, val y: Double, val width: Double, val height: Double)
@@ -24,6 +26,7 @@ data class CollageFrame(
 )
 
 /** The part of a photo a frame shows: the point it centers on, in parts of the photo, and how far it is zoomed in. */
+@Serializable
 data class CollageView(val x: Double, val y: Double, val zoom: Double) {
   companion object {
     /** Photos are seldom centered on what matters: heads are nearer the top. */

@@ -1,0 +1,157 @@
+package de.opennoodle.gallery.feature.create
+
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.pinch
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import de.opennoodle.gallery.core.model.AppError
+import de.opennoodle.gallery.core.model.AppException
+import de.opennoodle.gallery.core.model.Route
+import de.opennoodle.gallery.core.model.create.CollageLayout
+import de.opennoodle.gallery.core.model.create.CollageMaker
+import kotlinx.coroutines.CompletableDeferred
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+
+@RunWith(AndroidJUnit4::class)
+@Config(qualifiers = "w412dp-h915dp")
+class CollagePageTest {
+  @get:Rule val compose = createComposeRule()
+  private lateinit var ports: FakePorts
+  private lateinit var model: CollageModel
+
+  private fun show(count: Int = 4, available: Int = 8, language: String = "en", set: (CollageMaker) -> CollageMaker = { it }) = compose.setContent {
+    Window(language = language) {
+      val scope = rememberCoroutineScope()
+      ports = remember { FakePorts(scope) }
+      model = remember { CollageModel(ports, set(CollageMaker.of(photos(1..available, 400, 400), count)!!)) }
+      CollagePage(model) {}
+    }
+  }
+
+  @Test
+  fun `a selected photo is moved, zoomed, replaced and removed`() {
+    show()
+    compose.onNodeWithTag("collage-frame-0").assertIsNotSelected().performClick().assertIsSelected()
+    val shown = model.maker.chosen[0]
+    compose.onNodeWithTag("collage-frame-0").performTouchInput { pinch(center - Offset(10f, 0f), center - Offset(60f, 0f), center + Offset(10f, 0f), center + Offset(60f, 0f)) }
+    val zoomed = compose.runOnIdle { model.maker.viewOf(shown) }
+    assertTrue("$zoomed", zoomed.zoom > 1.5)
+    compose.onNodeWithTag("collage-frame-0").performTouchInput {
+      down(center)
+      repeat(5) { moveBy(Offset(12f, 0f)) }
+      up()
+    }
+    compose.runOnIdle { assertTrue("the photo follows the finger", model.maker.viewOf(shown).x < zoomed.x) }
+    compose.onNodeWithTag("collage-choice-7").performScrollTo().performClick()
+    compose.runOnIdle { assertEquals(id(8), model.maker.chosen[0]) }
+    compose.onNodeWithTag("collage-frame-1").performClick()
+    compose.onNodeWithTag("collage-remove").performScrollTo().performClick()
+    compose.runOnIdle { assertEquals(3, model.maker.chosen.size) }
+  }
+
+  @Test
+  fun `in a turned print the photo follows the finger too, in a language read from the right`() {
+    show(language = "ar") { it.withLayout(CollageLayout.Prints).zoom(0, 3.0).select(0) }
+    val shown = model.maker.chosen[0]
+    val before = model.maker.viewOf(shown)
+    compose.onNodeWithTag("collage-frame-0").performTouchInput {
+      down(center)
+      repeat(5) { moveBy(Offset(12f, 0f)) }
+      up()
+    }
+    compose.runOnIdle { assertTrue(model.maker.viewOf(shown).x < before.x) }
+  }
+
+  @Test
+  fun `a photo that is not selected lets the page scroll`() {
+    show { it.zoom(0, 3.0) }
+    val before = model.maker
+    compose.onNodeWithTag("collage-frame-0").performTouchInput {
+      down(center)
+      repeat(5) { moveBy(Offset(0f, -20f)) }
+      up()
+    }
+    compose.runOnIdle { assertEquals(before, model.maker) }
+  }
+
+  @Test
+  fun `TalkBack moves a selected photo`() {
+    show { it.zoom(0, 3.0).select(0) }
+    val shown = model.maker.chosen[0]
+    val before = model.maker.viewOf(shown)
+    compose.onNodeWithTag("collage-frame-0").performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 40f) }
+    compose.runOnIdle { assertTrue(model.maker.viewOf(shown).y > before.y) }
+  }
+
+  @Test
+  fun `no fewer photos than a collage has, and no more than fit`() {
+    show(count = 6)
+    compose.onNodeWithTag("collage-choice-7").performScrollTo().assertIsNotEnabled()
+    compose.runOnIdle { model.change { maker -> generateSequence(maker) { it.remove(0) }.first { !it.canRemove }.select(0) } }
+    compose.onNodeWithTag("collage-remove").performScrollTo().assertIsNotEnabled()
+  }
+
+  @Test
+  fun `the page takes its looks`() {
+    show()
+    compose.onNodeWithTag("collage-layout-prints").performScrollTo().performClick().assertIsSelected()
+    compose.onNodeWithTag("collage-shape-1:1").performScrollTo().performClick()
+    compose.onNodeWithTag("collage-background-2").performScrollTo().performClick()
+    compose.onNodeWithTag("collage-title").performScrollTo().performTextInput("Iceland".repeat(20))
+    compose.runOnIdle {
+      val design = model.maker.design
+      assertEquals(CollageLayout.Prints to 1.0, design.layout to design.ratio)
+      assertEquals(0x18191C to 80, design.background to design.title.length)
+    }
+  }
+
+  @Test
+  fun `where it went is said, and that it did not`() {
+    show()
+    val gate = CompletableDeferred<Unit>()
+    ports.onSave = {
+      gate.await()
+      CollageOutcome.Uploaded
+    }
+    compose.onNodeWithTag("collage-save").performClick()
+    compose.waitUntil(20_000) { ports.saved.size == 1 }
+    compose.onNodeWithTag("collage-save").performClick()
+    gate.complete(Unit)
+    compose.waitUntil(20_000) { model.saving is CollageModel.Saving.Done }
+    assertEquals("a second tap does nothing", 1, ports.saved.size)
+    compose.onNodeWithText("The collage is in your photos", useUnmergedTree = true).assertExists()
+    ports.onSave = { CollageOutcome.Waiting }
+    compose.onNodeWithTag("collage-save").performClick()
+    compose.waitUntil(20_000) { model.saving == CollageModel.Saving.Done(CollageOutcome.Waiting) }
+    compose.onNodeWithText("The collage goes to your photos as soon as your server can be reached.", useUnmergedTree = true).assertExists()
+    ports.onSave = { throw AppException(AppError.Quota) }
+    compose.onNodeWithTag("collage-save").performClick()
+    compose.waitUntil(20_000) { model.saving == CollageModel.Saving.Failed }
+    compose.onNodeWithTag("collage-failed").assertExists()
+  }
+
+  @Test
+  fun `one photo is no collage`() {
+    compose.setContent { Window { CollagePage(FakePorts(rememberCoroutineScope()), Route.Collage(photos(1..1))) {} } }
+    compose.onNodeWithText("A collage needs at least two photos.").assertExists()
+    compose.onNodeWithTag("collage-save").assertDoesNotExist()
+  }
+}
