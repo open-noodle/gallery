@@ -87,6 +87,7 @@ import de.opennoodle.gallery.ui.design.components.ToastHost
 import de.opennoodle.gallery.ui.design.components.largePageTop
 import de.opennoodle.gallery.ui.design.shell.BackLayer
 import de.opennoodle.gallery.ui.design.shell.GroupingRow
+import de.opennoodle.gallery.ui.design.shell.LocalPageDock
 import de.opennoodle.gallery.ui.design.shell.OnBack
 import de.opennoodle.gallery.ui.design.strings.LocalStrings
 import de.opennoodle.gallery.ui.design.strings.S
@@ -147,6 +148,9 @@ fun MapScreen(
   isOnTop: Boolean = true, searched: String? = null, onSearchEverywhere: ((String) -> Unit)? = null,
 ) {
   val room = dockedListRoom(searched != null)
+  // The search's field and the keyboard lie over the map and its sheet, which stay where they are: else opening them would show less
+  // of the map, and count the photos in sight anew.
+  val dock = LocalPageDock.current?.takeIf { it.isShown }?.room ?: 0.dp
   if (state.server.isOff) return TurnedOff(actions::back, modifier)
   val map = rememberMapState(at?.let { MapPosition(it, AT_ZOOM) })
   val messages = remember { SnackbarHostState() }
@@ -175,7 +179,7 @@ fun MapScreen(
   val content = remember(markers, here) { MapContent(markers, here = here) }
   // Nothing on the map is called what is typed: the Library may still have photos of it.
   val everywhere = onSearchEverywhere?.takeIf { state.places?.isEmpty() == true }?.let { go -> { go(searched.orEmpty()) } }
-  val frame = Frame(state, map, kit, content, onOpen, actions, locating, isOnTop, room, everywhere) { settings = true }
+  val frame = Frame(state, map, kit, content, onOpen, actions, locating, isOnTop, dock, room, everywhere) { settings = true }
   val shown = (state.photos as? PhotosState.Shown)?.photos
   Surface(modifier.fillMaxSize().testTag("map-page"), color = MaterialTheme.colorScheme.surface) {
     BoxWithConstraints {
@@ -216,7 +220,7 @@ private fun GoesToPlaces(state: MapPageState, map: MapState) {
 
 private class Frame(
   val state: MapPageState, val map: MapState, val kit: MapKit, val content: MapContent, val onOpen: OpenPhoto?, val actions: MapActions, val locating: Locating,
-  val isOnTop: Boolean, val room: Dp, val onEverywhere: (() -> Unit)?, val onSettings: () -> Unit,
+  val isOnTop: Boolean, val dock: Dp, val room: Dp, val onEverywhere: (() -> Unit)?, val onSettings: () -> Unit,
 )
 
 /** What the dock or the search's field covers at the bottom, above the keyboard while it is up. */
@@ -230,8 +234,8 @@ private fun covered(room: Dp): Dp =
 private fun Below(frame: Frame, photos: ShownPhotos?, host: PhotosHost, height: Dp) {
   val sheet = rememberBottomSheetScaffoldState()
   val scope = rememberCoroutineScope()
-  // How many there are stays in sight above the dock and the search's field.
-  val peek = minOf(maxOf(height * .25f, 148.dp) + covered(frame.room), height * .75f)
+  // How many there are stays in sight above the dock.
+  val peek = minOf(maxOf(height * .25f, 148.dp) + frame.dock, height * .75f)
   OnBack(BackLayer.Details, sheet.bottomSheetState.currentValue == SheetValue.Expanded) { scope.launch { sheet.bottomSheetState.partialExpand() } }
   BottomSheetScaffold(
     sheetContent = {
@@ -246,7 +250,7 @@ private fun Below(frame: Frame, photos: ShownPhotos?, host: PhotosHost, height: 
 @Composable
 private fun Beside(frame: Frame, photos: ShownPhotos?, host: PhotosHost, width: Dp) {
   Row {
-    Box(Modifier.weight(1f).fillMaxHeight()) { Map(frame, Modifier.fillMaxSize(), covered(frame.room)) }
+    Box(Modifier.weight(1f).fillMaxHeight()) { Map(frame, Modifier.fillMaxSize(), frame.dock) }
     Column(
       Modifier.width(width).fillMaxHeight()
         .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.End)).padding(top = 12.dp),
@@ -329,7 +333,9 @@ private fun Map(frame: Frame, modifier: Modifier, sheet: Dp) {
         map, state.server.look(state.settings.isDark(isSystemInDarkTheme())), frame.content, listener, Modifier.fillMaxSize(), PaddingValues(bottom = sheet), frame.isOnTop,
       )
     }
-    BoxWithConstraints(Modifier.fillMaxSize()) { Over(frame, sheet, maxHeight - sheet) }
+    // What can be pressed moves up from under the search's field; the map does not.
+    val below = maxOf(sheet, covered(frame.room))
+    BoxWithConstraints(Modifier.fillMaxSize()) { Over(frame, below, maxHeight - below) }
   }
 }
 

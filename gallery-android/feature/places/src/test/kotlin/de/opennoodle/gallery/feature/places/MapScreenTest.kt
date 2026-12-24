@@ -181,13 +181,55 @@ class MapScreenTest {
   }
 
   @Test
-  fun `where the search leaves little of the map its zoom buttons give way to the settings' button`() {
+  fun `where the search's keyboard leaves little of the map its zoom buttons give way to the settings' button`() {
     searched = ""
-    show(DpSize(400.dp, 420.dp))
+    show(DpSize(400.dp, 640.dp))
+    compose.onNodeWithTag("zoom-in").assertExists()
+    keyboard(330)
     compose.onNodeWithTag("map-settings").assertExists()
     compose.onAllNodesWithTag("zoom-in").assertCountEquals(0)
-    compose.runOnIdle { searched = null }
+    keyboard(0)
     compose.onNodeWithTag("zoom-in").assertExists()
+  }
+
+  private fun keyboard(height: Int) {
+    compose.runOnIdle {
+      val insets = android.view.WindowInsets.Builder().setInsets(android.view.WindowInsets.Type.ime(), android.graphics.Insets.of(0, 0, 0, height)).build()
+      compose.activity.window.decorView.dispatchApplyWindowInsets(insets)
+    }
+    compose.waitForIdle()
+  }
+
+  @Test
+  fun `neither the search nor its keyboard moves the map or the sheet over it`() {
+    for (size in listOf(Phone, Tablet)) assertStays(size)
+  }
+
+  private var size by mutableStateOf(Phone)
+  private val dock = PageDock().apply { tabs = 88.dp }
+  private var isDrawn = false
+
+  private fun assertStays(of: DpSize) {
+    size = of
+    searched = null
+    if (!isDrawn) compose.setContent { CompositionLocalProvider(LocalPageDock provides dock) { Content(size) } }
+    isDrawn = true
+    keyboard(0)
+    fun top() = compose.onNodeWithTag("map-count").fetchSemanticsNode().boundsInRoot.top
+    val room = engine.room.calculateBottomPadding()
+    val top = top()
+    compose.runOnIdle { searched = "" }
+    compose.waitForIdle()
+    assertEquals("$of, the search open", room to top, engine.room.calculateBottomPadding() to top())
+    keyboard(300)
+    assertEquals("$of, its keyboard up", room to top, engine.room.calculateBottomPadding() to top())
+    // What can be pressed stays clear of the field over the keyboard.
+    val here = compose.onNodeWithTag("my-location").fetchSemanticsNode().boundsInRoot
+    assertTrue("$of $here", here.bottom <= of.height.value - 300 - 72)
+    keyboard(0)
+    compose.runOnIdle { searched = null }
+    compose.waitForIdle()
+    assertEquals("$of, the search closed", room to top, engine.room.calculateBottomPadding() to top())
   }
 
   @Test
