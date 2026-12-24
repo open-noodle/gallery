@@ -3,6 +3,7 @@ import { AssetController } from 'src/controllers/asset.controller.js';
 import { controllers } from 'src/controllers/index.js';
 import { GalleryAssetController } from 'src/gallery/controllers/gallery-asset.controller.js';
 import { DataSaverVideoService } from 'src/gallery/services/data-saver-video.service.js';
+import { EditCopyService } from 'src/gallery/services/edit-copy.service.js';
 import { GalleryAssetService } from 'src/gallery/services/gallery-asset.service.js';
 import { SpatialSceneService } from 'src/gallery/services/spatial-scene.service.js';
 import { factory } from 'test/small.factory.js';
@@ -13,12 +14,14 @@ describe(GalleryAssetController.name, () => {
   const service = mockBaseService(GalleryAssetService);
   const spatialScene = mockBaseService(SpatialSceneService);
   const dataSaverVideo = mockBaseService(DataSaverVideoService);
+  const editCopy = mockBaseService(EditCopyService);
 
   beforeAll(async () => {
     ctx = await controllerSetup(GalleryAssetController, [
       { provide: GalleryAssetService, useValue: service },
       { provide: SpatialSceneService, useValue: spatialScene },
       { provide: DataSaverVideoService, useValue: dataSaverVideo },
+      { provide: EditCopyService, useValue: editCopy },
     ]);
     return () => ctx.close();
   });
@@ -27,11 +30,39 @@ describe(GalleryAssetController.name, () => {
     service.resetAllMocks();
     spatialScene.resetAllMocks();
     dataSaverVideo.resetAllMocks();
+    editCopy.resetAllMocks();
     ctx.reset();
   });
 
   it('is mounted before AssetController so PUT /assets/favorites wins over PUT /assets/:id', () => {
     expect(controllers.indexOf(GalleryAssetController)).toBeLessThan(controllers.indexOf(AssetController));
+  });
+
+  describe('POST /assets/:id/edits/copy', () => {
+    const id = factory.uuid();
+    const copy = (body: object) => request(ctx.getHttpServer()).post(`/assets/${id}/edits/copy`).send(body);
+
+    it('should be an authenticated route', async () => {
+      await copy({});
+      expect(ctx.authenticate).toHaveBeenCalled();
+    });
+
+    it('should take a copy without any edits', async () => {
+      const { status } = await copy({});
+      expect(status).toBe(201);
+      expect(editCopy.create).toHaveBeenCalledWith(undefined, id, {});
+    });
+
+    it('should refuse an edit Immich would refuse', async () => {
+      const { status } = await copy({ edits: [{ action: 'rotate', parameters: { angle: 45 } }] });
+      expect(status).toBe(400);
+      expect(editCopy.create).not.toHaveBeenCalled();
+    });
+
+    it('should refuse an adjustment out of range', async () => {
+      const { status } = await copy({ adjust: { exposure: 101 } });
+      expect(status).toBe(400);
+    });
   });
 
   describe('PUT /assets/favorites', () => {

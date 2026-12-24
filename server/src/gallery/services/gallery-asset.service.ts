@@ -17,13 +17,13 @@ import {
 import { AssetVideoTrimDto, AssetVideoTrimResponseDto } from 'src/gallery/dtos/video-trim.dto.js';
 import { checkAssetEditAccess } from 'src/gallery/utils/access-grants.js';
 import { logCrossOwnerEdit } from 'src/gallery/utils/cross-owner-edit.js';
+import { requireEditableImage } from 'src/gallery/utils/editable-image.js';
 import { isSpatialSceneEnabled } from 'src/gallery/utils/spatial-scene.js';
 import { AccessRepository } from 'src/repositories/access.repository.js';
 import { AssetFavoriteRepository } from 'src/repositories/asset-favorite.repository.js';
 import { Resource } from 'src/resource-paths.js';
 import { BaseService } from 'src/services/base.service.js';
 import { requireAccess } from 'src/utils/access.js';
-import { isPanorama } from 'src/utils/asset.util.js';
 import { ImmichStreamResponse, type ImmichMediaResponse } from 'src/utils/file.js';
 
 /**
@@ -266,26 +266,7 @@ export class GalleryAssetService extends BaseService {
   /** The same images Immich lets you edit (AssetService.editAsset): the adjusted thumbnails are its edited ones. */
   private async requireAdjustable(id: string) {
     const asset = await this.assetRepository.getForEdit(id);
-    if (!asset) {
-      throw new BadRequestException('Asset not found');
-    }
-
-    if (asset.type !== AssetType.Image) {
-      throw new BadRequestException('Only images can be adjusted');
-    }
-
-    if (asset.livePhotoVideoId) {
-      throw new BadRequestException('Adjusting live photos is not supported');
-    }
-
-    if (isPanorama(asset)) {
-      throw new BadRequestException('Adjusting panorama images is not supported');
-    }
-
-    const extension = asset.originalPath?.toLowerCase();
-    if (extension?.endsWith('.gif') || extension?.endsWith('.svg')) {
-      throw new BadRequestException('Adjusting GIF or SVG images is not supported');
-    }
+    requireEditableImage(asset);
   }
 
   async removeAdjust(auth: AuthDto, id: string): Promise<void> {
