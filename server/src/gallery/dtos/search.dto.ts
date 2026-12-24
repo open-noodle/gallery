@@ -101,27 +101,31 @@ const descriptionFilter = boundedTextFilter(z.string().trim())
   .describe('Filter by description text')
   .meta(DEPRECATED_FLAT_FIELD);
 
+const originalFileNameFilter = boundedTextFilter(z.string().trim())
+  .optional()
+  .describe('Filter by original file name')
+  .meta(DEPRECATED_FLAT_FIELD);
+
 /** MetadataSearchSchema */
 export const GalleryMetadataSearchExtension = {
   aspectClasses: aspectClassesBody,
   hasUnidentifiedPeople: hasUnidentifiedPeopleBody,
   description: descriptionFilter,
-  originalFileName: boundedTextFilter(z.string().trim())
-    .optional()
-    .describe('Filter by original file name')
-    .meta(DEPRECATED_FLAT_FIELD),
+  originalFileName: originalFileNameFilter,
 };
 
 /** StatisticsSearchSchema */
 export const GalleryStatisticsSearchExtension = { description: descriptionFilter };
 
 /**
-SmartSearchSchema. Not marked DEPRECATED_FLAT_FIELD: that meta advertises a structured V3 replacement, and
-neither field has one (`order` here means relevance-vs-date on smart search).
+SmartSearchSchema. The text filters have a structured V3 replacement, so they are marked like metadata search's. The
+other fields have none (`order` here means relevance-vs-date on smart search).
 */
 export const GallerySmartSearchExtension = {
   aspectClasses: aspectClassesBody,
   hasUnidentifiedPeople: hasUnidentifiedPeopleBody,
+  description: descriptionFilter,
+  originalFileName: originalFileNameFilter,
   order: AssetOrderSchema.optional().describe('Sort order (omit for relevance)'),
   // POST body, so a real boolean — stringToBool is for the query-string suggestion DTOs.
   withSharedSpaces: z.boolean().optional().describe('Include shared spaces the user is a member of'),
@@ -306,6 +310,7 @@ export const searchOptionsDimensions = [
   'cameras',
   'ratings',
   'mediaTypes',
+  'aspectClasses',
 ] as const;
 export type SearchOptionsDimension = (typeof searchOptionsDimensions)[number];
 const SearchOptionsDimensionSchema = z.enum(searchOptionsDimensions).meta({ id: 'SearchOptionsDimension' });
@@ -326,6 +331,7 @@ const SearchOptionsRequestSchema = z
     lensModel: z.string().nullable().optional().describe('Filter by lens model'),
     rating: z.int().min(1).max(5).nullish().describe('Minimum star rating (>=), both modes; null for unrated'),
     type: AssetTypeSchema.optional().describe('Filter by asset type'),
+    aspectClasses: aspectClassesBody,
     isFavorite: z.boolean().optional().describe("Filter by the caller's favorites"),
     isInAlbum: z.boolean().optional().describe('Filter assets in at least one album'),
     isNotInAlbum: z.boolean().optional().describe('Filter assets not in any album'),
@@ -447,6 +453,13 @@ const SearchOptionsMediaTypeSchema = z
   })
   .meta({ id: 'SearchOptionsMediaTypeDto' });
 
+const SearchOptionsAspectClassSchema = z
+  .object({
+    aspectClass: AssetAspectClassSchema,
+    count: z.int().nonnegative().describe('Matching assets of this aspect class'),
+  })
+  .meta({ id: 'SearchOptionsAspectClassDto' });
+
 const SearchOptionsAvailabilitySchema = z
   .object({
     hasAssets: z.boolean().describe('Whether any asset matches every active filter'),
@@ -507,6 +520,10 @@ const SearchOptionsResponseSchema = z
       .array(SearchOptionsMediaTypeSchema)
       .optional()
       .describe('Media types present, ignoring the type filter'),
+    aspectClasses: z
+      .array(SearchOptionsAspectClassSchema)
+      .optional()
+      .describe('Aspect classes present, ignoring the aspect class filter'),
     timeBuckets: z
       .array(TimeBucketsResponseSchema)
       .optional()

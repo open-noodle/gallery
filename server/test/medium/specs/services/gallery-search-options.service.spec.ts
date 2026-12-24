@@ -93,6 +93,8 @@ type PhotoOptions = {
   takenAt?: Date;
   originalFileName?: string;
   isFavorite?: boolean;
+  width?: number;
+  height?: number;
 };
 
 const photo = async (ctx: Ctx, options: PhotoOptions) => {
@@ -105,6 +107,8 @@ const photo = async (ctx: Ctx, options: PhotoOptions) => {
     localDateTime: takenAt,
     isFavorite: options.isFavorite ?? false,
     ...(options.originalFileName && { originalFileName: options.originalFileName }),
+    ...(options.width && { width: options.width }),
+    ...(options.height && { height: options.height }),
   });
   await ctx.newExif({
     assetId: asset.id,
@@ -448,6 +452,39 @@ describe('POST /search/options (GallerySearchService.getSearchOptions)', () => {
         { timeBucket: '2024-06-01', count: 1 },
         { timeBucket: '2024-05-01', count: 1 },
         { timeBucket: '2024-03-01', count: 1 },
+      ]);
+    });
+  });
+
+  describe('aspect classes', () => {
+    it.each(['browse', 'query'])('%s: lists the classes present with counts, ignoring its own filter', async (mode) => {
+      const { sut, ctx, user, near } = await setupQueryMode();
+      const add = async (width: number, height: number, city?: string) => {
+        const id = await photo(ctx, { ownerId: user.id, width, height, city });
+        await ctx.get(SearchRepository).upsert(id, unitVector(0));
+      };
+      await add(200, 300, 'Lyon');
+      await add(300, 200, 'Lyon');
+      await add(300, 200);
+      await add(900, 200);
+      const query = mode === 'query' ? { queryAssetId: near[0] } : {};
+
+      // the photos of `setupQueryMode` have no dimensions, so no class
+      const { aspectClasses, total } = await optionsFor(sut, user.id, {
+        ...query,
+        aspectClasses: ['portrait'],
+      });
+      expect(total).toBe(1);
+      expect(aspectClasses).toEqual([
+        { aspectClass: 'landscape', count: 2 },
+        { aspectClass: 'portrait', count: 1 },
+        { aspectClass: 'panorama-wide', count: 1 },
+      ]);
+
+      const inLyon = await optionsFor(sut, user.id, { ...query, city: 'Lyon' });
+      expect(inLyon.aspectClasses).toEqual([
+        { aspectClass: 'landscape', count: 1 },
+        { aspectClass: 'portrait', count: 1 },
       ]);
     });
   });
@@ -1027,6 +1064,39 @@ describe('POST /search/options (GallerySearchService.getSearchOptions)', () => {
       expect(result.total).toBe(4);
     });
 
+    it('narrows similar photos by description, file name, OCR and aspect class, as /search/smart does', async () => {
+      const { sut, ctx, search, user, near } = await setupQueryMode();
+      const similar = async (options: Omit<PhotoOptions, 'ownerId'>) => {
+        const id = await photo(ctx, { ownerId: user.id, ...options });
+        await ctx.get(SearchRepository).upsert(id, unitVector(0));
+        return id;
+      };
+      const wide = await similar({
+        description: 'Lake at dawn',
+        originalFileName: 'DSC_1.jpg',
+        width: 300,
+        height: 200,
+      });
+      const tall = await similar({ description: 'lake', originalFileName: 'IMG_2.jpg', width: 200, height: 300 });
+      const square = await similar({ originalFileName: 'IMG_3.jpg', width: 200, height: 200 });
+      await ctx.database.insertInto('ocr_search').values({ assetId: square, text: 'lunch menu' }).execute();
+
+      const cases: Array<[Partial<SearchOptionsRequestDto>, string[]]> = [
+        [{ description: 'lake' }, [wide, tall]],
+        [{ originalFileName: 'IMG_' }, [tall, square]],
+        [{ ocr: 'menu' }, [square]],
+        [{ aspectClasses: ['landscape'] }, [wide]],
+        [{ description: 'lake', aspectClasses: ['landscape', 'portrait'] }, [wide, tall]],
+        [{ description: 'lake', originalFileName: 'IMG_', aspectClasses: ['landscape'] }, []],
+      ];
+      for (const [filters, expected] of cases) {
+        const dto = { queryAssetId: near[0], ...filters };
+        const results = await smartIds(search, user.id, dto as Partial<SmartSearchDto>);
+        const { total } = await optionsFor(sut, user.id, dto);
+        expect({ filters, results, total }).toEqual({ filters, results: expected.toSorted(), total: expected.length });
+      }
+    });
+
     it('is browse mode, not a 400, with neither query nor queryAssetId', async () => {
       const { sut, user } = await setupQueryMode();
 
@@ -1074,6 +1144,7 @@ describe('POST /search/options (GallerySearchService.getSearchOptions)', () => {
         cameraMakes: [],
         ratings: [],
         mediaTypes: [],
+        aspectClasses: [],
         availability: {
           hasAssets: false,
           hasPeople: false,

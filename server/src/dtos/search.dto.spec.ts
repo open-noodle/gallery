@@ -117,6 +117,16 @@ describe('search DTO albumless filters', () => {
     expect(MetadataSearchDto.schema.safeParse({ originalFileName: 'a'.repeat(201) }).success).toBe(false);
   });
 
+  // Declared on smart search too, or the pipe strips them and "similar photos" ignores its text filters.
+  it('should trim and bound description/originalFileName on smart search requests', () => {
+    const queryAssetId = '00000000-0000-4000-8000-000000000001';
+    const result = SmartSearchDto.schema.safeParse({ queryAssetId, description: ' lake ', originalFileName: 'IMG' });
+
+    expect(result.data).toMatchObject({ queryAssetId, description: 'lake', originalFileName: 'IMG' });
+    expect(SmartSearchDto.schema.safeParse({ queryAssetId, description: 'a'.repeat(201) }).success).toBe(false);
+    expect(SmartSearchDto.schema.safeParse({ queryAssetId, originalFileName: 'a'.repeat(201) }).success).toBe(false);
+  });
+
   it('should coerce isInAlbum on filter suggestion requests', () => {
     const result = FilterSuggestionsRequestDto.schema.safeParse({ isInAlbum: 'true' });
 

@@ -33,7 +33,7 @@ export class GallerySearchController {
   @Endpoint({
     summary: 'Search filter options with counts',
     description:
-      'Returns the filter options (people, tags, places, cameras, ratings, media types, months) with the number of matching assets each would leave, for the same filters and scope the results call takes. Single-choice options ignore their own filter; people and tags keep it. Send `query` or `queryAssetId` to count over smart-search results.',
+      'Returns the filter options (people, tags, places, cameras, ratings, media types, aspect classes, months) with the number of matching assets each would leave, for the same filters and scope the results call takes. Single-choice options ignore their own filter; people and tags keep it. Send `query` or `queryAssetId` to count over smart-search results.',
     history: new HistoryBuilder().added('v2').beta('v2'),
   })
   getSearchOptions(@Auth() auth: AuthDto, @Body() dto: SearchOptionsRequestDto): Promise<SearchOptionsResponseDto> {

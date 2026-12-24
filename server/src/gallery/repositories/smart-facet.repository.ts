@@ -11,7 +11,7 @@ import {
   getFilteredIdentityPeople,
   getFilteredIdentityPeopleWithCounts,
 } from 'src/gallery/repositories/filter-suggestion.repository.js';
-import { ASPECT_CLASSES } from 'src/gallery/utils/aspect-class-sql.js';
+import { ASPECT_CLASSES, ASPECT_CLASS_QUALIFIED_SQL } from 'src/gallery/utils/aspect-class-sql.js';
 import { personIsPet } from 'src/gallery/utils/person-sidecar.js';
 import { SEARCH_OPTIONS_PROBE, isSearchOptionsProbeTimeout } from 'src/gallery/utils/search-options-probe.js';
 import { isActiveDistanceThreshold } from 'src/gallery/utils/smart-search.js';
@@ -59,8 +59,12 @@ const smartFacetFilterExcludes: Partial<Record<SmartFacetExclude, (keyof AssetFi
   aspect: ['aspectClasses'],
 };
 
+/** Browse mode: what `/timeline/buckets` hands `withTimeBucketAssetFilters`, which reads the aspect classes untyped. */
+type SearchOptionsBrowseQuery = TimeBucketOptions & Pick<AssetFilter, 'aspectClasses'>;
+
 /** Query mode: what `/search/smart` hands `searchAssetBuilderLegacy` (scope included), plus the embedding it ranks by. */
 export type SearchOptionsSmartQuery = Omit<AssetSearchBuilderOptions, 'visibility'> & {
+  aspectClasses?: AssetAspectClass[];
   visibility?: AssetVisibility | 'not-locked';
   embedding: string;
   maxDistance?: number;
@@ -87,7 +91,7 @@ export type SearchOptionsQuery = {
 } & (
   | {
       mode: 'browse';
-      timeline: TimeBucketOptions;
+      timeline: SearchOptionsBrowseQuery;
       favorites: TimeBucketOptions;
       /** `tagIds: null`: assets with no tag. `/timeline/buckets` has no way to ask for it. */
       untagged: boolean;
@@ -96,20 +100,22 @@ export type SearchOptionsQuery = {
 );
 
 /** The filter a list ignores, so the user can switch value (single choice) or widen a union (browse tags). */
-type Facet = 'time' | 'places' | 'cameras' | 'tags' | 'ratings' | 'mediaTypes' | 'favorites' | 'albums';
+type Facet =
+  'time' | 'places' | 'cameras' | 'tags' | 'ratings' | 'mediaTypes' | 'favorites' | 'albums' | 'aspectClasses';
 
 /**
 Browse: the keys each list drops. Tags are ANY there, a union the user widens one tag at a time, so like the
 single-choice lists they drop their own filter: a tag counts the photos it would match with everything else.
 The favourites probe runs on its own request (`favorites`) instead.
 */
-const browseExcludes: Record<Exclude<Facet, 'favorites'>, (keyof TimeBucketOptions)[]> = {
+const browseExcludes: Record<Exclude<Facet, 'favorites'>, (keyof SearchOptionsBrowseQuery)[]> = {
   time: ['takenAfter', 'takenBefore'],
   places: ['country', 'state', 'city'],
   cameras: ['make', 'model'],
   tags: ['tagIds'],
   ratings: ['rating'],
   mediaTypes: ['assetType'],
+  aspectClasses: ['aspectClasses'],
   albums: ['isInAlbum', 'isNotInAlbum'],
 };
 
@@ -117,13 +123,17 @@ const browseExcludes: Record<Exclude<Facet, 'favorites'>, (keyof TimeBucketOptio
 Query: the keys each list drops. Tags are ALL there, so they keep their filter and list what co-occurs with the
 selection; Untagged (`tagIds: null`) goes, since choosing a tag replaces it.
 */
-const queryExcludes: Record<Facet, (options: SearchOptionsSmartQuery) => (keyof AssetSearchBuilderOptions)[]> = {
+const queryExcludes: Record<
+  Facet,
+  (options: SearchOptionsSmartQuery) => Exclude<keyof SearchOptionsSmartQuery, 'embedding' | 'maxDistance'>[]
+> = {
   time: () => ['takenAfter', 'takenBefore'],
   places: () => ['country', 'state', 'city'],
   cameras: () => ['make', 'model'],
   tags: (options) => (options.tagIds === null ? ['tagIds'] : []),
   ratings: () => ['rating'],
   mediaTypes: () => ['type'],
+  aspectClasses: () => ['aspectClasses'],
   favorites: () => ['isFavorite'],
   albums: () => ['isInAlbum', 'isNotInAlbum'],
 };
@@ -163,6 +173,7 @@ export interface SearchOptionsResult {
   cameraMakes?: Array<{ make: string; count: number; models: Array<{ model: string; count: number }> }>;
   ratings?: Array<{ rating: number; count: number }>;
   mediaTypes?: Array<{ type: AssetType; count: number }>;
+  aspectClasses?: Array<{ aspectClass: AssetAspectClass; count: number }>;
 }
 
 /** Scope fields a people query reads: which branch (space, identity, personal) and what is selected. */
@@ -590,6 +601,27 @@ export class SmartFacetRepository {
           .orderBy('asset.type')
           .execute()
           .then((rows) => ({ mediaTypes: rows.map((row) => ({ type: row.type, count: row.count })) })),
+      );
+    }
+
+    if (want.has('aspectClasses')) {
+      const aspectClass = sql<AssetAspectClass | null>`${sql.raw(ASPECT_CLASS_QUALIFIED_SQL)}`;
+      tasks.push(
+        scoped('aspectClasses')
+          .select(aspectClass.as('aspectClass'))
+          .select(count)
+          .groupBy(aspectClass)
+          .execute()
+          .then((rows) => {
+            // An asset without dimensions has no class.
+            const counts = new Map(rows.map((row) => [row.aspectClass, row.count]));
+            return {
+              aspectClasses: ASPECT_CLASSES.filter((aspectClass) => counts.has(aspectClass)).map((aspectClass) => ({
+                aspectClass,
+                count: counts.get(aspectClass)!,
+              })),
+            };
+          }),
       );
     }
 
