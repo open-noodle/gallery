@@ -22,7 +22,8 @@ In the viewer of the native Android app:
 
 ## Behaviour
 
-- **Given** a video plays, **when** its details are opened, **then** it pauses, and the frame it stopped on goes up and gets smaller with them.
+- **Given** a video plays, **when** its details are opened, **then** it pauses, and the frame it stopped on goes up with them, and gets
+  smaller if it has to.
 - **Given** a video above its details, **when** they are closed in any way (their handle, their list, Back), **then** it is as large as before
   and plays on.
 - **Given** a video above its details, **when** the app is left and opened again, **then** the video still waits, and plays on once the

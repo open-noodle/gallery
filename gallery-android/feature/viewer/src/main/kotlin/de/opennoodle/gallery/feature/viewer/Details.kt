@@ -61,7 +61,7 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
 /**
- * The sheet that dragging up brings, 1:1 with the finger; the photo shrinks above it. On a wide window (landscape, a tablet) it lies
+ * The sheet that dragging up brings, 1:1 with the finger; the photo goes up above it. On a wide window (landscape, a tablet) it lies
  * beside the photo at the end. A drag down from the top of its list takes it away, as its handle does.
  *
  * [scope] is the viewer's, not the panel's own: the panel goes as soon as [ViewerMotion.info] reaches 0, while its spring still swings
