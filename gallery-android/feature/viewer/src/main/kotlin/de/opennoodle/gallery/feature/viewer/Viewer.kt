@@ -64,6 +64,7 @@ import de.opennoodle.gallery.core.api.AssetKind
 import de.opennoodle.gallery.core.api.IndexSnapshot
 import de.opennoodle.gallery.core.image.ImagePurpose
 import de.opennoodle.gallery.core.model.RowKey
+import de.opennoodle.gallery.core.model.viewer.DetailsPage
 import de.opennoodle.gallery.ui.design.shell.BackLayer
 import de.opennoodle.gallery.ui.design.shell.OnBack
 import de.opennoodle.gallery.ui.design.shell.OnBackGesture
@@ -234,7 +235,7 @@ private fun Viewer(stage: ViewerStage, opened: OpenPhoto, onCovers: (Boolean) ->
   // A list that is still being read after a start may be empty at first: it is waited for, not taken for one that emptied.
   val seen = remember { BooleanArray(1) }
   if (snapshot == null || snapshot.size == 0) {
-    given?.let { StandIn(it, modifier) }
+    given?.let { StandIn(it, opens, modifier) }
     // One that had photos and has none now closes at once (`asset_viewer.page.dart`).
     LaunchedEffect(session.failed, seen[0]) {
       if (!session.failed && !seen[0]) delay(FIRST_LIST_MS)
@@ -256,10 +257,11 @@ private fun Viewer(stage: ViewerStage, opened: OpenPhoto, onCovers: (Boolean) ->
 
 /** Where the photo of the window before lies in this one, while its list is still being read: the page draws it in the same place. */
 @Composable
-private fun StandIn(kept: KeptPicture.Kept, modifier: Modifier) {
+private fun StandIn(kept: KeptPicture.Kept, details: ViewerDetails, modifier: Modifier) {
   Canvas(modifier.fillMaxSize().testTag("viewer-turned")) {
     drawRect(backdrop(kept.color.takeIf { it != 0 } ?: 0xFF000000.toInt()))
     val fit = RectF().also { fitRect(kept.bitmap.width, kept.bitmap.height, size.width, size.height, it) }
+    fit.offset(0f, -details.at(kept.row, DetailsPage(size.height, fit.height(), density)).toFloat())
     drawIntoCanvas { if (!kept.bitmap.isRecycled) it.nativeCanvas.drawBitmap(kept.bitmap, null, fit, Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)) }
   }
 }

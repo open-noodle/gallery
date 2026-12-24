@@ -23,9 +23,15 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.platform.InspectableValue
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.DeviceConfigurationOverride
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.TouchInjectionScope
+import androidx.compose.ui.test.WindowInsets
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
@@ -39,9 +45,12 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pinch
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
+import androidx.core.graphics.Insets
+import androidx.core.view.WindowInsetsCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.opennoodle.gallery.core.api.AssetDetails
 import de.opennoodle.gallery.core.api.AssetKind
@@ -68,6 +77,9 @@ class DetailsPageTest {
   private val film = photo(1, kind = AssetKind.Video)
   private var policy = MotionPolicy.Full
 
+  /** How high the keyboard is; null in a test without one, as the insets' override keeps the window's saved state from what is in it. */
+  private var keyboard by mutableStateOf<Dp?>(null)
+
   /** How many lines the details of each photo have; more than any window holds, if nothing else is said. */
   private val lines = mutableStateMapOf<Long, Int>()
 
@@ -87,9 +99,16 @@ class DetailsPageTest {
     Window(size) {
       CompositionLocalProvider(LocalMotionPolicy provides policy) {
         val made = remember { if (::scene.isInitialized) scene else Scene(scope, given = clips).also { scene = it } }
-        ViewerOverlay(made.stage, { made.covers = it }) { Lines(it) }
+        Keyboard { ViewerOverlay(made.stage, { made.covers = it }) { Lines(it) } }
       }
     }
+  }
+
+  @Composable
+  private fun Keyboard(content: @Composable () -> Unit) {
+    val high = with(LocalDensity.current) { (keyboard ?: return content()).roundToPx() }
+    val ime = WindowInsetsCompat.Builder().setInsets(WindowInsetsCompat.Type.ime(), Insets.of(0, 0, 0, high)).build()
+    DeviceConfigurationOverride(DeviceConfigurationOverride.WindowInsets(ime), content)
   }
 
   private fun open(vararg photos: AssetDetails) {
@@ -568,6 +587,19 @@ class DetailsPageTest {
   }
 
   @Test
+  fun `a field that is written in is above the keyboard`() {
+    keyboard = 0.dp
+    show()
+    flick(-160f)
+    val field = compose.onNodeWithTag("field-1")
+    assertTrue("it would be behind it", bounds("field-1").bottom > window.height - 350 * dp)
+    field.performClick()
+    keyboard = 350.dp
+    compose.waitForIdle()
+    assertTrue("${bounds("field-1")}", bounds("field-1").bottom <= window.height - 350 * dp + 1)
+  }
+
+  @Test
   fun `a field that is written in is left when the next picture comes, which saves it`() {
     show(film, photo(2))
     flick(-160f)
@@ -594,4 +626,10 @@ class DetailsPageTest {
     compose.onNodeWithTag("viewer-details").assertExists()
   }
 
+  @Test
+  fun `a screen reader is told that the details are a pane of their own`() {
+    show()
+    flick(-160f)
+    compose.onNodeWithTag("viewer-details").assert(SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, "Details"))
+  }
 }

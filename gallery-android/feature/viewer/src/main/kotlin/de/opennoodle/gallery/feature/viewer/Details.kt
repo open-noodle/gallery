@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -35,6 +36,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -59,10 +61,12 @@ internal fun DetailsScroller(details: PageDetails, fling: FlingBehavior, onPictu
   val large = MaterialTheme.shapes.large
   val corners = remember(large) { large.copy(bottomStart = CornerSize(0.dp), bottomEnd = CornerSize(0.dp)) }
   val picked by rememberUpdatedState(onPicture)
+  val title = tr(S.details)
   LaunchedEffect(details) { details.arrive() }
   Column(
-    // No stretch at its ends: the picture beneath would not stretch along.
-    Modifier.fillMaxSize().testTag("viewer-details-page").verticalScroll(details.scroll, overscrollEffect = null, flingBehavior = fling),
+    // Shorter while the keyboard is up, so that the field that is written in is scrolled above it. No stretch at its ends: the picture
+    // beneath would not stretch along.
+    Modifier.fillMaxSize().imePadding().testTag("viewer-details-page").verticalScroll(details.scroll, overscrollEffect = null, flingBehavior = fling),
   ) {
     Spacer(
       Modifier.fillMaxWidth().height(with(density) { shape.begin.toDp() }).testTag("viewer-details-picture")
@@ -72,7 +76,7 @@ internal fun DetailsScroller(details: PageDetails, fling: FlingBehavior, onPictu
       Modifier.fillMaxWidth().heightIn(min = with(density) { shape.least.toDp() })
         // A picture as high as the window has them over its lower edge from the start.
         .graphicsLayer { alpha = (details.scroll.value / shape.overlap).coerceIn(0f, 1f) }
-        .background(MaterialTheme.colorScheme.surface, corners).testTag("viewer-details")
+        .background(MaterialTheme.colorScheme.surface, corners).semantics { paneTitle = title }.testTag("viewer-details")
         .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
         .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)),
       horizontalAlignment = Alignment.CenterHorizontally,
