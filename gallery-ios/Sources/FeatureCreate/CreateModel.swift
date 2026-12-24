@@ -40,13 +40,25 @@ public final class CreateModel {
     let request = latest
     isFinding = true
     let answer: Result<Described, any Error>
-    do { answer = .success(try await ports.describe.describe(text, language: ports.strings.locale.tag)) } catch { answer = .failure(error) }
+    do { answer = .success(try await describe(text)) } catch { answer = .failure(error) }
     guard request == latest else { return }
     isFinding = false
     switch answer {
     case let .success(described): (found, problem) = (described, nil)
     case let .failure(error): (found, problem) = (nil, Self.words(error))
     }
+  }
+
+  /// The server works out people, places and dates. Of the words it is left with, the device's model may pick those that can be
+  /// seen; then the server looks again. Whatever goes wrong with that, its first answer stands.
+  private func describe(_ text: String) async throws -> Described {
+    let language = ports.strings.locale.tag
+    let first = try await ports.describe.describe(text, language: language, look: nil)
+    guard let pick = ports.pick, let left = VisibleWords.toPick(first), let answer = await pick(left, language),
+      let look = VisibleWords.picked(answer, from: left),
+      let second = try? await ports.describe.describe(text, language: language, look: look), second.photos.count >= Collage.minPhotos
+    else { return first }
+    return second
   }
 
   /// The full name takes the place of the one that was typed.

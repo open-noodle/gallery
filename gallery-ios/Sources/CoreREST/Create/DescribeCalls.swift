@@ -10,12 +10,13 @@ public struct DescribeCalls: DescribeServer {
 
   public init(_ caller: ApiCaller) { self.caller = caller }
 
-  public func describe(_ text: String, language: String?) async throws -> Described {
+  public func describe(_ text: String, language: String?, look: String?) async throws -> Described {
     var body: [String: JSONValue] = [
       "text": .string(String(text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(Self.longestText))),
       "size": .int(CollageMaker.maxCandidates),
     ]
     if let language { body["language"] = .string(language) }
+    if let look { body["look"] = .string(String(look.prefix(Self.longestText))) }
     let request = ApiRequest(method: "POST", path: ["search", "describe"], body: try caller.encode(JSONValue.object(body)))
     let data: Data
     do {

@@ -17,15 +17,17 @@ private final class DescribeTransport: HTTPTransport {
 }
 
 struct DescribeCallsTests {
-  private func describe(_ text: String, _ answer: Result<String, AppError>, language: String? = nil) async throws -> (Described, [ApiRequest]) {
+  private func describe(_ text: String, _ answer: Result<String, AppError>, language: String? = nil, look: String? = nil) async throws -> (Described, [ApiRequest]) {
     let transport = DescribeTransport(answer)
-    return (try await DescribeCalls(ApiCaller(transport)).describe(text, language: language), transport.sent.value)
+    return (try await DescribeCalls(ApiCaller(transport)).describe(text, language: language, look: look), transport.sent.value)
   }
 
   @Test func asksWithTheSentenceAndItsLanguage() async throws {
     let (_, sent) = try await describe("  Ben at the beach \n", .success("{}"), language: "de")
     #expect(sent.count == 1 && sent[0].method == "POST" && sent[0].path == ["search", "describe"])
     #expect(String(decoding: try #require(sent[0].body), as: UTF8.self) == #"{"language":"de","size":24,"text":"Ben at the beach"}"#)
+    let (_, picked) = try await describe("it snowed all day", .success("{}"), look: "snowed")
+    #expect(String(decoding: try #require(picked[0].body), as: UTF8.self) == #"{"look":"snowed","size":24,"text":"it snowed all day"}"#)
     let (_, long) = try await describe(String(repeating: "a", count: 400), .success("{}"))
     #expect(String(decoding: try #require(long[0].body), as: UTF8.self) == #"{"size":24,"text":"\#(String(repeating: "a", count: 300))"}"#)
   }

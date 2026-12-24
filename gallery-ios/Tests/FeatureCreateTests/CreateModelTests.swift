@@ -24,10 +24,10 @@ private final class Server: DescribeServer {
   let held = Mutex<[String: CheckedContinuation<Void, Never>]>([:])
   let holds = Mutex<Set<String>>([])
 
-  func describe(_ text: String, language: String?) async throws -> Described {
-    asked.withLock { $0.append("\(text) \(language ?? "-")") }
+  func describe(_ text: String, language: String?, look: String?) async throws -> Described {
+    asked.withLock { $0.append("\(text) \(language ?? "-")" + (look.map { " look:\($0)" } ?? "")) }
     if holds.withLock({ $0.contains(text) }) { await withCheckedContinuation { waiting in held.withLock { $0[text] = waiting } } }
-    return try answers.withLock { $0[text] ?? .failure(.gone) }.get()
+    return try answers.withLock { $0[look.map { "\(text)|\($0)" } ?? text] ?? .failure(.gone) }.get()
   }
 
   func release(_ text: String) { held.withLock { $0.removeValue(forKey: text) }?.resume() }
@@ -44,10 +44,12 @@ struct CreateModelTests {
 
   private func ports(
     picture: @escaping CreatePorts.Picture = { _, _ in FeatureCreateTests.picture(40, 30, 0x808080) },
-    save: @escaping @Sendable (Data, String) async throws -> CollageOutcome = { _, _ in .uploaded }
+    save: @escaping @Sendable (Data, String) async throws -> CollageOutcome = { _, _ in .uploaded }, pick: CreatePorts.PickWords? = nil
   ) -> CreatePorts {
-    CreatePorts(
+    var ports = CreatePorts(
       describe: server, memories: lane, picture: picture, save: save, strings: StringCatalog.shared.strings(.english), title: { _ in "A day" })
+    ports.pick = pick
+    return ports
   }
 
   @Test func aSentenceBecomesACollage() async throws {
@@ -65,6 +67,59 @@ struct CreateModelTests {
     model.text = "one"
     await model.find()
     #expect(model.found != nil && model.collage == nil, "one photo is no collage")
+  }
+
+  @Test func theDevicesModelPicksTheWordsThatCanBeSeen() async {
+    let text = "that time in Iceland when it snowed the whole time", left = "time when it snowed the whole time"
+    let part = Described.Part(kind: .search, text: left, label: left)
+    server.answers.withLock {
+      $0[text] = .success(Described(title: "all of it", parts: [part], photos: photos(1...3)))
+      $0["\(text)|snowed"] = .success(Described(title: "Iceland, snowed", parts: [], photos: photos(4...9)))
+    }
+    let given = Mutex<[String]>([])
+    let model = CreateModel(ports(pick: { words, language in
+      given.withLock { $0.append("\(words) \(language)") }
+      return "Snowed, mountains"
+    }))
+    model.text = text
+    await model.find()
+    #expect(given.withLock { $0 } == ["\(left) en"], "only what the server could not place")
+    #expect(server.asked.withLock { $0 } == ["\(text) en", "\(text) en look:snowed"], "and nothing that was not typed")
+    #expect(model.found?.title == "Iceland, snowed")
+  }
+
+  @Test(arguments: [nil, "", "mountains", "time when it snowed the whole time", "snowed"])
+  func withoutHelpFromTheModelTheServersAnswerStands(_ said: String?) async {
+    let left = "time when it snowed the whole time", part = Described.Part(kind: .search, text: left, label: left)
+    let answer = Described(title: "all of it", parts: [part], photos: photos(1...3))
+    // With "snowed" the server finds a single photo: too few for a collage.
+    server.answers.withLock { ($0[left], $0["\(left)|snowed"]) = (.success(answer), .success(Described(title: "one", parts: [], photos: photos(1...1)))) }
+    let model = CreateModel(ports(pick: { _, _ in said }))
+    model.text = left
+    await model.find()
+    #expect(model.found == answer && model.problem == nil)
+  }
+
+  @Test func theModelIsNotAskedAboutFewWordsOrUnusedOnes() async {
+    server.answers.withLock {
+      $0["red car"] = .success(Described(title: "", parts: [.init(kind: .search, text: "red car", label: "red car")], photos: photos(1...3)))
+      $0["the red car we had"] = .success(
+        Described(title: "", parts: [.init(kind: .search, text: "the red car we had", label: "x", isUsed: false)], photos: photos(1...3)))
+    }
+    let asked = Mutex(0)
+    let model = CreateModel(ports(pick: { _, _ in asked.withLock { $0 += 1 }; return "red" }))
+    for text in ["red car", "the red car we had"] {
+      model.text = text
+      await model.find()
+    }
+    #expect(asked.withLock { $0 } == 0)
+  }
+
+  @Test func aModelThatTakesTooLongIsNotWaitedFor() async {
+    let late = await PhoneModel.first(within: .milliseconds(20)) { try await Task.sleep(for: .seconds(30)); return "late" }
+    let failed = await PhoneModel.first(within: .seconds(30)) { () async throws -> String in throw AppError.offline }
+    let answered = await PhoneModel.first(within: .seconds(30)) { "snow" }
+    #expect(late == nil && failed == nil && answered == "snow")
   }
 
   @Test func aNameOfSeveralPeopleIsAskedAbout() async {

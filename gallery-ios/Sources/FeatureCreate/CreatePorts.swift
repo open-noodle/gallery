@@ -24,6 +24,7 @@ public enum CollageOutcome: Hashable, Sendable {
 /// What Create needs of the app.
 @MainActor
 public struct CreatePorts {
+  public typealias PickWords = @Sendable (_ words: String, _ language: String) async -> String?
   public typealias Picture = @Sendable (CreatePhoto, CreatePictureSize) async throws -> CGImage
 
   public let describe: any DescribeServer
@@ -34,6 +35,8 @@ public struct CreatePorts {
   public let strings: Strings
   /// The title a memory has elsewhere in the app.
   public let title: @MainActor (Memory) -> String
+  /// The device's own language model, where there is one: which of these words, in this language, can be seen on a photo?
+  public var pick: PickWords? = PhoneModel.pick
   /// The Photos tab, where photos are picked.
   public var openPhotos: @MainActor () -> Void = {}
 

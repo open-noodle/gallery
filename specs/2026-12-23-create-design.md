@@ -82,8 +82,15 @@ with its retries and its place in the list of uploads. It is not written to the 
 
 The apps send the sentence to `POST /search/describe` as the web does. Only if a long, loose remainder is left does the
 phone's model, where there is one, copy out the words that name something visible, and the server is asked again with
-those. A word that was not typed is dropped. Dates stay with the server's rules, because the model gets them wrong.
-Without a model, or when it fails, the first answer stands, so no phone is without the feature.
+those in `look`. A word that was not typed is dropped, so the model cannot add anything, whatever the sentence tells it.
+Dates stay with the server's rules, because the model gets them wrong. Without a model, when it takes longer than four
+seconds, or when its words find fewer than two photos, the first answer stands, so no phone is without the feature.
+
+"Long" is three words or more. The model answers in about half a second, and it is not asked for "red car".
+
+On the iPhone this is Apple's `SystemLanguageModel`. On the Mac it was tried on, it knew eight of the ten languages, not
+Polish or Russian. Android's counterpart (ML Kit GenAI, on some newer phones) needs a Google library, and the app has none
+so far. That is the maintainers' decision, so Android uses the server's rules alone for now.
 
 ## Upstream files
 
@@ -91,5 +98,6 @@ Two hooks: the item in `UserSidebar.svelte`, and one line in the selection menu 
 
 ## Which versions see what
 
-The endpoint is new and no response changes. Only the web app of the same server uses it. Older apps, stock Immich apps and
-the Flutter app see a collage as the photo it is.
+The endpoint is new and no response changes. Older apps, stock Immich apps and the Flutter app see a collage as the photo it
+is. The native apps say that a server without the endpoint cannot describe photos; picked photos and memories still work
+there. A server from before `look` ignores it and answers as it does for the web.
