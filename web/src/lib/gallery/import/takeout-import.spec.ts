@@ -109,6 +109,36 @@ test('warns before photos go into an album other people can see', async ({ data 
   await expect.element(page.getByTestId('album-Family')).toMatchTextContent(/import_album_existing_shared$/);
 });
 
+test('does not import until the shared albums are known', async ({ api, data, logger }) => {
+  const albumUsers = factory.albumUsers({ owner: data.user });
+  const family = factory.album({ id: 'family', albumName: 'Family', albumUsers, shared: true });
+  api.on({ getAllAlbums: () => ({ status: 500, json: { message: 'down' } }) });
+  await show(TakeoutImport);
+  await addLibrary();
+  await page.getByTestId('next-button').click();
+  await expect.element(page.getByText('import_albums_unavailable')).toBeVisible();
+  await expect.element(page.getByTestId('import-button')).toBeDisabled();
+  expect(logger.error).toHaveBeenCalledWith(/Failed to load albums/);
+
+  api.on({ getAllAlbums: () => ({ json: [family] }) });
+  await page.getByRole('button', { name: 'retry' }).click();
+  await expect.element(page.getByTestId('album-Family')).toMatchTextContent(/import_album_existing_shared$/);
+  await expect.element(page.getByText('import_albums_unavailable')).not.toBeInTheDocument();
+  await expect.element(page.getByTestId('import-button')).toBeEnabled();
+});
+
+test('shows how many photos are in the trash', async ({ api }) => {
+  upload.mockResolvedValueOnce({ assetId: 'asset-1', status: 'duplicate', isTrashed: true });
+  await show(TakeoutImport);
+  await addLibrary();
+  await page.getByTestId('next-button').click();
+  await page.getByTestId('import-button').click();
+  await expect.element(page.getByTestId('status-trashed')).toMatchTextContent(/1/);
+  await expect.element(page.getByTestId('status-duplicates')).toMatchTextContent(/0/);
+  await vi.waitFor(() => expect(manager.phase).toBe('done'));
+  expect(api.createAlbum).toHaveBeenCalled();
+});
+
 test('lists what failed and offers a retry', async ({ api }) => {
   upload.mockResolvedValueOnce({ assetId: '', status: 'error', error: new Error('File is damaged') });
   await show(TakeoutImport);

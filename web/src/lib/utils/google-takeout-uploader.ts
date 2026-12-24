@@ -22,6 +22,8 @@ export interface UploadResult {
   /** Also set on an error, when the photo was uploaded but its metadata was not saved. */
   assetId: string;
   status: 'imported' | 'duplicate' | 'error';
+  /** On a duplicate: the copy on the server is in the trash, and goes when that is emptied. */
+  isTrashed?: boolean;
   error?: unknown;
 }
 
@@ -36,6 +38,7 @@ export async function uploadTakeoutItem(
 ): Promise<UploadResult> {
   let assetId = '';
   let uploadKey = '';
+  let isTrashed = false;
   /** Names this upload on the server. Kept from an earlier attempt that got no answer, which may still have arrived. */
   let uploadId: string | undefined;
 
@@ -49,7 +52,7 @@ export async function uploadTakeoutItem(
     if (isRecovered && item.metadata) {
       takeoutMetadataManager.setPending(uploadKey, false);
     }
-    return { assetId, status: isDuplicate && !isRecovered ? 'duplicate' : 'imported' };
+    return { assetId, status: isDuplicate && !isRecovered ? 'duplicate' : 'imported', ...(isTrashed && { isTrashed }) };
   };
 
   try {
@@ -70,6 +73,7 @@ export async function uploadTakeoutItem(
       });
       if (checkResult.action === AssetUploadAction.Reject && checkResult.assetId) {
         assetId = checkResult.assetId;
+        isTrashed = checkResult.isTrashed === true;
       }
     } catch (error) {
       console.error('Error checking duplicate', error);

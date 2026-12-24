@@ -76,6 +76,8 @@ A sidecar is only matched to media files in the same folder. Non-Takeout JSON fi
 
 Before uploading a photo, Gallery checks whether your library already has the same file. If so, it is not uploaded again and counts as **already in library**. It can still go into the selected albums.
 
+If that file is in your trash, it counts as **in your trash** instead. It stays there, and is deleted for good when the trash is emptied, so restore it if you want to keep it.
+
 ## Limits
 
 - The import runs in the browser, so very large Takeouts are limited by browser memory and tab lifetime.

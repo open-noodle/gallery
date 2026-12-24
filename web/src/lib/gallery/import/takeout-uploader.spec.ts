@@ -54,7 +54,7 @@ const defaultMetadata = {
 const expectMetadata = (api: Mock['api']) =>
   expect(api.updateAsset).toHaveBeenCalledWith({ params: { id: 'asset-1' }, body: defaultMetadata });
 const uploadedForm = () => vi.mocked(uploadRequest).mock.calls[0][0].data;
-const duplicatePreflight = (api: Mock['api']) =>
+const duplicatePreflight = (api: Mock['api'], isTrashed?: boolean) =>
   api.on({
     checkBulkUpload: () => ({
       json: {
@@ -64,6 +64,7 @@ const duplicatePreflight = (api: Mock['api']) =>
             assetId: 'existing-asset-1',
             action: AssetUploadAction.Reject,
             reason: AssetRejectReason.Duplicate,
+            isTrashed,
           },
         ],
       },
@@ -135,6 +136,14 @@ test.describe('uploadTakeoutItem', () => {
     expect(result).toEqual({ assetId: 'existing-asset-1', status: 'duplicate' });
     expect(uploadRequest).not.toHaveBeenCalled();
     expect(api.updateAsset).not.toHaveBeenCalled();
+  });
+
+  test('says when the copy on the server is in the trash', async ({ api }) => {
+    duplicatePreflight(api, true);
+    const result = await uploadTakeoutItem(makeItem(), defaultOptions());
+    expect(result).toEqual({ assetId: 'existing-asset-1', status: 'duplicate', isTrashed: true });
+    expect(uploadRequest).not.toHaveBeenCalled();
+    expect(api.checkBulkUpload).toHaveBeenCalled();
   });
 
   test('uses item name and lastModified metadata instead of file metadata', async ({ api }) => {

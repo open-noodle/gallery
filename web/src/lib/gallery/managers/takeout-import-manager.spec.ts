@@ -293,12 +293,55 @@ test.describe('importing', () => {
     expect(loadUnfinishedImport()).toEqual({ done: 0, total: 3 });
   });
 
-  test('touches no album when the list of albums cannot be loaded', async ({ api, logger }) => {
+  test('touches no album when the list of albums cannot be loaded', async ({ api }) => {
+    const finish = holdUploads();
+    await begin(folder('Takeout', photo('Trip', '1.jpg')));
     api.on({ getAllAlbums: () => ({ status: 500, json: { message: 'down' } }) });
-    await begin();
+    await finish({ assetId: 'a', status: 'imported' });
     await reached('done');
     expect([...manager.albumFailures]).toEqual([['Trip', 'down']]);
     expect(api.createAlbum).not.toHaveBeenCalled();
+  });
+
+  test('waits for the list of albums, which shows the shared ones', async ({ api }) => {
+    manager.addSources(trip());
+    await scanned();
+    const review = manager.review();
+    expect(manager.stage).toBe('review');
+    expect(manager.canStart).toBe(false);
+    manager.start();
+    expect(manager.stage).toBe('review');
+    expect(upload).not.toHaveBeenCalled();
+
+    await review;
+    manager.start();
+    await reached('done');
+    expect(manager.imported).toBe(3);
+    expect(api.createAlbum).toHaveBeenCalled();
+  });
+
+  test('does not start without the list of albums, unless none is selected', async ({ api, logger }) => {
+    api.on({ getAllAlbums: () => ({ status: 500, json: { message: 'down' } }) });
+    await begin();
     expect(logger.error).toHaveBeenCalledWith(/Failed to load albums/);
+    expect(manager.existingAlbumsStatus).toBe('failed');
+    expect(manager.stage).toBe('review');
+
+    manager.setAlbumsSelected(['Trip'], false);
+    manager.start();
+    await reached('done');
+    expect(manager.imported).toBe(3);
+    expect(manager.hasProblems).toBe(false);
+    expect(api.createAlbum).not.toHaveBeenCalled();
+  });
+
+  test('counts photos in the trash on their own', async ({ api }) => {
+    upload.mockResolvedValueOnce({ assetId: 'asset-1.jpg', status: 'duplicate', isTrashed: true });
+    upload.mockResolvedValueOnce({ assetId: 'asset-2.jpg', status: 'duplicate' });
+    await begin();
+    await reached('done');
+    expect([manager.imported, manager.duplicates, manager.trashed]).toEqual([1, 1, 1]);
+    expect(manager.processed).toBe(3);
+    expect(api.createAlbum).toHaveBeenCalled();
   });
 });

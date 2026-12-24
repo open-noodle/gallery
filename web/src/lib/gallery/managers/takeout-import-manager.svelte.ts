@@ -68,6 +68,7 @@ class TakeoutImportManager {
   selectedAlbums = new SvelteSet<string>();
   /** Albums the user already has under a name from the Takeout. The import adds to these. */
   existingAlbums = $state.raw<Map<string, AlbumResponseDto>>(new Map());
+  existingAlbumsStatus = $state<'loading' | 'ready' | 'failed'>('loading');
   options = $state<ImportOptions>(defaultOptions());
 
   phase = $state<ImportPhase>('idle');
@@ -75,6 +76,8 @@ class TakeoutImportManager {
   isStopping = $state(false);
   imported = $state(0);
   duplicates = $state(0);
+  /** Already on the server, but in the trash. */
+  trashed = $state(0);
   failures = new SvelteMap<TakeoutMediaItem, string>();
   currentItem = $state.raw<TakeoutMediaItem>();
   currentAlbum = $state('');
@@ -85,11 +88,13 @@ class TakeoutImportManager {
   isScanning = $derived(this.sources.some(({ status }) => status === 'waiting' || status === 'scanning'));
   totalSize = $derived(this.result?.items.reduce((sum, { size }) => sum + size, 0) ?? 0);
   total = $derived(this.result?.items.length ?? 0);
-  processed = $derived(this.imported + this.duplicates + this.failures.size);
+  processed = $derived(this.imported + this.duplicates + this.trashed + this.failures.size);
   /** Work is under way, so closing the tab would cut it short. */
   isRunning = $derived(this.phase === 'uploading' || this.phase === 'albums');
   hasProblems = $derived(this.failures.size > 0 || this.albumFailures.size > 0);
   canReview = $derived(!this.isScanning && this.total > 0);
+  /** Not before the user can see which albums are shared: adding photos shows them to other people. */
+  canStart = $derived(this.existingAlbumsStatus === 'ready' || this.selectedAlbums.size === 0);
 
   #remainingBytes = $state(0);
   #currentBytes = $state(0);
@@ -103,6 +108,7 @@ class TakeoutImportManager {
   #inputs = new Map<number, TakeoutSourceInput>();
   #indexes = new Map<number, TakeoutSourceIndex>();
   #scan?: { id: number; controller: AbortController };
+  #albumRequest?: symbol;
 
   #queue: TakeoutMediaItem[] = [];
   #assetIds = new Map<TakeoutMediaItem, string>();
@@ -247,11 +253,24 @@ class TakeoutImportManager {
       return;
     }
     this.stage = 'review';
+    await this.loadExistingAlbums();
+  }
+
+  async loadExistingAlbums() {
+    const request = Symbol('existing-albums');
+    this.#albumRequest = request;
+    this.existingAlbumsStatus = 'loading';
     try {
-      this.existingAlbums = await getOwnAlbumsByName();
+      const albums = await getOwnAlbumsByName();
+      if (this.#albumRequest === request) {
+        this.existingAlbums = albums;
+        this.existingAlbumsStatus = 'ready';
+      }
     } catch (error) {
-      // Only the "adds to" labels depend on it. The import asks again before it touches an album.
-      console.error('Failed to load albums', error);
+      if (this.#albumRequest === request) {
+        console.error('Failed to load albums', error);
+        this.existingAlbumsStatus = 'failed';
+      }
     }
   }
 
@@ -274,7 +293,7 @@ class TakeoutImportManager {
   // ── Import ───────────────────────────────────────────────────────────────
 
   start() {
-    if (this.stage !== 'review' || !this.result) {
+    if (this.stage !== 'review' || !this.result || !this.canStart) {
       return;
     }
     this.stage = 'import';
@@ -363,6 +382,8 @@ class TakeoutImportManager {
         this.#assetIds.set(item, result.assetId);
         if (result.status === 'imported' || this.#uploadedBefore.has(item)) {
           this.imported++;
+        } else if (result.isTrashed) {
+          this.trashed++;
         } else {
           this.duplicates++;
         }
@@ -463,13 +484,16 @@ class TakeoutImportManager {
     this.result = undefined;
     this.albums = [];
     this.selectedAlbums.clear();
+    this.#albumRequest = undefined;
     this.existingAlbums = new Map();
+    this.existingAlbumsStatus = 'loading';
     this.options = defaultOptions();
     this.phase = 'idle';
     this.isPaused = false;
     this.isStopping = false;
     this.imported = 0;
     this.duplicates = 0;
+    this.trashed = 0;
     this.failures.clear();
     this.currentItem = undefined;
     this.currentAlbum = '';

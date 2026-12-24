@@ -114,6 +114,15 @@
         <p class="text-sm text-muted">{$t('import_albums_hint')}</p>
       </div>
 
+      {#if manager.existingAlbumsStatus === 'failed'}
+        <ImportNotice icon={mdiAlertOutline}>
+          {$t('import_albums_unavailable')}
+          {#snippet actions()}
+            <Button size="small" variant="outline" onclick={() => manager.loadExistingAlbums()}>{$t('retry')}</Button>
+          {/snippet}
+        </ImportNotice>
+      {/if}
+
       {#if realAlbums.length > 0}
         <div class="flex flex-wrap items-center gap-2">
           <div class="w-full sm:w-64">
@@ -195,7 +204,12 @@
     <Button variant="outline" color="secondary" leadingIcon={mdiArrowLeft} onclick={() => manager.backToFiles()}>
       {$t('back')}
     </Button>
-    <Button data-testid="import-button" leadingIcon={mdiUpload} onclick={() => manager.start()}>
+    <Button
+      data-testid="import-button"
+      leadingIcon={mdiUpload}
+      disabled={!manager.canStart}
+      onclick={() => manager.start()}
+    >
       {$t('import_start', { values: { count: items.length.toLocaleString($locale ?? undefined) } })}
     </Button>
   </div>

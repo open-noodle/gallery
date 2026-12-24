@@ -31,9 +31,10 @@
     [
       { id: 'imported', label: $t('import_status_imported'), value: manager.imported },
       { id: 'duplicates', label: $t('import_status_duplicates'), value: manager.duplicates },
+      { id: 'trashed', label: $t('import_status_trashed'), value: manager.trashed },
       { id: 'failed', label: $t('import_status_failed'), value: manager.failures.size },
       { id: 'albums', label: $t('import_status_albums'), value: manager.albumsDone },
-    ].filter(({ id }) => id !== 'albums' || phase === 'done'),
+    ].filter(({ id, value }) => (id === 'albums' ? phase === 'done' : id !== 'trashed' || value > 0)),
   );
 </script>
 

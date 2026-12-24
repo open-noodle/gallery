@@ -67,8 +67,16 @@ Playwright's headless shell does not have this limit; it takes Chrome itself to 
 **Albums are filled into an existing album of the same name.** Only albums the user owns count, and of several
 the oldest is used. This is what makes repeating an import safe. The cost is that photos can land in an album
 that merely shares its name, or that other people can see, so the review marks both cases before anything is
-uploaded. If the list of albums cannot be loaded, no album is touched, since creating them blind could duplicate
-every one.
+uploaded. The import therefore does not start until the list of albums has loaded, unless no album is selected.
+If the list cannot be loaded at the end, no album is touched, since creating them blind could duplicate every one.
+
+**A photo in the trash is not restored.** The server counts it as a duplicate, but calling it "already in library"
+would hide that it goes when the trash is emptied, so it gets a count of its own. The user deleted it, so
+restoring it is left to them.
+
+**A sidecar is only compared with photos whose names begin like its own.** The matching rules are tried one by
+one, and running them for every pair in a folder froze the page for minutes at ten thousand photos. Adding or
+removing a part repeats the matching for all of them.
 
 **Albums are filled at the end.** A stopped import has filled none. Doing it per photo would multiply the
 requests and leave half-filled albums behind failures.

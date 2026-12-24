@@ -5,6 +5,7 @@ import {
   derivePhotoRoots,
   detectAlbums,
   finalizeItemAlbumNames,
+  getMatchCandidates,
   matchParsedSidecarToMedia,
   parseGoogleTakeoutSidecar,
   type TakeoutAlbum,
@@ -256,14 +257,19 @@ interface UnmatchedPool {
   sidecars: ParsedSidecar[];
 }
 
-function indexByDir(index: Map<string, string[]>, path: string): void {
-  const dir = dirname(path);
-  const paths = index.get(dir);
-  if (paths) {
-    paths.push(path);
-  } else {
-    index.set(dir, [path]);
+/** Sorted, as `getMatchCandidates` needs them. */
+function groupByDir(paths: Iterable<string>): Map<string, string[]> {
+  const byDir = new Map<string, string[]>();
+  for (const path of [...paths].sort()) {
+    const dir = dirname(path);
+    const group = byDir.get(dir);
+    if (group) {
+      group.push(path);
+    } else {
+      byDir.set(dir, [path]);
+    }
   }
+  return byDir;
 }
 
 /**
@@ -272,19 +278,13 @@ Items are mutated in place; whatever is still unmatched stays in the pool.
 */
 function matchWithPool(pool: UnmatchedPool, items: TakeoutMediaItem[], sidecars: ParsedSidecar[]): void {
   const own = new Map(items.map((item) => [item.path, item]));
-  const allByDir = new Map<string, string[]>();
-  const ownByDir = new Map<string, string[]>();
-  for (const path of new Set([...pool.media.keys(), ...own.keys()])) {
-    indexByDir(allByDir, path);
-  }
-  for (const path of own.keys()) {
-    indexByDir(ownByDir, path);
-  }
+  const allByDir = groupByDir(new Set([...pool.media.keys(), ...own.keys()]));
+  const ownByDir = groupByDir(own.keys());
 
   const matched = new Map<TakeoutMediaItem, TakeoutMetadata>();
   const stillUnmatched: ParsedSidecar[] = [];
   const findMatches = ({ path, metadata }: ParsedSidecar, byDir: Map<string, string[]>) =>
-    matchParsedSidecarToMedia(path, metadata, byDir.get(dirname(path)) ?? []);
+    matchParsedSidecarToMedia(path, metadata, getMatchCandidates(path, byDir.get(dirname(path)) ?? []));
 
   // Its own photo comes first: one of an earlier source at the same path has its sidecar elsewhere.
   for (const sidecar of sidecars) {

@@ -354,6 +354,31 @@ export function matchEditedName(jsonName: string, fileName: string): boolean {
 }
 
 /**
+The paths a sidecar can belong to, out of the sorted paths of its folder. Every matcher above needs the
+photo's name to start with the sidecar's name up to the first `.` or `(`, so the rest need not be tried:
+comparing each sidecar with each photo takes minutes in a folder of ten thousand.
+*/
+export function getMatchCandidates(sidecarPath: string, sortedPaths: string[]): string[] {
+  const nameStart = sidecarPath.lastIndexOf('/') + 1;
+  const prefix = sidecarPath.slice(0, nameStart) + /^[^.(]*/.exec(sidecarPath.slice(nameStart))![0];
+
+  let start = 0;
+  let end = sortedPaths.length;
+  while (start < end) {
+    const middle = (start + end) >> 1;
+    if (sortedPaths[middle] < prefix) {
+      start = middle + 1;
+    } else {
+      end = middle;
+    }
+  }
+  while (end < sortedPaths.length && sortedPaths[end].startsWith(prefix)) {
+    end++;
+  }
+  return sortedPaths.slice(start, end);
+}
+
+/**
 Match a JSON sidecar to one or more media files in the same directory.
 
 Returns an array of matching media paths. A single sidecar may bind to
