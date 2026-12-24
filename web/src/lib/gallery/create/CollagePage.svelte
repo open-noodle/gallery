@@ -15,6 +15,7 @@
     type Frame,
   } from '#lib/gallery/create/collage.ts';
   import { CreateRoute } from '#lib/gallery/create/create-route.ts';
+  import { loadImageForCanvas } from '#lib/gallery/create/load-image.ts';
   import { Route } from '#lib/route.ts';
   import { getAssetMediaUrl } from '#lib/utils.ts';
   import { fileUploadHandler } from '#lib/utils/file-uploader.ts';
@@ -59,12 +60,8 @@
     ArrowDown: { x: 0, y: KEY_STEP },
   };
 
-  const loadImage = async (asset: AssetResponseDto, size: AssetMediaSize) => {
-    const image = new Image();
-    image.src = getAssetMediaUrl({ id: asset.id, size, cacheKey: asset.thumbhash });
-    await image.decode();
-    return image;
-  };
+  const loadImage = (asset: AssetResponseDto, size: AssetMediaSize) =>
+    loadImageForCanvas(getAssetMediaUrl({ id: asset.id, size, cacheKey: asset.thumbhash }));
 
   const fontOf = (element: HTMLElement) => getComputedStyle(element).fontFamily || 'sans-serif';
 

@@ -24,7 +24,7 @@ const parts = (text: string, language?: string) =>
     part.kind === 'time'
       ? `time ${part.after.toISOString().slice(0, 10)} ${part.before.toISOString().slice(0, 10)}`
       : part.kind === 'person'
-        ? part.id
+        ? part.ids.join('+')
         : part.kind === 'place'
           ? `${part.place} ${part.label}`
           : part.kind === 'unclear'

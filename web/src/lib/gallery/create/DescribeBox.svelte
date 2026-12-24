@@ -122,7 +122,7 @@
       {#each unclear as part (part.text)}
         <div class="mt-3 flex flex-wrap items-center gap-2 text-sm">
           <span>{$t('create_describe_which', { values: { name: part.text } })}</span>
-          {#each part.options ?? [] as name (name)}
+          {#each new Set(part.options) as name (name)}
             <Button size="tiny" shape="round" variant="outline" onclick={() => choosePerson(part, name)}>{name}</Button>
           {/each}
         </div>
