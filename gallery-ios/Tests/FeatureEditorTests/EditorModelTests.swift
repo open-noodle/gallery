@@ -17,6 +17,9 @@ final class EditorServerFake: EditorServer, EditReadiness, EditorPictures, Video
     var edits = EditList([])
     var adjust = ImageAdjust.neutral
     var support = AdjustSupport()
+    /// Near where the photo is on the left half, or none.
+    var depth: CGImage? = EditorFixtures.depth()
+    var faces: [UnitRect] = []
     var trim: TrimRead?
     var editable: Set<RemoteId> = []
     var editsOf: [RemoteId: EditList] = [:]
@@ -86,6 +89,17 @@ final class EditorServerFake: EditorServer, EditReadiness, EditorPictures, Video
     changed(id)
   }
 
+  func faces(_ id: RemoteId) async throws -> [UnitRect] {
+    try call("faces")
+    return state.withLock { $0.faces }
+  }
+
+  func depth(_ id: RemoteId) async throws -> CGImage {
+    try call("depth")
+    guard let map = state.withLock({ $0.depth }) else { throw AppError.unreachable }
+    return map
+  }
+
   func trim(_ id: RemoteId) async throws -> TrimRead? {
     try call("trim")
     return state.withLock { $0.trim }
@@ -143,12 +157,23 @@ enum EditorFixtures {
     return ctx.makeImage()!
   }
 
+  /// 200 on the left half, 50 on the right.
+  static func depth() -> CGImage { grey((0..<32).map { $0 % 8 < 4 ? 200 : 50 }, 8, 4) }
+
+  static func grey(_ values: [UInt8], _ w: Int, _ h: Int) -> CGImage {
+    CGImage(
+      width: w, height: h, bitsPerComponent: 8, bitsPerPixel: 8, bytesPerRow: w, space: CGColorSpaceCreateDeviceGray(),
+      bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.none.rawValue), provider: CGDataProvider(data: Data(values) as CFData)!,
+      decode: nil, shouldInterpolate: false, intent: .defaultIntent)!
+  }
+
   static func asset(_ kind: EditorFacts.Kind = .image, owner: RemoteId? = me, canEdit: Bool? = nil, seconds: Double? = nil) -> EditableAsset {
     EditableAsset(id: photo, kind: kind, owner: owner, canEdit: canEdit, size: PixelSize(width: 400, height: 300), durationSeconds: seconds)
   }
 
   final class Flags: @unchecked Sendable {
     var offline = false
+    var makesDepth = true
     var support = EditorSupport(edits: true, trim: true, adjust: true, asksWhoMayEdit: true)
     var felt: [Haptic] = []
   }
@@ -159,6 +184,7 @@ enum EditorFixtures {
       server: server, readiness: server, pictures: server, frames: server, strings: StringCatalog.shared.strings(.english), toasts: toasts)
     s.user = { me }
     s.support = { flags.support }
+    s.makesDepth = { flags.makesDepth }
     s.isOffline = { flags.offline }
     s.feel = { flags.felt.append($0) }
     s.readyWait = wait
@@ -189,7 +215,7 @@ enum EditorFixtures {
     #expect(m.transform?.edits == [.crop(PixelRect(x: 10, y: 20, width: 100, height: 50)), .rotate(90)])
     #expect(m.adjust == ImageAdjust(exposure: 30))
     #expect(!m.hasChanges, "opening is no change")
-    #expect(m.tools == [.looks: .hidden, .transform: .available, .adjust: .available, .trim: .hidden], "an older server knows no looks")
+    #expect(m.tools == [.looks: .hidden, .transform: .available, .adjust: .available, .portrait: .hidden, .trim: .hidden], "an older server knows no looks")
   }
 
   @Test func anEditThisAppCannotSendBackTurnsCropOff() async {

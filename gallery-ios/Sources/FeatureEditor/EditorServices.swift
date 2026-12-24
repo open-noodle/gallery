@@ -10,6 +10,8 @@ import UIMotion
 public protocol EditorPictures: Sendable {
   /// At most `longest` pixels on its longest side, after its EXIF orientation.
   func original(_ id: RemoteId, longest: Int) async throws -> CGImage
+  /// How near everything on it is, white nearest. The server makes it when first asked, which can take a few seconds.
+  func depth(_ id: RemoteId) async throws -> CGImage
 }
 
 /// Frames of a video for the trim strip, from the untrimmed original.
@@ -29,6 +31,8 @@ public protocol VideoFrames: Sendable {
   public let toasts: Toasts
   public var user: () -> RemoteId? = { nil }
   public var support: () -> EditorSupport = { .none }
+  /// The server makes depth maps (Spatial Scene). A photo with a portrait has its own without it.
+  public var makesDepth: () -> Bool = { false }
   public var isOffline: () -> Bool = { false }
   /// Read-only mode: nothing can be changed.
   public var isReadOnly: () -> Bool = { false }

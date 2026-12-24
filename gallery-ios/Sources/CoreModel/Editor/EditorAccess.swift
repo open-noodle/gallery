@@ -6,6 +6,8 @@ public enum EditorTool: String, CaseIterable, Hashable, Sendable {
   case transform
   /// The colour sliders and invert: Gallery's.
   case adjust
+  /// Blur and light by depth: Gallery's, and offered once the server's answer has shown that it knows them.
+  case portrait
   /// Gallery's.
   case trim
 }
@@ -97,7 +99,7 @@ public func editorTools(_ facts: EditorFacts, _ support: EditorSupport) -> [Edit
     tools[tool] = .hidden
     guard facts.isOnServer, !facts.isReadOnly, !facts.isTrashed, !facts.isLocked, facts.mayEdit else { continue }
     let offered = switch tool {
-    case .looks: false
+    case .looks, .portrait: false
     case .transform: facts.kind == .image && support.edits
     case .adjust: facts.kind == .image && support.adjust
     case .trim: facts.kind == .video && support.trim && TrimRange.canTrim(durationSeconds: facts.durationSeconds ?? 0)

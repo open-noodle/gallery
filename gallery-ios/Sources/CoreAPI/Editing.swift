@@ -55,6 +55,8 @@ public protocol EditorServer: Sendable {
   /// Sends only what the server knows; it keeps what it is not told of.
   func setAdjust(_ id: RemoteId, _ adjust: ImageAdjust, _ support: AdjustSupport) async throws
   func removeAdjust(_ id: RemoteId) async throws
+  /// Where the faces are, on the photo with its edits.
+  func faces(_ id: RemoteId) async throws -> [UnitRect]
   /// Nil when the video is not trimmed.
   func trim(_ id: RemoteId) async throws -> TrimRead?
   func setTrim(_ id: RemoteId, start: Double, end: Double) async throws

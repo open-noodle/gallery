@@ -18,6 +18,8 @@ public struct ImageAdjust: Hashable, Sendable {
   public var invert = false
   /// Degrees clockwise, -45 to 45.
   public var straighten = 0.0 { didSet { straighten = Self.clamp(straighten, Self.straightenRange) } }
+  /// Blur and light by how near things are. One that changes nothing is none, wherever it was aimed.
+  public var portrait = Portrait.none { didSet { if !portrait.isActive { portrait = .none } } }
 
   public init(_ amounts: [Amount: Double], invert: Bool = false, straighten: Double = 0) {
     self.invert = invert
@@ -50,13 +52,14 @@ public struct ImageAdjust: Hashable, Sendable {
   public static let neutral = ImageAdjust()
   public static let straightenRange = -45.0...45.0
   public var isNeutral: Bool { self == .neutral }
-  /// The photo keeps its own colours, straightened or not.
+  /// The photo keeps its own colours, straightened or a portrait or not.
   public var hasNeutralColours: Bool { !invert && amounts.allSatisfy { $0 == 0 } }
 
-  /// These colours on a photo that stays as straight as it is.
+  /// These colours on a photo that stays as straight and the portrait it is.
   public func colours(of other: ImageAdjust) -> ImageAdjust {
     var out = other
     out.straighten = straighten
+    out.portrait = portrait
     return out
   }
 
@@ -72,12 +75,15 @@ public struct AdjustSupport: Hashable, Sendable {
   /// Highlights, shadows, warmth, tint, vibrance, fade and vignette, and with them looks and Auto.
   public var looks: Bool
   public var straighten: Bool
+  /// Blur and light by depth.
+  public var portrait: Bool
   /// It also holds values this app does not know, which only a removal takes away.
   public var hasMore: Bool
 
-  public init(looks: Bool = false, straighten: Bool = false, hasMore: Bool = false) {
+  public init(looks: Bool = false, straighten: Bool = false, portrait: Bool = false, hasMore: Bool = false) {
     self.looks = looks
     self.straighten = straighten
+    self.portrait = portrait
     self.hasMore = hasMore
   }
 }

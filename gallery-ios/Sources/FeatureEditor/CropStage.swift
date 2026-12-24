@@ -16,6 +16,10 @@ struct CropStage: View {
   @State private var dragging = false
   @Environment(\.motionPolicy) private var policy
   @State private var preview = AdjustPreview()
+  /// The same on a smaller copy: a blur takes too long to follow a finger at full size.
+  @State private var draft = AdjustPreview()
+  /// The portrait last drawn at full size, which a change of colour does not draw again.
+  @State private var drawn: (portrait: Portrait, degrees: Double)?
 
   private struct Shown {
     let image: CGImage
@@ -28,15 +32,22 @@ struct CropStage: View {
     var adjust: ImageAdjust
     var region = UnitRect.whole
     var picture: ObjectIdentifier?
+    var hasDepth = false
+    var showsDepth = false
   }
 
   private var look: Look {
     var adjust = model.adjust
-    if adjust[.vignette] == 0 {
-      adjust.straighten = 0
-      return Look(adjust: adjust, picture: model.picture.map(ObjectIdentifier.init))
+    let picture = model.picture.map(ObjectIdentifier.init), hasDepth = model.depthMap != nil
+    if hasDepth, model.showsDepth {
+      return Look(adjust: ImageAdjust(straighten: adjust.straighten), picture: picture, hasDepth: true, showsDepth: true)
     }
-    return Look(adjust: adjust, region: model.crop, picture: model.picture.map(ObjectIdentifier.init))
+    // A portrait is worked out on the straightened photo, as on the server.
+    if adjust[.vignette] == 0, !(hasDepth && adjust.portrait.isActive) {
+      adjust.straighten = 0
+      return Look(adjust: adjust, picture: picture, hasDepth: hasDepth)
+    }
+    return Look(adjust: adjust, region: adjust[.vignette] == 0 ? .whole : model.crop, picture: picture, hasDepth: hasDepth)
   }
 
   var body: some View {
@@ -46,6 +57,7 @@ struct CropStage: View {
         ZStack {
           picture(draft, box)
           CropOverlay(model: model, draft: draft, box: box, dragging: $dragging, editing: model.tool == .transform)
+          if model.tool == .portrait { PortraitTap(model: model, box: box) }
         }
         .frame(width: geo.size.width, height: geo.size.height)
       }
@@ -99,9 +111,61 @@ struct CropStage: View {
 
   private func render(_ look: Look) async {
     guard let source = model.picture else { return }
+    let depth = model.depthMap, portrait = look.adjust.portrait, degrees = look.adjust.straighten
+    if look.showsDepth, let depth {
+      guard let made = await draft.depthPicture(model.draft ?? source, depth, straightened: degrees), !Task.isCancelled else { return }
+      shown = Shown(image: made, straightened: degrees)
+      return
+    }
+    if depth != nil, portrait.isActive {
+      if let small = model.draft, drawn?.portrait != portrait || drawn?.degrees != degrees {
+        guard let made = await draft.image(small, look.adjust, region: look.region, depth: depth), !Task.isCancelled else { return }
+        shown = Shown(image: made, straightened: degrees)
+        // At full size once the finger rests.
+        try? await Task.sleep(for: .milliseconds(150))
+        if Task.isCancelled { return }
+      }
+      guard let made = await preview.image(source, look.adjust, region: look.region, depth: depth), !Task.isCancelled else { return }
+      shown = Shown(image: made, straightened: degrees)
+      drawn = (portrait, degrees)
+      return
+    }
     // Nil when a later value came first: a slower picture never replaces a later one.
     guard let made = await preview.image(source, look.adjust, region: look.region), !Task.isCancelled else { return }
     shown = Shown(image: made, straightened: look.adjust.straighten)
+  }
+}
+
+/// Lies over the photo in Portrait: a tap chooses what stays sharp. For VoiceOver the Focus slider does the same.
+private struct PortraitTap: View {
+  let model: EditorModel
+  let box: CGRect
+  @State private var isMarked = false
+  @Environment(\.motionPolicy) private var policy
+
+  var body: some View {
+    Color.clear.contentShape(Rectangle())
+      .frame(width: box.width, height: box.height)
+      .gesture(SpatialTapGesture().onEnded { tap in
+        model.tap(UnitPoint2(x: tap.location.x / max(box.width, 1), y: tap.location.y / max(box.height, 1)))
+      })
+      .overlay {
+        if let tapped = model.tapped {
+          RoundedRectangle(cornerRadius: 4).strokeBorder(Color.yellow, lineWidth: 2).frame(width: 64, height: 64)
+            .position(x: tapped.place.x * box.width, y: tapped.place.y * box.height)
+            .opacity(isMarked ? 1 : 0)
+            .allowsHitTesting(false)
+        }
+      }
+      .position(x: box.midX, y: box.midY)
+      .disabled(model.tools[.portrait] != .available)
+      .accessibilityHidden(true)
+      .task(id: model.tapped) {
+        guard model.tapped != nil else { return }
+        isMarked = true
+        try? await Task.sleep(for: .seconds(1))
+        if !Task.isCancelled { withAnimation(policy.fade()) { isMarked = false } }
+      }
   }
 }
 

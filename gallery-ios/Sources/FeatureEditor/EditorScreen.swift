@@ -97,6 +97,7 @@ public struct EditorScreen: View {
           case .looks: LooksControls(model: model)
           case .transform: CropControls(model: model)
           case .adjust: AdjustControls(model: model)
+          case .portrait: PortraitControls(model: model)
           case .trim: TrimControls(model: model)
           }
           HStack {
@@ -125,7 +126,7 @@ public struct EditorScreen: View {
   }
 
   private var imageTools: [EditorTool] {
-    let all: [EditorTool] = model.support.looks ? [.looks, .adjust, .transform] : [.transform, .adjust]
+    let all: [EditorTool] = model.support.looks ? [.looks, .adjust, .portrait, .transform] : [.transform, .adjust]
     return all.filter { model.tools[$0, default: .hidden] != .hidden }
   }
 
@@ -134,6 +135,7 @@ public struct EditorScreen: View {
     case .looks: S.editor_looks
     case .transform: S.crop
     case .adjust: S.editor_adjust
+    case .portrait: S.editor_portrait
     case .trim: S.edit
     }
   }

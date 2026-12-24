@@ -148,9 +148,7 @@ struct CropControls: View {
 struct LooksControls: View {
   @Bindable var model: EditorModel
   @State private var pictures: [Look?: CGImage] = [:]
-  @ScaledMetric(relativeTo: .caption) private var side: CGFloat = 68
   @Environment(\.strings) private var tr
-  @Environment(\.accent) private var accent
 
   var body: some View {
     VStack(spacing: 12) {
@@ -185,28 +183,10 @@ struct LooksControls: View {
 
   private func button(_ look: Look?) -> some View {
     let chosen = look == nil ? model.look == nil && model.isOriginal : model.look == look
-    return Button {
+    return PictureTile(picture: pictures[look], title: tr(name(look)), isChosen: chosen, id: "look-\(look?.rawValue ?? "original")") {
       model.choose(look)
       model.services.feel(.tick)
-    } label: {
-      VStack(spacing: 4) {
-        Group {
-          if let picture = pictures[look] {
-            Image(decorative: picture, scale: 1).resizable().scaledToFill()
-          } else {
-            Color.white.opacity(0.08)
-          }
-        }
-        .frame(width: side, height: side)
-        .clipShape(.rect(cornerRadius: 12))
-        .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(chosen ? accent.color : .clear, lineWidth: 2.5) }
-        Text(tr(name(look))).font(.caption.weight(chosen ? .semibold : .regular)).lineLimit(1)
-      }
-      .frame(minWidth: side)
     }
-    .buttonStyle(.plain)
-    .accessibilityAddTraits(chosen ? .isSelected : [])
-    .accessibilityIdentifier("look-\(look?.rawValue ?? "original")")
   }
 
   private func name(_ look: Look?) -> StringKey {
@@ -223,6 +203,39 @@ struct LooksControls: View {
     case .mono: S.editor_look_mono
     case .noir: S.editor_look_noir
     }
+  }
+}
+
+/// A choice shown on a small picture of the photo.
+struct PictureTile: View {
+  let picture: CGImage?
+  let title: String
+  let isChosen: Bool
+  let id: String
+  let choose: () -> Void
+  @ScaledMetric(relativeTo: .caption) private var side: CGFloat = 68
+  @Environment(\.accent) private var accent
+
+  var body: some View {
+    Button(action: choose) {
+      VStack(spacing: 4) {
+        Group {
+          if let picture {
+            Image(decorative: picture, scale: 1).resizable().scaledToFill()
+          } else {
+            Color.white.opacity(0.08)
+          }
+        }
+        .frame(width: side, height: side)
+        .clipShape(.rect(cornerRadius: 12))
+        .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(isChosen ? accent.color : .clear, lineWidth: 2.5) }
+        Text(title).font(.caption.weight(isChosen ? .semibold : .regular)).lineLimit(1)
+      }
+      .frame(minWidth: side)
+    }
+    .buttonStyle(.plain)
+    .accessibilityAddTraits(isChosen ? .isSelected : [])
+    .accessibilityIdentifier(id)
   }
 }
 
