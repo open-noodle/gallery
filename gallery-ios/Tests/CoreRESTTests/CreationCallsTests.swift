@@ -30,7 +30,7 @@ struct CreationCallsTests {
 
   private func body(_ request: ApiRequest) throws -> String { String(decoding: try #require(request.body), as: UTF8.self) }
 
-  private func creation(_ n: Int, make: String = "styled", photos: Int = 1, rule: String = "null") -> String {
+  private func creation(_ n: UInt64, make: String = "styled", photos: UInt64 = 1, rule: String = "null") -> String {
     let list = (0..<photos).map { #"{"id":"\#(RemoteId.number(100 + $0))","takenAt":"2024-12-31T23:30:00.000Z","thumbhash":"AQID"}"# }
     return #"{"id":"\#(RemoteId.number(n))","rule":\#(rule),"when":"trip","make":"\#(make)","look":"noir","photos":[\#(list.joined(separator: ","))],"place":"Lisbon","createdAt":"2026-12-24T01:00:00.000Z"}"#
   }
@@ -84,9 +84,17 @@ struct CreationCallsTests {
 
   @Test func aServerWithoutThemSaysSo() async {
     let (none, _) = calls(.failure(.gone)), (offline, _) = calls(.failure(.offline))
-    await #expect(throws: AppError.unsupported) { try await none.creations() }
-    await #expect(throws: AppError.unsupported) { try await none.rules() }
-    await #expect(throws: AppError.gone) { try await none.dismiss(.number(1)) }
-    await #expect(throws: AppError.offline) { try await offline.creations() }
+    #expect(await failure { _ = try await none.creations() } == "unsupported")
+    #expect(await failure { _ = try await none.rules() } == "unsupported")
+    #expect(await failure { try await none.dismiss(.number(1)) } == "gone")
+    #expect(await failure { _ = try await offline.creations() } == "offline")
+  }
+
+  /// The case's name: `AppError` can hold any error, so it has no equality of its own.
+  private func failure(_ work: () async throws -> Void) async -> String? {
+    do {
+      try await work()
+      return nil
+    } catch { return "\(error)" }
   }
 }
