@@ -87,7 +87,8 @@ export class ImageAdjustRepository {
   /** Stores the drawing and marks the asset edited. */
   @GenerateSql({ params: [DummyValue.UUID, { marks: [], highlight: null, ink: DummyValue.BUFFER }] })
   async upsertMarkup(assetId: string, { marks, highlight, ink }: Markup): Promise<void> {
-    const values = { marks: sql<MarkupMark[]>`${JSON.stringify(marks)}::jsonb`, highlight, ink };
+    // As text first: the driver encodes a jsonb parameter itself, and marks encoded twice come back as one string.
+    const values = { marks: sql<MarkupMark[]>`${JSON.stringify(marks)}::text::jsonb`, highlight, ink };
     await this.db.transaction().execute(async (tx) => {
       await tx
         .insertInto('asset_markup')
