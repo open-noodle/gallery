@@ -26,10 +26,12 @@ import de.opennoodle.gallery.core.model.RowKey
 import de.opennoodle.gallery.core.model.Session
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.distinctUntilChanged
 
 /**
  * The plan, derived: files of selected albums that can be read and that the server has in no form, newest first. A trashed, archived or
- * locked copy is a copy. [hashedOnly] leaves out what still has to be hashed.
+ * locked copy is a copy, and so is what others share with the user where they chose so ([Transaction.skipShared]). [hashedOnly] leaves
+ * out what still has to be hashed.
  */
 fun Sql.backupWork(session: Session, after: BackupCursor? = null, limit: Int, hashedOnly: Boolean = true): BackupWork {
   if (!isComplete(session)) return BackupWork.Checking
@@ -45,8 +47,8 @@ fun Sql.backupSummary(session: Session): BackupSummary {
   return BackupSummary.Known(
     single(COUNTS, session.account.userId, account(session)) {
       BackupCounts(
-        total = it.int(0) - it.int(6), backedUp = it.int(1), inServerTrash = it.int(2), waiting = it.int(3), hashing = it.int(4),
-        unreadable = it.int(5), unsupported = it.int(6),
+        total = it.int(0) - it.int(6) - it.int(7), backedUp = it.int(1), inServerTrash = it.int(2), waiting = it.int(3), hashing = it.int(4),
+        unreadable = it.int(5), unsupported = it.int(6), shared = it.int(7),
       )
     }!!,
   )
@@ -73,7 +75,7 @@ private fun selectedFile(row: Row): SelectedFile {
     "pending" -> FileHash.Pending
     else -> FileHash.Hashed
   }
-  return SelectedFile(item(row), copyOf(row.longOrNull(18)), !row.boolean(17), hash)
+  return SelectedFile(item(row), copyOf(row.longOrNull(18)), !row.boolean(17), hash, row.boolean(19))
 }
 
 private fun Sql.selectedFiles(session: Session, sql: String, arguments: List<List<Any?>>): List<SelectedFile> {
@@ -117,6 +119,10 @@ fun Sql.syncedAsset(session: Session, id: RemoteId): SyncedAsset? {
 fun Sql.waitingWith(session: Session, sha1: ByteArray): Int =
   if (!isComplete(session)) 0 else single(WAITING_SHA1, session.account.userId, account(session), sha1) { it.int(0) }!!
 
+/** How many files that are left out because others share them have these bytes. */
+fun Sql.sharedWith(session: Session, sha1: ByteArray): Int =
+  if (!isComplete(session)) 0 else single(SHARED_SHA1, session.account.userId, account(session), sha1) { it.int(0) }!!
+
 fun Sql.isWaiting(session: Session, key: DeviceKey): Boolean = isComplete(session) &&
   single(WAITING_FILE, session.account.userId, account(session), key.volume, key.storeVersion, key.id) { it.boolean(0) } == true
 
@@ -144,6 +150,13 @@ fun Sql.deletedOnServer(session: Session): List<DeletedOnServer>? {
   }
 }
 
+/** Whether backup leaves out what others already share with the user. Off until they say so. */
+fun Sql.skipsShared(account: AccountKey): Boolean =
+  single("SELECT skip_shared FROM account WHERE user_id = ?1 AND local = ?2", account.userId, account.local) { it.boolean(0) } ?: false
+
+fun Transaction.skipShared(account: AccountKey, skip: Boolean) =
+  execute("UPDATE account SET skip_shared = ?2 WHERE id = ?1 AND skip_shared <> ?2", accountId(account), skip)
+
 /** Replaces the list of file types the server takes, if it is another one. */
 fun Transaction.acceptTypes(account: AccountKey, extensions: Set<String>?) {
   val id = accountId(account)
@@ -163,7 +176,9 @@ class DatabaseBackupFacts(private val db: CoreDatabase) : BackupFacts {
 
   override suspend fun marked(session: Session, marks: JournalMarks): Pair<BackupCounts, MarkedCounts>? = db.read {
     (backupSummary(session) as? BackupSummary.Known)?.let { known ->
-      known.counts to MarkedCounts(marks.sha1s.map { waitingWith(session, it) }, marks.files.map { markOf(session, it) })
+      known.counts to MarkedCounts(
+        marks.sha1s.map { waitingWith(session, it) }, marks.files.map { markOf(session, it) }, marks.sha1s.map { sharedWith(session, it) },
+      )
     }
   }
 
@@ -182,6 +197,10 @@ class DatabaseBackupFacts(private val db: CoreDatabase) : BackupFacts {
   override suspend fun files(session: Session, keys: List<DeviceKey>) = db.read { selectedFiles(session, keys) }
 
   override suspend fun acceptTypes(account: AccountKey, extensions: Set<String>?) = db.write { acceptTypes(account, extensions) }
+
+  override fun skipsShared(account: AccountKey) = db.observe(listOf(SKIPS_SHARED)) { skipsShared(account) }.distinctUntilChanged()
+
+  override suspend fun skipShared(account: AccountKey, skip: Boolean) = db.write { skipShared(account, skip) }
 
   override suspend fun deletedOnServer(session: Session) = db.read { deletedOnServer(session) }
 }
@@ -216,17 +235,36 @@ private const val ON_SERVER = "EXISTS (SELECT 1 FROM remote_asset r WHERE r.chec
 private const val UNTRASHED_ON_SERVER =
   "EXISTS (SELECT 1 FROM remote_asset r WHERE r.checksum = d.checksum AND r.owner_id = ?1 AND r.mark = $MARK AND r.deleted_at IS NULL)"
 
+/**
+ * The account chose to leave out what others share with it, and somebody else's asset with these bytes shows in its timeline. Nobody
+ * backs that up but its owner: it is no copy of the user's, and once it shows no more the file is work like any other. Only asked of
+ * files the server has no own copy of.
+ */
+private const val SHARED = """(
+    (SELECT skip_shared FROM account WHERE id = ?2) = 1 AND EXISTS (
+      SELECT 1 FROM remote_asset r LEFT JOIN stack s ON s.id = r.stack_id
+      WHERE r.checksum = d.checksum AND r.mark = $MARK AND ${MainTimeline.SHOWS_OF_OTHERS}
+    )
+  )"""
+
+private const val SKIPS_SHARED = "SELECT skip_shared FROM account"
+
 private const val ITEM = """d.row_key, d.volume, d.store_version, d.media_id, d.name, d.checksum, d.previous_checksum, d.size,
     d.modified_at, d.generation, d.created_at, d.type, d.extension, d.duration_ms, d.is_favorite,
     (SELECT a.bucket_id FROM device_album a WHERE a.album_key = d.album_key)"""
 
-/** Of one file: the server does not have it and takes its type, and it can be read. */
+/** Of one file: the server does not have it and takes its type, it can be read, and it is not left to others ([SHARED]). */
 private const val WAITING = """(
     NOT EXISTS (SELECT 1 FROM remote_asset r WHERE r.checksum = d.checksum AND r.owner_id = ?1 AND r.mark = $MARK)
-    AND NOT $UNSUPPORTED AND d.state <> 'unreadable' AND d.available = 1 AND +d.album_key IN $SELECTED
+    AND NOT $UNSUPPORTED AND d.state <> 'unreadable' AND d.available = 1 AND +d.album_key IN $SELECTED AND NOT $SHARED
   )"""
 
 private const val WAITING_SHA1 = "SELECT count(*) FROM device_asset d WHERE d.checksum = ?3 AND $WAITING"
+
+private const val SHARED_SHA1 = """
+  SELECT count(*) FROM device_asset d
+  WHERE d.checksum = ?3 AND NOT $ON_SERVER AND NOT $UNSUPPORTED AND d.available = 1 AND +d.album_key IN $SELECTED AND $SHARED
+"""
 
 private const val WAITING_FILE = "SELECT $WAITING FROM device_asset d WHERE d.volume = ?3 AND d.store_version = ?4 AND d.media_id = ?5"
 
@@ -234,7 +272,7 @@ private const val WAITING_FILE = "SELECT $WAITING FROM device_asset d WHERE d.vo
 private const val MARK_OF = """
   SELECT CASE WHEN d.state = 'unreadable' THEN 'unreadable' ELSE 'waiting' END FROM device_asset d
   WHERE d.volume = ?3 AND d.store_version = ?4 AND d.media_id = ?5 AND (?6 IS NULL OR d.size = ?6 AND d.modified_at = ?7)
-  AND NOT $ON_SERVER AND NOT $UNSUPPORTED AND d.available = 1 AND +d.album_key IN $SELECTED
+  AND NOT $ON_SERVER AND NOT $UNSUPPORTED AND d.available = 1 AND +d.album_key IN $SELECTED AND NOT $SHARED
 """
 
 private const val FIND = """
@@ -253,7 +291,7 @@ private const val COPY = """
 private const val FILES = """
   SELECT $ITEM, d.state, $UNSUPPORTED, (
     SELECT max($RANK) FROM remote_asset r WHERE r.checksum = d.checksum AND r.owner_id = ?1 AND r.mark = $MARK
-  )
+  ), NOT $ON_SERVER AND $SHARED
   FROM device_asset d
   WHERE +d.album_key IN $SELECTED AND d.available = 1
 """
@@ -268,10 +306,11 @@ internal const val FILES_OF = "$FILES AND d.volume = ?3 AND d.store_version = ?4
 
 internal fun selectedFiles(part: SelectedPart): String = when (part) {
   SelectedPart.All -> SELECTED_FILES
-  SelectedPart.Waiting -> "$FILES AND NOT $ON_SERVER AND NOT $UNSUPPORTED AND d.state <> 'unreadable' $PAGE"
+  SelectedPart.Waiting -> "$FILES AND NOT $ON_SERVER AND NOT $UNSUPPORTED AND d.state <> 'unreadable' AND NOT $SHARED $PAGE"
   SelectedPart.InServerTrash -> "$FILES AND $ON_SERVER AND NOT $UNTRASHED_ON_SERVER $PAGE"
   SelectedPart.Unreadable -> "$FILES AND NOT $ON_SERVER AND NOT $UNSUPPORTED AND d.state = 'unreadable' $PAGE"
   SelectedPart.Unsupported -> "$FILES AND NOT $ON_SERVER AND $UNSUPPORTED $PAGE"
+  SelectedPart.Shared -> "$FILES AND NOT $ON_SERVER AND NOT $UNSUPPORTED AND $SHARED $PAGE"
 }
 
 internal const val WORK = """
@@ -286,6 +325,7 @@ internal const val WORK = """
     WHERE r.checksum = d.checksum AND r.owner_id = ?1 AND r.mark = $MARK
   )
   AND NOT $UNSUPPORTED
+  AND NOT $SHARED
   ORDER BY d.created_at DESC, d.row_key DESC
   LIMIT ?5
 """
@@ -317,16 +357,17 @@ internal const val COUNTS = """
     SELECT d.state AS state, $UNSUPPORTED AS unsupported, (
       SELECT max(CASE WHEN r.deleted_at IS NULL THEN 2 ELSE 1 END) FROM remote_asset r
       WHERE r.checksum = d.checksum AND r.owner_id = ?1 AND r.mark = $MARK
-    ) AS server
+    ) AS server, $SHARED AS shared
     FROM device_asset d
     WHERE d.album_key IN $SELECTED AND d.available = 1
   )
   SELECT count(*),
     count(*) FILTER (WHERE server = 2),
     count(*) FILTER (WHERE server = 1),
-    count(*) FILTER (WHERE server IS NULL AND NOT unsupported AND state <> 'unreadable'),
+    count(*) FILTER (WHERE server IS NULL AND NOT unsupported AND state <> 'unreadable' AND NOT shared),
     count(*) FILTER (WHERE server IS NULL AND NOT unsupported AND state = 'pending'),
     count(*) FILTER (WHERE server IS NULL AND NOT unsupported AND state = 'unreadable'),
-    count(*) FILTER (WHERE server IS NULL AND unsupported)
+    count(*) FILTER (WHERE server IS NULL AND unsupported),
+    count(*) FILTER (WHERE server IS NULL AND NOT unsupported AND shared)
   FROM files
 """

@@ -9,8 +9,8 @@ import org.junit.Test
 
 /** The table "what backed up means", row by row and then every combination. */
 class StandingTest {
-  private fun of(server: ServerCopy = ServerCopy.None, journal: JournalFact = JournalFact.None, supported: Boolean = true, hash: FileHash = FileHash.Hashed) =
-    standing(PhotoFacts(server, journal, supported, hash))
+  private fun of(server: ServerCopy = ServerCopy.None, journal: JournalFact = JournalFact.None, supported: Boolean = true, hash: FileHash = FileHash.Hashed, shared: Boolean = false) =
+    standing(PhotoFacts(server, journal, supported, hash, shared))
 
   private fun Standing.row() = listOf(name, upload, freeUp, inTotals)
 
@@ -27,14 +27,15 @@ class StandingTest {
       listOf("NeedsAttention", false, never, true) to of(journal = JournalFact.TrashedDuplicate),
       listOf("Waiting", true, never, true) to of(),
       listOf("NotSupported", false, never, false) to of(supported = false),
+      listOf("Shared", false, never, false) to of(shared = true),
     )) assertEquals(expected, standing.row())
-    assertEquals("every standing is in the table", 8, Standing.entries.size)
+    assertEquals("every standing is in the table", 9, Standing.entries.size)
   }
 
   @Test
   fun `every combination stands as exactly one row, whose facts come in a fixed order`() {
     var seen = 0
-    for (server in ServerCopy.entries) for (journal in JournalFact.entries) for (supported in listOf(true, false)) for (hash in FileHash.entries) {
+    for (server in ServerCopy.entries) for (journal in JournalFact.entries) for (supported in listOf(true, false)) for (hash in FileHash.entries) for (shared in listOf(false, true)) {
       val expected = when (server) {
         ServerCopy.Untrashed -> "BackedUp"
         ServerCopy.Locked -> "BackedUpNotCheckable"
@@ -43,17 +44,17 @@ class StandingTest {
           JournalFact.Accepted -> "Confirming"
           JournalFact.KeptDuplicate -> "KeptAsDuplicate"
           JournalFact.TrashedDuplicate -> "NeedsAttention"
-          JournalFact.None -> if (supported) "Waiting" else "NotSupported"
+          JournalFact.None -> if (!supported) "NotSupported" else if (shared) "Shared" else "Waiting"
         }
       }
-      val standing = of(server, journal, supported, hash)
-      assertEquals("$server $journal $supported $hash", expected, standing.name)
+      val standing = of(server, journal, supported, hash, shared)
+      assertEquals("$server $journal $supported $hash $shared", expected, standing.name)
       // The two things that must never go wrong.
-      if (standing.upload) assertTrue("$server $journal", server == ServerCopy.None && journal == JournalFact.None)
+      if (standing.upload) assertTrue("$server $journal", server == ServerCopy.None && journal == JournalFact.None && !shared)
       if (standing.freeUp != FreeUp.Never) assertEquals(ServerCopy.Untrashed, server)
       seen++
     }
-    assertEquals(4 * 4 * 2 * 3, seen)
+    assertEquals(4 * 4 * 2 * 3 * 2, seen)
   }
 
   @Test

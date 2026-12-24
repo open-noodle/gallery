@@ -27,6 +27,9 @@ enum class BackupGroup {
 
   /** Kept on this phone after the server deleted them for good. */
   KeptOff,
+
+  /** Others share them with the user, who chose to leave such out: not backed up. */
+  Shared,
 }
 
 /** [reason] is why it is not uploaded, where that is a question. [remote] is what the server has of it, or instead of it. */
@@ -63,6 +66,9 @@ internal class BackupLists(
       val page = facts.selected(session, after, limit, SelectedPart.Unsupported)
       BackupPhotos(page.map { BackupPhoto(it.item, null) }, next(page, limit))
     }
+    BackupGroup.Shared -> selected(session, SelectedPart.Shared, after, limit) { _, known, _ -> PhotoReason.Next.takeIf { known == null } }.let { page ->
+      BackupPhotos(page.photos.map { BackupPhoto(it.item, null) }, page.next)
+    }
     BackupGroup.LeftOut -> left(session, keptOff = false)
     BackupGroup.KeptOff -> left(session, keptOff = true)
   }
@@ -84,8 +90,10 @@ internal class BackupLists(
     )
   }
 
-  /** The server has none of it and would take it. */
-  private val SelectedFile.isOpen get() = copy == ServerCopy.None && isSupported
+  /** The server has none of it and would take it, and it is not left to those who share it. */
+  private val SelectedFile.isOpen get() = isTakeable && !isShared
+
+  private val SelectedFile.isTakeable get() = copy == ServerCopy.None && isSupported
 
   private fun SelectedFile.reason(attempt: Attempt?) =
     photoReason(hash, attempt?.takeIf { it.isOf(item.version) && it.isFailing(clock()) }, noRoom = !hasRoom(item.size))
@@ -104,7 +112,7 @@ internal class BackupLists(
 
   private suspend fun accepted(session: Session, fact: JournalFact): BackupPhotos {
     val entries = journal.accepted(session.account).filter { it.fact == fact }.associateBy { it.sha1 }
-    val files = facts.withBytes(session, entries.keys.map { it.bytes }).filter { it.isOpen && it.hash != FileHash.Unreadable }
+    val files = facts.withBytes(session, entries.keys.map { it.bytes }).filter { it.isTakeable && it.hash != FileHash.Unreadable }
     return BackupPhotos(files.map { BackupPhoto(it.item, null, entries.getValue(it.sha1).id) }, null)
   }
 
