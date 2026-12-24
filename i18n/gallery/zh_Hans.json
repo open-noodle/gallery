@@ -1311,6 +1311,7 @@
   "collage_title": "标题",
   "collage_too_few": "拼图至少需要两张照片。",
   "collage_view": "查看",
+  "collage_waiting": "连接到服务器后，拼图就会保存到您的照片。",
   "collage_zoom": "缩放",
   "collections": "精选集",
   "confirm_delete_unassigned_face": "确定要从此文件中删除这张未分配的面部信息吗？",
