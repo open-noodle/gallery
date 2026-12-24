@@ -10,6 +10,7 @@ Gallery can apply these edits to a photo:
 - Rotation
 - Mirroring
 - Looks and adjustments (light, color and effects)
+- Portrait blur and light
 
 <img src={require('./img/web-edit-interface.webp').default} title="Web edit interface" />
 
@@ -41,6 +42,19 @@ Double-click (or double-tap) a slider to reset just that value.
 - **History** lists every step, newest first. Choose one to go back to it, or use undo and redo. The list covers looks, Auto and sliders, and is cleared when you close the editor.
 
 Looks and the full panel are in the web app. The iPhone and Android apps show the finished photo and can change exposure, contrast, saturation and invert. The other values stay as they are, but the app's editor does not show them while you edit, and setting everything there back to zero removes the whole adjustment, a look included. [Switching back](/guides/switch-back-to-immich) removes adjustments, which have no equivalent there, and keeps the other edits.
+
+## Portrait
+
+**Portrait** blurs what is behind someone and changes the light on them. It uses the same depth model as [Spatial Scene](/features/spatial-scene), so the tab only appears when an administrator has turned that on. It works on any photo, not only on portraits from a phone.
+
+- **Tap the photo** to choose what stays sharp. Until you do, Gallery picks the largest face, or what stands out in the middle.
+- **Blur** is shown like the aperture of a lens: ƒ/16 is hardly any, ƒ/1.4 is the most.
+- **Light behind** darkens or lightens what is behind the subject.
+- **Focus** moves the sharp part nearer or further away.
+- **Light** has six choices: Natural, Studio, Contour, Stage, Stage mono and High-key. **Strength** sets how much of it you get.
+- **Show depth map** shows what Gallery thinks is near (light) and far (dark). It goes away as soon as you change something.
+
+The first time you open the tab on a photo, the server needs a moment to work out its depth. The iPhone and Android apps show the finished photo, but their own editor does not show the blur or the light while you edit. Setting all four sliders there back to zero removes them.
 
 ## Crop Tools
 

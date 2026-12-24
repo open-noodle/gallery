@@ -2,11 +2,13 @@
   import AdjustSteps from '#lib/gallery/edit/AdjustSteps.svelte';
   import CropTools from '#lib/gallery/edit/CropTools.svelte';
   import LookButton from '#lib/gallery/edit/LookButton.svelte';
+  import PortraitPanel from '#lib/gallery/edit/PortraitPanel.svelte';
   import ToneChart from '#lib/gallery/edit/ToneChart.svelte';
   import { imageAdjustManager } from '#lib/gallery/edit/image-adjust-manager.svelte.ts';
   import { ADJUST_VALUES, type AdjustValue } from '#lib/gallery/edit/image-adjust.ts';
   import { LOOK_IDS } from '#lib/gallery/edit/looks.ts';
   import { editorShowsEverything } from '#lib/gallery/stores/preferences.store.ts';
+  import { featureFlagsManager } from '#lib/managers/feature-flags-manager.svelte.ts';
   import { Button, Field, HStack, IconButton, Switch, shortcuts } from '@immich/ui';
   import { mdiAutoFix, mdiCompare, mdiRedo, mdiTune, mdiUndo } from '@mdi/js';
   import { t } from 'svelte-i18n';
@@ -16,6 +18,18 @@
     { label: $t('color'), values: ['saturation', 'vibrance', 'warmth', 'tint'] },
     { label: $t('editor_effects'), values: ['fade', 'vignette'] },
   ]);
+
+  /** A saved portrait can still be changed when Spatial Scene, which finds the depth, is turned off. */
+  const hasPortraitTab = $derived(
+    !!featureFlagsManager.valueOrUndefined?.spatialScene || imageAdjustManager.hasPortrait,
+  );
+  const modes = $derived([
+    { mode: 'edit', label: $t('edit') },
+    ...(hasPortraitTab || imageAdjustManager.mode === 'portrait'
+      ? [{ mode: 'portrait', label: $t('editor_portrait') } as const]
+      : []),
+    { mode: 'crop', label: $t('crop') },
+  ] as const);
 
   const look = $derived(imageAdjustManager.step.look);
   const strength = $derived(imageAdjustManager.step.strength ?? 100);
@@ -41,9 +55,9 @@
   ])}
 />
 
-<!-- Edit (looks and sliders) or Crop (Immich's aspect-ratio grid, which TransformTool hides while Edit shows). -->
+<!-- Edit (looks and sliders), Portrait (blur and light) or Crop (Immich's aspect-ratio grid, which TransformTool hides while Edit shows). -->
 <HStack class="mt-6">
-  {#each ['edit', 'crop'] as const as mode (mode)}
+  {#each modes as { mode, label } (mode)}
     <Button
       class="w-full"
       shape="round"
@@ -52,7 +66,7 @@
       color={imageAdjustManager.mode === mode ? 'primary' : 'secondary'}
       variant={imageAdjustManager.mode === mode ? 'filled' : 'outline'}
     >
-      {mode === 'edit' ? $t('edit') : $t('crop')}
+      {label}
     </Button>
   {/each}
 </HStack>
@@ -79,7 +93,7 @@
           icon={mdiCompare}
           aria-label={$t('editor_compare')}
           title={$t('editor_compare')}
-          disabled={!imageAdjustManager.hasColors}
+          disabled={!imageAdjustManager.hasColors && !imageAdjustManager.hasPortrait}
           onpointerdown={() => compare(true)}
           onkeydown={(event: KeyboardEvent) => event.key === ' ' && compare(true)}
           onkeyup={() => compare(false)}
@@ -204,6 +218,8 @@
       <AdjustSteps />
     {/if}
   </div>
+{:else if imageAdjustManager.mode === 'portrait'}
+  <PortraitPanel />
 {:else}
   <CropTools />
 {/if}
