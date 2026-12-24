@@ -81,6 +81,12 @@ describe('looks', () => {
 });
 
 describe('autoAdjust', () => {
+  const greys = (tone: (index: number) => number) =>
+    photo((i) => {
+      const value = tone(i);
+      return [value, value, value];
+    });
+
   it('brightens a dark photo', () => {
     const { exposure, shadows } = autoAdjust(photo((i) => [i % 120, i % 110, i % 100]));
     expect(exposure).toBeGreaterThan(20);
@@ -98,9 +104,22 @@ describe('autoAdjust', () => {
     expect(autoAdjust(photo((i) => [100 + (i % 80), 100 + (i % 80), 105 + (i % 80)])).contrast).toBeGreaterThan(10);
   });
 
-  it('warms a blue photo, and leaves a black and white one without color', () => {
-    expect(autoAdjust(photo((i) => [90 + (i % 100), 100 + (i % 100), 125 + (i % 100)])).warmth).toBeGreaterThan(5);
+  it('leaves the color of the light alone, and a black and white photo without color', () => {
+    const evening = autoAdjust(photo((i) => [150 + (i % 100), 120 + (i % 80), 60 + (i % 60)]));
+    expect(evening).toMatchObject({ warmth: 0, tint: 0, vibrance: 0 });
     expect(autoAdjust(photo((i) => [i % 200, i % 200, i % 200]))).toMatchObject({ warmth: 0, vibrance: 0 });
+  });
+
+  it('does not make a white sky grey, and holds back one that still has something in it', () => {
+    const under = (sky: number) => autoAdjust(greys((i) => (i % 2 ? sky : 40 + (i % 150))));
+    expect(under(255)).toMatchObject({ exposure: 0, highlights: 0 });
+    expect(under(244).highlights).toBeLessThan(-20);
+  });
+
+  it('brightens a dark photo only as far as its brightest parts allow', () => {
+    const lamps = autoAdjust(greys((i) => (i % 20 === 0 ? 235 : 10 + (i % 60))));
+    expect(lamps.exposure).toBeLessThanOrEqual(6);
+    expect(lamps.shadows).toBeGreaterThan(10);
   });
 
   it('works on the positive of a film negative', () => {

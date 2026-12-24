@@ -23,8 +23,19 @@ values.
 A look takes the place of the other sliders and keeps **Invert**, so a scanned negative stays a positive.
 
 **Auto** (`auto-adjust.ts`) works the same way: it reads the tones of a 200 pixel copy in the browser and sets
-sliders. It is careful on purpose. A photo that already uses the whole range is hardly touched, a black and white photo
-gets no color, and only half of a color cast is removed, because evening light is meant to be warm.
+sliders. Its rules follow the auto adjustment of [RapidRAW](https://github.com/CyberTimon/RapidRAW), which has the same
+license as Gallery (AGPL-3.0): the middle tone decides about the exposure, the range about the contrast, the share of
+dark and bright pixels about shadows and highlights, and a color cast is left alone. The first version removed half of a
+cast and pushed exposure and contrast to the edges of the range. Side by side on 39 photos and 10 darkened, flattened or
+overexposed copies, that turned evening skies green and burnt bright ones out.
+
+Two rules differ from RapidRAW's, because its result on the same photos was a grey sky and dark photos that stayed dark:
+
+- White with nothing left in it stays white: only the part between 240 and 250 pulls the highlights down, and a photo
+  with clipped white is not darkened.
+- A dark photo is brightened by up to 60, as far as its brightest hundredth allows.
+
+A film negative is the exception to the rule about color: its orange base becomes a blue cast, which Auto removes.
 
 ## Seven new values
 
