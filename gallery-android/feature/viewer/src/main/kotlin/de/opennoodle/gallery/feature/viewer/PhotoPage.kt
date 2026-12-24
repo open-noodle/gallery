@@ -19,7 +19,6 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -307,13 +306,6 @@ internal fun PhotoPage(
     if (m.details.isOpen) snapshotFlow { isVisible() || isStill() }.first { it }
     isMade = m.details.isOpen
   }
-  var hasRested by remember(page) { mutableStateOf(false) }
-  LaunchedEffect(page, isCurrent, m.details.isOpen) {
-    if (!m.details.isOpen) hasRested = false
-    if (!isCurrent || !m.details.isOpen) return@LaunchedEffect
-    snapshotFlow { page.isOpen && isStill() }.first { it }
-    hasRested = true
-  }
   val hasDetails by remember(page, isCurrent) { derivedStateOf { m.landed && (if (isCurrent) page.isUp || m.details.isOpen else isMade) } }
 
   Box(
@@ -492,9 +484,7 @@ internal fun PhotoPage(
     }
   }
   // Beside the picture, not in it: a touch on the details is none on the picture.
-  if (hasDetails && photo != null) {
-    DetailsScroller(page, fling, onCloseDetails) { CompositionLocalProvider(LocalDetailsHaveRested provides hasRested) { details(photo) } }
-  }
+  if (hasDetails && photo != null) DetailsScroller(page, fling, onCloseDetails) { details(photo) }
 }
 
 /** After a held finger, its moves steer the scene, from the middle of the page; letting go gives it back to the tilt. */

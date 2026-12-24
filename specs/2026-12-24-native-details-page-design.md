@@ -129,8 +129,8 @@ the apps.
   while the details are open. The neighbours get their details once the page rests, not during the swipe.
 - **`VideoLayer.kt`:** no change expected beyond what follows from `placed()`.
 - **The round back button and the dark strip** are new and in a file of their own.
-- **The small map** waits until its page is in front and has come to rest. Its renderer holds up the main thread for up to 45 ms, which was felt
-  about 60 ms into the swipe (measured on a Pixel 11). With the neighbours' details there would be three of them for every opening.
+- **The small map** is drawn as soon as the details are made, also those of the neighbours. Making it wait until the page rests was tried on a
+  phone and taken back: a map that comes late catches the eye, and the swipe was no steadier for it.
 
 ### iOS (`FeatureViewer`)
 

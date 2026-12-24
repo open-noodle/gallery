@@ -2,7 +2,6 @@ package de.opennoodle.gallery.feature.viewer
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import de.opennoodle.gallery.core.api.AssetDetails
@@ -21,12 +20,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flowOf
-
-/**
- * These details have been in front and at rest. What is costly to make waits for that, such as a map, whose renderer holds up the main thread for
- * several frames: it would be felt under the finger that opens the details or turns to the next ones.
- */
-val LocalDetailsHaveRested = compositionLocalOf { true }
 
 /** What the details sheet reads and changes, and where it leads: the app's. */
 @Stable

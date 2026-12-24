@@ -26,7 +26,6 @@ import de.opennoodle.gallery.feature.places.MapServer
 import de.opennoodle.gallery.feature.viewer.DetailsContext
 import de.opennoodle.gallery.feature.viewer.DateTimeDialog
 import de.opennoodle.gallery.feature.viewer.DetailsSource
-import de.opennoodle.gallery.feature.viewer.LocalDetailsHaveRested
 import de.opennoodle.gallery.feature.viewer.pickerStart
 import de.opennoodle.gallery.core.api.takenAt
 import kotlinx.coroutines.flow.first
@@ -94,7 +93,7 @@ private class AppDetails(private val core: AppCore, private val model: MainViewM
     val server by core.mapServer.collectAsStateWithLifecycle(MapServer(isOnline = false))
     // A server with maps off has none to show, also of one photo.
     if (server.isOff) return
-    MapCard(at, server, core.mapEngine, tr(S.location), onOpen, modifier, height = 150.dp, zoom = MAP_ZOOM, mayDraw = LocalDetailsHaveRested.current)
+    MapCard(at, server, core.mapEngine, tr(S.location), onOpen, modifier, height = 150.dp, zoom = MAP_ZOOM)
   }
 
   @Composable
