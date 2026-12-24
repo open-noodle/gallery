@@ -10,7 +10,7 @@ import UIMotion
 public struct EditorScreen: View {
   @State private var model: EditorModel
   @Environment(\.strings) private var tr
-  @Environment(\.horizontalSizeClass) private var width
+  @State private var panel: CGFloat = 300
 
   public init(_ model: EditorModel) { _model = State(initialValue: model) }
 
@@ -116,10 +116,12 @@ public struct EditorScreen: View {
         .disabled(model.isSaving)
       }
       .scrollBounceBehavior(.basedOnSize)
-      .frame(maxHeight: width == .regular ? 340 : 300)
+      .frame(maxHeight: panel)
       .fixedSize(horizontal: false, vertical: true)
       .background(.bar)
     }
+    // Half of the screen at most: the crop tools fit without scrolling on a phone, and a phone on its side keeps its photo.
+    .onGeometryChange(for: CGFloat.self) { min(max($0.size.height / 2, 200), 400) } action: { panel = $0 }
   }
 
   private var imageTools: [EditorTool] {

@@ -39,7 +39,7 @@ struct CropControls: View {
           model.isDrawing.toggle()
           model.services.feel(.tick)
         }
-        .button(model.isDrawing ? .primary : .secondary)
+        .button(model.isDrawing ? .main : .secondary)
         .accessibilityAddTraits(model.isDrawing ? .isSelected : [])
         .accessibilityIdentifier("editor-draw-box")
         Spacer()
