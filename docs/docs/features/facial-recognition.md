@@ -145,6 +145,8 @@ By default, a face joins a person when it is close to any one of that person's f
 
 It is off (0) by default. If people in your library collect faces that don't belong to them, try 0.6. Lower values are stricter: they keep more strangers out, but also split more people in two, which you then need to merge. A face that is turned down joins another person it fits, or starts a new one if enough similar faces have no person yet. Otherwise it stays unassigned, and can be offered as a suggestion if the person has a name.
 
+0.6 comes from tests on one library, so treat it as a starting point. It does little for a mixed-up person whose faces are mostly within 0.6 of their own average. Such a person needs a lower value, for example 0.5, which also turns away more of the right faces. If you can, try a value on a copy of your library before you run recognition on everything again.
+
 The setting applies to faces recognized from then on. It does not remove faces a person already has.
 
 ### Minimum recognized faces
