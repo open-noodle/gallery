@@ -2,8 +2,11 @@ import { Kysely } from 'kysely';
 import { AssetFileType, AssetType, AssetVisibility } from 'src/enum.js';
 import { RecapRepository } from 'src/gallery/repositories/recap.repository.js';
 import { RecapService } from 'src/gallery/services/recap.service.js';
+import { RECAP_MIN_COUNT } from 'src/gallery/utils/recap.js';
 import { AssetFavoriteRepository } from 'src/repositories/asset-favorite.repository.js';
+import { FaceIdentityRepository } from 'src/repositories/face-identity.repository.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
+import { SharedSpaceRepository } from 'src/repositories/shared-space.repository.js';
 import { DB } from 'src/schema/index.js';
 import { newMediumService } from 'test/medium.factory.js';
 import { factory } from 'test/small.factory.js';
@@ -14,7 +17,7 @@ let defaultDatabase: Kysely<DB>;
 const setup = () =>
   newMediumService(RecapService, {
     database: defaultDatabase,
-    real: [RecapRepository, AssetFavoriteRepository],
+    real: [RecapRepository, AssetFavoriteRepository, SharedSpaceRepository, FaceIdentityRepository],
     mock: [LoggingRepository],
   });
 type Context = ReturnType<typeof setup>['ctx'];
@@ -55,6 +58,32 @@ const newPhoto = async (ctx: Context, ownerId: string, at: string, photo: Photo 
 beforeAll(async () => {
   defaultDatabase = await getKyselyDB();
 });
+
+const keepOffTimeline = async (ctx: Context, userId: string, assetId: string, way: string) => {
+  const { space } = await ctx.newSharedSpace({ createdById: userId });
+  const isSpaceShown = way !== 'space';
+  await ctx.newSharedSpaceMember({ spaceId: space.id, userId, role: 'owner', showInTimeline: isSpaceShown });
+  if (way === 'space' || way === 'nothing') {
+    await ctx.newSharedSpaceAsset({ spaceId: space.id, assetId });
+    return;
+  }
+  const { album } = await ctx.newAlbum({ ownerId: userId });
+  await ctx.newAlbumAsset({ albumId: album.id, assetId });
+  await ctx.newSharedSpaceAlbum({ spaceId: space.id, albumId: album.id });
+  await ctx.newSharedSpaceAlbumHidden({ spaceId: space.id, albumId: album.id, userId });
+};
+
+const readBoth = async (ctx: Context, sut: RecapService, way: string) => {
+  const { user } = await ctx.newUser();
+  const auth = factory.auth({ user });
+  const exif = { ...lisbon, make: 'Canon', model: 'Canon R6' };
+  const { person } = await ctx.newPerson({ ownerId: user.id, name: 'Ada' });
+  const subject = await newPhoto(ctx, user.id, '2023-05-01T10:00:00', { exif, people: [person.personGroupId] });
+  const kept = await newPhoto(ctx, user.id, '2023-05-02T11:00:00');
+  await keepOffTimeline(ctx, user.id, subject, way);
+  const all = [await sut.getYear(auth, 2023), await sut.getAllTime(auth)];
+  return { subject, kept, all };
+};
 
 describe(RecapService.name, () => {
   it('counts a year by month, day and hour in the photo’s own time', async () => {
@@ -100,6 +129,54 @@ describe(RecapService.name, () => {
     expect(recap).toMatchObject({ count: 1, dayCount: 1 });
     expect(recap.firstAsset?.id).toBe(kept);
     expect(recap.lastAsset?.id).toBe(kept);
+  });
+
+  // The same rule as the timeline and the memories: whoever hides a space or an album does not meet it here again.
+  describe('photos kept off the own timeline', () => {
+    it.each(['space', 'album'])('leaves them out of every number and picture: %s', async (way) => {
+      const { ctx, sut } = setup();
+      const { subject, kept, all } = await readBoth(ctx, sut, way);
+      for (const recap of all) {
+        expect(recap).toMatchObject({ count: 1, dayCount: 1, cameras: [], people: [] });
+        expect(recap.firstAsset?.id).toBe(kept);
+        expect(JSON.stringify(recap)).not.toContain(subject);
+        expect(JSON.stringify(recap)).not.toContain('Lisbon');
+      }
+    });
+
+    it('keeps those of a space that shows in the timeline', async () => {
+      const { ctx, sut } = setup();
+      const { subject, all } = await readBoth(ctx, sut, 'nothing');
+      for (const recap of all) {
+        expect(recap).toMatchObject({ count: 2, cameras: [{ name: 'Canon R6', count: 1 }] });
+        expect(recap.firstAsset?.id).toBe(subject);
+      }
+    });
+
+    it('leaves them out of the list of years', async () => {
+      const { ctx, sut } = setup();
+      const { user } = await ctx.newUser();
+      const { space } = await ctx.newSharedSpace({ createdById: user.id });
+      await ctx.newSharedSpaceMember({ spaceId: space.id, userId: user.id, role: 'owner', showInTimeline: false });
+      for (let k = 0; k < RECAP_MIN_COUNT; k++) {
+        const id = await newPhoto(ctx, user.id, `2023-05-01T10:${String(k % 60).padStart(2, '0')}:00`);
+        await ctx.newSharedSpaceAsset({ spaceId: space.id, assetId: id });
+      }
+      expect(await sut.getAll(factory.auth({ user }))).toEqual({ years: [], allTimeCount: 0, since: null });
+    });
+  });
+
+  it('counts photos of a hidden person but never shows one', async () => {
+    const { ctx, sut } = setup();
+    const { user } = await ctx.newUser();
+    const { person } = await ctx.newPerson({ ownerId: user.id, name: 'Ada', isHidden: true });
+    await newPhoto(ctx, user.id, '2023-05-01T10:00:00', { people: [person.personGroupId] });
+    const shown = await newPhoto(ctx, user.id, '2023-05-02T10:00:00');
+
+    const recap = await sut.getYear(factory.auth({ user }), 2023);
+
+    expect(recap.count).toBe(2);
+    expect(recap.firstAsset?.id).toBe(shown);
   });
 
   it('counts photos without a preview but never shows one', async () => {
@@ -198,7 +275,9 @@ describe(RecapService.name, () => {
     const second = await newPhoto(ctx, user.id, '2023-03-01T10:00:00');
     await newPhoto(ctx, user.id, '2024-02-01T10:00:00');
 
-    const rows = await ctx.get(RecapRepository).getMilestones(user.id, new Date('2025-01-01T00:00:00Z'), [2, 9]);
+    const rows = await ctx
+      .get(RecapRepository)
+      .getMilestones({ id: user.id }, new Date('2025-01-01T00:00:00Z'), [2, 9]);
 
     expect(rows.map(({ number, id }) => [number, id])).toEqual([[2, second]]);
   });

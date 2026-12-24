@@ -294,9 +294,21 @@ where
       "asset_file"."assetId" = "asset"."id"
       and "asset_file"."type" = $7
   )
-  and "asset"."type" = $8
+  and not exists (
+    select
+      "hidden_face"."id"
+    from
+      "asset_face" as "hidden_face"
+      inner join "person" as "hidden_person" on "hidden_person"."personGroupId" = "hidden_face"."personGroupId"
+    where
+      "hidden_face"."assetId" = "asset"."id"
+      and "hidden_face"."deletedAt" is null
+      and "hidden_person"."ownerId" = $8
+      and "hidden_person"."isHidden" = $9
+  )
+  and "asset"."type" = $10
   and "asset_face"."deletedAt" is null
-  and "asset_face"."isVisible" = $9
+  and "asset_face"."isVisible" = $11
   and "person_pet"."personGroupId" is null
 group by
   "asset"."id"
@@ -305,7 +317,7 @@ order by
   "asset"."localDateTime" asc,
   "asset"."id" asc
 limit
-  $10
+  $12
 
 -- RecapRepository.getMilestones
 with
@@ -385,6 +397,18 @@ where
       "asset_file"."assetId" = "asset"."id"
       and "asset_file"."type" = $7
   )
+  and not exists (
+    select
+      "hidden_face"."id"
+    from
+      "asset_face" as "hidden_face"
+      inner join "person" as "hidden_person" on "hidden_person"."personGroupId" = "hidden_face"."personGroupId"
+    where
+      "hidden_face"."assetId" = "asset"."id"
+      and "hidden_face"."deletedAt" is null
+      and "hidden_person"."ownerId" = $8
+      and "hidden_person"."isHidden" = $9
+  )
 order by
   extract(
     month
@@ -398,7 +422,7 @@ order by
       "asset_favorite"
     where
       "asset_favorite"."assetId" = "asset"."id"
-      and "asset_favorite"."userId" = $8::uuid
+      and "asset_favorite"."userId" = $10::uuid
   ) desc,
   asset_exif.model is not null desc,
   asset.type = 'IMAGE' desc,
@@ -432,10 +456,22 @@ where
       "asset_file"."assetId" = "asset"."id"
       and "asset_file"."type" = $7
   )
+  and not exists (
+    select
+      "hidden_face"."id"
+    from
+      "asset_face" as "hidden_face"
+      inner join "person" as "hidden_person" on "hidden_person"."personGroupId" = "hidden_face"."personGroupId"
+    where
+      "hidden_face"."assetId" = "asset"."id"
+      and "hidden_face"."deletedAt" is null
+      and "hidden_person"."ownerId" = $8
+      and "hidden_person"."isHidden" = $9
+  )
   and to_char(
     asset."localDateTime" at time zone 'UTC',
     'YYYY-MM-DD'
-  ) = $8
+  ) = $10
 order by
   exists (
     select
@@ -444,13 +480,13 @@ order by
       "asset_favorite"
     where
       "asset_favorite"."assetId" = "asset"."id"
-      and "asset_favorite"."userId" = $9::uuid
+      and "asset_favorite"."userId" = $11::uuid
   ) desc,
   asset_exif.model is not null desc,
   asset.type = 'IMAGE' desc,
   md5(asset.id::text)
 limit
-  $10
+  $12
 
 -- RecapRepository.getPick (place)
 select
@@ -480,8 +516,20 @@ where
       "asset_file"."assetId" = "asset"."id"
       and "asset_file"."type" = $7
   )
-  and "asset_exif"."country" is not distinct from $8
-  and "asset_exif"."city" is not distinct from $9
+  and not exists (
+    select
+      "hidden_face"."id"
+    from
+      "asset_face" as "hidden_face"
+      inner join "person" as "hidden_person" on "hidden_person"."personGroupId" = "hidden_face"."personGroupId"
+    where
+      "hidden_face"."assetId" = "asset"."id"
+      and "hidden_face"."deletedAt" is null
+      and "hidden_person"."ownerId" = $8
+      and "hidden_person"."isHidden" = $9
+  )
+  and "asset_exif"."country" is not distinct from $10
+  and "asset_exif"."city" is not distinct from $11
 order by
   exists (
     select
@@ -490,13 +538,13 @@ order by
       "asset_favorite"
     where
       "asset_favorite"."assetId" = "asset"."id"
-      and "asset_favorite"."userId" = $10::uuid
+      and "asset_favorite"."userId" = $12::uuid
   ) desc,
   asset_exif.model is not null desc,
   asset.type = 'IMAGE' desc,
   md5(asset.id::text)
 limit
-  $11
+  $13
 
 -- RecapRepository.getPick (people)
 select
@@ -526,6 +574,18 @@ where
       "asset_file"."assetId" = "asset"."id"
       and "asset_file"."type" = $7
   )
+  and not exists (
+    select
+      "hidden_face"."id"
+    from
+      "asset_face" as "hidden_face"
+      inner join "person" as "hidden_person" on "hidden_person"."personGroupId" = "hidden_face"."personGroupId"
+    where
+      "hidden_face"."assetId" = "asset"."id"
+      and "hidden_face"."deletedAt" is null
+      and "hidden_person"."ownerId" = $8
+      and "hidden_person"."isHidden" = $9
+  )
   and exists (
     select
       "asset_face"."id"
@@ -533,9 +593,9 @@ where
       "asset_face"
     where
       "asset_face"."assetId" = "asset"."id"
-      and "asset_face"."personGroupId" = $8
+      and "asset_face"."personGroupId" = $10
       and "asset_face"."deletedAt" is null
-      and "asset_face"."isVisible" = $9
+      and "asset_face"."isVisible" = $11
   )
 order by
   exists (
@@ -545,13 +605,13 @@ order by
       "asset_favorite"
     where
       "asset_favorite"."assetId" = "asset"."id"
-      and "asset_favorite"."userId" = $10::uuid
+      and "asset_favorite"."userId" = $12::uuid
   ) desc,
   asset_exif.model is not null desc,
   asset.type = 'IMAGE' desc,
   md5(asset.id::text)
 limit
-  $11
+  $13
 
 -- RecapRepository.getEnd
 select
@@ -580,8 +640,20 @@ where
       "asset_file"."assetId" = "asset"."id"
       and "asset_file"."type" = $7
   )
+  and not exists (
+    select
+      "hidden_face"."id"
+    from
+      "asset_face" as "hidden_face"
+      inner join "person" as "hidden_person" on "hidden_person"."personGroupId" = "hidden_face"."personGroupId"
+    where
+      "hidden_face"."assetId" = "asset"."id"
+      and "hidden_face"."deletedAt" is null
+      and "hidden_person"."ownerId" = $8
+      and "hidden_person"."isHidden" = $9
+  )
 order by
   "asset"."localDateTime" asc,
   "asset"."id" asc
 limit
-  $8
+  $10

@@ -20,10 +20,17 @@ describe(RecapService.name, () => {
   let sut: RecapService;
   let mocks: ServiceMocks;
   const auth = AuthFactory.create();
+  const owner = {
+    id: auth.user.id,
+    hiddenScope: { hiddenSpaceIds: ['hidden'], hiddenAlbumIds: [], hiddenAlbumSpacePairs: [], hiddenLibraryIds: [] },
+    visibleSpaceIds: ['visible'],
+  };
 
   beforeEach(() => {
     vi.useFakeTimers({ now: new Date('2025-12-20T10:00:00Z') });
     ({ sut, mocks } = newTestService(RecapService));
+    mocks.sharedSpace.getTimelineHiddenScope.mockResolvedValue(owner.hiddenScope);
+    mocks.sharedSpace.getSpaceIdsForTimeline.mockResolvedValue([{ spaceId: 'visible' }]);
     mocks.recap.getDays.mockResolvedValue([
       { day: '2024-05-01', count: 40 },
       { day: '2025-02-01', count: 5 },
@@ -82,19 +89,19 @@ describe(RecapService.name, () => {
       await sut.getYear(auth, 2025);
       for (const [name, method] of Object.entries(mocks.recap)) {
         for (const call of method.mock?.calls ?? []) {
-          expect(call[0], name).toBe(auth.user.id);
+          expect(call[0], name).toEqual(owner);
         }
       }
     });
 
     it('stops at the end of the year, or tomorrow in the current one', async () => {
       await sut.getYear(auth, 2024);
-      expect(mocks.recap.getHours).toHaveBeenLastCalledWith(auth.user.id, {
+      expect(mocks.recap.getHours).toHaveBeenLastCalledWith(owner, {
         from: new Date('2024-01-01T00:00:00Z'),
         before: new Date('2025-01-01T00:00:00Z'),
       });
       await sut.getYear(auth, 2025);
-      expect(mocks.recap.getHours).toHaveBeenLastCalledWith(auth.user.id, {
+      expect(mocks.recap.getHours).toHaveBeenLastCalledWith(owner, {
         from: new Date('2025-01-01T00:00:00Z'),
         before: new Date('2025-12-21T10:00:00Z'),
       });

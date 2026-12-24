@@ -6,7 +6,12 @@ import {
   type RecapAssetDto,
   type RecapPlaceDto,
 } from 'src/gallery/dtos/recap.dto.js';
-import type { RecapAssetRow, RecapPersonRow, RecapRange } from 'src/gallery/repositories/recap.repository.js';
+import type {
+  RecapAssetRow,
+  RecapOwner,
+  RecapPersonRow,
+  RecapRange,
+} from 'src/gallery/repositories/recap.repository.js';
 import {
   RECAP_MILESTONES,
   RECAP_MIN_COUNT,
@@ -57,9 +62,10 @@ const mapPerson = ({ id, name, isPet, count, days, firstDay }: RecapPersonRow) =
 export class RecapService extends BaseService {
   async getAll(auth: AuthDto): Promise<RecapListResponseDto> {
     const range = this.wholeLibrary();
+    const owner = await this.ownerOf(auth);
     const [days, picks] = await Promise.all([
-      this.recapRepository.getDays(auth.user.id, range),
-      this.recapRepository.getPicks(auth.user.id, range, 'year'),
+      this.recapRepository.getDays(owner, range),
+      this.recapRepository.getPicks(owner, range, 'year'),
     ]);
 
     const counts = new Map<number, number>();
@@ -75,15 +81,21 @@ export class RecapService extends BaseService {
     return { years, allTimeCount: total >= RECAP_MIN_COUNT ? total : 0, since: days[0]?.day ?? null };
   }
 
-  getYear(auth: AuthDto, year: number): Promise<RecapResponseDto> {
-    return this.build(auth.user.id, year);
+  async getYear(auth: AuthDto, year: number): Promise<RecapResponseDto> {
+    return this.build(await this.ownerOf(auth), year);
   }
 
-  getAllTime(auth: AuthDto): Promise<RecapResponseDto> {
-    return this.build(auth.user.id, null);
+  async getAllTime(auth: AuthDto): Promise<RecapResponseDto> {
+    return this.build(await this.ownerOf(auth), null);
   }
 
-  private async build(ownerId: string, year: number | null): Promise<RecapResponseDto> {
+  /** What somebody hides from their timeline is out of the recaps too, as it is out of the memories. */
+  private async ownerOf(auth: AuthDto): Promise<RecapOwner> {
+    const { hiddenScope, visibleSpaceIds } = await this.resolveViewerScope(auth, 'memories');
+    return { id: auth.user.id, hiddenScope, visibleSpaceIds };
+  }
+
+  private async build(owner: RecapOwner, year: number | null): Promise<RecapResponseDto> {
     const whole = this.wholeLibrary();
     const range: RecapRange =
       year === null
@@ -95,7 +107,7 @@ export class RecapService extends BaseService {
     const inRange = ({ day }: { day: string }) => year === null || yearOf(day) === year;
 
     // The whole library, because "new", "the year before" and "back again" need the other years too.
-    const allDays = await this.recapRepository.getDays(ownerId, whole);
+    const allDays = await this.recapRepository.getDays(owner, whole);
     const days = allDays.filter((day) => inRange(day));
     const count = days.reduce((sum, day) => sum + day.count, 0);
     if (count === 0) {
@@ -105,17 +117,17 @@ export class RecapService extends BaseService {
     const repository = this.recapRepository;
     const [allDayPlaces, hours, cameras, videos, people, pair, group, milestones, picks, first, last] =
       await Promise.all([
-        repository.getDayPlaces(ownerId, whole),
-        repository.getHours(ownerId, range),
-        repository.getCameras(ownerId, range),
-        repository.getVideos(ownerId, range),
-        repository.getPeople(ownerId, range),
-        repository.getPair(ownerId, range),
-        repository.getBiggestGroup(ownerId, range),
-        repository.getMilestones(ownerId, whole.before, RECAP_MILESTONES),
-        repository.getPicks(ownerId, range, year === null ? 'year' : 'month'),
-        repository.getEnd(ownerId, range, 'asc'),
-        repository.getEnd(ownerId, range, 'desc'),
+        repository.getDayPlaces(owner, whole),
+        repository.getHours(owner, range),
+        repository.getCameras(owner, range),
+        repository.getVideos(owner, range),
+        repository.getPeople(owner, range),
+        repository.getPair(owner, range),
+        repository.getBiggestGroup(owner, range),
+        repository.getMilestones(owner, whole.before, RECAP_MILESTONES),
+        repository.getPicks(owner, range, year === null ? 'year' : 'month'),
+        repository.getEnd(owner, range, 'asc'),
+        repository.getEnd(owner, range, 'desc'),
       ]);
 
     const firstYear = yearOf(allDays[0]!.day);
@@ -162,11 +174,11 @@ export class RecapService extends BaseService {
       this.mapPlace(
         place,
         year === null ? null : home,
-        await repository.getPick(ownerId, range, { country: place.country, city: place.city }),
+        await repository.getPick(owner, range, { country: place.country, city: place.city }),
       );
     const [busiestAsset, pairAsset, furthest, newPlacePages, returnedPages] = await Promise.all([
-      repository.getPick(ownerId, range, { day: busiest.day }),
-      pairPeople ? repository.getPick(ownerId, range, { personIds: pairPeople }) : undefined,
+      repository.getPick(owner, range, { day: busiest.day }),
+      pairPeople ? repository.getPick(owner, range, { personIds: pairPeople }) : undefined,
       furthestPlace ? withAsset(furthestPlace) : null,
       Promise.all(newPlaces.slice(0, MAX_PLACE_PAGES).map((place) => withAsset(place))),
       Promise.all(returned.slice(0, MAX_PLACE_PAGES).map((place) => withAsset(place))),
