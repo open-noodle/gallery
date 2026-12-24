@@ -127,6 +127,10 @@ internal fun PhotoPage(
   spatial: SpatialState,
   faceBox: FaceBox?,
   text: TextState,
+  /** It is on the screen, if only in part. */
+  isVisible: () -> Boolean,
+  /** Nothing moves: what is not on the screen may be made now. */
+  isStill: () -> Boolean,
   onCloseDetails: () -> Unit,
   details: @Composable (AssetDetails) -> Unit,
 ) {
@@ -151,10 +155,14 @@ internal fun PhotoPage(
   val box = { fitNow().let { ZoomBox(w, h, it.width(), it.height()) } }
   val pixels = LocalDensity.current.density
   val shape = DetailsPage(h, fitNow().height(), pixels)
-  val page = remember(row) { PageDetails(shape, if (isCurrent) m.details.at(row, shape) else 0) }
+  val page = remember(row) { PageDetails(shape, m.details.at(row, shape)) }
   SideEffect {
     page.fits(shape)
     if (isCurrent) m.page = page
+  }
+  DisposableEffect(page) {
+    m.details.came(row, page)
+    onDispose { m.details.went(row, page) }
   }
   val fling = rememberDetailsFling(page) { if (it) m.details.open() else m.details.close() }
   val wantsOriginal by remember(row, photo) {
@@ -281,7 +289,14 @@ internal fun PhotoPage(
       if (!moves && !page.isOpen && (page.scroll.value > 0 || m.details.isOpen)) page.letGo(0f, fling)
     }
   }
-  val hasDetails by remember(page, isCurrent) { derivedStateOf { isCurrent && m.landed && (page.isUp || m.details.isOpen) } }
+  // The neighbours' details open and close with those of the picture in front, and are made once nothing moves, or when they are seen.
+  var isMade by remember(page) { mutableStateOf(false) }
+  LaunchedEffect(page, m.details.isOpen) {
+    if (!isCurrent) page.jump(m.details.at(row, page.shape))
+    if (m.details.isOpen) snapshotFlow { isVisible() || isStill() }.first { it }
+    isMade = m.details.isOpen
+  }
+  val hasDetails by remember(page, isCurrent) { derivedStateOf { m.landed && (if (isCurrent) page.isUp || m.details.isOpen else isMade) } }
 
   Box(
     Modifier.fillMaxSize().testTag("viewer-page").semantics {

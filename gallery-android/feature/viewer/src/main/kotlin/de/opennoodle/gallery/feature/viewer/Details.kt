@@ -24,6 +24,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -58,6 +59,7 @@ internal fun DetailsScroller(details: PageDetails, fling: FlingBehavior, onPictu
   val large = MaterialTheme.shapes.large
   val corners = remember(large) { large.copy(bottomStart = CornerSize(0.dp), bottomEnd = CornerSize(0.dp)) }
   val picked by rememberUpdatedState(onPicture)
+  LaunchedEffect(details) { details.arrive() }
   Column(
     // No stretch at its ends: the picture beneath would not stretch along.
     Modifier.fillMaxSize().testTag("viewer-details-page").verticalScroll(details.scroll, overscrollEffect = null, flingBehavior = fling),
