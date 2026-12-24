@@ -99,18 +99,23 @@ internal fun DetailsScroller(details: PageDetails, fling: FlingBehavior, onPictu
  */
 private class RowKeepsItsSwipe : NestedScrollConnection {
   private var hasMoved = false
+  private var hadMoved = false
 
   override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+    // Not of a fling: the pager ends that at the row's end. Kept from it, it would go on there unseen, and take the next touch for itself.
+    if (source != NestedScrollSource.UserInput) return Offset.Zero
     if (consumed.x != 0f) hasMoved = true
     return if (hasMoved) Offset(available.x, 0f) else Offset.Zero
   }
 
-  /** Every swipe ends with one, also without speed. */
-  override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
-    if (!hasMoved) return Velocity.Zero
+  /** Every swipe ends with this one, also without speed. The end of its fling is not told if another touch stops it. */
+  override suspend fun onPreFling(available: Velocity): Velocity {
+    hadMoved = hasMoved
     hasMoved = false
-    return Velocity(available.x, 0f)
+    return Velocity.Zero
   }
+
+  override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity = if (hadMoved) Velocity(available.x, 0f) else Velocity.Zero
 }
 
 /** When, which file and how large: what is known without asking the server. The details sheet adds the rest. */

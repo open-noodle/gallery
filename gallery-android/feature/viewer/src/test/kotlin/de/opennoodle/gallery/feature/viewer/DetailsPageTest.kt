@@ -1,6 +1,7 @@
 package de.opennoodle.gallery.feature.viewer
 
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -21,6 +22,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.platform.InspectableValue
 import androidx.compose.ui.platform.LocalDensity
@@ -43,9 +45,12 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pinch
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -91,7 +96,7 @@ class DetailsPageTest {
     var text by remember { mutableStateOf("") }
     repeat(lines[n] ?: 40) {
       if (it == 12) BasicTextField(text, { new -> text = new }, Modifier.fillMaxWidth().height(40.dp).testTag("field-$n"))
-      Text(if (it == 0 && photo.isFavorite) "a favorite" else "line $it", Modifier.height(40.dp).testTag("line-$n-$it"))
+      Text(if (it == 0 && photo.isFavorite) "a favorite" else "line $it", Modifier.height(40.dp).testTag("line-$n-$it").then(if (it == 15) Modifier.focusable() else Modifier))
     }
   }
 
@@ -182,9 +187,9 @@ class DetailsPageTest {
   }
 
   /** A swipe to the next page while the clock is held, which goes on after it. */
-  private fun turnPage() {
+  private fun turnPage(at: Float? = null) {
     touch {
-      down(Offset(width * .8f, height * .7f))
+      down(Offset(width * .8f, at ?: (height * .7f)))
       repeat(10) { moveBy(Offset(-width * .06f, 0f), 16) }
       up()
     }
@@ -375,6 +380,25 @@ class DetailsPageTest {
     compose.mainClock.autoAdvance = true
     compose.waitForIdle()
     assertAtStop()
+  }
+
+  @Test
+  fun `scrolled in one step, as by a key, it does not stay between its stops either`() {
+    show()
+    val whole = picture
+    flick(-160f)
+    // So far down that a page up ends between the stop and the picture.
+    repeat(2) { drag(-400f, from = .9f) }
+    compose.onNodeWithTag("line-1-15").requestFocus()
+    fun pageUp() {
+      compose.onNodeWithTag("line-1-15").performKeyInput { pressKey(Key.PageUp) }
+      compose.waitForIdle()
+    }
+    pageUp()
+    assertAtStop()
+    pageUp()
+    assertClosed(whole)
+    compose.onNodeWithTag("viewer-details-back").assertDoesNotExist()
   }
 
   @Test
@@ -569,6 +593,44 @@ class DetailsPageTest {
   }
 
   @Test
+  fun `flicked to its end, a row leaves the next swipe to the page`() {
+    show(film, photo(2))
+    flick(-160f)
+    val at = bounds("people-1").center.y
+    fun range() = compose.onNodeWithTag("people-1").fetchSemanticsNode().config[SemanticsProperties.HorizontalScrollAxisRange]
+    compose.onNodeWithTag("people-1").performSemanticsAction(SemanticsActions.ScrollBy) { it(range().maxValue() - 30 * dp, 0f) }
+    compose.waitForIdle()
+    compose.mainClock.autoAdvance = false
+    touch {
+      down(Offset(width * .8f, at))
+      repeat(5) { moveBy(Offset(-width * .05f, 0f), 8) }
+      up()
+    }
+    compose.mainClock.advanceTimeBy(400)
+    assertEquals(range().maxValue(), range().value(), .5f)
+    turnPage(at)
+    assertEquals(row(2), scene.stage.opened?.row)
+  }
+
+  @Test
+  fun `pulled again right after it was flicked back, the page stays with the finger`() {
+    show()
+    val whole = picture
+    val unit = dp
+    compose.mainClock.autoAdvance = false
+    drag(-60f, lift = false)
+    touch {
+      repeat(3) { moveBy(Offset(0f, 15 * unit), 8) }
+      up()
+    }
+    compose.mainClock.advanceTimeBy(100)
+    drag(-90f, lift = false)
+    compose.mainClock.advanceTimeBy(1_000)
+    assertEquals(whole.top - 90 * dp, picture.top, 3f)
+    compose.mainClock.autoAdvance = true
+  }
+
+  @Test
   fun `once the picture is back after a small pull, nothing lies over it`() {
     show()
     val whole = picture
@@ -592,27 +654,32 @@ class DetailsPageTest {
     assertEquals(row(2), scene.stage.opened?.row)
   }
 
-  @Test
-  fun `a list that changes leaves the details where they are, and the video on its frame`() {
+  /** The film is open when its list changes: [before] it and [after] it. */
+  private fun assertStaysWhile(before: List<AssetDetails>, after: List<AssetDetails>) {
     show(film, photo(2))
     flick(-160f)
     drag(-300f, from = .9f)
     val left = compose.onNodeWithTag("line-1-10").top()
     compose.runOnIdle {
       scene.timelines.held = kotlinx.coroutines.CompletableDeferred()
-      scene.timelines.show(photo(1, kind = AssetKind.Video, favorite = true), photo(2), photo(3))
+      scene.timelines.show(*(before + photo(1, kind = AssetKind.Video, favorite = true) + after).toTypedArray())
     }
     compose.waitForIdle()
     assertEquals("while it is read again", left, compose.onNodeWithTag("line-1-10").top(), 1f)
     compose.runOnIdle { scene.timelines.held!!.complete(Unit) }
     compose.waitForIdle()
+    assertEquals(row(1), scene.stage.opened?.row)
     assertEquals(left, compose.onNodeWithTag("line-1-10").top(), 1f)
     compose.onNodeWithTag("line-1-0").assertTextEquals("a favorite")
-    assertEquals(1, clips.made.size)
+    assertEquals("the same video", 1, clips.made.size)
     assertEquals(0, clips.made.single().released)
   }
 
-  // ---- videos
+  @Test fun `a photo that comes after it leaves the details where they are, and the video on its frame`() = assertStaysWhile(emptyList(), listOf(photo(2), photo(3)))
+
+  @Test fun `so does one that comes before it`() = assertStaysWhile(listOf(photo(3)), listOf(photo(2)))
+
+  @Test fun `so does one that goes`() = assertStaysWhile(emptyList(), emptyList())
 
   @Test
   fun `a video waits on its frame, and plays on once the details are closed`() {
