@@ -2087,6 +2087,8 @@ export type AssetImageAdjustResponseDto = {
     saturation: number;
     /** Shadows, -100 to 100 (0 = unchanged) */
     shadows?: number;
+    /** Degrees the photo is turned clockwise before its crop, enlarged to still fill its frame (0 = unchanged) */
+    straighten?: number;
     /** Tint, -100 (green) to 100 (magenta), 0 = unchanged */
     tint?: number;
     /** Vibrance, -100 to 100: saturation that spares strong colours (0 = unchanged) */
@@ -2111,6 +2113,8 @@ export type AssetImageAdjustDto = {
     saturation?: number;
     /** Shadows, -100 to 100 (0 = unchanged) */
     shadows?: number;
+    /** Degrees the photo is turned clockwise before its crop, enlarged to still fill its frame (0 = unchanged) */
+    straighten?: number;
     /** Tint, -100 (green) to 100 (magenta), 0 = unchanged */
     tint?: number;
     /** Vibrance, -100 to 100: saturation that spares strong colours (0 = unchanged) */

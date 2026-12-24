@@ -1,7 +1,11 @@
 import { Kysely } from 'kysely';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { AssetEditAction } from 'src/dtos/editing.dto.js';
 import { NEUTRAL_IMAGE_ADJUST } from 'src/gallery/dtos/image-adjust.dto.js';
 import { ImageAdjustRepository } from 'src/gallery/repositories/image-adjust.repository.js';
+import { straightenItem } from 'src/gallery/utils/straighten.js';
+import { AssetEditRepository } from 'src/repositories/asset-edit.repository.js';
+import { AssetRepository } from 'src/repositories/asset.repository.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
 import { DB } from 'src/schema/index.js';
 import { BaseService } from 'src/services/base.service.js';
@@ -37,6 +41,11 @@ const addCrop = (assetId: string) =>
 beforeAll(async () => {
   defaultDatabase = await getKyselyDB();
 });
+
+const readEdits = async (ctx: Awaited<ReturnType<typeof setup>>['ctx'], id: string) => {
+  const asset = await ctx.get(AssetRepository).getById(id, { edits: true });
+  return asset?.edits;
+};
 
 describe(ImageAdjustRepository.name, () => {
   it('stores the adjustment and marks the asset edited, without writing asset_edit', async () => {
@@ -120,5 +129,42 @@ describe(ImageAdjustRepository.name, () => {
     await ctx.database.deleteFrom('asset').where('id', '=', asset.id).execute();
 
     await expect(sut.get(asset.id)).resolves.toBeUndefined();
+  });
+
+  describe('straightening', () => {
+    const straightened = { ...NEUTRAL_IMAGE_ADJUST, straighten: -3.5 };
+    const crop = { action: AssetEditAction.Crop, parameters: { x: 1, y: 2, width: 30, height: 40 } } as const;
+    const rotate = { action: AssetEditAction.Rotate, parameters: { angle: 90 } } as const;
+
+    it('comes before the edits in their order, for what the server draws and measures', async () => {
+      const { ctx, asset, sut } = await setup();
+      await ctx.get(AssetEditRepository).replaceAll(asset.id, [crop, rotate]);
+      await expect(readEdits(ctx, asset.id)).resolves.toEqual([crop, rotate]);
+
+      await sut.upsert(asset.id, straightened);
+      await expect(readEdits(ctx, asset.id)).resolves.toEqual([straightenItem(-3.5), crop, rotate]);
+
+      await sut.delete(asset.id);
+      await expect(readEdits(ctx, asset.id)).resolves.toEqual([crop, rotate]);
+    });
+
+    it('stands alone on a photo with no other edit, and an adjustment without it adds nothing', async () => {
+      const { ctx, asset, sut } = await setup();
+      await sut.upsert(asset.id, adjust);
+      await expect(readEdits(ctx, asset.id)).resolves.toEqual([]);
+
+      await sut.upsert(asset.id, { ...adjust, straighten: 45 });
+      await expect(readEdits(ctx, asset.id)).resolves.toEqual([straightenItem(45)]);
+    });
+
+    it('never reaches what clients are told about the edits', async () => {
+      const { ctx, asset, sut } = await setup();
+      await ctx.get(AssetEditRepository).replaceAll(asset.id, [crop]);
+      await sut.upsert(asset.id, straightened);
+
+      const edits = await ctx.get(AssetEditRepository).getAll(asset.id);
+      expect(edits).toEqual([expect.objectContaining(crop)]);
+      expect(edits).toHaveLength(1);
+    });
   });
 });

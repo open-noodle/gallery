@@ -34765,6 +34765,13 @@
             "minimum": -100,
             "type": "number"
           },
+          "straighten": {
+            "description": "Degrees the photo is turned clockwise before its crop, enlarged to still fill its frame (0 = unchanged)",
+            "format": "double",
+            "maximum": 45,
+            "minimum": -45,
+            "type": "number"
+          },
           "tint": {
             "description": "Tint, -100 (green) to 100 (magenta), 0 = unchanged",
             "format": "double",
@@ -34842,6 +34849,13 @@
             "format": "double",
             "maximum": 100,
             "minimum": -100,
+            "type": "number"
+          },
+          "straighten": {
+            "description": "Degrees the photo is turned clockwise before its crop, enlarged to still fill its frame (0 = unchanged)",
+            "format": "double",
+            "maximum": 45,
+            "minimum": -45,
             "type": "number"
           },
           "tint": {

@@ -3,8 +3,8 @@ import { AssetTable } from 'src/schema/tables/asset.table.js';
 
 // An image's colour adjustment (the editor's Adjust panel), kept beside the asset so asset_edit stays upstream-shaped:
 // Immich's edit actions are crop, rotate and mirror, and a stock Immich client cannot decode any other action. The
-// adjustment is applied after those edits when Gallery renders the edited thumbnails. Values are -100..100 (0 = none),
-// and fade is 0..100.
+// adjustment is applied after those edits when Gallery renders the edited thumbnails; only straighten comes before them.
+// Values are -100..100 (0 = none), and fade is 0..100.
 @Table('asset_image_adjust')
 export class AssetImageAdjustTable {
   @ForeignKeyColumn(() => AssetTable, { onDelete: 'CASCADE', onUpdate: 'CASCADE', primary: true, index: false })
@@ -42,4 +42,8 @@ export class AssetImageAdjustTable {
 
   @Column({ type: 'double precision', default: 0 })
   vignette!: number;
+
+  // Degrees, -45..45, applied before the crop (src/gallery/utils/straighten.ts).
+  @Column({ type: 'double precision', default: 0 })
+  straighten!: number;
 }

@@ -61,6 +61,26 @@ describe('MediaService (image adjust)', () => {
     );
   });
 
+  it('should draw a straightened photo from the turned original, and free both', async () => {
+    const asset = AssetFactory.from().exif().build();
+    const turned = { ...rawBitmap, close: vi.fn() } as unknown as Bitmap;
+    const dispose = vi.fn();
+    const straightened = vi.fn().mockResolvedValue(turned);
+    mocks.media.decodeImage.mockResolvedValue(stubBitmap({ straightened, [Symbol.dispose]: dispose }));
+    mocks.assetJob.getForGenerateThumbnailJob.mockResolvedValue(getForGenerateThumbnail(asset));
+    mocks.imageAdjust.getForRender.mockResolvedValue({ ...NEUTRAL_IMAGE_ADJUST, straighten: -3 });
+
+    await sut.handleAssetEditThumbnailGeneration({ id: asset.id });
+
+    expect(straightened).toHaveBeenCalledExactlyOnceWith(-3);
+    expect(mocks.media.generateThumbnail).toHaveBeenCalledTimes(3);
+    for (const [bitmap] of mocks.media.generateThumbnail.mock.calls) {
+      expect(bitmap).toBe(turned);
+    }
+    expect(dispose).toHaveBeenCalledOnce();
+    expect(turned.close).toHaveBeenCalledOnce();
+  });
+
   it('should read the adjustment through getForRender, which keeps the asset marked edited', async () => {
     // Removing an image's last crop/rotate/mirror clears isEdited through Immich's trigger; see the medium spec.
     const asset = AssetFactory.from().exif().build();

@@ -16,6 +16,13 @@ const newer = {
   vibrance: amount('Vibrance, -100 to 100: saturation that spares strong colours (0 = unchanged)').optional(),
   fade: amount('Fade, 0 to 100: lifts black and dims white (0 = unchanged)').min(0).optional(),
   vignette: amount('Vignette, -100 (light corners) to 100 (dark corners), 0 = unchanged').optional(),
+  straighten: z
+    .number()
+    .meta({ format: 'double' })
+    .min(-45)
+    .max(45)
+    .describe('Degrees the photo is turned clockwise before its crop, enlarged to still fill its frame (0 = unchanged)')
+    .optional(),
 };
 
 const AssetImageAdjustSchema = z
@@ -55,12 +62,16 @@ export const NEUTRAL_IMAGE_ADJUST: ImageAdjust = Object.freeze({
   vibrance: 0,
   fade: 0,
   vignette: 0,
+  straighten: 0,
 });
 
 const keys = Object.keys(NEUTRAL_IMAGE_ADJUST) as (keyof ImageAdjust)[];
 
 export const isNeutralImageAdjust = (adjust: ImageAdjust) =>
   keys.every((key) => adjust[key] === NEUTRAL_IMAGE_ADJUST[key]);
+
+/** Whether the adjustment changes no pixel's colour: straightening alone keeps an HDR photo HDR. */
+export const isNeutralColor = (adjust: ImageAdjust) => isNeutralImageAdjust({ ...adjust, straighten: 0 });
 
 /**
 What a PUT stores. Installed apps know only exposure, contrast, saturation and invert: a value they do not send keeps

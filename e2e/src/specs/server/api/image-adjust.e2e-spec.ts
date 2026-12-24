@@ -22,6 +22,7 @@ const neutral = {
   vibrance: 0,
   fade: 0,
   vignette: 0,
+  straighten: 0,
 };
 
 // The edit job runs after the request returns; wait for its outcome rather than for the queue.
@@ -176,6 +177,30 @@ describe('/assets/:id/adjust', () => {
       const asset = await getAsset(id);
       return asset.isEdited === true;
     });
+  });
+
+  it('straightens a photo at its own size, beside its other edits', async () => {
+    const id = await uploadImage();
+    const original = await editedPreview(id);
+    const before = await getAsset(id);
+    const put = (adjust: object) =>
+      request(app).put(`/assets/${id}/adjust`).set('Authorization', `Bearer ${owner.accessToken}`).send(adjust);
+
+    const { status, body } = await put({ straighten: 5.5 });
+    expect(status).toBe(200);
+    expect(body).toEqual({ ...neutral, straighten: 5.5 });
+    await waitFor(async () => Buffer.compare(await editedPreview(id), original) !== 0);
+
+    const after = await getAsset(id);
+    expect(after).toMatchObject({ isEdited: true, width: before.width, height: before.height });
+    // An installed app cannot decode another action, so it must not find one here.
+    const { body: edits } = await request(app)
+      .get(`/assets/${id}/edits`)
+      .set('Authorization', `Bearer ${owner.accessToken}`);
+    expect(edits.edits).toEqual([]);
+
+    const { status: tooFar } = await put({ straighten: 46 });
+    expect(tooFar).toBe(400);
   });
 
   it('rejects a video', async () => {

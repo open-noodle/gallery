@@ -1,9 +1,9 @@
 //! Gallery: what the fork's features need from libvips beyond upstream's image pipeline.
 
 use napi_derive::napi;
-use rs_vips::VipsImage as Image;
-use rs_vips::enums::{BandFormat, Intent, Interpretation, Kernel};
+use rs_vips::enums::{BandFormat, Extend, Intent, Interpretation, Kernel};
 use rs_vips::voption::{Setter, VOption};
+use rs_vips::{VipsImage as Image, VipsInterpolate};
 
 use crate::colour::{self, Encoding, Profile};
 use crate::image::{Bitmap, Decode, Fit, Transform};
@@ -145,7 +145,58 @@ impl Adjust {
     }
 }
 
+/// Turns points about the middle of a picture by `degrees`, clockwise, and enlarges them just enough that the turned
+/// picture still fills its own frame. `x' = x * cos - y * sin`, `y' = x * sin + y * cos`, from the middle.
+///
+/// The server moves face boxes and text with the same numbers (`straightenPoints` in
+/// server/src/gallery/utils/straighten.ts) and the web editor previews them (web/src/lib/gallery/edit/straighten.ts).
+/// `tests/fixtures/straighten.csv` pins all three.
+pub fn straighten_factors(width: f64, height: f64, degrees: f64) -> (f64, f64) {
+    let (sin, cos) = degrees.to_radians().sin_cos();
+    let zoom = cos + (width / height).max(height / width) * sin.abs();
+    (zoom * cos, zoom * sin)
+}
+
 impl Bitmap {
+    /// The picture straightened by `degrees`, at its own size. It comes before the crop, so a crop means the same place
+    /// in the frame whether the picture was straightened or not.
+    pub fn straightened(&self, degrees: f64) -> Result<Self> {
+        self.map(|linear| {
+            linear.map(|image| {
+                let (width, height) = (image.get_width(), image.get_height());
+                let (cos, sin) = straighten_factors(f64::from(width), f64::from(height), degrees);
+                // A whole coordinate is the middle of a pixel.
+                let (x, y) = (f64::from(width - 1) / 2.0, f64::from(height - 1) / 2.0);
+                let interpolate = VipsInterpolate::new_from_name("bicubic")?;
+                let has_alpha = image.hasalpha();
+                let image = if has_alpha {
+                    image.premultiply()?
+                } else {
+                    image
+                };
+                let turned = image.affine_with_opts(
+                    &[cos, -sin, sin, cos],
+                    VOption::new()
+                        .set("interpolate", &interpolate)
+                        .set("oarea", &[0, 0, width, height][..])
+                        .set("idx", -x)
+                        .set("idy", -y)
+                        .set("odx", x)
+                        .set("ody", y)
+                        .set("premultiplied", true)
+                        .set("extend", Extend::Copy as i32),
+                )?;
+                let turned = if has_alpha {
+                    turned.unpremultiply()?
+                } else {
+                    turned
+                };
+                // Every output is drawn from it, so it is turned once.
+                Ok(turned.copy_memory()?)
+            })
+        })
+    }
+
     fn adjusted(&self, transform: &Transform, adjust: &Adjust) -> Result<Image> {
         let image = self.output(transform, None)?;
         let bands = image.get_bands();
