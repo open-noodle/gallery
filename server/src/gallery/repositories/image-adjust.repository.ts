@@ -2,9 +2,11 @@ import { Injectable } from '@nestjs/common';
 import { Kysely } from 'kysely';
 import { InjectKysely } from 'nestjs-kysely';
 import { DummyValue, GenerateSql } from 'src/decorators.js';
-import type { ImageAdjust } from 'src/gallery/dtos/image-adjust.dto.js';
+import { NEUTRAL_IMAGE_ADJUST, type ImageAdjust } from 'src/gallery/dtos/image-adjust.dto.js';
 import { DB } from 'src/schema/index.js';
 import { asUuid } from 'src/utils/database.js';
+
+const COLUMNS = Object.keys(NEUTRAL_IMAGE_ADJUST) as (keyof ImageAdjust)[];
 
 @Injectable()
 export class ImageAdjustRepository {
@@ -14,13 +16,13 @@ export class ImageAdjustRepository {
   get(assetId: string): Promise<ImageAdjust | undefined> {
     return this.db
       .selectFrom('asset_image_adjust')
-      .select(['exposure', 'contrast', 'saturation', 'invert'])
+      .select(COLUMNS)
       .where('assetId', '=', asUuid(assetId))
       .executeTakeFirst();
   }
 
   /** Stores the adjustment and marks the asset edited: its adjusted thumbnails are the edited ones. */
-  @GenerateSql({ params: [DummyValue.UUID, { exposure: 10, contrast: 0, saturation: 0, invert: false }] })
+  @GenerateSql({ params: [DummyValue.UUID, { ...NEUTRAL_IMAGE_ADJUST, exposure: 10 }] })
   async upsert(assetId: string, adjust: ImageAdjust): Promise<void> {
     await this.db.transaction().execute(async (tx) => {
       await tx

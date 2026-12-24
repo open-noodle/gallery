@@ -1,5 +1,6 @@
 import { Kysely } from 'kysely';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { NEUTRAL_IMAGE_ADJUST } from 'src/gallery/dtos/image-adjust.dto.js';
 import { ImageAdjustRepository } from 'src/gallery/repositories/image-adjust.repository.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
 import { DB } from 'src/schema/index.js';
@@ -9,7 +10,7 @@ import { getKyselyDB } from 'test/utils.js';
 
 let defaultDatabase: Kysely<DB>;
 
-const adjust = { exposure: 20, contrast: -10, saturation: 0, invert: true };
+const adjust = { ...NEUTRAL_IMAGE_ADJUST, exposure: 20, contrast: -10, invert: true, shadows: 30, vignette: -5 };
 
 const setup = async () => {
   const { ctx } = newMediumService(BaseService, { database: defaultDatabase, real: [], mock: [LoggingRepository] });
@@ -53,9 +54,10 @@ describe(ImageAdjustRepository.name, () => {
     const { asset, sut } = await setup();
     await sut.upsert(asset.id, adjust);
 
-    await sut.upsert(asset.id, { exposure: 0, contrast: 0, saturation: -100, invert: false });
+    const later = { ...NEUTRAL_IMAGE_ADJUST, saturation: -100, warmth: 12 };
+    await sut.upsert(asset.id, later);
 
-    await expect(sut.get(asset.id)).resolves.toEqual({ exposure: 0, contrast: 0, saturation: -100, invert: false });
+    await expect(sut.get(asset.id)).resolves.toEqual(later);
   });
 
   it('clears isEdited when the adjustment was the only edit', async () => {

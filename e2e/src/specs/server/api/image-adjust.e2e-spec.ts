@@ -11,7 +11,18 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 // Gallery's image colour adjustment (/assets/:id/adjust). It is stored beside asset_edit, never in it: stock Immich
 // clients (and older Gallery apps) fail their whole sync on an asset_edit action they cannot decode.
 const videoFixture = resolve(import.meta.dirname, '../../../../../server/test/fixtures/videos/normal.mp4');
-const neutral = { exposure: 0, contrast: 0, saturation: 0, invert: false };
+// What an installed app knows, and what it sends to set everything back.
+const older = { exposure: 0, contrast: 0, saturation: 0, invert: false };
+const neutral = {
+  ...older,
+  highlights: 0,
+  shadows: 0,
+  warmth: 0,
+  tint: 0,
+  vibrance: 0,
+  fade: 0,
+  vignette: 0,
+};
 
 // The edit job runs after the request returns; wait for its outcome rather than for the queue.
 // eslint-disable-next-line unicorn/no-unnecessary-parameters
@@ -124,6 +135,21 @@ describe('/assets/:id/adjust', () => {
     expect(await getAsset(id)).toMatchObject({ isEdited: false });
     const { body } = await request(app).get(`/assets/${id}/adjust`).set('Authorization', `Bearer ${owner.accessToken}`);
     expect(body).toEqual(neutral);
+  });
+
+  it('keeps a look when an app that does not know it changes its own values', async () => {
+    const id = await uploadImage();
+    const put = (adjust: object) =>
+      request(app).put(`/assets/${id}/adjust`).set('Authorization', `Bearer ${owner.accessToken}`).send(adjust);
+    await put({ warmth: 30, fade: 40 });
+
+    const { status, body } = await put({ ...older, exposure: 10 });
+    expect(status).toBe(200);
+    expect(body).toEqual({ ...neutral, warmth: 30, fade: 40, exposure: 10 });
+
+    const { body: reset } = await put(older);
+    expect(reset).toEqual({ ...neutral, warmth: 30, fade: 40 });
+    expect(await getAsset(id)).toMatchObject({ isEdited: true });
   });
 
   it('keeps the adjustment when crop, rotate and mirror are removed, as the mobile editor does', async () => {
