@@ -1313,7 +1313,7 @@ DELETE FROM "kysely_migrations"
   '1801400000000-AddSpacePersonMetadataAuthor',
   '1801500000000-AddSpacePeopleSync',
   '1801800000000-AddImageAdjustLooks',
-  '1801900000000-AddImageAdjustStraighten',
+  '1802150000000-AddImageAdjustStraighten',
   '1802000000000-RaiseAspectClassPanoramaThreshold',
   -- Pre-rename name, recorded by builds from before the ledger split: this migration was
   -- renumbered off 1793000000000 when fork PR #1060 took that timestamp, but rolling RC instances

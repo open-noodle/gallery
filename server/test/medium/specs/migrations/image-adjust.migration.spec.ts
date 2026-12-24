@@ -1,7 +1,7 @@
 import { Kysely, sql } from 'kysely';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { DB } from 'src/schema/index.js';
-import * as addStraighten from 'src/schema/migrations-gallery/1801900000000-AddImageAdjustStraighten.js';
+import * as addStraighten from 'src/schema/migrations-gallery/1802150000000-AddImageAdjustStraighten.js';
 import * as addLooks from 'src/schema/migrations-gallery/1801800000000-AddImageAdjustLooks.js';
 import * as addImageAdjust from 'src/schema/migrations-gallery/1799000000000-AddAssetImageAdjustTable.js';
 import { SyncTestContext } from 'test/medium.factory.js';
@@ -156,7 +156,7 @@ describe('1801800000000-AddImageAdjustLooks', () => {
   });
 });
 
-describe('1801900000000-AddImageAdjustStraighten', () => {
+describe('1802150000000-AddImageAdjustStraighten', () => {
   it('drops the angle on a downgrade, keeps the rest, and redraws only what was straightened', async () => {
     await addStraighten.up(db);
     const ctx = new SyncTestContext(db);

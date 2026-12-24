@@ -27,7 +27,7 @@ have changed the size of the photo with every step of the slider, and with it ev
 
 ## Where it is stored
 
-`straighten`, in degrees, is a column of `asset_image_adjust` (`1801900000000-AddImageAdjustStraighten`), 0 by default,
+`straighten`, in degrees, is a column of `asset_image_adjust` (`1802150000000-AddImageAdjustStraighten`), 0 by default,
 and an optional field of `PUT /assets/{id}/adjust`.
 
 It is geometry and would fit better in `asset_edit`, next to crop and rotate. It is not there for the same reason the
