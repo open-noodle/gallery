@@ -28,6 +28,12 @@ archived, locked, hidden, shared by a partner or added by others to a Space is c
 the caller's own Photos page. People are the caller's own, named and not hidden. The endpoints take no user or Space id;
 there is no authorization decision beyond the `memory.read` permission.
 
+The caller's own photos in a Space, album or library they keep off their timeline are left out as well, by the same
+`hiddenFromOwnTimeline` the timeline and the memories use. They count for nothing: not the totals, places, people,
+cameras or milestones. A photo that is also in a Space on their timeline stays, as it does there.
+
+A photo with a person the caller has hidden still counts, but is never shown as a picture, as in the memories.
+
 ### The server decides the pages
 
 `pages` in the response lists the page names in order, chosen by `recapPages` (`server/src/gallery/utils/recap.ts`). A

@@ -88,6 +88,8 @@ up to date.
 
 - Recaps count your own photos and videos on the timeline. Archived, locked and trashed items are left out, and so is
   everything partners and Shared Spaces share with you.
+- Your own photos in a Space or album that you hide from your timeline are left out too. Photos of a person you have
+  hidden are counted but never shown.
 - A page appears only when there is something to show. The map needs photos with locations, and the pages about people
   need [named people](/features/facial-recognition). A year with fewer than 150 photos gets a shorter recap.
 - **Home** is the city you photographed on the most days that year. Distances are straight lines between the places in
