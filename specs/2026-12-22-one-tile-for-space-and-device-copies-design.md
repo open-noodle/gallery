@@ -54,7 +54,7 @@ Immich has no spaces, so nothing changes there.
 
 ## Tests
 
-- `MainTimelineTest`, `MainTimelineTests`: every row of the table but the hidden album, and a space hidden afterwards.
+- `MainTimelineTest`, `MainTimelineTests`: every row of the table, and a space or an album hidden afterwards.
 - `OracleTest`, `OracleTests`: random worlds against the Flutter app's query, now with this one deliberate difference.
 - `LeavingTest` (Android): what leaves in place gives the same index as reading it anew, and it is read anew only when a photo on
   the phone comes back.

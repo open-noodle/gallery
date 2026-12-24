@@ -154,6 +154,19 @@ class MainTimelineTest {
   }
 
   @Test
+  fun `a copy in a space's album stands for the device file until that album is hidden`() = world {
+    album("selected", AlbumSelection.Selected)
+    member("family")
+    linkAlbum("family", "trip")
+    asset("shown", owner = "stranger", checksum = "shown")
+    inAlbum("trip", "shown")
+    file("file shown", "selected", checksum = "shown")
+    assertEquals(listOf("shown"), timeline())
+    hide("family", "trip")
+    assertEquals(listOf("file shown"), timeline())
+  }
+
+  @Test
   fun `a copy in a stack stands for the device file only as its cover`() = world {
     album("selected", AlbumSelection.Selected)
     member("family")

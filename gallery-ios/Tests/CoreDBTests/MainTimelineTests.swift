@@ -142,6 +142,20 @@ struct MainTimelineTests {
     }
   }
 
+  @Test func aCopyInASpacesAlbumStandsForTheDevicePhotoUntilThatAlbumIsHidden() async throws {
+    try await world { w in
+      try await w.selectRecents()
+      try await w.member("family")
+      try await w.linkAlbum("family", "trip")
+      try await w.asset("shown", owner: "stranger", checksum: "shown")
+      try await w.inAlbum("trip", "shown")
+      try await w.photo("photo shown", checksum: "shown")
+      #expect(try await w.timeline() == ["shown"])
+      try await w.hide("family", "trip")
+      #expect(try await w.timeline() == ["photo shown"])
+    }
+  }
+
   @Test func aCopyInAStackStandsForTheDevicePhotoOnlyAsItsCover() async throws {
     try await world { w in
       try await w.selectRecents()
