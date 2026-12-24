@@ -11,11 +11,14 @@ import de.opennoodle.gallery.core.api.ServerLink
 import de.opennoodle.gallery.core.api.TimelineScope
 import de.opennoodle.gallery.core.model.Capability
 import de.opennoodle.gallery.core.model.GeoPoint
+import de.opennoodle.gallery.core.model.Policy
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.Route
 import de.opennoodle.gallery.core.model.RowKey
 import de.opennoodle.gallery.core.rest.connect.ServerFacts
 import de.opennoodle.gallery.core.rest.search.SearchScope
+import de.opennoodle.gallery.core.rest.search.SearchSpaces
+import de.opennoodle.gallery.core.rest.search.SearchStart
 import de.opennoodle.gallery.feature.places.EditLocation
 import de.opennoodle.gallery.feature.places.LocationEdits
 import de.opennoodle.gallery.feature.places.MapKit
@@ -77,7 +80,11 @@ fun PlacesDestination(page: Int, route: Route, core: AppCore, model: MainViewMod
       // As a tab of the bar: on top while its tab is shown and no page lies over it.
       val tab = LocalTabRoot.current
       val onTop = if (tab != null) tab.isShown else main?.navigation?.pages?.lastOrNull()?.id == page
-      MapPage(map, route.at, core.mapKit, pictures, host, onOpen, onTop, leave)
+      val everywhere = { typed: String ->
+        val policy = Policy(readOnly = core.appSettings.state.value.readOnly)
+        model.navigate { now -> searchLibrary(core, now, policy, SearchStart.words(typed), SearchSpaces()) ?: now }
+      }
+      MapPage(map, route.at, core.mapKit, pictures, host, onOpen, onTop, leave, search = core.listSearch, onSearchEverywhere = everywhere)
     }
     else -> LaunchedEffect(page) { leave() }
   }

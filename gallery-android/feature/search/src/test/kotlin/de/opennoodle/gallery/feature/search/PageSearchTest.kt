@@ -1,6 +1,7 @@
 package de.opennoodle.gallery.feature.search
 
 import de.opennoodle.gallery.core.api.LibraryView
+import de.opennoodle.gallery.core.model.GeoPoint
 import de.opennoodle.gallery.core.model.Navigation
 import de.opennoodle.gallery.core.model.Page
 import de.opennoodle.gallery.core.model.PhotoList
@@ -62,8 +63,10 @@ class PageSearchTest {
     assertEquals(SearchedList.Places, PageSearch.listOf(Route.Places, Tab.Library))
     assertEquals("a page put in the bar is the same page", SearchedList.People(), PageSearch.listOf(null, Tab.People))
     assertEquals(SearchedList.Places, PageSearch.listOf(null, Tab.Places))
-    for (route in listOf(Route.Collections, Route.SpaceAlbums(a), Route.SpaceMembers(a), Route.Album(a), Route.Memories)) assertNull("$route", PageSearch.listOf(route, Tab.Library))
-    for (tab in listOf(Tab.Photos, Tab.Library, Tab.Map, Tab.Memories)) assertNull("$tab", PageSearch.listOf(null, tab))
+    for (route in listOf(Route.Collections, Route.SpaceMembers(a), Route.Album(a), Route.Memory(a), Route.Partner(a), Route.Photos(PhotoList.Trash))) {
+      assertNull("$route", PageSearch.listOf(route, Tab.Library))
+    }
+    for (tab in listOf(Tab.Photos, Tab.Library, Tab.Favorites, Tab.Trash, Tab.Cleanup)) assertNull("$tab", PageSearch.listOf(null, tab))
 
     val albums = PageSearch.start(Navigation().select(Tab.Albums, free), free, LibraryView.Both, me)
     assertEquals(Tab.Albums to null, albums.tab to albums.search)
@@ -76,6 +79,42 @@ class PageSearchTest {
     assertEquals(SearchScope.Album("$a"), PageSearch.scopeOf(covered.search!!))
     assertEquals(SearchedList.Albums, PageSearch.listOf(covered))
     assertNull("not in read-only mode", PageSearch.start(Navigation(Tab.Albums), Policy(readOnly = true), LibraryView.Both, me).list)
+  }
+
+  /** The map among them: Search used to leave these pages for the Photos tab. */
+  @Test
+  fun `the map and the other pages of things with names are searched where they are, as a page and as a tab`() {
+    for ((route, list) in listOf(
+      Route.Map() to SearchedList.Map, Route.Map(GeoPoint(1.0, 2.0)) to SearchedList.Map, Route.Memories to SearchedList.Memories,
+      Route.SharedLinks to SearchedList.SharedLinks, Route.Partners to SearchedList.Partners, Route.DeviceAlbums to SearchedList.DeviceAlbums,
+      Route.SpaceAlbums(a) to SearchedList.SpaceAlbums("$a"), Route.SpaceAlbums(a, b) to SearchedList.SpaceAlbums("$a", "$b"),
+      Route.Folder() to SearchedList.Folder(""), Route.Folder("data/a") to SearchedList.Folder("data/a"),
+    )) {
+      val on = Navigation(Tab.Library).push(route)
+      val searched = PageSearch.start(on, free, LibraryView.Both, me)
+      assertEquals("$route", list, PageSearch.listOf(searched))
+      assertEquals("$route stays open", on.tab to on.pages, searched.tab to searched.pages)
+      assertNull("$route opens no search of the Library", searched.search)
+    }
+    for ((tab, list) in listOf(
+      Tab.Map to SearchedList.Map, Tab.Memories to SearchedList.Memories, Tab.SharedLinks to SearchedList.SharedLinks, Tab.Partners to SearchedList.Partners,
+      Tab.Folders to SearchedList.Folder(""),
+    )) {
+      val searched = PageSearch.start(Navigation(tab), free, LibraryView.Both, me)
+      assertEquals("$tab", tab, searched.tab)
+      assertEquals("$tab", list, PageSearch.listOf(searched))
+    }
+  }
+
+  @Test
+  fun `what the map has no place for is searched in the Library, and ending that goes back to the map`() {
+    val map = PageSearch.start(Navigation(Tab.Library).push(Route.Map()), free, LibraryView.Both, me)
+    val start = de.opennoodle.gallery.core.rest.search.SearchStart.words("dog")
+    val library = PageSearch.library(map, free, LibraryView.Both, me, start, de.opennoodle.gallery.core.rest.search.SearchSpaces())!!
+    assertEquals(Tab.Photos to emptyList<Page>(), library.tab to library.pages)
+    assertEquals(SearchState().submit("dog"), PageSearch.stateOf(library.search!!))
+    assertNull("the map's own search is over", library.list)
+    assertEquals(map.endList(), library.endSearch())
   }
 
   @Test

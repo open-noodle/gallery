@@ -54,9 +54,12 @@ sealed interface TimelineScope {
   @Serializable
   data class Place(val city: String) : TimelineScope
 
-  /** What lies within [bounds] of a map that shows [filter]. */
+  /**
+   * What lies within [bounds] of a map that shows [filter]. [places]: only what was taken in one of these cities or countries, as the
+   * map's search found them; null: wherever it was taken.
+   */
   @Serializable
-  data class Map(val bounds: GeoBounds, val filter: MapFilter = MapFilter()) : TimelineScope
+  data class Map(val bounds: GeoBounds, val filter: MapFilter = MapFilter(), val places: Set<String>? = null) : TimelineScope
 
   @Serializable
   data class Partner(val user: RemoteId) : TimelineScope

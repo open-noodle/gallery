@@ -40,6 +40,7 @@ public struct PartnersPage: View {
   @ScaledMetric(relativeTo: .body) private var side: CGFloat = 44
   @State private var choosing = false
   @State private var leaving: Partner?
+  @Environment(ShellContext.self) private var shell: ShellContext?
   @State private var now = Int64(Date().timeIntervalSince1970 * 1000)
 
   public init(_ model: PartnersModel) { self.model = model }
@@ -76,6 +77,8 @@ public struct PartnersPage: View {
       }
   }
 
+  private var typed: String { shell?.typed(on: Route.partners) ?? "" }
+
   @ViewBuilder private var content: some View {
     let said = model.partners
     if let partners = said.value {
@@ -83,7 +86,7 @@ public struct PartnersPage: View {
         if model.access == .disabled(.offline) { Notice(strings(S.sharing_changes_need_server), .note) }
         Section(strings(S.shared_by_you)) {
           if partners.sharedWith.isEmpty { Text(strings(S.partner_page_empty_message)).foregroundStyle(.secondary) }
-          ForEach(partners.sharedWith) { partner in
+          ForEach(SharingText.matching(partners.sharedWith, typed)) { partner in
             HStack(spacing: 12) {
               Avatar(book: model.book, user: partner.user, side: side)
               names(partner.user)
@@ -98,7 +101,7 @@ public struct PartnersPage: View {
           }
         }
         Section(strings(S.shared_with_me)) {
-          ForEach(partners.sharedBy) { partner in
+          ForEach(SharingText.matching(partners.sharedBy, typed)) { partner in
             Button {
               model.book.hooks.openPartner?(partner)
             } label: {

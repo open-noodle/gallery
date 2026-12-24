@@ -171,6 +171,25 @@ struct MemoryListTests {
     #expect(source.pages.withLock { $0 } == ["false 1", "false 2"])
   }
 
+  /// A search looks through all of them: every page left is read, and it stops at one that fails.
+  @Test func aSearchReadsEveryPageThatIsLeft() async {
+    answers { _, cursor in
+      let page = cursor?.page ?? 1
+      return MemoryPage([memory(UInt64(page))], next: page < 4 ? MemoryCursor(page: page + 1, total: 4, seen: []) : nil)
+    }
+    let list = MemoryListModel(source)
+    await list.load()
+    await list.all()
+    #expect(ids(list) == [1, 2, 3, 4] && !list.hasMore)
+    answers { _, cursor in
+      if cursor != nil { throw AppError.unreachable }
+      return MemoryPage([memory(1)], next: MemoryCursor(page: 2, total: 200, seen: []))
+    }
+    await list.load()
+    await list.all()
+    #expect(list.moreFailed && ids(list) == [1])
+  }
+
   @Test func savedOnesAreTheVisitsChoiceAndAskedOfBoth() async {
     answers { saved, _ in saved ? MemoryPage([memory(5, saved: true)]) : MemoryPage([memory(1)]) }
     let list = MemoryListModel(source)

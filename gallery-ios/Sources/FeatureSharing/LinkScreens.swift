@@ -16,6 +16,7 @@ public struct SharedLinksPage: View {
   @State private var asking: SharedLink?
   @State private var failure: String?
   @State private var now = Int64(Date().timeIntervalSince1970 * 1000)
+  @Environment(ShellContext.self) private var shell: ShellContext?
 
   public init(_ book: SharingBook, edit: @escaping (RemoteId) -> Void) {
     self.book = book
@@ -58,7 +59,9 @@ public struct SharedLinksPage: View {
         if links.isEmpty {
           ContentUnavailableView(strings(S.you_dont_have_any_shared_links), systemImage: "link")
         }
-        ForEach(links) { link in
+        let shown = text.matching(links, shell?.typed(on: Route.sharedLinks) ?? "")
+        if shown.isEmpty, !links.isEmpty { ContentUnavailableView(strings(S.no_results), systemImage: "magnifyingglass") }
+        ForEach(shown) { link in
           LinkRow(book: book, link: link, now: now, edit: { edit(link.id) }, delete: access == .allowed ? { asking = link } : nil)
         }
       }

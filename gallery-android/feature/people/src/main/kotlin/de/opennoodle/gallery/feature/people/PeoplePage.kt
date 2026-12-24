@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import de.opennoodle.gallery.core.api.Age
 import de.opennoodle.gallery.core.api.ageAt
 import de.opennoodle.gallery.ui.design.components.CardSizeChoice
+import de.opennoodle.gallery.ui.design.components.aboveDock
 import de.opennoodle.gallery.ui.design.components.pinchesCards
 import java.time.LocalDate
 import androidx.compose.foundation.background
@@ -98,7 +99,7 @@ import de.opennoodle.gallery.core.rest.search.ListSearch
 import de.opennoodle.gallery.core.rest.search.SearchedList
 import de.opennoodle.gallery.core.rest.search.peopleMatching
 import de.opennoodle.gallery.ui.design.components.KeepsPlaceWhileSearched
-import de.opennoodle.gallery.ui.design.components.listSearchRoom
+import de.opennoodle.gallery.ui.design.components.dockedListRoom
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -153,6 +154,7 @@ fun PeopleScreen(state: PeopleState, faces: FacePictures, actions: PeopleActions
   var naming by rememberSaveable(stateSaver = PersonRefSaver) { mutableStateOf<PersonRef?>(null) }
   val grid = rememberLazyGridState()
   KeepsPlaceWhileSearched(searched != null, grid)
+  val bar = dockedListRoom(searched != null)
   LargePage(
     tr(S.people), actions::back, modifier,
     actions = {
@@ -167,7 +169,7 @@ fun PeopleScreen(state: PeopleState, faces: FacePictures, actions: PeopleActions
         Spacer(Modifier.height(top))
         FilterRow(state.query.filter, actions::filter)
       }
-      People(state, searched, faces, grid, actions, ofSpace, if (searched != null && state.canFilter) 8.dp else top) { naming = it }
+      People(state, searched, faces, grid, actions, ofSpace, if (searched != null && state.canFilter) 8.dp else top, bar) { naming = it }
     }
   }
   naming?.let { ref ->
@@ -197,7 +199,7 @@ private fun FilterRow(selected: PeopleFilter, onChoose: (PeopleFilter) -> Unit) 
 
 @Composable
 private fun People(
-  state: PeopleState, searched: String?, faces: FacePictures, grid: LazyGridState, actions: PeopleActions, ofSpace: Boolean, top: Dp, onName: (PersonRef) -> Unit,
+  state: PeopleState, searched: String?, faces: FacePictures, grid: LazyGridState, actions: PeopleActions, ofSpace: Boolean, top: Dp, bar: Dp, onName: (PersonRef) -> Unit,
 ) {
   val room = Modifier.padding(top = top)
   val list = state.list
@@ -215,13 +217,13 @@ private fun People(
       state.query.filter == PeopleFilter.Pets -> Note(Icons.Pets, tr(S.search_no_pets), room, tag = "people-empty")
       else -> Note(Icons.Person, tr(S.search_no_people), room, tag = "people-empty")
     }
-    found.isEmpty() -> Note(Icons.Search, tr(S.search_no_people_named, "name" to search.trim()), room, tag = "people-none")
+    found.isEmpty() -> Note(Icons.Search, tr(S.search_no_people_named, "name" to search.trim()), room.aboveDock(bar), tag = "people-none")
     else -> {
       val bottom = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom).asPaddingValues()
       val density = state.density
       LazyVerticalGrid(
         GridCells.Adaptive(cell(density)), Modifier.fillMaxSize().testTag("people").pinchesCards(density, actions::density, grid) { it != "stale" }, grid,
-        contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = top, bottom = 24.dp + bottom.calculateBottomPadding() + listSearchRoom(searched != null)),
+        contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = top, bottom = 24.dp + bottom.calculateBottomPadding() + bar),
         horizontalArrangement = Arrangement.spacedBy(if (density == CardDensity.Large) 12.dp else 8.dp),
         verticalArrangement = Arrangement.spacedBy(if (density == CardDensity.Small) 12.dp else 18.dp),
       ) {
