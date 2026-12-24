@@ -5,6 +5,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,6 +20,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -60,6 +62,7 @@ import de.opennoodle.gallery.ui.motion.Spring
 import kotlin.math.abs
 import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 
 /** Where the photo as seen lies on the canvas: [rect] in pixels, and pixels of the canvas per pixel of the photo. */
 internal class Placement(val rect: Rect, val scale: Float)
@@ -98,7 +101,8 @@ internal fun gripAt(at: Offset, shown: Rect, reach: Float): Grip? {
  * The photo as it will be: [picture] (the unedited one, its colours already drawn) straightened by [degrees], turned and mirrored as
  * [frame] says, the part outside the crop dimmed. With [cropping] the frame has handles and guide lines: a finger moves it ([onMove])
  * until it lets go ([onSettle]), and a screen reader moves each side as a value of its own. While [drawing] the finger draws a new
- * box instead ([onDraw]). A turn or a mirror plays as one spring of the whole layer.
+ * box instead ([onDraw]). A turn or a mirror plays as one spring of the whole layer. With [onTap] a tap on the photo tells where it
+ * was, in parts of the photo as seen, and [tapped] is marked for a moment; for a screen reader the Focus slider does the same.
  */
 @Composable
 internal fun PhotoCanvas(
@@ -113,6 +117,8 @@ internal fun PhotoCanvas(
   onDraw: (Offset, Offset, Float) -> Unit,
   onSettle: () -> Unit,
   modifier: Modifier = Modifier,
+  tapped: Tapped? = null,
+  onTap: ((Float, Float) -> Unit)? = null,
 ) {
   val density = LocalDensity.current
   val margin = with(density) { 24.dp.toPx() }
@@ -126,6 +132,15 @@ internal fun PhotoCanvas(
   val draw by rememberUpdatedState(onDraw)
   val pressed = remember { mutableStateOf(Offset.Zero) }
   val leastBox = with(density) { 50.dp.toPx() }
+
+  val tap by rememberUpdatedState(onTap)
+  val mark = remember { Animatable(0f) }
+  LaunchedEffect(tapped) {
+    if (tapped == null) return@LaunchedEffect
+    mark.snapTo(1f)
+    delay(1_000)
+    policy.fading { mark.animateTo(0f, policy.fade()) }
+  }
 
   // A turn or a mirror: the new orientation is drawn at once, and the layer comes from where the old one was.
   val turn = remember { Animatable(0f) }
@@ -170,6 +185,14 @@ internal fun PhotoCanvas(
           scaleX = s * flipX.value
           scaleY = s * flipY.value
         }
+        .then(
+          if (onTap == null) Modifier else Modifier.pointerInput(Unit) {
+            detectTapGestures { at ->
+              val r = placement(Size(size.width.toFloat(), size.height.toFloat()), current, margin).rect
+              if (r.contains(at)) tap?.invoke((at.x - r.left) / r.width, (at.y - r.top) / r.height)
+            }
+          },
+        )
         .then(
           // A drag tells where it began to count as one; a box starts where the finger came down.
           if (!cropping) Modifier else Modifier.pointerInput(Unit) {
@@ -222,6 +245,11 @@ internal fun PhotoCanvas(
     ) {
       drawPhoto(picture, degrees - picture.straightened, place.rect, frame.orientation)
       dim(place.rect, shown)
+      if (tapped != null && mark.value > 0) {
+        val side = 64.dp.toPx()
+        val at = Offset(place.rect.left + tapped.x * place.rect.width - side / 2, place.rect.top + tapped.y * place.rect.height - side / 2)
+        drawRoundRect(Color.Yellow, at, Size(side, side), CornerRadius(4.dp.toPx()), Stroke(2.dp.toPx()), alpha = mark.value)
+      }
       if (cropping) {
         val lines = guidePath(guide.shown(dragging, straightening), guide.turn, shown)
         // Seen on a white sky too.

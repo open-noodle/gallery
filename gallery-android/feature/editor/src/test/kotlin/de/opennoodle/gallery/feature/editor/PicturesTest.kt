@@ -18,6 +18,8 @@ import de.opennoodle.gallery.core.rest.editor.CropGuideChoice
 import de.opennoodle.gallery.core.rest.editor.EditAction
 import de.opennoodle.gallery.core.rest.editor.EditTools
 import de.opennoodle.gallery.core.rest.editor.EditorState
+import de.opennoodle.gallery.core.rest.editor.Portrait
+import de.opennoodle.gallery.core.rest.editor.PortraitLight
 import de.opennoodle.gallery.core.rest.editor.Trim
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -63,6 +65,21 @@ class PicturesTest {
   private fun newest(adjust: Adjust = Adjust.Neutral, edits: List<EditAction> = emptyList(), guide: CropGuideChoice = CropGuideChoice()) =
     FakePorts(FakeCalls(edits = edits, adjust = adjust, support = AdjustSupport(looks = true, straighten = true))).apply { cropGuide = guide }
 
+  private val stage = Portrait(focus = 80.0, light = PortraitLight.Stage, lightStrength = 100.0, lightX = .5, lightY = .4, lightSize = .3)
+
+  /** A server that makes depth maps, and a photo with [portrait]. */
+  private fun lit(portrait: Portrait, adjust: Adjust = Adjust.Neutral) =
+    FakePorts(FakeCalls(adjust = adjust.copy(portrait = portrait), support = AdjustSupport(looks = true, straighten = true, portrait = true))).apply { makesDepth = true }
+
+  /** Portrait is open, everything in it is drawn, and the photo is at full size again. */
+  private fun portrayed(stage: EditorStage) {
+    stage.sampled()
+    tap("tool-Portrait")
+    compose.waitUntil(10_000) { stage.opened!!.depth is Depth.Ready }
+    compose.waitForIdle()
+    compose.mainClock.advanceTimeBy(1_000)
+  }
+
   private fun EditorStage.sampled() = compose.waitUntil(10_000) { opened?.samples != null }
 
   private fun tap(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = true).performClick()
@@ -84,6 +101,14 @@ class PicturesTest {
   @Test fun everySlider() = picture("adjust-all", Tablet, ports = newest(Adjust(exposure = 12.0, warmth = 30.0, vignette = 60.0))) { it.sampled(); tap("tool-Adjust") }
   @Test fun straightened() = picture("crop-straightened", ports = newest(Adjust(straighten = 6.0), guide = CropGuideChoice(CropGuide.Spiral, 1))) { tap("tool-Crop") }
   @Test fun straightenedUnderAVignette() = picture("crop-straightened-vignette", ports = newest(Adjust(vignette = 80.0, straighten = -8.0), listOf(EditAction.Crop(40, 30, 300, 220)))) { tap("tool-Crop") }
+  @Test fun portrait() = picture("portrait", ports = lit(Portrait(blur = 85.0, focus = 80.0, lightX = .5, lightY = .4, lightSize = .3))) { portrayed(it) }
+  @Test fun portraitDepth() = picture("portrait-depth", ports = lit(Portrait.None)) { portrayed(it); tap("show-depth") }
+  @Test fun portraitFailed() = picture("portrait-failed", ports = lit(Portrait.None).apply { depthFailing = AppError.Unreachable }) { tap("tool-Portrait") }
+  @Test fun portraitRightToLeft() = picture("portrait-rtl", language = "ar", ports = lit(stage)) { portrayed(it) }
+  @Test fun portraitLargestFont() = picture("portrait-font-200", fontScale = 2f, language = "de", ports = lit(stage)) { portrayed(it) }
+  @Test fun portraitTablet() = picture("portrait-tablet", Tablet, ports = lit(stage.copy(blur = 60.0))) { portrayed(it) }
+  @Test fun portraitStraightened() = picture("portrait-straightened", Tablet, ports = lit(stage, Adjust(warmth = 40.0, vignette = 50.0, straighten = 10.0))) { portrayed(it) }
+
   @Test fun stockImmich() = picture("crop-stock", tools = EditTools(transforms = true))
   @Test fun trim() = picture("trim", tools = EditTools(trim = true), ports = FakePorts(FakeCalls(trim = Trim(500, 2_250, 4_000))))
   @Test fun trimRightToLeft() = picture("trim-rtl", language = "ar", tools = EditTools(trim = true), ports = FakePorts(FakeCalls(trim = Trim(500, 2_250, 4_000))))

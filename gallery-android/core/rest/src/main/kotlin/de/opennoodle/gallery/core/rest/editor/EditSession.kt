@@ -45,6 +45,8 @@ sealed interface EditorState {
     val draft: EditDraft get() = history.present
     val adjustDiffers: Boolean get() = draft.adjust != original.adjust || draft.cleared && support.hasMore
     val hasChanges: Boolean get() = adjustDiffers || draft.differsFrom(original, size)
+    /** The server found its faces on the photo with its edits, so they are only where this photo has them without any. */
+    val facesFit: Boolean get() = original.transform.isNone && original.adjust.straighten == 0.0
     val canReset: Boolean get() = draft.copy(cleared = true) != draft.reset()
   }
 
@@ -118,6 +120,15 @@ class EditSession(
   fun move(to: EditDraft) = ready { it.copy(history = it.history.moving(to)) }
 
   fun settle() = ready { it.copy(history = it.history.settled()) }
+
+  /** What a portrait may be of. None where the server cannot say: the nearest thing is the subject then. */
+  suspend fun faces(): List<CropBox> = try {
+    if ((state.value as? EditorState.Ready)?.facesFit == true) server.faces(photo) else emptyList()
+  } catch (e: CancellationException) {
+    throw e
+  } catch (_: Exception) {
+    emptyList()
+  }
 
   fun undo() = ready { it.copy(history = it.history.undo()) }
 

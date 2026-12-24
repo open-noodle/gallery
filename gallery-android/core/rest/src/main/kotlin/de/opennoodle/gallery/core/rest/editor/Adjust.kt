@@ -37,9 +37,12 @@ data class Adjust(
   val vignette: Double = 0.0,
   /** Degrees clockwise. */
   val straighten: Double = 0.0,
+  /** Blur and light by depth, drawn before the colours: [Portrait.None] unless it changes something (see [portrayed]). */
+  val portrait: Portrait = Portrait.None,
 ) {
   init {
     require(Amount.entries.all { this[it] in it.range } && straighten in STRAIGHTEN)
+    require(portrait.isActive || portrait == Portrait.None)
   }
 
   operator fun get(amount: Amount): Double = when (amount) {
@@ -73,11 +76,13 @@ data class Adjust(
   /** The photo keeps its own colours, straightened or not. */
   val hasNeutralColours: Boolean get() = colours() == Neutral
 
-  /** Without the straightening. */
-  fun colours(): Adjust = copy(straighten = 0.0)
+  /** Without the straightening and the portrait. */
+  fun colours(): Adjust = copy(straighten = 0.0, portrait = Portrait.None)
 
-  /** The colours of [other] on a photo that stays as straight as it is. */
-  fun coloursOf(other: Adjust): Adjust = other.copy(straighten = straighten)
+  /** The colours of [other] on a photo that stays as straight as it is, and the portrait it is. */
+  fun coloursOf(other: Adjust): Adjust = other.copy(straighten = straighten, portrait = portrait)
+
+  fun portrayed(to: Portrait): Adjust = copy(portrait = if (to.isActive) to else Portrait.None)
 
   companion object {
     val RANGE = -100.0..100.0
@@ -91,6 +96,8 @@ data class AdjustSupport(
   /** Highlights, shadows, warmth, tint, vibrance, fade and vignette, and with them looks and Auto. */
   val looks: Boolean = false,
   val straighten: Boolean = false,
+  /** Blur and lights by depth, in lights this app knows. */
+  val portrait: Boolean = false,
   /** It also holds values this app does not know, which only a removal takes away. */
   val hasMore: Boolean = false,
 )

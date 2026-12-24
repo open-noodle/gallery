@@ -30,6 +30,8 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.opennoodle.gallery.core.api.ActionContext
+import de.opennoodle.gallery.core.rest.editor.CropBox
+import de.opennoodle.gallery.core.rest.editor.DepthMap
 import de.opennoodle.gallery.feature.actions.ActionTransfers
 import de.opennoodle.gallery.core.api.AppSettings
 import de.opennoodle.gallery.core.api.AppSettingsPort
@@ -588,6 +590,11 @@ class BenchApp(private val activity: ComponentActivity, val core: FakeCore, val 
     override val online = this@BenchApp.online
     override fun session(photo: RemoteId, tools: EditTools, kept: EditSession.Kept?, scope: CoroutineScope) = EditSession(photo, tools, EditServer, emptyFlow(), scope, kept)
     override suspend fun picture(photo: RemoteId, longest: Int): Bitmap = editorPicture(PREVIEWS.jpeg(photo.low), longest)
+    override val makesDepth = true
+
+    /** Something near in the middle of something far. */
+    override suspend fun depth(photo: RemoteId) =
+      DepthMap(ByteArray(120 * 90) { if (it % 120 in 40..80 && it / 120 > 20) 200.toByte() else 30 }, 120, 90)
     override fun clip(photo: RemoteId): EditorClip? = null
     override var cropGuide = CropGuideChoice()
     override fun saved(photo: RemoteId) = Unit
@@ -597,9 +604,10 @@ class BenchApp(private val activity: ComponentActivity, val core: FakeCore, val 
     override suspend fun photo(id: RemoteId) = EditedPhoto(PhotoSize(4032, 3024), false, null)
     override suspend fun edits(id: RemoteId) = emptyList<EditAction>()
     override suspend fun saveEdits(id: RemoteId, actions: List<EditAction>) = Unit
-    override suspend fun adjust(id: RemoteId) = AdjustRead(support = AdjustSupport(looks = true, straighten = true))
+    override suspend fun adjust(id: RemoteId) = AdjustRead(support = AdjustSupport(looks = true, straighten = true, portrait = true))
     override suspend fun saveAdjust(id: RemoteId, adjust: Adjust, support: AdjustSupport) = Unit
     override suspend fun removeAdjust(id: RemoteId) = Unit
+    override suspend fun faces(id: RemoteId) = emptyList<CropBox>()
     override suspend fun trim(id: RemoteId): Trim? = null
     override suspend fun saveTrim(id: RemoteId, trim: Trim) = Unit
   }

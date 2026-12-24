@@ -26,7 +26,9 @@ import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.rest.editor.Adjust
 import de.opennoodle.gallery.core.rest.editor.AdjustRead
 import de.opennoodle.gallery.core.rest.editor.AdjustSupport
+import de.opennoodle.gallery.core.rest.editor.CropBox
 import de.opennoodle.gallery.core.rest.editor.CropGuideChoice
+import de.opennoodle.gallery.core.rest.editor.DepthMap
 import de.opennoodle.gallery.core.rest.editor.EditAction
 import de.opennoodle.gallery.core.rest.editor.EditCalls
 import de.opennoodle.gallery.core.rest.editor.EditSession
@@ -112,6 +114,9 @@ class FakeCalls(
     adjust = Adjust.Neutral
   }
 
+  var faces = emptyList<CropBox>()
+  override suspend fun faces(id: RemoteId) = faces.also { check() }
+
   override suspend fun trim(id: RemoteId) = trim.also { check() }
 
   override suspend fun saveTrim(id: RemoteId, trim: Trim) {
@@ -153,6 +158,24 @@ class FakePorts(val calls: FakeCalls = FakeCalls()) : EditorPorts {
   override suspend fun picture(photo: RemoteId, longest: Int): Bitmap {
     pictureAsked++
     return picture()
+  }
+
+  override var makesDepth = false
+  var depthAsked = 0
+  var depthFailing: AppError? = null
+
+  /** Someone near in the middle, before something far. */
+  override suspend fun depth(photo: RemoteId): DepthMap {
+    depthAsked++
+    depthFailing?.let { throw AppException(it) }
+    return DepthMap(
+      ByteArray(80 * 60) {
+        val x = (it % 80 - 40) / 16.0
+        val y = (it / 80 - 32) / 26.0
+        if (x * x + y * y < 1) 204.toByte() else 26
+      },
+      80, 60,
+    )
   }
 
   override fun clip(photo: RemoteId): EditorClip = clip

@@ -36,6 +36,23 @@ data class EditDraft(
   fun looking(to: AppliedLook?) =
     copy(adjust = adjust.coloursOf(to?.look?.adjust(to.strength, adjust.invert) ?: Adjust(invert = adjust.invert)), look = to)
 
+  /** A portrait changed; the first change needs something to stay sharp, which [aim] finds. */
+  fun portrayed(aim: PortraitAim?, change: (Portrait) -> Portrait): EditDraft {
+    val now = adjust.portrait
+    return copy(adjust = adjust.portrayed(change(if (now.isActive || aim == null) now else now.aimed(aim))))
+  }
+
+  /** What is seen at ([x], [y]) of the whole photo, from 0 to 1 each, stays sharp and gets the light. The photo is [size]. */
+  fun focused(x: Double, y: Double, size: PhotoSize, depth: DepthMap, aim: PortraitAim?): EditDraft {
+    val (turnedX, turnedY) = transform.orientation.unedited(x, y)
+    val (takenX, takenY) = Straighten.undo(turnedX, turnedY, size.width.toDouble(), size.height.toDouble(), adjust.straighten)
+    val lightX = takenX.coerceIn(0.0, 1.0)
+    val lightY = takenY.coerceIn(0.0, 1.0)
+    return portrayed(aim) {
+      it.copy(blur = if (it.isActive) it.blur else Portrait.FIRST_BLUR, focus = depth.near(lightX, lightY), lightX = lightX, lightY = lightY)
+    }
+  }
+
   /** The photo in its own colours, turned from a negative or not. */
   val isOriginal: Boolean get() = adjust.colours() == Adjust(invert = adjust.invert)
 

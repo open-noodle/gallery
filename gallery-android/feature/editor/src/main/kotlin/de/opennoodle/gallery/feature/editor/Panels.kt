@@ -19,6 +19,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
@@ -58,6 +59,9 @@ import de.opennoodle.gallery.core.rest.editor.CropGuideChoice
 import de.opennoodle.gallery.core.rest.editor.CropRatio
 import de.opennoodle.gallery.core.rest.editor.EditDraft
 import de.opennoodle.gallery.core.rest.editor.Look
+import de.opennoodle.gallery.core.rest.editor.Portrait
+import de.opennoodle.gallery.core.rest.editor.PortraitAim
+import de.opennoodle.gallery.core.rest.editor.PortraitLight
 import de.opennoodle.gallery.ui.design.components.ActionRow
 import de.opennoodle.gallery.ui.design.components.ChoiceSheet
 import de.opennoodle.gallery.ui.design.components.RoundButton
@@ -67,6 +71,7 @@ import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.StringKey
 import de.opennoodle.gallery.ui.design.strings.tr
 import de.opennoodle.gallery.ui.design.theme.OnPhoto
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.text.NumberFormat
 import kotlin.math.roundToInt
@@ -239,6 +244,87 @@ internal fun LooksPanel(draft: EditDraft, samples: Samples?, enabled: Boolean, o
     AutoButton(enabled && samples != null, Modifier.padding(horizontal = 20.dp), onAuto)
   }
 }
+
+/**
+ * Blur and light by how near things are (the web's Portrait). It opens once the server has the photo's depth map, which it makes the
+ * first time.
+ */
+@Composable
+internal fun PortraitPanel(
+  portrait: Portrait, depth: Depth, samples: Samples?, showsDepth: Boolean, enabled: Boolean, onRetry: () -> Unit, onMove: ((Portrait) -> Portrait) -> Unit,
+  onSettle: () -> Unit, onLight: (PortraitLight) -> Unit, onShowDepth: () -> Unit,
+) {
+  if (depth !is Depth.Ready) {
+    val failed = depth == Depth.Failed
+    Column(
+      Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp).semantics { liveRegion = LiveRegionMode.Polite }, Arrangement.spacedBy(12.dp),
+    ) {
+      Text(tr(if (failed) S.editor_depth_failed else S.editor_depth_loading), Modifier.testTag("depth-state"), style = MaterialTheme.typography.bodyLarge)
+      if (failed) SecondButton(tr(S.retry), onRetry, Modifier.testTag("depth-retry"), enabled, fill = false, small = true)
+      else LinearProgressIndicator(Modifier.fillMaxWidth())
+    }
+    return
+  }
+  val drawing = LocalDrawing.current
+  // Only what is lit decides what the pictures show.
+  val aim = if (portrait.isActive) PortraitAim(portrait.focus, portrait.lightX, portrait.lightY, portrait.lightSize) else depth.aim
+  val pictures by produceState(emptyMap<PortraitLight, ImageBitmap>(), samples, depth, aim) {
+    val small = samples?.small ?: return@produceState
+    // A moving Focus draws them once it rests.
+    if (value.isNotEmpty()) delay(150)
+    value = withContext(drawing) { small.lights(depth.map, aim) }
+  }
+  Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(2.dp)) {
+    Text(
+      tr(S.editor_portrait_hint), Modifier.padding(horizontal = 20.dp), style = MaterialTheme.typography.bodyMedium, color = OnPhoto.content.copy(alpha = .7f),
+    )
+    Row(
+      Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp).selectableGroup(),
+      Arrangement.spacedBy(8.dp),
+    ) {
+      for (light in PortraitLight.entries) {
+        LookTile(lightName(light), pictures[light], portrait.light == light, enabled, "light-${light.name}") { onLight(light) }
+      }
+    }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp), Arrangement.spacedBy(2.dp)) {
+      if (portrait.hasLight) {
+        val percent = NumberFormat.getPercentInstance(LocalStrings.current.locale.locale).format(portrait.lightStrength / 100)
+        LabelledSlider(
+          tr(S.editor_strength), percent, portrait.lightStrength, 10.0..100.0, enabled, "light-strength",
+          { to -> onMove { it.copy(lightStrength = to.roundToInt().toDouble()) } }, onSettle, null,
+        )
+      }
+      LabelledSlider(
+        tr(S.editor_adjust_blur), if (portrait.blur == 0.0) "0" else Portrait.aperture(portrait.blur), portrait.blur, Portrait.PERCENT, enabled, "blur",
+        { to -> onMove { it.copy(blur = to.roundToInt().toDouble()) } }, onSettle, { onMove { it.copy(blur = 0.0) }; onSettle() },
+      )
+      LabelledSlider(
+        tr(S.editor_adjust_backdrop), portrait.backdrop.roundToInt().let { if (it > 0) "+$it" else "$it" }, portrait.backdrop, Portrait.EITHER_WAY, enabled,
+        "backdrop", { to -> onMove { it.copy(backdrop = to.roundToInt().toDouble()) } }, onSettle, { onMove { it.copy(backdrop = 0.0) }; onSettle() },
+      )
+      LabelledSlider(
+        tr(S.editor_adjust_focus), "${aim.focus.roundToInt()}", aim.focus, Portrait.PERCENT, enabled && portrait.isActive, "focus",
+        { to -> onMove { it.copy(focus = to.roundToInt().toDouble()) } }, onSettle, null,
+      )
+      FilterChip(
+        selected = showsDepth, onClick = onShowDepth, enabled = enabled, label = { Text(tr(S.editor_depth_show)) },
+        leadingIcon = { Icon(EditorIcons.Depth, null, Modifier.size(18.dp)) }, modifier = Modifier.heightIn(min = 48.dp).testTag("show-depth"),
+      )
+    }
+  }
+}
+
+@Composable
+private fun lightName(light: PortraitLight): String = tr(
+  when (light) {
+    PortraitLight.Natural -> S.editor_portrait_natural
+    PortraitLight.Studio -> S.editor_portrait_studio
+    PortraitLight.Contour -> S.editor_portrait_contour
+    PortraitLight.Stage -> S.editor_portrait_stage
+    PortraitLight.StageMono -> S.editor_portrait_stageMono
+    PortraitLight.HighKey -> S.editor_portrait_highKey
+  },
+)
 
 @Composable
 private fun LookTile(name: String, picture: ImageBitmap?, selected: Boolean, enabled: Boolean, tag: String, onClick: () -> Unit) {

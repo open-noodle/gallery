@@ -7,6 +7,7 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -26,6 +27,8 @@ import de.opennoodle.gallery.core.rest.editor.EditAction
 import de.opennoodle.gallery.core.rest.editor.EditTools
 import de.opennoodle.gallery.core.rest.editor.EditorState
 import de.opennoodle.gallery.core.rest.editor.Look
+import de.opennoodle.gallery.core.rest.editor.Portrait
+import de.opennoodle.gallery.core.rest.editor.PortraitLight
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -231,6 +234,94 @@ class EditorScreenTest {
     assertTrue(compose.onAllNodes(hasTestTag("straighten"), useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
     tap("tool-Adjust")
     for (tag in listOf("auto", "warmth")) assertTrue(tag, compose.onAllNodes(hasTestTag(tag), useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
+  }
+
+  /** The same on a server that makes depth maps, with Portrait open. */
+  private fun showPortrait() {
+    calls.support = AdjustSupport(looks = true, straighten = true, portrait = true)
+    ports.makesDepth = true
+    show()
+    compose.waitUntil(10_000) { stage.opened?.samples != null }
+    tap("tool-Portrait")
+    compose.waitUntil(10_000) { stage.opened!!.depth is Depth.Ready }
+    compose.waitForIdle()
+  }
+
+  @Test
+  fun `a tap on the photo keeps what is there sharp, and is one step undo takes back`() {
+    showPortrait()
+    compose.onNodeWithTag("focus").assertIsNotEnabled()
+    compose.onNodeWithTag("editor-canvas").performTouchInput { click(androidx.compose.ui.geometry.Offset(centerX, centerY)) }
+    compose.waitForIdle()
+    val portrait = draft.adjust.portrait
+    assertEquals(50.0, portrait.blur, 0.0)
+    assertEquals(80.0, portrait.focus, 0.0)
+    assertEquals(.5, portrait.lightX, .01)
+    compose.onNodeWithText("ƒ/4.7").assertExists()
+    tap("save")
+    saved()
+    assertEquals(listOf("adjust ${Adjust(portrait = portrait)}"), calls.calls)
+  }
+
+  @Test
+  fun `a tap beside the photo changes nothing`() {
+    showPortrait()
+    compose.onNodeWithTag("editor-canvas").performTouchInput { click(androidx.compose.ui.geometry.Offset(4f, 4f)) }
+    compose.waitForIdle()
+    compose.onNodeWithTag("save").assertIsNotEnabled()
+  }
+
+  @Test
+  fun `a light falls on the subject and has a strength, and a slider is one step`() {
+    showPortrait()
+    tap("light-Stage")
+    compose.onNodeWithTag("light-Stage", useUnmergedTree = true).assertIsSelected()
+    slide("light-strength", 40f)
+    assertEquals(PortraitLight.Stage, draft.adjust.portrait.light)
+    assertEquals(40.0, draft.adjust.portrait.lightStrength, 0.0)
+    assertEquals("someone near", 80.0, draft.adjust.portrait.focus, 0.0)
+    slide("backdrop", -30f)
+    compose.onNodeWithText("-30").assertExists()
+    tap("undo")
+    tap("undo")
+    tap("undo")
+    compose.onNodeWithTag("save").assertIsNotEnabled()
+  }
+
+  @Test
+  fun `the depth map is shown until something changes`() {
+    showPortrait()
+    tap("show-depth")
+    assertTrue(stage.opened!!.showsDepth)
+    slide("blur", 30f)
+    assertTrue(!stage.opened!!.showsDepth)
+  }
+
+  @Test
+  fun `a depth map that cannot be had is asked for again`() {
+    ports.depthFailing = AppError.Unreachable
+    calls.support = AdjustSupport(looks = true, straighten = true, portrait = true)
+    ports.makesDepth = true
+    show()
+    tap("tool-Portrait")
+    compose.onNodeWithTag("depth-state").assertTextContains("depth map", substring = true)
+    ports.depthFailing = null
+    tap("depth-retry")
+    compose.onNodeWithTag("blur").assertExists()
+    assertEquals(2, ports.depthAsked)
+  }
+
+  @Test
+  fun `Portrait is offered where depth maps are made, and on a photo that has one already`() {
+    val newest = AdjustSupport(looks = true, straighten = true, portrait = true)
+    assertEquals(listOf(EditorTool.Looks, EditorTool.Adjust, EditorTool.Portrait, EditorTool.Crop), EditorTool.of(gallery, newest, hasDepth = true))
+    assertTrue(EditorTool.Portrait !in EditorTool.of(gallery, newest))
+    assertTrue(EditorTool.Portrait !in EditorTool.of(gallery, newest.copy(portrait = false), hasDepth = true))
+    calls.support = newest
+    calls.adjust = Adjust(portrait = Portrait(blur = 60.0, focus = 80.0))
+    show()
+    compose.onNodeWithTag("tool-Portrait", useUnmergedTree = true).assertExists()
+    assertEquals("its blur shows at once", 1, ports.depthAsked)
   }
 
   @Test

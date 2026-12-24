@@ -2,6 +2,7 @@ package de.opennoodle.gallery.feature.editor
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Color as AndroidColor
 import android.graphics.Paint
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.ImageBitmap
@@ -11,6 +12,9 @@ import androidx.core.graphics.withSave
 import de.opennoodle.gallery.core.rest.editor.Adjust
 import de.opennoodle.gallery.core.rest.editor.AdjustPixels
 import de.opennoodle.gallery.core.rest.editor.CropBox
+import de.opennoodle.gallery.core.rest.editor.DepthMap
+import de.opennoodle.gallery.core.rest.editor.Portrait
+import de.opennoodle.gallery.core.rest.editor.PortraitWork
 import de.opennoodle.gallery.core.rest.editor.Straighten
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -54,29 +58,85 @@ class AdjustRenderer(
   var lastMillis: Double = 0.0
     private set
 
-  /** [region] is the crop, where a vignette sits. Without one the straightening is left to the canvas, which keeps up with a finger. */
-  suspend fun render(adjust: Adjust, region: CropBox = CropBox.Whole): Rendered {
-    if (adjust.hasNeutralColours) return original
+  /**
+   * [region] is the crop, where a vignette sits. Without one the straightening is left to the canvas, which keeps up with a finger.
+   * A portrait is drawn with [depth], on the straightened photo as on the server. One call at a time; one that is cancelled leaves
+   * what is shown as it was.
+   */
+  suspend fun render(adjust: Adjust, region: CropBox = CropBox.Whole, depth: DepthMap? = null): Rendered {
+    val portrait = adjust.portrait.takeIf { it.isActive && depth != null }
+    if (adjust.hasNeutralColours && portrait == null) return original
     return withContext(on) {
       val started = System.nanoTime()
-      val drawer = AdjustPixels(adjust, width, height, region)
-      val degrees = if (adjust.vignette == 0.0) 0.0 else adjust.straighten
-      val from = straightened(degrees)
-      val step = (pixels.size + parts - 1) / parts
-      coroutineScope {
-        (0 until parts).map { part ->
-          async { drawer.apply(from, out, part * step, minOf(pixels.size, (part + 1) * step)) }
-        }.awaitAll()
+      val degrees = if (adjust.vignette == 0.0 && portrait == null) 0.0 else adjust.straighten
+      val from = if (portrait == null) straightened(degrees) else portrayed(portrait, degrees, depth!!)
+      val drawn = if (adjust.hasNeutralColours) from else out
+      if (drawn === out) {
+        val drawer = AdjustPixels(adjust, width, height, region)
+        inParts(pixels.size) { drawer.apply(from, out, it.first, it.last + 1) }
       }
       val target = next
       next = 1 - next
       synchronized(buffers) {
         if (released) return@withContext original
-        buffers[target].setPixels(out, 0, width, 0, 0, width, height)
+        buffers[target].setPixels(drawn, 0, width, 0, 0, width, height)
       }
       lastMillis = (System.nanoTime() - started) / 1e6
       Rendered(images[target], degrees)
     }
+  }
+
+  /** How near things are, with the photo's own edges: what the blur goes by. */
+  suspend fun depthPicture(depth: DepthMap, degrees: Double): Rendered = withContext(on) {
+    val work = work(degrees, depth)
+    val greys = IntArray(work.near.size) { i -> (work.near[i] * 255 + 0.5f).toInt().let { AndroidColor.rgb(it, it, it) } }
+    Rendered(createBitmap(work.width, work.height).also { it.setPixels(greys, 0, work.width, 0, 0, work.width, work.height) }.asImageBitmap(), degrees)
+  }
+
+  /** Nothing has to be drawn again but the colours. */
+  fun holds(portrait: Portrait, degrees: Double, depth: DepthMap): Boolean = lit?.portrait == portrait && turned?.fits(degrees, depth) == true
+
+  private suspend fun inParts(count: Int, draw: (IntRange) -> Unit) = coroutineScope {
+    val step = (count + parts - 1) / parts
+    (0 until parts).map { part -> async { draw(part * step until minOf(count, (part + 1) * step)) } }.awaitAll()
+  }
+
+  // What a change does not touch is kept: a colour draws no light again, a light no blur.
+  private class Turned(val degrees: Double, val depth: DepthMap, val work: PortraitWork) {
+    fun fits(degrees: Double, depth: DepthMap) = this.degrees == degrees && this.depth === depth
+  }
+  private class Blurred(val blur: Double, val focus: Double, val blurs: PortraitWork.Blurs)
+  private class Lit(val portrait: Portrait, val pixels: IntArray)
+
+  private var turned: Turned? = null
+  private var blurred: Blurred? = null
+  private var lit: Lit? = null
+  private var litPixels: IntArray? = null
+
+  private fun work(degrees: Double, depth: DepthMap): PortraitWork {
+    turned?.takeIf { it.fits(degrees, depth) }?.let { return it.work }
+    val made = PortraitWork(straightened(degrees), width, height, depth, degrees)
+    turned = Turned(degrees, depth, made)
+    blurred = null
+    lit = null
+    return made
+  }
+
+  /** The photo with the portrait, in its own colours; to be read, not drawn on. */
+  private suspend fun portrayed(portrait: Portrait, degrees: Double, depth: DepthMap): IntArray {
+    val work = work(degrees, depth)
+    lit?.takeIf { it.portrait == portrait }?.let { return it.pixels }
+    if (portrait.blur > 0 && blurred?.let { it.blur == portrait.blur && it.focus == portrait.focus } != true) {
+      blurred = Blurred(portrait.blur, portrait.focus, work.blurs(portrait.blur, portrait.focus))
+    }
+    val blurs = blurred?.blurs.takeIf { portrait.blur > 0 }
+    val into = litPixels ?: IntArray(pixels.size).also { litPixels = it }
+    // Half drawn until it is done.
+    lit = null
+    val from = straightened(degrees)
+    inParts(height) { work.paint(portrait, blurs, from, into, it) }
+    lit = Lit(portrait, into)
+    return into
   }
 
   private fun straightened(degrees: Double): IntArray {

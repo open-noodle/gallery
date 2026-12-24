@@ -10,13 +10,20 @@ import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.rest.ApiCaller
 import de.opennoodle.gallery.core.rest.editor.AdjustSupport
 import de.opennoodle.gallery.core.rest.editor.CropGuideChoice
+import de.opennoodle.gallery.core.rest.editor.DepthMap
 import de.opennoodle.gallery.core.rest.editor.EditSession
 import de.opennoodle.gallery.core.rest.editor.EditTools
+import de.opennoodle.gallery.core.rest.editor.PortraitAim
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 
 /** A video that plays while it is trimmed: its original, untrimmed. Main thread. */
@@ -40,6 +47,12 @@ interface EditorPorts {
 
   /** The photo as it was taken, before any edit, at most [longest] pixels on its longer side. Throws where it cannot be had. */
   suspend fun picture(photo: RemoteId, longest: Int): Bitmap
+
+  /** The server makes depth maps (Spatial Scene). A photo with a portrait has its own without it. */
+  val makesDepth: Boolean
+
+  /** How near everything on the photo is. The server makes it when first asked, which can take a few seconds. Throws where it cannot be had. */
+  suspend fun depth(photo: RemoteId): DepthMap
 
   /** Null where it cannot be played now. */
   fun clip(photo: RemoteId): EditorClip?
@@ -66,19 +79,55 @@ class OpenEdit internal constructor(val photo: RemoteId, val tools: EditTools, v
   /** The straighten slider is held, which is when lines to compare with help most. */
   internal var straightening by mutableStateOf(false)
   internal var straightened by mutableStateOf<Straightened?>(null)
+
+  internal var depth by mutableStateOf<Depth>(Depth.None)
+    private set
+  internal val depthReady: Depth.Ready? get() = depth as? Depth.Ready
+  internal var showsDepth by mutableStateOf(false)
+  internal var tapped by mutableStateOf<Tapped?>(null)
+
+  /** Asks for the depth map, which the server makes the first time. The answer is kept when the tool is left meanwhile. */
+  internal fun loadDepth(ports: EditorPorts, on: CoroutineDispatcher) {
+    if (depth is Depth.Loading || depth is Depth.Ready) return
+    depth = Depth.Loading
+    scope.launch {
+      depth = try {
+        val faces = async { session.faces() }
+        val map = ports.depth(photo)
+        withContext(on) { Depth.Ready(map, PortraitAim.of(map, faces.await())) }
+      } catch (e: CancellationException) {
+        throw e
+      } catch (_: Exception) {
+        Depth.Failed
+      }
+    }
+  }
 }
+
+internal sealed interface Depth {
+  data object None : Depth
+  data object Loading : Depth
+  data object Failed : Depth
+
+  /** [aim]: what stays sharp and is lit until someone chooses. */
+  class Ready(val map: DepthMap, val aim: PortraitAim) : Depth
+}
+
+/** Where the photo was tapped, on it as it is seen, 0 to 1. Each tap is another one. */
+internal class Tapped(val x: Float, val y: Float)
 
 /** What Auto-straighten has to say when it moves nothing. */
 internal enum class Straightened { Already, Unclear }
 
 enum class EditorTool {
-  Looks, Crop, Adjust, Trim;
+  Looks, Crop, Adjust, Trim, Portrait;
 
   companion object {
     /** Looks are made of the newer colours, so only a server that has them offers any; the colours stand beside them then. */
-    fun of(tools: EditTools, support: AdjustSupport): List<EditorTool> = buildList {
+    fun of(tools: EditTools, support: AdjustSupport, hasDepth: Boolean = false): List<EditorTool> = buildList {
       val hasLooks = tools.adjust && support.looks
       if (hasLooks) addAll(listOf(Looks, Adjust))
+      if (tools.adjust && support.portrait && hasDepth) add(Portrait)
       if (tools.transforms) add(Crop)
       if (tools.adjust && !hasLooks) add(Adjust)
       if (tools.trim) add(Trim)

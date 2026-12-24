@@ -62,6 +62,7 @@ import de.opennoodle.gallery.core.rest.editor.AppliedLook
 import de.opennoodle.gallery.core.rest.editor.CropBox
 import de.opennoodle.gallery.core.rest.editor.CropFrame
 import de.opennoodle.gallery.core.rest.editor.CropGuideChoice
+import de.opennoodle.gallery.core.rest.editor.DepthMap
 import de.opennoodle.gallery.core.rest.editor.EditDraft
 import de.opennoodle.gallery.core.rest.editor.EditorState
 import de.opennoodle.gallery.core.rest.editor.PhotoSize
@@ -85,7 +86,13 @@ import de.opennoodle.gallery.ui.motion.LocalHaptics
 import de.opennoodle.gallery.ui.motion.LocalMotionPolicy
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.abs
@@ -222,12 +229,19 @@ private fun Failure(error: AppError, onRetry: () -> Unit) {
 
 @Composable
 private fun Ready(open: OpenEdit, ready: EditorState.Ready, online: Boolean, wide: Boolean, ports: EditorPorts) {
-  val tools = EditorTool.of(ready.tools, ready.support)
+  // A photo that has a portrait keeps its tool, also where no new depth maps are made.
+  val hasPortrait = ready.original.adjust.portrait.isActive
+  val tools = EditorTool.of(ready.tools, ready.support, ports.makesDepth || hasPortrait)
   val tool = open.tool?.takeIf { it in tools } ?: tools.first()
   val scope = rememberCoroutineScope()
   val haptics = LocalHaptics.current
   var guide by remember { mutableStateOf(ports.cropGuide) }
   val enabled = !ready.saving
+  val drawing = LocalDrawing.current
+  // A saved blur shows at once, before anyone looks at its tool.
+  LaunchedEffect(open, tool == EditorTool.Portrait || ready.draft.adjust.portrait.isActive) {
+    if (EditorTool.Portrait in tools && (tool == EditorTool.Portrait || ready.draft.adjust.portrait.isActive)) open.loadDepth(ports, drawing)
+  }
   // Something to know first, or what went wrong.
   val (notice, failed) = when {
     !online -> tr(S.editor_offline_kept) to false
@@ -246,7 +260,17 @@ private fun Ready(open: OpenEdit, ready: EditorState.Ready, online: Boolean, wid
     if (tool == EditorTool.Trim) {
       TrimPreview(clip, ready.draft.trim!!, playing, { position = it }, { playing = false }, modifier)
     } else {
-      PhotoPreview(open, ready, tool == EditorTool.Crop && !ready.transformsLocked && enabled, guide, ports, modifier)
+      PhotoPreview(
+        open, ready, tool == EditorTool.Crop && !ready.transformsLocked && enabled, guide, ports, modifier, hasPortrait = EditorTool.Portrait in tools,
+        onTap = open.depthReady?.takeIf { tool == EditorTool.Portrait && enabled }?.let { depth ->
+          { x, y, size ->
+            open.showsDepth = false
+            open.tapped = Tapped(x, y)
+            open.session.change(ready.draft.focused(x.toDouble(), y.toDouble(), size, depth.map, depth.aim))
+            haptics.play(Haptic.Tick)
+          }
+        },
+      )
     }
   }
   val panel: @Composable () -> Unit = {
@@ -258,6 +282,7 @@ private fun Ready(open: OpenEdit, ready: EditorState.Ready, online: Boolean, wid
       if (tools.size > 1) ToolTabs(tools, tool) {
         open.tool = it
         open.drawing = false
+        open.showsDepth = false
       }
       val draft = ready.draft
       val session = open.session
@@ -323,6 +348,19 @@ private fun Ready(open: OpenEdit, ready: EditorState.Ready, online: Boolean, wid
           },
           onAuto = auto,
         )
+        EditorTool.Portrait -> PortraitPanel(
+          draft.adjust.portrait, open.depth, open.samples, open.showsDepth, enabled, onRetry = { open.loadDepth(ports, drawing) },
+          onMove = { change ->
+            open.showsDepth = false
+            session.move(draft.portrayed(open.depthReady?.aim, change))
+          },
+          onSettle = session::settle,
+          onLight = { light ->
+            open.showsDepth = false
+            session.change(draft.portrayed(open.depthReady?.aim) { it.lit(light) })
+          },
+          onShowDepth = { open.showsDepth = !open.showsDepth },
+        )
         EditorTool.Trim -> { val trim = draft.trim!!; TrimPanel(
           trim, position, playing, enabled,
           onMove = { session.move(draft.copy(trim = it)) },
@@ -341,6 +379,7 @@ private fun Ready(open: OpenEdit, ready: EditorState.Ready, online: Boolean, wid
       if (tool != EditorTool.Trim) ResetRow(enabled && ready.canReset) {
         open.straightened = null
         open.drawing = false
+        open.showsDepth = false
         session.reset()
       }
     }
@@ -377,6 +416,7 @@ private fun ToolTabs(tools: List<EditorTool>, shown: EditorTool, onPick: (Editor
               EditorTool.Crop -> EditorIcons.Crop
               EditorTool.Adjust -> EditorIcons.Adjust
               EditorTool.Trim -> EditorIcons.Trim
+              EditorTool.Portrait -> EditorIcons.Portrait
             },
             null, tint = color,
           )
@@ -387,6 +427,7 @@ private fun ToolTabs(tools: List<EditorTool>, shown: EditorTool, onPick: (Editor
                 EditorTool.Crop -> S.crop
                 EditorTool.Adjust -> S.editor_adjust
                 EditorTool.Trim -> S.editor_trim
+                EditorTool.Portrait -> S.editor_portrait
               },
             ),
             Modifier.padding(start = 8.dp), color = color, style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false,
@@ -399,7 +440,10 @@ private fun ToolTabs(tools: List<EditorTool>, shown: EditorTool, onPick: (Editor
 
 /** The unedited photo, its colours drawn live, a frame after the other. */
 @Composable
-private fun PhotoPreview(open: OpenEdit, ready: EditorState.Ready, cropping: Boolean, guide: CropGuideChoice, ports: EditorPorts, modifier: Modifier) {
+private fun PhotoPreview(
+  open: OpenEdit, ready: EditorState.Ready, cropping: Boolean, guide: CropGuideChoice, ports: EditorPorts, modifier: Modifier, hasPortrait: Boolean,
+  onTap: ((Float, Float, PhotoSize) -> Unit)?,
+) {
   val window = LocalWindowInfo.current.containerSize
   val longest = max(window.width, window.height).coerceIn(720, MAX_PICTURE)
   val source by produceState<Bitmap?>(null, open.photo) {
@@ -418,11 +462,43 @@ private fun PhotoPreview(open: OpenEdit, ready: EditorState.Ready, cropping: Boo
   var shown by remember(renderer) { mutableStateOf(renderer.original) }
   LaunchedEffect(bitmap) { open.samples = withContext(drawing) { Samples(bitmap) } }
   val adjust = ready.draft.adjust
-  // Without a vignette neither the crop nor the straightening changes the pixels: the canvas draws those.
-  val latest by androidx.compose.runtime.rememberUpdatedState(if (adjust.vignette == 0.0) adjust.colours() to CropBox.Whole else adjust to ready.draft.transform.crop)
-  LaunchedEffect(renderer) {
-    snapshotFlow { latest }.conflate().collect { (colours: Adjust, region: CropBox) ->
-      shown = renderer.render(colours, region)
+  // A blur takes too long to follow a finger at full size: while it moves, a smaller copy is drawn.
+  val small by produceState<AdjustRenderer?>(null, bitmap, hasPortrait) {
+    val made = if (hasPortrait) withContext(drawing) { bitmap.shrunk(DRAFT).takeIf { it !== bitmap }?.let { AdjustRenderer(it, on = drawing) } } else null
+    value = made
+    awaitDispose { made?.release() }
+  }
+  val latest by androidx.compose.runtime.rememberUpdatedState(Drawn.of(ready.draft, open.depthReady?.map, open.showsDepth))
+  LaunchedEffect(renderer, small) {
+    val draft = small
+    snapshotFlow { latest }.conflate().collect { look ->
+      val depth = look.depth
+      val degrees = look.adjust.straighten
+      if (look.showsDepth) {
+        shown = (draft ?: renderer).depthPicture(depth!!, degrees)
+      } else if (depth != null && draft != null && !renderer.holds(look.adjust.portrait, degrees, depth)) {
+        shown = draft.render(look.adjust, look.region, depth)
+        withFrameNanos { }
+        // At full size once the finger rests, and no further once it moves on.
+        coroutineScope {
+          val full = async {
+            delay(REST_MS)
+            renderer.render(look.adjust, look.region, depth)
+          }
+          val moved = launch {
+            snapshotFlow { latest }.first { it != look }
+            full.cancel()
+          }
+          try {
+            shown = full.await()
+          } catch (_: CancellationException) {
+            currentCoroutineContext().ensureActive()
+          }
+          moved.cancel()
+        }
+      } else {
+        shown = renderer.render(look.adjust, look.region, depth)
+      }
       // The other buffer is written next; this one is drawn in the coming frame first.
       withFrameNanos { }
     }
@@ -443,8 +519,29 @@ private fun PhotoPreview(open: OpenEdit, ready: EditorState.Ready, cropping: Boo
       open.session.settle()
     },
     modifier = modifier.graphicsLayer { alpha = appear.value },
+    tapped = open.tapped,
+    onTap = onTap?.let { tap -> { x, y -> tap(x, y, size) } },
   )
 }
+
+/** What the preview is made of. Two of the same are drawn once. */
+private data class Drawn(val adjust: Adjust, val region: CropBox, val depth: DepthMap?, val showsDepth: Boolean) {
+  companion object {
+    fun of(draft: EditDraft, depth: DepthMap?, showsDepth: Boolean): Drawn {
+      val adjust = draft.adjust
+      if (showsDepth && depth != null) return Drawn(Adjust(straighten = adjust.straighten), CropBox.Whole, depth, true)
+      val region = if (adjust.vignette == 0.0) CropBox.Whole else draft.transform.crop
+      // A portrait is worked out on the straightened photo, as on the server.
+      if (depth != null && adjust.portrait.isActive) return Drawn(adjust, region, depth, false)
+      // Without a vignette neither the crop nor the straightening changes the pixels: the canvas draws those.
+      return Drawn(if (adjust.vignette == 0.0) adjust.colours() else adjust, region, null, false)
+    }
+  }
+}
+
+/** The size depth is worked out at, which a slider's portrait is drawn at. */
+private const val DRAFT = 640
+private const val REST_MS = 150L
 
 /** Large enough for a tablet's screen, small enough to draw colours live. */
 private const val MAX_PICTURE = 2048
