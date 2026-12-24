@@ -110,7 +110,9 @@ Turning the setting off hides those rows again, and recognition takes the faces 
 
 - **Off by default.** At 0.6 it keeps about one right face in ten from its person, so an admin opts in, and a fresh install groups
   faces as Immich does.
-- **0.6 is what the docs suggest.** 0.5, the limit for automatic identity merges, turns away a third of the right faces.
+- **0.6 is what the docs suggest, as a starting point.** 0.5, the limit for automatic identity merges, turns away a third
+  of the right faces. The reporter of #1228 found that 0.6 changes little for one of their mixed-up people, because 90% of
+  its faces are within 0.56 of its centre, so the docs say when to go lower.
 - **The average, not a vote among the nearest faces.** In a chain the nearest faces are strangers too, so they agree with
   each other.
 
