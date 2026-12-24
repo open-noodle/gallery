@@ -294,6 +294,9 @@ export const GalleryServerExtension = {
   mergePeopleAcrossOwners: galleryConfigBool.describe(
     "Allow a people merge to combine two of another user's people, or two people in a shared space the actor cannot edit, into one (a destructive collapse). Re-points that only move a single person to another identity are always allowed. When off, such combining merges are blocked; when on, each still requires an explicit confirmation.",
   ),
+  skipPartnerDuplicates: galleryConfigBool.describe(
+    'Answer "duplicate" for an upload of a file that a partner already shares into the uploader\'s timeline.',
+  ),
   spaceEditorsCanAddMembers: galleryConfigBool.describe(
     'Let editors of a shared space add members (as viewers). A space owner can override this per space.',
   ),
@@ -371,6 +374,7 @@ export const galleryBackupDatabaseDefaults = {
 
 export const galleryServerDefaults = {
   mergePeopleAcrossOwners: false,
+  skipPartnerDuplicates: false,
   spaceEditorsCanAddMembers: false,
   spaceEditorsCanChangeRoles: false,
 };

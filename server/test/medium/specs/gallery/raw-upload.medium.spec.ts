@@ -20,6 +20,7 @@ import { AccessRepository } from 'src/repositories/access.repository.js';
 import { AlbumRepository } from 'src/repositories/album.repository.js';
 import { ApiKeyRepository } from 'src/repositories/api-key.repository.js';
 import { AssetRepository } from 'src/repositories/asset.repository.js';
+import { ConfigRepository } from 'src/repositories/config.repository.js';
 import { CryptoRepository } from 'src/repositories/crypto.repository.js';
 import { EventRepository } from 'src/repositories/event.repository.js';
 import { JobRepository } from 'src/repositories/job.repository.js';
@@ -27,6 +28,7 @@ import { LoggingRepository } from 'src/repositories/logging.repository.js';
 import { SessionRepository } from 'src/repositories/session.repository.js';
 import { SharedLinkRepository } from 'src/repositories/shared-link.repository.js';
 import { StorageRepository } from 'src/repositories/storage.repository.js';
+import { SystemMetadataRepository } from 'src/repositories/system-metadata.repository.js';
 import { UserRepository } from 'src/repositories/user.repository.js';
 import { DB } from 'src/schema/index.js';
 import { AssetMediaService } from 'src/services/asset-media.service.js';
@@ -54,9 +56,12 @@ const setup = async () => {
       AlbumRepository,
       ApiKeyRepository,
       AssetRepository,
+      // A checksum the uploader has nothing for reads server.skipPartnerDuplicates.
+      ConfigRepository,
       CryptoRepository,
       SessionRepository,
       SharedLinkRepository,
+      SystemMetadataRepository,
       UserRepository,
     ],
     mock: [EventRepository, LoggingRepository, JobRepository, StorageRepository],

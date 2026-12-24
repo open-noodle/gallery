@@ -295,6 +295,7 @@ const updatedConfig = Object.freeze<SystemConfig>({
     loginPageMessage: '',
     publicUsers: true,
     mergePeopleAcrossOwners: false,
+    skipPartnerDuplicates: false,
     spaceEditorsCanAddMembers: false,
     spaceEditorsCanChangeRoles: false,
   },

@@ -56,7 +56,10 @@ export class AssetMediaService extends BaseService {
 
     await this.requireAccess({ auth, permission: Permission.AssetUpload, ids: [auth.user.id] });
 
-    const assetId = await this.assetRepository.getUploadAssetIdByChecksum(auth.user.id, fromChecksum(checksum));
+    const sha1 = fromChecksum(checksum);
+    const assetId =
+      (await this.assetRepository.getUploadAssetIdByChecksum(auth.user.id, sha1)) ??
+      (await this.findPartnerDuplicateId(auth, sha1));
     if (!assetId) {
       return;
     }
@@ -315,7 +318,7 @@ export class AssetMediaService extends BaseService {
   async bulkUploadCheck(auth: AuthDto, dto: AssetBulkUploadCheckDto): Promise<AssetBulkUploadCheckResponseDto> {
     const checksums: Buffer[] = dto.assets.map((asset) => fromChecksum(asset.checksum));
     const results = await this.assetRepository.getByChecksums(auth.user.id, checksums);
-    const checksumMap: Record<string, { id: string; isTrashed: boolean }> = {};
+    const checksumMap = await this.findPartnerDuplicates(auth, checksums);
 
     for (const { id, deletedAt, checksum } of results) {
       checksumMap[checksum.toString('hex')] = { id, isTrashed: !!deletedAt };

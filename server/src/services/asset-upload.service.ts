@@ -121,7 +121,9 @@ export class AssetUploadService extends BaseService {
 
     // a shared link upload should prove it has the file before a duplicate is added to the link
     if (!auth.sharedLink) {
-      const duplicateId = await this.assetRepository.getUploadAssetIdByChecksum(auth.user.id, checksum);
+      const duplicateId =
+        (await this.assetRepository.getUploadAssetIdByChecksum(auth.user.id, checksum)) ??
+        (await this.findPartnerDuplicateId(auth, checksum));
       if (duplicateId) {
         if (isResumable) {
           setComplete(res, true);

@@ -185,6 +185,10 @@ The instance-wide switch is **Allow cross-owner people merges** (`server.mergePe
 - **When off**, Gallery still allows a merge that only **re-points** another owner's or a space's single person onto the surviving identity. Nothing of theirs is deleted, and the recognition job already does this by itself. What it blocks is a merge that would **combine two** of another user's people into one, or **combine two people in a shared space you cannot edit** (you are only a viewer, or not a member), because that deletes one of the rows. Such a merge stops with a message noting that an administrator can enable cross-owner merges here in Server Settings.
 - **When on**, those combining merges become available to any user with merge access. Because such a merge deletes one of another user's (or the space's) people, the user has to confirm it explicitly before it commits.
 
+### Skipping partner duplicates
+
+**Don't back up what a partner already shares** (`server.skipPartnerDuplicates`) is **off by default**. When on, uploading a file that a [partner](/features/partner-sharing#skipping-files-a-partner-already-shares) already shows in the uploader's timeline is answered as a duplicate, and no copy is stored for the uploader. Such a file is not a backup of the uploader's own.
+
 ## Storage Template
 
 Gallery supports a custom [Storage Template](/administration/storage-template). Learn more about this feature and its configuration [here](/administration/storage-template).

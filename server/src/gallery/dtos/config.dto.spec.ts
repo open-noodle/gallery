@@ -32,8 +32,14 @@ describe('gallery config fragments', () => {
         spaceEditorsCanAddMembers: 'true',
         spaceEditorsCanChangeRoles: 'false',
         mergePeopleAcrossOwners: 'false',
+        skipPartnerDuplicates: 'false',
       }),
     ).toMatchObject({ spaceEditorsCanAddMembers: true, spaceEditorsCanChangeRoles: false });
+  });
+
+  it('leaves skipping partner duplicates off by default, and reads it as a string boolean', () => {
+    expect(galleryServerDefaults.skipPartnerDuplicates).toBe(false);
+    expect(z.object(GalleryServerExtension).shape.skipPartnerDuplicates.parse('true')).toBe(true);
   });
 
   it('rejects duplicate classification category names', () => {
@@ -143,6 +149,7 @@ describe('fork config survives schema composition', () => {
 
   it('keeps the fork server flag and job concurrencies', () => {
     expect(parsed.server.mergePeopleAcrossOwners).toBe(false);
+    expect(parsed.server.skipPartnerDuplicates).toBe(false);
     expect(parsed.server.spaceEditorsCanAddMembers).toBe(false);
     expect(parsed.server.spaceEditorsCanChangeRoles).toBe(false);
     expect(parsed.job.peopleBackfill).toEqual({ concurrency: 1 });

@@ -311,7 +311,8 @@ The default configuration looks like this:
     "externalDomain": "",
     "loginPageMessage": "",
     "publicUsers": true,
-    "mergePeopleAcrossOwners": false
+    "mergePeopleAcrossOwners": false,
+    "skipPartnerDuplicates": false
   },
   "storageTemplate": {
     "enabled": false,

@@ -32861,6 +32861,10 @@
             "description": "Public users",
             "type": "boolean"
           },
+          "skipPartnerDuplicates": {
+            "description": "Answer \"duplicate\" for an upload of a file that a partner already shares into the uploader's timeline.",
+            "type": "boolean"
+          },
           "spaceEditorsCanAddMembers": {
             "description": "Let editors of a shared space add members (as viewers). A space owner can override this per space.",
             "type": "boolean"
@@ -32875,6 +32879,7 @@
           "loginPageMessage",
           "mergePeopleAcrossOwners",
           "publicUsers",
+          "skipPartnerDuplicates",
           "spaceEditorsCanAddMembers",
           "spaceEditorsCanChangeRoles"
         ],

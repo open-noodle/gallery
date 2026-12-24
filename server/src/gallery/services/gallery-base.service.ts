@@ -6,6 +6,7 @@ import type { IAssetEditJob } from 'src/gallery/types.js';
 import { assetEditJobData, sendAssetEditReady } from 'src/gallery/utils/asset-edit-ready.js';
 import type { AssetUpdateRepositories } from 'src/gallery/utils/asset-update-hooks.js';
 import { BackendMediaServer } from 'src/gallery/utils/backend-media-server.js';
+import { findPartnerDuplicates } from 'src/gallery/utils/partner-duplicates.js';
 import { PersonViewerReads } from 'src/gallery/utils/person-viewer-reads.js';
 import { computePhysicalUsage } from 'src/gallery/utils/storage-usage.js';
 import { VideoFaceDetector } from 'src/gallery/utils/video-face-detector.js';
@@ -66,6 +67,20 @@ export abstract class GalleryBaseService {
     );
   }
 
+  /** Fork: see findPartnerDuplicates. */
+  protected findPartnerDuplicates(auth: AuthDto, checksums: Buffer[]) {
+    return findPartnerDuplicates(
+      { repository: this.partnerDuplicateRepository, getConfig: () => this.getConfig({ withCache: true }) },
+      auth,
+      checksums,
+    );
+  }
+
+  protected async findPartnerDuplicateId(auth: AuthDto, checksum: Buffer): Promise<string | undefined> {
+    const duplicates = await this.findPartnerDuplicates(auth, [checksum]);
+    return duplicates[checksum.toString('hex')]?.id;
+  }
+
   // Copied from `galleryRepositories` by initGallery()
   declare protected assetFavoriteRepository: GalleryRepositories['assetFavoriteRepository'];
   declare protected classificationRepository: GalleryRepositories['classificationRepository'];
@@ -97,6 +112,7 @@ export abstract class GalleryBaseService {
   declare protected dataSaverVideoRepository: GalleryRepositories['dataSaverVideoRepository'];
   declare protected videoFaceRepository: GalleryRepositories['videoFaceRepository'];
   declare protected personCoverRepository: GalleryRepositories['personCoverRepository'];
+  declare protected partnerDuplicateRepository: GalleryRepositories['partnerDuplicateRepository'];
 
   declare protected identityMergePropagationService: IdentityMergePropagationService;
   declare protected faceAssignmentService: FaceAssignmentService;

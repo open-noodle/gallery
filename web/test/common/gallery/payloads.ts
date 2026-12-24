@@ -38,7 +38,12 @@ const galleryAdminConfigDefaults = {
     },
   },
   nightlyTasks: { clusterNewPets: true },
-  server: { mergePeopleAcrossOwners: false, spaceEditorsCanAddMembers: false, spaceEditorsCanChangeRoles: false },
+  server: {
+    mergePeopleAcrossOwners: false,
+    skipPartnerDuplicates: false,
+    spaceEditorsCanAddMembers: false,
+    spaceEditorsCanChangeRoles: false,
+  },
   memories: {
     retentionDays: 365,
     birthday: true,

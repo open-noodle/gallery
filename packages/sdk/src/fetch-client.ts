@@ -548,6 +548,8 @@ export type AdminConfigServerDto = {
     mergePeopleAcrossOwners: boolean;
     /** Public users */
     publicUsers: boolean;
+    /** Answer "duplicate" for an upload of a file that a partner already shares into the uploader's timeline. */
+    skipPartnerDuplicates: boolean;
     /** Let editors of a shared space add members (as viewers). A space owner can override this per space. */
     spaceEditorsCanAddMembers: boolean;
     /** Let editors of a shared space switch members between viewer and editor. A space owner can override this per space. */

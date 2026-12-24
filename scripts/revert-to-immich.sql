@@ -896,6 +896,7 @@ UPDATE "system_metadata"
      #- '{machineLearning,spatialScene}'
      #- '{nightlyTasks,clusterNewPets}'
      #- '{server,mergePeopleAcrossOwners}'
+     #- '{server,skipPartnerDuplicates}'
      #- '{server,spaceEditorsCanAddMembers}'
      #- '{server,spaceEditorsCanChangeRoles}'
  WHERE "key" = 'system-config';
