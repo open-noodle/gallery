@@ -113,7 +113,9 @@ fun ViewerOverlay(
     return
   }
   WindowLightOverATurn()
-  key(stage.visit) { Viewer(stage, opened, onCovers, modifier, immersive, details) }
+  // Each window counts its openings anew, and what is saved of one is found by its number: it keeps the one it had in the first window.
+  val ahead = rememberSaveable(stage, saver = Saver<Int, Int>(save = { stage.visit + it }, restore = { it - stage.visit })) { 0 }
+  key(stage.visit + ahead) { Viewer(stage, opened, onCovers, modifier, immersive, details) }
 }
 
 /**

@@ -3,8 +3,10 @@ package de.opennoodle.gallery.feature.viewer
 import androidx.compose.animation.core.AnimationState
 import androidx.compose.animation.core.DecayAnimationSpec
 import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.core.animateTo
 import androidx.compose.animation.core.calculateTargetValue
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.rememberSplineBasedDecay
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.gestures.FlingBehavior
@@ -22,7 +24,6 @@ import de.opennoodle.gallery.core.model.RowKey
 import de.opennoodle.gallery.core.model.viewer.DetailsPage
 import de.opennoodle.gallery.ui.motion.LocalMotionPolicy
 import de.opennoodle.gallery.ui.motion.Spring
-import kotlinx.coroutines.flow.first
 import kotlin.math.roundToInt
 
 /**
@@ -58,8 +59,9 @@ internal class PageDetails(shape: DetailsPage, at: Int) {
 
   /** At once, where nobody sees it. */
   fun jump(to: Int) {
-    wanted = to.takeIf { it > stop }
     scroll.dispatchRawDelta((to - scroll.value).toFloat())
+    // Until it was laid out once, a page takes any position.
+    wanted = to.takeIf { it > stop && (scroll.maxValue == Int.MAX_VALUE || it > scroll.maxValue) }
   }
 
   /** The window or the picture's shape is another: it stays as far into its details as it was. */
@@ -76,26 +78,31 @@ internal class PageDetails(shape: DetailsPage, at: Int) {
   }
 
   /** Lets the page go that a finger on the picture pulled, or something else left between its stops. */
-  suspend fun letGo(speed: Float, fling: FlingBehavior) = scroll.scroll { with(fling) { performFling(speed) } }
+  suspend fun letGo(speed: Float, fling: FlingBehavior) = scroll.scroll {
+    // From here on it is the scroller that moves it: once that is back at the picture, it is not in the way of the next touch.
+    isPulled = false
+    with(fling) { performFling(speed) }
+  }
 
-  /** Takes it to where it was left, as the page gets longer; a finger or a button that moves it ends that. */
-  suspend fun arrive() {
-    if (wanted == null) return
-    snapshotFlow { Triple(wanted, scroll.maxValue, scroll.isScrollInProgress) }.first { (to, most, moves) ->
-      if (to == null || moves) return@first true
-      if (most == Int.MAX_VALUE) return@first false
-      scroll.dispatchRawDelta((to.coerceAtMost(most) - scroll.value).toFloat())
-      to <= most
-    }
-    wanted = null
+  /** Takes it to where it was left, as the page gets longer, while its scroller is there. A finger or a button that moves it ends that. */
+  suspend fun arrive() = snapshotFlow { Triple(wanted, scroll.maxValue, isPulled || scroll.isScrollInProgress) }.collect { (to, most, moves) ->
+    if (to == null || most == Int.MAX_VALUE) return@collect
+    if (!moves) scroll.dispatchRawDelta((to.coerceAtMost(most) - scroll.value).toFloat())
+    if (moves || to <= most) wanted = null
   }
 }
 
 /** To [to] with a spring. What the page did not take, at either end, is not made up for when the spring swings back. */
 private suspend fun ScrollScope.glide(from: Int, to: Int, speed: Float, spring: FiniteAnimationSpec<Float>) {
   var at = from.toFloat()
-  AnimationState(at, speed).animateTo(to.toFloat(), spring) { at += scrollBy(value - at) }
+  AnimationState(at, speed).animateTo(to.toFloat(), spring.toThePixel()) { at += scrollBy(value - at) }
 }
+
+/**
+ * Ends within a pixel of its goal, not a hundredth of one: that takes half as long again, unseen, and a page that still moves takes the
+ * next touch for itself, so that a swipe sideways or a tap would be lost.
+ */
+private fun FiniteAnimationSpec<Float>.toThePixel(): FiniteAnimationSpec<Float> = if (this is SpringSpec) spring(dampingRatio, stiffness, 1f) else this
 
 /** The details of every picture one swipes to: all of them are open, or none is. */
 @Stable

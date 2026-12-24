@@ -36,6 +36,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotFocused
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -90,7 +91,7 @@ class DetailsPageTest {
     var text by remember { mutableStateOf("") }
     repeat(lines[n] ?: 40) {
       if (it == 12) BasicTextField(text, { new -> text = new }, Modifier.fillMaxWidth().height(40.dp).testTag("field-$n"))
-      Text("line $it", Modifier.height(40.dp).testTag("line-$n-$it"))
+      Text(if (it == 0 && photo.isFavorite) "a favorite" else "line $it", Modifier.height(40.dp).testTag("line-$n-$it"))
     }
   }
 
@@ -178,6 +179,17 @@ class DetailsPageTest {
     }
     compose.waitForIdle()
     frame()
+  }
+
+  /** A swipe to the next page while the clock is held, which goes on after it. */
+  private fun turnPage() {
+    touch {
+      down(Offset(width * .8f, height * .7f))
+      repeat(10) { moveBy(Offset(-width * .06f, 0f), 16) }
+      up()
+    }
+    compose.mainClock.autoAdvance = true
+    compose.waitForIdle()
   }
 
   private fun back() {
@@ -352,6 +364,32 @@ class DetailsPageTest {
   }
 
   @Test
+  fun `scrolled again by a wheel while it goes to its stop, it gets there all the same`() {
+    show()
+    flick(-160f)
+    val page = compose.onNodeWithTag("viewer-details-page")
+    compose.mainClock.autoAdvance = false
+    page.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, -60f) }
+    compose.mainClock.advanceTimeBy(600)
+    page.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, -40f) }
+    compose.mainClock.autoAdvance = true
+    compose.waitForIdle()
+    assertAtStop()
+  }
+
+  @Test
+  fun `a touch that the system takes away opens nothing`() {
+    show()
+    val whole = picture
+    drag(-90f, lift = false)
+    assertTrue(picture.top < whole.top)
+    touch { cancel() }
+    compose.waitForIdle()
+    assertClosed(whole)
+    assertTrue("it plays on", clips.made.single().playing)
+  }
+
+  @Test
   fun `details with little in them still reach the stop`() {
     lines[1] = 1
     show()
@@ -468,6 +506,30 @@ class DetailsPageTest {
   }
 
   @Test
+  fun `read on after a sharper picture came, of another shape by a little, it is where it was left last`() {
+    val shown = content(Phone)
+    compose.setContent { shown() }
+    val sharper = kotlinx.coroutines.CompletableDeferred<Unit>()
+    compose.runOnIdle {
+      scene.pictures.heldPreviews[row(1)] = sharper
+      scene.pictures.previewHeights[row(1)] = 32
+    }
+    open(film, photo(2), photo(3), photo(4))
+    flick(-160f)
+    drag(-50f, from = .9f)
+    val before = compose.onNodeWithTag("line-1-10").top()
+    compose.runOnIdle { sharper.complete(Unit) }
+    compose.waitForIdle()
+    assertEquals("the details stay", before, compose.onNodeWithTag("line-1-10").top(), 1.5f)
+    drag(-200f, from = .9f)
+    val left = compose.onNodeWithTag("line-1-10").top()
+    assertTrue(left < before - 150 * dp)
+    repeat(3) { sideways(forward = true) }
+    repeat(3) { sideways(forward = false) }
+    assertEquals(left, compose.onNodeWithTag("line-1-10").top(), 2f)
+  }
+
+  @Test
   fun `closed on one, they are closed on its neighbours`() {
     show(film, photo(2))
     val whole = picture
@@ -481,11 +543,73 @@ class DetailsPageTest {
 
   @Test
   fun `a row in the details scrolls by itself, and at its end the next swipe turns the page`() {
+    show(film, photo(2), photo(3))
+    flick(-160f)
+    val at = bounds("people-1").center.y
+    fun range() = compose.onNodeWithTag("people-1").fetchSemanticsNode().config[SemanticsProperties.HorizontalScrollAxisRange]
+    /** Slowly, so that the last one comes to the end of the row under the finger, and pulls on. */
+    fun swipe() {
+      touch {
+        down(Offset(width * .9f, at))
+        repeat(20) { moveBy(Offset(-width * .04f, 0f), 32) }
+        advanceEventTime(500)
+        move()
+        up()
+      }
+      compose.waitForIdle()
+    }
+    var swipes = 0
+    while (range().value() < range().maxValue()) {
+      swipe()
+      assertEquals("swipe ${++swipes}", row(1), scene.stage.opened?.row)
+    }
+    assertTrue("$swipes", swipes > 2)
+    swipe()
+    assertEquals(row(2), scene.stage.opened?.row)
+  }
+
+  @Test
+  fun `once the picture is back after a small pull, nothing lies over it`() {
+    show()
+    val whole = picture
+    compose.mainClock.autoAdvance = false
+    drag(-25f)
+    // The spring goes on for longer than that, unseen.
+    compose.mainClock.advanceTimeBy(300)
+    assertEquals(whole, picture)
+    compose.onNodeWithTag("viewer-details-page").assertDoesNotExist()
+    compose.mainClock.autoAdvance = true
+  }
+
+  @Test
+  fun `a page that looks still lets the next swipe turn it`() {
+    show(film, photo(2))
+    compose.mainClock.autoAdvance = false
+    flick(-160f)
+    compose.mainClock.advanceTimeBy(500)
+    assertAtStop()
+    turnPage()
+    assertEquals(row(2), scene.stage.opened?.row)
+  }
+
+  @Test
+  fun `a list that changes leaves the details where they are, and the video on its frame`() {
     show(film, photo(2))
     flick(-160f)
-    val at = (bounds("people-1").center.y) / window.height
-    repeat(6) { sideways(forward = true, at = at) }
-    assertEquals("it scrolled, or the page would have turned at the first", row(2), scene.stage.opened?.row)
+    drag(-300f, from = .9f)
+    val left = compose.onNodeWithTag("line-1-10").top()
+    compose.runOnIdle {
+      scene.timelines.held = kotlinx.coroutines.CompletableDeferred()
+      scene.timelines.show(photo(1, kind = AssetKind.Video, favorite = true), photo(2), photo(3))
+    }
+    compose.waitForIdle()
+    assertEquals("while it is read again", left, compose.onNodeWithTag("line-1-10").top(), 1f)
+    compose.runOnIdle { scene.timelines.held!!.complete(Unit) }
+    compose.waitForIdle()
+    assertEquals(left, compose.onNodeWithTag("line-1-10").top(), 1f)
+    compose.onNodeWithTag("line-1-0").assertTextEquals("a favorite")
+    assertEquals(1, clips.made.size)
+    assertEquals(0, clips.made.single().released)
   }
 
   // ---- videos
@@ -613,7 +737,11 @@ class DetailsPageTest {
   @Test
   fun `with reduced motion a button moves the page at once, and a finger still pulls it`() {
     policy = MotionPolicy.Reduced
-    show(photo(1), photo(2))
+    show()
+    val whole = picture
+    // A video opens without its bars.
+    touch { click(center) }
+    compose.mainClock.advanceTimeBy(1_000)
     compose.onNodeWithTag("viewer-menu").performClick()
     compose.waitForIdle()
     compose.mainClock.autoAdvance = false
@@ -623,7 +751,7 @@ class DetailsPageTest {
     compose.mainClock.autoAdvance = true
     back()
     drag(-100f, lift = false)
-    compose.onNodeWithTag("viewer-details").assertExists()
+    assertEquals(whole.top - 100 * dp, picture.top, 2f)
   }
 
   @Test
