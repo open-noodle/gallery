@@ -368,7 +368,7 @@ internal fun PhotoPage(
     }
     if (textShown) TextOverlay(text, ::textPlace)
     if (isCurrent && photo != null) {
-      VideoLayer(stage, m, photo, isSettled, settings, online, motionPlaying, fitNow(), zoom.isZoomed, player, faceBox)
+      VideoLayer(stage, m, photo, isSettled, settings, online, motionPlaying, fitNow(), { placed(it, pixels) }, zoom.isZoomed, player, faceBox)
     }
   }
 }

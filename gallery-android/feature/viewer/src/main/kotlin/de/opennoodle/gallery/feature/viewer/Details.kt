@@ -35,7 +35,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
@@ -53,6 +52,7 @@ import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.tr
 import de.opennoodle.gallery.ui.motion.LocalMotionPolicy
 import de.opennoodle.gallery.ui.motion.Spring
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId
@@ -63,10 +63,12 @@ import java.time.format.FormatStyle
 /**
  * The sheet that dragging up brings, 1:1 with the finger; the photo shrinks above it. On a wide window (landscape, a tablet) it lies
  * beside the photo at the end. A drag down from the top of its list takes it away, as its handle does.
+ *
+ * [scope] is the viewer's, not the panel's own: the panel goes as soon as [ViewerMotion.info] reaches 0, while its spring still swings
+ * past it, and an animation that ended there would leave it just below 0.
  */
 @Composable
-internal fun DetailsPanel(m: ViewerMotion, w: Float, h: Float, photo: AssetDetails, content: @Composable (AssetDetails) -> Unit) {
-  val scope = rememberCoroutineScope()
+internal fun DetailsPanel(m: ViewerMotion, scope: CoroutineScope, w: Float, h: Float, photo: AssetDetails, content: @Composable (AssetDetails) -> Unit) {
   val policy = LocalMotionPolicy.current
   val density = LocalDensity.current
   val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl

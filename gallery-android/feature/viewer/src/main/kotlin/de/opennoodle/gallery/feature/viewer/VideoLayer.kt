@@ -32,7 +32,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -108,7 +110,8 @@ internal class PictureNote {
 /**
  * The open video, or the motion of a motion photo while it is held: its poster does the flying, and the clip fades in over it at
  * rest. It plays when it is the settled page and the viewer rests, on its own if autoplay is on; it pauses when the
- * app is left, and plays on when it comes back only if it played (not Flutter's `video_viewer.widget.dart:60`).
+ * app is left, and plays on when it comes back only if it played (not Flutter's `video_viewer.widget.dart:60`). Above its details it
+ * stays on the frame it stopped on: its poster there would be a leap back to its first.
  */
 @Composable
 internal fun VideoLayer(
@@ -120,6 +123,8 @@ internal fun VideoLayer(
   online: Boolean,
   motionPlaying: Boolean,
   fit: RectF,
+  /** Where the photo is drawn now, [fit] made smaller and moved by its details. Read where it is drawn. */
+  place: (RectF) -> RectF,
   zoomed: Boolean,
   player: Player,
   faceBox: FaceBox? = null,
@@ -215,7 +220,8 @@ internal fun VideoLayer(
           player.playing = false
         }
         Lifecycle.Event.ON_START -> if (resume) {
-          clip.play(true)
+          // Held, it plays on when it is let go.
+          if (m.info.value <= 0f && !player.held) clip.play(true)
           player.playing = true
           resume = false
         }
@@ -231,19 +237,33 @@ internal fun VideoLayer(
     host.keepScreenOn = player.playing
     onDispose { host.keepScreenOn = false }
   }
-  val shown = frame && m.drag.value == Offset.Zero && m.info.value == 0f && !zoomed
+  val shown = frame && m.drag.value == Offset.Zero && !zoomed
   LaunchedEffect(shown) { policy.fading { seen.animateTo(if (shown) 1f else 0f, policy.fade(Duration.Quick)) } }
   val density = LocalDensity.current
+  val now = remember { RectF() }
+  // Moved and scaled as its picture is, and laid out only once: a view of another size would show its frame at the old one first.
+  fun GraphicsLayerScope.follow() {
+    place(now)
+    transformOrigin = TransformOrigin(0f, 0f)
+    scaleX = now.width() / fit.width()
+    scaleY = now.height() / fit.height()
+    translationX = now.left - fit.left
+    translationY = now.top - fit.top
+  }
   Box(Modifier.offset { IntOffset(fit.left.roundToInt(), fit.top.roundToInt()) }) {
     AndroidView(
       { TextureView(it).also { made -> view.value = made } },
-      Modifier.requiredSize(with(density) { fit.width().toDp() }, with(density) { fit.height().toDp() }).testTag("viewer-clip")
-        .graphicsLayer { alpha = if (m.drag.value != Offset.Zero || m.info.value > 0f) 0f else seen.value },
+      Modifier.requiredSize(with(density) { fit.width().toDp() }, with(density) { fit.height().toDp() })
+        .graphicsLayer {
+          follow()
+          alpha = if (m.drag.value != Offset.Zero) 0f else seen.value
+        }
+        .testTag("viewer-clip"),
     )
   }
   // Beside the video, not in its box: a box coming or going must leave the video's view as it is.
   Box(Modifier.offset { IntOffset(fit.left.roundToInt(), fit.top.roundToInt()) }) {
-    FaceBoxLayer(faceBox, Modifier.requiredSize(with(density) { fit.width().toDp() }, with(density) { fit.height().toDp() }))
+    FaceBoxLayer(faceBox, Modifier.requiredSize(with(density) { fit.width().toDp() }, with(density) { fit.height().toDp() }).graphicsLayer { follow() })
   }
 }
 
