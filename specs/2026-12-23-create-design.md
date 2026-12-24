@@ -68,6 +68,23 @@ does that again; swapping two photos by hand stays until then.
 
 A page stays at six photos: more are too small on a phone.
 
+### The same collage on the phones
+
+The iPhone and Android apps work out frames, crops and drags themselves, so that a drag follows the finger. The three
+versions (`collage.ts`, `Collage.swift`, `Collage.kt`) must agree, or a collage would change with the device it is made
+on. The web exports what it computes to `gallery-android/fixtures/collage`, and all three replay it. A layout added to one
+of them fails the others' tests.
+
+A finished collage goes the way of a picture shared into the app from another one: the uploader both apps already have,
+with its retries and its place in the list of uploads. It is not written to the phone's own photo library.
+
+### The phone's own model is an extra
+
+The apps send the sentence to `POST /search/describe` as the web does. Only if a long, loose remainder is left does the
+phone's model, where there is one, copy out the words that name something visible, and the server is asked again with
+those. A word that was not typed is dropped. Dates stay with the server's rules, because the model gets them wrong.
+Without a model, or when it fails, the first answer stands, so no phone is without the feature.
+
 ## Upstream files
 
 Two hooks: the item in `UserSidebar.svelte`, and one line in the selection menu of the Photos page.
