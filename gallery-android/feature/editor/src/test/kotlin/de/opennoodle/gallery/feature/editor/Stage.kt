@@ -42,6 +42,7 @@ import de.opennoodle.gallery.ui.motion.LocalHaptics
 import de.opennoodle.gallery.ui.motion.LocalMotionPolicy
 import de.opennoodle.gallery.ui.motion.MotionPolicy
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 
@@ -56,7 +57,7 @@ fun Window(size: DpSize = Phone, dark: Boolean = false, fontScale: Float = 1f, l
       DeviceConfigurationOverride.LayoutDirection(if (language == "ar") LayoutDirection.Rtl else LayoutDirection.Ltr),
   ) {
     ProvideStrings(rememberStringsLoader()) {
-      CompositionLocalProvider(LocalMotionPolicy provides MotionPolicy.Reduced, LocalHaptics provides Haptics(LocalView.current)) {
+      CompositionLocalProvider(LocalMotionPolicy provides MotionPolicy.Reduced, LocalHaptics provides Haptics(LocalView.current), LocalDrawing provides Dispatchers.Unconfined) {
         GalleryTheme { Box(Modifier.testTag("window")) { content() } }
       }
     }

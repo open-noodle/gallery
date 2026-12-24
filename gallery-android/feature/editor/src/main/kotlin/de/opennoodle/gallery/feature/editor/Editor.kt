@@ -412,10 +412,11 @@ private fun PhotoPreview(open: OpenEdit, ready: EditorState.Ready, cropping: Boo
     }
   }
   val bitmap = source ?: return Box(modifier)
-  val renderer = remember(bitmap) { AdjustRenderer(bitmap) }
+  val drawing = LocalDrawing.current
+  val renderer = remember(bitmap) { AdjustRenderer(bitmap, on = drawing) }
   androidx.compose.runtime.DisposableEffect(renderer) { onDispose { renderer.release() } }
   var shown by remember(renderer) { mutableStateOf(renderer.original) }
-  LaunchedEffect(bitmap) { open.samples = withContext(Dispatchers.Default) { Samples(bitmap) } }
+  LaunchedEffect(bitmap) { open.samples = withContext(drawing) { Samples(bitmap) } }
   val adjust = ready.draft.adjust
   // Without a vignette neither the crop nor the straightening changes the pixels: the canvas draws those.
   val latest by androidx.compose.runtime.rememberUpdatedState(if (adjust.vignette == 0.0) adjust.colours() to CropBox.Whole else adjust to ready.draft.transform.crop)

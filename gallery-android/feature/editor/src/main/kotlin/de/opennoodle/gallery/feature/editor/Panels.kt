@@ -67,7 +67,6 @@ import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.StringKey
 import de.opennoodle.gallery.ui.design.strings.tr
 import de.opennoodle.gallery.ui.design.theme.OnPhoto
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.text.NumberFormat
 import kotlin.math.roundToInt
@@ -213,9 +212,10 @@ private fun guideName(guide: CropGuide): String = tr(
 @Composable
 internal fun LooksPanel(draft: EditDraft, samples: Samples?, enabled: Boolean, onMove: (AppliedLook) -> Unit, onSettle: () -> Unit, onPick: (Look?) -> Unit, onAuto: () -> Unit) {
   val invert = draft.adjust.invert
+  val drawing = LocalDrawing.current
   val pictures by produceState(emptyMap<Look?, ImageBitmap>(), samples, invert) {
     val small = samples?.small ?: return@produceState
-    value = withContext(Dispatchers.Default) {
+    value = withContext(drawing) {
       (listOf(null) + Look.entries).associateWith { small.picture(it?.adjust(100.0, invert) ?: Adjust(invert = invert)) }
     }
   }

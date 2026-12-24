@@ -3,6 +3,7 @@ package de.opennoodle.gallery.feature.editor
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.createBitmap
@@ -11,11 +12,15 @@ import de.opennoodle.gallery.core.rest.editor.Adjust
 import de.opennoodle.gallery.core.rest.editor.AdjustPixels
 import de.opennoodle.gallery.core.rest.editor.CropBox
 import de.opennoodle.gallery.core.rest.editor.Straighten
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
+
+/** Where the pictures of the editor are worked out: off the main thread, except in a test, which then knows when they are there. */
+internal val LocalDrawing = staticCompositionLocalOf<CoroutineDispatcher> { Dispatchers.Default }
 
 /** What the canvas draws: [image], straightened by [straightened] degrees already; the canvas turns it by the rest. */
 class Rendered(val image: ImageBitmap, val straightened: Double = 0.0)
@@ -25,7 +30,11 @@ class Rendered(val image: ImageBitmap, val straightened: Double = 0.0)
  * there are cores. Its buffers are made once: two bitmaps take turns, so the one on screen is never written. Whoever calls waits a
  * frame between two renders (the editor does), so the one written was not drawn in the frame that is under way.
  */
-class AdjustRenderer(private val source: Bitmap, private val parts: Int = Runtime.getRuntime().availableProcessors().coerceIn(1, 4)) {
+class AdjustRenderer(
+  private val source: Bitmap,
+  private val parts: Int = Runtime.getRuntime().availableProcessors().coerceIn(1, 4),
+  private val on: CoroutineDispatcher = Dispatchers.Default,
+) {
   private val width = source.width
   private val height = source.height
   private val pixels = IntArray(width * height).also { source.getPixels(it, 0, width, 0, 0, width, height) }
@@ -48,7 +57,7 @@ class AdjustRenderer(private val source: Bitmap, private val parts: Int = Runtim
   /** [region] is the crop, where a vignette sits. Without one the straightening is left to the canvas, which keeps up with a finger. */
   suspend fun render(adjust: Adjust, region: CropBox = CropBox.Whole): Rendered {
     if (adjust.hasNeutralColours) return original
-    return withContext(Dispatchers.Default) {
+    return withContext(on) {
       val started = System.nanoTime()
       val drawer = AdjustPixels(adjust, width, height, region)
       val degrees = if (adjust.vignette == 0.0) 0.0 else adjust.straighten
