@@ -127,6 +127,15 @@ import Testing
     #expect(LibraryModel.shown(albums).map(\.id) == ["r", "a", "b"])
   }
 
+  /// The device albums' search, by the name a row shows.
+  @Test func deviceAlbumsAreFoundByName() {
+    let s = StringCatalog.shared.strings(.english)
+    let albums = [DeviceAlbum(id: "r", name: "", kind: .library, count: 9), DeviceAlbum(id: "b", name: "Beach", kind: .user, count: 2)]
+    #expect(LibraryModel.matching(albums, "", s).map(\.id) == ["r", "b"])
+    #expect(LibraryModel.matching(albums, "beech", s).map(\.id) == ["b"])
+    #expect(LibraryModel.matching(albums, "device", s).map(\.id) == ["r"])
+  }
+
   /// The trash is there where the server keeps one; unknown is absent.
   @Test func theTrashOnlyWhereTheServerKeepsOne() {
     let box = Box()

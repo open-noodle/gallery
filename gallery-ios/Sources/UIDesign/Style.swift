@@ -24,12 +24,14 @@ public enum ButtonKind: Sendable {
 
 extension View {
   /// A button in the app's look: a capsule of glass, filled for the main and destructive ones. `wide` fills the width it is
-  /// given, as the one button at the end of a screen does.
-  @ViewBuilder public func button(_ kind: ButtonKind, wide: Bool = false, small: Bool = false) -> some View {
+  /// given, as the one button at the end of a screen does. `tint` fills a main button with a colour of its own instead of the
+  /// accent.
+  @ViewBuilder public func button(_ kind: ButtonKind, wide: Bool = false, small: Bool = false, tint: Color? = nil) -> some View {
     let sized = buttonBorderShape(.capsule).controlSize(small ? .small : kind == .secondary ? .regular : .large)
       .buttonSizing(wide ? .flexible : .automatic)
     switch kind {
-    case .main: sized.buttonStyle(.glassProminent)
+    case .main:
+      if let tint { sized.buttonStyle(.glassProminent).tint(tint) } else { sized.buttonStyle(.glassProminent).modifier(AccentFill()) }
     case .secondary: sized.buttonStyle(.glass)
     case .destructive: sized.buttonStyle(.glassProminent).tint(.red)
     }
@@ -38,6 +40,20 @@ extension View {
   /// A round glass button over a photo or a video, its symbol in `tint`.
   public func photoButton(tint: Color? = nil) -> some View {
     buttonStyle(.glass).buttonBorderShape(.circle).tint(tint)
+  }
+}
+
+/// Fills a prominent button with the accent, its words black or white, whichever can be read on it: the system's are always
+/// white, also on the light accents of the dark theme. A disabled button keeps the system's grey.
+private struct AccentFill: ViewModifier {
+  @Environment(\.accent) private var accent
+  @Environment(\.colorScheme) private var scheme
+  @Environment(\.isEnabled) private var isEnabled
+
+  func body(content: Content) -> some View {
+    content
+      .foregroundStyle(isEnabled ? AnyShapeStyle(Color.on(rgb: accent.rgb(scheme))) : AnyShapeStyle(.tertiary))
+      .tint(accent.color)
   }
 }
 

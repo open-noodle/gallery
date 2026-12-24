@@ -1,7 +1,13 @@
 package de.opennoodle.gallery.app
 
+import de.opennoodle.gallery.core.api.MapFilter
 import de.opennoodle.gallery.core.api.ServerLink
 import de.opennoodle.gallery.core.api.ServerState
+import de.opennoodle.gallery.core.api.TimelineScope
+import de.opennoodle.gallery.core.model.AssetRef
+import de.opennoodle.gallery.core.model.GeoBounds
+import de.opennoodle.gallery.core.model.RemoteId
+import de.opennoodle.gallery.core.model.RowKey
 import de.opennoodle.gallery.core.rest.connect.ServerConfig
 import de.opennoodle.gallery.core.rest.connect.ServerFacts
 import de.opennoodle.gallery.core.rest.connect.ServerFeatures
@@ -22,5 +28,15 @@ class PlacesTest {
     assertEquals("not read yet", MapServer(isOff = false, isOnline = false), mapServer(ServerFacts(), null))
     assertEquals("only its features are", false, mapServer(ServerFacts(null, ServerFeatures(map = false)), online).isOff)
     assertEquals(false, mapServer(ServerFacts(version, ServerFeatures(map = true), config), online.copy(state = ServerState.Unreachable)).isOnline)
+  }
+
+  @Test
+  fun `a photo opens among those it is seen with, by its own row`() {
+    val opened = ArrayList<Pair<TimelineScope, RowKey>>()
+    val open = openAmong { scope, row -> opened += scope to row }
+    val photo = AssetRef(RowKey(0, 7), RemoteId(1, 2))
+    val seen = listOf(TimelineScope.Map(GeoBounds(50.0, 10.0, 54.0, 14.0), MapFilter(onlyFavorites = true)), TimelineScope.Place("Berlin"))
+    for (scope in seen) open.open(photo, scope)
+    assertEquals(seen.map { it to RowKey(0, 7) }, opened)
   }
 }

@@ -3,6 +3,7 @@ package de.opennoodle.gallery.feature.viewer
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.pm.ActivityInfo
 import android.graphics.Bitmap
 import android.graphics.RectF
 import androidx.compose.animation.core.Animatable
@@ -28,6 +29,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -51,6 +53,9 @@ import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.opennoodle.gallery.core.api.AssetDetails
 import de.opennoodle.gallery.core.api.AssetKind
@@ -90,12 +95,20 @@ fun ViewerOverlay(
   immersive: Boolean = true,
   details: @Composable (AssetDetails) -> Unit = { BasicDetails(it) },
 ) {
+  // A video this window did not take yet does not play on unseen once the app is left.
+  val lifecycle = LocalLifecycleOwner.current.lifecycle
+  DisposableEffect(stage, lifecycle) {
+    val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_STOP && !stage.isMadeAgain()) stage.kept?.release() }
+    lifecycle.addObserver(observer)
+    onDispose { lifecycle.removeObserver(observer) }
+  }
   val opened = stage.opened
   if (opened == null) {
     LaunchedEffect(Unit) { onCovers(false) }
     if (!stage.isWarm) Warm(stage)
     return
   }
+  WindowLightOverATurn()
   key(stage.visit) { Viewer(stage, opened, onCovers, modifier, immersive, details) }
 }
 
@@ -198,11 +211,13 @@ private fun Viewer(stage: ViewerStage, opened: OpenPhoto, onCovers: (Boolean) ->
   }
   seen[0] = true
   val start = remember { follow(snapshot, opened.row, 0) }
-  if (start !is Follow.At) {
+  // A restored opening whose photo is not in its list closes rather than show another (#1474).
+  if (start !is Follow.At || stage.isRestored && !start.isSame) {
     LaunchedEffect(Unit) { stage.closed(visit) }
     return
   }
-  val pager = rememberPagerState(start.position) { session.snapshot?.size ?: 0 }
+  // Not saved with the window: the stage keeps which photo is open, and where it is now is found from that (#1474).
+  val pager = remember { PagerState(start.position) { session.snapshot?.size ?: 0 } }
   ViewerContent(stage, opened, session, m, pager, start.row, onCovers, modifier, immersive, details)
 }
 
@@ -241,6 +256,8 @@ private fun ViewerContent(
       stage.moved(now)
     }
   }
+  // It started on another photo than it was asked (a neighbour, or the same photo's server row): that is the one saved.
+  LaunchedEffect(Unit) { if (firstRow != opened.row) stage.moved(firstRow) }
   // The list changed under it: it follows its photo, and closes when nothing is left.
   LaunchedEffect(snapshot) {
     when (val next = follow(snapshot, row, pager.currentPage)) {
@@ -255,6 +272,8 @@ private fun ViewerContent(
     }
   }
   val current = session.details[row]
+  // The window before left the video of another photo: it is not shown any more.
+  LaunchedEffect(current?.ref) { current?.let { stage.kept?.only(it.ref) } }
   LaunchedEffect(settled, snapshot) {
     val around = (settled - 2..settled + 2).filter { it in 0 until snapshot.size }.map(snapshot::key)
     session.need(around)
@@ -282,14 +301,20 @@ private fun ViewerContent(
   }
   var motionPlaying by remember { mutableStateOf(false) }
   LaunchedEffect(row) { motionPlaying = false }
+  // The window before left the video that plays here (#1480): it is taken up where it is, without an opening of its own.
+  val handed = remember { stage.kept?.of(firstRow) }
   val player = remember { Player() }
+  // The motion of a motion photo plays once, and then it is the photo again.
+  LaunchedEffect(player) { snapshotFlow { player.ended }.collect { if (it) motionPlaying = false } }
   val note = remember { PictureNote() }
   // The picture of a stack that is shown instead of its cover.
   val stackShown = remember { mutableStateMapOf<RowKey, AssetDetails>() }
 
   // ---- Spatial Scene and people's moments in videos
   val spatial = remember { SpatialState(stage.extras, scope) }
-  val moments = remember { MomentsState(stage.extras, scope, firstRow.takeIf { opened.person != null }, opened.person) }
+  val moments = remember {
+    MomentsState(stage.extras, scope, firstRow.takeIf { opened.person != null }, opened.person, goes = handed?.hasArrived != true, boxed = handed?.face)
+  }
   DisposableEffect(spatial) { onDispose { spatial.close() } }
   LaunchedEffect(row, current, online) {
     val photo = current ?: return@LaunchedEffect
@@ -309,6 +334,7 @@ private fun ViewerContent(
   LaunchedEffect(row, player) {
     snapshotFlow { listOf(player.playing, player.position, player.isStarted, player.hasClip, moments.moments.size, moments.pending) }.collect {
       moments.arrive(row, player)
+      player.hasArrived = moments.hasArrived
       moments.followed(row, player)
     }
   }
@@ -344,7 +370,10 @@ private fun ViewerContent(
       }
     }
     m.started = true
-    if (policy.reduced) {
+    if (handed != null) {
+      m.open.snapTo(1f)
+      m.fade.snapTo(1f)
+    } else if (policy.reduced) {
       m.open.snapTo(1f)
       policy.fading { m.fade.animateTo(1f, policy.fade()) }
     } else {
@@ -369,6 +398,8 @@ private fun ViewerContent(
   LaunchedEffect(covers) { onCovers(covers) }
   DisposableEffect(Unit) { onDispose { onCovers(false) } }
   SystemBars(!immersive || chromeShown && !zoomed)
+  val light by remember { derivedStateOf { windowLight(settings.hdr, m.landed, m.isClosing, stage.show != null, note.settled) } }
+  WindowBrightness(light)
 
   val infoOpen by remember { derivedStateOf { m.info.value > .5f } }
   // Open details come back after the process was ended, as does what is typed into them.
@@ -380,7 +411,6 @@ private fun ViewerContent(
     }
     snapshotFlow { infoOpen }.collect { detailsWereOpen = it }
   }
-  OnBack(BackLayer.Zoom, zoomed) { zoomed = false }
   OnBack(BackLayer.Details, infoOpen && !m.isClosing) { scope.launch { m.info.animateTo(0f, policy.movement(Spring.Photo)) } }
   OnBackGesture(BackLayer.Viewer, !m.isClosing) { gesture ->
     try {
@@ -519,7 +549,7 @@ private fun ViewerContent(
       )
       LaunchedEffect(row, current.stack) { session.needStack(row, current) }
       val showDetails by remember { derivedStateOf { m.info.value > 0f } }
-      if (showDetails) DetailsPanel(m, w, h, photo, detailsSlot)
+      if (showDetails) DetailsPanel(m, scope, w, h, photo, detailsSlot)
     }
   }
 }
@@ -594,6 +624,36 @@ internal fun SystemBars(shown: Boolean) {
     controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
     if (shown) controller.show(WindowInsetsCompat.Type.systemBars()) else controller.hide(WindowInsetsCompat.Type.systemBars())
   }
+}
+
+/** HDR photos are brighter than the rest of the screen only in a window that says so, and it says so only while one is open. */
+@Composable
+internal fun WindowBrightness(light: WindowLight) {
+  val window = LocalContext.current.findActivity()?.window ?: return
+  LaunchedEffect(window, light) {
+    when (light) {
+      WindowLight.Full -> window.colorMode = ActivityInfo.COLOR_MODE_HDR
+      WindowLight.Standard -> window.colorMode = ActivityInfo.COLOR_MODE_DEFAULT
+      WindowLight.AsItIs -> Unit
+    }
+  }
+}
+
+/**
+ * The window is given back as it was when the viewer goes. Made again (the phone turned), it hands its HDR to the next window, which has it
+ * from the start, not only once the photo's preview is there: the screen would go dark and bright again.
+ */
+@Composable
+private fun WindowLightOverATurn() {
+  val activity = LocalContext.current.findActivity() ?: return
+  val window = activity.window
+  rememberSaveable(
+    saver = Saver<Unit, Boolean>(
+      save = { window.colorMode == ActivityInfo.COLOR_MODE_HDR },
+      restore = { wasHdr -> if (wasHdr) window.colorMode = ActivityInfo.COLOR_MODE_HDR },
+    ),
+  ) { }
+  DisposableEffect(window) { onDispose { if (!activity.isChangingConfigurations) window.colorMode = ActivityInfo.COLOR_MODE_DEFAULT } }
 }
 
 internal tailrec fun Context.findActivity(): Activity? = when (this) {

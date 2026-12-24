@@ -75,6 +75,35 @@ class FolderModelTest {
   }
 
   @Test
+  fun `a search keeps the folders and photos whose names match, and reads the names once`() = runTest {
+    lists.paths.set(listOf("/a/beach", "/a/alps", "/a"))
+    lists.photos("a").set(listOf(id(1), id(2)))
+    timelines.names += mapOf(1L to "beach_party.jpg", 2L to "IMG_2.jpg")
+    val a = model("a")
+    timelines.opened.single().state.value = TimelineState.Ready(snapshot(2))
+    runCurrent()
+    a.search("beach")
+    runCurrent()
+    assertEquals(listOf("beach"), a.state.value.folders.map { it.name })
+    assertSame("while the names are read, the photos stay", timelines.opened.first(), (a.state.value.photos as FolderPhotos.Shown).source)
+    timelines.opened.last().state.value = TimelineState.Ready(snapshot(2))
+    runCurrent()
+    assertTrue("what the names were read by is closed", timelines.opened[1].isClosed)
+    assertEquals(TimelineScope.RemoteAssets(listOf(id(1)), oldestFirst = true), timelines.opened.last().scope)
+    timelines.opened.last().state.value = TimelineState.Ready(snapshot(1))
+    runCurrent()
+    assertEquals(1 to 0, (a.state.value.photos as FolderPhotos.Shown).let { it.snapshot.size to it.notHere })
+    a.search("img")
+    runCurrent()
+    assertEquals("not read again", 4, timelines.opened.size)
+    assertEquals(TimelineScope.RemoteAssets(listOf(id(2)), oldestFirst = true), timelines.opened.last().scope)
+    a.search(null)
+    runCurrent()
+    assertEquals(2, a.state.value.folders.size)
+    assertEquals(TimelineScope.RemoteAssets(listOf(id(1), id(2)), oldestFirst = true), timelines.opened.last().scope)
+  }
+
+  @Test
   fun `a folder's photos are the server's ids that are here, counted`() = runTest {
     lists.paths.set(listOf("/a"))
     lists.photos("a").set(listOf(id(1), id(2), id(3)))
