@@ -131,7 +131,8 @@ the apps.
 - **The round back button and the dark strip** are new and in a file of their own.
 - **The small map** is drawn as soon as the details are made, also those of the neighbours. That makes three for every opening, and each was drawn by
   a `MapSnapshotter` of its own. Garbage, those are taken down on the main thread, which waits for the thread of each: on a Pixel 11 that held up
-  16 of 50 swipes for up to 74 ms, and 8 of 49 before this change, with one map for each opening. Now one draws them all (`ui:map`, `SmallMaps`).
+  16 of 50 swipes for up to 74 ms, and 8 of 49 before this change, with one map for each opening. Now one draws them all (`ui:map`, `SmallMaps`),
+  and none of 50 had such a pause.
   Making the map wait until the page rests was tried and taken back: a map that comes late catches the eye.
 
 ### iOS (`FeatureViewer`)
