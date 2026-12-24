@@ -103,6 +103,8 @@ Nest them. Inside a Space, folders hold albums and more folders: Europe, then It
 
 Then let storage grow somewhere else. Gallery can keep your photos in any **S3-compatible bucket**, whether that is a cloud provider or MinIO in your own rack. What is already on disk keeps working, and a built-in tool moves it across, or back again, when you are ready.
 
+Your [database backups](https://opennoodle.de/features/s3-database-backups) can go to the same bucket, so if the server dies, the record of your albums, people and Spaces does not die with it.
+
 <p align="center">
   <a href="https://opennoodle.de/features/s3-storage">
     <picture>
