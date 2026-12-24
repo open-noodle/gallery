@@ -59,7 +59,11 @@ Only active administrators can hold the role. If a holder is demoted or their ac
 
 While an account holds the role, no other administrator can reset its password or PIN code, change its email, remove its admin status or delete it from **Administration → Users**. This includes other super-administrators. Revoke the role first, then make the change. Name, quota, storage label and "require password change" can still be edited.
 
-Anyone who can change the server's OAuth settings could still sign in as a super-administrator through an identity provider they control, and anyone with access to the server itself or its database is outside this protection. Grant administrator access accordingly.
+This protection has limits, so grant administrator access accordingly:
+
+- Anyone who can change the server's OAuth settings could still sign in as a super-administrator through an identity provider they control.
+- Any administrator can upload and restore a database backup. A backup they have edited can give their own account the role, and restoring one replaces the activity log.
+- Anyone with access to the server itself or its database is outside this protection.
 
 ## Audit
 

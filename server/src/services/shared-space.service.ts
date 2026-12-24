@@ -248,12 +248,12 @@ const SHARED_SPACE_ALBUM_FOLDER_NAME_CONSTRAINTS = new Set([
   'shared_space_album_folder_root_name_key',
 ]);
 
-// The caller of a Space read or management request: their own membership, or a super-administrator acting with owner
-// authority, who carries the Space creator so the change is recorded against them.
 // A birthday as the log shows it: a date without a time. The column and the request both carry one.
 const asDateOnly = (value: Date | string | null | undefined) =>
   value === undefined ? undefined : value === null ? null : new Date(value).toISOString().slice(0, 10);
 
+// The caller of a Space read or management request: their own membership, or a super-administrator acting with owner
+// authority, who carries the Space creator so the change is recorded against them.
 type SpaceCaller = Pick<
   NonNullable<Awaited<ReturnType<SharedSpaceRepository['getMember']>>>,
   'role' | 'lastViewedAt'
