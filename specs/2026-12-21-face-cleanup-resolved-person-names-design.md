@@ -1,6 +1,7 @@
 # Face cleanup: resolve shared-space person names at read time
 
-Status: implemented, 2026-12-21; narrowed to admin-visible spaces 2026-12-22.
+Status: implemented, 2026-12-21; narrowed to admin-visible spaces 2026-12-22; scan
+reason/viewer consistency and picker query shape 2026-12-23.
 
 ## Problem
 
@@ -44,7 +45,10 @@ name:
 
 - `FaceRepairScanRepository.withCurrentNames` and `enrichReportPersons` (`personName` and
   `suspectedOwners[].ownerName`), so the scan dashboard, scan-time `named` classification, and
-  review-first promotion all see the viewer-resolved name;
+  review-first promotion all see the viewer-resolved name. The persisted `named` reason reflects
+  the scan requester's visibility, so `withCurrentNames` recomputes that reason and the lane
+  recommendation for the viewing admin: an admin outside the naming space does not see an unnamed
+  cluster marked `named` or held in review-first only because of a name they cannot see;
 - `FaceRepairRepository.getPersonMetadata` (manual review header);
 - `FaceRepairRepository.searchOwnerPeople` (Move to person picker: returned names, ordering, and
   the name filter, so searching for the visible shared-space name finds the person);
@@ -62,11 +66,14 @@ kept; a name from an invisible or foreign space does not block deletion.
 
 ### Picker query shape
 
-`FaceRepairRepository.searchOwnerPeople` resolves names in a `MATERIALIZED` `resolved_people`
-CTE, once per person, before filtering, ordering and pagination. Without `MATERIALIZED` Postgres
-inlines a single-use CTE and can re-evaluate the correlated name subquery. Verified with
-`EXPLAIN`: the compiled SQL emits `WITH "resolved_people" AS MATERIALIZED (...)`, and the plan
-keeps a separate `CTE resolved_people` consumed by `CTE Scan on resolved_people`.
+`FaceRepairRepository.searchOwnerPeople` first builds `named_shared_people` from the admin's
+visible, timeline-enabled shared-space profiles for the owner's people, joining to the owner's
+person rows once instead of evaluating a correlated `personDisplayName` subquery per person. The
+`resolved_people` CTE then gives local names priority and falls back to that join's shared name.
+The query filters and orders those rows and returns the page together with `count(*) over ()` as
+the total, so the picker does not run a second count query per request (only an empty page past
+the end falls back to a count so `total` stays exact). The sparse named-profile start avoids the
+duplicated correlated work that made a 20k-unnamed-cluster picker take seconds.
 
 The resolved-name filter still scans the owner's person rows and cannot use
 `idx_person_name_trigram` on `person.name`. That is an accepted tradeoff for this admin-scale
@@ -125,11 +132,17 @@ Visibility and exclusion guards are pinned directly:
 - merged identity (shared profile follows the surviving identity) and deleted shared-space
   profile (no stale name);
 - missing-person fallback: a verdict whose person row is missing keeps `personName` NULL;
+- a table-driven visibility matrix over membership x timeline switch x hidden x type x asset
+  state, asserting the picker and manual-review metadata agree with the truth table;
+- scan reason visibility: a scan requested by a member of the naming space is marked `named` for
+  that requester, while another admin outside the space sees an unnamed cluster with no `named`
+  reason and the confident lane;
 - exclusion guards on the scan, picker/metadata, decline and verdict reads;
 - emptied-cluster cleanup keeps a source named through a shared-space profile the admin can see,
   and deletes one whose only shared name comes from a foreign space.
 
-`server/test/gallery/person-name-fixture.ts` seeds the admin-visible resolver shape and is not a
-People-page oracle: it seeds membership and the profile asset in the space, not `face_identity_face`
-or viewer aliases, and the tests do not claim to exercise
-`FaceIdentityRepository.queryAccessiblePeoplePage`.
+`server/test/gallery/person-name-fixture.ts` seeds the admin-visible resolver shape, including the
+space creator as an owner member so the viewer-membership guard is exercised against a space that
+has a member other than the viewer, and is not a People-page oracle: it seeds membership and the
+profile asset in the space, not `face_identity_face` or viewer aliases, and the tests do not claim
+to exercise `FaceIdentityRepository.queryAccessiblePeoplePage`.

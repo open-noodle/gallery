@@ -709,6 +709,55 @@ describe(FaceRepairScanRepository.name, () => {
       // Better a stale number than claiming a cluster the admin is looking at has zero faces.
       expect(person.faceCount).toBe(42);
     });
+
+    it('recomputes the named reason for the viewing admin, not the scan requester', async () => {
+      const owner = mediumFactory.userInsert({ clusterGroupId: await insertClusterGroup(db) });
+      const requester = mediumFactory.userInsert({ clusterGroupId: await insertClusterGroup(db) });
+      const otherAdmin = mediumFactory.userInsert({ clusterGroupId: await insertClusterGroup(db) });
+      await db.insertInto('user').values([owner, requester, otherAdmin]).execute();
+      const cluster = await insertPersonWithFace(owner.id, '');
+      await seedSharedSpaceName(db, {
+        personGroupId: cluster.personGroupId,
+        ownerId: owner.id,
+        viewerId: requester.id,
+        member: { userId: requester.id, showInTimeline: true },
+        spacePersonName: 'Avery',
+        assetFaceId: cluster.faceId,
+      });
+
+      const scan = await sut.createScan({ requestedBy: requester.id, params: PARAMS });
+      await sut.completeScan(scan.id, {
+        totals: zeroTotals(),
+        persons: [
+          {
+            personGroupId: cluster.personGroupId,
+            ownerId: owner.id,
+            personName: 'Avery',
+            faceCount: 35,
+            thumbnailFaceId: null,
+            eligible: 35,
+            flagged: 20,
+            flaggedFraction: 20 / 35,
+            suspectedOwners: [],
+            recommendation: 'review-first',
+            reviewReasons: ['named'],
+          },
+        ],
+      });
+      const stored = (await sut.getLatestScan())!;
+
+      const requesterSummary = await sut.withCurrentNames(stored, requester.id);
+      const [requesterView] = requesterSummary.persons as unknown as RepairScanPerson[];
+      expect(requesterView.personName).toBe('Avery');
+      expect(requesterView.recommendation).toBe('review-first');
+      expect(requesterView.reviewReasons).toEqual(['named']);
+
+      const otherSummary = await sut.withCurrentNames(stored, otherAdmin.id);
+      const [otherView] = otherSummary.persons as unknown as RepairScanPerson[];
+      expect(otherView.personName).toBeNull();
+      expect(otherView.recommendation).toBe('confident');
+      expect(otherView.reviewReasons).toEqual([]);
+    });
   });
 
   describe('enrichReportPersons', () => {

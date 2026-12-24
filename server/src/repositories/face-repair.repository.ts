@@ -1,9 +1,11 @@
 import { Kysely, Transaction, sql } from 'kysely';
 import { InjectKysely } from 'nestjs-kysely';
-import { SourceType } from 'src/enum.js';
-import { personDisplayName } from 'src/gallery/utils/person-display-name.js';
+import { AssetVisibility, SourceType } from 'src/enum.js';
+import { personDisplayName, trimmedPersonDisplayName } from 'src/gallery/utils/person-display-name.js';
+import { personType } from 'src/gallery/utils/person-sidecar.js';
 import { DB } from 'src/schema/index.js';
 import { FaceWithPhotoContext, reviewableAssetVisibility } from 'src/utils/face-review.js';
+import { accessibleTimelineAssetPredicate } from 'src/utils/shared-space-album-scope.js';
 
 export interface EligibleFaceRow {
   assetFaceId: string;
@@ -47,38 +49,104 @@ export class FaceRepairRepository {
       .replaceAll('_', String.raw`\_`);
     const namePattern = escaped ? `%${escaped}%` : undefined;
 
-    // Resolve each person's display name once in a MATERIALIZED CTE. The old shape evaluated
-    // personDisplayName four times per row (filter, select, and both ORDER BY keys); without
-    // MATERIALIZED Postgres inlines a single-use CTE and can re-evaluate the correlated subquery.
-    // This still scans the owner's people for a name query, so the local-name trigram index on
-    // person.name is not used; the picker is admin-scale and the single evaluation is the accepted
-    // tradeoff.
-    const base = this.db
-      .with(
-        (cte) => cte('resolved_people').materialized(),
-        (qb) =>
+    // Start from the visibly named shared-space profiles and join them to the owner's people, once,
+    // instead of running a correlated name subquery for every owner person. The picker is often the
+    // owner's 20k+ unnamed clusters with only a handful of shared names; those sparse shared names
+    // drive the CTE. The owner rows still have to be read for the list and face counts, but the
+    // resolved-name expression is no longer evaluated per person by both the count and page queries.
+    const resolvedBase = () =>
+      this.db
+        .with('timeline_spaces', (qb) =>
           qb
-            .selectFrom('person')
-            .select([
-              'person.ownerId',
-              'person.personGroupId',
-              'person.faceAssetId',
-              sql<string | null>`${personDisplayName('person', viewerId)}`.as('resolvedName'),
-            ])
-            .where('person.ownerId', '=', ownerId),
-      )
-      .selectFrom('resolved_people')
-      .$if(!!namePattern, (qb) =>
-        qb.where(
-          () =>
-            sql`f_unaccent(${sql.ref('resolved_people.resolvedName')}) ILIKE f_unaccent(${namePattern}) ESCAPE '\\'`,
-        ),
-      );
+            .selectFrom('shared_space_member')
+            .select('spaceId')
+            .where('userId', '=', viewerId)
+            .where('showInTimeline', '=', true),
+        )
+        .with(
+          (cte) => cte('named_shared_people').materialized(),
+          (qb) =>
+            qb
+              .selectFrom('shared_space_person as display_space_person')
+              .innerJoin(
+                'person_identity as display_person_identity',
+                'display_person_identity.identityId',
+                'display_space_person.identityId',
+              )
+              .innerJoin(
+                'person as owned_person',
+                'owned_person.personGroupId',
+                'display_person_identity.personGroupId',
+              )
+              .innerJoin('shared_space_member as display_space_member', (join) =>
+                join
+                  .onRef('display_space_member.spaceId', '=', 'display_space_person.spaceId')
+                  .on('display_space_member.userId', '=', viewerId)
+                  .on('display_space_member.showInTimeline', '=', true),
+              )
+              .distinctOn('owned_person.personGroupId')
+              .select([
+                'owned_person.personGroupId as personGroupId',
+                sql<string>`${trimmedPersonDisplayName('display_space_person.name')}`.as('sharedName'),
+              ])
+              .where('owned_person.ownerId', '=', ownerId)
+              .where(sql<boolean>`NULLIF(${trimmedPersonDisplayName('owned_person.name')}, '') IS NULL`)
+              .where('display_space_person.isHidden', '=', false)
+              .where(sql<boolean>`"display_space_person"."type" = ${personType('owned_person')}`)
+              .where(sql<boolean>`NULLIF(${trimmedPersonDisplayName('display_space_person.name')}, '') IS NOT NULL`)
+              .where((eb) =>
+                eb.exists(
+                  eb
+                    .selectFrom('shared_space_person_face as display_space_person_face')
+                    .innerJoin(
+                      'asset_face as display_profile_face',
+                      'display_profile_face.id',
+                      'display_space_person_face.assetFaceId',
+                    )
+                    .innerJoin('asset', 'asset.id', 'display_profile_face.assetId')
+                    .select(sql`1`.as('one'))
+                    .whereRef('display_space_person_face.personId', '=', 'display_space_person.id')
+                    .where('display_profile_face.deletedAt', 'is', null)
+                    .where('display_profile_face.isVisible', '=', true)
+                    .where('asset.deletedAt', 'is', null)
+                    .where('asset.isOffline', '=', false)
+                    .where('asset.visibility', '=', AssetVisibility.Timeline)
+                    .where(
+                      sql<boolean>`(${accessibleTimelineAssetPredicate({ userId: viewerId, hasTimelineSpaces: true })})`,
+                    ),
+                ),
+              )
+              .orderBy('owned_person.personGroupId')
+              .orderBy(sql`lower(${trimmedPersonDisplayName('display_space_person.name')})`)
+              .orderBy('display_space_person.updatedAt', 'desc')
+              .orderBy('display_space_person.id', 'asc'),
+        )
+        .with(
+          (cte) => cte('resolved_people').materialized(),
+          (qb) =>
+            qb
+              .selectFrom('person')
+              .leftJoin('named_shared_people', 'named_shared_people.personGroupId', 'person.personGroupId')
+              .select([
+                'person.ownerId',
+                'person.personGroupId',
+                'person.faceAssetId',
+                sql<string | null>`COALESCE(
+                  NULLIF(${trimmedPersonDisplayName('person.name')}, ''),
+                  NULLIF(${trimmedPersonDisplayName('named_shared_people.sharedName')}, '')
+                )`.as('resolvedName'),
+              ])
+              .where('person.ownerId', '=', ownerId),
+        )
+        .selectFrom('resolved_people')
+        .$if(!!namePattern, (qb) =>
+          qb.where(
+            () =>
+              sql`f_unaccent(${sql.ref('resolved_people.resolvedName')}) ILIKE f_unaccent(${namePattern}) ESCAPE '\\'`,
+          ),
+        );
 
-    const { count } = await base.select((eb) => eb.fn.countAll().as('count')).executeTakeFirstOrThrow();
-    const total = Number(count);
-
-    const rows = await base
+    const rows = await resolvedBase()
       .leftJoin('asset_face', (join) =>
         join
           .onRef('asset_face.personGroupId', '=', 'resolved_people.personGroupId')
@@ -88,6 +156,7 @@ export class FaceRepairRepository {
       .select(['resolved_people.personGroupId as id', 'resolved_people.faceAssetId as thumbnailFaceId'])
       .select(sql<string>`COALESCE(${sql.ref('resolved_people.resolvedName')}, '')`.as('name'))
       .select((eb) => eb.fn.count('asset_face.id').as('faceCount'))
+      .select(sql<string>`count(*) over ()`.as('total'))
       .groupBy([
         'resolved_people.ownerId',
         'resolved_people.personGroupId',
@@ -100,6 +169,14 @@ export class FaceRepairRepository {
       .limit(options.size + 1)
       .offset(options.page * options.size)
       .execute();
+
+    let total = rows.length > 0 ? Number(rows[0].total) : 0;
+    if (rows.length === 0 && options.page > 0) {
+      const totalRow = await resolvedBase()
+        .select((eb) => eb.fn.countAll<string>().as('count'))
+        .executeTakeFirstOrThrow();
+      total = Number(totalRow.count);
+    }
 
     const hasMore = rows.length > options.size;
     const people = rows.slice(0, options.size).map((row) => ({

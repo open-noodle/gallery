@@ -10,8 +10,10 @@ profile's asset shared into that space.
 
 The knobs pin the resolver's visibility guards:
 - `viewerId` is the admin caller (defaults to `ownerId`);
+- the space creator is always seeded as an owner member, so the viewer-membership guard is
+  exercised against a space that has a member other than the viewer;
 - `member` overrides the default `{ userId: viewerId, showInTimeline: true }` membership; pass
-  `null` for a foreign space the viewer does not belong to;
+  `null` for a foreign space the viewer does not belong to (unless the viewer is the creator);
 - `isHidden`, `type`, and `face: 'deleted' | 'invisible'` are the profile/face-row guards;
 - `assetState: 'trashed' | 'offline'` models backing-asset state the People-page visibility rule excludes;
 - `alias` models a viewer alias the resolver does not use;
@@ -68,17 +70,24 @@ export const seedSharedSpaceName = async (
       .execute();
   }
 
+  const creatorId = input.spaceCreatedById ?? input.ownerId;
   const space = await db
     .insertInto('shared_space')
     .values(
       mediumFactory.sharedSpaceInsert({
-        createdById: input.spaceCreatedById ?? input.ownerId,
+        createdById: creatorId,
         name: 'Shared Space',
       }),
     )
     .returning('id')
     .executeTakeFirstOrThrow();
   const spaceId = space.id;
+
+  await db
+    .insertInto('shared_space_member')
+    .values({ spaceId, userId: creatorId, role: 'owner', showInTimeline: true })
+    .onConflict((oc) => oc.columns(['spaceId', 'userId']).doUpdateSet({ role: 'owner', showInTimeline: true }))
+    .execute();
 
   const member = input.member === undefined ? { userId: viewerId, showInTimeline: true } : input.member;
   if (member) {

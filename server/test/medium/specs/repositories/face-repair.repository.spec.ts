@@ -1159,6 +1159,10 @@ describe('FaceRepairRepository resolved person names', () => {
       [unnamed.personGroupId, whitespaceUnnamed.personGroupId].sort(),
     );
     expect(page2.hasMore).toBe(false);
+    const page3 = await sut.searchOwnerPeople(user.id, { page: 3, size: 2 }, user.id);
+    expect(page3.people).toEqual([]);
+    expect(page3.total).toBe(6);
+    expect(page3.hasMore).toBe(false);
 
     const filteredPage0 = await sut.searchOwnerPeople(user.id, { query: 'a', page: 0, size: 2 }, user.id);
     expect(filteredPage0.total).toBe(3);

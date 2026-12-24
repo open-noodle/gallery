@@ -447,7 +447,7 @@ export class FacePersonVerdictRepository {
   // 1-indexed, matching PersonFaceSuggestionPageQueryDto's convention. Ordered by createdAt DESC with `id`
   // (a UUID v7, itself roughly time-ordered but never EQUAL between rows) as a tie-break, so paging is stable
   // even across rows written in the same instant.
-  @GenerateSql({ params: [{ page: 1, size: 50, viewerId: DummyValue.UUID }] })
+  @GenerateSql({ params: [{ page: 1, size: 50 }, DummyValue.UUID] })
   async listNegativeVerdicts(
     opts: {
       page: number;

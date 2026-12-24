@@ -257,8 +257,12 @@ export class FaceRepairScanRepository {
     const refreshed = persons.map((p) => {
       const personName = nameOf(p.personGroupId);
       const namedNow = personName !== null;
-      const reviewReasons =
-        namedNow && !p.reviewReasons.includes('named') ? ['named', ...p.reviewReasons] : p.reviewReasons;
+      const otherReasons = p.reviewReasons.filter((reason) => reason !== 'named');
+      const reviewReasons = namedNow
+        ? p.reviewReasons.includes('named')
+          ? p.reviewReasons
+          : ['named', ...otherReasons]
+        : otherReasons;
       return {
         ...p,
         personName,
@@ -266,7 +270,11 @@ export class FaceRepairScanRepository {
         // Live, like the name and thumbnail beside it. A cluster whose row is gone keeps its snapshot count
         // rather than claiming the cluster the admin is looking at has zero faces.
         faceCount: byId.has(p.personGroupId) ? faceCountOf(p.personGroupId) : p.faceCount,
-        recommendation: (namedNow ? 'review-first' : p.recommendation) as RepairScanPerson['recommendation'],
+        // The stored `named` reason was classified with the scan requester's visibility. Recompute the
+        // viewer-consistent reasons so an admin outside the naming space is not told an unnamed cluster is
+        // "named" — and re-derive the lane from those reasons, since `named` may be the only reason that put
+        // the row in review-first at scan time.
+        recommendation: (reviewReasons.length > 0 ? 'review-first' : 'confident') as RepairScanPerson['recommendation'],
         reviewReasons,
         suspectedOwners: p.suspectedOwners.map((o) => ({
           ...o,
