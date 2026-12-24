@@ -244,7 +244,6 @@ internal fun PhotoPage(
             if (place != null) text.choose(lineAt(text.lines, place, it.x, it.y)) else actions.onTap(it.x)
           },
           onDoubleTap = { at ->
-            if (photo?.isVideo() == true) return@detectTapGestures
             val (s, x, y) = box().doubleTap(zoom.scale.value, at.x, at.y)
             scope.launch { zoom.scale.animateTo(s, policy.movement(Spring.Photo)) }
             scope.launch { zoom.x.animateTo(x, policy.movement(Spring.Photo)) }
@@ -291,7 +290,7 @@ internal fun PhotoPage(
             lead = down.first().id
             if (mode == 0 && event.changes.any { it.isConsumed }) mode = 3
             if (mode == 3) break
-            if (mode != 2 && (down.size > 1 || zoom.isZoomed) && photo?.isVideo() != true) {
+            if (mode != 2 && (down.size > 1 || zoom.isZoomed)) {
               if (mode == 0) tracker.resetTracking()
               mode = 1
             }
@@ -371,7 +370,7 @@ internal fun PhotoPage(
     }
     if (textShown) TextOverlay(text, ::textPlace)
     if (isCurrent && photo != null) {
-      VideoLayer(stage, m, photo, isSettled, settings, online, motionPlaying, fitNow(), { placed(it, pixels) }, zoom.isZoomed, player, faceBox)
+      VideoLayer(stage, m, photo, isSettled, settings, online, motionPlaying, fitNow(), { placed(it, pixels) }, player, faceBox)
     }
   }
 }

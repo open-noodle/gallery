@@ -123,9 +123,8 @@ internal fun VideoLayer(
   online: Boolean,
   motionPlaying: Boolean,
   fit: RectF,
-  /** Where the photo is drawn now, [fit] made smaller and moved by its details. Read where it is drawn. */
+  /** Where the photo is drawn now: [fit], zoomed, moved, and pushed by its details. Read where it is drawn. */
   place: (RectF) -> RectF,
-  zoomed: Boolean,
   player: Player,
   faceBox: FaceBox? = null,
 ) {
@@ -237,7 +236,7 @@ internal fun VideoLayer(
     host.keepScreenOn = player.playing
     onDispose { host.keepScreenOn = false }
   }
-  val shown = frame && m.drag.value == Offset.Zero && !zoomed
+  val shown = frame && m.drag.value == Offset.Zero
   LaunchedEffect(shown) { policy.fading { seen.animateTo(if (shown) 1f else 0f, policy.fade(Duration.Quick)) } }
   val density = LocalDensity.current
   val now = remember { RectF() }
