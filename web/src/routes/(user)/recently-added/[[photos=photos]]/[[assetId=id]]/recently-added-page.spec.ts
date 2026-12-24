@@ -444,3 +444,46 @@ describe('Recently Added page query mode', () => {
     await expect.element(page.getByTestId('filter-panel-stub')).toHaveAttribute('data-baseline', 'not-loaded');
   });
 });
+
+describe('Recently Added page — nothing matches the filters', () => {
+  const timelineStubGlobals = globalThis as typeof globalThis & { __timelineStubAssetCount?: number };
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+    mockPage.url = new URL('https://gallery.test/recently-added?rating=5');
+    mockAssetMultiSelectManager.selectionActive = false;
+    mockRegisterSearchablePageFilters.mockReturnValue(vi.fn());
+    sdkMock.getFilterSuggestions.mockResolvedValue({
+      people: [],
+      countries: [],
+      cameraMakes: [],
+      tags: [],
+      ratings: [],
+      mediaTypes: [],
+      hasUnnamedPeople: false,
+      hasFavorites: false,
+      hasAssetsInAlbum: false,
+      hasAssetsNotInAlbum: false,
+    });
+    sdkMock.getSearchSuggestions.mockResolvedValue([]);
+    sdkMock.getTimeBuckets.mockResolvedValue([]);
+    timelineStubGlobals.__timelineStubAssetCount = 0;
+  });
+
+  afterEach(() => {
+    timelineStubGlobals.__timelineStubAssetCount = undefined;
+  });
+
+  it('shows the shared no-match screen, not the invitation to upload, and its button clears the filters', async () => {
+    await renderPage();
+
+    await expect.element(page.getByTestId('empty-state-message')).toMatchTextContent('No photos match your filters');
+    await expect
+      .element(page.getByTestId('empty-state-message'))
+      .toMatchTextContent('Clear the filters to see your photos again.');
+
+    await userEvent.click(page.getByTestId('empty-state-clear'));
+
+    await vi.waitFor(() => expect(goto).toHaveBeenLastCalledWith('/recently-added', expect.anything()));
+  });
+});

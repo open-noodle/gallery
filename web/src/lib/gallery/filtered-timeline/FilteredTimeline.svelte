@@ -5,12 +5,14 @@
   import type { PinnedFilterChip } from '#lib/components/filter-panel/filter-panel.ts';
   import FilterToolbar from '#lib/components/filter-panel/filter-toolbar.svelte';
   import SmartSearchResults from '#lib/components/search/smart-search-results.svelte';
+  import FilteredEmptyState from '#lib/gallery/filtered-timeline/FilteredEmptyState.svelte';
   import LibraryViewFilter from '#lib/gallery/library-view/LibraryViewFilter.svelte';
   import { libraryViewChips } from '#lib/gallery/library-view/library-view.svelte.ts';
   import { assetMultiSelectManager } from '#lib/managers/asset-multi-select-manager.svelte.ts';
   import { globalSearchManager } from '#lib/managers/global-search-manager.svelte.ts';
   import { lang } from '#lib/stores/preferences.store.ts';
   import type { ComponentProps, Snippet } from 'svelte';
+  import { t } from 'svelte-i18n';
   import TimelineHold from './TimelineHold.svelte';
   import type { AssetPickerFilters } from './asset-picker-filters.svelte';
   import type { FilteredTimelineController } from './filtered-timeline-controller.svelte';
@@ -36,9 +38,8 @@
     /** An "add photos" picker's filters, shown instead of the route's while `picking`. */
     picker?: AssetPickerFilters;
     picking?: boolean;
-    /** Replaces the timeline while it is empty only because of the filters. */
-    filteredEmpty?: { message: string; clearLabel: string };
-    isFilteredEmpty?: boolean;
+    /** The page shows the no-match screen in the timeline's `empty` snippet, under its leading content. */
+    emptyInTimeline?: boolean;
     /** Render as the route's `<main>` with this class, so the upstream `<Timeline>` keeps its place. */
     mainClass?: string;
     /** Chips the page adds in front of the filters (Clear all leaves them). */
@@ -59,8 +60,7 @@
     surface = false,
     picker,
     picking = false,
-    filteredEmpty,
-    isFilteredEmpty = false,
+    emptyInTimeline = false,
     mainClass,
     overlay,
     pinned = [],
@@ -68,6 +68,12 @@
 
   const selecting = $derived(assetMultiSelectManager.selectionActive);
   const pickerOpen = $derived(!!picker && picking);
+  // Hidden, never unmounted, while the filters match nothing: leaving unmounts the `<Timeline>`, which resets
+  // its manager, so the page would read as not loaded, mount the timeline again and loop on a blank screen.
+  const filteredEmpty = $derived(
+    controller.isLoadedEmpty && (pickerOpen ? (picker?.activeCount ?? 0) : controller.activeFilterCount) > 0,
+  );
+  const ownEmptyState = $derived(filteredEmpty && (!emptyInTimeline || pickerOpen));
   const pinnedChips = $derived([...pinned, ...(controller.libraryViewActive ? libraryViewChips() : [])]);
 </script>
 
@@ -187,21 +193,20 @@
             {...searchResults}
             total={controller.smartFacetTotal}
           />
-        {:else if filteredEmpty && isFilteredEmpty}
-          <div class="flex flex-1 flex-col items-center justify-center gap-2" data-testid="empty-state-message">
-            <p class="text-sm text-(--fg-muted)">{filteredEmpty.message}</p>
-            <button
-              type="button"
-              class="text-sm text-(--primary)"
-              onclick={pickerOpen ? picker?.onClearAll : controller.onClearAll}
-            >
-              {filteredEmpty.clearLabel}
-            </button>
-          </div>
         {:else}
-          {#key controller.timelineReloadToken}
-            {@render children()}
-          {/key}
+          {#if ownEmptyState}
+            <FilteredEmptyState
+              message={$t('space_album_no_photos_match_filters')}
+              description={$t('filtered_empty_clear_hint')}
+              clearLabel={$t('timeline_empty_clear_filters')}
+              onClear={pickerOpen ? picker?.onClearAll : controller.onClearAll}
+            />
+          {/if}
+          <div class={ownEmptyState ? 'hidden' : 'contents'}>
+            {#key controller.timelineReloadToken}
+              {@render children()}
+            {/key}
+          </div>
         {/if}
       </TimelineHold>
     </div>

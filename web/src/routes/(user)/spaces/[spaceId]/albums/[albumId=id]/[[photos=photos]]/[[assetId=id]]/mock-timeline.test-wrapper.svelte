@@ -17,6 +17,7 @@
     onTimelineBucketActivate?: (bucket: ActivatableTimelineBucket) => void;
     temporalAnchor?: TimelineTemporalAnchor;
     onTemporalAnchorResolved?: () => void;
+    children?: Snippet;
     empty?: Snippet;
   }
 
@@ -29,6 +30,7 @@
     timelineManager = $bindable(),
     space,
     grouping = 'day',
+    children,
     empty,
     // remaining props accepted but not used in mock rendering
     ...rest
@@ -65,5 +67,6 @@
   data-space={JSON.stringify(space ?? null)}
 >
   <div data-testid="timeline-options">{serializedOptions}</div>
+  {@render children?.()}
   {@render empty?.()}
 </div>
