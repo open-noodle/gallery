@@ -4,7 +4,7 @@ import java.io.File
 
 /** Every suite the Kotlin side runs, and the ones whose runner a later slice adds. */
 object Suites {
-  val runners: List<SuiteRunner> = listOf(CollageRunner, CollectionSortRunner, ScrollDrainRunner)
+  val runners: List<SuiteRunner> = listOf(CollageRunner, CollectionSortRunner, CreationsRunner, ScrollDrainRunner)
 
   /** Suite to the slice that adds its runner. An entry goes when its runner lands: Coverage fails on a stale one. */
   val pending = emptyMap<String, String>()

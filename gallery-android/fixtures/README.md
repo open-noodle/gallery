@@ -1,7 +1,7 @@
 # Shared fixtures
 
 Language-neutral JSON that Dart **exports**, Dart **checks**, and both native apps **replay**. Every `expected` value is what the Dart code returned when its
-exporter ran, except in the search files, which were written from the iOS app's tests, and the collage, which the web exports (both below).
+exporter ran, except in the search files, which were written from the iOS app's tests, and the collage and the creations, which the web exports (all below).
 
 ```
 gallery-android/fixtures/
@@ -18,6 +18,7 @@ gallery-android/fixtures/
   search_typing/search_typing.json       the typing panel's list, Return and the widgets' suggestions, from the iOS build's tests
   search_scope/search_scope.json         the people translation and the scope stack (move, back, Library), from the iOS build's tests
   collage/collage.json                 the geometry of a collage, exported by the web (below)
+  creations/creations.json             the looks and layouts of the creations, exported by the web (below)
 mobile/test/gallery/native_fixtures/     the Dart exporters (they are tests)
 ```
 
@@ -148,6 +149,17 @@ cd web && node src/lib/gallery/create/export-collage-fixture.ts
 
 Lengths in `expected` are in thousandths of a page unit (a page is 1000 units wide) and views in millionths, rounded to whole numbers with
 halves up. `false`, no turn and no paper are left out of a frame. An unknown layout is drawn as `grid-1`.
+
+## Creations (`creations`, exported by the web)
+
+What `web/src/lib/gallery/creations/looks.ts` and `creation-design.ts` compute, so that a suggestion looks the same on every client and
+is saved as it was seen. After a change there, write it again and review the diff:
+
+```bash
+cd web && node src/lib/gallery/creations/export-creations-fixture.ts
+```
+
+Pixels are red, green, blue and alpha; a half is rounded to the even number, as a browser does. A `ratio` is in thousandths.
 
 ## Search layout (`search_layout`, shared with iOS)
 
