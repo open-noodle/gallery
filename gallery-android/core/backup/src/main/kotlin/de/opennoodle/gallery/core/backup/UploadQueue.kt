@@ -79,8 +79,8 @@ internal class UploadQueue(
   private val factsVersion: () -> Long,
   private val onAnswered: (List<ManualRequest>, Accepted) -> Unit,
   private val onManualFailed: (List<ManualRequest>) -> Unit,
-  /** Where an upload from a device album, taken at a time, goes besides the backup. */
-  private val destinations: suspend (DeviceAlbumId?, Long) -> List<Destination> = { _, _ -> emptyList() },
+  /** Where an upload goes besides the backup. */
+  private val destinations: suspend (UploadJob) -> List<Destination> = { emptyList() },
   /** Only jobs run it now, which Android stops after about ten minutes. */
   private val onlyJobs: () -> Boolean = { false },
 ) {
@@ -242,7 +242,7 @@ internal class UploadQueue(
 
   /** The server has it already, by whatever way. What was to be done after an upload is to be done all the same. */
   private suspend fun had(job: UploadJob, accepted: Accepted) {
-    val answered = journal.accept(account, accepted, listOf(job.source), followups(job, accepted, destinations(job.album, job.createdAt)))
+    val answered = journal.accept(account, accepted, listOf(job.source), followups(job, accepted, destinations(job)))
     if (answered.isNotEmpty()) onAnswered(answered, accepted)
   }
 

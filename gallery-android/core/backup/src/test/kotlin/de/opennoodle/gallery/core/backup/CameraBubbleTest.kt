@@ -5,13 +5,16 @@ import de.opennoodle.gallery.core.api.CollectionTarget
 import de.opennoodle.gallery.core.model.AccountKey
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.testing.conformance.SyncServerModel
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.util.concurrent.CountDownLatch
 
 /**
  * The camera bubble (Flutter's `camera_bubble.service.dart`): what is taken while albums or spaces are chosen goes there as well as
@@ -55,6 +58,61 @@ class CameraBubbleTest : BackupTest() {
     assertEquals(listOf("both.jpg"), namesIn(cloud.spaces.getValue(SyncServerModel.id("space"))))
     assertEquals(listOf("space album.jpg"), namesIn(cloud.albums.getValue(SyncServerModel.id("space album"))))
     assertEquals(emptyList<PendingFollowup>(), journal.followups(account))
+  }
+
+  @Test
+  fun `what is uploaded by hand goes only where the user said, and the backup's own goes on to what is chosen`() = app {
+    cloud.albums[SyncServerModel.id("album")] = mutableListOf()
+    cloud.spaces[SyncServerModel.id("space")] = mutableListOf()
+    setUp(me)
+    journal.aimCamera(account, listOf(space), at(500_000))
+    take("by hand.jpg", 1_000)
+    take("by itself.jpg", 2_000)
+    index()
+    engine.request(listOf(key(phone.files.single { it.name == "by hand.jpg" })), listOf(Destination.Album(album.album)))
+    assertDone(2, backUp())
+    assertEquals(listOf("by hand.jpg"), namesIn(cloud.albums.getValue(SyncServerModel.id("album"))))
+    assertEquals(listOf("by itself.jpg"), namesIn(cloud.spaces.getValue(SyncServerModel.id("space"))))
+  }
+
+  /** The next process hears of it from a sync, not from an answer, and goes by what is written down. */
+  @Test
+  fun `one by hand whose answer was lost goes only where the user said as well`() {
+    cloud.albums[SyncServerModel.id("album")] = mutableListOf()
+    cloud.spaces[SyncServerModel.id("space")] = mutableListOf()
+    val goOn = CountDownLatch(1)
+    app {
+      setUp(me)
+      journal.aimCamera(account, listOf(space), at(500_000))
+      take("by hand.jpg", 1_000)
+      index()
+      syncs()
+      engine.request(listOf(key(phone.files.single())), listOf(Destination.Album(album.album)))
+      val there = CountDownLatch(1)
+      cloud.after = { request, answer ->
+        if (request.isUpload()) {
+          there.countDown()
+          goOn.awaitLong()
+        }
+        answer
+      }
+      val running = scope.async { run() }
+      assertTrue(there.awaitLong())
+      die("upload on its way")
+      cloud.after = { _, answer -> answer }
+      goOn.countDown()
+      runCatching { running.await() }
+    }
+    app {
+      index()
+      syncs()
+      assertEquals(Stop.Done, run().stop)
+      assertEquals(emptyList<ManualRequest>(), journal.manual(account))
+      assertEquals(emptyList<PendingFollowup>(), journal.followups(account))
+    }
+    assertEquals(listOf("by hand.jpg"), names())
+    assertEquals(cloud.of(me).map { it.id }, cloud.albums.getValue(SyncServerModel.id("album")))
+    assertEquals(emptyList<String>(), cloud.spaces.getValue(SyncServerModel.id("space")))
   }
 }
 

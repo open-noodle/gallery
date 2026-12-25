@@ -7,7 +7,6 @@ import de.opennoodle.gallery.core.api.BackupItem
 import de.opennoodle.gallery.core.api.BackupWork
 import de.opennoodle.gallery.core.api.CopyCheck
 import de.opennoodle.gallery.core.api.DeletedOnServer
-import de.opennoodle.gallery.core.api.DeviceAlbumId
 import de.opennoodle.gallery.core.api.DeviceCatalogPort
 import de.opennoodle.gallery.core.api.DeviceFileType
 import de.opennoodle.gallery.core.api.DeviceOriginals
@@ -109,10 +108,13 @@ class BackupEngine(
 
   /**
    * Where an upload goes besides the backup: the server album of its device album, and what the camera bubble chose while it was
-   * taken.
+   * taken. The bubble is about what is backed up by itself: what the user uploads by hand goes only where they said.
    */
-  private suspend fun destinations(account: AccountKey, album: DeviceAlbumId?, takenAt: Long): List<Destination> =
-    (listOfNotNull(linked.target(account, album)?.let(Destination::Album)) + journal.cameraDestinations(account, takenAt)).distinct()
+  private suspend fun destinations(account: AccountKey, job: UploadJob): List<Destination> {
+    val album = linked.target(account, job.album)?.let(Destination::Album)
+    val camera = if (job.kind == UploadKind.Automatic) journal.cameraDestinations(account, job.createdAt) else emptyList()
+    return (listOfNotNull(album) + camera).distinct()
+  }
 
   /** The files on their way. */
   val uploading: StateFlow<Map<Source, UploadingFile>> = running.asStateFlow()
@@ -269,7 +271,7 @@ class BackupEngine(
       factsVersion = factsVersion::get,
       onAnswered = ::answered,
       onManualFailed = ::manualFailed,
-      destinations = { album, takenAt -> destinations(account, album, takenAt) },
+      destinations = { destinations(account, it) },
       onlyJobs = { synchronized(lock) { holders.filter { it.loop === loop }.let { mine -> mine.isNotEmpty() && mine.all { it.reason == RunReason.Job } } } },
     )
 
@@ -683,7 +685,7 @@ class BackupEngine(
       // Not created: it may be another asset that the server keeps instead. Looked up with the next check of what is accepted.
       val relation = if (sent.created) Relation.Same else Relation.Unknown
       val accepted = Accepted(job.sha1, sent.id, relation, false, clock(), sync.status.value.completedAt, null)
-      val answered = journal.accept(account, accepted, listOf(job.source), UploadQueue.followups(job, accepted, destinations(account, job.album, job.createdAt)))
+      val answered = journal.accept(account, accepted, listOf(job.source), UploadQueue.followups(job, accepted, destinations(account, job)))
       answered(answered, accepted)
       job.row?.let { uploadedRows[it] = job.sha1 }
       tile(job, TileUpload.Uploaded)

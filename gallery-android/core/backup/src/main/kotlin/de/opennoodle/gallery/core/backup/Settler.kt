@@ -2,7 +2,6 @@ package de.opennoodle.gallery.core.backup
 
 import de.opennoodle.gallery.core.api.Backoff
 import de.opennoodle.gallery.core.api.BackupFacts
-import de.opennoodle.gallery.core.api.DeviceAlbumId
 import de.opennoodle.gallery.core.api.DeviceCatalogPort
 import de.opennoodle.gallery.core.api.ServerCopy
 import de.opennoodle.gallery.core.api.SyncStatusPort
@@ -25,8 +24,8 @@ internal class Settler(
   private val clock: () -> Long,
   private val steps: Steps,
   private val log: (String, Throwable?) -> Unit,
-  /** Where an upload from a device album, taken at a time, goes besides the backup. */
-  private val destinations: suspend (AccountKey, DeviceAlbumId?, Long) -> List<Destination> = { _, _, _ -> emptyList() },
+  /** Where an upload goes besides the backup. */
+  private val destinations: suspend (AccountKey, UploadJob) -> List<Destination> = { _, _ -> emptyList() },
 ) {
   /** What the server has under each id, for these bytes: from sync where sync knows it, else asked. */
   suspend fun resolve(session: Session, server: BackupServer, found: List<Pair<Sha1, CheckAnswer.Has>>): List<Accepted> {
@@ -118,6 +117,7 @@ internal class Settler(
     val copies = facts.copies(session, attempts.map { checkNotNull(it.sha1).bytes })
     // Rows read while a sync began anew look missing; those of one that ended since are of another moment.
     if (sync.status.value.completedAt != completedAt) return
+    val byHand = journal.manual(account).mapTo(HashSet()) { it.source }
     attempts.forEachIndexed { i, attempt ->
       val id = copies[i].id ?: return@forEachIndexed
       val sha1 = checkNotNull(attempt.sha1)
@@ -125,7 +125,8 @@ internal class Settler(
       // Still to do: the plan asks about it.
       if (facts.isWork(session, item.device)) return@forEachIndexed
       val accepted = Accepted(sha1, id, Relation.Same, copies[i].copy == ServerCopy.Trashed, clock(), completedAt, null)
-      journal.accept(account, accepted, listOf(attempt.source), UploadQueue.followups(item.job(UploadKind.Automatic), accepted, destinations(account, item.album, item.createdAt)))
+      val job = item.job(if (attempt.source in byHand) UploadKind.Manual else UploadKind.Automatic)
+      journal.accept(account, accepted, listOf(attempt.source), UploadQueue.followups(job, accepted, destinations(account, job)))
     }
   }
 
