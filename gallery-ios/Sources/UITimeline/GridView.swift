@@ -724,24 +724,26 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
       // The banner keeps its size and rides on top of the first section, into the nearest level as well: left where it was,
       // the rows grew up behind it.
       let ya = pa.y + la.first * pa.scale, yb = pb.y + lb.first * pb.scale
-      lifted(ya + (yb - ya) * f)
+      let edge = ya + (yb - ya) * f
+      lifted(edge)
       if a == 0, la.shaped, f > 0.001 {
-        // From three a row to one at its own shape: the three-a-row grid grows and its rows stretch (`MorphLayer`). The
-        // nearest level lies under it only for the last of the way, where the rows around the pinched photo give way to it.
-        for (k, l) in levels where k != 0 || f >= MorphLayer.handOver {
+        // From three a row to one at its own shape: the three-a-row grid grows and its rows stretch (`MorphLayer`). For the
+        // last of the way the nearest level is made ready, unseen: anything of it would show between the stretching photos.
+        for (k, l) in levels where k != 0 || f >= MorphRows.handOver {
           l.clear()
           levels[k] = nil
         }
         var want: [Page] = []
-        if f < MorphLayer.handOver {
+        if f < MorphRows.handOver {
           let x = levelLayer(0)
           x.zPosition = 0
-          x.opacity = 1
+          x.opacity = 0
           x.pinching(true)
           x.place(pa.x, pa.y, pa.scale, h, w)
           want = x.wantPages
         }
-        morph.show(self, near: la, far: lb, pb, f: f, around: p.position, height: h, width: w)
+        let rows = MorphRows(near: la, pa, far: lb, pb, anchor: p.position, f: f, height: h)
+        morph.show(self, rows, lb, edge: edge, height: h, width: w)
         pageStore.want(want, want.count, fast)
         CATransaction.commit()
         for x in levels.values { x.ask() }

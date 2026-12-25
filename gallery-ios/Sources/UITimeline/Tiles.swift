@@ -193,6 +193,11 @@ final class Tile: Still {
 
   /// Exactly here, this size: a tile on its way from one level to the other. Its anchor is its top left corner.
   func place(_ frame: CGRect) {
+    // What is on the right or at the bottom stays there.
+    for m in marks {
+      if m.frame.midX > size / 2 { m.position.x += frame.width - size }
+      if m.frame.midY > tall / 2 { m.position.y += frame.height - tall }
+    }
     size = frame.width
     tall = frame.height
     bounds = CGRect(origin: .zero, size: frame.size)
