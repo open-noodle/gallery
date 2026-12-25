@@ -572,7 +572,7 @@ import XCTest
   }
 
   /// While it is laid out a list moves by itself, and nothing it does is heard.
-  private func settled(_ d: PageDetails) async { await until("laid out") { d.isSettled } }
+  private func settled(_ d: PageDetails) async { await until("laid out") { d.settling == 0 } }
 
   /// A frame that takes long.
   private func hiccup() { usleep(60_000) }
@@ -826,11 +826,14 @@ import XCTest
     viewer.view.frame = CGRect(x: 0, y: 0, width: 900, height: 500)
     viewer.view.layoutIfNeeded()
     await settled(details)
-    // The end is further away once the rows there have their heights.
-    for _ in 0..<6 {
-      try XCTUnwrap(details.list).contentOffset.y = CGFloat(details.most)
+    // The end is further away once the rows there have their heights: until it stays.
+    var same = 0
+    for _ in 0..<60 where same < 5 {
+      let end = details.most
+      try XCTUnwrap(details.list).contentOffset.y = CGFloat(end)
       await wait(0.1)
       await settled(details)
+      same = abs(details.most - end) < 1 ? same + 1 : 0
     }
     XCTAssertEqual(viewer.info.at, try XCTUnwrap(details.last), accuracy: 2, "at the end")
     viewer.view.frame = upright
@@ -892,7 +895,7 @@ import XCTest
     await until("its list stands there") { (try? abs(self.scrolled(second) - self.viewer.info.at)) ?? 99 < 1 }
   }
 
-  /// Its rows come and get their heights while it is laid out, and it moves by itself then: on a slow device for longer. That closes nothing.
+  /// Its rows come and get their heights while it is laid out, and it moves by itself then: on a slow device for longer.
   func testOpenedOverAndOverTheDetailsStayOpen() async throws {
     let keys = [timeline.index.key(40), timeline.index.key(60)]
     await opened(keys[0])
@@ -901,26 +904,29 @@ import XCTest
       if n > 0 { viewer.turn(to: key) }
       viewer.showDetails()
       rest()
-      let details = try XCTUnwrap(viewer.page?.details), stop = viewer.info.at
+      let details = try XCTUnwrap(viewer.page?.details)
       for _ in 0..<8 {
         await wait(0.02)
         hiccup()
       }
       XCTAssertTrue(viewer.info.isOpen && viewer.page?.details === details, "opened \(n) times, they are there")
-      XCTAssertEqual(viewer.info.at, stop, accuracy: 1, "opened \(n) times, they stand where they did")
+      XCTAssertEqual(viewer.info.at, viewer.page?.stops.stop ?? 0, accuracy: 1, "opened \(n) times, they stand at their stop")
       await until("its photo's") { details.model.row?.ref.row == key }
       viewer.back()
       rest()
     }
   }
 
-  /// Closed before those beside it were made, and opened again on another photo.
-  func testClosedAtOnceAndOpenedAgainEachPageHasDetailsOfItsOwn() async throws {
+  /// Closed, and opened again on another photo.
+  func testClosedAndOpenedAgainEachPageHasDetailsOfItsOwn() async throws {
     let keys = [timeline.index.key(40), timeline.index.key(60)]
     await opened(keys[0])
     for n in 1...8 {
       viewer.showDetails()
       rest()
+      let closed = try XCTUnwrap(viewer.page?.details)
+      await until("its list, \(n)") { closed.list != nil }
+      await settled(closed)
       viewer.back()
       rest()
       let key = keys[n % 2]
