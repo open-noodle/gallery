@@ -894,14 +894,14 @@ describe('face review cross-flow: a decision in one engine is honoured by the ot
       });
 
       // Positive control: the resolutions page DOES list "F is not Q" before the placement.
-      const before = await verdictRepo.listNegativeVerdicts({ page: 1, size: 50 });
+      const before = await verdictRepo.listNegativeVerdicts({ page: 1, size: 50 }, user.id);
       expect(before.items.some((r) => r.assetFaceId === face.id && r.personId === q.personGroupId)).toBe(true);
 
       // When: the owner later places F on Q through the face editor.
       await person.reassignFacesById(auth, q.personGroupId, { id: face.id });
 
       // Then: the resolutions page no longer lists it.
-      const after = await verdictRepo.listNegativeVerdicts({ page: 1, size: 50 });
+      const after = await verdictRepo.listNegativeVerdicts({ page: 1, size: 50 }, user.id);
       expect(after.items.some((r) => r.assetFaceId === face.id && r.personId === q.personGroupId)).toBe(false);
     });
 
