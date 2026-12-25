@@ -84,7 +84,7 @@ import kotlin.math.max
 import kotlin.math.min
 
 @Composable
-internal fun Chrome(m: PlayerState, reel: Reel, words: MemoryWords, here: Boolean, muted: Boolean, online: Boolean, onMute: () -> Unit) {
+internal fun Chrome(m: PlayerState, reel: Reel, words: MemoryWords, here: Boolean, muted: Boolean, online: Boolean, music: RecapMusic, onMute: () -> Unit) {
   val shot = reel.shot
   val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
   val toasts = remember { SnackbarHostState() }
@@ -106,6 +106,7 @@ internal fun Chrome(m: PlayerState, reel: Reel, words: MemoryWords, here: Boolea
         Spacer(Modifier.weight(1f))
         if (!online) OfflineMark()
         if (shot.isFilm && !shot.noClip) RoundButton(if (muted) MemoryIcons.Muted else MemoryIcons.Sound, tr(if (muted) S.media_chrome_unmute else S.media_chrome_mute), "memory-sound", tint = OnPhoto.content, onClick = onMute)
+        if (music.tracks.isNotEmpty()) RoundButton(if (music.chosen == null) MemoryIcons.NoMusic else MemoryIcons.Music, tr(S.recap_music), "memory-music", tint = OnPhoto.content) { m.choosing = true }
         RoundButton(if (m.paused) MemoryIcons.Play else MemoryIcons.Pause, tr(if (m.paused) S.play_memories else S.pause_memories), "memory-pause", tint = OnPhoto.content) { m.paused = !m.paused }
       }
     }

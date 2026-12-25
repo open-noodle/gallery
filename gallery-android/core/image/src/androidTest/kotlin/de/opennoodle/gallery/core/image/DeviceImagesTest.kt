@@ -21,6 +21,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.OutputStream
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 
 /** Files this test puts into a folder of its own, seen through the media store. */
 @RunWith(AndroidJUnit4::class)
@@ -35,7 +38,9 @@ class DeviceImagesTest {
     added.forEach { resolver.delete(it, null, null) }
   }
 
-  private fun add(name: String, mime: String): DeviceKey {
+  private fun add(name: String, mime: String) = add(name, mime) { it.write(fixture(name)) }
+
+  private fun add(name: String, mime: String, write: (OutputStream) -> Unit): DeviceKey {
     val isVideo = mime.startsWith("video/")
     val volume = MediaStore.VOLUME_EXTERNAL_PRIMARY
     val collection = if (isVideo) MediaStore.Video.Media.getContentUri(volume) else MediaStore.Images.Media.getContentUri(volume)
@@ -47,7 +52,7 @@ class DeviceImagesTest {
     }
     val uri = resolver.insert(collection, values)!!
     added += uri
-    resolver.openOutputStream(uri)!!.use { it.write(fixture(name)) }
+    resolver.openOutputStream(uri)!!.use(write)
     resolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
     return DeviceKey(volume, MediaStore.getVersion(context, volume), ContentUris.parseId(uri))
   }
@@ -81,6 +86,27 @@ class DeviceImagesTest {
   @Test
   fun aRawFileStandsUpright() {
     val key = add("turned.dng", "image/x-adobe-dng")
+    for (side in listOf(40, 2_000)) load(key, side, raw = true).let {
+      assertTrue("$side: ${it.width} by ${it.height}", it.width > it.height)
+      assertQuad(soft(it), "$side")
+    }
+  }
+
+  /** Some write the directory last. A reader that keeps what lies before it needs more memory than an app is given. */
+  @Test
+  fun aLargeRawFileWithItsDirectoryAtTheEnd() {
+    val file = fixture("turned.dng")
+    val header = ByteBuffer.wrap(file).order(ByteOrder.LITTLE_ENDIAN)
+    val start = header.getInt(4)
+    val directory = file.copyOfRange(start, start + 2 + header.getShort(start) * 12 + 4)
+    val gap = 150 * 1024 * 1024
+    val key = add("turned.dng", "image/x-adobe-dng") { out ->
+      header.putInt(4, file.size + gap)
+      out.write(file)
+      val zeros = ByteArray(1024 * 1024)
+      repeat(gap / zeros.size) { out.write(zeros) }
+      out.write(directory)
+    }
     for (side in listOf(40, 2_000)) load(key, side, raw = true).let {
       assertTrue("$side: ${it.width} by ${it.height}", it.width > it.height)
       assertQuad(soft(it), "$side")

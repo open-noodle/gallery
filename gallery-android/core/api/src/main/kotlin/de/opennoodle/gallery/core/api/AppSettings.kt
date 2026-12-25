@@ -125,6 +125,8 @@ data class CleanupFilterChoice(
 data class ViewerSettings(
   /** The original whenever a photo is open, not only when it is zoomed beyond its preview. */
   val loadOriginal: Boolean = false,
+  /** HDR photos at their full brightness, brighter than the rest of the screen; off, as bright as everything else. Off as on iOS. */
+  val hdr: Boolean = false,
   /** A tap on the outer quarters of a photo goes to the one before or after. */
   val tapToNavigate: Boolean = false,
   val autoplay: Boolean = true,
@@ -133,6 +135,8 @@ data class ViewerSettings(
   val originalVideo: Boolean = false,
   /** The server's smaller copy of a video off unmetered networks, where it has one. */
   val dataSaver: Boolean = true,
+  /** Photos of a memory share pages; off, they come one at a time. */
+  val memoryCollages: Boolean = true,
   val slideshow: SlideshowSettings = SlideshowSettings(),
 )
 

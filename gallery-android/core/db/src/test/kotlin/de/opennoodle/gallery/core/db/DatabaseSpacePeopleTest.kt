@@ -223,4 +223,79 @@ class DatabaseSpacePeopleTest {
       assertEquals("the faces stay, as AssetFacesV3 may hold them too", 2L, long("SELECT count(*) FROM asset_face"))
     }
   }
+
+  // On a photo of the viewer's own (#1444)
+
+  /** The viewer's own person of [identity], on their photo "mine". */
+  private suspend fun World.own(name: String, title: String = "", identity: String? = name, birth: Long? = null) {
+    asset("mine")
+    db.write {
+      upsert(RemoteTable.Person, id("own $name"), 0L, 7L, id(viewer), title, null, false, false, null, birth)
+      if (identity != null) upsert(RemoteTable.PersonIdentity, id("own $name"), id(identity))
+    }
+    face("own $name", "mine")
+  }
+
+  private suspend fun World.onMine() = read.peopleOn(session.account, id("mine"))
+
+  @Test
+  fun `on the viewer's own photo a person without a name is named as in a space, and stays the viewer's own`() = world {
+    space()
+    member("Family")
+    someone("Ann", photos = 1, identity = "Ann", birth = 86_400_000L * 365)
+    own("Ann")
+    val ann = onMine().single()
+    assertEquals("Ann", ann.name)
+    assertEquals(LocalDate.of(1971, 1, 1), ann.birthDate)
+    assertEquals("a tap and an edit are of the viewer's own", PersonRef(id("own Ann")), ann.ref)
+    assertEquals("the face is asked for by the time of the viewer's own", 7L, ann.updatedAt)
+  }
+
+  @Test
+  fun `the viewer's own name and birthday come first, each for itself, then their alias, then the space's name`() = world {
+    space()
+    space("Work")
+    member("Family")
+    member("Work")
+    someone("Ann", photos = 1, identity = "Ann", birth = 86_400_000L * 365)
+    own("Ann", title = "Anna")
+    assertEquals(listOf("Anna" to LocalDate.of(1971, 1, 1)), onMine().map { it.name to it.birthDate })
+    own("Ann", birth = 0L)
+    assertEquals(listOf("Ann" to LocalDate.of(1970, 1, 1)), onMine().map { it.name to it.birthDate })
+    someone("Ann at work", title = "Aaron", space = "Work", photos = 1, identity = "Ann")
+    assertEquals("of two spaces the first by name", listOf("Aaron"), onMine().map { it.name })
+    db.write { upsert(RemoteTable.SharedSpacePersonAlias, id("Ann"), id(viewer), "Mum") }
+    assertEquals(listOf("Mum"), onMine().map { it.name })
+  }
+
+  @Test
+  fun `nobody is named by a space that is not on the timeline or not the viewer's, by a hidden person, or by one without a face`() = world {
+    space()
+    space("Off")
+    space("Theirs")
+    member("Family")
+    member("Off", shown = false)
+    member("Theirs", user = "owner")
+    someone("off", space = "Off", photos = 1, identity = "off")
+    someone("theirs", space = "Theirs", photos = 1, identity = "theirs")
+    someone("hidden", photos = 1, hidden = true, identity = "hidden")
+    someone("faceless", identity = "faceless")
+    someone("another", photos = 1, identity = "another")
+    someone("no identity", photos = 1)
+    for (name in listOf("off", "theirs", "hidden", "faceless")) own(name)
+    own("no identity", identity = null)
+    assertEquals(List(5) { "" }, onMine().map { it.name })
+  }
+
+  @Test
+  fun `people on a photo are in the order of the names they show`() = world {
+    space()
+    member("Family")
+    someone("Ben", photos = 1, identity = "Ben")
+    own("nobody", identity = null)
+    own("Ben")
+    own("Cleo", title = "Cleo")
+    own("Ann", title = "Ann")
+    assertEquals(listOf("Ann", "Ben", "Cleo", ""), onMine().map { it.name })
+  }
 }

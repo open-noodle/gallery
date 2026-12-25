@@ -128,13 +128,22 @@ class FakePictures(var inexact: Boolean = false, var missing: Boolean = false) :
   val made = ArrayList<Bitmap>()
   /** While set, every picture waits for it, as one read from a slow disk. */
   var held: kotlinx.coroutines.CompletableDeferred<Unit>? = null
+
+  /** Photos whose previews and originals have a gain map. */
+  val hdr = HashSet<RowKey>()
+
+  /** Previews that wait, or fail with what theirs is completed with. */
+  val heldPreviews = HashMap<RowKey, kotlinx.coroutines.CompletableDeferred<Unit>>()
+
   override suspend fun load(photo: AssetDetails, purpose: ImagePurpose, side: Int): ViewerPicture {
     asked += photo.ref.row to purpose
     held?.await()
+    if (purpose == ImagePurpose.Preview) heldPreviews[photo.ref.row]?.await()
     // As a server answers for a photo whose small pictures it has not made yet.
     if (missing) throw IllegalStateException("not there")
     val bitmap = Bitmap.createBitmap(40, 30, Bitmap.Config.ARGB_8888).also { made += it }
     Canvas(bitmap).drawColor(Color.HSVToColor(floatArrayOf(photo.ref.row.low * 40f % 360, .5f, .8f)))
+    if (photo.ref.row in hdr && purpose != ImagePurpose.Whole) bitmap.gainmap = android.graphics.Gainmap(Bitmap.createBitmap(10, 8, Bitmap.Config.ARGB_8888))
     return ViewerPicture(bitmap, isExact = !inexact)
   }
 }
@@ -205,6 +214,11 @@ class MomentClip(private val asked: MutableList<String>) : Clip {
     listener.onFrame()
   }
 
+  override fun detach() {
+    listener = null
+    asked += "detach"
+  }
+
   override fun play(on: Boolean) {
     isPlaying = on
     asked += if (on) "play" else "pause"
@@ -217,7 +231,9 @@ class MomentClip(private val asked: MutableList<String>) : Clip {
     asked += "seek $to"
   }
 
-  override fun release() = Unit
+  override fun release() {
+    isPlaying = false
+  }
 }
 
 /** The text the server read, as it was synced: each photo's lines, which the test changes as a sync would. Records what is asked. */
@@ -245,6 +261,9 @@ class FakeExtras : ViewerExtras {
   val people = HashMap<RowKey, List<de.opennoodle.gallery.core.rest.extras.MomentPerson>?>()
   val seen = HashMap<RemoteId, List<de.opennoodle.gallery.core.rest.extras.VideoMoment>>()
   var depthFails = false
+
+  /** While set, moments wait for it, as those of a slow server. */
+  var held: kotlinx.coroutines.CompletableDeferred<Unit>? = null
   val asked = ArrayList<String>()
 
   private fun reach() {
@@ -283,6 +302,7 @@ class FakeExtras : ViewerExtras {
 
   override suspend fun moments(person: de.opennoodle.gallery.core.rest.extras.MomentPerson): List<de.opennoodle.gallery.core.rest.extras.VideoMoment> {
     asked += "moments ${person.name}"
+    held?.await()
     reach()
     return seen[person.person].orEmpty()
   }
@@ -291,7 +311,10 @@ class FakeExtras : ViewerExtras {
   override suspend fun face(person: RemoteId, side: Int): Bitmap = Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888)
 }
 
-class Scene(scope: CoroutineScope, casting: de.opennoodle.gallery.core.api.Casting = de.opennoodle.gallery.core.api.Casting.None, given: ClipSources? = null) {
+class Scene(
+  scope: CoroutineScope, casting: de.opennoodle.gallery.core.api.Casting = de.opennoodle.gallery.core.api.Casting.None, given: ClipSources? = null,
+  kept: KeptClip? = null, isMadeAgain: () -> Boolean = { false },
+) {
   val timelines = FakeTimelines()
   val pictures = FakePictures()
   val actions = FakeActions()
@@ -300,7 +323,7 @@ class Scene(scope: CoroutineScope, casting: de.opennoodle.gallery.core.api.Casti
   val clips = MomentClips()
   val extras = FakeExtras()
   val texts = FakeTexts()
-  val stage = ViewerStage(scope, timelines, pictures, given ?: clips, actions, online, settings, { 1080 }, casting, { edit -> settings.value = edit(settings.value) }, extras, texts)
+  val stage = ViewerStage(scope, timelines, pictures, given ?: clips, actions, online, settings, { 1080 }, casting, { edit -> settings.value = edit(settings.value) }, extras, texts, kept, isMadeAgain)
   var covers = false
   val places = FakePlaces { timelines.photos.keys.sortedBy { it.low } }
 }

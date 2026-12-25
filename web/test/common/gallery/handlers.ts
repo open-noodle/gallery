@@ -22,6 +22,8 @@ export const galleryReadOperations: OperationId[] = [
 export const galleryHandlers = (data: MockData): Handlers => ({
   ...galleryTimeBucketHandlers(data),
   describePhotos: () => ({ json: { title: '', parts: [], assets: [] } }),
+  // The Memories page starts with the recaps; none here.
+  getRecaps: () => ({ json: { years: [], allTimeCount: 0, since: null } }),
   getAllGroups: () => ({ json: [] }),
   getAllSpaces: () => ({ json: [] }),
   // The editor loads the stored image adjustment, and the person page its face suggestions; neither here.

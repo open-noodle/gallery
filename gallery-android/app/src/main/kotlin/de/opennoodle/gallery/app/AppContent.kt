@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import de.opennoodle.gallery.ui.design.strings.S
@@ -602,7 +603,8 @@ private fun Section(
     Route.ViewerSettings -> {
       val facts by core.facts.state.collectAsStateWithLifecycle()
       ViewerSettingsScreen(
-        settings.viewer, Capability.DataSaverVideo in facts.capabilities(), { edit -> core.appSettings.change { it.copy(viewer = edit(it.viewer)) } }, onBack,
+        settings.viewer, Capability.DataSaverVideo in facts.capabilities(), showsHdr(LocalConfiguration.current),
+        { edit -> core.appSettings.change { it.copy(viewer = edit(it.viewer)) } }, onBack,
       ) {
         SlideshowOptions(settings.viewer.slideshow, { edit -> core.appSettings.change { it.copy(viewer = it.viewer.copy(slideshow = edit(it.viewer.slideshow))) } })
       }

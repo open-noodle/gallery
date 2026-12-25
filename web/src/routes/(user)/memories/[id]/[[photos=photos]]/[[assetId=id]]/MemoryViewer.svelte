@@ -9,6 +9,9 @@
   import AssetSelectControlBar from '#lib/components/timeline/AssetSelectControlBar.svelte';
   import DeleteAssetsAction from '#lib/components/timeline/actions/DeleteAssetsAction.svelte';
   import DownloadAction from '#lib/components/timeline/actions/DownloadAction.svelte';
+  import MemoryCollage from '#lib/gallery/memory-collage/MemoryCollage.svelte';
+  import MemoryMusic from '#lib/gallery/memory-collage/MemoryMusic.svelte';
+  import { MemoryPages } from '#lib/gallery/memory-collage/memory-pages.svelte.ts';
   import { createViewerMemoryPages } from '#lib/gallery/queries/memory-pages.svelte.ts';
   import { assetMultiSelectManager } from '#lib/managers/asset-multi-select-manager.svelte.ts';
   import { assetViewerManager } from '#lib/managers/asset-viewer-manager.svelte.ts';
@@ -51,7 +54,6 @@
   import type { Attachment } from 'svelte/attachments';
   import { Tween } from 'svelte/motion';
   import { goto } from '$app/navigation';
-  import MemoryPhotoViewer from './MemoryPhotoViewer.svelte';
   import MemoryVideoViewer from './MemoryVideoViewer.svelte';
 
   let memoryGallery: HTMLElement | undefined = $state();
@@ -73,6 +75,10 @@
   const currentAssetId = $derived(current?.asset.id);
   // where the asset sits in its memory, for the progress bar and counter
   const assetIndex = $derived(current ? current.memory.assets.findIndex(({ id }) => id === currentAssetId) : -1);
+  const collage = new MemoryPages(
+    () => current?.memory,
+    () => assetIndex,
+  );
   const queries = {
     asset: createQuery(() => ({
       ...getAssetInfoQuery({ ...authManager.params, id: currentAssetId ?? '' }),
@@ -118,7 +124,10 @@
   const setProgressDuration = (asset: TimelineAsset) => {
     progressBarController = new Tween<number>(0, {
       duration: (from: number, to: number) =>
-        to ? (asset.isVideo ? asset.duration! : authManager.preferences.memories.duration * 1000) * (to - from) : 0,
+        to
+          ? (asset.isVideo ? asset.duration! : collage.stay(authManager.preferences.memories.duration) * 1000) *
+            (to - from)
+          : 0,
     });
   };
 
@@ -404,6 +413,13 @@
           })}
         </Text>
 
+        <MemoryMusic
+          {collage}
+          {paused}
+          {videoPlayer}
+          onChoosing={(isOpen) => handlePromiseError(handleAction('music', isOpen ? 'pause' : 'play'))}
+        />
+
         {#if currentTimelineAssets.some((asset) => asset.type === AssetTypeEnum.Video)}
           <media-mute-button
             mediacontroller={videoPlayer ? 'memory-video' : ''}
@@ -488,11 +504,11 @@
           class="main-view relative flex h-full w-[70vw] place-content-center place-items-center rounded-2xl bg-black"
         >
           <div class="relative size-full rounded-2xl bg-black">
-            {#key current.asset.id}
+            {#key collage.key}
               {#if current.asset.isVideo}
                 <MemoryVideoViewer asset={current.asset} bind:videoPlayer />
               {:else}
-                <MemoryPhotoViewer asset={current.asset} onImageLoad={resetAndPlay} />
+                <MemoryCollage {collage} onImageLoad={resetAndPlay} />
               {/if}
             {/key}
 

@@ -16,6 +16,8 @@ fun ViewerSettingsScreen(
   settings: ViewerSettings,
   /** The server keeps a smaller copy of each video. */
   hasDataSaver: Boolean,
+  /** This phone reads what makes a photo HDR, and has a screen that shows it. */
+  showsHdr: Boolean,
   onChange: ((ViewerSettings) -> ViewerSettings) -> Unit,
   onBack: (() -> Unit)?,
   modifier: Modifier = Modifier,
@@ -25,6 +27,9 @@ fun ViewerSettingsScreen(
   FormPage(modifier, tr(S.asset_viewer_settings_title), onBack) {
     Group {
       SwitchRow(null, tr(S.setting_image_viewer_original_title), tr(S.setting_image_viewer_original_subtitle), settings.loadOriginal, "load-original") { on -> onChange { it.copy(loadOriginal = on) } }
+      if (showsHdr) {
+        SwitchRow(null, tr(S.viewer_hdr), tr(S.viewer_hdr_description), settings.hdr, "view-hdr") { on -> onChange { it.copy(hdr = on) } }
+      }
       SwitchRow(null, tr(S.setting_image_navigation_enable_title), tr(S.setting_image_navigation_enable_subtitle), settings.tapToNavigate, "tap-to-navigate") { on -> onChange { it.copy(tapToNavigate = on) } }
     }
     Group {
@@ -34,6 +39,9 @@ fun ViewerSettingsScreen(
       if (hasDataSaver) {
         SwitchRow(null, tr(S.setting_video_viewer_data_saver_title), tr(S.setting_video_viewer_data_saver_subtitle), settings.dataSaver, "data-saver") { on -> onChange { it.copy(dataSaver = on) } }
       }
+    }
+    Group {
+      SwitchRow(null, tr(S.memory_collage), tr(S.memory_collage_description), settings.memoryCollages, "memory-collages") { on -> onChange { it.copy(memoryCollages = on) } }
     }
     Column { slideshow() }
   }
