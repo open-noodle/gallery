@@ -1,15 +1,16 @@
 package de.opennoodle.gallery.core.rest.editor
 
 import de.opennoodle.gallery.core.rest.ApiCaller
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
+import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
-import kotlinx.serialization.SerializationException
-import kotlinx.serialization.Serializable
 
 /** [kind] is what it draws; null for the eraser and Select. */
 enum class MarkupTool(val kind: MarkupKind?) {
@@ -73,7 +74,7 @@ data class MarkupDraft(
 ) {
   data class Stroke(val start: MarkupPoint, val last: MarkupPoint, val path: List<MarkupPoint>, val isNeat: Boolean = false)
 
-  data class Move(val start: MarkupPoint, val points: List<Double>, val handle: Int?)
+  data class Move(val start: MarkupPoint, val points: List<Double>, val width: Double, val handle: Int?)
 
   val selected: MarkupMark? get() = if (tool == MarkupTool.Select) selection?.let(marks::getOrNull) else null
 
@@ -134,8 +135,14 @@ data class MarkupDraft(
 
   // Adding
 
-  /** Puts something in the middle of [region], which is what the crop keeps of the frame. A signature needs one that was made. */
-  fun add(kind: MarkupKind, region: MarkupBox, canvas: MarkupCanvas, text: String = "", signature: Signature? = null): MarkupDraft {
+  /** A sticker is larger than words are. */
+  fun add(sticker: String, region: MarkupBox, canvas: MarkupCanvas): MarkupDraft = add(MarkupKind.Text, region, canvas, sticker, part = 0.28)
+
+  /**
+   * Puts something in the middle of [region], which is what the crop keeps of the frame. A signature needs one that was made. Letters
+   * are [part] of its shorter side.
+   */
+  fun add(kind: MarkupKind, region: MarkupBox, canvas: MarkupCanvas, text: String = "", signature: Signature? = null, part: Double = 0.12): MarkupDraft {
     if (kind == MarkupKind.Signature && signature == null) return choose(MarkupTool.Select).copy(isSigning = true)
     if (marks.size >= MOST_MARKS) return this
     val view = canvas.view
@@ -150,7 +157,7 @@ data class MarkupDraft(
     }
     val mark = when (kind) {
       MarkupKind.Text -> MarkupMark(
-        kind, place(0.0, 0.0), color, width = webRound(size * 0.12 / view.unit).coerceIn(1.0, 1000.0), text = text, font = MarkupFont.Plain,
+        kind, place(0.0, 0.0), color, width = webRound(size * part / view.unit).coerceIn(1.0, 1000.0), text = text, font = MarkupFont.Plain,
       )
       MarkupKind.Magnifier -> MarkupMark(kind, place(0.0, 0.0) + place(size * 0.2, 0.0), MarkupColor.White.hex)
       MarkupKind.Signature -> {
@@ -180,7 +187,8 @@ data class MarkupDraft(
   fun handles(canvas: MarkupCanvas): List<Handle> {
     val mark = selected ?: return emptyList()
     val places = MarkupMark.places(mark.points)
-    if (mark.kind == MarkupKind.Text || mark.kind.isFreehand || places.size != 2) return emptyList()
+    if (mark.kind == MarkupKind.Text) return canvas.box(mark).let { listOf(Handle(1, MarkupPoint(it.x + it.width, it.y + it.height))) }
+    if (mark.kind.isFreehand || places.size != 2) return emptyList()
     return when (mark.kind) {
       MarkupKind.Arrow, MarkupKind.Line -> places.mapIndexed { i, p -> Handle(i, canvas.view.toFrame(p)) }
       MarkupKind.Magnifier -> listOf(Handle(1, canvas.view.toFrame(places[1])))
@@ -197,7 +205,7 @@ data class MarkupDraft(
       MarkupTool.Select -> {
         val handle = held.handles(canvas).firstOrNull { it.place.distance(p) < reach }?.index
         val now = if (handle == null) held.copy(selection = canvas.indexOf(held.marks, p, slack)) else held
-        now.selected?.let { now.copy(move = Move(p, it.points, handle)) } ?: now
+        now.selected?.let { now.copy(move = Move(p, it.points, it.width, handle)) } ?: now
       }
       else -> {
         if (calm.marks.size >= MOST_MARKS) return calm
@@ -252,6 +260,12 @@ data class MarkupDraft(
   private fun moved(move: Move, p: MarkupPoint, canvas: MarkupCanvas): MarkupDraft {
     val mark = selected?.copy(points = move.points) ?: return this
     val view = canvas.view
+    if (mark.kind == MarkupKind.Text && move.handle != null) {
+      // It grows around its middle, as far as its corner is pulled.
+      val b = canvas.box(mark.copy(width = move.width))
+      val pulled = 2 * hypot(p.x - b.x - b.width / 2, p.y - b.y - b.height / 2) / max(hypot(b.width, b.height), 1e-6)
+      return change(false) { it.copy(width = webRound(move.width * pulled).coerceIn(MarkupMark.TEXT_SIZES)) }
+    }
     val points = when {
       move.handle == null -> shifted(move.points, p.x - move.start.x, p.y - move.start.y, view)
       mark.kind == MarkupKind.Arrow || mark.kind == MarkupKind.Line || mark.kind == MarkupKind.Magnifier -> {

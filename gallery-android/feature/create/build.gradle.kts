@@ -7,7 +7,9 @@ plugins {
 
 dependencies {
   implementation(project(":core:api"))
+  implementation(project(":core:rest"))
   implementation(project(":ui:design"))
+  implementation(project(":ui:editing"))
   implementation(project(":ui:motion"))
   implementation(libs.androidx.core.ktx)
   implementation(libs.compose.material3)

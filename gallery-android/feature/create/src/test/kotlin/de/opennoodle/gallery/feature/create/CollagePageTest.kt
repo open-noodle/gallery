@@ -30,6 +30,7 @@ import de.opennoodle.gallery.core.model.create.CollageAxis
 import de.opennoodle.gallery.core.model.create.CollageFont
 import de.opennoodle.gallery.core.model.create.CollageLayout
 import de.opennoodle.gallery.core.model.create.CollageMaker
+import de.opennoodle.gallery.core.rest.editor.Look
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -246,5 +247,58 @@ class CollagePageTest {
     compose.setContent { Window { CollagePage(FakePorts(rememberCoroutineScope()), Route.Collage(photos(1..1))) {} } }
     compose.onNodeWithText("A collage needs at least two photos.").assertExists()
     compose.onNodeWithTag("collage-save").assertDoesNotExist()
+  }
+
+  private fun tab(tab: CollageModel.Tab) = compose.onNodeWithTag("collage-tab-${tab.name}").performClick()
+
+  @Test
+  fun `a look is for all photos, or for the one that is tapped`() {
+    show()
+    tab(CollageModel.Tab.Looks)
+    compose.onNodeWithTag("collage-line-0").assertDoesNotExist()
+    compose.onNodeWithText("A look changes every photo. Tap one to change only that one.").assertExists()
+    tap("look-Noir").assertIsSelected()
+    compose.onNodeWithTag("collage-frame-1").performClick().assertIsSelected()
+    compose.onNodeWithTag("look-Noir").assertIsSelected()
+    tap("look-Original").assertIsSelected()
+    compose.runOnIdle { assertEquals(listOf(Look.Noir, null), model.maker.chosen.take(2).map { model.looks.of(it).look }) }
+    compose.onNodeWithTag("collage-look-all").performClick()
+    compose.onNodeWithTag("collage-frame-1").assertIsNotSelected()
+    compose.onNodeWithTag("look-strength").performSemanticsAction(SemanticsActions.SetProgress) { it(40f) }
+    compose.runOnIdle { assertEquals(setOf(CollageLook(Look.Noir, 40.0)), model.maker.chosen.map(model.looks::of).toSet()) }
+  }
+
+  @Test
+  fun `a finger draws over the page, where it is, in a language read from the right`() {
+    show(language = "ar") { it.with(it.design.copy(title = "Iceland")).select(0) }
+    tab(CollageModel.Tab.Markup)
+    compose.onNodeWithTag("collage-frame-0").assertDoesNotExist()
+    compose.onNodeWithTag("collage-move-title").assertDoesNotExist()
+    compose.onNodeWithTag("markup-undo").assertIsNotEnabled()
+    compose.onNodeWithTag("markup-pad").performTouchInput {
+      down(percentOffset(.1f, .1f))
+      for (i in 1..12) moveTo(percentOffset(.1f + .02f * i, if (i % 2 == 0) .1f else .12f))
+      up()
+    }
+    val pen = compose.runOnIdle { model.drawing.draft.marks.single() }
+    assertTrue("${pen.points}", pen.points.first() < .15 && pen.points.filterIndexed { i, _ -> i % 2 == 0 }.max() in 0.3..0.4)
+    compose.onNodeWithTag("markup-undo").performClick()
+    compose.runOnIdle { assertTrue(model.drawing.draft.marks.isEmpty()) }
+    compose.onNodeWithTag("markup-redo").performClick()
+    compose.runOnIdle { assertEquals(listOf(pen), model.drawing.draft.marks) }
+    tab(CollageModel.Tab.Design)
+    compose.onNodeWithTag("markup-pad").assertDoesNotExist()
+    compose.runOnIdle { assertEquals("it stays", listOf(pen), model.drawing.draft.marks) }
+  }
+
+  @Test
+  fun `a sticker is found by its name and put on the page`() {
+    show()
+    tab(CollageModel.Tab.Markup)
+    compose.onNodeWithTag("markup-stickers").performScrollTo().performClick()
+    compose.onNodeWithTag("sticker-search").performTextInput("dog face")
+    compose.onNodeWithTag("sticker-🐶").performClick()
+    compose.runOnIdle { assertEquals("🐶" to listOf("🐶"), model.drawing.draft.selected?.text to ports.markup.stickers.recent) }
+    compose.onNodeWithTag("sticker-search").assertDoesNotExist()
   }
 }

@@ -40,10 +40,13 @@ import de.opennoodle.gallery.core.rest.editor.MarkupRead
 import de.opennoodle.gallery.core.rest.editor.MarkupUpload
 import de.opennoodle.gallery.core.rest.editor.PhotoSize
 import de.opennoodle.gallery.core.rest.editor.Signature
+import de.opennoodle.gallery.core.rest.editor.StickerMemory
 import de.opennoodle.gallery.core.rest.editor.Trim
 import de.opennoodle.gallery.ui.design.strings.ProvideStrings
 import de.opennoodle.gallery.ui.design.strings.rememberStringsLoader
 import de.opennoodle.gallery.ui.design.theme.GalleryTheme
+import de.opennoodle.gallery.ui.editing.LocalDrawing
+import de.opennoodle.gallery.ui.editing.MarkupKept
 import de.opennoodle.gallery.ui.motion.Haptics
 import de.opennoodle.gallery.ui.motion.LocalHaptics
 import de.opennoodle.gallery.ui.motion.LocalMotionPolicy
@@ -185,7 +188,10 @@ class FakePorts(val calls: FakeCalls = FakeCalls()) : EditorPorts {
   val clip = FakeClip()
   var pictureAsked = 0
   override var cropGuide = CropGuideChoice()
-  override var signature: Signature? = null
+  override val markup = object : MarkupKept {
+    override var signature: Signature? = null
+    override var stickers = StickerMemory()
+  }
 
   override fun session(photo: RemoteId, tools: EditTools, kept: EditSession.Kept?, scope: CoroutineScope) =
     EditSession(photo, tools, calls, edited, scope, kept, patienceMs = 50)

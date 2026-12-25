@@ -32,6 +32,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.opennoodle.gallery.core.api.ActionContext
 import de.opennoodle.gallery.core.rest.editor.CropBox
 import de.opennoodle.gallery.core.rest.editor.DepthMap
+import de.opennoodle.gallery.core.rest.editor.StickerMemory
 import de.opennoodle.gallery.feature.actions.ActionTransfers
 import de.opennoodle.gallery.core.api.AppSettings
 import de.opennoodle.gallery.core.api.AppSettingsPort
@@ -43,11 +44,11 @@ import de.opennoodle.gallery.core.api.DeviceAlbumId
 import de.opennoodle.gallery.core.api.AlbumSelection
 import de.opennoodle.gallery.core.api.GridPlace
 import de.opennoodle.gallery.core.api.IndexSnapshot
-import de.opennoodle.gallery.core.api.LibraryView
 import de.opennoodle.gallery.core.api.Mutation
 import de.opennoodle.gallery.core.api.MutationResult
 import de.opennoodle.gallery.core.api.PageTimelines
 import de.opennoodle.gallery.core.api.PeopleQuery
+import de.opennoodle.gallery.ui.editing.MarkupKept
 import de.opennoodle.gallery.ui.timeline.PhotoPlaces
 import de.opennoodle.gallery.core.api.RowChange
 import de.opennoodle.gallery.core.api.Selection
@@ -601,7 +602,10 @@ class BenchApp(private val activity: ComponentActivity, val core: FakeCore, val 
       DepthMap(ByteArray(120 * 90) { if (it % 120 in 40..80 && it / 120 > 20) 200.toByte() else 30 }, 120, 90)
     override fun clip(photo: RemoteId): EditorClip? = null
     override var cropGuide = CropGuideChoice()
-    override var signature: Signature? = null
+    override val markup = object : MarkupKept {
+      override var signature: Signature? = null
+      override var stickers = StickerMemory()
+    }
     override fun saved(photo: RemoteId) = Unit
   }
 

@@ -4,7 +4,6 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color as AndroidColor
 import android.graphics.Paint
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.createBitmap
@@ -23,9 +22,6 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
-
-/** Where the pictures of the editor are worked out: off the main thread, except in a test, which then knows when they are there. */
-internal val LocalDrawing = staticCompositionLocalOf<CoroutineDispatcher> { Dispatchers.Default }
 
 /** What the canvas draws: [image], straightened by [straightened] degrees already; the canvas turns it by the rest. */
 class Rendered(val image: ImageBitmap, val straightened: Double = 0.0)

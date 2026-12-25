@@ -1,4 +1,4 @@
-package de.opennoodle.gallery.feature.editor
+package de.opennoodle.gallery.ui.editing
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -12,11 +12,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,15 +52,11 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import de.opennoodle.gallery.core.rest.editor.EditSession
-import de.opennoodle.gallery.core.rest.editor.EditorState
 import de.opennoodle.gallery.core.rest.editor.MarkupCanvas
 import de.opennoodle.gallery.core.rest.editor.MarkupDraft
-import de.opennoodle.gallery.core.rest.editor.MarkupDrawer
 import de.opennoodle.gallery.core.rest.editor.MarkupKind
 import de.opennoodle.gallery.core.rest.editor.MarkupMark
 import de.opennoodle.gallery.core.rest.editor.MarkupPoint
-import de.opennoodle.gallery.core.rest.editor.MarkupTool
 import de.opennoodle.gallery.core.rest.editor.MarkupView
 import de.opennoodle.gallery.core.rest.editor.Orientation
 import de.opennoodle.gallery.core.rest.editor.Signature
@@ -68,58 +64,15 @@ import de.opennoodle.gallery.ui.design.components.MainButton
 import de.opennoodle.gallery.ui.design.components.SecondButton
 import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.tr
-import de.opennoodle.gallery.ui.design.theme.OnPhoto
 import de.opennoodle.gallery.ui.motion.Haptic
 import de.opennoodle.gallery.ui.motion.LocalHaptics
-import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.withContext
-
-/** The tools of Markup over the editor's history: what the history shows is what they change. */
-@Stable
-internal class MarkupDesk(private val session: EditSession) {
-  private var held by mutableStateOf(MarkupDraft())
-
-  private val ready get() = session.state.value as? EditorState.Ready
-
-  /** After undo, redo or a reset, what those left. */
-  val draft: MarkupDraft get() = held.showing(ready?.draft?.marks.orEmpty())
-
-  fun change(by: (MarkupDraft) -> MarkupDraft) {
-    val now = draft
-    val next = by(now)
-    held = next
-    if (next.marks != now.marks || next.isOpen != now.isOpen) session.draw(next.marks, next.isOpen)
-  }
-
-  /** Ends typing, which is a step of its own. */
-  fun finish() = change(MarkupDraft::finishText)
-
-  /** Something else than typing. */
-  fun act(by: (MarkupDraft) -> MarkupDraft) {
-    finish()
-    change(by)
-  }
-
-  /** Puts something in the middle of what the crop keeps. A signature that was not made yet is drawn first. */
-  fun add(kind: MarkupKind, words: String = "", signature: Signature? = null) {
-    val now = ready ?: return
-    val size = now.size ?: return
-    val canvas = MarkupDrawing.canvas(now.draft.markupView(size.width.toDouble(), size.height.toDouble()))
-    act { it.add(kind, now.draft.keptOf(canvas.view), canvas, words, signature) }
-  }
-
-  /** Another tool of the editor is shown. */
-  fun leave() = act { it.choose(if (it.tool.kind == null) MarkupTool.Pen else it.tool) }
-}
-
-internal fun markupDrawer(on: CoroutineDispatcher) = MarkupDrawer { marks, view, longest -> withContext(on) { MarkupDrawing.upload(marks, view, longest) } }
 
 /**
  * Where the photo's frame lies on the canvas: the whole photo as seen is [rect], in pixels, and the frame is that before its quarter
  * turns. A unit of the frame is a dp, as a point is on iOS, so that a finger does the same on both.
  */
-internal data class FramePlace(val rect: Rect, val orientation: Orientation, val degrees: Double, val density: Float) {
+data class FramePlace(val rect: Rect, val orientation: Orientation, val degrees: Double, val density: Float) {
   private val width = if (orientation.isTurnedSideways) rect.height else rect.width
   private val height = if (orientation.isTurnedSideways) rect.width else rect.height
   val view = MarkupView((width / density).toDouble(), (height / density).toDouble(), degrees, orientation)
@@ -141,12 +94,12 @@ internal data class FramePlace(val rect: Rect, val orientation: Orientation, val
 }
 
 /** What is drawn on the photo, over it. */
-internal fun DrawScope.drawMarks(marks: List<MarkupMark>, place: FramePlace) {
+fun DrawScope.drawMarks(marks: List<MarkupMark>, place: FramePlace) {
   if (marks.isEmpty()) return
   with(place) {
     inFrame {
       clipRect(0f, 0f, view.width.toFloat(), view.height.toFloat()) {
-        drawIntoCanvas { MarkupDrawing.draw(marks, MarkupDrawing.canvas(view), it.nativeCanvas) }
+        drawIntoCanvas { MarkupDrawing.draw(marks, MarkupDrawing.canvas(view), it.nativeCanvas, place.density.toDouble()) }
       }
     }
   }
@@ -161,7 +114,7 @@ private const val HOLD_MS = 550L
 
 /** Takes the drawing while Markup is shown, and shows what is selected. A second finger takes back what the first began. */
 @Composable
-internal fun MarkupPad(desk: MarkupDesk, draft: MarkupDraft, place: FramePlace, enabled: Boolean) {
+fun MarkupPad(desk: MarkupDesk, draft: MarkupDraft, place: FramePlace, enabled: Boolean) {
   val haptics = LocalHaptics.current
   val label = tr(S.editor_markup_canvas)
   val accent = MaterialTheme.colorScheme.primary
@@ -190,7 +143,7 @@ internal fun MarkupPad(desk: MarkupDesk, draft: MarkupDraft, place: FramePlace, 
             down.consume()
             desk.act { it.press(at.toFrame(down.position), SLACK, REACH, on) }
             // Whoever types goes on typing.
-            if (desk.draft.selected?.kind != MarkupKind.Text) focus.requestFocus()
+            if (desk.draft.selected?.let { it.kind != MarkupKind.Text || it.isSticker } != false) focus.requestFocus()
             try {
               while (true) {
                 val event = awaitPointerEvent()
@@ -253,12 +206,12 @@ private fun moved(event: KeyEvent, desk: MarkupDesk, canvas: MarkupCanvas): Bool
 
 /** Where a signature is drawn. It is kept on this device only. */
 @Composable
-internal fun SignaturePad(enabled: Boolean, onCancel: () -> Unit, onUse: (Signature) -> Unit) {
+fun SignaturePad(enabled: Boolean, onCancel: () -> Unit, onUse: (Signature) -> Unit) {
   var lines by remember { mutableStateOf(emptyList<List<MarkupPoint>>()) }
   val signature = remember(lines) { Signature.drawn(lines) }
   val label = tr(S.editor_markup_signature)
   Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) {
-    Text(tr(S.editor_markup_signature_hint), style = MaterialTheme.typography.bodyMedium, color = OnPhoto.content.copy(alpha = .7f))
+    Text(tr(S.editor_markup_signature_hint), style = MaterialTheme.typography.bodyMedium, color = LocalContentColor.current.copy(alpha = .7f))
     // Above the box, which is low on a small phone.
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
       SecondButton(tr(S.cancel), onCancel, Modifier.testTag("signature-cancel"), enabled, fill = false, small = true)

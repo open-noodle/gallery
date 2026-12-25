@@ -1,5 +1,6 @@
 package de.opennoodle.gallery.feature.create
 
+import android.graphics.Bitmap
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -37,12 +38,17 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -54,7 +60,9 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
@@ -75,6 +83,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.verticalScrollAxisRange
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
@@ -90,6 +99,8 @@ import de.opennoodle.gallery.core.model.create.CollageLine
 import de.opennoodle.gallery.core.model.create.CollageMaker
 import de.opennoodle.gallery.core.model.create.CollagePoint
 import de.opennoodle.gallery.core.model.create.CreatePhoto
+import de.opennoodle.gallery.core.rest.editor.Look
+import de.opennoodle.gallery.core.rest.editor.Orientation
 import de.opennoodle.gallery.ui.design.components.EmptyState
 import de.opennoodle.gallery.ui.design.components.Icons
 import de.opennoodle.gallery.ui.design.components.LargePage
@@ -98,15 +109,27 @@ import de.opennoodle.gallery.ui.design.components.Notice
 import de.opennoodle.gallery.ui.design.components.Press
 import de.opennoodle.gallery.ui.design.components.Problem
 import de.opennoodle.gallery.ui.design.components.RoundButton
+import de.opennoodle.gallery.ui.design.components.SecondButton
 import de.opennoodle.gallery.ui.design.components.focusRing
 import de.opennoodle.gallery.ui.design.components.largePageBottom
 import de.opennoodle.gallery.ui.design.components.largePageTop
 import de.opennoodle.gallery.ui.design.components.pressed
 import de.opennoodle.gallery.ui.design.strings.S
+import de.opennoodle.gallery.ui.design.strings.StringKey
 import de.opennoodle.gallery.ui.design.strings.tr
+import de.opennoodle.gallery.ui.editing.FramePlace
+import de.opennoodle.gallery.ui.editing.LocalDrawing
+import de.opennoodle.gallery.ui.editing.LookPicker
+import de.opennoodle.gallery.ui.editing.MarkupIcons
+import de.opennoodle.gallery.ui.editing.MarkupPad
+import de.opennoodle.gallery.ui.editing.MarkupPanel
+import de.opennoodle.gallery.ui.editing.PixelSample
+import de.opennoodle.gallery.ui.editing.drawMarks
 import de.opennoodle.gallery.ui.motion.Haptic
 import de.opennoodle.gallery.ui.motion.LocalHaptics
+import kotlinx.coroutines.withContext
 import kotlin.math.cos
+import kotlin.math.min
 import kotlin.math.sin
 
 /** The collage maker: the page, the photos to choose from, and how it looks. */
@@ -144,13 +167,14 @@ internal fun CollagePage(model: CollageModel, onBack: () -> Unit) {
           Column(Modifier.weight(1f).padding(top = top, bottom = largePageBottom()), Arrangement.spacedBy(12.dp)) {
             Saved(model)
             PageInView(model, { naming.requestFocus() }, Modifier.weight(1f, fill = false).heightIn(max = 620.dp))
-            Box(Modifier.fillMaxWidth().padding(horizontal = Side)) { Selected(model) }
+            if (model.tab == CollageModel.Tab.Design) Box(Modifier.fillMaxWidth().padding(horizontal = Side)) { Selected(model) }
           }
-          Column(
-            Modifier.widthIn(max = 340.dp).weight(.7f).verticalScroll(rememberScrollState()).padding(top = top, bottom = largePageBottom()), Arrangement.spacedBy(22.dp),
-          ) {
-            Strip(model)
-            CollageControls(model, naming)
+          Column(Modifier.widthIn(max = 340.dp).weight(.7f).padding(top = top)) {
+            Tabs(model)
+            Controls(model) {
+              Strip(model)
+              CollageControls(model, naming)
+            }
           }
         }
       } else {
@@ -161,7 +185,8 @@ internal fun CollagePage(model: CollageModel, onBack: () -> Unit) {
               Saved(model)
               PageInView(model, { naming.requestFocus() }, Modifier.weight(1f, fill = false))
             }
-            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = largePageBottom()), Arrangement.spacedBy(20.dp)) {
+            Tabs(model)
+            Controls(model) {
               Box(Modifier.fillMaxWidth().padding(horizontal = Side)) { Selected(model) }
               Strip(model)
               CollageControls(model, naming)
@@ -174,6 +199,85 @@ internal fun CollagePage(model: CollageModel, onBack: () -> Unit) {
 }
 
 internal val Side = 18.dp
+
+/** What is changed: it stays in view above what it leads to. */
+@Composable
+private fun Tabs(model: CollageModel) {
+  val haptics = LocalHaptics.current
+  val label = tr(S.collage_tabs)
+  SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = Side).testTag("collage-tabs").semantics { contentDescription = label }) {
+    val all = CollageModel.Tab.entries
+    all.forEachIndexed { index, tab ->
+      SegmentedButton(
+        model.tab == tab,
+        {
+          if (model.tab != tab) {
+            haptics.play(Haptic.Tick)
+            model.open(tab)
+          }
+        },
+        SegmentedButtonDefaults.itemShape(index, all.size), Modifier.testTag("collage-tab-${tab.name}"), icon = {},
+      ) { Text(tr(nameOf(tab)), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+    }
+  }
+}
+
+private fun nameOf(tab: CollageModel.Tab): StringKey = when (tab) {
+  CollageModel.Tab.Design -> S.collage_design
+  CollageModel.Tab.Looks -> S.editor_looks
+  CollageModel.Tab.Markup -> S.editor_markup
+}
+
+/** What the tab leads to, each scrolled for itself. */
+@Composable
+private fun Controls(model: CollageModel, design: @Composable () -> Unit) = key(model.tab) {
+  Column(
+    Modifier.fillMaxWidth().testTag("collage-controls").verticalScroll(rememberScrollState()).padding(top = 12.dp, bottom = largePageBottom()), Arrangement.spacedBy(20.dp),
+  ) {
+    when (model.tab) {
+      CollageModel.Tab.Design -> design()
+      CollageModel.Tab.Looks -> Looks(model)
+      CollageModel.Tab.Markup -> Markup(model)
+    }
+  }
+}
+
+/** The looks of the photo editor, for all photos or for the selected one. */
+@Composable
+private fun Looks(model: CollageModel) = Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(4.dp)) {
+  val drawing = LocalDrawing.current
+  val shown = model.sample
+  val pictures by produceState(emptyMap<Look?, ImageBitmap>(), shown, drawing) {
+    value = if (shown == null) emptyMap() else withContext(drawing) { PixelSample(shown.middle(), 200).looks() }
+  }
+  val selected = model.maker.selected
+  Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = Side), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+    Text(
+      if (selected == null) tr(S.collage_look_all) else tr(S.collage_look_one, "number" to selected + 1), Modifier.weight(1f).testTag("collage-look-of"),
+      color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium,
+    )
+    if (selected != null) SecondButton(tr(S.all_photos), { model.change { it.deselect() } }, Modifier.testTag("collage-look-all"), fill = false, small = true)
+  }
+  val look = model.look
+  LookPicker(
+    pictures, look.look, isOriginal = look.look == null, look.strength, enabled = true, onMove = { model.look = look.copy(strength = it) }, onSettle = {},
+  ) { model.look = CollageLook(it) }
+}
+
+/** The largest square in it. */
+private fun Bitmap.middle(): Bitmap {
+  val edge = min(width, height)
+  return Bitmap.createBitmap(software(), (width - edge) / 2, (height - edge) / 2, edge, edge)
+}
+
+@Composable
+private fun Markup(model: CollageModel) = Column(Modifier.fillMaxWidth()) {
+  Row(Modifier.fillMaxWidth().padding(horizontal = Side), Arrangement.End) {
+    RoundButton(MarkupIcons.Undo, tr(S.undo), "markup-undo", enabled = model.canUndo) { model.undo() }
+    RoundButton(MarkupIcons.Redo, tr(S.redo), "markup-redo", enabled = model.canRedo) { model.redo() }
+  }
+  MarkupPanel(model.drawing, model.drawing.draft, enabled = true)
+}
 
 @Composable
 private fun Saved(model: CollageModel) {
@@ -193,31 +297,45 @@ private fun PageInView(model: CollageModel, onName: () -> Unit, modifier: Modifi
 
 /**
  * The page itself. A frame is tapped to select its photo, which is then dragged and pinched in it. While none is, the lines between the
- * photos of a grid can be pulled. The title goes where it is dragged; a tap on it leads to its words.
+ * photos of a grid can be pulled. The title goes where it is dragged; a tap on it leads to its words. In Markup a finger draws over all of it.
  */
 @Composable
 private fun Page(model: CollageModel, onName: () -> Unit, modifier: Modifier) {
   val maker = model.maker
   val frames = maker.frames
+  val drawing = LocalDrawing.current
+  val looked = remember(model) { LookedPhotos() }
+  LaunchedEffect(model, drawing) { looked.follow(model, drawing) }
   // A collage is a picture: it does not turn around with the language, and neither does the box its photos lie in.
   CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
     BoxWithConstraints(modifier.shadow(8.dp, MaterialTheme.shapes.extraSmall).clip(MaterialTheme.shapes.extraSmall)) {
       val unit = maxWidth / Collage.PAGE_WIDTH.toFloat()
-      val pixels = with(LocalDensity.current) { unit.toPx() }
+      val density = LocalDensity.current.density
+      val pixels = unit.value * density
       Canvas(Modifier.fillMaxSize()) {
         drawIntoCanvas { canvas ->
-          val drawing = CollageDrawing(maker.design, frames, size.width.toDouble())
-          drawing.begin(canvas.nativeCanvas)
-          maker.chosen.forEachIndexed { index, id -> drawing.photo(canvas.nativeCanvas, index, model.pictures[id], maker.viewOf(id)) }
-          drawing.end(canvas.nativeCanvas)
+          val page = CollageDrawing(maker.design, frames, size.width.toDouble())
+          page.begin(canvas.nativeCanvas)
+          maker.chosen.forEachIndexed { index, id ->
+            val look = model.looks.of(id)
+            page.photo(canvas.nativeCanvas, index, looked.of(id, model.pictures[id], look), maker.viewOf(id), look.vignette)
+          }
+          page.end(canvas.nativeCanvas)
         }
       }
-      frames.forEachIndexed { index, frame -> Spot(model, index, frame, unit, pixels, isSelected = maker.selected == index) }
-      if (maker.selected == null) {
-        val lines = maker.lines
-        lines.forEachIndexed { index, line -> Handle(model, index, line, unit, pixels, line.isCrossed(lines)) }
+      if (model.tab != CollageModel.Tab.Markup) frames.forEachIndexed { index, frame -> Spot(model, index, frame, unit, pixels, isSelected = maker.selected == index) }
+      if (model.tab == CollageModel.Tab.Design) {
+        if (maker.selected == null) {
+          val lines = maker.lines
+          lines.forEachIndexed { index, line -> Handle(model, index, line, unit, pixels, line.isCrossed(lines)) }
+        }
+        CollageTitle.of(maker.design)?.let { TitleSpot(model, it.box, unit, pixels, onName) }
       }
-      CollageTitle.of(maker.design)?.let { TitleSpot(model, it.box, unit, pixels, onName) }
+      // The page is drawn on, not a photo: it is never turned.
+      val place = FramePlace(Rect(0f, 0f, maxWidth.value * density, maxHeight.value * density), Orientation.None, 0.0, density)
+      val draft = model.drawing.draft
+      Canvas(Modifier.fillMaxSize()) { drawMarks(draft.marks, place) }
+      if (model.tab == CollageModel.Tab.Markup) MarkupPad(model.drawing, draft, place, enabled = true)
     }
   }
 }

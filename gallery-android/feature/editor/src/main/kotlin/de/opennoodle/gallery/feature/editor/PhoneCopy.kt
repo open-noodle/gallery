@@ -20,6 +20,7 @@ import de.opennoodle.gallery.core.rest.editor.EditDraft
 import de.opennoodle.gallery.core.rest.editor.Orientation
 import de.opennoodle.gallery.core.rest.editor.PhotoSize
 import de.opennoodle.gallery.core.rest.editor.Straighten
+import de.opennoodle.gallery.ui.editing.MarkupDrawing
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope

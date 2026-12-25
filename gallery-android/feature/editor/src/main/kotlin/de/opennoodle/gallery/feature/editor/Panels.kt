@@ -1,27 +1,19 @@
 package de.opennoodle.gallery.feature.editor
 
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -29,15 +21,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -71,6 +59,10 @@ import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.StringKey
 import de.opennoodle.gallery.ui.design.strings.tr
 import de.opennoodle.gallery.ui.design.theme.OnPhoto
+import de.opennoodle.gallery.ui.editing.LabelledSlider
+import de.opennoodle.gallery.ui.editing.LocalDrawing
+import de.opennoodle.gallery.ui.editing.LookPicker
+import de.opennoodle.gallery.ui.editing.PictureTile
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.text.NumberFormat
@@ -220,27 +212,14 @@ internal fun LooksPanel(draft: EditDraft, samples: Samples?, enabled: Boolean, o
   val drawing = LocalDrawing.current
   val pictures by produceState(emptyMap<Look?, ImageBitmap>(), samples, invert) {
     val small = samples?.small ?: return@produceState
-    value = withContext(drawing) {
-      (listOf(null) + Look.entries).associateWith { small.picture(it?.adjust(100.0, invert) ?: Adjust(invert = invert)) }
-    }
+    value = withContext(drawing) { small.looks(invert) }
   }
   val chosen = draft.look
   Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(4.dp)) {
-    Row(
-      Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp).selectableGroup(),
-      Arrangement.spacedBy(8.dp),
-    ) {
-      for (look in listOf(null) + Look.entries) {
-        LookTile(lookName(look), pictures[look], if (look == null) chosen == null && draft.isOriginal else chosen?.look == look, enabled, "look-${look?.name ?: "Original"}") { onPick(look) }
-      }
-    }
-    if (chosen != null) {
-      val percent = NumberFormat.getPercentInstance(LocalStrings.current.locale.locale).format(chosen.strength / 100)
-      LabelledSlider(
-        tr(S.editor_strength), percent, chosen.strength, 10.0..100.0, enabled, "look-strength", { onMove(chosen.copy(strength = it.roundToInt().toDouble())) },
-        onSettle, null, Modifier.padding(horizontal = 20.dp),
-      )
-    }
+    LookPicker(
+      pictures, chosen?.look, isOriginal = draft.isOriginal, chosen?.strength ?: 100.0, enabled, onMove = { to -> chosen?.let { onMove(it.copy(strength = to)) } },
+      onSettle, onPick,
+    )
     AutoButton(enabled && samples != null, Modifier.padding(horizontal = 20.dp), onAuto)
   }
 }
@@ -283,7 +262,7 @@ internal fun PortraitPanel(
       Arrangement.spacedBy(8.dp),
     ) {
       for (light in PortraitLight.entries) {
-        LookTile(lightName(light), pictures[light], portrait.light == light, enabled, "light-${light.name}") { onLight(light) }
+        PictureTile(lightName(light), pictures[light], portrait.light == light, enabled, "light-${light.name}") { onLight(light) }
       }
     }
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp), Arrangement.spacedBy(2.dp)) {
@@ -323,38 +302,6 @@ private fun lightName(light: PortraitLight): String = tr(
     PortraitLight.Stage -> S.editor_portrait_stage
     PortraitLight.StageMono -> S.editor_portrait_stageMono
     PortraitLight.HighKey -> S.editor_portrait_highKey
-  },
-)
-
-@Composable
-private fun LookTile(name: String, picture: ImageBitmap?, selected: Boolean, enabled: Boolean, tag: String, onClick: () -> Unit) {
-  val accent = MaterialTheme.colorScheme.primary
-  val shape = MaterialTheme.shapes.medium
-  Column(
-    Modifier.widthIn(min = 72.dp).clip(shape).selectable(selected, enabled = enabled, role = Role.RadioButton, onClick = onClick).testTag(tag).padding(2.dp),
-    Arrangement.spacedBy(4.dp), Alignment.CenterHorizontally,
-  ) {
-    val frame = Modifier.size(68.dp).clip(shape).background(OnPhoto.content.copy(alpha = .08f))
-      .then(if (selected) Modifier.border(2.5.dp, accent, shape) else Modifier)
-    if (picture == null) Box(frame) else Image(picture, null, frame, contentScale = ContentScale.Crop)
-    Text(name, color = if (selected) accent else OnPhoto.content, style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false)
-  }
-}
-
-@Composable
-private fun lookName(look: Look?): String = tr(
-  when (look) {
-    null -> S.editor_look_original
-    Look.Vivid -> S.editor_look_vivid
-    Look.Warm -> S.editor_look_warm
-    Look.Cool -> S.editor_look_cool
-    Look.Golden -> S.editor_look_golden
-    Look.Soft -> S.editor_look_soft
-    Look.Film -> S.editor_look_film
-    Look.Faded -> S.editor_look_faded
-    Look.Dramatic -> S.editor_look_dramatic
-    Look.Mono -> S.editor_look_mono
-    Look.Noir -> S.editor_look_noir
   },
 )
 
@@ -430,35 +377,6 @@ private fun decimal(value: Double): String = NumberFormat.getNumberInstance(Loca
   minimumFractionDigits = 1
   maximumFractionDigits = 1
 }.format(value)
-
-/** A slider with its name and value above it. A double tap on those puts it back ([onZero]), as a double click does on the web. */
-@Composable
-internal fun LabelledSlider(
-  label: String, shown: String, value: Double, range: ClosedFloatingPointRange<Double>, enabled: Boolean, tag: String, onMove: (Double) -> Unit, onSettle: () -> Unit,
-  onZero: (() -> Unit)?, modifier: Modifier = Modifier,
-) {
-  val zero by rememberUpdatedState(onZero)
-  Column(modifier.fillMaxWidth()) {
-    Row(
-      Modifier.fillMaxWidth().then(if (enabled && onZero != null) Modifier.pointerInput(Unit) { detectTapGestures(onDoubleTap = { zero?.invoke() }) } else Modifier)
-        .padding(top = 4.dp),
-    ) {
-      Text(label, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
-      Text(shown, style = MaterialTheme.typography.labelLarge)
-    }
-    Slider(
-      value = value.toFloat(),
-      onValueChange = { onMove(it.toDouble()) },
-      onValueChangeFinished = onSettle,
-      valueRange = range.start.toFloat()..range.endInclusive.toFloat(),
-      enabled = enabled,
-      modifier = Modifier.fillMaxWidth().testTag(tag).semantics {
-        contentDescription = label
-        stateDescription = shown
-      },
-    )
-  }
-}
 
 /** Below every tool: back to the photo as it was taken. It removes the edits: red. */
 @Composable

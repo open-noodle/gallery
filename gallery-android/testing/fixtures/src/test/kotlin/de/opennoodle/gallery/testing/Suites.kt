@@ -24,6 +24,7 @@ object Suites {
     "editor" to "core:rest, EditorFixtureTest",
     "portrait" to "core:rest, PortraitFixtureTest",
     "markup" to "core:rest, MarkupFixtureTest",
+    "stickers" to "core:rest, StickersFixtureTest",
     "edit_place" to "core:rest, EditPlaceFixtureTest",
   )
 

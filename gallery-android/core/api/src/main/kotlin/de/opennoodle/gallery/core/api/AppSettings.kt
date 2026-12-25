@@ -71,6 +71,8 @@ data class AppSettings(
   val signature: String? = null,
   /** Whose it is: nobody else who signs in here gets it. */
   val signatureOf: String? = null,
+  /** The stickers used last and their skin tone, as `StickerMemory` in `core:rest` writes them. Null: none yet. */
+  val stickers: String? = null,
 ) {
   fun signatureFor(user: String): String? = signature.takeIf { signatureOf == user }
 }

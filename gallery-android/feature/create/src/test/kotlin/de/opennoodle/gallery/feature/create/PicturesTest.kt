@@ -24,6 +24,10 @@ import de.opennoodle.gallery.core.model.create.CollageTitlePlace
 import de.opennoodle.gallery.core.model.create.Described
 import de.opennoodle.gallery.core.model.create.DescribedKind
 import de.opennoodle.gallery.core.model.create.DescribedPart
+import de.opennoodle.gallery.core.rest.editor.Look
+import de.opennoodle.gallery.core.rest.editor.MarkupFont
+import de.opennoodle.gallery.core.rest.editor.MarkupKind
+import de.opennoodle.gallery.core.rest.editor.MarkupMark
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -113,4 +117,50 @@ class PicturesTest {
   }
   @Test fun `collage on a phone that lies`() = collage("collage-lying", size = PhoneLying)
   @Test fun `collage on a tablet`() = collage("collage-tablet", size = Tablet, title = "Iceland")
+
+  private fun open(tab: CollageModel.Tab) = compose.onNodeWithTag("collage-tab-${tab.name}").performSemanticsAction(SemanticsActions.OnClick)
+  private fun press(tag: String) = compose.onNodeWithTag(tag).performSemanticsAction(SemanticsActions.OnClick)
+
+  private fun looks(name: String, size: DpSize = Phone, dark: Boolean = false, fontScale: Float = 1f, language: String = "en") {
+    compose.setContent { Window(size, dark, fontScale, language) { Maker("Iceland") { it.select(1) } } }
+    open(CollageModel.Tab.Looks)
+    press("look-Noir")
+    capture(name)
+  }
+
+  private fun drawn(name: String, size: DpSize = Phone, dark: Boolean = false, fontScale: Float = 1f, language: String = "en", act: () -> Unit = {}) {
+    lateinit var model: CollageModel
+    compose.setContent {
+      Window(size, dark, fontScale, language) {
+        val scope = rememberCoroutineScope()
+        model = remember { CollageModel(FakePorts(scope), CollageMaker.of(photos(1..9), 4, "Iceland")!!) }
+        CollagePage(model) {}
+      }
+    }
+    compose.runOnIdle {
+      model.look = CollageLook(Look.Soft)
+      model.open(CollageModel.Tab.Markup)
+      model.drawing.change {
+        it.copy(
+          marks = listOf(
+            MarkupMark(MarkupKind.Highlighter, listOf(.2, .93, .8, .93), "#ffd23f", width = 50.0, opacity = 45.0),
+            MarkupMark(MarkupKind.Arrow, listOf(.15, .8, .4, .6), "#1d7afc", width = 12.0),
+            MarkupMark(MarkupKind.Text, listOf(.7, .15), "#ffffff", width = 60.0, text = "Anna", font = MarkupFont.Round),
+          ),
+        )
+      }
+      model.drawing.add("🐶")
+    }
+    act()
+    capture(name)
+  }
+
+  @Test fun `looks of a collage, one photo without colours`() = looks("collage-looks")
+  @Test fun `looks of a collage in the dark, from the right`() = looks("collage-looks-dark-rtl", dark = true, language = "ar")
+  @Test fun `looks of a collage in large letters`() = looks("collage-looks-font-200", fontScale = 2f, language = "de")
+  @Test fun `looks of a collage on a phone that lies`() = looks("collage-looks-lying", size = PhoneLying)
+  @Test fun `drawing on a collage`() = drawn("collage-markup")
+  @Test fun `drawing on a collage in the dark, from the right`() = drawn("collage-markup-dark-rtl", dark = true, language = "ar")
+  @Test fun `drawing on a collage in large letters`() = drawn("collage-markup-font-200", fontScale = 2f, language = "de")
+  @Test fun `drawing on a collage on a tablet`() = drawn("collage-markup-tablet", size = Tablet)
 }

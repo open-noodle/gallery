@@ -1,13 +1,14 @@
 package de.opennoodle.gallery.feature.create
 
 import android.graphics.Bitmap
-import de.opennoodle.gallery.core.api.AssetKind
 import de.opennoodle.gallery.core.api.AssetDetails
+import de.opennoodle.gallery.core.api.AssetKind
 import de.opennoodle.gallery.core.api.AssetVisibility
 import de.opennoodle.gallery.core.api.Memories
 import de.opennoodle.gallery.core.api.Memory
 import de.opennoodle.gallery.core.model.create.CreatePhoto
 import de.opennoodle.gallery.core.model.create.Described
+import de.opennoodle.gallery.ui.editing.MarkupKept
 import kotlinx.coroutines.CoroutineScope
 import java.util.Base64
 
@@ -36,6 +37,9 @@ interface CreatePorts {
   /** Outlives the pages: a collage that is being saved is saved, also when its page is left. */
   val scope: CoroutineScope
   val memories: Memories
+
+  /** The signature and the stickers of this device. */
+  val markup: MarkupKept
 
   /** The title a memory has elsewhere in the app. */
   fun title(memory: Memory): String

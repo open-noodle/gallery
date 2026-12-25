@@ -162,6 +162,10 @@ class PicturesTest {
       up()
     }
   }
+  @Test fun markupSticker() = picture("markup-sticker", ports = drawn()) {
+    drawing(it)
+    compose.runOnIdle { it.opened!!.desk.add("🐶") }
+  }
   @Test fun markupInAnyColor() = picture("markup-color", ports = drawn()) { drawing(it); press("markup-color-any") }
   @Test fun markupUnderACrop() = picture("markup-crop", ports = drawn(edits = listOf(EditAction.Crop(40, 30, 300, 220)))) { it.sampled(); press("tool-Crop") }
 

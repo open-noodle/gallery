@@ -3,6 +3,7 @@ package de.opennoodle.gallery.feature.editor
 import android.graphics.Bitmap
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -17,7 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -83,12 +83,18 @@ import de.opennoodle.gallery.ui.design.components.Notice
 import de.opennoodle.gallery.ui.design.components.Problem
 import de.opennoodle.gallery.ui.design.components.RoundButton
 import de.opennoodle.gallery.ui.design.components.ToastHost
-import de.opennoodle.gallery.ui.design.theme.OnPhoto
 import de.opennoodle.gallery.ui.design.shell.BackLayer
 import de.opennoodle.gallery.ui.design.shell.LocalBackDepth
 import de.opennoodle.gallery.ui.design.shell.OnBack
 import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.tr
+import de.opennoodle.gallery.ui.design.theme.OnPhoto
+import de.opennoodle.gallery.ui.editing.FramePlace
+import de.opennoodle.gallery.ui.editing.LocalDrawing
+import de.opennoodle.gallery.ui.editing.MarkupIcons
+import de.opennoodle.gallery.ui.editing.MarkupPad
+import de.opennoodle.gallery.ui.editing.MarkupPanel
+import de.opennoodle.gallery.ui.editing.shrunk
 import de.opennoodle.gallery.ui.motion.Haptic
 import de.opennoodle.gallery.ui.motion.LocalHaptics
 import de.opennoodle.gallery.ui.motion.LocalMotionPolicy
@@ -253,8 +259,8 @@ private fun TopBar(
       style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, onTextLayout = { fits = !it.hasVisualOverflow },
     )
     val idle = ready != null && !ready.saving
-    RoundButton(EditorIcons.Undo, tr(S.undo), "undo", tint = OnPhoto.content, enabled = idle && ready.history.canUndo, onClick = onUndo)
-    RoundButton(EditorIcons.Redo, tr(S.redo), "redo", tint = OnPhoto.content, enabled = idle && ready.history.canRedo, onClick = onRedo)
+    RoundButton(MarkupIcons.Undo, tr(S.undo), "undo", tint = OnPhoto.content, enabled = idle && ready.history.canUndo, onClick = onUndo)
+    RoundButton(MarkupIcons.Redo, tr(S.redo), "redo", tint = OnPhoto.content, enabled = idle && ready.history.canRedo, onClick = onRedo)
     if (ready?.offersCopy == true) SaveMenu(enabled = idle && online, canCopy = ready.canCopy, onCopy)
     // Saving says so on the button itself: no spinner over the photo.
     MainButton(
@@ -432,7 +438,7 @@ private fun Ready(open: OpenEdit, ready: EditorState.Ready, online: Boolean, wid
           },
           onShowDepth = { open.showsDepth = !open.showsDepth },
         )
-        EditorTool.Markup -> MarkupPanel(open.desk, open.desk.draft, ports, enabled)
+        EditorTool.Markup -> MarkupPanel(open.desk, open.desk.draft, enabled)
         EditorTool.Trim -> { val trim = draft.trim!!; TrimPanel(
           trim, position, playing, enabled,
           onMove = { session.move(draft.copy(trim = it)) },
@@ -488,7 +494,7 @@ private fun ToolTabs(tools: List<EditorTool>, shown: EditorTool, onPick: (Editor
               EditorTool.Adjust -> EditorIcons.Adjust
               EditorTool.Trim -> EditorIcons.Trim
               EditorTool.Portrait -> EditorIcons.Portrait
-              EditorTool.Markup -> EditorIcons.Markup
+              EditorTool.Markup -> MarkupIcons.Pencil
             },
             null, tint = color,
           )

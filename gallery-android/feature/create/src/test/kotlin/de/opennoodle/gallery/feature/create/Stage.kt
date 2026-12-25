@@ -35,15 +35,20 @@ import de.opennoodle.gallery.core.model.AppException
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.create.CreatePhoto
 import de.opennoodle.gallery.core.model.create.Described
+import de.opennoodle.gallery.core.rest.editor.Signature
+import de.opennoodle.gallery.core.rest.editor.StickerMemory
 import de.opennoodle.gallery.ui.design.strings.ProvideStrings
 import de.opennoodle.gallery.ui.design.strings.rememberStringsLoader
 import de.opennoodle.gallery.ui.design.theme.GalleryTheme
+import de.opennoodle.gallery.ui.editing.LocalDrawing
+import de.opennoodle.gallery.ui.editing.MarkupKept
 import de.opennoodle.gallery.ui.motion.Haptics
 import de.opennoodle.gallery.ui.motion.LocalHaptics
 import de.opennoodle.gallery.ui.motion.LocalMotionPolicy
 import de.opennoodle.gallery.ui.motion.MotionPolicy
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 
 val Phone = DpSize(412.dp, 915.dp)
@@ -59,7 +64,7 @@ fun Window(size: DpSize = Phone, dark: Boolean = false, fontScale: Float = 1f, l
       DeviceConfigurationOverride.LayoutDirection(if (language == "ar") LayoutDirection.Rtl else LayoutDirection.Ltr),
   ) {
     ProvideStrings(rememberStringsLoader()) {
-      CompositionLocalProvider(LocalMotionPolicy provides MotionPolicy.Reduced, LocalHaptics provides Haptics(LocalView.current)) {
+      CompositionLocalProvider(LocalMotionPolicy provides MotionPolicy.Reduced, LocalHaptics provides Haptics(LocalView.current), LocalDrawing provides Dispatchers.Unconfined) {
         GalleryTheme { Box(Modifier.testTag("window").background(MaterialTheme.colorScheme.surface)) { content() } }
       }
     }
@@ -95,6 +100,10 @@ class FakePorts(override val scope: CoroutineScope) : CreatePorts {
   val lane = MutableStateFlow<List<Memory>?>(null)
   override val memories = object : Memories by Memories.None {
     override val lane = this@FakePorts.lane
+  }
+  override val markup = object : MarkupKept {
+    override var signature: Signature? = null
+    override var stickers = StickerMemory()
   }
   val asked = ArrayList<String>()
   val answers = HashMap<String, Result<Described>>()

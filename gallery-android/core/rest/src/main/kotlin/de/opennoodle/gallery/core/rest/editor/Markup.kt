@@ -1,13 +1,13 @@
 package de.opennoodle.gallery.core.rest.editor
 
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.sin
-import kotlinx.serialization.SerialName
-import kotlinx.serialization.Serializable
 
 /** What can be drawn on a photo, with the server's names (`MarkupKind`). */
 @Serializable
@@ -77,7 +77,13 @@ data class MarkupMark(
   /** A text without a word is a mark nobody can see. */
   val isSeen: Boolean get() = kind != MarkupKind.Text || !text.isNullOrBlank()
 
+  /** A sticker is a text of one emoji, so nothing that reads marks has to know stickers. */
+  val isSticker: Boolean get() = kind == MarkupKind.Text && Emoji.isOne(text.orEmpty())
+
   companion object {
+    /** How large a text can be made. */
+    val TEXT_SIZES = 15.0..600.0
+
     /** The server takes this many numbers for one line. */
     private const val MOST_NUMBERS = 4000
 
@@ -181,11 +187,17 @@ fun interface MarkupMeasure {
   fun width(text: String, font: MarkupFont, size: Double): Double
 }
 
+/** The width and height of an emoji as it is drawn: the line it is on has much more room under it than over it. */
+fun interface StickerMeasure {
+  fun size(emoji: String, size: Double): Pair<Double, Double>
+}
+
 /** The frame with what is needed to know how large a text is. */
-class MarkupCanvas(val view: MarkupView, private val measure: MarkupMeasure) {
+class MarkupCanvas(val view: MarkupView, private val sticker: StickerMeasure = StickerMeasure { _, size -> size to size }, private val measure: MarkupMeasure) {
   /** How much room a text takes, upright: its width and height. */
   fun textSize(mark: MarkupMark): Pair<Double, Double> {
     val size = mark.width * view.unit
+    if (mark.isSticker) return sticker.size(mark.text.orEmpty(), size)
     val lines = mark.text.orEmpty().split('\n')
     return lines.maxOf { measure.width(it, mark.font ?: MarkupFont.Plain, size) } to lines.size * size * LINE_HEIGHT
   }

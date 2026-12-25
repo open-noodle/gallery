@@ -20,6 +20,7 @@ gallery-android/fixtures/
   editor/editor.json                     the editor's colours, looks, Auto, straightening and guide lines, exported by the web (below)
   portrait/portrait.json                 the editor's blur and lights by depth, exported by the web (below)
   markup/markup.json                     where a drawing lies on a photo, neat shapes and the magnifier, exported by the web (below)
+  stickers/stickers.json                 what is one emoji, and its skin tone, exported by the web (below)
   edit_place/edit_place.json             whether a photo is edited on the server or on the phone, written by hand (below)
   collage/collage.json                   the geometry of a collage, exported by the web (below)
 mobile/test/gallery/native_fixtures/     the Dart exporters (they are tests)
@@ -356,6 +357,20 @@ photo as it is shown before its quarter turns. A mark's `width` is 10 when it ha
 | `neaten` | `points` | `kind`, `from`, `to`, or null |
 | `loupeOf` | `mark`, `size` of the photo | `x y radius`, in millionths |
 | `magnify` | `photo` (`width`, `height`, `colors`), `loupes`, `degrees` | all pixels; a value may be one off |
+
+## Stickers (`stickers`, exported by the web)
+
+One emoji on a photo or a collage. The web replays the file too (`stickers-fixture.spec.ts`), and the same command writes the
+emoji to choose from into both apps, from the web's list (`EmojiList.swift`, `EmojiList.kt`):
+
+```bash
+cd web && node src/lib/gallery/edit/export-stickers.ts
+```
+
+| `fn` | input | expected |
+| --- | --- | --- |
+| `isSticker` | `text` | whether it is one emoji and nothing else |
+| `withTone` | `emoji`, `hasTone`, `tone` from 0 (yellow) to 5 (dark) | the emoji with that skin tone |
 
 ## Where a photo is edited (`edit_place`, written by hand)
 

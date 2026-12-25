@@ -2,6 +2,7 @@ package de.opennoodle.gallery.feature.create
 
 import android.graphics.Bitmap
 import android.graphics.Color
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.create.Collage
@@ -11,7 +12,15 @@ import de.opennoodle.gallery.core.model.create.CollageMaker
 import de.opennoodle.gallery.core.model.create.CollagePoint
 import de.opennoodle.gallery.core.model.create.CollageTitlePlace
 import de.opennoodle.gallery.core.model.create.CollageView
+import de.opennoodle.gallery.core.rest.editor.AdjustPixels
+import de.opennoodle.gallery.core.rest.editor.Look
+import de.opennoodle.gallery.core.rest.editor.MarkupKind
+import de.opennoodle.gallery.core.rest.editor.MarkupMark
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -31,7 +40,8 @@ class CollageDrawingTest {
 
   private fun maker(title: String = "", change: (CollageMaker) -> CollageMaker) = change(CollageMaker.of(photos(1..2, 400, 400), title = title)!!)
 
-  private fun draw(maker: CollageMaker, images: Map<RemoteId, Bitmap>) = runBlocking { CollageDrawing.draw(maker) { photo, _ -> images.getValue(photo.id) } }
+  private fun draw(maker: CollageMaker, images: Map<RemoteId, Bitmap>, looks: CollageLooks = CollageLooks(), marks: List<MarkupMark> = emptyList()) =
+    runBlocking { CollageDrawing.draw(maker, looks, marks) { photo, _ -> images.getValue(photo.id) } }
 
   private fun allRed(maker: CollageMaker) = draw(maker, maker.chosen.associateWith { picture(400, 400, red) })
 
@@ -180,5 +190,104 @@ class CollageDrawingTest {
       val last = maker.frames.last().box
       assertTrue("$layout $ratio", page.isNear(last.x + last.width / 2, last.y + last.height / 2, red))
     }
+  }
+
+  /** A look changes the colours only: a photo that is moved and zoomed shows the same part of itself with one. */
+  @Test
+  fun `a look changes the colours of its photo only`() {
+    for (layout in listOf(CollageLayout.Grid2, CollageLayout.Portholes, CollageLayout.Prints)) {
+      val maker = maker { it.withLayout(layout).zoom(0, 2.0).drag(0, 0.0, 60.0) }
+      val images = mapOf(maker.chosen[0] to picture(400, 400, red, lower = green), maker.chosen[1] to picture(400, 400, blue))
+      val before = draw(maker, images)
+      val after = draw(maker, images, CollageLooks().with(CollageLook(Look.Mono), maker.chosen[0]))
+      val first = maker.frames[0].box
+      val second = maker.frames[1].box
+      var gray = 0
+      var same = 0
+      var places = 0
+      for (x in 5 until 1000 step 20) for (y in 5 until (1000 / maker.design.ratio).toInt() step 20) {
+        places++
+        val old = before.at(x.toDouble(), y.toDouble())
+        val new = after.at(x.toDouble(), y.toDouble())
+        if (old.zip(new).all { abs(it.first - it.second) < 8 }) same++
+        if (old.max() - old.min() > 60 && new.max() - new.min() < 8) {
+          gray++
+          assertTrue("$layout $x $y", x > first.x - 40 && x < first.x + first.width + 40 && y > first.y - 40 && y < first.y + first.height + 40)
+        }
+      }
+      assertTrue("$layout: $gray gray and $same the same of $places", gray > 100 && gray + same > places - 60)
+      assertTrue(after.isNear(second.x + second.width / 2, second.y + second.height / 2, blue))
+    }
+  }
+
+  /** The edges get darker around the frame, not around the photo: as the photo editor has it for a photo of that shape. */
+  @Test
+  fun `a vignette is around what the frame shows`() {
+    val maker = maker { it.withLayout(CollageLayout.Grid2).zoom(0, 4.0) }
+    val gray = 0xA0A0A0
+    val page = draw(maker, maker.chosen.associateWith { picture(400, 400, gray) }, CollageLooks(CollageLook(Look.Noir)))
+    for (frame in maker.frames.map { it.box }) {
+      val wide = frame.width.toInt()
+      val high = frame.height.toInt()
+      val wanted = IntArray(wide * high) { CollageDrawing.opaque(gray) }.also { AdjustPixels(Look.Noir.adjust(100.0), wide, high).apply(it) }
+      for ((x, y) in listOf(.5 to .5, .02 to .02, .98 to .5, .8 to .9)) {
+        val seen = page.at(frame.x + x * wide, frame.y + y * high)[0]
+        val want = Color.red(wanted[(y * high).toInt() * wide + (x * wide).toInt()])
+        assertTrue("$x $y: $seen for $want", abs(seen - want) <= 4)
+      }
+      assertTrue(page.at(frame.x + wide / 2, frame.y + high / 2)[0] - page.at(frame.x + 6, frame.y + 6)[0] > 25)
+    }
+  }
+
+  @Test
+  fun `what is drawn lies over the page and its title`() {
+    val maker = maker("Oslo") { it.withLayout(CollageLayout.Grid2) }
+    val images = mapOf(maker.chosen[0] to picture(400, 400, red), maker.chosen[1] to picture(400, 400, 0xE0E0E0))
+    val height = maker.design.page.height
+    val second = maker.frames[1].box
+    val x = second.x + second.width / 2
+    val y = second.y + second.height / 2
+    val title = CollageTitle.of(maker.design)!!.middle
+    val marks = listOf(
+      MarkupMark(MarkupKind.Box, listOf(.1, .05, .3, .15), "#22c55e", filled = true),
+      MarkupMark(MarkupKind.Highlighter, listOf(x / 1000, y / height, x / 1000 + .01, y / height), "#facc15", width = 60.0),
+      MarkupMark(MarkupKind.Box, listOf(.3, title.y / height - .03, .7, title.y / height + .03), "#1d7afc", filled = true),
+    )
+    val before = draw(maker, images)
+    val after = draw(maker, images, marks = marks)
+    assertTrue(after.isNear(200.0, height * .1, 0x22C55E))
+    val marked = after.at(x, y)
+    assertTrue("$marked", before.isNear(x, y, 0xE0E0E0) && marked[0] > 180 && marked[2] < 120)
+    assertTrue("over the title", (310..690 step 5).all { after.isNear(it.toDouble(), title.y, 0x1D7AFC) })
+    assertTrue("beside them the photo is as it was", after.isNear(200.0, height * .3, red))
+  }
+
+  @Test
+  fun `a page on screen works a look out once for each change`() = runBlocking {
+    val model = CollageModel(FakePorts(this), maker { it })
+    for (id in model.maker.chosen) model.pictures[id] = picture(40, 30, red)
+    val looked = LookedPhotos()
+    fun shown(index: Int) = model.maker.chosen[index].let { looked.of(it, model.pictures[it], model.looks.of(it)) }
+    val following = launch(start = CoroutineStart.UNDISPATCHED) { looked.follow(model, Dispatchers.Unconfined) }
+    suspend fun settle() {
+      Snapshot.sendApplyNotifications()
+      repeat(10) { yield() }
+    }
+    settle()
+    assertTrue("a photo without a look is drawn as it is", shown(0) === model.pictures[model.maker.chosen[0]] && looked.count == 0)
+    model.look = CollageLook(Look.Mono)
+    settle()
+    assertEquals(2, looked.count)
+    assertTrue(shown(1)!!.getPixel(5, 5).let { Color.red(it) == Color.blue(it) })
+    model.change { it.zoom(0, 2.0).select(0) }
+    settle()
+    assertEquals("moved, not coloured again", 2, looked.count)
+    model.look = CollageLook(Look.Warm)
+    settle()
+    assertEquals("only the one that changed", 3, looked.count)
+    model.look = CollageLook()
+    settle()
+    assertTrue("its own look can be none", shown(0) === model.pictures[model.maker.chosen[0]] && looked.count == 3)
+    following.cancel()
   }
 }

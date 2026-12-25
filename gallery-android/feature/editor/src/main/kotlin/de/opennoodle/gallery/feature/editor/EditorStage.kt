@@ -15,8 +15,9 @@ import de.opennoodle.gallery.core.rest.editor.EditSession
 import de.opennoodle.gallery.core.rest.editor.EditTools
 import de.opennoodle.gallery.core.rest.editor.PhoneEdits
 import de.opennoodle.gallery.core.rest.editor.PortraitAim
-import de.opennoodle.gallery.core.rest.editor.Signature
 import de.opennoodle.gallery.ui.design.strings.StringKey
+import de.opennoodle.gallery.ui.editing.MarkupDesk
+import de.opennoodle.gallery.ui.editing.MarkupKept
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -63,8 +64,8 @@ interface EditorPorts {
   /** The lines over a crop, as they were last chosen on this device. */
   var cropGuide: CropGuideChoice
 
-  /** The signature that was last drawn on this device, by whoever is signed in. */
-  var signature: Signature?
+  /** The signature and the stickers of this device. */
+  val markup: MarkupKept
 
   /** Everything was saved: the new pictures arrive through the sync. */
   fun saved(photo: RemoteId)
@@ -80,6 +81,7 @@ class OpenEdit internal constructor(
   val tools: EditTools,
   val session: EditSession,
   internal val scope: CoroutineScope,
+  kept: MarkupKept,
   val here: PhotoHere? = null,
   private val copy: PhoneCopy? = null,
 ) {
@@ -98,7 +100,7 @@ class OpenEdit internal constructor(
   internal var straightening by mutableStateOf(false)
   internal var straightened by mutableStateOf<Straightened?>(null)
 
-  internal val desk = MarkupDesk(session)
+  internal val desk = MarkupDesk(PhotoPage(session), kept)
 
   internal var depth by mutableStateOf<Depth>(Depth.None)
     private set
@@ -176,14 +178,14 @@ class EditorStage(private val scope: CoroutineScope, internal val ports: EditorP
 
   private fun open(photo: RemoteId, tools: EditTools, kept: EditSession.Kept?, tool: EditorTool?) {
     val own = begin()
-    opened = OpenEdit(photo, tools, ports.session(photo, tools, kept, own), own).also { it.tool = tool }
+    opened = OpenEdit(photo, tools, ports.session(photo, tools, kept, own), own, ports.markup).also { it.tool = tool }
   }
 
   private fun open(here: PhotoHere, kept: EditSession.Kept?, tool: EditorTool?) {
     val copy = PhoneCopy(here, ports.phone ?: return)
     val own = begin()
     own.coroutineContext[Job]!!.invokeOnCompletion { copy.close() }
-    opened = OpenEdit(null, PhoneEdits.TOOLS, PhoneEdits(copy::size, copy::save).session(own, kept), own, here, copy).also { it.tool = tool }
+    opened = OpenEdit(null, PhoneEdits.TOOLS, PhoneEdits(copy::size, copy::save).session(own, kept), own, ports.markup, here, copy).also { it.tool = tool }
   }
 
   private fun begin(): CoroutineScope {

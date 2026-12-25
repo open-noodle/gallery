@@ -20,7 +20,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
@@ -45,7 +44,6 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -54,7 +52,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import de.opennoodle.gallery.core.model.create.Collage
@@ -63,6 +60,8 @@ import de.opennoodle.gallery.core.model.create.CollageLayout
 import de.opennoodle.gallery.core.model.create.CollageMaker
 import de.opennoodle.gallery.core.model.create.CollagePage
 import de.opennoodle.gallery.core.model.create.CollageTitlePlace
+import de.opennoodle.gallery.ui.design.components.ColorMixer
+import de.opennoodle.gallery.ui.design.components.MixedColor
 import de.opennoodle.gallery.ui.design.components.Press
 import de.opennoodle.gallery.ui.design.components.focusRing
 import de.opennoodle.gallery.ui.design.components.pressed
@@ -168,63 +167,17 @@ private fun Colors(
     }
     Chip(isMixing || (color != null && color !in colors), tr(S.collage_any_color), "$tag-any", {
       isMixing = !isMixing
-      if (isMixing && (color == null || color in colors)) onPick(Mixed.of(color ?: automatic).start().rgb)
+      if (isMixing && (color == null || color in colors)) onPick(MixedColor.of(color ?: automatic).start().rgb)
     }, isRound = true) {
-      Swatch(Modifier.background(Brush.sweepGradient(Mixed.hues), CircleShape))
+      Swatch(Modifier.background(Brush.sweepGradient(MixedColor.hues), CircleShape))
       if (color != null && color !in colors) Box(Modifier.size(16.dp).background(Color(CollageDrawing.opaque(color)), CircleShape))
     }
   }
-  if (isMixing && color != null) Mixer(color, tag, onPick)
+  if (isMixing && color != null) ColorMixer(color, tag, Modifier.padding(horizontal = Side), onMove = onPick)
 }
 
 @Composable
 private fun Swatch(modifier: Modifier) = Box(Modifier.size(34.dp).then(modifier).border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape))
-
-/** A color as it is mixed: [hue] in degrees, the others from 0 to 1. */
-private data class Mixed(val hue: Float, val saturation: Float, val brightness: Float) {
-  val rgb: Int get() = android.graphics.Color.HSVToColor(floatArrayOf(hue, saturation, brightness)) and 0xFFFFFF
-
-  /** Something that can be seen to change with the hue: a gray does not. */
-  fun start() = if (saturation < .05f) Mixed(210f, .6f, maxOf(brightness, .7f)) else this
-
-  companion object {
-    val hues = List(7) { Color.hsv(it * 60f, 1f, 1f) }
-
-    fun of(rgb: Int): Mixed = FloatArray(3).also { android.graphics.Color.colorToHSV(CollageDrawing.opaque(rgb), it) }.let { (hue, saturation, brightness) -> Mixed(hue, saturation, brightness) }
-  }
-}
-
-/** Any color, by three sliders: Android has no picker of its own. */
-@Composable
-private fun Mixer(color: Int, tag: String, onPick: (Int) -> Unit) {
-  // Black has no hue, and a file's color not all of one: what the sliders say is kept as long as it is this color.
-  var last by remember { mutableStateOf(Mixed.of(color)) }
-  val now = last.takeIf { it.rgb == color } ?: Mixed.of(color)
-  fun mix(next: Mixed) {
-    last = next
-    onPick(next.rgb)
-  }
-  Column(Modifier.fillMaxWidth().padding(horizontal = Side)) {
-    Shade(S.color_hue, now.hue, 360f, "$tag-hue", Mixed.hues) { mix(now.copy(hue = it)) }
-    Shade(S.editor_adjust_saturation, now.saturation, 1f, "$tag-saturation", listOf(0f, 1f).map { Color.hsv(now.hue, it, now.brightness) }) { mix(now.copy(saturation = it)) }
-    Shade(S.color_brightness, now.brightness, 1f, "$tag-brightness", listOf(0f, 1f).map { Color.hsv(now.hue, now.saturation, it) }) { mix(now.copy(brightness = it)) }
-  }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun Shade(name: StringKey, value: Float, most: Float, tag: String, shades: List<Color>, onMove: (Float) -> Unit) = Column {
-  val label = tr(name)
-  // A slider turns around with the language, a gradient does not.
-  val inOrder = if (LocalLayoutDirection.current == LayoutDirection.Rtl) shades.reversed() else shades
-  Text(label, style = MaterialTheme.typography.bodyMedium)
-  Slider(
-    value, onMove, Modifier.fillMaxWidth().testTag(tag).semantics { contentDescription = label }, valueRange = 0f..most,
-    track = {
-      Box(Modifier.fillMaxWidth().height(14.dp).background(Brush.horizontalGradient(inOrder), CircleShape).border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape))
-    },
-  )
-}
 
 @Composable
 private fun Choices(title: StringKey, content: @Composable () -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

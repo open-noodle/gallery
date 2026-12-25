@@ -3,9 +3,12 @@ package de.opennoodle.gallery.feature.create
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.RadialGradient
 import android.graphics.RectF
+import android.graphics.Shader
 import android.graphics.Typeface
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.withScale
@@ -20,6 +23,9 @@ import de.opennoodle.gallery.core.model.create.CollageSize
 import de.opennoodle.gallery.core.model.create.CollageTitlePlace
 import de.opennoodle.gallery.core.model.create.CollageView
 import de.opennoodle.gallery.core.model.create.CreatePhoto
+import de.opennoodle.gallery.core.rest.editor.MarkupMark
+import de.opennoodle.gallery.core.rest.editor.MarkupView
+import de.opennoodle.gallery.ui.editing.MarkupDrawing
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import java.io.ByteArrayOutputStream
@@ -27,8 +33,10 @@ import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 /**
  * Draws a collage, the same as the web's `collage-draw.ts`. The page on screen and the saved photo are one drawing at two scales, [width]
@@ -59,8 +67,8 @@ internal class CollageDrawing(private val design: CollageDesign, private val fra
     }
   }
 
-  /** Without a [picture], a gray place. */
-  fun photo(canvas: Canvas, index: Int, picture: Bitmap?, view: CollageView) {
+  /** Without a [picture], a gray place. The edges get darker by a [vignette], from 0 to 100. */
+  fun photo(canvas: Canvas, index: Int, picture: Bitmap?, view: CollageView, vignette: Double = 0.0) {
     val frame = frames[index]
     inFrame(canvas, frame) { box ->
       val shape = Path()
@@ -91,6 +99,16 @@ internal class CollageDrawing(private val design: CollageDesign, private val fra
       val top = box.top - crop.y * zoom
       val whole = RectF(left.toFloat(), top.toFloat(), (left + size.width * zoom).toFloat(), (top + size.height * zoom).toFloat())
       canvas.drawBitmap(picture, null, whole, Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG))
+      if (vignette > 0) canvas.drawRect(box, shade(box, vignette))
+    }
+  }
+
+  /** What `AdjustPixels` does for a vignette: black, by the fourth power of how far a place is from the middle to a corner of the [box]. */
+  private fun shade(box: RectF, vignette: Double) = Paint(Paint.DITHER_FLAG).apply {
+    val stops = FloatArray(SHADES + 1) { it / SHADES.toFloat() }
+    val colors = IntArray(SHADES + 1) { Color.argb((255 * vignette / 100 * .8 * stops[it].pow(4)).roundToInt(), 0, 0, 0) }
+    shader = RadialGradient(0f, 0f, sqrt(2f), colors, stops, Shader.TileMode.CLAMP).apply {
+      setLocalMatrix(Matrix().apply { setScale(box.width() / 2, box.height() / 2) })
     }
   }
 
@@ -116,6 +134,8 @@ internal class CollageDrawing(private val design: CollageDesign, private val fra
     /** Pixels of the saved photo's longer side: sharp in print. */
     private const val SAVED_SIDE = 3200.0
     private const val QUALITY = 92
+
+    private const val SHADES = 32
 
     /** As soft as a canvas' blur of 16 in a browser. */
     private const val SHADOW = 13f
@@ -146,8 +166,8 @@ internal class CollageDrawing(private val design: CollageDesign, private val fra
     }
 
     /** One photo in memory at a time. */
-    suspend fun jpeg(maker: CollageMaker, picture: suspend (CreatePhoto, Int) -> Bitmap): ByteArray {
-      val page = draw(maker, picture)
+    suspend fun jpeg(maker: CollageMaker, looks: CollageLooks, marks: List<MarkupMark>, picture: suspend (CreatePhoto, Int) -> Bitmap): ByteArray {
+      val page = draw(maker, looks, marks, picture)
       try {
         val file = ByteArrayOutputStream()
         check(page.compress(Bitmap.CompressFormat.JPEG, QUALITY, file))
@@ -157,7 +177,9 @@ internal class CollageDrawing(private val design: CollageDesign, private val fra
       }
     }
 
-    internal suspend fun draw(maker: CollageMaker, picture: suspend (CreatePhoto, Int) -> Bitmap): Bitmap {
+    internal suspend fun draw(
+      maker: CollageMaker, looks: CollageLooks = CollageLooks(), marks: List<MarkupMark> = emptyList(), picture: suspend (CreatePhoto, Int) -> Bitmap,
+    ): Bitmap {
       val width = savedWidth(maker.design.ratio)
       val frames = maker.frames
       val page = createBitmap(width, (width / maker.design.ratio).roundToInt())
@@ -168,14 +190,14 @@ internal class CollageDrawing(private val design: CollageDesign, private val fra
         currentCoroutineContext().ensureActive()
         val photo = maker.photos.first { it.id == id }
         val view = maker.viewOf(id)
-        drawing.photo(canvas, index, picture(photo, side(photo, frames[index], view, width / Collage.PAGE_WIDTH)).software(), view)
+        val look = looks.of(id)
+        val whole = picture(photo, side(photo, frames[index], view, width / Collage.PAGE_WIDTH))
+        drawing.photo(canvas, index, if (look.look == null) whole.software() else whole.coloured(look.colours), view, look.vignette)
       }
       drawing.end(canvas)
+      MarkupDrawing.draw(marks, MarkupDrawing.canvas(MarkupView(page.width.toDouble(), page.height.toDouble())), canvas)
       return page
     }
-
-    /** One that lies in the graphics memory cannot be drawn into a file. */
-    private fun Bitmap.software(): Bitmap = if (config == Bitmap.Config.HARDWARE) copy(Bitmap.Config.ARGB_8888, false) else this
   }
 }
 

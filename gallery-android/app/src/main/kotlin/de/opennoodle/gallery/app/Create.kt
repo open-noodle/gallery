@@ -34,6 +34,7 @@ import kotlinx.coroutines.CoroutineScope
 class AppCreatePorts(private val core: AppCore, override val scope: CoroutineScope, private val collages: CollageUploads, private val strings: () -> Strings) : CreatePorts {
   private val session = core.session
   override val memories get() = core.collections.memories
+  override val markup = AppMarkupKept(core)
 
   override fun title(memory: Memory): String = MemoryWords(strings()).title(memory)
 

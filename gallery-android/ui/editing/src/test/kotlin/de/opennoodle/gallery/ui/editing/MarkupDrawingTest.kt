@@ -1,4 +1,4 @@
-package de.opennoodle.gallery.feature.editor
+package de.opennoodle.gallery.ui.editing
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -6,7 +6,6 @@ import android.graphics.Color
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.core.graphics.createBitmap
-import androidx.core.graphics.get
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.opennoodle.gallery.core.rest.editor.MarkupFont
 import de.opennoodle.gallery.core.rest.editor.MarkupKind
@@ -15,6 +14,7 @@ import de.opennoodle.gallery.core.rest.editor.MarkupPoint
 import de.opennoodle.gallery.core.rest.editor.MarkupView
 import de.opennoodle.gallery.core.rest.editor.Orientation
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -176,5 +176,34 @@ class MarkupDrawingTest {
     assertEquals("clockwise: its top left is at the top right", MarkupPoint(0.0, 0.0), turned.toFrame(Offset(700f, 200f)))
     assertEquals(MarkupPoint(400.0, 0.0), turned.toFrame(Offset(700f, 1000f)))
     assertEquals(MarkupPoint(0.0, 0.0), FramePlace(seen, Orientation(3), 0.0, 2f).toFrame(Offset(100f, 1000f)))
+  }
+
+  private fun sticker(size: Double, opacity: Double = 100.0) = MarkupMark(MarkupKind.Text, listOf(.5, .5), width = size, text = "🟦", font = MarkupFont.Plain, opacity = opacity)
+
+  /** The letters of an emoji are not around the middle of their line. */
+  @Test
+  fun `a sticker is around its middle, in every size`() {
+    for (size in listOf(80.0, 300.0)) for (longest in listOf(400.0, 1600.0)) {
+      val made = MarkupDrawing.picture(listOf(sticker(size)), view, MarkupDrawing.Layer.Ink, longest)
+      val seen = covered(made)!!
+      assertTrue("$size $longest: $seen", abs(seen.center.x - .5f) < .02f && abs(seen.center.y - .5f) < .02f)
+      val box = MarkupDrawing.canvas(view).box(sticker(size))
+      assertTrue("$size $longest: $seen in $box", abs(seen.width * 400 - box.width) < box.width * .06 && abs(seen.height * 300 - box.height) < box.height * .06)
+      assertTrue(made.at(.5, .5).let { Color.blue(it) > 180 && Color.red(it) < 120 })
+    }
+  }
+
+  @Test
+  fun `a sticker can be seen through, small and large`() {
+    for (longest in listOf(400.0, 1600.0)) {
+      val made = MarkupDrawing.picture(listOf(sticker(120.0, opacity = 50.0)), view, MarkupDrawing.Layer.Ink, longest)
+      assertTrue(abs((made.at(.5, .5) ushr 24) - 128) <= 3)
+    }
+  }
+
+  @Test
+  fun `a device says which emoji it has`() {
+    assertTrue(Stickers.has("🐶"))
+    assertFalse(Stickers.has("\uDBFF\uDFFD"))
   }
 }

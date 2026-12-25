@@ -204,6 +204,7 @@ dependencies {
   implementation(project(":feature:viewer"))
   implementation(project(":feature:widget"))
   implementation(project(":ui:design"))
+  implementation(project(":ui:editing"))
   implementation(project(":ui:map"))
   implementation(project(":ui:motion"))
   implementation(project(":ui:timeline"))

@@ -1,4 +1,4 @@
-package de.opennoodle.gallery.feature.editor
+package de.opennoodle.gallery.ui.editing
 
 import android.graphics.Bitmap
 import android.graphics.BlendMode
@@ -33,7 +33,7 @@ import kotlin.math.sin
  * Draws what is marked on a photo, as `drawMarks` in `web/src/lib/gallery/edit/markup.ts` does, so that a drawing looks the same
  * wherever it was made.
  */
-internal object MarkupDrawing {
+object MarkupDrawing {
   /** [Highlight] darkens what is under it, like a real highlighter, so that writing stays readable; [Ink] lies on it. */
   enum class Layer { Highlight, Ink }
 
@@ -44,7 +44,7 @@ internal object MarkupDrawing {
   private const val MOST_EDGE = 4096
   private const val MOST_LETTERS = 4_400_000
 
-  fun canvas(view: MarkupView) = MarkupCanvas(view) { text, font, size -> lettering(font, size).measureText(text).toDouble() }
+  fun canvas(view: MarkupView) = MarkupCanvas(view, Stickers::size) { text, font, size -> lettering(font, size).measureText(text).toDouble() }
 
   // Pictures
 
@@ -81,7 +81,7 @@ internal object MarkupDrawing {
     val m = view.photoMatrix(made.width.toDouble()).map { it.toFloat() }
     Canvas(made).apply {
       concat(Matrix().apply { setValues(floatArrayOf(m[0], m[2], m[4], m[1], m[3], m[5], 0f, 0f, 1f)) })
-      draw(marks, canvas(view), layer, this)
+      draw(marks, canvas(view), layer, this, scale)
     }
     return made
   }
@@ -112,22 +112,25 @@ internal object MarkupDrawing {
 
   // Marks
 
-  /** Both layers, on a photo that lets nothing through: there the highlighter darkens it stroke by stroke. In the units of the frame. */
-  fun draw(marks: List<MarkupMark>, canvas: MarkupCanvas, on: Canvas) {
-    draw(marks, canvas, Layer.Highlight, on)
-    draw(marks, canvas, Layer.Ink, on)
+  /**
+   * Both layers, on a photo that lets nothing through: there the highlighter darkens it stroke by stroke. In the units of the frame, of
+   * which each is [scale] pixels.
+   */
+  fun draw(marks: List<MarkupMark>, canvas: MarkupCanvas, on: Canvas, scale: Double = 1.0) {
+    draw(marks, canvas, Layer.Highlight, on, scale)
+    draw(marks, canvas, Layer.Ink, on, scale)
   }
 
-  private fun draw(marks: List<MarkupMark>, canvas: MarkupCanvas, layer: Layer, on: Canvas) {
+  private fun draw(marks: List<MarkupMark>, canvas: MarkupCanvas, layer: Layer, on: Canvas, scale: Double) {
     for (mark in marks) {
-      if (mark.kind == MarkupKind.Highlighter && layer == Layer.Ink) draw(mark.copy(opacity = mark.opacity * HIGHLIGHTER_INK), canvas, layer, on)
-      else if ((mark.kind == MarkupKind.Highlighter) == (layer == Layer.Highlight)) draw(mark, canvas, layer, on)
+      if (mark.kind == MarkupKind.Highlighter && layer == Layer.Ink) draw(mark.copy(opacity = mark.opacity * HIGHLIGHTER_INK), canvas, layer, on, scale)
+      else if ((mark.kind == MarkupKind.Highlighter) == (layer == Layer.Highlight)) draw(mark, canvas, layer, on, scale)
     }
   }
 
   private fun opaque(hex: String) = MarkupColor.rgb(hex) or (255 shl 24)
 
-  private fun draw(mark: MarkupMark, canvas: MarkupCanvas, layer: Layer, on: Canvas) {
+  private fun draw(mark: MarkupMark, canvas: MarkupCanvas, layer: Layer, on: Canvas, scale: Double) {
     val view = canvas.view
     val line = max(mark.width * view.unit, .5)
     val solid = (mark.opacity / 100 * 255).roundToInt().coerceIn(0, 255)
@@ -172,7 +175,7 @@ internal object MarkupDrawing {
       translate((box.x + box.width / 2).toFloat(), (box.y + box.height / 2).toFloat())
       if (mark.kind.isUpright) rotate(-view.rotation.toFloat())
       when (mark.kind) {
-        MarkupKind.Text -> text(mark, canvas, solid, paint, this)
+        MarkupKind.Text -> if (mark.isSticker) Stickers.draw(mark.text.orEmpty(), mark.width * view.unit, solid, this, scale) else text(mark, canvas, solid, paint, this)
         // Only its ring: what it shows is worked out from the pixels of the photo.
         MarkupKind.Magnifier -> drawCircle(0f, 0f, (width / 2).toFloat(), paint)
         MarkupKind.Signature -> mark.strokes.orEmpty().forEach { stroke ->

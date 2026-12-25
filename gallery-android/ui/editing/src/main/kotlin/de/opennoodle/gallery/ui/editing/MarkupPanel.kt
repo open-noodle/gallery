@@ -1,4 +1,4 @@
-package de.opennoodle.gallery.feature.editor
+package de.opennoodle.gallery.ui.editing
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -22,6 +22,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
@@ -64,32 +65,31 @@ import de.opennoodle.gallery.core.rest.editor.MarkupTool
 import de.opennoodle.gallery.ui.design.components.ColorMixer
 import de.opennoodle.gallery.ui.design.components.Icons
 import de.opennoodle.gallery.ui.design.components.MixedColor
+import de.opennoodle.gallery.ui.design.components.RoundButton
 import de.opennoodle.gallery.ui.design.components.SecondButton
 import de.opennoodle.gallery.ui.design.strings.LocalStrings
 import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.StringKey
 import de.opennoodle.gallery.ui.design.strings.tr
-import de.opennoodle.gallery.ui.design.theme.OnPhoto
 import de.opennoodle.gallery.ui.motion.Haptic
 import de.opennoodle.gallery.ui.motion.LocalHaptics
 import java.text.NumberFormat
 import kotlin.math.roundToInt
 
 /**
- * The tools of Markup, as on iOS: pens, an eraser, Select and the ruler, and Add for everything else. Undo and redo are the editor's
- * own, above.
+ * The tools of Markup, as on iOS: pens, an eraser, Select and the ruler, stickers, and Add for everything else. Undo and redo are
+ * the page's own, above.
  */
 @Composable
-internal fun MarkupPanel(desk: MarkupDesk, draft: MarkupDraft, ports: EditorPorts, enabled: Boolean) {
+fun MarkupPanel(desk: MarkupDesk, draft: MarkupDraft, enabled: Boolean) {
   val haptics = LocalHaptics.current
   // A text that was just added: its words are selected, so that the first letter takes their place.
   var isNew by remember { mutableStateOf(false) }
+  var isPicking by remember { mutableStateOf(false) }
   Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp), Arrangement.spacedBy(8.dp)) {
     if (draft.isSigning) {
       SignaturePad(enabled, onCancel = { desk.change { it.stopSigning() } }) { made ->
-        ports.signature = made
-        desk.change { it.stopSigning() }
-        desk.add(MarkupKind.Signature, signature = made)
+        desk.sign(made)
         haptics.play(Haptic.Tick)
       }
     } else {
@@ -97,28 +97,37 @@ internal fun MarkupPanel(desk: MarkupDesk, draft: MarkupDraft, ports: EditorPort
       Tools(desk, draft, enabled)
       val hint = hint(draft)
       val says: @Composable (Modifier) -> Unit = { modifier ->
-        if (hint != null) Text(tr(hint), modifier.testTag("markup-hint"), style = MaterialTheme.typography.bodyMedium, color = OnPhoto.content.copy(alpha = .7f))
+        if (hint != null) Text(tr(hint), modifier.testTag("markup-hint"), style = MaterialTheme.typography.bodyMedium, color = LocalContentColor.current.copy(alpha = .7f))
       }
       // Large letters need the whole width.
       val isLarge = LocalDensity.current.fontScale > 1.3f
       if (isLarge) says(Modifier.fillMaxWidth())
-      Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+      Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
         if (isLarge || hint == null) Spacer(Modifier.weight(1f)) else says(Modifier.weight(1f))
         val words = tr(S.editor_markup_your_text)
-        AddMenu(enabled) { kind ->
-          desk.add(kind, if (kind == MarkupKind.Text) words else "", if (kind == MarkupKind.Signature) ports.signature else null)
+        RoundButton(MarkupIcons.Sticker, tr(S.editor_markup_sticker), "markup-stickers", enabled = enabled) { isPicking = true }
+        AddMenu(desk.added, enabled) { kind ->
+          desk.add(kind, if (kind == MarkupKind.Text) words else "")
           isNew = kind == MarkupKind.Text
           haptics.play(Haptic.Tick)
         }
       }
-      if (selected?.kind == MarkupKind.Text) key(draft.selection) {
+      if (selected?.kind == MarkupKind.Text && !selected.isSticker) key(draft.selection) {
         Words(desk, selected, isNew, enabled) { isNew = false }
       }
       if (selected != null || draft.tool.kind != null) {
-        Colors(desk, draft, enabled)
+        // An emoji has its own colours.
+        if (selected?.isSticker != true) Colors(desk, draft, enabled)
         Sliders(desk, draft, selected?.kind == MarkupKind.Text, enabled)
       }
       if (selected != null) Selected(desk, selected, enabled)
+    }
+  }
+  if (isPicking) {
+    StickerSheet(desk, { isPicking = false }) { sticker ->
+      isPicking = false
+      desk.add(sticker)
+      haptics.play(Haptic.Tick)
     }
   }
 }
@@ -144,7 +153,7 @@ private fun Tools(desk: MarkupDesk, draft: MarkupDraft, enabled: Boolean) = Row(
     )
   }
   Tool(
-    S.editor_markup_ruler, EditorIcons.Ruler, draft.isRuler, "markup-ruler",
+    S.editor_markup_ruler, MarkupIcons.Ruler, draft.isRuler, "markup-ruler",
     Modifier.toggleable(draft.isRuler, enabled, Role.Switch) { on ->
       desk.act { it.toggleRuler() }
       haptics.play(if (on) Haptic.ToggleOn else Haptic.ToggleOff)
@@ -158,19 +167,19 @@ private fun RowScope.Tool(name: StringKey, icon: ImageVector, isOn: Boolean, tag
   val shape = MaterialTheme.shapes.medium
   val label = tr(name)
   Box(
-    Modifier.weight(1f).heightIn(min = 48.dp).testTag(tag).clip(shape).background(if (isOn) accent.copy(alpha = .35f) else OnPhoto.content.copy(alpha = .08f))
+    Modifier.weight(1f).heightIn(min = 48.dp).testTag(tag).clip(shape).background(if (isOn) accent.copy(alpha = .35f) else LocalContentColor.current.copy(alpha = .08f))
       .then(if (isOn) Modifier.border(2.dp, accent, shape) else Modifier).then(modifier).semantics { contentDescription = label },
     Alignment.Center,
-  ) { Icon(icon, null, Modifier.size(24.dp), tint = OnPhoto.content) }
+  ) { Icon(icon, null, Modifier.size(24.dp), tint = LocalContentColor.current) }
 }
 
 @Composable
-private fun AddMenu(enabled: Boolean, onAdd: (MarkupKind) -> Unit) {
+private fun AddMenu(kinds: List<MarkupKind>, enabled: Boolean, onAdd: (MarkupKind) -> Unit) {
   var isOpen by remember { mutableStateOf(false) }
   Box {
     SecondButton(tr(S.add), { isOpen = true }, Modifier.testTag("markup-add"), enabled, icon = Icons.Add, fill = false, small = true)
     DropdownMenu(isOpen, { isOpen = false }) {
-      for (kind in MarkupDraft.ADDED) {
+      for (kind in kinds) {
         DropdownMenuItem(
           { Text(tr(kindName(kind))) },
           {
@@ -221,7 +230,7 @@ private fun Dot(label: String, isOn: Boolean, tag: String, enabled: Boolean, fil
     .selectable(isOn, enabled, Role.RadioButton, onClick = onClick).semantics { contentDescription = label },
   Alignment.Center,
 ) {
-  Box(Modifier.size(34.dp).clip(CircleShape).background(fill).border(1.dp, OnPhoto.content.copy(alpha = .4f), CircleShape), Alignment.Center) {
+  Box(Modifier.size(34.dp).clip(CircleShape).background(fill).border(1.dp, LocalContentColor.current.copy(alpha = .4f), CircleShape), Alignment.Center) {
     if (inside != null) Box(Modifier.size(16.dp).background(inside, CircleShape))
   }
 }
@@ -229,8 +238,8 @@ private fun Dot(label: String, isOn: Boolean, tag: String, enabled: Boolean, fil
 @Composable
 private fun Sliders(desk: MarkupDesk, draft: MarkupDraft, isText: Boolean, enabled: Boolean) {
   val locale = LocalStrings.current.locale.locale
-  // A photo's own size says how large a text is at first, which can be beyond what is offered.
-  val range = if (isText) 15.0..250.0 else 1.0..60.0
+  // The shape of a photo says how large a text is at first, which can be beyond what is offered.
+  val range = if (isText) MarkupMark.TEXT_SIZES else 1.0..60.0
   val width = draft.shownWidth
   LabelledSlider(
     tr(if (isText) S.editor_markup_size else S.editor_markup_thickness), NumberFormat.getIntegerInstance(locale).format(width.roundToInt()), width.coerceIn(range), range, enabled,
@@ -278,7 +287,7 @@ private fun Words(desk: MarkupDesk, mark: MarkupMark, isNew: Boolean, enabled: B
 @Composable
 private fun Selected(desk: MarkupDesk, mark: MarkupMark, enabled: Boolean) {
   val haptics = LocalHaptics.current
-  if (mark.kind.canBeFilled) {
+  if (mark.kind.canBeFilled && !mark.isSticker) {
     val label = tr(if (mark.kind == MarkupKind.Text) S.editor_markup_text_background else S.editor_markup_fill)
     Row(
       Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics(mergeDescendants = true) {
@@ -303,7 +312,7 @@ private fun Selected(desk: MarkupDesk, mark: MarkupMark, enabled: Boolean) {
     )
     if (mark.kind == MarkupKind.Signature) {
       SecondButton(
-        tr(S.editor_markup_new_signature), { desk.act { it.signAgain() } }, Modifier.testTag("markup-sign-again"), enabled, icon = EditorIcons.Signature, fill = false,
+        tr(S.editor_markup_new_signature), { desk.act { it.signAgain() } }, Modifier.testTag("markup-sign-again"), enabled, icon = MarkupIcons.Signature, fill = false,
         small = true,
       )
     }
@@ -319,11 +328,11 @@ private fun toolName(tool: MarkupTool): StringKey = when (tool) {
 }
 
 private fun toolIcon(tool: MarkupTool): ImageVector = when (tool) {
-  MarkupTool.Pen -> EditorIcons.Pen
-  MarkupTool.Highlighter -> EditorIcons.Highlighter
-  MarkupTool.Pencil -> EditorIcons.Markup
-  MarkupTool.Eraser -> EditorIcons.Eraser
-  MarkupTool.Select -> EditorIcons.Select
+  MarkupTool.Pen -> MarkupIcons.Pen
+  MarkupTool.Highlighter -> MarkupIcons.Highlighter
+  MarkupTool.Pencil -> MarkupIcons.Pencil
+  MarkupTool.Eraser -> MarkupIcons.Eraser
+  MarkupTool.Select -> MarkupIcons.Select
 }
 
 private fun kindName(kind: MarkupKind): StringKey = when (kind) {
@@ -342,17 +351,17 @@ private fun kindName(kind: MarkupKind): StringKey = when (kind) {
 }
 
 private fun kindIcon(kind: MarkupKind): ImageVector = when (kind) {
-  MarkupKind.Pen -> EditorIcons.Pen
-  MarkupKind.Highlighter -> EditorIcons.Highlighter
-  MarkupKind.Pencil -> EditorIcons.Markup
-  MarkupKind.Line -> EditorIcons.Line
-  MarkupKind.Arrow -> EditorIcons.Arrow
-  MarkupKind.Box -> EditorIcons.Box
-  MarkupKind.Oval -> EditorIcons.Oval
+  MarkupKind.Pen -> MarkupIcons.Pen
+  MarkupKind.Highlighter -> MarkupIcons.Highlighter
+  MarkupKind.Pencil -> MarkupIcons.Pencil
+  MarkupKind.Line -> MarkupIcons.Line
+  MarkupKind.Arrow -> MarkupIcons.Arrow
+  MarkupKind.Box -> MarkupIcons.Box
+  MarkupKind.Oval -> MarkupIcons.Oval
   MarkupKind.Star -> Icons.Star
-  MarkupKind.Bubble -> EditorIcons.Bubble
-  MarkupKind.Text -> EditorIcons.Text
-  MarkupKind.Signature -> EditorIcons.Signature
+  MarkupKind.Bubble -> MarkupIcons.Bubble
+  MarkupKind.Text -> MarkupIcons.Text
+  MarkupKind.Signature -> MarkupIcons.Signature
   MarkupKind.Magnifier -> Icons.ZoomIn
 }
 

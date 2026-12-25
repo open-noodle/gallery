@@ -74,6 +74,8 @@ data class CollageMaker private constructor(
 
   fun select(index: Int): CollageMaker = copy(selected = index.takeIf { it != selected && it in chosen.indices })
 
+  fun deselect(): CollageMaker = copy(selected = null)
+
   /** A tap in the strip: puts the photo in the selected frame, or else adds it to the page or takes it off. */
   fun choose(id: RemoteId): CollageMaker {
     if (photos.none { it.id == id }) return this

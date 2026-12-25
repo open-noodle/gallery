@@ -286,10 +286,10 @@ class MarkupScreenTest {
       up()
     }
     compose.waitForIdle()
-    assertNull(ports.signature)
+    assertNull(ports.markup.signature)
     press("signature-use")
-    assertEquals(1, ports.signature!!.strokes.size)
-    assertEquals(ports.signature!!.strokes, marks.single().strokes)
+    assertEquals(1, ports.markup.signature!!.strokes.size)
+    assertEquals(ports.markup.signature!!.strokes, marks.single().strokes)
     add(MarkupKind.Signature)
     assertEquals("the next time it is there", 2, marks.size)
     press("markup-sign-again")
@@ -361,5 +361,46 @@ class MarkupScreenTest {
     save()
     assertEquals(1, ports.phone.added.size)
     assertTrue("nothing goes to the server", calls.calls.isEmpty())
+  }
+
+  private fun stickers(search: String? = null) {
+    press("markup-stickers")
+    if (search != null) {
+      compose.onNodeWithTag("sticker-search").performTextInput(search)
+      compose.waitForIdle()
+    }
+  }
+
+  @Test
+  fun `a sticker is put on the photo, pulled larger and sent`() {
+    show()
+    stickers("dog face")
+    press("sticker-🐶")
+    assertGone("sticker-search")
+    val mark = marks.single()
+    assertEquals(listOf(.5, .5) to "🐶", mark.points to mark.text)
+    assertEquals(listOf("🐶"), ports.markup.stickers.recent)
+    assertGone("markup-text")
+    assertGone("markup-color-Red")
+    press("save")
+    compose.waitUntil(10_000) { stage.opened == null }
+    assertTrue("${calls.calls}", calls.calls.any { "markup" in it })
+  }
+
+  @Test
+  fun `stickers have the tone that was picked, and nothing found is said`() {
+    show()
+    stickers("nothing is called this")
+    compose.onNodeWithTag("sticker-none").assertExists()
+    compose.onNodeWithTag("sticker-search").performTextReplacement("thumbs up")
+    press("sticker-tone")
+    press("sticker-tone-3")
+    press("sticker-👍🏽")
+    assertEquals("👍🏽", marks.single().text)
+    assertEquals(3 to listOf("👍🏽"), ports.markup.stickers.let { it.tone to it.recent })
+    stickers()
+    compose.onNodeWithTag("sticker-group-Smileys").assertExists()
+    // The one that was used comes first.
+    assertEquals(1, compose.onAllNodes(hasTestTag("sticker-👍🏽")).fetchSemanticsNodes().size)
   }
 }

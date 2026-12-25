@@ -4,10 +4,13 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.AppException
 import de.opennoodle.gallery.core.model.create.CollageMaker
+import de.opennoodle.gallery.core.rest.editor.Look
+import de.opennoodle.gallery.core.rest.editor.MarkupKind
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -110,8 +113,107 @@ class CollageModelTest {
   fun `the page outlives the process`() = runBlocking {
     val model = model(8)
     model.change { it.zoom(0, 3.0).with(it.design.copy(title = "Iceland")) }
+    model.look = CollageLook(Look.Film, 60.0)
+    model.open(CollageModel.Tab.Markup)
+    model.drawing.add("🐶")
     val saver = CollageModel.saver(ports)
     val kept = with(saver) { Savable.save(model) }!!
-    assertEquals(model.maker, saver.restore(kept)!!.maker)
+    val back = saver.restore(kept)!!
+    assertEquals(model.maker, back.maker)
+    assertEquals(model.looks to CollageModel.Tab.Markup, back.looks to back.tab)
+    assertEquals(model.drawing.draft.marks, back.drawing.draft.marks)
+  }
+
+  @Test
+  fun `a failure is said, also when the page was changed meanwhile`() = runBlocking {
+    val model = model(2)
+    val gate = CompletableDeferred<Unit>()
+    ports.onSave = {
+      gate.await()
+      throw AppException(AppError.Quota)
+    }
+    val saving = model.save()!!
+    model.change { it.with(it.design.copy(gap = 30.0)) }
+    gate.complete(Unit)
+    saving.join()
+    assertEquals(CollageModel.Saving.Failed, model.saving)
+  }
+
+  @Test
+  fun `a look or a drawing is another collage to save`() = runBlocking {
+    val model = model(3)
+    val done = CollageModel.Saving.Done(CollageOutcome.Uploaded)
+    suspend fun saved() {
+      model.save()!!.join()
+      assertEquals(done, model.saving)
+    }
+    saved()
+    model.change { it.select(0) }
+    model.open(CollageModel.Tab.Looks)
+    assertEquals("looking around changes nothing", done, model.saving)
+    model.look = CollageLook(Look.Noir)
+    assertEquals(CollageModel.Saving.None, model.saving)
+    saved()
+    // Drawing goes over the photos: none stays selected.
+    model.open(CollageModel.Tab.Markup)
+    assertEquals(null to done, model.maker.selected to model.saving)
+    model.drawing.add(MarkupKind.Text, "Your text")
+    assertEquals(CollageModel.Saving.None, model.saving)
+    model.drawing.change { it.setText(" ") }
+    assertEquals("a text nobody can see", done, model.saving)
+    model.drawing.add("🐶")
+    assertEquals(CollageModel.Saving.None to 1, model.saving to model.drawing.draft.marks.size)
+    saved()
+    model.undo()
+    assertEquals(CollageModel.Saving.None, model.saving)
+    assertTrue(model.drawing.draft.marks.isEmpty())
+    model.redo()
+    assertEquals("the page that was saved", done, model.saving)
+    assertEquals(3, ports.saved.size)
+    assertEquals(3, ports.saved.map { it.first.contentHashCode() }.toSet().size)
+  }
+
+  @Test
+  fun `a look is for the selected photo, or for all of them`() = runBlocking {
+    val model = model(3)
+    val (first, second) = model.maker.chosen
+    model.look = CollageLook(Look.Warm, 50.0)
+    model.change { it.select(0) }
+    model.look = CollageLook(Look.Mono)
+    assertEquals(Look.Mono to Look.Warm, model.looks.of(first).look to model.looks.of(second).look)
+    model.look = CollageLook()
+    assertNull("its own can be none", model.looks.of(first).look)
+    model.change { it.deselect() }
+    assertEquals(CollageLook(Look.Warm, 50.0), model.look)
+    model.look = CollageLook(Look.Cool)
+    assertEquals("all of them, also one that had its own", Look.Cool, model.looks.of(first).look)
+  }
+
+  @Test
+  fun `the looks are shown on the selected photo, or on the first that is here`() = runBlocking {
+    val model = model(3)
+    assertNull(model.sample)
+    val (_, second, third) = model.maker.chosen
+    model.pictures[second] = picture(4, 4, 0xC02020)
+    model.pictures[third] = picture(4, 4, 0x2040C0)
+    assertTrue(model.sample === model.pictures[second])
+    model.change { it.select(2) }
+    assertTrue(model.sample === model.pictures[third])
+    model.change { it.select(0) }
+    assertNull("not another one's", model.sample)
+  }
+
+  @Test
+  fun `a sticker goes to the middle of the page and is remembered`() = runBlocking {
+    val model = model(2)
+    assertFalse("it shows the pixels of one photo", MarkupKind.Magnifier in model.drawing.added)
+    model.open(CollageModel.Tab.Markup)
+    model.drawing.add("👍🏽")
+    val mark = model.drawing.draft.selected!!
+    assertEquals(listOf(.5, .5) to true, mark.points to mark.isSticker)
+    assertEquals(listOf("👍🏽"), ports.markup.stickers.recent)
+    // It keeps its place in parts of the page when that gets another shape.
+    model.change { it.with(it.design.copy(ratio = 1.0)) }
+    assertEquals(listOf(mark), model.drawing.draft.marks)
   }
 }
