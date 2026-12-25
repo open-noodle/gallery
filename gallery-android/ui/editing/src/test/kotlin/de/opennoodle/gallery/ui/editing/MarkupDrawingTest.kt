@@ -6,6 +6,7 @@ import android.graphics.Color
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.core.graphics.createBitmap
+import androidx.core.graphics.get
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.opennoodle.gallery.core.rest.editor.MarkupFont
 import de.opennoodle.gallery.core.rest.editor.MarkupKind

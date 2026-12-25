@@ -1,19 +1,23 @@
 package de.opennoodle.gallery.feature.create
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.DpSize
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.dropbox.differ.SimpleImageComparator
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.github.takahirom.roborazzi.captureScreenRoboImage
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.AppException
 import de.opennoodle.gallery.core.model.create.CollageFont
@@ -28,9 +32,19 @@ import de.opennoodle.gallery.core.rest.editor.Look
 import de.opennoodle.gallery.core.rest.editor.MarkupFont
 import de.opennoodle.gallery.core.rest.editor.MarkupKind
 import de.opennoodle.gallery.core.rest.editor.MarkupMark
+import de.opennoodle.gallery.ui.design.strings.ProvideStrings
+import de.opennoodle.gallery.ui.design.strings.rememberStringsLoader
+import de.opennoodle.gallery.ui.design.theme.GalleryTheme
+import de.opennoodle.gallery.ui.editing.LocalDrawing
+import de.opennoodle.gallery.ui.motion.Haptics
+import de.opennoodle.gallery.ui.motion.LocalHaptics
+import de.opennoodle.gallery.ui.motion.LocalMotionPolicy
+import de.opennoodle.gallery.ui.motion.MotionPolicy
+import kotlinx.coroutines.Dispatchers
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 @RunWith(AndroidJUnit4::class)
@@ -155,6 +169,28 @@ class PicturesTest {
     capture(name)
   }
 
+  /** A sheet is a window of its own, of the size of the screen, and has to be set up like one. */
+  @OptIn(ExperimentalRoborazziApi::class)
+  private fun stickers(name: String, search: String? = null, font: Float = 1f) {
+    RuntimeEnvironment.setFontScale(font)
+    compose.setContent {
+      ProvideStrings(rememberStringsLoader()) {
+        CompositionLocalProvider(LocalMotionPolicy provides MotionPolicy.Reduced, LocalHaptics provides Haptics(LocalView.current), LocalDrawing provides Dispatchers.Unconfined) {
+          GalleryTheme { Maker("Iceland") { it } }
+        }
+      }
+    }
+    open(CollageModel.Tab.Markup)
+    press("markup-stickers")
+    if (search != null) compose.onNodeWithTag("sticker-search").performTextInput(search)
+    compose.waitForIdle()
+    val compare = RoborazziOptions.CompareOptions(changeThreshold = .003f, imageComparator = SimpleImageComparator(maxDistance = .1f, hShift = 1, vShift = 1))
+    captureScreenRoboImage("src/test/pictures/$name.png", RoborazziOptions(compareOptions = compare))
+  }
+
+  @Test @Config(qualifiers = "w412dp-h915dp-mdpi") fun `stickers`() = stickers("stickers")
+  @Test @Config(qualifiers = "de-w412dp-h915dp-night-mdpi") fun `stickers in the dark, in large letters`() = stickers("stickers-dark-font-200", font = 2f)
+  @Test @Config(qualifiers = "ar-ldrtl-w412dp-h915dp-mdpi") fun `stickers that were searched for, from the right`() = stickers("stickers-search-rtl", "dog")
   @Test fun `looks of a collage, one photo without colours`() = looks("collage-looks")
   @Test fun `looks of a collage in the dark, from the right`() = looks("collage-looks-dark-rtl", dark = true, language = "ar")
   @Test fun `looks of a collage in large letters`() = looks("collage-looks-font-200", fontScale = 2f, language = "de")

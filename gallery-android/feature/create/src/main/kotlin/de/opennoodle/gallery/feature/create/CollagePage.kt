@@ -35,8 +35,10 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -90,6 +92,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
 import androidx.compose.ui.unit.min
+import androidx.compose.ui.unit.sp
 import de.opennoodle.gallery.core.model.Route
 import de.opennoodle.gallery.core.model.create.Collage
 import de.opennoodle.gallery.core.model.create.CollageAxis
@@ -217,7 +220,11 @@ private fun Tabs(model: CollageModel) {
           }
         },
         SegmentedButtonDefaults.itemShape(index, all.size), Modifier.testTag("collage-tab-${tab.name}"), icon = {},
-      ) { Text(tr(nameOf(tab)), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+      ) {
+        // A long word in large letters gets smaller before it is cut off.
+        val size = LocalTextStyle.current.fontSize
+        Text(tr(nameOf(tab)), maxLines = 1, overflow = TextOverflow.Ellipsis, autoSize = TextAutoSize.StepBased(size * .55f, size, 1.sp))
+      }
     }
   }
 }
