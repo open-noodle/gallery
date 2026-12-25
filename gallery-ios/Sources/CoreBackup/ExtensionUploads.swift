@@ -70,8 +70,9 @@ public actor ExtensionUploads {
     guard try await parts.engine.settings(session.account).isOn else { return try await stop(.none) }
     guard parts.system.isAvailable else { return try await stop(.oldSystem) }
     // The extension has no database: it cannot tell a shared photo from any other, and would upload it. The app itself can.
+    var skipsShared = false
     for try await skips in parts.engine.skipsShared(session.account) {
-      if skips { return try await stop(.skipsShared) }
+      skipsShared = skips
       break
     }
     let synced = backup.sync.status.value
@@ -79,7 +80,8 @@ public actor ExtensionUploads {
     let index = backup.device.index.value
     guard synced.completedAt != nil, !synced.holdsBackup, index.access == .full else { return try await stop(.none) }
     // The token handed over must be one the app's index has seen everything before; until then the last rules stay.
-    guard index.phase == .upToDate else { return }
+    // None may stay while shared photos are left out.
+    guard index.phase == .upToDate || skipsShared else { return }
     guard let grant = parts.grants.grant(), grant.account == session.account, grant.generation == session.generation,
           let key = parts.grants.key(for: grant), ShareSender.canSend(grant.endpoint), !key.secret.isEmpty
     else { return try await stop(.cannotSendHere) }
@@ -88,6 +90,8 @@ public actor ExtensionUploads {
     case false?: return try await stop(.oldServer)
     case true?: break
     }
+    // Last, so that it is only named where the extension could send otherwise.
+    if skipsShared { return try await stop(.skipsShared) }
     let settings = try await parts.engine.settings(session.account)
     let albums = try await chosenAlbums(session.account)
     var known: [String] = []
