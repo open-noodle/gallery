@@ -561,6 +561,7 @@ DELETE FROM "system_metadata"
    'shared-space-face-job-cleanup-state',
    'face-suggestion-default-on-state',
    'person-suggestion-scan-job-cleanup-state',
+   'space-person-metadata-restore-state',
    'storage-template-s3-state'
  );
 
@@ -1312,6 +1313,7 @@ DELETE FROM "kysely_migrations"
   '1801300000000-AddPersonIdentityManualLink',
   '1801400000000-AddSpacePersonMetadataAuthor',
   '1801500000000-AddSpacePeopleSync',
+  '1801650000000-RestoreSpacePersonMetadataAuthors',
   '1802000000000-RaiseAspectClassPanoramaThreshold',
   -- Pre-rename name, recorded by builds from before the ledger split: this migration was
   -- renumbered off 1793000000000 when fork PR #1060 took that timestamp, but rolling RC instances
