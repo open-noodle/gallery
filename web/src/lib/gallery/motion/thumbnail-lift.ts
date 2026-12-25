@@ -9,10 +9,10 @@ A hovered timeline photo lifts out of the grid (motion.css). Two things here kee
   so on leaving they dropped at once while the photo was still shrinking back: it was cut off and sank
   behind its neighbours mid-way, which read as a jump. `data-motion-settling` stays on the photo until
   the shrink has finished, and motion.css keeps the ancestors raised for it too.
-- **Never cover a date.** A photo in a day's first row grows up toward the day's date, so the date moves up
-  too (`data-motion-title-lift` + `--gallery-title-lift` on the day), and so does the date of a day beside
-  it that the photo grows over. A date only moves within its own header, and the photo grows a little less
-  (`--gallery-lift-scale`) where a full lift would still reach the date above or below it.
+- **Never cover a date.** A photo in a day's first row grows up toward the day's date. Where it reaches the
+  date, the date moves up too (`data-motion-title-lift` + `--gallery-title-lift` on the day), within its
+  own header. No other date moves: the photo grows a little less (`--gallery-lift-scale`) where a full
+  lift would reach one above, below or beside it.
 */
 import { prefersReducedMotion } from '#lib/gallery/motion/tokens.ts';
 
@@ -28,6 +28,9 @@ export const DAY = 'section[data-testid="timeline-day"]';
 
 /** The least space kept between a lifted photo and a date. */
 export const DATE_GAP = 4;
+
+/** The width of the checkbox that opens before a hovered day's date (w-8 in Month.svelte). */
+const CHECKBOX_WIDTH = 32;
 
 /** The hover scale in motion.css. */
 export const LIFT_SCALE = 1.1;
@@ -76,6 +79,14 @@ const upwardShare = (origin: string): number => {
   return origin.endsWith(' top') ? 0 : 0.5;
 };
 
+/** The share of a photo's growth that goes left from `origin`. */
+const leftwardShare = (origin: string): number => {
+  if (origin.startsWith('left ')) {
+    return 0;
+  }
+  return origin.startsWith('right ') ? 1 : 0.5;
+};
+
 /** How far a photo's top edge rises when it grows by `scale` from `origin`. */
 export const topEdgeRise = (origin: string, height: number, scale = LIFT_SCALE): number =>
   height * (scale - 1) * upwardShare(origin);
@@ -113,24 +124,42 @@ const dateSpace = (day: Element): DateSpace | undefined => {
   return { text, above: text.top - box.top, below: box.bottom - text.bottom };
 };
 
-/** Moves up the date of each day in the photo's row that the photo, risen by `rise`, grows over or under. */
-const liftDates = (thumbnail: Element, day: HTMLElement, origin: string, scale: number, rise: number) => {
-  const photo = thumbnail.getBoundingClientRect();
-  const grow = photo.width * (scale - 1);
-  const left = photo.left - (origin.startsWith('left') ? 0 : origin.startsWith('right') ? grow : grow / 2);
-  const right = left + photo.width + grow;
+/** Whether a photo grown in full overlaps its own day's date, counting the checkbox that pushes it along on hover. */
+const reachesDate = (rect: Box, day: Element, origin: string, text: Box): boolean => {
+  const header = day.firstElementChild!;
+  const box = header.getBoundingClientRect();
+  const length = text.width + CHECKBOX_WIDTH;
+  const grow = rect.width * (LIFT_SCALE - 1);
+  const leftward = grow * leftwardShare(origin);
+  return getComputedStyle(header).direction === 'rtl'
+    ? rect.right + grow - leftward > box.right - length
+    : rect.left - leftward < box.left + length;
+};
+
+/**
+The hover scale, reduced where a first-row photo would grow over the date of a day beside it. That date stays
+where it is, so the photo either stops at the date's side or passes below it, whichever lets it grow more.
+*/
+const clearOfDatesBeside = (rect: Box, day: HTMLElement, origin: string, scale: number): number => {
   const top = day.getBoundingClientRect().top;
+  const leftward = leftwardShare(origin);
+  const up = upwardShare(origin);
   for (const other of day.parentElement?.querySelectorAll<HTMLElement>(`:scope > ${DAY}`) ?? []) {
-    if (Math.abs(other.getBoundingClientRect().top - top) > 1) {
+    if (other === day || Math.abs(other.getBoundingClientRect().top - top) > 1) {
       continue;
     }
     const date = dateSpace(other);
-    if (!date || (other !== day && (date.text.left >= right || date.text.right <= left))) {
+    if (!date) {
       continue;
     }
-    other.style.setProperty(TITLE_LIFT_VAR, `${Math.min(rise, date.above).toFixed(1)}px`);
-    other.setAttribute(TITLE_LIFT_ATTR, '');
+    const isAfter = date.text.left >= rect.right;
+    const room = isAfter ? date.text.left - rect.right : rect.left - date.text.right;
+    const toSide = isAfter ? 1 - leftward : leftward;
+    const beside = toSide > 0 ? Math.max(0, room) / toSide / rect.width : Infinity;
+    const below = up > 0 ? date.below / up / rect.height : Infinity;
+    scale = Math.min(scale, 1 + Math.max(beside, below));
   }
+  return scale;
 };
 
 const onMouseOver = (event: MouseEvent) => {
@@ -150,18 +179,21 @@ const onMouseOver = (event: MouseEvent) => {
   }
   const firstRow = Math.abs(rect.top - grid.top) <= 1;
   const lastRow = Math.abs(rect.bottom - grid.bottom) <= 1;
+  const underDate = firstRow && reachesDate(rect, day, origin, date.text);
   // Below a day's last row comes the header of the next day, built like this one.
-  const scale = liftScale(
+  const room = liftScale(
     origin,
     rect.height,
-    firstRow ? date.above + date.below - DATE_GAP : Infinity,
+    underDate ? date.above + date.below - DATE_GAP : Infinity,
     lastRow ? date.above - DATE_GAP : Infinity,
   );
+  const scale = firstRow ? clearOfDatesBeside(rect, day, origin, room) : room;
   thumbnail.style.setProperty(SCALE_VAR, scale.toFixed(4));
 
   const rise = topEdgeRise(origin, rect.height, scale);
-  if (firstRow && rise > 0 && thumbnail.dataset.selected === undefined && !prefersReducedMotion()) {
-    liftDates(thumbnail, day, origin, scale, rise);
+  if (underDate && rise > 0 && thumbnail.dataset.selected === undefined && !prefersReducedMotion()) {
+    day.style.setProperty(TITLE_LIFT_VAR, `${Math.min(rise, date.above).toFixed(1)}px`);
+    day.setAttribute(TITLE_LIFT_ATTR, '');
   }
 };
 
@@ -172,10 +204,8 @@ const onMouseOut = (event: MouseEvent) => {
   if (!thumbnail || !leaving(event, thumbnail)) {
     return;
   }
-  // The dates ease back down alongside the photo's shrink.
-  for (const day of thumbnail.closest(DAY)?.parentElement?.querySelectorAll(`:scope > ${DAY}`) ?? []) {
-    day.removeAttribute(TITLE_LIFT_ATTR);
-  }
+  // The date eases back down alongside the photo's shrink.
+  thumbnail.closest(DAY)?.removeAttribute(TITLE_LIFT_ATTR);
   clearTimeout(timers.get(thumbnail));
   thumbnail.setAttribute(SETTLING_ATTR, '');
   timers.set(

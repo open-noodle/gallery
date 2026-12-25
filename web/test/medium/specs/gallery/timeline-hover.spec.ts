@@ -43,11 +43,21 @@ const lift = async (page: Page, app: App, asset: AssetResponseDto) => {
       })
       .map((title) => title.textContent.trim());
 
-    return { grown: photo.width / frame.width, cutOff, coveredDates };
+    const days = [...document.querySelectorAll('[data-testid="timeline-day"]')];
+    const movedDays = days.filter((day) => getComputedStyle(day.firstElementChild!).translate !== 'none');
+    const movedOwnDate = movedDays.some((day) => day.contains(element));
+
+    return {
+      grown: photo.width / frame.width,
+      cutOff,
+      coveredDates,
+      movedOwnDate,
+      movedOtherDates: movedDays.length - (movedOwnDate ? 1 : 0),
+    };
   });
 };
 
-const clean = { cutOff: [], coveredDates: [] };
+const clean = { cutOff: [], coveredDates: [], movedOtherDates: 0 };
 
 test.describe('hovering a timeline photo', () => {
   test.beforeEach(({ page }) => page.emulateMedia({ reducedMotion: 'no-preference' }));
@@ -63,9 +73,20 @@ test.describe('hovering a timeline photo', () => {
     // `first` has a day beside it, `beside` has one on its left, and `group` starts a row below them.
     for (const asset of [first, beside, group[0]]) {
       const { grown, ...rest } = await lift(page, app, asset);
-      expect(grown).toBeCloseTo(1.1);
-      expect(rest).toEqual(clean);
+      // A little less where the date beside it is in the way, since that one stays where it is.
+      expect(grown).toBeGreaterThan(1.07);
+      expect(rest).toEqual({ ...clean, movedOwnDate: true });
     }
+  });
+
+  test("leaves the date alone for a photo further along the day's first row", async ({ page, data, app }) => {
+    const group = photos('2026-07-10', 6);
+    data.addAssets(group);
+    await page.goto(Route.photos());
+
+    const { grown, ...rest } = await lift(page, app, group[1]);
+    expect(grown).toBeCloseTo(1.1);
+    expect(rest).toEqual({ ...clean, movedOwnDate: false });
   });
 
   test('lets the date back down when the hovered photo is selected', async ({ page, data, app }) => {
@@ -113,7 +134,7 @@ test.describe('hovering a timeline photo', () => {
 
       const { grown, ...rest } = await lift(page, app, asset);
       expect(grown).toBeGreaterThan(1.03);
-      expect(rest).toEqual(clean);
+      expect(rest).toMatchObject(clean);
     }
   });
 });

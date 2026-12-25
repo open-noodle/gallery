@@ -148,23 +148,52 @@ describe('installThumbnailLift', () => {
     uninstall();
   });
 
-  it('moves the date of the day beside it that the photo grows over, and no other', () => {
-    const { get, enter } = setupDays(
-      600,
-      day('a', 0, 0, 200),
-      day('beside', 212, 0, 200),
-      day('far', 424, 0, 200),
-      day('below', 0, 248, 200),
-    );
+  it("moves only its own day's date, and passes below the date beside it", () => {
+    const { get, photo, enter } = setupDays(600, day('a', 0, 100, 300), day('beside', 212, 100, 300));
     const uninstall = installThumbnailLift();
 
-    // Against the left edge the photo grows 20px to the right, over the 12px gap and the next date.
+    // Against the left edge a full lift grows 20px to the right, over the 12px gap and the next date.
     enter('a');
-    const lifted = ['a', 'beside', 'far', 'below'].filter((id) => get(id).hasAttribute(TITLE_LIFT_ATTR));
-    expect(lifted).toEqual(['a', 'beside']);
+    expect(get('a').hasAttribute(TITLE_LIFT_ATTR)).toBe(true);
+    expect(get('beside').hasAttribute(TITLE_LIFT_ATTR)).toBe(false);
 
-    leave(get('a').querySelector('img')!, get('outside'));
-    expect(document.querySelectorAll('[data-motion-title-lift]')).toHaveLength(0);
+    const range = document.createRange();
+    range.selectNodeContents(get('beside').querySelector('[title]')!);
+    const scale = Number(photo('a').style.getPropertyValue(SCALE_VAR));
+    const rise = topEdgeRise(photo('a').style.getPropertyValue(ORIGIN_VAR), 300, scale);
+    expect(photo('a').getBoundingClientRect().top - rise).toBeGreaterThanOrEqual(
+      range.getBoundingClientRect().bottom - 0.1,
+    );
+    expect(scale).toBeGreaterThan(1.03);
+    expect(scale).toBeLessThan(LIFT_SCALE);
+    uninstall();
+  });
+
+  it('grows in full where the date beside it is out of reach', () => {
+    const { photo, enter } = setupDays(600, day('a', 0, 120, 300), day('beside', 224, 120, 300));
+    const uninstall = installThumbnailLift();
+
+    enter('a');
+    expect(photo('a').style.getPropertyValue(SCALE_VAR)).toBe('1.1000');
+    uninstall();
+  });
+
+  it("leaves the date where it is for a photo further along the day's first row", () => {
+    const { get, enter } = setupDays(600, day('a', 100, 100, 200));
+    const grid = get('a').querySelector<HTMLElement>('[data-image-grid]')!;
+    const thumbnail = grid.querySelector<HTMLElement>('[data-thumbnail-focus-container]')!;
+    const uninstall = installThumbnailLift();
+
+    // The date is about 70px wide, and its checkbox pushes it 32px along while the day is hovered.
+    grid.style.paddingLeft = '150px';
+    enter('a');
+    expect(get('a').hasAttribute(TITLE_LIFT_ATTR)).toBe(false);
+    expect(thumbnail.style.getPropertyValue(SCALE_VAR)).toBe('1.1000');
+    leave(thumbnail.querySelector('img')!, get('outside'));
+
+    grid.style.paddingLeft = '90px';
+    enter('a');
+    expect(get('a').hasAttribute(TITLE_LIFT_ATTR)).toBe(true);
     uninstall();
   });
 
