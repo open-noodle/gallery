@@ -1362,6 +1362,8 @@
   "connect_welcome": "Ti diamo il benvenuto in {app}",
   "connect_welcome_text": "Le tue foto sono sul tuo server. Inserisci il suo indirizzo per iniziare.",
   "create_collage": "Crea collage",
+  "create_collages_body": "Descrivi le foto che vuoi, o sceglile tu, e salvale come collage. Trovi Crea in Raccolte.",
+  "create_collages_title": "Crea collage",
   "create_describe": "Descrivilo",
   "create_describe_example": "Ben in spiaggia l'estate scorsa",
   "create_describe_find": "Trova foto",

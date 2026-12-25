@@ -1363,6 +1363,8 @@
   "connect_welcome": "Welkom bij {app}",
   "connect_welcome_text": "Je foto's staan op je eigen server. Vul het adres in om te beginnen.",
   "create_collage": "Collage maken",
+  "create_collages_body": "Beschrijf de foto's die je wilt, of kies ze zelf, en bewaar ze als collage. Je vindt Aanmaken onder Collecties.",
+  "create_collages_title": "Maak collages",
   "create_describe": "Beschrijf het",
   "create_describe_example": "Ben op het strand vorige zomer",
   "create_describe_find": "Foto's zoeken",

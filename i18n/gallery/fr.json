@@ -1362,6 +1362,8 @@
   "connect_welcome": "Bienvenue dans {app}",
   "connect_welcome_text": "Vos photos sont sur votre propre serveur. Saisissez son adresse pour commencer.",
   "create_collage": "Créer un collage",
+  "create_collages_body": "Décrivez les photos que vous voulez, ou choisissez-les vous-même, et enregistrez-les en collage. Vous trouvez Créer sous Collections.",
+  "create_collages_title": "Créez des collages",
   "create_describe": "Décrivez-le",
   "create_describe_example": "Ben à la plage l'été dernier",
   "create_describe_find": "Trouver des photos",
