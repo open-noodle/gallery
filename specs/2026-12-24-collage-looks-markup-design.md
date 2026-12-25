@@ -50,6 +50,8 @@ the photo is a `MarkupPage` on Android; on iPhone the tools are told where they 
 - **A large emoji is a picture on Android**, since its text drawing gives up on letters beyond a certain size.
 - The stickers used last and the skin tone stay on the device, beside the signature.
 - After Android ended the app in the background, the looks and the drawing are still there, the way back through undo is not.
+  Of a very large drawing only the marks drawn first are kept, since Android ends an app that keeps too much.
+  What a version without looks kept can still be read.
 
 ## Not in this change
 
