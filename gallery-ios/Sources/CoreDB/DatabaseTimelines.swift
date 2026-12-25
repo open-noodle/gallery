@@ -7,8 +7,8 @@ import Synchronization
 public final class DatabaseTimelines: TimelinePort {
   let db: CoreDatabase
   let session: LiveValue<SessionState>
-  private let pace: Pace
-  private let onFailure: @Sendable (any Error) -> Void
+  let pace: Pace
+  let onFailure: @Sendable (any Error) -> Void
   public let hasTimelineSpace = LiveValue<Bool?>(nil)
   private let task = Mutex<Task<Void, Never>?>(nil)
 
