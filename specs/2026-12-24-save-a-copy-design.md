@@ -55,12 +55,28 @@ their choice.
 ## Versions
 
 - **Stock Immich apps, older Gallery apps:** see a normal photo and a normal stack.
-- **A newer app on an older server:** the endpoint is missing (404), so an app has to check the server version before it
-  offers the button. Web always matches its server.
+- **A newer app on an older server:** the server says that it makes copies with `editCopy` in `GET /server/features`. It is
+  absent on older servers and on stock Immich, and the apps then show no button. Web always matches its server and does
+  not ask.
 - **Switching back to Immich:** nothing to undo.
+
+## In the iPhone and Android apps
+
+A menu beside Save holds **Save a copy**. It sends the same request; the server draws the copy, and it arrives by the
+sync. Decisions:
+
+- **A flag, not a version.** The number of the release that will have the endpoint is not known while it is written. A
+  new field in `GET /assets/{id}/adjust` would not do either: installed apps read an unknown field there as an edit of a
+  newer server that they must not lose.
+- **Every edit has to be known.** The copy is made of what is sent, so the button is hidden when the photo has a crop or
+  turn the app cannot read. Unknown colour values are kept by the server's merge rule: an app that puts all its sliders
+  back sends zeros instead of leaving `adjust` out. After **Reset** they have to go, which only leaving `adjust` out can
+  say, so the button is off while a reset is followed by new colours on such a photo.
+- **Also for saved edits.** The button works on an edited photo that was only opened, and is off for an untouched one.
+- **Not offline.** Nothing is queued, like Save. A photo that is edited on the device itself becomes a new photo by
+  Save already, so it has no such menu.
 
 ## Not covered
 
 - Videos: a trimmed copy needs an encode, so it needs a job.
-- The iPhone and Android editors. They get the button in their own change.
 - An HDR photo keeps what the edited full-size picture keeps.
