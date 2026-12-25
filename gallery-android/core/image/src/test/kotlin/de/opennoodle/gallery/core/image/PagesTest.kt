@@ -516,6 +516,18 @@ class PagesTest {
     assertEquals(setOf(5L, 6L, 7L, 8L), later.toSet())
   }
 
+  /** What the furthest level of the grid asks for is kept for the nearer ones (#1545). */
+  @Test
+  fun `a cell smaller than the kept square is loaded as large as it`() = scene {
+    val sides = mutableListOf<Int>()
+    load = { photo, side -> sides += side; picture(photo, side) }
+    settle(pages.get(PageGeometry(1, 2, 20f, 1f), rows(1, 2), 0, 2).also { want(it) })
+    assertEquals(listOf(64, 64), sides)
+    assertEquals(64, squares.use(photo(1, 1).key) { it.side })
+    settle(pages.get(PageGeometry(1, 2, 100f, 1f), rows(3, 4), 0, 2).also { want(it) })
+    assertEquals("a larger one in its own size", listOf(64, 64, 100, 100), sides)
+  }
+
   @Test
   fun `small copies for later are asked for when nothing else is`() = scene(workers = 2) {
     load = { photo, side -> delay(100); picture(photo, side) }

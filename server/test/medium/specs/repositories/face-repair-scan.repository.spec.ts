@@ -8,8 +8,11 @@ import {
 } from 'src/repositories/face-repair-scan.repository.js';
 import { FaceRepairRepository } from 'src/repositories/face-repair.repository.js';
 import { DB } from 'src/schema/index.js';
+import { seedSharedSpaceName } from 'test/gallery/person-name-fixture.js';
 import { insertClusterGroup, insertPersonGroup, mediumFactory } from 'test/medium.factory.js';
 import { getKyselyDB } from 'test/utils.js';
+
+const VIEWER_ID = '00000000-0000-4000-a000-000000000001';
 
 const PARAMS: RepairScanParams = {
   maxDistance: 0.5,
@@ -80,10 +83,28 @@ describe(FaceRepairScanRepository.name, () => {
     return person.personGroupId;
   };
 
+  const insertPersonWithFace = async (ownerId: string, name: string) => {
+    const person = mediumFactory.personInsert({
+      personGroupId: await insertPersonGroup(db, ownerId),
+      ownerId,
+      name,
+    });
+    await db
+      .insertInto('person')
+      .values({ ...person, name })
+      .execute();
+    const asset = mediumFactory.assetInsert({ ownerId });
+    await db.insertInto('asset').values(asset).execute();
+    const face = mediumFactory.assetFaceInsert({ assetId: asset.id, personGroupId: person.personGroupId });
+    await db.insertInto('asset_face').values(face).execute();
+    return { personGroupId: person.personGroupId, faceId: face.id };
+  };
+
   const scanWith = async (
     clusterId: string,
     ownerIds: string[],
     snapshot: { faceCount?: number } = {},
+    viewerId = VIEWER_ID,
   ): Promise<RepairScanPerson[]> => {
     const scan = await sut.createScan({ requestedBy: null, params: PARAMS });
     await sut.completeScan(scan.id, {
@@ -109,7 +130,7 @@ describe(FaceRepairScanRepository.name, () => {
         },
       ],
     });
-    const refreshed = await sut.withCurrentNames((await sut.getLatestScan())!);
+    const refreshed = await sut.withCurrentNames((await sut.getLatestScan())!, viewerId);
     return refreshed.persons as unknown as RepairScanPerson[];
   };
 
@@ -389,7 +410,7 @@ describe(FaceRepairScanRepository.name, () => {
         .where('personGroupId', '=', owner.personGroupId)
         .execute();
 
-      const refreshed = await sut.withCurrentNames((await sut.getLatestScan())!);
+      const refreshed = await sut.withCurrentNames((await sut.getLatestScan())!, user.id);
       const persons = refreshed.persons as unknown as RepairScanPerson[];
 
       expect(persons[0].personName).toBe('Karina');
@@ -404,9 +425,171 @@ describe(FaceRepairScanRepository.name, () => {
     it('leaves an empty report untouched', async () => {
       const scan = await sut.createScan({ requestedBy: null, params: PARAMS });
       await sut.completeScan(scan.id, { totals: zeroTotals(), persons: [] });
-      const refreshed = await sut.withCurrentNames((await sut.getLatestScan())!);
+      const refreshed = await sut.withCurrentNames((await sut.getLatestScan())!, VIEWER_ID);
       expect(refreshed.persons).toEqual([]);
     });
+
+    it('resolves shared-space names for the cluster and destinations; a local name wins and an unnamed person stays null', async () => {
+      const user = mediumFactory.userInsert({ clusterGroupId: await insertClusterGroup(db) });
+      await db.insertInto('user').values(user).execute();
+      const cluster = await insertPersonWithFace(user.id, '');
+      const sharedOwner = await insertPersonWithFace(user.id, '');
+      const localOwner = await insertPersonWithFace(user.id, 'Local Owner');
+      const unnamedOwner = await insertPersonWithFace(user.id, '');
+      await seedSharedSpaceName(db, {
+        personGroupId: cluster.personGroupId,
+        ownerId: user.id,
+        spacePersonName: 'Avery',
+        assetFaceId: cluster.faceId,
+      });
+      await seedSharedSpaceName(db, {
+        personGroupId: sharedOwner.personGroupId,
+        ownerId: user.id,
+        spacePersonName: 'Owner Avery',
+        assetFaceId: sharedOwner.faceId,
+      });
+      await seedSharedSpaceName(db, {
+        personGroupId: localOwner.personGroupId,
+        ownerId: user.id,
+        spacePersonName: 'Shared Owner',
+        assetFaceId: localOwner.faceId,
+      });
+
+      const [person] = await scanWith(
+        cluster.personGroupId,
+        [sharedOwner.personGroupId, localOwner.personGroupId, unnamedOwner.personGroupId],
+        {},
+        user.id,
+      );
+
+      expect(person.personName).toBe('Avery');
+      expect(person.suspectedOwners.map((owner) => owner.ownerName)).toEqual(['Owner Avery', 'Local Owner', null]);
+      expect(person.recommendation).toBe('review-first');
+      expect(person.reviewReasons).toContain('named');
+    });
+
+    // Visibility guards: hidden profiles, profiles with no visible face, pet-typed profiles (for a
+    // person cluster), and spaces the admin cannot see cannot name a cluster or promote it to
+    // review-first through the scan-time `named` classification.
+    it.each(['hidden', 'deleted', 'invisible', 'pet'] as const)(
+      'keeps a cluster unnamed and un-promoted when the only named space profile is excluded (%s)',
+      async (exclusion) => {
+        const user = mediumFactory.userInsert({ clusterGroupId: await insertClusterGroup(db) });
+        await db.insertInto('user').values(user).execute();
+        const cluster = await insertPersonWithFace(user.id, '');
+        await seedSharedSpaceName(db, {
+          personGroupId: cluster.personGroupId,
+          ownerId: user.id,
+          spacePersonName: 'Ghost Avery',
+          assetFaceId: cluster.faceId,
+          isHidden: exclusion === 'hidden',
+          type: exclusion === 'pet' ? 'pet' : 'person',
+          face: exclusion === 'deleted' || exclusion === 'invisible' ? exclusion : 'visible',
+        });
+
+        const [person] = await scanWith(cluster.personGroupId, [], {}, user.id);
+
+        expect(person.personName).toBeNull();
+        expect(person.recommendation).toBe('confident');
+        expect(person.reviewReasons).not.toContain('named');
+      },
+    );
+
+    it('orders multiple named profiles and treats whitespace-only local as empty', async () => {
+      const user = mediumFactory.userInsert({ clusterGroupId: await insertClusterGroup(db) });
+      await db.insertInto('user').values(user).execute();
+      const cluster = await insertPersonWithFace(user.id, ' '.repeat(3));
+      await seedSharedSpaceName(db, {
+        personGroupId: cluster.personGroupId,
+        ownerId: user.id,
+        spacePersonName: 'Zed',
+        assetFaceId: cluster.faceId,
+        updatedAt: new Date('2026-02-02T00:00:00Z'),
+      });
+      await seedSharedSpaceName(db, {
+        personGroupId: cluster.personGroupId,
+        ownerId: user.id,
+        spacePersonName: 'alpha',
+        assetFaceId: cluster.faceId,
+        id: '11111111-0000-4000-8000-000000000000',
+        updatedAt: new Date('2026-02-01T00:00:00Z'),
+      });
+
+      const [first] = await scanWith(cluster.personGroupId, [], {}, user.id);
+
+      expect(first.personName).toBe('alpha');
+      expect(first.recommendation).toBe('review-first');
+
+      await seedSharedSpaceName(db, {
+        personGroupId: cluster.personGroupId,
+        ownerId: user.id,
+        spacePersonName: 'ALPHA',
+        assetFaceId: cluster.faceId,
+        id: 'ffffffff-0000-4000-8000-000000000000',
+        updatedAt: new Date('2026-02-03T00:00:00Z'),
+      });
+
+      const [person] = await scanWith(cluster.personGroupId, [], {}, user.id);
+
+      expect(person.personName).toBe('ALPHA');
+      expect(person.recommendation).toBe('review-first');
+    });
+
+    it('never resolves a name from an invisible or foreign space for the scan name', async () => {
+      const user = mediumFactory.userInsert({ clusterGroupId: await insertClusterGroup(db) });
+      const spaceOwner = mediumFactory.userInsert({ clusterGroupId: await insertClusterGroup(db) });
+      await db.insertInto('user').values([user, spaceOwner]).execute();
+      const cluster = await insertPersonWithFace(user.id, '');
+      await seedSharedSpaceName(db, {
+        personGroupId: cluster.personGroupId,
+        ownerId: user.id,
+        spacePersonName: 'Avery',
+        assetFaceId: cluster.faceId,
+        spaceCreatedById: spaceOwner.id,
+        member: { userId: user.id, showInTimeline: false },
+        alias: { userId: user.id, alias: 'Zoe' },
+      });
+
+      const [person] = await scanWith(cluster.personGroupId, [], {}, user.id);
+
+      expect(person.personName).toBeNull();
+
+      const foreignCluster = await insertPersonWithFace(user.id, '');
+      await seedSharedSpaceName(db, {
+        personGroupId: foreignCluster.personGroupId,
+        ownerId: user.id,
+        spacePersonName: 'Foreign Avery',
+        assetFaceId: foreignCluster.faceId,
+        spaceCreatedById: spaceOwner.id,
+        member: null,
+      });
+
+      const [foreignPerson] = await scanWith(foreignCluster.personGroupId, [], {}, user.id);
+
+      expect(foreignPerson.personName).toBeNull();
+      expect(foreignPerson.recommendation).toBe('confident');
+      expect(foreignPerson.reviewReasons).not.toContain('named');
+    });
+
+    it.each(['trashed', 'offline'] as const)(
+      'does not resolve a profile whose face is on a %s asset',
+      async (assetState) => {
+        const user = mediumFactory.userInsert({ clusterGroupId: await insertClusterGroup(db) });
+        await db.insertInto('user').values(user).execute();
+        const cluster = await insertPersonWithFace(user.id, '');
+        await seedSharedSpaceName(db, {
+          personGroupId: cluster.personGroupId,
+          ownerId: user.id,
+          spacePersonName: 'Avery',
+          assetFaceId: cluster.faceId,
+          assetState,
+        });
+
+        const [person] = await scanWith(cluster.personGroupId, [], {}, user.id);
+
+        expect(person.personName).toBeNull();
+      },
+    );
 
     it("reports a destination's live face count, not the number the scan recorded", async () => {
       const user = mediumFactory.userInsert({ clusterGroupId: await insertClusterGroup(db) });
@@ -440,7 +623,7 @@ describe(FaceRepairScanRepository.name, () => {
       const owner = await insertPersonWithFaces(user.id, 4, { deleted: 3, invisible: 2 });
 
       const [person] = await scanWith(cluster, [owner]);
-      const metadata = await new FaceRepairRepository(db).getPersonMetadata(owner);
+      const metadata = await new FaceRepairRepository(db).getPersonMetadata(owner, user.id);
 
       expect(person.suspectedOwners[0].ownerFaceCount).toBe(4);
       expect(person.suspectedOwners[0].ownerFaceCount).toBe(metadata!.faceCount);
@@ -458,7 +641,7 @@ describe(FaceRepairScanRepository.name, () => {
       const owner = await insertPersonWithFaces(user.id, 4, { deleted: 3, invisible: 2 });
 
       const [person] = await scanWith(cluster, [owner]);
-      const { people } = await new FaceRepairRepository(db).searchOwnerPeople(user.id, { page: 0, size: 50 });
+      const { people } = await new FaceRepairRepository(db).searchOwnerPeople(user.id, { page: 0, size: 50 }, user.id);
       const match = people.find((p) => p.id === owner);
 
       expect(person.suspectedOwners[0].ownerFaceCount).toBe(4);
@@ -526,6 +709,55 @@ describe(FaceRepairScanRepository.name, () => {
       // Better a stale number than claiming a cluster the admin is looking at has zero faces.
       expect(person.faceCount).toBe(42);
     });
+
+    it('recomputes the named reason for the viewing admin, not the scan requester', async () => {
+      const owner = mediumFactory.userInsert({ clusterGroupId: await insertClusterGroup(db) });
+      const requester = mediumFactory.userInsert({ clusterGroupId: await insertClusterGroup(db) });
+      const otherAdmin = mediumFactory.userInsert({ clusterGroupId: await insertClusterGroup(db) });
+      await db.insertInto('user').values([owner, requester, otherAdmin]).execute();
+      const cluster = await insertPersonWithFace(owner.id, '');
+      await seedSharedSpaceName(db, {
+        personGroupId: cluster.personGroupId,
+        ownerId: owner.id,
+        viewerId: requester.id,
+        member: { userId: requester.id, showInTimeline: true },
+        spacePersonName: 'Avery',
+        assetFaceId: cluster.faceId,
+      });
+
+      const scan = await sut.createScan({ requestedBy: requester.id, params: PARAMS });
+      await sut.completeScan(scan.id, {
+        totals: zeroTotals(),
+        persons: [
+          {
+            personGroupId: cluster.personGroupId,
+            ownerId: owner.id,
+            personName: 'Avery',
+            faceCount: 35,
+            thumbnailFaceId: null,
+            eligible: 35,
+            flagged: 20,
+            flaggedFraction: 20 / 35,
+            suspectedOwners: [],
+            recommendation: 'review-first',
+            reviewReasons: ['named'],
+          },
+        ],
+      });
+      const stored = (await sut.getLatestScan())!;
+
+      const requesterSummary = await sut.withCurrentNames(stored, requester.id);
+      const [requesterView] = requesterSummary.persons as unknown as RepairScanPerson[];
+      expect(requesterView.personName).toBe('Avery');
+      expect(requesterView.recommendation).toBe('review-first');
+      expect(requesterView.reviewReasons).toEqual(['named']);
+
+      const otherSummary = await sut.withCurrentNames(stored, otherAdmin.id);
+      const [otherView] = otherSummary.persons as unknown as RepairScanPerson[];
+      expect(otherView.personName).toBeNull();
+      expect(otherView.recommendation).toBe('confident');
+      expect(otherView.reviewReasons).toEqual([]);
+    });
   });
 
   describe('enrichReportPersons', () => {
@@ -584,10 +816,13 @@ describe(FaceRepairScanRepository.name, () => {
     });
 
     it('enriches persons with names + thumbnails; null name and null thumbnail survive', async () => {
-      const enriched = await sut.enrichReportPersons([
-        { personGroupId: p.id, eligible: 10, flagged: 8, flaggedFraction: 0.8, suspectedOwnerIds: [q.id] },
-        { personGroupId: unnamed.id, eligible: 4, flagged: 3, flaggedFraction: 0.75, suspectedOwnerIds: [] },
-      ]);
+      const enriched = await sut.enrichReportPersons(
+        [
+          { personGroupId: p.id, eligible: 10, flagged: 8, flaggedFraction: 0.8, suspectedOwnerIds: [q.id] },
+          { personGroupId: unnamed.id, eligible: 4, flagged: 3, flaggedFraction: 0.75, suspectedOwnerIds: [] },
+        ],
+        ownerId,
+      );
 
       const enrichedP = enriched.find((row) => row.personGroupId === p.id)!;
       expect(enrichedP.personName).toBe('Jula');
@@ -599,6 +834,49 @@ describe(FaceRepairScanRepository.name, () => {
 
       const enrichedUnnamed = enriched.find((row) => row.personGroupId === unnamed.id)!;
       expect(enrichedUnnamed.personName).toBeNull();
+    });
+
+    it('resolves shared-space names for the cluster and owners; a local name wins and an unnamed person stays null', async () => {
+      const user = mediumFactory.userInsert({ clusterGroupId: await insertClusterGroup(db) });
+      await db.insertInto('user').values(user).execute();
+      const cluster = await insertPersonWithFace(user.id, '');
+      const sharedOwner = await insertPersonWithFace(user.id, '');
+      const localOwner = await insertPersonWithFace(user.id, 'Local Owner');
+      const unnamedOwner = await insertPersonWithFace(user.id, '');
+      await seedSharedSpaceName(db, {
+        personGroupId: cluster.personGroupId,
+        ownerId: user.id,
+        spacePersonName: 'Avery',
+        assetFaceId: cluster.faceId,
+      });
+      await seedSharedSpaceName(db, {
+        personGroupId: sharedOwner.personGroupId,
+        ownerId: user.id,
+        spacePersonName: 'Owner Avery',
+        assetFaceId: sharedOwner.faceId,
+      });
+      await seedSharedSpaceName(db, {
+        personGroupId: localOwner.personGroupId,
+        ownerId: user.id,
+        spacePersonName: 'Shared Owner',
+        assetFaceId: localOwner.faceId,
+      });
+
+      const [enriched] = await sut.enrichReportPersons(
+        [
+          {
+            personGroupId: cluster.personGroupId,
+            eligible: 10,
+            flagged: 8,
+            flaggedFraction: 0.8,
+            suspectedOwnerIds: [sharedOwner.personGroupId, localOwner.personGroupId, unnamedOwner.personGroupId],
+          },
+        ],
+        user.id,
+      );
+
+      expect(enriched.personName).toBe('Avery');
+      expect(enriched.suspectedOwners.map((owner) => owner.ownerName)).toEqual(['Owner Avery', 'Local Owner', null]);
     });
 
     it('round-trips a 600+ person report through jsonb without loss', async () => {

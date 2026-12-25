@@ -164,7 +164,7 @@ public struct DeviceAlbumTimeline: DatabaseTimeline {
 }
 
 /// A photo of the server is on the device if some device photo has its bytes, in whatever album.
-private let isOnDevice = "EXISTS (SELECT 1 FROM device_asset d WHERE d.checksum = r.checksum)"
+let isOnDevice = "EXISTS (SELECT 1 FROM device_asset d WHERE d.checksum = r.checksum)"
 
 /// The photos of an album (?2), one per stack of the viewer's (?1) own, as `album_stack_collapse.dart`: of the stack's photos in
 /// this album its cover, else the oldest. Other people's stacks stay flat.
@@ -189,7 +189,7 @@ private func albumPhotos(_ links: String, descending: Bool) -> String {
     """
 }
 
-private func read(
+func read(
   _ sql: Sql, _ statement: String, _ args: [(any Bindable)?], _ version: Int64, _ badges: SpaceBadges = SpaceBadges()
 ) throws -> IndexSnapshot {
   var out = IndexBuilder(expected: 0)
