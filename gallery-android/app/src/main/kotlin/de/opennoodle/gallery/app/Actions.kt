@@ -13,6 +13,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import de.opennoodle.gallery.core.model.create.CollageMaker
+import de.opennoodle.gallery.core.model.create.Film
 import de.opennoodle.gallery.ui.design.strings.LocalStrings
 import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.tr
@@ -111,6 +112,14 @@ fun BoxScope.PhotoActions(
           val collage = collageOf(details(eligible.targets.take(CollageMaker.MAX_CANDIDATES).map { it.ref.row }))
           if (collage == null) return@launch say(strings.get(S.collage_too_few))
           open(collage)
+          selected.clear()
+        }
+      },
+      AssetAction.CreateFilm to ActionHandler { eligible, selected ->
+        scope.launch {
+          val film = filmOf(details(eligible.targets.take(Film.MAX_PHOTOS).map { it.ref.row }))
+          if (film == null) return@launch say(strings.get(S.film_too_few))
+          open(film)
           selected.clear()
         }
       },

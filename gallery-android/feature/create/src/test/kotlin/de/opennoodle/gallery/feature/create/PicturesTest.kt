@@ -13,11 +13,15 @@ import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.AppException
+import de.opennoodle.gallery.core.model.Route
 import de.opennoodle.gallery.core.model.create.CollageLayout
 import de.opennoodle.gallery.core.model.create.CollageMaker
 import de.opennoodle.gallery.core.model.create.Described
 import de.opennoodle.gallery.core.model.create.DescribedKind
 import de.opennoodle.gallery.core.model.create.DescribedPart
+import de.opennoodle.gallery.core.model.create.Film
+import de.opennoodle.gallery.core.model.create.MadeFilm
+import kotlin.coroutines.EmptyCoroutineContext
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -44,7 +48,7 @@ class PicturesTest {
     photos(1..11),
   )
 
-  private fun create(name: String, text: String = "", size: DpSize = Phone, dark: Boolean = false, fontScale: Float = 1f, language: String = "en") {
+  private fun create(name: String, text: String = "", size: DpSize = Phone, dark: Boolean = false, fontScale: Float = 1f, language: String = "en", made: List<MadeFilm>? = null) {
     lateinit var model: CreateModel
     compose.setContent {
       Window(size, dark, fontScale, language) {
@@ -54,6 +58,7 @@ class PicturesTest {
             answers["beach"] = Result.success(beach)
             answers["Ben"] = Result.success(Described("", listOf(DescribedPart(DescribedKind.Person, "Ben", "Ben", isUsed = false, options = listOf("Ben Meyer", "Ben Roth"))), emptyList()))
             answers["away"] = Result.failure(AppException(AppError.Offline))
+            if (made != null) films.value = FilmShelf(FakeFilms().also { it.made = made })
             lane.value = listOf(memory(100, memoryPhoto(11), memoryPhoto(12), memoryPhoto(13)), memory(101, memoryPhoto(14), memoryPhoto(16)))
           }
         }
@@ -82,7 +87,47 @@ class PicturesTest {
     CollagePage(remember { CollageModel(FakePorts(scope), set(CollageMaker.of(photos(1..9), 4, title)!!)) }) {}
   }
 
+  private fun film(
+    name: String, size: DpSize = Phone, dark: Boolean = false, fontScale: Float = 1f, language: String = "en", title: String = "", from: IntRange = 1..9, set: FilmModel.() -> Unit = {},
+  ) {
+    lateinit var model: FilmModel
+    compose.setContent {
+      Window(size, dark, fontScale, language) {
+        val scope = rememberCoroutineScope()
+        model = remember {
+          val ports = FakePorts(scope).apply {
+            onPicture = { photo, _ ->
+              val color = FakePorts.COLORS[(photo.id.low % FakePorts.COLORS.size).toInt()]
+              if (photo.id.low % 2 == 0L) picture(300, 400, color, lower = 0x30343A) else picture(400, 300, color, lower = 0x30343A)
+            }
+          }
+          FilmModel(ports, FilmShelf(FakeFilms()), Route.Film(photos(from), title), ports.music, EmptyCoroutineContext)
+        }
+        FilmPage(model, {}, {})
+      }
+    }
+    compose.waitForIdle()
+    compose.runOnIdle { model.set() }
+    capture(name)
+  }
+
+  private val films = listOf(
+    MadeFilm(id(1), "Iceland in June", MadeFilm.Stage.Making), MadeFilm(id(2), "Ben", MadeFilm.Stage.Ready(id(9))), MadeFilm(id(3), "", MadeFilm.Stage.Failed),
+  )
+
   @Test fun `create`() = create("create")
+  @Test fun `create where films are made`() = create("create-films", "beach", made = films)
+  @Test fun `film`() = film("film", title = "Iceland in June")
+  @Test fun `film with music in the dark, two photos left out`() = film("film-dark", dark = true) {
+    (ports.music() as FakeMusic).chosen = Neon
+    toggle(id(1))
+    toggle(id(3))
+    paceTo(Film.Pace.Slow)
+  }
+  @Test fun `film that stands, in large letters`() = film("film-portrait-font-200", fontScale = 2f, title = "Iceland") { shapeTo(Film.Shape.Portrait) }
+  @Test fun `film from the right`() = film("film-rtl", language = "ar") { shapeTo(Film.Shape.Square) }
+  @Test fun `film on a phone that lies`() = film("film-lying", size = PhoneLying)
+  @Test fun `film on a tablet, of a tall photo, being made`() = film("film-tablet", size = Tablet, title = "Iceland", from = 2..9) { make() }
   @Test fun `create in the dark, with what was found`() = create("create-found-dark", "beach", dark = true)
   @Test fun `create, which Ben`() = create("create-which", "Ben")
   @Test fun `create without the server, in large letters`() = create("create-offline-font-200", "away", fontScale = 2f)

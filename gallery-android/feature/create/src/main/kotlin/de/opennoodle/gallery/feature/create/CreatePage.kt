@@ -65,6 +65,7 @@ import de.opennoodle.gallery.ui.design.components.LibraryRows
 import de.opennoodle.gallery.ui.design.components.MainButton
 import de.opennoodle.gallery.ui.design.components.Press
 import de.opennoodle.gallery.ui.design.components.Problem
+import de.opennoodle.gallery.ui.design.components.RoundButton
 import de.opennoodle.gallery.ui.design.components.SecondButton
 import de.opennoodle.gallery.ui.design.components.focusRing
 import de.opennoodle.gallery.ui.design.components.pressed
@@ -72,6 +73,7 @@ import de.opennoodle.gallery.ui.design.strings.LocalStrings
 import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.StringKey
 import de.opennoodle.gallery.ui.design.strings.tr
+import de.opennoodle.gallery.ui.design.theme.OnPhoto
 import de.opennoodle.gallery.ui.motion.LocalMotionPolicy
 
 /** The Library's way to Create. */
@@ -91,11 +93,12 @@ fun CreatePage(ports: CreatePorts, open: (Route) -> Unit, openPhotos: () -> Unit
 @Composable
 internal fun CreatePage(model: CreateModel, open: (Route) -> Unit, openPhotos: () -> Unit, onBack: () -> Unit) {
   FormPage(Modifier.testTag("create"), tr(S.create), onBack) {
+    if (model.films.isNotEmpty()) FilmList(model.films, open)
     Describe(model, open)
     if (model.moments.isNotEmpty()) Moments(model, open)
     Column(Modifier.padding(top = 12.dp), Arrangement.spacedBy(12.dp)) {
       Heading(S.create_pick)
-      Hint(S.create_pick_hint)
+      Hint(if (model.hasFilms) S.create_pick_hint_film else S.create_pick_hint)
       SecondButton(tr(S.photos), openPhotos, Modifier.testTag("create-pick"), icon = Icons.Photos, fill = false)
     }
   }
@@ -155,6 +158,7 @@ private fun Found(model: CreateModel, found: Described, open: (Route) -> Unit) {
   val collage = model.collage
   if (collage != null) {
     MainButton(tr(S.create_collage), { open(collage) }, Modifier.testTag("create-collage"), icon = CreateIcons.Collage)
+    model.film?.let { film -> SecondButton(tr(S.create_film), { open(film) }, Modifier.testTag("create-film"), icon = CreateIcons.Film) }
   } else {
     Text(
       tr(if (found.photos.isEmpty()) S.create_describe_nothing else S.create_describe_only_one), Modifier.testTag("create-nothing"),
@@ -191,7 +195,10 @@ private fun Moments(model: CreateModel, open: (Route) -> Unit) = Column(Modifier
     val columns = (maxWidth / 170.dp).toInt().coerceIn(1, 3)
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
       for (row in model.moments.chunked(columns)) Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-        for (moment in row) MomentCard(model.ports, moment, Modifier.weight(1f)) { open(moment.collage) }
+        for (moment in row) Box(Modifier.weight(1f)) {
+          MomentCard(model.ports, moment, Modifier.fillMaxWidth()) { open(moment.collage) }
+          model.film(moment)?.let { film -> FilmButton(moment.title, Modifier.align(Alignment.TopEnd)) { open(film) } }
+        }
         repeat(columns - row.size) { Box(Modifier.weight(1f)) }
       }
     }
@@ -219,6 +226,13 @@ private fun MomentCard(ports: CreatePorts, moment: CreateModel.Moment, modifier:
     }
     Text(moment.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
   }
+}
+
+/** On the pictures of a moment, whose own tap makes a collage. */
+@Composable
+private fun FilmButton(title: String, modifier: Modifier, onClick: () -> Unit) {
+  Box(modifier.size(48.dp), Alignment.Center) { Box(Modifier.size(36.dp).background(OnPhoto.scrim, CircleShape)) }
+  RoundButton(CreateIcons.Film, tr(S.film_of, "title" to title), "create-moment-film", modifier, OnPhoto.content, onClick = onClick)
 }
 
 /** A photo that fills its place, which is gray until it is here. */

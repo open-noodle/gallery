@@ -160,6 +160,6 @@ internal class CollageDrawing(private val design: CollageDesign, private val fra
     }
 
     /** One that lies in the graphics memory cannot be drawn into a file. */
-    private fun Bitmap.software(): Bitmap = if (config == Bitmap.Config.HARDWARE) copy(Bitmap.Config.ARGB_8888, false) else this
+    internal fun Bitmap.software(): Bitmap = if (config == Bitmap.Config.HARDWARE) copy(Bitmap.Config.ARGB_8888, false) else this
   }
 }

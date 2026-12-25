@@ -151,6 +151,7 @@ import de.opennoodle.gallery.core.rest.folders.LiveFolderLists
 import de.opennoodle.gallery.core.rest.connect.LiveServerFacts
 import de.opennoodle.gallery.core.rest.connect.ServerSignIn
 import de.opennoodle.gallery.core.rest.connect.SignIn
+import de.opennoodle.gallery.core.rest.create.FilmCalls
 import de.opennoodle.gallery.core.rest.links.LiveSharedLinks
 import de.opennoodle.gallery.core.rest.links.SharedLinks
 import de.opennoodle.gallery.core.rest.memories.LiveMemoryLists
@@ -168,6 +169,7 @@ import de.opennoodle.gallery.feature.collections.PhotoGrid
 import de.opennoodle.gallery.feature.collections.TimelineGrid
 import de.opennoodle.gallery.feature.collections.albums.AlbumsModel
 import de.opennoodle.gallery.feature.collections.spaces.SpacesModel
+import de.opennoodle.gallery.feature.create.FilmShelf
 import de.opennoodle.gallery.feature.locked.LockedModel
 import de.opennoodle.gallery.feature.memories.LoadedMemoryPictures
 import de.opennoodle.gallery.feature.memories.LocalMemoryStage
@@ -204,6 +206,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -460,7 +463,19 @@ class AppCore(
   /** Collages made here, until they are uploaded. */
   private val collages = CollageUploads(app.noBackupFilesDir.resolve("collages"), scope, incoming.uploads, { connection.link.value?.isAvailable == true })
 
-  fun createPorts() = AppCreatePorts(this, scope, collages, strings)
+  fun createPorts() = AppCreatePorts(app, this, scope, collages, strings)
+
+  /** The films the server makes for who is signed in. */
+  val films: StateFlow<FilmShelf?> = sessions.state.map { (it as? SessionState.Active)?.session }.distinctUntilChanged().map { now ->
+    now?.let { FilmShelf(FilmCalls(connection.transport(it)), sync::request) }
+  }.stateIn(scope, SharingStarted.Eagerly, null).also { films ->
+    // Whether it makes any decides what is offered for a selection, long before Create is opened.
+    scope.launch {
+      combine(films, connection.link.map { it?.isAvailable == true }.distinctUntilChanged(), ::Pair).collectLatest { (shelf, isHere) ->
+        if (shelf != null && isHere && !shelf.isSupported.value) shelf.load()
+      }
+    }
+  }
 
   /** The one way to the media store's deletion; Android asks the user each time. */
   private val deleter = MediaStoreDeleter(app, questions)
@@ -624,12 +639,15 @@ class AppCore(
   )
   val lockedPictures = lockedPictures(images.loader)
 
+  /** Whether the server can be had, and whether it makes films. */
+  private val hereWithFilms = combine(connection.link.map { it?.isAvailable == true }, films.flatMapLatest { it?.isSupported ?: flowOf(false) }, ::Pair)
+
   /** What decides which actions are offered, besides the photos. */
   val actionContext: Flow<ActionContext> =
-    combine(sessions.state, facts.state, appSettings.state, connection.link, sync.preferences) { session, facts, settings, link, preferences ->
+    combine(sessions.state, facts.state, appSettings.state, hereWithFilms, sync.preferences) { session, facts, settings, (isHere, hasFilms), preferences ->
       ActionContext(
-        (session as? SessionState.Active)?.session?.account?.userId, facts.capabilities(), Policy(readOnly = settings.readOnly), preferences, link?.isAvailable == true,
-        troubleshooting = settings.troubleshooting, deviceDeletion = DeviceDeletionSwitch.isOn,
+        (session as? SessionState.Active)?.session?.account?.userId, facts.capabilities(), Policy(readOnly = settings.readOnly), preferences, isHere,
+        troubleshooting = settings.troubleshooting, deviceDeletion = DeviceDeletionSwitch.isOn, films = hasFilms,
       )
     }
 

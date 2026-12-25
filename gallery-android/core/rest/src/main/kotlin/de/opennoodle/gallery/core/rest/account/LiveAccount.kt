@@ -6,6 +6,7 @@ import de.opennoodle.gallery.core.api.ServerLink
 import de.opennoodle.gallery.core.api.ServerState
 import de.opennoodle.gallery.core.api.SessionPort
 import de.opennoodle.gallery.core.http.ApiFile
+import de.opennoodle.gallery.core.http.ApiForm
 import de.opennoodle.gallery.core.http.ApiRequest
 import de.opennoodle.gallery.core.http.HttpTransport
 import de.opennoodle.gallery.core.http.Most
@@ -73,7 +74,7 @@ class LiveAccount(
     val session = active() ?: return AppError.Unauthorized
     return try {
       val file = ApiFile("file", "profile-picture.jpg", "image/jpeg", jpeg)
-      val sent = sessions.run(session, { transport(session).execute(ApiRequest("POST", listOf("users", "profile-image"), file = file)) }) { }
+      val sent = sessions.run(session, { transport(session).execute(ApiRequest("POST", listOf("users", "profile-image"), form = ApiForm(listOf(file)))) }) { }
       if (sent == Outcome.Dropped) return AppError.Unauthorized
       read(session)
       null

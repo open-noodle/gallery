@@ -44,6 +44,7 @@ internal fun faceOf(verb: ActionVerb): Face = when (verb) {
   ActionVerb.EditLocation -> Face(S.control_bottom_app_bar_edit_location, ActionIcons.Location, 2)
   ActionVerb.Rotate -> Face(S.rotate, ActionIcons.Rotate, 2)
   ActionVerb.CreateCollage -> Face(S.create_collage, ActionIcons.Collage, 2)
+  ActionVerb.CreateFilm -> Face(S.create_film, ActionIcons.Film, 2)
   ActionVerb.Archive -> Face(S.archive, ActionIcons.Archive, 3)
   ActionVerb.Unarchive -> Face(S.unarchive, ActionIcons.Unarchive, 3)
   ActionVerb.Lock -> Face(S.move_to_locked_folder, ActionIcons.Lock, 3)

@@ -226,6 +226,10 @@ sealed interface Route {
   @Serializable
   data class Collage(val photos: List<CreatePhoto>, val title: String = "", val count: Int = CollageMaker.START_COUNT) : Route
 
+  /** The film maker, with these [photos]. No link leads here. */
+  @Serializable
+  data class Film(val photos: List<CreatePhoto>, val title: String = "") : Route
+
   companion object {
     /** Pages of the settings, which a wide window shows beside their list. */
     val sections: Set<Route> = setOf(

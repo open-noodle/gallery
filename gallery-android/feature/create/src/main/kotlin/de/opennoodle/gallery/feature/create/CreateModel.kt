@@ -13,12 +13,16 @@ import de.opennoodle.gallery.core.model.create.CollageMaker
 import de.opennoodle.gallery.core.model.create.CreatePhoto
 import de.opennoodle.gallery.core.model.create.Described
 import de.opennoodle.gallery.core.model.create.DescribedPart
+import de.opennoodle.gallery.core.model.create.Film
+import de.opennoodle.gallery.core.model.create.MadeFilm
 import de.opennoodle.gallery.core.model.isServerAway
 import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.StringKey
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -32,6 +36,12 @@ class CreateModel(private val scope: CoroutineScope, val ports: CreatePorts, pri
   data class Moment(val id: RemoteId, val title: String, val photos: List<CreatePhoto>) {
     val collage: Route.Collage get() = Route.Collage(photos, title)
   }
+
+  /** Where films can be made. */
+  var hasFilms by mutableStateOf(false)
+    private set
+  var films by mutableStateOf(emptyList<MadeFilm>())
+    private set
 
   var text by mutableStateOf(kept.text)
   var found by mutableStateOf(kept.found)
@@ -51,6 +61,13 @@ class CreateModel(private val scope: CoroutineScope, val ports: CreatePorts, pri
 
   val collage: Route.Collage?
     get() = found?.takeIf { it.photos.size >= Collage.MIN_PHOTOS }?.let { Route.Collage(it.photos, it.title) }
+
+  val film: Route.Film? get() = found?.let { filmOf(it.photos, it.title) }
+
+  fun film(moment: Moment): Route.Film? = filmOf(moment.photos, moment.title)
+
+  private fun filmOf(photos: List<CreatePhoto>, title: String) =
+    if (hasFilms && photos.size >= Film.MIN_PHOTOS) Route.Film(photos.take(Film.MAX_PHOTOS), title) else null
 
   /** The answer to the last sentence counts, whichever comes last. */
   fun find() {
@@ -78,8 +95,24 @@ class CreateModel(private val scope: CoroutineScope, val ports: CreatePorts, pri
     find()
   }
 
-  /** Until it is cancelled: today's memories that have enough photos. */
-  suspend fun follow() {
+  /** Until it is cancelled: the films, and today's memories that have enough photos. */
+  suspend fun follow(): Unit = coroutineScope {
+    launch { ports.films.collectLatest { shelf -> if (shelf == null) forget() else follow(shelf) } }
+    launch { moments() }
+  }
+
+  private fun forget() {
+    hasFilms = false
+    films = emptyList()
+  }
+
+  private suspend fun follow(shelf: FilmShelf): Unit = coroutineScope {
+    launch { shelf.isSupported.collect { hasFilms = it } }
+    launch { shelf.films.collect { films = it } }
+    launch { shelf.follow() }
+  }
+
+  private suspend fun moments() {
     ports.memories.lane.collect { lane ->
       moments = lane.orEmpty().mapNotNull { memory ->
         val photos = memory.photos.mapNotNull { createPhotoOf(it.details) }

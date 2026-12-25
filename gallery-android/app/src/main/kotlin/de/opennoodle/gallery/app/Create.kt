@@ -1,5 +1,6 @@
 package de.opennoodle.gallery.app
 
+import android.content.Context
 import android.graphics.Bitmap
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -19,21 +20,27 @@ import de.opennoodle.gallery.core.model.Tab
 import de.opennoodle.gallery.core.model.create.Collage
 import de.opennoodle.gallery.core.model.create.CollageMaker
 import de.opennoodle.gallery.core.model.create.CreatePhoto
+import de.opennoodle.gallery.core.model.create.Film
 import de.opennoodle.gallery.core.rest.create.DescribeServer
 import de.opennoodle.gallery.feature.create.CollageOutcome
 import de.opennoodle.gallery.feature.create.CollagePage
 import de.opennoodle.gallery.feature.create.CreatePage
 import de.opennoodle.gallery.feature.create.CreatePictureSize
 import de.opennoodle.gallery.feature.create.CreatePorts
+import de.opennoodle.gallery.feature.create.FilmPage
 import de.opennoodle.gallery.feature.create.createPhotoOf
 import de.opennoodle.gallery.feature.memories.MemoryWords
 import de.opennoodle.gallery.ui.design.strings.Strings
+import de.opennoodle.gallery.ui.music.ExoRecapMusic
 import kotlinx.coroutines.CoroutineScope
 
 /** What Create needs of the app. A collage is of the account that was signed in when its page opened. */
-class AppCreatePorts(private val core: AppCore, override val scope: CoroutineScope, private val collages: CollageUploads, private val strings: () -> Strings) : CreatePorts {
+class AppCreatePorts(
+  private val app: Context, private val core: AppCore, override val scope: CoroutineScope, private val collages: CollageUploads, private val strings: () -> Strings,
+) : CreatePorts {
   private val session = core.session
   override val memories get() = core.collections.memories
+  override val films get() = core.films
 
   override fun title(memory: Memory): String = MemoryWords(strings()).title(memory)
 
@@ -54,19 +61,27 @@ class AppCreatePorts(private val core: AppCore, override val scope: CoroutineSco
     if (session == null || core.session != session) throw AppException(AppError.Unauthorized)
     return collages.save(jpeg, name)
   }
+
+  override fun music() = ExoRecapMusic(app, "film-music")
 }
 
 /** The way to the collage maker from a selection: null with fewer photos than a collage has. */
 fun collageOf(photos: List<AssetDetails>): Route.Collage? =
   photos.mapNotNull(::createPhotoOf).takeIf { it.size >= Collage.MIN_PHOTOS }?.let { Route.Collage(it.take(CollageMaker.MAX_CANDIDATES), count = Collage.MAX_PHOTOS) }
 
+/** The way to the film maker, the same way. */
+fun filmOf(photos: List<AssetDetails>): Route.Film? =
+  photos.mapNotNull(::createPhotoOf).takeIf { it.size >= Film.MIN_PHOTOS }?.let { Route.Film(it.take(Film.MAX_PHOTOS)) }
+
 /** Somebody else may have the phone: then nothing is made. */
 @Composable
 fun CreateDestination(route: Route, core: AppCore, settings: AppSettings, model: MainViewModel, leave: () -> Unit) {
   if (settings.readOnly) return LaunchedEffect(route) { leave() }
   val ports = remember(core) { core.createPorts() }
+  val open: (Route) -> Unit = { to -> model.navigate { it.push(to) } }
   if (route is Route.Collage) return CollagePage(ports, route, leave)
+  if (route is Route.Film) return FilmPage(ports, route, open, leave)
   CreatePage(
-    ports, { to -> model.navigate { it.push(to) } }, { model.navigate { it.copy(tab = Tab.Photos, search = null, pages = emptyList()) } }, leave,
+    ports, open, { model.navigate { it.copy(tab = Tab.Photos, search = null, pages = emptyList()) } }, leave,
   )
 }

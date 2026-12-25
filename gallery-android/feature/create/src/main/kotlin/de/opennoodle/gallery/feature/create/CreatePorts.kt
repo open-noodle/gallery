@@ -8,7 +8,9 @@ import de.opennoodle.gallery.core.api.Memories
 import de.opennoodle.gallery.core.api.Memory
 import de.opennoodle.gallery.core.model.create.CreatePhoto
 import de.opennoodle.gallery.core.model.create.Described
+import de.opennoodle.gallery.ui.music.RecapMusic
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.StateFlow
 import java.util.Base64
 
 /** How large a picture is wanted. */
@@ -47,6 +49,12 @@ interface CreatePorts {
 
   /** A JPEG file of the user's from now on, with its [name]. Throws when it is neither uploaded nor waiting. */
   suspend fun save(jpeg: ByteArray, name: String): CollageOutcome
+
+  /** The films of who is signed in. */
+  val films: StateFlow<FilmShelf?>
+
+  /** For one page, which closes it. */
+  fun music(): RecapMusic
 }
 
 /** Null for videos, for what is locked or in the trash, and for what is not on the server. */

@@ -314,15 +314,16 @@ class ExoRecapMusic(private val context: Context, private val key: String = "mus
   override suspend fun file(most: Int): ByteArray? {
     val song = chosen ?: return null
     return withContext(Dispatchers.IO) {
-      val stream = try {
-        when (song) {
+      try {
+        val stream = when (song) {
           is OwnSong -> context.contentResolver.openInputStream(song.uri)
           is RecapTrack -> context.assets.open("${RecapTrack.FOLDER}/${song.id}.mp3")
         }
-      } catch (e: SecurityException) {
+        (stream ?: throw IOException("${song.id} cannot be read")).use { it.readUpTo(most) }
+      } catch (e: RuntimeException) {
+        // The file is another app's to hand out, which throws what it likes: a permission taken back, or a mistake of its own.
         throw IOException(e)
       }
-      (stream ?: throw IOException("${song.id} cannot be read")).use { it.readUpTo(most) }
     }
   }
 

@@ -25,7 +25,7 @@ class CreateKeptTest {
 
   @Test
   fun `the pages`() {
-    for (route in listOf(Route.Create, Route.Collage(photos, "Iceland", 4))) {
+    for (route in listOf(Route.Create, Route.Collage(photos, "Iceland", 4), Route.Film(photos, "Iceland"))) {
       assertEquals(route, Json.decodeFromString(Route.serializer(), Json.encodeToString(Route.serializer(), route)))
     }
   }
