@@ -2652,5 +2652,7 @@
   "widget_unreachable_ios": "No se puede conectar con el servidor",
   "workflow_close_summary": "Cerrar el resumen",
   "workflow_space_album_choose_space_first": "Elige primero un Space",
-  "workflow_space_unavailable": "Space no disponible"
+  "workflow_space_unavailable": "Space no disponible",
+  "year_recaps_body": "Ahora hay un resumen con música para cada año con fotos, y uno desde siempre. Los encuentras en la página Recuerdos, en Colecciones. Los recuerdos se abren ahora como un collage animado.",
+  "year_recaps_title": "Tus años en resumen"
 }

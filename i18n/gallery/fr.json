@@ -2654,5 +2654,7 @@
   "widget_unreachable_ios": "Impossible de se connecter au serveur",
   "workflow_close_summary": "Fermer le résumé",
   "workflow_space_album_choose_space_first": "Choisissez d'abord un espace",
-  "workflow_space_unavailable": "Espace indisponible"
+  "workflow_space_unavailable": "Espace indisponible",
+  "year_recaps_body": "Il y a maintenant une rétrospective en musique pour chaque année avec des photos, et une depuis le début. Vous les trouvez sur la page Souvenirs, sous Collections. Les souvenirs s'ouvrent désormais en collage vivant.",
+  "year_recaps_title": "Vos années en rétrospective"
 }

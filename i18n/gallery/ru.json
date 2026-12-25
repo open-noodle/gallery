@@ -2653,5 +2653,7 @@
   "widget_unreachable_ios": "Не удаётся подключиться к серверу",
   "workflow_close_summary": "Закрыть сводку",
   "workflow_space_album_choose_space_first": "Сначала выберите Space",
-  "workflow_space_unavailable": "Space недоступен"
+  "workflow_space_unavailable": "Space недоступен",
+  "year_recaps_body": "Теперь есть итоги с музыкой за каждый год с фото и за всё время. Они на странице «Воспоминания» в разделе «Коллекции». Воспоминания теперь открываются как живой коллаж.",
+  "year_recaps_title": "Итоги ваших лет"
 }

@@ -2652,5 +2652,7 @@
   "widget_unreachable_ios": "Impossibile connettersi al server",
   "workflow_close_summary": "Chiudi il sommario",
   "workflow_space_album_choose_space_first": "Scegli prima uno Space",
-  "workflow_space_unavailable": "Space non disponibile"
+  "workflow_space_unavailable": "Space non disponibile",
+  "year_recaps_body": "Ora c'è un riepilogo con musica per ogni anno con foto, e uno da sempre. Li trovi nella pagina Ricordi, in Raccolte. I ricordi ora si aprono come collage animato.",
+  "year_recaps_title": "I tuoi anni in riepilogo"
 }
