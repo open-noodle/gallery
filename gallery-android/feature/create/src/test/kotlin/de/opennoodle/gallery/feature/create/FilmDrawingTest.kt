@@ -67,7 +67,7 @@ class FilmDrawingTest {
     }
     assertTrue("the next photo is not on it yet", film(frames, 2.95, parts = listOf(listOf(FilmDrawing.Layer.Lower))).isNear(.5, .3, red))
     // Its colors change at a fifth: what zooms moves that up.
-    val picture = picture(96, 60, blue).also { Canvas(it).drawRect(0f, 0f, 96f, 12f, android.graphics.Paint().apply { color = Color.rgb(0xC0, 0x20, 0x20) }) }
+    val picture = picture(320, 180, blue).also { Canvas(it).drawRect(0f, 0f, 320f, 36f, android.graphics.Paint().apply { color = Color.rgb(0xC0, 0x20, 0x20) }) }
     val photos = List(3) { picture }
     assertTrue(film(photos, 3.3).isNear(.5, .188, blue) && film(photos, 3.3, still = setOf(1)).isNear(.5, .188, red))
   }
