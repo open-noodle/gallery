@@ -474,6 +474,7 @@ import UITimeline
     connectEditor()
     connectCleanup()
     connectSlideshow()
+    connectCreate()
     connectLocked()
     connectFolders()
     connectScenes()

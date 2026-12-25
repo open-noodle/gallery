@@ -6,6 +6,7 @@ import de.opennoodle.gallery.core.model.Capability
 import de.opennoodle.gallery.core.model.Policy
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.SpaceRole
+import de.opennoodle.gallery.core.model.create.Collage
 
 /** Where photos are selected. What it offers is the action matrix. */
 sealed interface Surface {
@@ -58,13 +59,16 @@ enum class AssetAction {
 
   /** What is chosen, one photo after another in the album's order: the album page's own. The Flutter app has none. */
   Slideshow,
+
+  /** The collage maker, with these photos (the web's; the Flutter app has none). */
+  CreateCollage,
 }
 
 /** What an action does to this selection: names its label, and what is asked before it. */
 enum class ActionVerb {
   Troubleshoot, Share, ShareLink, Download, Trash, DeleteForever, DeleteFromDevice, Favorite, Unfavorite, Archive, Unarchive,
   RemoveFromSpaces, Tag, EditDateTime, EditLocation, Lock, Unlock, Stack, Unstack, RemoveDeviceCopy, Upload, RemoveFromSpace,
-  RemoveFromAlbum, SetAlbumCover, Restore, AddTo, AddToAlbum, Rotate, Slideshow,
+  RemoveFromAlbum, SetAlbumCover, Restore, AddTo, AddToAlbum, Rotate, Slideshow, CreateCollage,
 }
 
 enum class DisabledReason {
@@ -199,6 +203,11 @@ private class Rule(private val selection: List<AssetFacts>, private val surface:
     AssetAction.Restore -> offer(ActionVerb.Restore, owned.filter { it.isTrashed })
     AssetAction.AddTo -> addTo()
     AssetAction.Slideshow -> offer(ActionVerb.Slideshow, onServer)
+    // Anyone's that the viewer sees: it makes a photo of the viewer's own.
+    AssetAction.CreateCollage -> offer(
+      ActionVerb.CreateCollage,
+      onServer.filter { it.ref.remote != null && it.kind == AssetKind.Image && !it.isTrashed && !it.isLocked }.takeIf { it.size >= Collage.MIN_PHOTOS },
+    )
   }
 
   fun needsServer(enabled: Eligibility.Enabled): Boolean = when (enabled.verb) {
@@ -270,34 +279,34 @@ private val SpaceRole?.mayEdit: Boolean get() = this == SpaceRole.Editor || this
 
 private val PHOTOS = listOf(
   AssetAction.Troubleshoot, AssetAction.Share, AssetAction.ShareLink, AssetAction.Download, AssetAction.Delete, AssetAction.Favorite,
-  AssetAction.Archive, AssetAction.RemoveFromSpaces, AssetAction.Tag, AssetAction.EditDateTime, AssetAction.EditLocation, AssetAction.Rotate, AssetAction.Lock,
+  AssetAction.Archive, AssetAction.RemoveFromSpaces, AssetAction.Tag, AssetAction.EditDateTime, AssetAction.EditLocation, AssetAction.Rotate, AssetAction.CreateCollage, AssetAction.Lock,
   AssetAction.Stack, AssetAction.RemoveDeviceCopy, AssetAction.Upload, AssetAction.AddTo,
 )
 private val FAVORITES = listOf(
   AssetAction.Troubleshoot, AssetAction.Share, AssetAction.ShareLink, AssetAction.Favorite, AssetAction.Archive, AssetAction.Download,
-  AssetAction.Delete, AssetAction.EditDateTime, AssetAction.EditLocation, AssetAction.Rotate, AssetAction.Lock, AssetAction.Stack, AssetAction.RemoveDeviceCopy,
+  AssetAction.Delete, AssetAction.EditDateTime, AssetAction.EditLocation, AssetAction.Rotate, AssetAction.CreateCollage, AssetAction.Lock, AssetAction.Stack, AssetAction.RemoveDeviceCopy,
   AssetAction.AddTo,
 )
 private val ARCHIVE = listOf(
   AssetAction.Troubleshoot, AssetAction.Share, AssetAction.ShareLink, AssetAction.Archive, AssetAction.Favorite, AssetAction.Download,
-  AssetAction.Delete, AssetAction.EditDateTime, AssetAction.EditLocation, AssetAction.Rotate, AssetAction.Lock, AssetAction.Stack, AssetAction.RemoveDeviceCopy,
+  AssetAction.Delete, AssetAction.EditDateTime, AssetAction.EditLocation, AssetAction.Rotate, AssetAction.CreateCollage, AssetAction.Lock, AssetAction.Stack, AssetAction.RemoveDeviceCopy,
   AssetAction.AddTo,
 )
 private val OWN_ALBUM = listOf(
   AssetAction.Troubleshoot, AssetAction.Share, AssetAction.ShareLink, AssetAction.Archive, AssetAction.Favorite, AssetAction.Download,
-  AssetAction.Delete, AssetAction.EditDateTime, AssetAction.EditLocation, AssetAction.Rotate, AssetAction.Lock, AssetAction.Stack, AssetAction.RemoveDeviceCopy,
+  AssetAction.Delete, AssetAction.EditDateTime, AssetAction.EditLocation, AssetAction.Rotate, AssetAction.CreateCollage, AssetAction.Lock, AssetAction.Stack, AssetAction.RemoveDeviceCopy,
   AssetAction.RemoveFromAlbum, AssetAction.SetAlbumCover, AssetAction.AddTo, AssetAction.Slideshow,
 )
 private val OTHERS_ALBUM = listOf(
-  AssetAction.Troubleshoot, AssetAction.Share, AssetAction.ShareLink, AssetAction.Download, AssetAction.RemoveDeviceCopy, AssetAction.AddTo,
+  AssetAction.Troubleshoot, AssetAction.Share, AssetAction.ShareLink, AssetAction.Download, AssetAction.CreateCollage, AssetAction.RemoveDeviceCopy, AssetAction.AddTo,
   AssetAction.Slideshow,
 )
 private val SPACE = listOf(
-  AssetAction.Troubleshoot, AssetAction.Share, AssetAction.Download, AssetAction.Favorite, AssetAction.ShareLink, AssetAction.RemoveFromSpace,
+  AssetAction.Troubleshoot, AssetAction.Share, AssetAction.Download, AssetAction.CreateCollage, AssetAction.Favorite, AssetAction.ShareLink, AssetAction.RemoveFromSpace,
   AssetAction.AddTo,
 )
-private val SPACE_ALBUM = listOf(AssetAction.Troubleshoot, AssetAction.Share, AssetAction.Download, AssetAction.RemoveFromAlbum, AssetAction.AddTo)
-private val PARTNER = listOf(AssetAction.Troubleshoot, AssetAction.Share, AssetAction.Download, AssetAction.AddTo)
+private val SPACE_ALBUM = listOf(AssetAction.Troubleshoot, AssetAction.Share, AssetAction.Download, AssetAction.CreateCollage, AssetAction.RemoveFromAlbum, AssetAction.AddTo)
+private val PARTNER = listOf(AssetAction.Troubleshoot, AssetAction.Share, AssetAction.Download, AssetAction.CreateCollage, AssetAction.AddTo)
 private val DEVICE_ALBUM = listOf(
   AssetAction.Troubleshoot, AssetAction.Share, AssetAction.Delete, AssetAction.RemoveDeviceCopy, AssetAction.Upload, AssetAction.AddTo,
 )
