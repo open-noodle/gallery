@@ -41,6 +41,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -93,10 +94,15 @@ internal fun MarkupPanel(desk: MarkupDesk, draft: MarkupDraft, ports: EditorPort
     } else {
       val selected = draft.selected
       Tools(desk, draft, enabled)
+      val hint = hint(draft)
+      val says: @Composable (Modifier) -> Unit = { modifier ->
+        if (hint != null) Text(tr(hint), modifier.testTag("markup-hint"), style = MaterialTheme.typography.bodyMedium, color = OnPhoto.content.copy(alpha = .7f))
+      }
+      // Large letters need the whole width.
+      val isLarge = LocalDensity.current.fontScale > 1.3f
+      if (isLarge) says(Modifier.fillMaxWidth())
       Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-        val hint = hint(draft)
-        if (hint == null) Spacer(Modifier.weight(1f))
-        else Text(tr(hint), Modifier.weight(1f).testTag("markup-hint"), style = MaterialTheme.typography.bodyMedium, color = OnPhoto.content.copy(alpha = .7f))
+        if (isLarge || hint == null) Spacer(Modifier.weight(1f)) else says(Modifier.weight(1f))
         val words = tr(S.editor_markup_your_text)
         AddMenu(enabled) { kind ->
           desk.add(kind, if (kind == MarkupKind.Text) words else "", if (kind == MarkupKind.Signature) ports.signature else null)

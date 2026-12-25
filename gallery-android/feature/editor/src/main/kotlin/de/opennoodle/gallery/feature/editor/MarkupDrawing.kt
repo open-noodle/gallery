@@ -283,14 +283,16 @@ internal object MarkupDrawing {
     if (font == MarkupFont.Round) {
       // Android has no font with round ends: a line around the letters makes them round.
       style = Paint.Style.FILL_AND_STROKE
-      strokeWidth = textSize * .06f
+      strokeWidth = textSize * .07f
       strokeJoin = Paint.Join.ROUND
     }
   }
 
   /** Letters a font does not have are taken from another one, as everywhere on the device. */
   fun typeface(font: MarkupFont): Typeface = when (font) {
-    MarkupFont.Plain, MarkupFont.Round -> Typeface.DEFAULT_BOLD
+    MarkupFont.Plain -> Typeface.DEFAULT_BOLD
+    // Thinner, as the line around its letters makes them bold.
+    MarkupFont.Round -> Typeface.create("sans-serif-medium", Typeface.NORMAL)
     MarkupFont.Serif -> Typeface.create(Typeface.SERIF, Typeface.BOLD)
     MarkupFont.Hand -> Typeface.create("cursive", Typeface.BOLD)
     MarkupFont.Typed -> Typeface.create("serif-monospace", Typeface.BOLD)
