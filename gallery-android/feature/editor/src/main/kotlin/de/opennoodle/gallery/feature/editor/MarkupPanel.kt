@@ -40,6 +40,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -152,13 +153,13 @@ private fun Tools(desk: MarkupDesk, draft: MarkupDraft, enabled: Boolean) = Row(
 }
 
 @Composable
-private fun RowScope.Tool(name: StringKey, icon: ImageVector, isOn: Boolean, tag: String, act: Modifier) {
+private fun RowScope.Tool(name: StringKey, icon: ImageVector, isOn: Boolean, tag: String, modifier: Modifier) {
   val accent = MaterialTheme.colorScheme.primary
   val shape = MaterialTheme.shapes.medium
   val label = tr(name)
   Box(
     Modifier.weight(1f).heightIn(min = 48.dp).testTag(tag).clip(shape).background(if (isOn) accent.copy(alpha = .35f) else OnPhoto.content.copy(alpha = .08f))
-      .then(if (isOn) Modifier.border(2.dp, accent, shape) else Modifier).then(act).semantics { contentDescription = label },
+      .then(if (isOn) Modifier.border(2.dp, accent, shape) else Modifier).then(modifier).semantics { contentDescription = label },
     Alignment.Center,
   ) { Icon(icon, null, Modifier.size(24.dp), tint = OnPhoto.content) }
 }
@@ -192,13 +193,13 @@ private fun Colors(desk: MarkupDesk, draft: MarkupDraft, enabled: Boolean) {
   var isMixing by remember { mutableStateOf(false) }
   Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), Arrangement.spacedBy(4.dp)) {
     for (color in MarkupColor.entries) {
-      Dot(tr(colorName(color)), shown == color.hex && !isMixing, "markup-color-${color.name}", enabled, Modifier.background(rgb(color.hex))) {
+      Dot(tr(colorName(color)), shown == color.hex && !isMixing, "markup-color-${color.name}", enabled, SolidColor(rgb(color.hex))) {
         isMixing = false
         desk.act { it.setColor(color.hex) }
         haptics.play(Haptic.Tick)
       }
     }
-    Dot(tr(S.editor_markup_any_color), isMixing || isOwn, "markup-color-any", enabled, Modifier.background(Brush.sweepGradient(MixedColor.hues)), if (isOwn) rgb(shown) else null) {
+    Dot(tr(S.editor_markup_any_color), isMixing || isOwn, "markup-color-any", enabled, Brush.sweepGradient(MixedColor.hues), if (isOwn) rgb(shown) else null) {
       isMixing = !isMixing
       // Something that can be seen to change with the hue.
       if (isMixing && !isOwn) desk.act { it.setColor(MarkupColor.hex(MixedColor.of(MarkupColor.rgb(shown)).start().rgb)) }
@@ -215,12 +216,12 @@ private fun Colors(desk: MarkupDesk, draft: MarkupDraft, enabled: Boolean) {
 private fun rgb(hex: String) = Color(MarkupColor.rgb(hex) or (255 shl 24))
 
 @Composable
-private fun Dot(label: String, isOn: Boolean, tag: String, enabled: Boolean, fill: Modifier, inside: Color? = null, onClick: () -> Unit) = Box(
+private fun Dot(label: String, isOn: Boolean, tag: String, enabled: Boolean, fill: Brush, inside: Color? = null, onClick: () -> Unit) = Box(
   Modifier.size(48.dp).testTag(tag).clip(CircleShape).then(if (isOn) Modifier.border(3.dp, MaterialTheme.colorScheme.primary, CircleShape) else Modifier)
     .selectable(isOn, enabled, Role.RadioButton, onClick = onClick).semantics { contentDescription = label },
   Alignment.Center,
 ) {
-  Box(Modifier.size(34.dp).clip(CircleShape).then(fill).border(1.dp, OnPhoto.content.copy(alpha = .4f), CircleShape), Alignment.Center) {
+  Box(Modifier.size(34.dp).clip(CircleShape).background(fill).border(1.dp, OnPhoto.content.copy(alpha = .4f), CircleShape), Alignment.Center) {
     if (inside != null) Box(Modifier.size(16.dp).background(inside, CircleShape))
   }
 }
