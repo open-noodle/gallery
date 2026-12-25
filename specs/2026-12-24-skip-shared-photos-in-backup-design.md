@@ -45,7 +45,8 @@ it can read the setting itself, and a change of it wakes the plan the way a chan
   lists them in a group of their own, "Shared with you, not backed up".
 - **Order.** The user's own copy, then what the journal says was accepted, then unsupported, then shared, then waiting. A photo already
   accepted by the server when it becomes shared is a copy of the user's own and counts as one.
-- **By hand.** "Upload" on a photo, "Back up after all" in the group and the share sheet still make a copy of the user's own.
+- **By hand.** "Upload" on a photo, "Back up after all" in the group and the share sheet still make a copy of the user's own. The group
+  says of a photo that was asked for that it goes next, or that the server cannot be reached, until it is uploaded or refused.
 - **Verify and Free up space.** Verify puts these photos in a group of their own, never under "backed up". Free up space looks only at
   the user's own copies, so it never offers a skipped photo.
 
@@ -57,7 +58,7 @@ hides it from the timeline, the next sync changes the answer and the phone uploa
 ### Uploads outside of the app (iOS)
 
 - **The upload extension** (iOS 27) has no access to the database and cannot know what is shared. It is switched off while the setting is
-  on, and the backup page says why. The app's own foreground and background runs do its work, so new photos may arrive later.
+  on, and the backup page says why, unless it could not send anyway (an old server, no https). The app's own foreground and background runs do its work, so new photos may arrive later.
 - **Files handed to the system** before the photo was shared, or before the setting was turned on, are taken back when that is known,
   unless the user asked for that upload. A file whose bytes are already at the server by then stays there.
 
