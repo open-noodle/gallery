@@ -158,7 +158,23 @@ struct RuleScreen: View {
   private func picker<Value: Hashable>(
     _ title: StringKey, _ value: Binding<Value>, _ all: [Value], _ words: @escaping (Value) -> StringKey
   ) -> some View {
-    Picker(tr(title), selection: value) { ForEach(all, id: \.self) { Text(tr(words($0))).tag($0) } }
+    // A picker of its own puts the value beside the title and cuts the longer ones in the middle.
+    Menu {
+      Picker(tr(title), selection: value) { ForEach(all, id: \.self) { Text(tr(words($0))).tag($0) } }.pickerStyle(.inline).labelsHidden()
+    } label: {
+      HStack(spacing: 12) {
+        VStack(alignment: .leading, spacing: 2) {
+          Text(tr(title)).foregroundStyle(Color.primary)
+          Text(tr(words(value.wrappedValue))).font(.subheadline).foregroundStyle(Color.secondary)
+        }
+        .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+        Spacer(minLength: 0)
+        Image(systemName: "chevron.up.chevron.down").font(.footnote.weight(.semibold)).foregroundStyle(Color.secondary).accessibilityHidden(true)
+      }
+      .contentShape(.rect)
+    }
+    .buttonStyle(.plain).accessibilityElement(children: .ignore).accessibilityLabel(tr(title)).accessibilityValue(tr(words(value.wrappedValue)))
+    .accessibilityAddTraits(.isButton)
   }
 
   private var personRow: some View {
