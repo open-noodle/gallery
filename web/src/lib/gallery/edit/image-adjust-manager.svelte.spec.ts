@@ -3,7 +3,18 @@ import { NEUTRAL_IMAGE_ADJUST, imageAdjustFilter } from '#lib/gallery/edit/image
 import type { EditToolManager } from '#lib/managers/edit/edit-manager.svelte.ts';
 import { waitForWebsocketEvent } from '#lib/stores/websocket.ts';
 import { factory } from '#test/unit/factories.ts';
-import { editAsset, getAssetAdjust, removeAssetAdjust, removeAssetEdits, updateAssetAdjust } from '@immich/sdk';
+import {
+  MarkupKind,
+  editAsset,
+  getAssetAdjust,
+  getAssetMarkup,
+  removeAssetAdjust,
+  removeAssetEdits,
+  removeAssetMarkup,
+  updateAssetAdjust,
+  updateAssetMarkup,
+  type MarkupMark,
+} from '@immich/sdk';
 
 // Browser mode cannot automock `@immich/sdk` (its build uses `export *`): replace each function with a mock.
 vi.mock('@immich/sdk', async (importOriginal) => {
@@ -15,6 +26,10 @@ vi.mock('@immich/sdk', async (importOriginal) => {
   );
   return { ...module, ...mocks };
 });
+// How a mark is drawn is tested in markup.gallery.spec.ts.
+vi.mock('#lib/gallery/edit/markup-drawing.js', () => ({
+  drawMarkup: vi.fn((marks: MarkupMark[], degrees: number) => Promise.resolve({ marks, ink: `ink at ${degrees}` })),
+}));
 // Browser mode rejects an import of a name the mock does not export, so keep the module's other exports.
 vi.mock('#lib/stores/websocket.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('#lib/stores/websocket.ts')>()),
@@ -52,6 +67,7 @@ describe(ImageAdjustManager.name, () => {
 
   beforeEach(() => {
     vi.resetAllMocks();
+    vi.mocked(getAssetMarkup).mockResolvedValue({ marks: [] });
     manager = new ImageAdjustManager();
   });
 
@@ -206,6 +222,7 @@ describe('withImageAdjust', () => {
 
   beforeEach(() => {
     vi.resetAllMocks();
+    vi.mocked(getAssetMarkup).mockResolvedValue({ marks: [] });
     adjust = new ImageAdjustManager();
     vi.mocked(getAssetAdjust).mockResolvedValue(NEUTRAL_IMAGE_ADJUST);
     waitForEditReady.mockResolvedValue(undefined as never);
@@ -329,5 +346,140 @@ describe('withImageAdjust', () => {
 
     expect(updateAssetAdjust).toHaveBeenCalled();
     expect(removeAssetEdits).not.toHaveBeenCalled();
+  });
+});
+
+describe('markup', () => {
+  const line = (x: number): MarkupMark => ({
+    kind: MarkupKind.Pen,
+    color: '#e5383b',
+    width: 6,
+    opacity: 100,
+    points: [x, 0.1, x, 0.9],
+  });
+  const [first, second] = [line(0.2), line(0.8)];
+  let manager: ImageAdjustManager;
+
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    vi.mocked(getAssetAdjust).mockResolvedValue(NEUTRAL_IMAGE_ADJUST);
+    vi.mocked(getAssetMarkup).mockResolvedValue({ marks: [first] });
+    waitForEditReady.mockResolvedValue(undefined);
+    manager = new ImageAdjustManager();
+    await manager.load('asset-1');
+  });
+
+  const draw = (mark: MarkupMark) => {
+    manager.marks = [...manager.marks, mark];
+    manager.commitMarks(mark.kind);
+  };
+
+  it('loads what is drawn without counting it as a change', () => {
+    expect(manager.marks).toEqual([first]);
+    expect(manager.canMarkUp).toBe(true);
+    expect(manager.hasChanges).toBe(false);
+    expect(manager.canReset).toBe(true);
+  });
+
+  it('cannot draw when a server does not say what is drawn already: saving would replace it', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.mocked(getAssetMarkup).mockRejectedValue(new Error('404'));
+
+    await manager.load('asset-1');
+
+    expect(manager.canMarkUp).toBe(false);
+    expect(manager.marks).toEqual([]);
+  });
+
+  it('keeps every line as its own step, and undoes them one at a time', () => {
+    draw(second);
+    draw(line(0.5));
+    manager.selectedMark = 2;
+    expect(manager.steps).toHaveLength(3);
+
+    manager.undo();
+    expect(manager.marks).toEqual([first, second]);
+    expect(manager.selectedMark).toBe(-1);
+
+    manager.undo();
+    expect(manager.marks).toEqual([first]);
+    expect(manager.hasChanges).toBe(false);
+
+    manager.redo();
+    expect(manager.marks).toEqual([first, second]);
+  });
+
+  it('makes one step of changing the same thing twice', () => {
+    for (const width of [10, 20]) {
+      manager.marks = [{ ...first, width }];
+      manager.commitMarks('changed', '0:width');
+    }
+    expect(manager.steps).toHaveLength(2);
+
+    manager.marks = [{ ...first, width: 20, color: '#111111' }];
+    manager.commitMarks('changed', '0:color');
+    expect(manager.steps).toHaveLength(3);
+  });
+
+  it('saves only what is drawn when nothing else changed', async () => {
+    const tool = withImageAdjust(transformTool(), manager);
+    draw(second);
+
+    await tool.save!('asset-1');
+
+    expect(updateAssetMarkup).toHaveBeenCalledWith({
+      id: 'asset-1',
+      assetMarkupDto: { marks: [first, second], ink: 'ink at 0' },
+    });
+    expect(updateAssetAdjust).not.toHaveBeenCalled();
+    expect(removeAssetEdits).not.toHaveBeenCalled();
+    expect(waitForEditReady).not.toHaveBeenCalled();
+    expect(manager.hasChanges).toBe(false);
+  });
+
+  it('removes the drawing once nothing is left of it', async () => {
+    const tool = withImageAdjust(transformTool(), manager);
+    manager.resetAllChanges();
+
+    await tool.save!('asset-1');
+
+    expect(removeAssetMarkup).toHaveBeenCalledWith({ id: 'asset-1' });
+    expect(updateAssetMarkup).not.toHaveBeenCalled();
+  });
+
+  it('saves the drawing, the colors and the turn one after another', async () => {
+    const order: string[] = [];
+    vi.mocked(updateAssetMarkup).mockImplementation(() => Promise.resolve(void order.push('markup') as never));
+    vi.mocked(updateAssetAdjust).mockImplementation(() => Promise.resolve(void order.push('adjust') as never));
+    vi.mocked(editAsset).mockImplementation(() => Promise.resolve(void order.push('transform') as never));
+    waitForEditReady.mockImplementation(() => Promise.resolve(void order.push('wait')));
+    const edits = [{ action: 'rotate', parameters: { angle: 90 } }] as never;
+    const tool = withImageAdjust(transformTool({ hasChanges: true, edits }), manager);
+    draw(second);
+    manager.current.exposure = 10;
+
+    await tool.save!('asset-1');
+
+    expect(order).toEqual(['wait', 'markup', 'wait', 'adjust', 'wait', 'transform']);
+  });
+
+  it('draws again what is upright when the photo turns under it, but not for a crop', async () => {
+    const crop = { action: 'crop', parameters: { x: 0, y: 0, width: 5, height: 5 } };
+    const cropped = withImageAdjust(transformTool({ hasChanges: true, edits: [crop] as never }), manager);
+    await cropped.save!('asset-1');
+    expect(editAsset).toHaveBeenCalledTimes(1);
+    expect(updateAssetMarkup).not.toHaveBeenCalled();
+
+    const turn = { action: 'rotate', parameters: { angle: 90 } };
+    const turned = withImageAdjust(transformTool({ hasChanges: true, edits: [turn] as never }), manager);
+    await turned.save!('asset-1');
+    expect(updateAssetMarkup).toHaveBeenCalledTimes(1);
+
+    manager.current.straighten = 5;
+    await turned.save!('asset-1');
+    expect(updateAssetMarkup).toHaveBeenLastCalledWith({
+      id: 'asset-1',
+      assetMarkupDto: { marks: [first], ink: 'ink at 5' },
+    });
   });
 });

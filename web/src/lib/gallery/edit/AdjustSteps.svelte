@@ -11,8 +11,11 @@
   const isValue = (control: string): control is AdjustValue => Object.hasOwn(ADJUST_VALUES, control);
   const signed = (value: number) => (value > 0 ? `+${value}` : String(value));
 
-  const nameOf = ({ control, look }: AdjustStep) => {
+  const nameOf = ({ control, look, mark }: AdjustStep) => {
     switch (control) {
+      case 'markup': {
+        return $t(`editor_markup_${mark!}`);
+      }
       case 'look': {
         return $t(`editor_look_${look!}`);
       }

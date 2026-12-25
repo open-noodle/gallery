@@ -276,6 +276,57 @@ describe(GalleryAssetController.name, () => {
     });
   });
 
+  describe('/assets/:id/markup', () => {
+    const mark = { kind: 'arrow', color: '#ff0000', width: 8, opacity: 100, points: [0.1, 0.2, 0.5, 0.6] };
+    // eslint-disable-next-line unicorn/consistent-function-scoping
+    const put = (id: string, dto: object) => request(ctx.getHttpServer()).put(`/assets/${id}/markup`).send(dto);
+
+    it('should be authenticated routes', async () => {
+      const path = `/assets/${factory.uuid()}/markup`;
+      await request(ctx.getHttpServer()).get(path);
+      await request(ctx.getHttpServer()).put(path);
+      await request(ctx.getHttpServer()).delete(path);
+      expect(ctx.authenticate).toHaveBeenCalledTimes(3);
+    });
+
+    it('should store what is drawn', async () => {
+      const id = factory.uuid();
+      const dto = { marks: [mark], ink: 'aW5r' };
+      const { status } = await put(id, dto);
+      expect(status).toBe(200);
+      expect(service.setMarkup).toHaveBeenCalledWith(undefined, id, dto);
+    });
+
+    it.each([
+      { ...mark, kind: 'spray' },
+      { ...mark, color: 'red' },
+      { ...mark, color: '#FF0000' },
+      { ...mark, width: 0 },
+      { ...mark, opacity: 101 },
+      { ...mark, points: [0.1, 0.2, 0.3] },
+      { ...mark, points: [] },
+      { ...mark, points: [0.1, 9] },
+      { ...mark, kind: 'text', text: 'a'.repeat(501) },
+      { ...mark, strokes: [[0.1]] },
+    ])('should reject the mark %o', async (wrong) => {
+      const { status } = await put(factory.uuid(), { marks: [wrong], ink: 'aW5r' });
+      expect(status).toBe(400);
+      expect(service.setMarkup).not.toHaveBeenCalled();
+    });
+
+    it('should reject a picture that is not base64', async () => {
+      const { status } = await put(factory.uuid(), { marks: [mark], ink: '<svg/>' });
+      expect(status).toBe(400);
+    });
+
+    it('should remove the drawing', async () => {
+      const id = factory.uuid();
+      const { status } = await request(ctx.getHttpServer()).delete(`/assets/${id}/markup`);
+      expect(status).toBe(204);
+      expect(service.removeMarkup).toHaveBeenCalledWith(undefined, id);
+    });
+  });
+
   describe('GET /assets/:id/adjust', () => {
     it('should be an authenticated route', async () => {
       await request(ctx.getHttpServer()).get(`/assets/${factory.uuid()}/adjust`);

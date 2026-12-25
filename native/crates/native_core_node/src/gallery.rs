@@ -2,9 +2,10 @@
 
 use napi::bindgen_prelude::{AsyncTask, Buffer, Result};
 use napi_derive::napi;
-use native_core::gallery::{self, Adjust, FaceBox, Grey, PortraitJob};
+use native_core::gallery::{self, Adjust, Drawings, FaceBox, Grey, MarkupJob, PortraitJob};
 use native_core::image::Transform;
 use native_core::io::Encode;
+use native_core::markup::Loupe;
 use native_core::portrait::Portrait;
 
 use crate::{Bitmap, Pixels, Work};
@@ -35,6 +36,27 @@ impl From<PortraitDrawing> for PortraitJob {
     }
 }
 
+/// The Markup tab's drawing: the magnifiers, the client's PNG files over the whole untouched photo, and the degrees it
+/// was straightened by.
+#[napi(object)]
+pub struct MarkupDrawing {
+    pub loupes: Vec<Loupe>,
+    pub highlight: Option<Buffer>,
+    pub ink: Option<Buffer>,
+    pub straighten: f64,
+}
+
+impl From<MarkupDrawing> for MarkupJob {
+    fn from(drawing: MarkupDrawing) -> Self {
+        Self {
+            loupes: drawing.loupes,
+            highlight: drawing.highlight.map(|png| png.to_vec()),
+            ink: drawing.ink.map(|png| png.to_vec()),
+            straighten: drawing.straighten,
+        }
+    }
+}
+
 impl From<Grey> for Pixels {
     fn from(grey: Grey) -> Self {
         pixels((grey.data, grey.width, grey.height))
@@ -59,11 +81,16 @@ impl Bitmap {
         transform: Transform,
         adjust: Adjust,
         portrait: Option<PortraitDrawing>,
+        markup: Option<MarkupDrawing>,
     ) -> Result<AsyncTask<Work<()>>> {
         let bitmap = self.open()?.clone();
-        let portrait = portrait.map(PortraitJob::from);
+        let (portrait, markup) = (portrait.map(PortraitJob::from), markup.map(MarkupJob::from));
         Ok(Work::new(move || {
-            bitmap.save_adjusted(&transform, &adjust, portrait.as_ref(), encode, &output)
+            let drawings = Drawings {
+                portrait: portrait.as_ref(),
+                markup: markup.as_ref(),
+            };
+            bitmap.save_adjusted(&transform, &adjust, drawings, encode, &output)
         }))
     }
 
@@ -73,15 +100,16 @@ impl Bitmap {
         transform: Transform,
         adjust: Adjust,
         portrait: Option<PortraitDrawing>,
+        markup: Option<MarkupDrawing>,
     ) -> Result<AsyncTask<Work<Pixels>>> {
         let bitmap = self.open()?.clone();
-        let portrait = portrait.map(PortraitJob::from);
+        let (portrait, markup) = (portrait.map(PortraitJob::from), markup.map(MarkupJob::from));
         Ok(Work::new(move || {
-            Ok(pixels(bitmap.rgba_adjusted(
-                &transform,
-                &adjust,
-                portrait.as_ref(),
-            )?))
+            let drawings = Drawings {
+                portrait: portrait.as_ref(),
+                markup: markup.as_ref(),
+            };
+            Ok(pixels(bitmap.rgba_adjusted(&transform, &adjust, drawings)?))
         }))
     }
 }

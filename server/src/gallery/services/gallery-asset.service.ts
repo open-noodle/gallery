@@ -14,10 +14,12 @@ import {
   isNeutralImageAdjust,
   mergeImageAdjust,
 } from 'src/gallery/dtos/image-adjust.dto.js';
+import type { AssetMarkupDto, AssetMarkupResponseDto } from 'src/gallery/dtos/markup.dto.js';
 import { AssetVideoTrimDto, AssetVideoTrimResponseDto } from 'src/gallery/dtos/video-trim.dto.js';
 import { checkAssetEditAccess } from 'src/gallery/utils/access-grants.js';
 import { logCrossOwnerEdit } from 'src/gallery/utils/cross-owner-edit.js';
 import { requireEditableImage } from 'src/gallery/utils/editable-image.js';
+import { readMarkup } from 'src/gallery/utils/markup.js';
 import { isSpatialSceneEnabled } from 'src/gallery/utils/spatial-scene.js';
 import { AccessRepository } from 'src/repositories/access.repository.js';
 import { AssetFavoriteRepository } from 'src/repositories/asset-favorite.repository.js';
@@ -267,6 +269,44 @@ export class GalleryAssetService extends BaseService {
   private async requireAdjustable(id: string) {
     const asset = await this.assetRepository.getForEdit(id);
     requireEditableImage(asset);
+  }
+
+  async getMarkup(auth: AuthDto, id: string): Promise<AssetMarkupResponseDto> {
+    await this.requireAccess({ auth, permission: Permission.AssetRead, ids: [id] });
+    return { marks: await this.imageAdjustRepository.getMarks(id) };
+  }
+
+  async setMarkup(auth: AuthDto, id: string, dto: AssetMarkupDto): Promise<AssetMarkupResponseDto> {
+    await this.requireAccess({ auth, permission: Permission.AssetEditCreate, ids: [id] });
+
+    const markup = readMarkup(dto);
+    if (!markup) {
+      await this.removeMarkup(auth, id);
+      return { marks: [] };
+    }
+
+    await this.requireAdjustable(id);
+    await this.imageAdjustRepository.upsertMarkup(id, markup);
+    await this.jobRepository.queue({
+      name: JobName.AssetEditThumbnailGeneration,
+      data: await this.assetEditJobData(auth, id),
+    });
+    await logCrossOwnerEdit(this.accessRepository, this.sharedSpaceRepository, this.logger, auth, [id]);
+
+    return { marks: markup.marks };
+  }
+
+  async removeMarkup(auth: AuthDto, id: string): Promise<void> {
+    await this.requireAccess({ auth, permission: Permission.AssetEditDelete, ids: [id] });
+
+    if (await this.imageAdjustRepository.deleteMarkup(id)) {
+      await logCrossOwnerEdit(this.accessRepository, this.sharedSpaceRepository, this.logger, auth, [id]);
+    }
+    // As in `removeAdjust`: clients wait for the edit job.
+    await this.jobRepository.queue({
+      name: JobName.AssetEditThumbnailGeneration,
+      data: await this.assetEditJobData(auth, id),
+    });
   }
 
   async removeAdjust(auth: AuthDto, id: string): Promise<void> {

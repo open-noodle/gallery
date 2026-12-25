@@ -74,15 +74,29 @@ impl Place {
         }
     }
 
+    /// Where a place in the picture that is drawn is in the whole photo, both as parts of their size.
+    pub fn to_photo(&self, x: f64, y: f64) -> (f64, f64) {
+        let m = &self.matrix;
+        (m[0] * x + m[1] * y + m[2], m[3] * x + m[4] * y + m[5])
+    }
+
+    /// The way back. Nothing for a picture without a size.
+    pub fn from_photo(&self, x: f64, y: f64) -> Option<(f64, f64)> {
+        let m = &self.matrix;
+        let size = m[0] * m[4] - m[1] * m[3];
+        let (x, y) = (x - m[2], y - m[5]);
+        (size != 0.0).then(|| ((m[4] * x - m[1] * y) / size, (m[0] * y - m[3] * x) / size))
+    }
+
     fn at(&self, x: f32, y: f32) -> (f32, f32) {
         let m = self.matrix.map(|value| value as f32);
         (m[0] * x + m[1] * y + m[2], m[3] * x + m[4] * y + m[5])
     }
 
     /// The photo's long edge, in pixels of a picture that is drawn `width` pixels wide.
-    fn long_edge(&self, width: usize) -> f32 {
+    pub fn long_edge(&self, width: usize) -> f64 {
         let step = (self.matrix[0] * self.width).hypot(self.matrix[3] * self.height) / width as f64;
-        (self.width.max(self.height) / step) as f32
+        self.width.max(self.height) / step
     }
 }
 
@@ -368,7 +382,7 @@ impl Portrait {
         }
         let height = pixels.len() / bands / width;
         let work = Work::of(pixels, bands, width, height);
-        let long_edge = place.long_edge(work.width);
+        let long_edge = place.long_edge(work.width) as f32;
         let focus = self.focus as f32 / 100.0;
 
         let map: Vec<f32> = depth.data.iter().map(|v| f32::from(*v) / 255.0).collect();

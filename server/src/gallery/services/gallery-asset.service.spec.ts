@@ -31,6 +31,8 @@ const image = (overrides: Record<string, unknown> = {}) => ({
 });
 const videoStream = { videoStreams: [{}], audioStreams: [{}], format: {} } as any;
 
+const editJob = (id: string) => ({ name: JobName.AssetEditThumbnailGeneration, data: { id } });
+
 describe(GalleryAssetService.name, () => {
   let sut: GalleryAssetService;
   let mocks: ServiceMocks;
@@ -403,6 +405,62 @@ describe(GalleryAssetService.name, () => {
     beforeEach(() => {
       assetId = newUuid();
       mocks.access.asset.checkOwnerAccess.mockResolvedValue(new Set([assetId]));
+    });
+
+    describe('markup', () => {
+      const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KAAAAD0lEQVR4nGP4z8AARAwMAAz8Af9c/RSVAAAAAElFTkSuQmCC';
+      const marks = [
+        { kind: 'arrow' as const, color: '#ff0000', width: 8, opacity: 100, points: [0.1, 0.2, 0.5, 0.6] },
+      ];
+
+      it('stores a drawing and queues the edit job, without touching the colours or asset_edit', async () => {
+        mocks.asset.getForEdit.mockResolvedValue(image());
+
+        await expect(sut.setMarkup(authStub.admin, assetId, { marks, ink: PNG })).resolves.toEqual({ marks });
+
+        expect(mocks.imageAdjust.upsertMarkup).toHaveBeenCalledWith(assetId, {
+          marks,
+          highlight: null,
+          ink: Buffer.from(PNG, 'base64'),
+        });
+        expect(mocks.imageAdjust.upsert).not.toHaveBeenCalled();
+        expect(mocks.assetEdit.replaceAll).not.toHaveBeenCalled();
+        expect(mocks.job.queue).toHaveBeenCalledExactlyOnceWith(editJob(assetId));
+      });
+
+      it('removes the drawing when there are no marks, like DELETE', async () => {
+        mocks.imageAdjust.deleteMarkup.mockResolvedValue(true);
+
+        await expect(sut.setMarkup(authStub.admin, assetId, { marks: [] })).resolves.toEqual({ marks: [] });
+
+        expect(mocks.imageAdjust.upsertMarkup).not.toHaveBeenCalled();
+        expect(mocks.imageAdjust.deleteMarkup).toHaveBeenCalledWith(assetId);
+        expect(mocks.job.queue).toHaveBeenCalledExactlyOnceWith(editJob(assetId));
+      });
+
+      it('returns the marks without their pictures', async () => {
+        mocks.imageAdjust.getMarks.mockResolvedValue(marks);
+
+        await expect(sut.getMarkup(authStub.admin, assetId)).resolves.toEqual({ marks });
+      });
+
+      it('refuses a video, as the editor does', async () => {
+        mocks.asset.getForEdit.mockResolvedValue({ ...image(), type: AssetType.Video });
+
+        await expect(sut.setMarkup(authStub.admin, assetId, { marks, ink: PNG })).rejects.toThrow('Only images');
+        expect(mocks.imageAdjust.upsertMarkup).not.toHaveBeenCalled();
+      });
+
+      it('needs the same access as an adjustment', async () => {
+        mocks.access.asset.checkOwnerAccess.mockResolvedValue(new Set());
+
+        await expect(sut.getMarkup(authStub.admin, assetId)).rejects.toThrow('asset.read');
+        await expect(sut.setMarkup(authStub.admin, assetId, { marks, ink: PNG })).rejects.toThrow('asset.edit.create');
+        await expect(sut.removeMarkup(authStub.admin, assetId)).rejects.toThrow('asset.edit.delete');
+        expect(mocks.imageAdjust.getMarks).not.toHaveBeenCalled();
+        expect(mocks.imageAdjust.upsertMarkup).not.toHaveBeenCalled();
+        expect(mocks.imageAdjust.deleteMarkup).not.toHaveBeenCalled();
+      });
     });
 
     describe('getAdjust', () => {

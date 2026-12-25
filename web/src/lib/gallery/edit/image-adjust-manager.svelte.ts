@@ -10,6 +10,8 @@ import {
   type ImageAdjust,
 } from '#lib/gallery/edit/image-adjust.ts';
 import { lookAdjust, type LookId } from '#lib/gallery/edit/looks.ts';
+import { drawMarkup } from '#lib/gallery/edit/markup-drawing.ts';
+import { isMagnifier } from '#lib/gallery/edit/markup.ts';
 import { PORTRAIT_KEYS, hasPortrait, type PortraitKey } from '#lib/gallery/edit/portrait.ts';
 import type { Channel } from '#lib/gallery/edit/tones.ts';
 import type { EditActions, EditToolManager } from '#lib/managers/edit/edit-manager.svelte.ts';
@@ -17,11 +19,16 @@ import { waitForWebsocketEvent } from '#lib/stores/websocket.ts';
 import {
   editAsset,
   getAssetAdjust,
+  getAssetMarkup,
   removeAssetAdjust,
   removeAssetEdits,
+  removeAssetMarkup,
   updateAssetAdjust,
+  updateAssetMarkup,
   type AssetImageAdjustResponseDto,
   type AssetResponseDto,
+  type MarkupKind,
+  type MarkupMark,
 } from '@immich/sdk';
 
 /** What a step in the history was made with. */
@@ -30,11 +37,23 @@ export type AdjustControl =
   | Exclude<PortraitKey, 'lightX' | 'lightY' | 'lightSize'>
   | 'invert'
   | 'straighten'
+  | 'markup'
   | 'look'
   | 'auto'
   | 'reset'
   | 'opened';
-export type AdjustStep = { control: AdjustControl; look?: LookId; strength?: number; state: ImageAdjust };
+/** What was drawn, or what happened to something that was. */
+export type MarkStep = MarkupKind | 'changed' | 'erased';
+type StepDetails = {
+  look?: LookId;
+  strength?: number;
+  mark?: MarkStep;
+  /** Changing the same thing of the same mark again changes its step. */
+  group?: string;
+};
+export type AdjustStep = StepDetails & { control: AdjustControl; state: ImageAdjust; marks: MarkupMark[] };
+
+const isSameMarks = (a: MarkupMark[], b: MarkupMark[]) => a === b || JSON.stringify(a) === JSON.stringify(b);
 
 const complete = (adjust: AssetImageAdjustResponseDto): ImageAdjust => ({
   ...NEUTRAL_IMAGE_ADJUST,
@@ -48,7 +67,7 @@ long as the editor is open: the server keeps only the result.
 */
 export class ImageAdjustManager {
   /** Which part of the transform panel shows: the Adjust sliders, the blur and lights, or Immich's crop grid. */
-  mode = $state<'edit' | 'portrait' | 'crop'>('edit');
+  mode = $state<'edit' | 'portrait' | 'markup' | 'crop'>('edit');
   assetId = $state<string>();
   /** Faces are found in the photo as it is shown, so they are only where the original has them without a crop. */
   isUncropped = $state(false);
@@ -58,7 +77,15 @@ export class ImageAdjustManager {
   /** The adjustment the server holds, so an unchanged panel saves nothing. */
   #saved = $state<ImageAdjust>({ ...NEUTRAL_IMAGE_ADJUST });
 
-  steps = $state<AdjustStep[]>([{ control: 'opened', state: { ...NEUTRAL_IMAGE_ADJUST } }]);
+  /** What is drawn on the photo, the lowest first. Never changed in place: a step in the history keeps its own list. */
+  marks = $state.raw<MarkupMark[]>([]);
+  /** The mark that is being changed, by its place in the list; -1 for none. Another step can have others there. */
+  selectedMark = $state(-1);
+  #savedMarks = $state.raw<MarkupMark[]>([]);
+  /** Saving would replace what is drawn already, so nothing can be drawn while that is not known. */
+  canMarkUp = $state(false);
+
+  steps = $state.raw<AdjustStep[]>([{ control: 'opened', state: { ...NEUTRAL_IMAGE_ADJUST }, marks: [] }]);
   position = $state(0);
 
   /** Shows the photo without the adjustment while the compare button is held. */
@@ -76,15 +103,23 @@ export class ImageAdjustManager {
   /** The browser may not read the pixels of a photo that a storage host serves without allowing it. */
   isPixelsBlocked = $state(false);
 
-  hasChanges = $derived(!isSameImageAdjust(this.current, this.#saved));
-  canReset = $derived(!isNeutralImageAdjust(this.current));
+  hasAdjustChanges = $derived(!isSameImageAdjust(this.current, this.#saved));
+  hasMarkupChanges = $derived(!isSameMarks(this.marks, this.#savedMarks));
+  hasChanges = $derived(this.hasAdjustChanges || this.hasMarkupChanges);
+  /** What is drawn upright has to be drawn again when the photo turns under it. */
+  isStraightenChanged = $derived(this.current.straighten !== this.#saved.straighten);
+  canReset = $derived(!isNeutralImageAdjust(this.current) || this.marks.length > 0);
   hasColors = $derived(!hasNeutralColors(this.current));
   hasPortrait = $derived(hasPortrait(this.current));
   canUndo = $derived(this.position > 0);
   canRedo = $derived(this.position < this.steps.length - 1);
   step = $derived(this.steps[this.position]);
 
-  needsPixels = $derived(needsPixels(this.current) || Object.values(this.channels).includes(false));
+  needsPixels = $derived(
+    needsPixels(this.current) ||
+      Object.values(this.channels).includes(false) ||
+      this.marks.some((mark) => isMagnifier(mark)),
+  );
   /** The drawn preview covers the photo; otherwise the CSS filter shows the adjustment. */
   isDrawn = $derived(this.hasPixels && (this.needsPixels || this.isShowingDepth) && !this.isComparing);
   filter = $derived.by(() => {
@@ -96,17 +131,25 @@ export class ImageAdjustManager {
 
   async load(assetId: string) {
     this.assetId = assetId;
-    this.#open(NEUTRAL_IMAGE_ADJUST);
-    try {
-      this.#open(complete(await getAssetAdjust({ id: assetId })));
-    } catch (error) {
-      console.error('Failed to load the image adjustment', error);
+    this.canMarkUp = false;
+    this.#open(NEUTRAL_IMAGE_ADJUST, []);
+    const [adjust, markup] = await Promise.all([
+      getAssetAdjust({ id: assetId }).catch((error: unknown) => {
+        console.error('Failed to load the image adjustment', error);
+      }),
+      getAssetMarkup({ id: assetId }).catch((error: unknown) => {
+        console.error('Failed to load what is drawn on the photo', error);
+      }),
+    ]);
+    if (this.assetId === assetId) {
+      this.canMarkUp = !!markup;
+      this.#open(adjust ? complete(adjust) : NEUTRAL_IMAGE_ADJUST, markup?.marks ?? []);
     }
   }
 
   /** Writes the adjustment if it changed; resolves once the server has stored it (the edit job runs after). */
   async save(assetId: string): Promise<boolean> {
-    if (!this.hasChanges) {
+    if (!this.hasAdjustChanges) {
       return false;
     }
 
@@ -118,17 +161,35 @@ export class ImageAdjustManager {
     return true;
   }
 
+  /** What is drawn, with the pictures of it; nothing when nothing is. */
+  async drawMarkup() {
+    // One that is still being typed can be empty.
+    const marks = this.marks.filter(({ text }) => text === undefined || text.trim() !== '');
+    return marks.length > 0 ? drawMarkup(marks, this.current.straighten) : undefined;
+  }
+
+  async saveMarkup(assetId: string) {
+    const { marks } = this;
+    const markup = await this.drawMarkup();
+    await (markup ? updateAssetMarkup({ id: assetId, assetMarkupDto: markup }) : removeAssetMarkup({ id: assetId }));
+    this.#savedMarks = marks;
+  }
+
   /**
   Adds what is on screen to the history. Moving the same control again changes its step instead of adding one, and a
   new step after an undo drops the steps that were undone.
   */
-  commit(control: AdjustControl, details: Pick<AdjustStep, 'look' | 'strength'> = {}) {
+  commit(control: AdjustControl, details: StepDetails = {}) {
     this.isShowingDepth = false;
-    if (isSameImageAdjust(this.step.state, this.current)) {
+    if (isSameImageAdjust(this.step.state, this.current) && isSameMarks(this.step.marks, this.marks)) {
       return;
     }
-    const step = { control, ...details, state: { ...this.current } };
-    const isSame = this.position > 0 && this.step.control === control && this.step.look === details.look;
+    const step = { control, ...details, state: { ...this.current }, marks: this.marks };
+    const isSame =
+      this.position > 0 &&
+      this.step.control === control &&
+      this.step.look === details.look &&
+      (control !== 'markup' || (!!details.group && this.step.group === details.group));
     const kept = isSame ? this.position : this.position + 1;
     this.steps = [...this.steps.slice(0, kept), step];
     this.position = kept;
@@ -141,6 +202,12 @@ export class ImageAdjustManager {
     this.isShowingDepth = false;
     this.position = position;
     this.current = { ...this.steps[position].state };
+    this.marks = this.steps[position].marks;
+    this.selectedMark = -1;
+  }
+
+  commitMarks(mark: MarkStep, group?: string) {
+    this.commit('markup', { mark, group });
   }
 
   undo() {
@@ -171,6 +238,8 @@ export class ImageAdjustManager {
 
   resetAllChanges() {
     this.current = { ...NEUTRAL_IMAGE_ADJUST };
+    this.marks = [];
+    this.selectedMark = -1;
     this.commit('reset');
   }
 
@@ -185,7 +254,8 @@ export class ImageAdjustManager {
     this.levelSample = null;
     this.hasPixels = false;
     this.isPixelsBlocked = false;
-    this.#open(NEUTRAL_IMAGE_ADJUST);
+    this.canMarkUp = false;
+    this.#open(NEUTRAL_IMAGE_ADJUST, []);
   }
 
   /** Colors that are chosen as a whole leave the photo as straight as it is, and its blur and light. */
@@ -194,10 +264,13 @@ export class ImageAdjustManager {
     return { ...colors, ...portrait, straighten: this.current.straighten };
   }
 
-  #open(adjust: ImageAdjust) {
+  #open(adjust: ImageAdjust, marks: MarkupMark[]) {
     this.current = { ...adjust };
     this.#saved = { ...adjust };
-    this.steps = [{ control: 'opened', state: { ...adjust } }];
+    this.marks = marks;
+    this.selectedMark = -1;
+    this.#savedMarks = marks;
+    this.steps = [{ control: 'opened', state: { ...adjust }, marks }];
     this.position = 0;
   }
 }
@@ -218,18 +291,21 @@ const editsKey = (edits: EditActions) =>
 
 /**
 The transform tool with the Adjust panel folded in, as EditManager sees it: changes, reset and save cover both.
-Saving writes the adjustment first and, when crop/rotate/mirror changed too, waits for its edit job before saving
-those, so the two jobs never render the same asset at once. EditManager waits for the first edit-ready event, so
+Saving writes what is drawn, then the adjustment, then crop/rotate/mirror, each only if it changed, and waits for the
+edit job of one before saving the next, so two jobs never render the same asset at once. EditManager waits for the first edit-ready event, so
 this resolves only after the last job is done.
 */
 export const withImageAdjust = (transform: EditToolManager, adjust = imageAdjustManager): EditToolManager => {
   // `hasChanges` alone misses "Reset changes", which reverts the tool without counting as a change.
   let opened = editsKey([]);
+  let openedTurns = opened;
+  const turnsKey = (edits: EditActions) => editsKey(edits.filter(({ action }) => action !== 'crop'));
   const transformChanged = () => transform.hasChanges || editsKey(transform.edits) !== opened;
 
   return {
     async onActivate(asset: AssetResponseDto, edits: EditActions) {
       opened = editsKey(edits);
+      openedTurns = turnsKey(edits);
       adjust.isUncropped = edits.length === 0;
       await Promise.all([transform.onActivate(asset, edits), adjust.load(asset.id)]);
     },
@@ -251,28 +327,37 @@ export const withImageAdjust = (transform: EditToolManager, adjust = imageAdjust
       return transform.edits;
     },
     async save(assetId: string) {
-      const saveAdjust = adjust.hasChanges;
-      // Immich's own path whenever the adjustment alone did not change, as an unchanged Save did before.
-      const saveTransform = !saveAdjust || transformChanged();
+      const hasTurned = adjust.isStraightenChanged || turnsKey(transform.edits) !== openedTurns;
+      const saveMarkup = adjust.hasMarkupChanges || (adjust.marks.length > 0 && hasTurned);
+      const saveAdjust = adjust.hasAdjustChanges;
+      // Immich's own path whenever nothing of Gallery's changed, as an unchanged Save did before.
+      const saveTransform = (!saveMarkup && !saveAdjust) || transformChanged();
 
+      const saves: (() => Promise<unknown>)[] = [];
+      if (saveMarkup) {
+        saves.push(() => adjust.saveMarkup(assetId));
+      }
       if (saveAdjust) {
-        const adjusted = saveTransform ? editReady(assetId) : undefined;
-        // Handled below; without this a failed save would leave the timeout as an unhandled rejection.
-        adjusted?.catch(() => {});
-        await adjust.save(assetId);
-        await adjusted;
+        saves.push(() => adjust.save(assetId));
+      }
+      if (saveTransform) {
+        const { edits } = transform;
+        saves.push(async () => {
+          await (edits.length === 0
+            ? removeAssetEdits({ id: assetId })
+            : editAsset({ id: assetId, assetEditsCreateDto: { edits } }));
+          opened = editsKey(edits);
+          openedTurns = turnsKey(edits);
+        });
       }
 
-      if (saveTransform) {
-        // EditManager's own listener has already seen the adjustment's event, so wait for this job here.
-        const edited = saveAdjust ? editReady(assetId) : undefined;
-        edited?.catch(() => {});
-        const { edits } = transform;
-        await (edits.length === 0
-          ? removeAssetEdits({ id: assetId })
-          : editAsset({ id: assetId, assetEditsCreateDto: { edits } }));
-        await edited;
-        opened = editsKey(edits);
+      for (const save of saves) {
+        // EditManager's own listener waits for the first job, so with more than one each has to be waited for here.
+        const ready = saves.length > 1 ? editReady(assetId) : undefined;
+        // Handled below; without this a failed save would leave the timeout as an unhandled rejection.
+        ready?.catch(() => {});
+        await save();
+        await ready;
       }
     },
   };

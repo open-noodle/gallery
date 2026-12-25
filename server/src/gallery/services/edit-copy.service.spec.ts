@@ -53,6 +53,23 @@ describe(EditCopyService.name, () => {
     mocks.stack.create.mockResolvedValue({ id: 'new-stack' } as any);
   });
 
+  it('draws what is on screen on the copy, and stores it for neither photo', async () => {
+    const asset = photo();
+    const ink = 'iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KAAAAD0lEQVR4nGP4z8AARAwMAAz8Af9c/RSVAAAAAElFTkSuQmCC';
+    const marks = [{ kind: 'pen' as const, color: '#ff0000', width: 8, opacity: 100, points: [0.1, 0.2, 0.3, 0.4] }];
+
+    await sut.create(auth, asset.id, { markup: { marks, ink } });
+
+    expect(mocks.media.generateThumbnail).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        adjust: expect.objectContaining({ markup: { marks, highlight: null, ink: Buffer.from(ink, 'base64') } }),
+      }),
+      expect.any(String),
+    );
+    expect(mocks.imageAdjust.upsertMarkup).not.toHaveBeenCalled();
+  });
+
   it('draws the edits and uploads the result as a new photo of the caller, leaving the original alone', async () => {
     const asset = photo();
 

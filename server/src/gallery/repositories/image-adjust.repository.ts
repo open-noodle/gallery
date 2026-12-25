@@ -1,11 +1,16 @@
 import { Injectable } from '@nestjs/common';
-import { Kysely, sql } from 'kysely';
+import { Kysely, Transaction, sql } from 'kysely';
 import { InjectKysely } from 'nestjs-kysely';
 import { DummyValue, GenerateSql } from 'src/decorators.js';
 import { AssetFileType } from 'src/enum.js';
 import { NEUTRAL_IMAGE_ADJUST, hasPortrait, type ImageAdjust } from 'src/gallery/dtos/image-adjust.dto.js';
+import type { Markup, MarkupMark } from 'src/gallery/dtos/markup.dto.js';
+import type { RenderedAdjust } from 'src/gallery/utils/image-adjust.js';
 import { DB } from 'src/schema/index.js';
 import { asUuid } from 'src/utils/database.js';
+
+/** Everything that makes an asset an edited one. */
+const EDITS = ['asset_edit', 'asset_image_adjust', 'asset_markup', 'asset_video_trim'] as const;
 
 const COLUMNS = Object.keys(NEUTRAL_IMAGE_ADJUST) as (keyof ImageAdjust)[];
 
@@ -41,16 +46,68 @@ export class ImageAdjustRepository {
   }
 
   /**
-  The adjustment the edit job renders into an image's edited outputs, keeping the image marked edited while it has
-  one (see `markEdited`). A portrait blur or light comes with the depth map it is drawn by.
+  What the edit job renders into an image's edited outputs, keeping the image marked edited while it has an adjustment
+  or something drawn on it (see `markEdited`). A portrait blur or light comes with the depth map it is drawn by.
   */
-  async getForRender(assetId: string): Promise<(ImageAdjust & { depthMap?: Buffer }) | undefined> {
-    const adjust = await this.get(assetId);
-    if (!adjust) {
+  async getForRender(assetId: string): Promise<RenderedAdjust | undefined> {
+    const [adjust, markup] = await Promise.all([this.get(assetId), this.getMarkup(assetId)]);
+    if (!adjust && !markup) {
       return;
     }
     await this.markEdited(assetId);
-    return hasPortrait(adjust) ? { ...adjust, depthMap: await this.getDepthMap(assetId) } : adjust;
+    return {
+      ...NEUTRAL_IMAGE_ADJUST,
+      ...adjust,
+      ...(adjust && hasPortrait(adjust) && { depthMap: await this.getDepthMap(assetId) }),
+      ...(markup && { markup }),
+    };
+  }
+
+  /** What is drawn on the photo, with the client's pictures of it. */
+  @GenerateSql({ params: [DummyValue.UUID] })
+  getMarkup(assetId: string): Promise<Markup | undefined> {
+    return this.db
+      .selectFrom('asset_markup')
+      .select(['marks', 'highlight', 'ink'])
+      .where('assetId', '=', asUuid(assetId))
+      .executeTakeFirst();
+  }
+
+  /** The drawing as an editor changes it, without the pictures of it. */
+  @GenerateSql({ params: [DummyValue.UUID] })
+  async getMarks(assetId: string): Promise<MarkupMark[]> {
+    const row = await this.db
+      .selectFrom('asset_markup')
+      .select('marks')
+      .where('assetId', '=', asUuid(assetId))
+      .executeTakeFirst();
+    return row?.marks ?? [];
+  }
+
+  /** Stores the drawing and marks the asset edited. */
+  @GenerateSql({ params: [DummyValue.UUID, { marks: [], highlight: null, ink: DummyValue.BUFFER }] })
+  async upsertMarkup(assetId: string, { marks, highlight, ink }: Markup): Promise<void> {
+    // As text first: the driver encodes a jsonb parameter itself, and marks encoded twice come back as one string.
+    const values = { marks: sql<MarkupMark[]>`${JSON.stringify(marks)}::text::jsonb`, highlight, ink };
+    await this.db.transaction().execute(async (tx) => {
+      await tx
+        .insertInto('asset_markup')
+        .values({ assetId, ...values })
+        .onConflict((oc) => oc.column('assetId').doUpdateSet(values))
+        .execute();
+      await tx
+        .updateTable('asset')
+        .set({ isEdited: true })
+        .where('id', '=', asUuid(assetId))
+        .where('isEdited', '=', false)
+        .execute();
+    });
+  }
+
+  /** Removes the drawing; returns whether there was one. */
+  @GenerateSql({ params: [DummyValue.UUID] })
+  deleteMarkup(assetId: string): Promise<boolean> {
+    return this.deleteFrom('asset_markup', assetId);
   }
 
   /** The depth map of the photo as it was taken, a PNG. The Spatial Scene map is of the edited photo instead. */
@@ -89,7 +146,7 @@ export class ImageAdjustRepository {
 
   /**
   Sets isEdited back on an adjusted asset. Removing its last crop/rotate/mirror clears the flag through Immich's
-  asset_edit_delete trigger, which does not know about the adjustment. Writes nothing when the flag is already set.
+  asset_edit_delete trigger, which knows neither the adjustment nor the drawing. Writes nothing when the flag is already set.
   */
   @GenerateSql({ params: [DummyValue.UUID] })
   async markEdited(assetId: string): Promise<void> {
@@ -101,15 +158,20 @@ export class ImageAdjustRepository {
       .execute();
   }
 
-  /**
-  Removes the adjustment. The asset stays edited while asset_edit (crop, rotate, mirror) or a video trim still
-  applies to it; returns whether there was an adjustment to remove.
-  */
+  /** Removes the adjustment; returns whether there was one. */
   @GenerateSql({ params: [DummyValue.UUID] })
-  async delete(assetId: string): Promise<boolean> {
-    return await this.db.transaction().execute(async (tx) => {
+  delete(assetId: string): Promise<boolean> {
+    return this.deleteFrom('asset_image_adjust', assetId);
+  }
+
+  /**
+  The asset stays edited while asset_edit (crop, rotate, mirror), an adjustment, a drawing or a video trim still applies
+  to it.
+  */
+  private deleteFrom(table: 'asset_image_adjust' | 'asset_markup', assetId: string): Promise<boolean> {
+    return this.db.transaction().execute(async (tx: Transaction<DB>) => {
       const deleted = await tx
-        .deleteFrom('asset_image_adjust')
+        .deleteFrom(table)
         .where('assetId', '=', asUuid(assetId))
         .returning('assetId')
         .executeTakeFirst();
@@ -124,20 +186,13 @@ export class ImageAdjustRepository {
         .where('isEdited', '=', true)
         .where((eb) =>
           eb.not(
-            eb.or([
-              eb.exists(
-                eb
-                  .selectFrom('asset_edit')
-                  .select('asset_edit.assetId')
-                  .whereRef('asset_edit.assetId', '=', 'asset.id'),
+            eb.or(
+              EDITS.map((edits) =>
+                eb.exists(
+                  eb.selectFrom(edits).select(`${edits}.assetId`).whereRef(`${edits}.assetId`, '=', 'asset.id'),
+                ),
               ),
-              eb.exists(
-                eb
-                  .selectFrom('asset_video_trim')
-                  .select('asset_video_trim.assetId')
-                  .whereRef('asset_video_trim.assetId', '=', 'asset.id'),
-              ),
-            ]),
+            ),
           ),
         )
         .execute();

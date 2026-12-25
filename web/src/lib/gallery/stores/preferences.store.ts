@@ -13,6 +13,9 @@ export const editorCropGuide = persisted<{ guide: CropGuide; turn: number }>('ed
   turn: 0,
 });
 
+/** A signature for the photo editor, on this device only: its lines as parts of its box, and the shape of that box. */
+export const editorSignature = persisted<{ strokes: number[][]; ratio: number } | null>('editor-signature', null);
+
 export enum PeopleSortBy {
   PhotoCount = 'photoCount',
   Name = 'name',

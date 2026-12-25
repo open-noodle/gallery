@@ -6987,6 +6987,176 @@
         "x-immich-state": "Beta"
       }
     },
+    "/assets/{id}/markup": {
+      "delete": {
+        "description": "Removes the drawing; any crop, rotate, mirror or colour adjustment stays.",
+        "operationId": "removeAssetMarkup",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Remove what is drawn on an image",
+        "tags": [
+          "Assets"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v1"
+          },
+          {
+            "state": "Beta",
+            "version": "v1"
+          }
+        ],
+        "x-immich-permission": "asset.edit.delete",
+        "x-immich-state": "Beta"
+      },
+      "get": {
+        "description": "Returns the lines, shapes, texts and magnifiers drawn on the image; none when there are none.",
+        "operationId": "getAssetMarkup",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetMarkupResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Retrieve what is drawn on an image",
+        "tags": [
+          "Assets"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v1"
+          },
+          {
+            "state": "Beta",
+            "version": "v1"
+          }
+        ],
+        "x-immich-permission": "asset.edit.get",
+        "x-immich-state": "Beta"
+      },
+      "put": {
+        "description": "Sets what is drawn on the image, over its crop, turns and colours, replacing an earlier drawing. The client sends the marks, to change them later, and pictures of them, which the server puts on the image. No marks remove the drawing. The original file is not changed.",
+        "operationId": "updateAssetMarkup",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssetMarkupDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetMarkupResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Draw on an image",
+        "tags": [
+          "Assets"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v1"
+          },
+          {
+            "state": "Beta",
+            "version": "v1"
+          }
+        ],
+        "x-immich-permission": "asset.edit.create",
+        "x-immich-state": "Beta"
+      }
+    },
     "/assets/{id}/metadata": {
       "get": {
         "description": "Retrieve all metadata key-value pairs associated with the specified asset.",
@@ -34478,6 +34648,10 @@
             },
             "minItems": 1,
             "type": "array"
+          },
+          "markup": {
+            "$ref": "#/components/schemas/AssetMarkupDto",
+            "description": "What to draw on the copy; nothing when left out"
           }
         },
         "type": "object"
@@ -35220,6 +35394,53 @@
         "required": [
           "assetIds",
           "name"
+        ],
+        "type": "object"
+      },
+      "AssetMarkupDto": {
+        "properties": {
+          "highlight": {
+            "contentEncoding": "base64",
+            "description": "What the highlighter drew, which darkens the photo: a PNG with transparency that covers the whole photo before all its edits, at most 4096 pixels long",
+            "format": "base64",
+            "maxLength": 4500000,
+            "pattern": "^$|^(?:[0-9a-zA-Z+/]{4})*(?:(?:[0-9a-zA-Z+/]{2}==)|(?:[0-9a-zA-Z+/]{3}=))?$",
+            "type": "string"
+          },
+          "ink": {
+            "contentEncoding": "base64",
+            "description": "Everything else that was drawn, without what a magnifier shows: a PNG like `highlight`",
+            "format": "base64",
+            "maxLength": 4500000,
+            "pattern": "^$|^(?:[0-9a-zA-Z+/]{4})*(?:(?:[0-9a-zA-Z+/]{2}==)|(?:[0-9a-zA-Z+/]{3}=))?$",
+            "type": "string"
+          },
+          "marks": {
+            "description": "Everything drawn on the photo, the lowest first, so that it can be changed later. None removes it",
+            "items": {
+              "$ref": "#/components/schemas/MarkupMark"
+            },
+            "maxItems": 1000,
+            "type": "array"
+          }
+        },
+        "required": [
+          "marks"
+        ],
+        "type": "object"
+      },
+      "AssetMarkupResponseDto": {
+        "properties": {
+          "marks": {
+            "description": "Everything drawn on the photo, the lowest first",
+            "items": {
+              "$ref": "#/components/schemas/MarkupMark"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "marks"
         ],
         "type": "object"
       },
@@ -40129,6 +40350,110 @@
           "city",
           "country",
           "state"
+        ],
+        "type": "object"
+      },
+      "MarkupFont": {
+        "description": "The style of a text",
+        "enum": [
+          "plain",
+          "round",
+          "serif",
+          "hand",
+          "typed"
+        ],
+        "type": "string"
+      },
+      "MarkupKind": {
+        "description": "What was drawn",
+        "enum": [
+          "pen",
+          "highlighter",
+          "pencil",
+          "line",
+          "arrow",
+          "box",
+          "oval",
+          "star",
+          "bubble",
+          "text",
+          "signature",
+          "magnifier"
+        ],
+        "type": "string"
+      },
+      "MarkupMark": {
+        "properties": {
+          "color": {
+            "description": "The color, as #rrggbb in lower case",
+            "pattern": "^#[\\da-f]{6}$",
+            "type": "string"
+          },
+          "filled": {
+            "description": "Whether a shape is filled, or a text has a background",
+            "type": "boolean"
+          },
+          "font": {
+            "$ref": "#/components/schemas/MarkupFont"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/MarkupKind"
+          },
+          "opacity": {
+            "description": "How opaque it is, 1 to 100",
+            "format": "double",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "number"
+          },
+          "points": {
+            "description": "Places as parts of the width and height of the photo before all its edits: x, y, x, y and so on. All points of a line drawn by hand; the two ends of a line or an arrow; two opposite corners of a box, an oval, a star, a bubble or a signature; the middle of a text; the middle of a magnifier and a point on its edge",
+            "items": {
+              "format": "double",
+              "maximum": 5,
+              "minimum": -4,
+              "type": "number"
+            },
+            "maxItems": 4000,
+            "minItems": 2,
+            "type": "array"
+          },
+          "strokes": {
+            "description": "The lines of a signature",
+            "items": {
+              "description": "A line of the signature, as parts of its box: x, y, x, y and so on",
+              "items": {
+                "format": "double",
+                "maximum": 5,
+                "minimum": -4,
+                "type": "number"
+              },
+              "maxItems": 4000,
+              "minItems": 2,
+              "type": "array"
+            },
+            "maxItems": 200,
+            "type": "array"
+          },
+          "text": {
+            "description": "What a text says",
+            "maxLength": 500,
+            "type": "string"
+          },
+          "width": {
+            "description": "How thick the lines are, or how large a text is, in thousandths of the long edge of the photo",
+            "format": "double",
+            "maximum": 1000,
+            "minimum": 0.1,
+            "type": "number"
+          }
+        },
+        "required": [
+          "color",
+          "kind",
+          "opacity",
+          "points",
+          "width"
         ],
         "type": "object"
       },
