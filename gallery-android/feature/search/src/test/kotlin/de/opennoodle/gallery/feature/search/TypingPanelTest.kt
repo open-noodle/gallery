@@ -1,10 +1,16 @@
 package de.opennoodle.gallery.feature.search
 
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
@@ -19,11 +25,15 @@ import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.unit.height
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.opennoodle.gallery.core.api.AppSettings
 import de.opennoodle.gallery.core.api.AppSettingsPort
+import de.opennoodle.gallery.core.image.BitmapGraphics
+import de.opennoodle.gallery.core.image.Squares
+import de.opennoodle.gallery.core.image.Tiles
 import de.opennoodle.gallery.core.rest.search.AlbumFilter
 import de.opennoodle.gallery.core.rest.search.PersonPick
 import de.opennoodle.gallery.core.rest.search.PlacePick
@@ -44,6 +54,10 @@ import de.opennoodle.gallery.ui.motion.Haptics
 import de.opennoodle.gallery.ui.motion.LocalHaptics
 import de.opennoodle.gallery.ui.motion.LocalMotionPolicy
 import de.opennoodle.gallery.ui.motion.MotionPolicy
+import de.opennoodle.gallery.ui.timeline.overview.LocalTimelineDrag
+import de.opennoodle.gallery.ui.timeline.overview.OverviewState
+import de.opennoodle.gallery.ui.timeline.overview.OverviewTiles
+import de.opennoodle.gallery.ui.timeline.overview.TimelineLayers
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -318,6 +332,51 @@ class TypingPanelTest {
     compose.onNodeWithTag("search-hide-keyboard").assertDoesNotExist()
     compose.onNodeWithTag("search-close").assertExists()
     assertEquals(Query.Text("dogs"), model.state.value.query)
+  }
+
+  /**
+   * Given a search over a page's photos with the keyboard up, when a finger scrolls the photos, which can be touched above what
+   * stands on the keyboard, then typing closes, and the filter and what is typed stay; on the suggestions it closes nothing.
+   */
+  @Test fun `a finger that scrolls the photos closes typing and keeps what is typed and the filters`() {
+    val model = model(state = SearchState().let { it.copy(filters = it.filters.copy(favoritesOnly = true)) })
+    val typing = TypingModel(work)
+    val overview = OverviewState()
+    val none = OverviewTiles { ready ->
+      Tiles(work, BitmapGraphics, { emptyList() }, { _, _, _ -> awaitCancellation() }, BitmapGraphics::hash, Squares(BitmapGraphics), Dispatchers.Unconfined, { 0 }, 1, onReady = ready)
+    }
+    compose.setContent {
+      Window {
+        CompositionLocalProvider(LocalTimelineDrag provides typing::scrolled) {
+          Box(Modifier.fillMaxSize()) {
+            TimelineLayers(overview, null, none, none, "all", Modifier.fillMaxSize().testTag("photos")) { Box(Modifier.fillMaxSize().clickable { }) }
+            SearchControls(model, {}, typing = typing)
+          }
+        }
+      }
+    }
+    compose.waitUntil(5_000) { model.options.value.people != null }
+    type()
+    compose.onNodeWithTag("search-field").performTextInput("anna")
+    compose.waitUntil(5_000) { typing.text.value == "anna" }
+    val panel = compose.onNodeWithTag("search-typing").getBoundsInRoot()
+    compose.onNodeWithTag("search-typing").performTouchInput { down(center); repeat(5) { moveBy(Offset(0f, -20f)) }; up() }
+    compose.waitForIdle()
+    compose.onNodeWithTag("search-typing").assertExists()
+    compose.onNodeWithTag("photos").performTouchInput {
+      down(Offset(centerX, panel.top.toPx() - 8f))
+      repeat(5) { moveBy(Offset(0f, -20f)) }
+      up()
+    }
+    compose.waitForIdle()
+    compose.onNodeWithTag("search-typing").assertDoesNotExist()
+    compose.onNodeWithTag("search-close").assertExists()
+    assertEquals("anna", typing.text.value)
+    assertTrue(model.state.value.filters.favoritesOnly)
+    // And a tap on the field goes on from there.
+    type()
+    compose.onNodeWithTag("search-typing").assertExists()
+    assertEquals("anna", typing.text.value)
   }
 
   @Test fun `before typing, the recent searches, one tapped comes back, Clear empties them`() {

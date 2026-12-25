@@ -120,6 +120,7 @@ import de.opennoodle.gallery.ui.design.shell.BackLayer
 import de.opennoodle.gallery.ui.design.shell.OnBack
 import de.opennoodle.gallery.ui.motion.Duration
 import de.opennoodle.gallery.ui.motion.LocalMotionPolicy
+import de.opennoodle.gallery.ui.timeline.overview.LocalTimelineDrag
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
@@ -264,7 +265,7 @@ private fun SignedIn(
     CompositionLocalProvider(LocalDevicePictures provides pictures) { Arrival(modifier) { Introduction(graph, core, model, activity) } }
     return
   }
-  CompositionLocalProvider(LocalDevicePictures provides pictures, LocalMemoryStage provides stage, LocalSelectionSearch provides selectionSearch, LocalSearchSession provides search) { Arrival(modifier) { Shell(
+  CompositionLocalProvider(LocalDevicePictures provides pictures, LocalMemoryStage provides stage, LocalSelectionSearch provides selectionSearch, LocalSearchSession provides search, LocalTimelineDrag provides search.typing::scrolled) { Arrival(modifier) { Shell(
     ShellState(
       navigation, capabilities, policy, Connection.of(link), syncing,
       AccountMark(name, color, picture, backup, hasNotice = notice != null),

@@ -57,11 +57,14 @@ public final class SearchSessionModel {
     didSet {
       if isTyping, !oldValue { typing.opened() }
       if !isTyping, oldValue {
+        // What is typed into a picker goes with the picker.
+        let keeps = keepsText && typing.panel == nil
         typing.closePanel()
-        typing.closed()
+        typing.closed(keepsText: keeps)
       }
     }
   }
+  @ObservationIgnored private var keepsText = false
   /// Albums' and spaces' covers, lent by App; without them a cover is its colour.
   @ObservationIgnored public var thumbs: Thumbs?
   /// The reader is offline or in read-only mode, for the actions typing offers.
@@ -160,6 +163,7 @@ public final class SearchSessionModel {
       guard let self else { return AnyView(EmptyView()) }
       return AnyView(SearchCount(model: self, grid: grid, spot: spot))
     }
+    grid.onDrag = { [weak self] in self?.scrolled() }
     // Results are selectable on every page (C4), lists included.
     if wasSelectable == nil {
       wasSelectable = grid.selectable
@@ -233,6 +237,7 @@ public final class SearchSessionModel {
     results = nil
     if let shown {
       shown.grid.searchHeader = nil
+      shown.grid.onDrag = {}
       // What was selected among the results goes with them; a selection that flowed in and never met
       // results stays.
       if !keepsPage { shown.grid.view?.clearSelection() }
@@ -309,6 +314,15 @@ public final class SearchSessionModel {
     change { session in
       if let token { session.state.remove(token) } else { session.state.clearQuery() }
     }
+  }
+
+  /// A finger scrolls the photos: the keyboard makes way for them. What is typed stays in the field, as do the filters: nobody
+  /// asked for it to go, and a tap on the field goes on from there.
+  func scrolled() {
+    guard isTyping else { return }
+    keepsText = true
+    isTyping = false
+    keepsText = false
   }
 
   public func sort(_ sort: SearchSort) { change { $0.state.setSort(sort) } }

@@ -126,11 +126,11 @@ public final class TypingModel {
   }
 
   /// Typing closed: text typed and not run goes with the keyboard, so that the field never shows words the results do not
-  /// follow; the tokens stay. The lists are let go. Each opening used to start following them for ever,
-  /// and every leftover read each album and space again at every change of the database, slowing every page opened after it
-  ///.
-  public func closed() {
-    text = ""
+  /// follow; the tokens stay. Where the photos were only scrolled the text stays too (`keepsText`). The lists are let go. Each
+  /// opening used to start following them for ever, and every leftover read each album and space again at every change of the
+  /// database, slowing every page opened after it.
+  public func closed(keepsText: Bool = false) {
+    if !keepsText { text = "" }
     following?.cancel()
     following = nil
   }

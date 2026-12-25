@@ -75,6 +75,36 @@ class TimelineLayersTest {
     assertEquals(android.view.View.INVISIBLE, idle { state.months!!.visibility })
   }
 
+  // ---- a finger that scrolls
+
+  @Test fun `a finger that scrolls is told of once a drag, in All, Months and Years, and nothing else is`() {
+    var drags = 0
+    compose.setContent { CompositionLocalProvider(LocalTimelineDrag provides { drags++ }) { stage.Show() } }
+    compose.waitForIdle()
+    fun touch(what: androidx.compose.ui.test.TouchInjectionScope.() -> Unit): Int {
+      drags = 0
+      compose.onNodeWithTag("window").performTouchInput(what)
+      compose.waitForIdle()
+      return drags
+    }
+    for (grouping in listOf(Grouping.All, Grouping.Months, Grouping.Years)) {
+      choose(grouping)
+      assertEquals("$grouping", 1, touch { down(center); repeat(5) { moveBy(Offset(0f, -40f), 20) }; up() })
+      assertEquals("$grouping, back up", 1, touch { down(center); repeat(5) { moveBy(Offset(0f, 40f), 20) }; up() })
+      assertEquals("$grouping, a finger held still first selects", 0, touch { down(center); moveBy(Offset(0f, -2f), 900); moveBy(Offset(0f, -80f), 20); up() })
+      assertEquals("$grouping, two fingers zoom", 0, touch { down(0, center); down(1, center + Offset(60f, 0f)); moveBy(0, Offset(0f, -60f), 20); up(0); up(1) })
+    }
+    choose(Grouping.All)
+    stage.taps = 0
+    assertEquals("a tap", 0, touch { down(center); up() })
+    assertEquals("which still reaches the photos", 1, stage.taps)
+    // The app's own scroll.
+    drags = 0
+    choose(Grouping.Months)
+    scrollMonths(index().months[60])
+    assertEquals(0, drags)
+  }
+
   // ---- the place they share
 
   @Test fun `from All, Months is at the photo that is read and Years at its year`() {
