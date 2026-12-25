@@ -168,6 +168,7 @@ class CreationsPageTest {
     isShown = false
     compose.waitForIdle()
     isShown = true
+    compose.waitForIdle()
     waitFor { model.items.size == 1 }
     compose.onNodeWithTag("creations-list").performScrollToNode(hasTestTag("creation:${id(2)}"))
   }

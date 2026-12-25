@@ -201,7 +201,7 @@ class PicturesTest {
   @Test fun `the people of a rule`() = rules("creation-rule-people") {
     tap("creation-rule-new")
     tap("creation-rule-when")
-    compose.onNodeWithTag("person").performClick()
+    compose.onNodeWithTag("choice:person").performClick()
     compose.waitForIdle()
     tap("creation-rule-person")
   }

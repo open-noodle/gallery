@@ -75,7 +75,7 @@ class RulesPageTest {
   private fun pick(part: String, choice: String) {
     at("creation-rule-$part").performScrollTo().performClick()
     compose.waitForIdle()
-    at(choice).performClick()
+    at("choice:$choice").performClick()
     compose.waitForIdle()
   }
 
@@ -138,8 +138,8 @@ class RulesPageTest {
     at("creation-rule-new").performClick()
     at("creation-rule-make").performScrollTo().performClick()
     compose.waitForIdle()
-    at(CreationMake.Strip.id).assertExists()
-    at(CreationMake.ThenAndNow.id).assertDoesNotExist()
+    at("choice:${CreationMake.Strip.id}").assertExists()
+    at("choice:${CreationMake.ThenAndNow.id}").assertDoesNotExist()
   }
 
   @Test
