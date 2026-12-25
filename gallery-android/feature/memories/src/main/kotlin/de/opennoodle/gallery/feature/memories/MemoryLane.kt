@@ -60,7 +60,6 @@ fun MemoryLane(memories: Memories, stage: MemoryStage, modifier: Modifier = Modi
 }
 
 /** [memories], and after them what else the app suggests. */
-
 @Composable
 fun MemoryRow(memories: List<Memory>, stage: MemoryStage, modifier: Modifier = Modifier) {
   val extras = LocalMemoryExtras.current

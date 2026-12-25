@@ -49,13 +49,13 @@ import de.opennoodle.gallery.ui.motion.Haptics
 import de.opennoodle.gallery.ui.motion.LocalHaptics
 import de.opennoodle.gallery.ui.motion.LocalMotionPolicy
 import de.opennoodle.gallery.ui.motion.MotionPolicy
-import java.time.LocalDate
-import java.time.ZoneOffset
-import java.util.UUID
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import java.time.LocalDate
+import java.time.ZoneOffset
+import java.util.UUID
 
 val Phone = DpSize(412.dp, 915.dp)
 val PhoneLying = DpSize(915.dp, 412.dp)

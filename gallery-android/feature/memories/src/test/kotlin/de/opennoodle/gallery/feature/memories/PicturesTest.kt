@@ -119,6 +119,7 @@ class PicturesTest {
   @Config(qualifiers = "w412dp-h915dp-mdpi")
   @Test fun laneWithSuggestions() = picture("lane-extras") { Suggested(it) }
 
+  @Config(qualifiers = "w412dp-h915dp-mdpi")
   @Test fun laneWithSuggestionsLargestFont() = picture("lane-extras-font-200-rtl", fontScale = 2f, language = "ar") { Suggested(it) }
 
   @Composable
@@ -127,6 +128,7 @@ class PicturesTest {
     CompositionLocalProvider(LocalMemoryExtras provides extras) { MemoryRow(lane.take(1), world.stage) }
   }
 
+  @Config(qualifiers = "w412dp-h915dp-mdpi")
   @Test fun laneBeforeItsPictures() = picture("lane-loading", set = { pictures.inMemory = false; pictures.missing = lane.map { it.cover.id }.toSet() }) { Lane(it) }
 
   // The player
