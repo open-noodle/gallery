@@ -227,17 +227,7 @@ private struct StripView: View {
       Haptics.shared.play(.tick)
       model.change { $0.choose(photo.id) }
     } label: {
-      Color(.secondarySystemFill)
-        .overlay { if let image = model.small[photo.id] { Image(decorative: image, scale: 1).resizable().scaledToFill() } }
-        .frame(width: 64, height: 64)
-        .clipShape(.rect(cornerRadius: 10, style: .continuous))
-        .overlay { if isChosen { RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(.tint, lineWidth: 3) } }
-        .overlay(alignment: .topTrailing) {
-          if isChosen {
-            Image(systemName: "checkmark.circle.fill").symbolRenderingMode(.palette).foregroundStyle(.white, .tint).font(.body).padding(4)
-          }
-        }
-        .opacity(isOff && !isChosen ? 0.4 : 1)
+      StripPicture(image: model.small[photo.id], isChosen: isChosen).opacity(isOff && !isChosen ? 0.4 : 1)
     }
     .buttonStyle(PressStyle())
     .disabled(isOff)
@@ -245,6 +235,24 @@ private struct StripView: View {
     .accessibilityLabel(tr(S.collage_photo_number, ["number": .number(index + 1)]))
     .accessibilityAddTraits(isChosen ? .isSelected : [])
     .accessibilityIdentifier("collage-choice-\(index)")
+  }
+}
+
+/// A photo in a strip, ticked when it is in what is made.
+struct StripPicture: View {
+  let image: CGImage?, isChosen: Bool
+
+  var body: some View {
+    Color(.secondarySystemFill)
+      .overlay { if let image { Image(decorative: image, scale: 1).resizable().scaledToFill() } }
+      .frame(width: 64, height: 64)
+      .clipShape(.rect(cornerRadius: 10, style: .continuous))
+      .overlay { if isChosen { RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(.tint, lineWidth: 3) } }
+      .overlay(alignment: .topTrailing) {
+        if isChosen {
+          Image(systemName: "checkmark.circle.fill").symbolRenderingMode(.palette).foregroundStyle(.white, .tint).font(.body).padding(4)
+        }
+      }
   }
 }
 

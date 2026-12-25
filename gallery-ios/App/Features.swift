@@ -8,6 +8,7 @@ import FeatureActions
 import FeatureAlbums
 import FeatureBackup
 import FeatureCleanup
+import FeatureCreate
 import FeatureDetails
 import FeatureEditor
 import FeatureFolders
@@ -69,6 +70,8 @@ import UITimeline
   /// Slideshow and cast: the receiver is the account's, and ends with it.
   let cast: CastModel
   let slides: SlideshowServices
+  /// The films the server makes, and whether it does.
+  let films: FilmShelf
   weak var slideshowOpen: SlideshowController?
   /// What the open viewer pages through, for a slideshow started from it.
   weak var openSurface: (any ViewerSurface)?
@@ -396,6 +399,7 @@ import UITimeline
       strings: strings
     )
     let rows = viewer.rows
+    films = FilmShelf(FilmCalls(ApiCaller(core.connection.transport(session)))) { core.sync.request() }
     slides = SlideshowServices(
       rows: { await rows.load($0) }, pictures: viewer.pictures, videos: viewer.videos, settings: settings, strings: strings,
       words: DateText(locale: strings.locale.locale)

@@ -19,6 +19,12 @@ extension Features {
       SelectionMore(id: "create-collage", title: S.create_collage, symbol: "square.grid.2x2") { [weak self] rows, done in
         self?.collage(of: rows, done)
       })
+    let films = films
+    actions.hooks.more.append(
+      SelectionMore(id: "create-film", title: S.create_film, symbol: "movieclapper", shows: { films.isSupported }) { [weak self] rows, done in
+        self?.film(of: rows, done)
+      })
+    Task { await films.load() }
   }
 
   func showCreate() {
@@ -43,9 +49,20 @@ extension Features {
     done()
   }
 
+  private func film(of rows: [ViewerRow], _ done: @escaping @MainActor () -> Void) {
+    let photos = rows.compactMap(CreatePhoto.init)
+    guard photos.count >= Film.minPhotos else {
+      toasts.say(main.strings(S.film_too_few))
+      return
+    }
+    let sheets = sheets, ports = createPorts()
+    sheets.present(AnyView(NavigationStack { FilmScreen(ports, FilmStart(photos)) { sheets.dismiss() } }))
+    done()
+  }
+
   private func createPorts() -> CreatePorts {
     let core = core, session = session, strings = main.strings, words = MemoryWords(strings), loader = core.library.loader
-    return CreatePorts(
+    var ports = CreatePorts(
       describe: DescribeCalls(ApiCaller(core.connection.transport(session))), memories: core.memories,
       picture: { photo, size in
         guard let request = Self.request(photo, size) else { throw AppError.gone }
@@ -53,6 +70,13 @@ extension Features {
       },
       save: { data, name in try await Self.save(data, name, core, session) }, strings: strings, title: { words.title($0) }
     )
+    let sheets = sheets
+    ports.films = films
+    ports.openPhoto = { [weak main] id in
+      sheets.dismiss()
+      Task { await main?.openPhoto(id) }
+    }
+    return ports
   }
 
   nonisolated private static func request(_ photo: CreatePhoto, _ size: CreatePictureSize) -> ImageRequest? {

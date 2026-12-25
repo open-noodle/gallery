@@ -33,6 +33,18 @@ public final class CreateModel {
     return CollageStart(found.photos, title: found.title, count: CollageMaker.startCount)
   }
 
+  /// Where films can be made.
+  public var films: FilmShelf? { ports.films.flatMap { $0.isSupported ? $0 : nil } }
+
+  public var film: FilmStart? {
+    guard films != nil, let found, found.photos.count >= Film.minPhotos else { return nil }
+    return FilmStart(found.photos, title: found.title)
+  }
+
+  public func film(of moment: Moment) -> FilmStart? {
+    films == nil || moment.photos.count < Film.minPhotos ? nil : FilmStart(moment.photos, title: moment.title)
+  }
+
   /// The answer to the last sentence counts, whichever comes last.
   public func find() async {
     guard canFind else { return }

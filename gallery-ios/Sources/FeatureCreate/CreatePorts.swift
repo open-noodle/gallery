@@ -39,6 +39,10 @@ public struct CreatePorts {
   public var pick: PickWords? = PhoneModel.pick
   /// The Photos tab, where photos are picked.
   public var openPhotos: @MainActor () -> Void = {}
+  /// Nil without films.
+  public var films: FilmShelf?
+  /// A film that is ready, in the viewer.
+  public var openPhoto: @MainActor (RemoteId) -> Void = { _ in }
 
   public init(
     describe: any DescribeServer, memories: any Memories, picture: @escaping Picture,
