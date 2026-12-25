@@ -4,10 +4,12 @@ import { InjectKysely } from 'nestjs-kysely';
 import { DummyValue, GenerateSql } from 'src/decorators.js';
 import { AssetFileType } from 'src/enum.js';
 import { NEUTRAL_IMAGE_ADJUST, hasPortrait, type ImageAdjust } from 'src/gallery/dtos/image-adjust.dto.js';
-import type { Markup, MarkupMark } from 'src/gallery/dtos/markup.dto.js';
+import type { Markup, MarkupMark, MarkupPictures } from 'src/gallery/dtos/markup.dto.js';
 import type { RenderedAdjust } from 'src/gallery/utils/image-adjust.js';
 import { DB } from 'src/schema/index.js';
-import { asUuid } from 'src/utils/database.js';
+import { anyUuid, asUuid } from 'src/utils/database.js';
+
+const jsonb = <T>(value: T) => sql<T>`${JSON.stringify(value)}::text::jsonb`;
 
 /** Everything that makes an asset an edited one. */
 const EDITS = ['asset_edit', 'asset_image_adjust', 'asset_markup', 'asset_video_trim'] as const;
@@ -75,20 +77,25 @@ export class ImageAdjustRepository {
 
   /** The drawing as an editor changes it, without the pictures of it. */
   @GenerateSql({ params: [DummyValue.UUID] })
-  async getMarks(assetId: string): Promise<MarkupMark[]> {
+  async getMarks(assetId: string): Promise<{ marks: MarkupMark[]; pictures: MarkupPictures }> {
     const row = await this.db
       .selectFrom('asset_markup')
-      .select('marks')
+      .select(['marks', 'pictures'])
       .where('assetId', '=', asUuid(assetId))
       .executeTakeFirst();
-    return row?.marks ?? [];
+    return { marks: row?.marks ?? [], pictures: row?.pictures ?? {} };
   }
 
   /** Stores the drawing and marks the asset edited. */
-  @GenerateSql({ params: [DummyValue.UUID, { marks: [], highlight: null, ink: DummyValue.BUFFER }] })
-  async upsertMarkup(assetId: string, { marks, highlight, ink }: Markup): Promise<void> {
+  @GenerateSql({ params: [DummyValue.UUID, { marks: [], highlight: null, ink: DummyValue.BUFFER }, {}] })
+  async upsertMarkup(assetId: string, { marks, highlight, ink }: Markup, pictures: MarkupPictures = {}): Promise<void> {
     // As text first: the driver encodes a jsonb parameter itself, and marks encoded twice come back as one string.
-    const values = { marks: sql<MarkupMark[]>`${JSON.stringify(marks)}::text::jsonb`, highlight, ink };
+    const values = {
+      marks: jsonb(marks),
+      pictures: Object.keys(pictures).length > 0 ? jsonb(pictures) : null,
+      highlight,
+      ink,
+    };
     await this.db.transaction().execute(async (tx) => {
       await tx
         .insertInto('asset_markup')
@@ -108,6 +115,49 @@ export class ImageAdjustRepository {
   @GenerateSql({ params: [DummyValue.UUID] })
   deleteMarkup(assetId: string): Promise<boolean> {
     return this.deleteFrom('asset_markup', assetId);
+  }
+
+  /** The stickers someone uploaded, the newest first. */
+  @GenerateSql({ params: [DummyValue.UUID] })
+  getStickers(ownerId: string): Promise<{ id: string; createdAt: Date }[]> {
+    return this.db
+      .selectFrom('user_sticker')
+      .select(['id', 'createdAt'])
+      .where('ownerId', '=', asUuid(ownerId))
+      .orderBy('createdAt', 'desc')
+      .orderBy('id')
+      .execute();
+  }
+
+  /** Those of `ids` that belong to `ownerId`. */
+  @GenerateSql({ params: [DummyValue.UUID, [DummyValue.UUID]] })
+  getStickerPictures(ownerId: string, ids: string[]): Promise<{ id: string; picture: Buffer }[]> {
+    return this.db
+      .selectFrom('user_sticker')
+      .select(['id', 'picture'])
+      .where('ownerId', '=', asUuid(ownerId))
+      .where('id', '=', anyUuid(ids))
+      .execute();
+  }
+
+  /** The same picture again is the sticker that is there already, now the newest. */
+  @GenerateSql({ params: [DummyValue.UUID, DummyValue.BUFFER, DummyValue.BUFFER] })
+  addSticker(ownerId: string, picture: Buffer, checksum: Buffer): Promise<{ id: string; createdAt: Date }> {
+    return this.db
+      .insertInto('user_sticker')
+      .values({ ownerId, picture, checksum })
+      .onConflict((oc) => oc.columns(['ownerId', 'checksum']).doUpdateSet({ createdAt: sql`now()` }))
+      .returning(['id', 'createdAt'])
+      .executeTakeFirstOrThrow();
+  }
+
+  @GenerateSql({ params: [DummyValue.UUID, DummyValue.UUID] })
+  async deleteSticker(ownerId: string, id: string): Promise<void> {
+    await this.db
+      .deleteFrom('user_sticker')
+      .where('ownerId', '=', asUuid(ownerId))
+      .where('id', '=', asUuid(id))
+      .execute();
   }
 
   /** The depth map of the photo as it was taken, a PNG. The Spatial Scene map is of the edited photo instead. */

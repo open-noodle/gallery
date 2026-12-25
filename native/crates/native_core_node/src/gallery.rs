@@ -2,6 +2,7 @@
 
 use napi::bindgen_prelude::{AsyncTask, Buffer, Result};
 use napi_derive::napi;
+use native_core::bend::Bend;
 use native_core::gallery::{self, Adjust, Drawings, FaceBox, Grey, MarkupJob, PortraitJob};
 use native_core::image::Transform;
 use native_core::io::Encode;
@@ -40,6 +41,7 @@ impl From<PortraitDrawing> for PortraitJob {
 /// was straightened by.
 #[napi(object)]
 pub struct MarkupDrawing {
+    pub bends: Vec<Bend>,
     pub loupes: Vec<Loupe>,
     pub highlight: Option<Buffer>,
     pub ink: Option<Buffer>,
@@ -49,6 +51,7 @@ pub struct MarkupDrawing {
 impl From<MarkupDrawing> for MarkupJob {
     fn from(drawing: MarkupDrawing) -> Self {
         Self {
+            bends: drawing.bends,
             loupes: drawing.loupes,
             highlight: drawing.highlight.map(|png| png.to_vec()),
             ink: drawing.ink.map(|png| png.to_vec()),

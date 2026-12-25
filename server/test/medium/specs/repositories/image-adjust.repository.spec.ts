@@ -145,12 +145,12 @@ describe(ImageAdjustRepository.name, () => {
 
     it('is stored beside the adjustment, replaced and rendered with it', async () => {
       const { asset, sut } = await setup();
-      await expect(sut.getMarks(asset.id)).resolves.toEqual([]);
+      await expect(sut.getMarks(asset.id)).resolves.toEqual({ marks: [], pictures: {} });
 
       await sut.upsertMarkup(asset.id, { ...markup, highlight: Buffer.from('another'), marks: [] });
       await sut.upsertMarkup(asset.id, markup);
 
-      await expect(sut.getMarks(asset.id)).resolves.toEqual(markup.marks);
+      await expect(sut.getMarks(asset.id)).resolves.toEqual({ marks: markup.marks, pictures: {} });
       await expect(isEdited(asset.id)).resolves.toBe(true);
       await expect(sut.get(asset.id)).resolves.toBeUndefined();
       await expect(sut.getForRender(asset.id)).resolves.toEqual({ ...NEUTRAL_IMAGE_ADJUST, markup });
@@ -186,6 +186,16 @@ describe(ImageAdjustRepository.name, () => {
       await sut.getForRender(asset.id);
 
       await expect(isEdited(asset.id)).resolves.toBe(true);
+    });
+
+    it('keeps the uploaded stickers that are on the photo, until they are taken off', async () => {
+      const { asset, sut } = await setup();
+
+      await sut.upsertMarkup(asset.id, markup, { one: 'b25l' });
+      await expect(sut.getMarks(asset.id)).resolves.toEqual({ marks: markup.marks, pictures: { one: 'b25l' } });
+
+      await sut.upsertMarkup(asset.id, markup, {});
+      await expect(sut.getMarks(asset.id)).resolves.toEqual({ marks: markup.marks, pictures: {} });
     });
 
     it('goes with the asset', async () => {

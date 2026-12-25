@@ -1,6 +1,7 @@
 import { Kysely, sql } from 'kysely';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { DB } from 'src/schema/index.js';
+import * as addStickers from 'src/schema/migrations-gallery/1802700000000-AddUserStickers.js';
 import * as addMarkup from 'src/schema/migrations-gallery/1802500000000-AddAssetMarkup.js';
 import * as addPortrait from 'src/schema/migrations-gallery/1802200000000-AddImageAdjustPortrait.js';
 import * as addStraighten from 'src/schema/migrations-gallery/1802150000000-AddImageAdjustStraighten.js';
@@ -16,6 +17,7 @@ let db: Kysely<DB>;
 beforeAll(async () => {
   db = await getKyselyDB();
   // Newest first, as a real downgrade runs them.
+  await addStickers.down(db);
   await addMarkup.down(db);
   await addPortrait.down(db);
   await addStraighten.down(db);
@@ -290,5 +292,55 @@ describe('1802500000000-AddAssetMarkup', () => {
     expect(table[0].name).toBeNull();
 
     await addMarkup.up(db);
+  });
+});
+
+describe('1802700000000-AddUserStickers', () => {
+  it('takes lenses and uploaded stickers out of a drawing on a downgrade, and keeps the rest of it', async () => {
+    await addMarkup.up(db);
+    await addStickers.up(db);
+    const ctx = new SyncTestContext(db);
+    const { user } = await ctx.newUser();
+    const newPhoto = async (kinds: string[]) => {
+      const { asset } = await ctx.newAsset({ ownerId: user.id, thumbhash: Buffer.from('hash') });
+      await sql`UPDATE asset SET "isEdited" = true WHERE id = ${asset.id}`.execute(db);
+      await sql`INSERT INTO asset_file ("assetId", type, path, "isEdited") VALUES (${asset.id}, 'preview', ${`/edited/${asset.id}.jpg`}, true)`.execute(
+        db,
+      );
+      const marks = JSON.stringify(kinds.map((kind) => ({ kind })));
+      await sql`INSERT INTO asset_markup ("assetId", marks, pictures) VALUES (${asset.id}, ${marks}::text::jsonb, '{"a": "YQ=="}')`.execute(
+        db,
+      );
+      return asset.id;
+    };
+    const pen = await newPhoto(['pen', 'text']);
+    const mixed = await newPhoto(['text', 'lens', 'pen', 'picture']);
+    const lens = await newPhoto(['lens']);
+    const warmLens = await newPhoto(['picture', 'lens']);
+    await sql`INSERT INTO asset_image_adjust ("assetId", warmth) VALUES (${warmLens}, 10)`.execute(db);
+    const ids = [pen, mixed, lens, warmLens];
+
+    await addStickers.down(db);
+
+    const { rows } = await sql<{ assetId: string; marks: { kind: string }[] }>`
+      SELECT "assetId", marks FROM asset_markup WHERE "assetId" = ANY(${ids}::uuid[])
+    `.execute(db);
+    expect(Object.fromEntries(rows.map(({ assetId, marks }) => [assetId, marks.map(({ kind }) => kind)]))).toEqual({
+      [pen]: ['pen', 'text'],
+      [mixed]: ['text', 'pen'],
+    });
+    const after = await assetRows(ids);
+    expect(after[pen]).toMatchObject({ isEdited: true, thumbhash: Buffer.from('hash') });
+    expect(after[mixed]).toMatchObject({ isEdited: true, thumbhash: Buffer.from('hash') });
+    expect(after[lens]).toMatchObject({ isEdited: false, thumbhash: null });
+    expect(after[warmLens]).toMatchObject({ isEdited: true, thumbhash: null });
+    const { rows: files } = await sql<{ assetId: string }>`
+      SELECT "assetId" FROM asset_file WHERE "isEdited" AND "assetId" = ANY(${ids}::uuid[])
+    `.execute(db);
+    expect(files.map(({ assetId }) => assetId).toSorted()).toEqual([pen, mixed].toSorted());
+    const { rows: table } = await sql<{ name: string | null }>`SELECT to_regclass('user_sticker') AS name`.execute(db);
+    expect(table[0].name).toBeNull();
+
+    await addStickers.up(db);
   });
 });

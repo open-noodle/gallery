@@ -8,7 +8,7 @@ import { ApiTag, Permission, RouteKey } from 'src/enum.js';
 import { AssetSpacesDto, AssetSpacesResponseDto } from 'src/gallery/dtos/asset-spaces.dto.js';
 import { AssetEditCopyDto, AssetEditCopyResponseDto } from 'src/gallery/dtos/edit-copy.dto.js';
 import { AssetImageAdjustDto, AssetImageAdjustResponseDto } from 'src/gallery/dtos/image-adjust.dto.js';
-import { AssetMarkupDto, AssetMarkupResponseDto } from 'src/gallery/dtos/markup.dto.js';
+import { AssetMarkupDto, AssetMarkupFacesResponseDto, AssetMarkupResponseDto } from 'src/gallery/dtos/markup.dto.js';
 import { SpatialSceneOfferDto } from 'src/gallery/dtos/spatial-scene.dto.js';
 import { AssetVideoTrimDto, AssetVideoTrimResponseDto } from 'src/gallery/dtos/video-trim.dto.js';
 import { DataSaverVideoService } from 'src/gallery/services/data-saver-video.service.js';
@@ -258,6 +258,18 @@ export class GalleryAssetController {
   })
   getAssetMarkup(@Auth() auth: AuthDto, @Param() { id }: UUIDParamDto): Promise<AssetMarkupResponseDto> {
     return this.service.getMarkup(auth, id);
+  }
+
+  @Get(':id/markup/faces')
+  @Authenticated({ permission: Permission.AssetEditCreate })
+  @Endpoint({
+    summary: 'Find the eyes in an image',
+    description:
+      'Returns where the eyes of every face are, for a lens to sit on. Nothing is kept. Needs edit access to the photo. Finds no faces while facial recognition is disabled.',
+    history: new HistoryBuilder().added('v1').beta('v1'),
+  })
+  getAssetMarkupFaces(@Auth() auth: AuthDto, @Param() { id }: UUIDParamDto): Promise<AssetMarkupFacesResponseDto> {
+    return this.service.getMarkupFaces(auth, id);
   }
 
   @Put(':id/markup')

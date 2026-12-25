@@ -67,6 +67,7 @@ import { SharedSpaceTable } from 'src/schema/tables/shared-space.table.js';
 import { StorageMigrationLogTable } from 'src/schema/tables/storage-migration-log.table.js';
 import { UserGroupMemberTable } from 'src/schema/tables/user-group-member.table.js';
 import { UserGroupTable } from 'src/schema/tables/user-group.table.js';
+import { UserStickerTable } from 'src/schema/tables/user-sticker.table.js';
 
 // Gallery fork tables, spread into ImmichDatabase.tables and merged into DB by src/schema/index.ts.
 export const galleryTables = [
@@ -138,6 +139,7 @@ export const galleryTables = [
   SharedSpacePersonFaceAuditTable,
   UserGroupTable,
   UserGroupMemberTable,
+  UserStickerTable,
   StorageMigrationLogTable,
 ];
 
@@ -210,5 +212,6 @@ export interface GalleryDB {
   shared_space_person_face_audit: SharedSpacePersonFaceAuditTable;
   user_group: UserGroupTable;
   user_group_member: UserGroupMemberTable;
+  user_sticker: UserStickerTable;
   storage_migration_log: StorageMigrationLogTable;
 }

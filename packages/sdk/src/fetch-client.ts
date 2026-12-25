@@ -2193,22 +2193,36 @@ export type AssetEditsCreateDto = {
     /** List of edit actions to apply (crop, rotate, or mirror) */
     edits: AssetEditActionItemDto[];
 };
+export type MarkupLensBend = {
+    /** How much is shown in the middle, towards that place: 0.5 is twice as large */
+    across: number;
+    /** The same beside it */
+    down: number;
+    /** The middle of the part and a place on its edge, as parts of the width and height of the photo before all its edits: x, y, x, y */
+    points: number[];
+};
 export type MarkupMark = {
+    /** The parts of the photo that a lens bends, one after the other. The server draws these */
+    bends?: MarkupLensBend[];
     /** The color, as #rrggbb in lower case */
     color: string;
     /** Whether a shape is filled, or a text has a background */
     filled?: boolean;
     font?: MarkupFont;
     kind: MarkupKind;
+    /** Which lens is on the face. A client that does not know it must not change the drawing */
+    lens?: string;
     /** How opaque it is, 1 to 100 */
     opacity: number;
-    /** Places as parts of the width and height of the photo before all its edits: x, y, x, y and so on. All points of a line drawn by hand; the two ends of a line or an arrow; two opposite corners of a box, an oval, a star, a bubble or a signature; the middle of a text; the middle of a magnifier and a point on its edge */
+    /** The sticker that a picture shows */
+    picture?: string;
+    /** Places as parts of the width and height of the photo before all its edits: x, y, x, y and so on. All points of a line drawn by hand; the two ends of a line or an arrow; two opposite corners of a box, an oval, a star, a bubble or a signature; the middle of a text or a picture; the middle of a magnifier and a point on its edge; the left and the right eye under a lens */
     points: number[];
     /** The lines of a signature */
     strokes?: number[][];
-    /** What a text says */
+    /** What a text says, or a lens with a text on it */
     text?: string;
-    /** How thick the lines are, or how large a text is, in thousandths of the long edge of the photo */
+    /** How thick the lines are, how large a text is, or how long the longer side of a picture is, in thousandths of the long edge of the photo */
     width: number;
 };
 export type AssetMarkupDto = {
@@ -2233,9 +2247,25 @@ export type AssetEditCopyResponseDto = {
     /** The stack that holds the original and the copy, if there is one */
     stackId: string | null;
 };
+export type MarkupPictureDto = {
+    /** The PNG file */
+    data: string;
+    /** Sticker ID */
+    id: string;
+};
 export type AssetMarkupResponseDto = {
     /** Everything drawn on the photo, the lowest first */
     marks: MarkupMark[];
+    /** The stickers in the marks. The photo keeps them when their owner deletes them */
+    pictures?: MarkupPictureDto[];
+};
+export type AssetMarkupFaceDto = {
+    /** The left and the right eye, as parts of the width and height of the photo before all its edits: x, y, x, y */
+    eyes: number[];
+};
+export type AssetMarkupFacesResponseDto = {
+    /** The largest first */
+    faces: AssetMarkupFaceDto[];
 };
 export type AssetMetadataResponseDto = {
     /** Metadata key */
@@ -5050,6 +5080,16 @@ export type StackCreateDto = {
 export type StackUpdateDto = {
     /** Primary asset ID */
     primaryAssetId?: string;
+};
+export type StickerResponseDto = {
+    /** When it was uploaded */
+    createdAt: string;
+    /** Sticker ID */
+    id: string;
+};
+export type StickerCreateDto = {
+    /** A PNG, which may have transparency, at most 512 pixels wide and high */
+    picture: string;
 };
 export type StorageMigrationFileTypesDto = {
     /** Include encoded video files */
@@ -7936,6 +7976,19 @@ export function updateAssetMarkup({ id, assetMarkupDto }: {
         method: "PUT",
         body: assetMarkupDto
     })));
+}
+/**
+ * Find the eyes in an image
+ */
+export function getAssetMarkupFaces({ id }: {
+    id: string;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: AssetMarkupFacesResponseDto;
+    }>(`/assets/${encodeURIComponent(id)}/markup/faces`, {
+        ...opts
+    }));
 }
 /**
  * Get asset metadata
@@ -12059,6 +12112,56 @@ export function removeAssetFromStack({ assetId, id }: {
     }));
 }
 /**
+ * List your own stickers
+ */
+export function getStickers(opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: StickerResponseDto[];
+    }>("/stickers", {
+        ...opts
+    }));
+}
+/**
+ * Upload a sticker
+ */
+export function createSticker({ stickerCreateDto }: {
+    stickerCreateDto: StickerCreateDto;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 201;
+        data: StickerResponseDto;
+    }>("/stickers", oazapfts.json({
+        ...opts,
+        method: "POST",
+        body: stickerCreateDto
+    })));
+}
+/**
+ * Delete a sticker
+ */
+export function deleteSticker({ id }: {
+    id: string;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchText(`/stickers/${encodeURIComponent(id)}`, {
+        ...opts,
+        method: "DELETE"
+    }));
+}
+/**
+ * Retrieve the picture of a sticker
+ */
+export function getStickerPicture({ id }: {
+    id: string;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchBlob<{
+        status: 200;
+        data: Blob;
+    }>(`/stickers/${encodeURIComponent(id)}`, {
+        ...opts
+    }));
+}
+/**
  * Get storage migration estimate
  */
 export function getEstimate({ direction }: {
@@ -13796,7 +13899,9 @@ export enum MarkupKind {
     Bubble = "bubble",
     Text = "text",
     Signature = "signature",
-    Magnifier = "magnifier"
+    Magnifier = "magnifier",
+    Picture = "picture",
+    Lens = "lens"
 }
 export enum AssetMediaSize {
     Fullsize = "fullsize",

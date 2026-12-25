@@ -38,7 +38,7 @@ pub struct Layer {
 }
 
 /// `values[at]` between the middles of the four nearest pixels. `at` finds nothing outside the picture.
-fn between(x: f64, y: f64, at: impl Fn(i64, i64) -> f64) -> f64 {
+pub(crate) fn between(x: f64, y: f64, at: impl Fn(i64, i64) -> f64) -> f64 {
     let (left, top) = (x.floor(), y.floor());
     let (across, down) = (x - left, y - top);
     let (left, top) = (left as i64, top as i64);

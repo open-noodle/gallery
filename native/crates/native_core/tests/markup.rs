@@ -203,6 +203,7 @@ fn keeps_a_mark_on_its_place_in_the_photo_through_crop_turns_and_size() {
             .rgba_adjusted(&transform, &adjust, Drawings::default())
             .unwrap();
         let job = MarkupJob {
+            bends: vec![],
             loupes: vec![],
             highlight: None,
             ink: Some(png(&ink, 200, 100, 4)),
@@ -242,6 +243,7 @@ fn draws_over_the_colors_and_leaves_the_rest_of_the_photo_alone() {
         .flat_map(|i| if i % 40 < 20 { RED } else { CLEAR })
         .collect();
     let job = MarkupJob {
+        bends: vec![],
         loupes: vec![],
         highlight: None,
         ink: Some(png(&ink, 40, 20, 4)),

@@ -18,6 +18,7 @@ import { GallerySpacePersonController } from 'src/gallery/controllers/gallery-sp
 import { GalleryTimelineController } from 'src/gallery/controllers/gallery-timeline.controller.js';
 import { GalleryRawUploadController } from 'src/gallery/controllers/raw-upload.controller.js';
 import { SpatialSceneAdminController } from 'src/gallery/controllers/spatial-scene-admin.controller.js';
+import { StickerController } from 'src/gallery/controllers/sticker.controller.js';
 import { CleanupRepository } from 'src/gallery/repositories/cleanup.repository.js';
 import { DataSaverVideoRepository } from 'src/gallery/repositories/data-saver-video.repository.js';
 import { FaceSearchRepository } from 'src/gallery/repositories/face-search.repository.js';
@@ -54,6 +55,7 @@ import { PersonCoverService } from 'src/gallery/services/person-cover.service.js
 import { GalleryRawUploadService } from 'src/gallery/services/raw-upload.service.js';
 import { RuleMemoryService } from 'src/gallery/services/rule-memory.service.js';
 import { SpatialSceneService } from 'src/gallery/services/spatial-scene.service.js';
+import { StickerService } from 'src/gallery/services/sticker.service.js';
 import { StorageTemplateS3Service } from 'src/gallery/services/storage-template-s3.service.js';
 import { StorageUsageService } from 'src/gallery/services/storage-usage.service.js';
 import { VideoFaceService } from 'src/gallery/services/video-face.service.js';
@@ -109,6 +111,7 @@ export const galleryControllers = [
   GalleryServerController,
   GalleryTimelineController,
   SpatialSceneAdminController,
+  StickerController,
 ];
 
 export const galleryRepositories = [
@@ -167,6 +170,7 @@ export const galleryServices = [
   PersonCoverService,
   PetDetectionService,
   SpatialSceneService,
+  StickerService,
   DataSaverVideoService,
   DescribeService,
   PetRecognitionService,

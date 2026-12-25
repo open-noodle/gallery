@@ -14,6 +14,10 @@ export class AssetMarkupTable {
   @Column({ type: 'jsonb' })
   marks!: MarkupMark[];
 
+  /** The stickers of people that are on it, by their id, as base64: a photo keeps its own when one is deleted. */
+  @Column({ type: 'jsonb', nullable: true })
+  pictures!: Record<string, string> | null;
+
   @Column({ type: 'bytea', nullable: true })
   highlight!: Buffer | null;
 

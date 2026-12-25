@@ -5,6 +5,7 @@ use rs_vips::enums::{BandFormat, Extend, Intent, Interpretation, Kernel};
 use rs_vips::voption::{Setter, VOption};
 use rs_vips::{VipsImage as Image, VipsInterpolate};
 
+use crate::bend::{self, Bend};
 use crate::colour::{self, Encoding, Profile};
 use crate::image::{Bitmap, Decode, Fit, Step, Transform};
 use crate::io::{Encode, Source};
@@ -170,6 +171,7 @@ pub struct PortraitJob {
 
 /// What the Markup tab draws, over the whole photo as it was taken.
 pub struct MarkupJob {
+    pub bends: Vec<Bend>,
     pub loupes: Vec<Loupe>,
     /// PNG files the client drew: the highlighter, and everything else.
     pub highlight: Option<Vec<u8>>,
@@ -318,6 +320,7 @@ impl Bitmap {
             let (width, height) = (f64::from(self.width()), f64::from(self.height()));
             let place = place_of(transform, width, height, job.straighten);
             let (bands, width) = (bands as usize, image.get_width() as usize);
+            bend::bend(&mut pixels, bands, width, &job.bends, &place);
             markup::magnify(&mut pixels, bands, width, &job.loupes, &place);
             for (png, blend) in [(&job.highlight, Blend::Multiply), (&job.ink, Blend::Over)] {
                 if let Some(png) = png {

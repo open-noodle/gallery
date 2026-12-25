@@ -113,7 +113,8 @@ where
 
 -- ImageAdjustRepository.getMarks
 select
-  "marks"
+  "marks",
+  "pictures"
 from
   "asset_markup"
 where
@@ -122,14 +123,21 @@ where
 -- ImageAdjustRepository.upsertMarkup
 begin
 insert into
-  "asset_markup" ("assetId", "marks", "highlight", "ink")
+  "asset_markup" (
+    "assetId",
+    "marks",
+    "pictures",
+    "highlight",
+    "ink"
+  )
 values
-  ($1, $2::text::jsonb, $3, $4)
+  ($1, $2::text::jsonb, $3, $4, $5)
 on conflict ("assetId") do update
 set
-  "marks" = $5::text::jsonb,
-  "highlight" = $6,
-  "ink" = $7
+  "marks" = $6::text::jsonb,
+  "pictures" = $7,
+  "highlight" = $8,
+  "ink" = $9
 rollback
 
 -- ImageAdjustRepository.deleteMarkup
@@ -140,6 +148,46 @@ where
 returning
   "assetId"
 commit
+
+-- ImageAdjustRepository.getStickers
+select
+  "id",
+  "createdAt"
+from
+  "user_sticker"
+where
+  "ownerId" = $1::uuid
+order by
+  "createdAt" desc,
+  "id"
+
+-- ImageAdjustRepository.getStickerPictures
+select
+  "id",
+  "picture"
+from
+  "user_sticker"
+where
+  "ownerId" = $1::uuid
+  and "id" = any ($2::uuid[])
+
+-- ImageAdjustRepository.addSticker
+insert into
+  "user_sticker" ("ownerId", "picture", "checksum")
+values
+  ($1, $2, $3)
+on conflict ("ownerId", "checksum") do update
+set
+  "createdAt" = now()
+returning
+  "id",
+  "createdAt"
+
+-- ImageAdjustRepository.deleteSticker
+delete from "user_sticker"
+where
+  "ownerId" = $1::uuid
+  and "id" = $2::uuid
 
 -- ImageAdjustRepository.getDepthMap
 select

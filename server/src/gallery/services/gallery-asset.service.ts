@@ -14,12 +14,20 @@ import {
   isNeutralImageAdjust,
   mergeImageAdjust,
 } from 'src/gallery/dtos/image-adjust.dto.js';
-import type { AssetMarkupDto, AssetMarkupResponseDto } from 'src/gallery/dtos/markup.dto.js';
+import {
+  MAX_PICTURES,
+  type AssetMarkupDto,
+  type AssetMarkupFacesResponseDto,
+  type AssetMarkupResponseDto,
+  type MarkupMark,
+  type MarkupPictures,
+} from 'src/gallery/dtos/markup.dto.js';
 import { AssetVideoTrimDto, AssetVideoTrimResponseDto } from 'src/gallery/dtos/video-trim.dto.js';
 import { checkAssetEditAccess } from 'src/gallery/utils/access-grants.js';
 import { logCrossOwnerEdit } from 'src/gallery/utils/cross-owner-edit.js';
 import { requireEditableImage } from 'src/gallery/utils/editable-image.js';
-import { readMarkup } from 'src/gallery/utils/markup.js';
+import { findEyes } from 'src/gallery/utils/lens-faces.js';
+import { pictureIdsOf, readMarkup } from 'src/gallery/utils/markup.js';
 import { isSpatialSceneEnabled } from 'src/gallery/utils/spatial-scene.js';
 import { AccessRepository } from 'src/repositories/access.repository.js';
 import { AssetFavoriteRepository } from 'src/repositories/asset-favorite.repository.js';
@@ -27,6 +35,7 @@ import { Resource } from 'src/resource-paths.js';
 import { BaseService } from 'src/services/base.service.js';
 import { requireAccess } from 'src/utils/access.js';
 import { ImmichStreamResponse, type ImmichMediaResponse } from 'src/utils/file.js';
+import { isFacialRecognitionEnabled } from 'src/utils/misc.js';
 
 /**
 #763 canonical write surface for per-user favorites (PUT /assets/favorites), also called by
@@ -273,7 +282,8 @@ export class GalleryAssetService extends BaseService {
 
   async getMarkup(auth: AuthDto, id: string): Promise<AssetMarkupResponseDto> {
     await this.requireAccess({ auth, permission: Permission.AssetRead, ids: [id] });
-    return { marks: await this.imageAdjustRepository.getMarks(id) };
+    const { marks, pictures } = await this.imageAdjustRepository.getMarks(id);
+    return this.mapMarkup(marks, pictures);
   }
 
   async setMarkup(auth: AuthDto, id: string, dto: AssetMarkupDto): Promise<AssetMarkupResponseDto> {
@@ -286,14 +296,68 @@ export class GalleryAssetService extends BaseService {
     }
 
     await this.requireAdjustable(id);
-    await this.imageAdjustRepository.upsertMarkup(id, markup);
+    const pictures = await this.getPictures(auth, id, markup.marks);
+    await this.imageAdjustRepository.upsertMarkup(id, markup, pictures);
     await this.jobRepository.queue({
       name: JobName.AssetEditThumbnailGeneration,
       data: await this.assetEditJobData(auth, id),
     });
     await logCrossOwnerEdit(this.accessRepository, this.sharedSpaceRepository, this.logger, auth, [id]);
 
-    return { marks: markup.marks };
+    return this.mapMarkup(markup.marks, pictures);
+  }
+
+  private mapMarkup(marks: MarkupMark[], pictures: MarkupPictures): AssetMarkupResponseDto {
+    const entries = Object.entries(pictures);
+    return { marks, ...(entries.length > 0 && { pictures: entries.map(([id, data]) => ({ id, data })) }) };
+  }
+
+  /**
+  The stickers in the marks. The photo keeps its own copy: whoever may edit it can draw it again, also after the sticker
+  was deleted, and nobody else's stickers can be read by putting their id on a photo.
+  */
+  private async getPictures(auth: AuthDto, id: string, marks: MarkupMark[]): Promise<MarkupPictures> {
+    const ids = pictureIdsOf(marks);
+    if (ids.length === 0) {
+      return {};
+    }
+    if (ids.length > MAX_PICTURES) {
+      throw new BadRequestException(`A photo can have at most ${MAX_PICTURES} different stickers of your own`);
+    }
+    const { pictures: kept } = await this.imageAdjustRepository.getMarks(id);
+    const missing = ids.filter((id) => !kept[id]);
+    const own = missing.length > 0 ? await this.imageAdjustRepository.getStickerPictures(auth.user.id, missing) : [];
+    if (own.length !== missing.length) {
+      throw new BadRequestException('Sticker not found');
+    }
+    const added = Object.fromEntries(own.map(({ id, picture }) => [id, picture.toString('base64')]));
+    return Object.fromEntries(ids.map((id) => [id, kept[id] ?? added[id]]));
+  }
+
+  /**
+  Where the eyes are in the photo as it was taken, for a lens to sit on. Looked for each time an editor asks and not
+  kept. Finds nothing while facial recognition is off: the editor then lets people show it the eyes.
+  */
+  async getMarkupFaces(auth: AuthDto, id: string): Promise<AssetMarkupFacesResponseDto> {
+    await this.requireAccess({ auth, permission: Permission.AssetEditCreate, ids: [id] });
+
+    const { machineLearning } = await this.getConfig({ withCache: true });
+    if (!isFacialRecognitionEnabled(machineLearning)) {
+      return { faces: [] };
+    }
+    await this.requireAdjustable(id);
+    const preview = await this.imageAdjustRepository.getOriginalPreview(id);
+    if (!preview) {
+      return { faces: [] };
+    }
+    try {
+      return {
+        faces: findEyes(await this.machineLearningRepository.detectFaces(preview, machineLearning.facialRecognition)),
+      };
+    } catch (error) {
+      this.logger.warn(`Could not find the eyes in asset ${id}: ${error instanceof Error ? error.message : error}`);
+      throw new ServiceUnavailableException('Could not look for faces');
+    }
   }
 
   async removeMarkup(auth: AuthDto, id: string): Promise<void> {
