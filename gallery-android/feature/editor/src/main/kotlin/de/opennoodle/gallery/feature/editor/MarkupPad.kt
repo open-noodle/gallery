@@ -196,7 +196,10 @@ internal fun MarkupPad(desk: MarkupDesk, draft: MarkupDraft, place: FramePlace, 
                 val event = awaitPointerEvent()
                 if (event.changes.count { it.pressed } > 1) {
                   desk.change { it.cancel() }
-                  while (awaitPointerEvent().changes.any { it.pressed }) Unit
+                  // Nothing more until all fingers are up.
+                  do {
+                    val fingers = awaitPointerEvent().changes
+                  } while (fingers.any { it.pressed })
                   break
                 }
                 val finger = event.changes.firstOrNull { it.id == down.id }
