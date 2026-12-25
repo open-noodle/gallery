@@ -24,7 +24,7 @@ Auto keeps its credit to RapidRAW (AGPL-3.0) in both ports.
   beside them because they show what a look or Auto did.
 - Against a server without looks: Crop and Adjust, as before.
 - iPhone: the panel takes at most half of the screen, so that the crop tools fit without scrolling.
-- Android keeps its undo and redo, which now cover looks, Auto and straightening. The iPhone editor has neither, as before.
+- Undo and redo cover everything the editor changes, on both; see History below.
 - The guide lines chosen are remembered on the device, with the app's other settings.
 
 ## What the server knows decides what is shown
@@ -45,7 +45,32 @@ Reset means the photo as it was taken.
 Drawing a box and guide lines need nothing from the server and are always there. The Portrait tab is described in
 `2026-12-24-portrait-design.md`.
 
+## History
+
+Both apps list every step since the editor opened, newest first, and go to the one that is tapped. The web's list covers looks and
+sliders; the apps' editors keep the whole draft at each step, so theirs also has crops, turns, trims, portraits and drawings.
+
+- **A step is what one finger did**: a drag counts once, when it is let go. A text counts once, when it is no longer being typed.
+- **Its name is worked out from the two drafts beside it** (`EditStep`) and not stored, so undo, redo and a history kept over a
+  process death need nothing new. `gallery-android/fixtures/edit_steps/edit_steps.json` holds both apps to the same names.
+- **Fifty steps are kept**, and always the photo as it was opened, which is the last entry of the list.
+- A new change takes the place of the steps that were undone, as with any undo.
+- Nothing of it is saved: closing the editor clears it, as on the web. Android keeps it when the system ends the app in the background.
+
+On iPhone, undo, redo and History stand in the bar at the top. On Android the bar has no room for a third button at 360 dp or in
+large text, so History is a row under each tool, beside Reset.
+
+In a collage, which has no such list, Markup keeps an undo and redo of its own.
+
+## Histogram and color switches
+
+As on the web (`2026-12-24-editor-looks-design.md`): colors, brightness, or one graph per color, counted from a small copy of the
+photo in its new colors, by the web's counting (`tones` in `editor.json`). It stays in sight while the sliders scroll; where there is
+no room for that, such as a phone on its side or very large text, it scrolls with them.
+
+A color that is switched off is missing only on the photo in the editor, and only while the switches are on the screen, so that no
+photo seems to have lost a color. It is never saved, and drawings keep theirs.
+
 ## Left for later
 
-- The histogram, the color switches and the History list.
 - Holding the photo to compare it with the original.

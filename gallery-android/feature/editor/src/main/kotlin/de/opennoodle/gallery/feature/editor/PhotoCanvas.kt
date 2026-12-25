@@ -25,6 +25,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -106,7 +107,7 @@ internal fun gripAt(at: Offset, shown: Rect, reach: Float): Grip? {
  * until it lets go ([onSettle]), and a screen reader moves each side as a value of its own. While [drawing] the finger draws a new
  * box instead ([onDraw]). A turn or a mirror plays as one spring of the whole layer. With [onTap] a tap on the photo tells where it
  * was, in parts of the photo as seen, and [tapped] is marked for a moment; for a screen reader the Focus slider does the same. [marks]
- * are drawn on the photo, and [pad] lies over it, told where the photo is.
+ * are drawn on the photo, and [pad] lies over it, told where the photo is. [filter] changes the colours of the photo alone.
  */
 @Composable
 internal fun PhotoCanvas(
@@ -125,6 +126,7 @@ internal fun PhotoCanvas(
   onTap: ((Float, Float) -> Unit)? = null,
   marks: List<MarkupMark> = emptyList(),
   pad: (@Composable (FramePlace) -> Unit)? = null,
+  filter: ColorFilter? = null,
 ) {
   val density = LocalDensity.current
   val margin = with(density) { 24.dp.toPx() }
@@ -250,7 +252,7 @@ internal fun PhotoCanvas(
           },
         ),
     ) {
-      drawPhoto(picture, degrees - picture.straightened, place.rect, frame.orientation)
+      drawPhoto(picture, degrees - picture.straightened, place.rect, frame.orientation, filter)
       drawMarks(marks, inFrame)
       dim(place.rect, shown)
       if (tapped != null && mark.value > 0) {
@@ -286,7 +288,7 @@ private fun change(from: Orientation, to: Orientation): Change = when (to) {
   else -> Change.Other
 }
 
-private fun DrawScope.drawPhoto(picture: Rendered, degrees: Double, rect: Rect, orientation: Orientation) {
+private fun DrawScope.drawPhoto(picture: Rendered, degrees: Double, rect: Rect, orientation: Orientation, filter: ColorFilter?) {
   val image = picture.image
   val sideways = orientation.isTurnedSideways
   val w = if (sideways) rect.height else rect.width
@@ -296,7 +298,7 @@ private fun DrawScope.drawPhoto(picture: Rendered, degrees: Double, rect: Rect, 
       scale(if (orientation.mirrored) -1f else 1f, 1f, pivot = Offset.Zero) {
         fun draw() = drawImage(
           image, srcOffset = IntOffset.Zero, srcSize = IntSize(image.width, image.height),
-          dstOffset = IntOffset((-w / 2).roundToInt(), (-h / 2).roundToInt()), dstSize = IntSize(w.roundToInt(), h.roundToInt()),
+          dstOffset = IntOffset((-w / 2).roundToInt(), (-h / 2).roundToInt()), dstSize = IntSize(w.roundToInt(), h.roundToInt()), colorFilter = filter,
         )
         if (degrees == 0.0) draw() else clipRect(-w / 2, -h / 2, w / 2, h / 2) {
           rotate(degrees.toFloat(), pivot = Offset.Zero) {

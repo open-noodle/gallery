@@ -17,11 +17,12 @@ gallery-android/fixtures/
   search_fuzzy/search_fuzzy.json         fuzzy matching and list search, from the iOS build's tests (below)
   search_typing/search_typing.json       the typing panel's list, Return and the widgets' suggestions, from the iOS build's tests
   search_scope/search_scope.json         the people translation and the scope stack (move, back, Library), from the iOS build's tests
-  editor/editor.json                     the editor's colours, looks, Auto, straightening and guide lines, exported by the web (below)
+  editor/editor.json                     the editor's colours, looks, Auto, straightening, guide lines and histogram, exported by the web (below)
   portrait/portrait.json                 the editor's blur and lights by depth, exported by the web (below)
   markup/markup.json                     where a drawing lies on a photo, neat shapes and the magnifier, exported by the web (below)
   stickers/stickers.json                 what is one emoji, and its skin tone, exported by the web (below)
   edit_place/edit_place.json             whether a photo is edited on the server or on the phone, written by hand (below)
+  edit_steps/edit_steps.json             what the History list of the editor calls a step, written by hand (below)
   collage/collage.json                   the geometry of a collage, exported by the web (below)
 mobile/test/gallery/native_fixtures/     the Dart exporters (they are tests)
 ```
@@ -314,6 +315,7 @@ cd web && node src/lib/gallery/edit/export-editor-fixture.ts
 | `straightenZoom` | `width`, `height`, `degrees` | millionths |
 | `findStraighten` | `picture`: `kind`, `width`, `height`, `lean`; drawn by the formula in `editor-fixture.ts` | degrees, or null |
 | `guide` | `guide`, `width`, `height` | `[M\|L\|A\|Z, x, y]` in thousandths; an arc names its end |
+| `tones` | `runs` (`red green blue count`) | per colour and in brightness: `tone count height` for each tone there is, the height in thousandths |
 
 ## Portrait (`portrait`, exported by the web)
 
@@ -379,3 +381,12 @@ The table of `specs/2026-12-24-edit-on-the-phone-design.md`, for the two apps: t
 | `fn` | input | expected |
 | --- | --- | --- |
 | `editPlace` | `kind` (`image`, `video`, `motion`, `animated`, `unsupported`), `onServer`, `onDevice`, `offline`, `edited` (on the server), `trashed`, `locked`, `readOnly` | `server`, `device`, or null for nowhere |
+
+## Steps of the editor (`edit_steps`, written by hand)
+
+What was done between two drafts, as the History list of both apps names it. The web's list is made while editing and covers looks
+and colours alone, so it does not replay this.
+
+| `fn` | input | expected |
+| --- | --- | --- |
+| `editStep` | `before` and `after`, each with what is not as it was taken: `adjust` (amounts, `invert`, `straighten`), `look` (name, strength), `lookColours` (the colours of a look that is none any more), `portrait`, `turn` (`left`, `right`, `flipH`, `flipV`, one after the other), `crop` (`x y width height`, 0 to 1), `ratio`, `trim` (seconds of ten), `marks` (a kind, `sticker`, or `text:words`), `reset` | `step`, with `of` (which one) and `value` (how much) where it has them |

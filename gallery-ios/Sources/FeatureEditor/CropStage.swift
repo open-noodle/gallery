@@ -113,6 +113,7 @@ struct CropStage: View {
         Image(decorative: magnified.flatMap { $0.of == magnifiers ? $0.image : nil } ?? shown.image, scale: 1).resizable()
           .scaleEffect(degrees == 0 ? 1 : Straighten.zoom(width: w, height: h, degrees: degrees))
           .rotationEffect(.degrees(degrees))
+          .colorMultiply(kept)
       } else {
         Color(white: 0.12)
       }
@@ -127,6 +128,12 @@ struct CropStage: View {
     .overlay { if model.tool == .markup { MarkupPad(model.drawing, model.markupCanvas(w, h)).disabled(model.tools[.markup] != .available) } }
     .rotationEffect(.degrees(Double(spin) * 90))
     .position(x: box.midX, y: box.midY)
+  }
+
+  /// Taken out of the photo alone, not of what is drawn on it.
+  private var kept: Color {
+    func part(_ channel: ToneChannel) -> Double { model.missingTones.contains(channel) ? 0 : 1 }
+    return Color(red: part(.red), green: part(.green), blue: part(.blue))
   }
 
   private func magnify(_ wanted: Magnified) async {
@@ -262,7 +269,10 @@ private struct CropOverlay: View {
   private var draw: some Gesture {
     DragGesture(minimumDistance: 8)
       .onChanged { g in
-        if !dragging { model.services.feel(.dragStart) }
+        if !dragging {
+          model.services.feel(.dragStart)
+          model.hold(true)
+        }
         dragging = true
         model.transform?.draw(
           from: (g.startLocation.x / max(box.width, 1), g.startLocation.y / max(box.height, 1)),
@@ -272,6 +282,7 @@ private struct CropOverlay: View {
       .onEnded { _ in
         dragging = false
         model.isDrawing = false
+        model.hold(false)
       }
   }
 
@@ -321,7 +332,10 @@ private struct CropOverlay: View {
   private func drag(_ moved: @escaping (Double, Double) -> Void) -> some Gesture {
     DragGesture(minimumDistance: 0)
       .onChanged { g in
-        if !dragging { model.services.feel(.dragStart) }
+        if !dragging {
+          model.services.feel(.dragStart)
+          model.hold(true)
+        }
         dragging = true
         let dx = (g.translation.width - last.width) / max(box.width, 1)
         let dy = (g.translation.height - last.height) / max(box.height, 1)
@@ -331,6 +345,7 @@ private struct CropOverlay: View {
       .onEnded { _ in
         last = .zero
         dragging = false
+        model.hold(false)
       }
   }
 }

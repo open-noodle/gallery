@@ -59,6 +59,8 @@ public struct MarkupDraft: Equatable, Sendable {
   private var step = 0
   /// A slider that is moved further is one step.
   private var group: String?
+  /// Another number for every step: the same one while a step goes on.
+  public private(set) var stepNumber = 0
 
   private struct Stroke: Equatable {
     var start: MarkupPoint
@@ -160,6 +162,17 @@ public struct MarkupDraft: Equatable, Sendable {
   public var canUndo: Bool { step > 0 && !isBusy }
   public var canRedo: Bool { step < steps.count - 1 && !isBusy }
   private var isBusy: Bool { stroke != nil || move != nil }
+  /// Nothing is under a finger or being typed: what is drawn is a step.
+  public var isSettled: Bool { before == nil && marks == steps[step] }
+
+  /// Another drawing takes the place of this one, with the same tools. It has no way back of its own.
+  public mutating func show(_ marks: [MarkupMark]) {
+    (before, stroke, move, group) = (nil, nil, nil, nil)
+    if marks != self.marks { selection = nil }
+    self.marks = marks
+    (steps, step) = ([marks], 0)
+    stepNumber += 1
+  }
 
   public mutating func undo() { go(step - 1) }
   public mutating func redo() { go(step + 1) }
@@ -170,6 +183,7 @@ public struct MarkupDraft: Equatable, Sendable {
     marks = steps[to]
     selection = nil
     group = nil
+    stepNumber += 1
   }
 
   private mutating func commit(_ group: String? = nil) {
@@ -181,6 +195,7 @@ public struct MarkupDraft: Equatable, Sendable {
       steps.removeSubrange((step + 1)...)
       steps.append(marks)
       step += 1
+      stepNumber += 1
     }
     self.group = group
   }

@@ -12,6 +12,7 @@ public struct EditorScreen: View {
   @State private var model: EditorModel
   @Environment(\.strings) private var tr
   @State private var panel: CGFloat = 300
+  @Environment(\.verticalSizeClass) private var height
 
   public init(_ model: EditorModel) { _model = State(initialValue: model) }
 
@@ -37,6 +38,9 @@ public struct EditorScreen: View {
   }
 
   @ToolbarContentBuilder private var bar: some ToolbarContent {
+    if model.phase == .ready {
+      ToolbarItem(placement: .principal) { StepButtons(model: model) }
+    }
     ToolbarItem(placement: .cancellationAction) {
       Button(tr(S.cancel), systemImage: "xmark", role: .cancel) { model.close() }
         .disabled(model.isSaving)
@@ -94,8 +98,15 @@ public struct EditorScreen: View {
       .frame(maxWidth: .infinity, maxHeight: .infinity)
       .background(Color.black)
       .disabled(model.isSaving)
+      // It stays in sight while the sliders under it scroll; a phone on its side has no room for that.
+      if showsTones, height != .compact {
+        ToneChart(model: model).padding(.horizontal, 20).padding(.top, 12).frame(maxWidth: 640).frame(maxWidth: .infinity)
+          .disabled(model.isSaving)
+          .background(.bar)
+      }
       ScrollView {
         VStack(spacing: 16) {
+          if showsTones, height == .compact { ToneChart(model: model) }
           if model.hasUnknownEdits { Notice(tr(S.editor_unknown_edits), .note) }
           if !model.notes.isEmpty {
             Notice(model.notes.map { tr($0) }.joined(separator: " "), .note).accessibilityIdentifier("editor-device-note")
@@ -116,7 +127,7 @@ public struct EditorScreen: View {
           case .transform: CropControls(model: model)
           case .adjust: AdjustControls(model: model)
           case .portrait: PortraitControls(model: model)
-          case .markup: MarkupControls(model.drawing).disabled(model.tools[.markup] != .available)
+          case .markup: MarkupControls(model.drawing, hasSteps: false).disabled(model.tools[.markup] != .available)
           case .trim: TrimControls(model: model)
           }
           HStack {
@@ -145,6 +156,8 @@ public struct EditorScreen: View {
     // Half of the screen at most: the crop tools fit without scrolling on a phone, and a phone on its side keeps its photo.
     .onGeometryChange(for: CGFloat.self) { min(max($0.size.height / 2, 200), 400) } action: { panel = $0 }
   }
+
+  private var showsTones: Bool { model.showsTones && model.tool == .adjust }
 
   private var imageTools: [EditorTool] {
     let all: [EditorTool] = model.support.looks ? [.looks, .adjust, .portrait, .markup, .transform] : [.transform, .adjust, .markup]

@@ -52,6 +52,7 @@ import de.opennoodle.gallery.core.rest.editor.PortraitAim
 import de.opennoodle.gallery.core.rest.editor.PortraitLight
 import de.opennoodle.gallery.ui.design.components.ActionRow
 import de.opennoodle.gallery.ui.design.components.ChoiceSheet
+import de.opennoodle.gallery.ui.design.components.Icons
 import de.opennoodle.gallery.ui.design.components.RoundButton
 import de.opennoodle.gallery.ui.design.components.SecondButton
 import de.opennoodle.gallery.ui.design.strings.LocalStrings
@@ -294,7 +295,7 @@ internal fun PortraitPanel(
 }
 
 @Composable
-private fun lightName(light: PortraitLight): String = tr(
+internal fun lightName(light: PortraitLight): String = tr(
   when (light) {
     PortraitLight.Natural -> S.editor_portrait_natural
     PortraitLight.Studio -> S.editor_portrait_studio
@@ -315,8 +316,8 @@ private fun AutoButton(enabled: Boolean, modifier: Modifier, onAuto: () -> Unit)
  */
 @Composable
 internal fun AdjustPanel(
-  adjust: Adjust, support: AdjustSupport, enabled: Boolean, canAuto: Boolean, onMove: (Adjust) -> Unit, onSettle: () -> Unit, onChange: (Adjust) -> Unit,
-  onAuto: () -> Unit,
+  adjust: Adjust, support: AdjustSupport, enabled: Boolean, hasSamples: Boolean, showsTones: Boolean, onMove: (Adjust) -> Unit, onSettle: () -> Unit,
+  onChange: (Adjust) -> Unit, onAuto: () -> Unit, onTones: () -> Unit,
 ) {
   @Composable
   fun slider(amount: Amount) {
@@ -335,8 +336,14 @@ internal fun AdjustPanel(
   }
 
   Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+      if (support.looks) AutoButton(enabled && hasSamples, Modifier, onAuto)
+      FilterChip(
+        selected = showsTones, onClick = onTones, enabled = enabled, label = { Text(tr(S.editor_histogram)) },
+        leadingIcon = { Icon(EditorIcons.Histogram, null, Modifier.size(18.dp)) }, modifier = Modifier.heightIn(min = 48.dp).testTag("tones"),
+      )
+    }
     if (support.looks) {
-      AutoButton(enabled && canAuto, Modifier, onAuto)
       group(S.editor_light, Amount.Exposure, Amount.Contrast, Amount.Highlights, Amount.Shadows)
       group(S.color, Amount.Saturation, Amount.Vibrance, Amount.Warmth, Amount.Tint)
       group(S.editor_effects, Amount.Fade, Amount.Vignette)
@@ -358,7 +365,7 @@ internal fun AdjustPanel(
   }
 }
 
-private fun amountName(amount: Amount): StringKey = when (amount) {
+internal fun amountName(amount: Amount): StringKey = when (amount) {
   Amount.Exposure -> S.editor_adjust_exposure
   Amount.Contrast -> S.editor_adjust_contrast
   Amount.Saturation -> S.editor_adjust_saturation
@@ -373,13 +380,19 @@ private fun amountName(amount: Amount): StringKey = when (amount) {
 
 /** One digit after the point, as the language writes it. */
 @Composable
-private fun decimal(value: Double): String = NumberFormat.getNumberInstance(LocalStrings.current.locale.locale).apply {
+internal fun decimal(value: Double): String = NumberFormat.getNumberInstance(LocalStrings.current.locale.locale).apply {
   minimumFractionDigits = 1
   maximumFractionDigits = 1
 }.format(value)
 
+/** Below every tool: the list of what was done. */
+@Composable
+internal fun HistoryRow(enabled: Boolean, onOpen: () -> Unit) {
+  ActionRow(Icons.History, tr(S.editor_history), "history", Modifier.padding(top = 4.dp), enabled = enabled, onClick = onOpen)
+}
+
 /** Below every tool: back to the photo as it was taken. It removes the edits: red. */
 @Composable
 internal fun ResetRow(enabled: Boolean, onReset: () -> Unit) {
-  ActionRow(EditorIcons.Reset, tr(S.editor_reset_all_changes), "reset", Modifier.padding(top = 4.dp), enabled = enabled, danger = true, onClick = onReset)
+  ActionRow(EditorIcons.Reset, tr(S.editor_reset_all_changes), "reset", enabled = enabled, danger = true, onClick = onReset)
 }

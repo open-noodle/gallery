@@ -81,8 +81,9 @@ fun PictureTile(name: String, picture: ImageBitmap?, selected: Boolean, enabled:
   }
 }
 
+/** Null is the photo as it is. */
 @Composable
-private fun lookName(look: Look?): String = tr(
+fun lookName(look: Look?): String = tr(
   when (look) {
     null -> S.editor_look_original
     Look.Vivid -> S.editor_look_vivid

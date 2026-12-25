@@ -105,6 +105,10 @@ const cases = [
     steps: [false, true].map((invert) => step('autoAdjust', { runs, invert })),
   })),
   {
+    id: 'a histogram counts the tones',
+    steps: Object.values(scenes).map((runs) => step('tones', { runs })),
+  },
+  {
     id: 'a straightened photo fills its frame',
     steps: [
       [4032, 3024],
@@ -135,7 +139,7 @@ const lines = cases.map(
       .join(',\n')}\n      ]\n    }`,
 );
 const notes =
-  'Written by web/src/lib/gallery/edit/export-editor-fixture.ts. Adjustments name only what is not neutral. Pixels are red, green, blue. A picture is drawn by the formula in editor-fixture.ts. Zoom is in millionths and guides in thousandths, rounded to whole numbers (halves up); an arc names its end.';
+  'Written by web/src/lib/gallery/edit/export-editor-fixture.ts. Adjustments name only what is not neutral. Pixels are red, green, blue. A picture is drawn by the formula in editor-fixture.ts. Zoom is in millionths and guides in thousandths, rounded to whole numbers (halves up); an arc names its end. A tone is which, how many pixels, and its height of a thousand.';
 writeFileSync(
   new URL('gallery-android/fixtures/editor/editor.json', root),
   `{\n  "format": 1,\n  "suite": "editor",\n  "source": "web/src/lib/gallery/edit",\n  "notes": ${JSON.stringify(notes)},\n  "cases": [\n${lines.join(',\n')}\n  ]\n}\n`,

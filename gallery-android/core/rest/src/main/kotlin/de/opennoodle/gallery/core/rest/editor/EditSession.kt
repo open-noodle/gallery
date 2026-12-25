@@ -162,6 +162,9 @@ class EditSession(
 
   fun redo() = ready { it.copy(history = it.history.redo()) }
 
+  /** To any step of the History list. */
+  fun jump(index: Int) = ready { it.copy(history = it.history.jump(index)) }
+
   /** Back to the photo as it was taken (`resetEdits`), as one step that undo takes back. */
   fun reset() = ready { it.copy(history = it.history.changed(it.draft.reset())) }
 
@@ -286,7 +289,7 @@ class EditSession(
         if (text.length <= MOST_KEPT) return text
         val history = all.history
         if (history.past.isEmpty() && history.future.isEmpty()) return null
-        all = all.copy(history = history.copy(past = history.past.takeLast(history.past.size / 2), future = history.future.take(history.future.size / 2)))
+        all = all.copy(history = history.halved())
       }
     }
 

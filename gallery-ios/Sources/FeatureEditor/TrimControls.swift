@@ -100,8 +100,10 @@ struct TrimControls: View {
       .gesture(
         DragGesture(minimumDistance: 0, coordinateSpace: .named("strip")).onChanged { g in
           let t = min(max(g.location.x / max(width, 1), 0), 1) * trim.duration
+          model.hold(true)
           if start { model.trim?.setStart(t) } else { model.trim?.setEnd(t) }
         }
+        .onEnded { _ in model.hold(false) }
       )
       .accessibilityElement()
       .accessibilityLabel(tr(start ? S.editor_trim_handle_start : S.editor_trim_handle_end))

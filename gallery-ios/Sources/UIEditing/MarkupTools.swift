@@ -7,7 +7,9 @@ import UIMotion
 /// The drawing tools on what they draw on: a photo in the editor, or the page of a collage. What is drawn, and the way back, is
 /// `draft`.
 @MainActor @Observable public final class MarkupTools {
-  public var draft = MarkupDraft()
+  public var draft = MarkupDraft() { didSet { onChange() } }
+  /// Told of every change, also while a finger is down.
+  @ObservationIgnored public var onChange: () -> Void = {}
   /// A magnifier shows the pixels of one photo.
   public let hasMagnifier: Bool
   @ObservationIgnored let kept: MarkupKept

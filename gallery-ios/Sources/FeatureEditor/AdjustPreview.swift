@@ -97,6 +97,15 @@ struct PixelSample: Sendable {
 
   func image(_ adjust: ImageAdjust) -> CGImage? { AdjustPreview.draw(picture, adjust) }
 
+  /// The tones it has in these colours.
+  func tones(_ adjust: ImageAdjust) -> Tones {
+    if adjust.hasNeutralColours { return Tones(rgba: rgba) }
+    var pixels = rgba
+    let painter = AdjustPainter(adjust, width: width, height: height)
+    pixels.withUnsafeMutableBufferPointer { painter.paint($0.baseAddress!, bytesPerRow: width * 4, rows: 0..<height) }
+    return Tones(rgba: pixels)
+  }
+
   /// The photo in each light, on what `portrait` is aimed at.
   func lights(_ depth: DepthMap, _ portrait: Portrait) -> [PortraitLight: CGImage] {
     var drawing = PortraitDrawing(), out: [PortraitLight: CGImage] = [.natural: picture]

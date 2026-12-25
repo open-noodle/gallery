@@ -2,7 +2,7 @@
   "format": 1,
   "suite": "editor",
   "source": "web/src/lib/gallery/edit",
-  "notes": "Written by web/src/lib/gallery/edit/export-editor-fixture.ts. Adjustments name only what is not neutral. Pixels are red, green, blue. A picture is drawn by the formula in editor-fixture.ts. Zoom is in millionths and guides in thousandths, rounded to whole numbers (halves up); an arc names its end.",
+  "notes": "Written by web/src/lib/gallery/edit/export-editor-fixture.ts. Adjustments name only what is not neutral. Pixels are red, green, blue. A picture is drawn by the formula in editor-fixture.ts. Zoom is in millionths and guides in thousandths, rounded to whole numbers (halves up); an arc names its end. A tone is which, how many pixels, and its height of a thousand.",
   "cases": [
     {
       "id": "colors: unchanged",
@@ -583,6 +583,21 @@
       "steps": [
         {"fn":"autoAdjust","input":{"runs":[[255,255,255,100]],"invert":false},"expected":{"contrast":22}},
         {"fn":"autoAdjust","input":{"runs":[[255,255,255,100]],"invert":true},"expected":{"exposure":60,"contrast":22,"invert":true,"shadows":40}}
+      ]
+    },
+    {
+      "id": "a histogram counts the tones",
+      "tags": ["fork"],
+      "steps": [
+        {"fn":"tones","input":{"runs":[[40,60,30,300],[120,130,110,500],[150,180,220,400],[235,235,230,60]]},"expected":{"red":[[40,300,775],[120,500,1000],[150,400,894],[235,60,346]],"green":[[60,300,775],[130,500,1000],[180,400,894],[235,60,346]],"blue":[[30,300,775],[110,500,1000],[220,400,894],[230,60,346]],"brightness":[[54,300,775],[126,500,1000],[176,400,894],[235,60,346]]}},
+        {"fn":"tones","input":{"runs":[[18,20,24,500],[40,42,50,400],[70,66,60,100]]},"expected":{"red":[[18,500,1000],[40,400,894],[70,100,447]],"green":[[20,500,1000],[42,400,894],[66,100,447]],"blue":[[24,500,1000],[50,400,894],[60,100,447]],"brightness":[[20,500,1000],[42,400,894],[66,100,447]]}},
+        {"fn":"tones","input":{"runs":[[255,255,255,400],[90,100,80,400],[30,30,30,200]]},"expected":{"red":[[30,200,707],[90,400,1000],[255,400,1000]],"green":[[30,200,707],[100,400,1000],[255,400,1000]],"blue":[[30,200,707],[80,400,1000],[255,400,1000]],"brightness":[[30,200,707],[96,400,1000],[255,400,1000]]}},
+        {"fn":"tones","input":{"runs":[[244,246,248,500],[150,160,150,300],[60,70,50,200]]},"expected":{"red":[[60,200,632],[150,300,775],[244,500,1000]],"green":[[70,200,632],[160,300,775],[246,500,1000]],"blue":[[50,200,632],[150,300,775],[248,500,1000]],"brightness":[[66,200,632],[157,300,775],[246,500,1000]]}},
+        {"fn":"tones","input":{"runs":[[250,170,90,200],[180,90,60,400],[50,30,50,400]]},"expected":{"red":[[50,400,1000],[180,400,1000],[250,200,707]],"green":[[30,400,1000],[90,400,1000],[170,200,707]],"blue":[[50,400,1000],[60,400,1000],[90,200,707]],"brightness":[[36,400,1000],[107,400,1000],[181,200,707]]}},
+        {"fn":"tones","input":{"runs":[[30,30,30,300],[128,128,128,400],[220,220,220,300]]},"expected":{"red":[[30,300,866],[128,400,1000],[220,300,866]],"green":[[30,300,866],[128,400,1000],[220,300,866]],"blue":[[30,300,866],[128,400,1000],[220,300,866]],"brightness":[[30,300,866],[128,400,1000],[220,300,866]]}},
+        {"fn":"tones","input":{"runs":[[220,150,100,500],[160,100,70,300],[240,190,140,200]]},"expected":{"red":[[160,300,775],[220,500,1000],[240,200,632]],"green":[[100,300,775],[150,500,1000],[190,200,632]],"blue":[[70,300,775],[100,500,1000],[140,200,632]],"brightness":[[111,300,775],[161,500,1000],[197,200,632]]}},
+        {"fn":"tones","input":{"runs":[[0,0,0,100]]},"expected":{"red":[[0,100,1000]],"green":[[0,100,1000]],"blue":[[0,100,1000]],"brightness":[[0,100,1000]]}},
+        {"fn":"tones","input":{"runs":[[255,255,255,100]]},"expected":{"red":[[255,100,1000]],"green":[[255,100,1000]],"blue":[[255,100,1000]],"brightness":[[255,100,1000]]}}
       ]
     },
     {

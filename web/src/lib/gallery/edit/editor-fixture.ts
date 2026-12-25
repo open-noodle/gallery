@@ -5,6 +5,7 @@ import { guidePath, type CropGuide } from '#lib/gallery/edit/crop-guides.ts';
 import { NEUTRAL_IMAGE_ADJUST, adjustPixels, type ImageAdjust, type Region } from '#lib/gallery/edit/image-adjust.ts';
 import { lookAdjust, type LookId } from '#lib/gallery/edit/looks.ts';
 import { findStraighten, straightenZoom } from '#lib/gallery/edit/straighten.ts';
+import { CHANNELS, countTones, highestCount, tonePath } from '#lib/gallery/edit/tones.ts';
 
 type Rgb = [number, number, number];
 type Picture = { kind: 'horizon' | 'walls' | 'texture' | 'flat'; width: number; height: number; lean: number };
@@ -35,6 +36,17 @@ const toRgba = (rgb: number[]) => {
     data[Math.floor(i / 3) * 4 + (i % 3)] = value;
   }
   return data;
+};
+
+const toRuns = (runs: Input['runs']) =>
+  toRgba(runs.flatMap(([r, g, b, n]) => Array.from({ length: n }, () => [r, g, b]).flat()));
+
+/** Every tone that is there: which, how many pixels have it, and how high it stands of a thousand. */
+const bars = (counts: Uint32Array, highest: number) => {
+  const ys = [...tonePath(counts, 1000, highest).matchAll(/L\d+ ([\d.]+)/g)].map(
+    ([, y]) => 1000 - Math.round(Number(y)),
+  );
+  return [...counts].flatMap((count, tone) => (count === 0 ? [] : [[tone, count, ys[tone]]]));
 };
 
 const clamp = (value: number) => Math.min(Math.max(value, 0), 1);
@@ -102,9 +114,15 @@ export const run = (fn: string, input: unknown): unknown => {
       return changes(lookAdjust(look, strength, invert));
     }
     case 'autoAdjust': {
-      return changes(
-        autoAdjust(toRgba(runs.flatMap(([r, g, b, n]) => Array.from({ length: n }, () => [r, g, b]).flat())), invert),
-      );
+      return changes(autoAdjust(toRuns(runs), invert));
+    }
+    case 'tones': {
+      const tones = countTones(toRuns(runs));
+      const highest = highestCount(CHANNELS.map((channel) => tones[channel]));
+      return {
+        ...Object.fromEntries(CHANNELS.map((channel) => [channel, bars(tones[channel], highest)])),
+        brightness: bars(tones.brightness, highestCount([tones.brightness])),
+      };
     }
     case 'straightenZoom': {
       return Math.round(straightenZoom({ width, height }, degrees) * 1_000_000);

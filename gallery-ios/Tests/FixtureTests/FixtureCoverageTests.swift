@@ -21,7 +21,7 @@ struct FixtureCoverageTests {
     ),
     Runner(
       file: "editor/editor.json", test: "EditorFixtureTests",
-      functions: ["adjustPixels", "look", "autoAdjust", "straightenZoom", "findStraighten", "guide"], tags: ["fork"]
+      functions: ["adjustPixels", "look", "autoAdjust", "tones", "straightenZoom", "findStraighten", "guide"], tags: ["fork"]
     ),
     Runner(
       file: "portrait/portrait.json", test: "PortraitFixtureTests",
@@ -34,6 +34,7 @@ struct FixtureCoverageTests {
     ),
     Runner(file: "stickers/stickers.json", test: "StickersFixtureTests", functions: ["isSticker", "withTone"], tags: ["fork"]),
     Runner(file: "edit_place/edit_place.json", test: "EditPlaceFixtureTests", functions: ["editPlace"], tags: ["fork"]),
+    Runner(file: "edit_steps/edit_steps.json", test: "EditStepsFixtureTests", functions: ["editStep"], tags: ["fork"]),
     Runner(
       file: "collage/collage.json", test: "CollageFixtureTests",
       functions: ["getFrames", "getLines", "titleBox", "cropFor", "dragView", "arrange", "suggestLayout"], tags: ["fork"]

@@ -1,0 +1,267 @@
+{
+  "format": 1,
+  "suite": "edit_steps",
+  "source": "specs/2026-12-24-editor-on-phones-design.md",
+  "notes": "What the History list of the phones' photo editor calls a step: the difference between two drafts. Written by hand from the design. Only what is not untouched is named; `lookColours` are a look's colours after one of them was moved by hand, `turn` is the buttons pressed in order, a mark is its kind, and `value` is as the photo is seen.",
+  "cases": [
+    {
+      "id": "a slider",
+      "tags": ["fork"],
+      "steps": [
+        {"fn":"editStep","input":{"before":{},"after":{"adjust":{"exposure":12}}},"expected":{"step":"amount","of":"exposure","value":12}}
+      ]
+    },
+    {
+      "id": "a slider back to nothing",
+      "tags": ["fork"],
+      "steps": [
+        {"fn":"editStep","input":{"before":{"adjust":{"exposure":12}},"after":{}},"expected":{"step":"amount","of":"exposure","value":0}}
+      ]
+    },
+    {
+      "id": "a slider after a look",
+      "tags": ["fork"],
+      "steps": [
+        {"fn":"editStep","input":{"before":{"look":["warm",100]},"after":{"lookColours":["warm",100],"adjust":{"exposure":40}}},"expected":{"step":"amount","of":"exposure","value":40}}
+      ]
+    },
+    {
+      "id": "several colours at once are Auto",
+      "tags": ["fork"],
+      "steps": [
+        {"fn":"editStep","input":{"before":{},"after":{"adjust":{"exposure":12,"shadows":20}}},"expected":{"step":"auto"}}
+      ]
+    },
+    {
+      "id": "a look",
+      "tags": ["fork"],
+      "steps": [
+        {"fn":"editStep","input":{"before":{},"after":{"look":["noir",100]}},"expected":{"step":"look","of":"noir","value":100}}
+      ]
+    },
+    {
+      "id": "a look made weaker",
+      "tags": ["fork"],
+      "steps": [
+        {"fn":"editStep","input":{"before":{"look":["noir",100]},"after":{"look":["noir",60]}},"expected":{"step":"look","of":"noir","value":60}}
+      ]
+    },
+    {
+      "id": "another look",
+      "tags": ["fork"],
+      "steps": [
+        {"fn":"editStep","input":{"before":{"look":["noir",60]},"after":{"look":["warm",100]}},"expected":{"step":"look","of":"warm","value":100}}
+      ]
+    },
+    {
+      "id": "the photo's own colours",
+      "tags": ["fork"],
+      "steps": [
+        {"fn":"editStep","input":{"before":{"look":["noir",60]},"after":{}},"expected":{"step":"original"}}
+      ]
+    },
+    {
+      "id": "its own colours after Auto",
+      "tags": ["fork"],
+      "steps": [
+        {"fn":"editStep","input":{"before":{"adjust":{"exposure":12,"shadows":20}},"after":{}},"expected":{"step":"original"}}
+      ]
+    },
+    {
+      "id": "inverted",
+      "tags": ["fork"],
+      "steps": [
+        {"fn":"editStep","input":{"before":{},"after":{"adjust":{"invert":true}}},"expected":{"step":"invert"}}
+      ]
+    },
+    {
+      "id": "inverted, with other colours",
+      "tags": ["fork"],
+      "steps": [
+        {"fn":"editStep","input":{"before":{"adjust":{"exposure":12,"shadows":20}},"after":{"adjust":{"exposure":12,"shadows":20,"invert":true}}},"expected":{"step":"invert"}}
+      ]
+    },
+    {
+      "id": "straightened",
+      "tags": ["fork"],
+      "steps": [
+        {"fn":"editStep","input":{"before":{},"after":{"adjust":{"straighten":1.5}}},"expected":{"step":"straighten","value":1.5}}
+      ]
+    },
+    {
+      "id": "straightened while mirrored, as it is seen",
+      "tags": ["fork"],
+      "steps": [
+        {"fn":"editStep","input":{"before":{"turn":["flipH"]},"after":{"turn":["flipH"],"adjust":{"straighten":-1.5}}},"expected":{"step":"straighten","value":1.5}}
+      ]
+    },
+    {
+      "id": "turned right",
+      "tags": ["fork"],
+      "steps": [
+        {"fn":"editStep","input":{"before":{},"after":{"turn":["right"]}},"expected":{"step":"rotateRight"}}
+      ]
+    },
+    {
+      "id": "turned left",
+      "tags": ["fork"],
+      "steps": [
+        {"fn":"editStep","input":{"before":{},"after":{"turn":["left"]}},"expected":{"step":"rotateLeft"}}
+      ]
+    },
+    {
+      "id": "turned left from a turn right",
+      "tags": ["fork"],
+      "steps": [
+        {"fn":"editStep","input":{"before":{"turn":["right"]},"after":{}},"expected":{"step":"rotateLeft"}}
+      ]
+    },
+    {
+      "id": "turned right while mirrored",
+      "tags": ["fork"],
+      "steps": [
+        {"fn":"editStep","input":{"before":{"turn":["flipH"]},"after":{"turn":["flipH","right"]}},"expected":{"step":"rotateRight"}}
+      ]
+    },
+    {
+      "id": "mirrored",
+      "tags": ["fork"],
+      "steps": [
+        {"fn":"editStep","input":{"before":{},"after":{"turn":["flipH"]}},"expected":{"step":"flipHorizontal"}}
+      ]
+    },
+    {
+      "id": "mirrored upside down",
+      "tags": ["fork"],
+      "steps": [
+        {"fn":"editStep","input":{"before":{"turn":["right"]},"after":{"turn":["right","flipV"]}},"expected":{"step":"flipVertical"}}
+      ]
+    },
+    {
+      "id": "a crop",
+      "tags": ["fork"],
+      "steps": [
+        {"fn":"editStep","input":{"before":{},"after":{"crop":[0.1,0.1,0.5,0.6]}},"expected":{"step":"crop"}}
+      ]
+    },
+    {
+      "id": "a crop with a shape",
+      "tags": ["fork"],
+      "steps": [
+        {"fn":"editStep","input":{"before":{},"after":{"crop":[0.25,0.25,0.5,0.5],"ratio":"16:9"}},"expected":{"step":"crop","of":"16:9"}}
+      ]
+    },
+    {
+      "id": "a crop turned with the photo is a turn",
+      "tags": ["fork"],
+      "steps": [
+        {"fn":"editStep","input":{"before":{"crop":[0.25,0.25,0.5,0.5],"ratio":"16:9"},"after":{"crop":[0.25,0.25,0.5,0.5],"ratio":"9:16","turn":["right"]}},"expected":{"step":"rotateRight"}}
+      ]
+    },
+    {
+      "id": "a trim",
+      "tags": ["fork"],
+      "steps": [
+        {"fn":"editStep","input":{"before":{"trim":[0,10]},"after":{"trim":[2,8]}},"expected":{"step":"trim"}}
+      ]
+    },
+    {
+      "id": "something drawn",
+      "tags": ["fork"],
+      "steps": [
+        {"fn":"editStep","input":{"before":{},"after":{"marks":["pen"]}},"expected":{"step":"mark","of":"pen"}}
+      ]
+    },
+    {
+      "id": "a sticker",
+      "tags": ["fork"],
+      "steps": [
+        {"fn":"editStep","input":{"before":{"marks":["pen"]},"after":{"marks":["pen","sticker"]}},"expected":{"step":"mark","of":"sticker"}}
+      ]
+    },
+    {
+      "id": "a drawing changed",
+      "tags": ["fork"],
+      "steps": [
+        {"fn":"editStep","input":{"before":{"marks":["pen","text"]},"after":{"marks":["pen","text:other"]}},"expected":{"step":"markChanged"}}
+      ]
+    },
+    {
+      "id": "a drawing erased",
+      "tags": ["fork"],
+      "steps": [
+        {"fn":"editStep","input":{"before":{"marks":["pen","text"]},"after":{"marks":["text"]}},"expected":{"step":"markErased"}}
+      ]
+    },
+    {
+      "id": "a light",
+      "tags": ["fork"],
+      "steps": [
+        {"fn":"editStep","input":{"before":{},"after":{"portrait":{"light":"studio","lightStrength":100,"focus":70}}},"expected":{"step":"light","of":"studio"}}
+      ]
+    },
+    {
+      "id": "a light made weaker",
+      "tags": ["fork"],
+      "steps": [
+        {"fn":"editStep","input":{"before":{"portrait":{"light":"studio","lightStrength":100,"focus":70}},"after":{"portrait":{"light":"studio","lightStrength":40,"focus":70}}},"expected":{"step":"lightStrength","value":40}}
+      ]
+    },
+    {
+      "id": "a first blur",
+      "tags": ["fork"],
+      "steps": [
+        {"fn":"editStep","input":{"before":{},"after":{"portrait":{"blur":50,"focus":70}}},"expected":{"step":"blur","value":50}}
+      ]
+    },
+    {
+      "id": "no blur any more",
+      "tags": ["fork"],
+      "steps": [
+        {"fn":"editStep","input":{"before":{"portrait":{"blur":50,"focus":70}},"after":{}},"expected":{"step":"blur","value":0}}
+      ]
+    },
+    {
+      "id": "the light behind",
+      "tags": ["fork"],
+      "steps": [
+        {"fn":"editStep","input":{"before":{"portrait":{"blur":50,"focus":70}},"after":{"portrait":{"blur":50,"focus":70,"backdrop":-30}}},"expected":{"step":"backdrop","value":-30}}
+      ]
+    },
+    {
+      "id": "something else stays sharp",
+      "tags": ["fork"],
+      "steps": [
+        {"fn":"editStep","input":{"before":{"portrait":{"blur":50,"focus":70}},"after":{"portrait":{"blur":50,"focus":20,"lightX":0.2}}},"expected":{"step":"focus","value":20}}
+      ]
+    },
+    {
+      "id": "reset",
+      "tags": ["fork"],
+      "steps": [
+        {"fn":"editStep","input":{"before":{"adjust":{"exposure":12},"turn":["right"]},"after":{"reset":true}},"expected":{"step":"reset"}}
+      ]
+    },
+    {
+      "id": "reset of one slider",
+      "tags": ["fork"],
+      "steps": [
+        {"fn":"editStep","input":{"before":{"adjust":{"exposure":12}},"after":{"reset":true}},"expected":{"step":"reset"}}
+      ]
+    },
+    {
+      "id": "a second reset",
+      "tags": ["fork"],
+      "steps": [
+        {"fn":"editStep","input":{"before":{"reset":true,"adjust":{"exposure":12},"turn":["right"]},"after":{"reset":true}},"expected":{"step":"reset"}}
+      ]
+    },
+    {
+      "id": "one slider back to nothing after a reset",
+      "tags": ["fork"],
+      "steps": [
+        {"fn":"editStep","input":{"before":{"reset":true,"adjust":{"exposure":12}},"after":{"reset":true}},"expected":{"step":"amount","of":"exposure","value":0}}
+      ]
+    }
+  ]
+}

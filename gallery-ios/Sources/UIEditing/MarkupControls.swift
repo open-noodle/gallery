@@ -8,12 +8,17 @@ import UIMotion
 /// The tools of Markup, after the one of iOS: pens, an eraser, Select and the ruler, and Add for everything else.
 public struct MarkupControls: View {
   @Bindable var tools: MarkupTools
+  /// Undo and redo of the drawing alone; the photo editor has its own for everything.
+  let hasSteps: Bool
   @State private var typing: TextSelection?
   @FocusState private var isTyping: Bool
   @Environment(\.strings) private var tr
   @Environment(\.accent) private var accent
 
-  public init(_ tools: MarkupTools) { self.tools = tools }
+  public init(_ tools: MarkupTools, hasSteps: Bool = true) {
+    self.tools = tools
+    self.hasSteps = hasSteps
+  }
 
   public var body: some View {
     let markup = tools.draft
@@ -22,8 +27,10 @@ public struct MarkupControls: View {
         SignaturePad(tools: tools)
       } else {
         HStack(spacing: 8) {
-          step(S.undo, "arrow.uturn.backward", "undo", markup.canUndo) { tools.draft.undo() }
-          step(S.redo, "arrow.uturn.forward", "redo", markup.canRedo) { tools.draft.redo() }
+          if hasSteps {
+            step(S.undo, "arrow.uturn.backward", "undo", markup.canUndo) { tools.draft.undo() }
+            step(S.redo, "arrow.uturn.forward", "redo", markup.canRedo) { tools.draft.redo() }
+          }
           Spacer()
           stickers
           add
@@ -92,7 +99,7 @@ public struct MarkupControls: View {
   private var add: some View {
     Menu {
       ForEach(tools.added, id: \.self) { kind in
-        Button(tr(name(kind)), systemImage: symbol(kind)) {
+        Button(tr(kind.title), systemImage: symbol(kind)) {
           tools.add(kind)
           if kind == .text { type() }
         }
@@ -248,23 +255,6 @@ public struct MarkupControls: View {
     case .pencil: "pencil"
     case .eraser: "eraser"
     case .select: "hand.point.up.left"
-    }
-  }
-
-  private func name(_ kind: MarkupKind) -> StringKey {
-    switch kind {
-    case .pen: S.editor_markup_pen
-    case .highlighter: S.editor_markup_highlighter
-    case .pencil: S.editor_markup_pencil
-    case .line: S.editor_markup_line
-    case .arrow: S.editor_markup_arrow
-    case .box: S.editor_markup_box
-    case .oval: S.editor_markup_oval
-    case .star: S.editor_markup_star
-    case .bubble: S.editor_markup_bubble
-    case .text: S.editor_markup_text
-    case .signature: S.editor_markup_signature
-    case .magnifier: S.editor_markup_magnifier
     }
   }
 

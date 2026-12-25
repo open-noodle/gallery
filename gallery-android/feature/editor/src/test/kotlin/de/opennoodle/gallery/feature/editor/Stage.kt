@@ -59,6 +59,7 @@ import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
 import java.util.UUID
+import kotlin.math.sin
 
 val Phone = DpSize(412.dp, 915.dp)
 val Tablet = DpSize(1280.dp, 800.dp)
@@ -187,6 +188,7 @@ class FakePorts(val calls: FakeCalls = FakeCalls()) : EditorPorts {
   val saved = mutableListOf<RemoteId>()
   val clip = FakeClip()
   var pictureAsked = 0
+  var taken: () -> Bitmap = { picture() }
   override var cropGuide = CropGuideChoice()
   override val markup = object : MarkupKept {
     override var signature: Signature? = null
@@ -198,7 +200,7 @@ class FakePorts(val calls: FakeCalls = FakeCalls()) : EditorPorts {
 
   override suspend fun picture(photo: RemoteId, longest: Int): Bitmap {
     pictureAsked++
-    return picture()
+    return taken()
   }
 
   override var makesDepth = false
@@ -247,6 +249,19 @@ class FakePhone : PhonePhotos {
 }
 
 val HERE = PhotoHere(DeviceKey("external_primary", "1", 7), "IMG_7.jpg", 1_700_000_000_000)
+
+/** A sky over hills: every tone there is, which a histogram is of. */
+fun landscape(width: Int = 400, height: Int = 300): Bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).apply {
+  for (y in 0 until height) for (x in 0 until width) {
+    val hills = height * (.55f + .12f * sin(x / 45f) + .05f * sin(x / 17f))
+    val part = if (y < hills) y / hills else (y - hills) / (height - hills)
+    setPixel(
+      x, y,
+      if (y < hills) Color.rgb((70 + 170 * part).toInt(), (120 + 90 * part).toInt(), (210 - 40 * part).toInt())
+      else Color.rgb((95 - 70 * part).toInt(), (130 - 85 * part).toInt(), (60 - 35 * part).toInt()),
+    )
+  }
+}
 
 /** Four colours in four quarters, so that a turn or a mirror shows. */
 fun picture(width: Int = 400, height: Int = 300): Bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).apply {

@@ -43,17 +43,17 @@ import UIMotion
   @ObservationIgnored private var file: Data?
   public private(set) var phase = Phase.loading
   public private(set) var tools: [EditorTool: ToolState] = [:]
-  public var tool = EditorTool.transform
+  public var tool = EditorTool.transform { didSet { if isHeld { hold(false) } } }
   public private(set) var asset: EditableAsset?
   /// The photo without its edits.
   public private(set) var picture: CGImage?
 
   public private(set) var transformBase: TransformDraft?
-  public var transform: TransformDraft?
+  public var transform: TransformDraft? { didSet { changed() } }
   /// The server holds an edit this app cannot send back; crop, rotate and mirror stay off so it is kept.
   public private(set) var hasUnknownEdits = false
   public private(set) var adjustBase = ImageAdjust.neutral
-  public var adjust = ImageAdjust.neutral
+  public var adjust = ImageAdjust.neutral { didSet { changed() } }
   /// Which of its values the server knows; the controls of the others are hidden.
   public private(set) var support = AdjustSupport()
   /// The look the colours are, until one of them is moved by hand.
@@ -85,12 +85,13 @@ import UIMotion
   /// The next drag over the photo draws the crop.
   public var isDrawing = false
   /// The straighten slider is held, which is when lines to compare with help most.
-  public var isStraightening = false
+  public var isStraightening = false { didSet { hold(isStraightening) } }
   public private(set) var straightened: Straightened?
   public var guide: CropGuideChoice { didSet { if guide != oldValue { services.keepCropGuide(guide) } } }
   public private(set) var trimBase: TrimRange?
   public var trim: TrimRange? {
     didSet {
+      defer { changed() }
       // The preview shows the frame of the handle that moved.
       guard let trim, let oldValue else { return }
       if trim.start != oldValue.start { focus = trim.start } else if trim.end != oldValue.end { focus = trim.end }
@@ -98,6 +99,21 @@ import UIMotion
   }
   /// The second of the original the trim preview shows.
   public var focus = 0.0
+
+  /// Every step since the editor opened, to go back to. It goes when the editor closes.
+  public private(set) var history = EditHistory(EditDraft())
+  public var showsHistory = false
+  /// Off while something other than the user changes the draft.
+  @ObservationIgnored private var isRecording = false
+  /// A finger is on a slider or a handle: its whole way is one step.
+  @ObservationIgnored private var isHeld = false
+  /// The drawing's step that the shown one was made of, which can go on.
+  @ObservationIgnored private var drawnStep: Int?
+
+  /// The histogram, and the colours that are taken out of the photo on screen while it shows. None of it is saved.
+  public var showsTones = false
+  public var toneView = ToneView.colors
+  public private(set) var hiddenTones: Set<ToneChannel> = []
 
   public private(set) var isSaving = false
   /// Leaving with unsaved changes asks first.
@@ -112,6 +128,7 @@ import UIMotion
     guide = services.cropGuide()
     drawing = Self.tools(services)
     drawing.place = { [unowned self] in markupPlace }
+    drawing.onChange = { [weak self] in self?.drew() }
   }
 
   public init(_ services: EditorServices, photo: PhotoHere) {
@@ -121,6 +138,7 @@ import UIMotion
     guide = services.cropGuide()
     drawing = Self.tools(services)
     drawing.place = { [unowned self] in markupPlace }
+    drawing.onChange = { [weak self] in self?.drew() }
   }
 
   private static func tools(_ services: EditorServices) -> MarkupTools {
@@ -211,6 +229,7 @@ import UIMotion
 
   /// The draft starts at what was read.
   private func begin(_ offered: [EditorTool: ToolState]) {
+    isRecording = false
     transform = transformBase
     adjust = adjustBase
     markup = MarkupDraft(markupBase)
@@ -222,6 +241,9 @@ import UIMotion
     isDrawing = false
     (depth, aim, tapped, showsDepth) = (.none, nil, nil, false)
     tools = offered
+    (isHeld, drawnStep, showsHistory, hiddenTones) = (false, nil, false, [])
+    history = EditHistory(shown)
+    isRecording = true
   }
 
   /// A photo of this device, with every tool that needs no server.
@@ -308,19 +330,119 @@ import UIMotion
   /// The server is away, and this photo is edited there.
   public var needsServer: Bool { photo == nil && services.isOffline() }
 
+  // MARK: Steps
+
+  /// What is on screen, as a step keeps it.
+  private var shown: EditDraft {
+    EditDraft(
+      transform: transform, adjust: adjust, look: look.map { AppliedLook($0, strength: lookStrength) }, marks: markup.marks, trim: trim,
+      isReset: wasReset)
+  }
+
+  private func changed() {
+    guard isRecording, !isHeld else { return }
+    history.changed(to: shown)
+    drawnStep = nil
+  }
+
+  /// Several values that change together are one step.
+  private func change(_ body: () -> Void) {
+    let was = isRecording
+    isRecording = false
+    body()
+    isRecording = was
+    changed()
+  }
+
+  /// A finger took a slider or a handle, or left it.
+  public func hold(_ isHeld: Bool) {
+    self.isHeld = isHeld
+    if !isHeld { changed() }
+  }
+
+  /// Something may have been drawn. A slider of the drawing that moves further is still the same step.
+  private func drew() {
+    guard isRecording, !isHeld, markup.isSettled, markup.marks != history.present.marks else { return }
+    if drawnStep == markup.stepNumber { history.went(on: shown) } else { history.changed(to: shown) }
+    drawnStep = markup.stepNumber
+  }
+
+  public var canUndo: Bool { !isSaving && (history.canUndo || !markup.isSettled) }
+  public var canRedo: Bool { !isSaving && history.canRedo }
+
+  public func undo() {
+    settle()
+    go(to: history.position - 1)
+  }
+
+  public func redo() {
+    settle()
+    go(to: history.position + 1)
+  }
+
+  /// To one step of the history.
+  public func jump(to step: Int) {
+    settle()
+    go(to: step)
+  }
+
+  /// What is still being typed or held is a step of its own.
+  private func settle() {
+    markup.finishText()
+    if isHeld { hold(false) }
+  }
+
+  private func go(to step: Int) {
+    guard !isSaving, phase == .ready, history.drafts.indices.contains(step) else { return }
+    history.jump(to: step)
+    let draft = history.present
+    isRecording = false
+    transform = draft.transform
+    adjust = draft.adjust
+    look = draft.look?.look
+    lookStrength = draft.look?.strength ?? 100
+    markup.show(draft.marks)
+    trim = draft.trim
+    wasReset = draft.isReset
+    straightened = nil
+    isDrawing = false
+    showsDepth = false
+    drawnStep = nil
+    isRecording = true
+    services.feel(.tick)
+  }
+
+  // MARK: Tones
+
+  /// Only while the switches are on screen, so that no photo seems to have lost a colour.
+  public var missingTones: Set<ToneChannel> { showsTones && tool == .adjust ? hiddenTones : [] }
+
+  public func toggle(_ channel: ToneChannel) {
+    if hiddenTones.remove(channel) == nil { hiddenTones.insert(channel) }
+    services.feel(.tick)
+  }
+
+  /// Of the photo in these colours, without its crop.
+  public func tones(_ adjust: ImageAdjust) async -> Tones? {
+    guard let sample else { return nil }
+    return await Task.detached { sample.tones(adjust) }.value
+  }
+
   // MARK: Changes
 
   /// Back to the original: saved, it removes the edits, the adjustment and the trim.
   public func reset() {
-    transform?.reset()
-    adjust = .neutral
-    markup.clear()
-    look = nil
-    straightened = nil
-    isDrawing = false
-    showsDepth = false
-    wasReset = true
-    trim?.reset()
+    change {
+      transform?.reset()
+      adjust = .neutral
+      markup.clear()
+      look = nil
+      straightened = nil
+      isDrawing = false
+      showsDepth = false
+      wasReset = true
+      trim?.reset()
+    }
     services.feel(.toggle)
   }
 
@@ -329,16 +451,20 @@ import UIMotion
   /// One slider moved by hand: the colours are no look any more.
   public func set(_ amount: ImageAdjust.Amount, _ value: Double) {
     guard adjust[amount] != value.rounded() else { return }
-    adjust[amount] = value.rounded()
-    look = nil
+    change {
+      adjust[amount] = value.rounded()
+      look = nil
+    }
   }
 
   /// A look takes the place of the other colours; nil is the photo's own. A negative stays inverted.
   public func choose(_ look: Look?, strength: Double = 100) {
     let strength = strength.rounded()
-    self.look = look
-    lookStrength = strength
-    adjust = adjust.colours(of: look?.adjust(strength: strength, invert: adjust.invert) ?? ImageAdjust(invert: adjust.invert))
+    change {
+      self.look = look
+      lookStrength = strength
+      adjust = adjust.colours(of: look?.adjust(strength: strength, invert: adjust.invert) ?? ImageAdjust(invert: adjust.invert))
+    }
   }
 
   /// The photo in its own colours, turned from a negative or not.

@@ -15,6 +15,7 @@ import de.opennoodle.gallery.core.rest.editor.EditSession
 import de.opennoodle.gallery.core.rest.editor.EditTools
 import de.opennoodle.gallery.core.rest.editor.PhoneEdits
 import de.opennoodle.gallery.core.rest.editor.PortraitAim
+import de.opennoodle.gallery.core.rest.editor.ToneChannel
 import de.opennoodle.gallery.ui.design.strings.StringKey
 import de.opennoodle.gallery.ui.editing.MarkupDesk
 import de.opennoodle.gallery.ui.editing.MarkupKept
@@ -101,6 +102,16 @@ class OpenEdit internal constructor(
   internal var straightened by mutableStateOf<Straightened?>(null)
 
   internal val desk = MarkupDesk(PhotoPage(session), kept)
+
+  /** The histogram, and the colours that are taken out of the photo on the screen while it shows. None of it is saved. */
+  internal var showsTones by mutableStateOf(false)
+  internal var toneView by mutableStateOf(ToneView.Colors)
+  internal var hiddenTones by mutableStateOf(emptySet<ToneChannel>())
+    private set
+
+  internal fun toggle(channel: ToneChannel) {
+    hiddenTones = if (channel in hiddenTones) hiddenTones - channel else hiddenTones + channel
+  }
 
   internal var depth by mutableStateOf<Depth>(Depth.None)
     private set

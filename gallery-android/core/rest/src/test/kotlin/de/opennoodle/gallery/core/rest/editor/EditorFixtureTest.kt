@@ -43,7 +43,7 @@ class EditorFixtureTest(private val case: FixtureCase) {
 object EditorRunner : SuiteRunner {
   override val suite = "editor"
   override val supportedTags = setOf("fork")
-  override val functions = setOf("adjustPixels", "look", "autoAdjust", "straightenZoom", "findStraighten", "guide")
+  override val functions = setOf("adjustPixels", "look", "autoAdjust", "straightenZoom", "findStraighten", "guide", "tones")
 
   override fun run(fn: String, input: JsonObject): JsonElement = when (fn) {
     "adjustPixels" -> {
@@ -54,10 +54,7 @@ object EditorRunner : SuiteRunner {
       JsonArray(pixels.flatMap { p -> listOf(p ushr 16 and 0xff, p ushr 8 and 0xff, p and 0xff).map(::JsonPrimitive) })
     }
     "look" -> wire(Look.entries.single { it.name.lowercase() == input.getValue("look").text() }.adjust(input.number("strength"), input.flag("invert")))
-    "autoAdjust" -> {
-      val pixels = input.getValue("runs").jsonArray.flatMap { run -> run.jsonArray.map { it.jsonPrimitive.int }.let { (r, g, b, n) -> List(n) { argb(r, g, b) } } }
-      wire(autoAdjust(pixels.toIntArray(), input.flag("invert")))
-    }
+    "autoAdjust" -> wire(autoAdjust(pixels(input), input.flag("invert")))
     "straightenZoom" -> whole(Straighten.zoom(input.number("width"), input.number("height"), input.number("degrees")) * 1_000_000)
     "findStraighten" -> {
       val picture = input.getValue("picture").jsonObject
@@ -69,8 +66,22 @@ object EditorRunner : SuiteRunner {
       val guide = CropGuide.entries.single { it.wire == input.getValue("guide").text() }
       JsonArray(guide.steps(input.number("width"), input.number("height")).map(::wire))
     }
+    "tones" -> {
+      val tones = Tones(pixels(input))
+      val all = ToneChannel.entries.map { it.name.lowercase() to tones[it] } + ("brightness" to tones.brightness)
+      buildJsonObject {
+        for ((name, counts) in all) {
+          val heights = Tones.heights(counts, Tones.highest(listOf(counts)))
+          put(name, JsonArray(counts.indices.filter { counts[it] > 0 }.map { JsonArray(listOf(JsonPrimitive(it), JsonPrimitive(counts[it]), whole(heights[it] * 1000))) }))
+        }
+      }
+    }
     else -> error("no function $fn")
   }
+
+  /** `runs`: red, green, blue and how many of them. */
+  private fun pixels(input: JsonObject): IntArray =
+    input.getValue("runs").jsonArray.flatMap { run -> run.jsonArray.map { it.jsonPrimitive.int }.let { (r, g, b, n) -> List(n) { argb(r, g, b) } } }.toIntArray()
 
   private fun JsonObject.number(name: String) = getValue(name).jsonPrimitive.double
 

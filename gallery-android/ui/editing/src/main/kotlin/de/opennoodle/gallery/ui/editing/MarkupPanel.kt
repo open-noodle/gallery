@@ -335,7 +335,7 @@ private fun toolIcon(tool: MarkupTool): ImageVector = when (tool) {
   MarkupTool.Select -> MarkupIcons.Select
 }
 
-private fun kindName(kind: MarkupKind): StringKey = when (kind) {
+fun kindName(kind: MarkupKind): StringKey = when (kind) {
   MarkupKind.Pen -> S.editor_markup_pen
   MarkupKind.Highlighter -> S.editor_markup_highlighter
   MarkupKind.Pencil -> S.editor_markup_pencil

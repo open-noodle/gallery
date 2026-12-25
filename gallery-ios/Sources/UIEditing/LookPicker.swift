@@ -11,14 +11,20 @@ public struct LookPicker: View {
   let look: Look?
   let isOriginal: Bool
   let strength: Double
+  let hold: (Bool) -> Void
   let choose: (Look?, _ strength: Double) -> Void
   @Environment(\.strings) private var tr
 
-  public init(pictures: [Look?: CGImage], look: Look?, isOriginal: Bool, strength: Double, choose: @escaping (Look?, _ strength: Double) -> Void) {
+  /// `hold` is told when a finger takes and leaves the slider.
+  public init(
+    pictures: [Look?: CGImage], look: Look?, isOriginal: Bool, strength: Double, hold: @escaping (Bool) -> Void = { _ in },
+    choose: @escaping (Look?, _ strength: Double) -> Void
+  ) {
     self.pictures = pictures
     self.look = look
     self.isOriginal = isOriginal
     self.strength = strength
+    self.hold = hold
     self.choose = choose
   }
 
@@ -39,7 +45,7 @@ public struct LookPicker: View {
             Text((strength / 100).formatted(.percent.precision(.fractionLength(0)).locale(tr.locale.locale)))
               .monospacedDigit().foregroundStyle(.secondary)
           }
-          Slider(value: Binding { strength } set: { choose(look, $0) }, in: 10...100, step: 1)
+          Slider(value: Binding { strength } set: { choose(look, $0) }, in: 10...100, step: 1, onEditingChanged: hold)
             .accessibilityLabel(tr(S.editor_strength))
             .accessibilityIdentifier("look-strength")
         }
@@ -49,24 +55,8 @@ public struct LookPicker: View {
 
   private func button(_ look: Look?) -> some View {
     PictureTile(
-      picture: pictures[look], title: tr(name(look)), isChosen: look == nil ? isOriginal : self.look == look, id: "look-\(look?.rawValue ?? "original")"
+      picture: pictures[look], title: tr(look.title), isChosen: look == nil ? isOriginal : self.look == look, id: "look-\(look?.rawValue ?? "original")"
     ) { choose(look, 100) }
-  }
-
-  private func name(_ look: Look?) -> StringKey {
-    switch look {
-    case nil: S.editor_look_original
-    case .vivid: S.editor_look_vivid
-    case .warm: S.editor_look_warm
-    case .cool: S.editor_look_cool
-    case .golden: S.editor_look_golden
-    case .soft: S.editor_look_soft
-    case .film: S.editor_look_film
-    case .faded: S.editor_look_faded
-    case .dramatic: S.editor_look_dramatic
-    case .mono: S.editor_look_mono
-    case .noir: S.editor_look_noir
-    }
   }
 }
 

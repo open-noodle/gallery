@@ -14,6 +14,7 @@ import de.opennoodle.gallery.core.rest.editor.Portrait
 import de.opennoodle.gallery.core.rest.editor.PortraitAim
 import de.opennoodle.gallery.core.rest.editor.PortraitLight
 import de.opennoodle.gallery.core.rest.editor.PortraitWork
+import de.opennoodle.gallery.core.rest.editor.Tones
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlin.math.max
@@ -51,6 +52,12 @@ class PixelSample(source: Bitmap, longest: Int) {
     val out = IntArray(pixels.size)
     AdjustPixels(adjust, width, height).apply(pixels, out)
     return imageOf(out)
+  }
+
+  /** How often it has each tone in these colours. */
+  fun tones(adjust: Adjust): Tones {
+    val colours = adjust.colours()
+    return Tones(if (colours.isNeutral) pixels else IntArray(pixels.size).also { AdjustPixels(colours, width, height).apply(pixels, it) })
   }
 
   /** The photo as it is (null) and in every look. */

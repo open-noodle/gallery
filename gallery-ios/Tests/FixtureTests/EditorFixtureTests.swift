@@ -8,7 +8,7 @@ struct EditorFixtureTests {
 
   @Test func theSuiteIsTheOneThisRunnerKnows() {
     #expect(Self.suite.format == 1)
-    #expect(Self.suite.cases.count == 84)
+    #expect(Self.suite.cases.count == 85)
     #expect(Self.suite.cases.allSatisfy { $0.tags == ["fork"] && !$0.steps.isEmpty })
   }
 
@@ -33,11 +33,12 @@ struct EditorFixtureTests {
       let look = try #require(Look(rawValue: i["look"] as? String ?? ""))
       return wire(look.adjust(strength: try number(i["strength"]), invert: try #require(i["invert"] as? Bool)))
     case "autoAdjust":
-      let rgb = try #require(i["runs"] as? [Any]).flatMap { run in
-        let n = try numbers(run)
-        return Array(repeating: n.prefix(3).map { UInt8($0) }, count: Int(n[3])).flatMap(\.self)
-      }
-      return wire(autoAdjust(rgba: Self.rgba(rgb), invert: try #require(i["invert"] as? Bool)))
+      return wire(autoAdjust(rgba: try runs(i["runs"]), invert: try #require(i["invert"] as? Bool)))
+    case "tones":
+      let tones = Tones(rgba: try runs(i["runs"])), highest = Tones.highest(ToneChannel.allCases.map { tones[$0] })
+      var out: [String: Any] = ["brightness": bars(tones.brightness, Tones.highest([tones.brightness]))]
+      for channel in ToneChannel.allCases { out[channel.rawValue] = bars(tones[channel], highest) }
+      return out as NSDictionary
     case "straightenZoom":
       let zoom = Straighten.zoom(width: try number(i["width"]), height: try number(i["height"]), degrees: try number(i["degrees"]))
       return Int((zoom * 1_000_000 + 0.5).rounded(.down))
@@ -56,6 +57,18 @@ struct EditorFixtureTests {
 
   private func number(_ value: Any?) throws -> Double { try #require(value as? NSNumber).doubleValue }
   private func numbers(_ value: Any?) throws -> [Double] { try #require(value as? [NSNumber]).map(\.doubleValue) }
+
+  private func runs(_ value: Any?) throws -> [UInt8] {
+    Self.rgba(try #require(value as? [Any]).flatMap { run in
+      let n = try numbers(run)
+      return Array(repeating: n.prefix(3).map { UInt8($0) }, count: Int(n[3])).flatMap(\.self)
+    })
+  }
+
+  private func bars(_ counts: [Int], _ highest: Int) -> NSArray {
+    let heights = Tones.heights(counts, highest: highest)
+    return counts.indices.filter { counts[$0] > 0 }.map { [$0, counts[$0], Int((heights[$0] * 1000).rounded())] } as NSArray
+  }
 
   private func adjust(_ value: Any?) throws -> ImageAdjust {
     let values = try #require(value as? [String: Any])

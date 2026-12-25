@@ -45,7 +45,7 @@ struct PortraitControls: View {
     ScrollView(.horizontal, showsIndicators: false) {
       HStack(alignment: .top, spacing: 10) {
         ForEach(PortraitLight.allCases, id: \.self) { light in
-          PictureTile(picture: pictures[light], title: tr(name(light)), isChosen: portrait.light == light, id: "light-\(light.rawValue)") {
+          PictureTile(picture: pictures[light], title: tr(light.title), isChosen: portrait.light == light, id: "light-\(light.rawValue)") {
             model.choose(light)
           }
         }
@@ -59,16 +59,16 @@ struct PortraitControls: View {
     if portrait.hasLight {
       ValueSlider(
         S.editor_strength, portrait.lightStrength, in: 10...100,
-        shown: (portrait.lightStrength / 100).formatted(.percent.precision(.fractionLength(0)).locale(tr.locale.locale)), id: "light-strength"
+        shown: (portrait.lightStrength / 100).formatted(.percent.precision(.fractionLength(0)).locale(tr.locale.locale)), id: "light-strength", hold: model.hold
       ) { model.set(\.lightStrength, to: $0) }
     }
     ValueSlider(
-      S.editor_adjust_blur, portrait.blur, in: 0...100, shown: portrait.blur == 0 ? "0" : Portrait.aperture(portrait.blur), id: "portrait-blur"
+      S.editor_adjust_blur, portrait.blur, in: 0...100, shown: portrait.blur == 0 ? "0" : Portrait.aperture(portrait.blur), id: "portrait-blur", hold: model.hold
     ) { model.set(\.blur, to: $0) }
-    ValueSlider(S.editor_adjust_backdrop, portrait.backdrop, in: -100...100, isSigned: true, id: "portrait-backdrop") {
+    ValueSlider(S.editor_adjust_backdrop, portrait.backdrop, in: -100...100, isSigned: true, id: "portrait-backdrop", hold: model.hold) {
       model.set(\.backdrop, to: $0)
     }
-    ValueSlider(S.editor_adjust_focus, model.focusShown, in: 0...100, id: "portrait-focus") { model.set(\.focus, to: $0) }
+    ValueSlider(S.editor_adjust_focus, model.focusShown, in: 0...100, id: "portrait-focus", hold: model.hold) { model.set(\.focus, to: $0) }
       .disabled(!portrait.isActive)
     HStack {
       Button(tr(S.editor_depth_show), systemImage: "cube.transparent") {
@@ -86,17 +86,6 @@ struct PortraitControls: View {
   private var aim: Portrait? {
     model.lightAim.map { Portrait(focus: $0.focus, lightX: $0.lightX, lightY: $0.lightY, lightSize: $0.lightSize) }
   }
-
-  private func name(_ light: PortraitLight) -> StringKey {
-    switch light {
-    case .natural: S.editor_portrait_natural
-    case .studio: S.editor_portrait_studio
-    case .contour: S.editor_portrait_contour
-    case .stage: S.editor_portrait_stage
-    case .stageMono: S.editor_portrait_stageMono
-    case .highKey: S.editor_portrait_highKey
-    }
-  }
 }
 
 /// A slider with its name and its value over it.
@@ -107,12 +96,13 @@ private struct ValueSlider: View {
   private let isSigned: Bool
   private let shown: String?
   private let id: String
+  private let hold: (Bool) -> Void
   private let change: (Double) -> Void
   @Environment(\.strings) private var tr
 
   init(
     _ title: StringKey, _ value: Double, in range: ClosedRange<Double>, isSigned: Bool = false, shown: String? = nil, id: String,
-    change: @escaping (Double) -> Void
+    hold: @escaping (Bool) -> Void, change: @escaping (Double) -> Void
   ) {
     self.title = title
     self.value = value
@@ -120,6 +110,7 @@ private struct ValueSlider: View {
     self.isSigned = isSigned
     self.shown = shown
     self.id = id
+    self.hold = hold
     self.change = change
   }
 
@@ -131,7 +122,7 @@ private struct ValueSlider: View {
         Spacer()
         Text(number).monospacedDigit().foregroundStyle(.secondary)
       }
-      Slider(value: Binding { value } set: { if $0.rounded() != value { change($0) } }, in: range, step: 1)
+      Slider(value: Binding { value } set: { if $0.rounded() != value { change($0) } }, in: range, step: 1, onEditingChanged: hold)
         .accessibilityLabel(tr(title))
         .accessibilityValue(number)
         .accessibilityIdentifier(id)

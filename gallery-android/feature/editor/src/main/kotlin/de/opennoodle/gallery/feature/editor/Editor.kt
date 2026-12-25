@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -48,7 +49,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -224,7 +227,10 @@ internal fun EditorScreen(open: OpenEdit, stage: EditorStage, modifier: Modifier
             onRetry = open.session::load,
           )
           // With a keyboard on the screen the photo still needs some of it.
-          is EditorState.Ready -> Ready(open, now, online, wide, minOf(420.dp, (this@BoxWithConstraints.maxHeight - 56.dp) * .55f), stage.ports)
+          is EditorState.Ready -> {
+            val room = this@BoxWithConstraints.maxHeight - 56.dp
+            Ready(open, now, online, wide, if (wide) room else minOf(420.dp, room * .55f), stage.ports)
+          }
         }
       }
     }
@@ -330,6 +336,13 @@ private fun Ready(open: OpenEdit, ready: EditorState.Ready, online: Boolean, wid
   var position by remember { mutableLongStateOf(ready.draft.trim?.startMs ?: 0) }
   val clip = remember(open) { if (ready.tools.trim) open.photo?.let(ports::clip) else null }
   var playing by remember { mutableStateOf(false) }
+  var listing by remember { mutableStateOf(false) }
+  // The histogram stays in sight while the sliders under it scroll, where both have room. Without its switches no colour is missing.
+  val showsTones = open.showsTones && tool == EditorTool.Adjust
+  val pinsTones = showsTones && panelHeight >= 360.dp * LocalDensity.current.fontScale
+  val tones: @Composable () -> Unit = {
+    ToneChart(open, ready.draft.adjust, enabled, Modifier.padding(horizontal = 20.dp, vertical = 8.dp).widthIn(max = 640.dp))
+  }
 
   val preview: @Composable (Modifier) -> Unit = { modifier ->
     if (tool == EditorTool.Trim) {
@@ -346,6 +359,7 @@ private fun Ready(open: OpenEdit, ready: EditorState.Ready, online: Boolean, wid
             haptics.play(Haptic.Tick)
           }
         },
+        filter = if (showsTones) toneFilter(open.hiddenTones) else null,
       )
     }
   }
@@ -370,6 +384,7 @@ private fun Ready(open: OpenEdit, ready: EditorState.Ready, online: Boolean, wid
         }
         Unit
       }
+      if (showsTones && !pinsTones) tones()
       when (tool) {
         EditorTool.Looks -> LooksPanel(
           draft, open.samples, enabled, onMove = { session.move(draft.looking(it)) }, onSettle = session::settle,
@@ -418,12 +433,12 @@ private fun Ready(open: OpenEdit, ready: EditorState.Ready, online: Boolean, wid
           },
         ) }
         EditorTool.Adjust -> AdjustPanel(
-          draft.adjust, ready.support, enabled, open.samples != null, onMove = { session.move(draft.coloured(it)) }, onSettle = session::settle,
+          draft.adjust, ready.support, enabled, open.samples != null, open.showsTones, onMove = { session.move(draft.coloured(it)) }, onSettle = session::settle,
           onChange = { to ->
             // A negative keeps its look, which is drawn on the positive.
             session.change(if (to.invert != draft.adjust.invert) draft.copy(adjust = to) else draft.coloured(to))
           },
-          onAuto = auto,
+          onAuto = auto, onTones = { open.showsTones = !open.showsTones },
         )
         EditorTool.Portrait -> PortraitPanel(
           draft.adjust.portrait, open.depth, open.samples, open.showsDepth, enabled, onRetry = { open.loadDepth(ports, drawing) },
@@ -453,6 +468,10 @@ private fun Ready(open: OpenEdit, ready: EditorState.Ready, online: Boolean, wid
           onWhole = { session.change(draft.copy(trim = trim.whole())) },
         ) }
       }
+      HistoryRow(enabled) {
+        open.desk.finish()
+        listing = true
+      }
       // A video's own reset is "Reset to full duration".
       if (tool != EditorTool.Trim) ResetRow(enabled && ready.canReset) {
         open.straightened = null
@@ -466,13 +485,32 @@ private fun Ready(open: OpenEdit, ready: EditorState.Ready, online: Boolean, wid
   if (wide) {
     Row(Modifier.fillMaxSize()) {
       preview(Modifier.weight(1f).fillMaxHeight())
-      Column(Modifier.width(380.dp).fillMaxHeight().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.Center) { panel() }
+      Column(Modifier.width(380.dp).fillMaxHeight(), verticalArrangement = Arrangement.Center) {
+        if (pinsTones) tones()
+        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) { panel() }
+      }
     }
   } else {
     Column(Modifier.fillMaxSize()) {
       preview(Modifier.weight(1f).fillMaxWidth())
-      Column(Modifier.fillMaxWidth().heightIn(max = panelHeight).verticalScroll(rememberScrollState()).padding(bottom = 8.dp)) { panel() }
+      Column(Modifier.fillMaxWidth().heightIn(max = panelHeight), horizontalAlignment = Alignment.CenterHorizontally) {
+        if (pinsTones) tones()
+        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(bottom = 8.dp)) { panel() }
+      }
     }
+  }
+  if (listing) {
+    HistorySheet(
+      ready.history,
+      onPick = {
+        open.straightened = null
+        open.drawing = false
+        open.showsDepth = false
+        open.session.jump(it)
+        haptics.play(Haptic.Tick)
+      },
+      onDismiss = { listing = false },
+    )
   }
 }
 
@@ -536,7 +574,7 @@ private fun ToolTabs(tools: List<EditorTool>, shown: EditorTool, onPick: (Editor
 @Composable
 private fun PhotoPreview(
   open: OpenEdit, ready: EditorState.Ready, cropping: Boolean, guide: CropGuideChoice, ports: EditorPorts, modifier: Modifier, hasPortrait: Boolean,
-  pad: (@Composable (FramePlace) -> Unit)?, onTap: ((Float, Float, PhotoSize) -> Unit)?,
+  pad: (@Composable (FramePlace) -> Unit)?, onTap: ((Float, Float, PhotoSize) -> Unit)?, filter: ColorFilter?,
 ) {
   val window = LocalWindowInfo.current.containerSize
   val longest = max(window.width, window.height).coerceIn(720, MAX_PICTURE)
@@ -617,6 +655,7 @@ private fun PhotoPreview(
     onTap = onTap?.let { tap -> { x, y -> tap(x, y, size) } },
     marks = if (open.showsDepth) emptyList() else draft.marks,
     pad = pad,
+    filter = filter,
   )
 }
 

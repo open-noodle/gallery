@@ -153,7 +153,8 @@ struct LooksControls: View {
   var body: some View {
     VStack(spacing: 12) {
       LookPicker(
-        pictures: pictures, look: model.look, isOriginal: model.look == nil && model.isOriginal, strength: model.lookStrength
+        pictures: pictures, look: model.look, isOriginal: model.look == nil && model.isOriginal, strength: model.lookStrength,
+        hold: model.hold
       ) { look, strength in
         if look != model.look { model.services.feel(.tick) }
         model.choose(look, strength: strength)
@@ -186,11 +187,12 @@ struct AdjustControls: View {
 
   var body: some View {
     VStack(spacing: 10) {
+      HStack {
+        if model.support.looks { AutoButton(model: model) }
+        TonesButton(model: model)
+        Spacer()
+      }
       if model.support.looks {
-        HStack {
-          AutoButton(model: model)
-          Spacer()
-        }
         group(S.editor_light, [.exposure, .contrast, .highlights, .shadows])
         group(S.color, [.saturation, .vibrance, .warmth, .tint])
         group(S.editor_effects, [.fade, .vignette])
@@ -208,23 +210,8 @@ struct AdjustControls: View {
     ForEach(amounts, id: \.self) { slider($0) }
   }
 
-  private func name(_ amount: ImageAdjust.Amount) -> StringKey {
-    switch amount {
-    case .exposure: S.editor_adjust_exposure
-    case .contrast: S.editor_adjust_contrast
-    case .saturation: S.editor_adjust_saturation
-    case .highlights: S.editor_adjust_highlights
-    case .shadows: S.editor_adjust_shadows
-    case .warmth: S.editor_adjust_warmth
-    case .tint: S.editor_adjust_tint
-    case .vibrance: S.editor_adjust_vibrance
-    case .fade: S.editor_adjust_fade
-    case .vignette: S.editor_adjust_vignette
-    }
-  }
-
   private func slider(_ amount: ImageAdjust.Amount) -> some View {
-    let title = name(amount)
+    let title = amount.title
     let value = Binding { model.adjust[amount] } set: { model.set(amount, $0) }
     let number = Int(model.adjust[amount])
     return VStack(alignment: .leading, spacing: 2) {
@@ -234,7 +221,7 @@ struct AdjustControls: View {
         Text(number.formatted(.number.sign(strategy: .always(includingZero: false)).locale(tr.locale.locale)))
           .monospacedDigit().foregroundStyle(.secondary)
       }
-      Slider(value: value, in: amount.range, step: 1)
+      Slider(value: value, in: amount.range, step: 1, onEditingChanged: model.hold)
         .accessibilityLabel(tr(title))
         .accessibilityIdentifier("adjust-\(amount.rawValue)")
     }
