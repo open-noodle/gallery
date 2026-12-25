@@ -37,6 +37,20 @@ layer, the panel and the signature take the tools as a property. So a new tool i
 - An emoji sits high on its line, so its box and its place are worked out from what is really drawn.
 - Texts and stickers have a corner to pull, since size is what people change about them most.
 
+## In the iPhone and Android apps
+
+The apps do the same, with one shared module each: `UIEditing` on iPhone and `ui:editing` on Android. It holds the drawing
+tools, the sticker sheet and the row of looks, and both the photo editor and the collage maker are made of them. The page or
+the photo is a `MarkupPage` on Android; on iPhone the tools are told where they draw.
+
+- **One list of emoji for all three.** The apps' lists are generated from the web's, with the same names, groups and skin tones.
+  `gallery-android/fixtures/stickers/stickers.json` holds the web, iPhone and Android to the same answers.
+- **Android colors the whole photo once** and lays the vignette over the frame while drawing, on screen and in the saved
+  picture alike. So moving a photo in its frame works nothing out again. A test compares it with `AdjustPixels`.
+- **A large emoji is a picture on Android**, since its text drawing gives up on letters beyond a certain size.
+- The stickers used last and the skin tone stay on the device, beside the signature.
+- After Android ended the app in the background, the looks and the drawing are still there, the way back through undo is not.
+
 ## Not in this change
 
-Uploaded stickers, drawn stickers and lenses. The iPhone and Android apps.
+Uploaded stickers, drawn stickers and lenses.
