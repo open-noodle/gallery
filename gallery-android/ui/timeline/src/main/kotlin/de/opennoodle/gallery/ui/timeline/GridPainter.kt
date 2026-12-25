@@ -235,7 +235,9 @@ internal class GridPainter(private val model: GridModel, private val dp: Float, 
 
   private fun planGrid(pictures: GridPictures, snapshot: IndexSnapshot, grid: DrawnGrid, now: Long) {
     val layout = grid.layout
-    visit(grid) { section, r0, r1 ->
+    val morph = grid.rows
+    if (morph != null) planMorph(pictures, snapshot, grid, morph, now)
+    else visit(grid) { section, r0, r1 ->
       if (grid.level >= Levels.PAGED) planPages(pictures.pages, snapshot, grid, section, r0, r1, now)
       else planCells(pictures, snapshot, grid, section, r0, r1, now)
     }
@@ -287,30 +289,39 @@ internal class GridPainter(private val model: GridModel, private val dp: Float, 
   }
 
   private fun planCells(pictures: GridPictures, snapshot: IndexSnapshot, grid: DrawnGrid, section: Int, r0: Int, r1: Int, now: Long) {
+    for (row in r0..r1) for (column in firstColumn(grid)..lastColumn(grid)) planCell(pictures, snapshot, grid, positionAt(grid, section, row, column), now)
+  }
+
+  /** The photos of the stretching rows, and once they fade those that come in their place. */
+  private fun planMorph(pictures: GridPictures, snapshot: IndexSnapshot, grid: DrawnGrid, rows: MorphRows, now: Long) {
+    for (k in 0 until rows.count) {
+      if (rows.section[k] >= 0) planCells(pictures, snapshot, grid, rows.section[k], rows.row[k], rows.row[k], now)
+      if (rows.fade > 0f) planCell(pictures, snapshot, grid, rows.photo[k], now)
+    }
+  }
+
+  private fun planCell(pictures: GridPictures, snapshot: IndexSnapshot, grid: DrawnGrid, position: Int, now: Long) {
+    if (position < 0) return
     val tier = tierOf(grid)
     val tiles = if (grid.whole) pictures.wholes else pictures.tiles
-    for (row in r0..r1) for (column in firstColumn(grid)..lastColumn(grid)) {
-      val position = positionAt(grid, section, row, column)
-      if (position < 0) continue
-      if (grid.isMain) {
-        if (position < firstSeen) firstSeen = position
-        if (position > lastSeen) lastSeen = position
-      }
-      val exact = tiles.tile(snapshot, position, tier)
-      val best = tiles.best(snapshot, position)
-      // Until the whole picture comes, the square there is stands in for it.
-      val square = if (grid.whole) pictures.tiles.best(snapshot, position) else null
-      exact?.let(::prepare)
-      best?.let(::prepare)
-      square?.let(::prepare)
-      if (!isFast && !hold) {
-        tiles.request(snapshot, position, tier)
-        if (best == null && square == null) tiles.request(snapshot, position, TileTier.Blur)
-      }
-      if ((best == null || now - best.born < millis(Duration.Quick)) && canSeed(now)) planSeed(pictures.pages, snapshot, position)
-      if (best != null && now - best.born < millis(Duration.Quick)) isAnimating = true
-      if (grid.layout.cell > MARKS_FROM * dp) facts?.get(snapshot.keyHigh(position), snapshot.keyLow(position))?.let(::prepareMarks)
+    if (grid.isMain) {
+      if (position < firstSeen) firstSeen = position
+      if (position > lastSeen) lastSeen = position
     }
+    val exact = tiles.tile(snapshot, position, tier)
+    val best = tiles.best(snapshot, position)
+    // Until the whole picture comes, the square there is stands in for it.
+    val square = if (grid.whole) pictures.tiles.best(snapshot, position) else null
+    exact?.let(::prepare)
+    best?.let(::prepare)
+    square?.let(::prepare)
+    if (!isFast && !hold) {
+      tiles.request(snapshot, position, tier)
+      if (best == null && square == null) tiles.request(snapshot, position, TileTier.Blur)
+    }
+    if ((best == null || now - best.born < millis(Duration.Quick)) && canSeed(now)) planSeed(pictures.pages, snapshot, position)
+    if (best != null && now - best.born < millis(Duration.Quick)) isAnimating = true
+    if (grid.layout.cell > MARKS_FROM * dp) facts?.get(snapshot.keyHigh(position), snapshot.keyLow(position))?.let(::prepareMarks)
   }
 
   private val scratch = RenderNode("prepare")
@@ -800,7 +811,9 @@ internal class GridPainter(private val model: GridModel, private val dp: Float, 
     val low = -grid.originY / scaleY
     val high = (model.metrics.height - grid.originY) / scaleY
     if (grid.covers && grid.alpha < 1f) coverBands(c, grid, low, high)
-    visit(grid) { section, r0, r1 ->
+    val morph = grid.rows
+    if (morph != null) drawMorph(c, pictures, snapshot, grid, morph, a, b, step, size, r, tier, now)
+    else visit(grid) { section, r0, r1 ->
       val top = layout.tops[section] + layout.header
       val y0 = grid.originY + top * scaleY
       if (grid.level >= Levels.PAGED) {
@@ -808,15 +821,14 @@ internal class GridPainter(private val model: GridModel, private val dp: Float, 
       } else {
         if (grid.covers && grid.alpha < 1f) coverGaps(c, grid.originX, y0, r0, r1, a, b, step, size, grid.alpha)
         for (row in r0..r1) {
-          // At one a row each row is as tall as its photo; stretching, every row is as tall as the others.
+          // At one a row each row is as tall as its photo.
           val y = (grid.originY + layout.rowTop(section, row) * scaleY).toFloat()
           val tall = layout.rowHeight(section, row) * scaleY
           for (column in a..b) {
             val x = grid.originX + column * step
             val position = positionAt(grid, section, row, column)
             if (position >= 0) {
-              val alpha = if (grid.anchor >= 0 && position != grid.anchor) grid.alpha * grid.around else grid.alpha
-              drawMovingCell(c, pictures, snapshot, position, x, y, size, tall, r, tier, alpha, grid.whole, now)
+              drawMovingCell(c, pictures, snapshot, position, x, y, size, tall, r, tier, grid.alpha, grid.whole, now)
             } else if (grid.covers && grid.alpha < 1f) {
               fill.color = colors.surface
               fill.alpha = (255 * grid.alpha).toInt()
@@ -829,6 +841,31 @@ internal class GridPainter(private val model: GridModel, private val dp: Float, 
     if (!isRest || dateAlpha <= 0f) return
     if (layout.arrangement == Arrangement.Headings) drawHeadings(c, snapshot, grid, low, high)
     else if (layout.isFlow && layout.period != Period.Day) drawChips(c, grid)
+  }
+
+  /** Three a row on its way to one: in the pinched photo's column the photo that comes fades in over the one it replaces, in the same frame. */
+  private fun drawMorph(
+    c: Canvas, pictures: GridPictures, snapshot: IndexSnapshot, grid: DrawnGrid, rows: MorphRows, a: Int, b: Int, step: Float, size: Float, r: Float,
+    tier: TileTier, now: Long,
+  ) {
+    val middle = grid.layout.visual(grid.anchor)
+    for (k in 0 until rows.count) {
+      val y = rows.top[k]
+      val tall = rows.tall[k]
+      val comes = rows.photo[k]
+      for (column in a..b) {
+        val x = grid.originX + column * step
+        val was = if (rows.section[k] >= 0) positionAt(grid, rows.section[k], rows.row[k], column) else -1
+        if (column != middle || was == comes) {
+          if (was >= 0) drawMovingCell(c, pictures, snapshot, was, x, y, size, tall, r, tier, grid.alpha, grid.whole, now)
+          continue
+        }
+        // Under a photo that comes it stays whole, so nothing is seen through the two; where none comes it goes by itself.
+        val left = if (comes < 0) 1 - rows.fade else if (rows.fade < 1f) 1f else 0f
+        if (was >= 0) drawMovingCell(c, pictures, snapshot, was, x, y, size, tall, r, tier, grid.alpha * left, grid.whole, now)
+        if (comes >= 0) drawMovingCell(c, pictures, snapshot, comes, x, y, size, tall, r, tier, grid.alpha * rows.fade, grid.whole, now)
+      }
+    }
   }
 
   /** Between the sections, and beyond either end. */
@@ -858,6 +895,7 @@ internal class GridPainter(private val model: GridModel, private val dp: Float, 
     val n = ((b - a + 1) * (r1 - r0 + 2)) * 4
     if (lines.size < n) lines = FloatArray(n * 2)
     val gap = step - size
+    if (gap <= 0f) return
     var k = 0
     for (column in a..b) {
       val x = ox + column * step
@@ -1177,7 +1215,9 @@ internal class GridPainter(private val model: GridModel, private val dp: Float, 
       } else {
         val geometry = page.geometry
         tinyPaint.alpha = (255 * alpha).toInt()
-        rect.set(x, y, x + geometry.cols * geometry.pitch * scale, y + page.rows * geometry.pitch * scale)
+        // Where photos touch, as tall as the page's picture will be: no line under it before that comes.
+        val high = if (geometry.isTouching) page.height.toFloat() else page.rows * geometry.pitch
+        rect.set(x, y, x + geometry.cols * geometry.pitch * scale, y + high * scale)
         c.drawBitmap(page.tiny, null, rect, tinyPaint)
         drawGaps(c, page, x, y, scale, alpha)
       }
@@ -1191,6 +1231,8 @@ internal class GridPainter(private val model: GridModel, private val dp: Float, 
   /** Cuts the same gaps into the colors that the photos have, so nothing shifts when they arrive. */
   private fun drawGaps(c: Canvas, page: Page<Bitmap>, ox: Float, y: Float, scale: Float, alpha: Float) {
     val geometry = page.geometry
+    // A line of no width would still be drawn, a pixel wide.
+    if (geometry.isTouching) return
     val n = (geometry.cols - 1 + page.rows) * 4
     if (lines.size < n) lines = FloatArray(n * 2)
     val w = geometry.cols * geometry.pitch * scale

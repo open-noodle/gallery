@@ -49,18 +49,18 @@ internal class FakeGraphics : PageGraphics<FakePicture> {
     val fills = HashMap<Pair<Float, Float>, Int>()
     private var isRecycled = false
 
-    override fun photo(left: Float, top: Float, side: Float, picture: FakePicture) {
+    override fun photo(left: Float, top: Float, side: Float, tall: Float, picture: FakePicture) {
       check(!isRecycled && !picture.isRecycled)
       cells[left to top] = picture.text
     }
 
-    override fun fill(left: Float, top: Float, side: Float, argb: Int) {
+    override fun fill(left: Float, top: Float, side: Float, tall: Float, argb: Int) {
       check(!isRecycled)
       check(left to top !in cells) { "a color over a picture" }
       fills[left to top] = argb
     }
 
-    override fun hash(left: Float, top: Float, side: Float, pixels: HashPixels) {
+    override fun hash(left: Float, top: Float, side: Float, tall: Float, pixels: HashPixels) {
       check(!isRecycled)
       cells[left to top] = "hash"
     }
@@ -270,6 +270,16 @@ class PagesTest {
     want(page)
     assertEquals(listOf("2v1 1v1 3v1"), settle(page))
     assertEquals(listOf(64f, 0f, 64f), List(3, geometry::left))
+  }
+
+  @Test
+  fun `where photos touch the last row goes on to the end of its page`() = scene {
+    val page = pages.get(PageGeometry(1, 3, 33.4f, 0f), rows(1, 2, 3, 4, 5), 0, 5)
+    assertEquals(67, page.height)
+    assertEquals("a row ends where the next one starts", page.geometry.top(3), page.tall(0), 0f)
+    for (slot in 3..4) assertEquals("nothing behind shows", 67f, page.geometry.top(slot) + page.tall(slot), 0f)
+    val apart = pages.get(two, rows(1, 2, 3), 0, 3)
+    assertEquals("with a gap every cell is square", listOf(60f, 60f, 60f), List(3, apart::tall))
   }
 
   @Test
@@ -798,14 +808,14 @@ class PagesStressTest {
         drawn.incrementAndGet()
       }
 
-      override fun photo(left: Float, top: Float, side: Float, picture: Picture) {
+      override fun photo(left: Float, top: Float, side: Float, tall: Float, picture: Picture) {
         use(picture)
         draw()
         use(picture)
       }
 
-      override fun fill(left: Float, top: Float, side: Float, argb: Int) = draw()
-      override fun hash(left: Float, top: Float, side: Float, pixels: HashPixels) = draw()
+      override fun fill(left: Float, top: Float, side: Float, tall: Float, argb: Int) = draw()
+      override fun hash(left: Float, top: Float, side: Float, tall: Float, pixels: HashPixels) = draw()
       override fun snapshot(): Picture {
         draw()
         return picture(0)
