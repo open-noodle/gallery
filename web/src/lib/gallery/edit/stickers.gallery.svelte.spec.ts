@@ -40,6 +40,8 @@ describe('emoji', () => {
     expect(withTone(wave, 1)).toBe('👋🏻');
     expect(withTone(point, 5)).toBe('☝🏿');
     expect(withTone(cat, 5)).toBe('🐱');
+    const hands = findEmoji('people holding hands')[0];
+    expect(withTone(hands, 1)).toBe('🧑🏻\u{200D}🤝\u{200D}🧑🏻');
   });
 });
 
