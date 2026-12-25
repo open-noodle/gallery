@@ -194,6 +194,11 @@ final class BenchPeople: PeopleServer, OwnPeople, FacePictures {
     try await everybody(filter).filter { $0.ref.space == space }
   }
 
+  func photos(of person: RemoteId, in space: RemoteId) async throws -> [RemoteId] {
+    try await wait()
+    return []
+  }
+
   func person(_ ref: PersonRef) async throws -> Person {
     try await wait()
     guard let p = Self.people.first(where: { $0.ref == ref }) else { throw AppError.gone }
