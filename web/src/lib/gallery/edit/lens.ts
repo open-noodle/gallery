@@ -19,7 +19,7 @@ type Mood = {
   /** Evening sun through a blind. */
   blinds?: boolean;
 };
-type Lens = {
+export type Lens = {
   parts?: Part[];
   /** Scattered over the face, clear of the eyes and the mouth. */
   spots?: LensArt;
@@ -194,12 +194,12 @@ export const bendsOf = (mark: MarkupMark, view: View): MarkupLensBend[] => {
 };
 
 /** Always the same numbers between 0 and 1, so that a lens looks the same each time it is drawn. */
-const chance = (i: number, k: number) => {
+export const chance = (i: number, k: number) => {
   const value = Math.sin(i * 127.1 + k * 311.7) * 43_758.5;
   return value - Math.floor(value);
 };
 
-const SPOTS: [x: number, y: number, size: number][] = [
+export const SPOTS: [x: number, y: number, size: number][] = [
   [0, -1.4, 1],
   [-0.62, -1.12, 0.95],
   [0.52, -1.05, 1],
@@ -374,8 +374,8 @@ export const drawMoods = (context: Context, marks: MarkupMark[], view: View, lay
   }
 };
 
-/** Under the face as the screen shows it, and always on the photo. */
-const drawBelow = (context: Context, mark: MarkupMark, view: View, below: LensArt | 'text') => {
+/** Under the face as the screen shows it, and always on the photo: where, and what its size is counted in. */
+export const belowOf = (mark: MarkupMark, view: View) => {
   const { width, height, rotation } = view;
   const face = faceOf(mark, view);
   const zoom = (unitOf(view) * 1000) / Math.max(width, height);
@@ -383,10 +383,19 @@ const drawBelow = (context: Context, mark: MarkupMark, view: View, below: LensAr
   const angle = (-rotation * Math.PI) / 180;
   const reach = face.size * zoom * 3;
   const within = (value: number, end: number) => Math.min(Math.max(value, end * 0.14), end * 0.86);
+  return {
+    x: within(x - Math.sin(angle) * reach, width),
+    y: within(y + Math.cos(angle) * reach, height),
+    angle,
+    size: Math.min(width, height) * zoom,
+  };
+};
+
+const drawBelow = (context: Context, mark: MarkupMark, view: View, below: LensArt | 'text') => {
+  const { x, y, angle, size } = belowOf(mark, view);
   context.save();
-  context.translate(within(x - Math.sin(angle) * reach, width), within(y + Math.cos(angle) * reach, height));
+  context.translate(x, y);
   context.rotate(angle);
-  const size = Math.min(width, height) * zoom;
   if (below === 'text') {
     context.font = `600 ${size * 0.12}px 'Avenir Next Condensed', 'Roboto Condensed', 'Arial Narrow', sans-serif`;
     context.textAlign = 'center';

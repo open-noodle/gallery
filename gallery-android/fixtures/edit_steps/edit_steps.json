@@ -180,6 +180,41 @@
       ]
     },
     {
+      "id": "an uploaded sticker",
+      "tags": ["fork"],
+      "steps": [
+        {"fn":"editStep","input":{"before":{"marks":["pen"]},"after":{"marks":["pen","picture"]}},"expected":{"step":"mark","of":"sticker"}}
+      ]
+    },
+    {
+      "id": "a lens on every face",
+      "tags": ["fork"],
+      "steps": [
+        {"fn":"editStep","input":{"before":{"marks":["pen"]},"after":{"marks":["pen","lens:cat","lens:cat"]}},"expected":{"step":"mark","of":"lens"}}
+      ]
+    },
+    {
+      "id": "another lens in its place",
+      "tags": ["fork"],
+      "steps": [
+        {"fn":"editStep","input":{"before":{"marks":["lens:cat"]},"after":{"marks":["lens:bunny"]}},"expected":{"step":"mark","of":"lens"}}
+      ]
+    },
+    {
+      "id": "a lens moved",
+      "tags": ["fork"],
+      "steps": [
+        {"fn":"editStep","input":{"before":{"marks":["lens:cat"]},"after":{"marks":["lens:cat:moved"]}},"expected":{"step":"markChanged"}}
+      ]
+    },
+    {
+      "id": "a lens taken off",
+      "tags": ["fork"],
+      "steps": [
+        {"fn":"editStep","input":{"before":{"marks":["pen","lens:cat","lens:cat"]},"after":{"marks":["pen"]}},"expected":{"step":"markErased"}}
+      ]
+    },
+    {
       "id": "a drawing changed",
       "tags": ["fork"],
       "steps": [
