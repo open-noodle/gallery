@@ -243,11 +243,7 @@ private fun TopBar(
       verticalAlignment = Alignment.CenterVertically,
     ) {
       RoundButton(de.opennoodle.gallery.ui.design.components.Icons.Back, tr(S.back), "viewer-back", tint = OnPhoto.content, onClick = onBack)
-      Column(
-        Modifier.weight(1f).heightIn(min = 48.dp).testTag("viewer-when").clip(MaterialTheme.shapes.small)
-          .clickable(onClickLabel = tr(S.details), role = Role.Button, onClick = onDetails).padding(start = 6.dp).semantics { heading() },
-        Arrangement.Center,
-      ) {
+      Column(Modifier.weight(1f).padding(start = 6.dp).semantics(mergeDescendants = true) { heading() }) {
         val (day, time) = whenTaken(photo)
         Text(day, color = OnPhoto.content, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(time, color = OnPhoto.content.copy(.78f), style = MaterialTheme.typography.bodySmall, maxLines = 1)
