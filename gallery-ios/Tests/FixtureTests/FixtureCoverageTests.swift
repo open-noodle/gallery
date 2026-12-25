@@ -29,7 +29,9 @@ struct FixtureCoverageTests {
     ),
     Runner(
       file: "film/film.json", test: "FilmFixtureTests",
-      functions: ["holdFor", "suggestShape", "fillsFrame", "shotsAt", "titleAt", "lightAt", "linesOf"], tags: ["fork"]
+      functions: [
+        "holdFor", "suggestShape", "fillsFrame", "shotsAt", "titleAt", "lightAt", "linesOf", "filmLength", "musicAt", "mostHolds", "clipOf",
+      ], tags: ["fork"]
     ),
     Runner(file: "album_sort/album_sort.json", test: "AlbumSortFixtureTests", functions: ["sortAlbums"], tags: ["native-differs"]),
     Runner(file: "actions/appendix-b.json", test: "SelectionActionFixtureTests", functions: [], tags: []),
