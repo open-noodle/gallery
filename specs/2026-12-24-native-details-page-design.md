@@ -137,14 +137,19 @@ the apps.
 
 ### iOS (`FeatureViewer`)
 
-- **`DetailsView`:** its `List` becomes the page's scroller. It lies over the whole page, with a top margin as high as the room for the picture,
-  and its ground begins below that margin and scrolls along. Where it stops is a `ScrollTargetBehavior` that asks the rules.
-- **`PhotoPage`:** each page holds its own details and moves its picture by the list's position. A sideways swipe that begins on the details
-  reaches the pager, as the list lies inside it.
-- **`ViewerController`:** the pan that opens the details stays and sets the list's position. After letting go, `info` brings it to the stop with
-  the spring of today. The single panel over all pages, its place at the side and the shrinking of the pager go.
-- **Not certain yet:** that a SwiftUI `List` takes a `ScrollTargetBehavior` and a position set from outside while a finger is down. This is
-  tried first. If it doesn't, a `UIScrollView` holds the details, and the rest stays the same.
+- **`DetailsMotion`** (new, without UIKit) holds how far the page in front is scrolled, whether the details are open, and where the other pages were
+  left. It moves by a finger, by the viewer's spring to one of the stops, or runs out like a list when a finger threw it past them from the picture.
+- **`PageDetails`** (new) is the details of one page: the `List` of today over the whole page, with room above it through which the picture is seen,
+  and the ground of the details as a view beneath it. `PhotoPage` holds it and moves its picture. Picture, video, ground and list are placed by the
+  same number in the same step.
+- **Where it stops:** SwiftUI ignores a `ScrollTargetBehavior` on a `List` (tried on iOS 26.5). So the viewer listens to the list's own pan. Where a page is
+  let go that may not rest there, the list's own movement ends and the viewer's spring takes over. A position set from outside holds, also while
+  rows are added.
+- **`ViewerController`:** the pan that opens the details stays, and moves the page 1:1. The single panel over all pages, its place at the side and the
+  shrinking of the pager go. A few lists are kept to be used again, as the one panel was: a new one for each opening would make its first frame late.
+- **One photo's state, now for several:** the people, albums, text and video moments in the details were kept for one photo. They are kept for the last
+  five, or they would come in late after each swipe sideways. They go when the viewer closes.
+- There is no small map in the details on iOS.
 
 ## Left as it is
 
@@ -166,8 +171,9 @@ Each is seen failing first.
   so it can't lag behind them. It uses an 8-bit clip: the emulator draws part of the HDR one wrong.
 - **Android, phone:** the feel, an HDR video beside an SDR one, and the time of the first frames of a swipe up compared with today's version,
   since the details are built then.
-- **iOS:** the rules and the viewer's state run in the PR's checks. The screen tests (`Bench/Tests/ViewerTests.swift`) need a simulator and don't
-  run there. Those about the 56%, the tick and the panel at the side are changed.
+- **iOS:** the rules, `DetailsMotion` and the viewer's state run in the PR's checks. The screen tests need a simulator and don't run there:
+  `Bench/Tests/ViewerTests.swift`, where those about the 56%, the tick and the panel at the side are changed, and `Bench/Drive/DetailsPageTests.swift`, which has a
+  real finger.
 
 No one has tried the iOS part on a device when the PR is opened. The PR says so and asks for it.
 
