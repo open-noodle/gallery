@@ -88,7 +88,7 @@
 
     <section aria-labelledby="own-title">
       <h2 id="own-title" class="text-lg font-medium">{$t('create_pick')}</h2>
-      <p class="mb-3 text-sm text-gray-600 dark:text-gray-300">{$t('create_pick_hint')}</p>
+      <p class="mb-3 text-sm text-gray-600 dark:text-gray-300">{$t('create_pick_hint_film')}</p>
       <Button href={Route.photos()} shape="round" variant="outline" class="w-fit" leadingIcon={mdiImageMultipleOutline}>
         {$t('photos')}
       </Button>
