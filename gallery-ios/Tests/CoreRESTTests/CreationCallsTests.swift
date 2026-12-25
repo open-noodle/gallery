@@ -50,6 +50,18 @@ struct CreationCallsTests {
     #expect(try await calls.creations().map(\.id) == [.number(5)])
   }
 
+  @Test func findsAPhotoByItsChecksum() async throws {
+    func answer(_ rest: String) -> Result<String, AppError> { .success(#"{"results":[{"id":"0",\#(rest)}]}"#) }
+    let has = #""action":"reject","reason":"duplicate","assetId":"\#(RemoteId.number(5))""#
+    let (calls, transport) = calls(answer(has + #","isTrashed":false"#))
+    #expect(try await calls.photo(of: Data([1, 2, 3])) == .number(5))
+    #expect(transport.sent.value.map(\.path) == [["assets", "bulk-upload-check"]])
+    #expect(try body(transport.sent.value[0]) == #"{"assets":[{"checksum":"AQID","id":"0"}]}"#)
+    #expect(try await self.calls(answer(has + #","isTrashed":true"#)).0.photo(of: Data()) == nil)
+    #expect(try await self.calls(answer(#""action":"accept""#)).0.photo(of: Data()) == nil)
+    await #expect(throws: AppError.self) { try await self.calls(.success("[]")).0.photo(of: Data()) }
+  }
+
   @Test func answersASuggestion() async throws {
     let (calls, transport) = calls(.success(""))
     try await calls.saved(.number(1), as: .number(2))

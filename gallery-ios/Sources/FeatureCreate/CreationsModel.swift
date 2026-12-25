@@ -3,13 +3,7 @@ import CoreModel
 import Foundation
 import GalleryStrings
 import Observation
-
-/// Where a saved creation went.
-public enum CreationOutcome: Hashable, Sendable {
-  case uploaded(RemoteId)
-  /// It is safe on this device and goes up once the server can be had.
-  case waiting
-}
+import SwiftUI
 
 /// What the creations need of the app.
 @MainActor
@@ -17,19 +11,33 @@ public struct CreationPorts {
   public let server: any CreationServer
   public let picture: @Sendable (Creation.Photo, CreatePictureSize) async throws -> CGImage
   /// A JPEG file of the user's from now on, with its name.
-  public let save: @Sendable (Data, String) async throws -> CreationOutcome
+  public let save: @Sendable (Data, String) async throws -> CollageOutcome
   /// The original stays on top, so the timeline does not change. A stack it is already in is kept whole.
   public let stack: @Sendable (_ original: RemoteId, _ copy: RemoteId) async throws -> Void
+  public let saved: SavedCreations
+  public let strings: Strings
+  /// The user's own people and pets, for a rule about one of them.
+  public var people: @Sendable () async throws -> [Person] = { [] }
+  /// A face of this many points across.
+  public var face: @MainActor (Person, Double) -> AnyView = { _, _ in AnyView(EmptyView()) }
+  /// A photo in the viewer.
+  public var open: @MainActor (RemoteId) -> Void = { _ in }
+  /// A word above the bar.
+  public var say: @MainActor (String) -> Void = { _ in }
+  /// Without memories nothing is suggested.
+  public var hasMemories: @MainActor () -> Bool = { true }
 
   public init(
     server: any CreationServer, picture: @escaping @Sendable (Creation.Photo, CreatePictureSize) async throws -> CGImage,
-    save: @escaping @Sendable (Data, String) async throws -> CreationOutcome,
-    stack: @escaping @Sendable (_ original: RemoteId, _ copy: RemoteId) async throws -> Void
+    save: @escaping @Sendable (Data, String) async throws -> CollageOutcome,
+    stack: @escaping @Sendable (_ original: RemoteId, _ copy: RemoteId) async throws -> Void, saved: SavedCreations, strings: Strings
   ) {
     self.server = server
     self.picture = picture
     self.save = save
     self.stack = stack
+    self.saved = saved
+    self.strings = strings
   }
 
   func drawing(_ picture: Creation.Picture) async throws -> (CreationDrawing, [CGImage]) {
@@ -67,7 +75,8 @@ public struct CreationPorts {
 public final class CreationsModel {
   public enum State: Hashable, Sendable {
     case open, saving, failed
-    case saved(CreationOutcome, isStacked: Bool)
+    /// As this photo. Nil while its file is on this device only.
+    case saved(RemoteId?, isStacked: Bool)
     /// Not for them. The rule behind it can be turned off.
     case dismissed
   }
@@ -95,9 +104,10 @@ public final class CreationsModel {
 
   /// What is new is added below what is there.
   public func load() async {
+    await ports.saved.settle(ports, now: now())
     do {
-      let creations = try await ports.server.creations()
-      items += creations.filter { seen.insert($0.id).inserted }.map { Item(creation: $0) }
+      let creations = try await ports.server.creations(), waiting = ports.saved.ids
+      items += creations.filter { !waiting.contains($0.id) && seen.insert($0.id).inserted }.map { Item(creation: $0) }
       (isLoaded, problem) = (true, nil)
     } catch {
       problem = CreateModel.words(error)
@@ -112,13 +122,13 @@ public final class CreationsModel {
   public func save(_ id: RemoteId) async {
     guard let creation = begin(id, as: .saving) else { return }
     do {
-      let outcome = try await ports.save(try await ports.jpeg(creation.picture), CollageModel.fileName(now(), of: "creation"))
-      set(id, .saved(outcome, isStacked: false))
-      guard case let .uploaded(photo) = outcome else { return }
-      // It is in their photos now, whatever happens to the rest.
-      try? await ports.server.saved(id, as: photo)
-      guard creation.picture.photos.count == 1, (try? await ports.stack(creation.picture.photos[0].id, photo)) != nil else { return }
-      set(id, .saved(outcome, isStacked: true))
+      let file = try await ports.jpeg(creation.picture), entry = SavedCreations.Entry(creation, file, at: now())
+      let outcome = try await ports.save(file, CollageModel.fileName(now(), of: "creation"))
+      // It is theirs now, whatever happens to the rest.
+      ports.saved.add(entry)
+      set(id, .saved(nil, isStacked: false))
+      guard outcome == .uploaded, let settled = try? await ports.saved.settle(entry, ports) else { return }
+      set(id, .saved(settled.photo, isStacked: settled.isStacked))
     } catch {
       set(id, .failed)
     }
@@ -142,6 +152,16 @@ public final class CreationsModel {
     guard (try? await ports.server.turn(rule.id, on: false)) != nil else { return false }
     remove(id)
     return true
+  }
+
+  /// What is saved, or was not for them, has been seen.
+  public func clearAnswered() {
+    items.removeAll { item in
+      switch item.state {
+      case .saved, .dismissed: true
+      case .open, .saving, .failed: false
+      }
+    }
   }
 
   public func remove(_ id: RemoteId) { items.removeAll { $0.id == id } }

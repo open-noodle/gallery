@@ -174,6 +174,8 @@ public protocol CreationServer: Sendable {
   /// It became this photo, so that nothing is made of it again.
   func saved(_ creation: RemoteId, as photo: RemoteId) async throws
   func dismiss(_ creation: RemoteId) async throws
+  /// The user's photo with this SHA-1. Nil when the server has none, or only in the trash.
+  func photo(of checksum: Data) async throws -> RemoteId?
   func rules() async throws -> [CreationRule]
   /// What a rule would make now of the last year's photos. No photos when nothing fits.
   func preview(_ recipe: CreationRule.Recipe) async throws -> Creation.Picture

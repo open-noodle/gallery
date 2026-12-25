@@ -24,6 +24,15 @@ public struct CreationCalls: CreationServer {
     _ = try await ask("PUT", [creation.description], ["status": .string("dismissed")])
   }
 
+  public func photo(of checksum: Data) async throws -> RemoteId? {
+    let body = try caller.encode(JSONValue.object(["assets": .array([
+      .object(["id": .string("0"), "checksum": .string(checksum.base64EncodedString())])
+    ])]))
+    let json = parsedJSON(try await caller.transport.execute(ApiRequest(method: "POST", path: ["assets", "bulk-upload-check"], body: body)))
+    guard let result = ((json as? [String: Any])?["results"] as? [[String: Any]])?.first else { throw AppError.bug(NoAnswer()) }
+    return result["isTrashed"] as? Bool == true ? nil : MemoryCalls.id(result["assetId"])
+  }
+
   public func rules() async throws -> [CreationRule] {
     guard let list = try await ask("GET", ["rules"]) as? [Any] else { throw AppError.bug(NoAnswer()) }
     return list.compactMap { ($0 as? [String: Any]).flatMap(Self.rule) }

@@ -39,6 +39,8 @@ public struct CreatePorts {
   public var pick: PickWords? = PhoneModel.pick
   /// The Photos tab, where photos are picked.
   public var openPhotos: @MainActor () -> Void = {}
+  /// The suggestions. Nil where the server makes none.
+  public var creations: CreationsModel?
 
   public init(
     describe: any DescribeServer, memories: any Memories, picture: @escaping Picture,

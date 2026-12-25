@@ -6,6 +6,7 @@ import Testing
 
 /// A server that answers as it is told to.
 private final class Rules: CreationServer {
+  func photo(of _: Data) async throws -> RemoteId? { nil }
   let list = Shared<[CreationRule]>([])
   let said = Shared<[String]>([])
   let refuses = Shared<AppError?>(nil)
@@ -52,7 +53,9 @@ struct RulesModelTests {
 
   private var ports: CreationPorts {
     CreationPorts(
-      server: server, picture: { _, _ in FeatureCreateTests.picture(40, 30, 0x808080) }, save: { _, _ in .waiting }, stack: { _, _ in })
+      server: server, picture: { _, _ in FeatureCreateTests.picture(40, 30, 0x808080) }, save: { _, _ in .waiting }, stack: { _, _ in },
+      saved: SavedCreations(FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)),
+      strings: StringCatalog.shared.strings(.english))
   }
 
   private func rules() async -> RulesModel {

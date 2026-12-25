@@ -43,6 +43,7 @@ struct CreateScreen: View {
         describe
         if !model.moments.isEmpty { moments }
         pick
+        if let creations = model.ports.creations { suggestions(creations) }
       }
       .padding(.horizontal, 18).padding(.vertical, 12)
       .frame(maxWidth: 760).frame(maxWidth: .infinity)
@@ -118,6 +119,17 @@ struct CreateScreen: View {
       title(S.create_pick)
       Text(tr(S.create_pick_hint)).font(.subheadline).foregroundStyle(.secondary)
       Button(tr(S.photos), systemImage: "photo.on.rectangle") { model.ports.openPhotos() }.button(.secondary).accessibilityIdentifier("create-pick")
+    }
+  }
+}
+
+extension CreateScreen {
+  private func suggestions(_ creations: CreationsModel) -> some View {
+    VStack(alignment: .leading, spacing: 12) {
+      Text(tr(S.creations)).font(.title3.bold()).accessibilityAddTraits(.isHeader)
+      Text(tr(S.creations_hint)).font(.subheadline).foregroundStyle(.secondary)
+      NavigationLink { CreationsScreen(creations) } label: { Label(tr(S.creations), systemImage: "wand.and.stars") }.button(.secondary)
+        .accessibilityIdentifier("create-creations")
     }
   }
 }
