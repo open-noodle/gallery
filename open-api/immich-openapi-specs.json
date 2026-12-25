@@ -39067,10 +39067,38 @@
         ],
         "type": "object"
       },
+      "FilmClipDto": {
+        "properties": {
+          "assetId": {
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+            "type": "string"
+          },
+          "holds": {
+            "description": "How many times `hold` it stays",
+            "maximum": 8,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "start": {
+            "description": "Seconds into the video where it starts",
+            "format": "double",
+            "maximum": 86400,
+            "minimum": 0,
+            "type": "number"
+          }
+        },
+        "required": [
+          "assetId",
+          "holds",
+          "start"
+        ],
+        "type": "object"
+      },
       "FilmCreateDto": {
         "properties": {
           "assetIds": {
-            "description": "The photos, in the order they are shown",
+            "description": "The photos and videos, in the order they are shown",
             "items": {
               "format": "uuid",
               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
@@ -39078,6 +39106,18 @@
             },
             "maxItems": 30,
             "minItems": 3,
+            "type": "array"
+          },
+          "clipSound": {
+            "description": "Whether the videos are heard, over quieter music",
+            "type": "boolean"
+          },
+          "clips": {
+            "description": "Which part of a video is shown. A video that is not named here starts at its beginning and stays once",
+            "items": {
+              "$ref": "#/components/schemas/FilmClipDto"
+            },
+            "maxItems": 30,
             "type": "array"
           },
           "hold": {

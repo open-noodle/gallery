@@ -6,6 +6,7 @@ import { StorageCore } from 'src/cores/storage.core.js';
 import { OnJob } from 'src/decorators.js';
 import { AssetMediaStatus } from 'src/dtos/asset-media-response.dto.js';
 import type { AuthDto } from 'src/dtos/auth.dto.js';
+import type { SystemConfig } from 'src/dtos/config.dto.js';
 import {
   AssetFileType,
   AssetType,
@@ -17,13 +18,28 @@ import {
   QueueName,
   StorageFolder,
 } from 'src/enum.js';
-import { FilmFieldName, type FilmCreateDto, type FilmResponseDto } from 'src/gallery/dtos/film.dto.js';
+import {
+  FilmFieldName,
+  type FilmClipDto,
+  type FilmCreateDto,
+  type FilmResponseDto,
+} from 'src/gallery/dtos/film.dto.js';
 import type { FilmRepository } from 'src/gallery/repositories/film.repository.js';
-import { FILM_SIZES, MIN_FILM_PHOTOS, filmArguments, type FilmPhoto } from 'src/gallery/utils/film.js';
+import {
+  FILM_SIZES,
+  MAX_FILM_LENGTH,
+  MIN_FILM_PHOTOS,
+  filmArguments,
+  filmLength,
+  filmToneMap,
+  isVideoFormat,
+  type FilmPhoto,
+} from 'src/gallery/utils/film.js';
 import { AssetMediaService } from 'src/services/asset-media.service.js';
 import { BaseService } from 'src/services/base.service.js';
 import type { JobOf } from 'src/types.js';
 import { isGranted, requireQuota } from 'src/utils/access.js';
+import { isVideoRotated } from 'src/utils/media.js';
 
 type Film = NonNullable<Awaited<ReturnType<FilmRepository['get']>>>;
 type File = Pick<Express.Multer.File, 'buffer'>;
@@ -40,6 +56,8 @@ const RENDER_TIMEOUT = 60 * 60 * 1000;
 const MAX_TITLE_SIDE = 4096;
 
 const PNG_START = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+
+const clipOf = (clips: FilmClipDto[], id: string) => clips.find(({ assetId }) => assetId === id);
 
 /** A small PNG can hold a picture that fills the memory, so its size is read before anything opens it. */
 export const isTitlePicture = (file: Buffer) => {
@@ -67,8 +85,15 @@ export class FilmService extends BaseService {
     requireQuota(auth, 1);
 
     const assets = await this.assetRepository.getByIds([...new Set(dto.assetIds)]);
-    if (assets.some(({ type }) => type !== AssetType.Image)) {
-      throw new BadRequestException('A film is made of photos only');
+    if (assets.some(({ type }) => type !== AssetType.Image && type !== AssetType.Video)) {
+      throw new BadRequestException('A film is made of photos and videos only');
+    }
+    // A photo has no parts to choose from.
+    const videos = new Set(assets.filter(({ type }) => type === AssetType.Video).map(({ id }) => id));
+    const clips = (dto.clips ?? []).filter(({ assetId }) => videos.has(assetId));
+    const length = filmLength({ photos: dto.assetIds.map((id) => clipOf(clips, id) ?? {}), hold: dto.hold });
+    if (length > MAX_FILM_LENGTH) {
+      throw new BadRequestException(`A film can be ${MAX_FILM_LENGTH} seconds long at most`);
     }
     // The film goes to the timeline, and would show there what was locked away.
     if (assets.some(({ visibility }) => visibility === AssetVisibility.Locked)) {
@@ -105,6 +130,8 @@ export class FilmService extends BaseService {
           assetIds: dto.assetIds,
           shape: dto.shape,
           hold: dto.hold,
+          ...(clips.length > 0 && { clips }),
+          ...(dto.clipSound && { hasClipSound: true }),
           loopSamples: dto.loopSamples,
           hasMusic: !!music,
           hasTitle: !!title,
@@ -148,16 +175,30 @@ export class FilmService extends BaseService {
     const { ffmpeg } = await this.getConfig({ withCache: true });
 
     await using opened = new AsyncDisposableStack();
+    const open = async (path: string) => {
+      const { localPath } = opened.use(await this.backendMedia.ensureLocalFile(path));
+      return localPath;
+    };
     const photos: FilmPhoto[] = [];
     for (const id of job.assetIds) {
+      const clip = clipOf(job.clips ?? [], id);
+      const video = await this.assetRepository.getForVideo(id);
+      if (video) {
+        try {
+          photos.push(await this.openClip(await open(video.encodedVideoPath ?? video.originalPath), job, ffmpeg, clip));
+          continue;
+        } catch (error) {
+          this.logger.warn(`Film ${film.id} shows a still picture of video ${id}: ${error}`);
+        }
+      }
       // A photo deleted since is left out.
       const file = await this.assetRepository.getForThumbnail(id, AssetFileType.Preview, true).catch(() => null);
       if (!file?.path) {
         continue;
       }
-      const { localPath } = opened.use(await this.backendMedia.ensureLocalFile(file.path));
-      const { width, height } = await this.mediaRepository.getImageMetadata(localPath);
-      photos.push({ path: localPath, width, height });
+      const path = await open(file.path);
+      const { width, height } = await this.mediaRepository.getImageMetadata(path);
+      photos.push({ path, width, height, holds: clip?.holds });
     }
     if (photos.length < MIN_FILM_PHOTOS) {
       throw new Error(`only ${photos.length} of its photos have a preview`);
@@ -200,6 +241,34 @@ export class FilmService extends BaseService {
       await this.storageRepository.unlink(path).catch(() => {});
       throw error;
     }
+  }
+
+  private async openClip(
+    path: string,
+    { hasClipSound }: JobOf<JobName.FilmGenerate>,
+    config: SystemConfig['ffmpeg'],
+    clip?: FilmClipDto,
+  ): Promise<FilmPhoto> {
+    const { format, videoStreams, audioStreams } = await this.mediaRepository.probe(path);
+    const [stream] = videoStreams;
+    if (!stream || !isVideoFormat(format.formatName)) {
+      throw new Error(`cannot show the format ${format.formatName}`);
+    }
+    // Trimmed after the film was asked for, it may end before the part that was chosen.
+    const start = clip && clip.start < format.duration ? clip.start : 0;
+    const [width, height] = isVideoRotated(stream) ? [stream.height, stream.width] : [stream.width, stream.height];
+    return {
+      path,
+      width,
+      height,
+      holds: clip?.holds,
+      clip: {
+        start,
+        videoStream: stream.index,
+        audioStream: hasClipSound ? audioStreams[0]?.index : undefined,
+        toneMap: filmToneMap(config, stream),
+      },
+    };
   }
 
   private render(args: string[]): Promise<void> {
