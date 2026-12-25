@@ -20,6 +20,7 @@ struct FixtureCoverageTests {
       ], tags: []
     ),
     Runner(file: "album_sort/album_sort.json", test: "AlbumSortFixtureTests", functions: ["sortAlbums"], tags: ["native-differs"]),
+    Runner(file: "details_page/details_page.json", test: "DetailsPageFixtureTests", functions: ["page", "rest"], tags: []),
     Runner(file: "actions/appendix-b.json", test: "SelectionActionFixtureTests", functions: [], tags: []),
     Runner(file: "actions/viewer-eligibility.json", test: "ViewerActionFixtureTests", functions: [], tags: []),
   ]
@@ -35,7 +36,6 @@ struct FixtureCoverageTests {
     // Written by the Android app's slices; the iOS search and backup cover the same ground with their own tests until
     // their runners are written.
     "backup/flutter_queries.json": Pending(slice: "Android fixtures in Swift (backup queries)", tags: []),
-    "details_page/details_page.json": Pending(slice: "The viewer's details page scrolls with its picture (iOS)", tags: []),
     "search_fuzzy/search_fuzzy.json": Pending(slice: "Android fixtures in Swift (search)", tags: []),
     "search_layout/search_layout.json": Pending(slice: "Android fixtures in Swift (search)", tags: []),
     "search_scope/search_scope.json": Pending(slice: "Android fixtures in Swift (search)", tags: []),
