@@ -134,7 +134,9 @@ internal data class FramePlace(val rect: Rect, val orientation: Orientation, val
     translate(rect.center.x, rect.center.y)
     rotate(orientation.quarterTurns * 90f, Offset.Zero)
     translate(-width / 2, -height / 2)
-    scale(density, density, Offset.Zero)
+    // The canvas has a density too.
+    val dp = this@FramePlace.density
+    scale(dp, dp, Offset.Zero)
   }, draw)
 }
 

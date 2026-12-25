@@ -211,7 +211,7 @@ private fun rgb(hex: String) = Color(MarkupColor.rgb(hex) or (255 shl 24))
 @Composable
 private fun Dot(label: String, isOn: Boolean, tag: String, enabled: Boolean, fill: Modifier, inside: Color? = null, onClick: () -> Unit) = Box(
   Modifier.size(48.dp).testTag(tag).clip(CircleShape).then(if (isOn) Modifier.border(3.dp, MaterialTheme.colorScheme.primary, CircleShape) else Modifier)
-    .selectable(isOn, enabled, Role.RadioButton, onClick).semantics { contentDescription = label },
+    .selectable(isOn, enabled, Role.RadioButton, onClick = onClick).semantics { contentDescription = label },
   Alignment.Center,
 ) {
   Box(Modifier.size(34.dp).clip(CircleShape).then(fill).border(1.dp, OnPhoto.content.copy(alpha = .4f), CircleShape), Alignment.Center) {
