@@ -133,6 +133,9 @@ interface Creations {
 
   suspend fun dismiss(creation: RemoteId)
 
+  /** The user's photo with this SHA-1. Null when the server has none, or only in the trash. */
+  suspend fun photo(checksum: ByteArray): RemoteId?
+
   suspend fun rules(): List<CreationRule>
 
   /** What a rule would make now of the last year's photos. No photos when nothing fits. */

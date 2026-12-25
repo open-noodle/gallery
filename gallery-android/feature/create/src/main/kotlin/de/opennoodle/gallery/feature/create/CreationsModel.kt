@@ -22,7 +22,9 @@ class CreationsModel(private val ports: CreationPorts, private val now: () -> In
     data object Open : State
     data object Saving : State
     data object Failed : State
-    data class Saved(val outcome: CreationOutcome, val isStacked: Boolean) : State
+
+    /** As this [photo]. Null while its file is on this phone only. */
+    data class Saved(val photo: RemoteId?, val isStacked: Boolean) : State
 
     /** Not for them. The rule behind it can be turned off. */
     data object Dismissed : State
@@ -47,9 +49,11 @@ class CreationsModel(private val ports: CreationPorts, private val now: () -> In
 
   /** What is new is added below what is there. */
   suspend fun load() {
+    ports.saved.settle(ports, now())
     try {
       val creations = ports.creations.creations()
-      items = items + creations.filter { seen.add(it.id) }.map { Item(it) }
+      val waiting = ports.saved.ids()
+      items = items + creations.filter { it.id !in waiting && seen.add(it.id) }.map { Item(it) }
       isLoaded = true
       problem = null
     } catch (e: CancellationException) {
@@ -67,8 +71,9 @@ class CreationsModel(private val ports: CreationPorts, private val now: () -> In
   fun save(id: RemoteId): Job? {
     val creation = begin(id, State.Saving) ?: return null
     return ports.scope.launch {
-      val outcome = try {
-        ports.save(ports.jpeg(creation.picture), CollageModel.fileName(now(), ZoneId.systemDefault(), "creation"))
+      val (entry, outcome) = try {
+        val jpeg = ports.jpeg(creation.picture)
+        SavedCreations.Entry.of(creation, jpeg, now()) to ports.save(jpeg, CollageModel.fileName(now(), ZoneId.systemDefault(), "creation"))
       } catch (e: CancellationException) {
         set(id, State.Failed)
         throw e
@@ -76,13 +81,12 @@ class CreationsModel(private val ports: CreationPorts, private val now: () -> In
         null
       } catch (_: OutOfMemoryError) {
         null
-      }
-      set(id, if (outcome == null) State.Failed else State.Saved(outcome, isStacked = false))
-      if (outcome !is CreationOutcome.Uploaded) return@launch
-      // It is in their photos now, whatever happens to the rest.
-      orNull { ports.creations.saved(id, outcome.photo) }
-      val original = creation.picture.photos.singleOrNull() ?: return@launch
-      if (orNull { ports.stack(original.id, outcome.photo) } != null) set(id, State.Saved(outcome, isStacked = true))
+      } ?: return@launch set(id, State.Failed)
+      // It is theirs now, whatever happens to the rest.
+      ports.saved.add(entry)
+      set(id, State.Saved(photo = null, isStacked = false))
+      if (outcome != CollageOutcome.Uploaded) return@launch
+      orNull { ports.saved.settle(entry, ports) }?.let { set(id, State.Saved(it.photo, it.isStacked)) }
     }
   }
 

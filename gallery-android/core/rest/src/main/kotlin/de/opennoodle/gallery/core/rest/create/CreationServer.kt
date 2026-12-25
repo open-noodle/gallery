@@ -29,6 +29,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import java.time.Instant
 import java.time.ZoneOffset
+import java.util.Base64
 
 /**
  * `/creations`: the suggestions and the rules behind them, read by hand. A creation or rule with a part this version does not know is
@@ -43,6 +44,16 @@ class CreationServer(private val transport: HttpTransport) : Creations {
   }
 
   override suspend fun dismiss(creation: RemoteId) = answer(creation) { put("status", "dismissed") }
+
+  override suspend fun photo(checksum: ByteArray): RemoteId? {
+    val asked = buildJsonObject {
+      put("id", "0")
+      put("checksum", Base64.getEncoder().encodeToString(checksum))
+    }
+    val body = buildJsonObject { put("assets", JsonArray(listOf(asked))) }
+    val result = (transport.json("POST", listOf("assets", "bulk-upload-check"), body) as? JsonObject)?.rows("results")?.firstOrNull() ?: throw noAnswer()
+    return if (result.bool("isTrashed") == true) null else result.id("assetId")
+  }
 
   override suspend fun rules(): List<CreationRule> = list(listOf("rules")).mapNotNull(::rule)
 

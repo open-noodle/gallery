@@ -21,12 +21,13 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.time.Duration
+import java.time.Instant
 
 /** The same cases as the iPhone app's `CreationsModelTests`. */
 @RunWith(AndroidJUnit4::class)
 class CreationsModelTest {
   private lateinit var ports: FakeCreations
-  private val uploaded = CreationOutcome.Uploaded(id(50))
   private val rule = CreationRule(id(7), CreationRecipe(CreationWhen.Trip))
 
   private fun creation(number: Int, photos: Int = 1, rule: CreationRule? = null) = Creation(
@@ -53,7 +54,7 @@ class CreationsModelTest {
     assertTrue(model.isLoaded)
     assertEquals(listOf(State.Open), model.states)
     model.save(id(1))!!.join()
-    assertEquals(listOf(State.Saved(uploaded, isStacked = true)), model.states)
+    assertEquals(listOf(State.Saved(id(50), isStacked = true)), model.states)
     assertEquals(listOf("saved 1 as 50"), ports.said)
     assertEquals(listOf("100 over 50"), ports.stacked)
     val (name, jpeg) = ports.files.single()
@@ -76,26 +77,55 @@ class CreationsModelTest {
   fun `a collage has no original to be stacked with`() = runBlocking {
     val model = model(creation(1, photos = 3))
     model.save(id(1))!!.join()
-    assertEquals(listOf(State.Saved(uploaded, isStacked = false)), model.states)
+    assertEquals(listOf(State.Saved(id(50), isStacked = false)), model.states)
     assertTrue(ports.stacked.isEmpty())
   }
 
   @Test
   fun `what is saved stays saved when the rest fails`() = runBlocking {
-    val model = model(creation(1)) {
-      stackFails = true
-      refuses = AppError.Offline
-    }
+    val model = model(creation(1)) { stackFails = AppError.Forbidden }
     model.save(id(1))!!.join()
-    assertEquals(listOf(State.Saved(uploaded, isStacked = false)), model.states)
+    assertEquals(listOf(State.Saved(id(50), isStacked = false)), model.states)
+    CreationsModel(ports).load()
+    assertEquals("a no is not asked for twice", listOf("saved 1 as 50"), ports.said)
   }
 
   @Test
-  fun `a file that waits is neither reported nor stacked`() = runBlocking {
-    val model = model(creation(1)) { outcome = CreationOutcome.Waiting }
+  fun `a file that waits is reported and stacked once it went up`() = runBlocking {
+    val model = model(creation(1), creation(2, photos = 3), creation(3)) { outcome = CollageOutcome.Waiting }
     model.save(id(1))!!.join()
-    assertEquals(listOf(State.Saved(CreationOutcome.Waiting, isStacked = false)), model.states)
+    model.save(id(2))!!.join()
+    val waiting = State.Saved(null, isStacked = false)
+    assertEquals(listOf(waiting, waiting, State.Open), model.states)
     assertTrue(ports.said.isEmpty() && ports.stacked.isEmpty())
+    val later = CreationsModel(ports).also { it.load() }
+    assertEquals("it is not suggested again meanwhile", listOf(id(3)), later.items.map { it.id })
+    ports.files.forEachIndexed { at, (_, jpeg) -> ports.has[ports.sha1(jpeg)] = id(60 + at) }
+    CreationsModel(ports).load()
+    assertEquals(listOf("saved 1 as 60", "saved 2 as 61"), ports.said)
+    assertEquals(listOf("100 over 60"), ports.stacked)
+    CreationsModel(ports).load()
+    assertEquals("it is told once", 2, ports.said.size)
+  }
+
+  @Test
+  fun `what could not be told is told later`() = runBlocking {
+    val model = model(creation(1)) { stackFails = AppError.Unreachable }
+    model.save(id(1))!!.join()
+    assertEquals(listOf(State.Saved(id(50), isStacked = false)), model.states)
+    // It was reported by then, which the server says when it is again.
+    ports.refuses = AppError.Gone
+    ports.stackFails = null
+    CreationsModel(ports).load()
+    assertEquals(listOf("100 over 50"), ports.stacked)
+  }
+
+  @Test
+  fun `a file that never went up is forgotten after a month`() = runBlocking {
+    model(creation(1)) { outcome = CollageOutcome.Waiting }.save(id(1))!!.join()
+    suspend fun after(days: Long) = CreationsModel(ports) { Instant.now().plus(Duration.ofDays(days)) }.also { it.load() }.states
+    assertTrue(after(29).isEmpty())
+    assertEquals(listOf<State>(State.Open), after(31))
   }
 
   @Test
@@ -116,7 +146,7 @@ class CreationsModelTest {
     assertEquals(listOf(State.Failed, State.Failed), model.states)
     ports.saveFails = null
     model.save(id(1))!!.join()
-    assertEquals(State.Saved(uploaded, isStacked = true), model.states[0])
+    assertEquals(State.Saved(id(50), isStacked = true), model.states[0])
     model.dismiss(id(2))!!.join()
     assertEquals(listOf(id(1)), model.items.map { it.id })
   }

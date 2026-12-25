@@ -12,6 +12,9 @@ import de.opennoodle.gallery.core.model.create.CreationRecipe
 import de.opennoodle.gallery.core.model.create.CreationRule
 import de.opennoodle.gallery.core.model.create.Creations
 import kotlinx.coroutines.CoroutineScope
+import java.io.File
+import java.security.MessageDigest
+import java.util.Base64
 
 /** An app and its server that answer as they are told to, and keep what was [said]. */
 class FakeCreations(override val scope: CoroutineScope) : CreationPorts, Creations {
@@ -27,10 +30,16 @@ class FakeCreations(override val scope: CoroutineScope) : CreationPorts, Creatio
   val pictured = ArrayList<CreatePictureSize>()
   var isLargeGone = false
   val files = ArrayList<Pair<String, ByteArray>>()
-  var outcome: CreationOutcome = CreationOutcome.Uploaded(id(50))
+  var outcome = CollageOutcome.Uploaded
+
+  /** The photos of the server, by checksum. */
+  val has = HashMap<String, RemoteId>()
+  override var saved = SavedCreations(File.createTempFile("saved", null).apply { delete() })
   var saveFails: Throwable? = null
   val stacked = ArrayList<String>()
-  var stackFails = false
+  var stackFails: AppError? = null
+
+  fun sha1(jpeg: ByteArray): String = Base64.getEncoder().encodeToString(MessageDigest.getInstance("SHA-1").digest(jpeg))
 
   private fun say(text: String) {
     said += text
@@ -47,6 +56,8 @@ class FakeCreations(override val scope: CoroutineScope) : CreationPorts, Creatio
   override suspend fun saved(creation: RemoteId, photo: RemoteId) = say("saved ${creation.short} as ${photo.short}")
 
   override suspend fun dismiss(creation: RemoteId) = say("dismiss ${creation.short}")
+
+  override suspend fun photo(checksum: ByteArray): RemoteId? = has[Base64.getEncoder().encodeToString(checksum)]
 
   override suspend fun rules(): List<CreationRule> {
     say("rules")
@@ -81,14 +92,15 @@ class FakeCreations(override val scope: CoroutineScope) : CreationPorts, Creatio
     return picture(40, 30, 0x808080)
   }
 
-  override suspend fun save(jpeg: ByteArray, name: String): CreationOutcome {
+  override suspend fun save(jpeg: ByteArray, name: String): CollageOutcome {
     saveFails?.let { throw it }
     files += name to jpeg
+    if (outcome == CollageOutcome.Uploaded) has[sha1(jpeg)] = id(50)
     return outcome
   }
 
   override suspend fun stack(original: RemoteId, copy: RemoteId) {
-    if (stackFails) throw AppException(AppError.Forbidden)
+    stackFails?.let { throw AppException(it) }
     stacked += "${original.short} over ${copy.short}"
   }
 }

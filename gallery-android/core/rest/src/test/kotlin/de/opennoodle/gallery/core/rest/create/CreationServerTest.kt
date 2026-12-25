@@ -54,6 +54,18 @@ class CreationServerTest {
   }
 
   @Test
+  fun `finds a photo by its checksum`() {
+    fun answer(rest: String) = """{"results":[{"id":"0",$rest}]}"""
+    val has = """"action":"reject","reason":"duplicate","assetId":"${id(5)}""""
+    val checksum = byteArrayOf(1, 2, 3)
+    assertEquals(id(5), answering(answer("""$has,"isTrashed":false""")) { photo(checksum) })
+    assertEquals("""POST /api/assets/bulk-upload-check {"assets":[{"id":"0","checksum":"AQID"}]}""", sent())
+    assertEquals(null, answering(answer("""$has,"isTrashed":true""")) { photo(checksum) })
+    assertEquals(null, answering(answer(""""action":"accept"""")) { photo(checksum) })
+    assertThrows(AppException::class.java) { answering("[]") { photo(checksum) } }
+  }
+
+  @Test
   fun `reads the suggestions`() {
     val picture = CreationPicture(CreationMake.Styled, CreationLook.Noir, listOf(CreationPhoto(id(100), 2024, "AQID")), "Lisbon")
     assertEquals(listOf(Creation(id(1), garden, CreationWhen.Trip, picture)), answering("[${creation(1, rule = rule)}]") { creations() })

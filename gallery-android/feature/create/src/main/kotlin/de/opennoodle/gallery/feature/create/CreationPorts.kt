@@ -14,24 +14,17 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 
-/** Where a saved creation went. */
-sealed interface CreationOutcome {
-  data class Uploaded(val photo: RemoteId) : CreationOutcome
-
-  /** It is safe on this phone and goes up once the server can be had. */
-  data object Waiting : CreationOutcome
-}
-
 /** What the creations need of the app. */
 interface CreationPorts {
   /** Outlives the pages: a creation that is being saved is saved, also when its page is left. */
   val scope: CoroutineScope
   val creations: Creations
+  val saved: SavedCreations
 
   suspend fun picture(photo: CreationPhoto, size: CreatePictureSize): Bitmap
 
   /** A JPEG file of the user's from now on, with its [name]. Throws when it is neither uploaded nor waiting. */
-  suspend fun save(jpeg: ByteArray, name: String): CreationOutcome
+  suspend fun save(jpeg: ByteArray, name: String): CollageOutcome
 
   /** The [original] stays on top, so the timeline does not change. A stack it is already in is kept whole. */
   suspend fun stack(original: RemoteId, copy: RemoteId)
