@@ -304,6 +304,10 @@ const VIS_ALLOWLIST: Record<string, string> = {
   //   metadata row — never asset rows. No asset content is served, so no gate applies.
   'shared-space.repository.ts::findSpaceForAssetAndUser':
     'membership lookup; returns spaceId, not asset data (on album-leg allowlist too)',
+  // #917: ungated like findSpaceForAssetAndUser and album access, on purpose. A gate would drop the uploader's opt-out,
+  // and so show their names, on a photo that is no longer shareable but still in the viewer's album.
+  'shared-space.repository.ts::isUploaderWithholdingNames':
+    "boolean check of the uploader's Share person names setting; no asset data",
   'shared-space.repository.ts::getLinkedLibraries': 'returns library metadata rows, not asset rows',
   'shared-space.repository.ts::hasLibraryLink': 'boolean link-existence check; no asset data',
   'shared-space.repository.ts::hasAlbumLink': 'boolean link-existence check; no asset data',
