@@ -70,4 +70,16 @@ A sticker on a collage is drawn into the new photo and needs no copy.
 - The four lenses that change the shape of a face need the pixels of the photo in the browser, and are switched off where
   it may not read them (S3 without CORS), like the magnifier.
 - Lenses are not on collages: a lens belongs to the face of one photo.
-- The iPhone and Android editors do not have them yet. That is its own change.
+
+## On iPhone and Android
+
+Both editors have the same lenses, drawn by the apps themselves. The art and the numbers are written out of the web's
+files by `web/src/lib/gallery/edit/export-lenses.ts`, and `gallery-android/fixtures/lenses/` pins the geometry, the bends and what choosing a lens does in all three clients.
+
+- **Offered** when the server answers `GET /stickers`, which came in the same release, and looks are offered. A server
+  that does not know them shows no tab, and the stickers of the person are not listed.
+- **On a photo of the phone** nobody looks for faces, so a lens starts in the middle and is pulled onto the eyes. The app
+  bends and draws at full size when it saves the new photo.
+- **A sticker whose picture cannot be read** closes Markup and Lenses for that photo, because saving would lose it. While a
+  sticker is still being fetched after the app was ended, saving fails rather than leaving it out.
+- **Older apps** hide their Markup on a photo with a lens or an uploaded sticker, as with every mark they do not know.
