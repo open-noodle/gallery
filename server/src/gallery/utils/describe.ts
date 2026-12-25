@@ -697,7 +697,14 @@ const leftOver = (sentence: Sentence, noise: string[][]) => {
 const isCapital = (word: Word) => word.text !== word.text.toLowerCase();
 const isLong = (_: Word, { phrase }: Named) => phrase.length > 1;
 
-export const describe = (text: string, known: DescribeKnown, now: DateTime, wanted?: string): Description => {
+/** `look`, when somebody picked the words that can be seen, is searched for in place of all that is left of the text. */
+export const describe = (
+  text: string,
+  known: DescribeKnown,
+  now: DateTime,
+  wanted?: string,
+  look?: string,
+): Description => {
   const language = languageOf(wanted);
   const words = wordsFor(language);
   const sentence = new Sentence(text);
@@ -727,7 +734,7 @@ export const describe = (text: string, known: DescribeKnown, now: DateTime, want
 
   const rest = leftOver(sentence, noise);
   if (rest.text) {
-    sentence.parts.push({ kind: 'search', text: rest.text, label: rest.text, at: rest.from });
+    sentence.parts.push({ kind: 'search', text: rest.text, label: look ?? rest.text, at: rest.from });
   }
 
   const seen = new Set<string>();

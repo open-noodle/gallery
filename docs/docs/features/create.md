@@ -1,6 +1,6 @@
 # Create
 
-Create turns your photos into a collage, or into a film with music. Open **Create** in the sidebar of the web app. There are three ways to start.
+Create turns your photos into a collage, or into a film with music. Open **Create** in the sidebar of the web app, or in **Collections** in the [iPhone and Android apps](/features/native-apps/using-the-apps#create). There are three ways to start.
 
 ## Describe it
 
@@ -45,7 +45,7 @@ A collage has two to six photos. Gallery starts with the layout that cuts the le
 
 With a keyboard, select a photo with Enter and move it with the arrow keys.
 
-**Save** adds the collage to your photos as a new photo with today's date. The photos in it are not changed. The download button next to it saves the collage to your device instead.
+**Save** adds the collage to your photos as a new photo with today's date. The photos in it are not changed. On the web, the download button next to it saves the collage to your device instead.
 
 :::note
 A saved collage is an ordinary photo. You cannot open it again to change its layout.

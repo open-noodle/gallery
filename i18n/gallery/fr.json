@@ -1309,6 +1309,7 @@
   "collage_title": "Titre",
   "collage_too_few": "Un collage nécessite au moins deux photos.",
   "collage_view": "Le voir",
+  "collage_waiting": "Le collage rejoindra vos photos dès que votre serveur sera joignable.",
   "collage_zoom": "Zoom",
   "collections": "Collections",
   "confirm_delete_unassigned_face": "Êtes-vous sûr de vouloir supprimer ce visage non attribué du média ?",

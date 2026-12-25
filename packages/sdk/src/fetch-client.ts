@@ -3481,6 +3481,8 @@ export type RecapResponseDto = {
 export type DescribeRequestDto = {
     /** Language the text is written in; English is always understood too */
     language?: string;
+    /** Words of the text that say what can be seen, to search for in place of all that is left of it */
+    look?: string;
     /** Number of photos to return at most */
     size?: number;
     /** What the photos should show: people, places, dates and anything else */

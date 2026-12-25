@@ -15,6 +15,13 @@ const DescribeRequestSchema = z
       .max(35)
       .optional()
       .describe('Language the text is written in; English is always understood too'),
+    look: z
+      .string()
+      .trim()
+      .min(1)
+      .max(300)
+      .optional()
+      .describe('Words of the text that say what can be seen, to search for in place of all that is left of it'),
     size: z.int().min(1).max(60).default(24).describe('Number of photos to return at most'),
   })
   .meta({ id: 'DescribeRequestDto' });

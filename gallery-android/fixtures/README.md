@@ -1,7 +1,7 @@
 # Shared fixtures
 
 Language-neutral JSON that Dart **exports**, Dart **checks**, and both native apps **replay**. Every `expected` value is what the Dart code returned when its
-exporter ran, except in the search files, which were written from the iOS app's tests (below).
+exporter ran, except in the search files, which were written from the iOS app's tests, and the collage and the film, which the web exports (all below).
 
 ```
 gallery-android/fixtures/
@@ -18,6 +18,8 @@ gallery-android/fixtures/
   search_typing/search_typing.json       the typing panel's list, Return and the widgets' suggestions, from the iOS build's tests
   search_scope/search_scope.json         the people translation and the scope stack (move, back, Library), from the iOS build's tests
   memory_collage/memory_collage.json     how a memory's photos share pages and which music suits it, for the web too (below)
+  collage/collage.json                 the geometry of a collage, exported by the web (below)
+  film/film.json                         when each photo of a film shows and how its title breaks, exported by the web (below)
 mobile/test/gallery/native_fixtures/     the Dart exporters (they are tests)
 ```
 
@@ -137,6 +139,18 @@ combination whose mixed-radix digits over `inputs` (first input most significant
   exporter checks that no two orders are equal, so a comparator reading the wrong field is caught.
 - **Actions**: see above. Fixture-only cases have ids starting `[fixture-only]`; they have no Dart test behind them.
 
+## Collage (`collage`, exported by the web)
+
+What `web/src/lib/gallery/create/collage.ts` computes, so that a collage looks the same wherever it is made. The web replays the file
+too (`collage-fixture.spec.ts`); after a change there, write it again and review the diff:
+
+```bash
+cd web && node src/lib/gallery/create/export-collage-fixture.ts
+```
+
+Lengths in `expected` are in thousandths of a page unit (a page is 1000 units wide) and views in millionths, rounded to whole numbers with
+halves up. `false`, no turn and no paper are left out of a frame. An unknown layout is drawn as `grid-1`.
+
 ## Search layout (`search_layout`, shared with iOS)
 
 Unlike the Dart suites, this file has no exporter:
@@ -247,6 +261,15 @@ way back. `set` edits the filters (`addPerson`, `minRating`, `date`) and answers
 `scope`, `anchor`, `backStop` (the scope Back returns to, or null), `trail` (the scopes of the way back, oldest first), `filters`.
 `stop` answers the last stop of the way back (`place`, `depth`, `scope`, `anchor`, `dropped`). `roundTrip` saves the session and reads
 it back: `{same, trail}`.
+
+## Film (`film`, exported by the web)
+
+What `web/src/lib/gallery/create/film.ts` computes, so that the preview of a film on a phone shows what the server makes. The web
+replays the file too (`film-fixture.spec.ts`); after a change there, write it again and review the diff:
+
+```bash
+cd web && node src/lib/gallery/create/export-film-fixture.ts
+```
 
 ## Memories (`memory_collage`, shared with iOS and the web)
 
