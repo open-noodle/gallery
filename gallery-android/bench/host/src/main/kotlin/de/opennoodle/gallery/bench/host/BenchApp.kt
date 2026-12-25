@@ -92,7 +92,10 @@ import de.opennoodle.gallery.core.rest.editor.EditCopy
 import de.opennoodle.gallery.core.rest.editor.EditSession
 import de.opennoodle.gallery.core.rest.editor.EditTools
 import de.opennoodle.gallery.core.rest.editor.EditedPhoto
+import de.opennoodle.gallery.core.rest.editor.MarkupRead
+import de.opennoodle.gallery.core.rest.editor.MarkupUpload
 import de.opennoodle.gallery.core.rest.editor.PhotoSize
+import de.opennoodle.gallery.core.rest.editor.Signature
 import de.opennoodle.gallery.core.rest.editor.Trim
 import de.opennoodle.gallery.core.rest.search.ListSearch
 import de.opennoodle.gallery.core.rest.search.PersonFace
@@ -598,6 +601,7 @@ class BenchApp(private val activity: ComponentActivity, val core: FakeCore, val 
       DepthMap(ByteArray(120 * 90) { if (it % 120 in 40..80 && it / 120 > 20) 200.toByte() else 30 }, 120, 90)
     override fun clip(photo: RemoteId): EditorClip? = null
     override var cropGuide = CropGuideChoice()
+    override var signature: Signature? = null
     override fun saved(photo: RemoteId) = Unit
   }
 
@@ -608,7 +612,10 @@ class BenchApp(private val activity: ComponentActivity, val core: FakeCore, val 
     override suspend fun adjust(id: RemoteId) = AdjustRead(support = AdjustSupport(looks = true, straighten = true, portrait = true))
     override suspend fun saveAdjust(id: RemoteId, adjust: Adjust, support: AdjustSupport) = Unit
     override suspend fun removeAdjust(id: RemoteId) = Unit
-    override suspend fun saveCopy(id: RemoteId, actions: List<EditAction>, adjust: Adjust?, support: AdjustSupport) = EditCopy(id, true)
+    override suspend fun saveCopy(id: RemoteId, actions: List<EditAction>, adjust: Adjust?, support: AdjustSupport, markup: MarkupUpload?) = EditCopy(id, true)
+    override suspend fun markup(id: RemoteId) = MarkupRead()
+    override suspend fun saveMarkup(id: RemoteId, markup: MarkupUpload) = Unit
+    override suspend fun removeMarkup(id: RemoteId) = Unit
     override suspend fun faces(id: RemoteId) = emptyList<CropBox>()
     override suspend fun trim(id: RemoteId): Trim? = null
     override suspend fun saveTrim(id: RemoteId, trim: Trim) = Unit

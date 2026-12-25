@@ -13,6 +13,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.put
+import java.util.Base64
 import kotlin.math.roundToLong
 
 /** What the editor needs to know of a photo before it opens: its size before edits, and a video's length. */
@@ -40,11 +41,18 @@ interface EditCalls {
   /** Everything the server holds of it, also what this app does not know. */
   suspend fun removeAdjust(id: RemoteId)
 
+  /** What is drawn on the photo; null where the server knows no drawings. */
+  suspend fun markup(id: RemoteId): MarkupRead?
+
+  suspend fun saveMarkup(id: RemoteId, markup: MarkupUpload)
+
+  suspend fun removeMarkup(id: RemoteId)
+
   /**
    * A new photo with these edits; the one it is made of keeps its own. No [adjust] is none, also where the photo has one; a given
-   * one keeps what the server knows and this app does not. The same again gives the same copy.
+   * one keeps what the server knows and this app does not. The same goes for [markup]. The same again gives the same copy.
    */
-  suspend fun saveCopy(id: RemoteId, actions: List<EditAction>, adjust: Adjust?, support: AdjustSupport): EditCopy
+  suspend fun saveCopy(id: RemoteId, actions: List<EditAction>, adjust: Adjust?, support: AdjustSupport, markup: MarkupUpload?): EditCopy
 
   /** The faces the server found, each in parts of the picture it was found in: the photo with its edits. */
   suspend fun faces(id: RemoteId): List<CropBox>
@@ -130,11 +138,12 @@ class EditServer(transport: HttpTransport) : EditCalls {
     }
   }
 
-  override suspend fun saveCopy(id: RemoteId, actions: List<EditAction>, adjust: Adjust?, support: AdjustSupport): EditCopy {
+  override suspend fun saveCopy(id: RemoteId, actions: List<EditAction>, adjust: Adjust?, support: AdjustSupport, markup: MarkupUpload?): EditCopy {
     val body = buildJsonObject {
       // The server refuses an empty list.
       if (actions.isNotEmpty()) put("edits", JsonArray(actions.map { it.wire() }))
       if (adjust != null) put("adjust", wire(adjust, support))
+      if (markup != null) put("markup", wire(markup))
     }
     val answer = api.fetch<JsonObject>("POST", listOf("assets", "$id", "edits", "copy"), body = "$body")
     val copy = (answer["id"] as? JsonPrimitive)?.contentOrNull?.let(RemoteId::parse) ?: throw AppException(AppError.Unsupported)
@@ -142,6 +151,58 @@ class EditServer(transport: HttpTransport) : EditCalls {
   }
 
   override suspend fun removeAdjust(id: RemoteId) = api.send("DELETE", listOf("assets", "$id", "adjust"))
+
+  /** The server answers 404 when it knows no drawings. */
+  override suspend fun markup(id: RemoteId): MarkupRead? {
+    val answer = try {
+      api.fetch<JsonObject>("GET", listOf("assets", "$id", "markup"))
+    } catch (e: AppException) {
+      if (e.error == AppError.Gone) return null
+      throw e
+    }
+    val all = (answer["marks"] as? JsonArray).orEmpty()
+    val marks = all.mapNotNull { (it as? JsonObject)?.let(::mark) }
+    return MarkupRead(marks, hasUnknown = marks.size < all.size)
+  }
+
+  /** Null for a kind or font this app does not know. */
+  private fun mark(value: JsonObject): MarkupMark? {
+    fun text(name: String) = (value[name] as? JsonPrimitive)?.contentOrNull
+    fun number(name: String) = (value[name] as? JsonPrimitive)?.doubleOrNull
+    fun numbers(list: JsonArray) = list.map { (it as? JsonPrimitive)?.doubleOrNull ?: return null }
+    val font = text("font")?.let { MarkupFont.of(it) ?: return null }
+    return MarkupMark(
+      MarkupKind.of(text("kind")) ?: return null, numbers(value["points"] as? JsonArray ?: return null), text("color") ?: return null,
+      number("width") ?: return null, number("opacity") ?: return null, text("text"), font,
+      filled = (value["filled"] as? JsonPrimitive)?.booleanOrNull ?: false,
+      strokes = (value["strokes"] as? JsonArray)?.map { numbers(it as? JsonArray ?: return null) },
+    )
+  }
+
+  override suspend fun saveMarkup(id: RemoteId, markup: MarkupUpload) = api.send("PUT", listOf("assets", "$id", "markup"), body = "${wire(markup)}")
+
+  override suspend fun removeMarkup(id: RemoteId) = api.send("DELETE", listOf("assets", "$id", "markup"))
+
+  private fun wire(markup: MarkupUpload) = buildJsonObject {
+    fun numbers(all: List<Double>) = JsonArray(all.map(::JsonPrimitive))
+    val marks = markup.marks.map { mark ->
+      buildJsonObject {
+        put("kind", mark.kind.wire)
+        put("color", mark.color)
+        put("width", mark.width)
+        put("opacity", mark.opacity)
+        put("points", numbers(mark.points))
+        mark.text?.let { put("text", it) }
+        mark.font?.let { put("font", it.wire) }
+        if (mark.filled) put("filled", true)
+        mark.strokes?.let { all -> put("strokes", JsonArray(all.map(::numbers))) }
+      }
+    }
+    put("marks", JsonArray(marks))
+    val letters = Base64.getEncoder()
+    markup.highlight?.let { put("highlight", letters.encodeToString(it)) }
+    put("ink", letters.encodeToString(markup.ink))
+  }
 
   override suspend fun faces(id: RemoteId): List<CropBox> =
     api.fetch<JsonArray>("GET", listOf("faces"), listOf("id" to "$id")).mapNotNull { item ->

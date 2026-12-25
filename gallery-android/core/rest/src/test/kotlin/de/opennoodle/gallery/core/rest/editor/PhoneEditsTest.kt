@@ -87,7 +87,7 @@ class PhoneEditsTest {
   fun `after the process ended it shows what it showed`() {
     val first = session()
     first.change(first.ready.draft.turned(1))
-    val again = session(EditSession.restore(EditSession.write(first.keep()!!)))
+    val again = session(EditSession.restore(EditSession.write(first.keep()!!)!!))
     assertEquals(1, again.ready.draft.transform.orientation.quarterTurns)
     again.undo()
     assertFalse(again.ready.hasChanges)

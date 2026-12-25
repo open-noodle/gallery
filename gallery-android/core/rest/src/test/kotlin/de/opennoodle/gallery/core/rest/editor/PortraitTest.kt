@@ -83,7 +83,7 @@ class PortraitTest {
   @Test
   fun `a blur is a step of undo, and survives the end of the process`() {
     val history = EditHistory(EditDraft()).changed(EditDraft().focused(0.2, 0.5, size, depth, aim))
-    val kept = EditSession.restore(EditSession.write(EditSession.Kept("$photo", history)))!!
+    val kept = EditSession.restore(EditSession.write(EditSession.Kept("$photo", history))!!)!!
     assertEquals(history, kept.history)
     assertEquals(EditDraft(), kept.history.undo().present)
   }

@@ -14,13 +14,16 @@ class PhoneEdits(private val size: suspend () -> PhotoSize, internal val copy: s
   override suspend fun photo(id: RemoteId) = EditedPhoto(size(), false, null)
   override suspend fun edits(id: RemoteId) = emptyList<EditAction>()
   override suspend fun adjust(id: RemoteId) = AdjustRead(support = AdjustSupport(looks = true, straighten = true))
+  override suspend fun markup(id: RemoteId) = MarkupRead()
   override suspend fun faces(id: RemoteId) = emptyList<CropBox>()
   override suspend fun trim(id: RemoteId): Trim? = null
 
   override suspend fun saveEdits(id: RemoteId, actions: List<EditAction>) = onlyCopied()
   override suspend fun saveAdjust(id: RemoteId, adjust: Adjust, support: AdjustSupport) = onlyCopied()
   override suspend fun removeAdjust(id: RemoteId) = onlyCopied()
-  override suspend fun saveCopy(id: RemoteId, actions: List<EditAction>, adjust: Adjust?, support: AdjustSupport): EditCopy = error(ONLY_COPIED)
+  override suspend fun saveMarkup(id: RemoteId, markup: MarkupUpload) = onlyCopied()
+  override suspend fun removeMarkup(id: RemoteId) = onlyCopied()
+  override suspend fun saveCopy(id: RemoteId, actions: List<EditAction>, adjust: Adjust?, support: AdjustSupport, markup: MarkupUpload?): EditCopy = error(ONLY_COPIED)
   override suspend fun saveTrim(id: RemoteId, trim: Trim) = onlyCopied()
 
   private fun onlyCopied(): Unit = error(ONLY_COPIED)

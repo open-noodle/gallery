@@ -23,6 +23,7 @@ object Suites {
     "search_scope" to "core:rest, SearchScopeFixtureTest",
     "editor" to "core:rest, EditorFixtureTest",
     "portrait" to "core:rest, PortraitFixtureTest",
+    "markup" to "core:rest, MarkupFixtureTest",
     "edit_place" to "core:rest, EditPlaceFixtureTest",
   )
 

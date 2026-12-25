@@ -119,7 +119,7 @@ class DraftTest {
   fun `what the editor shows survives the process, undo included`() {
     val history = EditHistory(start).changed(start.turned(1).copy(adjust = Adjust(12.5, invert = true), ratio = CropRatio.Tall9x16)).changed(start.looking(AppliedLook(Look.Noir, 60.0)))
     val kept = EditSession.Kept("photo", history)
-    assertEquals(kept, EditSession.restore(EditSession.write(kept)))
+    assertEquals(kept, EditSession.restore(EditSession.write(kept)!!))
     assertEquals(null, EditSession.restore("{"))
   }
 }

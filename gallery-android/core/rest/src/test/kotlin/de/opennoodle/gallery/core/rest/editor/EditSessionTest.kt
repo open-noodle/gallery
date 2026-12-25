@@ -170,6 +170,116 @@ class EditSessionTest {
     }
   }
 
+  private val line = """{"kind":"line","color":"#112233","width":8,"opacity":100,"points":[0.1,0.2,0.3,0.4]}"""
+
+  private fun drawn(vararg marks: String): (String) -> Pair<Int, String> = { call ->
+    when {
+      call.startsWith("GET /assets/$photo/markup") -> 200 to """{"marks":[${marks.joinToString()}]}"""
+      call.startsWith("POST /assets/$photo/edits/copy") -> 201 to """{"id":"$copy","stackId":null}"""
+      else -> adjusted(modern)(call)
+    }
+  }
+
+  /** Says where it was asked to draw. */
+  private class Drawer : MarkupDrawer {
+    val views = mutableListOf<MarkupView>()
+    override suspend fun draw(marks: List<MarkupMark>, view: MarkupView, longest: Int): MarkupUpload {
+      views += view
+      return MarkupUpload(marks, byteArrayOf(1, 2, 3).takeIf { marks.any { it.kind == MarkupKind.Highlighter } }, byteArrayOf(4, 5, 6))
+    }
+  }
+
+  @Test
+  fun `a drawing goes first, and the colours only once the server has laid it on`() = runBlocking {
+    Server(me).answering(drawn()).use { server ->
+      val session = server.session()
+      val ready = session.ready()
+      assertTrue(ready.canDraw && !ready.canCopy)
+      val mark = MarkupMark(MarkupKind.Highlighter, listOf(0.1, 0.2), "#112233", 28.0, 45.0)
+      session.change(ready.draft.coloured(Adjust(exposure = 10.0)))
+      session.draw(listOf(mark, MarkupMark(MarkupKind.Text, listOf(0.5, 0.5), text = " ", font = MarkupFont.Hand)), isOpen = false)
+      val saving = server.scope.async { session.save(Drawer()) }
+      eventually("the drawing is sent") { server.changes().isNotEmpty() }
+      assertEquals(
+        """PUT /assets/$photo/markup {"marks":[{"kind":"highlighter","color":"#112233","width":28.0,"opacity":45.0,"points":[0.1,0.2]}],"highlight":"AQID","ink":"BAUG"}""",
+        server.changes().single(),
+      )
+      Thread.sleep(300)
+      assertEquals("the colours wait", 1, server.changes().size)
+      edited.emit(photo)
+      assertNull(saving.await())
+      assertTrue(server.changes()[1].startsWith("PUT /assets/$photo/adjust"))
+      assertEquals(2, server.changes().size)
+    }
+  }
+
+  @Test
+  fun `a turn draws the writing anew, a colour does not`() = runBlocking {
+    for ((turned, sent) in listOf(true to listOf("markup", "edits"), false to listOf("adjust"))) {
+      Server(me).answering(drawn(line)).use { server ->
+        val session = server.session(patienceMs = 50)
+        val draft = session.ready().draft
+        assertEquals(listOf(MarkupMark(MarkupKind.Line, listOf(0.1, 0.2, 0.3, 0.4), "#112233", 8.0)), draft.marks)
+        session.change(if (turned) draft.turned(1) else draft.coloured(Adjust(warmth = 10.0)))
+        val drawer = Drawer()
+        assertNull(session.save(drawer))
+        assertEquals(sent, server.changes().map { it.substringBefore(" {").substringAfterLast('/') })
+        assertEquals(if (turned) listOf(MarkupView(400.0, 300.0, rotation = 90)) else emptyList(), drawer.views)
+      }
+    }
+  }
+
+  @Test
+  fun `a reset removes the drawing`() = runBlocking {
+    Server(me).answering(drawn(line)).use { server ->
+      val session = server.session(patienceMs = 50)
+      assertTrue(session.ready().canReset)
+      session.reset()
+      assertNull(session.save())
+      assertTrue("${server.changes()}", server.changes().first().trim() == "DELETE /assets/$photo/markup")
+    }
+  }
+
+  @Test
+  fun `a server without drawings is sent none`() = runBlocking {
+    Server(me).answering(adjusted(modern)).use { server ->
+      val session = server.session(patienceMs = 50)
+      assertTrue(!session.ready().canDraw && !session.ready().hasUnknownMarks)
+      session.change(session.ready().draft.turned(1))
+      assertNull(session.save())
+      assertTrue(server.changes().none { "markup" in it })
+    }
+  }
+
+  @Test
+  fun `a drawing of a kind this app does not know stays as it is`() = runBlocking {
+    for (unknown in listOf(line.replace("line", "spiral"), line.replace("\"color\"", "\"font\":\"runes\",\"color\""))) {
+      Server(me).answering(drawn(line, unknown)).use { server ->
+        val session = server.session(patienceMs = 50, tools = copying)
+        val ready = session.ready()
+        assertTrue(ready.hasUnknownMarks && !ready.canDraw && !ready.offersCopy)
+        assertEquals(1, ready.draft.marks.size)
+        session.change(ready.draft.turned(1))
+        assertNull(session.save())
+        assertEquals(listOf("PUT /assets/$photo/edits"), server.changes().map { it.substringBefore(" {") })
+      }
+    }
+  }
+
+  @Test
+  fun `a copy takes the drawing with it, drawn as the copy is turned`() = runBlocking {
+    Server(me).answering(drawn(line)).use { server ->
+      val session = server.session(tools = copying)
+      assertTrue("a drawing alone can be copied", session.ready().canCopy)
+      session.change(session.ready().draft.straightened(5.0))
+      val drawer = Drawer()
+      assertNull(session.saveCopy(drawer))
+      val sent = server.changes().single()
+      assertTrue(sent, sent.endsWith(""","markup":{"marks":[{"kind":"line","color":"#112233","width":8.0,"opacity":100.0,"points":[0.1,0.2,0.3,0.4]}],"ink":"BAUG"}}"""))
+      assertEquals(listOf(MarkupView(400.0, 300.0, 5.0)), drawer.views)
+    }
+  }
+
   @Test
   fun `an older server is sent only what it knows`() = runBlocking {
     Server(me).answering(answers()).use { server ->

@@ -14,6 +14,8 @@ data class EditDraft(
   val look: AppliedLook? = null,
   /** Reset: what the server holds goes, also values this app does not know. */
   val cleared: Boolean = false,
+  /** What is drawn on the photo, the lowest first. */
+  val marks: List<MarkupMark> = emptyList(),
 ) {
   fun turned(quarters: Int) = copy(
     transform = transform.copy(orientation = transform.orientation.turned(quarters)),
@@ -66,6 +68,23 @@ data class EditDraft(
   /** As the photo was before any edit, the trim's length kept. */
   fun reset() = EditDraft(trim = trim?.whole(), cleared = true)
 
+  /** Without a text that is still being typed and has no word. */
+  val seenMarks: List<MarkupMark> get() = marks.filter { it.isSeen }
+
+  /** Writing stands upright on the turned and straightened photo, so a turn draws it anew. */
+  fun drawsAnew(other: EditDraft): Boolean =
+    seenMarks != other.marks || marks.isNotEmpty() && (transform.orientation != other.transform.orientation || adjust.straighten != other.adjust.straighten)
+
+  /** The frame a drawing is made in, with the photo [width] units wide. */
+  fun markupView(width: Double, height: Double) = MarkupView(width, height, adjust.straighten, transform.orientation)
+
+  /** What the crop keeps of that frame, which is mirrored already. */
+  fun keptOf(view: MarkupView): MarkupBox {
+    val crop = transform.crop
+    val left = if (view.mirrorsAcross) 1 - crop.right else crop.left
+    return MarkupBox(left * view.width, crop.top * view.height, crop.width * view.width, crop.height * view.height)
+  }
+
   /** Whether saving this over [other] would change anything on the server, in [size]. */
   fun differsFrom(other: EditDraft, size: PhotoSize?): Boolean =
     transformDiffers(other, size) || adjust != other.adjust || trimDiffers(other)
@@ -98,6 +117,9 @@ data class EditHistory(
   fun changed(to: EditDraft): EditHistory = settled().let { if (to == it.present) it else EditHistory(to, (it.past + it.present).takeLast(LIMIT)) }
 
   fun moving(to: EditDraft): EditHistory = copy(present = to, before = before ?: present, future = if (to == present) future else emptyList())
+
+  /** Something was drawn: shown, and one step once nothing of it [isOpen] any more. */
+  fun drawn(marks: List<MarkupMark>, isOpen: Boolean): EditHistory = moving(present.copy(marks = marks)).let { if (isOpen) it else it.settled() }
 
   fun settled(): EditHistory {
     val start = before ?: return this

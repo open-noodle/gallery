@@ -32,7 +32,7 @@ tasks.test {
   inputs.dir(recorded)
   // And the search contracts.
   inputs.dir(recorded.dir("../search_contract")).withPropertyName("searchContracts")
-  // The shared fixtures search's pure logic replays (fixtures/search_layout, search_fuzzy, search_typing, search_scope) and the editor's (editor, portrait).
+  // The shared fixtures search's pure logic replays (fixtures/search_layout, search_fuzzy, search_typing, search_scope) and the editor's (editor, portrait, markup).
   val fixtures = layout.settingsDirectory.dir("fixtures")
   systemProperty("gallery.fixtures.dir", fixtures.asFile.path)
   inputs.dir(fixtures.dir("search_layout")).withPropertyName("searchFixtures")
@@ -41,4 +41,5 @@ tasks.test {
   inputs.dir(fixtures.dir("search_scope")).withPropertyName("searchScopeFixtures")
   inputs.dir(fixtures.dir("editor")).withPropertyName("editorFixtures")
   inputs.dir(fixtures.dir("portrait")).withPropertyName("portraitFixtures")
+  inputs.dir(fixtures.dir("markup")).withPropertyName("markupFixtures")
 }
