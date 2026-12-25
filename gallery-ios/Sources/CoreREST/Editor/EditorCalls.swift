@@ -35,16 +35,23 @@ public struct EditorCalls: EditorServer {
   }
 
   public func setAdjust(_ id: RemoteId, _ adjust: ImageAdjust, _ support: AdjustSupport) async throws {
-    var values: [String: JSONValue] = ["invert": .bool(adjust.invert)]
-    for amount in ImageAdjust.Amount.allCases where amount.isFirst || support.looks { values[amount.rawValue] = .double(adjust[amount]) }
-    if support.straighten { values["straighten"] = .double(adjust.straighten) }
-    if support.portrait { values.merge(Self.wire(adjust.portrait)) { $1 } }
-    let body = try caller.encode(JSONValue.object(values))
+    let body = try caller.encode(JSONValue.object(Self.wire(adjust, support)))
     try await caller.send(ApiRequest(method: "PUT", path: ["assets", id.description, "adjust"], body: body))
   }
 
   public func removeAdjust(_ id: RemoteId) async throws {
     try await caller.send(ApiRequest(method: "DELETE", path: ["assets", id.description, "adjust"]))
+  }
+
+  public func saveCopy(_ id: RemoteId, _ edits: [AssetEdit], _ adjust: ImageAdjust?, _ support: AdjustSupport) async throws -> EditCopy {
+    var values: [String: JSONValue] = [:]
+    // The server refuses an empty list.
+    if !edits.isEmpty { values["edits"] = .array(edits.map(Self.wire)) }
+    if let adjust { values["adjust"] = .object(Self.wire(adjust, support)) }
+    let made: WireEditCopy = try await caller.fetch(
+      ApiRequest(method: "POST", path: ["assets", id.description, "edits", "copy"], body: try caller.encode(JSONValue.object(values))))
+    guard let copy = RemoteId(made.id) else { throw AppError.unsupported }
+    return EditCopy(id: copy, isStacked: made.stackId != nil)
   }
 
   public func faces(_ id: RemoteId) async throws -> [UnitRect] {
@@ -80,6 +87,15 @@ public struct EditorCalls: EditorServer {
     return Set(read.editableAssetIds.compactMap(RemoteId.init)).intersection(ids)
   }
 
+  /// Only what the server knows.
+  private static func wire(_ adjust: ImageAdjust, _ support: AdjustSupport) -> [String: JSONValue] {
+    var values: [String: JSONValue] = ["invert": .bool(adjust.invert)]
+    for amount in ImageAdjust.Amount.allCases where amount.isFirst || support.looks { values[amount.rawValue] = .double(adjust[amount]) }
+    if support.straighten { values["straighten"] = .double(adjust.straighten) }
+    if support.portrait { values.merge(wire(adjust.portrait)) { $1 } }
+    return values
+  }
+
   private static func wire(_ p: Portrait) -> [String: JSONValue] {
     [
       "blur": .double(p.blur), "backdrop": .double(p.backdrop), "focus": .double(p.focus), "light": .string(p.light.rawValue),
@@ -110,6 +126,11 @@ func durationSeconds(_ value: JSONValue?) -> Double? {
     return h * 3600 + m * 60 + s
   default: return nil
   }
+}
+
+struct WireEditCopy: Decodable {
+  var id: String
+  var stackId: String?
 }
 
 struct WireEditableAsset: Decodable {
@@ -274,7 +295,9 @@ extension ServerFacts {
   /// What its editor may offer. Unknown until version and features were read: nothing then.
   public var editorSupport: EditorSupport {
     guard let version else { return .none }
-    return EditorSupport(
+    var support = EditorSupport(
       version: (version.major, version.minor, version.patch, version.prerelease), declaredSyncTypes: features?.syncRequestTypes)
+    support.copies = features?.editCopy ?? false
+    return support
   }
 }

@@ -22,12 +22,15 @@ public struct EditorSupport: Hashable, Sendable {
   public var adjust: Bool
   /// `canEdit` on a photo and `POST /assets/editable`: Gallery from 5.8.0. Without them only the owner edits.
   public var asksWhoMayEdit: Bool
+  /// `POST /assets/{id}/edits/copy`, which the server says of itself (`editCopy`).
+  public var copies: Bool
 
-  public init(edits: Bool = false, trim: Bool = false, adjust: Bool = false, asksWhoMayEdit: Bool = false) {
+  public init(edits: Bool = false, trim: Bool = false, adjust: Bool = false, asksWhoMayEdit: Bool = false, copies: Bool = false) {
     self.edits = edits
     self.trim = trim
     self.adjust = adjust
     self.asksWhoMayEdit = asksWhoMayEdit
+    self.copies = copies
   }
 
   public static let none = EditorSupport()

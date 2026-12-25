@@ -2,6 +2,7 @@ import CoreAPI
 import CoreHTTP
 import CoreModel
 import Foundation
+import Synchronization
 import Testing
 @testable import CoreREST
 
@@ -96,6 +97,22 @@ struct EditorCallsTests {
     #expect(!sent[1].contains("light\"") && !sent[1].contains("blur"))
   }
 
+  @Test func aCopyIsSentWhatItIsMadeOf() async throws {
+    let answers = Mutex([#"{"id":"\#(Self.b)","stackId":"\#(Self.c)"}"#, #"{"id":"\#(Self.b)","stackId":null}"#, #"{"id":"else","stackId":null}"#])
+    let server = Server { _ in answers.withLock { $0.removeFirst() } }
+    let calls = EditorCalls(ApiCaller(server)), support = AdjustSupport(looks: true, straighten: true)
+    #expect(try await calls.saveCopy(Self.a, [.rotate(90)], ImageAdjust(exposure: 10), support) == EditCopy(id: Self.b, isStacked: true))
+    #expect(try await calls.saveCopy(Self.a, [], nil, support) == EditCopy(id: Self.b, isStacked: false))
+    await #expect(throws: AppError.self) { try await calls.saveCopy(Self.a, [.rotate(90)], nil, support) }
+    let sent = server.requests
+    #expect(sent[0].method == "POST" && sent[0].path == ["assets", Self.a.description, "edits", "copy"])
+    let first = body(sent[0])
+    #expect(first.contains(#""exposure":10"#) && first.contains(#""straighten":0"#) && !first.contains("blur"), "what the server knows")
+    #expect(first.contains(#""edits":[{"action":"rotate","parameters":{"angle":90}}]"#))
+    #expect(body(sent[1]) == "{}", "an empty list is refused, so none is sent")
+    #expect(body(sent[2]) == #"{"edits":[{"action":"rotate","parameters":{"angle":90}}]}"#)
+  }
+
   @Test func facesAreReadInPartsOfThePictureTheyWereFoundIn() async throws {
     let server = Server { _ in
       #"[{"id":"x","imageWidth":200,"imageHeight":100,"boundingBoxX1":20,"boundingBoxY1":10,"boundingBoxX2":60,"boundingBoxY2":60,"person":null},"#
@@ -132,12 +149,17 @@ struct EditorCallsTests {
     #expect(try await read(#"{"type":"IMAGE","exifInfo":{"exifImageWidth":"wide"}}"#).size.isEmpty, "one odd field takes nothing else")
   }
 
-  @Test func theServersFactsSayWhatItsEditorHas() {
+  @Test func theServersFactsSayWhatItsEditorHas() throws {
     #expect(ServerFacts().editorSupport == .none, "nothing before the server was heard")
     let gallery = ServerFacts(version: ServerVersion(5, 11, 1), features: ServerFeatures(syncRequestTypes: ["AssetEditsV1"]))
     #expect(gallery.editorSupport == EditorSupport(edits: true, trim: true, adjust: true, asksWhoMayEdit: true))
     #expect(ServerFacts(version: ServerVersion(3, 4, 2)).editorSupport == EditorSupport(edits: true))
     #expect(ServerFacts(version: ServerVersion("5.9.0-rc.0")).editorSupport.trim)
     #expect(!ServerFacts(version: ServerVersion("5.9.0-rc.0")).editorSupport.adjust)
+    #expect(!gallery.editorSupport.copies, "a server that says nothing of copies")
+    let copies = try JSONDecoder().decode(ServerFeatures.self, from: Data(#"{"editCopy":true}"#.utf8))
+    #expect(ServerFacts(version: ServerVersion(6, 0, 0), features: copies).editorSupport.copies)
+    let odd = try JSONDecoder().decode(ServerFeatures.self, from: Data(#"{"editCopy":"yes","map":true}"#.utf8))
+    #expect(odd.editCopy == nil && odd.map == true)
   }
 }

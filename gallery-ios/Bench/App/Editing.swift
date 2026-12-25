@@ -155,6 +155,12 @@ final class BenchEditorServer: EditorServer, EditReadiness, EditorPictures, @unc
 
   func removeAdjust(_ id: RemoteId) async throws { try await setAdjust(id, .neutral, AdjustSupport()) }
 
+  func saveCopy(_ id: RemoteId, _ edits: [AssetEdit], _ adjust: ImageAdjust?, _ support: AdjustSupport) async throws -> EditCopy {
+    try await wait()
+    try refuse()
+    return EditCopy(id: RemoteId(high: id.high, low: id.low ^ 1), isStacked: !theirs)
+  }
+
   func trim(_ id: RemoteId) async throws -> TrimRead? {
     try await wait()
     return state.withLock { $0.trims[id] }

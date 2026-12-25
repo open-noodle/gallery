@@ -22,6 +22,8 @@ final class EditorServerFake: EditorServer, EditReadiness, EditorPictures, Video
     var faces: [UnitRect] = []
     var trim: TrimRead?
     var editable: Set<RemoteId> = []
+    /// Whether a copy comes into a stack with its original.
+    var stacks = true
     var editsOf: [RemoteId: EditList] = [:]
     var refuse: [String: AppError] = [:]
     var calls: [String] = []
@@ -87,6 +89,11 @@ final class EditorServerFake: EditorServer, EditReadiness, EditorPictures, Video
     try call("removeAdjust")
     state.withLock { $0.adjust = .neutral }
     changed(id)
+  }
+
+  func saveCopy(_ id: RemoteId, _ edits: [AssetEdit], _ adjust: ImageAdjust?, _ support: AdjustSupport) async throws -> EditCopy {
+    try call("saveCopy \(edits) \(adjust.map { "\(Int($0.exposure))" } ?? "none")")
+    return EditCopy(id: EditorFixtures.other, isStacked: state.withLock { $0.stacks })
   }
 
   func faces(_ id: RemoteId) async throws -> [UnitRect] {
@@ -411,6 +418,103 @@ enum EditorFixtures {
     m.set(.contrast, 12)
     #expect(await m.save())
     #expect(server.calls.suffix(3) == ["removeAdjust", "setAdjust 0", "removeEdits"])
+  }
+
+  // MARK: Save a copy
+
+  private func copying() -> F.Flags {
+    let flags = F.Flags()
+    flags.support.copies = true
+    return flags
+  }
+
+  @Test func aCopyIsMadeOfTheDraftAndThePhotoKeepsItsEdits() async {
+    let server = modern {
+      $0.edits = EditList([.rotate(90)])
+      $0.adjust = ImageAdjust(exposure: 30)
+    }
+    let flags = copying()
+    let (m, toasts) = await opened(server, flags)
+    var closed = false
+    m.onClose = { closed = true }
+    #expect(m.canSaveCopy && !m.canSave, "also of edits that are saved already")
+    m.set(.exposure, 40)
+    #expect(await m.saveCopy())
+    #expect(server.calls.last == "saveCopy \([AssetEdit.rotate(90)]) 40")
+    #expect(!server.calls.contains { $0.hasPrefix("set") || $0.hasPrefix("remove") }, "the photo itself is left alone")
+    #expect(closed && flags.felt.last == .confirm)
+    #expect(toasts.current?.text == StringCatalog.shared.strings(.english)(S.editor_save_copy_stacked))
+  }
+
+  @Test func aCopyOfSomeoneElsesPhotoIsNotInAStack() async {
+    let server = EditorServerFake(F.asset(owner: F.other, canEdit: true))
+    server.set { $0.stacks = false }
+    let (m, toasts) = await opened(server, copying())
+    m.transform?.flip(.horizontal)
+    #expect(await m.saveCopy())
+    #expect(server.calls.last == "saveCopy \([AssetEdit.mirror(.horizontal)]) none", "untouched colours are not sent")
+    #expect(toasts.current?.text == StringCatalog.shared.strings(.english)(S.editor_save_copy_success))
+  }
+
+  @Test func aCopyIsOfferedOnlyWhereItCanBeMade() async {
+    let edited = modern { $0.adjust = ImageAdjust(exposure: 30) }
+    #expect(await !opened(edited).0.offersCopy, "an older server says nothing of copies")
+    let untouched = await opened(modern(), copying()).0
+    #expect(untouched.offersCopy && !untouched.canSaveCopy, "nothing was changed")
+    #expect(await untouched.saveCopy() == false)
+    let video = EditorServerFake(F.asset(.video, seconds: 9))
+    #expect(await !opened(video, copying()).0.offersCopy)
+    // The copy would come without the edit this app cannot send.
+    let unknown = modern {
+      $0.edits = EditList([.rotate(90)], hasUnknown: true)
+      $0.adjust = ImageAdjust(exposure: 30)
+    }
+    #expect(await !opened(unknown, copying()).0.offersCopy)
+    let flags = copying()
+    let away = await opened(edited, flags).0
+    flags.offline = true
+    #expect(!away.canSaveCopy)
+    #expect(await away.saveCopy() == false)
+    #expect(!edited.calls.contains { $0.hasPrefix("saveCopy") })
+  }
+
+  /// The photo also holds values of a newer server.
+  @Test func aCopyKeepsWhatThisAppDoesNotKnow() async {
+    func newer() -> EditorServerFake {
+      modern {
+        $0.support.hasMore = true
+        $0.edits = EditList([.rotate(90)])
+        $0.adjust = ImageAdjust(exposure: 30)
+      }
+    }
+    let kept = newer()
+    let (m, _) = await opened(kept, copying())
+    m.set(.exposure, 0)
+    #expect(await m.saveCopy())
+    #expect(kept.calls.last == "saveCopy \([AssetEdit.rotate(90)]) 0", "zeros are sent, so the rest stays")
+
+    let (n, _) = await opened(newer(), copying())
+    n.reset()
+    n.transform?.flip(.horizontal)
+    #expect(n.canSaveCopy)
+    n.set(.contrast, 12)
+    #expect(!n.canSaveCopy, "new values would bring back what the reset took away")
+    n.set(.contrast, 0)
+    #expect(await n.saveCopy())
+    #expect((n.services.server as? EditorServerFake)?.calls.last == "saveCopy \([AssetEdit.mirror(.horizontal)]) none")
+  }
+
+  @Test func aRefusedCopyKeepsTheDraft() async {
+    let server = modern()
+    server.set { $0.refuse["saveCopy"] = .validation("Not today") }
+    let flags = copying()
+    let (m, toasts) = await opened(server, flags)
+    var closed = false
+    m.onClose = { closed = true }
+    m.choose(.film)
+    #expect(await m.saveCopy() == false)
+    #expect(!closed && !m.isSaving && m.hasChanges && m.canSaveCopy && flags.felt.last == .reject)
+    #expect(toasts.current?.text == StringCatalog.shared.strings(.english)(S.editor_save_copy_error))
   }
 
   @Test func theGuideIsKeptWhenItChanges() async {

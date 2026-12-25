@@ -42,6 +42,16 @@ public struct EditorScreen: View {
         .keyboardShortcut(.cancelAction)
         .accessibilityIdentifier("editor-cancel")
     }
+    if model.offersCopy, !model.isSaving, !model.needsServer {
+      ToolbarItem(placement: .topBarTrailing) {
+        Menu(tr(S.editor_save_more), systemImage: "ellipsis") {
+          Button(tr(S.editor_save_copy), systemImage: "plus.square.on.square") { Task { await model.saveCopy() } }
+            .disabled(!model.canSaveCopy)
+            .accessibilityIdentifier("editor-save-copy")
+        }
+        .accessibilityIdentifier("editor-save-more")
+      }
+    }
     ToolbarItem(placement: .confirmationAction) {
       if model.isSaving {
         ProgressView().accessibilityLabel(tr(S.editor_saving))

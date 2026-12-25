@@ -254,6 +254,20 @@ import UIMotion
 
   public var canSave: Bool { hasChanges && !isSaving && !needsServer && !services.isReadOnly() }
 
+  /// Whether this photo can be saved as another one: a still photo, on a server that makes copies, with every edit known
+  /// here, as the copy is made of what is sent. A photo of this device always becomes another one.
+  public var offersCopy: Bool {
+    id != nil && asset?.kind == .image && services.support().copies && transformBase != nil && !hasUnknownEdits
+      && tools[.adjust, default: .hidden] != .hidden
+  }
+
+  /// As it is now, also when that is already saved; of the untouched original there is nothing to make.
+  public var canSaveCopy: Bool {
+    offersCopy && canReset && !isSaving && !needsServer && !services.isReadOnly()
+      // The server keeps what this app does not know, so it cannot be told that a reset took that away.
+      && !(wasReset && support.hasMore && !adjust.isNeutral)
+  }
+
   /// The server is away, and this photo is edited there.
   public var needsServer: Bool { photo == nil && services.isOffline() }
 
@@ -481,6 +495,27 @@ import UIMotion
     return true
   }
 
+  /// The photo as it is now becomes a new photo, and the one that is edited keeps the edits it had.
+  @discardableResult
+  public func saveCopy() async -> Bool {
+    guard canSaveCopy, let id, let transform else { return false }
+    isSaving = true
+    defer { isSaving = false }
+    // Zeros are sent only to keep what this app does not know.
+    let colours = adjust.isNeutral && (wasReset || !support.hasMore) ? nil : adjust
+    let copy: EditCopy
+    do {
+      copy = try await services.server.saveCopy(id, transform.edits, colours, support)
+    } catch {
+      refused(error, S.editor_save_copy_error)
+      return false
+    }
+    services.feel(.confirm)
+    services.toasts.say(strings(copy.isStacked ? S.editor_save_copy_stacked : S.editor_save_copy_success))
+    onClose()
+    return true
+  }
+
   /// Adds what was made of a photo of this device as another photo.
   private func save(_ photo: PhotoHere) async -> Bool {
     guard let device = services.device, let file, let transform, !services.isReadOnly() else { return false }
@@ -543,12 +578,12 @@ import UIMotion
   }
 
   /// The photo stays as the server has it; what was asked stays here to be tried again.
-  private func refused(_ error: any Error) {
+  private func refused(_ error: any Error, _ words: StringKey = S.editor_edits_applied_error) {
     services.feel(.reject)
     if case AppError.offline = error {
       services.toasts.say(strings(S.offline))
     } else {
-      services.toasts.say(strings(S.editor_edits_applied_error))
+      services.toasts.say(strings(words))
     }
   }
 }
