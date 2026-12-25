@@ -53,16 +53,16 @@ A saved collage is an ordinary photo. You cannot open it again to change its lay
 
 ## Creations
 
-Overnight, Gallery can make something of your new photos and suggest it. Suggestions stand in the row of memories on top of the **Photos** page of the web app, after the memories of the day, and under **Create → Creations**.
+Overnight, Gallery can make something of your new photos and suggest it. Suggestions stand in the row of memories, after the memories of the day, and under **Create → Creations**. The row is on top of the **Photos** page of the web app and at the top of the Library in the [iPhone and Android apps](/features/native-apps/using-the-apps#create).
 
-- **Save** adds it to your photos as a new photo. Until then nothing is added and no file is kept. A single photo with a look is stacked with its original, which stays on top and is not changed.
+- **Save** adds it to your photos as a new photo. Until then nothing is added and no file is kept. A single photo with a look is stacked with its original, which stays on top and is not changed. If the app cannot reach your server, it keeps the photo on the phone and does the rest later.
 - **Not for me** hides it. You can also turn off the rule behind it, so nothing more like it comes.
 
 There is at most one new suggestion a day, and at most three wait at a time. One you do not answer goes away after two weeks.
 
 ### Rules
 
-Every suggestion comes from a rule and says which one. Open **Create → Rules** to see them.
+Every suggestion comes from a rule and says which one. On the web, open **Create → Rules** to see them. In the apps, open **Create → Creations** and tap the button at the top.
 
 | Ready-made rule    | Makes                                                    | At most      |
 | ------------------ | -------------------------------------------------------- | ------------ |

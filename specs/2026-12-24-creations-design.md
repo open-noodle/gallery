@@ -78,7 +78,23 @@ same properties.
 All endpoints are new and no response changes. Older apps, stock Immich apps and the Flutter app do not ask for creations
 and see a saved one as the photo it is. The native apps get them with Create.
 
+## The native apps
+
+Both apps draw a creation themselves from the same recipe as the web and replay `fixtures/creations`, so a card looks the same
+everywhere. What differs from the web:
+
+- **Row**: `MemoryExtra` is a card after the memories that is no memory. The app hands it to the memories feature, which knows
+  nothing of creations. Only what is drawn already is shown, so no card is empty. Nothing is shown in read-only mode or with
+  memories turned off.
+- **Saving offline**: the photo is uploaded like a collage, so it may go up hours later, when the page is long gone. The server
+  is told only then. Until it is, the app remembers the creation with the SHA-1 of its file (`SavedCreations`) and hides the
+  suggestion. At the next load it asks the server for a photo with that checksum, whoever uploaded it, reports the creation as
+  saved and stacks the photo with its original. An entry older than 30 days is dropped, and the suggestion may come again.
+- **Stacking**: the stack the original is in already is kept whole, with its top photo first.
+- **Server without creations**: the list answers 404, and the apps show neither the row's cards nor the section under Create.
+- **What an app does not know**: a creation or rule with a kind, look or layout of a later server is left out, not shown as
+  something else.
+
 ## Later
 
-- Creations in the native apps.
 - Flipbooks, films with music and comic prints, once Create can make them.
