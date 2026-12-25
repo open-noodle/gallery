@@ -393,6 +393,20 @@ struct SquareStoreTests {
     #expect(red(store.get(id(1))) == 9)
   }
 
+  /// Those of version 1 may hold the detail of 20 pixels (#1545).
+  @Test func aSquareOfAnEarlierVersionIsAMissAndIsMadeAgain() throws {
+    let scratch = Scratch(), store = SquareStore(scratch.url, slots: 4)
+    store.put(id(1), square(1))
+    let file = scratch.url.appendingPathComponent("squares.index")
+    var data = try Data(contentsOf: file)
+    withUnsafeBytes(of: Int64(0x5175_6172_6500_0001)) { data.replaceSubrange(24..<32, with: $0) }
+    try data.write(to: file)
+    let next = SquareStore(scratch.url, slots: 4)
+    #expect(!next.contains(id(1)) && next.get(id(1)) == nil)
+    next.put(id(1), square(9))
+    #expect(red(SquareStore(scratch.url, slots: 4).get(id(1))) == 9)
+  }
+
   @Test func clearedIsGone() {
     let scratch = Scratch(), store = SquareStore(scratch.url, slots: 4)
     store.put(id(1), square(1))

@@ -22,7 +22,8 @@ struct SystemTimers: Timers {
 }
 
 /// Whether the server answers, learned from every request and from probes. After one failure requests fail at once; a probe
-/// tries again with growing pauses while a screen is up, and at once when the network changes or a screen comes up.
+/// tries again while a screen is up, and at once when the network changes or a screen comes up. A VPN that passes traffic again
+/// after a while is no network change, so the pauses stay short for the first minutes and grow only then.
 ///
 /// `probe` answers true when the server itself answered, nil when there is none to ask. It may be told to stop.
 final class Reachability: Sendable {
@@ -39,6 +40,7 @@ final class Reachability: Sendable {
     var round = 0
     /// The next probe while the server does not answer.
     var pause = 0.0
+    var tryingSince = 0.0
     var stop: (@Sendable () -> Void)?
   }
 
@@ -56,6 +58,8 @@ final class Reachability: Sendable {
   static let probeTimeout = 3.0
   static let doubtAgain = 5.0
   static let firstPause = 1.0
+  static let shortPause = 5.0
+  static let shortPausesFor = 120.0
   static let longestPause = 60.0
   static let retryInBackground = 30.0
 
@@ -126,7 +130,13 @@ final class Reachability: Sendable {
       let old = state.stop
       state.stop = nil
       guard state.foreground, state.server == .unreachable else { return old }
-      state.pause = fromStart || state.pause == 0 ? Self.firstPause : min(state.pause * 2, Self.longestPause)
+      if fromStart || state.pause == 0 {
+        state.pause = Self.firstPause
+        state.tryingSince = timers.now
+      } else {
+        let isShort = timers.now - state.tryingSince < Self.shortPausesFor
+        state.pause = min(state.pause * 2, isShort ? Self.shortPause : Self.longestPause)
+      }
       state.stop = timers.after(state.pause) { [weak self] in
         self?.check { [weak self] answers in if !answers { self?.plan(fromStart: false) } }
       }

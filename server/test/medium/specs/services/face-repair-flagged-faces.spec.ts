@@ -151,7 +151,7 @@ describe('FaceRepairService.getPersonFlaggedFaces (scan-backed)', () => {
 
     const { scanId } = await sut.triggerScan(user.id);
     await sut.handleFaceRepairScan({ scanId });
-    expect((await sut.getLatestScanStatus())!.status).toBe('completed');
+    expect((await sut.getLatestScanStatus(user.id))!.status).toBe('completed');
 
     const result = await sut.getPersonFlaggedFaces(person.personGroupId);
     expect(result.flaggedFaces.map((f) => f.assetFaceId).toSorted()).toEqual(leakedFaceIds.toSorted());

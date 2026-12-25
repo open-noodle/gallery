@@ -190,12 +190,20 @@ describe('people name searches ignore diacritics', () => {
 
   describe('FaceRepairRepository (admin person picker)', () => {
     it("finds the owner's person for a term without marks", async () => {
-      const { people } = await context.repair.searchOwnerPeople(world.owner.id, { query: 'roz', page: 0, size: 50 });
+      const { people } = await context.repair.searchOwnerPeople(
+        world.owner.id,
+        { query: 'roz', page: 0, size: 50 },
+        world.owner.id,
+      );
       expect(people.map((person) => person.id)).toEqual([world.ids.roza.personId]);
     });
 
     it('still escapes pattern characters', async () => {
-      const { people } = await context.repair.searchOwnerPeople(world.owner.id, { query: '_', page: 0, size: 50 });
+      const { people } = await context.repair.searchOwnerPeople(
+        world.owner.id,
+        { query: '_', page: 0, size: 50 },
+        world.owner.id,
+      );
       expect(people).toEqual([]);
     });
   });

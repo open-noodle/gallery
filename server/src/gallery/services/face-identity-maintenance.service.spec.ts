@@ -63,6 +63,8 @@ const candidate = (index: number) => ({
   identityId: 'identity',
 });
 
+const metadataRestoreDone = { finishedAt: '2026-12-21T00:00:00.000Z' };
+
 describe(FaceIdentityMaintenanceService.name, () => {
   describe('createFor', () => {
     it("logs under the creating service's context", () => {
@@ -120,25 +122,43 @@ describe(FaceIdentityMaintenanceService.name, () => {
   // one-shot suggestion-sweep marker AND the system config with the same object. These two helpers key on the
   // metadata key so a test can pin one without disturbing the other.
   // eslint-disable-next-line unicorn/no-unnecessary-parameters
-  const useSuggestionSweepAlreadyRun = (config?: unknown) =>
-    mocks.systemMetadata.get.mockImplementation(
-      (key: SystemMetadataKey) =>
-        Promise.resolve(
-          key === SystemMetadataKey.FaceSuggestionDefaultOnState ? { sweptAt: '2026-08-01T00:00:00.000Z' } : config,
-        ) as any,
-    );
+  const useSuggestionSweepAlreadyRun = (config?: unknown, restoreState: unknown = metadataRestoreDone) =>
+    mocks.systemMetadata.get.mockImplementation((key: SystemMetadataKey) => {
+      if (key === SystemMetadataKey.FaceSuggestionDefaultOnState) {
+        return Promise.resolve({ sweptAt: '2026-08-01T00:00:00.000Z' }) as any;
+      }
+      return Promise.resolve(key === SystemMetadataKey.SpacePersonMetadataRestoreState ? restoreState : config) as any;
+    });
 
   const useSuggestionSweepPending = (config?: unknown) =>
-    mocks.systemMetadata.get.mockImplementation(
-      (key: SystemMetadataKey) =>
-        Promise.resolve(key === SystemMetadataKey.FaceSuggestionDefaultOnState ? undefined : config) as any,
-    );
+    mocks.systemMetadata.get.mockImplementation((key: SystemMetadataKey) => {
+      if (key === SystemMetadataKey.FaceSuggestionDefaultOnState) {
+        return Promise.resolve() as any;
+      }
+      return Promise.resolve(
+        key === SystemMetadataKey.SpacePersonMetadataRestoreState ? metadataRestoreDone : config,
+      ) as any;
+    });
 
   it('should be defined', () => {
     expect(sut).toBeDefined();
   });
 
   describe('onBootstrap', () => {
+    it('queues a full space person metadata backfill until one has finished (#1472)', async () => {
+      const job = { name: JobName.SharedSpacePersonMetadataBackfill, data: { restore: true } };
+      (mocks.faceIdentity as any).hasBackfillWork.mockResolvedValue(false);
+
+      useSuggestionSweepAlreadyRun(undefined, null);
+      await sut.onBootstrap();
+      expect(mocks.job.queue).toHaveBeenCalledWith(job);
+
+      mocks.job.queue.mockClear();
+      useSuggestionSweepAlreadyRun();
+      await sut.onBootstrap();
+      expect(mocks.job.queue).not.toHaveBeenCalledWith(job);
+    });
+
     it('should queue identity backfill when existing people or faces need identity links', async () => {
       useSuggestionSweepAlreadyRun();
       (mocks.faceIdentity as any).hasBackfillWork.mockResolvedValue(true);

@@ -25,6 +25,7 @@ import { SystemMetadataRepository } from 'src/repositories/system-metadata.repos
 import { DB } from 'src/schema/index.js';
 import { FaceRepairResolveErrorCode, FaceRepairService } from 'src/services/face-repair.service.js';
 import { applyVerdictFilters } from 'src/utils/face-repair.js';
+import { seedSharedSpaceName } from 'test/gallery/person-name-fixture.js';
 import { mediumFactory, newMediumService } from 'test/medium.factory.js';
 import { getKyselyDB } from 'test/utils.js';
 
@@ -306,6 +307,86 @@ describe('FaceRepairService.resolveFaces: move-to-owner (M1, M3, E14)', () => {
     const latest = await scanRepo.getLatestScan();
     const snapshotPersonIds = ((latest!.persons as unknown as RepairScanPerson[]) ?? []).map((p) => p.personGroupId);
     expect(snapshotPersonIds).not.toContain(source.personGroupId);
+  });
+
+  it('keeps a drained source named only through a shared-space profile', async () => {
+    const { sut, ctx, scanRepo } = setup();
+    const { user } = await ctx.newUser();
+    const { person: owner } = await ctx.newPerson({ ownerId: user.id, name: '' });
+    const { person: source } = await ctx.newPerson({ ownerId: user.id, name: '' });
+    const f1 = await seedFace(ctx, user.id, source.personGroupId);
+    await seedSharedSpaceName(db, {
+      personGroupId: source.personGroupId,
+      ownerId: user.id,
+      spacePersonName: 'Avery',
+      assetFaceId: f1,
+    });
+
+    await seedFlaggedSnapshot(scanRepo, user.id, source.personGroupId, [
+      { assetFaceId: f1, suspectedOwnerId: owner.personGroupId },
+    ]);
+
+    await sut.resolveFaces(
+      {
+        personId: source.personGroupId,
+        moveToPerson: [{ destinationPersonId: owner.personGroupId, faceIds: [f1], lock: false }],
+        stay: [],
+        lock: [],
+        detach: [],
+        unknown: [],
+      },
+      user.id,
+    );
+
+    const sourceRow = await db
+      .selectFrom('person')
+      .select(['personGroupId', 'name'])
+      .where('personGroupId', '=', source.personGroupId)
+      .executeTakeFirst();
+    expect(sourceRow).toBeDefined();
+    // Resolution is read-only: the shared-space name was never copied onto person.name.
+    expect(sourceRow?.name).toBe('');
+  });
+
+  it('deletes a drained source whose only shared-space name comes from a space the admin cannot see', async () => {
+    const { sut, ctx, scanRepo } = setup();
+    const { user } = await ctx.newUser();
+    const { user: spaceOwner } = await ctx.newUser();
+    const { person: owner } = await ctx.newPerson({ ownerId: user.id, name: '' });
+    const { person: source } = await ctx.newPerson({ ownerId: user.id, name: '' });
+    const f1 = await seedFace(ctx, user.id, source.personGroupId);
+    await seedSharedSpaceName(db, {
+      personGroupId: source.personGroupId,
+      ownerId: user.id,
+      viewerId: user.id,
+      spacePersonName: 'Foreign Name',
+      assetFaceId: f1,
+      spaceCreatedById: spaceOwner.id,
+      member: null,
+    });
+
+    await seedFlaggedSnapshot(scanRepo, user.id, source.personGroupId, [
+      { assetFaceId: f1, suspectedOwnerId: owner.personGroupId },
+    ]);
+
+    await sut.resolveFaces(
+      {
+        personId: source.personGroupId,
+        moveToPerson: [{ destinationPersonId: owner.personGroupId, faceIds: [f1], lock: false }],
+        stay: [],
+        lock: [],
+        detach: [],
+        unknown: [],
+      },
+      user.id,
+    );
+
+    const sourceRow = await db
+      .selectFrom('person')
+      .select('personGroupId')
+      .where('personGroupId', '=', source.personGroupId)
+      .executeTakeFirst();
+    expect(sourceRow).toBeUndefined();
   });
 });
 
@@ -831,13 +912,13 @@ describe('FaceRepairService.searchOwnerPeople (M17, owner-scope)', () => {
     const { person: unnamed } = await ctx.newPerson({ ownerId: user.id, name: '' });
     const { person: strangerPerson } = await ctx.newPerson({ ownerId: otherUser.id, name: 'Alice' });
 
-    const all = await sut.searchOwnerPeople(user.id, { page: 0 });
+    const all = await sut.searchOwnerPeople(user.id, { page: 0 }, user.id);
     const allIds = all.people.map((p) => p.id);
     expect(allIds).toEqual(expect.arrayContaining([alice.personGroupId, albert.personGroupId, unnamed.personGroupId]));
     expect(allIds).not.toContain(strangerPerson.personGroupId);
     expect(all.total).toBe(3);
 
-    const filtered = await sut.searchOwnerPeople(user.id, { query: 'al', page: 0 });
+    const filtered = await sut.searchOwnerPeople(user.id, { query: 'al', page: 0 }, user.id);
     const filteredIds = filtered.people.map((p) => p.id);
     expect(filteredIds).toEqual(expect.arrayContaining([alice.personGroupId, albert.personGroupId]));
     expect(filteredIds).not.toContain(unnamed.personGroupId);
@@ -851,12 +932,12 @@ describe('FaceRepairService.searchOwnerPeople (M17, owner-scope)', () => {
       await ctx.newPerson({ ownerId: user.id, name: `Person ${index}` });
     }
 
-    const firstPage = await sut.searchOwnerPeople(user.id, { page: 0 });
+    const firstPage = await sut.searchOwnerPeople(user.id, { page: 0 }, user.id);
     expect(firstPage.people.length).toBeLessThanOrEqual(20);
     expect(firstPage.hasMore).toBe(true);
     expect(firstPage.total).toBe(25);
 
-    const secondPage = await sut.searchOwnerPeople(user.id, { page: 1 });
+    const secondPage = await sut.searchOwnerPeople(user.id, { page: 1 }, user.id);
     expect(secondPage.people.length).toBeGreaterThan(0);
 
     const firstIds = new Set(firstPage.people.map((p) => p.id));
