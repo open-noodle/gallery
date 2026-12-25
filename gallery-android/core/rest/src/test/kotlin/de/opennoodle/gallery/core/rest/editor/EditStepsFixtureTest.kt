@@ -82,6 +82,10 @@ object EditStepsRunner : SuiteRunner {
     val marks = list("marks").map { mark ->
       val kind = mark.content.substringBefore(':')
       if (kind == "sticker") MarkupMark(MarkupKind.Text, listOf(.5, .5), "#ffffff", text = "🎉")
+      else if (kind == "picture") MarkupMark(MarkupKind.Picture, listOf(.5, .5), "#ffffff", picture = "one")
+      else if (kind == "lens") mark.content.split(':').let { parts ->
+        MarkupMark(MarkupKind.Lens, if ("moved" in parts) listOf(.3, .3, .5, .3) else listOf(.4, .4, .6, .4), "#ffffff", lens = LensId.of(parts[1])!!)
+      }
       else MarkupKind.entries.single { it.wire == kind }.let { MarkupMark(it, listOf(.1, .1, .5, .5), "#ffffff", text = if (it == MarkupKind.Text) mark.content.substringAfter(':') else null) }
     }
     return EditDraft(

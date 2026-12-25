@@ -116,19 +116,20 @@ fun MarkupPanel(desk: MarkupDesk, draft: MarkupDraft, enabled: Boolean) {
         Words(desk, selected, isNew, enabled) { isNew = false }
       }
       if (selected != null || draft.tool.kind != null) {
-        // An emoji has its own colours.
-        if (selected?.isSticker != true) Colors(desk, draft, enabled)
-        Sliders(desk, draft, selected?.kind == MarkupKind.Text, enabled)
+        // An emoji has its own colours, and so has an uploaded sticker.
+        if (selected?.hasOwnColors != true) Colors(desk, draft, enabled)
+        Sliders(desk, draft, selected?.kind?.isSized == true, enabled)
       }
       if (selected != null) Selected(desk, selected, enabled)
     }
   }
   if (isPicking) {
-    StickerSheet(desk, { isPicking = false }) { sticker ->
+    fun picked(add: () -> Unit) {
       isPicking = false
-      desk.add(sticker)
+      add()
       haptics.play(Haptic.Tick)
     }
+    StickerSheet(desk, { isPicking = false }, { id -> picked { desk.addPicture(id) } }) { sticker -> picked { desk.add(sticker) } }
   }
 }
 
@@ -348,6 +349,8 @@ fun kindName(kind: MarkupKind): StringKey = when (kind) {
   MarkupKind.Text -> S.editor_markup_text
   MarkupKind.Signature -> S.editor_markup_signature
   MarkupKind.Magnifier -> S.editor_markup_magnifier
+  MarkupKind.Picture -> S.editor_markup_picture
+  MarkupKind.Lens -> S.editor_markup_lens
 }
 
 private fun kindIcon(kind: MarkupKind): ImageVector = when (kind) {
@@ -363,6 +366,8 @@ private fun kindIcon(kind: MarkupKind): ImageVector = when (kind) {
   MarkupKind.Text -> MarkupIcons.Text
   MarkupKind.Signature -> MarkupIcons.Signature
   MarkupKind.Magnifier -> Icons.ZoomIn
+  // Not in the menu.
+  MarkupKind.Picture, MarkupKind.Lens -> MarkupIcons.Sticker
 }
 
 private fun colorName(color: MarkupColor): StringKey = when (color) {

@@ -145,6 +145,7 @@ internal class PhoneCopy(private val here: PhotoHere, private val phone: PhonePh
     private const val ROWS = 128
 
     suspend fun write(from: File, draft: EditDraft, into: File, takenAt: Long, zone: ZoneId = ZoneId.systemDefault()) {
+      MarkupDrawing.requirePictures(draft.seenMarks)
       val glance = PhotoFile.open(from, GLANCE)
       glance.picture.recycle()
       val fits = min(1.0, sqrt(MOST_PIXELS / (glance.width.toDouble() * glance.height)))

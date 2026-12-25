@@ -27,6 +27,7 @@ object Suites {
     "stickers" to "core:rest, StickersFixtureTest",
     "edit_place" to "core:rest, EditPlaceFixtureTest",
     "edit_steps" to "core:rest, EditStepsFixtureTest",
+    "lenses" to "core:rest, LensesFixtureTest",
   )
 
   val fixturesDir: File = File(requireNotNull(System.getProperty("gallery.fixtures.dir")) { "gallery.fixtures.dir is not set" })

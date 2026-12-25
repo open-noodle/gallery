@@ -120,6 +120,7 @@ import de.opennoodle.gallery.ui.design.components.pressed
 import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.StringKey
 import de.opennoodle.gallery.ui.design.strings.tr
+import de.opennoodle.gallery.ui.editing.FetchStickers
 import de.opennoodle.gallery.ui.editing.FramePlace
 import de.opennoodle.gallery.ui.editing.LocalDrawing
 import de.opennoodle.gallery.ui.editing.LookPicker
@@ -313,6 +314,7 @@ private fun Page(model: CollageModel, onName: () -> Unit, modifier: Modifier) {
   val drawing = LocalDrawing.current
   val looked = remember(model) { LookedPhotos() }
   LaunchedEffect(model, drawing) { looked.follow(model, drawing) }
+  FetchStickers(model.drawing)
   // A collage is a picture: it does not turn around with the language, and neither does the box its photos lie in.
   CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
     BoxWithConstraints(modifier.shadow(8.dp, MaterialTheme.shapes.extraSmall).clip(MaterialTheme.shapes.extraSmall)) {

@@ -13,6 +13,7 @@ import de.opennoodle.gallery.core.rest.editor.CropGuideChoice
 import de.opennoodle.gallery.core.rest.editor.DepthMap
 import de.opennoodle.gallery.core.rest.editor.EditSession
 import de.opennoodle.gallery.core.rest.editor.EditTools
+import de.opennoodle.gallery.core.rest.editor.LensId
 import de.opennoodle.gallery.core.rest.editor.PhoneEdits
 import de.opennoodle.gallery.core.rest.editor.PortraitAim
 import de.opennoodle.gallery.core.rest.editor.ToneChannel
@@ -30,6 +31,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
+import java.time.Instant
+import java.time.ZoneId
 
 /** A video that plays while it is trimmed: its original, untrimmed. Main thread. */
 interface EditorClip {
@@ -103,6 +106,38 @@ class OpenEdit internal constructor(
 
   internal val desk = MarkupDesk(PhotoPage(session), kept)
 
+  internal var lensFaces by mutableStateOf<LensFaces>(LensFaces.None)
+    private set
+
+  /** The eyes of every face on the photo. */
+  internal val faces: List<List<Double>> get() = (lensFaces as? LensFaces.Found)?.eyes.orEmpty()
+
+  /** The lens that was chosen while the faces are still looked for. */
+  internal var waitingLens by mutableStateOf<LensId?>(null)
+    private set
+
+  /** What a lens with words was made to say; null is when the photo was taken. */
+  internal var lensText by mutableStateOf<String?>(null)
+
+  /** Looks for the faces once, and again after that failed. Without any a lens is put on by hand. [text]: what a lens says that waited for them. */
+  internal fun findFaces(text: () -> String) {
+    if (lensFaces == LensFaces.Looking || lensFaces is LensFaces.Found) return
+    lensFaces = LensFaces.Looking
+    scope.launch {
+      lensFaces = session.eyes()?.let(LensFaces::Found) ?: LensFaces.Failed
+      val lens = waitingLens
+      waitingLens = null
+      if (lens != null && tool == EditorTool.Lenses) desk.choose(lens, faces, text())
+    }
+  }
+
+  /** One lens on every face; null takes it off. */
+  internal fun wear(lens: LensId?, text: String) {
+    val waits = lens != null && desk.draft.lenses.isEmpty() && lensFaces == LensFaces.Looking
+    waitingLens = lens.takeIf { waits }
+    if (!waits) desk.choose(lens, faces, text)
+  }
+
   /** The histogram, and the colours that are taken out of the photo on the screen while it shows. None of it is saved. */
   internal var showsTones by mutableStateOf(false)
   internal var toneView by mutableStateOf(ToneView.Colors)
@@ -146,6 +181,13 @@ internal sealed interface Depth {
   class Ready(val map: DepthMap, val aim: PortraitAim) : Depth
 }
 
+internal sealed interface LensFaces {
+  data object None : LensFaces
+  data object Looking : LensFaces
+  data object Failed : LensFaces
+  data class Found(val eyes: List<List<Double>>) : LensFaces
+}
+
 /** Where the photo was tapped, on it as it is seen, 0 to 1. Each tap is another one. */
 internal class Tapped(val x: Float, val y: Float)
 
@@ -153,14 +195,15 @@ internal class Tapped(val x: Float, val y: Float)
 internal enum class Straightened { Already, Unclear }
 
 enum class EditorTool {
-  Looks, Crop, Adjust, Trim, Portrait, Markup;
+  Looks, Crop, Adjust, Trim, Portrait, Markup, Lenses;
 
   companion object {
     /** Looks are made of the newer colours, so only a server that has them offers any; the colours stand beside them then. */
-    fun of(tools: EditTools, support: AdjustSupport, hasDepth: Boolean = false, canDraw: Boolean = false): List<EditorTool> = buildList {
+    fun of(tools: EditTools, support: AdjustSupport, hasDepth: Boolean = false, canDraw: Boolean = false, canWear: Boolean = false): List<EditorTool> = buildList {
       val hasLooks = tools.adjust && support.looks
       if (hasLooks) addAll(listOf(Looks, Adjust))
       if (tools.adjust && support.portrait && hasDepth) add(Portrait)
+      if (canWear && hasLooks) add(Lenses)
       if (canDraw && hasLooks) add(Markup)
       if (tools.transforms) add(Crop)
       if (tools.adjust && !hasLooks) add(Adjust)
@@ -196,7 +239,8 @@ class EditorStage(private val scope: CoroutineScope, internal val ports: EditorP
     val copy = PhoneCopy(here, ports.phone ?: return)
     val own = begin()
     own.coroutineContext[Job]!!.invokeOnCompletion { copy.close() }
-    opened = OpenEdit(null, PhoneEdits.TOOLS, PhoneEdits(copy::size, copy::save).session(own, kept), own, ports.markup, here, copy).also { it.tool = tool }
+    val taken = Instant.ofEpochMilli(here.takenAt).atZone(ZoneId.systemDefault()).toLocalTime()
+    opened = OpenEdit(null, PhoneEdits.TOOLS, PhoneEdits(copy::size, copy::save, taken).session(own, kept), own, ports.markup, here, copy).also { it.tool = tool }
   }
 
   private fun begin(): CoroutineScope {

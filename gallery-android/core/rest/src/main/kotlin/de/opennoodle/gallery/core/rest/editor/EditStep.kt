@@ -62,10 +62,14 @@ sealed interface EditStep {
       ).count { it }
     }
 
+    private fun lens(marks: List<MarkupMark>) = marks.lastOrNull { it.kind == MarkupKind.Lens }?.lens
+
     private fun drawn(old: List<MarkupMark>, new: List<MarkupMark>): EditStep = when {
+      // Another lens takes the place of the last one.
+      lens(new).let { it != null && it != lens(old) } -> Marked(MarkupKind.Lens)
       new.size < old.size -> MarkErased
       new.size == old.size -> MarkChanged
-      else -> new.last().let { if (it.isSticker) Sticker else Marked(it.kind) }
+      else -> new.last().let { if (it.isSticker || it.kind == MarkupKind.Picture) Sticker else Marked(it.kind) }
     }
 
     /** The first change also aims it, which is not what was chosen. */

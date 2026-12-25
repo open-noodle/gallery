@@ -116,7 +116,7 @@ private const val HOLD_MS = 550L
 @Composable
 fun MarkupPad(desk: MarkupDesk, draft: MarkupDraft, place: FramePlace, enabled: Boolean) {
   val haptics = LocalHaptics.current
-  val label = tr(S.editor_markup_canvas)
+  val label = tr(if (draft.isLenses) S.editor_lens_move else S.editor_markup_canvas)
   val accent = MaterialTheme.colorScheme.primary
   val focus = remember { FocusRequester() }
   val canvas = remember(place) { MarkupDrawing.canvas(place.view) }
@@ -173,7 +173,7 @@ fun MarkupPad(desk: MarkupDesk, draft: MarkupDraft, place: FramePlace, enabled: 
     with(place) {
       inFrame {
         val box = canvas.box(mark)
-        val around = ((if (mark.kind == MarkupKind.Text) 0.0 else mark.width * canvas.view.unit) / 2 + 6).toFloat()
+        val around = ((if (mark.kind.isSized) 0.0 else mark.width * canvas.view.unit) / 2 + 6).toFloat()
         val corner = Offset(box.x.toFloat() - around, box.y.toFloat() - around)
         val size = Size(box.width.toFloat() + 2 * around, box.height.toFloat() + 2 * around)
         // Seen on a white sky too.

@@ -74,7 +74,7 @@ import de.opennoodle.gallery.core.rest.editor.CropGuideChoice
 import de.opennoodle.gallery.core.rest.editor.DepthMap
 import de.opennoodle.gallery.core.rest.editor.EditDraft
 import de.opennoodle.gallery.core.rest.editor.EditorState
-import de.opennoodle.gallery.core.rest.editor.Loupe
+import de.opennoodle.gallery.core.rest.editor.PhotoPatch
 import de.opennoodle.gallery.core.rest.editor.PhotoSize
 import de.opennoodle.gallery.core.rest.editor.Straighten
 import de.opennoodle.gallery.core.rest.editor.autoAdjust
@@ -92,6 +92,7 @@ import de.opennoodle.gallery.ui.design.shell.OnBack
 import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.tr
 import de.opennoodle.gallery.ui.design.theme.OnPhoto
+import de.opennoodle.gallery.ui.editing.FetchStickers
 import de.opennoodle.gallery.ui.editing.FramePlace
 import de.opennoodle.gallery.ui.editing.LocalDrawing
 import de.opennoodle.gallery.ui.editing.MarkupIcons
@@ -307,7 +308,7 @@ private fun Failure(error: AppError, mayRetry: Boolean, onRetry: () -> Unit) {
 private fun Ready(open: OpenEdit, ready: EditorState.Ready, online: Boolean, wide: Boolean, panelHeight: Dp, ports: EditorPorts) {
   // A photo that has a portrait keeps its tool, also where no new depth maps are made.
   val hasPortrait = ready.original.adjust.portrait.isActive
-  val tools = EditorTool.of(ready.tools, ready.support, ports.makesDepth || hasPortrait, ready.canDraw)
+  val tools = EditorTool.of(ready.tools, ready.support, ports.makesDepth || hasPortrait, ready.canDraw, ready.canWear)
   val tool = open.tool?.takeIf { it in tools } ?: tools.first()
   val scope = rememberCoroutineScope()
   val haptics = LocalHaptics.current
@@ -318,6 +319,8 @@ private fun Ready(open: OpenEdit, ready: EditorState.Ready, online: Boolean, wid
   LaunchedEffect(open, tool == EditorTool.Portrait || ready.draft.adjust.portrait.isActive) {
     if (EditorTool.Portrait in tools && (tool == EditorTool.Portrait || ready.draft.adjust.portrait.isActive)) open.loadDepth(ports, drawing)
   }
+  LaunchedEffect(open, tool) { open.desk.showLenses(tool == EditorTool.Lenses) }
+  FetchStickers(open.desk, online)
   // Something to know first, or what went wrong.
   val (notice, failed) = when {
     !online -> tr(S.editor_offline_kept) to false
@@ -350,7 +353,7 @@ private fun Ready(open: OpenEdit, ready: EditorState.Ready, online: Boolean, wid
     } else {
       PhotoPreview(
         open, ready, tool == EditorTool.Crop && !ready.transformsLocked && enabled, guide, ports, modifier, hasPortrait = EditorTool.Portrait in tools,
-        pad = if (tool != EditorTool.Markup) null else { place -> MarkupPad(open.desk, open.desk.draft, place, enabled) },
+        pad = if (tool != EditorTool.Markup && tool != EditorTool.Lenses) null else { place -> MarkupPad(open.desk, open.desk.draft, place, enabled) },
         onTap = open.depthReady?.takeIf { tool == EditorTool.Portrait && enabled }?.let { depth ->
           { x, y, size ->
             open.showsDepth = false
@@ -453,6 +456,7 @@ private fun Ready(open: OpenEdit, ready: EditorState.Ready, online: Boolean, wid
           },
           onShowDepth = { open.showsDepth = !open.showsDepth },
         )
+        EditorTool.Lenses -> LensPanel(open, ready.takenHere, enabled)
         EditorTool.Markup -> MarkupPanel(open.desk, open.desk.draft, enabled)
         EditorTool.Trim -> { val trim = draft.trim!!; TrimPanel(
           trim, position, playing, enabled,
@@ -532,6 +536,7 @@ private fun ToolTabs(tools: List<EditorTool>, shown: EditorTool, onPick: (Editor
               EditorTool.Adjust -> EditorIcons.Adjust
               EditorTool.Trim -> EditorIcons.Trim
               EditorTool.Portrait -> EditorIcons.Portrait
+              EditorTool.Lenses -> EditorIcons.Lenses
               EditorTool.Markup -> MarkupIcons.Pencil
             },
             null, tint = color,
@@ -546,6 +551,7 @@ private fun ToolTabs(tools: List<EditorTool>, shown: EditorTool, onPick: (Editor
                 EditorTool.Adjust -> S.editor_adjust
                 EditorTool.Trim -> S.editor_trim
                 EditorTool.Portrait -> S.editor_portrait
+                EditorTool.Lenses -> S.editor_lenses
                 EditorTool.Markup -> S.editor_markup
               },
             ),
@@ -553,7 +559,7 @@ private fun ToolTabs(tools: List<EditorTool>, shown: EditorTool, onPick: (Editor
           )
         }
         val tab = Modifier.heightIn(min = 48.dp).selectable(selected, role = Role.Tab) { onPick(tool) }
-          .padding(horizontal = if (stacked) 12.dp else 16.dp).testTag("tool-${tool.name}")
+          .padding(horizontal = if (tools.size > 5) 8.dp else if (stacked) 12.dp else 16.dp).testTag("tool-${tool.name}")
         if (stacked) {
           Column(tab, verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
             icon()
@@ -611,13 +617,13 @@ private fun PhotoPreview(
       if (look.showsDepth) {
         shown = (draft ?: renderer).depthPicture(depth!!, degrees)
       } else if (depth != null && draft != null && !renderer.holds(look.adjust.portrait, degrees, depth)) {
-        shown = draft.render(look.adjust, look.region, depth, look.loupes)
+        shown = draft.render(look.adjust, look.region, depth, look.patches)
         withFrameNanos { }
         // At full size once the finger rests, and no further once it moves on.
         coroutineScope {
           val full = async {
             delay(REST_MS)
-            renderer.render(look.adjust, look.region, depth, look.loupes)
+            renderer.render(look.adjust, look.region, depth, look.patches)
           }
           val moved = launch {
             snapshotFlow { latest }.first { it != look }
@@ -631,7 +637,7 @@ private fun PhotoPreview(
           moved.cancel()
         }
       } else {
-        shown = renderer.render(look.adjust, look.region, depth, look.loupes)
+        shown = renderer.render(look.adjust, look.region, depth, look.patches)
       }
       // The other buffer is written next; this one is drawn in the coming frame first.
       withFrameNanos { }
@@ -660,17 +666,17 @@ private fun PhotoPreview(
 }
 
 /** What the preview is made of. Two of the same are drawn once. */
-private data class Drawn(val adjust: Adjust, val region: CropBox, val depth: DepthMap?, val showsDepth: Boolean, val loupes: List<Loupe> = emptyList()) {
+private data class Drawn(val adjust: Adjust, val region: CropBox, val depth: DepthMap?, val showsDepth: Boolean, val patches: List<PhotoPatch> = emptyList()) {
   companion object {
     fun of(draft: EditDraft, size: PhotoSize, depth: DepthMap?, showsDepth: Boolean): Drawn {
       val adjust = draft.adjust
       if (showsDepth && depth != null) return Drawn(Adjust(straighten = adjust.straighten), CropBox.Whole, depth, true)
       val region = if (adjust.vignette == 0.0) CropBox.Whole else draft.transform.crop
-      val loupes = Loupe.of(draft.marks, size.width.toDouble(), size.height.toDouble())
+      val patches = PhotoPatch.of(draft.marks, size.width.toDouble(), size.height.toDouble())
       // A portrait is worked out on the straightened photo, as on the server.
-      if (depth != null && adjust.portrait.isActive) return Drawn(adjust, region, depth, false, loupes)
-      // Without a vignette or a magnifier neither the crop nor the straightening changes the pixels: the canvas draws those.
-      return Drawn(if (adjust.vignette == 0.0 && loupes.isEmpty()) adjust.colours() else adjust, region, null, false, loupes)
+      if (depth != null && adjust.portrait.isActive) return Drawn(adjust, region, depth, false, patches)
+      // Without a vignette, a magnifier or a bent face neither the crop nor the straightening changes the pixels: the canvas draws those.
+      return Drawn(if (adjust.vignette == 0.0 && patches.isEmpty()) adjust.colours() else adjust, region, null, false, patches)
     }
   }
 }

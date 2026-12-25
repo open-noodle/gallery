@@ -9,7 +9,7 @@ import android.graphics.Path
 import android.graphics.Typeface
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.withSave
-import de.opennoodle.gallery.core.rest.editor.Loupe
+import de.opennoodle.gallery.core.rest.editor.LensBend
 import de.opennoodle.gallery.core.rest.editor.MarkupCanvas
 import de.opennoodle.gallery.core.rest.editor.MarkupColor
 import de.opennoodle.gallery.core.rest.editor.MarkupFont
@@ -19,6 +19,7 @@ import de.opennoodle.gallery.core.rest.editor.MarkupPoint
 import de.opennoodle.gallery.core.rest.editor.MarkupUpload
 import de.opennoodle.gallery.core.rest.editor.MarkupView
 import de.opennoodle.gallery.core.rest.editor.Orientation
+import de.opennoodle.gallery.core.rest.editor.PhotoPatch
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import kotlin.math.PI
@@ -44,7 +45,7 @@ object MarkupDrawing {
   private const val MOST_EDGE = 4096
   private const val MOST_LETTERS = 4_400_000
 
-  fun canvas(view: MarkupView) = MarkupCanvas(view, Stickers::size) { text, font, size -> lettering(font, size).measureText(text).toDouble() }
+  fun canvas(view: MarkupView) = MarkupCanvas(view, Stickers::size, StickerPictures::size) { text, font, size -> lettering(font, size).measureText(text).toDouble() }
 
   // Pictures
 
@@ -53,11 +54,17 @@ object MarkupDrawing {
    * own shape, [longest] its long edge in pixels. Throws where they cannot be drawn.
    */
   fun upload(marks: List<MarkupMark>, view: MarkupView, longest: Int, mostLetters: Int = MOST_LETTERS): MarkupUpload = try {
+    requirePictures(marks)
     val edge = min(longest, MOST_EDGE)
-    val highlight = if (marks.any { it.kind == MarkupKind.Highlighter }) png(marks, view, Layer.Highlight, edge, mostLetters) else null
-    MarkupUpload(marks, highlight, png(marks, view, Layer.Ink, edge, mostLetters))
+    val highlight = if (marks.any { it.darkens }) png(marks, view, Layer.Highlight, edge, mostLetters) else null
+    MarkupUpload(marks, highlight, png(marks, view, Layer.Ink, edge, mostLetters), marks.map { LensBend.of(it, view) })
   } catch (e: OutOfMemoryError) {
     throw IOException("no room for the pictures of a drawing", e)
+  }
+
+  /** An uploaded sticker that is not here yet would be missing in what is saved. */
+  fun requirePictures(marks: List<MarkupMark>) {
+    if (marks.any { it.picture != null && StickerPictures[it.picture] == null }) throw IOException("a sticker has no picture")
   }
 
   /** One layer on the whole photo before all its edits, smaller where it would be too much for the server. */
@@ -87,18 +94,18 @@ object MarkupDrawing {
   }
 
   /**
-   * Everything on a straightened and coloured photo before its crop, mirroring and turns, as the server lays it: magnifiers show the
-   * photo, the highlighter darkens that, and the ink lies on top. [photo] is drawn on.
+   * Everything on a straightened and coloured photo before its crop, mirroring and turns, as the server lays it: lenses bend it,
+   * magnifiers show that, the highlighter darkens it, and the ink lies on top. [photo] is drawn on.
    */
   fun lay(marks: List<MarkupMark>, photo: Bitmap, degrees: Double, turn: Orientation) {
     val width = photo.width.toDouble()
     val height = photo.height.toDouble()
     val level = MarkupView(width, height, degrees)
-    for (loupe in Loupe.of(marks, width, height)) {
-      val part = loupe.part(level) ?: continue
+    for (patch in PhotoPatch.of(marks, width, height)) {
+      val part = patch.part(level) ?: continue
       val pixels = IntArray(part.width * part.height)
       photo.getPixels(pixels, 0, part.width, part.left, part.top, part.width, part.height)
-      photo.setPixels(loupe.magnified(pixels, part, level), 0, part.width, part.left, part.top, part.width, part.height)
+      photo.setPixels(patch.made(pixels, part, level), 0, part.width, part.left, part.top, part.width, part.height)
     }
     Canvas(photo).apply {
       // The frame that is drawn in is mirrored already.
@@ -122,8 +129,10 @@ object MarkupDrawing {
   }
 
   private fun draw(marks: List<MarkupMark>, canvas: MarkupCanvas, layer: Layer, on: Canvas, scale: Double) {
+    LensDrawing.moods(marks, canvas.view, layer, on, scale)
     for (mark in marks) {
-      if (mark.kind == MarkupKind.Highlighter && layer == Layer.Ink) draw(mark.copy(opacity = mark.opacity * HIGHLIGHTER_INK), canvas, layer, on, scale)
+      if (mark.kind == MarkupKind.Lens) LensDrawing.lens(mark, canvas.view, layer, on)
+      else if (mark.kind == MarkupKind.Highlighter && layer == Layer.Ink) draw(mark.copy(opacity = mark.opacity * HIGHLIGHTER_INK), canvas, layer, on, scale)
       else if ((mark.kind == MarkupKind.Highlighter) == (layer == Layer.Highlight)) draw(mark, canvas, layer, on, scale)
     }
   }
@@ -176,6 +185,7 @@ object MarkupDrawing {
       if (mark.kind.isUpright) rotate(-view.rotation.toFloat())
       when (mark.kind) {
         MarkupKind.Text -> if (mark.isSticker) Stickers.draw(mark.text.orEmpty(), mark.width * view.unit, solid, this, scale) else text(mark, canvas, solid, paint, this)
+        MarkupKind.Picture -> StickerPictures.draw(mark.picture.orEmpty(), mark.width * view.unit, solid, this)
         // Only its ring: what it shows is worked out from the pixels of the photo.
         MarkupKind.Magnifier -> drawCircle(0f, 0f, (width / 2).toFloat(), paint)
         MarkupKind.Signature -> mark.strokes.orEmpty().forEach { stroke ->

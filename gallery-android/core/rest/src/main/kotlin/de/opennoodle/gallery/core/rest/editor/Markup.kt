@@ -23,7 +23,13 @@ enum class MarkupKind(val wire: String) {
   @SerialName("bubble") Bubble("bubble"),
   @SerialName("text") Text("text"),
   @SerialName("signature") Signature("signature"),
-  @SerialName("magnifier") Magnifier("magnifier");
+  @SerialName("magnifier") Magnifier("magnifier"),
+
+  /** A sticker someone uploaded. */
+  @SerialName("picture") Picture("picture"),
+
+  /** On a face. */
+  @SerialName("lens") Lens("lens");
 
   val isFreehand: Boolean get() = this == Pen || this == Highlighter || this == Pencil
 
@@ -31,7 +37,10 @@ enum class MarkupKind(val wire: String) {
   val isLine: Boolean get() = isFreehand || this == Line || this == Arrow
 
   /** It has a right way up. */
-  val isUpright: Boolean get() = this == Text || this == Star || this == Bubble || this == Signature
+  val isUpright: Boolean get() = this == Text || this == Star || this == Bubble || this == Signature || this == Picture
+
+  /** It has a middle and a size. */
+  val isSized: Boolean get() = this == Text || this == Picture
   val canBeFilled: Boolean get() = this == Box || this == Oval || this == Star || this == Bubble || this == Text
 
   companion object {
@@ -58,12 +67,12 @@ data class MarkupMark(
   val kind: MarkupKind,
   /**
    * Places as parts of the untouched photo: x, y, x, y. All of a line drawn by hand; two ends; two opposite corners; the middle of a
-   * text; the middle of a magnifier and a place on its edge.
+   * text or a sticker; the middle of a magnifier and a place on its edge; the two eyes under a lens, the one on the left first.
    */
   val points: List<Double>,
   /** `#rrggbb`, in lower case. */
   val color: String = MarkupColor.Red.hex,
-  /** How thick its lines are, or how large a text is, in thousandths of the photo's long edge. */
+  /** How thick its lines are, how large a text is, or the longer side of an uploaded sticker, in thousandths of the photo's long edge. */
   val width: Double = 8.0,
   /** 1 to 100. */
   val opacity: Double = 100.0,
@@ -73,6 +82,9 @@ data class MarkupMark(
   val filled: Boolean = false,
   /** The lines of a signature, as parts of its box. */
   val strokes: List<List<Double>>? = null,
+  /** The server's id of an uploaded sticker. */
+  val picture: String? = null,
+  val lens: LensId? = null,
 ) {
   /** A text without a word is a mark nobody can see. */
   val isSeen: Boolean get() = kind != MarkupKind.Text || !text.isNullOrBlank()
@@ -80,8 +92,14 @@ data class MarkupMark(
   /** A sticker is a text of one emoji, so nothing that reads marks has to know stickers. */
   val isSticker: Boolean get() = kind == MarkupKind.Text && Emoji.isOne(text.orEmpty())
 
+  /** Its colour cannot be chosen. */
+  val hasOwnColors: Boolean get() = isSticker || kind == MarkupKind.Picture || kind == MarkupKind.Lens
+
+  /** It needs the layer that darkens. */
+  val darkens: Boolean get() = kind == MarkupKind.Highlighter || lens?.lens?.darkens == true
+
   companion object {
-    /** How large a text can be made. */
+    /** How large a text or a sticker can be made. */
     val TEXT_SIZES = 15.0..600.0
 
     /** The server takes this many numbers for one line. */
@@ -147,6 +165,18 @@ data class MarkupView(
     return MarkupPoint(if (mirrorsAcross) width - x else x, if (mirrorsDown) height - y else y)
   }
 
+  /** The transform (a, b, c, d, x, y) that draws the untouched photo, in the units of the view, in the frame. */
+  val photoToFrame: List<Double>
+    get() {
+      val flipX = if (mirrorsAcross) -zoom else zoom
+      val flipY = if (mirrorsDown) -zoom else zoom
+      val a = flipX * cosine
+      val b = flipY * sine
+      val c = -flipX * sine
+      val d = flipY * cosine
+      return listOf(a, b, c, d, (width - a * width - c * height) / 2, (height - b * width - d * height) / 2)
+    }
+
   /** The transform (a, b, c, d, x, y) that draws the frame on a picture of the whole untouched photo, [across] pixels wide. */
   fun photoMatrix(across: Double): List<Double> {
     val scale = across / width
@@ -174,11 +204,11 @@ data class MarkupView(
     return listOf(middle.x - across, middle.y - down, middle.x + across, middle.y + down).map(::round)
   }
 
-  /** The server takes nothing further out. */
-  private fun round(value: Double) = webRound(value.coerceIn(FURTHEST) * 100_000) / 100_000
-
   internal companion object {
     val FURTHEST = -4.0..5.0
+
+    /** The server takes nothing further out. */
+    fun round(value: Double) = webRound(value.coerceIn(FURTHEST) * 100_000) / 100_000
   }
 }
 
@@ -192,10 +222,23 @@ fun interface StickerMeasure {
   fun size(emoji: String, size: Double): Pair<Double, Double>
 }
 
+/** The shape of an uploaded sticker, by its id: a width and a height. */
+fun interface PictureMeasure {
+  fun size(id: String): Pair<Double, Double>
+}
+
 /** The frame with what is needed to know how large a text is. */
-class MarkupCanvas(val view: MarkupView, private val sticker: StickerMeasure = StickerMeasure { _, size -> size to size }, private val measure: MarkupMeasure) {
-  /** How much room a text takes, upright: its width and height. */
+class MarkupCanvas(
+  val view: MarkupView, private val sticker: StickerMeasure = StickerMeasure { _, size -> size to size },
+  private val picture: PictureMeasure = PictureMeasure { 1.0 to 1.0 }, private val measure: MarkupMeasure,
+) {
+  /** How much room a text or a sticker takes, upright: its width and height. */
   fun textSize(mark: MarkupMark): Pair<Double, Double> {
+    if (mark.picture != null) {
+      val (width, height) = picture.size(mark.picture)
+      val scale = mark.width * view.unit / max(width, height)
+      return width * scale to height * scale
+    }
     val size = mark.width * view.unit
     if (mark.isSticker) return sticker.size(mark.text.orEmpty(), size)
     val lines = mark.text.orEmpty().split('\n')
@@ -204,6 +247,7 @@ class MarkupCanvas(val view: MarkupView, private val sticker: StickerMeasure = S
 
   /** What a mark covers in the frame, without the thickness of its lines. */
   fun box(mark: MarkupMark): MarkupBox {
+    if (mark.kind == MarkupKind.Lens) return LensFace(mark, view).box(view)
     val points = MarkupMark.places(mark.points)
     val first = points.firstOrNull() ?: return MarkupBox(0.0, 0.0, 0.0, 0.0)
     if (mark.kind.isLine) {
@@ -216,7 +260,7 @@ class MarkupCanvas(val view: MarkupView, private val sticker: StickerMeasure = S
     var middle = view.toFrame(MarkupPoint((first.x + other.x) / 2, (first.y + other.y) / 2))
     var width = abs(other.x - first.x) * view.width * view.zoom
     var height = abs(other.y - first.y) * view.height * view.zoom
-    if (mark.kind == MarkupKind.Text) {
+    if (mark.kind.isSized) {
       val (across, down) = textSize(mark)
       width = if (view.isSideways) down else across
       height = if (view.isSideways) across else down
@@ -228,8 +272,12 @@ class MarkupCanvas(val view: MarkupView, private val sticker: StickerMeasure = S
     return MarkupBox(middle.x - width / 2, middle.y - height / 2, width, height)
   }
 
-  /** The highest mark at a place of the frame, or nearer to it than [slack]; null where there is none. */
-  fun indexOf(marks: List<MarkupMark>, at: MarkupPoint, slack: Double): Int? = marks.indexOfLast { isOn(it, at, slack) }.takeIf { it >= 0 }
+  /**
+   * The highest mark at a place of the frame, or nearer to it than [slack]; null where there is none. Lenses are changed by themselves,
+   * or they would be over all others.
+   */
+  fun indexOf(marks: List<MarkupMark>, at: MarkupPoint, slack: Double, isLenses: Boolean = false): Int? =
+    marks.indexOfLast { (it.kind == MarkupKind.Lens) == isLenses && isOn(it, at, slack) }.takeIf { it >= 0 }
 
   private fun isOn(mark: MarkupMark, p: MarkupPoint, slack: Double): Boolean {
     if (!mark.kind.isLine) {
@@ -303,14 +351,18 @@ data class MarkupRead(
   val marks: List<MarkupMark> = emptyList(),
   /** Something this app cannot draw: sent back without it, it would be gone. */
   val hasUnknown: Boolean = false,
+  /** The files of the uploaded stickers on it, by their ids. */
+  val pictures: Map<String, ByteArray> = emptyMap(),
 )
 
 /** A drawing with the pictures of it that the server lays on the photo: PNGs of the whole photo before all its edits. */
 class MarkupUpload(
   val marks: List<MarkupMark>,
-  /** What the highlighter drew, which darkens the photo. */
+  /** What the highlighter and the lenses drew that darkens the photo. */
   val highlight: ByteArray?,
   val ink: ByteArray,
+  /** What each of [marks] bends in the photo. */
+  val bends: List<List<LensBend>> = emptyList(),
 )
 
 /** Makes the pictures of a drawing: only this device has the fonts. [longest] is the photo's long edge in pixels. */

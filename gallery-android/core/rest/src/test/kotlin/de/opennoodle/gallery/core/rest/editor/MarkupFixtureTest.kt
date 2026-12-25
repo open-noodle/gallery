@@ -97,7 +97,7 @@ object MarkupRunner : SuiteRunner {
     val colors = photo.getValue("colors").jsonArray.map { it.jsonPrimitive.int }
     val pixels = IntArray(width * height) { (0xff shl 24) or (colors[it * 3] shl 16) or (colors[it * 3 + 1] shl 8) or colors[it * 3 + 2] }
     val loupes = input.getValue("loupes").jsonArray.map { each -> numbers(each).let { (x, y, radius) -> Loupe(x, y, radius) } }
-    Loupe.magnify(pixels, width, height, loupes, input.getValue("degrees").jsonPrimitive.double)
+    PhotoPatch.draw(pixels, width, height, loupes, input.getValue("degrees").jsonPrimitive.double)
     return JsonArray(pixels.flatMap { p -> listOf(16, 8, 0).map { JsonPrimitive(p ushr it and 0xff) } })
   }
 

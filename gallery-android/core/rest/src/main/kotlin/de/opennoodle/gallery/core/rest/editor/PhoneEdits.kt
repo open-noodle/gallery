@@ -3,19 +3,24 @@ package de.opennoodle.gallery.core.rest.editor
 import de.opennoodle.gallery.core.model.RemoteId
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.emptyFlow
+import java.time.LocalTime
 
 /**
  * What an [EditSession] asks for a photo that is edited on this phone. No server is asked: the file says how large it is, it has no
  * edits, and [copy] saves everything at once, as another photo.
  */
-class PhoneEdits(private val size: suspend () -> PhotoSize, internal val copy: suspend (EditDraft) -> Unit) : EditCalls {
+class PhoneEdits(private val size: suspend () -> PhotoSize, internal val copy: suspend (EditDraft) -> Unit, private val takenHere: LocalTime? = null) : EditCalls {
   fun session(scope: CoroutineScope, kept: EditSession.Kept? = null) = EditSession(NONE, TOOLS, this, emptyFlow(), scope, kept)
 
-  override suspend fun photo(id: RemoteId) = EditedPhoto(size(), false, null)
+  override suspend fun photo(id: RemoteId) = EditedPhoto(size(), false, null, takenHere)
   override suspend fun edits(id: RemoteId) = emptyList<EditAction>()
   override suspend fun adjust(id: RemoteId) = AdjustRead(support = AdjustSupport(looks = true, straighten = true))
   override suspend fun markup(id: RemoteId) = MarkupRead()
   override suspend fun faces(id: RemoteId) = emptyList<CropBox>()
+
+  /** The app draws them itself. Nobody looks for faces, so they are put on by hand. */
+  override suspend fun hasLenses() = true
+  override suspend fun eyes(id: RemoteId) = emptyList<List<Double>>()
   override suspend fun trim(id: RemoteId): Trim? = null
 
   override suspend fun saveEdits(id: RemoteId, actions: List<EditAction>) = onlyCopied()

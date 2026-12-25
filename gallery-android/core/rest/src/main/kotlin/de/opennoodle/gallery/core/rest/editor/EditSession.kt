@@ -20,6 +20,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import java.io.IOException
+import java.time.LocalTime
 
 sealed interface EditorState {
   data object Loading : EditorState
@@ -48,6 +49,10 @@ sealed interface EditorState {
     val canDraw: Boolean = false,
     /** Something is drawn that this app does not know: it stays as it is, and no copy can be made of it. */
     val hasUnknownMarks: Boolean = false,
+    /** Lenses can be put on this photo. */
+    val canWear: Boolean = false,
+    /** When the photo was taken, on the clock where it was. */
+    val takenHere: LocalTime? = null,
   ) : EditorState {
     val draft: EditDraft get() = history.present
     val adjustDiffers: Boolean get() = draft.adjust != original.adjust || draft.cleared && support.hasMore
@@ -89,6 +94,8 @@ class EditSession(
   /** What was shown before the process ended. */
   restored: Kept? = null,
   private val patienceMs: Long = 10_000,
+  /** Takes the files of the uploaded stickers on the photo, and says which of them can be drawn now. */
+  private val keepPictures: suspend (Map<String, ByteArray>) -> Set<String> = { it.keys },
 ) {
   /** What survives the process: the history, so that undo still works, and nothing the server has to say again. */
   @Serializable
@@ -125,16 +132,22 @@ class EditSession(
     val transform = TransformEdits.of(actions, facts.size)
     val (adjust, support) = if (tools.adjust) server.adjust(photo) else AdjustRead()
     val trim = if (tools.trim) server.trim(photo) ?: Trim.whole(facts.durationMs ?: 0) else null
-    val drawn = if (tools.adjust) server.markup(photo) else null
+    val read = if (tools.adjust) server.markup(photo) else null
+    val drawn = read?.let { all ->
+      val pictures = if (all.pictures.isEmpty()) emptySet() else keepPictures(all.pictures)
+      // A sticker without its picture cannot be drawn again, so nothing is.
+      all.copy(hasUnknown = all.hasUnknown || all.marks.any { it.kind == MarkupKind.Picture && it.picture !in pictures })
+    }
     val original = EditDraft(transform ?: TransformEdits(), adjust = adjust, trim = trim, marks = drawn?.marks.orEmpty())
     // A crop needs the photo's size, which an old photo may lack: then crop, mirror and turn are not offered.
     val locked = transform == null || facts.size == null
     val history = kept?.takeIf { !locked } ?: EditHistory(original)
     kept = null
+    // Without the photo's size the pictures of a drawing cannot be made.
+    val canDraw = drawn != null && !drawn.hasUnknown && facts.size != null
     return EditorState.Ready(
       tools, facts.size, original, history, transformsLocked = locked, support = support,
-      // Without the photo's size the pictures of a drawing cannot be made.
-      canDraw = drawn != null && !drawn.hasUnknown && facts.size != null, hasUnknownMarks = drawn?.hasUnknown == true,
+      canDraw = canDraw, hasUnknownMarks = drawn?.hasUnknown == true, canWear = canDraw && server.hasLenses(), takenHere = facts.takenHere,
     )
   }
 
@@ -156,6 +169,15 @@ class EditSession(
     throw e
   } catch (_: Exception) {
     emptyList()
+  }
+
+  /** The two eyes of every face, for a lens; null where the server cannot say now. */
+  suspend fun eyes(): List<List<Double>>? = try {
+    server.eyes(photo)
+  } catch (e: CancellationException) {
+    throw e
+  } catch (_: Exception) {
+    null
   }
 
   fun undo() = ready { it.copy(history = it.history.undo()) }

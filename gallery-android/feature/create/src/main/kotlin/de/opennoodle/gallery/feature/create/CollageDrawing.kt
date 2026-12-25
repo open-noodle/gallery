@@ -167,6 +167,7 @@ internal class CollageDrawing(private val design: CollageDesign, private val fra
 
     /** One photo in memory at a time. */
     suspend fun jpeg(maker: CollageMaker, looks: CollageLooks, marks: List<MarkupMark>, picture: suspend (CreatePhoto, Int) -> Bitmap): ByteArray {
+      MarkupDrawing.requirePictures(marks)
       val page = draw(maker, looks, marks, picture)
       try {
         val file = ByteArrayOutputStream()

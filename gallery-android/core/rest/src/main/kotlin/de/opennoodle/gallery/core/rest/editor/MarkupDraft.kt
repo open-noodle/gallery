@@ -65,6 +65,10 @@ data class MarkupDraft(
   val isSigning: Boolean = false,
   /** Something is still under a finger or being typed, and becomes one step once it is done. */
   val isOpen: Boolean = false,
+  /** The Lenses tab is open: fingers only move lenses. */
+  val isLenses: Boolean = false,
+  /** The tool that comes back when it closes. */
+  private val toolBefore: MarkupTool = MarkupTool.Pen,
   private val widths: Map<MarkupTool, Double> = mapOf(MarkupTool.Pen to 6.0, MarkupTool.Highlighter to 28.0, MarkupTool.Pencil to 4.0),
   private val opacities: Map<MarkupTool, Double> = mapOf(MarkupTool.Pen to 100.0, MarkupTool.Highlighter to 45.0, MarkupTool.Pencil to 90.0),
   private val stroke: Stroke? = null,
@@ -114,6 +118,7 @@ data class MarkupDraft(
 
   /** Ends typing. A text without a word would be a mark nobody can see. */
   fun finishText(): MarkupDraft {
+    if (isLenses) return copy(isOpen = false)
     val mark = selected ?: return this
     return if (mark.isSeen) copy(isOpen = false) else removeSelected()
   }
@@ -133,18 +138,71 @@ data class MarkupDraft(
 
   fun stopSigning(): MarkupDraft = copy(isSigning = false)
 
+  // Lenses
+
+  /** Changes between drawing and moving lenses. */
+  fun showLenses(isLenses: Boolean): MarkupDraft = when {
+    isLenses == this.isLenses -> this
+    isLenses -> choose(MarkupTool.Select).copy(isLenses = true, toolBefore = if (tool.kind == null) MarkupTool.Pen else tool)
+    else -> choose(toolBefore).copy(isLenses = false)
+  }
+
+  val lenses: List<MarkupMark> get() = marks.filter { it.kind == MarkupKind.Lens }
+
+  /**
+   * One lens, on every face of the photo; null takes it away. Another one goes where the last one was, also when its eyes were moved.
+   * Without a face it goes in the middle of [region], for people to pull onto the eyes.
+   */
+  fun choose(lens: LensId?, faces: List<List<Double>>, text: String, region: MarkupBox, canvas: MarkupCanvas): MarkupDraft {
+    val calm = cancel()
+    val now = calm.lenses
+    val others = calm.marks.filter { it.kind != MarkupKind.Lens }
+    val eyes = now.map { it.points }.ifEmpty { faces }.ifEmpty { listOf(middle(region, canvas.view)) }
+    val added = if (lens == null) emptyList() else eyes.take((MOST_MARKS - others.size).coerceIn(0, MOST_LENSES)).map {
+      MarkupMark(
+        MarkupKind.Lens, it, MarkupColor.White.hex, width = 1.0, opacity = now.firstOrNull()?.opacity ?: 100.0,
+        text = if (lens.lens.hasText) text.take(MOST_LENS_LETTERS) else null, lens = lens,
+      )
+    }
+    // On a face it needs no pulling, and the dots would hide what it looks like.
+    return calm.copy(marks = others + added, selection = if (added.isNotEmpty() && faces.isEmpty()) others.size else null, isOpen = false)
+  }
+
+  private fun middle(region: MarkupBox, view: MarkupView): List<Double> {
+    val angle = -view.rotation * PI / 180
+    // What is mirrored on screen has its left eye on the right.
+    val reach = min(region.width, region.height) * 0.08 * if (view.mirrorsAcross == view.mirrorsDown) 1 else -1
+    val x = region.x + region.width / 2
+    val y = region.y + region.height / 2
+    return ends(MarkupPoint(x - cos(angle) * reach, y - sin(angle) * reach), MarkupPoint(x + cos(angle) * reach, y + sin(angle) * reach), view)
+  }
+
+  fun setLensStrength(opacity: Double, isDone: Boolean = true): MarkupDraft = changeLenses(isDone) { it.copy(opacity = opacity) }
+
+  /** A step only once the typing ends. */
+  fun setLensText(text: String): MarkupDraft = changeLenses(false) { it.copy(text = text.take(MOST_LENS_LETTERS)) }
+
+  private inline fun changeLenses(isDone: Boolean, body: (MarkupMark) -> MarkupMark): MarkupDraft =
+    copy(marks = marks.map { if (it.kind == MarkupKind.Lens) body(it) else it }, isOpen = !isDone)
+
   // Adding
 
   /** A sticker is larger than words are. */
   fun add(sticker: String, region: MarkupBox, canvas: MarkupCanvas): MarkupDraft = add(MarkupKind.Text, region, canvas, sticker, part = 0.28)
 
+  /** One that was uploaded, by its id. */
+  fun addPicture(id: String, region: MarkupBox, canvas: MarkupCanvas): MarkupDraft = add(MarkupKind.Picture, region, canvas, part = 0.28, picture = id)
+
   /**
    * Puts something in the middle of [region], which is what the crop keeps of the frame. A signature needs one that was made. Letters
    * are [part] of its shorter side.
    */
-  fun add(kind: MarkupKind, region: MarkupBox, canvas: MarkupCanvas, text: String = "", signature: Signature? = null, part: Double = 0.12): MarkupDraft {
+  fun add(
+    kind: MarkupKind, region: MarkupBox, canvas: MarkupCanvas, text: String = "", signature: Signature? = null, part: Double = 0.12, picture: String? = null,
+  ): MarkupDraft {
     if (kind == MarkupKind.Signature && signature == null) return choose(MarkupTool.Select).copy(isSigning = true)
-    if (marks.size >= MOST_MARKS) return this
+    // Lenses are chosen on their own tab.
+    if (marks.size >= MOST_MARKS || kind == MarkupKind.Lens) return this
     val view = canvas.view
     val size = min(region.width, region.height)
     val x = region.x + region.width / 2
@@ -159,6 +217,7 @@ data class MarkupDraft(
       MarkupKind.Text -> MarkupMark(
         kind, place(0.0, 0.0), color, width = webRound(size * part / view.unit).coerceIn(1.0, 1000.0), text = text, font = MarkupFont.Plain,
       )
+      MarkupKind.Picture -> MarkupMark(kind, place(0.0, 0.0), color, width = webRound(size * part / view.unit).coerceIn(1.0, 1000.0), picture = picture)
       MarkupKind.Magnifier -> MarkupMark(kind, place(0.0, 0.0) + place(size * 0.2, 0.0), MarkupColor.White.hex)
       MarkupKind.Signature -> {
         val width = min(size * 0.6, size * 0.4 * signature!!.ratio)
@@ -187,10 +246,10 @@ data class MarkupDraft(
   fun handles(canvas: MarkupCanvas): List<Handle> {
     val mark = selected ?: return emptyList()
     val places = MarkupMark.places(mark.points)
-    if (mark.kind == MarkupKind.Text) return canvas.box(mark).let { listOf(Handle(1, MarkupPoint(it.x + it.width, it.y + it.height))) }
+    if (mark.kind.isSized) return canvas.box(mark).let { listOf(Handle(1, MarkupPoint(it.x + it.width, it.y + it.height))) }
     if (mark.kind.isFreehand || places.size != 2) return emptyList()
     return when (mark.kind) {
-      MarkupKind.Arrow, MarkupKind.Line -> places.mapIndexed { i, p -> Handle(i, canvas.view.toFrame(p)) }
+      MarkupKind.Arrow, MarkupKind.Line, MarkupKind.Lens -> places.mapIndexed { i, p -> Handle(i, canvas.view.toFrame(p)) }
       MarkupKind.Magnifier -> listOf(Handle(1, canvas.view.toFrame(places[1])))
       else -> canvas.box(mark).let { listOf(Handle(0, MarkupPoint(it.x, it.y)), Handle(1, MarkupPoint(it.x + it.width, it.y + it.height))) }
     }
@@ -204,7 +263,7 @@ data class MarkupDraft(
       MarkupTool.Eraser -> held.erased(p, slack, canvas)
       MarkupTool.Select -> {
         val handle = held.handles(canvas).firstOrNull { it.place.distance(p) < reach }?.index
-        val now = if (handle == null) held.copy(selection = canvas.indexOf(held.marks, p, slack)) else held
+        val now = if (handle == null) held.copy(selection = canvas.indexOf(held.marks, p, slack, isLenses)) else held
         now.selected?.let { now.copy(move = Move(p, it.points, it.width, handle)) } ?: now
       }
       else -> {
@@ -260,7 +319,7 @@ data class MarkupDraft(
   private fun moved(move: Move, p: MarkupPoint, canvas: MarkupCanvas): MarkupDraft {
     val mark = selected?.copy(points = move.points) ?: return this
     val view = canvas.view
-    if (mark.kind == MarkupKind.Text && move.handle != null) {
+    if (mark.kind.isSized && move.handle != null) {
       // It grows around its middle, as far as its corner is pulled.
       val b = canvas.box(mark.copy(width = move.width))
       val pulled = 2 * hypot(p.x - b.x - b.width / 2, p.y - b.y - b.height / 2) / max(hypot(b.width, b.height), 1e-6)
@@ -268,7 +327,7 @@ data class MarkupDraft(
     }
     val points = when {
       move.handle == null -> shifted(move.points, p.x - move.start.x, p.y - move.start.y, view)
-      mark.kind == MarkupKind.Arrow || mark.kind == MarkupKind.Line || mark.kind == MarkupKind.Magnifier -> {
+      mark.kind == MarkupKind.Arrow || mark.kind == MarkupKind.Line || mark.kind == MarkupKind.Magnifier || mark.kind == MarkupKind.Lens -> {
         val place = view.toPhoto(p)
         move.points.toMutableList().also {
           it[move.handle * 2] = place.x
@@ -322,7 +381,9 @@ data class MarkupDraft(
 
     /** The most the server takes. */
     private const val MOST_MARKS = 1000
+    private const val MOST_LENSES = 20
     private const val MOST_LETTERS = 500
+    private const val MOST_LENS_LETTERS = 40
 
     /** A shape is not pulled smaller than this. */
     private const val LEAST = 4.0

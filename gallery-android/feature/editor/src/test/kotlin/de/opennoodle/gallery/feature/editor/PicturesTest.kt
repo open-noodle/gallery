@@ -33,11 +33,13 @@ import de.opennoodle.gallery.core.rest.editor.EditAction
 import de.opennoodle.gallery.core.rest.editor.EditDraft
 import de.opennoodle.gallery.core.rest.editor.EditTools
 import de.opennoodle.gallery.core.rest.editor.EditorState
+import de.opennoodle.gallery.core.rest.editor.LensId
 import de.opennoodle.gallery.core.rest.editor.Look
 import de.opennoodle.gallery.core.rest.editor.MarkupFont
 import de.opennoodle.gallery.core.rest.editor.MarkupKind
 import de.opennoodle.gallery.core.rest.editor.MarkupMark
 import de.opennoodle.gallery.core.rest.editor.MarkupRead
+import de.opennoodle.gallery.core.rest.editor.PhotoSize
 import de.opennoodle.gallery.core.rest.editor.Portrait
 import de.opennoodle.gallery.core.rest.editor.PortraitLight
 import de.opennoodle.gallery.core.rest.editor.Trim
@@ -209,10 +211,10 @@ class PicturesTest {
 
   /** A sheet is a window of its own, of the size of the screen, and has to be set up like one. */
   @OptIn(ExperimentalRoborazziApi::class)
-  private fun history(name: String, font: Float = 1f) {
+  private fun sheet(name: String, font: Float = 1f, ports: FakePorts = drawn(emptyList()), show: (EditorStage) -> Unit) {
     RuntimeEnvironment.setFontScale(font)
     val direction = if ("ldrtl" in RuntimeEnvironment.getQualifiers()) LayoutDirection.Rtl else LayoutDirection.Ltr
-    val stage = EditorStage(scope, drawn(emptyList()))
+    val stage = EditorStage(scope, ports)
     stage.open(PHOTO, EditTools(transforms = true, adjust = true))
     compose.setContent {
       // As in the app's manifest, which a test of one module does not have.
@@ -227,6 +229,13 @@ class PicturesTest {
       }
     }
     stage.sampled()
+    show(stage)
+    compose.waitForIdle()
+    val compare = RoborazziOptions.CompareOptions(changeThreshold = .003f, imageComparator = SimpleImageComparator(maxDistance = .1f, hShift = 1, vShift = 1))
+    captureScreenRoboImage("src/test/pictures/$name.png", RoborazziOptions(compareOptions = compare))
+  }
+
+  private fun history(name: String, font: Float = 1f) = sheet(name, font) { stage ->
     val session = stage.opened!!.session
     fun step(by: (EditDraft) -> EditDraft) = session.change(by((session.state.value as EditorState.Ready).draft))
     compose.runOnIdle {
@@ -239,13 +248,48 @@ class PicturesTest {
       session.undo()
     }
     press("history")
-    val compare = RoborazziOptions.CompareOptions(changeThreshold = .003f, imageComparator = SimpleImageComparator(maxDistance = .1f, hShift = 1, vShift = 1))
-    captureScreenRoboImage("src/test/pictures/$name.png", RoborazziOptions(compareOptions = compare))
   }
 
   @Test @Config(qualifiers = "w412dp-h915dp-mdpi") fun steps() = history("history")
   @Test @Config(qualifiers = "de-w412dp-h915dp-night-mdpi") fun stepsLargestFont() = history("history-font-200", font = 2f)
   @Test @Config(qualifiers = "ar-ldrtl-w412dp-h915dp-mdpi") fun stepsRightToLeft() = history("history-rtl")
+
+  private fun ownStickers(name: String, font: Float = 1f, stickers: FakeStickers = FakeStickers("one", "two", "three"), isEditing: Boolean = false) =
+    sheet(name, font, drawn(emptyList()).apply { own = stickers }) {
+      press("tool-Markup")
+      press("markup-stickers")
+      if (isEditing) press("own-stickers-edit")
+    }
+
+  @Test @Config(qualifiers = "w412dp-h915dp-mdpi") fun ownStickers() = ownStickers("stickers-own")
+  @Test @Config(qualifiers = "w412dp-h915dp-mdpi") fun noOwnStickers() = ownStickers("stickers-own-none", stickers = FakeStickers())
+  @Test @Config(qualifiers = "de-w412dp-h915dp-night-mdpi") fun ownStickersLargestFont() = ownStickers("stickers-own-font-200", font = 2f, isEditing = true)
+  @Test @Config(qualifiers = "ar-ldrtl-w412dp-h915dp-mdpi") fun ownStickersRightToLeft() = ownStickers("stickers-own-rtl")
+
+  /** A server that found [eyes] on the face that is the photo. */
+  private fun faced(eyes: List<List<Double>> = listOf(EYES), edits: List<EditAction> = emptyList()) = FakePorts(
+    FakeCalls(PhotoSize(800, 600), edits, support = AdjustSupport(looks = true, straighten = true, portrait = true), drawing = MarkupRead(), eyes = eyes),
+  ).apply {
+    makesDepth = true
+    taken = { face() }
+  }
+
+  private fun wearing(stage: EditorStage, lens: LensId? = null) {
+    stage.sampled()
+    press("tool-Lenses")
+    if (lens != null) press("lens-${lens.name}")
+    compose.mainClock.advanceTimeBy(1_000)
+  }
+
+  @Test fun lenses() = picture("lenses", ports = faced()) { wearing(it, LensId.FlowerCrown) }
+  @Test fun lensesRightToLeft() = picture("lenses-rtl", language = "ar", ports = faced()) { wearing(it, LensId.HeartHalo) }
+  @Test fun lensesLargestFont() = picture("lenses-font-200", fontScale = 2f, language = "de", ports = faced()) { wearing(it, LensId.Cat) }
+  @Test fun lensesTablet() = picture("lenses-tablet", Tablet, ports = faced()) { wearing(it, LensId.Retro) }
+  @Test fun lensesLying() = picture("lenses-lying", DpSize(915.dp, 412.dp), ports = faced()) { wearing(it, LensId.BigMouth) }
+  @Test fun lensesWithWords() = picture("lenses-time", language = "de", ports = faced()) { wearing(it, LensId.Time) }
+  @Test fun lensesByHand() = picture("lenses-by-hand", ports = faced(emptyList())) { wearing(it, LensId.Blinds) }
+  @Test fun lensesNoFace() = picture("lenses-no-face", ports = faced(emptyList())) { wearing(it) }
+  @Test fun lensesTurned() = picture("lenses-turned", ports = faced(edits = listOf(EditAction.Rotate(90)))) { wearing(it, LensId.Santa) }
 
   private val copying = EditTools(transforms = true, adjust = true, copies = true)
   @Test fun saveCopy() = picture("save-copy", tools = copying, ports = newest(edits = listOf(EditAction.Rotate(90)))) { it.sampled() }

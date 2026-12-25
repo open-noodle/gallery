@@ -1,7 +1,9 @@
 package de.opennoodle.gallery.feature.editor
 
 import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
 import android.view.TextureView
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
@@ -40,6 +42,7 @@ import de.opennoodle.gallery.core.rest.editor.MarkupRead
 import de.opennoodle.gallery.core.rest.editor.MarkupUpload
 import de.opennoodle.gallery.core.rest.editor.PhotoSize
 import de.opennoodle.gallery.core.rest.editor.Signature
+import de.opennoodle.gallery.core.rest.editor.StickerCalls
 import de.opennoodle.gallery.core.rest.editor.StickerMemory
 import de.opennoodle.gallery.core.rest.editor.Trim
 import de.opennoodle.gallery.ui.design.strings.ProvideStrings
@@ -47,17 +50,21 @@ import de.opennoodle.gallery.ui.design.strings.rememberStringsLoader
 import de.opennoodle.gallery.ui.design.theme.GalleryTheme
 import de.opennoodle.gallery.ui.editing.LocalDrawing
 import de.opennoodle.gallery.ui.editing.MarkupKept
+import de.opennoodle.gallery.ui.editing.StickerPictures
 import de.opennoodle.gallery.ui.motion.Haptics
 import de.opennoodle.gallery.ui.motion.LocalHaptics
 import de.opennoodle.gallery.ui.motion.LocalMotionPolicy
 import de.opennoodle.gallery.ui.motion.MotionPolicy
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
+import java.time.LocalTime
 import java.util.UUID
 import kotlin.math.sin
 
@@ -92,6 +99,8 @@ class FakeCalls(
   var support: AdjustSupport = AdjustSupport(),
   /** Null: a server that keeps no drawings. */
   var drawing: MarkupRead? = null,
+  /** The eyes on the photo; null: a server without lenses. */
+  var eyes: List<List<Double>>? = null,
 ) : EditCalls {
   val calls = mutableListOf<String>()
   var failing: AppError? = null
@@ -107,7 +116,7 @@ class FakeCalls(
 
   override suspend fun photo(id: RemoteId): EditedPhoto {
     check()
-    return EditedPhoto(size, trim != null || lengthMs != 4_000L, lengthMs)
+    return EditedPhoto(size, trim != null || lengthMs != 4_000L, lengthMs, LocalTime.of(19, 20))
   }
 
   override suspend fun edits(id: RemoteId) = edits.also { check() }
@@ -155,6 +164,18 @@ class FakeCalls(
   var faces = emptyList<CropBox>()
   override suspend fun faces(id: RemoteId) = faces.also { check() }
 
+  override suspend fun hasLenses() = eyes != null
+
+  /** Asking for the eyes waits for it. */
+  var looking: CompletableDeferred<Unit>? = null
+  var eyesAsked = 0
+  override suspend fun eyes(id: RemoteId): List<List<Double>> {
+    eyesAsked++
+    looking?.await()
+    check()
+    return eyes.orEmpty()
+  }
+
   override suspend fun trim(id: RemoteId) = trim.also { check() }
 
   override suspend fun saveTrim(id: RemoteId, trim: Trim) {
@@ -190,13 +211,15 @@ class FakePorts(val calls: FakeCalls = FakeCalls()) : EditorPorts {
   var pictureAsked = 0
   var taken: () -> Bitmap = { picture() }
   override var cropGuide = CropGuideChoice()
+  var own: StickerCalls? = null
   override val markup = object : MarkupKept {
     override var signature: Signature? = null
     override var stickers = StickerMemory()
+    override val own get() = this@FakePorts.own
   }
 
   override fun session(photo: RemoteId, tools: EditTools, kept: EditSession.Kept?, scope: CoroutineScope) =
-    EditSession(photo, tools, calls, edited, scope, kept, patienceMs = 50)
+    EditSession(photo, tools, calls, edited, scope, kept, patienceMs = 50, keepPictures = { StickerPictures.add(it) })
 
   override suspend fun picture(photo: RemoteId, longest: Int): Bitmap {
     pictureAsked++
@@ -229,6 +252,58 @@ class FakePorts(val calls: FakeCalls = FakeCalls()) : EditorPorts {
     saved += photo
   }
 }
+
+/** Uploaded stickers: a green disc for each. */
+class FakeStickers(vararg ids: String) : StickerCalls {
+  val ids = ids.toMutableList()
+  val sent = mutableListOf<ByteArray>()
+  var failing: AppError? = null
+  var pictures = 0
+
+  private fun check() = failing?.let { throw AppException(it) }
+  override suspend fun list() = ids.toList().also { check() }
+  override suspend fun picture(id: String): ByteArray {
+    check()
+    pictures++
+    return FILE
+  }
+  override suspend fun add(png: ByteArray): String {
+    check()
+    sent += png
+    return "added-${sent.size}".also { ids.add(0, it) }
+  }
+  override suspend fun remove(id: String) {
+    check()
+    ids.remove(id)
+  }
+
+  companion object {
+    val FILE: ByteArray by lazy {
+      val disc = Bitmap.createBitmap(120, 120, Bitmap.Config.ARGB_8888)
+      Canvas(disc).drawCircle(60f, 60f, 56f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(20, 160, 90) })
+      ByteArrayOutputStream().also { disc.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+    }
+  }
+}
+
+/** A face like a drawing of one, its eyes at [EYES]. */
+fun face(width: Int = 800, height: Int = 600): Bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).apply {
+  val on = Canvas(this)
+  val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+  fun disc(x: Double, y: Double, radius: Double, rgb: Int) {
+    paint.color = rgb
+    on.drawCircle((x * width).toFloat(), (y * height).toFloat(), (radius * width).toFloat(), paint)
+  }
+  on.drawColor(Color.rgb(96, 140, 176))
+  disc(.5, .52, .2, Color.rgb(226, 178, 140))
+  for (x in listOf(EYES[0], EYES[2])) {
+    disc(x, EYES[1], .026, Color.WHITE)
+    disc(x, EYES[1], .014, Color.rgb(50, 40, 40))
+  }
+  disc(.5, .66, .035, Color.rgb(170, 70, 80))
+}
+
+val EYES = listOf(.42, .46, .58, .46)
 
 /** The phone's photos: every file is [picture], and what is added is counted. */
 class FakePhone : PhonePhotos {

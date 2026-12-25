@@ -4,6 +4,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import de.opennoodle.gallery.core.rest.editor.LensId
 import de.opennoodle.gallery.core.rest.editor.MarkupBox
 import de.opennoodle.gallery.core.rest.editor.MarkupCanvas
 import de.opennoodle.gallery.core.rest.editor.MarkupDraft
@@ -12,6 +13,7 @@ import de.opennoodle.gallery.core.rest.editor.MarkupMark
 import de.opennoodle.gallery.core.rest.editor.MarkupTool
 import de.opennoodle.gallery.core.rest.editor.MarkupView
 import de.opennoodle.gallery.core.rest.editor.Signature
+import de.opennoodle.gallery.core.rest.editor.StickerCalls
 import de.opennoodle.gallery.core.rest.editor.StickerMemory
 
 /** What is drawn on: a photo in the editor, or the page of a collage. It keeps what is drawn, and the way back. */
@@ -33,6 +35,9 @@ interface MarkupKept {
   /** The one that was last drawn on this device, by whoever is signed in. */
   var signature: Signature?
   var stickers: StickerMemory
+
+  /** The stickers this person uploaded; null where no server is asked. */
+  val own: StickerCalls? get() = null
 }
 
 /** The tools of Markup over a page: what it holds is what they change. */
@@ -45,6 +50,8 @@ class MarkupDesk(private val page: MarkupPage, private val kept: MarkupKept) {
 
   /** What Add offers. */
   val added: List<MarkupKind> = MarkupDraft.ADDED.filter { it != MarkupKind.Magnifier || page.hasMagnifier }
+
+  val own: OwnStickers? = kept.own?.let(::OwnStickers)
 
   var stickers: StickerMemory
     get() = kept.stickers
@@ -78,6 +85,22 @@ class MarkupDesk(private val page: MarkupPage, private val kept: MarkupKept) {
   fun add(sticker: String) {
     put { region, canvas -> add(sticker, region, canvas) }
     stickers = stickers.used(sticker)
+  }
+
+  /** Puts an uploaded one on it. */
+  fun addPicture(id: String) = put { region, canvas -> addPicture(id, region, canvas) }
+
+  /** The ids of the uploaded stickers on the page that cannot be drawn yet: after the process ended they are fetched again. */
+  val missing: List<String> get() = page.marks.mapNotNull { it.picture }.distinct().filter { StickerPictures[it] == null }
+
+  // Lenses
+
+  /** One lens on [faces]; null takes it away. */
+  fun choose(lens: LensId?, faces: List<List<Double>>, text: String) = put { region, canvas -> choose(lens, faces, text, region, canvas) }
+
+  /** Fingers move lenses, and nothing else. */
+  fun showLenses(isLenses: Boolean) {
+    if (draft.isLenses != isLenses) act { it.showLenses(isLenses) }
   }
 
   /** Keeps what was signed on this device and puts it on the page. */

@@ -61,11 +61,12 @@ import kotlinx.coroutines.withContext
 /** Every emoji this device has a picture for, to stick on a photo or a collage. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun StickerSheet(desk: MarkupDesk, onDismiss: () -> Unit, onPick: (String) -> Unit) = Sheet(tr(S.editor_markup_sticker), onDismiss) {
+internal fun StickerSheet(desk: MarkupDesk, onDismiss: () -> Unit, onOwn: (String) -> Unit, onPick: (String) -> Unit) = Sheet(tr(S.editor_markup_sticker), onDismiss) {
   val drawing = LocalDrawing.current
   val groups by produceState(emptyList<Pair<EmojiGroup, List<Emoji>>>()) {
     value = withContext(drawing) { Stickers.here }
   }
+  val own = desk.own?.let { rememberOwnStickerSection(it, onOwn) }
   var query by remember { mutableStateOf("") }
   var tone by remember { mutableIntStateOf(desk.stickers.tone) }
   // They have the tone they were used with.
@@ -90,16 +91,17 @@ internal fun StickerSheet(desk: MarkupDesk, onDismiss: () -> Unit, onPick: (Stri
       Grid { emoji(found, tone, "found", onPick) }
     }
   } else {
-    Groups(recent, groups, tone, onPick)
+    Groups(own?.takeIf { it.isShown }, recent, groups, tone, onPick)
   }
 }
 
 @Composable
-private fun ColumnScope.Groups(recent: List<Emoji>, groups: List<Pair<EmojiGroup, List<Emoji>>>, tone: Int, onPick: (String) -> Unit) {
+private fun ColumnScope.Groups(own: OwnStickerSection?, recent: List<Emoji>, groups: List<Pair<EmojiGroup, List<Emoji>>>, tone: Int, onPick: (String) -> Unit) {
   val scope = rememberCoroutineScope()
   val state = rememberLazyGridState()
   // Where each group's title is.
-  val starts = remember(groups) { groups.runningFold(if (recent.isEmpty()) 0 else recent.size + 1) { at, group -> at + group.second.size + 1 } }
+  val before = (own?.count ?: 0) + if (recent.isEmpty()) 0 else recent.size + 1
+  val starts = remember(groups, before) { groups.runningFold(before) { at, group -> at + group.second.size + 1 } }
   val label = tr(S.editor_sticker_groups)
   Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).semantics { contentDescription = label }) {
     groups.forEachIndexed { i, (group, _) ->
@@ -112,6 +114,7 @@ private fun ColumnScope.Groups(recent: List<Emoji>, groups: List<Pair<EmojiGroup
     }
   }
   Grid(state) {
+    own?.apply { show() }
     if (recent.isNotEmpty()) {
       title("recent", S.recent)
       emoji(recent, tone, "recent", onPick)

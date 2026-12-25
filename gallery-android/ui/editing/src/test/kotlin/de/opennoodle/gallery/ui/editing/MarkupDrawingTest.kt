@@ -73,7 +73,8 @@ class MarkupDrawingTest {
 
   @Test
   fun `every kind is drawn in its place, no wider than its lines`() {
-    for (kind in MarkupKind.entries) {
+    // Lenses and uploaded stickers are more than lines: `LensDrawingTest`.
+    for (kind in MarkupKind.entries - MarkupKind.Lens - MarkupKind.Picture) {
       val isText = kind == MarkupKind.Text
       val mark = MarkupMark(
         kind, if (isText) listOf(.5, .5) else if (kind == MarkupKind.Magnifier) listOf(.5, .5, .6, .5) else listOf(.3, .3, .7, .7), width = if (isText) 80.0 else 10.0,

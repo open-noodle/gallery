@@ -13,11 +13,18 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.put
+import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.format.DateTimeParseException
 import java.util.Base64
 import kotlin.math.roundToLong
 
 /** What the editor needs to know of a photo before it opens: its size before edits, and a video's length. */
-data class EditedPhoto(val size: PhotoSize?, val isVideo: Boolean, val durationMs: Long?)
+data class EditedPhoto(
+  val size: PhotoSize?, val isVideo: Boolean, val durationMs: Long?,
+  /** When it was taken, on the clock where it was. */
+  val takenHere: LocalTime? = null,
+)
 
 /** A new photo made of another one's edits. [stacked]: it lies in one stack with the photo it was made of. */
 data class EditCopy(val id: RemoteId, val stacked: Boolean)
@@ -54,6 +61,12 @@ interface EditCalls {
    */
   suspend fun saveCopy(id: RemoteId, actions: List<EditAction>, adjust: Adjust?, support: AdjustSupport, markup: MarkupUpload?): EditCopy
 
+  /** The server knows lenses, which came with the stickers people upload. */
+  suspend fun hasLenses(): Boolean
+
+  /** The two eyes of every face on the photo without its edits, as a lens takes them, the largest face first. */
+  suspend fun eyes(id: RemoteId): List<List<Double>>
+
   /** The faces the server found, each in parts of the picture it was found in: the photo with its edits. */
   suspend fun faces(id: RemoteId): List<CropBox>
 
@@ -76,7 +89,7 @@ class EditServer(transport: HttpTransport) : EditCalls {
     val exif = answer["exifInfo"] as? JsonObject
     val size = PhotoSize.of(exif.int("exifImageWidth"), exif.int("exifImageHeight"), (exif?.get("orientation") as? JsonPrimitive)?.contentOrNull)
     val isVideo = (answer["type"] as? JsonPrimitive)?.contentOrNull == "VIDEO"
-    return EditedPhoto(size, isVideo, durationOf(answer["duration"]))
+    return EditedPhoto(size, isVideo, durationOf(answer["duration"]), timeOf((answer["localDateTime"] as? JsonPrimitive)?.contentOrNull))
   }
 
   override suspend fun edits(id: RemoteId): List<EditAction> {
@@ -163,20 +176,37 @@ class EditServer(transport: HttpTransport) : EditCalls {
     // Without a list it is no drawing, so nothing is offered that would be saved over it.
     val all = answer["marks"] as? JsonArray ?: return null
     val marks = all.mapNotNull { (it as? JsonObject)?.let(::mark) }
-    return MarkupRead(marks, hasUnknown = marks.size < all.size)
+    return MarkupRead(marks, hasUnknown = marks.size < all.size, pictures = pictures(answer["pictures"] as? JsonArray))
   }
 
-  /** Null for a kind or font this app does not know. */
+  /** Not from a server without uploaded stickers. */
+  private fun pictures(all: JsonArray?): Map<String, ByteArray> = buildMap {
+    for (each in all.orEmpty()) {
+      fun text(name: String) = ((each as? JsonObject)?.get(name) as? JsonPrimitive)?.contentOrNull
+      val id = text("id") ?: continue
+      try {
+        put(id, Base64.getDecoder().decode(text("data") ?: continue))
+      } catch (_: IllegalArgumentException) {
+        // Without its picture it is something this app cannot draw.
+      }
+    }
+  }
+
+  /** Null for a kind, font or lens this app does not know. */
   private fun mark(value: JsonObject): MarkupMark? {
     fun text(name: String) = (value[name] as? JsonPrimitive)?.contentOrNull
     fun number(name: String) = (value[name] as? JsonPrimitive)?.doubleOrNull
     fun numbers(list: JsonArray): List<Double>? = list.map { (it as? JsonPrimitive)?.doubleOrNull ?: return null }
     val font = text("font")?.let { MarkupFont.of(it) ?: return null }
+    val kind = MarkupKind.of(text("kind")) ?: return null
+    val points = numbers(value["points"] as? JsonArray ?: return null) ?: return null
+    val lens = if (kind == MarkupKind.Lens) LensId.of(text("lens"))?.takeIf { points.size == 4 } ?: return null else null
+    val picture = if (kind == MarkupKind.Picture) text("picture") ?: return null else null
     return MarkupMark(
-      MarkupKind.of(text("kind")) ?: return null, numbers(value["points"] as? JsonArray ?: return null) ?: return null, text("color") ?: return null,
+      kind, points, text("color") ?: return null,
       number("width") ?: return null, number("opacity") ?: return null, text("text"), font,
       filled = (value["filled"] as? JsonPrimitive)?.booleanOrNull ?: false,
-      strokes = (value["strokes"] as? JsonArray)?.map { numbers(it as? JsonArray ?: return null) ?: return null },
+      strokes = (value["strokes"] as? JsonArray)?.map { numbers(it as? JsonArray ?: return null) ?: return null }, picture = picture, lens = lens,
     )
   }
 
@@ -186,7 +216,7 @@ class EditServer(transport: HttpTransport) : EditCalls {
 
   private fun wire(markup: MarkupUpload) = buildJsonObject {
     fun numbers(all: List<Double>) = JsonArray(all.map(::JsonPrimitive))
-    val marks = markup.marks.map { mark ->
+    val marks = markup.marks.mapIndexed { i, mark ->
       buildJsonObject {
         put("kind", mark.kind.wire)
         put("color", mark.color)
@@ -197,12 +227,42 @@ class EditServer(transport: HttpTransport) : EditCalls {
         mark.font?.let { put("font", it.wire) }
         if (mark.filled) put("filled", true)
         mark.strokes?.let { all -> put("strokes", JsonArray(all.map(::numbers))) }
+        mark.picture?.let { put("picture", it) }
+        mark.lens?.let { put("lens", it.wire) }
+        markup.bends.getOrNull(i)?.takeIf { it.isNotEmpty() }?.let { bends ->
+          put(
+            "bends",
+            JsonArray(
+              bends.map { bend ->
+                buildJsonObject {
+                  put("points", numbers(bend.points))
+                  put("across", bend.across)
+                  put("down", bend.down)
+                }
+              },
+            ),
+          )
+        }
       }
     }
     put("marks", JsonArray(marks))
     val letters = Base64.getEncoder()
     markup.highlight?.let { put("highlight", letters.encodeToString(it)) }
     put("ink", letters.encodeToString(markup.ink))
+  }
+
+  override suspend fun hasLenses(): Boolean = try {
+    StickerServer(api).list()
+    true
+  } catch (_: AppException) {
+    false
+  }
+
+  override suspend fun eyes(id: RemoteId): List<List<Double>> {
+    val answer = api.fetch<JsonObject>("GET", listOf("assets", "$id", "markup", "faces"))
+    return (answer["faces"] as? JsonArray).orEmpty().mapNotNull { face ->
+      ((face as? JsonObject)?.get("eyes") as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.doubleOrNull }?.takeIf { it.size == 4 }
+    }
   }
 
   override suspend fun faces(id: RemoteId): List<CropBox> =
@@ -248,6 +308,13 @@ class EditServer(transport: HttpTransport) : EditCalls {
     fun JsonObject?.int(name: String) = (this?.get(name) as? JsonPrimitive)?.intOrNull
 
     val JsonPrimitive.contentOrNull: String? get() = if (isString) content else content.takeIf { it != "null" }
+
+    /** `localDateTime` is that clock written as if it were UTC, on some servers without saying so. */
+    fun timeOf(text: String?): LocalTime? = try {
+      text?.let { LocalDateTime.parse(it.removeSuffix("Z").removeSuffix("+00:00")).toLocalTime() }
+    } catch (_: DateTimeParseException) {
+      null
+    }
 
     /** Milliseconds as Gallery has them, or Immich's `H:MM:SS.ffffff`. */
     fun durationOf(value: Any?): Long? {

@@ -43,6 +43,7 @@ import de.opennoodle.gallery.feature.editor.EditorStage
 import de.opennoodle.gallery.feature.editor.PhonePhotos
 import de.opennoodle.gallery.feature.editor.editorDepth
 import de.opennoodle.gallery.feature.editor.editorPicture
+import de.opennoodle.gallery.ui.editing.StickerPictures
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -84,7 +85,10 @@ private class AppEditorPorts(private val core: AppCore, private val context: Con
 
   override fun session(photo: RemoteId, tools: EditTools, kept: EditSession.Kept?, scope: CoroutineScope): EditSession {
     val transport = core.connection.transport(session)
-    return EditSession(photo, tools, EditServer(transport), core.sync.edited, scope, kept)
+    return EditSession(
+      photo, tools, EditServer(transport), core.sync.edited, scope, kept,
+      keepPictures = { files -> withContext(Dispatchers.Default) { StickerPictures.add(files) } },
+    )
   }
 
   /** The server's preview without the edits, which the editor applies itself. Kept nowhere: the editor is open only online. */

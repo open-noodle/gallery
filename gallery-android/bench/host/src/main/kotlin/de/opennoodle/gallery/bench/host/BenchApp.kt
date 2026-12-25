@@ -621,6 +621,8 @@ class BenchApp(private val activity: ComponentActivity, val core: FakeCore, val 
     override suspend fun saveMarkup(id: RemoteId, markup: MarkupUpload) = Unit
     override suspend fun removeMarkup(id: RemoteId) = Unit
     override suspend fun faces(id: RemoteId) = emptyList<CropBox>()
+    override suspend fun hasLenses() = true
+    override suspend fun eyes(id: RemoteId) = emptyList<List<Double>>()
     override suspend fun trim(id: RemoteId): Trim? = null
     override suspend fun saveTrim(id: RemoteId, trim: Trim) = Unit
   }
