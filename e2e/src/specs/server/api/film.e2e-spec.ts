@@ -55,10 +55,12 @@ describe('/films', () => {
         async () => {
           const all = await films(owner.accessToken);
           return all.find((film) => film.id === id)?.status;
-        }, {
-        timeout: 90_000,
-        interval: 500,
-      })
+        },
+        {
+          timeout: 90_000,
+          interval: 500,
+        },
+      )
       .not.toBe('making');
     const all = await films(owner.accessToken);
     return all.find((film) => film.id === id)!;
