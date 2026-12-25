@@ -99,7 +99,7 @@ enum Registry {
     let spaces = hasSpaces && f.spaces.list.shown.isEmpty
       ? [LibraryRow("spaces", "person.2", S.spaces, .spaces, place: .spaces)] : []
     let device = LibraryRow(
-      "device", "iphone", S.on_this_device, .deviceAlbums, detail: { library.deviceAlbums.map { $0.count.formatted() } }
+      "device", "iphone", S.on_this_device, .deviceAlbums, detail: { library.deviceAlbumCount?.formatted() }
     )
     return partners + albums + spaces + [list(.recentlyTaken, "recently-taken"), list(.archive, "archive")] + locked + trash + [
       LibraryRow("shared-links", "link", S.shared_links, .sharedLinks),
