@@ -17,6 +17,10 @@ final class Pager: UIView, UIScrollViewDelegate {
   var make: (RowKey) -> PhotoPage
   /// Another photo came to rest in front, by a finger.
   var onTurn: (PhotoPage) -> Void = { _ in }
+  /// This one is on the screen, if only in part.
+  var onSeen: (PhotoPage) -> Void = { _ in }
+  /// This one is let go.
+  var onGone: (PhotoPage) -> Void = { _ in }
 
   init(_ index: TimelineIndex, at key: RowKey, rtl: Bool, make: @escaping (RowKey) -> PhotoPage) {
     self.index = index
@@ -33,8 +37,6 @@ final class Pager: UIView, UIScrollViewDelegate {
     scroll.scrollsToTop = false
     scroll.semanticContentAttribute = .forceLeftToRight
     scroll.delegate = self
-    // Shrunk beside the details, it shows one photo and not those beside it.
-    clipsToBounds = true
     addSubview(scroll)
   }
 
@@ -118,6 +120,7 @@ final class Pager: UIView, UIScrollViewDelegate {
     if let i = index.find(key) { wanted[key] = i }
     for (k, p) in pages where wanted[k] == nil {
       p.rest()
+      onGone(p)
       p.removeFromSuperview()
       pages[k] = nil
     }
@@ -132,6 +135,7 @@ final class Pager: UIView, UIScrollViewDelegate {
         }()
       let frame = CGRect(x: part.x(of: i, pitch: pitch), y: 0, width: bounds.width, height: bounds.height)
       if p.frame != frame { p.frame = frame }
+      if abs(frame.minX - scroll.contentOffset.x) < bounds.width { onSeen(p) }
     }
   }
 
