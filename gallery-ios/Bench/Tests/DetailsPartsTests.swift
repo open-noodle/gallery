@@ -20,7 +20,7 @@ import XCTest
     func space(with asset: RemoteId, for user: RemoteId) async throws -> RemoteId? { nil }
   }
 
-  private final class Asked: PhotoFactsServer, RecognizedTexts, @unchecked Sendable {
+  final class Asked: PhotoFactsServer, RecognizedTexts, @unchecked Sendable {
     var albums: [RemoteId] = []
     var texts: [RemoteId] = []
     var descriptions: [String] = []

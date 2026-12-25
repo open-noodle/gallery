@@ -528,6 +528,7 @@ import UITimeline
       if row.visibility == .locked, let id = row.ref.remote { self?.lockedSeen.insert(id) }
       edits.load(row)
     }
+    viewer.detailsLeft = { edits.endWriting() }
     viewer.overlay = { row in row.ref.remote.map { TextLayer(edits, asset: $0) } }
     viewer.showsServerText = { edits.showsText }
     viewer.items.append(

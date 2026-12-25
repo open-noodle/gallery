@@ -5,7 +5,13 @@ import XCTest
 final class DetailsPageTests: XCTestCase {
   private var app = XCUIApplication()
 
-  override func setUp() { continueAfterFailure = false }
+  override func setUp() {
+    continueAfterFailure = false
+    // A test that failed turned leaves the next one a turned device.
+    XCUIDevice.shared.orientation = .portrait
+  }
+
+  override func tearDown() { XCUIDevice.shared.orientation = .portrait }
 
   /// The photo at 3 is on this device only, with little in its details; the one at 5 is on the server, with people and a description.
   private func open(_ photo: Int = 3) {
@@ -90,7 +96,6 @@ final class DetailsPageTests: XCTestCase {
     open(5)
     swipe(from: 0.7, by: -200, speed: 2000)
     rests(at: stop, "open")
-    let field = app.textViews.firstMatch.exists ? app.textViews.firstMatch : app.textFields.firstMatch
     XCTAssertTrue(field.waitToExist(timeout: 5), app.debugDescription)
     field.tap()
     let keyboard = app.keyboards.firstMatch
@@ -98,7 +103,37 @@ final class DetailsPageTests: XCTestCase {
     app.typeText("Lake")
     field.waitUntilStill()
     XCTAssertLessThan(field.frame.maxY, keyboard.frame.minY, "above the keyboard")
+    XCTAssertLessThan(top, stop, "the page moved up with it")
     swipe(from: 0.3, by: 0, speed: 1500, x: -220)
     XCTAssertTrue(keyboard.waitToGo(timeout: 5), "the edit ends with the photo")
+  }
+
+  private var field: XCUIElement { app.textViews.firstMatch.exists ? app.textViews.firstMatch : app.textFields.firstMatch }
+
+  /// Turned, the page has another height and the keyboard as well.
+  func testTurnedWhileWriting() {
+    open(5)
+    app.buttons["Details"].firstMatch.tap()
+    XCTAssertTrue(field.waitToExist(timeout: 5), app.debugDescription)
+    field.tap()
+    let keyboard = app.keyboards.firstMatch
+    XCTAssertTrue(keyboard.waitToExist(timeout: 10))
+    app.typeText("Lake")
+    field.waitUntilStill()
+    // Turned back it is where it was, however often.
+    var places = ["portrait": field.frame.minY]
+    for (to, name) in [(UIDeviceOrientation.landscapeLeft, "landscape"), (.portrait, "portrait"), (.landscapeRight, "landscape"), (.portrait, "portrait")] {
+      XCUIDevice.shared.orientation = to
+      let end = Date().addingTimeInterval(10)
+      while (app.windows.firstMatch.frame.width > app.windows.firstMatch.frame.height) != (to != .portrait), Date() < end {
+        Thread.sleep(forTimeInterval: lookEvery)
+      }
+      screenStill(upTo: 3)
+      field.waitUntilStill()
+      XCTAssertLessThan(field.frame.maxY, keyboard.frame.minY, "above the keyboard, \(name)")
+      XCTAssertGreaterThan(field.frame.minY, 80, "and no further up than it has to, \(name)")
+      XCTAssertEqual(field.frame.minY, places[name] ?? field.frame.minY, accuracy: 3, "where it was, \(name)")
+      places[name] = field.frame.minY
+    }
   }
 }
