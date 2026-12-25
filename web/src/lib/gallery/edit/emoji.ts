@@ -72,9 +72,12 @@ export const findEmoji = (query: string): Emoji[] => {
   );
 };
 
+/** Everyone who can have a skin tone, and the hands between two people: with one of their own, the picture falls apart. */
+const BASES = /\u{200D}🤝|\p{Emoji_Modifier_Base}\u{FE0F}?/gu;
+
 export const withTone = ({ emoji, hasTone }: Emoji, tone: number) => {
   const modifier = hasTone ? TONES.at(tone) : '';
   return modifier
-    ? emoji.replaceAll(/\p{Emoji_Modifier_Base}\u{FE0F}?/gu, (base) => base.replace('\u{FE0F}', '') + modifier)
+    ? emoji.replaceAll(BASES, (base) => (base.startsWith('\u{200D}') ? base : base.replace('\u{FE0F}', '') + modifier))
     : emoji;
 };
