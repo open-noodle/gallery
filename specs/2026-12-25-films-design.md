@@ -52,14 +52,15 @@ list are opened, and only from disk.
 - **Sound:** the music drops to 30 percent while a video with sound plays, half a second down and half a second up.
   `clipSound` turns the sound of all videos on or off. Without music, the film has only the sound of the videos.
 - **What the server reads:** the file that would be played in the viewer, so a trim or an encoded copy counts. HDR is
-  converted, unless tone mapping is turned off. The formats and the protocol are limited to a list, for the reason under "Files from outside".
+  converted, unless tone mapping is turned off. The formats and the protocol are limited to a list, for the reason under
+  "Files from outside".
 - **A video that cannot be read** is shown as its still picture for as long, and the film is made. One that became shorter
   since plays from its start.
 - **Limits:** a film may last four minutes. Each video is decoded with one thread: 30 items with 4K videos then take
   1.8 GB of memory instead of 2.3, and 30 photos alone take 1.4 GB.
 
-A server without this refuses videos with a 400 that says so. A client therefore offers videos only when the server has
-`clips`. The web app always comes with its server.
+A server without this refuses videos with a 400 that says so. So an app offers videos only to a server that says
+`filmVideos` in `GET /server/features`. The web app always comes with its server.
 
 ## Later
 

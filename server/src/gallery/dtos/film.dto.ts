@@ -69,3 +69,12 @@ const FilmResponseSchema = z
 export type FilmClipDto = z.infer<typeof FilmClipSchema>;
 export class FilmCreateDto extends createZodDto(FilmCreateSchema) {}
 export class FilmResponseDto extends createZodDto(FilmResponseSchema) {}
+
+// Spread into GalleryServerFeaturesExtension (src/gallery/dtos/server.dto.ts). Films came before it, so an app cannot tell by
+// them: one that sends a video to a server without it gets a 400.
+export const FilmServerFeatures = {
+  filmVideos: z
+    .boolean()
+    .optional()
+    .describe('Whether a film may have videos in it (`clips` of POST /films). Absent on older servers.'),
+};
