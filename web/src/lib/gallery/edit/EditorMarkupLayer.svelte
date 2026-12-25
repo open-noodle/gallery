@@ -7,6 +7,6 @@
 <!-- What is drawn over the photo in the editor. -->
 <MarkupLayer
   tools={markupTools}
-  isActive={imageAdjustManager.mode === 'markup'}
+  isActive={imageAdjustManager.mode === 'markup' || imageAdjustManager.mode === 'lenses'}
   isShown={!imageAdjustManager.isComparing && !imageAdjustManager.isShowingDepth}
 />

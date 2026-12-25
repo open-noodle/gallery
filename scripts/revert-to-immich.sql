@@ -774,6 +774,7 @@ DROP TABLE IF EXISTS "asset_video_trim" CASCADE;
 DROP TABLE IF EXISTS "asset_image_adjust" CASCADE;
 DROP TABLE IF EXISTS "asset_image_depth" CASCADE;
 DROP TABLE IF EXISTS "asset_markup" CASCADE;
+DROP TABLE IF EXISTS "user_sticker" CASCADE;
 
 -- Library Cleanup (specs/2026-09-23-library-cleanup-design.md)
 DROP TABLE IF EXISTS "cleanup_decision" CASCADE;
@@ -1334,6 +1335,7 @@ DELETE FROM "kysely_migrations"
   '1802200000000-AddImageAdjustPortrait',
   '1802300000000-AddSharedSpaceWithheldNames',
   '1802500000000-AddAssetMarkup',
+  '1802700000000-AddUserStickers',
   -- Pre-rename name, recorded by builds from before the ledger split: this migration was
   -- renumbered off 1793000000000 when fork PR #1060 took that timestamp, but rolling RC instances
   -- had already recorded the pre-rename name. Drop that row too, or upstream's migrator aborts
@@ -1446,7 +1448,7 @@ BEGIN
        'face_identity_favorite_audit', 'person_identity_audit',
        'asset_job_status_gallery',
        'asset_video_trim',
-       'asset_image_adjust', 'asset_image_depth', 'asset_markup',
+       'asset_image_adjust', 'asset_image_depth', 'asset_markup', 'user_sticker',
        'asset_spatial_scene', 'asset_spatial_scene_offer',
        'asset_data_saver_video',
        'asset_face_video_frame',

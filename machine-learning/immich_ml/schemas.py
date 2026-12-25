@@ -123,6 +123,8 @@ class DetectedFace(TypedDict):
     boundingBox: BoundingBox
     embedding: str
     score: float
+    # Gallery: the eyes, the nose and the corners of the mouth, for the lenses of the photo editor
+    landmarks: list[list[float]]
 
 
 FacialRecognitionOutput = list[DetectedFace]

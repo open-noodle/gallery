@@ -2,6 +2,7 @@
   import AdjustHistory from '#lib/gallery/edit/AdjustHistory.svelte';
   import AdjustSteps from '#lib/gallery/edit/AdjustSteps.svelte';
   import CropTools from '#lib/gallery/edit/CropTools.svelte';
+  import LensPanel from '#lib/gallery/edit/LensPanel.svelte';
   import LookButton from '#lib/gallery/edit/LookButton.svelte';
   import MarkupPanel from '#lib/gallery/edit/MarkupPanel.svelte';
   import PortraitPanel from '#lib/gallery/edit/PortraitPanel.svelte';
@@ -31,7 +32,12 @@
     ...(hasPortraitTab || imageAdjustManager.mode === 'portrait'
       ? [{ mode: 'portrait', label: $t('editor_portrait') } as const]
       : []),
-    ...(imageAdjustManager.canMarkUp ? [{ mode: 'markup', label: $t('editor_markup') } as const] : []),
+    ...(imageAdjustManager.canMarkUp
+      ? ([
+          { mode: 'lenses', label: $t('editor_lenses') },
+          { mode: 'markup', label: $t('editor_markup') },
+        ] as const)
+      : []),
     { mode: 'crop', label: $t('crop') },
   ] as const);
 
@@ -56,8 +62,8 @@
   ])}
 />
 
-<!-- Edit (looks and sliders), Portrait (blur and light) or Crop (Immich's aspect-ratio grid, which TransformTool hides while Edit shows). -->
-<!-- They wrap: four of them do not fit beside each other in every language. -->
+<!-- Edit (looks and sliders), Portrait (blur and light), Lenses, Markup or Crop (Immich's aspect-ratio grid, which TransformTool hides while Edit shows). -->
+<!-- They wrap: five of them do not fit beside each other in every language. -->
 <div class="mt-6 flex flex-wrap gap-2">
   {#each modes as { mode, label } (mode)}
     <Button
@@ -188,6 +194,8 @@
   </div>
 {:else if imageAdjustManager.mode === 'portrait'}
   <PortraitPanel />
+{:else if imageAdjustManager.mode === 'lenses'}
+  <LensPanel />
 {:else if imageAdjustManager.mode === 'markup'}
   <div class="mt-5">
     <MarkupPanel tools={markupTools}>

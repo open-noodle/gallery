@@ -9,7 +9,7 @@
     type MarkupTool,
     type MarkupTools,
   } from '#lib/gallery/edit/markup-tools.svelte.ts';
-  import { FILLABLE, TEXT_SIZE, isSticker, markupFont } from '#lib/gallery/edit/markup.ts';
+  import { FILLABLE, SIZED, TEXT_SIZE, isSticker, markupFont } from '#lib/gallery/edit/markup.ts';
   import { MarkupFont, MarkupKind } from '@immich/sdk';
   import { Button, Field, HStack, Icon, Switch } from '@immich/ui';
   import {
@@ -64,8 +64,9 @@
 
   const { selected, drawing } = $derived(tools);
   const isText = $derived(selected?.kind === MarkupKind.Text);
-  /** An emoji has its own colors, and no words. */
-  const isEmoji = $derived(!!selected && isSticker(selected));
+  /** An emoji or a picture has its own colors, and no words. */
+  const isPlainSticker = $derived(!!selected && (isSticker(selected) || selected.kind === MarkupKind.Picture));
+  const isSized = $derived(!!selected && SIZED.has(selected.kind));
   const { magnifier } = $derived(tools.target);
   const added = $derived(ADDED.filter((kind) => magnifier || kind !== MarkupKind.Magnifier));
   const color = $derived(selected?.color ?? tools.color);
@@ -177,13 +178,13 @@
     {#if tools.isSigning}
       <SignaturePad {tools} />
     {:else if tools.isPickingSticker}
-      <StickerPicker onchoose={(emoji) => tools.addSticker(emoji)} />
+      <StickerPicker onchoose={(emoji) => tools.addSticker(emoji)} onpicture={(id) => tools.addPicture(id)} />
     {:else}
       {#if hint}
         <p class="text-xs opacity-70">{hint}</p>
       {/if}
 
-      {#if isText && !isEmoji && selected}
+      {#if isText && !isPlainSticker && selected}
         <textarea
           bind:this={input}
           class="w-full resize-none rounded-xl bg-gray-200 px-3 py-2 text-base dark:bg-white/10"
@@ -209,7 +210,7 @@
       {/if}
 
       {#if selected || drawing}
-        {#if !isEmoji}
+        {#if !isPlainSticker}
           <div class="flex flex-wrap gap-2.5" role="group" aria-label={$t('color')}>
             {#each colors as [name, value] (name)}
               <button
@@ -242,9 +243,9 @@
         {/if}
 
         {@render slider(
-          isText ? $t('editor_markup_size') : $t('editor_markup_thickness'),
+          isSized ? $t('editor_markup_size') : $t('editor_markup_thickness'),
           width,
-          isText ? TEXT_SIZE : { min: 1, max: 60 },
+          isSized ? TEXT_SIZE : { min: 1, max: 60 },
           '',
           setWidth,
         )}
@@ -252,7 +253,7 @@
       {/if}
 
       {#if selected}
-        {#if FILLABLE.has(selected.kind) && !isEmoji}
+        {#if FILLABLE.has(selected.kind) && !isPlainSticker}
           <Field label={isText ? $t('editor_markup_text_background') : $t('editor_markup_fill')}>
             <Switch checked={!!selected.filled} onCheckedChange={(filled) => tools.change({ filled })} />
           </Field>

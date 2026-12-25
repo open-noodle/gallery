@@ -33,6 +33,15 @@ const videoStream = { videoStreams: [{}], audioStreams: [{}], format: {} } as an
 
 const editJob = (id: string) => ({ name: JobName.AssetEditThumbnailGeneration, data: { id } });
 
+const picture = (id: string) => ({
+  kind: 'picture' as const,
+  color: '#000000',
+  width: 200,
+  opacity: 100,
+  points: [0.5, 0.5],
+  picture: id,
+});
+
 describe(GalleryAssetService.name, () => {
   let sut: GalleryAssetService;
   let mocks: ServiceMocks;
@@ -418,11 +427,11 @@ describe(GalleryAssetService.name, () => {
 
         await expect(sut.setMarkup(authStub.admin, assetId, { marks, ink: PNG })).resolves.toEqual({ marks });
 
-        expect(mocks.imageAdjust.upsertMarkup).toHaveBeenCalledWith(assetId, {
-          marks,
-          highlight: null,
-          ink: Buffer.from(PNG, 'base64'),
-        });
+        expect(mocks.imageAdjust.upsertMarkup).toHaveBeenCalledWith(
+          assetId,
+          { marks, highlight: null, ink: Buffer.from(PNG, 'base64') },
+          {},
+        );
         expect(mocks.imageAdjust.upsert).not.toHaveBeenCalled();
         expect(mocks.assetEdit.replaceAll).not.toHaveBeenCalled();
         expect(mocks.job.queue).toHaveBeenCalledExactlyOnceWith(editJob(assetId));
@@ -439,9 +448,129 @@ describe(GalleryAssetService.name, () => {
       });
 
       it('returns the marks without their pictures', async () => {
-        mocks.imageAdjust.getMarks.mockResolvedValue(marks);
+        mocks.imageAdjust.getMarks.mockResolvedValue({ marks, pictures: {} });
 
         await expect(sut.getMarkup(authStub.admin, assetId)).resolves.toEqual({ marks });
+      });
+
+      describe('stickers of your own', () => {
+        const mine = newUuid();
+        const kept = newUuid();
+
+        beforeEach(() => {
+          mocks.asset.getForEdit.mockResolvedValue(image());
+        });
+
+        it('keeps a copy with the photo', async () => {
+          mocks.imageAdjust.getMarks.mockResolvedValue({ marks: [], pictures: {} });
+          mocks.imageAdjust.getStickerPictures.mockResolvedValue([{ id: mine, picture: Buffer.from('mine') }]);
+
+          await expect(
+            sut.setMarkup(authStub.admin, assetId, { marks: [picture(mine), picture(mine)], ink: PNG }),
+          ).resolves.toEqual({
+            marks: [picture(mine), picture(mine)],
+            pictures: [{ id: mine, data: Buffer.from('mine').toString('base64') }],
+          });
+
+          expect(mocks.imageAdjust.getStickerPictures).toHaveBeenCalledExactlyOnceWith(authStub.admin.user.id, [mine]);
+          expect(mocks.imageAdjust.upsertMarkup).toHaveBeenCalledExactlyOnceWith(assetId, expect.anything(), {
+            [mine]: Buffer.from('mine').toString('base64'),
+          });
+        });
+
+        it('keeps those already on the photo, also after they were deleted, and drops those taken off', async () => {
+          mocks.imageAdjust.getMarks.mockResolvedValue({
+            marks: [],
+            pictures: { [kept]: 'a2VwdA==', gone: 'Z29uZQ==' },
+          });
+
+          await sut.setMarkup(authStub.admin, assetId, { marks: [picture(kept)], ink: PNG });
+
+          expect(mocks.imageAdjust.getStickerPictures).not.toHaveBeenCalled();
+          expect(mocks.imageAdjust.upsertMarkup).toHaveBeenCalledExactlyOnceWith(assetId, expect.anything(), {
+            [kept]: 'a2VwdA==',
+          });
+        });
+
+        it("refuses someone else's, and stores nothing", async () => {
+          mocks.imageAdjust.getMarks.mockResolvedValue({ marks: [], pictures: {} });
+          mocks.imageAdjust.getStickerPictures.mockResolvedValue([]);
+
+          await expect(sut.setMarkup(authStub.admin, assetId, { marks: [picture(mine)], ink: PNG })).rejects.toThrow(
+            'Sticker not found',
+          );
+          expect(mocks.imageAdjust.upsertMarkup).not.toHaveBeenCalled();
+          expect(mocks.job.queue).not.toHaveBeenCalled();
+        });
+
+        it('takes at most 20 different ones', async () => {
+          const many = Array.from({ length: 21 }, () => picture(newUuid()));
+          await expect(sut.setMarkup(authStub.admin, assetId, { marks: many, ink: PNG })).rejects.toThrow('at most 20');
+        });
+      });
+
+      describe('getMarkupFaces', () => {
+        const box = { x1: 100, y1: 100, x2: 300, y2: 300 };
+
+        beforeEach(() => {
+          mocks.asset.getForEdit.mockResolvedValue(image());
+        });
+
+        it('returns the eyes the machine learning server found, the largest face first', async () => {
+          mocks.imageAdjust.getOriginalPreview.mockResolvedValue('/preview.jpg');
+          mocks.machineLearning.detectFaces.mockResolvedValue({
+            imageWidth: 1000,
+            imageHeight: 500,
+            faces: [
+              { boundingBox: { x1: 0, y1: 0, x2: 50, y2: 50 }, embedding: '[]', score: 0.9 },
+              {
+                boundingBox: box,
+                embedding: '[]',
+                score: 0.8,
+                landmarks: [
+                  [150, 180],
+                  [250, 190],
+                  [0, 0],
+                ],
+              },
+            ],
+          } as never);
+
+          const { faces } = await sut.getMarkupFaces(authStub.admin, assetId);
+
+          expect(faces).toHaveLength(2);
+          expect(faces[0].eyes).toEqual([0.15, 0.36, 0.25, 0.38]);
+          // A server from before the lenses sends no landmarks: guessed from the box.
+          expect(faces[1].eyes.map((value) => Number(value.toFixed(3)))).toEqual([0.015, 0.042, 0.035, 0.042]);
+          expect(mocks.machineLearning.detectFaces).toHaveBeenCalledExactlyOnceWith('/preview.jpg', expect.anything());
+        });
+
+        it('finds nothing while facial recognition is off, and asks nobody', async () => {
+          mocks.systemMetadata.get.mockResolvedValue({ machineLearning: { facialRecognition: { enabled: false } } });
+
+          await expect(sut.getMarkupFaces(authStub.admin, assetId)).resolves.toEqual({ faces: [] });
+          expect(mocks.machineLearning.detectFaces).not.toHaveBeenCalled();
+        });
+
+        it('finds nothing in a photo without a preview yet', async () => {
+          mocks.imageAdjust.getOriginalPreview.mockResolvedValue(void 0);
+
+          await expect(sut.getMarkupFaces(authStub.admin, assetId)).resolves.toEqual({ faces: [] });
+        });
+
+        it('says so when the machine learning server cannot be reached', async () => {
+          mocks.imageAdjust.getOriginalPreview.mockResolvedValue('/preview.jpg');
+          mocks.machineLearning.detectFaces.mockRejectedValue(new Error('down'));
+
+          await expect(sut.getMarkupFaces(authStub.admin, assetId)).rejects.toThrow('Could not look for faces');
+        });
+
+        it('needs edit access, not only read', async () => {
+          mocks.access.asset.checkOwnerAccess.mockResolvedValue(new Set());
+
+          await expect(sut.getMarkupFaces(authStub.admin, assetId)).rejects.toThrow('asset.edit.create');
+          expect(mocks.machineLearning.detectFaces).not.toHaveBeenCalled();
+        });
       });
 
       it('refuses a video, as the editor does', async () => {

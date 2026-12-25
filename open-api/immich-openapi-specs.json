@@ -7157,6 +7157,63 @@
         "x-immich-state": "Beta"
       }
     },
+    "/assets/{id}/markup/faces": {
+      "get": {
+        "description": "Returns where the eyes of every face are, for a lens to sit on. Nothing is kept. Needs edit access to the photo. Finds no faces while facial recognition is disabled.",
+        "operationId": "getAssetMarkupFaces",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetMarkupFacesResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Find the eyes in an image",
+        "tags": [
+          "Assets"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v1"
+          },
+          {
+            "state": "Beta",
+            "version": "v1"
+          }
+        ],
+        "x-immich-permission": "asset.edit.create",
+        "x-immich-state": "Beta"
+      }
+    },
     "/assets/{id}/metadata": {
       "get": {
         "description": "Retrieve all metadata key-value pairs associated with the specified asset.",
@@ -25790,6 +25847,215 @@
         "x-immich-state": "Stable"
       }
     },
+    "/stickers": {
+      "get": {
+        "description": "The pictures you uploaded to use as stickers in the photo editor and on collages, the newest first.",
+        "operationId": "getStickers",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/StickerResponseDto"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "List your own stickers",
+        "tags": [
+          "Users"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v1"
+          },
+          {
+            "state": "Beta",
+            "version": "v1"
+          }
+        ],
+        "x-immich-permission": "userPreference.read",
+        "x-immich-state": "Beta"
+      },
+      "post": {
+        "description": "Adds a picture to your own stickers. The same picture again is the sticker that is there already.",
+        "operationId": "createSticker",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StickerCreateDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StickerResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Upload a sticker",
+        "tags": [
+          "Users"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v1"
+          },
+          {
+            "state": "Beta",
+            "version": "v1"
+          }
+        ],
+        "x-immich-permission": "userPreference.update",
+        "x-immich-state": "Beta"
+      }
+    },
+    "/stickers/{id}": {
+      "delete": {
+        "description": "Removes a picture from your own stickers. Photos it is on keep it.",
+        "operationId": "deleteSticker",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Delete a sticker",
+        "tags": [
+          "Users"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v1"
+          },
+          {
+            "state": "Beta",
+            "version": "v1"
+          }
+        ],
+        "x-immich-permission": "userPreference.update",
+        "x-immich-state": "Beta"
+      },
+      "get": {
+        "description": "Returns one of your own stickers as a PNG.",
+        "operationId": "getStickerPicture",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Retrieve the picture of a sticker",
+        "tags": [
+          "Users"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v1"
+          },
+          {
+            "state": "Beta",
+            "version": "v1"
+          }
+        ],
+        "x-immich-permission": "userPreference.read",
+        "x-immich-state": "Beta"
+      }
+    },
     "/storage-migration/estimate": {
       "get": {
         "description": "Estimate the number of files and approximate size that would be migrated for the given direction.",
@@ -35485,12 +35751,50 @@
         ],
         "type": "object"
       },
+      "AssetMarkupFaceDto": {
+        "properties": {
+          "eyes": {
+            "description": "The left and the right eye, as parts of the width and height of the photo before all its edits: x, y, x, y",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "eyes"
+        ],
+        "type": "object"
+      },
+      "AssetMarkupFacesResponseDto": {
+        "properties": {
+          "faces": {
+            "description": "The largest first",
+            "items": {
+              "$ref": "#/components/schemas/AssetMarkupFaceDto"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "faces"
+        ],
+        "type": "object"
+      },
       "AssetMarkupResponseDto": {
         "properties": {
           "marks": {
             "description": "Everything drawn on the photo, the lowest first",
             "items": {
               "$ref": "#/components/schemas/MarkupMark"
+            },
+            "type": "array"
+          },
+          "pictures": {
+            "description": "The stickers in the marks. The photo keeps them when their owner deletes them",
+            "items": {
+              "$ref": "#/components/schemas/MarkupPictureDto"
             },
             "type": "array"
           }
@@ -40538,12 +40842,58 @@
           "bubble",
           "text",
           "signature",
-          "magnifier"
+          "magnifier",
+          "picture",
+          "lens"
         ],
         "type": "string"
       },
+      "MarkupLensBend": {
+        "properties": {
+          "across": {
+            "description": "How much is shown in the middle, towards that place: 0.5 is twice as large",
+            "format": "double",
+            "maximum": 4,
+            "minimum": 0.2,
+            "type": "number"
+          },
+          "down": {
+            "description": "The same beside it",
+            "format": "double",
+            "maximum": 4,
+            "minimum": 0.2,
+            "type": "number"
+          },
+          "points": {
+            "description": "The middle of the part and a place on its edge, as parts of the width and height of the photo before all its edits: x, y, x, y",
+            "items": {
+              "format": "double",
+              "maximum": 5,
+              "minimum": -4,
+              "type": "number"
+            },
+            "maxItems": 4000,
+            "minItems": 2,
+            "type": "array"
+          }
+        },
+        "required": [
+          "across",
+          "down",
+          "points"
+        ],
+        "type": "object"
+      },
       "MarkupMark": {
         "properties": {
+          "bends": {
+            "description": "The parts of the photo that a lens bends, one after the other. The server draws these",
+            "items": {
+              "$ref": "#/components/schemas/MarkupLensBend"
+            },
+            "maxItems": 4,
+            "type": "array"
+          },
           "color": {
             "description": "The color, as #rrggbb in lower case",
             "pattern": "^#[\\da-f]{6}$",
@@ -40559,6 +40909,11 @@
           "kind": {
             "$ref": "#/components/schemas/MarkupKind"
           },
+          "lens": {
+            "description": "Which lens is on the face. A client that does not know it must not change the drawing",
+            "pattern": "^[a-z][a-z_]{0,39}$",
+            "type": "string"
+          },
           "opacity": {
             "description": "How opaque it is, 1 to 100",
             "format": "double",
@@ -40566,8 +40921,14 @@
             "minimum": 1,
             "type": "number"
           },
+          "picture": {
+            "description": "The sticker that a picture shows",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          },
           "points": {
-            "description": "Places as parts of the width and height of the photo before all its edits: x, y, x, y and so on. All points of a line drawn by hand; the two ends of a line or an arrow; two opposite corners of a box, an oval, a star, a bubble or a signature; the middle of a text; the middle of a magnifier and a point on its edge",
+            "description": "Places as parts of the width and height of the photo before all its edits: x, y, x, y and so on. All points of a line drawn by hand; the two ends of a line or an arrow; two opposite corners of a box, an oval, a star, a bubble or a signature; the middle of a text or a picture; the middle of a magnifier and a point on its edge; the left and the right eye under a lens",
             "items": {
               "format": "double",
               "maximum": 5,
@@ -40596,12 +40957,12 @@
             "type": "array"
           },
           "text": {
-            "description": "What a text says",
+            "description": "What a text says, or a lens with a text on it",
             "maxLength": 500,
             "type": "string"
           },
           "width": {
-            "description": "How thick the lines are, or how large a text is, in thousandths of the long edge of the photo",
+            "description": "How thick the lines are, how large a text is, or how long the longer side of a picture is, in thousandths of the long edge of the photo",
             "format": "double",
             "maximum": 1000,
             "minimum": 0.1,
@@ -40614,6 +40975,28 @@
           "opacity",
           "points",
           "width"
+        ],
+        "type": "object"
+      },
+      "MarkupPictureDto": {
+        "properties": {
+          "data": {
+            "contentEncoding": "base64",
+            "description": "The PNG file",
+            "format": "base64",
+            "pattern": "^$|^(?:[0-9a-zA-Z+/]{4})*(?:(?:[0-9a-zA-Z+/]{2}==)|(?:[0-9a-zA-Z+/]{3}=))?$",
+            "type": "string"
+          },
+          "id": {
+            "description": "Sticker ID",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "data",
+          "id"
         ],
         "type": "object"
       },
@@ -51034,6 +51417,42 @@
             "type": "boolean"
           }
         },
+        "type": "object"
+      },
+      "StickerCreateDto": {
+        "properties": {
+          "picture": {
+            "contentEncoding": "base64",
+            "description": "A PNG, which may have transparency, at most 512 pixels wide and high",
+            "format": "base64",
+            "maxLength": 1200000,
+            "pattern": "^$|^(?:[0-9a-zA-Z+/]{4})*(?:(?:[0-9a-zA-Z+/]{2}==)|(?:[0-9a-zA-Z+/]{3}=))?$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "picture"
+        ],
+        "type": "object"
+      },
+      "StickerResponseDto": {
+        "properties": {
+          "createdAt": {
+            "description": "When it was uploaded",
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "description": "Sticker ID",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "createdAt",
+          "id"
+        ],
         "type": "object"
       },
       "StorageFolder": {

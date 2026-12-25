@@ -26,6 +26,8 @@ export const galleryHandlers = (data: MockData): Handlers => ({
   getAllSpaces: () => ({ json: [] }),
   // The editor loads the stored image adjustment, and the person page its face suggestions; neither here.
   getAssetMarkup: () => ({ json: { marks: [] } }),
+  getAssetMarkupFaces: () => ({ json: { faces: [] } }),
+  getStickers: () => ({ json: [] }),
   getAssetAdjust: () => ({ json: { exposure: 0, contrast: 0, saturation: 0, invert: false } }),
   // Gallery merges through the endpoint that asks before a cross-owner merge.
   mergePersonLegacy: ({ params, body }) => ({ json: data.mergePeople([params.id, ...body.ids]) }),

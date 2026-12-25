@@ -3,7 +3,7 @@ import { BadRequestException } from '@nestjs/common';
 import { NEUTRAL_IMAGE_ADJUST } from 'src/gallery/dtos/image-adjust.dto.js';
 import type { MarkupMark } from 'src/gallery/dtos/markup.dto.js';
 import { bitmapPixels } from 'src/gallery/utils/image-adjust.js';
-import { getMarkupDrawing, readMarkup } from 'src/gallery/utils/markup.js';
+import { getMarkupDrawing, pictureIdsOf, readMarkup } from 'src/gallery/utils/markup.js';
 import type { Bitmap } from 'src/types.js';
 
 /** 2 x 1 pixels: opaque red, and nothing. */
@@ -16,6 +16,8 @@ const mark = (kind: MarkupMark['kind'], points = [0.1, 0.2, 0.5, 0.6]): MarkupMa
   opacity: 100,
   points,
 });
+
+const lens = (extra: Partial<MarkupMark> = {}): MarkupMark => ({ ...mark('lens'), lens: 'big_eyes', ...extra });
 
 const withSize = (width: number, height: number) => {
   const file = Buffer.from(png, 'base64');
@@ -55,15 +57,67 @@ describe('readMarkup', () => {
     expect(() => readMarkup(dto)).toThrow(BadRequestException);
   });
 
+  describe('lenses', () => {
+    const bends = [{ points: [0.3, 0.6, 0.4, 0.6], across: 1, down: 0.5 }];
+
+    it('takes one that only bends the photo, without a picture', () => {
+      expect(readMarkup({ marks: [lens({ bends })] })).toEqual({
+        marks: [lens({ bends })],
+        highlight: null,
+        ink: null,
+      });
+    });
+
+    it('takes one that is drawn in either picture', () => {
+      expect(readMarkup({ marks: [lens()], highlight: png })?.highlight).toBeInstanceOf(Buffer);
+      expect(readMarkup({ marks: [lens()], ink: png })?.ink).toBeInstanceOf(Buffer);
+    });
+
+    it.each([
+      ['one that does nothing', [lens()]],
+      ['one without a name', [lens({ lens: undefined, bends })]],
+      ['one with a single eye', [lens({ points: [0.1, 0.2], bends })]],
+      ['more than a group photo needs', Array.from({ length: 21 }, () => lens({ bends }))],
+    ])('refuses %s', (_, marks) => {
+      expect(() => readMarkup({ marks })).toThrow(BadRequestException);
+    });
+  });
+
+  it('refuses a sticker of your own that does not say which', () => {
+    expect(() => readMarkup({ marks: [mark('picture', [0.5, 0.5])], ink: png })).toThrow('needs its sticker');
+  });
+
+  it('names each sticker of your own once', () => {
+    const picture = (id: string) => ({ ...mark('picture', [0.5, 0.5]), picture: id });
+    expect(pictureIdsOf([picture('a'), mark('pen'), picture('b'), picture('a')])).toEqual(['a', 'b']);
+  });
+
   it('takes a picture of the largest size', () => {
     expect(readMarkup({ marks: [mark('pen')], ink: withSize(4096, 4096) })?.ink).toBeInstanceOf(Buffer);
   });
 });
 
 describe('getMarkupDrawing', () => {
+  it('bends what the lenses say, in their order', () => {
+    const marks = [
+      lens({
+        bends: [
+          { points: [0.1, 0.2, 0.3, 0.4], across: 1, down: 0.5 },
+          { points: [0.5, 0.6, 0.7, 0.8], across: 0.4, down: 0.4 },
+        ],
+      }),
+      { ...mark('pen'), bends: [{ points: [0, 0, 1, 1], across: 1, down: 1 }] },
+    ];
+    expect(getMarkupDrawing({ marks, highlight: null, ink: null }, { width: 400, height: 200 }, 0).bends).toEqual([
+      { x: 0.1, y: 0.2, edgeX: 0.3, edgeY: 0.4, across: 1, down: 0.5 },
+      { x: 0.5, y: 0.6, edgeX: 0.7, edgeY: 0.8, across: 0.4, down: 0.4 },
+    ]);
+  });
+
   it('measures a magnifier in the pixels of the photo', () => {
     const marks = [mark('pen'), mark('magnifier', [0.5, 0.5, 0.5, 0.75])];
     expect(getMarkupDrawing({ marks, highlight: null, ink: null }, { width: 400, height: 200 }, 3)).toEqual({
+      bends: [],
       loupes: [{ x: 0.5, y: 0.5, radius: 50 / 400 }],
       highlight: undefined,
       ink: undefined,

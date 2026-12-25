@@ -1,6 +1,8 @@
 #[cfg(feature = "codecs")]
 pub use codecs;
 #[cfg(feature = "server")]
+pub mod bend;
+#[cfg(feature = "server")]
 pub mod colour;
 #[cfg(feature = "convert")]
 pub mod convert;
