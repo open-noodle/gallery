@@ -148,8 +148,8 @@ the apps.
 - **Where it stops:** SwiftUI ignores a `ScrollTargetBehavior` on a `List` (tried on iOS 26.5). So the viewer listens to the list's own pan. Where a page is
   let go that may not rest there, the list's own movement ends and the viewer's spring takes over. A position set from outside holds, also while
   rows are added.
-- **Laid out anew,** for another window, with other rows or other room around them, the list moves by itself for a moment. That is not taken for
-  scrolling, and it is put back.
+- **Laid out anew,** for another window or with other room around its rows, the list moves by itself for a moment. That is not taken for scrolling,
+  and it is put back. With other rows it moves too, but sets itself right in the same moment, so there it is left alone.
 - **The keyboard:** the list has the whole page, so it can't make room by itself. The page moves the line that is written in above the keyboard, with the
   same number as everything else, also when the device is turned or the text grows. Where the keyboard is, its layout guide says. What is being
   written is a draft (`PhotoEdits`), which the viewer sends when the details go, as the field may be gone before it hears that it lost the focus.
