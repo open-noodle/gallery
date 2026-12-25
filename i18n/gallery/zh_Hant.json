@@ -1514,7 +1514,7 @@
   "film_too_few": "短片至少需要三張相片。",
   "film_too_long": "短片太長，最長為四分鐘。請縮短影片的顯示時間，或去掉一些影片。",
   "film_view": "觀看",
-  "films_with_music_body": "將相片變成帶有標題和音樂的短片：開啟「精選集」下的「建立」。您的伺服器會製作短片並將其加入您的相片。",
+  "films_with_music_body": "將相片和影片變成帶有標題和音樂的短片：開啟「精選集」下的「建立」。您的伺服器會製作短片並將其加入您的相片。",
   "films_with_music_title": "配樂短片",
   "filter_aspect_landscape": "橫向",
   "filter_aspect_panorama_tall": "直向全景",
