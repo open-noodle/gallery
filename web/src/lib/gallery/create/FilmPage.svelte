@@ -262,7 +262,7 @@
           </div>
         </div>
         <p class="text-sm text-gray-600 tabular-nums dark:text-gray-300" data-testid="film-time">
-          {clock(time)} / {clock(length)}
+          <bdi dir="ltr">{clock(time)} / {clock(length)}</bdi>
         </p>
 
         <div class="w-full">

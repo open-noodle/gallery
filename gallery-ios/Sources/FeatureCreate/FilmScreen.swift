@@ -161,7 +161,8 @@ private struct FilmPreview: View {
       .aspectRatio(size.width / size.height, contentMode: .fit)
       .clipShape(.rect(cornerRadius: 14, style: .continuous))
       .frame(maxHeight: 460)
-      Text(verbatim: "\(Self.clock(model.time)) / \(Self.clock(film.length))")
+      // The time that passed comes first in every language: isolated from right-to-left text.
+      Text(verbatim: "\u{2066}\(Self.clock(model.time)) / \(Self.clock(film.length))\u{2069}")
         .font(.footnote.monospacedDigit()).foregroundStyle(.secondary).accessibilityIdentifier("film-time")
     }
   }
