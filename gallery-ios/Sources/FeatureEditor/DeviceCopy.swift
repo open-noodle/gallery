@@ -23,19 +23,23 @@ enum DeviceCopy {
   }
 
   /// Nil when it cannot be drawn. `taken` is for a file that has no date of its own.
-  static func jpeg(_ data: Data, _ adjust: ImageAdjust, _ transform: TransformDraft, taken: Date, zone: TimeZone = .current) -> Data? {
+  static func jpeg(_ data: Data, _ adjust: ImageAdjust, _ transform: TransformDraft, _ marks: [MarkupMark] = [], taken: Date, zone: TimeZone = .current) -> Data? {
     guard let source = source(data), let size = size(source) else { return nil }
     let fits = min(1, (Double(mostPixels) / (Double(size.width) * Double(size.height))).squareRoot())
     let longest = Int(Double(max(size.width, size.height)) * fits)
-    guard let made = autoreleasepool(invoking: { image(source, longest).flatMap { draw($0, adjust, transform) } }) else { return nil }
+    guard let made = autoreleasepool(invoking: { image(source, longest).flatMap { draw($0, adjust, transform, marks) } }) else { return nil }
     let out = NSMutableData()
     guard let file = CGImageDestinationCreateWithData(out, "public.jpeg" as CFString, 1, nil) else { return nil }
     CGImageDestinationAddImage(file, made, facts(source, made, taken, zone) as CFDictionary)
     return CGImageDestinationFinalize(file) ? out as Data : nil
   }
 
-  static func draw(_ photo: CGImage, _ adjust: ImageAdjust, _ transform: TransformDraft) -> CGImage? {
-    guard let coloured = AdjustPreview.draw(photo, adjust, region: transform.crop) else { return nil }
+  static func draw(_ photo: CGImage, _ adjust: ImageAdjust, _ transform: TransformDraft, _ marks: [MarkupMark] = []) -> CGImage? {
+    guard var coloured = AdjustPreview.draw(photo, adjust, region: transform.crop) else { return nil }
+    if !marks.isEmpty {
+      guard let marked = MarkupDrawing.lay(marks, on: coloured, degrees: adjust.straighten, turn: transform.turn) else { return nil }
+      coloured = marked
+    }
     // The same part of the photo, also where it was too large to be read whole.
     var here = TransformDraft(size: PixelSize(width: photo.width, height: photo.height))
     here.crop = transform.crop

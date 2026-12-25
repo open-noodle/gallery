@@ -101,9 +101,9 @@ struct EditorCallsTests {
     let answers = Mutex([#"{"id":"\#(Self.b)","stackId":"\#(Self.c)"}"#, #"{"id":"\#(Self.b)","stackId":null}"#, #"{"id":"else","stackId":null}"#])
     let server = Server { _ in answers.withLock { $0.removeFirst() } }
     let calls = EditorCalls(ApiCaller(server)), support = AdjustSupport(looks: true, straighten: true)
-    #expect(try await calls.saveCopy(Self.a, [.rotate(90)], ImageAdjust(exposure: 10), support) == EditCopy(id: Self.b, isStacked: true))
-    #expect(try await calls.saveCopy(Self.a, [], nil, support) == EditCopy(id: Self.b, isStacked: false))
-    await #expect(throws: AppError.self) { try await calls.saveCopy(Self.a, [.rotate(90)], nil, support) }
+    #expect(try await calls.saveCopy(Self.a, [.rotate(90)], ImageAdjust(exposure: 10), support, nil) == EditCopy(id: Self.b, isStacked: true))
+    #expect(try await calls.saveCopy(Self.a, [], nil, support, nil) == EditCopy(id: Self.b, isStacked: false))
+    await #expect(throws: AppError.self) { try await calls.saveCopy(Self.a, [.rotate(90)], nil, support, nil) }
     let sent = server.requests
     #expect(sent[0].method == "POST" && sent[0].path == ["assets", Self.a.description, "edits", "copy"])
     let first = body(sent[0])
@@ -111,6 +111,48 @@ struct EditorCallsTests {
     #expect(first.contains(#""edits":[{"action":"rotate","parameters":{"angle":90}}]"#))
     #expect(body(sent[1]) == "{}", "an empty list is refused, so none is sent")
     #expect(body(sent[2]) == #"{"edits":[{"action":"rotate","parameters":{"angle":90}}]}"#)
+  }
+
+  @Test func aDrawingIsReadAndSentWhole() async throws {
+    let marks = [
+      MarkupMark(.pen, points: [0.1, 0.2, 0.3, 0.4], color: "#1d7afc", width: 6, opacity: 80),
+      MarkupMark(.text, points: [0.5, 0.5], width: 60, text: "Hi\nthere", font: .hand, filled: true),
+      MarkupMark(.signature, points: [0.1, 0.1, 0.4, 0.2], width: 6, strokes: [[0, 0, 1, 1]]),
+    ]
+    let server = Server { _ in "{}" }
+    let calls = EditorCalls(ApiCaller(server))
+    let ink = Data([1, 2, 3]), highlight = Data([4])
+    try await calls.setMarkup(Self.a, MarkupUpload(marks: marks, highlight: nil, ink: ink))
+    try await calls.setMarkup(Self.a, MarkupUpload(marks: marks, highlight: highlight, ink: ink))
+    try await calls.removeMarkup(Self.a)
+    let sent = server.requests
+    #expect(sent.map(\.method) == ["PUT", "PUT", "DELETE"] && sent.allSatisfy { $0.path == ["assets", Self.a.description, "markup"] })
+    let first = body(sent[0])
+    #expect(first.contains(#""ink":"AQID""#) && !first.contains("highlight\""), "no layer that is empty")
+    #expect(body(sent[1]).contains(#""highlight":"BA==""#))
+    #expect(!first.contains(#""filled":false"#) && !first.contains("null"), "what is not there is not sent")
+    // What was sent is what a read gives back.
+    let back = try await EditorCalls(ApiCaller(Server { _ in first })).markup(Self.a)
+    #expect(back == MarkupRead(marks))
+    let copy = Server { _ in #"{"id":"\#(Self.b)","stackId":null}"# }
+    _ = try await EditorCalls(ApiCaller(copy)).saveCopy(Self.a, [], nil, AdjustSupport(), MarkupUpload(marks: [marks[0]], highlight: nil, ink: ink))
+    #expect(body(copy.requests[0]).hasPrefix(#"{"markup":{"ink":"AQID","marks":[{"#))
+  }
+
+  @Test func aDrawingOfANewerServerIsSeenNotDropped() async throws {
+    func mark(_ kind: String, _ more: String = "") -> String {
+      ##"{"kind":"\##(kind)","color":"#112233","width":8,"opacity":100,"points":[0.5,0.5,0.6,0.6]\##(more)}"##
+    }
+    func read(_ marks: String...) async throws -> MarkupRead? {
+      let answer = #"{"marks":[\#(marks.joined(separator: ","))]}"#
+      return try await EditorCalls(ApiCaller(Server { _ in answer })).markup(Self.a)
+    }
+    #expect(try await read() == MarkupRead())
+    let known = MarkupMark(.oval, points: [0.5, 0.5, 0.6, 0.6], color: "#112233")
+    #expect(try await read(mark("oval"), mark("sticker")) == MarkupRead([known], hasUnknown: true))
+    #expect(try await read(mark("oval"), #"{"kind":"oval"}"#) == MarkupRead([known], hasUnknown: true))
+    #expect(try await read(mark("text", #","text":"a","font":"gothic""#)) == MarkupRead([], hasUnknown: true))
+    #expect(try await EditorCalls(ApiCaller(Server { _ in nil })).markup(Self.a) == nil, "404: a server that keeps no drawings")
   }
 
   @Test func facesAreReadInPartsOfThePictureTheyWereFoundIn() async throws {

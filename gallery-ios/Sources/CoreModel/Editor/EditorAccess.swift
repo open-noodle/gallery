@@ -8,6 +8,8 @@ public enum EditorTool: String, CaseIterable, Hashable, Sendable {
   case adjust
   /// Blur and light by depth: Gallery's, and offered once the server's answer has shown that it knows them.
   case portrait
+  /// Pens, shapes, text and a signature: Gallery's, and offered once the server has said what is drawn on the photo.
+  case markup
   /// Gallery's.
   case trim
 }
@@ -125,12 +127,12 @@ public func editorTools(_ facts: EditorFacts, _ support: EditorSupport) -> [Edit
     tools[tool] = .hidden
     if place == .device {
       // Drawn by the app itself, so no server has a say. Portrait's depth is the server's, and videos are not made here.
-      if [.looks, .transform, .adjust].contains(tool) { tools[tool] = .available }
+      if [.looks, .transform, .adjust, .markup].contains(tool) { tools[tool] = .available }
       continue
     }
     guard place == .server, facts.mayEdit else { continue }
     let offered = switch tool {
-    case .looks, .portrait: false
+    case .looks, .portrait, .markup: false
     case .transform: facts.kind == .image && support.edits
     case .adjust: facts.kind == .image && support.adjust
     case .trim: facts.kind == .video && support.trim && TrimRange.canTrim(durationSeconds: facts.durationSeconds ?? 0)

@@ -42,6 +42,30 @@ public struct TrimRead: Hashable, Sendable {
   }
 }
 
+/// What is drawn on a photo, as the server holds it.
+public struct MarkupRead: Hashable, Sendable {
+  public var marks: [MarkupMark]
+  /// Something this app cannot draw: sent back without it, it would be gone.
+  public var hasUnknown: Bool
+  public init(_ marks: [MarkupMark] = [], hasUnknown: Bool = false) {
+    self.marks = marks
+    self.hasUnknown = hasUnknown
+  }
+}
+
+/// A drawing with the pictures of it that the server lays on the photo: PNGs of the whole photo before all its edits.
+public struct MarkupUpload: Hashable, Sendable {
+  public var marks: [MarkupMark]
+  /// What the highlighter drew, which darkens the photo.
+  public var highlight: Data?
+  public var ink: Data
+  public init(marks: [MarkupMark], highlight: Data?, ink: Data) {
+    self.marks = marks
+    self.highlight = highlight
+    self.ink = ink
+  }
+}
+
 /// A new photo made of another one's edits.
 public struct EditCopy: Hashable, Sendable {
   public var id: RemoteId
@@ -66,9 +90,14 @@ public protocol EditorServer: Sendable {
   /// Sends only what the server knows; it keeps what it is not told of.
   func setAdjust(_ id: RemoteId, _ adjust: ImageAdjust, _ support: AdjustSupport) async throws
   func removeAdjust(_ id: RemoteId) async throws
-  /// A new photo with these edits; the one it is made of keeps its own. No adjustment is none, also where the photo has
-  /// one; a given one keeps what the server knows and this app does not. The same again gives the same copy.
-  func saveCopy(_ id: RemoteId, _ edits: [AssetEdit], _ adjust: ImageAdjust?, _ support: AdjustSupport) async throws -> EditCopy
+  /// Nil on a server that keeps no drawings.
+  func markup(_ id: RemoteId) async throws -> MarkupRead?
+  func setMarkup(_ id: RemoteId, _ markup: MarkupUpload) async throws
+  func removeMarkup(_ id: RemoteId) async throws
+  /// A new photo with these edits; the one it is made of keeps its own. No adjustment or drawing is none, also where the photo
+  /// has one; a given adjustment keeps what the server knows and this app does not. The same again gives the same copy.
+  func saveCopy(_ id: RemoteId, _ edits: [AssetEdit], _ adjust: ImageAdjust?, _ support: AdjustSupport, _ markup: MarkupUpload?) async throws
+    -> EditCopy
   /// Where the faces are, on the photo with its edits.
   func faces(_ id: RemoteId) async throws -> [UnitRect]
   /// Nil when the video is not trimmed.

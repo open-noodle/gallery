@@ -111,6 +111,7 @@ public struct EditorScreen: View {
           case .transform: CropControls(model: model)
           case .adjust: AdjustControls(model: model)
           case .portrait: PortraitControls(model: model)
+          case .markup: MarkupControls(model: model)
           case .trim: TrimControls(model: model)
           }
           HStack {
@@ -130,6 +131,8 @@ public struct EditorScreen: View {
         .disabled(model.isSaving)
       }
       .scrollBounceBehavior(.basedOnSize)
+      // A finger that signs does not scroll.
+      .scrollDisabled(model.tool == .markup && model.markup.isSigning)
       .frame(maxHeight: panel)
       .fixedSize(horizontal: false, vertical: true)
       .background(.bar)
@@ -139,7 +142,7 @@ public struct EditorScreen: View {
   }
 
   private var imageTools: [EditorTool] {
-    let all: [EditorTool] = model.support.looks ? [.looks, .adjust, .portrait, .transform] : [.transform, .adjust]
+    let all: [EditorTool] = model.support.looks ? [.looks, .adjust, .portrait, .markup, .transform] : [.transform, .adjust, .markup]
     return all.filter { model.tools[$0, default: .hidden] != .hidden }
   }
 
@@ -149,6 +152,7 @@ public struct EditorScreen: View {
     case .transform: S.crop
     case .adjust: S.editor_adjust
     case .portrait: S.editor_portrait
+    case .markup: S.editor_markup
     case .trim: S.edit
     }
   }

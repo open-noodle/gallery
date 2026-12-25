@@ -21,6 +21,9 @@ final class EditorServerFake: EditorServer, EditReadiness, EditorPictures, Video
     var depth: CGImage? = EditorFixtures.depth()
     var faces: [UnitRect] = []
     var trim: TrimRead?
+    /// Nil on a server that keeps no drawings.
+    var markup: MarkupRead?
+    var sentMarkup: MarkupUpload?
     var editable: Set<RemoteId> = []
     /// Whether a copy comes into a stack with its original.
     var stacks = true
@@ -91,7 +94,27 @@ final class EditorServerFake: EditorServer, EditReadiness, EditorPictures, Video
     changed(id)
   }
 
-  func saveCopy(_ id: RemoteId, _ edits: [AssetEdit], _ adjust: ImageAdjust?, _ support: AdjustSupport) async throws -> EditCopy {
+  func markup(_ id: RemoteId) async throws -> MarkupRead? {
+    try call("markup")
+    return state.withLock { $0.markup }
+  }
+
+  func setMarkup(_ id: RemoteId, _ markup: MarkupUpload) async throws {
+    try call("setMarkup \(markup.marks.count)")
+    state.withLock { ($0.markup, $0.sentMarkup) = (MarkupRead(markup.marks), markup) }
+    changed(id)
+  }
+
+  func removeMarkup(_ id: RemoteId) async throws {
+    try call("removeMarkup")
+    state.withLock { $0.markup = MarkupRead() }
+    changed(id)
+  }
+
+  func saveCopy(
+    _ id: RemoteId, _ edits: [AssetEdit], _ adjust: ImageAdjust?, _ support: AdjustSupport, _ markup: MarkupUpload?
+  ) async throws -> EditCopy {
+    state.withLock { $0.sentMarkup = markup }
     try call("saveCopy \(edits) \(adjust.map { "\(Int($0.exposure))" } ?? "none")")
     return EditCopy(id: EditorFixtures.other, isStacked: state.withLock { $0.stacks })
   }
@@ -222,7 +245,7 @@ enum EditorFixtures {
     #expect(m.transform?.edits == [.crop(PixelRect(x: 10, y: 20, width: 100, height: 50)), .rotate(90)])
     #expect(m.adjust == ImageAdjust(exposure: 30))
     #expect(!m.hasChanges, "opening is no change")
-    #expect(m.tools == [.looks: .hidden, .transform: .available, .adjust: .available, .portrait: .hidden, .trim: .hidden], "an older server knows no looks")
+    #expect(m.tools == [.looks: .hidden, .transform: .available, .adjust: .available, .portrait: .hidden, .markup: .hidden, .trim: .hidden], "an older server knows no looks")
   }
 
   @Test func anEditThisAppCannotSendBackTurnsCropOff() async {

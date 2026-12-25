@@ -22,6 +22,10 @@ public actor AdjustPreview {
     return out.makeImage()
   }
 
+  func magnified(_ photo: CGImage, _ loupes: [Loupe], degrees: Double) -> CGImage? {
+    Task.isCancelled ? nil : MarkupDrawing.magnified(photo, loupes, degrees: degrees)
+  }
+
   public func depthPicture(_ source: CGImage, _ depth: DepthMap, straightened degrees: Double) -> CGImage? {
     Task.isCancelled ? nil : portrait.depthPicture(source, depth, degrees: degrees)
   }

@@ -43,11 +43,34 @@ public struct EditorCalls: EditorServer {
     try await caller.send(ApiRequest(method: "DELETE", path: ["assets", id.description, "adjust"]))
   }
 
-  public func saveCopy(_ id: RemoteId, _ edits: [AssetEdit], _ adjust: ImageAdjust?, _ support: AdjustSupport) async throws -> EditCopy {
+  /// The server answers 404 when it knows no drawings.
+  public func markup(_ id: RemoteId) async throws -> MarkupRead? {
+    do {
+      let read: WireMarkup = try await caller.fetch(ApiRequest(method: "GET", path: ["assets", id.description, "markup"]))
+      let marks = read.marks.compactMap { $0.value?.mark }
+      return MarkupRead(marks, hasUnknown: marks.count < read.marks.count)
+    } catch AppError.gone {
+      return nil
+    }
+  }
+
+  public func setMarkup(_ id: RemoteId, _ markup: MarkupUpload) async throws {
+    let body = try caller.encode(JSONValue.object(Self.wire(markup)))
+    try await caller.send(ApiRequest(method: "PUT", path: ["assets", id.description, "markup"], body: body))
+  }
+
+  public func removeMarkup(_ id: RemoteId) async throws {
+    try await caller.send(ApiRequest(method: "DELETE", path: ["assets", id.description, "markup"]))
+  }
+
+  public func saveCopy(
+    _ id: RemoteId, _ edits: [AssetEdit], _ adjust: ImageAdjust?, _ support: AdjustSupport, _ markup: MarkupUpload?
+  ) async throws -> EditCopy {
     var values: [String: JSONValue] = [:]
     // The server refuses an empty list.
     if !edits.isEmpty { values["edits"] = .array(edits.map(Self.wire)) }
     if let adjust { values["adjust"] = .object(Self.wire(adjust, support)) }
+    if let markup { values["markup"] = .object(Self.wire(markup)) }
     let made: WireEditCopy = try await caller.fetch(
       ApiRequest(method: "POST", path: ["assets", id.description, "edits", "copy"], body: try caller.encode(JSONValue.object(values))))
     guard let copy = RemoteId(made.id) else { throw AppError.unsupported }
@@ -101,6 +124,26 @@ public struct EditorCalls: EditorServer {
       "blur": .double(p.blur), "backdrop": .double(p.backdrop), "focus": .double(p.focus), "light": .string(p.light.rawValue),
       "lightStrength": .double(p.lightStrength), "lightX": .double(p.lightX), "lightY": .double(p.lightY), "lightSize": .double(p.lightSize),
     ]
+  }
+
+  private static func wire(_ markup: MarkupUpload) -> [String: JSONValue] {
+    var values: [String: JSONValue] = [
+      "marks": .array(markup.marks.map { .object(wire($0)) }), "ink": .string(markup.ink.base64EncodedString()),
+    ]
+    if let highlight = markup.highlight { values["highlight"] = .string(highlight.base64EncodedString()) }
+    return values
+  }
+
+  private static func wire(_ mark: MarkupMark) -> [String: JSONValue] {
+    var values: [String: JSONValue] = [
+      "kind": .string(mark.kind.rawValue), "color": .string(mark.color), "width": .double(mark.width), "opacity": .double(mark.opacity),
+      "points": .array(mark.points.map { .double($0) }),
+    ]
+    if let text = mark.text { values["text"] = .string(text) }
+    if let font = mark.font { values["font"] = .string(font.rawValue) }
+    if mark.filled { values["filled"] = .bool(true) }
+    if let strokes = mark.strokes { values["strokes"] = .array(strokes.map { .array($0.map { .double($0) }) }) }
+    return values
   }
 
   static func wire(_ edit: AssetEdit) -> JSONValue {
@@ -229,6 +272,30 @@ struct WireEdit: Decodable {
     case "mirror": edit = MirrorAxis(rawValue: try p.decode(String.self, forKey: .axis)).map { .mirror($0) }
     default: edit = nil
     }
+  }
+}
+
+struct WireMarkup: Decodable {
+  var marks: [Tolerant<WireMark>] = []
+}
+
+/// Nil `mark` for a kind or font this app does not know.
+struct WireMark: Decodable {
+  var kind: String
+  var color: String
+  var width: Double
+  var opacity: Double
+  var points: [Double]
+  var text: String?
+  var font: String?
+  var filled: Bool?
+  var strokes: [[Double]]?
+
+  var mark: MarkupMark? {
+    guard let kind = MarkupKind(rawValue: kind), font == nil || MarkupFont(rawValue: font!) != nil else { return nil }
+    return MarkupMark(
+      kind, points: points, color: color, width: width, opacity: opacity, text: text, font: font.flatMap(MarkupFont.init),
+      filled: filled ?? false, strokes: strokes)
   }
 }
 

@@ -67,6 +67,13 @@ import UIMotion
   @ObservationIgnored private(set) var draft: CGImage?
   /// Faces are found on the edited photo, so they are only where the original has them without a crop, turn or straightening.
   private var facesFit = false
+  /// What is drawn on the photo, with its tools.
+  public var markup = MarkupDraft()
+  public private(set) var markupBase: [MarkupMark] = []
+  /// The server holds a mark this app cannot draw; the drawing stays the server's.
+  public private(set) var hasUnknownMarks = false
+  /// A line that rests becomes a neat shape.
+  @ObservationIgnored private var holding: Task<Void, Never>?
   /// Reset takes away what the server holds, also values this app does not know.
   private var wasReset = false
   /// Small copies of the untouched photo, for Auto, the looks' pictures and finding a horizon.
@@ -143,6 +150,7 @@ import UIMotion
         let crops = offered[.transform] != .hidden, colors = offered[.adjust] != .hidden
         async let list = crops ? server.edits(id) : nil
         async let colours = colors ? server.adjust(id) : nil
+        async let drawn = colors ? server.markup(id) : nil
         async let image = pictures.original(id, longest: 2048)
         if let list = try await list {
           hasUnknownEdits = list.hasUnknown
@@ -154,6 +162,10 @@ import UIMotion
         if read.support.looks { offered[.looks] = offered[.adjust] }
         // A photo that has a portrait keeps its tab, also where no new depth maps are made.
         if read.support.portrait, services.makesDepth() || read.adjust.portrait.isActive { offered[.portrait] = offered[.adjust] }
+        let marks = try await drawn
+        (markupBase, hasUnknownMarks) = (marks?.marks ?? [], marks?.hasUnknown ?? false)
+        // Without the photo's size its pictures cannot be drawn.
+        if marks != nil, !hasUnknownMarks, !a.size.isEmpty { offered[.markup] = offered[.adjust] }
         facesFit = transformBase?.isNeutral ?? false && read.adjust.straighten == 0
         let loaded = try await image
         picture = loaded
@@ -190,6 +202,7 @@ import UIMotion
   private func begin(_ offered: [EditorTool: ToolState]) {
     transform = transformBase
     adjust = adjustBase
+    markup = MarkupDraft(markupBase)
     trim = trimBase
     look = nil
     lookStrength = 100
@@ -245,11 +258,24 @@ import UIMotion
     return abs(now.start - was.start) > 0.001 || abs(now.end - was.end) > 0.001
   }
 
-  public var hasChanges: Bool { transformChanged || adjustChanged || trimChanged }
+  var markupChanged: Bool { tools[.markup, default: .hidden] != .hidden && sentMarks != markupBase }
+
+  /// A text that is being typed may be empty, which nobody could see.
+  private var sentMarks: [MarkupMark] {
+    markup.marks.filter { $0.text?.contains { !$0.isWhitespace } ?? true }
+  }
+
+  /// Writing stands upright on the turned and straightened photo, so a turn draws it anew.
+  private var redrawsMarkup: Bool {
+    tools[.markup, default: .hidden] != .hidden && !sentMarks.isEmpty
+      && (adjust.straighten != adjustBase.straighten || transform?.turn != transformBase?.turn)
+  }
+
+  public var hasChanges: Bool { transformChanged || adjustChanged || markupChanged || trimChanged }
 
   /// Whether Reset would change anything: the draft is not yet the untouched original.
   public var canReset: Bool {
-    !(transform?.isNeutral ?? true) || !adjust.isNeutral || !(trim?.isWhole ?? true)
+    !(transform?.isNeutral ?? true) || !adjust.isNeutral || !markup.marks.isEmpty || !(trim?.isWhole ?? true)
   }
 
   public var canSave: Bool { hasChanges && !isSaving && !needsServer && !services.isReadOnly() }
@@ -258,7 +284,7 @@ import UIMotion
   /// here, as the copy is made of what is sent. A photo of this device always becomes another one.
   public var offersCopy: Bool {
     id != nil && asset?.kind == .image && services.support().copies && transformBase != nil && !hasUnknownEdits
-      && tools[.adjust, default: .hidden] != .hidden
+      && tools[.adjust, default: .hidden] != .hidden && !hasUnknownMarks
   }
 
   /// As it is now, also when that is already saved; of the untouched original there is nothing to make.
@@ -277,6 +303,7 @@ import UIMotion
   public func reset() {
     transform?.reset()
     adjust = .neutral
+    markup.clear()
     look = nil
     straightened = nil
     isDrawing = false
@@ -401,6 +428,79 @@ import UIMotion
     return await withTaskCancellationHandler { await work.value } onCancel: { work.cancel() }
   }
 
+  // MARK: Markup
+
+  /// The frame that is drawn in, at the size it has on screen.
+  func markupCanvas(_ width: Double, _ height: Double) -> MarkupCanvas {
+    MarkupDrawing.canvas(MarkupView(width: width, height: height, degrees: adjust.straighten, turn: transform?.turn ?? .none))
+  }
+
+  /// Without a photo's own size, as the picture is: only the shape counts.
+  private var markupFrame: MarkupCanvas {
+    markupCanvas(Double(picture?.width ?? 1), Double(picture?.height ?? 1))
+  }
+
+  /// Another tool, or another tab: what is being typed is done.
+  public func choose(_ tool: MarkupTool) {
+    markup.choose(tool)
+    services.feel(.tick)
+  }
+
+  /// Puts something in the middle of what the crop keeps. A signature is the one of this device, or is drawn first.
+  public func add(_ kind: MarkupKind) {
+    put(kind, text: kind == .text ? strings(S.editor_markup_your_text) : "", signature: kind == .signature ? services.signature() : nil)
+  }
+
+  private func put(_ kind: MarkupKind, text: String = "", signature: Signature?) {
+    let canvas = markupFrame, view = canvas.view, c = crop
+    // The frame is mirrored, the crop is not.
+    let left = view.mirrorsAcross ? 1 - c.x - c.width : c.x
+    markup.add(
+      kind, text: text, signature: signature,
+      in: MarkupBox(x: left * view.width, y: c.y * view.height, width: c.width * view.width, height: c.height * view.height), canvas)
+    services.feel(.tick)
+  }
+
+  /// Keeps what was signed on this device and puts it on the photo.
+  public func sign(_ drawn: [[MarkupPoint]]) {
+    guard let made = Signature(drawn: drawn) else { return }
+    services.keepSignature(made)
+    markup.stopSigning()
+    put(.signature, signature: made)
+  }
+
+  /// How long a finger rests until its line becomes the shape it looks like.
+  static let hold = Duration.milliseconds(550)
+  /// How near a drawing has to be touched, in points, and how near a handle.
+  static let slack = 16.0, reach = 22.0
+
+  func pressMarkup(_ p: MarkupPoint, _ canvas: MarkupCanvas) { markup.press(p, slack: Self.slack, reach: Self.reach, canvas) }
+
+  func dragMarkup(_ p: MarkupPoint, _ canvas: MarkupCanvas) {
+    guard markup.drag(p, slack: Self.slack, canvas) else { return }
+    holding?.cancel()
+    holding = Task {
+      try? await Task.sleep(for: Self.hold)
+      if !Task.isCancelled, markup.neaten(canvas) { services.feel(.tick) }
+    }
+  }
+
+  func releaseMarkup() {
+    holding?.cancel()
+    markup.release()
+  }
+
+  /// The drawing with its pictures, for the size the photo has; nil without one.
+  private func markupUpload() async throws -> MarkupUpload? {
+    let marks = sentMarks
+    guard !marks.isEmpty, let size = asset?.size else { return nil }
+    let view = MarkupView(
+      width: Double(size.width), height: Double(size.height), degrees: adjust.straighten, turn: transform?.turn ?? .none)
+    guard let made = await Task.detached(operation: { MarkupDrawing.upload(marks, view, longest: max(size.width, size.height)) }).value
+    else { throw SaveError.failed("not drawn") }
+    return made
+  }
+
   // MARK: Straightening
 
   /// A mirrored photo turns the other way on screen than the original that is stored turned.
@@ -444,6 +544,7 @@ import UIMotion
   }
 
   private enum Step {
+    case markup(MarkupUpload?, [MarkupMark])
     /// Everything the server holds of the adjustment, before new values are sent.
     case clear
     case adjust(ImageAdjust), transform(TransformDraft), trim(TrimRange)
@@ -453,21 +554,30 @@ import UIMotion
   /// render one photo at once (as the web editor does); the last is waited for before the editor closes.
   @discardableResult
   public func save() async -> Bool {
+    markup.finishText()
     guard hasChanges, !isSaving else { return false }
     if let photo { return await save(photo) }
     if services.isOffline() {
       services.toasts.say(strings(S.offline))
       return false
     }
+    isSaving = true
+    defer { isSaving = false }
     var steps: [Step] = []
+    if markupChanged || redrawsMarkup {
+      do {
+        steps.append(.markup(try await markupUpload(), sentMarks))
+      } catch {
+        refused(error)
+        return false
+      }
+    }
     if adjustChanged {
       if wasReset, support.hasMore, !adjust.isNeutral { steps.append(.clear) }
       steps.append(.adjust(adjust))
     }
     if transformChanged, let transform { steps.append(.transform(transform)) }
     if trimChanged, let trim { steps.append(.trim(trim)) }
-    isSaving = true
-    defer { isSaving = false }
     for step in steps {
       // Listening starts before asking: the event may come before the answer.
       let ready = services.readiness?.edited()
@@ -478,6 +588,7 @@ import UIMotion
         return false
       }
       switch step {
+      case let .markup(_, marks): markupBase = marks
       case .clear:
         adjustBase = .neutral
         wasReset = false
@@ -498,6 +609,7 @@ import UIMotion
   /// The photo as it is now becomes a new photo, and the one that is edited keeps the edits it had.
   @discardableResult
   public func saveCopy() async -> Bool {
+    markup.finishText()
     guard canSaveCopy, let id, let transform else { return false }
     isSaving = true
     defer { isSaving = false }
@@ -505,7 +617,7 @@ import UIMotion
     let colours = adjust.isNeutral && (wasReset || !support.hasMore) ? nil : adjust
     let copy: EditCopy
     do {
-      copy = try await services.server.saveCopy(id, transform.edits, colours, support)
+      copy = try await services.server.saveCopy(id, transform.edits, colours, support, markupUpload())
     } catch {
       refused(error, S.editor_save_copy_error)
       return false
@@ -521,10 +633,10 @@ import UIMotion
     guard let device = services.device, let file, let transform, !services.isReadOnly() else { return false }
     isSaving = true
     defer { isSaving = false }
-    let adjust = adjust
+    let adjust = adjust, marks = sentMarks
     do {
       guard await device.mayAdd() else { throw SaveError.notAllowed }
-      let made = await Task.detached { DeviceCopy.jpeg(file, adjust, transform, taken: photo.taken) }.value
+      let made = await Task.detached { DeviceCopy.jpeg(file, adjust, transform, marks, taken: photo.taken) }.value
       guard let made else { throw SaveError.failed("not drawn") }
       try await device.add(made, name: photo.editedName)
     } catch {
@@ -550,6 +662,8 @@ import UIMotion
     guard let id else { return }
     let server = services.server
     switch step {
+    case let .markup(markup, _):
+      if let markup { try await server.setMarkup(id, markup) } else { try await server.removeMarkup(id) }
     case .clear: try await server.removeAdjust(id)
     case let .adjust(value):
       // Zeros are sent like any other value, so that what this app does not know stays; only a reset takes that away too.

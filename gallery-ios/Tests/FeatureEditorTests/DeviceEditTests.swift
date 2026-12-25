@@ -53,7 +53,7 @@ final class LibraryFake: DeviceEditing {
   @Test func itOpensWithEveryToolThatNeedsNoServer() async {
     let (m, _, server, _, _) = await opened()
     #expect(m.phase == .ready && m.tool == .looks && !m.needsServer && !m.hasChanges)
-    #expect(m.tools.filter { $0.value != .hidden } == [.looks: .available, .transform: .available, .adjust: .available])
+    #expect(m.tools.filter { $0.value != .hidden } == [.looks: .available, .transform: .available, .adjust: .available, .markup: .available])
     #expect(m.support.looks && m.support.straighten && !m.support.portrait)
     #expect(m.transform?.size == PixelSize(width: 80, height: 40))
     #expect(await m.lookPictures().count == Look.allCases.count + 1)
@@ -79,6 +79,22 @@ final class LibraryFake: DeviceEditing {
     // Red, a quarter turn from the left above, is now cyan at the right above.
     let c = DeviceCopyTests.corners(image)[1]
     #expect(c[0] < 40 && c[1] > 215 && c[2] > 215, "\(c)")
+  }
+
+  @Test func whatIsDrawnIsOnTheNewPhoto() async throws {
+    let (m, library, server, _, _) = await opened()
+    m.choose(.pen)
+    // A dot in the red quarter.
+    let canvas = m.markupCanvas(80, 40)
+    m.markup.setColor("#ffffff")
+    m.markup.setWidth(200)
+    m.pressMarkup(MarkupPoint(20, 10), canvas)
+    m.releaseMarkup()
+    #expect(m.hasChanges && m.canSave)
+    #expect(await m.save() && server.calls.isEmpty)
+    let (image, _) = DeviceCopyTests.decoded(try #require(library.added.first).jpeg)
+    let corners = DeviceCopyTests.corners(image)
+    #expect(corners[0].allSatisfy { $0 > 225 } && corners[1][0] < 40 && corners[2][0] < 40, "\(corners)")
   }
 
   @Test(arguments: [

@@ -20,6 +20,8 @@ struct CropStage: View {
   @State private var draft = AdjustPreview()
   /// The portrait last drawn at full size, which a change of colour does not draw again.
   @State private var drawn: (portrait: Portrait, degrees: Double)?
+  /// What the magnifiers show, for the picture and the magnifiers it was made of.
+  @State private var magnified: (image: CGImage, of: Magnified)?
 
   private struct Shown {
     let image: CGImage
@@ -34,6 +36,18 @@ struct CropStage: View {
     var picture: ObjectIdentifier?
     var hasDepth = false
     var showsDepth = false
+  }
+
+  private struct Magnified: Equatable {
+    var picture: ObjectIdentifier?
+    var loupes: [Loupe]
+  }
+
+  private var magnifiers: Magnified {
+    let marks = model.showsDepth ? [] : model.markup.marks
+    return Magnified(
+      picture: shown.map { ObjectIdentifier($0.image) },
+      loupes: MarkupDrawing.loupes(marks, width: Double(model.picture?.width ?? 1), height: Double(model.picture?.height ?? 1)))
   }
 
   private var look: Look {
@@ -65,6 +79,7 @@ struct CropStage: View {
     .environment(\.layoutDirection, .leftToRight)
     .padding(16)
     .task(id: look) { await render(look) }
+    .task(id: magnifiers) { await magnify(magnifiers) }
     .onAppear { spin = model.transform?.turn.quarterTurns ?? 0 }
     .onChange(of: model.transform?.turn) { old, new in
       guard let old, let new else { return }
@@ -94,7 +109,7 @@ struct CropStage: View {
     Group {
       if let shown {
         let degrees = model.adjust.straighten - shown.straightened
-        Image(decorative: shown.image, scale: 1).resizable()
+        Image(decorative: magnified.flatMap { $0.of == magnifiers ? $0.image : nil } ?? shown.image, scale: 1).resizable()
           .scaleEffect(degrees == 0 ? 1 : Straighten.zoom(width: w, height: h, degrees: degrees))
           .rotationEffect(.degrees(degrees))
       } else {
@@ -104,9 +119,22 @@ struct CropStage: View {
     .frame(width: w, height: h)
     .clipped()
     .scaleEffect(x: draft.turn.mirrored ? -1 : 1, y: 1)
+    .accessibilityHidden(true)
+    .overlay { if !model.markup.marks.isEmpty, !(model.showsDepth && model.depthMap != nil) { MarkupLayers(marks: model.markup.marks, canvas: model.markupCanvas(w, h)) } }
+    // The highlighter darkens the photo, not what is behind it.
+    .compositingGroup()
+    .overlay { if model.tool == .markup { MarkupPad(model: model, canvas: model.markupCanvas(w, h)) } }
     .rotationEffect(.degrees(Double(spin) * 90))
     .position(x: box.midX, y: box.midY)
-    .accessibilityHidden(true)
+  }
+
+  private func magnify(_ wanted: Magnified) async {
+    guard !wanted.loupes.isEmpty, let shown else {
+      magnified = nil
+      return
+    }
+    guard let made = await preview.magnified(shown.image, wanted.loupes, degrees: shown.straightened), !Task.isCancelled else { return }
+    magnified = (made, wanted)
   }
 
   private func render(_ look: Look) async {

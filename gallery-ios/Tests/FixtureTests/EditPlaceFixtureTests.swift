@@ -33,7 +33,7 @@ struct EditPlaceFixtureTests {
       #expect(editPlace(facts)?.rawValue == s.expected as? String, "\(c.id)")
       // A photo of this device needs nothing of the server, whatever it can do.
       let tools = editorTools(facts, .none).filter { $0.value != .hidden }
-      #expect(tools == (s.expected as? String == "device" ? [.looks: .available, .transform: .available, .adjust: .available] : [:]))
+      #expect(tools == (s.expected as? String == "device" ? [.looks: .available, .transform: .available, .adjust: .available, .markup: .available] : [:]))
     }
   }
 }

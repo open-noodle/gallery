@@ -105,11 +105,22 @@ public struct AppSettings: Hashable, Sendable {
   public var freeUp: String?
   /// The editor's guide lines, as `CropGuideChoice` writes them. Nil: never chosen.
   public var cropGuide: String?
+  /// The signature for Markup, which is kept on this device only, and whose it is.
+  public var signature: Signature?
+  public var signatureOf: String?
 
   public init() {}
 
   /// `libraryPins` for [owner]: nil, the default, when they are another account's.
   public func pins(of owner: String) -> [String]? { libraryPinsOf == nil || libraryPinsOf == owner ? libraryPins : nil }
+
+  /// Another account that signs in here never sees it.
+  public func signature(of owner: String) -> Signature? { signatureOf == owner ? signature : nil }
+
+  public mutating func keep(_ signature: Signature, of owner: String) {
+    self.signature = signature
+    signatureOf = owner
+  }
 }
 
 extension AppSettings: Codable {
@@ -121,7 +132,7 @@ extension AppSettings: Codable {
     case loadOriginal, tapToNavigate, autoplay, loopVideos, originalVideo, dataSaver, videosStartMuted, liveText, viewsHDR
     case slideshowRepeat, slideshowSeconds, slideshowLook, slideshowDirection
     case troubleshooting, whatsNewSeen, libraryPins, libraryPinsOf, searchLayout, searchPeopleSort, searchPlacesSort, searchPeopleType
-    case signInAddress, freeUp, cropGuide
+    case signInAddress, freeUp, cropGuide, signature, signatureOf
   }
 
   public init(from decoder: any Decoder) throws {
@@ -178,6 +189,8 @@ extension AppSettings: Codable {
     signInAddress = read(.signInAddress, standard.signInAddress)
     freeUp = read(.freeUp, standard.freeUp)
     cropGuide = read(.cropGuide, standard.cropGuide)
+    signature = read(.signature, standard.signature)
+    signatureOf = read(.signatureOf, standard.signatureOf)
   }
 
   public func encode(to encoder: any Encoder) throws {
@@ -231,6 +244,8 @@ extension AppSettings: Codable {
     try box.encodeIfPresent(signInAddress, forKey: .signInAddress)
     try box.encodeIfPresent(freeUp, forKey: .freeUp)
     try box.encodeIfPresent(cropGuide, forKey: .cropGuide)
+    try box.encodeIfPresent(signature, forKey: .signature)
+    try box.encodeIfPresent(signatureOf, forKey: .signatureOf)
   }
 }
 

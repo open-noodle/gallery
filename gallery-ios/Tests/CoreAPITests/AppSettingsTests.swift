@@ -64,6 +64,7 @@ struct AppSettingsTests {
       $0.signInAddress = "https://photos.test"
       $0.freeUp = #"{"days":30}"#
       $0.cropGuide = "spiral 1"
+      $0.keep(Signature(strokes: [[0, 0, 1, 0.5]], ratio: 2.5), of: "alice")
     }
     let made = settings.value
     #expect(AppSettingsPort(store).value == made)
@@ -83,6 +84,15 @@ struct AppSettingsTests {
     settings.libraryPinsOf = "alice"
     #expect(settings.pins(of: "alice") == ["mine"])
     #expect(settings.pins(of: "bob") == nil)
+  }
+
+  @Test func aSignatureIsOnlyForWhoDrewIt() {
+    var settings = AppSettings()
+    let made = Signature(strokes: [[0, 0, 1, 1]], ratio: 2)
+    settings.keep(made, of: "alice")
+    #expect(settings.signature(of: "alice") == made && settings.signature(of: "bob") == nil)
+    settings.signatureOf = nil
+    #expect(settings.signature(of: "alice") == nil)
   }
 
   /// The search pickers' sorts survive a restart; one that cannot be read is its default and takes no other with it.
