@@ -1,7 +1,7 @@
 import { queryClient } from '#lib/queries/client.ts';
 import { getAllTagsQuery } from '#lib/queries/tag.query.ts';
 import { renderWithTooltips } from '#test/unit/helpers.ts';
-import { AssetVisibility, getAllTags, type TagResponseDto } from '@immich/sdk';
+import { getAllTags, type TagResponseDto } from '@immich/sdk';
 import { expect } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import TagsPage from './+page.svelte';
@@ -198,15 +198,24 @@ describe('Tags page timeline scope', () => {
 
   // Non-admin space members can see a tag owned by the space creator, but the assets
   // under it belong to the creator and are only reachable through the shared space.
-  // The timeline must opt into shared-space assets (and pin timeline visibility, which
-  // withSharedSpaces requires) so the tag actually shows photos for them (issue #647).
+  // The timeline must opt into shared-space assets so the tag actually shows photos
+  // for them (issue #647).
   it('requests shared-space assets so non-admin members see photos under a tag', async () => {
     await renderPage();
 
     const options = page.getByTestId('timeline-options').element().textContent ?? '';
     expect(options).toContain('"tagId":"tag-1"');
     expect(options).toContain('"withSharedSpaces":true');
-    expect(options).toContain(`"visibility":"${AssetVisibility.Timeline}"`);
+  });
+
+  // Visibility unset is the server's default: the caller's own photos in timeline and archive,
+  // the spaces' photos as the timeline shows them. Pinning the timeline visibility dropped the
+  // caller's archived photos from their tags (#1530).
+  it('leaves visibility unset so archived photos stay under their tags', async () => {
+    await renderPage();
+
+    const options = page.getByTestId('timeline-options').element().textContent ?? '';
+    expect(options).not.toContain('"visibility"');
   });
 });
 

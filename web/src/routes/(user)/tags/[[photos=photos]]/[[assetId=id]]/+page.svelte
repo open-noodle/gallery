@@ -25,7 +25,6 @@
   import { getAssetBulkActions } from '#lib/services/asset.service.ts';
   import { getTagActions } from '#lib/services/tag.service.ts';
   import { TreeNode, joinPaths } from '#lib/utils/tree-utils.ts';
-  import { AssetVisibility } from '@immich/sdk';
   import { ActionButton, CommandPaletteDefaultProvider, Text } from '@immich/ui';
   import { mdiDotsVertical, mdiTag, mdiTagMultiple } from '@mdi/js';
   import { t } from 'svelte-i18n';
@@ -43,13 +42,12 @@
 
   let timelineManager = $state<TimelineManager>() as TimelineManager;
   const timelineGrouping = timelineGroupingProps(() => timelineManager, { hideWhenEmpty: false });
-  // Tags can belong to a space's owner while the tagged assets are only reachable
-  // through the shared space. Opt into shared-space assets (which requires an explicit
-  // timeline visibility) so non-admin members actually see photos under a tag (#647).
+  // Tags can belong to a space's owner while the tagged assets are only reachable through the
+  // shared space, so opt into shared-space assets (#647). Visibility stays unset, as upstream's:
+  // your own archived photos stay under their tags; other members' never come in (#1530).
   const options = $derived({
     deferInit: !tag,
     tagId: tag?.id,
-    visibility: AssetVisibility.Timeline,
     withSharedSpaces: true,
     grouping: timelineGrouping.grouping,
   });

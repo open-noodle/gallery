@@ -8441,7 +8441,26 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
       "tags": [],
       "total": 0,
     },
-    "shared": "error:BadRequestException",
+    "shared": {
+      "availability": {
+        "hasAssets": false,
+        "hasAssetsInAlbum": false,
+        "hasAssetsNotInAlbum": false,
+        "hasCameras": false,
+        "hasFavorites": false,
+        "hasImages": false,
+        "hasPeople": false,
+        "hasPlaces": false,
+        "hasRatings": false,
+        "hasTags": false,
+        "hasVideos": false,
+      },
+      "cameraMakes": [],
+      "countries": [],
+      "people": [],
+      "tags": [],
+      "total": 0,
+    },
     "sharedFavorites": {
       "availability": {
         "hasAssets": false,
@@ -8587,7 +8606,26 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
       "tags": [],
       "total": 0,
     },
-    "shared": "error:BadRequestException",
+    "shared": {
+      "availability": {
+        "hasAssets": false,
+        "hasAssetsInAlbum": false,
+        "hasAssetsNotInAlbum": false,
+        "hasCameras": false,
+        "hasFavorites": false,
+        "hasImages": false,
+        "hasPeople": false,
+        "hasPlaces": false,
+        "hasRatings": false,
+        "hasTags": false,
+        "hasVideos": false,
+      },
+      "cameraMakes": [],
+      "countries": [],
+      "people": [],
+      "tags": [],
+      "total": 0,
+    },
     "sharedFavorites": {
       "availability": {
         "hasAssets": false,
@@ -8788,7 +8826,58 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
       ],
       "total": 10,
     },
-    "shared": "error:BadRequestException",
+    "shared": {
+      "availability": {
+        "hasAssets": true,
+        "hasAssetsInAlbum": true,
+        "hasAssetsNotInAlbum": true,
+        "hasCameras": true,
+        "hasFavorites": true,
+        "hasImages": true,
+        "hasPeople": true,
+        "hasPlaces": true,
+        "hasRatings": false,
+        "hasTags": true,
+        "hasVideos": false,
+      },
+      "cameraMakes": [
+        "albumSpaceAsset:1",
+        "contributedAsset:1",
+        "dupAsset2:1",
+        "dupAsset:1",
+        "editorAsset:1",
+        "libraryAsset:1",
+        "ownArchived:1",
+        "ownAsset:1",
+        "petAsset:1",
+        "spaceArchived:1",
+        "spaceAsset:1",
+        "stackAsset:1",
+      ],
+      "countries": [
+        "albumSpaceAsset:1",
+        "contributedAsset:1",
+        "dupAsset2:1",
+        "dupAsset:1",
+        "editorAsset:1",
+        "libraryAsset:1",
+        "ownArchived:1",
+        "ownAsset:1",
+        "petAsset:1",
+        "spaceArchived:1",
+        "spaceAsset:1",
+        "stackAsset:1",
+      ],
+      "people": [
+        "humanToken:3",
+      ],
+      "tags": [
+        "tagSpace:2",
+        "tagEditor:1",
+        "tagOwn:1",
+      ],
+      "total": 12,
+    },
     "sharedFavorites": {
       "availability": {
         "hasAssets": true,
@@ -9059,7 +9148,58 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
       ],
       "total": 10,
     },
-    "shared": "error:BadRequestException",
+    "shared": {
+      "availability": {
+        "hasAssets": true,
+        "hasAssetsInAlbum": true,
+        "hasAssetsNotInAlbum": true,
+        "hasCameras": true,
+        "hasFavorites": true,
+        "hasImages": true,
+        "hasPeople": true,
+        "hasPlaces": true,
+        "hasRatings": false,
+        "hasTags": true,
+        "hasVideos": false,
+      },
+      "cameraMakes": [
+        "albumSpaceAsset:1",
+        "contributedAsset:1",
+        "dupAsset2:1",
+        "dupAsset:1",
+        "editorAsset:1",
+        "libraryAsset:1",
+        "ownArchived:1",
+        "ownAsset:1",
+        "petAsset:1",
+        "spaceArchived:1",
+        "spaceAsset:1",
+        "stackAsset:1",
+      ],
+      "countries": [
+        "albumSpaceAsset:1",
+        "contributedAsset:1",
+        "dupAsset2:1",
+        "dupAsset:1",
+        "editorAsset:1",
+        "libraryAsset:1",
+        "ownArchived:1",
+        "ownAsset:1",
+        "petAsset:1",
+        "spaceArchived:1",
+        "spaceAsset:1",
+        "stackAsset:1",
+      ],
+      "people": [
+        "humanToken:3",
+      ],
+      "tags": [
+        "tagSpace:2",
+        "tagEditor:1",
+        "tagOwn:1",
+      ],
+      "total": 12,
+    },
     "sharedFavorites": {
       "availability": {
         "hasAssets": true,
@@ -9270,7 +9410,26 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
       ],
       "total": 8,
     },
-    "shared": "error:BadRequestException",
+    "shared": {
+      "availability": {
+        "hasAssets": false,
+        "hasAssetsInAlbum": false,
+        "hasAssetsNotInAlbum": false,
+        "hasCameras": false,
+        "hasFavorites": false,
+        "hasImages": false,
+        "hasPeople": false,
+        "hasPlaces": false,
+        "hasRatings": false,
+        "hasTags": false,
+        "hasVideos": false,
+      },
+      "cameraMakes": [],
+      "countries": [],
+      "people": [],
+      "tags": [],
+      "total": 0,
+    },
     "sharedFavorites": {
       "availability": {
         "hasAssets": false,
@@ -9410,7 +9569,41 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
       ],
       "total": 4,
     },
-    "shared": "error:BadRequestException",
+    "shared": {
+      "availability": {
+        "hasAssets": true,
+        "hasAssetsInAlbum": false,
+        "hasAssetsNotInAlbum": true,
+        "hasCameras": true,
+        "hasFavorites": true,
+        "hasImages": true,
+        "hasPeople": true,
+        "hasPlaces": true,
+        "hasRatings": false,
+        "hasTags": true,
+        "hasVideos": false,
+      },
+      "cameraMakes": [
+        "editorAsset:1",
+        "libraryAsset:1",
+        "petAsset:1",
+        "spaceAsset:1",
+      ],
+      "countries": [
+        "editorAsset:1",
+        "libraryAsset:1",
+        "petAsset:1",
+        "spaceAsset:1",
+      ],
+      "people": [
+        "editorHumanToken:2",
+      ],
+      "tags": [
+        "tagSpace:2",
+        "tagEditor:1",
+      ],
+      "total": 4,
+    },
     "sharedFavorites": {
       "availability": {
         "hasAssets": true,
@@ -9618,7 +9811,43 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
       ],
       "total": 6,
     },
-    "shared": "error:BadRequestException",
+    "shared": {
+      "availability": {
+        "hasAssets": true,
+        "hasAssetsInAlbum": true,
+        "hasAssetsNotInAlbum": true,
+        "hasCameras": true,
+        "hasFavorites": true,
+        "hasImages": true,
+        "hasPeople": false,
+        "hasPlaces": true,
+        "hasRatings": false,
+        "hasTags": true,
+        "hasVideos": false,
+      },
+      "cameraMakes": [
+        "albumSpaceAsset:1",
+        "contributedAsset:1",
+        "editorAsset:1",
+        "libraryAsset:1",
+        "petAsset:1",
+        "spaceAsset:1",
+      ],
+      "countries": [
+        "albumSpaceAsset:1",
+        "contributedAsset:1",
+        "editorAsset:1",
+        "libraryAsset:1",
+        "petAsset:1",
+        "spaceAsset:1",
+      ],
+      "people": [],
+      "tags": [
+        "tagSpace:2",
+        "tagEditor:1",
+      ],
+      "total": 6,
+    },
     "sharedFavorites": {
       "availability": {
         "hasAssets": true,
@@ -9797,7 +10026,26 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
       "tags": [],
       "total": 0,
     },
-    "shared": "error:BadRequestException",
+    "shared": {
+      "availability": {
+        "hasAssets": false,
+        "hasAssetsInAlbum": false,
+        "hasAssetsNotInAlbum": false,
+        "hasCameras": false,
+        "hasFavorites": true,
+        "hasImages": false,
+        "hasPeople": false,
+        "hasPlaces": false,
+        "hasRatings": false,
+        "hasTags": false,
+        "hasVideos": false,
+      },
+      "cameraMakes": [],
+      "countries": [],
+      "people": [],
+      "tags": [],
+      "total": 0,
+    },
     "sharedFavorites": {
       "availability": {
         "hasAssets": true,
@@ -10056,7 +10304,58 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
       ],
       "total": 10,
     },
-    "shared": "error:BadRequestException",
+    "shared": {
+      "availability": {
+        "hasAssets": true,
+        "hasAssetsInAlbum": true,
+        "hasAssetsNotInAlbum": true,
+        "hasCameras": true,
+        "hasFavorites": true,
+        "hasImages": true,
+        "hasPeople": true,
+        "hasPlaces": true,
+        "hasRatings": false,
+        "hasTags": true,
+        "hasVideos": false,
+      },
+      "cameraMakes": [
+        "albumSpaceAsset:1",
+        "contributedAsset:1",
+        "dupAsset2:1",
+        "dupAsset:1",
+        "editorAsset:1",
+        "libraryAsset:1",
+        "ownArchived:1",
+        "ownAsset:1",
+        "petAsset:1",
+        "spaceArchived:1",
+        "spaceAsset:1",
+        "stackAsset:1",
+      ],
+      "countries": [
+        "albumSpaceAsset:1",
+        "contributedAsset:1",
+        "dupAsset2:1",
+        "dupAsset:1",
+        "editorAsset:1",
+        "libraryAsset:1",
+        "ownArchived:1",
+        "ownAsset:1",
+        "petAsset:1",
+        "spaceArchived:1",
+        "spaceAsset:1",
+        "stackAsset:1",
+      ],
+      "people": [
+        "humanToken:3",
+      ],
+      "tags": [
+        "tagSpace:2",
+        "tagEditor:1",
+        "tagOwn:1",
+      ],
+      "total": 12,
+    },
     "sharedFavorites": {
       "availability": {
         "hasAssets": true,
@@ -10255,7 +10554,32 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
       "tags": [],
       "total": 1,
     },
-    "shared": "error:BadRequestException",
+    "shared": {
+      "availability": {
+        "hasAssets": true,
+        "hasAssetsInAlbum": false,
+        "hasAssetsNotInAlbum": true,
+        "hasCameras": true,
+        "hasFavorites": true,
+        "hasImages": true,
+        "hasPeople": true,
+        "hasPlaces": true,
+        "hasRatings": false,
+        "hasTags": false,
+        "hasVideos": false,
+      },
+      "cameraMakes": [
+        "strangerAsset:1",
+      ],
+      "countries": [
+        "strangerAsset:1",
+      ],
+      "people": [
+        "strangerHuman:1",
+      ],
+      "tags": [],
+      "total": 1,
+    },
     "sharedFavorites": {
       "availability": {
         "hasAssets": true,
@@ -14383,6 +14707,14 @@ exports[`viewer-scope RBAC oracle > timeline buckets and bucket contents 1`] = `
       "assets": [],
       "count": 0,
     },
+    "shared": {
+      "assets": [],
+      "count": 0,
+    },
+    "sharedAnyVisibility": {
+      "assets": [],
+      "count": 0,
+    },
     "space": "error:BadRequestException",
     "spaceAlbum": "error:BadRequestException",
     "spaceFavorites": "error:BadRequestException",
@@ -14396,6 +14728,7 @@ exports[`viewer-scope RBAC oracle > timeline buckets and bucket contents 1`] = `
     },
     "tagPageOwn": "error:BadRequestException",
     "tagPageSpace": "error:BadRequestException",
+    "tagPageSpaceAnyVisibility": "error:BadRequestException",
     "trash": {
       "assets": [],
       "count": 0,
@@ -14420,6 +14753,8 @@ exports[`viewer-scope RBAC oracle > timeline buckets and bucket contents 1`] = `
     "personal": "error:BadRequestException",
     "personalAnyVisibility": "error:BadRequestException",
     "personalPlain": "error:BadRequestException",
+    "shared": "error:BadRequestException",
+    "sharedAnyVisibility": "error:BadRequestException",
     "space": "error:BadRequestException",
     "spaceAlbum": "error:BadRequestException",
     "spaceFavorites": "error:BadRequestException",
@@ -14427,6 +14762,7 @@ exports[`viewer-scope RBAC oracle > timeline buckets and bucket contents 1`] = `
     "tag": "error:BadRequestException",
     "tagPageOwn": "error:BadRequestException",
     "tagPageSpace": "error:BadRequestException",
+    "tagPageSpaceAnyVisibility": "error:BadRequestException",
     "trash": "error:BadRequestException",
     "trashShared": "error:BadRequestException",
   },
@@ -14474,6 +14810,14 @@ exports[`viewer-scope RBAC oracle > timeline buckets and bucket contents 1`] = `
       "assets": [],
       "count": 0,
     },
+    "shared": {
+      "assets": [],
+      "count": 0,
+    },
+    "sharedAnyVisibility": {
+      "assets": [],
+      "count": 0,
+    },
     "space": "error:BadRequestException",
     "spaceAlbum": "error:BadRequestException",
     "spaceFavorites": "error:BadRequestException",
@@ -14487,6 +14831,7 @@ exports[`viewer-scope RBAC oracle > timeline buckets and bucket contents 1`] = `
     },
     "tagPageOwn": "error:BadRequestException",
     "tagPageSpace": "error:BadRequestException",
+    "tagPageSpaceAnyVisibility": "error:BadRequestException",
     "trash": {
       "assets": [],
       "count": 0,
@@ -14505,6 +14850,8 @@ exports[`viewer-scope RBAC oracle > timeline buckets and bucket contents 1`] = `
     "personal": "error:BadRequestException",
     "personalAnyVisibility": "error:BadRequestException",
     "personalPlain": "error:BadRequestException",
+    "shared": "error:BadRequestException",
+    "sharedAnyVisibility": "error:BadRequestException",
     "space": "error:BadRequestException",
     "spaceAlbum": "error:BadRequestException",
     "spaceFavorites": "error:BadRequestException",
@@ -14512,6 +14859,7 @@ exports[`viewer-scope RBAC oracle > timeline buckets and bucket contents 1`] = `
     "tag": "error:BadRequestException",
     "tagPageOwn": "error:BadRequestException",
     "tagPageSpace": "error:BadRequestException",
+    "tagPageSpaceAnyVisibility": "error:BadRequestException",
     "trash": "error:BadRequestException",
     "trashShared": "error:BadRequestException",
   },
@@ -14621,6 +14969,38 @@ exports[`viewer-scope RBAC oracle > timeline buckets and bucket contents 1`] = `
       ],
       "count": 8,
     },
+    "shared": {
+      "assets": [
+        "albumSpaceAsset",
+        "contributedAsset*",
+        "dupAsset*",
+        "dupAsset2",
+        "editorAsset*",
+        "libraryAsset",
+        "ownAsset*",
+        "petAsset",
+        "spaceAsset*",
+        "stackAsset",
+      ],
+      "count": 10,
+    },
+    "sharedAnyVisibility": {
+      "assets": [
+        "albumSpaceAsset",
+        "contributedAsset*",
+        "dupAsset*",
+        "dupAsset2",
+        "editorAsset*",
+        "libraryAsset",
+        "ownArchived*",
+        "ownAsset*",
+        "petAsset",
+        "spaceArchived",
+        "spaceAsset*",
+        "stackAsset",
+      ],
+      "count": 12,
+    },
     "space": {
       "assets": [
         "albumSpaceAsset",
@@ -14676,6 +15056,13 @@ exports[`viewer-scope RBAC oracle > timeline buckets and bucket contents 1`] = `
       "count": 1,
     },
     "tagPageSpace": {
+      "assets": [
+        "libraryAsset",
+        "spaceAsset*",
+      ],
+      "count": 2,
+    },
+    "tagPageSpaceAnyVisibility": {
       "assets": [
         "libraryAsset",
         "spaceAsset*",
@@ -14803,6 +15190,38 @@ exports[`viewer-scope RBAC oracle > timeline buckets and bucket contents 1`] = `
       ],
       "count": 8,
     },
+    "shared": {
+      "assets": [
+        "albumSpaceAsset",
+        "contributedAsset*",
+        "dupAsset*",
+        "dupAsset2",
+        "editorAsset*",
+        "libraryAsset",
+        "ownAsset*",
+        "petAsset",
+        "spaceAsset*",
+        "stackAsset",
+      ],
+      "count": 10,
+    },
+    "sharedAnyVisibility": {
+      "assets": [
+        "albumSpaceAsset",
+        "contributedAsset*",
+        "dupAsset*",
+        "dupAsset2",
+        "editorAsset*",
+        "libraryAsset",
+        "ownArchived*",
+        "ownAsset*",
+        "petAsset",
+        "spaceArchived",
+        "spaceAsset*",
+        "stackAsset",
+      ],
+      "count": 12,
+    },
     "space": {
       "assets": [
         "albumSpaceAsset",
@@ -14858,6 +15277,13 @@ exports[`viewer-scope RBAC oracle > timeline buckets and bucket contents 1`] = `
       "count": 1,
     },
     "tagPageSpace": {
+      "assets": [
+        "libraryAsset",
+        "spaceAsset*",
+      ],
+      "count": 2,
+    },
+    "tagPageSpaceAnyVisibility": {
       "assets": [
         "libraryAsset",
         "spaceAsset*",
@@ -14927,6 +15353,14 @@ exports[`viewer-scope RBAC oracle > timeline buckets and bucket contents 1`] = `
       "assets": [],
       "count": 0,
     },
+    "shared": {
+      "assets": [],
+      "count": 0,
+    },
+    "sharedAnyVisibility": {
+      "assets": [],
+      "count": 0,
+    },
     "space": "error:BadRequestException",
     "spaceAlbum": "error:BadRequestException",
     "spaceFavorites": "error:BadRequestException",
@@ -14940,6 +15374,7 @@ exports[`viewer-scope RBAC oracle > timeline buckets and bucket contents 1`] = `
     },
     "tagPageOwn": "error:BadRequestException",
     "tagPageSpace": "error:BadRequestException",
+    "tagPageSpaceAnyVisibility": "error:BadRequestException",
     "trash": {
       "assets": [],
       "count": 0,
@@ -14958,6 +15393,8 @@ exports[`viewer-scope RBAC oracle > timeline buckets and bucket contents 1`] = `
     "personal": "error:BadRequestException",
     "personalAnyVisibility": "error:BadRequestException",
     "personalPlain": "error:BadRequestException",
+    "shared": "error:BadRequestException",
+    "sharedAnyVisibility": "error:BadRequestException",
     "space": "error:BadRequestException",
     "spaceAlbum": {
       "assets": [
@@ -14971,6 +15408,7 @@ exports[`viewer-scope RBAC oracle > timeline buckets and bucket contents 1`] = `
     "tag": "error:BadRequestException",
     "tagPageOwn": "error:BadRequestException",
     "tagPageSpace": "error:BadRequestException",
+    "tagPageSpaceAnyVisibility": "error:BadRequestException",
     "trash": "error:BadRequestException",
     "trashShared": "error:BadRequestException",
   },
@@ -15023,6 +15461,24 @@ exports[`viewer-scope RBAC oracle > timeline buckets and bucket contents 1`] = `
       ],
       "count": 1,
     },
+    "shared": {
+      "assets": [
+        "editorAsset*",
+        "libraryAsset",
+        "petAsset",
+        "spaceAsset*",
+      ],
+      "count": 4,
+    },
+    "sharedAnyVisibility": {
+      "assets": [
+        "editorAsset*",
+        "libraryAsset",
+        "petAsset",
+        "spaceAsset*",
+      ],
+      "count": 4,
+    },
     "space": {
       "assets": [
         "albumSpaceAsset",
@@ -15073,6 +15529,13 @@ exports[`viewer-scope RBAC oracle > timeline buckets and bucket contents 1`] = `
       ],
       "count": 2,
     },
+    "tagPageSpaceAnyVisibility": {
+      "assets": [
+        "libraryAsset",
+        "spaceAsset*",
+      ],
+      "count": 2,
+    },
     "trash": {
       "assets": [],
       "count": 0,
@@ -15091,6 +15554,8 @@ exports[`viewer-scope RBAC oracle > timeline buckets and bucket contents 1`] = `
     "personal": "error:BadRequestException",
     "personalAnyVisibility": "error:BadRequestException",
     "personalPlain": "error:BadRequestException",
+    "shared": "error:BadRequestException",
+    "sharedAnyVisibility": "error:BadRequestException",
     "space": "error:BadRequestException",
     "spaceAlbum": "error:BadRequestException",
     "spaceFavorites": "error:BadRequestException",
@@ -15098,6 +15563,7 @@ exports[`viewer-scope RBAC oracle > timeline buckets and bucket contents 1`] = `
     "tag": "error:BadRequestException",
     "tagPageOwn": "error:BadRequestException",
     "tagPageSpace": "error:BadRequestException",
+    "tagPageSpaceAnyVisibility": "error:BadRequestException",
     "trash": "error:BadRequestException",
     "trashShared": "error:BadRequestException",
   },
@@ -15149,6 +15615,28 @@ exports[`viewer-scope RBAC oracle > timeline buckets and bucket contents 1`] = `
       "assets": [],
       "count": 0,
     },
+    "shared": {
+      "assets": [
+        "albumSpaceAsset*",
+        "contributedAsset",
+        "editorAsset",
+        "libraryAsset*",
+        "petAsset",
+        "spaceAsset*",
+      ],
+      "count": 6,
+    },
+    "sharedAnyVisibility": {
+      "assets": [
+        "albumSpaceAsset*",
+        "contributedAsset",
+        "editorAsset",
+        "libraryAsset*",
+        "petAsset",
+        "spaceAsset*",
+      ],
+      "count": 6,
+    },
     "space": {
       "assets": [
         "albumSpaceAsset*",
@@ -15203,6 +15691,13 @@ exports[`viewer-scope RBAC oracle > timeline buckets and bucket contents 1`] = `
       ],
       "count": 2,
     },
+    "tagPageSpaceAnyVisibility": {
+      "assets": [
+        "libraryAsset*",
+        "spaceAsset*",
+      ],
+      "count": 2,
+    },
     "trash": {
       "assets": [],
       "count": 0,
@@ -15244,6 +15739,14 @@ exports[`viewer-scope RBAC oracle > timeline buckets and bucket contents 1`] = `
       "assets": [],
       "count": 0,
     },
+    "shared": {
+      "assets": [],
+      "count": 0,
+    },
+    "sharedAnyVisibility": {
+      "assets": [],
+      "count": 0,
+    },
     "space": {
       "assets": [
         "albumSpaceAsset",
@@ -15279,6 +15782,10 @@ exports[`viewer-scope RBAC oracle > timeline buckets and bucket contents 1`] = `
     },
     "tagPageOwn": "error:BadRequestException",
     "tagPageSpace": {
+      "assets": [],
+      "count": 0,
+    },
+    "tagPageSpaceAnyVisibility": {
       "assets": [],
       "count": 0,
     },
@@ -15394,6 +15901,38 @@ exports[`viewer-scope RBAC oracle > timeline buckets and bucket contents 1`] = `
       ],
       "count": 8,
     },
+    "shared": {
+      "assets": [
+        "albumSpaceAsset",
+        "contributedAsset*",
+        "dupAsset*",
+        "dupAsset2",
+        "editorAsset*",
+        "libraryAsset",
+        "ownAsset*",
+        "petAsset",
+        "spaceAsset*",
+        "stackAsset",
+      ],
+      "count": 10,
+    },
+    "sharedAnyVisibility": {
+      "assets": [
+        "albumSpaceAsset",
+        "contributedAsset*",
+        "dupAsset*",
+        "dupAsset2",
+        "editorAsset*",
+        "libraryAsset",
+        "ownArchived*",
+        "ownAsset*",
+        "petAsset",
+        "spaceArchived",
+        "spaceAsset*",
+        "stackAsset",
+      ],
+      "count": 12,
+    },
     "space": {
       "assets": [
         "albumSpaceAsset",
@@ -15455,6 +15994,13 @@ exports[`viewer-scope RBAC oracle > timeline buckets and bucket contents 1`] = `
       ],
       "count": 2,
     },
+    "tagPageSpaceAnyVisibility": {
+      "assets": [
+        "libraryAsset",
+        "spaceAsset*",
+      ],
+      "count": 2,
+    },
     "trash": {
       "assets": [
         "ownTrashed",
@@ -15505,6 +16051,18 @@ exports[`viewer-scope RBAC oracle > timeline buckets and bucket contents 1`] = `
       ],
       "count": 1,
     },
+    "shared": {
+      "assets": [
+        "strangerAsset*",
+      ],
+      "count": 1,
+    },
+    "sharedAnyVisibility": {
+      "assets": [
+        "strangerAsset*",
+      ],
+      "count": 1,
+    },
     "space": "error:BadRequestException",
     "spaceAlbum": "error:BadRequestException",
     "spaceFavorites": "error:BadRequestException",
@@ -15520,6 +16078,7 @@ exports[`viewer-scope RBAC oracle > timeline buckets and bucket contents 1`] = `
     },
     "tagPageOwn": "error:BadRequestException",
     "tagPageSpace": "error:BadRequestException",
+    "tagPageSpaceAnyVisibility": "error:BadRequestException",
     "trash": {
       "assets": [],
       "count": 0,
