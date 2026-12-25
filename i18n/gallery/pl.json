@@ -1362,6 +1362,8 @@
   "connect_welcome": "Witaj w {app}",
   "connect_welcome_text": "Twoje zdjęcia są na Twoim własnym serwerze. Podaj jego adres, aby zacząć.",
   "create_collage": "Utwórz kolaż",
+  "create_collages_body": "Opisz zdjęcia, których szukasz, lub wybierz je samodzielnie i zapisz jako kolaż. Opcję Utwórz znajdziesz w Kolekcjach.",
+  "create_collages_title": "Twórz kolaże",
   "create_describe": "Opisz to",
   "create_describe_example": "Ben na plaży zeszłego lata",
   "create_describe_find": "Znajdź zdjęcia",

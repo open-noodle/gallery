@@ -1366,6 +1366,8 @@
   "connect_welcome": "欢迎使用 {app}",
   "connect_welcome_text": "您的照片存放在您自己的服务器上。输入其地址即可开始。",
   "create_collage": "创建拼图",
+  "create_collages_body": "描述您想要的照片，或自己挑选，然后将它们保存为拼图。您可以在“精选集”下找到“创建”。",
+  "create_collages_title": "制作拼图",
   "create_describe": "描述一下",
   "create_describe_example": "去年夏天 Ben 在海滩",
   "create_describe_find": "查找照片",

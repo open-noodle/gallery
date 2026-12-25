@@ -1375,6 +1375,8 @@
   "connect_welcome": "歡迎使用 {app}",
   "connect_welcome_text": "您的相片存放在您自己的伺服器上。輸入其位址即可開始。",
   "create_collage": "建立拼貼",
+  "create_collages_body": "描述您想要的相片，或自己挑選，然後將它們儲存為拼貼。您可以在「精選集」下找到「建立」。",
+  "create_collages_title": "製作拼貼",
   "create_describe": "描述一下",
   "create_describe_example": "去年夏天 Ben 在海灘",
   "create_describe_find": "尋找相片",

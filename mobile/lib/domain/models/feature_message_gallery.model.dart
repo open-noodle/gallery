@@ -33,7 +33,7 @@ import 'package:immich_mobile/utils/semver.dart';
 /// Content-defined: bump it only when publishing a NEW batch, never from the running app
 /// version, and never downward — `shouldShow()` compares it against what the user has already
 /// seen. Must stay above upstream's `SemVer(3, 0, 0)` for the same reason.
-const galleryFeatureMessageRelease = SemVer(major: 5, minor: 6, patch: 0);
+const galleryFeatureMessageRelease = SemVer(major: 6, minor: 1, patch: 0);
 
 /// Highlights for [galleryFeatureMessageRelease].
 ///
@@ -46,14 +46,7 @@ const galleryFeatureMessageRelease = SemVer(major: 5, minor: 6, patch: 0);
 /// whether or not it holds anything, so a placeholder costs the same vertical space as a
 /// screenshot that actually shows the user what moved.
 const List<FeatureHighlight> galleryFeatureMessageHighlights = [
-  // The bottom nav's middle slot changed under existing users: Spaces took the slot Albums held.
-  // This dialog is the only place they are told, so the body has to carry the way back —
-  // Settings → Preferences → Navigation → 'setting_nav_show_spaces'. Keep the copy in step with
-  // that switch's own label if it is ever reworded.
-  //
-  // ROLLING: upstream (immich-31038) turned FeatureHighlight into an ENUM, so a batch entry is an
-  // enum MEMBER rather than a `FeatureHighlight(...)` const construction, and the copy lives in the
-  // enum's title/body switch (`t.spaces_in_nav_title` / `_body`) instead of titleKey/bodyKey. The
-  // seam this file exists for is unchanged: the BATCH and the VERSION stay fork-owned here.
-  FeatureHighlight.spacesInNav,
+  // An entry is a member of upstream's FeatureHighlight enum, whose title/body switches name its words; the batch and the
+  // version stay here. The native apps show the same batch: WhatsNew.swift and WhatsNew.kt.
+  FeatureHighlight.createCollages,
 ];
