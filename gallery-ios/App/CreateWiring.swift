@@ -24,7 +24,14 @@ extension Features {
       SelectionMore(id: "create-film", title: S.create_film, symbol: "movieclapper", shows: { films.isSupported }) { [weak self] rows, done in
         self?.film(of: rows, done)
       })
-    Task { await films.load() }
+    let link = core.connection.link
+    // Whether the server makes any decides what a selection offers, long before Create is opened. The app may have started without a line.
+    Task { [weak films] in
+      for await now in link.values() where now?.isAvailable == true {
+        await films?.load()
+        if films?.isSupported != false { return }
+      }
+    }
   }
 
   func showCreate() {
