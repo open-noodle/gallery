@@ -142,6 +142,8 @@ public final class CollageModel {
       }
       lastSaving = .done(try await ports.save(data, Self.fileName(now())))
     } catch {
+      // That is said, also when the page was changed meanwhile.
+      asked = page
       lastSaving = .failed
     }
   }
