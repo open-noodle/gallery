@@ -133,6 +133,9 @@ the apps.
   a `MapSnapshotter` of its own. Garbage, those are taken down on the main thread, which waits for the thread of each: on a Pixel 11 that held up
   16 of 50 swipes for up to 74 ms, and 8 of 49 before this change, with one map for each opening. Now one draws them all (`ui:map`, `SmallMaps`),
   and none of 50 had such a pause.
+  One whose tiles don't come has three seconds if others wait, and is tried again after them.
+  MapLibre answers with whatever frame is finished next, which may be one more of the map before. What may be that one is drawn again
+  (`SureDrawer`).
   Making the map wait until the page rests was tried and taken back: a map that comes late catches the eye.
 
 ### iOS (`FeatureViewer`)
@@ -145,6 +148,11 @@ the apps.
 - **Where it stops:** SwiftUI ignores a `ScrollTargetBehavior` on a `List` (tried on iOS 26.5). So the viewer listens to the list's own pan. Where a page is
   let go that may not rest there, the list's own movement ends and the viewer's spring takes over. A position set from outside holds, also while
   rows are added.
+- **Laid out anew,** for another window, with other rows or other room around them, the list moves by itself for a moment. That is not taken for
+  scrolling, and it is put back.
+- **The keyboard:** the list has the whole page, so it can't make room by itself. The page moves the line that is written in above the keyboard, with the
+  same number as everything else, also when the device is turned or the text grows. Where the keyboard is, its layout guide says. What is being
+  written is a draft (`PhotoEdits`), which the viewer sends when the details go, as the field may be gone before it hears that it lost the focus.
 - **`ViewerController`:** the pan that opens the details stays, and moves the page 1:1. The single panel over all pages, its place at the side and the
   shrinking of the pager go. A few lists are kept to be used again, as the one panel was: a new one for each opening would make its first frame late.
 - **One photo's state, now for several:** the people, albums, text and video moments in the details were kept for one photo. They are kept for the last
