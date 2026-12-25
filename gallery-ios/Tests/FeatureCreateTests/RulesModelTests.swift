@@ -130,7 +130,7 @@ struct RulesModelTests {
     #expect(server.said.value.count == 1)
     guard case let .found(picture) = editor.preview else { return #expect(Bool(false), "\(editor.preview)") }
     #expect(picture.look == .noir && picture.photos.count == 2)
-    #expect(await editor.draw(picture, width: 300)?.width == 300)
+    #expect(await editor.draw(picture, width: 300)?.first.width == 300)
     editor.recipe.make = .strip
     #expect(editor.preview == .looking)
   }

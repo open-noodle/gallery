@@ -12,7 +12,7 @@ public struct CreationDrawing: Sendable {
 
   let picture: Creation.Picture
   let sizes: [Collage.Size]
-  /// Nil for a single photo, which has no page.
+  /// Nil for a single photo and a flipbook, which have no page.
   let design: CollageMaker.Design?
   /// Places in `picture.photos`, in the order of the frames.
   let order: [Int]
@@ -21,13 +21,13 @@ public struct CreationDrawing: Sendable {
   public init?(_ picture: Creation.Picture, sizes: [Collage.Size]) {
     guard !sizes.isEmpty, sizes.count == picture.photos.count, sizes.allSatisfy({ $0.width > 0 && $0.height > 0 }) else { return nil }
     let page = picture.design(sizes)
-    (self.picture, self.sizes, design, order) = (picture, sizes, page?.design, page?.order ?? [0])
+    (self.picture, self.sizes, design, order) = (picture, sizes, page?.design, page?.order ?? Array(sizes.indices))
   }
 
-  /// Width by height.
+  /// Width by height. Of a flipbook, that of its first photo.
   public var ratio: Double { design?.ratio ?? sizes[0].width / sizes[0].height }
 
-  /// One photo in memory at a time.
+  /// One photo in memory at a time. Of a flipbook, only the first.
   @concurrent
   public func image(width: Double, _ load: Load) async throws -> CGImage {
     let width = max(1, width.rounded()), height = max(1, (width / ratio).rounded())
@@ -63,6 +63,38 @@ public struct CreationDrawing: Sendable {
     CGImageDestinationAddImage(file, image, [kCGImageDestinationLossyCompressionQuality: CollageDrawing.quality] as CFDictionary)
     guard CGImageDestinationFinalize(file) else { throw CollageDrawing.NoPicture() }
     return data as Data
+  }
+
+  /// The photos of a flipbook, each cut to the shape of the first.
+  @concurrent
+  public func frames(_ load: Load) async throws -> [CGImage] {
+    let (width, height) = Creation.Flipbook.size(sizes[0])
+    var frames: [CGImage] = []
+    for photo in order {
+      let size = sizes[photo], scale = max(Double(width) / size.width, Double(height) / size.height)
+      let image = try await styled(photo, side(photo, scale: scale), load), context = try Self.context(width, height)
+      context.interpolationQuality = .high
+      let drawn = CGSize(width: size.width * scale, height: size.height * scale)
+      context.draw(image, in: CGRect(origin: CGPoint(x: (Double(width) - drawn.width) / 2, y: (Double(height) - drawn.height) / 2), size: drawn))
+      guard let frame = context.makeImage() else { throw CollageDrawing.NoPicture() }
+      frames.append(frame)
+    }
+    return frames
+  }
+
+  /// A flipbook as a file.
+  @concurrent
+  public static func gif(_ frames: [CGImage]) async throws -> Data {
+    let images = try frames.map { frame in
+      let context = try context(frame.width, frame.height)
+      context.draw(frame, in: CGRect(x: 0, y: 0, width: frame.width, height: frame.height))
+      guard let memory = context.data else { throw CollageDrawing.NoPicture() }
+      // A row in memory can be longer than the picture is wide.
+      let bytes = UnsafeRawBufferPointer(start: memory, count: context.bytesPerRow * frame.height)
+      let pixels = (0..<frame.height).flatMap { bytes[$0 * context.bytesPerRow..<$0 * context.bytesPerRow + frame.width * 4] }
+      return Gif.Image(width: frame.width, height: frame.height, pixels: pixels)
+    }
+    return Data(Gif.file(images, order: Creation.Flipbook.order(images.count), delay: Creation.Flipbook.delay))
   }
 
   private func side(_ photo: Int, scale: Double) -> Int { Int((min(sizes[photo].width, sizes[photo].height) * scale).rounded(.up)) }

@@ -130,13 +130,14 @@ private struct CreationCard: View {
 
 /// All of a creation: a collage that is cut off is no collage.
 struct CreationArt: View {
-  let image: CGImage?, label: String
+  let image: DrawnCreation?, label: String
+  @Environment(\.motionPolicy) private var motion
 
   var body: some View {
     RoundedRectangle(cornerRadius: Corner.large, style: .continuous).fill(.fill.tertiary)
       .overlay {
         if let image {
-          Image(decorative: image, scale: 1).resizable().scaledToFit()
+          frames(image)
             .shadow(color: .black.opacity(0.22), radius: 12, y: 5)
             .padding(16)
             .transition(.opacity)
@@ -146,5 +147,20 @@ struct CreationArt: View {
       .animation(MotionPolicy.system.fade(), value: image == nil)
       .accessibilityElement().accessibilityLabel(label).accessibilityAddTraits(.isImage)
   }
+
+  /// A flipbook stands still for those who want less motion.
+  @ViewBuilder private func frames(_ image: DrawnCreation) -> some View {
+    if image.frames.count > 1, !motion.reduced {
+      let order = Creation.Flipbook.order(image.frames.count), step = Double(Creation.Flipbook.delay) / 100
+      TimelineView(.periodic(from: .distantPast, by: step)) { context in
+        let at = Int((context.date.timeIntervalSinceReferenceDate / step).rounded(.down)) % order.count
+        picture(image.frames[order[at]])
+      }
+    } else {
+      picture(image.first)
+    }
+  }
+
+  private func picture(_ frame: CGImage) -> some View { Image(decorative: frame, scale: 1).resizable().scaledToFit() }
 }
 #endif

@@ -89,7 +89,7 @@ struct RulesScreen: View {
 /// One rule while it is written. What it would make now is shown as it changes.
 struct RuleScreen: View {
   @State private var editor: RuleEditor
-  @State private var image: CGImage?
+  @State private var image: DrawnCreation?
   @State private var person: Person?
   @State private var picks = false
   private let ports: CreationPorts, done: (CreationRule) -> Void

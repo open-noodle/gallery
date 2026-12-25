@@ -27,7 +27,10 @@ struct Pixels {
 
   init(_ data: Data) throws {
     let source = try #require(CGImageSourceCreateWithData(data as CFData, nil))
-    let image = try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
+    self.init(try #require(CGImageSourceCreateImageAtIndex(source, 0, nil)))
+  }
+
+  init(_ image: CGImage) {
     (width, height) = (image.width, image.height)
     var bytes = [UInt8](repeating: 0, count: image.width * image.height * 4)
     bytes.withUnsafeMutableBytes { memory in

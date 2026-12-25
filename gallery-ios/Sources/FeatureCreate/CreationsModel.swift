@@ -10,7 +10,7 @@ import SwiftUI
 public struct CreationPorts {
   public let server: any CreationServer
   public let picture: @Sendable (Creation.Photo, CreatePictureSize) async throws -> CGImage
-  /// A JPEG file of the user's from now on, with its name.
+  /// A file of the user's from now on, with its name.
   public let save: @Sendable (Data, String) async throws -> CollageOutcome
   /// The original stays on top, so the timeline does not change. A stack it is already in is kept whole.
   public let stack: @Sendable (_ original: RemoteId, _ copy: RemoteId) async throws -> Void
@@ -54,20 +54,30 @@ public struct CreationPorts {
   }
 
   /// As it is seen on a card, or as the preview of a rule.
-  func image(_ picture: Creation.Picture, width: Double) async throws -> CGImage {
+  func image(_ picture: Creation.Picture, width: Double) async throws -> DrawnCreation {
     let (drawing, images) = try await drawing(picture)
-    return try await drawing.image(width: width) { index, _ in images[index] }
+    if picture.make == .flipbook { return DrawnCreation(frames: try await drawing.frames { index, _ in images[index] }) }
+    return DrawnCreation(frames: [try await drawing.image(width: width) { index, _ in images[index] }])
   }
 
-  /// In full size. A large picture that cannot be had is no reason to lose the creation.
-  func jpeg(_ picture: Creation.Picture) async throws -> Data {
+  /// In full size, with the ending of its name. A large picture that cannot be had is no reason to lose the creation.
+  func file(_ picture: Creation.Picture) async throws -> (data: Data, ending: String) {
     let (drawing, images) = try await drawing(picture), load = self.picture
-    return try await drawing.jpeg { index, side in
+    // The pictures of a page have more pixels than a flipbook needs.
+    if picture.make == .flipbook { return (try await CreationDrawing.gif(try await drawing.frames { index, _ in images[index] }), "gif") }
+    let data = try await drawing.jpeg { index, side in
       do { return try await load(picture.photos[index], .saved(side: side)) } catch is CancellationError { throw CancellationError() } catch {
         return images[index]
       }
     }
+    return (data, "jpg")
   }
+}
+
+/// A creation as it is seen: one picture, or those of a flipbook.
+public struct DrawnCreation: Equatable, Sendable {
+  public let frames: [CGImage]
+  public var first: CGImage { frames[0] }
 }
 
 /// The suggestions on screen. One that was answered stays with what became of it until the page is left.
@@ -100,7 +110,7 @@ public final class CreationsModel {
   public private(set) var isLoaded = false
   public private(set) var problem: StringKey?
   /// Each creation as it was drawn.
-  public private(set) var images: [RemoteId: CGImage] = [:]
+  public private(set) var images: [RemoteId: DrawnCreation] = [:]
   @ObservationIgnored let ports: CreationPorts
   @ObservationIgnored private let now: @Sendable () -> Date
   @ObservationIgnored private var seen: Set<RemoteId> = []
@@ -116,6 +126,7 @@ public final class CreationsModel {
     public let title: String
     /// Why it is there.
     public let reason: String
+    /// Of a flipbook the first: a row of cards that all move is hard to look at.
     public let image: CGImage
   }
 
@@ -123,7 +134,7 @@ public final class CreationsModel {
     let words = CreationWords(ports.strings)
     return items.compactMap { item in
       guard item.isUnanswered, let image = images[item.id] else { return nil }
-      return Suggestion(id: item.id, title: words.title(item.creation.picture), reason: words.reason(item.creation), image: image)
+      return Suggestion(id: item.id, title: words.title(item.creation.picture), reason: words.reason(item.creation), image: image.first)
     }
   }
 
@@ -157,8 +168,8 @@ public final class CreationsModel {
   public func save(_ id: RemoteId) async {
     guard let creation = begin(id, as: .saving) else { return }
     do {
-      let file = try await ports.jpeg(creation.picture), entry = SavedCreations.Entry(creation, file, at: now())
-      let outcome = try await ports.save(file, CollageModel.fileName(now(), of: "creation"))
+      let (file, ending) = try await ports.file(creation.picture), entry = SavedCreations.Entry(creation, file, at: now())
+      let outcome = try await ports.save(file, CollageModel.fileName(now(), of: "creation", ending: ending))
       // It is theirs now, whatever happens to the rest.
       ports.saved.add(entry)
       set(id, .saved(nil, isStacked: false))

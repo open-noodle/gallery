@@ -122,7 +122,7 @@ public final class RuleEditor {
     if !Task.isCancelled { found = (asked, picture) }
   }
 
-  public func draw(_ picture: Creation.Picture, width: Double = 900) async -> CGImage? { try? await ports.image(picture, width: width) }
+  public func draw(_ picture: Creation.Picture, width: Double = 900) async -> DrawnCreation? { try? await ports.image(picture, width: width) }
 
   /// Left empty, a rule is called what it waits for; `when` is the words for that.
   public func finalName(_ when: String) -> String {

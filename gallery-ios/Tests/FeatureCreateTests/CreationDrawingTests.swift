@@ -1,6 +1,7 @@
 import CoreGraphics
 import CoreModel
 import Foundation
+import ImageIO
 import Testing
 @testable import FeatureCreate
 
@@ -54,6 +55,30 @@ struct CreationDrawingTests {
     }
     #expect(small.width == 300 && small.height == 400)
     #expect(asked.value == [300])
+  }
+
+  /// The system reads the file back, so this does not repeat what the writer believes about the format.
+  @Test func aFlipbookIsAGifInTheShapeOfItsFirstPhoto() async throws {
+    let colors = [red, green, blue, 0xF0F0EB, 0x181818], shapes = [(300, 400), (300, 400), (400, 300), (300, 400), (300, 400)]
+    let picture = recipe(.flipbook, years: Array(repeating: 2026, count: 5))
+    let drawing = try #require(CreationDrawing(picture, sizes: shapes.map { Collage.Size(Double($0.0), Double($0.1)) }))
+    let images = zip(colors, shapes).map { FeatureCreateTests.picture($1.0, $1.1, $0, lower: 0x808080) }
+    let frames = try await drawing.frames { index, _ in images[index] }
+    #expect(frames.allSatisfy { $0.width == 600 && $0.height == 800 })
+
+    let data = try await CreationDrawing.gif(frames), file = try #require(CGImageSourceCreateWithData(data as CFData, nil))
+    #expect(CGImageSourceGetType(file) as String? == "com.compuserve.gif")
+    #expect(CGImageSourceGetCount(file) == 8)
+    let about = try #require(CGImageSourceCopyProperties(file, nil) as? [CFString: Any])
+    #expect((about[kCGImagePropertyGIFDictionary] as? [CFString: Any])?[kCGImagePropertyGIFLoopCount] as? Int == 0, "over and over")
+    for (at, index) in [0, 1, 2, 3, 4, 3, 2, 1].enumerated() {
+      let about = try #require(CGImageSourceCopyPropertiesAtIndex(file, at, nil) as? [CFString: Any])
+      let one = about[kCGImagePropertyGIFDictionary] as? [CFString: Any]
+      #expect(one?[kCGImagePropertyGIFUnclampedDelayTime] as? Double == 0.14)
+      let pixels = Pixels(try #require(CGImageSourceCreateImageAtIndex(file, at, nil)))
+      #expect(pixels.isNear(500, 200, colors[index], within: 8), "photo \(index) at \(at)")
+      #expect(pixels.isNear(500, 1100, 0x808080, within: 8), "its lower half is the lower one")
+    }
   }
 
   @Test func needsAShapeForEveryPhoto() {

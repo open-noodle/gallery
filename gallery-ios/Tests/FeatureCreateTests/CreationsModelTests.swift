@@ -3,6 +3,7 @@ import CoreModel
 import CryptoKit
 import Foundation
 import GalleryStrings
+import ImageIO
 import Testing
 @testable import FeatureCreate
 
@@ -87,6 +88,19 @@ struct CreationsModelTests {
     #expect(files.value.count == 1 && files.value[0].hasPrefix("creation-2025-12-24-") && files.value[0].hasSuffix(".jpg full"))
     await model.save(remote(1))
     #expect(files.value.count == 1, "it is saved once")
+  }
+
+  @Test func aFlipbookIsSavedAsAGifThatMoves() async throws {
+    let photos = (0..<5).map { Creation.Photo(id: remote(100 + $0), year: 2026) }
+    let flipbook = Creation(id: remote(1), rule: nil, when: .burst, picture: .init(make: .flipbook, look: .none, photos: photos))
+    let model = await model([flipbook], outcome: .waiting)
+    await model.draw(flipbook)
+    #expect(model.images[remote(1)]?.frames.count == 5 && model.suggestions.count == 1)
+    await model.save(remote(1))
+    #expect(model.items.map(\.state) == [.saved(nil, isStacked: false)] && stacked.value.isEmpty)
+    #expect(files.value.count == 1 && files.value[0].hasSuffix(".gif full"))
+    let data = try #require(kept.value.first), file = try #require(CGImageSourceCreateWithData(data as CFData, nil))
+    #expect(CGImageSourceGetCount(file) == 8, "there and back again")
   }
 
   @Test func aCollageHasNoOriginalToBeStackedWith() async {
@@ -193,10 +207,10 @@ struct CreationsModelTests {
   @Test func drawsEachOnce() async {
     let model = await model([creation(1)])
     await model.draw(model.items[0].creation, width: 400)
-    let image = model.images[remote(1)]
+    let image = model.images[remote(1)]?.first
     #expect(image?.width == 400 && image?.height == 300)
     await model.draw(model.items[0].creation, width: 800)
-    #expect(model.images[remote(1)]?.width == 400)
+    #expect(model.images[remote(1)]?.first.width == 400)
   }
 
   @Test func theRowHasWhatIsDrawnAndUnanswered() async {
