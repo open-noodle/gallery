@@ -192,11 +192,13 @@ import Observation
 
   public func show(_ asset: RemoteId?, owner: RemoteId?) {
     let owned = owner != nil && owner == book.services.user()
-    guard asset != self.asset || owned != self.owned else { return }
-    self.asset = asset
-    self.owned = owned
-    people = []
-    failed = false
+    // Shown again, it is read again, and keeps what it has until then.
+    if asset != self.asset || owned != self.owned {
+      self.asset = asset
+      self.owned = owned
+      people = []
+      failed = false
+    }
     task?.cancel()
     guard let asset else { return }
     let services = book.services
@@ -208,8 +210,8 @@ import Observation
         read = try? await services.server.people(on: asset, ownedByViewer: owned)
       }
       guard let self, !Task.isCancelled, self.asset == asset else { return }
-      people = read ?? []
-      failed = read == nil && !owned && !services.isOffline()
+      people = read ?? people
+      failed = read == nil && people.isEmpty && !owned && !services.isOffline()
     }
   }
 

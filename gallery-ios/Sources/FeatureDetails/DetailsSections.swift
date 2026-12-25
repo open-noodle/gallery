@@ -223,7 +223,7 @@ struct TextPart: View {
   @Environment(\.strings) private var strings
 
   var body: some View {
-    let lines = edits.shownFor == row.ref.remote ? edits.shownText : []
+    let lines = row.ref.remote.flatMap { edits.shown[$0] }?.text ?? []
     if !lines.isEmpty {
       Section(strings(S.text_recognition)) {
         Toggle(strings(S.show_text_recognition), isOn: Binding(get: { edits.showsText }, set: { edits.showsText = $0 }))
@@ -307,8 +307,7 @@ struct AlbumsPart: View {
   @Environment(\.strings) private var strings
 
   var body: some View {
-    let isShown = edits.shownFor == row.ref.remote
-    let albums = isShown ? edits.shownAlbums : [], spaces = isShown ? edits.shownSpaces : []
+    let shown = row.ref.remote.flatMap { edits.shown[$0] }, albums = shown?.albums ?? [], spaces = shown?.spaces ?? []
     if !albums.isEmpty || !spaces.isEmpty {
       Section(strings(S.appears_in)) {
         ForEach(albums) { album in

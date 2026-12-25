@@ -468,6 +468,8 @@ public struct PhotoPeopleStrip: View {
             }
             .padding(.vertical, 4)
           }
+          // With all of them in sight there is nothing to scroll, and a swipe is the viewer's: it turns the page.
+          .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
         }
       } else if model.failed {
         Section { Text(strings(S.errors_failed_to_load_people)).foregroundStyle(.secondary) }
