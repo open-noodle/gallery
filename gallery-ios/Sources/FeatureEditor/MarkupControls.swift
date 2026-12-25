@@ -16,16 +16,16 @@ struct MarkupControls: View {
   var body: some View {
     let markup = model.markup
     VStack(alignment: .leading, spacing: 12) {
-      HStack(spacing: 8) {
-        step(S.undo, "arrow.uturn.backward", "undo", markup.canUndo) { model.markup.undo() }
-        step(S.redo, "arrow.uturn.forward", "redo", markup.canRedo) { model.markup.redo() }
-        Spacer()
-        add
-      }
-      tools
       if markup.isSigning {
         SignaturePad(model: model)
       } else {
+        HStack(spacing: 8) {
+          step(S.undo, "arrow.uturn.backward", "undo", markup.canUndo) { model.markup.undo() }
+          step(S.redo, "arrow.uturn.forward", "redo", markup.canRedo) { model.markup.redo() }
+          Spacer()
+          add
+        }
+        tools
         if let hint { Text(tr(hint)).font(.footnote).foregroundStyle(.secondary) }
         if let selected = markup.selected, selected.kind == .text { text(selected) }
         if markup.selected != nil || markup.tool.kind != nil {
@@ -44,7 +44,7 @@ struct MarkupControls: View {
   private var tools: some View {
     HStack(spacing: 6) {
       ForEach(MarkupTool.allCases, id: \.self) { tool in
-        button(name(tool), symbol(tool), "markup-\(tool.rawValue)", isOn: model.markup.tool == tool && !model.markup.isSigning) { model.choose(tool) }
+        button(name(tool), symbol(tool), "markup-\(tool.rawValue)", isOn: model.markup.tool == tool) { model.choose(tool) }
       }
       button(S.editor_markup_ruler, "ruler", "markup-ruler", isOn: model.markup.isRuler) {
         model.markup.toggleRuler()

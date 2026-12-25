@@ -115,6 +115,15 @@ struct SignaturePad: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 10) {
       Text(tr(S.editor_markup_signature_hint)).font(.footnote).foregroundStyle(.secondary)
+      // Above the box: the panel does not scroll while a finger signs, and is low on a small phone.
+      HStack {
+        Button(tr(S.cancel)) { model.markup.stopSigning() }.button(.secondary)
+        Spacer()
+        Button(tr(S.clear)) { lines = [] }.button(.secondary).disabled(lines.isEmpty)
+        Button(tr(S.editor_markup_signature_use)) { model.sign(lines) }.button(.main)
+          .disabled(Signature(drawn: lines) == nil)
+          .accessibilityIdentifier("signature-use")
+      }
       Canvas { context, _ in
         for line in lines {
           guard let first = line.first else { continue }
@@ -143,14 +152,6 @@ struct SignaturePad: View {
       .accessibilityLabel(tr(S.editor_markup_signature))
       .accessibilityAddTraits(.allowsDirectInteraction)
       .accessibilityIdentifier("signature-pad")
-      HStack {
-        Button(tr(S.cancel)) { model.markup.stopSigning() }.button(.secondary)
-        Spacer()
-        Button(tr(S.clear)) { lines = [] }.button(.secondary).disabled(lines.isEmpty)
-        Button(tr(S.editor_markup_signature_use)) { model.sign(lines) }.button(.main)
-          .disabled(Signature(drawn: lines) == nil)
-          .accessibilityIdentifier("signature-use")
-      }
     }
   }
 }

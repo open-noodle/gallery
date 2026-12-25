@@ -100,11 +100,15 @@ public struct EditorScreen: View {
             Notice(model.notes.map { tr($0) }.joined(separator: " "), .note).accessibilityIdentifier("editor-device-note")
           }
           if imageTools.count > 1 {
-            Picker(tr(S.editor), selection: $model.tool) {
-              ForEach(imageTools, id: \.self) { tool in Text(tr(title(tool))).tag(tool) }
+            if imageTools.count > 4 {
+              tabs
+            } else {
+              Picker(tr(S.editor), selection: $model.tool) {
+                ForEach(imageTools, id: \.self) { tool in Text(tr(title(tool))).tag(tool) }
+              }
+              .pickerStyle(.segmented)
+              .accessibilityIdentifier("editor-tools")
             }
-            .pickerStyle(.segmented)
-            .accessibilityIdentifier("editor-tools")
           }
           switch model.tool {
           case .looks: LooksControls(model: model)
@@ -144,6 +148,30 @@ public struct EditorScreen: View {
   private var imageTools: [EditorTool] {
     let all: [EditorTool] = model.support.looks ? [.looks, .adjust, .portrait, .markup, .transform] : [.transform, .adjust, .markup]
     return all.filter { model.tools[$0, default: .hidden] != .hidden }
+  }
+
+  /// Five names do not fit beside each other on a phone, least of all in German, so they scroll.
+  private var tabs: some View {
+    ScrollViewReader { row in
+      ScrollView(.horizontal, showsIndicators: false) {
+        HStack(spacing: 8) {
+          ForEach(imageTools, id: \.self) { tool in
+            let isOn = model.tool == tool
+            Button { model.tool = tool } label: {
+              Text(tr(title(tool))).font(.subheadline.weight(isOn ? .semibold : .medium)).padding(.horizontal, 14).frame(minHeight: 36)
+                .background(Color.white.opacity(isOn ? 0.28 : 0.08), in: .capsule)
+            }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(isOn ? .isSelected : [])
+            .accessibilityIdentifier("editor-tab-\(tool.rawValue)")
+          }
+        }
+      }
+      .onChange(of: model.tool, initial: true) { row.scrollTo(model.tool, anchor: .center) }
+    }
+    .accessibilityElement(children: .contain)
+    .accessibilityLabel(tr(S.editor))
+    .accessibilityIdentifier("editor-tools")
   }
 
   private func title(_ tool: EditorTool) -> StringKey {
