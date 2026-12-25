@@ -97,11 +97,18 @@ struct DescriptionPart: View {
             .submitLabel(.done)
             .onSubmit { focused = false }
             .onChange(of: text) { old, new in
-              guard focused, let kept = endedByReturn(old, new) else { return }
+              guard focused else { return }
+              let kept = endedByReturn(old, new)
+              write(kept ?? new, said)
+              guard let kept else { return }
               text = kept
               focused = false
             }
-            .onChange(of: focused) { _, on in if !on { save(said) } }
+            .onChange(of: focused) { _, on in
+              if on { return }
+              write(text, said)
+              edits.endWriting()
+            }
             .accessibilityLabel(strings(S.description))
             .accessibilityValue(access == .allowed ? "" : strings(S.offline))
           if access != .allowed { Text(strings(S.offline)).font(.footnote).foregroundStyle(.secondary) }
@@ -115,11 +122,8 @@ struct DescriptionPart: View {
   }
 
   /// A refusal puts the text back.
-  private func save(_ was: String) {
-    let wanted = text
-    Task {
-      if !(await edits.setDescription(row, wanted, was: was)) { text = was }
-    }
+  private func write(_ new: String, _ was: String) {
+    edits.write(row, new, was: was) { text = $0 }
   }
 }
 

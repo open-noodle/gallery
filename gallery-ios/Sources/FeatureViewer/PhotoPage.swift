@@ -389,10 +389,10 @@ final class PhotoPage: UIView, UIScrollViewDelegate {
     d.layoutIfNeeded()
   }
 
-  @discardableResult func closeDetails() -> PageDetails? {
-    defer { details = nil }
-    details?.removeFromSuperview()
-    return details
+  func closeDetails() {
+    let d = details
+    details = nil
+    d?.removeFromSuperview()
   }
 
   /// The page is scrolled this far.

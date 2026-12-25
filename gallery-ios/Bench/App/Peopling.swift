@@ -80,6 +80,7 @@ import UITimeline
       edits.dateOffer(row, facts).map { ViewerDetailsButton(isEnabled: $0.isEnabled, note: $0.note, perform: $0.perform) }
     }
     s.detailsShown = { edits.load($0) }
+    s.detailsLeft = { edits.endWriting() }
     s.overlay = { row in row.ref.remote.map { TextLayer(edits, asset: $0) } }
     s.items.append(
       ViewerItem(.action(.advancedInfo), S.troubleshoot, symbol: "stethoscope", needsServer: false) { subject, _ in
