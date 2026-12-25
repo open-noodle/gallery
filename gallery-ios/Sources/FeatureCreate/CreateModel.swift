@@ -67,11 +67,11 @@ public final class CreateModel {
     await find()
   }
 
-  static func words(_ error: any Error) -> StringKey {
+  static func words(_ error: any Error, or other: StringKey = S.failed_to_load_assets) -> StringKey {
     switch error as? AppError {
     case .unsupported: S.actions_reason_unsupported
     case .offline, .unreachable, .localNetworkNotAllowed, .unverifiedNetwork: S.backup_say_away
-    default: S.failed_to_load_assets
+    default: other
     }
   }
 

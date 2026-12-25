@@ -15,6 +15,7 @@ import de.opennoodle.gallery.core.model.create.CreationPicture
 import de.opennoodle.gallery.core.model.create.CreationRecipe
 import de.opennoodle.gallery.core.model.create.CreationRule
 import de.opennoodle.gallery.core.model.create.CreationWhen
+import de.opennoodle.gallery.core.model.create.Creations
 import de.opennoodle.gallery.core.rest.bool
 import de.opennoodle.gallery.core.rest.id
 import de.opennoodle.gallery.core.rest.json
@@ -33,36 +34,33 @@ import java.time.ZoneOffset
  * `/creations`: the suggestions and the rules behind them, read by hand. A creation or rule with a part this version does not know is
  * left out: it could not be drawn, or not shown as what it is. The lists fail with [AppError.Unsupported] on a server without them.
  */
-class CreationServer(private val transport: HttpTransport) {
-  suspend fun creations(): List<Creation> = list(emptyList()).mapNotNull(::creation)
+class CreationServer(private val transport: HttpTransport) : Creations {
+  override suspend fun creations(): List<Creation> = list(emptyList()).mapNotNull(::creation)
 
-  /** It became this photo, so that nothing is made of it again. */
-  suspend fun saved(creation: RemoteId, photo: RemoteId) = answer(creation) {
+  override suspend fun saved(creation: RemoteId, photo: RemoteId) = answer(creation) {
     put("status", "saved")
     put("assetId", photo.toString())
   }
 
-  suspend fun dismiss(creation: RemoteId) = answer(creation) { put("status", "dismissed") }
+  override suspend fun dismiss(creation: RemoteId) = answer(creation) { put("status", "dismissed") }
 
-  suspend fun rules(): List<CreationRule> = list(listOf("rules")).mapNotNull(::rule)
+  override suspend fun rules(): List<CreationRule> = list(listOf("rules")).mapNotNull(::rule)
 
-  /** What a rule would make now of the last year's photos. No photos when nothing fits. */
-  suspend fun preview(recipe: CreationRecipe): CreationPicture {
+  override suspend fun preview(recipe: CreationRecipe): CreationPicture {
     val json = transport.json("POST", path("rules", "preview"), buildJsonObject { recipe(recipe) }) as? JsonObject ?: throw noAnswer()
     return CreationPicture(recipe.make, recipe.look, photos(json), place(json))
   }
 
-  suspend fun add(name: String, recipe: CreationRecipe, often: CreationOften): CreationRule =
+  override suspend fun add(name: String, recipe: CreationRecipe, often: CreationOften): CreationRule =
     one("POST", path("rules"), body(name, recipe, often))
 
-  /** Everything but the switch of a rule the user wrote. */
-  suspend fun change(rule: CreationRule): CreationRule =
+  override suspend fun change(rule: CreationRule): CreationRule =
     one("PUT", path("rules", rule.id.toString()), body(rule.name, rule.recipe, rule.often))
 
-  suspend fun turn(rule: RemoteId, isOn: Boolean): CreationRule =
+  override suspend fun turn(rule: RemoteId, isOn: Boolean): CreationRule =
     one("PUT", path("rules", rule.toString()), buildJsonObject { put("isEnabled", isOn) })
 
-  suspend fun delete(rule: RemoteId) {
+  override suspend fun delete(rule: RemoteId) {
     transport.json("DELETE", path("rules", rule.toString()))
   }
 

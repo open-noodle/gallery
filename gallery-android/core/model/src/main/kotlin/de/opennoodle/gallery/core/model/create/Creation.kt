@@ -121,6 +121,33 @@ data class CreationRule(
   }
 }
 
+/**
+ * The suggestions and the rules behind them, on the server. The lists fail with [de.opennoodle.gallery.core.model.AppError.Unsupported]
+ * on one without them.
+ */
+interface Creations {
+  suspend fun creations(): List<Creation>
+
+  /** It became this photo, so that nothing is made of it again. */
+  suspend fun saved(creation: RemoteId, photo: RemoteId)
+
+  suspend fun dismiss(creation: RemoteId)
+
+  suspend fun rules(): List<CreationRule>
+
+  /** What a rule would make now of the last year's photos. No photos when nothing fits. */
+  suspend fun preview(recipe: CreationRecipe): CreationPicture
+
+  suspend fun add(name: String, recipe: CreationRecipe, often: CreationOften): CreationRule
+
+  /** Everything but the switch of a rule the user wrote. */
+  suspend fun change(rule: CreationRule): CreationRule
+
+  suspend fun turn(rule: RemoteId, isOn: Boolean): CreationRule
+
+  suspend fun delete(rule: RemoteId)
+}
+
 /** The looks as plain arithmetic on the pixels, the same on every client: what is saved is what was seen. */
 enum class CreationLook(val id: String, private val values: Values?) {
   None("none", null),

@@ -89,12 +89,12 @@ class CreateModel(private val scope: CoroutineScope, val ports: CreatePorts, pri
   }
 
   companion object {
-    internal fun wordsOf(error: Throwable): StringKey {
+    internal fun wordsOf(error: Throwable, other: StringKey = S.failed_to_load_assets): StringKey {
       val known = (error as? AppException)?.error
       return when {
         known == AppError.Unsupported -> S.actions_reason_unsupported
         known?.isServerAway == true -> S.backup_say_away
-        else -> S.failed_to_load_assets
+        else -> other
       }
     }
 
