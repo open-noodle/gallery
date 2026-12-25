@@ -1816,6 +1816,8 @@
   "nav_library": "资源库",
   "nav_photos": "照片",
   "nav_search_photos_hint": "搜索照片",
+  "new_photo_editor_body": "在照片上点按“编辑”，即可使用一键风格、自动调整和更多滑块。在“裁剪”中，您现在可以拉直照片，也可以自己绘制选框。",
+  "new_photo_editor_title": "全新照片编辑器",
   "new_space": "新建 Space",
   "new_space_requires_name": "请输入名称以创建 Space",
   "new_timeline": "新建时间线",
