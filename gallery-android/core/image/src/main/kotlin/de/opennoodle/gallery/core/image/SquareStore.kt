@@ -221,7 +221,9 @@ class SquareStore(private val folder: File, private val bytes: Int, private val 
     const val DATA = "squares"
     const val INDEX = "squares.index"
     const val ENTRY = 24
-    const val MAGIC = 0x51750001
+
+    /** Its end is the version. Squares of version 1 may hold the detail of a much smaller picture. */
+    const val MAGIC = 0x51750002
     val OPEN = setOf(StandardOpenOption.READ, StandardOpenOption.WRITE, StandardOpenOption.CREATE)
   }
 }

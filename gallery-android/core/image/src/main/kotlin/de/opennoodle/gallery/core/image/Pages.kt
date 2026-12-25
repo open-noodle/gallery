@@ -537,7 +537,8 @@ class Pages<B : Any>(
     val isMissed = AtomicBoolean()
     val loading = scope.launch(start = CoroutineStart.LAZY) {
       try {
-        val side = ceil(page.geometry.cell).toInt()
+        // Its square is kept for every level, so it never has less than that holds: the nearer ones would show it enlarged.
+        val side = maxOf(Squares.SIDE, ceil(page.geometry.cell).toInt())
         val picture = if (isFar) load(photo, side) { !page.isSeen } else near(photo, side)
         arrived.set(picture)
         isMissed.set(picture == null)

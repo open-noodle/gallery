@@ -68,7 +68,8 @@ final class SquareStore: Sendable {
   static let side = SmallSquares.side
   static let bytes = side * side * 4
   private static let entry = 32
-  private static let magic: Int64 = 0x5175_6172_6500_0001
+  /// Its end is the version. Squares of version 1 may hold the detail of 20 pixels.
+  private static let magic: Int64 = 0x5175_6172_6500_0002
 
   /// Nil for a store that keeps nothing: the locked folder's.
   private let folder: URL?

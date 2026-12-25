@@ -466,8 +466,10 @@ export class QueueMaintenanceRepository {
         };
       }
       case JobName.SharedSpacePersonMetadataBackfill: {
-        const data = item.data as { identityId?: string; cursor?: string };
-        const scope = data.identityId ? `identity/${data.identityId}` : 'all';
+        const data = item.data as { identityId?: string; cursor?: string; restore?: boolean };
+        // The restore run has its own ids (#1472): under a shared one, BullMQ would drop the full run the cross-owner
+        // repair queues while the restore is still active.
+        const scope = data.identityId ? `identity/${data.identityId}` : data.restore ? 'restore' : 'all';
         if (data.cursor) {
           return { jobId: `shared-space-person-metadata-backfill/${scope}/${data.cursor}`, removeOnFail: true };
         }
