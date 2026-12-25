@@ -1,5 +1,6 @@
 import type { MarkStep } from '#lib/gallery/edit/image-adjust-manager.svelte.ts';
 import {
+  SIZED,
   TEXT_SIZE,
   appFont,
   boxOf,
@@ -56,6 +57,9 @@ const HOLD = 550;
 /** The ruler turns a line in steps of this many degrees. */
 const RULER_STEP = 15;
 
+/** Marks whose places are pulled one by one. */
+const BY_PLACES = new Set<MarkupKind>([MarkupKind.Arrow, MarkupKind.Line, MarkupKind.Magnifier, MarkupKind.Lens]);
+
 const isDrawing = (tool: MarkupTool): tool is DrawingTool => (DRAWING_TOOLS as readonly MarkupTool[]).includes(tool);
 
 /** What is drawn on: a photo in the editor, or a collage. It owns the marks and their history. */
@@ -69,6 +73,8 @@ export type MarkupTarget = {
   readonly region: Box;
   /** Where a pointer is in the frame, if that is not simply where it is on the page. */
   positionOf?: (event: PointerEvent) => Point;
+  /** The lenses are being changed, and nothing else. */
+  readonly isLenses?: boolean;
   /** Whether a magnifier can show what is under it. Left out, there is none to add. */
   readonly magnifier?: 'ready' | 'waiting' | 'blocked';
 };
@@ -76,13 +82,20 @@ export type MarkupTarget = {
 /** The tools that draw on a target. */
 export class MarkupTools {
   readonly target: MarkupTarget;
-  tool = $state<MarkupTool>(MarkupKind.Pen);
+  #tool = $state<MarkupTool>(MarkupKind.Pen);
   isRuler = $state(false);
   color = $state<string>(MARKUP_COLORS.red);
   widths = $state<Record<DrawingTool, number>>({ pen: 6, highlighter: 28, pencil: 4 });
   opacities = $state<Record<DrawingTool, number>>({ pen: 100, highlighter: 45, pencil: 90 });
   isSigning = $state(false);
   isPickingSticker = $state(false);
+
+  get tool(): MarkupTool {
+    return this.target.isLenses ? 'select' : this.#tool;
+  }
+  set tool(tool: MarkupTool) {
+    this.#tool = tool;
+  }
 
   view = $derived.by(() => this.target.view);
   selected = $derived.by<MarkupMark | undefined>(() =>
@@ -102,7 +115,7 @@ export class MarkupTools {
 
   /** Ends typing. A text without a word would be a mark nobody can see. */
   finishText() {
-    if (this.selected?.text === undefined) {
+    if (this.selected?.text === undefined || this.selected.kind === MarkupKind.Lens) {
       return;
     }
     if (this.selected.text.trim()) {
@@ -208,10 +221,7 @@ export class MarkupTools {
         mark = { ...base, points: box(size * 0.4, size * 0.4) };
       }
     }
-    this.choose('select');
-    this.target.marks = [...this.target.marks, mark];
-    this.target.selectedMark = this.target.marks.length - 1;
-    this.target.commitMarks(step);
+    this.#put(mark, step);
   }
 
   /** Opens or closes the stickers to choose from. */
@@ -223,6 +233,31 @@ export class MarkupTools {
 
   addSticker(emoji: string) {
     this.add(MarkupKind.Text, emoji, 'sticker');
+  }
+
+  /** Puts a sticker someone uploaded in the middle. */
+  addPicture(picture: string) {
+    const { view } = this;
+    const { x, y, width, height } = this.target.region;
+    const size = Math.round((Math.min(width, height) * 0.35) / unitOf(view));
+    this.#put(
+      {
+        kind: MarkupKind.Picture,
+        picture,
+        color: MARKUP_COLORS.black,
+        width: Math.min(Math.max(size, TEXT_SIZE.min), TEXT_SIZE.max),
+        opacity: 100,
+        points: toPhoto(view, x + width / 2, y + height / 2),
+      },
+      'sticker',
+    );
+  }
+
+  #put(mark: MarkupMark, step: MarkStep) {
+    this.choose('select');
+    this.target.marks = [...this.target.marks, mark];
+    this.target.selectedMark = this.target.marks.length - 1;
+    this.target.commitMarks(step);
   }
 
   /** Keeps a signature on this device, and puts it on the photo. */
@@ -238,12 +273,12 @@ export class MarkupTools {
     if (!mark || this.drawing) {
       return [];
     }
-    if (mark.kind === MarkupKind.Text) {
+    if (SIZED.has(mark.kind)) {
       const { x, y, width, height } = boxOf(mark, view, appFont());
       return [{ index: 1, x: x + width, y: y + height }];
     }
     const points = pairs(mark.points);
-    if (mark.kind === MarkupKind.Arrow || mark.kind === MarkupKind.Line || mark.kind === MarkupKind.Magnifier) {
+    if (BY_PLACES.has(mark.kind)) {
       return points
         .map(([u, v], index) => ({ index, place: toFrame(view, u, v) }))
         .filter(({ index }) => mark.kind !== MarkupKind.Magnifier || index === 1)
@@ -268,7 +303,10 @@ export class MarkupTools {
     }
     if (this.tool === 'select') {
       if (handle === undefined) {
-        this.target.selectedMark = markAt(this.target.marks, x, y, this.view, slack, appFont());
+        this.target.selectedMark = markAt(this.target.marks, x, y, this.view, slack, {
+          font: appFont(),
+          isLenses: this.target.isLenses,
+        });
       }
       if (this.selected) {
         this.#move = { start: [x, y], mark: this.selected, handle };
@@ -343,7 +381,10 @@ export class MarkupTools {
   }
 
   #erase(x: number, y: number, slack: number) {
-    const index = markAt(this.target.marks, x, y, this.view, slack, appFont());
+    const index = markAt(this.target.marks, x, y, this.view, slack, {
+      font: appFont(),
+      isLenses: this.target.isLenses,
+    });
     if (index !== -1) {
       this.target.marks = this.target.marks.filter((_, i) => i !== index);
     }
@@ -360,7 +401,7 @@ export class MarkupTools {
       this.change({ points: this.#shifted(points, dx, dy) }, false);
       return;
     }
-    if (kind === MarkupKind.Text) {
+    if (SIZED.has(kind)) {
       // It grows around its middle, as far as its corner is pulled.
       const { width, height, ...corner } = boxOf(mark, this.view, appFont());
       const [middleX, middleY] = [corner.x + width / 2, corner.y + height / 2];
@@ -368,7 +409,7 @@ export class MarkupTools {
       this.change({ width: Math.min(Math.max(Math.round(size), TEXT_SIZE.min), TEXT_SIZE.max) }, false);
       return;
     }
-    if (kind === MarkupKind.Arrow || kind === MarkupKind.Line || kind === MarkupKind.Magnifier) {
+    if (BY_PLACES.has(kind)) {
       this.change(
         { points: pairs(points).flatMap((point, i) => (i === handle ? toPhoto(this.view, x, y) : point)) },
         false,

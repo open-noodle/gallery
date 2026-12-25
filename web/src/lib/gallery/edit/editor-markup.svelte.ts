@@ -21,6 +21,9 @@ const photo: MarkupTarget = {
   get view() {
     return currentView(imageAdjustManager.current.straighten);
   },
+  get isLenses() {
+    return imageAdjustManager.mode === 'lenses';
+  },
   /** What the crop keeps. */
   get region() {
     return transformManager.region;

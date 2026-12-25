@@ -1,8 +1,10 @@
+import { bendsOf } from '#lib/gallery/edit/lens.ts';
 import {
   appFont,
   drawMarks,
   isHighlight,
-  loadMarkupFonts,
+  isLens,
+  loadMarkAssets,
   photoMatrix,
   type Layer,
   type View,
@@ -47,12 +49,17 @@ const drawPicture = async (marks: MarkupMark[], view: View, layer: Layer, longEd
 /** The marks with the pictures of them that the server lays on the photo: only this device has the fonts. */
 export const drawMarkup = async (marks: MarkupMark[], degrees: number): Promise<AssetMarkupDto> => {
   const view = currentView(degrees);
-  await loadMarkupFonts(marks);
+  await loadMarkAssets(marks);
   const { width, height } = transformManager.originalImageSize;
   const longEdge = Math.min(Math.max(width, height) || MAX_EDGE, MAX_EDGE);
   const [highlight, ink] = await Promise.all([
     marks.some((mark) => isHighlight(mark)) ? drawPicture(marks, view, 'highlight', longEdge) : undefined,
     drawPicture(marks, view, 'ink', longEdge),
   ]);
-  return { marks, highlight, ink };
+  // The server knows no lenses, only what they bend.
+  return {
+    marks: marks.map((mark) => (isLens(mark) ? { ...mark, bends: bendsOf(mark, view) } : mark)),
+    highlight,
+    ink,
+  };
 };

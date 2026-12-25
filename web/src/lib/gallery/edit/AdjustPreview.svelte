@@ -1,9 +1,12 @@
 <script lang="ts">
   import PortraitTap from '#lib/gallery/edit/PortraitTap.svelte';
+  import { bend } from '#lib/gallery/edit/bend.ts';
   import { imageAdjustManager } from '#lib/gallery/edit/image-adjust-manager.svelte.ts';
   import { adjustPixels } from '#lib/gallery/edit/image-adjust.ts';
+  import { bendsOf } from '#lib/gallery/edit/lens.ts';
   import { loupesOf, magnify } from '#lib/gallery/edit/magnify.ts';
-  import { isMagnifier } from '#lib/gallery/edit/markup.ts';
+  import { currentView } from '#lib/gallery/edit/markup-drawing.ts';
+  import { isLens, isMagnifier } from '#lib/gallery/edit/markup.ts';
   import { portraitTools } from '#lib/gallery/edit/portrait-tools.svelte.ts';
   import {
     PORTRAIT_KEYS,
@@ -15,6 +18,7 @@
   import { straightenZoom } from '#lib/gallery/edit/straighten.ts';
   import { CHANNELS } from '#lib/gallery/edit/tones.ts';
   import { transformManager } from '#lib/managers/edit/transform-manager.svelte.ts';
+  import type { MarkupLensBend } from '@immich/sdk';
   import { onDestroy } from 'svelte';
 
   /**
@@ -119,6 +123,12 @@
     JSON.stringify(imageAdjustManager.marks.filter((mark) => isMagnifier(mark)).map(({ points }) => ({ points }))),
   );
 
+  const lensBends = $derived(
+    JSON.stringify(
+      imageAdjustManager.marks.filter((mark) => isLens(mark)).flatMap((mark) => bendsOf(mark, currentView(0))),
+    ),
+  );
+
   /** The crop as fractions of the photo before it is mirrored: the vignette belongs to what is kept. */
   const cropRegion = () => {
     const { width, height } = transformManager.previewImageSize;
@@ -151,6 +161,7 @@
     const { depth } = portraitTools;
     const { isShowingDepth } = imageAdjustManager;
     const magnifiers = JSON.parse(magnifierPoints) as { points: number[] }[];
+    const bends = JSON.parse(lensBends) as MarkupLensBend[];
 
     const draw = (drawing: Drawing) => {
       // Turned before the colors, as on the server, so that a vignette stays with the crop.
@@ -172,6 +183,7 @@
       }
       const pixels = new ImageData(new Uint8ClampedArray(data), width, height);
       adjustPixels(pixels.data, width, adjust, region);
+      bend(pixels.data, width, bends, adjust.straighten);
       magnify(pixels.data, width, loupesOf(magnifiers, { width, height }), adjust.straighten);
       for (const channel of hidden) {
         for (let i = channel; i < pixels.data.length; i += 4) {

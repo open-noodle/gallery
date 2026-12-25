@@ -9,9 +9,11 @@ import {
   type AdjustValue,
   type ImageAdjust,
 } from '#lib/gallery/edit/image-adjust.ts';
+import { isBending, isLensId } from '#lib/gallery/edit/lens.ts';
 import { lookAdjust, type LookId } from '#lib/gallery/edit/looks.ts';
+import { addStickerPictures } from '#lib/gallery/edit/mark-pictures.ts';
 import { drawMarkup } from '#lib/gallery/edit/markup-drawing.ts';
-import { isMagnifier } from '#lib/gallery/edit/markup.ts';
+import { isKnown, isLens, isMagnifier } from '#lib/gallery/edit/markup.ts';
 import { PORTRAIT_KEYS, hasPortrait, type PortraitKey } from '#lib/gallery/edit/portrait.ts';
 import type { Channel } from '#lib/gallery/edit/tones.ts';
 import type { EditActions, EditToolManager } from '#lib/managers/edit/edit-manager.svelte.ts';
@@ -66,8 +68,8 @@ it, so stock Immich clients never see an action they cannot decode), and the ste
 long as the editor is open: the server keeps only the result.
 */
 export class ImageAdjustManager {
-  /** Which part of the transform panel shows: the Adjust sliders, the blur and lights, or Immich's crop grid. */
-  mode = $state<'edit' | 'portrait' | 'markup' | 'crop'>('edit');
+  /** Which part of the transform panel shows: the Adjust sliders, the blur and lights, the lenses, Markup or Crop. */
+  mode = $state<'edit' | 'portrait' | 'lenses' | 'markup' | 'crop'>('edit');
   assetId = $state<string>();
   /** Faces are found in the photo as it is shown, so they are only where the original has them without a crop. */
   isUncropped = $state(false);
@@ -118,7 +120,7 @@ export class ImageAdjustManager {
   needsPixels = $derived(
     needsPixels(this.current) ||
       Object.values(this.channels).includes(false) ||
-      this.marks.some((mark) => isMagnifier(mark)),
+      this.marks.some((mark) => isMagnifier(mark) || (isLensId(mark.lens) && isBending(mark.lens))),
   );
   /** The drawn preview covers the photo; otherwise the CSS filter shows the adjustment. */
   isDrawn = $derived(this.hasPixels && (this.needsPixels || this.isShowingDepth) && !this.isComparing);
@@ -137,12 +139,17 @@ export class ImageAdjustManager {
       getAssetAdjust({ id: assetId }).catch((error: unknown) => {
         console.error('Failed to load the image adjustment', error);
       }),
-      getAssetMarkup({ id: assetId }).catch((error: unknown) => {
-        console.error('Failed to load what is drawn on the photo', error);
-      }),
+      getAssetMarkup({ id: assetId })
+        .then(async (markup) => {
+          await addStickerPictures(markup.pictures ?? []);
+          return markup;
+        })
+        .catch((error: unknown) => {
+          console.error('Failed to load what is drawn on the photo', error);
+        }),
     ]);
     if (this.assetId === assetId) {
-      this.canMarkUp = !!markup;
+      this.canMarkUp = !!markup && markup.marks.every((mark) => isKnown(mark));
       this.#open(adjust ? complete(adjust) : NEUTRAL_IMAGE_ADJUST, markup?.marks ?? []);
     }
   }
@@ -164,7 +171,7 @@ export class ImageAdjustManager {
   /** What is drawn, with the pictures of it; nothing when nothing is. */
   async drawMarkup() {
     // One that is still being typed can be empty.
-    const marks = this.marks.filter(({ text }) => text === undefined || text.trim() !== '');
+    const marks = this.marks.filter((mark) => isLens(mark) || mark.text === undefined || mark.text.trim() !== '');
     return marks.length > 0 ? drawMarkup(marks, this.current.straighten) : undefined;
   }
 

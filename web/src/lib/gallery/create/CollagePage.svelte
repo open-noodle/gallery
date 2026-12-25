@@ -35,7 +35,7 @@
   import MarkupPanel from '#lib/gallery/edit/MarkupPanel.svelte';
   import { LOOK_IDS } from '#lib/gallery/edit/looks.ts';
   import { MarkupTools } from '#lib/gallery/edit/markup-tools.svelte.ts';
-  import { loadMarkupFonts } from '#lib/gallery/edit/markup.ts';
+  import { loadMarkAssets } from '#lib/gallery/edit/markup.ts';
   import { Route } from '#lib/route.ts';
   import { getAssetMediaUrl } from '#lib/utils.ts';
   import { fileUploadHandler } from '#lib/utils/file-uploader.ts';
@@ -168,7 +168,7 @@
     );
     await loadTitleFont().catch(() => {});
     const marks = markup!.marks.filter(({ text }) => text === undefined || text.trim() !== '');
-    await loadMarkupFonts(marks);
+    await loadMarkAssets(marks);
     const target = document.createElement('canvas');
     drawCollage(target, editor!.design, large, { width: savedWidth(editor!.design.ratio), font: fontOf(canvas!) });
     drawOnCollage(target, marks);

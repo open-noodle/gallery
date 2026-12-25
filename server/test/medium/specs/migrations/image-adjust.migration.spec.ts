@@ -297,7 +297,6 @@ describe('1802500000000-AddAssetMarkup', () => {
 
 describe('1802700000000-AddUserStickers', () => {
   it('takes lenses and uploaded stickers out of a drawing on a downgrade, and keeps the rest of it', async () => {
-    await addMarkup.up(db);
     await addStickers.up(db);
     const ctx = new SyncTestContext(db);
     const { user } = await ctx.newUser();

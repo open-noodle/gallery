@@ -1,12 +1,14 @@
 <script lang="ts">
+  import OwnStickers from '#lib/gallery/edit/OwnStickers.svelte';
   import type { EmojiGroup } from '#lib/gallery/edit/emoji.ts';
   import { editorStickerTone, editorStickers } from '#lib/gallery/stores/preferences.store.ts';
   import { Icon, LoadingSpinner } from '@immich/ui';
   import { mdiHistory } from '@mdi/js';
   import { t } from 'svelte-i18n';
 
-  /** Every emoji, to put on a photo or a collage as a sticker. */
-  let { onchoose }: { onchoose: (emoji: string) => void } = $props();
+  /** Your own pictures and every emoji, to put on a photo or a collage as a sticker. */
+  type Props = { onchoose: (emoji: string) => void; onpicture: (id: string) => void };
+  let { onchoose, onpicture }: Props = $props();
 
   const RECENT = 16;
   const loading = import('#lib/gallery/edit/emoji.ts');
@@ -22,6 +24,8 @@
   const chip =
     'flex size-8 shrink-0 items-center justify-center rounded-lg border-2 border-transparent text-xl hover:bg-gray-200 aria-pressed:border-primary dark:hover:bg-white/10';
 </script>
+
+<OwnStickers onchoose={onpicture} />
 
 {#await loading}
   <div class="flex justify-center py-8"><LoadingSpinner /></div>

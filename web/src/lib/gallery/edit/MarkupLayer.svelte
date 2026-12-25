@@ -1,11 +1,12 @@
 <script lang="ts">
   import type { MarkupTools } from '#lib/gallery/edit/markup-tools.svelte.ts';
   import {
+    SIZED,
     appFont,
     boxOf,
     drawMarks,
     isHighlight,
-    loadMarkupFonts,
+    loadMarkAssets,
     unitOf,
     type Layer,
   } from '#lib/gallery/edit/markup.ts';
@@ -20,8 +21,8 @@
   let highlight = $state<HTMLCanvasElement>();
   let ink = $state<HTMLCanvasElement>();
   let pad = $state<HTMLElement>();
-  /** Counts the fonts that arrived, to draw again. */
-  let fontsLoaded = $state(0);
+  /** Counts the fonts and pictures that arrived, to draw again. */
+  let assetsLoaded = $state(0);
 
   /** How near a drawing has to be touched, in pixels. */
   const SLACK = { mouse: 8, touch: 16 };
@@ -37,20 +38,23 @@
   const { marks } = $derived(tools.target);
   const hasHighlight = $derived(marks.some((mark) => isHighlight(mark)));
   const box = $derived.by(() => {
-    void fontsLoaded;
+    void assetsLoaded;
     const { selected } = tools;
     if (!isActive || !selected) {
       return;
     }
     const { x, y, width, height } = boxOf(selected, view, appFont());
-    const line = selected.kind === MarkupKind.Text ? 0 : selected.width * unitOf(view);
+    const line = SIZED.has(selected.kind) || selected.kind === MarkupKind.Lens ? 0 : selected.width * unitOf(view);
     return { x: x - line / 2, y: y - line / 2, width: width + line, height: height + line };
   });
 
-  const fonts = $derived([...new Set(marks.map(({ font }) => font))].join(','));
+  const assets = $derived([...new Set(marks.flatMap(({ font, picture, kind }) => [font, picture, kind]))].join(','));
   $effect(() => {
-    if (fonts) {
-      void loadMarkupFonts(marks).then(() => fontsLoaded++);
+    if (assets) {
+      loadMarkAssets(marks)
+        .then(() => assetsLoaded++)
+        // Saving loads them again, and stops when that fails.
+        .catch((error: unknown) => console.error('Failed to load what is drawn on the photo', error));
     }
   });
 
@@ -66,7 +70,7 @@
     drawMarks(context, isShown ? marks : [], view, layer, appFont());
   };
   $effect(() => {
-    void fontsLoaded;
+    void assetsLoaded;
     if (hasHighlight) {
       draw(highlight, 'highlight');
     }

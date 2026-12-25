@@ -1,3 +1,5 @@
+import { drawLens, drawMoods, drawsHighlight, isLensId, lensBox } from '#lib/gallery/edit/lens.ts';
+import { hasLensArt, loadLensArt, loadStickerPictures, stickerPicture } from '#lib/gallery/edit/mark-pictures.ts';
 import { straightenZoom } from '#lib/gallery/edit/straighten.ts';
 import { MarkupFont, MarkupKind, type MarkupMark } from '@immich/sdk';
 
@@ -43,11 +45,29 @@ export const loadMarkupFonts = (marks: MarkupMark[]) => {
   return Promise.allSettled(loads);
 };
 
+const isPictureKind = (kind: MarkupKind) => kind === MarkupKind.Picture;
+
+/** Loads what marks are drawn with: their fonts, and the pictures of stickers and lenses. */
+export const loadMarkAssets = async (marks: MarkupMark[]) => {
+  await Promise.all([
+    loadMarkupFonts(marks),
+    loadStickerPictures(marks.flatMap(({ kind, picture }) => (isPictureKind(kind) && picture ? picture : []))),
+    marks.some((mark) => isLens(mark)) && !hasLensArt() ? loadLensArt() : undefined,
+  ]);
+};
 export const FREEHAND: MarkupKind[] = [MarkupKind.Pen, MarkupKind.Highlighter, MarkupKind.Pencil];
 /** Marks between two ends, or drawn by hand: every point of them turns with the photo. The others keep their shape. */
 const LINES = new Set<MarkupKind>([...FREEHAND, MarkupKind.Line, MarkupKind.Arrow]);
 /** Marks with a right way up. */
-const UPRIGHT = new Set<MarkupKind>([MarkupKind.Text, MarkupKind.Star, MarkupKind.Bubble, MarkupKind.Signature]);
+const UPRIGHT = new Set<MarkupKind>([
+  MarkupKind.Text,
+  MarkupKind.Star,
+  MarkupKind.Bubble,
+  MarkupKind.Signature,
+  MarkupKind.Picture,
+]);
+/** Marks with a middle and a size. */
+export const SIZED = new Set<MarkupKind>([MarkupKind.Text, MarkupKind.Picture]);
 export const FILLABLE = new Set<MarkupKind>([
   MarkupKind.Box,
   MarkupKind.Oval,
@@ -55,13 +75,19 @@ export const FILLABLE = new Set<MarkupKind>([
   MarkupKind.Bubble,
   MarkupKind.Text,
 ]);
-/** How large a text can be made. */
+/** How large a text or a sticker can be made. */
 export const TEXT_SIZE = { min: 15, max: 600 };
 /** The server takes this many numbers for one line. */
 const MAX_NUMBERS = 4000;
 const LINE_HEIGHT = 1.2;
 
-export const isHighlight = ({ kind }: MarkupMark) => kind === MarkupKind.Highlighter;
+const isHighlighter = ({ kind }: MarkupMark) => kind === MarkupKind.Highlighter;
+export const isLens = ({ kind }: MarkupMark) => kind === MarkupKind.Lens;
+/** Whether a mark needs the layer that darkens. */
+export const isHighlight = (mark: MarkupMark) => isHighlighter(mark) || (isLens(mark) && drawsHighlight(mark));
+/** One from a newer Gallery cannot be drawn, so saving would take it off the photo. */
+export const isKnown = ({ kind, lens }: MarkupMark) =>
+  Object.values(MarkupKind).includes(kind) && (kind !== MarkupKind.Lens || isLensId(lens));
 export const isMagnifier = ({ kind }: MarkupMark) => kind === MarkupKind.Magnifier;
 
 /** One emoji: a flag, a key, or a picture with its skin tone and whatever is joined to it. */
@@ -84,6 +110,15 @@ export const toFrame = (view: View, u: number, v: number): Point => {
   const x = (cos * dx - sin * dy) * zoom + width / 2;
   const y = (sin * dx + cos * dy) * zoom + height / 2;
   return [mirrorHorizontal ? width - x : x, mirrorVertical ? height - y : y];
+};
+
+/** The transform that draws the untouched photo, in the units of the view, in the frame. */
+export const photoToFrame = (view: View): [number, number, number, number, number, number] => {
+  const { width, height, mirrorHorizontal, mirrorVertical } = view;
+  const { zoom, cos, sin } = factors(view);
+  const [flipX, flipY] = [mirrorHorizontal ? -zoom : zoom, mirrorVertical ? -zoom : zoom];
+  const [a, b, c, d] = [flipX * cos, flipY * sin, -flipX * sin, flipY * cos];
+  return [a, b, c, d, (width - a * width - c * height) / 2, (height - b * width - d * height) / 2];
 };
 
 /** The transform that draws the frame on a picture of the whole untouched photo, `across` pixels wide. */
@@ -154,8 +189,18 @@ const textSize = ({ text = '', font, width }: MarkupMark, view: View, appFont?: 
   return [Math.max(...lines.map((line) => measuring!.measureText(line).width)), lines.length * size * LINE_HEIGHT];
 };
 
+/** `width` is the longer side of an uploaded sticker. */
+const pictureSize = ({ picture, width }: MarkupMark, view: View): Point => {
+  const { naturalWidth, naturalHeight } = stickerPicture(picture) ?? { naturalWidth: 1, naturalHeight: 1 };
+  const scale = (width * unitOf(view)) / Math.max(naturalWidth, naturalHeight);
+  return [naturalWidth * scale, naturalHeight * scale];
+};
+
 /** What a mark covers in the frame, without the thickness of its lines. */
 export const boxOf = (mark: MarkupMark, view: View, appFont?: string): Box => {
+  if (isLens(mark)) {
+    return lensBox(mark, view);
+  }
   const points = pairs(mark.points);
   if (LINES.has(mark.kind)) {
     const places = points.map(([u, v]) => toFrame(view, u, v));
@@ -167,8 +212,8 @@ export const boxOf = (mark: MarkupMark, view: View, appFont?: string): Box => {
   let middle = toFrame(view, (u0 + u1) / 2, (v0 + v1) / 2);
   const { zoom } = factors(view);
   let [width, height] = [Math.abs(u1 - u0) * view.width * zoom, Math.abs(v1 - v0) * view.height * zoom];
-  if (mark.kind === MarkupKind.Text) {
-    [width, height] = textSize(mark, view, appFont);
+  if (SIZED.has(mark.kind)) {
+    [width, height] = isPictureKind(mark.kind) ? pictureSize(mark, view) : textSize(mark, view, appFont);
     if (isQuarter(view)) {
       [width, height] = [height, width];
     }
@@ -344,6 +389,13 @@ const drawMark = (context: Context, mark: MarkupMark, view: View, layer: Layer, 
       drawText(context, mark, view, appFont);
       break;
     }
+    case MarkupKind.Picture: {
+      const image = stickerPicture(mark.picture);
+      if (image) {
+        context.drawImage(image, -width / 2, -height / 2, width, height);
+      }
+      break;
+    }
     case MarkupKind.Magnifier: {
       // Only its ring: what it shows is worked out from the pixels of the photo.
       context.beginPath();
@@ -373,8 +425,11 @@ const drawMark = (context: Context, mark: MarkupMark, view: View, layer: Layer, 
 
 /** Draws one layer of the marks, in the units of the frame. The context's own transform decides where that goes. */
 export const drawMarks = (context: Context, marks: MarkupMark[], view: View, layer: Layer, appFont?: string) => {
+  drawMoods(context, marks, view, layer);
   for (const mark of marks) {
-    if (!isHighlight(mark)) {
+    if (isLens(mark)) {
+      drawLens(context, mark, view, layer);
+    } else if (!isHighlighter(mark)) {
       if (layer === 'ink') {
         drawMark(context, mark, view, layer, appFont);
       }
@@ -403,9 +458,15 @@ const isOn = (mark: MarkupMark, x: number, y: number, view: View, slack: number,
   });
 };
 
-/** The highest mark at a place of the frame, or -1. */
-export const markAt = (marks: MarkupMark[], x: number, y: number, view: View, slack: number, appFont?: string) =>
-  marks.findLastIndex((mark) => isOn(mark, x, y, view, slack, appFont));
+/** The highest mark at a place of the frame, or -1. Lenses are changed by themselves, or they would be over all others. */
+export const markAt = (
+  marks: MarkupMark[],
+  x: number,
+  y: number,
+  view: View,
+  slack: number,
+  { font, isLenses = false }: { font?: string; isLenses?: boolean } = {},
+) => marks.findLastIndex((mark) => isLens(mark) === isLenses && isOn(mark, x, y, view, slack, font));
 
 /** Adds a place to a line. One that has all the places it may have keeps every other of them. */
 export const extend = (points: number[], place: Point): number[] => {
