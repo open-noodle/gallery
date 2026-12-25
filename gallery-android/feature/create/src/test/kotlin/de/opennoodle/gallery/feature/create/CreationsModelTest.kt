@@ -97,6 +97,28 @@ class CreationsModelTest {
   }
 
   @Test
+  fun `a film is made in the film maker and answered without a photo`() = runBlocking {
+    val photos = List(9) { CreationPhoto(id(100 + it), 2026, width = 400, height = 300, seconds = if (it == 1) 12.5 else null) }
+    val film = Creation(id(1), null, CreationWhen.Trip, CreationPicture(CreationMake.Film, CreationLook.None, photos, "Lisbon"))
+    val model = model(film, creation(2))
+    val route = model.film(film)!!
+    assertEquals(listOf("Lisbon", id(1), 9), listOf(route.title, route.suggestion, route.photos.size))
+    assertEquals(listOf(null, 12.5), route.photos.take(2).map { it.seconds })
+    assertNull("only a film has one", model.film(creation(2)))
+    assertNull("it is no photo that could be saved", model.save(id(1)))
+    model.drawAll()
+    assertEquals(listOf(id(1), id(2)), model.waiting.map { it.first.id })
+    model.filmed(id(1))!!.join()
+    assertEquals(listOf(State.Filmed, State.Open), model.states)
+    assertEquals(listOf("saved 1 as -"), ports.said)
+    assertEquals(listOf(id(2)), model.waiting.map { it.first.id })
+    assertNull("it is told once", model.filmed(id(1)))
+    assertTrue(ports.files.isEmpty())
+    model.clearAnswered()
+    assertEquals(listOf(id(2)), model.items.map { it.id })
+  }
+
+  @Test
   fun `a collage has no original to be stacked with`() = runBlocking {
     val model = model(creation(1, photos = 3))
     model.save(id(1))!!.join()

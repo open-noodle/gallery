@@ -28,6 +28,7 @@ class CreationTest {
   @Test
   fun `only a burst becomes a flipbook`() {
     assertEquals(listOf(CreationWhen.Burst), CreationWhen.entries.filter { CreationMake.Flipbook in CreationMake.of(it) })
+    assertEquals(CreationWhen.entries - CreationWhen.Burst, CreationWhen.entries.filter { CreationMake.Film in CreationMake.of(it) })
     val recipe = CreationRecipe(CreationWhen.Burst, make = CreationMake.Flipbook)
     assertEquals(CreationMake.Collage, recipe.waitingFor(CreationWhen.Pet).make)
   }

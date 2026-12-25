@@ -18,7 +18,7 @@ private final class Rules: CreationServer {
   }
 
   func creations() async throws -> [Creation] { [] }
-  func saved(_: RemoteId, as _: RemoteId) async throws {}
+  func saved(_: RemoteId, as _: RemoteId?) async throws {}
   func dismiss(_: RemoteId) async throws {}
   func rules() async throws -> [CreationRule] {
     try say("rules")
@@ -135,6 +135,30 @@ struct RulesModelTests {
     #expect(editor.preview == .looking)
   }
 
+  @Test func aFilmHasNoLook() async {
+    let editor = editor()
+    editor.recipe.look = .noir
+    editor.recipe.make = .film
+    await editor.look()
+    #expect(!editor.hasLook && server.said.value == ["preview pet - - film none"])
+    guard case let .found(picture) = editor.preview else { return #expect(Bool(false), "\(editor.preview)") }
+    #expect(picture.make == .film && picture.look == .none)
+    #expect(await editor.save("Pets")?.recipe == .init(when: .pet, make: .film, look: .none))
+    // Chosen before, and still there for something else.
+    editor.recipe.make = .collage
+    #expect(editor.hasLook && editor.recipe.look == .noir)
+  }
+
+  @Test func onlyWhatTheServerMakesIsOffered() async {
+    let model = await rules()
+    #expect(model.makes == [.styled], "of what everybody has, not of the user's own")
+    let older = RuleEditor(ports, makes: [.collage, .strip, .styled, .thenAndNow])
+    #expect(older.makes == [.collage, .strip, .styled])
+    #expect(editor().makes == [.collage, .strip, .styled, .film])
+    // What a rule makes already stays.
+    #expect(RuleEditor(ports, CreationRule(id: remote(3), recipe: .init(when: .pet, make: .film)), makes: [.collage]).makes == [.collage, .film])
+  }
+
   @Test func whatIsNotFoundIsSaidAndWhatFailedIsAskedAgain() async {
     let editor = editor()
     server.refuses.change { $0 = .offline }
@@ -192,6 +216,7 @@ struct RulesModelTests {
     #expect(words.line(own) == "Flowers · Collage · Candy · At most once a month")
     let trip = CreationRule(id: remote(5), fixedKey: "trip_collage", recipe: .init(when: .trip))
     #expect(words.line(trip) == "A trip that just ended · Collage · At most once a week")
+    #expect(words.name(CreationRule(id: remote(6), fixedKey: "trip_film", recipe: .init(when: .trip, make: .film))) == "Trip films")
     func creation(_ rule: CreationRule?, _ make: Creation.Make, _ look: CreationLook, place: String? = nil) -> Creation {
       Creation(id: remote(8), rule: rule, when: .trip, picture: .init(make: make, look: look, photos: [], place: place))
     }

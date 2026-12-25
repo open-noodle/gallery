@@ -9,6 +9,7 @@ import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.AppException
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.create.CreationLook
+import de.opennoodle.gallery.core.model.create.CreationMake
 import de.opennoodle.gallery.core.model.create.CreationOften
 import de.opennoodle.gallery.core.model.create.CreationPicture
 import de.opennoodle.gallery.core.model.create.CreationRecipe
@@ -31,6 +32,9 @@ class RulesModel(val ports: CreationPorts) {
 
   val own: List<CreationRule> get() = rules.orEmpty().filter { it.fixedKey == null }
   val fixed: List<CreationRule> get() = rules.orEmpty().filter { it.fixedKey != null }
+
+  /** What this server can make: every kind has a rule that everybody has. */
+  val makes: Set<CreationMake> get() = fixed.mapTo(HashSet()) { it.recipe.make }
 
   suspend fun load() = trying { rules = ports.creations.rules() }
 
@@ -73,12 +77,22 @@ class RulesModel(val ports: CreationPorts) {
 
 /** One rule while it is written, with what it would make now. */
 class RuleEditor private constructor(private val ports: CreationPorts, draft: Draft, private val pause: Long) {
-  constructor(ports: CreationPorts, rule: CreationRule? = null, pause: Long = 600) :
-    this(ports, Draft(rule, rule?.name.orEmpty(), rule?.recipe ?: CreationRecipe(CreationWhen.Pet), rule?.often ?: CreationOften.Week), pause)
+  /** [makes] is what the server can make. */
+  constructor(ports: CreationPorts, rule: CreationRule? = null, makes: Set<CreationMake> = CreationMake.entries.toSet(), pause: Long = 600) : this(
+    ports,
+    Draft(
+      rule, rule?.name.orEmpty(), rule?.recipe ?: CreationRecipe(CreationWhen.Pet), rule?.often ?: CreationOften.Week,
+      known = makes + setOfNotNull(rule?.recipe?.make),
+    ),
+    pause,
+  )
 
   /** What was written so far, which outlives the process. */
   @Serializable
-  private data class Draft(val rule: CreationRule?, val name: String, val recipe: CreationRecipe, val often: CreationOften, val personName: String? = null)
+  private data class Draft(
+    val rule: CreationRule?, val name: String, val recipe: CreationRecipe, val often: CreationOften, val personName: String? = null,
+    val known: Set<CreationMake> = CreationMake.entries.toSet(),
+  )
 
   sealed interface Preview {
     /** The rule does not say yet what it needs, or the server cannot be had. */
@@ -93,6 +107,7 @@ class RuleEditor private constructor(private val ports: CreationPorts, draft: Dr
   /** The rule as it is on the server; null for a new one. */
   val rule = draft.rule
   val isNew: Boolean get() = rule == null
+  private val known = draft.known
   var name by mutableStateOf(draft.name)
   var recipe by mutableStateOf(draft.recipe)
   var often by mutableStateOf(draft.often)
@@ -113,6 +128,13 @@ class RuleEditor private constructor(private val ports: CreationPorts, draft: Dr
     personName = name?.trim()?.ifEmpty { null }
   }
 
+  /** What can be made of the photos it waits for. */
+  val makes: List<CreationMake> get() = CreationMake.of(recipe.kind).filter { it in known }
+
+  /** A film shows its photos as they are. */
+  val hasLook: Boolean get() = recipe.make != CreationMake.Film
+  private val drawnLook get() = if (hasLook) recipe.look else CreationLook.None
+
   val canSave: Boolean get() = recipe.isComplete && !isSaving
 
   /** What has to be looked up. The look changes only the drawing. Null while something is missing. */
@@ -131,7 +153,7 @@ class RuleEditor private constructor(private val ports: CreationPorts, draft: Dr
         recipe != wanted -> Preview.Looking
         picture == null -> Preview.None
         picture.photos.isEmpty() -> Preview.Nothing
-        else -> Preview.Found(picture.copy(look = this.recipe.look))
+        else -> Preview.Found(picture.copy(look = drawnLook))
       }
     }
 
@@ -161,6 +183,7 @@ class RuleEditor private constructor(private val ports: CreationPorts, draft: Dr
     isSaving = true
     try {
       val name = finalName(kind)
+      val recipe = recipe.copy(look = drawnLook)
       val saved = if (rule == null) ports.creations.add(name, recipe, often) else ports.creations.change(rule.copy(name = name, recipe = recipe, often = often))
       problem = null
       return saved
@@ -177,7 +200,7 @@ class RuleEditor private constructor(private val ports: CreationPorts, draft: Dr
   companion object {
     /** Also of none. */
     fun saver(ports: CreationPorts): Saver<RuleEditor?, String> = Saver(
-      save = { editor -> editor?.run { Json.encodeToString(Draft.serializer(), Draft(rule, name, recipe, often, personName)) } },
+      save = { editor -> editor?.run { Json.encodeToString(Draft.serializer(), Draft(rule, name, recipe, often, personName, known)) } },
       restore = { RuleEditor(ports, Json.decodeFromString(Draft.serializer(), it), pause = 600) },
     )
   }

@@ -52,6 +52,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import de.opennoodle.gallery.core.model.RemoteId
+import de.opennoodle.gallery.core.model.Route
 import de.opennoodle.gallery.core.model.create.Flipbook
 import de.opennoodle.gallery.ui.design.components.EmptyState
 import de.opennoodle.gallery.ui.design.components.Icons
@@ -77,7 +78,8 @@ import kotlinx.coroutines.launch
 
 /** Every suggestion with why it is there, and what can be done with it. It opens at [focus], the card that was tapped. */
 @Composable
-fun CreationsPage(model: CreationsModel, focus: RemoteId?, openRules: () -> Unit, openPhoto: (RemoteId) -> Unit, onBack: () -> Unit) {
+fun CreationsPage(model: CreationsModel, focus: RemoteId?, open: (Route) -> Unit, onBack: () -> Unit) {
+  val openRules = { open(Route.CreationRules) }
   val grid = rememberLazyGridState()
   val toasts = remember { SnackbarHostState() }
   val scope = rememberCoroutineScope()
@@ -104,7 +106,7 @@ fun CreationsPage(model: CreationsModel, focus: RemoteId?, openRules: () -> Unit
     tr(S.creations), onBack, Modifier.testTag("creations"),
     actions = { RoundButton(Icons.Tune, tr(S.creation_rules), "creation-rules", onClick = openRules) },
   ) {
-    if (model.items.isNotEmpty()) Suggestions(model, grid, ::say, openPhoto) else Nothing(model, openRules)
+    if (model.items.isNotEmpty()) Suggestions(model, grid, ::say, open) else Nothing(model, openRules)
     ToastHost(toasts, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
   }
 }
@@ -126,7 +128,7 @@ private fun Nothing(model: CreationsModel, openRules: () -> Unit) {
 }
 
 @Composable
-private fun Suggestions(model: CreationsModel, grid: LazyGridState, say: (suspend () -> String) -> Unit, openPhoto: (RemoteId) -> Unit) =
+private fun Suggestions(model: CreationsModel, grid: LazyGridState, say: (suspend () -> String) -> Unit, open: (Route) -> Unit) =
   Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)), Alignment.TopCenter) {
     LazyVerticalGrid(
       GridCells.Adaptive(300.dp), Modifier.widthIn(max = 1100.dp).fillMaxSize().testTag("creations-list"), grid,
@@ -139,12 +141,12 @@ private fun Suggestions(model: CreationsModel, grid: LazyGridState, say: (suspen
           model.problem?.let { Problem(tr(it)) }
         }
       }
-      items(model.items, { "${it.id}" }, contentType = { "creation" }) { CreationCard(model, it, say, openPhoto) }
+      items(model.items, { "${it.id}" }, contentType = { "creation" }) { CreationCard(model, it, say, open) }
     }
   }
 
 @Composable
-private fun CreationCard(model: CreationsModel, item: CreationsModel.Item, say: (suspend () -> String) -> Unit, openPhoto: (RemoteId) -> Unit) {
+private fun CreationCard(model: CreationsModel, item: CreationsModel.Item, say: (suspend () -> String) -> Unit, open: (Route) -> Unit) {
   val words = LocalStrings.current
   val haptics = LocalHaptics.current
   val title = words.titleOf(item.creation.picture)
@@ -163,19 +165,21 @@ private fun CreationCard(model: CreationsModel, item: CreationsModel.Item, say: 
       Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
       Text(words.reasonOf(item.creation), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
     }
-    Answers(model, item, say, openPhoto)
+    Answers(model, item, say, open)
   }
 }
 
 @Composable
-private fun Answers(model: CreationsModel, item: CreationsModel.Item, say: (suspend () -> String) -> Unit, openPhoto: (RemoteId) -> Unit) {
+private fun Answers(model: CreationsModel, item: CreationsModel.Item, say: (suspend () -> String) -> Unit, open: (Route) -> Unit) {
   val words = LocalStrings.current
   when (val state = item.state) {
     CreationsModel.State.Open, CreationsModel.State.Saving, CreationsModel.State.Failed -> {
       val isSaving = state == CreationsModel.State.Saving
       if (state == CreationsModel.State.Failed) Problem(tr(S.creation_save_failed), Modifier.testTag("creation-failed"))
       Choices {
-        MainButton(tr(S.save), { model.save(item.id) }, Modifier.testTag("creation-save"), busy = isSaving, fill = false, small = true)
+        val film = model.film(item.creation)
+        if (film != null) MainButton(tr(S.create_film), { open(film) }, Modifier.testTag("creation-film"), fill = false, small = true)
+        else MainButton(tr(S.save), { model.save(item.id) }, Modifier.testTag("creation-save"), busy = isSaving, fill = false, small = true)
         SecondButton(tr(S.creation_not_for_me), { model.dismiss(item.id) }, Modifier.testTag("creation-dismiss"), enabled = !isSaving, fill = false, small = true)
       }
     }
@@ -183,8 +187,9 @@ private fun Answers(model: CreationsModel, item: CreationsModel.Item, say: (susp
       val photo = state.photo
       val said = if (photo == null) S.creation_waiting else if (state.isStacked) S.creation_saved_stacked else S.creation_saved
       Notice(tr(said), Modifier.testTag("creation-saved"), warning = false)
-      if (photo != null) SecondButton(tr(S.collage_view), { openPhoto(photo) }, Modifier.testTag("creation-view"), fill = false, small = true)
+      if (photo != null) SecondButton(tr(S.collage_view), { open(Route.Asset(photo)) }, Modifier.testTag("creation-view"), fill = false, small = true)
     }
+    CreationsModel.State.Filmed -> Notice(tr(S.film_making), Modifier.testTag("creation-filmed"), warning = false)
     CreationsModel.State.Dismissed -> {
       Text(tr(S.creation_not_for_me_question), style = MaterialTheme.typography.bodyMedium)
       Choices {

@@ -85,6 +85,10 @@ class AppCreatePorts(
   override fun video(photo: CreatePhoto) =
     if (session == null || core.session != session) null else videos.onServer(photo.id)?.let { ExoFilmPlayer(app, it) }
 
+  override fun filmed(suggestion: RemoteId) {
+    if (session != null && core.session == session) core.creations.value?.filmed(suggestion)
+  }
+
   override fun music() = ExoRecapMusic(app, "film-music")
 }
 
@@ -175,7 +179,7 @@ fun CreateDestination(route: Route, core: AppCore, settings: AppSettings, model:
   val creations by core.creations.collectAsStateWithLifecycle()
   if (route is Route.Creations || route == Route.CreationRules) {
     val suggested = creations ?: return LaunchedEffect(route) { leave() }
-    if (route is Route.Creations) CreationsPage(suggested, route.focus, { open(Route.CreationRules) }, { open(Route.Asset(it)) }, leave)
+    if (route is Route.Creations) CreationsPage(suggested, route.focus, open, leave)
     else RulesPage(suggested.ports, leave)
     return
   }

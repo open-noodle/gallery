@@ -53,7 +53,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.opennoodle.gallery.core.api.Person
 import de.opennoodle.gallery.core.model.create.CreationLook
-import de.opennoodle.gallery.core.model.create.CreationMake
 import de.opennoodle.gallery.core.model.create.CreationOften
 import de.opennoodle.gallery.core.model.create.CreationRule
 import de.opennoodle.gallery.core.model.create.CreationWhen
@@ -96,7 +95,7 @@ fun RulesPage(ports: CreationPorts, onBack: () -> Unit) {
   var picksPerson by rememberSaveable { mutableStateOf(false) }
   LaunchedEffect(model) { model.load() }
   val now = editor
-  if (now == null) return Rules(model, { editor = RuleEditor(ports, it) }, onBack)
+  if (now == null) return Rules(model, { editor = RuleEditor(ports, it, model.makes) }, onBack)
   val step = if (picksPerson) ({ picksPerson = false }) else ({ editor = null })
   OnBack(BackLayer.Selection, leave = step)
   if (picksPerson) {
@@ -189,7 +188,7 @@ private fun RulePage(editor: RuleEditor, model: RulesModel, people: RulePeople, 
     )
     Group {
       Choice(S.creation_rule_make, tr(editor.recipe.make.words), "creation-rule-make") { picked = Part.Make }
-      Choice(S.creation_rule_look, tr(editor.recipe.look.words), "creation-rule-look") { picked = Part.Look }
+      if (editor.hasLook) Choice(S.creation_rule_look, tr(editor.recipe.look.words), "creation-rule-look") { picked = Part.Look }
       Choice(S.creation_rule_often, tr(editor.often.words), "creation-rule-often") { picked = Part.Often }
     }
     OutlinedTextField(
@@ -240,7 +239,7 @@ private fun PartSheet(part: Part, editor: RuleEditor, close: () -> Unit) {
   val recipe = editor.recipe
   when (part) {
     Part.When -> PartSheet(S.creation_rule_when, CreationWhen.entries, recipe.kind, { it.words }, { it.id }, close) { editor.recipe = recipe.waitingFor(it) }
-    Part.Make -> PartSheet(S.creation_rule_make, CreationMake.of(recipe.kind), recipe.make, { it.words }, { it.id }, close) { editor.recipe = recipe.copy(make = it) }
+    Part.Make -> PartSheet(S.creation_rule_make, editor.makes, recipe.make, { it.words }, { it.id }, close) { editor.recipe = recipe.copy(make = it) }
     Part.Look -> PartSheet(S.creation_rule_look, CreationLook.entries, recipe.look, { it.words }, { it.id }, close) { editor.recipe = recipe.copy(look = it) }
     Part.Often -> PartSheet(S.creation_rule_often, CreationOften.entries, editor.often, { it.words }, { it.id }, close) { editor.often = it }
   }

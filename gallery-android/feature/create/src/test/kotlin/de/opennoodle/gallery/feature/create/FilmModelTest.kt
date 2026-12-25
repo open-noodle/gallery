@@ -86,6 +86,24 @@ class FilmModelTest {
   }
 
   @Test
+  fun `a suggestion is answered once, when its film was sent`() = runBlocking {
+    val model = model(Route.Film(photos(1..4), "Lisbon", id(7)))
+    server.refuses = true
+    model.make()!!.join()
+    assertTrue("not yet", ports.filmed.isEmpty())
+    server.refuses = false
+    model.make()!!.join()
+    assertEquals(listOf(id(7)), ports.filmed)
+    model.titleTo("Porto")
+    model.make()!!.join()
+    assertEquals(2, server.orders.size)
+    assertEquals("the second one is one's own", listOf(id(7)), ports.filmed)
+    val own = FilmModel(ports, model.shelf, Route.Film(model.photos), ports.music, EmptyCoroutineContext)
+    own.make()!!.join()
+    assertEquals(1, ports.filmed.size)
+  }
+
+  @Test
   fun `a refused film can be sent again, and so can one whose song cannot be read`() = runBlocking {
     val model = model(Route.Film(photos(1..3)))
     server.refuses = true

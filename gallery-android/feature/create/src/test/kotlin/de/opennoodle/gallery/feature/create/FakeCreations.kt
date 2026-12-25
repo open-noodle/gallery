@@ -63,7 +63,7 @@ class FakeCreations(override val scope: CoroutineScope) : CreationPorts, Creatio
     return list
   }
 
-  override suspend fun saved(creation: RemoteId, photo: RemoteId) = say("saved ${creation.short} as ${photo.short}")
+  override suspend fun saved(creation: RemoteId, photo: RemoteId?) = say("saved ${creation.short} as ${photo?.short ?: "-"}")
 
   override suspend fun dismiss(creation: RemoteId) = say("dismiss ${creation.short}")
 

@@ -74,7 +74,7 @@ class CreationServerTest {
 
   @Test
   fun `leaves out what it could not draw`() {
-    val unknown = creation(2, "film", 3)
+    val unknown = creation(2, "comic", 3)
     val few = creation(3, "collage", 1)
     val many = creation(4, "strip", 7)
     val found = answering("[$unknown,$few,$many,7,${creation(5, "collage", 2)}]") { creations() }
@@ -82,7 +82,22 @@ class CreationServerTest {
   }
 
   @Test
+  fun `a film has more photos, with their sizes and videos`() {
+    fun film(n: Long, photos: Int) = creation(n, "film", photos).replaceFirst(""""thumbhash":"AQID"""", """"thumbhash":"AQID","width":1600,"height":1200,"duration":null""")
+      .replaceFirst(""""thumbhash":"AQID"}""", """"thumbhash":"AQID","width":1920,"height":1080,"duration":12500}""")
+    val found = answering("[${film(1, 9)},${film(2, 2)}]") { creations() }
+    assertEquals("two are too few", listOf(id(1)), found.map { it.id })
+    val photos = found.single().picture.photos
+    assertEquals(9, photos.size)
+    assertEquals(CreationPhoto(id(100), 2024, "AQID", 1600, 1200), photos[0])
+    assertEquals(CreationPhoto(id(101), 2024, "AQID", 1920, 1080, 12.5), photos[1])
+    assertEquals(CreationPhoto(id(102), 2024, "AQID"), photos[2])
+  }
+
+  @Test
   fun `answers a suggestion`() {
+    answering("") { saved(id(1), null) }
+    assertEquals("""PUT /api/creations/${id(1)} {"status":"saved"}""", sent())
     answering("") { saved(id(1), id(2)) }
     assertEquals("""PUT /api/creations/${id(1)} {"status":"saved","assetId":"${id(2)}"}""", sent())
     answering("") { dismiss(id(1)) }

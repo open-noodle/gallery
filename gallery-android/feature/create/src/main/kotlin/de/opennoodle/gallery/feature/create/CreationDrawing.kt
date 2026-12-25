@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Typeface
 import androidx.core.graphics.createBitmap
@@ -17,6 +18,7 @@ import de.opennoodle.gallery.core.model.create.CollageView
 import de.opennoodle.gallery.core.model.create.CreationLook
 import de.opennoodle.gallery.core.model.create.CreationMake
 import de.opennoodle.gallery.core.model.create.CreationPicture
+import de.opennoodle.gallery.core.model.create.Film
 import de.opennoodle.gallery.core.model.create.Flipbook
 import de.opennoodle.gallery.core.model.create.Gif
 import kotlinx.coroutines.currentCoroutineContext
@@ -31,19 +33,23 @@ import kotlin.math.roundToInt
 internal class CreationDrawing private constructor(
   private val picture: CreationPicture,
   private val sizes: List<CollageSize>,
-  /** Null for a single photo and a flipbook, which have no page. */
+  /** Null for what has no page: a single photo, a flipbook and a film. */
   val design: CollageDesign?,
   /** Places in the picture's photos, in the order of the frames. */
   private val order: List<Int>,
 ) {
+  /** The one the film maker will suggest. Null when it is no film. */
+  private val film = if (picture.make == CreationMake.Film) Film.Shape.suggested(picture.photos.map { it.forFilm.size }) else null
+
   /** Width by height. Of a flipbook, that of its first photo. */
-  val ratio: Double get() = design?.ratio ?: (sizes[0].width / sizes[0].height)
+  val ratio: Double get() = film?.size?.run { width / height } ?: design?.ratio ?: (sizes[0].width / sizes[0].height)
 
   /**
-   * One photo in memory at a time; of a flipbook, only the first. [load] gives the photo at a place of [CreationPicture.photos], with at least so many pixels on its
-   * shorter side if it has them.
+   * One photo in memory at a time; of a flipbook, only the first. A film is as large as the preview of the film maker. [load] gives the
+   * photo at a place of [CreationPicture.drawn], with at least so many pixels on its shorter side if it has them.
    */
   suspend fun draw(width: Int, load: suspend (photo: Int, side: Int) -> Bitmap): Bitmap {
+    if (film != null) return poster(film, load)
     val page = createBitmap(width, max(1, (width / ratio).roundToInt()))
     val canvas = Canvas(page)
     if (design == null) {
@@ -62,6 +68,29 @@ internal class CreationDrawing private constructor(
     drawing.end(canvas)
     if (picture.make == CreationMake.ThenAndNow) years(canvas, frames, scale.toFloat())
     return page
+  }
+
+  /** The first picture of a film, with the mark of something to play. */
+  private suspend fun poster(shape: Film.Shape, load: suspend (photo: Int, side: Int) -> Bitmap): Bitmap {
+    val side = ceil(max(shape.size.width, shape.size.height) * FilmDrawing.PREVIEW).toInt()
+    val frame = FilmDrawing.frame(load(0, side), shape)
+    val x = frame.width / 2f
+    val y = frame.height / 2f
+    val radius = min(frame.width, frame.height) * .13f
+    // A little to the right, where a triangle looks centred.
+    val mark = Path().apply {
+      moveTo(x - radius * .3f, y - radius * .48f)
+      lineTo(x + radius * .54f, y)
+      lineTo(x - radius * .3f, y + radius * .48f)
+      close()
+    }
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    val canvas = Canvas(frame)
+    paint.color = Color.argb(153, 0, 0, 0)
+    canvas.drawCircle(x, y, radius, paint)
+    paint.color = Color.WHITE
+    canvas.drawPath(mark, paint)
+    return frame
   }
 
   /** In full size, as the file of a photo. */
@@ -127,7 +156,7 @@ internal class CreationDrawing private constructor(
   companion object {
     /** [sizes] are the photos' shapes, of pictures at any scale. Null without one for every photo. */
     fun of(picture: CreationPicture, sizes: List<CollageSize>): CreationDrawing? {
-      if (sizes.isEmpty() || sizes.size != picture.photos.size || sizes.any { it.width <= 0 || it.height <= 0 }) return null
+      if (sizes.isEmpty() || sizes.size != picture.drawn.size || sizes.any { it.width <= 0 || it.height <= 0 }) return null
       val page = picture.design(sizes)
       return CreationDrawing(picture, sizes, page?.first, page?.second ?: sizes.indices.toList())
     }

@@ -106,6 +106,28 @@ class CreationDrawingTest {
   }
 
   @Test
+  fun `a film shows its first photo, in its shape and with the mark to play it`() {
+    for ((width, height) in listOf(300 to 400, 400 to 300)) {
+      val photos = List(8) { CreationPhoto(RemoteId(0, it + 1L), 2026, width = width, height = height) }
+      val film = CreationPicture(CreationMake.Film, CreationLook.None, photos)
+      val drawing = CreationDrawing.of(film, listOf(CollageSize(width.toDouble(), height.toDouble())))!!
+      val asked = mutableListOf<Int>()
+      val poster = runBlocking {
+        drawing.draw(800) { photo, _ ->
+          asked += photo
+          picture(width, height, red)
+        }
+      }
+      assertEquals(if (width < height) 540 to 960 else 960 to 540, poster.width to poster.height)
+      assertEquals(listOf(0), asked)
+      fun at(x: Int, y: Int) = poster.getPixel(poster.width / 2 + x, poster.height / 2 + y).let { listOf(Color.red(it), Color.green(it), Color.blue(it)) }
+      assertTrue("${at(0, 0)}", at(0, 0).all { it > 240 })
+      assertTrue("dark around the mark: ${at(0, -56)}", at(0, -56).all { it < 110 })
+      assertTrue("the photo beside it: ${at(0, -110)}", at(0, -110).let { it[0] > 150 && it[1] < 80 })
+    }
+  }
+
+  @Test
   fun `needs a shape for every photo`() {
     val collage = recipe(CreationMake.Collage)
     assertNull(CreationDrawing.of(collage, listOf(CollageSize(4.0, 3.0))))

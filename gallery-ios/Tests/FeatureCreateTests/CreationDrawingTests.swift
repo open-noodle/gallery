@@ -41,6 +41,22 @@ struct CreationDrawingTests {
     }
   }
 
+  @Test(arguments: [(300, 400, 540, 960), (400, 300, 960, 540)]) func aFilmIsItsFirstPhotoWithAMarkToPlayIt(_ width: Int, _ height: Int, _ wide: Int, _ high: Int) async throws {
+    let photos = (1...8).map { Creation.Photo(id: remote($0), year: 2026, width: width, height: height) }
+    let drawing = try #require(CreationDrawing(.init(make: .film, look: .none, photos: photos), sizes: [Collage.Size(Double(width), Double(height))]))
+    let asked = Shared<[Int]>([]), first = picture(width, height, red, lower: blue)
+    let image = try await drawing.image(width: 900) { index, _ in
+      asked.change { $0.append(index) }
+      return first
+    }
+    #expect(asked.value == [0] && image.width == wide && image.height == high && abs(drawing.ratio - Double(wide) / Double(high)) < 0.001)
+    let pixels = try Pixels(image), x = Double(wide) / 2, y = Double(high) / 2
+    #expect(pixels.isNear(x, 20, red) && pixels.isNear(x, Double(high) - 20, blue), "the right way up")
+    #expect(pixels.isNear(x, y, 0xFFFFFF))
+    let mark = pixels.color(x - 540 * 0.13 * 0.8, y - 4)
+    #expect(mark.allSatisfy { $0 < 100 }, "a dark circle around it")
+  }
+
   @Test func aStripIsOnPink() async throws {
     let picture = recipe(.strip, years: [2026, 2026, 2026]), drawing = try drawing(picture, 400, 400), image = FeatureCreateTests.picture(400, 400, red)
     let pixels = try Pixels(try await drawing.jpeg { _, _ in image })

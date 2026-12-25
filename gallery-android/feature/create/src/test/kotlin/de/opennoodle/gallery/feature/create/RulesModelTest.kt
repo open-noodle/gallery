@@ -49,7 +49,7 @@ class RulesModelTest {
 
   private fun CoroutineScope.editor(rule: CreationRule? = null, pause: Long = 0): RuleEditor {
     ports = FakeCreations(this)
-    return RuleEditor(ports, rule, pause)
+    return RuleEditor(ports, rule, pause = pause)
   }
 
   @Test
@@ -131,6 +131,33 @@ class RulesModelTest {
     assertEquals(300, editor.draw(picture, 300)?.first?.width)
     editor.recipe = editor.recipe.copy(make = CreationMake.Strip)
     assertEquals(Preview.Looking, editor.preview)
+  }
+
+  @Test
+  fun `a film has no look`() = runBlocking {
+    val editor = editor()
+    editor.recipe = CreationRecipe(CreationWhen.Trip, look = CreationLook.Noir)
+    assertTrue(editor.hasLook)
+    editor.recipe = editor.recipe.copy(make = CreationMake.Film)
+    assertFalse(editor.hasLook)
+    editor.look()
+    assertEquals(CreationLook.None, (editor.preview as Preview.Found).picture.look)
+    assertEquals(CreationLook.None, editor.save("Trips")?.recipe?.look)
+    editor.recipe = editor.recipe.copy(make = CreationMake.Collage)
+    assertEquals("what was chosen is not forgotten", CreationLook.Noir, editor.recipe.look)
+  }
+
+  @Test
+  fun `only what the server makes is offered`() = runBlocking {
+    val model = rules()
+    assertEquals(setOf(CreationMake.Styled), model.makes)
+    val editor = RuleEditor(ports, null, setOf(CreationMake.Collage, CreationMake.Styled))
+    assertEquals(setOf(CreationMake.Collage, CreationMake.Styled), editor.makes.toSet())
+    val film = CreationRule(id(3), CreationRecipe(CreationWhen.Trip, make = CreationMake.Film), "Trips")
+    val kept = RuleEditor(ports, film, setOf(CreationMake.Collage))
+    assertTrue("what a rule has already stays", CreationMake.Film in kept.makes)
+    val saver = RuleEditor.saver(ports)
+    assertEquals(kept.makes, saver.restore(with(saver) { Savable.save(kept) }!!)!!.makes)
   }
 
   @Test

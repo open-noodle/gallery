@@ -45,9 +45,21 @@ struct CreationCallsTests {
   }
 
   @Test func leavesOutWhatItCouldNotDraw() async throws {
-    let unknown = creation(2, make: "film", photos: 3), few = creation(3, make: "collage", photos: 1), many = creation(4, make: "strip", photos: 7)
-    let (calls, _) = calls(.success("[\(unknown),\(few),\(many),7,\(creation(5, make: "collage", photos: 2))]"))
+    let unknown = creation(2, make: "comic", photos: 3), few = creation(3, make: "collage", photos: 1), many = creation(4, make: "strip", photos: 7), short = creation(6, make: "film", photos: 2)
+    let (calls, _) = calls(.success("[\(unknown),\(few),\(many),\(short),7,\(creation(5, make: "collage", photos: 2))]"))
     #expect(try await calls.creations().map(\.id) == [.number(5)])
+  }
+
+  @Test func aFilmHasMorePhotosWithTheirSizesAndVideos() async throws {
+    let film = creation(1, make: "film", photos: 20)
+      .replacingOccurrences(of: #""thumbhash":"AQID"}"#, with: #""thumbhash":null,"width":400,"height":300,"duration":null}"#)
+      .replacingOccurrences(of: #"\#(RemoteId.number(103))","takenAt":"2024-12-31T23:30:00.000Z","thumbhash":null,"width":400,"height":300,"duration":null"#,
+        with: #"\#(RemoteId.number(103))","takenAt":"2024-12-31T23:30:00.000Z","thumbhash":null,"width":1920,"height":1080,"duration":12500"#)
+      .replacingOccurrences(of: #""look":"noir""#, with: #""look":"none""#)
+    let (calls, _) = calls(.success("[\(film)]"))
+    let photos = try #require(try await calls.creations().first).picture.photos.map(\.forFilm)
+    #expect(photos.count == 20 && photos[0].size == Collage.Size(400, 300) && photos[0].seconds == nil)
+    #expect(photos[3].size == Collage.Size(1920, 1080) && photos[3].seconds == 12.5)
   }
 
   @Test func findsAPhotoByItsChecksum() async throws {
@@ -81,8 +93,9 @@ struct CreationCallsTests {
     let (calls, transport) = calls(.success(""))
     try await calls.saved(.number(1), as: .number(2))
     try await calls.dismiss(.number(1))
+    try await calls.saved(.number(1), as: nil)
     #expect(transport.sent.value.allSatisfy { $0.method == "PUT" && $0.path == ["creations", RemoteId.number(1).description] })
-    #expect(try transport.sent.value.map(body) == [#"{"assetId":"\#(RemoteId.number(2))","status":"saved"}"#, #"{"status":"dismissed"}"#])
+    #expect(try transport.sent.value.map(body) == [#"{"assetId":"\#(RemoteId.number(2))","status":"saved"}"#, #"{"status":"dismissed"}"#, #"{"status":"saved"}"#])
   }
 
   @Test func readsAndWritesRules() async throws {

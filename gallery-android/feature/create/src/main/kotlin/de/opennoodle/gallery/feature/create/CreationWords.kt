@@ -30,6 +30,7 @@ internal val CreationMake.words: StringKey
     CreationMake.Styled -> S.creation_make_styled
     CreationMake.ThenAndNow -> S.creation_make_then_and_now
     CreationMake.Flipbook -> S.creation_make_flipbook
+    CreationMake.Film -> S.creation_make_film
   }
 
 internal val CreationLook.words: StringKey
@@ -54,6 +55,7 @@ private const val GOLDEN_HOUR = "golden_hour"
 /** The name somebody gave their rule, or the translated one of a rule everybody has. */
 internal fun Strings.nameOf(rule: CreationRule): String = when (rule.fixedKey) {
   "trip_collage" -> get(S.creation_fixed_trip_collage)
+  "trip_film" -> get(S.creation_fixed_trip_film)
   GOLDEN_HOUR -> get(S.creation_fixed_golden_hour)
   "favorite_noir" -> get(S.creation_fixed_favorite_noir)
   "photo_booth" -> get(S.creation_fixed_photo_booth)

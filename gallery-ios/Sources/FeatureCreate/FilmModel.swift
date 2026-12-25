@@ -10,8 +10,12 @@ public struct FilmStart: Hashable, Sendable, Identifiable {
   public let id = UUID()
   public let photos: [CreatePhoto]
   public let title: String
+  /// The creation it was opened from.
+  public let suggestion: RemoteId?
 
-  public init(_ photos: [CreatePhoto], title: String = "") { (self.photos, self.title) = (Array(photos.prefix(Film.maxPhotos)), title) }
+  public init(_ photos: [CreatePhoto], title: String = "", suggestion: RemoteId? = nil) {
+    (self.photos, self.title, self.suggestion) = (Array(photos.prefix(Film.maxPhotos)), title, suggestion)
+  }
 }
 
 /// One film on screen: its photos and how it looks, the preview, and sending it to the server.
@@ -49,6 +53,7 @@ public final class FilmModel {
   let playing: FilmClips
   @ObservationIgnored let ports: CreatePorts
   @ObservationIgnored let shelf: FilmShelf
+  @ObservationIgnored private let suggestion: RemoteId?
   @ObservationIgnored private var last: Date?
 
   /// Nil with fewer photos than a film has, and without a server that makes films.
@@ -60,6 +65,7 @@ public final class FilmModel {
     let video = ports.video
     playing = FilmClips(player ?? { photo in await video(photo).map { SystemFilmPlayer($0) } })
     photos = start.photos
+    suggestion = start.suggestion
     chosen = start.photos.map(\.id)
     shape = .suggested(for: start.photos.map(\.size))
     title = String(start.title.prefix(Self.longestTitle))
@@ -256,6 +262,7 @@ public final class FilmModel {
       guard (order.music?.count ?? 0) <= FilmOrder.largestFile else { throw TooLarge() }
       if !name.isEmpty { (order.title, order.titlePicture) = (name, try await FilmDrawing.titleFile(name, shape)) }
       made.insert(try await shelf.make(order).id, at: 0)
+      if made.count == 1, let suggestion { ports.filmed(suggestion) }
       // What was changed meanwhile is another film.
       sending = design == sent ? .sent : .none
     } catch {

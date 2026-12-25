@@ -6,6 +6,7 @@ import de.opennoodle.gallery.core.api.AssetDetails
 import de.opennoodle.gallery.core.api.AssetVisibility
 import de.opennoodle.gallery.core.api.Memories
 import de.opennoodle.gallery.core.api.Memory
+import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.create.CreatePhoto
 import de.opennoodle.gallery.core.model.create.Described
 import de.opennoodle.gallery.ui.music.RecapMusic
@@ -55,6 +56,9 @@ interface CreatePorts {
 
   /** The films of who is signed in. */
   val films: StateFlow<FilmShelf?>
+
+  /** The film of this [suggestion] was sent. */
+  fun filmed(suggestion: RemoteId)
 
   /** For one page, which closes it. */
   fun music(): RecapMusic

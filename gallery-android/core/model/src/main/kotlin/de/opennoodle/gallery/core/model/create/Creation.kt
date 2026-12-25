@@ -20,14 +20,16 @@ enum class CreationMake(val id: String) {
   Styled("styled"),
   ThenAndNow("then_and_now"),
   Flipbook("flipbook"),
+  Film("film"),
   ;
 
   companion object {
-    /** A then and now compares one person, or one place. A flipbook moves only when its photos belong together. */
+    /** A then and now compares one person, or one place. A flipbook needs photos of one moment, and a film more than that. */
     fun of(kind: CreationWhen): List<CreationMake> = entries.filter { make ->
       when (make) {
         ThenAndNow -> kind == CreationWhen.Person || kind == CreationWhen.Place
         Flipbook -> kind == CreationWhen.Burst
+        Film -> kind != CreationWhen.Burst
         else -> true
       }
     }
@@ -40,8 +42,16 @@ enum class CreationOften(val id: String) {
   Month("month"),
 }
 
-/** [year] is the one on the clock where the photo was taken. */
-data class CreationPhoto(val id: RemoteId, val year: Int, val thumbHash: String? = null)
+/**
+ * [year] is the one on the clock where the photo was taken. A server that makes no films does not say the size. [seconds] is how long a
+ * video is, and null for a photo.
+ */
+data class CreationPhoto(
+  val id: RemoteId, val year: Int, val thumbHash: String? = null, val width: Int? = null, val height: Int? = null, val seconds: Double? = null,
+) {
+  /** For the film maker. */
+  val forFilm: CreatePhoto get() = CreatePhoto(id, width, height, thumbHash, seconds)
+}
 
 /** What is needed to draw one, or the preview of a rule. [place] is a city or country. */
 data class CreationPicture(
@@ -50,12 +60,15 @@ data class CreationPicture(
   val photos: List<CreationPhoto>,
   val place: String? = null,
 ) {
+  /** What a drawing shows: of a film only the first. */
+  val drawn: List<CreationPhoto> get() = if (make == CreationMake.Film) photos.take(1) else photos
+
   /**
-   * How the photos are laid out once their sizes are known, and the photos in the order of the frames. Null for a single photo and
-   * for a [Flipbook], which have no page.
+   * How the photos are laid out once their sizes are known, and the photos in the order of the frames. Null for a single photo, a
+   * [Flipbook] and a film, which have no page.
    */
   fun design(sizes: List<CollageSize>): Pair<CollageDesign, List<Int>>? = when (make) {
-    CreationMake.Styled, CreationMake.Flipbook -> null
+    CreationMake.Styled, CreationMake.Flipbook, CreationMake.Film -> null
     CreationMake.Strip -> CollageDesign(layout = CollageLayout.Booth, background = STRIP) to sizes.indices.toList()
     CreationMake.ThenAndNow -> {
       // Wide photos above each other, others side by side: the page stays about square.
@@ -155,8 +168,8 @@ data class CreationRule(
 interface Creations {
   suspend fun creations(): List<Creation>
 
-  /** It became this photo, so that nothing is made of it again. */
-  suspend fun saved(creation: RemoteId, photo: RemoteId)
+  /** It became this [photo], so that nothing is made of it again. Null for a film: the server knows its own. */
+  suspend fun saved(creation: RemoteId, photo: RemoteId?)
 
   suspend fun dismiss(creation: RemoteId)
 

@@ -8,7 +8,9 @@ import androidx.compose.runtime.setValue
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.AppException
 import de.opennoodle.gallery.core.model.RemoteId
+import de.opennoodle.gallery.core.model.Route
 import de.opennoodle.gallery.core.model.create.Creation
+import de.opennoodle.gallery.core.model.create.CreationMake
 import de.opennoodle.gallery.ui.design.strings.StringKey
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -29,13 +31,16 @@ class CreationsModel(val ports: CreationPorts, private val now: () -> Instant = 
     /** As this [photo]. Null while its file is on this phone only. */
     data class Saved(val photo: RemoteId?, val isStacked: Boolean) : State
 
+    /** The server makes its film. */
+    data object Filmed : State
+
     /** Not for them. The rule behind it can be turned off. */
     data object Dismissed : State
   }
 
   data class Item(val creation: Creation, val state: State = State.Open) {
     val id: RemoteId get() = creation.id
-    internal val isUnanswered get() = state !is State.Saved && state != State.Dismissed
+    internal val isUnanswered get() = state !is State.Saved && state != State.Filmed && state != State.Dismissed
   }
 
   var items by mutableStateOf(emptyList<Item>())
@@ -90,8 +95,20 @@ class CreationsModel(val ports: CreationPorts, private val now: () -> Instant = 
     synchronized(this) { if (items.any { it.id == creation.id }) images[creation.id] = image }
   }
 
+  /** The film maker, where everything can still be changed. The suggestion is answered once the film is sent. Null when it is no film. */
+  fun film(creation: Creation): Route.Film? = creation.picture.takeIf { it.make == CreationMake.Film }?.let { picture ->
+    Route.Film(picture.photos.map { it.forFilm }, picture.place.orEmpty(), creation.id)
+  }
+
+  /** Its film was sent. One that was answered elsewhere meanwhile needs no answer. */
+  fun filmed(id: RemoteId): Job? {
+    begin(id, State.Filmed) ?: return null
+    return ports.scope.launch { orNull { ports.creations.saved(id, null) } }
+  }
+
   /** In the app's scope: it goes on when the page is left. */
   fun save(id: RemoteId): Job? {
+    if (items.find { it.id == id }?.creation?.picture?.make == CreationMake.Film) return null
     val creation = begin(id, State.Saving) ?: return null
     return ports.scope.launch {
       val (entry, outcome) = try {

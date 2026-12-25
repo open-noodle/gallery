@@ -17,6 +17,9 @@ public final class RulesModel {
   public var own: [CreationRule] { (rules ?? []).filter { $0.fixedKey == nil } }
   public var fixed: [CreationRule] { (rules ?? []).filter { $0.fixedKey != nil } }
 
+  /// What this server can make: every kind has a rule that everybody has.
+  public var makes: Set<Creation.Make> { Set(fixed.map(\.recipe.make)) }
+
   public func load() async {
     await attempt { self.rules = try await self.ports.server.rules() }
   }
@@ -81,13 +84,23 @@ public final class RuleEditor {
   @ObservationIgnored private let ports: CreationPorts
   @ObservationIgnored private let rule: CreationRule?
   @ObservationIgnored private let pause: Duration
+  @ObservationIgnored private let known: Set<Creation.Make>
 
-  public init(_ ports: CreationPorts, _ rule: CreationRule? = nil, pause: Duration = .milliseconds(600)) {
+  /// `makes` is what the server can make.
+  public init(
+    _ ports: CreationPorts, _ rule: CreationRule? = nil, makes: Set<Creation.Make> = Set(Creation.Make.allCases), pause: Duration = .milliseconds(600)
+  ) {
     (self.ports, self.rule, self.pause) = (ports, rule, pause)
+    known = makes.union(rule.map { [$0.recipe.make] } ?? [])
     (name, recipe, often) = (rule?.name ?? "", rule?.recipe ?? .init(when: .pet), rule?.often ?? .week)
   }
 
   public var isNew: Bool { rule == nil }
+  /// What can be made of the photos it waits for.
+  public var makes: [Creation.Make] { Creation.Make.of(recipe.when).filter(known.contains) }
+  /// A film shows its photos as they are.
+  public var hasLook: Bool { recipe.make != .film }
+  private var drawnLook: CreationLook { hasLook ? recipe.look : .none }
   public var canSave: Bool { recipe.isComplete && !isSaving }
 
   public func choose(_ person: RemoteId, name: String?) {
@@ -108,7 +121,7 @@ public final class RuleEditor {
     guard let found, found.recipe == wanted else { return .looking }
     guard var picture = found.picture else { return .none }
     guard !picture.photos.isEmpty else { return .nothing }
-    picture.look = recipe.look
+    picture.look = drawnLook
     return .found(picture)
   }
 
@@ -142,6 +155,8 @@ public final class RuleEditor {
     defer { isSaving = false }
     do {
       let name = finalName(when), saved: CreationRule
+      var recipe = recipe
+      recipe.look = drawnLook
       if var rule {
         (rule.name, rule.recipe, rule.often) = (name, recipe, often)
         saved = try await ports.server.change(rule)

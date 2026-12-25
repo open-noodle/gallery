@@ -16,6 +16,7 @@ import de.opennoodle.gallery.core.model.create.CreationRecipe
 import de.opennoodle.gallery.core.model.create.CreationRule
 import de.opennoodle.gallery.core.model.create.CreationWhen
 import de.opennoodle.gallery.core.model.create.Creations
+import de.opennoodle.gallery.core.model.create.Film
 import de.opennoodle.gallery.core.rest.bool
 import de.opennoodle.gallery.core.rest.id
 import de.opennoodle.gallery.core.rest.json
@@ -39,9 +40,9 @@ import java.util.Base64
 class CreationServer(private val transport: HttpTransport) : Creations {
   override suspend fun creations(): List<Creation> = list(emptyList()).mapNotNull(::creation)
 
-  override suspend fun saved(creation: RemoteId, photo: RemoteId) = answer(creation) {
+  override suspend fun saved(creation: RemoteId, photo: RemoteId?) = answer(creation) {
     put("status", "saved")
-    put("assetId", photo.toString())
+    if (photo != null) put("assetId", photo.toString())
   }
 
   override suspend fun dismiss(creation: RemoteId) = answer(creation) { put("status", "dismissed") }
@@ -71,7 +72,7 @@ class CreationServer(private val transport: HttpTransport) : Creations {
 
   override suspend fun preview(recipe: CreationRecipe): CreationPicture {
     val json = transport.json("POST", path("rules", "preview"), buildJsonObject { recipe(recipe) }) as? JsonObject ?: throw noAnswer()
-    return CreationPicture(recipe.make, recipe.look, photos(json), place(json))
+    return CreationPicture(recipe.make, recipe.look, photos(json, recipe.make), place(json))
   }
 
   override suspend fun add(name: String, recipe: CreationRecipe, often: CreationOften): CreationRule =
@@ -127,9 +128,13 @@ class CreationServer(private val transport: HttpTransport) : Creations {
   private fun creation(json: JsonObject): Creation? {
     val id = json.id("id") ?: return null
     val (kind, make, look) = parts(json) ?: return null
-    val photos = photos(json)
+    val photos = photos(json, make)
     // The server leaves out what has too few; one that could not be read here must not make an empty page.
-    val fewest = if (make == CreationMake.Styled) 1 else Collage.MIN_PHOTOS
+    val fewest = when (make) {
+      CreationMake.Styled -> 1
+      CreationMake.Film -> Film.MIN_PHOTOS
+      else -> Collage.MIN_PHOTOS
+    }
     if (photos.size < fewest || photos.size != (json["photos"] as? JsonArray)?.size) return null
     return Creation(id, (json["rule"] as? JsonObject)?.let(::rule), kind, CreationPicture(make, look, photos, place(json)))
   }
@@ -155,12 +160,18 @@ class CreationServer(private val transport: HttpTransport) : Creations {
     return Triple(kind, make, look)
   }
 
-  private fun photos(json: JsonObject): List<CreationPhoto> = json.rows("photos").take(Collage.MAX_PHOTOS).mapNotNull { photo ->
-    val id = photo.id("id") ?: return@mapNotNull null
-    val taken = photo.time("takenAt") ?: return@mapNotNull null
-    // A local time written as UTC.
-    val year = Instant.ofEpochMilli(taken).atOffset(ZoneOffset.UTC).year
-    CreationPhoto(id, year, photo.text("thumbhash")?.takeIf { it.length <= LONGEST_HASH })
+  private fun photos(json: JsonObject, make: CreationMake): List<CreationPhoto> {
+    val most = if (make == CreationMake.Film) Film.MAX_PHOTOS else Collage.MAX_PHOTOS
+    return json.rows("photos").take(most).mapNotNull { photo ->
+      val id = photo.id("id") ?: return@mapNotNull null
+      val taken = photo.time("takenAt") ?: return@mapNotNull null
+      // A local time written as UTC.
+      val year = Instant.ofEpochMilli(taken).atOffset(ZoneOffset.UTC).year
+      CreationPhoto(
+        id, year, photo.text("thumbhash")?.takeIf { it.length <= LONGEST_HASH }, photo.int("width"), photo.int("height"),
+        photo.int("duration")?.let { maxOf(0, it) / 1000.0 },
+      )
+    }
   }
 
   private fun place(json: JsonObject): String? = ServerText.line(json.text("place")).ifEmpty { null }

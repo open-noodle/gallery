@@ -44,6 +44,7 @@ class FilmModel(
   )
 
   val photos = start.photos.take(Film.MAX_PHOTOS)
+  private val suggestion = start.suggestion
 
   /** In the order of [photos]. */
   var chosen by mutableStateOf(kept?.chosen ?: photos.map { it.id })
@@ -270,7 +271,9 @@ class FilmModel(
       val ended = try {
         val song = music.file(FilmOrder.LARGEST_FILE)
         val picture = if (sent.name.isEmpty()) null else withContext(work) { FilmDrawing.titleFile(sent.name, sent.shape) }
-        made = listOf(shelf.make(FilmOrder(sent.chosen, sent.shape, hold, sent.name, picture, song, samples, clips, sent.isHeard)).id) + made
+        val film = shelf.make(FilmOrder(sent.chosen, sent.shape, hold, sent.name, picture, song, samples, clips, sent.isHeard))
+        if (made.isEmpty() && suggestion != null) ports.filmed(suggestion)
+        made = listOf(film.id) + made
         Sending.Sent
       } catch (e: CancellationException) {
         sending = Sending.Failed

@@ -40,7 +40,7 @@ struct RulesScreen: View {
     }
     .task { await model.load() }
     .refreshable { await model.load() }
-    .sheet(item: $editing) { now in RuleScreen(RuleEditor(model.ports, now.rule), model.ports) { model.put($0) } }
+    .sheet(item: $editing) { now in RuleScreen(RuleEditor(model.ports, now.rule, makes: model.makes), model.ports) { model.put($0) } }
     .alert(
       tr(S.creation_rule_delete_confirm, ["name": .text(deleting?.name ?? "")]), isPresented: Binding { deleting != nil } set: { if !$0 { deleting = nil } },
       presenting: deleting
@@ -112,8 +112,10 @@ struct RuleScreen: View {
             .accessibilityIdentifier("creation-rule-when")
           if editor.recipe.when == .person { personRow }
           if editor.recipe.when == .words { wordsField }
-          picker(S.creation_rule_make, $editor.recipe.make, Creation.Make.of(editor.recipe.when)) { $0.words }
-          picker(S.creation_rule_look, $editor.recipe.look, CreationLook.allCases) { $0.words }.accessibilityIdentifier("creation-rule-look")
+          picker(S.creation_rule_make, $editor.recipe.make, editor.makes) { $0.words }
+          if editor.hasLook {
+            picker(S.creation_rule_look, $editor.recipe.look, CreationLook.allCases) { $0.words }.accessibilityIdentifier("creation-rule-look")
+          }
           picker(S.creation_rule_often, $editor.often, Creation.Often.allCases) { $0.words }
         }
         Section(tr(S.name)) {

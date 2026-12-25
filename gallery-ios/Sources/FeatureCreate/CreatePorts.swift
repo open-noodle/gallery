@@ -45,6 +45,8 @@ public struct CreatePorts {
   public var video: @Sendable (CreatePhoto) async -> CreateVideo? = { _ in nil }
   /// Nil without films.
   public var films: FilmShelf?
+  /// The film of this suggestion was sent.
+  public var filmed: @MainActor (RemoteId) -> Void = { _ in }
   /// A film that is ready, in the viewer.
   public var openPhoto: @MainActor (RemoteId) -> Void = { _ in }
 

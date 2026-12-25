@@ -12,14 +12,15 @@ public struct Creation: Hashable, Sendable, Identifiable {
   public enum Make: String, CaseIterable, Sendable {
     case collage, strip, styled
     case thenAndNow = "then_and_now"
-    case flipbook
+    case flipbook, film
 
-    /// A then and now compares one person, or one place. A flipbook moves only when its photos belong together.
+    /// A then and now compares one person, or one place. A flipbook needs photos of one moment, and a film more than that.
     public static func of(_ when: When) -> [Make] {
       allCases.filter { make in
         switch make {
         case .thenAndNow: when == .person || when == .place
         case .flipbook: when == .burst
+        case .film: when != .burst
         default: true
         }
       }
@@ -53,8 +54,14 @@ public struct Creation: Hashable, Sendable, Identifiable {
     /// The year on the clock where it was taken.
     public let year: Int
     public let thumbHash: [UInt8]?
+    /// For the film maker. A server that makes no films does not say the size.
+    public let forFilm: CreatePhoto
 
-    public init(id: RemoteId, year: Int, thumbHash: [UInt8]? = nil) { (self.id, self.year, self.thumbHash) = (id, year, thumbHash) }
+    /// `seconds` is how long a video is.
+    public init(id: RemoteId, year: Int, thumbHash: [UInt8]? = nil, width: Int? = nil, height: Int? = nil, seconds: Double? = nil) {
+      (self.id, self.year, self.thumbHash) = (id, year, thumbHash)
+      forFilm = CreatePhoto(id: id, width: width, height: height, thumbHash: thumbHash, seconds: seconds)
+    }
   }
 
   public let id: RemoteId
@@ -79,12 +86,15 @@ public struct Creation: Hashable, Sendable, Identifiable {
       (self.make, self.look, self.photos, self.place) = (make, look, photos, place)
     }
 
-    /// How the photos are laid out once their sizes are known, and the photos in the order of the frames. Nil for a single photo and a
-    /// flipbook, which have no page.
+    /// What a drawing shows: of a film only the first.
+    public var drawn: [Photo] { make == .film ? Array(photos.prefix(1)) : photos }
+
+    /// How the photos are laid out once their sizes are known, and the photos in the order of the frames. Nil for a single photo, a
+    /// flipbook and a film, which have no page.
     public func design(_ sizes: [Collage.Size]) -> (design: CollageMaker.Design, order: [Int])? {
       var design = CollageMaker.Design(), order = Array(sizes.indices)
       switch make {
-      case .styled, .flipbook: return nil
+      case .styled, .flipbook, .film: return nil
       case .strip:
         design.layout = .booth
         design.background = 0xF6C9C4
@@ -198,8 +208,8 @@ public enum CreationLook: String, CaseIterable, Sendable {
 /// The suggestions and the rules behind them. Everything fails with `AppError.unsupported` on a server without them.
 public protocol CreationServer: Sendable {
   func creations() async throws -> [Creation]
-  /// It became this photo, so that nothing is made of it again.
-  func saved(_ creation: RemoteId, as photo: RemoteId) async throws
+  /// It became this photo, so that nothing is made of it again. Nil for a film: the server knows its own.
+  func saved(_ creation: RemoteId, as photo: RemoteId?) async throws
   func dismiss(_ creation: RemoteId) async throws
   /// The user's photo with this SHA-1. Nil when the server has none, or only in the trash.
   func photo(of checksum: Data) async throws -> RemoteId?

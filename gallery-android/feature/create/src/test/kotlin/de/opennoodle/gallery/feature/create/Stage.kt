@@ -124,6 +124,11 @@ class FakePorts(override val scope: CoroutineScope) : CreatePorts {
   val tapes = HashMap<RemoteId, Tape>()
   override fun video(photo: CreatePhoto): FilmPlayer? = tapes[photo.id]
 
+  val filmed = ArrayList<RemoteId>()
+  override fun filmed(suggestion: RemoteId) {
+    filmed += suggestion
+  }
+
   override fun title(memory: Memory) = "3 years ago"
 
   override suspend fun describe(text: String, language: String?): Described {

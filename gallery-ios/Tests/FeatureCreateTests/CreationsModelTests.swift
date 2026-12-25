@@ -19,7 +19,7 @@ private final class Creations: CreationServer {
   }
 
   func creations() async throws -> [Creation] { try list.value.get() }
-  func saved(_ creation: RemoteId, as photo: RemoteId) async throws { try say("saved \(short(creation)) as \(short(photo))") }
+  func saved(_ creation: RemoteId, as photo: RemoteId?) async throws { try say("saved \(short(creation)) as \(photo.map(short) ?? "-")") }
   func dismiss(_ creation: RemoteId) async throws { try say("dismiss \(short(creation))") }
   func photo(of checksum: Data) async throws -> RemoteId? { has.value[checksum] }
   func rules() async throws -> [CreationRule] { [] }
@@ -101,6 +101,29 @@ struct CreationsModelTests {
     #expect(files.value.count == 1 && files.value[0].hasSuffix(".gif full"))
     let data = try #require(kept.value.first), file = try #require(CGImageSourceCreateWithData(data as CFData, nil))
     #expect(CGImageSourceGetCount(file) == 8, "there and back again")
+  }
+
+  @Test func aFilmIsMadeInTheFilmMakerAndAnsweredOnceItIsSent() async throws {
+    let photos = (0..<9).map { Creation.Photo(id: remote(100 + $0), year: 2026, width: 30, height: 40, seconds: $0 == 3 ? 12 : nil) }
+    let film = Creation(id: remote(1), rule: nil, when: .trip, picture: .init(make: .film, look: .none, photos: photos, place: "Oslo"))
+    let model = await model([film, creation(2)])
+    await model.drawAll()
+    #expect(model.suggestions.map(\.title) == ["Film", "Film"], "one is a film, the other a look of that name")
+    let start = try #require(model.film(film))
+    #expect(start.photos.map(\.id) == photos.map(\.id) && start.title == "Oslo" && start.suggestion == remote(1))
+    #expect(start.photos[3].seconds == 12 && start.photos[0].seconds == nil && start.photos[0].size == Collage.Size(30, 40))
+    #expect(model.film(creation(2)) == nil)
+    await model.save(remote(1))
+    #expect(files.value.isEmpty && model.items.map(\.state) == [.open, .open], "there is no picture to save")
+    await model.filmed(remote(1))
+    await model.filmed(remote(1))
+    #expect(model.items.map(\.state) == [.filmed, .open] && server.said.value == ["saved 1 as -"])
+    #expect(model.suggestions.map(\.id) == [remote(2)])
+    server.list.change { $0 = .success([]) }
+    await model.load()
+    #expect(model.items.map(\.id) == [remote(1)], "it says what became of it until the page is left")
+    model.clearAnswered()
+    #expect(model.items.isEmpty)
   }
 
   @Test func aCollageHasNoOriginalToBeStackedWith() async {

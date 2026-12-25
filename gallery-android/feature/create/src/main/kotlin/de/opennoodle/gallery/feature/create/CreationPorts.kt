@@ -50,7 +50,7 @@ class DrawnCreation(val frames: List<Bitmap>) {
 }
 
 private suspend fun CreationPorts.drawing(recipe: CreationPicture): Pair<CreationDrawing, List<Bitmap>> = coroutineScope {
-  val images = recipe.photos.map { async { picture(it, CreatePictureSize.Page) } }.awaitAll()
+  val images = recipe.drawn.map { async { picture(it, CreatePictureSize.Page) } }.awaitAll()
   val sizes = images.map { CollageSize(it.width.toDouble(), it.height.toDouble()) }
   checkNotNull(CreationDrawing.of(recipe, sizes)) { "nothing to draw" } to images
 }

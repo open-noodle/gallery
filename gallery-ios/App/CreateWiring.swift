@@ -75,6 +75,7 @@ extension Features {
     }
     ports.say = { toasts.say($0) }
     ports.hasMemories = { core.memories.isOn.value }
+    ports.create = { [weak self] in self?.createPorts() }
     return CreationsModel(ports)
   }
 
@@ -169,6 +170,7 @@ extension Features {
       return await videos.video(row).map { CreateVideo($0.asset, keeping: $0) }
     }
     ports.films = films
+    ports.filmed = { [weak self] id in Task { await self?.creations.filmed(id) } }
     ports.openPhoto = { [weak main] id in
       sheets.dismiss()
       Task { await main?.openPhoto(id) }

@@ -16,8 +16,10 @@ public struct CreationCalls: CreationServer {
     return list.compactMap { ($0 as? [String: Any]).flatMap(Self.creation) }
   }
 
-  public func saved(_ creation: RemoteId, as photo: RemoteId) async throws {
-    _ = try await ask("PUT", [creation.description], ["status": .string("saved"), "assetId": .string(photo.description)])
+  public func saved(_ creation: RemoteId, as photo: RemoteId?) async throws {
+    var body: [String: JSONValue] = ["status": .string("saved")]
+    if let photo { body["assetId"] = .string(photo.description) }
+    _ = try await ask("PUT", [creation.description], body)
   }
 
   public func dismiss(_ creation: RemoteId) async throws {
@@ -51,7 +53,7 @@ public struct CreationCalls: CreationServer {
 
   public func preview(_ recipe: CreationRule.Recipe) async throws -> Creation.Picture {
     guard let json = try await ask("POST", ["rules", "preview"], Self.body(recipe)) as? [String: Any] else { throw AppError.bug(NoAnswer()) }
-    return Creation.Picture(make: recipe.make, look: recipe.look, photos: Self.photos(json), place: Self.place(json))
+    return Creation.Picture(make: recipe.make, look: recipe.look, photos: Self.photos(json, of: recipe.make), place: Self.place(json))
   }
 
   public func add(name: String, _ recipe: CreationRule.Recipe, _ often: Creation.Often) async throws -> CreationRule {
@@ -106,20 +108,31 @@ public struct CreationCalls: CreationServer {
     guard let id = MemoryCalls.id(json["id"]), let when = value(json["when"], Creation.When.self),
       let make = value(json["make"], Creation.Make.self), let look = value(json["look"], CreationLook.self)
     else { return nil }
-    let photos = photos(json)
+    let photos = photos(json, of: make)
     // The server leaves out what has too few; one that could not be read here must not make an empty page.
-    guard photos.count == (json["photos"] as? [Any])?.count, photos.count >= (make == .styled ? 1 : Collage.minPhotos) else { return nil }
+    guard photos.count == (json["photos"] as? [Any])?.count, photos.count >= fewest(make) else { return nil }
     let picture = Creation.Picture(make: make, look: look, photos: photos, place: place(json))
     return Creation(id: id, rule: (json["rule"] as? [String: Any]).flatMap(rule), when: when, picture: picture)
   }
 
-  private static func photos(_ json: [String: Any]) -> [Creation.Photo] {
-    (json["photos"] as? [Any] ?? []).compactMap { $0 as? [String: Any] }.prefix(Collage.maxPhotos).compactMap { photo in
+  private static func fewest(_ make: Creation.Make) -> Int {
+    switch make {
+    case .styled: 1
+    case .film: Film.minPhotos
+    case .collage, .strip, .thenAndNow, .flipbook: Collage.minPhotos
+    }
+  }
+
+  private static func photos(_ json: [String: Any], of make: Creation.Make) -> [Creation.Photo] {
+    let most = make == .film ? Film.maxPhotos : Collage.maxPhotos
+    return (json["photos"] as? [Any] ?? []).compactMap { $0 as? [String: Any] }.prefix(most).compactMap { photo in
       guard let id = MemoryCalls.id(photo["id"]), let taken = MemoryCalls.time(photo["takenAt"]) else { return nil }
       // A local time written as UTC.
       let year = CalendarDay(number: Int((Double(taken) / 86_400_000).rounded(.down))).year
       let hash = (photo["thumbhash"] as? String).flatMap { $0.count <= 100 ? Data(base64Encoded: $0) : nil }
-      return Creation.Photo(id: id, year: year, thumbHash: hash.map { [UInt8]($0) })
+      return Creation.Photo(
+        id: id, year: year, thumbHash: hash.map { [UInt8]($0) }, width: photo["width"] as? Int, height: photo["height"] as? Int,
+        seconds: (photo["duration"] as? Double).map { max(0, $0) / 1_000 })
     }
   }
 

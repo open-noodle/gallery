@@ -7,29 +7,33 @@ import UniformTypeIdentifiers
 
 /// Draws a creation, the same as the web's `creation-draw.ts`: small on its card, and large when it is saved.
 public struct CreationDrawing: Sendable {
-  /// The photo at this place of `Creation.Picture.photos`, with at least this many pixels on its shorter side if it has them.
+  /// The photo at this place of `Creation.Picture.drawn`, with at least this many pixels on its shorter side if it has them.
   public typealias Load = @Sendable (_ photo: Int, _ side: Int) async throws -> CGImage
 
   let picture: Creation.Picture
   let sizes: [Collage.Size]
-  /// Nil for a single photo and a flipbook, which have no page.
+  /// Nil for what has no page: a single photo, a flipbook and a film.
   let design: CollageMaker.Design?
-  /// Places in `picture.photos`, in the order of the frames.
+  /// Places in `picture.drawn`, in the order of the frames.
   let order: [Int]
+  /// The one the film maker will suggest. Nil when it is no film.
+  let film: Film.Shape?
 
   /// `sizes` are the photos' shapes, of pictures at any scale. Nil without one for every photo.
   public init?(_ picture: Creation.Picture, sizes: [Collage.Size]) {
-    guard !sizes.isEmpty, sizes.count == picture.photos.count, sizes.allSatisfy({ $0.width > 0 && $0.height > 0 }) else { return nil }
+    guard !sizes.isEmpty, sizes.count == picture.drawn.count, sizes.allSatisfy({ $0.width > 0 && $0.height > 0 }) else { return nil }
     let page = picture.design(sizes)
     (self.picture, self.sizes, design, order) = (picture, sizes, page?.design, page?.order ?? Array(sizes.indices))
+    film = picture.make == .film ? .suggested(for: picture.photos.map(\.forFilm.size)) : nil
   }
 
   /// Width by height. Of a flipbook, that of its first photo.
-  public var ratio: Double { design?.ratio ?? sizes[0].width / sizes[0].height }
+  public var ratio: Double { film.map { $0.size.width / $0.size.height } ?? design?.ratio ?? sizes[0].width / sizes[0].height }
 
-  /// One photo in memory at a time. Of a flipbook, only the first.
+  /// One photo in memory at a time. Of a flipbook, only the first. A film is as large as the preview of the film maker.
   @concurrent
   public func image(width: Double, _ load: Load) async throws -> CGImage {
+    if let film { return try await poster(film, load) }
     let width = max(1, width.rounded()), height = max(1, (width / ratio).rounded())
     let context = try Self.context(Int(width), Int(height))
     context.translateBy(x: 0, y: height)
@@ -51,6 +55,22 @@ public struct CreationDrawing: Sendable {
       context.scaleBy(x: 1, y: -1)
       context.draw(photo, in: CGRect(x: 0, y: -height, width: width, height: height))
     }
+    guard let image = context.makeImage() else { throw CollageDrawing.NoPicture() }
+    return image
+  }
+
+  /// The first picture of a film, with the mark of something to play.
+  private func poster(_ shape: Film.Shape, _ load: Load) async throws -> CGImage {
+    let side = Int((max(shape.size.width, shape.size.height) * FilmDrawing.preview).rounded(.up))
+    let frame = try await FilmDrawing.frame(try await load(0, side), shape), context = try Self.context(frame.width, frame.height)
+    let width = Double(frame.width), height = Double(frame.height), radius = min(width, height) * 0.13
+    context.draw(frame, in: CGRect(x: 0, y: 0, width: width, height: height))
+    context.setFillColor(CGColor(srgbRed: 0, green: 0, blue: 0, alpha: 0.6))
+    context.fillEllipse(in: CGRect(x: width / 2 - radius, y: height / 2 - radius, width: radius * 2, height: radius * 2))
+    context.setFillColor(CollageDrawing.color(0xFFFFFF))
+    // A little to the right, where a triangle looks centred.
+    context.addLines(between: [(-0.3, -0.48), (0.54, 0), (-0.3, 0.48)].map { CGPoint(x: width / 2 + radius * $0.0, y: height / 2 + radius * $0.1) })
+    context.fillPath()
     guard let image = context.makeImage() else { throw CollageDrawing.NoPicture() }
     return image
   }

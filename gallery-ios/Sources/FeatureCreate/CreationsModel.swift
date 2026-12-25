@@ -24,6 +24,8 @@ public struct CreationPorts {
   public var open: @MainActor (RemoteId) -> Void = { _ in }
   /// A word above the bar.
   public var say: @MainActor (String) -> Void = { _ in }
+  /// What the film maker needs. Nil without films.
+  public var create: @MainActor () -> CreatePorts? = { nil }
   /// Without memories nothing is suggested.
   public var hasMemories: @MainActor () -> Bool = { true }
 
@@ -43,7 +45,7 @@ public struct CreationPorts {
   func drawing(_ picture: Creation.Picture) async throws -> (CreationDrawing, [CGImage]) {
     let load = self.picture
     let images = try await withThrowingTaskGroup(of: (Int, CGImage).self) { group in
-      for (index, photo) in picture.photos.enumerated() { group.addTask { (index, try await load(photo, .page)) } }
+      for (index, photo) in picture.drawn.enumerated() { group.addTask { (index, try await load(photo, .page)) } }
       var images: [Int: CGImage] = [:]
       for try await (index, image) in group { images[index] = image }
       return images.sorted { $0.key < $1.key }.map(\.value)
@@ -87,6 +89,8 @@ public final class CreationsModel {
     case open, saving, failed
     /// As this photo. Nil while its file is on this device only.
     case saved(RemoteId?, isStacked: Bool)
+    /// The server makes its film.
+    case filmed
     /// Not for them. The rule behind it can be turned off.
     case dismissed
   }
@@ -99,7 +103,7 @@ public final class CreationsModel {
     var isUnanswered: Bool {
       switch state {
       case .open, .saving, .failed: true
-      case .saved, .dismissed: false
+      case .saved, .filmed, .dismissed: false
       }
     }
     fileprivate var isAnsweredOrBeing: Bool { !isUnanswered || state == .saving }
@@ -165,8 +169,20 @@ public final class CreationsModel {
     images[creation.id] = image
   }
 
+  /// The film maker, where everything can still be changed. The suggestion is answered once the film is sent. Nil when it is no film.
+  public func film(_ creation: Creation) -> FilmStart? {
+    guard creation.picture.make == .film else { return nil }
+    return FilmStart(creation.picture.photos.map(\.forFilm), title: creation.picture.place ?? "", suggestion: creation.id)
+  }
+
+  /// Its film was sent. One that was answered elsewhere meanwhile needs no answer.
+  public func filmed(_ id: RemoteId) async {
+    guard begin(id, as: .filmed) != nil else { return }
+    try? await ports.server.saved(id, as: nil)
+  }
+
   public func save(_ id: RemoteId) async {
-    guard let creation = begin(id, as: .saving) else { return }
+    guard items.first(where: { $0.id == id })?.creation.picture.make != .film, let creation = begin(id, as: .saving) else { return }
     do {
       let (file, ending) = try await ports.file(creation.picture), entry = SavedCreations.Entry(creation, file, at: now())
       let outcome = try await ports.save(file, CollageModel.fileName(now(), of: "creation", ending: ending))

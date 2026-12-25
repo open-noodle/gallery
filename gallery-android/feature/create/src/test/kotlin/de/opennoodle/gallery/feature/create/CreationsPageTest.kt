@@ -16,6 +16,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.AppException
 import de.opennoodle.gallery.core.model.RemoteId
+import de.opennoodle.gallery.core.model.Route
 import de.opennoodle.gallery.core.model.create.Creation
 import de.opennoodle.gallery.core.model.create.CreationLook
 import de.opennoodle.gallery.core.model.create.CreationMake
@@ -45,8 +46,7 @@ class CreationsPageTest {
   private val rule = CreationRule(id(7), CreationRecipe(CreationWhen.Pet), "Rex")
   private val ports = FakeCreations(scope).apply { ruleList = listOf(rule) }
   private val model = CreationsModel(ports)
-  private var toRules = 0
-  private val opened = ArrayList<RemoteId>()
+  private val opened = ArrayList<Route>()
   private var isShown by mutableStateOf(true)
 
   @After fun close() = scope.cancel()
@@ -62,7 +62,7 @@ class CreationsPageTest {
   }
 
   @Composable
-  private fun Page(focus: RemoteId?) = CreationsPage(model, focus, { toRules++ }, { opened += it }, {})
+  private fun Page(focus: RemoteId?) = CreationsPage(model, focus, { opened += it }, {})
 
   private fun waitFor(what: () -> Boolean) = compose.waitUntil(20_000, what)
 
@@ -80,7 +80,25 @@ class CreationsPageTest {
     compose.onNodeWithText("It is in your photos, stacked with the original").assertIsDisplayed()
     compose.onNodeWithTag("creation-save").assertDoesNotExist()
     compose.onNodeWithTag("creation-view").performClick()
-    assertEquals(listOf(id(50)), opened)
+    assertEquals(listOf<Route>(Route.Asset(id(50))), opened)
+  }
+
+  @Test
+  fun `a film opens in the film maker, and is answered once it was sent`() {
+    val film = Creation(id(1), rule, CreationWhen.Trip, CreationPicture(CreationMake.Film, CreationLook.None, List(8) { CreationPhoto(id(10 + it), 2026, width = 400, height = 300) }, "Lisbon"))
+    ports.list = listOf(film)
+    show()
+    waitFor { model.isLoaded }
+    compose.onNodeWithTag("creation-save").assertDoesNotExist()
+    compose.onNodeWithTag("creation-film").performClick()
+    val route = opened.single() as Route.Film
+    assertEquals(listOf(8, "Lisbon", id(1)), listOf(route.photos.size, route.title, route.suggestion))
+    assertTrue("leaving the film maker leaves the suggestion", "saved 1 as -" !in ports.said && state(1) == CreationsModel.State.Open)
+    model.filmed(id(1))
+    waitFor { "saved 1 as -" in ports.said }
+    compose.waitForIdle()
+    compose.onNodeWithTag("creation-filmed").assertIsDisplayed()
+    compose.onNodeWithTag("creation-film").assertDoesNotExist()
   }
 
   @Test
@@ -180,7 +198,7 @@ class CreationsPageTest {
     compose.onNodeWithText("Nothing new right now. When new photos fit one of your rules, a suggestion appears here overnight.").assertIsDisplayed()
     compose.onNodeWithTag("creations-empty-rules").performClick()
     compose.onNodeWithTag("creation-rules").performClick()
-    assertEquals(2, toRules)
+    assertEquals(listOf<Route>(Route.CreationRules, Route.CreationRules), opened)
   }
 
   @Test

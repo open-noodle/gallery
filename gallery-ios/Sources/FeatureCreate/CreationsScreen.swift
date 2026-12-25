@@ -22,6 +22,7 @@ public struct CreationsFlow: View {
 struct CreationsScreen: View {
   private let model: CreationsModel, start: RemoteId?
   @State private var showsRules = false
+  @State private var film: FilmStart?
   @Environment(\.strings) private var tr
 
   init(_ model: CreationsModel, start: RemoteId? = nil) { (self.model, self.start) = (model, start) }
@@ -40,17 +41,18 @@ struct CreationsScreen: View {
       }
     }
     .navigationDestination(isPresented: $showsRules) { RulesScreen(model.ports) }
+    .navigationDestination(item: $film) { start in if let ports = model.ports.create() { FilmScreen(ports, start) } }
     .refreshable { await model.load() }
     .task { await model.load() }
     // The answered ones have gone when the page is opened again.
-    .onDisappear { if !showsRules { model.clearAnswered() } }
+    .onDisappear { if !showsRules, film == nil { model.clearAnswered() } }
   }
 
   private var list: some View {
     VStack(alignment: .leading, spacing: 26) {
       Text(tr(S.creations_hint)).font(.subheadline).foregroundStyle(.secondary)
       LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: 28, alignment: .top)], spacing: 36) {
-        ForEach(model.items) { CreationCard(model: model, item: $0).id($0.id) }
+        ForEach(model.items) { CreationCard(model: model, item: $0, makeFilm: { film = $0 }).id($0.id) }
       }
       if let problem = model.problem { Notice(tr(problem), .problem) }
     }
@@ -71,7 +73,7 @@ struct CreationsScreen: View {
 }
 
 private struct CreationCard: View {
-  let model: CreationsModel, item: CreationsModel.Item
+  let model: CreationsModel, item: CreationsModel.Item, makeFilm: (FilmStart) -> Void
   @Environment(\.strings) private var tr
 
   var body: some View {
@@ -90,7 +92,7 @@ private struct CreationCard: View {
       switch now {
       case .saved: Haptics.shared.play(.confirm)
       case .failed: Haptics.shared.play(.reject)
-      case .open, .saving, .dismissed: break
+      case .open, .saving, .filmed, .dismissed: break
       }
     }
   }
@@ -100,10 +102,14 @@ private struct CreationCard: View {
     case .open, .saving, .failed:
       if item.state == .failed { Notice(tr(S.creation_save_failed), .problem).accessibilityIdentifier("creation-failed") }
       FlowLayout(spacing: 10) {
-        Button { Task { await model.save(item.id) } } label: {
-          Text(tr(S.save)).opacity(item.state == .saving ? 0 : 1).overlay { if item.state == .saving { ProgressView() } }
+        if let film = model.film(item.creation) {
+          Button(tr(S.create_film)) { makeFilm(film) }.button(.main, small: true).accessibilityIdentifier("creation-film")
+        } else {
+          Button { Task { await model.save(item.id) } } label: {
+            Text(tr(S.save)).opacity(item.state == .saving ? 0 : 1).overlay { if item.state == .saving { ProgressView() } }
+          }
+          .button(.main, small: true).accessibilityLabel(tr(S.save)).accessibilityIdentifier("creation-save")
         }
-        .button(.main, small: true).accessibilityLabel(tr(S.save)).accessibilityIdentifier("creation-save")
         Button(tr(S.creation_not_for_me)) { Task { await model.dismiss(item.id) } }.button(.secondary, small: true)
           .accessibilityIdentifier("creation-dismiss")
       }
@@ -114,6 +120,7 @@ private struct CreationCard: View {
       if let photo {
         Button(tr(S.collage_view)) { model.ports.open(photo) }.button(.secondary, small: true).accessibilityIdentifier("creation-view")
       }
+    case .filmed: Notice(tr(S.film_making), .note).font(.subheadline).accessibilityIdentifier("creation-filmed")
     case .dismissed:
       Text(tr(S.creation_not_for_me_question)).font(.subheadline)
       FlowLayout(spacing: 10) {
