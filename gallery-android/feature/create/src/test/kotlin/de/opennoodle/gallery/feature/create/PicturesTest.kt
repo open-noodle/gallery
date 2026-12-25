@@ -5,6 +5,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -13,6 +15,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.dropbox.differ.SimpleImageComparator
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
@@ -174,11 +177,15 @@ class PicturesTest {
   @OptIn(ExperimentalRoborazziApi::class)
   private fun stickers(name: String, search: String? = null, font: Float = 1f) {
     RuntimeEnvironment.setFontScale(font)
-    // As in the app's manifest, which a test of one module does not have.
-    RuntimeEnvironment.getApplication().applicationInfo.run { flags = flags or ApplicationInfo.FLAG_SUPPORTS_RTL }
+    val direction = if ("ldrtl" in RuntimeEnvironment.getQualifiers()) LayoutDirection.Rtl else LayoutDirection.Ltr
     compose.setContent {
+      // As in the app's manifest, which a test of one module does not have.
+      LocalContext.current.applicationInfo.run { flags = flags or ApplicationInfo.FLAG_SUPPORTS_RTL }
       ProvideStrings(rememberStringsLoader()) {
-        CompositionLocalProvider(LocalMotionPolicy provides MotionPolicy.Reduced, LocalHaptics provides Haptics(LocalView.current), LocalDrawing provides Dispatchers.Unconfined) {
+        CompositionLocalProvider(
+          LocalLayoutDirection provides direction, LocalMotionPolicy provides MotionPolicy.Reduced, LocalHaptics provides Haptics(LocalView.current),
+          LocalDrawing provides Dispatchers.Unconfined,
+        ) {
           GalleryTheme { Maker("Iceland") { it } }
         }
       }

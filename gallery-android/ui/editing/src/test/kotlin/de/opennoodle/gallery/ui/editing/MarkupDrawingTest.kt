@@ -189,9 +189,9 @@ class MarkupDrawingTest {
       val seen = covered(made)!!
       assertTrue("$size $longest: $seen", abs(seen.center.x - .5f) < .02f && abs(seen.center.y - .5f) < .02f)
       val box = MarkupDrawing.canvas(view).box(sticker(size))
-      // Each edge may be soft, which is a pixel.
-      val slack = 2 * 400 / longest
-      assertTrue("$size $longest: $seen in $box", abs(seen.width * 400 - box.width) < box.width * .06 + slack && abs(seen.height * 300 - box.height) < box.height * .06 + slack)
+      // The font's own picture has a margin around the emoji, the same part of it in every size.
+      val parts = seen.width * 400 / box.width to seen.height * 300 / box.height
+      assertTrue("$size $longest: $parts", parts.first in .87..0.92 && parts.second in .92..0.97)
       assertTrue(made.at(.5, .5).let { Color.blue(it) > 180 && Color.red(it) < 120 })
     }
   }
