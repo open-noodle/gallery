@@ -98,14 +98,15 @@ final class ReachabilityTests {
     #expect(probes.value.count == 1 && server.server == .reachable)
   }
 
-  @Test func afterOneFailureRequestsFailAtOnceAndProbesComeWithGrowingPausesUpToAMinute() {
+  /// Every 5 s at most for two minutes (#1571), then with growing pauses.
+  @Test func afterOneFailureRequestsFailAtOnceAndProbesComeOftenForTwoMinutesThenWithPausesUpToAMinute() {
     let server = reachability()
     probes.value = []
     says.value = .no
     server.failed()
     #expect(!server.mayTry())
-    timers.advance(200)
-    #expect(probes.value == [1, 3, 7, 15, 31, 63, 123, 183])
+    timers.advance(320)
+    #expect(probes.value == [1, 3] + stride(from: 7, through: 122, by: 5) + [132, 152, 192, 252, 312])
     says.value = .yes
     timers.advance(60)
     #expect(server.server == .reachable)
@@ -117,6 +118,31 @@ final class ReachabilityTests {
     server.foreground(false)
     timers.advance(600)
     #expect(probes.value.isEmpty, "nor without a screen")
+  }
+
+  /// Behind a VPN that needs a while after the phone woke up: no network change says that it is back.
+  @Test(arguments: [20.0, 50, 79, 110]) func aServerThatComesBackIsNoticedWithinOneShortPauseAndOneTry(after away: Double) {
+    let server = reachability()
+    says.value = .nothing
+    server.failed()
+    timers.advance(away)
+    #expect(server.server == .unreachable)
+    says.value = .yes
+    timers.advance(8)
+    #expect(server.server == .reachable)
+  }
+
+  @Test func comingBackToTheAppStartsTheShortPausesOver() {
+    says.value = .no
+    let server = reachability()
+    timers.advance(400)
+    server.foreground(false)
+    timers.advance(400)
+    probes.value = []
+    let back = timers.now
+    server.foreground(true)
+    timers.advance(17)
+    #expect(probes.value.map { $0 - back } == [0, 1, 3, 7, 12, 17])
   }
 
   @Test func aServerThatNeverAnswersIsKnownToBeGoneWithinThreeSeconds() {

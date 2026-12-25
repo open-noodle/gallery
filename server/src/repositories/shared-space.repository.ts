@@ -39,6 +39,7 @@ import {
   spaceContributedAssetExists,
   spaceVisibilityGate,
   spaceVisibleAssetVisibilities,
+  type SpacePathBranchOptions,
 } from 'src/utils/shared-space-album-scope.js';
 
 export const visibleSpaceAssetVisibilities = spaceVisibleAssetVisibilities;
@@ -335,8 +336,23 @@ export class SharedSpaceRepository {
     return new Map(rows.map((row) => [row.spaceId, row.role]));
   }
 
-  addMember(values: Insertable<SharedSpaceMemberTable>) {
-    return this.db.insertInto('shared_space_member').values(values).returningAll().executeTakeFirstOrThrow();
+  /** Somebody who left with **Share person names** off comes back with it off (#917). */
+  addMember(values: Omit<Insertable<SharedSpaceMemberTable>, 'sharePersonMetadata'>) {
+    return this.db
+      .with('withheld', (db) =>
+        db
+          .deleteFrom('shared_space_withheld_names')
+          .where('spaceId', '=', values.spaceId)
+          .where('userId', '=', values.userId)
+          .returning('userId'),
+      )
+      .insertInto('shared_space_member')
+      .values((eb) => ({
+        ...values,
+        sharePersonMetadata: eb.not(eb.exists(eb.selectFrom('withheld').select('withheld.userId'))).$castTo<boolean>(),
+      }))
+      .returningAll()
+      .executeTakeFirstOrThrow();
   }
 
   // #1041 slice 12: optional trx param, mirroring removeMember below — lets
@@ -360,9 +376,27 @@ export class SharedSpaceRepository {
 
   // L7: accepts an optional trx so removeMember (service) can thread it through one
   // transaction shared with removeOwnedAlbumLinksAddedBy. Mirrors recountPersons's db param.
+  // The member's photos can stay in the space, so their **Share person names** being off outlives the membership (#917).
   @GenerateSql({ params: [DummyValue.UUID, DummyValue.UUID] })
   async removeMember(spaceId: string, userId: string, db: Kysely<DB> | Transaction<DB> = this.db) {
-    await db.deleteFrom('shared_space_member').where('spaceId', '=', spaceId).where('userId', '=', userId).execute();
+    await db
+      .with('removed', (db) =>
+        db
+          .deleteFrom('shared_space_member')
+          .where('spaceId', '=', spaceId)
+          .where('userId', '=', userId)
+          .returning(['spaceId', 'userId', 'sharePersonMetadata']),
+      )
+      .insertInto('shared_space_withheld_names')
+      .columns(['spaceId', 'userId'])
+      .expression((eb) =>
+        eb
+          .selectFrom('removed')
+          .select(['removed.spaceId', 'removed.userId'])
+          .where('removed.sharePersonMetadata', '=', false),
+      )
+      .onConflict((oc) => oc.doNothing())
+      .execute();
   }
 
   /**
@@ -5074,6 +5108,50 @@ export class SharedSpaceRepository {
       .orderBy('combined.spaceId', 'asc')
       .limit(1)
       .executeTakeFirst();
+  }
+
+  /**
+  True when the asset's owner turned off **Share person names** in a space through which `viewerId` has the asset, as a
+  member or before they left it (#917). Asks every such space, not only the one `findSpaceForAssetAndUser` picks, so the
+  owner's choice does not depend on that pick.
+  */
+  @GenerateSql({ params: [DummyValue.UUID, DummyValue.UUID] })
+  async isUploaderWithholdingNames(assetId: string, viewerId: string): Promise<boolean> {
+    const inViewerSpace: SpacePathBranchOptions = {
+      correlateAssetId: 'asset.id',
+      correlateLibraryId: 'asset.libraryId',
+      scope: { spaceIdRef: 'shared_space_member.spaceId' },
+      albumTimelineGate: 'none',
+    };
+    const row = await this.db
+      .selectFrom('asset')
+      // the viewer's own membership
+      .innerJoin('shared_space_member', (join) => join.on('shared_space_member.userId', '=', viewerId))
+      .select('shared_space_member.spaceId')
+      .where('asset.id', '=', assetId)
+      .where((eb) =>
+        eb.or([
+          eb.exists(
+            eb
+              .selectFrom('shared_space_member as uploader')
+              .select('uploader.userId')
+              .whereRef('uploader.spaceId', '=', 'shared_space_member.spaceId')
+              .whereRef('uploader.userId', '=', 'asset.ownerId')
+              .where('uploader.sharePersonMetadata', '=', false),
+          ),
+          eb.exists(
+            eb
+              .selectFrom('shared_space_withheld_names as former')
+              .select('former.userId')
+              .whereRef('former.spaceId', '=', 'shared_space_member.spaceId')
+              .whereRef('former.userId', '=', 'asset.ownerId'),
+          ),
+        ]),
+      )
+      .where((eb) => eb.or(spaceAssetPathBranches(eb, inViewerSpace)))
+      .limit(1)
+      .executeTakeFirst();
+    return !!row;
   }
 
   /**
