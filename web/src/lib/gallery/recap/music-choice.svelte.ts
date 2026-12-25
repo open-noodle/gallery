@@ -35,6 +35,10 @@ export class MusicChoice {
     this.#kept = fromStore(persisted(key, first));
   }
 
+  get song() {
+    return this.#song;
+  }
+
   get songName() {
     return this.#song?.name;
   }
@@ -68,6 +72,11 @@ export class MusicChoice {
     if (this.#isOpen && this.selected === PICKED) {
       void this.#play();
     }
+  }
+
+  /** From the beginning again. */
+  restart() {
+    return this.#play();
   }
 
   choose(id: string | null) {

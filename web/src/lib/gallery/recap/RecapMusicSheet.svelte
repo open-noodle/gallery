@@ -1,6 +1,7 @@
 <script lang="ts">
   import { PICKED } from '#lib/gallery/recap/music-choice.svelte.ts';
   import { OWN_SONG, RECAP_TRACKS, findTrack } from '#lib/gallery/recap/recap-music.ts';
+  import { trackNames } from '#lib/gallery/recap/track-names.ts';
   import { Button, Icon } from '@immich/ui';
   import { mdiAutoFix, mdiChevronDown, mdiChevronUp, mdiMusicNote, mdiMusicNoteOff, mdiMusicNotePlus } from '@mdi/js';
   import { onMount, tick, untrack } from 'svelte';
@@ -11,31 +12,15 @@
     /** The loop that suits what is shown, where one is picked. */
     picked?: string;
     songName?: string;
+    /** What no music means here. */
+    noneMood?: string;
     onSelect: (id: string | null) => void;
     onSong: (file: File) => Promise<void>;
     onClose: () => void;
   };
-  const { selected, picked, songName, onSelect, onSong, onClose }: Props = $props();
+  const { selected, picked, songName, noneMood, onSelect, onSong, onClose }: Props = $props();
 
-  // spelled out, so the check for unused strings finds them
-  const names = $derived<Record<string, [name: string, mood: string]>>({
-    daylight: [$t('recap_music_daylight'), $t('recap_music_daylight_mood')],
-    neon: [$t('recap_music_neon'), $t('recap_music_neon_mood')],
-    sunday: [$t('recap_music_sunday'), $t('recap_music_sunday_mood')],
-    stars: [$t('recap_music_stars'), $t('recap_music_stars_mood')],
-    finish: [$t('recap_music_finish'), $t('recap_music_finish_mood')],
-    sleigh: [$t('recap_music_sleigh'), $t('recap_music_sleigh_mood')],
-    candle: [$t('recap_music_candle'), $t('recap_music_candle_mood')],
-    midnight: [$t('recap_music_midnight'), $t('recap_music_midnight_mood')],
-    moon: [$t('recap_music_moon'), $t('recap_music_moon_mood')],
-    letter: [$t('recap_music_letter'), $t('recap_music_letter_mood')],
-    parade: [$t('recap_music_parade'), $t('recap_music_parade_mood')],
-    waves: [$t('recap_music_waves'), $t('recap_music_waves_mood')],
-    spring: [$t('recap_music_spring'), $t('recap_music_spring_mood')],
-    summer: [$t('recap_music_summer'), $t('recap_music_summer_mood')],
-    fall: [$t('recap_music_fall'), $t('recap_music_fall_mood')],
-    frost: [$t('recap_music_frost'), $t('recap_music_frost_mood')],
-  });
+  const names = $derived(trackNames($t));
   const sets = $derived([
     { set: 'holidays', name: $t('recap_music_holidays'), mood: $t('recap_music_holidays_mood') },
     { set: 'seasons', name: $t('recap_music_seasons'), mood: $t('recap_music_seasons_mood') },
@@ -52,7 +37,7 @@
   ]);
   const others = $derived<Option[]>([
     ...(songName ? [{ id: OWN_SONG, name: songName, mood: $t('recap_music_own') }] : []),
-    { id: null, name: $t('recap_music_none'), mood: $t('recap_music_none_mood') },
+    { id: null, name: $t('recap_music_none'), mood: noneMood ?? $t('recap_music_none_mood') },
   ]);
 
   let form: HTMLElement;

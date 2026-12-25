@@ -23,8 +23,8 @@ It runs in the Editor queue: in the one for video conversion it could wait for h
 
 ### Photos change on the beat
 
-Every loop says how many beats a bar has and how fast they are. A photo stays for the number of whole bars closest to the
-chosen pace, and the middle of each cross-fade falls on a beat. Nobody knows the beat of an own song, so there the pace
+Every loop says how fast its beats are and on how many of them a page may turn: two, or three in a waltz. A photo stays
+for the number of those steps closest to the chosen pace, and the middle of each cross-fade falls on a beat. Nobody knows the beat of an own song, so there the pace
 is used as it is.
 
 ### Photos are cropped only a little

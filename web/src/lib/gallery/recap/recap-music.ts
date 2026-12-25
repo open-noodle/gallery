@@ -21,6 +21,15 @@ export const FIRST_TRACK = 'finish';
 
 export const findTrack = (id: string | null) => RECAP_TRACKS.find((track) => track.id === id);
 
+/** The file of a loop, for the server to put under a film. */
+export const loadTrackFile = async ({ id }: RecapTrack) => {
+  const response = await fetch(files[`./music/${id}.mp3`]);
+  if (!response.ok) {
+    throw new Error(`Could not load ${id}: ${response.status}`);
+  }
+  return response.blob();
+};
+
 /** How long a page that starts at `position` stays, so that it ends on a beat pages turn on and near `wanted` seconds. */
 export const fitToBeat = (track: RecapTrack, position: number, wanted: number) => {
   // not 60 / bpm: a loop is a whole number of samples, so its beats are a hair off
@@ -79,6 +88,11 @@ export class RecapMusic {
   pause(isPaused: boolean) {
     this.#isPaused = isPaused;
     this.#follow();
+  }
+
+  /** Seconds the loop has played. Unknown for a song of one's own, and while nothing plays. */
+  get position() {
+    return this.#playing && this.#context ? this.#context.currentTime - this.#playing.startedAt : undefined;
   }
 
   /** How long the page that starts now stays: `wanted`, or a little more or less so that it turns on the beat. */

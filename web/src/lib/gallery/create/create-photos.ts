@@ -1,8 +1,9 @@
 import { MAX_PHOTOS, MIN_PHOTOS } from '#lib/gallery/create/collage.ts';
+import { MAX_FILM_PHOTOS } from '#lib/gallery/create/film.ts';
 import { AssetTypeEnum, getAssetInfo, type AssetResponseDto } from '@immich/sdk';
 
-/** Photos to choose from in one collage: what still fits in a URL and a strip of thumbnails. */
-export const MAX_CANDIDATES = 24;
+/** Photos to choose from: a whole film. They still fit in a URL and a strip of thumbnails. */
+export const MAX_CANDIDATES = MAX_FILM_PHOTOS;
 /** Photos on the page when nobody chose how many. */
 export const START_COUNT = 4;
 

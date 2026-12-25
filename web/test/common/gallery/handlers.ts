@@ -22,6 +22,8 @@ export const galleryReadOperations: OperationId[] = [
 export const galleryHandlers = (data: MockData): Handlers => ({
   ...galleryTimeBucketHandlers(data),
   describePhotos: () => ({ json: { title: '', parts: [], assets: [] } }),
+  // The Create page shows the films being made; none here.
+  getFilms: () => ({ json: [] }),
   // The Memories page starts with the recaps; none here.
   getRecaps: () => ({ json: { years: [], allTimeCount: 0, since: null } }),
   getAllGroups: () => ({ json: [] }),

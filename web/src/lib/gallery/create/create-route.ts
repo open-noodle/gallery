@@ -10,4 +10,6 @@ export const CreateRoute = {
   /** `count` of the photos start out on the page; the others are there to choose from. */
   collage: ({ ids, title, count }: { ids: string[]; title?: string; count?: number }) =>
     '/create/collage' + asQueryString({ ids: ids.join(','), title, count: count?.toString() }),
+  film: ({ ids, title }: { ids: string[]; title?: string }) =>
+    '/create/film' + asQueryString({ ids: ids.join(','), title }),
 };

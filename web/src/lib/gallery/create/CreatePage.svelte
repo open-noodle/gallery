@@ -1,16 +1,18 @@
 <script lang="ts">
   import UserPageLayout from '#lib/components/layouts/UserPageLayout.svelte';
   import DescribeBox from '#lib/gallery/create/DescribeBox.svelte';
+  import FilmList from '#lib/gallery/create/FilmList.svelte';
   import { MIN_PHOTOS } from '#lib/gallery/create/collage.ts';
   import { START_COUNT, photosOnly, rememberPhotos } from '#lib/gallery/create/create-photos.ts';
   import { CreateRoute } from '#lib/gallery/create/create-route.ts';
+  import { MIN_FILM_PHOTOS } from '#lib/gallery/create/film.ts';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import { createQuery } from '#lib/queries/client.ts';
   import { searchMemoriesQuery } from '#lib/queries/memory.query.ts';
   import { Route } from '#lib/route.ts';
   import { getAssetMediaUrl, memoryLaneTitle } from '#lib/utils.ts';
-  import { Button } from '@immich/ui';
-  import { mdiImageMultipleOutline } from '@mdi/js';
+  import { Button, IconButton } from '@immich/ui';
+  import { mdiImageMultipleOutline, mdiMovieOpenOutline } from '@mdi/js';
   import { DateTime } from 'luxon';
   import { t } from 'svelte-i18n';
   import { page } from '$app/state';
@@ -34,6 +36,8 @@
 
 <UserPageLayout {title}>
   <div class="mx-auto flex max-w-5xl flex-col gap-8 p-2 sm:p-4">
+    <FilmList />
+
     <DescribeBox initial={page.url.searchParams.get('describe') ?? ''} />
 
     {#if moments.length > 0}
@@ -41,26 +45,42 @@
         <h2 id="moments-title" class="mb-3 text-lg font-medium">{$t('create_moments')}</h2>
         <div class="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
           {#each moments as moment (moment.id)}
-            <a
-              href={CreateRoute.collage({
-                ids: moment.photos.map(({ id }) => id),
-                title: moment.title,
-                count: START_COUNT,
-              })}
-              onclick={() => rememberPhotos(moment.photos)}
-              class="group rounded-2xl focus-visible:outline-2"
-            >
-              <span class="grid aspect-4/3 grid-cols-2 gap-0.5 overflow-hidden rounded-2xl">
-                {#each moment.photos.slice(0, 2) as photo (photo.id)}
-                  <img
-                    src={getAssetMediaUrl({ id: photo.id, cacheKey: photo.thumbhash })}
-                    alt=""
-                    class="size-full object-cover transition-transform duration-300 group-hover:scale-105"
+            <div class="relative">
+              <a
+                href={CreateRoute.collage({
+                  ids: moment.photos.map(({ id }) => id),
+                  title: moment.title,
+                  count: START_COUNT,
+                })}
+                onclick={() => rememberPhotos(moment.photos)}
+                class="group block rounded-2xl focus-visible:outline-2"
+              >
+                <span class="grid aspect-4/3 grid-cols-2 gap-0.5 overflow-hidden rounded-2xl">
+                  {#each moment.photos.slice(0, 2) as photo (photo.id)}
+                    <img
+                      src={getAssetMediaUrl({ id: photo.id, cacheKey: photo.thumbhash })}
+                      alt=""
+                      class="size-full object-cover transition-transform duration-300 group-hover:scale-105"
+                    />
+                  {/each}
+                </span>
+                <span class="mt-2 block text-sm font-medium">{moment.title}</span>
+              </a>
+              {#if moment.photos.length >= MIN_FILM_PHOTOS}
+                <span class="absolute inset-e-2 top-2 rounded-full bg-white/90 text-black">
+                  <IconButton
+                    icon={mdiMovieOpenOutline}
+                    aria-label={$t('film_of', { values: { title: moment.title } })}
+                    title={$t('create_film')}
+                    shape="round"
+                    size="small"
+                    variant="ghost"
+                    href={CreateRoute.film({ ids: moment.photos.map(({ id }) => id), title: moment.title })}
+                    onclick={() => rememberPhotos(moment.photos)}
                   />
-                {/each}
-              </span>
-              <span class="mt-2 block text-sm font-medium">{moment.title}</span>
-            </a>
+                </span>
+              {/if}
+            </div>
           {/each}
         </div>
       </section>
