@@ -1,18 +1,17 @@
+import { SAMPLE_RATE, fitToBeat, type RecapTrack } from '#lib/gallery/recap/beat.ts';
 import tracks from '#lib/gallery/recap/music/tracks.json';
 import type { OwnSong } from '#lib/gallery/recap/recap-song.ts';
 
+export { fitToBeat, type RecapTrack } from '#lib/gallery/recap/beat.ts';
+
 const files = import.meta.glob<string>('./music/*.mp3', { query: '?url', import: 'default', eager: true });
 
-/** Files are 44.1 kHz. */
-const SAMPLE_RATE = 44_100;
 // Every file holds its loop and half a second more of the same, so it can be cut anywhere in the first half second.
 // That skips whatever silence the decoder puts at the start, which differs per browser.
 const CUT_SECONDS = 0.25;
 const FADE_SECONDS = 0.1;
 const VOLUME = 0.8;
 
-/** A page turns after `beats`. The loops of a `set` are folded away in the list. */
-export type RecapTrack = { id: string; bpm: number; beats: number; samples: number; set?: string };
 /** The choice of a song of one's own, next to the ids of the tracks. */
 export const OWN_SONG = 'own';
 export const RECAP_TRACKS: RecapTrack[] = tracks;
@@ -28,14 +27,6 @@ export const loadTrackFile = async ({ id }: RecapTrack) => {
     throw new Error(`Could not load ${id}: ${response.status}`);
   }
   return response.blob();
-};
-
-/** How long a page that starts at `position` stays, so that it ends on a beat pages turn on and near `wanted` seconds. */
-export const fitToBeat = (track: RecapTrack, position: number, wanted: number) => {
-  // not 60 / bpm: a loop is a whole number of samples, so its beats are a hair off
-  const seconds = track.samples / SAMPLE_RATE;
-  const step = (seconds / Math.round((seconds * track.bpm) / 60)) * track.beats;
-  return Math.round((position + wanted) / step) * step - position;
 };
 
 /** The music under a recap: one loop without a gap, or a file of the user's. */

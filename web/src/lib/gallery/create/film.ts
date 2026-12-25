@@ -1,4 +1,4 @@
-import { fitToBeat, type RecapTrack } from '#lib/gallery/recap/recap-music.ts';
+import { fitToBeat, type RecapTrack } from '#lib/gallery/recap/beat.ts';
 import { FilmShape } from '@immich/sdk';
 
 // What the server makes: server/src/gallery/utils/film.ts. The preview has to agree with it.
