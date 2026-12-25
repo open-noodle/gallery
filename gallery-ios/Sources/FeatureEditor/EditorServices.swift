@@ -20,6 +20,48 @@ public protocol VideoFrames: Sendable {
   func frames(_ id: RemoteId, at times: [Double], height: Int) async throws -> [CGImage?]
 }
 
+/// A photo of this device that is edited here, on its own file.
+public struct PhotoHere: Hashable, Sendable {
+  public let key: DeviceKey
+  public let name: String
+  /// For a file that does not say so itself.
+  public let taken: Date
+  /// The server has it too, and cannot be reached.
+  public let isOnServer: Bool
+  public let isLive: Bool
+
+  public init(key: DeviceKey, name: String, taken: Date, isOnServer: Bool = false, isLive: Bool = false) {
+    self.key = key
+    self.name = name
+    self.taken = taken
+    self.isOnServer = isOnServer
+    self.isLive = isLive
+  }
+
+  /// Nil for a photo that is not on this device.
+  public init?(_ row: ViewerRow) {
+    guard let key = row.ref.device else { return nil }
+    self.init(
+      key: key, name: row.name, taken: Date(timeIntervalSince1970: Double(row.createdAt) / 1000), isOnServer: row.ref.remote != nil,
+      isLive: row.isMotion)
+  }
+
+  /// `IMG_1234.HEIC` gives `IMG_1234_edited.jpg`, however often it is edited.
+  public var editedName: String {
+    let stem = (name as NSString).deletingPathExtension
+    return (stem.isEmpty ? "photo" : stem.hasSuffix("_edited") ? stem : stem + "_edited") + ".jpg"
+  }
+}
+
+/// The photo library, for what is edited on this device: a file is read, and another photo is added. None is changed.
+public protocol DeviceEditing: Sendable {
+  func file(_ key: DeviceKey) async throws -> Data
+  /// Asks the user when it was never asked.
+  func mayAdd() async -> Bool
+  /// Throws `SaveError`.
+  func add(_ jpeg: Data, name: String) async throws
+}
+
 /// What the editor asks of the rest. The app makes one.
 @MainActor public struct EditorServices {
   public let server: any EditorServer
@@ -29,6 +71,8 @@ public protocol VideoFrames: Sendable {
   public let frames: (any VideoFrames)?
   public let strings: Strings
   public let toasts: Toasts
+  /// Nil edits nothing on this device.
+  public var device: (any DeviceEditing)?
   public var user: () -> RemoteId? = { nil }
   public var support: () -> EditorSupport = { .none }
   /// The server makes depth maps (Spatial Scene). A photo with a portrait has its own without it.
@@ -67,6 +111,8 @@ public protocol VideoFrames: Sendable {
     f.isLocked = row.visibility == .locked
     f.isOffline = isOffline()
     f.isReadOnly = isReadOnly()
+    f.isOnDevice = row.ref.device != nil && device != nil
+    f.isEditedOnServer = row.isEdited
     return f
   }
 }

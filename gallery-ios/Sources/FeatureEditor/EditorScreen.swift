@@ -45,7 +45,7 @@ public struct EditorScreen: View {
     ToolbarItem(placement: .confirmationAction) {
       if model.isSaving {
         ProgressView().accessibilityLabel(tr(S.editor_saving))
-      } else if model.services.isOffline() {
+      } else if model.needsServer {
         // Nothing is queued: it says why it cannot save.
         Text(tr(S.offline)).foregroundStyle(.secondary).accessibilityIdentifier("editor-offline")
       } else {
@@ -86,6 +86,9 @@ public struct EditorScreen: View {
       ScrollView {
         VStack(spacing: 16) {
           if model.hasUnknownEdits { Notice(tr(S.editor_unknown_edits), .note) }
+          if !model.notes.isEmpty {
+            Notice(model.notes.map { tr($0) }.joined(separator: " "), .note).accessibilityIdentifier("editor-device-note")
+          }
           if imageTools.count > 1 {
             Picker(tr(S.editor), selection: $model.tool) {
               ForEach(imageTools, id: \.self) { tool in Text(tr(title(tool))).tag(tool) }

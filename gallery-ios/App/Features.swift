@@ -23,6 +23,7 @@ import FeatureSearch
 import FeatureSpaces
 import FeatureViewer
 import GalleryImages
+import struct GalleryPhotos.PhotoAdder
 import struct GalleryPhotos.PhotoDeleter
 import GalleryStrings
 import SwiftUI
@@ -334,6 +335,7 @@ import UITimeline
       server: EditorCalls(caller), readiness: SyncEditReadiness(sync: sync), pictures: EditorServerPictures(connection: connection, session: session),
       frames: originalVideo(originals), strings: strings, toasts: toasts
     )
+    e.device = LibraryEditing(adder: PhotoAdder())
     e.user = { user }
     e.support = { facts.value.editorSupport }
     e.makesDepth = { facts.value.features?.spatialScene ?? false }
@@ -681,8 +683,15 @@ import UITimeline
 
   /// Full screen over whatever is on top, the viewer included; it closes itself.
   private func edit(_ row: ViewerRow) {
-    guard !isEditing, let id = row.ref.remote else { return }
-    let model = EditorModel(editing, id: id)
+    guard !isEditing else { return }
+    let model: EditorModel
+    if let photo = editorEntry.onDevice(row) {
+      model = EditorModel(editing, photo: photo)
+    } else if let id = row.ref.remote {
+      model = EditorModel(editing, id: id)
+    } else {
+      return
+    }
     guard let host = sheets.present(AnyView(EditorScreen(model)), fullScreen: true) else { return }
     isEditing = true
     model.onClose = { [weak self, weak host] in

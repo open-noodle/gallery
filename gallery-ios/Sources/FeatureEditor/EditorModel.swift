@@ -9,7 +9,10 @@ import UIMotion
 
 /// One photo or video being edited. Everything is the server's: the edits it holds are read when the editor opens,
 /// a save waits for its answer and then for its edited files, and a refusal leaves the photo as the server
-/// has it while the draft stays to be tried again. Nothing is written to the photo library.
+/// has it while the draft stays to be tried again.
+///
+/// A photo that is edited on this device (`EditPlace.device`) is read from the photo library instead, and a save adds another
+/// photo to it.
 @MainActor @Observable public final class EditorModel {
   public enum Phase: Equatable, Sendable {
     case loading
@@ -32,7 +35,11 @@ import UIMotion
   public enum Straightened: Equatable, Sendable { case already, unclear }
 
   @ObservationIgnored public let services: EditorServices
-  public let id: RemoteId
+  /// Nil for a photo that is edited on this device.
+  public let id: RemoteId?
+  public let photo: PhotoHere?
+  /// Its file, as it was when the editor opened.
+  @ObservationIgnored private var file: Data?
   public private(set) var phase = Phase.loading
   public private(set) var tools: [EditorTool: ToolState] = [:]
   public var tool = EditorTool.transform
@@ -91,7 +98,21 @@ import UIMotion
   public init(_ services: EditorServices, id: RemoteId) {
     self.services = services
     self.id = id
+    photo = nil
     guide = services.cropGuide()
+  }
+
+  public init(_ services: EditorServices, photo: PhotoHere) {
+    self.services = services
+    id = nil
+    self.photo = photo
+    guide = services.cropGuide()
+  }
+
+  /// What a save does to a photo that is edited on this device.
+  public var notes: [StringKey] {
+    guard let photo else { return [] }
+    return [photo.isOnServer ? S.editor_device_offline_note : S.editor_device_only_note] + (photo.isLive ? [S.editor_device_still_note] : [])
   }
 
   var strings: Strings { services.strings }
@@ -100,7 +121,9 @@ import UIMotion
 
   public func load() async {
     phase = .loading
-    let server = services.server, id = id, support = services.support()
+    if let photo { return await load(photo) }
+    guard let id else { return }
+    let server = services.server, support = services.support()
     do {
       let a = try await server.asset(id)
       asset = a
@@ -134,28 +157,13 @@ import UIMotion
         facesFit = transformBase?.isNeutral ?? false && read.adjust.straighten == 0
         let loaded = try await image
         picture = loaded
-        let wantsDraft = offered[.portrait, default: .hidden] != .hidden
-        (sample, levelSample, draft) = await Task.detached {
-          (
-            PixelSample(loaded, longest: 200), PixelSample(loaded, longest: 320),
-            wantsDraft ? PixelSample(loaded, longest: 640)?.picture : nil
-          )
-        }.value
+        await takeSamples(of: loaded, wantsDraft: offered[.portrait, default: .hidden] != .hidden)
       }
       if offered[.trim] != .hidden {
         let whole = trimmed?.originalDuration ?? a.durationSeconds ?? 0
         trimBase = TrimRange(duration: whole, start: trimmed?.start ?? 0, end: trimmed?.end)
       }
-      transform = transformBase
-      adjust = adjustBase
-      trim = trimBase
-      look = nil
-      lookStrength = 100
-      wasReset = false
-      straightened = nil
-      isDrawing = false
-      (depth, aim, tapped, showsDepth) = (.none, nil, nil, false)
-      tools = offered
+      begin(offered)
       guard let first = [EditorTool.looks, .transform, .adjust, .trim].first(where: { offered[$0] != .hidden }) else {
         phase = .unsupported(hasUnknownEdits ? S.editor_unknown_edits : S.editor_unsupported)
         return
@@ -164,6 +172,58 @@ import UIMotion
       phase = .ready
       // A saved blur shows at once, before anyone looks at its tab.
       if adjust.portrait.isActive { Task { await loadDepth() } }
+    } catch {
+      phase = .failed
+    }
+  }
+
+  private func takeSamples(of loaded: CGImage, wantsDraft: Bool) async {
+    (sample, levelSample, draft) = await Task.detached {
+      (
+        PixelSample(loaded, longest: 200), PixelSample(loaded, longest: 320),
+        wantsDraft ? PixelSample(loaded, longest: 640)?.picture : nil
+      )
+    }.value
+  }
+
+  /// The draft starts at what was read.
+  private func begin(_ offered: [EditorTool: ToolState]) {
+    transform = transformBase
+    adjust = adjustBase
+    trim = trimBase
+    look = nil
+    lookStrength = 100
+    wasReset = false
+    straightened = nil
+    isDrawing = false
+    (depth, aim, tapped, showsDepth) = (.none, nil, nil, false)
+    tools = offered
+  }
+
+  /// A photo of this device, with every tool that needs no server.
+  private func load(_ photo: PhotoHere) async {
+    guard let device = services.device else {
+      phase = .unsupported(S.editor_unsupported)
+      return
+    }
+    do {
+      let data = try await device.file(photo.key)
+      let read = await Task.detached { DeviceCopy.size(data).flatMap { size in DeviceCopy.picture(data, longest: 2048).map { (size, $0) } } }.value
+      guard let (size, loaded) = read else {
+        phase = .unsupported(S.editor_unsupported)
+        return
+      }
+      file = data
+      picture = loaded
+      transformBase = TransformDraft(size: size)
+      support = AdjustSupport(looks: true, straighten: true)
+      await takeSamples(of: loaded, wantsDraft: false)
+      var facts = EditorFacts(kind: .image, isOnServer: false, isOwner: true)
+      facts.isOnDevice = true
+      facts.isReadOnly = services.isReadOnly()
+      begin(editorTools(facts, .none))
+      tool = .looks
+      phase = tools.offersAny ? .ready : .unsupported(S.editor_unsupported)
     } catch {
       phase = .failed
     }
@@ -192,7 +252,10 @@ import UIMotion
     !(transform?.isNeutral ?? true) || !adjust.isNeutral || !(trim?.isWhole ?? true)
   }
 
-  public var canSave: Bool { hasChanges && !isSaving && !services.isOffline() && !services.isReadOnly() }
+  public var canSave: Bool { hasChanges && !isSaving && !needsServer && !services.isReadOnly() }
+
+  /// The server is away, and this photo is edited there.
+  public var needsServer: Bool { photo == nil && services.isOffline() }
 
   // MARK: Changes
 
@@ -253,9 +316,9 @@ import UIMotion
 
   /// Asks for the depth map, which the server makes the first time.
   public func loadDepth() async {
-    guard tools[.portrait, default: .hidden] != .hidden, depth == .none || depth == .failed else { return }
+    guard let id, tools[.portrait, default: .hidden] != .hidden, depth == .none || depth == .failed else { return }
     depth = .loading
-    let services = services, id = id, looksForFaces = facesFit
+    let services = services, looksForFaces = facesFit
     async let picture = services.pictures.depth(id)
     // Without the faces the nearest thing is the subject.
     async let faces = looksForFaces ? (try? services.server.faces(id)) ?? [] : []
@@ -377,6 +440,7 @@ import UIMotion
   @discardableResult
   public func save() async -> Bool {
     guard hasChanges, !isSaving else { return false }
+    if let photo { return await save(photo) }
     if services.isOffline() {
       services.toasts.say(strings(S.offline))
       return false
@@ -417,8 +481,39 @@ import UIMotion
     return true
   }
 
+  /// Adds what was made of a photo of this device as another photo.
+  private func save(_ photo: PhotoHere) async -> Bool {
+    guard let device = services.device, let file, let transform, !services.isReadOnly() else { return false }
+    isSaving = true
+    defer { isSaving = false }
+    let adjust = adjust
+    do {
+      guard await device.mayAdd() else { throw SaveError.notAllowed }
+      let made = await Task.detached { DeviceCopy.jpeg(file, adjust, transform, taken: photo.taken) }.value
+      guard let made else { throw SaveError.failed("not drawn") }
+      try await device.add(made, name: photo.editedName)
+    } catch {
+      services.feel(.reject)
+      services.toasts.say(strings(Self.words(error)))
+      return false
+    }
+    services.feel(.confirm)
+    services.toasts.say(strings(S.editor_device_saved))
+    onClose()
+    return true
+  }
+
+  private static func words(_ error: any Error) -> StringKey {
+    switch error as? SaveError {
+    case .notAllowed: S.download_not_allowed
+    case .noSpace: S.download_no_space
+    case .refused, .failed, nil: S.editor_edits_applied_error
+    }
+  }
+
   private func send(_ step: Step) async throws {
-    let server = services.server, id = id
+    guard let id else { return }
+    let server = services.server
     switch step {
     case .clear: try await server.removeAdjust(id)
     case let .adjust(value):
@@ -437,8 +532,8 @@ import UIMotion
   }
 
   private func waitForFiles(_ events: AsyncStream<RemoteId>?) async {
-    guard let events else { return }
-    let id = id, wait = services.readyWait
+    guard let events, let id else { return }
+    let wait = services.readyWait
     await withTaskGroup(of: Void.self) { group in
       group.addTask { for await done in events where done == id { return } }
       group.addTask { try? await Task.sleep(for: wait) }

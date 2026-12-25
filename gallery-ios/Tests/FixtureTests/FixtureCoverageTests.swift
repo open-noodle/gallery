@@ -27,6 +27,7 @@ struct FixtureCoverageTests {
       file: "portrait/portrait.json", test: "PortraitFixtureTests",
       functions: ["drawPortrait", "findAim", "depthAt", "unstraightened", "aperture"], tags: ["fork"]
     ),
+    Runner(file: "edit_place/edit_place.json", test: "EditPlaceFixtureTests", functions: ["editPlace"], tags: ["fork"]),
     Runner(file: "album_sort/album_sort.json", test: "AlbumSortFixtureTests", functions: ["sortAlbums"], tags: ["native-differs"]),
     Runner(file: "actions/appendix-b.json", test: "SelectionActionFixtureTests", functions: [], tags: []),
     Runner(file: "actions/viewer-eligibility.json", test: "ViewerActionFixtureTests", functions: [], tags: []),

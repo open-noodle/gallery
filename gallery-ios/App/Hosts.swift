@@ -60,6 +60,23 @@ struct EditorServerPictures: EditorPictures {
   }
 }
 
+/// What is edited on this device: the file as the library shows it, and a new photo beside it.
+struct LibraryEditing: DeviceEditing {
+  let media = ViewerMedia()
+  let adder: any PhotoSaver
+
+  func file(_ key: DeviceKey) async throws -> Data { try await media.picture(key, network: true) { _ in } }
+
+  func mayAdd() async -> Bool { await adder.mayAdd() }
+
+  func add(_ jpeg: Data, name: String) async throws {
+    let file = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString).appendingPathExtension("jpg")
+    defer { try? FileManager.default.removeItem(at: file) }
+    do { try jpeg.write(to: file) } catch CocoaError.fileWriteOutOfSpace { throw SaveError.noSpace }
+    _ = try await adder.save(.image(file), name: name)
+  }
+}
+
 /// The editor waits for the sync's word that a photo's edited files are there.
 struct SyncEditReadiness: EditReadiness {
   let sync: any SyncStatusPort
