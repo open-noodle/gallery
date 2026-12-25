@@ -180,6 +180,7 @@ import de.opennoodle.gallery.ui.timeline.Levels
 import de.opennoodle.gallery.ui.timeline.LocalFrameHooks
 import de.opennoodle.gallery.ui.timeline.LocalGridPlace
 import de.opennoodle.gallery.ui.timeline.TimelineView
+import de.opennoodle.gallery.ui.timeline.overview.LocalTimelineDrag
 import de.opennoodle.gallery.ui.timeline.overview.OverviewState
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -535,7 +536,7 @@ class BenchApp(private val activity: ComponentActivity, val core: FakeCore, val 
     }
     val hub by cleanup.collectAsStateWithLifecycle()
     val hasCleanup = hub?.support?.collectAsStateWithLifecycle()?.value is Support.Supported
-    CompositionLocalProvider(LocalMemoryStage provides memories) {
+    CompositionLocalProvider(LocalMemoryStage provides memories, LocalTimelineDrag provides search.typing::scrolled) {
       Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
         Shell(
           ShellState(

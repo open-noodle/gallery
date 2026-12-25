@@ -242,6 +242,9 @@ public enum TimelineMode: Int, CaseIterable, Codable, Sendable { case years, mon
   /// Search shows its results here: the grid is search's, and the page's own loading, empty and failed states give way to
   /// search's, which says when nothing matches.
   public var isSearching: Bool { searchHeader != nil }
+  /// A finger scrolls what is shown, photos, Months or Years: while searching, the keyboard makes way. Never told of a scroll
+  /// the app makes, as to the top for a new answer.
+  @ObservationIgnored public var onDrag: () -> Void = {}
   /// The answer for what is asked now is still to come: the grid shows the last one, dimmed.
   public var isDimmed = false
 
@@ -314,6 +317,7 @@ public enum TimelineMode: Int, CaseIterable, Codable, Sendable { case years, mon
       scrolled(to: y, byHand: byHand, atEnd: v?.pastEnd ?? false)
     }
     v.onScrollEnd = { [weak self] in self?.scrollEnded() }
+    v.onDrag = { [weak self] in self?.onDrag() }
     // A pinch at the top: the title goes to the dates as the rows go up under it, not once the fingers lift.
     v.onPinchScroll = { [weak self] y in
       guard let self else { return }

@@ -25,7 +25,14 @@ The lists (Albums, Spaces, People, Places) already open the keyboard at once in 
 3. **An unused search is left in one tap.** Given the keyboard up and nothing asked, typed or selected, then the round button is ✕
    and ends the search. Otherwise it hides the keyboard, as before. Without this, (1) would make leaving take two taps. Back
    (Android) and Return (both) still put the keyboard away and keep the search open.
-4. **The field rises into place.** The field and the quick filters slide up and fade in as search opens. With reduced motion they
+4. **Scrolling the photos puts the keyboard away.** Given the keyboard up, when a finger scrolls the photos behind it, in All, Months
+   or Years, then the keyboard goes at once and the photos scroll on. The filters stay, and what is typed too: a tap on the field goes
+   on from there. A tap, a pinch, a long press that selects and a scroll of the app's own (to the top for a new answer) leave the
+   keyboard. The list of suggestions scrolls with the keyboard up, as before.
+   - The iOS lists use `scrollDismissesKeyboard(.interactively)`, where the finger has to reach the keyboard to push it down. The
+     photos show only in the upper part of the screen while it is up, so here the start of the scroll is enough.
+   - On iOS the button that hides the keyboard still takes the text with it, as before. Only scrolling keeps it.
+5. **The field rises into place.** The field and the quick filters slide up and fade in as search opens. With reduced motion they
    only fade. A search that moves to another page does not play it again. Closing is unchanged. On Android the lists' field does the
    same; on iOS it already did.
 
@@ -33,7 +40,7 @@ The lists (Albums, Spaces, People, Places) already open the keyboard at once in 
 
 `2026-10-23-mobile-search-redesign-design.md` says that entering search does not open the keyboard, marked "Builder's call", so that
 filters and photos show first. (2) keeps the filters first in reach, which is why (1) and (2) are one change. The photos have less
-room until the keyboard goes; Return, a swipe of the system's or picking a filter gives it back.
+room until the keyboard goes; Return, scrolling the photos or picking a filter gives it back.
 
 ## How
 
@@ -41,14 +48,15 @@ room until the keyboard goes; Return, a swipe of the system's or picking a filte
 | ------------- | ---------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Keyboard      | `ShellModel.searchStarted`, called by `startSearch` only where it opens a session; the app sets `isTyping` | `PageSearch.typing` around the dock's start: `TypingModel.want()` only where a session opened. Asked for on a list's page it would stay set, and the next search of photos would take it |
 | Quick filters | `SearchLayer`, by `TypingModel.isUntouched`                                                                | `SearchControls`                                                                                                                                                                         |
+| Scrolling     | `TimelineModel.onDrag`, told by the grid's `scrollViewWillBeginDragging`, by the scroll phase of Months and Years and by the scrubber; `SearchSessionModel.scrolled` | `LocalTimelineDrag`, told by `TimelineLayers`, which watches the finger and takes nothing; `TypingModel.scrolled` |
 | Round button  | `SearchSessionModel.leavesAtOnce`                                                                          | `SearchBar`                                                                                                                                                                              |
 | Entrance      | the transition moves to `SearchOverlay`, animated on the session being there                               | `Modifier.rising()`, shared with `ListSearchBar`                                                                                                                                         |
 
 ## Tests
 
-- Android: `TypingPanelTest`, `SearchOpeningTest` (frame by frame), `PageSearchTest`, `SearchTypingFlowTest`, and the
+- Android: `TimelineLayersTest` (which touches count as a scroll), `TypingPanelTest`, `SearchOpeningTest` (frame by frame), `PageSearchTest`, `SearchTypingFlowTest`, and the
   `typing-empty*` pictures drawn again.
-- iOS: `ShellSearchTests` (run on pull requests); `TypingTests`, `SearchTests`, `ScrollTests`, `SearchScopeTests` and
+- iOS: `ShellSearchTests` and `TypingModelTests` (run on pull requests); `SearchGridTests` of the bench; `TypingTests`, `SearchTests`, `ScrollTests`, `SearchScopeTests` and
   `KeyboardTests` of the screen tests (Mac only).
 
 ## Benchmarks

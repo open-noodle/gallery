@@ -40,7 +40,7 @@ final class TypingTests: XCTestCase {
     return count.label
   }
 
-  private func changes(from before: String, line: UInt = #line) -> String {
+  @discardableResult private func changes(from before: String, line: UInt = #line) -> String {
     waitUntil(NSPredicate(format: "label != %@ AND NOT (label BEGINSWITH 'Searching')", before), count, timeout: 15)
     return count.label
   }
@@ -71,6 +71,44 @@ final class TypingTests: XCTestCase {
     id("search-close").tap()
     XCTAssertTrue(field.waitToGo(timeout: 5), "one tap leaves search")
     XCTAssertTrue(app.keyboards.firstMatch.waitToGo(timeout: 5), "and the keyboard goes with it")
+  }
+
+  /// Given the keyboard up, when a finger scrolls the photos behind it, then the keyboard goes and the search stays, its filter and
+  /// what is typed too, in All and in Months; a tap on the field goes on from there.
+  func testScrollingThePhotosPutsTheKeyboardAwayAndKeepsWhatIsAsked() {
+    launch(["-searchQuick", "people,favorites,when"])
+    openSearch()
+    startTyping()
+    let all = count.label
+    id("quick-favorites").tap()
+    changes(from: all)
+    XCTAssertTrue(app.keyboards.firstMatch.exists, "the keyboard stays for a toggle")
+    // On the photos, between the count and the panel that stands above the field.
+    func dragThePhotos() {
+      let top = count.frame.maxY + 24
+      let bottom = panel.exists ? panel.frame.minY : id("search-quick-bar").frame.minY
+      XCTAssertGreaterThan(bottom, top + 40, "photos show above what stands on the keyboard")
+      let from = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: app.frame.midX, dy: bottom - 12))
+      from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: top - bottom + 12)))
+    }
+    dragThePhotos()
+    XCTAssertTrue(app.keyboards.firstMatch.waitToGo(timeout: 5), "a finger on the photos puts the keyboard away")
+    XCTAssertTrue(field.exists && id("quick-favorites").isSelected, "the search and its filter stay")
+
+    count.tap()
+    let months = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Months'"))
+    XCTAssertTrue(months.firstMatch.waitToExist(timeout: 5), "the count's menu")
+    months.allElementsBoundByIndex.last { $0.isHittable }?.tap()
+    settleScreen(1)
+    startTyping()
+    field.typeText("anna")
+    XCTAssertTrue(panel.waitToExist(timeout: 5), "suggestions")
+    settleScreen(1)
+    dragThePhotos()
+    XCTAssertTrue(app.keyboards.firstMatch.waitToGo(timeout: 5), "in Months too")
+    XCTAssertTrue((field.value as? String ?? "").contains("anna"), "what is typed stays: \(String(describing: field.value))")
+    startTyping()
+    XCTAssertTrue(panel.waitToExist(timeout: 5), "and its suggestions come back")
   }
 
   /// Given the keyboard up, when a quick filter that opens a picker is tapped, then the keyboard goes and the picker comes; a toggle

@@ -212,6 +212,11 @@ class TypingModel(private val work: CoroutineScope) {
     _finished.tryEmit(Unit)
   }
 
+  /** A finger scrolls the photos: the keyboard makes way for them. What is typed and every filter stay. */
+  fun scrolled() {
+    if (_isOpen.value) finish()
+  }
+
   /** Opens typing as soon as the field shows (the dock's Search, the selection bar's). */
   fun want() {
     _wanted.value = true
