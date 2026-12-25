@@ -42,8 +42,10 @@ import {
 import { FaceIdentityMaintenanceService } from 'src/gallery/services/face-identity-maintenance.service.js';
 import { requireThumbnailAccess } from 'src/gallery/services/gallery-people.service.js';
 import { requireAssetEditAccess } from 'src/gallery/utils/access-grants.js';
+import { minFaceSizeOf } from 'src/gallery/utils/face-size.js';
 import { withOwnedPersonAssetCounts } from 'src/gallery/utils/owned-person-asset-counts.js';
 import { crossOwnerMergeAuthorizer, resolveMinimumFaceCount } from 'src/gallery/utils/people-config.js';
+import { findFittingPerson } from 'src/gallery/utils/person-fit.js';
 import { updatePersonWithType } from 'src/gallery/utils/person-type.js';
 import { PersonId } from 'src/repositories/person.repository.js';
 import { Resource } from 'src/resource-paths.js';
@@ -828,7 +830,7 @@ export class PersonService extends BaseService {
     skipSharedSpaceMatch,
   }: JobOf<JobName.FacialRecognition>): Promise<JobStatus> {
     return this.databaseRepository.withLock(DatabaseLock.FacialRecognition, async () => {
-      const { machineLearning } = await this.getConfig({ withCache: true });
+      const { machineLearning, image } = await this.getConfig({ withCache: true });
       if (!isFacialRecognitionEnabled(machineLearning)) {
         return JobStatus.Skipped;
       }
@@ -869,6 +871,12 @@ export class PersonService extends BaseService {
         return JobStatus.Skipped;
       }
 
+      const minFaceSize = minFaceSizeOf({ machineLearning, image });
+      if (minFaceSize && (await this.faceSearchRepository.isTooSmallToRecognize(face.id, minFaceSize))) {
+        this.logger.debug(`Skipping face ${id}: smaller than the minimum face size`);
+        return JobStatus.Skipped;
+      }
+
       const { ownerId, clusterGroupId } = face.asset;
       const matches = await this.searchRepository.searchFaces({
         clusterGroupId,
@@ -877,6 +885,7 @@ export class PersonService extends BaseService {
         numResults: machineLearning.facialRecognition.minFaces,
         minBirthDate: new Date(face.asset.fileCreatedAt),
         excludeOtherFacesOfVideo: face.id,
+        minFaceSize,
       });
 
       this.logger.debug(`Face ${id} has ${matches.length} matches`);
@@ -921,12 +930,28 @@ export class PersonService extends BaseService {
           hasPerson: true,
           minBirthDate: new Date(face.asset.fileCreatedAt),
           excludeOtherFacesOfVideo: face.id,
+          minFaceSize,
         });
 
         personGroupId = matchWithPerson?.personGroupId ?? undefined;
       }
 
-      if (!personGroupId && isCore) {
+      // Gallery: the face must also fit the person as a whole (src/gallery/utils/person-fit.ts).
+      const fit = await findFittingPerson(this.faceIdentityRepository, this.searchRepository, machineLearning, {
+        faceId: id,
+        personGroupId,
+        search: {
+          clusterGroupId,
+          embedding: face.faceSearch.embedding,
+          maxDistance: machineLearning.facialRecognition.maxDistance,
+          minBirthDate: new Date(face.asset.fileCreatedAt),
+          excludeOtherFacesOfVideo: face.id,
+          minFaceSize,
+        },
+      });
+      personGroupId = fit.personGroupId;
+
+      if (!personGroupId && isCore && fit.mayStartPerson) {
         const group = await this.personRepository.createGroup(ownerId);
         personGroupId = group.id;
         this.logger.log(`Created person group ${personGroupId} for face ${id}`);

@@ -1,15 +1,16 @@
 import { Kysely, sql } from 'kysely';
 import { GenericContainer, Wait, type StartedTestContainer } from 'testcontainers';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { DatabaseExtension, VectorIndex } from 'src/enum.js';
 import { FaceIdentityRepository } from 'src/repositories/face-identity.repository.js';
+import { SearchRepository, type FaceEmbeddingSearch } from 'src/repositories/search.repository.js';
 import { DB } from 'src/schema/index.js';
-import { getKyselyConfig } from 'src/utils/database.js';
+import { getKyselyConfig, vectorIndexQuery } from 'src/utils/database.js';
 
-// Hagen's production database is the legacy Immich pgvecto.rs image. Its `vector` type has NO
-// `avg` aggregate (VectorChord's does — which is why the vchord-based medium harness never caught
-// this). The face-cluster merge/backfill guards compute cluster centroids, so their SQL must avoid
-// `avg(vector)` or it throws on every guarded merge/backfill on his instance. This spec runs the
-// real guard methods against the actual pgvecto.rs engine to prove they do.
+// The medium harness runs on VectorChord. Gallery also supports plain pgvector, which differs in two ways that matter
+// for faces: it has no operator between `vector` and `halfvec`, so an average has to be cast to be compared with a
+// stored embedding, and its HNSW index returns at most `hnsw.ef_search` rows. This spec runs the real queries on it.
+// It used to run on pgvecto.rs, which had no `avg(vector)`; support for that ended in 3.0.
 
 type Internals = {
   filterFacesResemblingPerson(targetPersonId: string, assetFaceIds: string[]): Promise<string[]>;
@@ -30,12 +31,21 @@ const uuid = (n: number) => `00000000-0000-4000-8000-${n.toString().padStart(12,
 const vec = (x: number, y: number, z: number) => `[${x},${y},${z}]`;
 
 const insertFace = (faceId: string, embedding: string) =>
-  sql`INSERT INTO face_search ("faceId", embedding) VALUES (${faceId}::uuid, ${embedding}::vector)`.execute(db);
+  sql`INSERT INTO face_search ("faceId", embedding) VALUES (${faceId}::uuid, ${embedding}::halfvec)`.execute(db);
 
 const insertAssetFace = (id: string, personGroupId: string) =>
   sql`INSERT INTO asset_face (id, "personGroupId", "isVisible") VALUES (${id}::uuid, ${personGroupId}::uuid, true)`.execute(
     db,
   );
+
+/** Faces that were never embedded, as faces imported from photo metadata can be: more than the sample of 200. */
+const insertFacesWithoutEmbedding = async (offset: number, personGroupId: string) => {
+  const ids = Array.from({ length: 250 }, (_, index) => uuid(offset + index));
+  for (const id of ids) {
+    await insertAssetFace(id, personGroupId);
+  }
+  return ids;
+};
 
 const linkIdentityFace = (assetFaceId: string, identityId: string) =>
   sql`INSERT INTO face_identity_face ("assetFaceId", "identityId") VALUES (${assetFaceId}::uuid, ${identityId}::uuid)`.execute(
@@ -43,11 +53,9 @@ const linkIdentityFace = (assetFaceId: string, identityId: string) =>
   );
 
 beforeAll(async () => {
-  // This image redirects Postgres logs to a collector file, so the "ready to accept connections"
-  // line never reaches stdout — wait on the listening TCP port (only the real server binds it, not
-  // the init-phase socket-only server) and then confirm with a query.
+  // The TCP port is only bound by the real server, not the socket-only one of the init phase; then confirm with a query.
   container = await new GenericContainer(
-    'docker.io/tensorchord/pgvecto-rs:pg14-v0.2.0@sha256:739cdd626151ff1f796dc95a6591b55a714f341c737e27f045019ceabf8e8c52',
+    'docker.io/pgvector/pgvector:pg14@sha256:191aad5c6a538ab0d596b8bc43e15a10f447a4788b274b7f680399ad9c4028d9',
   )
     .withExposedPorts(5432)
     .withEnvironment({ POSTGRES_PASSWORD: 'postgres', POSTGRES_USER: 'postgres', POSTGRES_DB: 'test' })
@@ -70,16 +78,35 @@ beforeAll(async () => {
     }
   }
 
-  // Minimal schema: only the columns the guard methods touch, on the pgvecto.rs `vector` type.
-  await sql`CREATE EXTENSION IF NOT EXISTS vectors`.execute(db);
-  await sql`CREATE TABLE face_search ("faceId" uuid PRIMARY KEY, embedding vector(3))`.execute(db);
+  // Minimal schema: only the columns the queries touch, with the column type and index the server creates on pgvector.
+  await sql`CREATE EXTENSION IF NOT EXISTS vector`.execute(db);
+  await sql`CREATE TABLE face_search ("faceId" uuid PRIMARY KEY, embedding halfvec(3) NOT NULL)`.execute(db);
+  await sql
+    .raw(
+      vectorIndexQuery({
+        vectorExtension: DatabaseExtension.Vector,
+        table: 'face_search',
+        indexName: VectorIndex.Face,
+      }),
+    )
+    .execute(db);
   await sql`CREATE TABLE asset_face (
     id uuid PRIMARY KEY,
+    "assetId" uuid,
     "personGroupId" uuid,
     "deletedAt" timestamptz,
-    "isVisible" boolean NOT NULL DEFAULT true
+    "isVisible" boolean NOT NULL DEFAULT true,
+    "sourceType" text NOT NULL DEFAULT 'machine-learning',
+    "imageWidth" integer NOT NULL DEFAULT 1500,
+    "imageHeight" integer NOT NULL DEFAULT 1000,
+    "boundingBoxX1" integer NOT NULL DEFAULT 0,
+    "boundingBoxX2" integer NOT NULL DEFAULT 100
   )`.execute(db);
-  await sql`CREATE TABLE face_identity_face ("assetFaceId" uuid PRIMARY KEY, "identityId" uuid)`.execute(db);
+  await sql`CREATE TABLE face_identity_face ("assetFaceId" uuid PRIMARY KEY, "identityId" uuid, source text)`.execute(
+    db,
+  );
+  await sql`CREATE TABLE "user" (id uuid PRIMARY KEY, "clusterGroupId" uuid)`.execute(db);
+  await sql`CREATE TABLE asset (id uuid PRIMARY KEY, "ownerId" uuid, "deletedAt" timestamptz)`.execute(db);
 
   internals = new FaceIdentityRepository(db) as unknown as Internals;
 }, 180_000);
@@ -89,13 +116,7 @@ afterAll(async () => {
   await container?.stop();
 });
 
-describe('face-cluster guard centroid SQL on pgvecto.rs', () => {
-  it('precondition: this engine has no avg(vector) aggregate (Hagen reproduction)', async () => {
-    await expect(sql`SELECT avg(embedding) FROM face_search`.execute(db)).rejects.toThrow(
-      /function avg\(vector\) does not exist/,
-    );
-  });
-
+describe('face-cluster guard centroid SQL on pgvector', () => {
   it('filterFacesResemblingPerson keeps resembling faces and drops the outlier', async () => {
     const person = uuid(100);
     // Target person cluster on the x-axis -> centroid ~[0.95, 0.05, 0].
@@ -166,5 +187,96 @@ describe('face-cluster guard centroid SQL on pgvecto.rs', () => {
 
     expect(result).toContain(inconsistent);
     expect(result).not.toContain(consistent);
+  });
+
+  it('filterFacesResemblingPerson averages the embedded faces of a person with many that have none', async () => {
+    const person = uuid(1000);
+    await insertFacesWithoutEmbedding(1001, person);
+    await insertAssetFace(uuid(1300), person);
+    await insertFace(uuid(1300), vec(1, 0, 0));
+    const far = uuid(1310);
+    await insertAssetFace(far, uuid(1399));
+    await insertFace(far, vec(-1, 0, 0));
+
+    await expect(internals.filterFacesResemblingPerson(person, [far])).resolves.toEqual([]);
+  });
+
+  it('getEmbeddingInconsistentSourceIdentityIds averages the embedded faces on both sides', async () => {
+    const target = uuid(2000);
+    const source = uuid(2001);
+    for (const [offset, identity, embedding] of [
+      [2100, target, vec(1, 0, 0)],
+      [2500, source, vec(-1, 0, 0)],
+    ] as const) {
+      for (const id of await insertFacesWithoutEmbedding(offset, uuid(2099))) {
+        await linkIdentityFace(id, identity);
+      }
+      await insertFace(uuid(offset + 300), embedding);
+      await linkIdentityFace(uuid(offset + 300), identity);
+    }
+
+    await expect(internals.getEmbeddingInconsistentSourceIdentityIds(db, target, [source])).resolves.toEqual([source]);
+  });
+
+  it('getPersonsNearFace compares with the embedded faces of each person', async () => {
+    const [near, far, unknown] = [uuid(3000), uuid(3001), uuid(3002)];
+    await insertFacesWithoutEmbedding(3100, far);
+    await insertAssetFace(uuid(3400), far);
+    await insertFace(uuid(3400), vec(-1, 0, 0));
+    await insertAssetFace(uuid(3401), near);
+    await insertFace(uuid(3401), vec(0.9, 0.1, 0));
+    await insertAssetFace(uuid(3402), unknown);
+    const face = uuid(3403);
+    await insertFace(face, vec(1, 0, 0));
+
+    await expect(new FaceIdentityRepository(db).getPersonsNearFace(face, [far, near, unknown], 0.5)).resolves.toEqual(
+      new Set([near, unknown]),
+    );
+  });
+});
+
+describe('SearchRepository.searchFaces on pgvector', () => {
+  const clusterGroupId = uuid(4000);
+
+  beforeAll(async () => {
+    const [user, asset] = [uuid(4001), uuid(4002)];
+    await sql`INSERT INTO "user" (id, "clusterGroupId") VALUES (${user}::uuid, ${clusterGroupId}::uuid)`.execute(db);
+    await sql`INSERT INTO asset (id, "ownerId") VALUES (${asset}::uuid, ${user}::uuid)`.execute(db);
+    // The faces of the tests above belong to no asset. The search would find and then drop them.
+    await sql`TRUNCATE face_search, asset_face`.execute(db);
+    for (let index = 0; index < 300; index++) {
+      const angle = index / 300;
+      await sql`INSERT INTO asset_face (id, "assetId") VALUES (${uuid(5000 + index)}::uuid, ${asset}::uuid)`.execute(
+        db,
+      );
+      await insertFace(uuid(5000 + index), vec(Math.cos(angle), Math.sin(angle), 0));
+    }
+    await sql`ANALYZE`.execute(db);
+  });
+
+  const search = (options: Pick<FaceEmbeddingSearch, 'numResults' | 'minFaceSize'>) =>
+    // On this few rows Postgres would sort the table instead of using the index, as it does on a real library.
+    db.connection().execute(async (connection) => {
+      await sql`SET enable_seqscan = off`.execute(connection);
+      await sql`SET enable_sort = off`.execute(connection);
+      return new SearchRepository(connection).searchFaces({
+        clusterGroupId,
+        embedding: vec(1, 0, 0),
+        maxDistance: 2,
+        ...options,
+      });
+    });
+
+  it.each([3, 40, 100])('returns %i faces when asked for them', async (numResults) => {
+    await expect(search({ numResults })).resolves.toHaveLength(numResults);
+  });
+
+  it.each([3, 100])('finds %i normal faces behind a crowd of small ones', async (numResults) => {
+    // The 200 nearest faces are 20 px wide, the 100 after them 100 px.
+    await sql`UPDATE asset_face SET "boundingBoxX2" = 20 WHERE id < ${uuid(5200)}::uuid`.execute(db);
+
+    const matches = await search({ numResults, minFaceSize: { width: 60, previewSize: 1000 } });
+
+    expect(matches.map(({ id }) => id)).toEqual(Array.from({ length: numResults }, (_, index) => uuid(5200 + index)));
   });
 });

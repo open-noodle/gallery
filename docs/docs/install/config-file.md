@@ -177,6 +177,8 @@ The default configuration looks like this:
     "facialRecognition": {
       "enabled": true,
       "maxDistance": 0.5,
+      "maxPersonDistance": 0,
+      "minFaceSize": 0,
       "minFaces": 3,
       "minScore": 0.7,
       "modelName": "buffalo_l",

@@ -139,6 +139,24 @@ After changing this setting, it will only apply to new face detection jobs. To a
 
 The distance threshold described in How Facial Recognition Works. The default works well for most people, but it may be worth lowering it if the library has twins or otherwise very similar looking people. A threshold that's too low just means needing to merge duplicate people after facial recognition, whereas a threshold too high can produce unsalvageable results. It is strongly recommended not to go below 0.3 or above 0.7.
 
+### Maximum distance from the whole person
+
+By default, a face joins a person when it is close to any one of that person's faces. In some libraries this lets strangers in one after another: each new face resembles the last one, but not the person. With this setting above 0, a face must also be this close to the average of the person's faces.
+
+It is off (0) by default. If people in your library collect faces that don't belong to them, try 0.6. Lower values are stricter: they keep more strangers out, but also split more people in two, which you then need to merge. A face that is turned down joins another person it fits, or starts a new one if enough similar faces have no person yet. Otherwise it stays unassigned, and can be offered as a suggestion if the person has a name.
+
+0.6 comes from tests on one library, so treat it as a starting point. It does little for a mixed-up person whose faces are mostly within 0.6 of their own average. Such a person needs a lower value, for example 0.5, which also turns away more of the right faces. If you can, try a value on a copy of your library before you run recognition on everything again.
+
+The setting applies to faces recognized from then on. It does not remove faces a person already has.
+
+### Minimum face size
+
+Small, blurry faces give the recognition model little to go on, and often look alike to it whoever they belong to. In some libraries they collect in people who don't exist, or bring strangers into real ones. With this setting above 0, a detected face narrower than this many pixels is not assigned to a person, and does not help to group other faces. The width is measured on the preview image, not on the original photo.
+
+It is off (0) by default. If your mixed-up people are mostly made of tiny faces, try 60. Higher values also leave more real faces without a person. You can still name a small face by hand, and recognition goes on learning from the ones you named. A small face that closely matches a named person can also be offered as a suggestion.
+
+The setting applies to faces recognized from then on. It does not remove faces a person already has. To see its effect on existing people, run recognition on everything again: **Reset** under **Facial recognition** on the Job Queues page. That groups all detected faces from scratch. It also removes every person who only has detected faces, along with the name you gave them.
+
 ### Minimum recognized faces
 
 The core point threshold described in How Facial Recognition Works. This setting has a few implications. First, it takes effect immediately in that people with fewer faces than this are hidden from view. Secondly, it makes clustering more robust as it prevents loosely-related faces from being linked to each other by requiring a certain level of density.

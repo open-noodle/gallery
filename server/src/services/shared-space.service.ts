@@ -69,6 +69,7 @@ import {
   UserAvatarColor,
 } from 'src/enum.js';
 import { requireSpaceShareAccess } from 'src/gallery/utils/access-grants.js';
+import { suggestionMinDistance } from 'src/gallery/utils/person-fit.js';
 import {
   resolveSpaceMemberManagement,
   type ServerMemberPermissionSettings,
@@ -4685,7 +4686,7 @@ export class SharedSpaceService extends BaseService {
   private async getFaceSuggestionDistanceConfig() {
     const { machineLearning } = await this.getConfig({ withCache: false });
     return {
-      maxDistance: machineLearning.facialRecognition.maxDistance,
+      maxDistance: suggestionMinDistance(machineLearning),
       suggestionMaxDistance: machineLearning.facialRecognition.suggestions.maxDistance,
     };
   }
