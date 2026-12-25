@@ -42,6 +42,8 @@ sealed interface EditorState {
     val transformsLocked: Boolean = false,
     /** Which colours the server knows, and whether it straightens. */
     val support: AdjustSupport = AdjustSupport(),
+    /** [error] is of a copy, not of saving. */
+    val copyFailed: Boolean = false,
   ) : EditorState {
     val draft: EditDraft get() = history.present
     val adjustDiffers: Boolean get() = draft.adjust != original.adjust || draft.cleared && support.hasMore
@@ -49,10 +51,22 @@ sealed interface EditorState {
     /** The server found its faces on the photo with its edits, so they are only where this photo has them without any. */
     val facesFit: Boolean get() = original.transform.isNone && original.adjust.straighten == 0.0
     val canReset: Boolean get() = draft.copy(cleared = true) != draft.reset()
+
+    /** The copy is made of what is sent, so every edit has to be known here. */
+    val offersCopy: Boolean get() = tools.copies && !transformsLocked
+
+    /** Also of edits that are saved already. Of the untouched original there is nothing to make. */
+    val canCopy: Boolean
+      get() = offersCopy && (!draft.transform.isNone || !draft.adjust.isNeutral) &&
+        // The server keeps what this app does not know, so it cannot be told that a reset took that away.
+        !(draft.cleared && support.hasMore && !draft.adjust.isNeutral)
   }
 
   /** Everything was saved, and the server has made the new pictures or was given ten seconds to. */
   data object Saved : EditorState
+
+  /** What was on the screen is a photo of its own, and the one that was opened is as it was. */
+  data class Copied(val stacked: Boolean) : EditorState
 }
 
 /**
@@ -150,7 +164,7 @@ class EditSession(
     if (start.saving) return null
     val draft = start.draft
     var original = start.original
-    _state.value = start.copy(history = start.history.settled(), saving = true, error = null)
+    _state.value = start.copy(history = start.history.settled(), saving = true, error = null, copyFailed = false)
     return try {
       (server as? PhoneEdits)?.let {
         it.copy(draft)
@@ -191,6 +205,27 @@ class EditSession(
     } catch (e: Exception) {
       val error = errorOf(e)
       _state.update { (it as? EditorState.Ready)?.copy(original = original, saving = false, error = error) ?: it }
+      error
+    }
+  }
+
+  /** What is on the screen as another photo. Null when it was made. A lost answer is asked for again without a second copy. */
+  suspend fun saveCopy(): AppError? {
+    val start = state.value as? EditorState.Ready ?: return null
+    val size = start.size ?: return null
+    if (start.saving || !start.canCopy) return null
+    val draft = start.draft
+    _state.value = start.copy(history = start.history.settled(), saving = true, error = null, copyFailed = false)
+    return try {
+      // Zeros are sent only to keep what this app does not know.
+      val colours = draft.adjust.takeUnless { it.isNeutral && (draft.cleared || !start.support.hasMore) }
+      _state.value = EditorState.Copied(server.saveCopy(photo, draft.transform.actions(size), colours, start.support).stacked)
+      null
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      val error = errorOf(e)
+      _state.update { (it as? EditorState.Ready)?.copy(saving = false, error = error, copyFailed = true) ?: it }
       error
     }
   }

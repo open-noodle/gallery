@@ -506,6 +506,84 @@ class EditorScreenTest {
     assertTrue(!(again.opened!!.session.state.value as EditorState.Ready).draft.adjust.invert)
   }
 
+  private val copying = gallery.copy(copies = true)
+
+  @Test
+  fun `a copy is made of what is on the screen, and the photo itself is left alone`() {
+    show(copying)
+    tap("tool-Crop")
+    tap("rotate-right")
+    tap("save-more")
+    compose.onNodeWithTag("save-copy").assertIsEnabled().performClick()
+    saved()
+    assertEquals(listOf("copy ${listOf(EditAction.Rotate(90))} null"), calls.calls)
+    assertEquals("the copy arrives by the sync", listOf(PHOTO), ports.saved)
+    compose.onNodeWithText("Copy saved. You'll find it in this photo's stack.").assertIsDisplayed()
+  }
+
+  @Test
+  fun `there is nothing to copy of an untouched photo`() {
+    show(copying)
+    tap("save-more")
+    compose.onNodeWithTag("save-copy").assertIsNotEnabled()
+  }
+
+  @Test
+  fun `a copy that is in no stack says only where it went`() {
+    calls.stacks = false
+    calls.edits = listOf(EditAction.Rotate(90))
+    show(copying)
+    compose.onNodeWithTag("save").assertIsNotEnabled()
+    tap("save-more")
+    compose.onNodeWithTag("save-copy").performClick()
+    saved()
+    compose.onNodeWithText("Copy saved to your photos").assertIsDisplayed()
+  }
+
+  @Test
+  fun `a copy that fails says so and keeps the changes`() {
+    calls.refuseSaves = AppError.Bug(IllegalStateException())
+    show(copying)
+    tap("tool-Crop")
+    tap("rotate-right")
+    tap("save-more")
+    compose.onNodeWithTag("save-copy").performClick()
+    compose.waitUntil(10_000) { (stage.opened?.session?.state?.value as? EditorState.Ready)?.error != null }
+    compose.onNodeWithText("Unable to save a copy").assertExists()
+    assertEquals(1, draft.transform.orientation.quarterTurns)
+    calls.refuseSaves = null
+    tap("save")
+    saved()
+    assertEquals(listOf("edits ${listOf(EditAction.Rotate(90))}"), calls.calls)
+  }
+
+  @Test
+  fun `no copy where the server makes none, nor of edits this app cannot send`() {
+    show()
+    assertGone("save-more")
+    stage.close()
+    calls.edits = listOf(EditAction.Unknown("perspective"))
+    stage.open(PHOTO, copying)
+    readyOrFailed()
+    compose.waitForIdle()
+    assertGone("save-more")
+  }
+
+  @Test
+  fun `a copy waits for the server like saving does, and is still offered after the process ended`() {
+    calls.edits = listOf(EditAction.Rotate(90))
+    show(copying)
+    compose.onNodeWithTag("save-more").assertIsEnabled()
+    ports.online.value = false
+    compose.waitForIdle()
+    compose.onNodeWithTag("save-more").assertIsNotEnabled()
+    val text = stage.save()
+    stage.close()
+    val again = EditorStage(scope, ports)
+    again.restore(text)
+    assertEquals(copying, again.opened!!.tools)
+  }
+
   /** A photo of this phone, with no server in reach. */
   private fun showHere(here: PhotoHere = HERE) {
     ports.online.value = false

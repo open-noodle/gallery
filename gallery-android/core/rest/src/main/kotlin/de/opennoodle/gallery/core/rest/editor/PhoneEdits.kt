@@ -20,13 +20,16 @@ class PhoneEdits(private val size: suspend () -> PhotoSize, internal val copy: s
   override suspend fun saveEdits(id: RemoteId, actions: List<EditAction>) = onlyCopied()
   override suspend fun saveAdjust(id: RemoteId, adjust: Adjust, support: AdjustSupport) = onlyCopied()
   override suspend fun removeAdjust(id: RemoteId) = onlyCopied()
+  override suspend fun saveCopy(id: RemoteId, actions: List<EditAction>, adjust: Adjust?, support: AdjustSupport): EditCopy = error(ONLY_COPIED)
   override suspend fun saveTrim(id: RemoteId, trim: Trim) = onlyCopied()
 
-  private fun onlyCopied(): Unit = error("a photo of this phone is copied, never sent")
+  private fun onlyCopied(): Unit = error(ONLY_COPIED)
 
   companion object {
     /** Portrait needs the server's depth map, and videos are not made on the phone. */
     val TOOLS = EditTools(transforms = true, adjust = true)
+
+    private const val ONLY_COPIED = "a photo of this phone is copied, never sent"
 
     /** It has no id on a server, and nothing is asked by it. */
     private val NONE = RemoteId(0, 0)

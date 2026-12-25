@@ -18,6 +18,9 @@ import kotlin.math.roundToLong
 /** What the editor needs to know of a photo before it opens: its size before edits, and a video's length. */
 data class EditedPhoto(val size: PhotoSize?, val isVideo: Boolean, val durationMs: Long?)
 
+/** A new photo made of another one's edits. [stacked]: it lies in one stack with the photo it was made of. */
+data class EditCopy(val id: RemoteId, val stacked: Boolean)
+
 /** What the editor asks of a server. Failures are [AppException]s. */
 interface EditCalls {
   suspend fun photo(id: RemoteId): EditedPhoto
@@ -36,6 +39,12 @@ interface EditCalls {
 
   /** Everything the server holds of it, also what this app does not know. */
   suspend fun removeAdjust(id: RemoteId)
+
+  /**
+   * A new photo with these edits; the one it is made of keeps its own. No [adjust] is none, also where the photo has one; a given
+   * one keeps what the server knows and this app does not. The same again gives the same copy.
+   */
+  suspend fun saveCopy(id: RemoteId, actions: List<EditAction>, adjust: Adjust?, support: AdjustSupport): EditCopy
 
   /** The faces the server found, each in parts of the picture it was found in: the photo with its edits. */
   suspend fun faces(id: RemoteId): List<CropBox>
@@ -101,22 +110,35 @@ class EditServer(transport: HttpTransport) : EditCalls {
   }
 
   override suspend fun saveAdjust(id: RemoteId, adjust: Adjust, support: AdjustSupport) {
-    val body = buildJsonObject {
-      for (amount in Amount.entries) if (amount.isFirst || support.looks) put(amount.wire, adjust[amount])
-      put("invert", adjust.invert)
-      if (support.straighten) put(STRAIGHTEN, adjust.straighten)
-      if (support.portrait) adjust.portrait.let {
-        put("blur", it.blur)
-        put("backdrop", it.backdrop)
-        put("focus", it.focus)
-        put("light", it.light.wire)
-        put("lightStrength", it.lightStrength)
-        put("lightX", it.lightX)
-        put("lightY", it.lightY)
-        put("lightSize", it.lightSize)
-      }
+    api.send("PUT", listOf("assets", "$id", "adjust"), body = "${wire(adjust, support)}")
+  }
+
+  /** Only what the server knows. */
+  private fun wire(adjust: Adjust, support: AdjustSupport) = buildJsonObject {
+    for (amount in Amount.entries) if (amount.isFirst || support.looks) put(amount.wire, adjust[amount])
+    put("invert", adjust.invert)
+    if (support.straighten) put(STRAIGHTEN, adjust.straighten)
+    if (support.portrait) adjust.portrait.let {
+      put("blur", it.blur)
+      put("backdrop", it.backdrop)
+      put("focus", it.focus)
+      put("light", it.light.wire)
+      put("lightStrength", it.lightStrength)
+      put("lightX", it.lightX)
+      put("lightY", it.lightY)
+      put("lightSize", it.lightSize)
     }
-    api.send("PUT", listOf("assets", "$id", "adjust"), body = "$body")
+  }
+
+  override suspend fun saveCopy(id: RemoteId, actions: List<EditAction>, adjust: Adjust?, support: AdjustSupport): EditCopy {
+    val body = buildJsonObject {
+      // The server refuses an empty list.
+      if (actions.isNotEmpty()) put("edits", JsonArray(actions.map { it.wire() }))
+      if (adjust != null) put("adjust", wire(adjust, support))
+    }
+    val answer = api.fetch<JsonObject>("POST", listOf("assets", "$id", "edits", "copy"), body = "$body")
+    val copy = (answer["id"] as? JsonPrimitive)?.contentOrNull?.let(RemoteId::parse) ?: throw AppException(AppError.Unsupported)
+    return EditCopy(copy, stacked = (answer["stackId"] as? JsonPrimitive)?.contentOrNull != null)
   }
 
   override suspend fun removeAdjust(id: RemoteId) = api.send("DELETE", listOf("assets", "$id", "adjust"))

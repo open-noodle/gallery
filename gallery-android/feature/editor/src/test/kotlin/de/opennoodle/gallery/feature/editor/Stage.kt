@@ -32,6 +32,7 @@ import de.opennoodle.gallery.core.rest.editor.CropGuideChoice
 import de.opennoodle.gallery.core.rest.editor.DepthMap
 import de.opennoodle.gallery.core.rest.editor.EditAction
 import de.opennoodle.gallery.core.rest.editor.EditCalls
+import de.opennoodle.gallery.core.rest.editor.EditCopy
 import de.opennoodle.gallery.core.rest.editor.EditSession
 import de.opennoodle.gallery.core.rest.editor.EditTools
 import de.opennoodle.gallery.core.rest.editor.EditedPhoto
@@ -117,6 +118,13 @@ class FakeCalls(
   override suspend fun removeAdjust(id: RemoteId) {
     saving("no adjust")
     adjust = Adjust.Neutral
+  }
+
+  /** Whether a copy comes into a stack with its original. */
+  var stacks = true
+  override suspend fun saveCopy(id: RemoteId, actions: List<EditAction>, adjust: Adjust?, support: AdjustSupport): EditCopy {
+    saving("copy $actions $adjust")
+    return EditCopy(RemoteId(5, 6), stacks)
   }
 
   var faces = emptyList<CropBox>()

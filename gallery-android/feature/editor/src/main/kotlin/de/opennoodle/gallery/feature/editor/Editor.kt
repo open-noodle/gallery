@@ -22,6 +22,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -44,6 +46,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -107,7 +110,7 @@ fun EditorOverlay(stage: EditorStage, onCovers: (Boolean) -> Unit, modifier: Mod
   val open = stage.opened
   if (open == null) {
     LaunchedEffect(Unit) { onCovers(false) }
-    if (stage.added) Added(stage, modifier)
+    stage.added?.let { Added(tr(it), { stage.added = null }, modifier) }
     return
   }
   LaunchedEffect(open) { onCovers(true) }
@@ -121,12 +124,11 @@ fun EditorOverlay(stage: EditorStage, onCovers: (Boolean) -> Unit, modifier: Mod
 
 /** Where the edited photo went, over what is beneath: it is not the one that was opened. */
 @Composable
-private fun Added(stage: EditorStage, modifier: Modifier) {
+private fun Added(text: String, onSaid: () -> Unit, modifier: Modifier) {
   val toasts = remember { SnackbarHostState() }
-  val text = tr(S.editor_device_saved)
   LaunchedEffect(toasts) {
     toasts.showSnackbar(text)
-    stage.added = false
+    onSaid()
   }
   Box(modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(bottom = 72.dp), Alignment.BottomCenter) { ToastHost(toasts, onPhoto = true) }
 }
@@ -160,11 +162,16 @@ internal fun EditorScreen(open: OpenEdit, stage: EditorStage, modifier: Modifier
   OnBack(BackLayer.Page) { leave() }
 
   LaunchedEffect(state) {
-    if (state == EditorState.Saved) {
+    val done = state
+    if (done == EditorState.Saved || done is EditorState.Copied) {
       haptics.play(Haptic.Confirm)
       open.photo?.let(stage.ports::saved)
       stage.close()
-      stage.added = open.here != null
+      stage.added = when {
+        done is EditorState.Copied -> if (done.stacked) S.editor_save_copy_stacked else S.editor_save_copy_success
+        open.here != null -> S.editor_device_saved
+        else -> null
+      }
     }
   }
   // The server came back: an editor that could not open tries again.
@@ -185,9 +192,14 @@ internal fun EditorScreen(open: OpenEdit, stage: EditorStage, modifier: Modifier
               if (open.session.save() != null) haptics.play(Haptic.Reject)
             }
           },
+          onCopy = {
+            scope.launch {
+              if (open.session.saveCopy() != null) haptics.play(Haptic.Reject)
+            }
+          },
         )
         when (val now = state) {
-          EditorState.Loading, EditorState.Saved -> Box(Modifier.fillMaxSize())
+          EditorState.Loading, EditorState.Saved, is EditorState.Copied -> Box(Modifier.fillMaxSize())
           is EditorState.Failed -> Failure(
             now.error, mayRetry = if (open.here == null) now.error.isServerAway || now.error == AppError.Unreachable else now.error != AppError.Unsupported,
             onRetry = open.session::load,
@@ -212,23 +224,40 @@ internal fun EditorScreen(open: OpenEdit, stage: EditorStage, modifier: Modifier
 
 /** The editor's chrome over the photo: close at the start, as it discards, and the main action at the end. */
 @Composable
-private fun TopBar(ready: EditorState.Ready?, online: Boolean, onClose: () -> Unit, onUndo: () -> Unit, onRedo: () -> Unit, onSave: () -> Unit) {
+private fun TopBar(
+  ready: EditorState.Ready?, online: Boolean, onClose: () -> Unit, onUndo: () -> Unit, onRedo: () -> Unit, onSave: () -> Unit, onCopy: () -> Unit,
+) {
   Row(
     Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = 6.dp, end = 10.dp, top = 4.dp, bottom = 4.dp),
     Arrangement.spacedBy(4.dp), Alignment.CenterVertically,
   ) {
     RoundButton(Icons.Close, tr(S.close), "editor-close", tint = OnPhoto.content, onClick = onClose)
+    // Beside the buttons there may be no room for it, and its first letter alone says nothing.
+    var fits by remember { mutableStateOf(true) }
     Text(
-      tr(S.edit), Modifier.weight(1f).padding(start = 4.dp).semantics { heading() }, style = MaterialTheme.typography.titleLarge, maxLines = 1,
-      overflow = TextOverflow.Ellipsis,
+      tr(S.edit), Modifier.weight(1f).padding(start = 4.dp).alpha(if (fits) 1f else 0f).semantics { heading() },
+      style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, onTextLayout = { fits = !it.hasVisualOverflow },
     )
     val idle = ready != null && !ready.saving
     RoundButton(EditorIcons.Undo, tr(S.undo), "undo", tint = OnPhoto.content, enabled = idle && ready.history.canUndo, onClick = onUndo)
     RoundButton(EditorIcons.Redo, tr(S.redo), "redo", tint = OnPhoto.content, enabled = idle && ready.history.canRedo, onClick = onRedo)
+    if (ready?.offersCopy == true) SaveMenu(enabled = idle && online, canCopy = ready.canCopy, onCopy)
     // Saving says so on the button itself: no spinner over the photo.
     MainButton(
       tr(S.save), onSave, Modifier.padding(start = 4.dp).testTag("save"), enabled = idle && online && ready.hasChanges, busy = ready?.saving == true, fill = false,
     )
+  }
+}
+
+/** Other ways to save. */
+@Composable
+private fun SaveMenu(enabled: Boolean, canCopy: Boolean, onCopy: () -> Unit) {
+  var open by remember { mutableStateOf(false) }
+  Box {
+    RoundButton(EditorIcons.More, tr(S.editor_save_more), "save-more", tint = OnPhoto.content, enabled = enabled) { open = true }
+    DropdownMenu(open, { open = false }) {
+      DropdownMenuItem({ Text(tr(S.editor_save_copy)) }, { open = false; onCopy() }, Modifier.testTag("save-copy"), enabled = canCopy)
+    }
   }
 }
 
@@ -269,7 +298,7 @@ private fun Ready(open: OpenEdit, ready: EditorState.Ready, online: Boolean, wid
     ready.error != null -> ready.error!!.let {
       if (it.isServerAway) tr(S.editor_offline_kept) to false
       else if (it == AppError.DeviceFull) tr(S.download_no_space) to true
-      else (if (it is AppError.Validation && !it.message.isNullOrBlank()) ServerText.line(it.message) else tr(S.editor_edits_applied_error)) to true
+      else (if (it is AppError.Validation && !it.message.isNullOrBlank()) ServerText.line(it.message) else tr(if (ready.copyFailed) S.editor_save_copy_error else S.editor_edits_applied_error)) to true
     }
     ready.transformsLocked && tool == EditorTool.Crop -> tr(S.editor_newer_edits) to false
     open.here != null -> listOfNotNull(

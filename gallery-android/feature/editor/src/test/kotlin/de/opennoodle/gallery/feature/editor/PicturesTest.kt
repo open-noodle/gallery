@@ -113,6 +113,11 @@ class PicturesTest {
   @Test fun portraitTablet() = picture("portrait-tablet", Tablet, ports = lit(stage.copy(blur = 60.0))) { portrayed(it) }
   @Test fun portraitStraightened() = picture("portrait-straightened", Tablet, ports = lit(stage, Adjust(warmth = 40.0, vignette = 50.0, straighten = 10.0))) { portrayed(it) }
 
+  private val copying = EditTools(transforms = true, adjust = true, copies = true)
+  @Test fun saveCopy() = picture("save-copy", tools = copying, ports = newest(edits = listOf(EditAction.Rotate(90)))) { it.sampled() }
+  @Test fun saveCopyRightToLeft() = picture("save-copy-rtl", language = "ar", tools = copying, ports = newest()) { it.sampled() }
+  @Test fun saveCopyLargestFont() = picture("save-copy-font-200", fontScale = 2f, language = "de", tools = copying, ports = newest()) { it.sampled() }
+
   @Test fun stockImmich() = picture("crop-stock", tools = EditTools(transforms = true))
   @Test fun trim() = picture("trim", tools = EditTools(trim = true), ports = FakePorts(FakeCalls(trim = Trim(500, 2_250, 4_000))))
   @Test fun trimRightToLeft() = picture("trim-rtl", language = "ar", tools = EditTools(trim = true), ports = FakePorts(FakeCalls(trim = Trim(500, 2_250, 4_000))))

@@ -15,6 +15,7 @@ import de.opennoodle.gallery.core.rest.editor.EditSession
 import de.opennoodle.gallery.core.rest.editor.EditTools
 import de.opennoodle.gallery.core.rest.editor.PhoneEdits
 import de.opennoodle.gallery.core.rest.editor.PortraitAim
+import de.opennoodle.gallery.ui.design.strings.StringKey
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -157,8 +158,8 @@ class EditorStage(private val scope: CoroutineScope, internal val ports: EditorP
   var opened by mutableStateOf<OpenEdit?>(null)
     private set
 
-  /** A photo of this phone was added, which is said once the editor is closed. */
-  internal var added by mutableStateOf(false)
+  /** Where a new photo went, which is said once the editor is closed. */
+  internal var added by mutableStateOf<StringKey?>(null)
 
   fun open(photo: RemoteId, tools: EditTools) = open(photo, tools, null, null)
 
@@ -179,7 +180,7 @@ class EditorStage(private val scope: CoroutineScope, internal val ports: EditorP
 
   private fun begin(): CoroutineScope {
     close()
-    added = false
+    added = null
     return CoroutineScope(scope.coroutineContext + SupervisorJob(scope.coroutineContext[Job]))
   }
 
@@ -192,13 +193,14 @@ class EditorStage(private val scope: CoroutineScope, internal val ports: EditorP
   @Serializable
   private class Saved(
     val photo: String?, val transforms: Boolean, val adjust: Boolean, val trim: Boolean, val tool: EditorTool?, val kept: String?, val here: PhotoHere? = null,
+    val copies: Boolean = false,
   )
 
   /** What to keep over a process death; empty while closed. */
   fun save(): String {
     val open = opened ?: return ""
     val kept = open.session.keep()?.let(EditSession::write)
-    return ApiCaller.json.encodeToString(Saved.serializer(), Saved(open.photo?.toString(), open.tools.transforms, open.tools.adjust, open.tools.trim, open.tool, kept, open.here))
+    return ApiCaller.json.encodeToString(Saved.serializer(), Saved(open.photo?.toString(), open.tools.transforms, open.tools.adjust, open.tools.trim, open.tool, kept, open.here, open.tools.copies))
   }
 
   fun restore(text: String) {
@@ -212,7 +214,7 @@ class EditorStage(private val scope: CoroutineScope, internal val ports: EditorP
     val photo = saved.photo?.let(RemoteId::parse) ?: return
     // Nobody is signed in any more: there is nothing to edit.
     try {
-      open(photo, EditTools(saved.transforms, saved.adjust, saved.trim), saved.kept?.let(EditSession::restore), saved.tool)
+      open(photo, EditTools(saved.transforms, saved.adjust, saved.trim, saved.copies), saved.kept?.let(EditSession::restore), saved.tool)
     } catch (_: de.opennoodle.gallery.core.model.AppException) {
       close()
     }

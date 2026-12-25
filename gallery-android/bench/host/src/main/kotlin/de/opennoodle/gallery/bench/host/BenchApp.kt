@@ -88,6 +88,7 @@ import de.opennoodle.gallery.core.rest.editor.AdjustSupport
 import de.opennoodle.gallery.core.rest.editor.CropGuideChoice
 import de.opennoodle.gallery.core.rest.editor.EditAction
 import de.opennoodle.gallery.core.rest.editor.EditCalls
+import de.opennoodle.gallery.core.rest.editor.EditCopy
 import de.opennoodle.gallery.core.rest.editor.EditSession
 import de.opennoodle.gallery.core.rest.editor.EditTools
 import de.opennoodle.gallery.core.rest.editor.EditedPhoto
@@ -607,6 +608,7 @@ class BenchApp(private val activity: ComponentActivity, val core: FakeCore, val 
     override suspend fun adjust(id: RemoteId) = AdjustRead(support = AdjustSupport(looks = true, straighten = true, portrait = true))
     override suspend fun saveAdjust(id: RemoteId, adjust: Adjust, support: AdjustSupport) = Unit
     override suspend fun removeAdjust(id: RemoteId) = Unit
+    override suspend fun saveCopy(id: RemoteId, actions: List<EditAction>, adjust: Adjust?, support: AdjustSupport) = EditCopy(id, true)
     override suspend fun faces(id: RemoteId) = emptyList<CropBox>()
     override suspend fun trim(id: RemoteId): Trim? = null
     override suspend fun saveTrim(id: RemoteId, trim: Trim) = Unit

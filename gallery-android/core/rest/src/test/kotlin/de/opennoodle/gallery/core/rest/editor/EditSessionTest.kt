@@ -23,7 +23,7 @@ class EditSessionTest {
   private val tools = EditTools(transforms = true, adjust = true)
   private val edited = MutableSharedFlow<RemoteId>(extraBufferCapacity = 8)
 
-  private fun Server.session(restored: EditSession.Kept? = null, patienceMs: Long = 60_000) =
+  private fun Server.session(restored: EditSession.Kept? = null, patienceMs: Long = 60_000, tools: EditTools = this@EditSessionTest.tools) =
     EditSession(photo, tools, EditServer(transport((sessions.state.value as SessionState.Active).session)), edited, scope, restored, patienceMs)
 
   private fun answers(failEdits: AtomicBoolean = AtomicBoolean(false), down: AtomicBoolean = AtomicBoolean(false)): (String) -> Pair<Int, String> = { call ->
@@ -96,6 +96,77 @@ class EditSessionTest {
       val sent = server.changes()
       assertEquals(listOf("DELETE", "PUT"), sent.map { it.substringBefore(' ') })
       assertTrue(sent.last(), "\"warmth\":12.0" in sent.last() && "blur" !in sent.last())
+    }
+  }
+
+  private val copying = tools.copy(copies = true)
+  private val copy = RemoteId(3, 3)
+
+  private fun copies(adjust: String, answer: Pair<Int, String> = 201 to """{"id":"$copy","stackId":"${RemoteId(4, 4)}"}"""): (String) -> Pair<Int, String> = { call ->
+    if (call.startsWith("POST /assets/$photo/edits/copy")) answer else adjusted(adjust)(call)
+  }
+
+  @Test
+  fun `a copy is sent the draft at once, and the photo's own edits are not touched`() = runBlocking {
+    Server(me).answering(copies(modern)).use { server ->
+      val session = server.session(tools = copying)
+      val ready = session.ready()
+      assertTrue("saved colours can be copied as they are", ready.canCopy && !ready.hasChanges)
+      session.change(ready.draft.turned(1))
+      assertNull(session.saveCopy())
+      assertEquals(EditorState.Copied(stacked = true), session.state.value)
+      val sent = server.changes().single()
+      assertTrue(sent, sent.startsWith("""POST /assets/$photo/edits/copy {"edits":[{"action":"rotate","parameters":{"angle":90}}],"adjust":{"exposure":30.0"""))
+      assertTrue(sent, "straighten" in sent && "blur" !in sent)
+    }
+  }
+
+  @Test
+  fun `untouched colours are not sent, and a copy may be in no stack`() = runBlocking {
+    Server(me).answering(copies(modern.replace("30", "0"), 201 to """{"id":"$copy","stackId":null}""")).use { server ->
+      val session = server.session(tools = copying)
+      assertTrue("there is nothing to make of the original", !session.ready().canCopy)
+      assertNull(session.saveCopy())
+      assertEquals(emptyList<String>(), server.changes())
+      session.change(session.ready().draft.turned(2))
+      assertNull(session.saveCopy())
+      assertEquals(EditorState.Copied(stacked = false), session.state.value)
+      assertEquals("""POST /assets/$photo/edits/copy {"edits":[{"action":"rotate","parameters":{"angle":180}}]}""", server.changes().single())
+    }
+  }
+
+  @Test
+  fun `a copy keeps what this app does not know, unless a reset took it away`() = runBlocking {
+    Server(me).answering(copies("$modern,\"grain\":40")).use { server ->
+      val session = server.session(tools = copying)
+      session.ready()
+      session.reset()
+      session.change(session.ready().draft.turned(1))
+      assertTrue(session.ready().canCopy)
+      session.change(session.ready().draft.coloured(Adjust(warmth = 12.0)))
+      assertTrue("new values would bring back what the reset took away", !session.ready().canCopy)
+      session.undo()
+      assertNull(session.saveCopy())
+      assertTrue(server.changes().single(), "adjust" !in server.changes().single())
+    }
+    Server(me).answering(copies("$modern,\"grain\":40")).use { server ->
+      val session = server.session(tools = copying)
+      session.change(session.ready().draft.coloured(Adjust.Neutral).turned(1))
+      assertNull(session.saveCopy())
+      assertTrue("zeros are sent, so the rest stays", "\"adjust\":{\"exposure\":0.0" in server.changes().single())
+    }
+  }
+
+  @Test
+  fun `a copy that fails leaves the draft, and the next save says nothing of it`() = runBlocking {
+    Server(me).answering(copies(modern, 500 to "{}")).use { server ->
+      val session = server.session(patienceMs = 50, tools = copying)
+      session.change(session.ready().draft.turned(1))
+      assertEquals(AppError.Unreachable, session.saveCopy())
+      val failed = session.ready()
+      assertTrue(failed.copyFailed && !failed.saving && failed.hasChanges && failed.canCopy)
+      assertNull(session.save())
+      assertEquals(EditorState.Saved, session.state.value)
     }
   }
 
