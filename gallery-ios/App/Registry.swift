@@ -99,7 +99,7 @@ enum Registry {
     let spaces = hasSpaces && f.spaces.list.shown.isEmpty
       ? [LibraryRow("spaces", "person.2", S.spaces, .spaces, place: .spaces)] : []
     let device = LibraryRow(
-      "device", "iphone", S.on_this_device, .deviceAlbums, detail: { library.deviceAlbums.map { $0.count.formatted() } }
+      "device", "iphone", S.on_this_device, .deviceAlbums, detail: { library.deviceAlbumCount?.formatted() }
     )
     // A page with a stack of its own. Nothing is made while the app only shows photos.
     let create = main.shell.readOnly ? [] : [
