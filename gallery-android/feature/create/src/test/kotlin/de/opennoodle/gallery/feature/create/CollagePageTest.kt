@@ -55,6 +55,9 @@ class CollagePageTest {
     }
   }
 
+  /** One of a row that may be further down: scrolling to it moves only the row. */
+  private fun tap(tag: String): SemanticsNodeInteraction = compose.onNodeWithTag(tag).performSemanticsAction(SemanticsActions.OnClick)
+
   /** One of the photos in the row under the collage. */
   private fun choice(index: Int): SemanticsNodeInteraction {
     compose.onNodeWithTag("collage-choices").performScrollTo().performScrollToNode(hasTestTag("collage-choice-$index"))
@@ -178,11 +181,11 @@ class CollagePageTest {
   @Test
   fun `the title takes its looks, and any color`() {
     show { it.with(it.design.copy(title = "Iceland")) }
-    compose.onNodeWithTag("collage-font-hand").performScrollTo().performClick().assertIsSelected()
+    tap("collage-font-hand").assertIsSelected()
     compose.onNodeWithTag("collage-color-auto").performScrollTo().assertIsSelected()
-    compose.onNodeWithTag("collage-color-2").performScrollTo().performClick().assertIsSelected()
+    tap("collage-color-2").assertIsSelected()
     compose.runOnIdle { assertEquals(CollageFont.Hand to 0xC2410C, model.maker.design.let { it.titleFont to it.titleColor }) }
-    compose.onNodeWithTag("collage-color-any").performScrollTo().performClick().assertIsSelected()
+    tap("collage-color-any").assertIsSelected()
     compose.onNodeWithTag("collage-color-hue").performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { it(120f) }
     compose.onNodeWithTag("collage-color-saturation").performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { it(1f) }
     compose.onNodeWithTag("collage-color-brightness").performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { it(1f) }
@@ -191,7 +194,7 @@ class CollagePageTest {
     compose.onNodeWithTag("collage-color-brightness").performSemanticsAction(SemanticsActions.SetProgress) { it(0f) }
     compose.onNodeWithTag("collage-color-brightness").performSemanticsAction(SemanticsActions.SetProgress) { it(1f) }
     compose.runOnIdle { assertEquals(0x00FF00, model.maker.design.titleColor) }
-    compose.onNodeWithTag("collage-color-auto").performScrollTo().performClick().assertIsSelected()
+    tap("collage-color-auto").assertIsSelected()
     compose.onNodeWithTag("collage-color-hue").assertDoesNotExist()
     compose.runOnIdle { assertNull(model.maker.design.titleColor) }
   }
@@ -199,7 +202,7 @@ class CollagePageTest {
   @Test
   fun `any background starts as one whose hue can be seen`() {
     show()
-    compose.onNodeWithTag("collage-background-any").performScrollTo().performClick().assertIsSelected()
+    tap("collage-background-any").assertIsSelected()
     compose.onNodeWithTag("collage-background-0").assertIsNotSelected()
     compose.runOnIdle { assertTrue(model.maker.design.background !in Collage.backgrounds) }
   }

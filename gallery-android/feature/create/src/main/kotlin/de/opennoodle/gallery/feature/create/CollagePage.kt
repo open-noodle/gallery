@@ -43,8 +43,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -133,6 +135,9 @@ internal fun CollagePage(model: CollageModel, onBack: () -> Unit) {
     actions = { MainButton(tr(S.save), { model.save() }, Modifier.testTag("collage-save"), busy = model.saving == CollageModel.Saving.Busy, fill = false, small = true) },
   ) {
     val naming = remember { FocusRequester() }
+    // Counts the taps on the title. Its words get the focus once the tap is over: a tap may take the focus itself.
+    var names by remember { mutableIntStateOf(0) }
+    LaunchedEffect(names) { if (names > 0) naming.requestFocus() }
     val sides = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
     BoxWithConstraints(sides, Alignment.TopCenter) {
       // The page stays in view while its looks are changed. Told before the keyboard takes its part, which must not turn the page around.
@@ -143,7 +148,7 @@ internal fun CollagePage(model: CollageModel, onBack: () -> Unit) {
         Row(Modifier.imePadding().widthIn(max = 1100.dp).fillMaxHeight().padding(horizontal = 6.dp), Arrangement.spacedBy(20.dp)) {
           Column(Modifier.weight(1f).padding(top = top, bottom = largePageBottom()), Arrangement.spacedBy(12.dp)) {
             Saved(model)
-            PageInView(model, naming, Modifier.weight(1f, fill = false).heightIn(max = 620.dp))
+            PageInView(model, { names++ }, Modifier.weight(1f, fill = false).heightIn(max = 620.dp))
             Box(Modifier.fillMaxWidth().padding(horizontal = Side)) { Selected(model) }
           }
           Column(
@@ -159,7 +164,7 @@ internal fun CollagePage(model: CollageModel, onBack: () -> Unit) {
           Column(Modifier.padding(top = top)) {
             Column(Modifier.heightIn(max = most).padding(bottom = 12.dp), Arrangement.spacedBy(12.dp)) {
               Saved(model)
-              PageInView(model, naming, Modifier.weight(1f, fill = false))
+              PageInView(model, { names++ }, Modifier.weight(1f, fill = false))
             }
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = largePageBottom()), Arrangement.spacedBy(20.dp)) {
               Box(Modifier.fillMaxWidth().padding(horizontal = Side)) { Selected(model) }
@@ -188,15 +193,15 @@ private fun Saved(model: CollageModel) {
 }
 
 @Composable
-private fun PageInView(model: CollageModel, naming: FocusRequester, modifier: Modifier) =
-  Box(modifier.fillMaxWidth().padding(horizontal = Side), Alignment.Center) { Page(model, naming, Modifier.aspectRatio(model.maker.design.ratio.toFloat())) }
+private fun PageInView(model: CollageModel, onName: () -> Unit, modifier: Modifier) =
+  Box(modifier.fillMaxWidth().padding(horizontal = Side), Alignment.Center) { Page(model, onName, Modifier.aspectRatio(model.maker.design.ratio.toFloat())) }
 
 /**
  * The page itself. A frame is tapped to select its photo, which is then dragged and pinched in it. While none is, the lines between the
  * photos of a grid can be pulled. The title goes where it is dragged; a tap on it leads to its words.
  */
 @Composable
-private fun Page(model: CollageModel, naming: FocusRequester, modifier: Modifier) {
+private fun Page(model: CollageModel, onName: () -> Unit, modifier: Modifier) {
   val maker = model.maker
   val frames = maker.frames
   BoxWithConstraints(modifier.shadow(8.dp, MaterialTheme.shapes.extraSmall).clip(MaterialTheme.shapes.extraSmall)) {
@@ -217,7 +222,7 @@ private fun Page(model: CollageModel, naming: FocusRequester, modifier: Modifier
         val lines = maker.lines
         lines.forEachIndexed { index, line -> Handle(model, index, line, unit, pixels, line.isCrossed(lines)) }
       }
-      CollageTitle.of(maker.design)?.let { TitleSpot(model, it.box, unit, pixels) { naming.requestFocus() } }
+      CollageTitle.of(maker.design)?.let { TitleSpot(model, it.box, unit, pixels, onName) }
     }
   }
 }

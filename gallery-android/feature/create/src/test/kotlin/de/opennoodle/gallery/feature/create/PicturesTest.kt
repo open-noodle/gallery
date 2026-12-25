@@ -3,10 +3,11 @@ package de.opennoodle.gallery.feature.create
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.DpSize
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.dropbox.differ.SimpleImageComparator
@@ -102,7 +103,7 @@ class PicturesTest {
       val maker = it.withLayout(CollageLayout.Slanted)
       maker.with(maker.design.copy(titleSize = 150.0, titleFont = CollageFont.Hand)).moveTitle(CollagePoint(.5, .2))
     }
-    compose.onNodeWithTag("collage-color-any").performScrollTo().performClick()
+    compose.onNodeWithTag("collage-color-any").performSemanticsAction(SemanticsActions.OnClick)
     compose.onNodeWithTag("collage-color-brightness").performScrollTo()
     capture("collage-title-color")
   }
