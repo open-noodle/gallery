@@ -211,11 +211,15 @@ enum Registry {
   private static func person(_ main: MainModel, _ f: Features, _ ref: PersonRef) -> AnyView {
     AnyView(Kept { PersonModel(f.people, ref) } content: { model in
       PersonPage(model) {
-        if ref.space == nil {
-          list(main, .library, opening: ViewerOpening(ActionPlace(.person))) { _ in PersonTimeline(person: ref.id) }
+        let opening = ViewerOpening(ActionPlace(.person))
+        if let space = ref.space {
+          let timelines = main.core.library.timelines, server = f.people.services.server
+          ListPhotosGrid(
+            { timelines.spacePerson(ref.id, in: space) { try await server.photos(of: ref.id, in: space) } }, main.pictures,
+            place: ShellPlace.library.rawValue
+          ) { key, rect, _, grid in f.show(key, rect, over: grid, opening: opening) }
         } else {
-          // No photos of theirs are here, but the grid is: a search shows what the server finds in it.
-          list(main, .library, opening: ViewerOpening(ActionPlace(.person)), empty: ("person.crop.rectangle.stack", "", "")) { _ in NoPhotos() }
+          list(main, .library, opening: opening) { _ in PersonTimeline(person: ref.id) }
         }
       }
     })
