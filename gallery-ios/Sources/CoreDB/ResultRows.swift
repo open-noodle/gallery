@@ -13,7 +13,7 @@ extension DatabaseTimelines: LocalResultRows {
     }
     var found: [RemoteId: LocalTile] = [:]
     for start in stride(from: 0, to: assets.count, by: 2_000) {
-      let list = "[" + assets[start..<min(start + 2_000, assets.count)].map { "\"" + "\($0)".filter { $0 != "-" } + "\"" }.joined(separator: ",") + "]"
+      let list = hexList(assets[start..<min(start + 2_000, assets.count)])
       found.merge(try await db.read { sql in
         var found: [RemoteId: LocalTile] = [:]
         var spaces: [Int64: (count: Int, color: SpaceColor?)] = [:]
@@ -53,6 +53,11 @@ extension DatabaseTimelines {
       return found
     }
   }
+}
+
+/// The ids as one argument, for `unhex(value)` of `json_each`.
+func hexList(_ ids: some Sequence<RemoteId>) -> String {
+  "[" + ids.map { "\"" + "\($0)".filter { $0 != "-" } + "\"" }.joined(separator: ",") + "]"
 }
 
 /// Never a locked or deleted photo, nor the moving part of a Live Photo. A device file with the same bytes is the device copy.
