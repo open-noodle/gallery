@@ -206,6 +206,11 @@ extension Strings {
     }
   }
 
+  /// Of one others share that the user asked for: when it goes.
+  func asked(isAway: Bool) -> [String] {
+    isAway ? [self(S.backup_say_away), self(S.backup_detail_away)] : [self(S.backup_why_next)]
+  }
+
   /// What it means. The server's own words where it gave any. Nil where nothing is to be said.
   func long(_ reason: PhotoReason) -> String? {
     switch reason {

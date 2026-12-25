@@ -172,6 +172,27 @@ struct SharedPhotosTests {
     }
   }
 
+  /// The page says of it that it goes, for as long as it will: also when it was left meanwhile, and not once it was refused.
+  @Test func theListSaysWhichWereAskedFor() async throws {
+    try await app(["a.HEIC", "b.HEIC"]) { app, cloud async throws in
+      for name in ["a.HEIC", "b.HEIC"] { cloud.store("ben", bytes(name)) }
+      try await partner(app)
+      try await skip(app)
+      try await app.run()
+      func reasons() async throws -> [String: PhotoReason?] {
+        let photos = try await app.engine.notBackedUp(after: nil, limit: 10).photos
+        #expect(photos.allSatisfy { $0.standing == .shared })
+        return Dictionary(uniqueKeysWithValues: photos.map { ($0.name, $0.reason) })
+      }
+      #expect(try await reasons() == ["a.HEIC": nil, "b.HEIC": nil])
+      _ = try await app.engine.upload([try await ref(app, "a.HEIC")])
+      #expect(try await reasons() == ["a.HEIC": .next, "b.HEIC": nil])
+      cloud.before.value = { $0.path == "/api/assets" ? Reply(code: 413) : nil }
+      try await app.run()
+      #expect(try await reasons() == ["a.HEIC": nil, "b.HEIC": nil])
+    }
+  }
+
   @Test func checkingEveryPhotoDoesNotCallItMissing() async throws {
     try await app(["a.HEIC", "mine.HEIC"]) { app, cloud async throws in
       cloud.store("ben", bytes("a.HEIC"))

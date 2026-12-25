@@ -522,6 +522,22 @@ class ScreensTest {
   }
 
   @Test
+  fun `one others share that was asked for goes next`() {
+    list(BackupGroup.Shared, listOf(photo(1, reason = PhotoReason.Next), photo(2, reason = null)))
+    assertEquals(1, compose.onAllNodesWithText("Goes next").size)
+    node("upload:IMG_1.jpg").assertIsNotEnabled()
+    node("upload:IMG_2.jpg").assertIsEnabled()
+  }
+
+  @Test
+  fun `one others share that was asked for does not go next while the server is away`() {
+    list(BackupGroup.Shared, listOf(photo(1, reason = PhotoReason.Next), photo(2, reason = null)), away = true)
+    assertEquals(0, compose.onAllNodesWithText("Goes next").size)
+    assertEquals(1, compose.onAllNodesWithText("Your server cannot be reached").size)
+    compose.onNodeWithText("Gallery keeps trying by itself.").assertExists()
+  }
+
+  @Test
   fun `an empty list says so`() {
     list(BackupGroup.Failed, emptyList())
     node("nothing-left").assertIsDisplayed()

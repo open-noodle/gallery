@@ -654,7 +654,9 @@ private fun Photos(group: BackupGroup, situation: Situation, graph: AppGraph, co
   } else {
     null
   }
-  PhotosScreen(PhotosState(group, totals, situation.albums.orEmpty(), situation.now, situation.link?.isAvailable == false, lead, busy), actions)
+  // An upload that was asked for and failed changes no total: the end of the run says it.
+  val version = if (group == BackupGroup.Shared) totals to situation.status?.running else totals
+  PhotosScreen(PhotosState(group, version, situation.albums.orEmpty(), situation.now, situation.link?.isAvailable == false, lead, busy), actions)
 }
 
 @Composable

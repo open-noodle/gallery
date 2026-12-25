@@ -342,8 +342,8 @@ struct PhotosScreen: View {
   @State private var next: BackupCursor?
   @State private var isEnded = false
   @State private var isActing = false
-  /// Of those others share: the user wants a copy of their own all the same.
-  @State private var asked = Set<DeviceKey>()
+  /// Of those others share: just asked for, until the list says so.
+  @State private var asking = Set<DeviceKey>()
   @Environment(\.strings) private var tr
   @Environment(\.accent) private var accent
 
@@ -379,8 +379,7 @@ struct PhotosScreen: View {
         if let photos {
           if photos.isEmpty, isEnded { Text(tr(S.backup_nothing_left)).foregroundStyle(.secondary) }
           ForEach(photos, id: \.device) { photo in
-            Button { openPhoto(photo) } label: { PhotoRow(photo: photo, showsChecksum: group != .trash, isAsked: asked.contains(photo.device)) }
-              .foregroundStyle(.primary)
+            row(photo)
               .onAppear { if photo.device == photos.last?.device { Task { await more() } } }
               .swipeActions(edge: .trailing) {
                 if photo.trashed != nil {
@@ -395,7 +394,7 @@ struct PhotosScreen: View {
                   }
                   .tint(accent.color)
                 }
-                if group == .shared, !asked.contains(photo.device) {
+                if group == .shared, !isAsked(photo) {
                   Button(tr(S.backup_after_all), systemImage: "icloud.and.arrow.up") { upload(photo) }.tint(accent.color)
                 }
               }
@@ -411,7 +410,7 @@ struct PhotosScreen: View {
                     choose { await model.allowAgain([photo]) }
                   }
                 }
-                if group == .shared, !asked.contains(photo.device) {
+                if group == .shared, !isAsked(photo) {
                   Button(tr(S.backup_after_all), systemImage: "icloud.and.arrow.up") { upload(photo) }
                 }
               }
@@ -425,7 +424,45 @@ struct PhotosScreen: View {
     .navigationTitle(tr.title(group))
     .inlineTitle()
     .pageColor()
-    .task(id: model.situation.status?.totals) { await reload() }
+    .task(id: version) { await reload() }
+  }
+
+  private struct Version: Equatable {
+    var totals: BackupTotals?
+    var isRunning = false
+  }
+
+  /// An upload that was asked for and failed changes no total: the end of the run says it.
+  private var version: Version {
+    let status = model.situation.status
+    return Version(totals: status?.totals, isRunning: group == .shared && status?.running.isEmpty == false)
+  }
+
+  @ViewBuilder private func row(_ photo: StandingPhoto) -> some View {
+    if group == .shared {
+      // Two buttons in one row: each needs a style of its own, or a tap anywhere is a tap on both.
+      VStack(alignment: .leading, spacing: 8) {
+        Button { openPhoto(photo) } label: {
+          PhotoRow(photo: photo, asked: isAsked(photo) ? tr.asked(isAway: model.isAway) : [])
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        if !isAsked(photo) {
+          Button(tr(S.backup_after_all)) { upload(photo) }
+            .buttonStyle(.borderless)
+            .tint(accent.color)
+            .accessibilityIdentifier("upload:\(photo.name)")
+        }
+      }
+    } else {
+      Button { openPhoto(photo) } label: { PhotoRow(photo: photo, showsChecksum: group != .trash) }
+        .foregroundStyle(.primary)
+    }
+  }
+
+  private func isAsked(_ photo: StandingPhoto) -> Bool {
+    asking.contains(photo.device) || photo.standing == .shared && photo.reason != nil
   }
 
   /// Nil: all of the group.
@@ -442,8 +479,12 @@ struct PhotosScreen: View {
 
   /// It leaves the group once the server has it.
   private func upload(_ photo: StandingPhoto) {
-    asked.insert(photo.device)
-    Task { await model.upload([photo]) }
+    asking.insert(photo.device)
+    Task {
+      await model.upload([photo])
+      await reload()
+      asking.remove(photo.device)
+    }
   }
 
   private func choose(_ body: @escaping @MainActor () async -> ChoiceOutcome) {
@@ -483,8 +524,8 @@ struct PhotosScreen: View {
 private struct PhotoRow: View {
   let photo: StandingPhoto
   var showsChecksum = true
-  /// The user asked for its upload.
-  var isAsked = false
+  /// The user asked for its upload: what is said of that, instead of a reason.
+  var asked: [String] = []
   @Environment(\.strings) private var tr
 
   var body: some View {
@@ -492,11 +533,11 @@ private struct PhotoRow: View {
       Text(photo.name).lineLimit(1).truncationMode(.middle)
       Text(([Moments(tr: tr).dayAndTime(photo.createdAt)] + photo.albums).joined(separator: " · "))
         .font(.footnote).foregroundStyle(.secondary)
-      if let reason = photo.reason {
+      ForEach(asked, id: \.self) { Text($0).font(.footnote).foregroundStyle(.secondary) }
+      if asked.isEmpty, let reason = photo.reason {
         Text(tr.short(reason)).font(.footnote).foregroundStyle(isQuiet(reason) ? Color.secondary : .red)
         if let long = tr.long(reason) { Text(long).font(.footnote).foregroundStyle(.secondary) }
       }
-      if isAsked { Text(tr(S.backup_why_next)).font(.footnote).foregroundStyle(.secondary) }
       if let trashed = photo.trashed { Text(tr.trashed(trashed)).font(.footnote).foregroundStyle(.secondary) }
       if showsChecksum, let sha1 = photo.sha1 {
         Text("SHA-1 " + sha1.map { String(format: "%02x", $0) }.joined())

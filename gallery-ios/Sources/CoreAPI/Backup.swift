@@ -298,7 +298,7 @@ public struct StandingPhoto: Hashable, Sendable {
   public let createdAt: Int64
   public let sha1: Data?
   public let standing: PhotoStanding
-  /// Of one that waits.
+  /// Of one that waits, and `next` of one others share that the user asked for all the same.
   public let reason: PhotoReason?
   /// The selected albums it is in.
   public var albums: [String] = []

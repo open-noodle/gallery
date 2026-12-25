@@ -63,6 +63,12 @@ import Testing
     #expect(tests.calls.all == ["upload a"])
   }
 
+  @Test func oneThatWasAskedForGoesNextUnlessTheServerIsAway() {
+    let tr = StringCatalog.shared.strings(.english)
+    #expect(tr.asked(isAway: false) == ["Goes next"])
+    #expect(tr.asked(isAway: true) == ["Your server cannot be reached", "Gallery keeps trying by itself."])
+  }
+
   /// Runs the model as its screen does, until `body` is done.
   private func following(_ body: () async throws -> Void) async throws {
     let model = model

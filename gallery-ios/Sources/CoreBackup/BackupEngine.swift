@@ -702,6 +702,7 @@ public actor BackupEngine: Backup {
     let keptOff = Set(try await parts.journal.keptOff(session.account))
     let withoutMotion = try await parts.journal.withoutMotion(session.account)
     let held = try await heldForAnswer(session, parts.facts, parts.journal)
+    let asked = Set(try await parts.journal.manual(session.account).filter { !$0.isFailed }.map(\.device))
     let trashed = photos.filter { $0.copy == .trashed }
     let copies = trashed.isEmpty ? [] : try await parts.facts.copies(session, trashed.map { $0.item.sha1 ?? Data() })
     let trashedIds = Dictionary(zip(trashed.map(\.item.device), copies.map(\.id))) { first, _ in first }
@@ -731,7 +732,8 @@ public actor BackupEngine: Backup {
           device: item.device, row: item.row, name: item.name, createdAt: item.version.createdAt, sha1: item.sha1,
           standing: facts.standing,
         reason: facts.standing == .waiting
-          ? photoReason(photo, attempt, hasNoRoom: noRoom[item.device] != nil, hasNoSpace: noSpace.contains(item.device)) : nil,
+          ? photoReason(photo, attempt, hasNoRoom: noRoom[item.device] != nil, hasNoSpace: noSpace.contains(item.device))
+          : facts.standing == .shared && asked.contains(item.device) ? .next : nil,
         trashed: inTrash,
         photoIsOnServer: facts.standing == .noMotion && photo.copy != .none
       ))

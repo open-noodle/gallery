@@ -172,6 +172,24 @@ class SharedPhotosTest : BackupTest() {
     assertEquals(listOf(1, 1, 0, 0, 1), standing())
   }
 
+  /** The page says of it that it goes, for as long as it will: also when it was left meanwhile, and not once it was refused. */
+  @Test
+  fun `the list says which were asked for`() = app {
+    val files = listOf("a", "b").map { phone.add("$it.jpg", content = it) }
+    partner()
+    for (name in listOf("a", "b")) bens(name)
+    setUp(me)
+    skip()
+    assertDone(0, backUp())
+    suspend fun reasons() = engine.photos(BackupGroup.Shared, null, 10).photos.associate { it.item.name to it.reason }
+    assertEquals(mapOf("a.jpg" to null, "b.jpg" to null), reasons())
+    engine.request(listOf(key(files[0])))
+    assertEquals(mapOf("a.jpg" to PhotoReason.Next, "b.jpg" to null), reasons())
+    onUploads { MockResponse(413) }
+    run()
+    assertEquals(mapOf("a.jpg" to null, "b.jpg" to null), reasons())
+  }
+
   @Test
   fun `checking every photo does not call it missing`() = app {
     phone.add("a.jpg", content = "a")

@@ -4,6 +4,7 @@ import FeatureBackup
 import CoreGraphics
 import Foundation
 import SwiftUI
+import Synchronization
 
 /// The backup screens in one of their states, to look at: `-screen backup -state queued|done|...`.
 struct BackupScreens: View {
@@ -151,7 +152,11 @@ private final class ShownBackup: Backup {
   }
   func skipShared(_: AccountKey, _: Bool) async throws {}
   func run(_: RunReason, _: RunBudget) async throws -> RunResult { RunResult(stop: .done) }
-  func upload(_: [AssetRef]) async throws -> [ManualUpload] { [] }
+  private let asked = Mutex(Set<DeviceKey>())
+  func upload(_ photos: [AssetRef]) async throws -> [ManualUpload] {
+    asked.withLock { $0.formUnion(photos.compactMap(\.device)) }
+    return []
+  }
   func manualUploads() async throws -> [ManualUpload] { [] }
   func cancel(_: [Int64]) async throws {}
   func retryFailed() async throws {}
@@ -173,10 +178,12 @@ private final class ShownBackup: Backup {
       return StandingPage(photos: photos, next: nil)
     }
     if state == "shared" {
+      let asked = asked.withLock { $0 }
       let photos: [StandingPhoto] = (0..<5).map { (i: Int) -> StandingPhoto in
         StandingPhoto(
           device: DeviceKey("s\(i)"), row: RowKey(low: Int64(i + 1)), name: "IMG_47\(20 + i).HEIC", createdAt: Shown.now - Int64(i) * 86_400_000,
-          sha1: Data(repeating: UInt8(i + 1), count: 20), standing: .shared, reason: nil, albums: ["Recents"])
+          sha1: Data(repeating: UInt8(i + 1), count: 20), standing: .shared, reason: asked.contains(DeviceKey("s\(i)")) ? .next : nil,
+          albums: ["Recents"])
       }
       return StandingPage(photos: photos, next: nil)
     }

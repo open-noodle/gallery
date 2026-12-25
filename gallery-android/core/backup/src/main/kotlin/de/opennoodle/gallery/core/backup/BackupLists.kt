@@ -32,7 +32,7 @@ enum class BackupGroup {
   Shared,
 }
 
-/** [reason] is why it is not uploaded, where that is a question. [remote] is what the server has of it, or instead of it. */
+/** [reason] is why it is not uploaded, where that is a question; of [BackupGroup.Shared] [PhotoReason.Next] where the user asked for it. [remote] is what the server has of it, or instead of it. */
 class BackupPhoto(val item: BackupItem, val reason: PhotoReason?, val remote: RemoteId? = null)
 
 /** Newest first, except that of [BackupGroup.Failed] those that were tried come first. A page may be short; [next] is null on the last. */
@@ -67,7 +67,8 @@ internal class BackupLists(
       BackupPhotos(page.map { BackupPhoto(it.item, null) }, next(page, limit))
     }
     BackupGroup.Shared -> selected(session, SelectedPart.Shared, after, limit) { _, known, _ -> PhotoReason.Next.takeIf { known == null } }.let { page ->
-      BackupPhotos(page.photos.map { BackupPhoto(it.item, null) }, page.next)
+      val asked = journal.manual(session.account).filter { !it.failed }.map { it.source }.toSet()
+      BackupPhotos(page.photos.map { photo -> BackupPhoto(photo.item, PhotoReason.Next.takeIf { Source.Device(photo.item.device) in asked }) }, page.next)
     }
     BackupGroup.LeftOut -> left(session, keptOff = false)
     BackupGroup.KeptOff -> left(session, keptOff = true)
