@@ -91,6 +91,8 @@ class BackupEngine(
   private val sync: SyncStatusPort,
   internal val journal: Journal,
   private val conditions: BackupConditions,
+  /** Whether a camera app took it: the camera bubble is about nothing else. */
+  private val isFromCamera: suspend (DeviceKey) -> Boolean,
   val tasks: TaskProgressStore = TaskProgressStore(),
   private val notifier: BackupNotifier = BackupNotifier.None,
   private val limits: UploadLimits = UploadLimits(),
@@ -108,12 +110,18 @@ class BackupEngine(
 
   /**
    * Where an upload goes besides the backup: the server album of its device album, and what the camera bubble chose while it was
-   * taken. The bubble is about what is backed up by itself: what the user uploads by hand goes only where they said.
+   * taken. The bubble is about what is backed up by itself: what the user uploads by hand goes only where they said. And it is
+   * about photos taken with a camera app: one that a messenger saved meanwhile is backed up and no more.
    */
   private suspend fun destinations(account: AccountKey, job: UploadJob): List<Destination> {
     val album = linked.target(account, job.album)?.let(Destination::Album)
-    val camera = if (job.kind == UploadKind.Automatic) journal.cameraDestinations(account, job.createdAt) else emptyList()
-    return (listOfNotNull(album) + camera).distinct()
+    return (listOfNotNull(album) + chosenForCamera(account, job)).distinct()
+  }
+
+  private suspend fun chosenForCamera(account: AccountKey, job: UploadJob): List<Destination> {
+    val key = (job.source as? Source.Device)?.key
+    if (key == null || job.kind != UploadKind.Automatic) return emptyList()
+    return journal.cameraDestinations(account, job.createdAt).takeIf { it.isNotEmpty() && isFromCamera(key) }.orEmpty()
   }
 
   /** The files on their way. */

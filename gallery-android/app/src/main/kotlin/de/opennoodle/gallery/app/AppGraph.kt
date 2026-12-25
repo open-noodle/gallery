@@ -91,6 +91,7 @@ import de.opennoodle.gallery.core.db.DatabaseLockedPhotos
 import de.opennoodle.gallery.core.db.DatabaseServerCache
 import de.opennoodle.gallery.core.db.DatabaseTimelines
 import de.opennoodle.gallery.core.db.DeviceStore
+import de.opennoodle.gallery.core.device.CameraPhotos
 import de.opennoodle.gallery.core.device.CheckedDeletion
 import de.opennoodle.gallery.core.device.DeletedOnServerCopies
 import de.opennoodle.gallery.core.device.DeviceFileTypes
@@ -129,6 +130,7 @@ import de.opennoodle.gallery.core.media.AndroidDeviceLibrary
 import de.opennoodle.gallery.core.media.AndroidMediaEvents
 import de.opennoodle.gallery.core.media.AndroidMediaSource
 import de.opennoodle.gallery.core.media.AndroidOriginals
+import de.opennoodle.gallery.core.media.cameraApps
 import de.opennoodle.gallery.core.model.AccountKey
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.AppError
@@ -426,6 +428,8 @@ class AppCore(
 
   /** Photos of this phone, with or without a server. */
   private val originals = AndroidOriginals(app)
+  private val mediaSource = AndroidMediaSource(app)
+  private val cameraPhotos = CameraPhotos(mediaSource, { what, e -> log.write(LogLevel.Warning, "device", what, e) }) { cameraApps(app) }
   private val events = AndroidMediaEvents(app).also { events ->
     locked.watch(foreground.state, events.screenOn)
     scope.forgetLocked(lockedPhotos, images::forget)
@@ -437,7 +441,7 @@ class AppCore(
       override val changes = events.changes
       override val screenOn = events.screenOn
     }
-    DeviceIndex(scope, AndroidMediaSource(app), DeviceStore(database) { zone.state.value }, originals, sessions.state, signals, onProblem = { what, e ->
+    DeviceIndex(scope, mediaSource, DeviceStore(database) { zone.state.value }, originals, sessions.state, signals, onProblem = { what, e ->
       log.write(LogLevel.Warning, "device", what, e)
     }).also { it.start() }
   }
@@ -448,7 +452,7 @@ class AppCore(
 
   /** Off until somebody turns it on. Runs while a screen is up, and in [background]. */
   val backup = BackupEngine(
-    scope, sessions, connection, backupFacts, device, originals, sync, journal, conditions, tasks,
+    scope, sessions, connection, backupFacts, device, originals, sync, journal, conditions, cameraPhotos::has, tasks,
     log = { text, error -> log.write(LogLevel.Warning, "backup", text, error) },
   ).also { ForegroundBackup(scope, it, sessions, backupFacts, foreground.state).start() }
 

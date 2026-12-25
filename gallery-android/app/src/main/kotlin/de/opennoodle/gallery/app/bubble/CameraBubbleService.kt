@@ -46,6 +46,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.opennoodle.gallery.app.GalleryApp
 import de.opennoodle.gallery.app.R
 import de.opennoodle.gallery.core.api.LogLevel
+import de.opennoodle.gallery.core.media.cameraApps
 import de.opennoodle.gallery.feature.collections.CollectionPictures
 import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.motion.Haptic
@@ -195,15 +196,14 @@ class CameraBubbleService : Service() {
 
   /**
    * Two filters, the cheaper first. Back cameras only leaves out face unlock and video calls; with usage access, only apps that
-   * take photos ([MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA], which every camera app declares) count. Without it, every use of a
-   * back camera does.
+   * take photos ([cameraApps]) count. Without it, every use of a back camera does.
    */
   private fun watchCameras() {
     if (watching != null) return
     backCameras = cameras.cameraIdList.filter { id ->
       runCatching { cameras.getCameraCharacteristics(id).get(CameraCharacteristics.LENS_FACING) == CameraCharacteristics.LENS_FACING_BACK }.getOrDefault(false)
     }.toSet()
-    cameraApps = packageManager.queryIntentActivities(Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA), 0).mapTo(mutableSetOf()) { it.activityInfo.packageName }
+    cameraApps = cameraApps(this)
     val callback = object : CameraManager.AvailabilityCallback() {
       override fun onCameraUnavailable(cameraId: String) {
         if (cameraId !in backCameras) return

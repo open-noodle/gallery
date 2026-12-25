@@ -2,6 +2,7 @@ package de.opennoodle.gallery.core.backup
 
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import de.opennoodle.gallery.core.api.CollectionTarget
+import de.opennoodle.gallery.core.device.Phone
 import de.opennoodle.gallery.core.model.AccountKey
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.testing.conformance.SyncServerModel
@@ -15,6 +16,9 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
 import java.util.concurrent.CountDownLatch
+
+/** The one camera app of the tests' phone. */
+internal const val CAMERA_APP = "com.google.android.GoogleCamera"
 
 /**
  * The camera bubble (Flutter's `camera_bubble.service.dart`): what is taken while albums or spaces are chosen goes there as well as
@@ -73,6 +77,24 @@ class CameraBubbleTest : BackupTest() {
     assertDone(2, backUp())
     assertEquals(listOf("by hand.jpg"), namesIn(cloud.albums.getValue(SyncServerModel.id("album"))))
     assertEquals(listOf("by itself.jpg"), namesIn(cloud.spaces.getValue(SyncServerModel.id("space"))))
+  }
+
+  /** All of it while the album is chosen. Without an owner the folder tells, as the emulator's camera saves to Pictures. */
+  @Test
+  fun `only what a camera app took goes to what is chosen, and all of it is backed up`() = app {
+    cloud.albums[SyncServerModel.id("album")] = mutableListOf()
+    setUp(me, Phone.CAMERA, "Pictures/", "Pictures/WhatsApp/")
+    journal.aimCamera(account, listOf(album), at(500_000))
+    phone.now = install.clock / 1000 + 1_000
+    fun save(name: String, folder: String, owner: String?) = phone.add(name, folder).also { it.owner = owner }
+    save("camera.jpg", Phone.CAMERA, CAMERA_APP)
+    save("camera elsewhere.jpg", "Pictures/", CAMERA_APP)
+    save("camera folder, nobody known.jpg", Phone.CAMERA, null)
+    save("messenger.jpg", "Pictures/WhatsApp/", "com.whatsapp")
+    save("messenger in the camera folder.jpg", Phone.CAMERA, "com.whatsapp")
+    save("elsewhere, nobody known.jpg", "Pictures/WhatsApp/", null)
+    assertDone(6, backUp())
+    assertEquals(listOf("camera elsewhere.jpg", "camera folder, nobody known.jpg", "camera.jpg"), namesIn(cloud.albums.getValue(SyncServerModel.id("album"))))
   }
 
   /** The next process hears of it from a sync, not from an answer, and goes by what is written down. */
