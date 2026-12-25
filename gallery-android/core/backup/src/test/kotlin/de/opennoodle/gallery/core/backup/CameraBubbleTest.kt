@@ -121,6 +121,30 @@ class CameraWindowsTest {
   }
 
   @Test
+  fun `the end of the bubble ends what is chosen for all but the account that has it`() = journal {
+    aimCamera(me, listOf(album), 100)
+    aimCamera(you, listOf(space), 100)
+    endCamera(keep = me, 200)
+    assertEquals(listOf(CameraWindow(100, null, listOf(album))), cameraWindows(me))
+    assertEquals(listOf(CameraWindow(100, 200, listOf(space))), cameraWindows(you))
+    endCamera(keep = null, 300)
+    assertEquals("what was taken before still goes there", listOf(Destination.Album(album.album)), cameraDestinations(me, 299))
+    assertEquals(emptyList<Destination>(), cameraDestinations(me, 300))
+    assertEquals("not ended again", listOf(CameraWindow(100, 200, listOf(space))), cameraWindows(you))
+  }
+
+  @Test
+  fun `an end before the choice leaves nothing of it, and one with nothing to end writes nothing`() = journal {
+    aimCamera(me, listOf(album), 100)
+    endCamera(keep = null, 0)
+    assertEquals(emptyList<Destination>(), cameraDestinations(me, 100))
+    val before = version
+    endCamera(keep = null, 300)
+    endCamera(keep = me, 300)
+    assertEquals(before, version)
+  }
+
+  @Test
   fun `windows that ended long ago are pruned, the open one never`() = journal {
     aimCamera(me, listOf(album), 100)
     aimCamera(me, listOf(space), 200)

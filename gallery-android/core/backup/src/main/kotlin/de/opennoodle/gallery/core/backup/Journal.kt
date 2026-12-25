@@ -495,6 +495,17 @@ class Journal private constructor(private val db: JournalDatabase, private val s
     }
   }
 
+  /**
+   * From [at] on, nothing is chosen for any account but [keep]: the bubble is not there to show it. What was taken before keeps
+   * going where it was to go.
+   */
+  suspend fun endCamera(keep: AccountKey?, at: Long) {
+    val open = "to_at IS NULL AND account != ?1"
+    // Asked again and again, and hardly ever is there one: no write then, which everybody who follows the journal would hear of.
+    if (db.read { single("SELECT 1 FROM camera_window WHERE $open LIMIT 1", keep?.let { known(it) } ?: -1L) { true } } == null) return
+    write("end camera") { execute("UPDATE camera_window SET to_at = max(from_at, ?2) WHERE $open", keep?.let { known(it) } ?: -1L, at) }
+  }
+
   /** The windows, the newest first. */
   suspend fun cameraWindows(account: AccountKey): List<CameraWindow> = db.read {
     query("$WINDOW WHERE account = ?1 ORDER BY from_at DESC, id DESC", known(account)) { window(it) }
