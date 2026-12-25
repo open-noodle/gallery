@@ -6,9 +6,11 @@ import de.opennoodle.gallery.core.model.AppException
 import de.opennoodle.gallery.core.model.create.CollageMaker
 import de.opennoodle.gallery.core.rest.editor.Look
 import de.opennoodle.gallery.core.rest.editor.MarkupKind
+import de.opennoodle.gallery.core.rest.editor.MarkupMark
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -122,6 +124,29 @@ class CollageModelTest {
     assertEquals(model.maker, back.maker)
     assertEquals(model.looks to CollageModel.Tab.Markup, back.looks to back.tab)
     assertEquals(model.drawing.draft.marks, back.drawing.draft.marks)
+  }
+
+  @Test
+  fun `a page that an earlier version of the app kept comes back`() = runBlocking {
+    val model = model(8)
+    val maker = model.maker.with(model.maker.design.copy(title = "Iceland"))
+    val back = CollageModel.saver(ports).restore(Json.encodeToString(CollageMaker.serializer(), maker))!!
+    assertEquals(maker, back.maker)
+    assertEquals(CollageLooks() to CollageModel.Tab.Design, back.looks to back.tab)
+    assertTrue(back.drawing.draft.marks.isEmpty())
+  }
+
+  @Test
+  fun `of a drawing larger than Android keeps, what came first comes back`() = runBlocking {
+    val model = model(2)
+    val lines = List(60) { line -> MarkupMark(MarkupKind.Pen, List(4000) { (it + line) % 9999 / 10_000.0 }) }
+    model.drawing.change { it.copy(marks = lines) }
+    val saver = CollageModel.saver(ports)
+    val kept = with(saver) { Savable.save(model) }!!
+    assertTrue("${kept.length}", kept.length < 250_000)
+    val back = saver.restore(kept)!!.drawing.draft.marks
+    assertTrue("${back.size}", back.size in 2..<lines.size)
+    assertEquals(lines.take(back.size), back)
   }
 
   @Test

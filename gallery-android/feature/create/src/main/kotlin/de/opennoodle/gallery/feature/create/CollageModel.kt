@@ -27,6 +27,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -184,9 +185,11 @@ class CollageModel(val ports: CreatePorts, maker: CollageMaker, private val now:
 
     /** What is on the page outlives the process; its pictures are loaded again, and there is no way back to earlier drawings. */
     fun saver(ports: CreatePorts): Saver<CollageModel, String> = Saver(
-      save = { Json.encodeToString(Kept.serializer(), Kept(it.maker, it.looks, it.history.present.marks, it.tab)) },
+      save = { Json.encodeToString(Kept.serializer(), Kept(it.maker, it.looks, fitting(it.history.present.marks), it.tab)) },
       restore = { text ->
-        val kept = Json.decodeFromString(Kept.serializer(), text)
+        // An earlier version of the app kept the maker alone.
+        val isMaker = "maker" !in Json.parseToJsonElement(text).jsonObject
+        val kept = Json.decodeFromString(Kept.serializer(), if (isMaker) """{"maker":$text}""" else text)
         CollageModel(ports, kept.maker).apply {
           looks = kept.looks
           history = EditHistory(EditDraft(marks = kept.marks))
@@ -195,8 +198,21 @@ class CollageModel(val ports: CreatePorts, maker: CollageMaker, private val now:
       },
     )
 
+    /** Android ends an app that keeps more than about a megabyte, so of a very large drawing only what came first is kept. */
+    private fun fitting(marks: List<MarkupMark>): List<MarkupMark> {
+      var length = 0
+      return marks.takeWhile {
+        length += Json.encodeToString(MarkupMark.serializer(), it).length
+        length <= MOST_DRAWN
+      }
+    }
+
+    private const val MOST_DRAWN = 200_000
+
     @Serializable
-    private data class Kept(val maker: CollageMaker, val looks: CollageLooks, val marks: List<MarkupMark>, val tab: Tab)
+    private data class Kept(
+      val maker: CollageMaker, val looks: CollageLooks = CollageLooks(), val marks: List<MarkupMark> = emptyList(), val tab: Tab = Tab.Design,
+    )
   }
 }
 
