@@ -266,9 +266,10 @@ describe('/timeline', () => {
   });
 
   describe('GET /timeline/buckets — withSharedSpaces and withPartners', () => {
-    // These flags are gated server-side: timeline.service.ts:91-113 throws 400 if
-    // visibility is undefined OR set to Archive (because requestedArchived is true in
-    // both cases), so all calls in this block must pass `visibility=TIMELINE` explicitly.
+    // These flags are gated server-side: an explicit visibility=archive is a 400 with either flag. An unset
+    // visibility means the timeline with withPartners (upstream), and with withSharedSpaces your own timeline +
+    // archive and the spaces as the timeline shows them (#1530). Calls here pass `visibility=timeline` to keep
+    // the counts to timeline assets.
 
     it('withSharedSpaces=true makes a non-owner member see space content via their own timeline', async () => {
       // spaceEditor owns 1 asset (editorAssetId, NOT in the space). Without withSharedSpaces,
@@ -343,22 +344,30 @@ describe('/timeline', () => {
       expect(total(body)).toBe(3);
     });
 
-    it('withSharedSpaces=true without explicit visibility throws 400 with the right message', async () => {
-      // Pinned by the backlog "Observed invariants" section. timeline.service.ts:103-113
-      // treats `visibility === undefined` as `requestedArchived = true` and rejects when
-      // either flag is set. Folded into T05 because it's the visibility-semantics task.
-      // We check the error message specifically so a future unrelated 400 (e.g. a DTO
-      // validation change) doesn't silently still satisfy the test.
+    it('withSharedSpaces=true with visibility=archive throws 400 with the right message', async () => {
+      // An explicit archive would be every member's archive, so it stays refused; an unset visibility is accepted
+      // since #1530 (see the visibility filters block). We check the error message specifically so a future
+      // unrelated 400 (e.g. a DTO validation change) doesn't silently still satisfy the test.
       const { status, body } = await request(app)
-        .get('/timeline/buckets?withSharedSpaces=true')
+        .get('/timeline/buckets?visibility=archive&withSharedSpaces=true')
         .set(asBearerAuth(ctx.spaceOwner.token!));
       expect(status).toBe(400);
       expect((body as { message?: string }).message).toMatch(/withSharedSpaces/);
     });
 
+    it('withSharedSpaces=true without explicit visibility is accepted, as the Tags page sends it (#1530)', async () => {
+      // spaceOwner owns 2 timeline assets, none archived; the space adds nothing new to them. Same total as the
+      // explicit visibility=timeline case.
+      const { status, body } = await request(app)
+        .get('/timeline/buckets?withSharedSpaces=true')
+        .set(asBearerAuth(ctx.spaceOwner.token!));
+      expect(status).toBe(200);
+      expect(total(body)).toBe(2);
+    });
+
     it('withPartners=true without explicit visibility defaults to the timeline', async () => {
       // Upstream (immich-32565) now defaults the visibility to timeline for a timeline that includes other
-      // users, instead of rejecting it; withSharedSpaces keeps the 400 above. Same total as the explicit
+      // users, instead of rejecting it; withSharedSpaces alone keeps your own archive (#1530). Same total as the explicit
       // visibility=timeline case.
       const { status, body } = await request(app)
         .get('/timeline/buckets?withPartners=true')
@@ -498,8 +507,8 @@ describe('/timeline', () => {
       }
     });
 
-    // Favorites search across spaces (specs/2026-10-23-mobile-search-redesign-design.md): visibility may be unset
-    // only together with isFavorite=true; other owners' archived photos stay out (server/src/gallery/utils/favorites-scope.ts).
+    // Favorites search across spaces (specs/2026-10-23-mobile-search-redesign-design.md): visibility may be unset,
+    // and since #1530 also without isFavorite; other owners' archived photos stay out (server/src/gallery/utils/favorites-scope.ts).
     it('withSharedSpaces + isFavorite WITHOUT explicit visibility is accepted', async () => {
       const { status } = await request(app)
         .get('/timeline/buckets?withSharedSpaces=true&isFavorite=true')
@@ -507,11 +516,13 @@ describe('/timeline', () => {
       expect(status).toBe(200);
     });
 
-    it('withSharedSpaces WITHOUT explicit visibility and without isFavorite still 400s', async () => {
-      const { status } = await request(app)
+    it('withSharedSpaces WITHOUT explicit visibility and without isFavorite is accepted too (#1530)', async () => {
+      // spaceViewer owns nothing; the space shows them its 1 asset, as the timeline does.
+      const { status, body } = await request(app)
         .get('/timeline/buckets?withSharedSpaces=true')
         .set(asBearerAuth(ctx.spaceViewer.token!));
-      expect(status).toBe(400);
+      expect(status).toBe(200);
+      expect(total(body)).toBe(1);
     });
   });
 
@@ -612,6 +623,16 @@ describe('/timeline', () => {
         .set(asBearerAuth(visibilityUser.accessToken));
       expect(status).toBe(200);
       expect(total(body)).toBe(1);
+    });
+
+    it('withSharedSpaces=true with no visibility keeps your own archive, like the default (#1530)', async () => {
+      // What the Tags page asks for: timeline + archive of your own (hidden and trashed stay out), plus the spaces
+      // as the timeline shows them (visibilityUser is in none).
+      const { status, body } = await request(app)
+        .get('/timeline/buckets?withSharedSpaces=true')
+        .set(asBearerAuth(visibilityUser.accessToken));
+      expect(status).toBe(200);
+      expect(total(body)).toBe(2);
     });
 
     it('visibility=hidden returns only hidden assets', async () => {

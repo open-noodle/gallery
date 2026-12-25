@@ -77,6 +77,16 @@ timeline visibility to servers that lack it.
   among the refused ones; an explicit archive with either flag stays refused there, on both endpoints.
 - Oracle: the variants and checks above.
 - Web: `tags-page.spec.ts` asserts the page still sends `withSharedSpaces` (#647) and no longer sends `visibility`.
+  The browser specs `web/test/medium/specs/filtered-views/selection.spec.ts` and `viewer.spec.ts` go back to upstream's
+  rows for the Tags page: a photo archived there stays (from a selection) or the viewer advances past it. Gallery had
+  changed them to "leaves" when #651's behaviour came in; the Favorites rows keep Gallery's "leaves".
+- E2E: `e2e/src/specs/server/api/timeline.e2e-spec.ts` checks that `withSharedSpaces` with no visibility is accepted
+  (your own timeline + archive, the spaces as the timeline shows them) and that an explicit archive with it is still a
+  400.
+- Search contract: the two fixtures that recorded the refusal are re-recorded under new names,
+  `options-shared-without-visibility` and `timeline-buckets-shared-without-visibility` (in
+  `mobile/test/fixtures/search_contract/`, written by `gallery-search-contract.e2e-spec.ts`); the iOS contract test
+  replays them by hand, as it does the partner fixtures. No app sends these requests yet.
 
 ## Upstream diff
 
