@@ -41,6 +41,10 @@ struct MarkupPad: View {
       if let selected = model.markup.selected { selection(selected) }
     }
     .gesture(draw)
+    .simultaneousGesture(
+      SpatialEventGesture().onChanged { fingers in
+        if fingers.count(where: { $0.phase == .active }) > 1 { model.cancelMarkup() }
+      })
     .onChange(of: isDown) { if !isDown { lift() } }
     .disabled(model.tools[.markup] != .available)
     .focusable()

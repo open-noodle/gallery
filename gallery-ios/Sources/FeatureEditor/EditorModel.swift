@@ -490,6 +490,12 @@ import UIMotion
     markup.release()
   }
 
+  /// A second finger came down: the line goes back, and the finger that is still down draws nothing more.
+  func cancelMarkup() {
+    holding?.cancel()
+    markup.cancel()
+  }
+
   /// The drawing with its pictures, for the size the photo has; nil without one.
   private func markupUpload() async throws -> MarkupUpload? {
     let marks = sentMarks

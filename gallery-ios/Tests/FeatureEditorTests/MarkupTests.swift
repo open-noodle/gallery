@@ -315,6 +315,18 @@ struct MarkupDrawingTests {
     #expect(!m.markup.isSigning && m.markup.marks.count == 2, "the next time it is there")
   }
 
+  @Test func aSecondFingerTakesTheLineBack() async {
+    let (m, _, _) = await opened([Self.pen])
+    let canvas = m.markupCanvas(400, 300)
+    m.pressMarkup(MarkupPoint(100, 150), canvas)
+    m.dragMarkup(MarkupPoint(200, 150), canvas)
+    #expect(m.markup.marks.count == 2)
+    m.cancelMarkup()
+    m.dragMarkup(MarkupPoint(300, 150), canvas)
+    m.releaseMarkup()
+    #expect(m.markup.marks == [Self.pen] && !m.hasChanges)
+  }
+
   /// A finger that rests turns what it drew into the shape it looks like.
   @Test func aLineThatRestsGetsNeat() async {
     let (m, _, _) = await opened()
