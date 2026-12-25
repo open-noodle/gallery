@@ -67,6 +67,26 @@ public struct IndexStatus: Hashable, Sendable {
   }
 }
 
+/// What an album list without albums says. Albums are stored once every new photo was read, so until the library has been
+/// read to its end, an empty list does not say that there are none.
+public enum NoAlbums: Hashable, Sendable {
+  case none
+  /// `seen` of `total` photos are read. `total` is 0 while it is not known how many there are.
+  case reading(seen: Int, total: Int)
+  case unreadable
+}
+
+extension IndexStatus {
+  public var noAlbums: NoAlbums {
+    guard access.canRead else { return .none }
+    if case .failed = phase { return .unreadable }
+    if completedAt != nil { return .none }
+    if case let .scanning(seen, total) = phase { return .reading(seen: seen, total: total) }
+    // Also `.noAccess`, right after access was given.
+    return .reading(seen: 0, total: 0)
+  }
+}
+
 /// Why a photo has no checksum although it was tried.
 public enum HashFailure: String, CaseIterable, Sendable {
   /// It was edited while it was read.
