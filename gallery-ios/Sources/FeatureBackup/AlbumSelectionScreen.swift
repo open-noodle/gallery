@@ -54,7 +54,8 @@ public struct AlbumSelectionScreen: View {
   }
 
   @ViewBuilder private var albums: some View {
-    if let albums = model.albums {
+    switch model.listing {
+    case let .albums(albums):
       Section {
         if !model.selected.isEmpty || !model.excluded.isEmpty { chips }
         if size.isAccessibilitySize { all } else { HStack { all } }
@@ -67,9 +68,18 @@ public struct AlbumSelectionScreen: View {
         if model.shown.isEmpty { Text(tr(model.query.isEmpty ? S.no_albums_found : S.album_search_not_found)) }
         ForEach(model.shown) { album in AlbumRow(album: album, model: model, openAlbum: openAlbum) }
       }
-    } else if model.hasFailed {
+    case let .reading(seen, total):
+      Section {
+        ReadingProgress(
+          tr(S.backup_say_device_looking), seen: seen, total: total,
+          count: "\(seen.formatted(.number.locale(tr.locale.locale))) / \(total.formatted(.number.locale(tr.locale.locale)))"
+        )
+      }
+    case .unreadable:
+      Section { Notice(tr(S.backup_say_device_unread), .problem) }
+    case .failed:
       Section { Notice(tr(S.scaffold_body_error_occurred), .problem) }
-    } else {
+    case .loading:
       Section { ProgressView().frame(maxWidth: .infinity) }
     }
   }
