@@ -34,7 +34,6 @@ import de.opennoodle.gallery.core.model.SessionState
 import de.opennoodle.gallery.core.model.Tab
 import de.opennoodle.gallery.core.model.Session
 import de.opennoodle.gallery.feature.memories.ExoClips
-import de.opennoodle.gallery.feature.memories.ExoRecapMusic
 import de.opennoodle.gallery.feature.memories.LocalMemoryStage
 import de.opennoodle.gallery.feature.memories.MemoryAction
 import de.opennoodle.gallery.feature.memories.MemoryActions
@@ -44,6 +43,7 @@ import de.opennoodle.gallery.feature.memories.Offer
 import de.opennoodle.gallery.feature.memories.RecapPorts
 import de.opennoodle.gallery.feature.memories.TimelineVisit
 import de.opennoodle.gallery.feature.memories.rememberMemoryStage
+import de.opennoodle.gallery.ui.music.ExoRecapMusic
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted

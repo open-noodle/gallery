@@ -78,6 +78,7 @@ import de.opennoodle.gallery.ui.motion.Haptic
 import de.opennoodle.gallery.ui.motion.LocalHaptics
 import de.opennoodle.gallery.ui.motion.LocalMotionPolicy
 import de.opennoodle.gallery.ui.motion.Spring
+import de.opennoodle.gallery.ui.music.RecapMusic
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.max
@@ -106,7 +107,7 @@ internal fun Chrome(m: PlayerState, reel: Reel, words: MemoryWords, here: Boolea
         Spacer(Modifier.weight(1f))
         if (!online) OfflineMark()
         if (shot.isFilm && !shot.noClip) RoundButton(if (muted) MemoryIcons.Muted else MemoryIcons.Sound, tr(if (muted) S.media_chrome_unmute else S.media_chrome_mute), "memory-sound", tint = OnPhoto.content, onClick = onMute)
-        if (music.tracks.isNotEmpty()) RoundButton(if (music.chosen == null) MemoryIcons.NoMusic else MemoryIcons.Music, tr(S.recap_music), "memory-music", tint = OnPhoto.content) { m.choosing = true }
+        if (music.tracks.isNotEmpty()) RoundButton(if (music.chosen == null) Icons.NoMusic else Icons.Music, tr(S.recap_music), "memory-music", tint = OnPhoto.content) { m.choosing = true }
         RoundButton(if (m.paused) MemoryIcons.Play else MemoryIcons.Pause, tr(if (m.paused) S.play_memories else S.pause_memories), "memory-pause", tint = OnPhoto.content) { m.paused = !m.paused }
       }
     }
@@ -274,7 +275,7 @@ internal fun Epilogue(play: MemoryPlay, pictures: MemoryPictures, here: Boolean,
         MainButton(tr(S.memories_start_over), again, Modifier.padding(top = 22.dp).testTag("memory-again"), icon = MemoryIcons.Again, fill = false)
       }
       Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Brush.verticalGradient(0f to Color.Transparent, .4f to Night)).padding(top = 20.dp, bottom = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Icon(MemoryIcons.Up, null, Modifier.size(28.dp), tint = OnPhoto.content)
+        Icon(Icons.Up, null, Modifier.size(28.dp), tint = OnPhoto.content)
         Text(tr(S.memories_swipe_to_close), color = OnPhoto.content.copy(.85f), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
       }
       RoundButton(Icons.Back, tr(S.back), "memory-close", Modifier.padding(start = 6.dp, top = 15.dp), tint = OnPhoto.content, onClick = close)

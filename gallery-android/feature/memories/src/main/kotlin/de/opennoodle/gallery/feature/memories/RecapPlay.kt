@@ -10,6 +10,7 @@ import androidx.compose.runtime.setValue
 import de.opennoodle.gallery.core.api.Recaps
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.ui.motion.MEMORY_STAY_MILLIS
+import de.opennoodle.gallery.ui.music.RecapMusic
 
 /** What the recaps need of the app. */
 interface RecapPorts {

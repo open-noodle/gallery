@@ -25,6 +25,7 @@ import de.opennoodle.gallery.core.api.RecapList
 import de.opennoodle.gallery.core.api.RecapPage
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.ui.motion.MotionPolicy
+import de.opennoodle.gallery.ui.music.RecapTrack
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith

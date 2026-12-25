@@ -9,6 +9,7 @@ dependencies {
   implementation(project(":core:api"))
   implementation(project(":ui:design"))
   implementation(project(":ui:motion"))
+  implementation(project(":ui:music"))
   implementation(libs.androidx.core.ktx)
   implementation(libs.compose.material3)
   implementation(libs.coroutines.android)

@@ -83,6 +83,8 @@ import de.opennoodle.gallery.ui.motion.LocalMotionPolicy
 import de.opennoodle.gallery.ui.motion.MEMORY_STAY_MILLIS
 import de.opennoodle.gallery.ui.motion.MotionPolicy
 import de.opennoodle.gallery.ui.motion.Spring
+import de.opennoodle.gallery.ui.music.RecapMusic
+import de.opennoodle.gallery.ui.music.RecapMusicSheet
 import kotlin.math.abs
 import kotlin.math.hypot
 import kotlinx.coroutines.CancellationException

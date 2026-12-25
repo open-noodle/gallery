@@ -1,4 +1,4 @@
-package de.opennoodle.gallery.feature.memories
+package de.opennoodle.gallery.ui.music
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -41,16 +41,16 @@ import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.tr
 import kotlinx.coroutines.launch
 
-/** Which music plays under the recap or the memory, or none. It plays while one chooses. */
+/** Which music plays under the recap, the memory or the film, or none. It plays while one chooses. [noneMood] says what none is like here. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun RecapMusicSheet(music: RecapMusic, onDismiss: () -> Unit) {
+fun RecapMusicSheet(music: RecapMusic, noneMood: String = tr(S.recap_music_none_mood), onDismiss: () -> Unit) {
   val scope = rememberCoroutineScope()
   val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) scope.launch { music.add(uri) } }
   val pick = { open.launch(arrayOf("audio/*", "application/ogg")) }
   Sheet(tr(S.recap_music), onDismiss) {
     Column(Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState()).selectableGroup()) {
-      music.suited?.let { Choice(MemoryIcons.Memories, tr(S.memory_music_picked), it.words().first, PICKED, music.isPicked, onClick = music::choosePicked) }
+      music.suited?.let { Choice(Icons.Memories, tr(S.memory_music_picked), it.words().first, PICKED, music.isPicked, onClick = music::choosePicked) }
       val chosen = if (music.isPicked) null else music.chosen
       for ((set, tracks) in music.tracks.groupBy { it.set }) {
         if (set == null) Loops(tracks, chosen, music::choose) else Fold(set, tracks, chosen, music::choose)
@@ -58,14 +58,14 @@ internal fun RecapMusicSheet(music: RecapMusic, onDismiss: () -> Unit) {
       val own = music.own
       if (own != null) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-          Choice(MemoryIcons.Music, own.name, tr(S.recap_music_own), own.id, chosen == own, Modifier.weight(1f)) { music.choose(own) }
+          Choice(Icons.Music, own.name, tr(S.recap_music_own), own.id, chosen == own, Modifier.weight(1f)) { music.choose(own) }
           QuietButton(tr(S.change), "recap-music-change", onClick = pick)
         }
       } else {
         val mood = if (music.hasFailed) tr(S.recap_music_failed) else tr(S.recap_music_own_mood)
         Line(Icons.Add, tr(S.recap_music_own), mood, false, Modifier.testTag("recap-music-add").clickable(role = Role.Button, onClick = pick))
       }
-      Choice(MemoryIcons.NoMusic, tr(S.recap_music_none), tr(S.recap_music_none_mood), "none", !music.isPicked && chosen == null) { music.choose(null) }
+      Choice(Icons.NoMusic, tr(S.recap_music_none), noneMood, "none", !music.isPicked && chosen == null) { music.choose(null) }
     }
   }
 }
@@ -74,7 +74,7 @@ internal fun RecapMusicSheet(music: RecapMusic, onDismiss: () -> Unit) {
 private fun Loops(tracks: List<RecapTrack>, chosen: RecapSong?, choose: (RecapTrack) -> Unit) {
   for (track in tracks) {
     val (name, mood) = track.words()
-    Choice(MemoryIcons.Music, name, mood, track.id, chosen == track) { choose(track) }
+    Choice(Icons.Music, name, mood, track.id, chosen == track) { choose(track) }
   }
 }
 
@@ -88,7 +88,7 @@ private fun Fold(set: String, tracks: List<RecapTrack>, chosen: RecapSong?, choo
     if (isOpen) collapse { isOpen = false; true } else expand { isOpen = true; true }
   }
   val isHere = inside != null && !isOpen
-  Line(if (isOpen) MemoryIcons.Up else StatusIcons.ExpandMore, name, if (isHere) inside.words().first else mood, isHere, turn)
+  Line(if (isOpen) Icons.Up else StatusIcons.ExpandMore, name, if (isHere) inside.words().first else mood, isHere, turn)
   if (isOpen) Column(Modifier.padding(start = 24.dp)) { Loops(tracks, chosen, choose) }
 }
 
@@ -118,7 +118,7 @@ private fun Line(icon: ImageVector, name: String, mood: String?, isChosen: Boole
 
 /** What it is called and what it is like. */
 @Composable
-private fun RecapTrack.words(): Pair<String, String?> = when (id) {
+fun RecapTrack.words(): Pair<String, String?> = when (id) {
   "daylight" -> tr(S.recap_music_daylight) to tr(S.recap_music_daylight_mood)
   "neon" -> tr(S.recap_music_neon) to tr(S.recap_music_neon_mood)
   "sunday" -> tr(S.recap_music_sunday) to tr(S.recap_music_sunday_mood)

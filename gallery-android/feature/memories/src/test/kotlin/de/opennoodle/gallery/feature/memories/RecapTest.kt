@@ -7,7 +7,6 @@ import android.graphics.Color
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
-import androidx.core.net.toUri
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.opennoodle.gallery.core.api.Recap
@@ -25,8 +24,6 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.GraphicsMode
 import java.time.LocalDate
 import java.util.Locale
-import kotlin.math.abs
-import kotlin.math.roundToLong
 
 /** What needs no screen. The same cases as the web's `recap.spec.ts` and the iOS app's `RecapTests`. */
 @RunWith(AndroidJUnit4::class)
@@ -215,65 +212,6 @@ class RecapTest {
     assertEquals(1, play.page)
     play.run(200)
     assertEquals(2, play.page)
-  }
-
-  @Test
-  fun `every track has its file, and a page ends on a beat of it`() {
-    val tracks = RecapTrack.all(context)
-    assertEquals(context.assets.list("recap-music")!!.toSet(), (tracks.map { "${it.id}.mp3" } + "tracks.json").toSet())
-    for (track in tracks) {
-      val beats = track.samples / 44_100.0 * track.bpm / 60
-      assertEquals("${track.id} is whole bars", 0.0, beats.roundToLong() % (4.0 * track.beats), 0.0)
-      val step = track.samples / 44.1 / beats.roundToLong() * track.beats
-      assertEquals(track.beats * 60_000.0 / track.bpm, step, 1.0)
-      for (position in listOf(0.0, 1_300.0, 17_000.0)) {
-        val stay = track.fitting(position, 5_000.0)
-        assertTrue(abs(stay - 5_000) <= step / 2 + 1e-6)
-        assertEquals(0.0, abs((position + stay) / step - ((position + stay) / step).roundToLong()), 1e-6)
-      }
-    }
-  }
-
-  @Test
-  fun `music begins by itself, unless another app plays or it was turned off`() {
-    val tracks = RecapTrack.all(context)
-    val own = OwnSong("content://songs/1".toUri(), "ours")
-    assertEquals("finish", firstSong(null, tracks, null, othersPlay = false)?.id)
-    assertNull(firstSong(null, tracks, null, othersPlay = true))
-    assertNull(firstSong("", tracks, own, othersPlay = false))
-    assertEquals("neon", firstSong("neon", tracks, own, othersPlay = true)?.id)
-    assertEquals(own, firstSong(OwnSong.ID, tracks, own, othersPlay = true))
-    assertNull("a song that is gone is no song", firstSong(OwnSong.ID, tracks, null, othersPlay = false))
-  }
-
-  @Test
-  fun `a memory begins with the loop that suits it, unless another app plays or something was chosen`() {
-    assertTrue(beginsPicked(null, othersPlay = false))
-    assertFalse(beginsPicked(null, othersPlay = true))
-    assertTrue("what was chosen plays", beginsPicked(PICKED, othersPlay = true))
-    assertFalse(beginsPicked("", othersPlay = false))
-    assertFalse(beginsPicked("neon", othersPlay = false))
-  }
-
-  @Test
-  fun `the memories' music is no choice for the recaps`() {
-    val kept = context.getSharedPreferences("recaps", Context.MODE_PRIVATE)
-    val music = ExoRecapMusic(context, "memory-music", picks = true)
-    music.choose(RecapTrack("neon", 112, 755_968))
-    assertEquals("neon" to null, kept.getString("memory-music", null) to kept.getString("music", null))
-    music.choosePicked()
-    assertEquals(PICKED, kept.getString("memory-music", null))
-    assertTrue(music.isPicked)
-    music.choose(null)
-    assertFalse(music.isPicked)
-  }
-
-  @Test
-  fun `a loop is handed on as a WAV file`() {
-    val wav = RecapLoop.wav(ByteArray(12) { it.toByte() }, 4, 8)
-    assertEquals(52, wav.size)
-    assertEquals("RIFF" to "WAVEfmt ", wav.decodeToString(0, 4) to wav.decodeToString(8, 16))
-    assertEquals((4..11).toList(), wav.drop(44).map { it.toInt() })
   }
 
   @Test

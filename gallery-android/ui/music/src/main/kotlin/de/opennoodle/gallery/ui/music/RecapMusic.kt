@@ -1,4 +1,4 @@
-package de.opennoodle.gallery.feature.memories
+package de.opennoodle.gallery.ui.music
 
 import android.content.Context
 import android.content.Intent
@@ -25,17 +25,21 @@ import androidx.media3.datasource.ByteArrayDataSource
 import androidx.media3.datasource.DataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
+import de.opennoodle.gallery.core.model.create.Film
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
+import java.io.ByteArrayOutputStream
 import java.io.IOException
+import java.io.InputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import kotlin.math.roundToLong
+import kotlin.math.max
+import kotlin.math.roundToInt
 
-/** What can play under a recap. [id] is kept of the choice. */
+/** What can play under a recap, a memory or a film. [id] is kept of the choice. */
 sealed interface RecapSong {
   val id: String
 }
@@ -49,15 +53,9 @@ data class OwnSong(val uri: Uri, val name: String) : RecapSong {
   }
 }
 
-/** One of the loops under a recap, [samples] long at 44.1 kHz. A page turns after [beats]. The loops of a [set] are folded away in the list. */
+/** One of the loops, [samples] long at 44.1 kHz. A page turns after [beats]. The loops of a [set] are folded away in the list. */
 data class RecapTrack(override val id: String, val bpm: Int, val samples: Int, val beats: Int = 2, val set: String? = null) : RecapSong {
-  /** How long a page stays that begins [position] ms into the loop, so that it ends on a beat pages turn on and near [wanted]. */
-  fun fitting(position: Double, wanted: Double): Double {
-    // Not 60 / bpm: a loop is a whole number of samples, so its beats are a hair off.
-    val length = samples * 1000.0 / RATE
-    val step = length / (length * bpm / 60_000).roundToLong() * beats
-    return ((position + wanted) / step).roundToLong() * step - position
-  }
+  val beat get() = Film.Beat(bpm.toDouble(), beats, samples)
 
   companion object {
     const val RATE = 44_100
@@ -73,7 +71,7 @@ data class RecapTrack(override val id: String, val bpm: Int, val samples: Int, v
   }
 }
 
-/** The music under a recap or a memory: what was chosen last on this phone, for each its own. Until then a loop, unless another app plays. Main thread. */
+/** The music under a recap, a memory or a film: what was chosen last on this phone, for each its own. Until then a loop, unless another app plays. Main thread. */
 interface RecapMusic {
   /** Without any there is no music to choose. */
   val tracks: List<RecapTrack>
@@ -103,6 +101,18 @@ interface RecapMusic {
 
   /** How long the page that begins now stays: [wanted] ms, or a little more or less so that it turns on the beat. */
   fun stay(wanted: Float): Float
+
+  /** Back to where the song begins. */
+  fun restart()
+
+  /**
+   * Seconds since the song began, which a film's photos follow. Null while none plays: a clock has to do then. A loop shorter than the
+   * film begins again, so [last] is where the film was.
+   */
+  fun position(last: Double): Double?
+
+  /** [chosen] as the file it is, for the server to put under a film. Null for no music. An IOException where it is gone or larger than [most] bytes. */
+  suspend fun file(most: Int): ByteArray?
   fun close()
 
   object None : RecapMusic {
@@ -119,9 +129,15 @@ interface RecapMusic {
     override suspend fun play() = Unit
     override fun pause(on: Boolean) = Unit
     override fun stay(wanted: Float) = wanted
+    override fun restart() = Unit
+    override fun position(last: Double): Double? = null
+    override suspend fun file(most: Int): ByteArray? = null
     override fun close() = Unit
   }
 }
+
+/** A song of [duration] that is at [now], for a film that was at [last]: it may have begun again since. */
+internal fun songPosition(now: Double, duration: Double, last: Double) = now + max(0, ((last - now) / duration).roundToInt()) * duration
 
 /** What a recap begins with. [kept] is the id of the last choice: empty for no music, null before there was one. */
 internal fun firstSong(kept: String?, tracks: List<RecapTrack>, own: OwnSong?, othersPlay: Boolean): RecapSong? = when (kept) {
@@ -282,7 +298,32 @@ class ExoRecapMusic(private val context: Context, private val key: String = "mus
     // The beat of the user's own is not known.
     val track = playing as? RecapTrack ?: return wanted
     val at = player?.takeIf { it.isPlaying } ?: return wanted
-    return track.fitting(at.currentPosition + RecapLoop.CUT * 1000.0 / RecapTrack.RATE, wanted.toDouble()).toFloat()
+    val position = at.currentPosition / 1000.0 + RecapLoop.CUT.toDouble() / RecapTrack.RATE
+    return (track.beat.fitting(position, wanted / 1000.0) * 1000).toFloat()
+  }
+
+  override fun restart() {
+    player?.seekTo(0)
+  }
+
+  override fun position(last: Double): Double? {
+    val at = player?.takeIf { it.isPlaying && it.duration > 0 } ?: return null
+    return songPosition(at.currentPosition / 1000.0, at.duration / 1000.0, last)
+  }
+
+  override suspend fun file(most: Int): ByteArray? {
+    val song = chosen ?: return null
+    return withContext(Dispatchers.IO) {
+      val stream = try {
+        when (song) {
+          is OwnSong -> context.contentResolver.openInputStream(song.uri)
+          is RecapTrack -> context.assets.open("${RecapTrack.FOLDER}/${song.id}.mp3")
+        }
+      } catch (e: SecurityException) {
+        throw IOException(e)
+      }
+      (stream ?: throw IOException("${song.id} cannot be read")).use { it.readUpTo(most) }
+    }
   }
 
   override fun close() {
@@ -300,6 +341,18 @@ class ExoRecapMusic(private val context: Context, private val key: String = "mus
     const val SONG = "song"
     const val SONG_NAME = "song-name"
     const val VOLUME = .8f
+  }
+}
+
+/** All there is, or an IOException: a file of the user's can be of any size, and is not to fill the memory. */
+internal fun InputStream.readUpTo(most: Int): ByteArray {
+  val all = ByteArrayOutputStream()
+  val part = ByteArray(1 shl 16)
+  while (true) {
+    val size = read(part)
+    if (size < 0) return all.toByteArray()
+    if (all.size() + size > most) throw IOException("more than $most bytes")
+    all.write(part, 0, size)
   }
 }
 

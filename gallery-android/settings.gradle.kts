@@ -21,7 +21,7 @@ rootProject.name = "gallery-android"
 include(":app")
 include(":core:model", ":core:api", ":core:http", ":core:rest", ":core:db", ":core:db-bench", ":core:device", ":core:sync")
 include(":core:backup", ":core:media", ":core:image")
-include(":ui:design", ":ui:map", ":ui:motion", ":ui:timeline")
+include(":ui:design", ":ui:map", ":ui:motion", ":ui:music", ":ui:timeline")
 include(
   ":feature:actions", ":feature:backup", ":feature:cleanup", ":feature:collections", ":feature:connect", ":feature:create", ":feature:editor", ":feature:folders", ":feature:incoming",
   ":feature:library", ":feature:locked",

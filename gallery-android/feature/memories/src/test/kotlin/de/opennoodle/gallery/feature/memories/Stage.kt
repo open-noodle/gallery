@@ -57,6 +57,10 @@ import de.opennoodle.gallery.ui.motion.Haptics
 import de.opennoodle.gallery.ui.motion.LocalHaptics
 import de.opennoodle.gallery.ui.motion.LocalMotionPolicy
 import de.opennoodle.gallery.ui.motion.MotionPolicy
+import de.opennoodle.gallery.ui.music.OwnSong
+import de.opennoodle.gallery.ui.music.RecapMusic
+import de.opennoodle.gallery.ui.music.RecapSong
+import de.opennoodle.gallery.ui.music.RecapTrack
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -313,6 +317,9 @@ class FakeMusic : RecapMusic {
   }
 
   override fun stay(wanted: Float) = stays ?: wanted
+  override fun restart() = Unit
+  override fun position(last: Double): Double? = null
+  override suspend fun file(most: Int): ByteArray? = null
   override fun close() {
     closings++
   }

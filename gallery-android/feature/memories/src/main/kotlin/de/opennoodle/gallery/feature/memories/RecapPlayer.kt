@@ -103,6 +103,7 @@ import de.opennoodle.gallery.ui.motion.LocalMotionPolicy
 import de.opennoodle.gallery.ui.motion.MEMORY_STAY_MILLIS
 import de.opennoodle.gallery.ui.motion.MotionPolicy
 import de.opennoodle.gallery.ui.motion.Spring
+import de.opennoodle.gallery.ui.music.RecapMusicSheet
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
@@ -290,7 +291,7 @@ private fun Pages(stage: MemoryStage, open: OpenRecap, recap: Recap, words: Reca
           RoundButton(Icons.Close, close, "recap-close", tint = ink) { way.close() }
           Spacer(Modifier.weight(1f))
           if (music.tracks.isNotEmpty()) {
-            RoundButton(if (music.chosen == null) MemoryIcons.NoMusic else MemoryIcons.Music, tr(S.recap_music), "recap-music", tint = ink) { play.isChoosing = true }
+            RoundButton(if (music.chosen == null) Icons.NoMusic else Icons.Music, tr(S.recap_music), "recap-music", tint = ink) { play.isChoosing = true }
           }
           if (!play.isLast) RoundButton(if (play.isPaused) MemoryIcons.Play else MemoryIcons.Pause, playing, "recap-pause", tint = ink) { play.isPaused = !play.isPaused }
         }

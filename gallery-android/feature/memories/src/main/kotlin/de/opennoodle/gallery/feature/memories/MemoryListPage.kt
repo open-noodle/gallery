@@ -141,8 +141,8 @@ private fun Content(page: MemoryPage, saved: Boolean, stage: MemoryStage, action
   when {
     memories == null -> Skeleton()
     memories.isEmpty() && page.error != null -> Note(Icons.CloudOff, tr(S.people_server_unreachable), "memories-missing", tr(S.sharing_needs_server), actions::retry)
-    memories.isEmpty() && recaps != null -> BelowRecaps(recaps, stage) { Note(MemoryIcons.Memories, tr(S.memories_empty), "memories-empty") }
-    memories.isEmpty() -> Note(MemoryIcons.Memories, tr(if (saved) S.memories_saved_empty else S.memories_empty), "memories-empty")
+    memories.isEmpty() && recaps != null -> BelowRecaps(recaps, stage) { Note(Icons.Memories, tr(S.memories_empty), "memories-empty") }
+    memories.isEmpty() -> Note(Icons.Memories, tr(if (saved) S.memories_saved_empty else S.memories_empty), "memories-empty")
     else -> Grid(page, recaps, stage, actions, searched, room)
   }
 }
