@@ -54,47 +54,46 @@
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div class="mt-5 flex flex-col gap-5" onkeydown={keepEnter}>
-  <HStack class="justify-end">
-    <AdjustHistory />
-  </HStack>
-
-  {#if hint}
+  <!-- Beside the buttons, so that the lenses do not move away under a finger when it changes. -->
+  <div class="flex min-h-12 items-center justify-between gap-3">
     <p class="flex items-center gap-2 text-xs opacity-70" role="status">
       {#if status === 'looking'}<LoadingSpinner size="small" />{/if}
       {hint}
     </p>
-  {/if}
+    <HStack class="shrink-0">
+      <AdjustHistory />
+    </HStack>
+  </div>
 
-  {#if current}
-    {#if hasLensText(current)}
-      <label class="block text-sm">
-        <span class="mb-2 block">{$t('editor_markup_text')}</span>
-        <input
-          class="w-full rounded-xl bg-gray-200 px-3 py-2 text-base dark:bg-white/10"
-          maxlength="40"
-          value={text}
-          oninput={({ currentTarget }) => lensTools.setText(currentTarget.value, false)}
-          onchange={({ currentTarget }) => lensTools.setText(currentTarget.value)}
-        />
-      </label>
-    {/if}
+  {#if current && hasLensText(current)}
     <label class="block text-sm">
-      <span class="mb-2 flex justify-between">
-        <span>{$t('editor_strength')}</span>
-        <span class="tabular-nums opacity-70">{strength}%</span>
-      </span>
+      <span class="mb-2 block">{$t('editor_markup_text')}</span>
       <input
-        type="range"
-        min="10"
-        max="100"
-        value={strength}
-        oninput={({ currentTarget }) => lensTools.setStrength(Number(currentTarget.value), false)}
-        onchange={({ currentTarget }) => lensTools.setStrength(Number(currentTarget.value))}
-        aria-label={$t('editor_strength')}
-        class="w-full"
+        class="w-full rounded-xl bg-gray-200 px-3 py-2 text-base dark:bg-white/10"
+        maxlength="40"
+        value={text}
+        oninput={({ currentTarget }) => lensTools.setText(currentTarget.value, false)}
+        onchange={({ currentTarget }) => lensTools.setText(currentTarget.value)}
       />
     </label>
   {/if}
+  <label class={['block text-sm', !current && 'opacity-40']}>
+    <span class="mb-2 flex justify-between">
+      <span>{$t('editor_strength')}</span>
+      <span class="tabular-nums opacity-70">{strength}%</span>
+    </span>
+    <input
+      type="range"
+      min="10"
+      max="100"
+      value={strength}
+      disabled={!current}
+      oninput={({ currentTarget }) => lensTools.setStrength(Number(currentTarget.value), false)}
+      onchange={({ currentTarget }) => lensTools.setStrength(Number(currentTarget.value))}
+      aria-label={$t('editor_strength')}
+      class="w-full"
+    />
+  </label>
 
   <div class="grid grid-cols-3 gap-3" role="group" aria-label={$t('editor_lenses')} data-testid="lenses">
     <LensButton
