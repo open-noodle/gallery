@@ -20,11 +20,15 @@ export const rememberPhotos = (assets: AssetResponseDto[]) => {
   }
 };
 
+/** What a film can be made of. */
+export const photosAndVideos = <T extends { type: AssetTypeEnum }>(assets: T[]) =>
+  assets.filter(({ type }) => type === AssetTypeEnum.Image || type === AssetTypeEnum.Video).slice(0, MAX_CANDIDATES);
+
 /** The photos that can still be opened: one that was deleted meanwhile does not cost the others. */
-export const loadPhotos = async (ids: string[]): Promise<AssetResponseDto[]> => {
+export const loadPhotos = async (ids: string[], choose = photosOnly): Promise<AssetResponseDto[]> => {
   const unique = [...new Set(ids)].slice(0, MAX_CANDIDATES);
   const results = await Promise.allSettled(unique.map(async (id) => known.get(id) ?? (await getAssetInfo({ id }))));
-  return photosOnly(results.filter((result) => result.status === 'fulfilled').map(({ value }) => value));
+  return choose(results.filter((result) => result.status === 'fulfilled').map(({ value }) => value));
 };
 
 export const startCount = (available: number, wanted?: number) =>

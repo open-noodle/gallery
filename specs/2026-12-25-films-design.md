@@ -1,6 +1,6 @@
 # Films: photos with music, as a video
 
-A film shows 3 to 30 photos, each moving slowly, with music and a title, and is saved as an ordinary video. It is the second
+A film shows 3 to 30 photos and videos, with music and a title, and is saved as an ordinary video. It is the second
 thing [Create](2026-12-23-create-design.md) can make, after collages.
 
 ## Decisions
@@ -44,6 +44,23 @@ Photos the viewer may download, like a copy of them. Locked photos are refused: 
 ffmpeg opens playlists as well as songs, and a playlist can name any file on the server. So only the audio formats of the
 list are opened, and only from disk.
 
+### Videos
+
+- **How long:** a video stays for a whole number of the steps a photo stays for, at most eight. So the pictures after it
+  still change on the beat. The client sends the video, where it starts and the number of steps, in `clips`; the server
+  works out the seconds. A video without an entry is shown for one step, from its start.
+- **Sound:** the music drops to 30 percent while a video with sound plays, half a second down and half a second up.
+  `clipSound` turns the sound of all videos on or off. Without music, the film has only the sound of the videos.
+- **What the server reads:** the file that would be played in the viewer, so a trim or an encoded copy counts. HDR is
+  converted, unless tone mapping is turned off. The formats and the protocol are limited to a list, for the reason under "Files from outside".
+- **A video that cannot be read** is shown as its still picture for as long, and the film is made. One that became shorter
+  since plays from its start.
+- **Limits:** a film may last four minutes. Each video is decoded with one thread: 30 items with 4K videos then take
+  1.8 GB of memory instead of 2.3, and 30 photos alone take 1.4 GB.
+
+A server without this refuses videos with a 400 that says so. A client therefore offers videos only when the server has
+`clips`. The web app always comes with its server.
+
 ### The apps play the preview themselves
 
 The preview is drawn on the phone, from the same arithmetic as the web's: how long a photo stays, where the fades are, how
@@ -69,5 +86,4 @@ at once or says that it could not.
 
 ## Later
 
-- Videos in a film, with their sound under the music.
 - Films suggested by a rule (Creations).

@@ -36,6 +36,8 @@ export class RecapMusic {
   #file?: HTMLAudioElement;
   #choice = 0;
   #isPaused = false;
+  #level?: GainNode;
+  #loudness = 1;
 
   /** Rejects when the file cannot be loaded; what was chosen since then is not touched. */
   async play(id: string | null, song?: OwnSong) {
@@ -65,7 +67,7 @@ export class RecapMusic {
     const gain = context.createGain();
     gain.gain.setValueAtTime(0, context.currentTime);
     gain.gain.linearRampToValueAtTime(VOLUME, context.currentTime + FADE_SECONDS);
-    gain.connect(context.destination);
+    gain.connect(this.#levelIn(context));
     const source = context.createBufferSource();
     source.buffer = buffer;
     source.loop = true;
@@ -74,6 +76,17 @@ export class RecapMusic {
     source.connect(gain);
     source.start(0, CUT_SECONDS);
     this.#playing = { track, source, gain, startedAt: context.currentTime - CUT_SECONDS };
+  }
+
+  /** A part of how loud it usually is, for when something else can be heard as well. */
+  soften(loudness: number) {
+    this.#loudness = loudness;
+    if (this.#level && this.#context) {
+      this.#level.gain.setValueAtTime(loudness, this.#context.currentTime);
+    }
+    if (this.#file) {
+      this.#file.volume = VOLUME * loudness;
+    }
   }
 
   pause(isPaused: boolean) {
@@ -99,6 +112,16 @@ export class RecapMusic {
     this.#stop();
     void this.#context?.close();
     this.#context = undefined;
+    this.#level = undefined;
+  }
+
+  #levelIn(context: AudioContext) {
+    if (!this.#level) {
+      this.#level = context.createGain();
+      this.#level.gain.setValueAtTime(this.#loudness, context.currentTime);
+      this.#level.connect(context.destination);
+    }
+    return this.#level;
   }
 
   #follow() {
@@ -116,7 +139,7 @@ export class RecapMusic {
     this.#stop();
     const element = new Audio(URL.createObjectURL(file));
     element.loop = true;
-    element.volume = VOLUME;
+    element.volume = VOLUME * this.#loudness;
     this.#file = element;
     this.#follow();
     return new Promise<void>((resolve, reject) => {

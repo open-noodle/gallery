@@ -49,6 +49,12 @@ const job = (id: string) => ({
   hasMusic: true,
   hasTitle: true,
 });
+const probed = (values: object = {}) => ({
+  format: { formatName: 'mov,mp4,m4a,3gp,3g2,mj2', duration: 10 },
+  videoStreams: [{ index: 0, width: 1920, height: 1080, rotation: 90, colorTransfer: 1 }],
+  audioStreams: [{ index: 1 }],
+  ...values,
+});
 const ffmpeg = (mocks: ServiceMocks, code: number, message = '') => {
   mocks.process.spawn.mockImplementation((() => {
     const process = Object.assign(new EventEmitter(), { stderr: new EventEmitter() });
@@ -122,12 +128,38 @@ describe(FilmService.name, () => {
     });
 
     it.each([
-      ['a video', { type: AssetType.Video }, 'photos only'],
+      ['what is neither a photo nor a video', { type: AssetType.Audio }, 'photos and videos only'],
       ['a locked photo', { visibility: AssetVisibility.Locked }, 'locked folder'],
     ])('refuses %s', async (_, values, message) => {
       mocks.asset.getByIds.mockResolvedValue(assets(values) as never);
       await expect(sut.create(auth, dto(), {})).rejects.toThrow(message);
       expect(mocks.job.queue).not.toHaveBeenCalled();
+    });
+
+    describe('with a video', () => {
+      const [id, photo] = ids;
+      beforeEach(() => {
+        const [first, ...others] = assets();
+        mocks.asset.getByIds.mockResolvedValue([{ ...first, type: AssetType.Video }, ...others] as never);
+      });
+
+      it('hands on which part of it to show, and forgets that of a photo', async () => {
+        const clip = { assetId: id, start: 2.5, holds: 3 };
+        await sut.create(auth, dto({ clips: [clip, { assetId: photo, start: 1, holds: 2 }], clipSound: true }), {});
+        expect(mocks.job.queue).toHaveBeenCalledWith(
+          expect.objectContaining({ data: expect.objectContaining({ clips: [clip], hasClipSound: true }) }),
+        );
+      });
+
+      it('makes no film that is too long', async () => {
+        const videos = Array.from({ length: 5 }, () => newUuid());
+        mocks.access.asset.checkOwnerAccess.mockResolvedValue(new Set(videos));
+        mocks.asset.getByIds.mockResolvedValue(videos.map((id) => ({ id, type: AssetType.Video })) as never);
+        const clips = videos.map((assetId) => ({ assetId, start: 0, holds: 8 }));
+        const film = dto({ assetIds: videos, hold: 6, clips });
+        await expect(sut.create(auth, film, {})).resolves.toBeDefined();
+        await expect(sut.create(auth, { ...film, hold: 6.1 }, {})).rejects.toThrow('240 seconds');
+      });
     });
 
     it('refuses a title that is no picture', async () => {
@@ -176,6 +208,14 @@ describe(FilmService.name, () => {
       mocks.asset.create.mockResolvedValue({ id: 'film-asset', ownerId: auth.user.id } as never);
     });
 
+    const make = async (values: object = {}) => {
+      ffmpeg(mocks, 0);
+      const row = film();
+      mocks.film.get.mockResolvedValue(row);
+      await expect(sut.handleFilmGenerate({ ...job(row.id), ...values })).resolves.toBe(JobStatus.Success);
+      return (mocks.process.spawn.mock.calls[0][1] as unknown as string[]).join(' ');
+    };
+
     it('runs where edits do, not behind an import', () => {
       expect(new Reflector().get(MetadataKey.JobConfig, sut.handleFilmGenerate)).toMatchObject({ queue: 'editor' });
     });
@@ -194,6 +234,45 @@ describe(FilmService.name, () => {
       );
       expect(mocks.film.update).toHaveBeenCalledWith(row.id, { status: FilmStatus.Ready, assetId: 'film-asset' });
       expect(mocks.storage.unlinkDir).toHaveBeenCalledWith(expect.stringContaining(row.id), expect.anything());
+    });
+
+    describe('with a video', () => {
+      beforeEach(() => {
+        mocks.media.probe.mockResolvedValue(probed() as never);
+        mocks.asset.getForVideo.mockImplementation((id) =>
+          Promise.resolve(id === ids[0] ? { originalPath: '/data/a.mov', encodedVideoPath: '/data/a.mp4' } : undefined),
+        );
+      });
+
+      it('shows the part that was chosen of what is also played, turned as it is there', async () => {
+        const args = await make({ clips: [{ assetId: ids[0], start: 3, holds: 2 }], hasClipSound: true });
+        expect(args).toContain('-ss 3 -t 4.2');
+        expect(args).toContain('-i /data/a.mp4');
+        expect(args).toContain('[0:1]aresample');
+        // Upright, it fills the upright film.
+        expect(args).not.toContain('[b0]');
+      });
+
+      it('is silent unless asked for its sound, and starts at its beginning', async () => {
+        const args = await make();
+        expect(args).toContain('-ss 0 -t 2.2');
+        expect(args).not.toContain('[0:1]');
+      });
+
+      it('starts at the beginning of a video that was made shorter since', async () => {
+        expect(await make({ clips: [{ assetId: ids[0], start: 60, holds: 1 }] })).toContain('-ss 0 ');
+      });
+
+      it.each([
+        ['a playlist', probed({ format: { formatName: 'hls', duration: 10 } })],
+        ['only sound', probed({ videoStreams: [] })],
+      ])('shows a still picture for as long when the file is %s', async (_, probe) => {
+        mocks.media.probe.mockResolvedValue(probe as never);
+        const args = await make({ clips: [{ assetId: ids[0], start: 3, holds: 2 }] });
+        expect(args).toContain(`/data/${ids[0]}.jpg`);
+        expect(args).not.toContain('/data/a.mp4');
+        expect(args).toContain('offset=3.8[x1]');
+      });
     });
 
     it('says so when it cannot be made, and leaves no file', async () => {

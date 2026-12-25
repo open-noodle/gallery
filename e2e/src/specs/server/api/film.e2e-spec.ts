@@ -48,6 +48,7 @@ describe('/films', () => {
   let owner: LoginResponseDto;
   let other: LoginResponseDto;
   let photos: string[];
+  let madeOfPhotos: string;
 
   const finished = async (id: string) => {
     await expect
@@ -101,6 +102,31 @@ describe('/films', () => {
       .set('Authorization', `Bearer ${owner.accessToken}`)
       .buffer(true);
     expect(video.subarray(4, 8).toString('latin1')).toBe('ftyp');
+    expect(video.includes('mp4a')).toBe(true);
+    madeOfPhotos = film.assetId!;
+  }, 120_000);
+
+  // The film from the test before is a video like any other: three seconds, with sound.
+  it('shows part of a video, with its sound', async () => {
+    const { status, body } = await make(owner.accessToken, [photos[0], madeOfPhotos, photos[1]], {
+      clips: JSON.stringify([{ assetId: madeOfPhotos, start: 0.5, holds: 2 }]),
+      clipSound: 'true',
+    });
+    expect(status).toBe(202);
+    const film = await finished(body.id);
+    expect(film).toMatchObject({ status: 'ready' });
+
+    await utils.waitForQueueFinish(admin.accessToken, 'metadataExtraction', 60_000);
+    const { body: asset } = await request(app)
+      .get(`/assets/${film.assetId}`)
+      .set('Authorization', `Bearer ${owner.accessToken}`);
+    // One second, two of the video, and one more.
+    expect(asset).toMatchObject({ type: 'VIDEO', duration: 4000 });
+    const { body: video } = await request(app)
+      .get(`/assets/${film.assetId}/original`)
+      .set('Authorization', `Bearer ${owner.accessToken}`)
+      .buffer(true);
+    // There was no music, so the sound is that of the video.
     expect(video.includes('mp4a')).toBe(true);
   }, 120_000);
 

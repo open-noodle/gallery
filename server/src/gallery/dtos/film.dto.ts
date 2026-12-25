@@ -1,8 +1,8 @@
 import { createZodDto } from '@immich/nestjs-standard-schema/zod';
 import z from 'zod';
 import { FilmShapeSchema, FilmStatusSchema } from 'src/enum.js';
-import { MAX_FILM_PHOTOS, MAX_HOLD, MIN_FILM_PHOTOS, MIN_HOLD } from 'src/gallery/utils/film.js';
-import { JsonParsed } from 'src/validation.js';
+import { MAX_CLIP_HOLDS, MAX_FILM_PHOTOS, MAX_HOLD, MIN_FILM_PHOTOS, MIN_HOLD } from 'src/gallery/utils/film.js';
+import { JsonParsed, stringToBool } from 'src/validation.js';
 
 export enum FilmFieldName {
   Music = 'music',
@@ -12,11 +12,19 @@ export enum FilmFieldName {
 const filePart = (description: string) =>
   z.any().optional().describe(description).meta({ type: 'string', format: 'binary' });
 
+const FilmClipSchema = z
+  .object({
+    assetId: z.uuidv4(),
+    start: z.number().min(0).max(86_400).meta({ format: 'double' }).describe('Seconds into the video where it starts'),
+    holds: z.number().int().min(1).max(MAX_CLIP_HOLDS).describe('How many times `hold` it stays'),
+  })
+  .meta({ id: 'FilmClipDto' });
+
 const FilmCreateSchema = z
   .object({
     // Sent as the text of a JSON array: a form has no arrays.
     assetIds: JsonParsed.pipe(z.array(z.uuidv4()).min(MIN_FILM_PHOTOS).max(MAX_FILM_PHOTOS)).describe(
-      'The photos, in the order they are shown',
+      'The photos and videos, in the order they are shown',
     ),
     shape: FilmShapeSchema,
     hold: z.coerce
@@ -25,6 +33,13 @@ const FilmCreateSchema = z
       .max(MAX_HOLD)
       .meta({ format: 'double' })
       .describe('Seconds each photo stays. With music, a whole number of its bars keeps the changes on the beat'),
+    // Text as well, for the same reason.
+    clips: JsonParsed.pipe(z.array(FilmClipSchema).max(MAX_FILM_PHOTOS))
+      .optional()
+      .describe(
+        'Which part of a video is shown. A video that is not named here starts at its beginning and stays once',
+      ),
+    clipSound: stringToBool.optional().describe('Whether the videos are heard, over quieter music'),
     loopSamples: z.coerce
       .number()
       .int()
@@ -51,5 +66,6 @@ const FilmResponseSchema = z
   })
   .meta({ id: 'FilmResponseDto' });
 
+export type FilmClipDto = z.infer<typeof FilmClipSchema>;
 export class FilmCreateDto extends createZodDto(FilmCreateSchema) {}
 export class FilmResponseDto extends createZodDto(FilmResponseSchema) {}

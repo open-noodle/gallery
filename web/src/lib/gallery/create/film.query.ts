@@ -13,9 +13,13 @@ export const filmsQuery = () =>
     refetchInterval: ({ state }) => (state.data?.some(({ status }) => status === FilmStatus.Making) ? POLL_MS : false),
   });
 
-export const makeFilm = async ({ assetIds, ...film }: FilmCreateDto) => {
+export const makeFilm = async ({ assetIds, clips, ...film }: FilmCreateDto) => {
   // A form has no arrays, and the SDK would send one field per photo.
-  const filmCreateDto = { ...film, assetIds: JSON.stringify(assetIds) } as unknown as FilmCreateDto;
+  const filmCreateDto = {
+    ...film,
+    assetIds: JSON.stringify(assetIds),
+    ...(clips && { clips: JSON.stringify(clips) }),
+  } as unknown as FilmCreateDto;
   const made = await createFilm({ filmCreateDto });
   await queryClient.cancelQueries({ queryKey: filmsQuery().queryKey });
   queryClient.setQueryData<FilmResponseDto[]>(filmsQuery().queryKey, (films) => [made, ...(films ?? [])]);

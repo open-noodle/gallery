@@ -27,7 +27,8 @@ const PHOTOS: Record<string, string[]> = {
   'In the album': [PHOTOGRAPHER, 'partner', 'album viewer', 'album editor'],
   Archived: [PHOTOGRAPHER],
   Locked: [],
-  'A video in the space': [],
+  'A video in the space': [PHOTOGRAPHER, 'partner', ...MEMBERS],
+  'A locked video': [],
 };
 const VIEWERS = [
   PHOTOGRAPHER,
@@ -124,6 +125,7 @@ describe('photos for a film', () => {
       spaceId: space.id,
       assetId: await add('A video in the space', { type: AssetType.Video }),
     });
+    await add('A locked video', { type: AssetType.Video, visibility: AssetVisibility.Locked });
   });
 
   beforeEach(async () => {

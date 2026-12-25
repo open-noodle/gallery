@@ -2650,9 +2650,20 @@ export type FilmResponseDto = {
     status: FilmStatus;
     title: string;
 };
+export type FilmClipDto = {
+    assetId: string;
+    /** How many times `hold` it stays */
+    holds: number;
+    /** Seconds into the video where it starts */
+    start: number;
+};
 export type FilmCreateDto = {
-    /** The photos, in the order they are shown */
+    /** The photos and videos, in the order they are shown */
     assetIds: string[];
+    /** Whether the videos are heard, over quieter music */
+    clipSound?: boolean;
+    /** Which part of a video is shown. A video that is not named here starts at its beginning and stays once */
+    clips?: FilmClipDto[];
     /** Seconds each photo stays. With music, a whole number of its bars keeps the changes on the beat */
     hold: number;
     /** For music that is a loop: the length of one round in samples at 44.1 kHz. Without it a song plays once */
