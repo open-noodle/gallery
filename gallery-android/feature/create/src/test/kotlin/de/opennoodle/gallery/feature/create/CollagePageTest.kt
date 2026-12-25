@@ -9,6 +9,7 @@ import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -83,6 +84,14 @@ class CollagePageTest {
     compose.onNodeWithTag("collage-frame-1").performClick()
     compose.onNodeWithTag("collage-remove").performScrollTo().performClick()
     compose.runOnIdle { assertEquals(3, model.maker.chosen.size) }
+  }
+
+  @Test
+  fun `every photo is touched where it is seen, in a language read from the right`() {
+    show(language = "ar")
+    val (page, left, right) = listOf("collage", "collage-frame-0", "collage-frame-1").map { compose.onNodeWithTag(it).getUnclippedBoundsInRoot() }
+    val middle = (page.left + page.right) / 2
+    assertTrue("$page $left $right", left.right <= middle && right.left >= middle && left.left > page.left && right.right < page.right)
   }
 
   @Test
