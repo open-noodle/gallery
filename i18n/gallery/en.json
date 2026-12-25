@@ -1742,6 +1742,8 @@
   "login_form_server_error": "Could not connect to server.",
   "login_form_try_demo": "Try Demo",
   "login_has_been_disabled": "Login has been disabled.",
+  "made_for_you_body": "Your new photos turn into suggested collages and restyled photos, shown after the day's memories. Save the ones you like, and choose or write the rules behind them under Create → Creations.",
+  "made_for_you_title": "Made for you",
   "manage_shared_links": "Manage shared links",
   "manage_user_groups": "Create and manage groups of users for quick sharing",
   "map_location_allow": "Allow location",

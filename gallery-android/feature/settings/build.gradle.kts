@@ -9,6 +9,7 @@ plugins {
 // What's new shows the Flutter app's pictures. `WhatsNewTest` compares the two batches.
 val featureMessage = tasks.register<CopyAssets>("featureMessage") {
   files.from(layout.settingsDirectory.file("../mobile/assets/feature_message/create_collages.webp"))
+  files.from(layout.settingsDirectory.file("../mobile/assets/feature_message/made_for_you.webp"))
   folder = "feature_message"
   output = layout.buildDirectory.dir("feature-message")
 }

@@ -56,12 +56,13 @@ import java.io.IOException
 /** Something to announce. [image] is one of the Flutter app's (`mobile/assets/feature_message`). */
 enum class Highlight(val title: StringKey, val body: StringKey, val image: String?, val needs: Capability?) {
   CreateCollages(S.create_collages_title, S.create_collages_body, "create_collages.webp", Capability.SharedSpaces),
+  MadeForYou(S.made_for_you_title, S.made_for_you_body, "made_for_you.webp", Capability.SharedSpaces),
 }
 
 /** The Gallery release this batch was written for, and the batch: as in `feature_message_gallery.model.dart`, which a test compares. */
 object WhatsNew {
   const val RELEASE = "6.1.0"
-  val highlights = listOf(Highlight.CreateCollages)
+  val highlights = listOf(Highlight.CreateCollages, Highlight.MadeForYou)
 
   fun of(server: Capabilities): List<Highlight> = highlights.filter { it.needs == null || it.needs in server }
 

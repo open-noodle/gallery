@@ -1734,6 +1734,8 @@
   "login_form_failed_demo_login": "No se ha podido iniciar el modo demo. Inténtalo de nuevo.",
   "login_form_save_login": "Mantener la sesión iniciada",
   "login_form_try_demo": "Probar la demo",
+  "made_for_you_body": "Tus fotos nuevas se convierten en sugerencias de collages y fotos con otro estilo, que aparecen después de los recuerdos del día. Guarda las que te gusten, y elige o escribe las reglas en Crear → Creaciones.",
+  "made_for_you_title": "Hecho para ti",
   "manage_shared_links": "Administrar enlaces compartidos",
   "manage_user_groups": "Crea y gestiona grupos de usuarios para compartir rápidamente",
   "map_location_allow": "Permitir ubicación",

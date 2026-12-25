@@ -1737,6 +1737,8 @@
   "login_form_failed_demo_login": "Nie można uruchomić trybu demo. Spróbuj ponownie.",
   "login_form_save_login": "Pozostań zalogowany",
   "login_form_try_demo": "Wypróbuj demo",
+  "made_for_you_body": "Z Twoich nowych zdjęć powstają propozycje kolaży i zdjęć w nowym stylu, widoczne po wspomnieniach dnia. Zapisz te, które Ci się podobają, a reguły wybierz lub napisz w Utwórz → Kreacje.",
+  "made_for_you_title": "Przygotowane dla Ciebie",
   "manage_shared_links": "Zarządzaj udostępnionymi linkami",
   "manage_user_groups": "Twórz grupy użytkowników i zarządzaj nimi, aby szybko udostępniać",
   "map_location_allow": "Zezwól na lokalizację",

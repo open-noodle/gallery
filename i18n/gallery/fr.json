@@ -1735,6 +1735,8 @@
   "login_form_failed_demo_login": "Impossible de démarrer le mode démo. Veuillez réessayer.",
   "login_form_save_login": "Rester connecté",
   "login_form_try_demo": "Essayer la démo",
+  "made_for_you_body": "Vos nouvelles photos deviennent des suggestions de collages et de photos restylées, affichées après les souvenirs du jour. Enregistrez celles qui vous plaisent, et choisissez ou écrivez les règles sous Créer → Créations.",
+  "made_for_you_title": "Fait pour vous",
   "manage_shared_links": "Gérer les liens partagés",
   "manage_user_groups": "Créer et gérer des groupes d'utilisateurs pour un partage rapide",
   "map_location_allow": "Autoriser la localisation",
