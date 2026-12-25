@@ -3,6 +3,7 @@ import CoreModel
 import CoreText
 import Foundation
 import ImageIO
+import UIEditing
 import UniformTypeIdentifiers
 
 /// Draws a collage, the same as the web's `collage-draw.ts`. The page on screen and the saved photo are one drawing at two scales.
@@ -57,8 +58,18 @@ public struct CollageDrawing {
     }
   }
 
-  /// Nil draws a gray place.
-  public func photo(_ context: CGContext, at index: Int, _ image: CGImage?, _ view: Collage.View) {
+  /// The part of a photo that its frame shows, with its look: worked out at the size it is drawn, so that a vignette is around the
+  /// frame. `pixels` are those of a unit of the context.
+  func part(_ image: CGImage, at index: Int, _ view: Collage.View, _ look: CollageMaker.LookChoice, pixels: Double = 1) -> CGImage? {
+    let box = frames[index].box
+    let crop = Collage.crop(Collage.Size(Double(image.width), Double(image.height)), in: box, view)
+    return PhotoCanvas.part(
+      image, CGRect(x: crop.x, y: crop.y, width: crop.width, height: crop.height), width: Int((box.width * scale * pixels).rounded()),
+      height: Int((box.height * scale * pixels).rounded()), look.adjust)
+  }
+
+  /// Nil draws a gray place. `isPart` is what `part` made, which fills the frame.
+  public func photo(_ context: CGContext, at index: Int, _ image: CGImage?, _ view: Collage.View, isPart: Bool = false) {
     let frame = frames[index]
     inFrame(context, frame) { box in
       if let rim = frame.rim {
@@ -80,10 +91,14 @@ public struct CollageDrawing {
         context.fill(box)
         return
       }
-      let size = Collage.Size(Double(image.width), Double(image.height)), crop = Collage.crop(size, in: frame.box, view)
-      let zoom = box.width / crop.width
       // An image is drawn upwards from its lower edge.
       context.scaleBy(x: 1, y: -1)
+      if isPart {
+        context.draw(image, in: CGRect(x: box.minX, y: -box.maxY, width: box.width, height: box.height))
+        return
+      }
+      let size = Collage.Size(Double(image.width), Double(image.height)), crop = Collage.crop(size, in: frame.box, view)
+      let zoom = box.width / crop.width
       context.draw(
         image,
         in: CGRect(
@@ -186,7 +201,9 @@ public struct CollageDrawing {
 
   /// One photo in memory at a time.
   @concurrent
-  static func jpeg(_ maker: CollageMaker, _ picture: @Sendable (CreatePhoto, Int) async throws -> CGImage) async throws -> Data {
+  static func jpeg(
+    _ maker: CollageMaker, _ marks: [MarkupMark] = [], _ picture: @Sendable (CreatePhoto, Int) async throws -> CGImage
+  ) async throws -> Data {
     let width = savedWidth(maker.design.ratio), height = (width / maker.design.ratio).rounded(), frames = maker.frames
     let drawing = CollageDrawing(maker.design, frames, width: width)
     guard let space = CGColorSpace(name: CGColorSpace.sRGB),
@@ -201,9 +218,16 @@ public struct CollageDrawing {
       try Task.checkCancellation()
       guard let photo = maker.photos.first(where: { $0.id == id }) else { throw NoPicture() }
       let view = maker.view(of: id)
-      drawing.photo(context, at: index, try await picture(photo, side(of: photo, in: frames[index], view, scale: drawing.scale)), view)
+      let look = maker.look(of: id)
+      let image = try await picture(photo, side(of: photo, in: frames[index], view, scale: drawing.scale))
+      if look.look != nil, let part = drawing.part(image, at: index, view, look) {
+        drawing.photo(context, at: index, part, view, isPart: true)
+      } else {
+        drawing.photo(context, at: index, image, view)
+      }
     }
     drawing.end(context, shadowDown: -1)
+    MarkupDrawing.lay(marks, CollageModel.canvas(width, height), in: context)
     let data = NSMutableData()
     guard let image = context.makeImage(),
           let file = CGImageDestinationCreateWithData(data, UTType.jpeg.identifier as CFString, 1, nil)

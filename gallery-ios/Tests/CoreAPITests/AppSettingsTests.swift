@@ -65,6 +65,7 @@ struct AppSettingsTests {
       $0.freeUp = #"{"days":30}"#
       $0.cropGuide = "spiral 1"
       $0.keep(Signature(strokes: [[0, 0, 1, 0.5]], ratio: 2.5), of: "alice")
+      $0.stickers = StickerMemory(recent: ["🐶"], tone: 2)
     }
     let made = settings.value
     #expect(AppSettingsPort(store).value == made)
@@ -93,6 +94,17 @@ struct AppSettingsTests {
     #expect(settings.signature(of: "alice") == made && settings.signature(of: "bob") == nil)
     settings.signatureOf = nil
     #expect(settings.signature(of: "alice") == nil)
+  }
+
+  @Test func theLastStickersSurviveARestart() {
+    let store = Store(), settings = AppSettingsPort(store)
+    #expect(settings.value.stickers == StickerMemory())
+    settings.change {
+      $0.stickers.used("🐶")
+      $0.stickers.tone = 3
+    }
+    #expect(AppSettingsPort(store).value.stickers == StickerMemory(recent: ["🐶"], tone: 3))
+    #expect(AppSettingsPort(Store(#"{"stickers":7,"readOnly":true}"#)).value.stickers == StickerMemory())
   }
 
   /// The search pickers' sorts survive a restart; one that cannot be read is its default and takes no other with it.

@@ -108,6 +108,8 @@ public struct AppSettings: Hashable, Sendable {
   /// The signature for Markup, which is kept on this device only, and whose it is.
   public var signature: Signature?
   public var signatureOf: String?
+  /// The stickers used last, and their skin tone.
+  public var stickers = StickerMemory()
 
   public init() {}
 
@@ -132,7 +134,7 @@ extension AppSettings: Codable {
     case loadOriginal, tapToNavigate, autoplay, loopVideos, originalVideo, dataSaver, videosStartMuted, liveText, viewsHDR
     case slideshowRepeat, slideshowSeconds, slideshowLook, slideshowDirection
     case troubleshooting, whatsNewSeen, libraryPins, libraryPinsOf, searchLayout, searchPeopleSort, searchPlacesSort, searchPeopleType
-    case signInAddress, freeUp, cropGuide, signature, signatureOf
+    case signInAddress, freeUp, cropGuide, signature, signatureOf, stickers
   }
 
   public init(from decoder: any Decoder) throws {
@@ -191,6 +193,7 @@ extension AppSettings: Codable {
     cropGuide = read(.cropGuide, standard.cropGuide)
     signature = read(.signature, standard.signature)
     signatureOf = read(.signatureOf, standard.signatureOf)
+    stickers = read(.stickers, standard.stickers)
   }
 
   public func encode(to encoder: any Encoder) throws {
@@ -246,6 +249,7 @@ extension AppSettings: Codable {
     try box.encodeIfPresent(cropGuide, forKey: .cropGuide)
     try box.encodeIfPresent(signature, forKey: .signature)
     try box.encodeIfPresent(signatureOf, forKey: .signatureOf)
+    try box.encode(stickers, forKey: .stickers)
   }
 }
 

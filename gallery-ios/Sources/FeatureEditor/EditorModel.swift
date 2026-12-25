@@ -5,6 +5,7 @@ import Foundation
 import GalleryStrings
 import Observation
 import UIDesign
+import UIEditing
 import UIMotion
 
 /// One photo or video being edited. Everything is the server's: the edits it holds are read when the editor opens,
@@ -68,12 +69,14 @@ import UIMotion
   /// Faces are found on the edited photo, so they are only where the original has them without a crop, turn or straightening.
   private var facesFit = false
   /// What is drawn on the photo, with its tools.
-  public var markup = MarkupDraft()
+  @ObservationIgnored public let drawing: MarkupTools
+  public var markup: MarkupDraft {
+    get { drawing.draft }
+    set { drawing.draft = newValue }
+  }
   public private(set) var markupBase: [MarkupMark] = []
   /// The server holds a mark this app cannot draw; the drawing stays the server's.
   public private(set) var hasUnknownMarks = false
-  /// A line that rests becomes a neat shape.
-  @ObservationIgnored private var holding: Task<Void, Never>?
   /// Reset takes away what the server holds, also values this app does not know.
   private var wasReset = false
   /// Small copies of the untouched photo, for Auto, the looks' pictures and finding a horizon.
@@ -107,6 +110,8 @@ import UIMotion
     self.id = id
     photo = nil
     guide = services.cropGuide()
+    drawing = Self.tools(services)
+    drawing.place = { [unowned self] in markupPlace }
   }
 
   public init(_ services: EditorServices, photo: PhotoHere) {
@@ -114,6 +119,12 @@ import UIMotion
     id = nil
     self.photo = photo
     guide = services.cropGuide()
+    drawing = Self.tools(services)
+    drawing.place = { [unowned self] in markupPlace }
+  }
+
+  private static func tools(_ services: EditorServices) -> MarkupTools {
+    MarkupTools(hasMagnifier: true, kept: services.markup, strings: services.strings, feel: services.feel)
   }
 
   /// What a save does to a photo that is edited on this device.
@@ -440,60 +451,12 @@ import UIMotion
     markupCanvas(Double(picture?.width ?? 1), Double(picture?.height ?? 1))
   }
 
-  /// Another tool, or another tab: what is being typed is done.
-  public func choose(_ tool: MarkupTool) {
-    markup.choose(tool)
-    services.feel(.tick)
-  }
-
-  /// Puts something in the middle of what the crop keeps. A signature is the one of this device, or is drawn first.
-  public func add(_ kind: MarkupKind) {
-    put(kind, text: kind == .text ? strings(S.editor_markup_your_text) : "", signature: kind == .signature ? services.signature() : nil)
-  }
-
-  private func put(_ kind: MarkupKind, text: String = "", signature: Signature?) {
+  /// What the crop keeps of the frame.
+  private var markupPlace: (canvas: MarkupCanvas, region: MarkupBox) {
     let canvas = markupFrame, view = canvas.view, c = crop
     // The frame is mirrored, the crop is not.
     let left = view.mirrorsAcross ? 1 - c.x - c.width : c.x
-    markup.add(
-      kind, text: text, signature: signature,
-      in: MarkupBox(x: left * view.width, y: c.y * view.height, width: c.width * view.width, height: c.height * view.height), canvas)
-    services.feel(.tick)
-  }
-
-  /// Keeps what was signed on this device and puts it on the photo.
-  public func sign(_ drawn: [[MarkupPoint]]) {
-    guard let made = Signature(drawn: drawn) else { return }
-    services.keepSignature(made)
-    markup.stopSigning()
-    put(.signature, signature: made)
-  }
-
-  /// How long a finger rests until its line becomes the shape it looks like.
-  static let hold = Duration.milliseconds(550)
-  /// How near a drawing has to be touched, in points, and how near a handle.
-  static let slack = 16.0, reach = 22.0
-
-  func pressMarkup(_ p: MarkupPoint, _ canvas: MarkupCanvas) { markup.press(p, slack: Self.slack, reach: Self.reach, canvas) }
-
-  func dragMarkup(_ p: MarkupPoint, _ canvas: MarkupCanvas) {
-    guard markup.drag(p, slack: Self.slack, canvas) else { return }
-    holding?.cancel()
-    holding = Task {
-      try? await Task.sleep(for: Self.hold)
-      if !Task.isCancelled, markup.neaten(canvas) { services.feel(.tick) }
-    }
-  }
-
-  func releaseMarkup() {
-    holding?.cancel()
-    markup.release()
-  }
-
-  /// A second finger came down: the line goes back, and the finger that is still down draws nothing more.
-  func cancelMarkup() {
-    holding?.cancel()
-    markup.cancel()
+    return (canvas, MarkupBox(x: left * view.width, y: c.y * view.height, width: c.width * view.width, height: c.height * view.height))
   }
 
   /// The drawing with its pictures, for the size the photo has; nil without one.

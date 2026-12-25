@@ -4,6 +4,7 @@ import CoreModel
 import GalleryStrings
 import SwiftUI
 import UIDesign
+import UIEditing
 import UIMotion
 
 /// The photo as it will be: straightened, turned, mirrored and in its new colours, drawn here from the unedited original, with
@@ -123,7 +124,7 @@ struct CropStage: View {
     .overlay { if !model.markup.marks.isEmpty, !(model.showsDepth && model.depthMap != nil) { MarkupLayers(marks: model.markup.marks, canvas: model.markupCanvas(w, h)) } }
     // The highlighter darkens the photo, not what is behind it.
     .compositingGroup()
-    .overlay { if model.tool == .markup { MarkupPad(model: model, canvas: model.markupCanvas(w, h)) } }
+    .overlay { if model.tool == .markup { MarkupPad(model.drawing, model.markupCanvas(w, h)).disabled(model.tools[.markup] != .available) } }
     .rotationEffect(.degrees(Double(spin) * 90))
     .position(x: box.midX, y: box.midY)
   }

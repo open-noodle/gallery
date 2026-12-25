@@ -50,7 +50,7 @@ struct Pixels {
   }
 }
 
-struct CollageDrawingTests {
+@MainActor struct CollageDrawingTests {
   private let red: UInt32 = 0xC02020, blue: UInt32 = 0x2040C0, green: UInt32 = 0x20A040
 
   private func maker(_ count: Int, title: String = "", _ change: (inout CollageMaker) -> Void = { _ in }) throws -> CollageMaker {
@@ -59,8 +59,8 @@ struct CollageDrawingTests {
     return maker
   }
 
-  private func draw(_ maker: CollageMaker, _ images: [RemoteId: CGImage]) async throws -> Pixels {
-    try Pixels(try await CollageDrawing.jpeg(maker) { photo, _ in images[photo.id]! })
+  private func draw(_ maker: CollageMaker, _ images: [RemoteId: CGImage], _ marks: [MarkupMark] = []) async throws -> Pixels {
+    try Pixels(try await CollageDrawing.jpeg(maker, marks) { photo, _ in images[photo.id]! })
   }
 
   @Test func thePhotosAreInTheirFramesTheRightWayUp() async throws {
@@ -189,6 +189,88 @@ struct CollageDrawingTests {
     let middle = round.box.y + round.box.height / 2
     #expect(page.isNear(round.box.x - ring / 2, middle, 0xBCD7E6) && page.isNear(round.box.x + 20, middle, red))
     #expect(page.isNear(round.box.x - ring - 20, middle, red))
+  }
+
+  /// A look changes the colors only: a photo that is moved and zoomed shows the same part of itself with one.
+  @Test(arguments: [Collage.Layout.grid2, .portholes, .prints]) func aLookChangesTheColorsOfItsPhotoOnly(layout: Collage.Layout) async throws {
+    let plain = try maker(2) { maker in
+      maker.setLayout(layout)
+      maker.zoom(at: 0, to: 2)
+      maker.drag(at: 0, by: 0, 60)
+    }
+    var looked = plain
+    looked.select(0)
+    looked.setLook(CollageMaker.LookChoice(.mono))
+    let images = [plain.chosen[0]: picture(400, 400, red, lower: green), plain.chosen[1]: picture(400, 400, blue)]
+    let before = try await draw(plain, images), after = try await draw(looked, images)
+    var gray = 0, same = 0, places = 0
+    let first = plain.frames[0].box, second = plain.frames[1].box
+    for x in stride(from: 5.0, to: Collage.pageWidth, by: 20) {
+      for y in stride(from: 5.0, to: Collage.pageWidth / plain.design.ratio, by: 20) {
+        places += 1
+        let old = before.color(x, y), new = after.color(x, y)
+        if zip(old, new).allSatisfy({ abs($0 - $1) < 8 }) { same += 1 }
+        // Upper and lower half can still be told apart.
+        if old.max()! - old.min()! > 60, new.max()! - new.min()! < 8 {
+          gray += 1
+          #expect(x > first.x - 40 && x < first.x + first.width + 40 && y > first.y - 40 && y < first.y + first.height + 40)
+        }
+      }
+    }
+    #expect(gray > 100 && gray + same > places - 60, "\(gray) gray and \(same) the same of \(places)")
+    #expect(after.isNear(second.x + second.width / 2, second.y + second.height / 2, blue))
+  }
+
+  /// The edges get darker around the frame, not around the photo.
+  @Test func aVignetteIsAroundWhatTheFrameShows() async throws {
+    var maker = try maker(2) { $0.setLayout(.grid2) }
+    maker.zoom(at: 0, to: 4)
+    maker.setLook(CollageMaker.LookChoice(.noir))
+    let gray: UInt32 = 0xA0A0A0
+    let pixels = try await draw(maker, [maker.chosen[0]: picture(400, 400, gray), maker.chosen[1]: picture(400, 400, gray)])
+    for frame in maker.frames {
+      let middle = pixels.color(frame.box.x + frame.box.width / 2, frame.box.y + frame.box.height / 2)[0]
+      let edge = pixels.color(frame.box.x + 6, frame.box.y + 6)[0]
+      #expect(middle - edge > 25, "\(middle) \(edge)")
+    }
+  }
+
+  @Test func whatIsDrawnLiesOverThePageAndItsTitle() async throws {
+    let maker = try maker(2, title: "Oslo") { $0.setLayout(.grid2) }
+    let images = [maker.chosen[0]: picture(400, 400, red), maker.chosen[1]: picture(400, 400, 0xE0E0E0)]
+    let height = Collage.pageWidth / maker.design.ratio, second = maker.frames[1].box
+    let light = (x: second.x + second.width / 2, y: second.y + second.height / 2)
+    let marks = [
+      MarkupMark(.box, points: [0.1, 0.05, 0.3, 0.15], color: "#22c55e", filled: true),
+      MarkupMark(.highlighter, points: [light.x / Collage.pageWidth, light.y / height, light.x / Collage.pageWidth + 0.01, light.y / height], color: "#facc15", width: 60),
+      MarkupMark(.text, points: [0.75, 0.1], width: 150, text: "🟦", font: .plain),
+    ]
+    let before = try await draw(maker, images), after = try await draw(maker, images, marks)
+    #expect(after.isNear(0.2 * Collage.pageWidth, 0.1 * height, 0x22C55E))
+    let marked = after.color(light.x, light.y)
+    #expect(before.isNear(light.x, light.y, 0xE0E0E0) && marked[0] > 180 && marked[2] < 120, "\(marked)")
+    let sticker = after.color(0.75 * Collage.pageWidth, 0.1 * height)
+    #expect(sticker[2] > 180 && sticker[0] < 120, "\(sticker)")
+    #expect(after.isNear(0.2 * Collage.pageWidth, 0.3 * height, red), "beside them the photo is as it was")
+  }
+
+  @Test func aPageOnScreenWorksALookOutOnceForEachChange() throws {
+    var maker = try maker(3) { $0.setLayout(.grid1) }
+    let images = maker.chosen.map { _ in picture(400, 400, red) }, looked = LookedPhotos()
+    @MainActor func parts() -> [CGImage?] {
+      let drawing = CollageDrawing(maker.design, maker.frames, width: 300)
+      return maker.frames.indices.map { looked.part(drawing, maker, at: $0, images[$0], pixels: 3) }
+    }
+    #expect(parts().allSatisfy { $0 == nil } && looked.count == 0, "photos without a look are drawn as they are")
+    maker.setLook(CollageMaker.LookChoice(.film))
+    let first = try #require(parts()[0])
+    let box = maker.frames[0].box
+    #expect(looked.count == 3 && first.width == Int((box.width * 0.9).rounded()) && first.height == Int((box.height * 0.9).rounded()))
+    _ = parts()
+    #expect(looked.count == 3)
+    maker.zoom(at: 1, to: 2)
+    _ = parts()
+    #expect(looked.count == 4, "only the one that changed")
   }
 
   @Test func asksForNoMorePixelsThanAFrameShows() throws {

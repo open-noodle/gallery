@@ -6,11 +6,16 @@ import UIDesign
 import UIMotion
 
 /// What is drawn on the photo, over it in its frame: mirrored already, and turned with it.
-struct MarkupLayers: View {
+public struct MarkupLayers: View {
   let marks: [MarkupMark]
   let canvas: MarkupCanvas
 
-  var body: some View {
+  public init(marks: [MarkupMark], canvas: MarkupCanvas) {
+    self.marks = marks
+    self.canvas = canvas
+  }
+
+  public var body: some View {
     ZStack {
       if marks.contains(where: { $0.kind == .highlighter }) { layer(.highlight).blendMode(.multiply) }
       layer(.ink)
@@ -25,8 +30,8 @@ struct MarkupLayers: View {
 }
 
 /// Takes the drawing in the Markup tab, and shows what is selected.
-struct MarkupPad: View {
-  let model: EditorModel
+public struct MarkupPad: View {
+  let tools: MarkupTools
   let canvas: MarkupCanvas
   /// False also when the system takes the finger away, which ends no gesture.
   @GestureState private var isDown = false
@@ -35,18 +40,22 @@ struct MarkupPad: View {
   @Environment(\.strings) private var tr
   @Environment(\.accent) private var accent
 
-  var body: some View {
+  public init(_ tools: MarkupTools, _ canvas: MarkupCanvas) {
+    self.tools = tools
+    self.canvas = canvas
+  }
+
+  public var body: some View {
     ZStack {
       Color.clear.contentShape(Rectangle())
-      if let selected = model.markup.selected { selection(selected) }
+      if let selected = tools.draft.selected { selection(selected) }
     }
     .gesture(draw)
     .simultaneousGesture(
       SpatialEventGesture().onChanged { fingers in
-        if fingers.count(where: { $0.phase == .active }) > 1 { model.cancelMarkup() }
+        if fingers.count(where: { $0.phase == .active }) > 1 { tools.cancel() }
       })
     .onChange(of: isDown) { if !isDown { lift() } }
-    .disabled(model.tools[.markup] != .available)
     .focusable()
     .focusEffectDisabled()
     .focused($isFocused)
@@ -63,10 +72,10 @@ struct MarkupPad: View {
       .onChanged { g in
         if !isPressed {
           isPressed = true
-          isFocused = model.markup.selected?.kind != .text
-          model.pressMarkup(MarkupPoint(g.startLocation.x, g.startLocation.y), canvas)
+          isFocused = tools.draft.selected?.kind != .text
+          tools.press(MarkupPoint(g.startLocation.x, g.startLocation.y), canvas)
         }
-        if g.translation != .zero { model.dragMarkup(MarkupPoint(g.location.x, g.location.y), canvas) }
+        if g.translation != .zero { tools.drag(MarkupPoint(g.location.x, g.location.y), canvas) }
       }
       .onEnded { _ in lift() }
   }
@@ -74,7 +83,7 @@ struct MarkupPad: View {
   private func lift() {
     guard isPressed else { return }
     isPressed = false
-    model.releaseMarkup()
+    tools.release()
   }
 
   private func selection(_ mark: MarkupMark) -> some View {
@@ -88,7 +97,7 @@ struct MarkupPad: View {
       }
       .frame(width: b.width + line + 12, height: b.height + line + 12)
       .position(x: b.x + b.width / 2, y: b.y + b.height / 2)
-      ForEach(model.markup.handles(canvas), id: \.index) { handle in
+      ForEach(tools.draft.handles(canvas), id: \.index) { handle in
         Circle().fill(accent.color).stroke(Color.white, lineWidth: 2).frame(width: 18, height: 18).position(x: handle.place.x, y: handle.place.y)
       }
     }
@@ -96,14 +105,14 @@ struct MarkupPad: View {
   }
 
   private func key(_ press: KeyPress) -> KeyPress.Result {
-    guard model.markup.selected != nil else { return .ignored }
+    guard tools.draft.selected != nil else { return .ignored }
     let step = press.modifiers.contains(.shift) ? 10.0 : 2.0
     switch press.key {
-    case .leftArrow: model.markup.nudge(right: -step, down: 0, canvas)
-    case .rightArrow: model.markup.nudge(right: step, down: 0, canvas)
-    case .upArrow: model.markup.nudge(right: 0, down: -step, canvas)
-    case .downArrow: model.markup.nudge(right: 0, down: step, canvas)
-    default: model.markup.removeSelected()
+    case .leftArrow: tools.draft.nudge(right: -step, down: 0, canvas)
+    case .rightArrow: tools.draft.nudge(right: step, down: 0, canvas)
+    case .upArrow: tools.draft.nudge(right: 0, down: -step, canvas)
+    case .downArrow: tools.draft.nudge(right: 0, down: step, canvas)
+    default: tools.draft.removeSelected()
     }
     return .handled
   }
@@ -111,7 +120,7 @@ struct MarkupPad: View {
 
 /// Where a signature is drawn. It is kept on this device only.
 struct SignaturePad: View {
-  let model: EditorModel
+  let tools: MarkupTools
   @State private var lines: [[MarkupPoint]] = []
   @State private var isDrawing = false
   @Environment(\.strings) private var tr
@@ -121,10 +130,10 @@ struct SignaturePad: View {
       Text(tr(S.editor_markup_signature_hint)).font(.footnote).foregroundStyle(.secondary)
       // Above the box: the panel does not scroll while a finger signs, and is low on a small phone.
       HStack {
-        Button(tr(S.cancel)) { model.markup.stopSigning() }.button(.secondary)
+        Button(tr(S.cancel)) { tools.draft.stopSigning() }.button(.secondary)
         Spacer()
         Button(tr(S.clear)) { lines = [] }.button(.secondary).disabled(lines.isEmpty)
-        Button(tr(S.editor_markup_signature_use)) { model.sign(lines) }.button(.main)
+        Button(tr(S.editor_markup_signature_use)) { tools.sign(lines) }.button(.main)
           .disabled(Signature(drawn: lines) == nil)
           .accessibilityIdentifier("signature-use")
       }

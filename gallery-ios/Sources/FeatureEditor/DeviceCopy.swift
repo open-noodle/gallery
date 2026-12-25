@@ -2,6 +2,7 @@ import CoreGraphics
 import CoreModel
 import Foundation
 import ImageIO
+import UIEditing
 
 /// The edited photo at full size, for one that is edited on this device: drawn as the server draws it (straightened, coloured,
 /// cropped, then mirrored and turned), and written with what its file says of when, where and how it was taken.
@@ -51,7 +52,7 @@ enum DeviceCopy {
   private static func turned(_ photo: CGImage, _ turn: Turn) -> CGImage? {
     if turn == .none { return photo }
     let w = Double(photo.width), h = Double(photo.height)
-    guard let canvas = AdjustPreview.canvas(photo, turn.isSideways ? photo.height : photo.width, turn.isSideways ? photo.width : photo.height)
+    guard let canvas = PhotoCanvas.canvas(photo, turn.isSideways ? photo.height : photo.width, turn.isSideways ? photo.width : photo.height)
     else { return nil }
     canvas.translateBy(x: Double(canvas.width) / 2, y: Double(canvas.height) / 2)
     // Its y goes up, so clockwise is negative.

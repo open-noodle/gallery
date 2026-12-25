@@ -6,49 +6,52 @@ import UIDesign
 import UIMotion
 
 /// The tools of Markup, after the one of iOS: pens, an eraser, Select and the ruler, and Add for everything else.
-struct MarkupControls: View {
-  @Bindable var model: EditorModel
+public struct MarkupControls: View {
+  @Bindable var tools: MarkupTools
   @State private var typing: TextSelection?
   @FocusState private var isTyping: Bool
   @Environment(\.strings) private var tr
   @Environment(\.accent) private var accent
 
-  var body: some View {
-    let markup = model.markup
+  public init(_ tools: MarkupTools) { self.tools = tools }
+
+  public var body: some View {
+    let markup = tools.draft
     VStack(alignment: .leading, spacing: 12) {
       if markup.isSigning {
-        SignaturePad(model: model)
+        SignaturePad(tools: tools)
       } else {
         HStack(spacing: 8) {
-          step(S.undo, "arrow.uturn.backward", "undo", markup.canUndo) { model.markup.undo() }
-          step(S.redo, "arrow.uturn.forward", "redo", markup.canRedo) { model.markup.redo() }
+          step(S.undo, "arrow.uturn.backward", "undo", markup.canUndo) { tools.draft.undo() }
+          step(S.redo, "arrow.uturn.forward", "redo", markup.canRedo) { tools.draft.redo() }
           Spacer()
+          stickers
           add
         }
-        tools
+        kinds
         if let hint { Text(tr(hint)).font(.footnote).foregroundStyle(.secondary) }
-        if let selected = markup.selected, selected.kind == .text { text(selected) }
+        if let selected = markup.selected, selected.kind == .text, !selected.isSticker { text(selected) }
         if markup.selected != nil || markup.tool.kind != nil {
-          colors
+          // An emoji has its own colours.
+          if markup.selected?.isSticker != true { colors }
           sliders
         }
         if let selected = markup.selected { change(selected) }
       }
     }
-    .disabled(model.tools[.markup] != .available)
-    .onDisappear { model.markup.choose(model.markup.tool.kind == nil ? .pen : model.markup.tool) }
+    .onDisappear { tools.draft.choose(tools.draft.tool.kind == nil ? .pen : tools.draft.tool) }
   }
 
   // MARK: Tools
 
-  private var tools: some View {
+  private var kinds: some View {
     HStack(spacing: 6) {
       ForEach(MarkupTool.allCases, id: \.self) { tool in
-        button(name(tool), symbol(tool), "markup-\(tool.rawValue)", isOn: model.markup.tool == tool) { model.choose(tool) }
+        button(name(tool), symbol(tool), "markup-\(tool.rawValue)", isOn: tools.draft.tool == tool) { tools.choose(tool) }
       }
-      button(S.editor_markup_ruler, "ruler", "markup-ruler", isOn: model.markup.isRuler) {
-        model.markup.toggleRuler()
-        model.services.feel(.toggle)
+      button(S.editor_markup_ruler, "ruler", "markup-ruler", isOn: tools.draft.isRuler) {
+        tools.draft.toggleRuler()
+        tools.feel(.toggle)
       }
     }
     .accessibilityElement(children: .contain)
@@ -58,7 +61,7 @@ struct MarkupControls: View {
   private func button(_ title: StringKey, _ symbol: String, _ id: String, isOn: Bool, _ act: @escaping () -> Void) -> some View {
     Button(action: act) {
       Image(systemName: symbol).font(.title3).frame(maxWidth: .infinity, minHeight: 44)
-        .background(isOn ? accent.color.opacity(0.35) : Color.white.opacity(0.08), in: .rect(cornerRadius: 12))
+        .background(isOn ? accent.color.opacity(0.35) : Color.primary.opacity(0.08), in: .rect(cornerRadius: 12))
         .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(isOn ? accent.color : .clear, lineWidth: 2) }
     }
     .buttonStyle(.plain)
@@ -70,7 +73,7 @@ struct MarkupControls: View {
   private func step(_ title: StringKey, _ symbol: String, _ id: String, _ isPossible: Bool, _ act: @escaping () -> Void) -> some View {
     Button {
       act()
-      model.services.feel(.tick)
+      tools.feel(.tick)
     } label: {
       Image(systemName: symbol).accessibilityLabel(tr(title))
     }
@@ -79,11 +82,18 @@ struct MarkupControls: View {
     .accessibilityIdentifier("markup-\(id)")
   }
 
+  private var stickers: some View {
+    Button { tools.draft.isPickingSticker = true } label: { Image(systemName: "face.smiling").accessibilityLabel(tr(S.editor_markup_sticker)) }
+      .button(.secondary)
+      .accessibilityIdentifier("markup-stickers")
+      .sheet(isPresented: $tools.draft.isPickingSticker) { StickerSheet(tools: tools) }
+  }
+
   private var add: some View {
     Menu {
-      ForEach(MarkupDraft.added, id: \.self) { kind in
+      ForEach(tools.added, id: \.self) { kind in
         Button(tr(name(kind)), systemImage: symbol(kind)) {
-          model.add(kind)
+          tools.add(kind)
           if kind == .text { type() }
         }
         .accessibilityIdentifier("markup-add-\(kind.rawValue)")
@@ -96,25 +106,25 @@ struct MarkupControls: View {
   }
 
   private var hint: StringKey? {
-    switch model.markup.tool {
+    switch tools.draft.tool {
     case .eraser: S.editor_markup_hint_eraser
-    case .select: model.markup.selected == nil ? S.editor_markup_hint_select : nil
-    default: model.markup.isRuler ? S.editor_markup_hint_ruler : S.editor_markup_hint_draw
+    case .select: tools.draft.selected == nil ? S.editor_markup_hint_select : nil
+    default: tools.draft.isRuler ? S.editor_markup_hint_ruler : S.editor_markup_hint_draw
     }
   }
 
   // MARK: What they draw with
 
   private var colors: some View {
-    let shown = model.markup.shownColor
+    let shown = tools.draft.shownColor
     return ScrollView(.horizontal, showsIndicators: false) {
       HStack(spacing: 10) {
         ForEach(MarkupColor.allCases, id: \.self) { color in
           Button {
-            model.markup.setColor(color.hex)
-            model.services.feel(.tick)
+            tools.draft.setColor(color.hex)
+            tools.feel(.tick)
           } label: {
-            Circle().fill(Color(hex: color.hex)).strokeBorder(Color.white.opacity(0.4), lineWidth: 1).frame(width: 32, height: 32).padding(4)
+            Circle().fill(Color(hex: color.hex)).strokeBorder(Color.primary.opacity(0.4), lineWidth: 1).frame(width: 32, height: 32).padding(4)
               .overlay { Circle().strokeBorder(shown == color.hex ? accent.color : .clear, lineWidth: 2.5) }
           }
           .buttonStyle(.plain)
@@ -124,7 +134,7 @@ struct MarkupControls: View {
         }
         // Moving through the colours is one step back.
         ColorPicker(
-          tr(S.editor_markup_any_color), selection: Binding { Color(hex: shown) } set: { model.markup.setColor($0.markupHex) }, supportsOpacity: false
+          tr(S.editor_markup_any_color), selection: Binding { Color(hex: shown) } set: { tools.draft.setColor($0.markupHex) }, supportsOpacity: false
         )
         .labelsHidden()
         .accessibilityIdentifier("markup-color-any")
@@ -134,12 +144,12 @@ struct MarkupControls: View {
   }
 
   @ViewBuilder private var sliders: some View {
-    let isText = model.markup.selected?.kind == .text
+    let isText = tools.draft.selected?.kind == .text
     slider(
-      isText ? S.editor_markup_size : S.editor_markup_thickness, model.markup.shownWidth, in: isText ? 15...250 : 1...60, id: "markup-width"
-    ) { model.markup.setWidth($0, isDone: $1) }
-    slider(S.editor_markup_opacity, model.markup.shownOpacity, in: 10...100, isPercent: true, id: "markup-opacity") {
-      model.markup.setOpacity($0, isDone: $1)
+      isText ? S.editor_markup_size : S.editor_markup_thickness, tools.draft.shownWidth, in: isText ? MarkupMark.textSizes : 1...60, id: "markup-width"
+    ) { tools.draft.setWidth($0, isDone: $1) }
+    slider(S.editor_markup_opacity, tools.draft.shownOpacity, in: 10...100, isPercent: true, id: "markup-opacity") {
+      tools.draft.setOpacity($0, isDone: $1)
     }
   }
 
@@ -158,7 +168,7 @@ struct MarkupControls: View {
       Slider(
         value: Binding { min(max(value, range.lowerBound), range.upperBound) } set: { if $0.rounded() != value { change($0.rounded(), false) } },
         in: range, step: 1
-      ) { isMoving in if !isMoving { change(id == "markup-width" ? model.markup.shownWidth : model.markup.shownOpacity, true) } }
+      ) { isMoving in if !isMoving { change(id == "markup-width" ? tools.draft.shownWidth : tools.draft.shownOpacity, true) } }
         .accessibilityLabel(tr(title))
         .accessibilityValue(number)
         .accessibilityIdentifier(id)
@@ -169,21 +179,21 @@ struct MarkupControls: View {
 
   @ViewBuilder private func text(_ mark: MarkupMark) -> some View {
     TextField(
-      tr(S.editor_markup_text), text: Binding { model.markup.selected?.text ?? "" } set: { model.markup.setText($0) }, selection: $typing,
+      tr(S.editor_markup_text), text: Binding { tools.draft.selected?.text ?? "" } set: { tools.draft.setText($0) }, selection: $typing,
       axis: .vertical
     )
     .lineLimit(1...3)
     .focused($isTyping)
     .padding(.horizontal, 12).padding(.vertical, 8)
-    .background(Color.white.opacity(0.1), in: .rect(cornerRadius: 12))
+    .background(Color.primary.opacity(0.1), in: .rect(cornerRadius: 12))
     .accessibilityIdentifier("markup-text")
     ScrollView(.horizontal, showsIndicators: false) {
       HStack(spacing: 8) {
         ForEach(MarkupFont.allCases, id: \.self) { font in
           let isOn = (mark.font ?? .plain) == font
-          Button { model.markup.setFont(font) } label: {
+          Button { tools.draft.setFont(font) } label: {
             Text(tr(name(font))).font(Font(MarkupDrawing.font(font, 16))).padding(.horizontal, 12).padding(.vertical, 7)
-              .background(isOn ? accent.color.opacity(0.35) : Color.white.opacity(0.08), in: .capsule)
+              .background(isOn ? accent.color.opacity(0.35) : Color.primary.opacity(0.08), in: .capsule)
           }
           .buttonStyle(.plain)
           .accessibilityAddTraits(isOn ? .isSelected : [])
@@ -195,26 +205,26 @@ struct MarkupControls: View {
 
   /// All of the words are selected, so that the first letter takes their place.
   private func type() {
-    guard let words = model.markup.selected?.text else { return }
+    guard let words = tools.draft.selected?.text else { return }
     isTyping = true
     typing = TextSelection(range: words.startIndex..<words.endIndex)
   }
 
   @ViewBuilder private func change(_ mark: MarkupMark) -> some View {
-    if mark.kind.canBeFilled {
-      Toggle(tr(mark.kind == .text ? S.editor_markup_text_background : S.editor_markup_fill), isOn: Binding { mark.filled } set: { model.markup.setFilled($0) })
+    if mark.kind.canBeFilled, !mark.isSticker {
+      Toggle(tr(mark.kind == .text ? S.editor_markup_text_background : S.editor_markup_fill), isOn: Binding { mark.filled } set: { tools.draft.setFilled($0) })
         .accessibilityIdentifier("markup-filled")
     }
     HStack {
       Button(tr(S.delete), systemImage: "trash") {
-        model.markup.removeSelected()
-        model.services.feel(.tick)
+        tools.draft.removeSelected()
+        tools.feel(.tick)
       }
       .button(.secondary)
       .accessibilityIdentifier("markup-delete")
       Spacer()
       if mark.kind == .signature {
-        Button(tr(S.editor_markup_new_signature), systemImage: "signature") { model.markup.signAgain() }.button(.secondary)
+        Button(tr(S.editor_markup_new_signature), systemImage: "signature") { tools.draft.signAgain() }.button(.secondary)
       }
     }
   }

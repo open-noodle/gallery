@@ -102,6 +102,31 @@ struct CollageMakerTests {
     #expect(maker.frames == untitled.frames, "a title on the photos takes no room from them")
   }
 
+  @Test func aLookIsForAllPhotosOrForTheSelectedOne() throws {
+    typealias Choice = CollageMaker.LookChoice
+    var maker = try make(4, 3)
+    #expect(maker.look == .none && maker.chosen.allSatisfy { maker.look(of: $0) == .none })
+    maker.setLook(Choice(.noir))
+    #expect(maker.chosen.allSatisfy { maker.look(of: $0) == Choice(.noir) })
+    // One stays as it was taken, another gets its own, weaker.
+    maker.select(0)
+    maker.setLook(Choice(nil))
+    maker.select(1)
+    #expect(maker.look == Choice(.noir), "it has what all of them share")
+    maker.setLook(Choice(.warm, strength: 40))
+    let looks = maker.chosen.map(maker.look)
+    #expect(looks == [Choice(nil), Choice(.warm, strength: 40), Choice(.noir)] && maker.look == looks[1])
+    maker.deselect()
+    #expect(maker.selected == nil && maker.look == Choice(.noir))
+    // A photo that comes later gets the shared one, and each keeps its own in another frame.
+    let second = maker.chosen[1], last = try #require(maker.photos.last).id
+    maker.remove(at: 0)
+    maker.choose(last)
+    #expect(maker.look(of: second) == looks[1] && maker.look(of: last) == Choice(.noir))
+    maker.setLook(Choice(.mono))
+    #expect(maker.chosen.allSatisfy { maker.look(of: $0) == Choice(.mono) }, "for all of them means all")
+  }
+
   @Test func worksWithPhotosWhoseSizeIsNotKnown() throws {
     let maker = try #require(CollageMaker([CreatePhoto(id: .number(1)), CreatePhoto(id: .number(2))]))
     #expect(maker.chosen == [.number(1), .number(2)])

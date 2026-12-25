@@ -1,6 +1,7 @@
 import CoreGraphics
 import CoreModel
 import Foundation
+import UIEditing
 
 /// The colour preview, drawn here as the server will render the photo (`AdjustPainter`). Without colour management, because
 /// the server and the browser work on the encoded values, not on light.
@@ -18,7 +19,7 @@ public actor AdjustPreview {
     guard let lit = portrait.canvas(source, depth, adjust.portrait, degrees: adjust.straighten), !Task.isCancelled else { return nil }
     if adjust.hasNeutralColours { return lit.makeImage() }
     guard let out = Self.copy(lit) else { return nil }
-    Self.colour(out, adjust, region)
+    PhotoCanvas.colour(out, adjust, region)
     return out.makeImage()
   }
 
@@ -34,14 +35,14 @@ public actor AdjustPreview {
   static func draw(_ source: CGImage, _ adjust: ImageAdjust, region: UnitRect = .whole) -> CGImage? {
     if adjust.hasNeutralColours, adjust.straighten == 0 { return source }
     guard let canvas = straightened(source, adjust.straighten) else { return nil }
-    if !adjust.hasNeutralColours { colour(canvas, adjust, region) }
+    if !adjust.hasNeutralColours { PhotoCanvas.colour(canvas, adjust, region) }
     return canvas.makeImage()
   }
 
   /// The photo's pixels, turned by so many degrees.
   static func straightened(_ source: CGImage, _ degrees: Double) -> CGContext? {
     let width = source.width, height = source.height
-    guard let canvas = canvas(source, width, height), canvas.data != nil else { return nil }
+    guard let canvas = PhotoCanvas.canvas(source, width, height), canvas.data != nil else { return nil }
     if degrees != 0 {
       let zoom = Straighten.zoom(width: Double(width), height: Double(height), degrees: degrees)
       canvas.translateBy(x: Double(width) / 2, y: Double(height) / 2)
@@ -55,21 +56,6 @@ public actor AdjustPreview {
     return canvas
   }
 
-  private static func colour(_ canvas: CGContext, _ adjust: ImageAdjust, _ region: UnitRect) {
-    let painter = AdjustPainter(adjust, width: canvas.width, height: canvas.height, region: region)
-    paint(canvas) { painter.paint($0, bytesPerRow: $1, rows: $2) }
-  }
-
-  /// Rows of the picture painted on every core at once.
-  static func paint(_ canvas: CGContext, _ body: @Sendable (UnsafeMutablePointer<UInt8>, Int, Range<Int>) -> Void) {
-    guard let data = canvas.data else { return }
-    let bytes = canvas.bytesPerRow, height = canvas.height, parts = min(ProcessInfo.processInfo.activeProcessorCount, 8)
-    nonisolated(unsafe) let pixels = data.assumingMemoryBound(to: UInt8.self)
-    DispatchQueue.concurrentPerform(iterations: parts) { part in
-      body(pixels, bytes, (part * height / parts)..<((part + 1) * height / parts))
-    }
-  }
-
   static func copy(_ canvas: CGContext) -> CGContext? {
     guard let from = canvas.data,
           let out = CGContext(
@@ -78,14 +64,6 @@ public actor AdjustPreview {
     else { return nil }
     out.data?.copyMemory(from: from, byteCount: canvas.bytesPerRow * canvas.height)
     return out
-  }
-
-  /// Eight bits of red, green, blue and nothing, in the photo's own colour space.
-  static func canvas(_ source: CGImage, _ width: Int, _ height: Int) -> CGContext? {
-    let own = source.colorSpace.flatMap { $0.model == .rgb && $0.supportsOutput ? $0 : nil }
-    return CGContext(
-      data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0, space: own ?? CGColorSpace(name: CGColorSpace.sRGB)!,
-      bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
   }
 }
 
@@ -100,7 +78,7 @@ struct PixelSample: Sendable {
     let scale = min(Double(longest) / Double(max(source.width, source.height)), 1)
     width = max(Int((Double(source.width) * scale).rounded()), 1)
     height = max(Int((Double(source.height) * scale).rounded()), 1)
-    guard let canvas = AdjustPreview.canvas(source, width, height), let data = canvas.data else { return nil }
+    guard let canvas = PhotoCanvas.canvas(source, width, height), let data = canvas.data else { return nil }
     canvas.interpolationQuality = .high
     canvas.draw(source, in: CGRect(x: 0, y: 0, width: width, height: height))
     guard let picture = canvas.makeImage() else { return nil }

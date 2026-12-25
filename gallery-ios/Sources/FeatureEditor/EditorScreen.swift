@@ -3,6 +3,7 @@ import CoreModel
 import GalleryStrings
 import SwiftUI
 import UIDesign
+import UIEditing
 import UIMotion
 
 /// The editor, built from system parts: a bar with Cancel and Save, the photo, and the tools under it. The app shows it
@@ -115,7 +116,7 @@ public struct EditorScreen: View {
           case .transform: CropControls(model: model)
           case .adjust: AdjustControls(model: model)
           case .portrait: PortraitControls(model: model)
-          case .markup: MarkupControls(model: model)
+          case .markup: MarkupControls(model.drawing).disabled(model.tools[.markup] != .available)
           case .trim: TrimControls(model: model)
           }
           HStack {

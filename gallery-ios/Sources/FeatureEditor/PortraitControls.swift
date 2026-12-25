@@ -3,6 +3,7 @@ import CoreModel
 import GalleryStrings
 import SwiftUI
 import UIDesign
+import UIEditing
 import UIMotion
 
 /// Blur and light by how near things are. It opens once the server has the photo's depth map, which it makes the first time.

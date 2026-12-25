@@ -6,6 +6,7 @@ import GalleryStrings
 import ImageIO
 import Testing
 import UIDesign
+@testable import UIEditing
 @testable import FeatureEditor
 
 /// The pictures of a drawing that the server lays on the photo, and the drawing on a photo of this device.
@@ -175,9 +176,9 @@ struct MarkupDrawingTests {
   /// A line across the middle, as a finger draws it.
   private func draw(_ m: EditorModel) {
     let canvas = m.markupCanvas(400, 300)
-    m.pressMarkup(MarkupPoint(100, 150), canvas)
-    for x in stride(from: 110.0, through: 300, by: 10) { m.dragMarkup(MarkupPoint(x, 150), canvas) }
-    m.releaseMarkup()
+    m.drawing.press(MarkupPoint(100, 150), canvas)
+    for x in stride(from: 110.0, through: 300, by: 10) { m.drawing.drag(MarkupPoint(x, 150), canvas) }
+    m.drawing.release()
   }
 
   @Test func whatIsDrawnOpensAndIsNoChange() async {
@@ -189,7 +190,7 @@ struct MarkupDrawingTests {
 
   @Test func aDrawingIsSentWithItsPictures() async throws {
     let (m, server, _) = await opened([Self.pen])
-    m.choose(.highlighter)
+    m.drawing.choose(.highlighter)
     draw(m)
     #expect(m.markup.marks.count == 2 && m.hasChanges)
     #expect(await m.save())
@@ -280,7 +281,7 @@ struct MarkupDrawingTests {
   /// A text nobody can see is not sent, and is no change.
   @Test func anEmptyTextIsNoMark() async {
     let (m, server, _) = await opened()
-    m.add(.text)
+    m.drawing.add(.text)
     #expect(m.markup.selected?.text == StringCatalog.shared.strings(.english)(S.editor_markup_your_text) && m.hasChanges)
     m.markup.setText("  ")
     #expect(!m.hasChanges)
@@ -292,7 +293,7 @@ struct MarkupDrawingTests {
     let (m, _, _) = await opened()
     m.transform?.crop = UnitRect(x: 0, y: 0.5, width: 0.5, height: 0.5)
     m.transform?.flip(.horizontal)
-    m.add(.box)
+    m.drawing.add(.box)
     let points = try #require(m.markup.selected).points
     #expect(abs((points[0] + points[2]) / 2 - 0.25) < 0.001 && abs((points[1] + points[3]) / 2 - 0.75) < 0.001, "\(points)")
   }
@@ -301,29 +302,29 @@ struct MarkupDrawingTests {
     let server = EditorServerFake(F.asset())
     server.set { $0.markup = MarkupRead() }
     var (services, _) = F.services(server), kept: Signature?
-    services.signature = { kept }
-    services.keepSignature = { kept = $0 }
+    services.markup.signature = { kept }
+    services.markup.keepSignature = { kept = $0 }
     let m = EditorModel(services, id: F.photo)
     await m.load()
-    m.add(.signature)
+    m.drawing.add(.signature)
     #expect(m.markup.isSigning && m.markup.marks.isEmpty)
-    m.sign([[MarkupPoint(5, 5)]])
+    m.drawing.sign([[MarkupPoint(5, 5)]])
     #expect(kept == nil && m.markup.isSigning, "a dot is no signature")
-    m.sign([[MarkupPoint(10, 10), MarkupPoint(110, 60)]])
+    m.drawing.sign([[MarkupPoint(10, 10), MarkupPoint(110, 60)]])
     #expect(kept?.ratio == 2 && !m.markup.isSigning && m.markup.selected?.kind == .signature)
-    m.add(.signature)
+    m.drawing.add(.signature)
     #expect(!m.markup.isSigning && m.markup.marks.count == 2, "the next time it is there")
   }
 
   @Test func aSecondFingerTakesTheLineBack() async {
     let (m, _, _) = await opened([Self.pen])
     let canvas = m.markupCanvas(400, 300)
-    m.pressMarkup(MarkupPoint(100, 150), canvas)
-    m.dragMarkup(MarkupPoint(200, 150), canvas)
+    m.drawing.press(MarkupPoint(100, 150), canvas)
+    m.drawing.drag(MarkupPoint(200, 150), canvas)
     #expect(m.markup.marks.count == 2)
-    m.cancelMarkup()
-    m.dragMarkup(MarkupPoint(300, 150), canvas)
-    m.releaseMarkup()
+    m.drawing.cancel()
+    m.drawing.drag(MarkupPoint(300, 150), canvas)
+    m.drawing.release()
     #expect(m.markup.marks == [Self.pen] && !m.hasChanges)
   }
 
@@ -331,11 +332,11 @@ struct MarkupDrawingTests {
   @Test func aLineThatRestsGetsNeat() async {
     let (m, _, _) = await opened()
     let canvas = m.markupCanvas(400, 300)
-    m.pressMarkup(MarkupPoint(100, 150), canvas)
-    for x in stride(from: 110.0, through: 300, by: 10) { m.dragMarkup(MarkupPoint(x, 150 + (x == 200 ? 4 : 0)), canvas) }
+    m.drawing.press(MarkupPoint(100, 150), canvas)
+    for x in stride(from: 110.0, through: 300, by: 10) { m.drawing.drag(MarkupPoint(x, 150 + (x == 200 ? 4 : 0)), canvas) }
     #expect((m.markup.marks.first?.points.count ?? 0) > 4)
     await until { m.markup.marks.first?.points.count == 4 }
-    m.releaseMarkup()
+    m.drawing.release()
     #expect(m.markup.marks.first?.kind == .pen)
   }
 }

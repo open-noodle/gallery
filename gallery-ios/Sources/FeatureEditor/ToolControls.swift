@@ -3,6 +3,7 @@ import CoreModel
 import GalleryStrings
 import SwiftUI
 import UIDesign
+import UIEditing
 import UIMotion
 
 /// Rotate and mirror, and the crop's shapes, as Flutter lays them out.
@@ -146,31 +147,16 @@ struct CropControls: View {
 
 /// Auto and the one-tap looks, each shown on the photo itself.
 struct LooksControls: View {
-  @Bindable var model: EditorModel
+  let model: EditorModel
   @State private var pictures: [Look?: CGImage] = [:]
-  @Environment(\.strings) private var tr
 
   var body: some View {
     VStack(spacing: 12) {
-      ScrollView(.horizontal, showsIndicators: false) {
-        HStack(alignment: .top, spacing: 10) {
-          button(nil)
-          ForEach(Look.allCases, id: \.self) { button($0) }
-        }
-        .padding(2)
-      }
-      if let look = model.look {
-        VStack(alignment: .leading, spacing: 2) {
-          HStack {
-            Text(tr(S.editor_strength))
-            Spacer()
-            Text((model.lookStrength / 100).formatted(.percent.precision(.fractionLength(0)).locale(tr.locale.locale)))
-              .monospacedDigit().foregroundStyle(.secondary)
-          }
-          Slider(value: Binding { model.lookStrength } set: { model.choose(look, strength: $0) }, in: 10...100, step: 1)
-            .accessibilityLabel(tr(S.editor_strength))
-            .accessibilityIdentifier("look-strength")
-        }
+      LookPicker(
+        pictures: pictures, look: model.look, isOriginal: model.look == nil && model.isOriginal, strength: model.lookStrength
+      ) { look, strength in
+        if look != model.look { model.services.feel(.tick) }
+        model.choose(look, strength: strength)
       }
       HStack {
         AutoButton(model: model)
@@ -179,63 +165,6 @@ struct LooksControls: View {
     }
     .disabled(model.tools[.looks] != .available)
     .task(id: model.adjust.invert) { pictures = await model.lookPictures() }
-  }
-
-  private func button(_ look: Look?) -> some View {
-    let chosen = look == nil ? model.look == nil && model.isOriginal : model.look == look
-    return PictureTile(picture: pictures[look], title: tr(name(look)), isChosen: chosen, id: "look-\(look?.rawValue ?? "original")") {
-      model.choose(look)
-      model.services.feel(.tick)
-    }
-  }
-
-  private func name(_ look: Look?) -> StringKey {
-    switch look {
-    case nil: S.editor_look_original
-    case .vivid: S.editor_look_vivid
-    case .warm: S.editor_look_warm
-    case .cool: S.editor_look_cool
-    case .golden: S.editor_look_golden
-    case .soft: S.editor_look_soft
-    case .film: S.editor_look_film
-    case .faded: S.editor_look_faded
-    case .dramatic: S.editor_look_dramatic
-    case .mono: S.editor_look_mono
-    case .noir: S.editor_look_noir
-    }
-  }
-}
-
-/// A choice shown on a small picture of the photo.
-struct PictureTile: View {
-  let picture: CGImage?
-  let title: String
-  let isChosen: Bool
-  let id: String
-  let choose: () -> Void
-  @ScaledMetric(relativeTo: .caption) private var side: CGFloat = 68
-  @Environment(\.accent) private var accent
-
-  var body: some View {
-    Button(action: choose) {
-      VStack(spacing: 4) {
-        Group {
-          if let picture {
-            Image(decorative: picture, scale: 1).resizable().scaledToFill()
-          } else {
-            Color.white.opacity(0.08)
-          }
-        }
-        .frame(width: side, height: side)
-        .clipShape(.rect(cornerRadius: 12))
-        .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(isChosen ? accent.color : .clear, lineWidth: 2.5) }
-        Text(title).font(.caption.weight(isChosen ? .semibold : .regular)).lineLimit(1)
-      }
-      .frame(minWidth: side)
-    }
-    .buttonStyle(.plain)
-    .accessibilityAddTraits(isChosen ? .isSelected : [])
-    .accessibilityIdentifier(id)
   }
 }
 

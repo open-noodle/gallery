@@ -51,6 +51,8 @@ public struct MarkupDraft: Equatable, Sendable {
   /// Which mark is changed with Select.
   public private(set) var selection: Int?
   public private(set) var isSigning = false
+  /// The stickers to choose from are open.
+  public var isPickingSticker = false
 
   /// Every state the drawing had, to go back to. The first is what was opened.
   private var steps: [[MarkupMark]]
@@ -67,6 +69,7 @@ public struct MarkupDraft: Equatable, Sendable {
   private struct Move: Equatable {
     var start: MarkupPoint
     var points: [Double]
+    var width: Double
     var handle: Int?
   }
   private var stroke: Stroke?
@@ -193,8 +196,17 @@ public struct MarkupDraft: Equatable, Sendable {
 
   // MARK: Adding
 
-  /// Puts something in the middle of `region`, which is what the crop keeps of the frame. A signature needs one that was made.
-  public mutating func add(_ kind: MarkupKind, text: String = "", signature: Signature? = nil, in region: MarkupBox, _ canvas: MarkupCanvas) {
+  /// A sticker is larger than words are.
+  public mutating func add(sticker: String, in region: MarkupBox, _ canvas: MarkupCanvas) {
+    isPickingSticker = false
+    add(.text, text: sticker, of: 0.28, in: region, canvas)
+  }
+
+  /// Puts something in the middle of `region`, which is what the crop keeps of the frame. A signature needs one that was made. Letters
+  /// are `part` of its shorter side.
+  public mutating func add(
+    _ kind: MarkupKind, text: String = "", of part: Double = 0.12, signature: Signature? = nil, in region: MarkupBox, _ canvas: MarkupCanvas
+  ) {
     if kind == .signature, signature == nil {
       choose(.select)
       isSigning = true
@@ -214,7 +226,7 @@ public struct MarkupDraft: Equatable, Sendable {
     var mark = MarkupMark(kind, points: [], color: color)
     switch kind {
     case .text:
-      mark.width = min(max(webRound(size * 0.12 / view.unit), 1), 1000)
+      mark.width = min(max(webRound(size * part / view.unit), 1), 1000)
       mark.text = text
       mark.font = .plain
       mark.points = place(0, 0)
@@ -249,7 +261,11 @@ public struct MarkupDraft: Equatable, Sendable {
 
   /// Where the selected mark can be pulled into another shape.
   public func handles(_ canvas: MarkupCanvas) -> [Handle] {
-    guard let mark = selected, mark.kind != .text, !mark.kind.isFreehand else { return [] }
+    guard let mark = selected, !mark.kind.isFreehand else { return [] }
+    if mark.kind == .text {
+      let b = canvas.box(mark)
+      return [Handle(index: 1, place: MarkupPoint(b.x + b.width, b.y + b.height))]
+    }
     let places = MarkupMark.places(mark.points)
     guard places.count == 2 else { return [] }
     switch mark.kind {
@@ -271,7 +287,7 @@ public struct MarkupDraft: Equatable, Sendable {
     case .select:
       let handle = handles(canvas).first { $0.place.distance(to: p) < reach }?.index
       if handle == nil { selection = canvas.index(of: marks, at: p, slack: slack) }
-      if let selected { move = Move(start: p, points: selected.points, handle: handle) }
+      if let selected { move = Move(start: p, points: selected.points, width: selected.width, handle: handle) }
     case .pen, .highlighter, .pencil:
       guard marks.count < Self.mostMarks, let kind = tool.kind else { return }
       let place = canvas.view.toPhoto(p)
@@ -349,6 +365,14 @@ public struct MarkupDraft: Equatable, Sendable {
     guard var mark = selected else { return }
     let view = canvas.view
     mark.points = move.points
+    if mark.kind == .text, move.handle != nil {
+      // It grows around its middle, as far as its corner is pulled.
+      mark.width = move.width
+      let b = canvas.box(mark), long = hypot(b.width, b.height)
+      let size = move.width * hypot(p.x - b.x - b.width / 2, p.y - b.y - b.height / 2) * 2 / (long == 0 ? 1 : long), sizes = MarkupMark.textSizes
+      change("width", false) { $0.width = min(max(webRound(size), sizes.lowerBound), sizes.upperBound) }
+      return
+    }
     let points: [Double]
     if let handle = move.handle {
       if [.arrow, .line, .magnifier].contains(mark.kind) {

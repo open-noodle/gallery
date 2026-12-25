@@ -344,8 +344,10 @@ import UITimeline
     e.feel = { Haptics.shared.play($0) }
     e.cropGuide = { CropGuideChoice(text: settings.value.cropGuide) }
     e.keepCropGuide = { choice in settings.change { $0.cropGuide = choice.text } }
-    e.signature = { settings.value.signature(of: user.description) }
-    e.keepSignature = { made in settings.change { $0.keep(made, of: user.description) } }
+    e.markup.signature = { settings.value.signature(of: user.description) }
+    e.markup.keepSignature = { made in settings.change { $0.keep(made, of: user.description) } }
+    e.markup.stickers = { settings.value.stickers }
+    e.markup.keepStickers = { now in settings.change { $0.stickers = now } }
     editing = e
     editorEntry = EditorEntry(e)
     rotation = BatchRotation(e)

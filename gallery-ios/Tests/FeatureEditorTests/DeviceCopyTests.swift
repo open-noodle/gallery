@@ -3,6 +3,7 @@ import CoreModel
 import Foundation
 import ImageIO
 import Testing
+@testable import UIEditing
 @testable import FeatureEditor
 
 /// The file a photo of this device becomes: every tool in the server's order, and what its file says of itself.
@@ -25,7 +26,7 @@ struct DeviceCopyTests {
 
   /// The colours in the middle of the four quarters, by rows.
   static func corners(_ image: CGImage) -> [[UInt8]] {
-    let canvas = AdjustPreview.canvas(image, image.width, image.height)!
+    let canvas = PhotoCanvas.canvas(image, image.width, image.height)!
     canvas.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
     let p = canvas.data!.assumingMemoryBound(to: UInt8.self)
     return [(1, 1), (3, 1), (1, 3), (3, 3)].map { x, y in

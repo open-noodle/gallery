@@ -5,7 +5,9 @@ import Foundation
 import GalleryStrings
 import Synchronization
 import Testing
+import UIMotion
 @testable import FeatureCreate
+@testable import UIEditing
 
 private final class Lane: Memories {
   let isOn = LiveValue(true)
@@ -186,6 +188,76 @@ struct CreateModelTests {
   }
 
   // MARK: The collage
+
+  @Test func aLookOrADrawingIsAnotherCollageToSave() async throws {
+    let saved = Mutex<[Data]>([])
+    let ports = ports(save: { data, _ in
+      saved.withLock { $0.append(data) }
+      return .uploaded
+    })
+    let model = try #require(CollageModel(ports, CollageStart(photos(1...3))))
+    await model.save()
+    #expect(model.saving == .done(.uploaded))
+    model.change { $0.select(0) }
+    model.open(.looks)
+    #expect(model.saving == .done(.uploaded), "looking around changes nothing")
+    model.change { $0.setLook(CollageMaker.LookChoice(.noir)) }
+    #expect(model.saving == .none)
+    await model.save()
+    #expect(model.saving == .done(.uploaded))
+    // Drawing goes over the photos: none stays selected.
+    model.open(.markup)
+    #expect(model.maker.selected == nil && model.saving == .done(.uploaded))
+    model.drawing.add(.text)
+    #expect(model.drawing.draft.selected?.text == "Your text" && model.saving == .none)
+    model.drawing.draft.setText(" ")
+    #expect(model.saving == .done(.uploaded), "a text nobody can see")
+    model.drawing.add(sticker: "🐶")
+    #expect(model.saving == .none && model.drawing.draft.marks.count == 1)
+    await model.save()
+    #expect(model.saving == .done(.uploaded))
+    model.drawing.draft.undo()
+    #expect(model.saving == .none)
+    let sizes = saved.withLock { $0 }
+    #expect(sizes.count == 3 && Set(sizes).count == 3)
+  }
+
+  @Test func whatIsAddedGoesToTheMiddleOfThePageAndIsRemembered() async throws {
+    var memory = StickerMemory(), felt = 0
+    var ports = ports()
+    ports.markup.stickers = { memory }
+    ports.markup.keepStickers = { memory = $0 }
+    ports.feel = { _ in felt += 1 }
+    let model = try #require(CollageModel(ports, CollageStart(photos(1...2))))
+    #expect(!model.drawing.added.contains(.magnifier), "it shows the pixels of one photo")
+    model.open(.markup)
+    model.drawing.add(sticker: "👍🏽")
+    let mark = try #require(model.drawing.draft.selected)
+    #expect(mark.points == [0.5, 0.5] && mark.isSticker && memory.recent == ["👍🏽"] && felt == 1)
+    // It keeps its place in parts of the page when that gets another shape.
+    model.change { $0.design.ratio = 1 }
+    #expect(model.drawing.draft.marks == [mark])
+  }
+
+  @Test func theLooksAreShownOnTheSelectedPhoto() async throws {
+    let ports = ports(picture: { photo, _ in FeatureCreateTests.picture(400, 300, photo.id == remote(1) ? 0xC02020 : 0x2040C0) })
+    let model = try #require(CollageModel(ports, CollageStart(photos(1...2))))
+    #expect(await model.lookPictures().isEmpty, "nothing is here yet")
+    await model.load()
+    func red(_ picture: CGImage?) throws -> Int {
+      let image = try #require(picture), data = try #require(image.dataProvider?.data) as Data
+      #expect(image.width == image.height)
+      return Int(data[image.bytesPerRow * 50 + 200])
+    }
+    let of = try #require(model.maker.chosen.firstIndex(of: remote(1)))
+    model.change { $0.select(of) }
+    let one = await model.lookPictures()
+    model.change { $0.select(1 - of) }
+    let other = await model.lookPictures()
+    #expect(one.count == Look.allCases.count + 1)
+    #expect(try red(one[nil]) > 150 && red(other[nil]) < 80)
+    #expect(try red(one[.mono]) < 130)
+  }
 
   @Test func savesItUnderItsTimeAndOnceUntilItChanges() async throws {
     let names = Shared<[String]>([])

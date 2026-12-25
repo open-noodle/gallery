@@ -48,6 +48,12 @@ public struct MarkupMark: Hashable, Sendable {
     self.strokes = strokes
   }
 
+  /// A sticker is a text of one emoji, so nothing that reads marks has to know stickers.
+  public var isSticker: Bool { kind == .text && Emoji.isOne(text ?? "") }
+
+  /// How large a text can be made.
+  public static let textSizes = 15.0...600
+
   /// The server takes this many numbers for one line.
   static let mostNumbers = 4000
 
@@ -190,18 +196,23 @@ public struct MarkupView: Hashable, Sendable {
 public struct MarkupCanvas: Sendable {
   /// How wide a line of text is, in a font of so many units.
   public typealias Measure = @Sendable (_ text: String, _ font: MarkupFont, _ size: Double) -> Double
+  /// How much room an emoji takes as it is drawn: the line it is on has much more room under it than over it.
+  public typealias MeasureSticker = @Sendable (_ emoji: String, _ size: Double) -> (width: Double, height: Double)
   public static let lineHeight = 1.2
 
   public let view: MarkupView
   public let measure: Measure
+  public let measureSticker: MeasureSticker
 
-  public init(_ view: MarkupView, measure: @escaping Measure) {
+  public init(_ view: MarkupView, measure: @escaping Measure, measureSticker: @escaping MeasureSticker = { ($1, $1) }) {
     self.view = view
     self.measure = measure
+    self.measureSticker = measureSticker
   }
 
   /// How much room a text takes, upright.
   public func textSize(_ mark: MarkupMark) -> (width: Double, height: Double) {
+    if mark.isSticker { return measureSticker(mark.text ?? "", mark.width * view.unit) }
     let size = mark.width * view.unit, lines = (mark.text ?? "").split(separator: "\n", omittingEmptySubsequences: false)
     return (lines.map { measure(String($0), mark.font ?? .plain, size) }.max() ?? 0, Double(max(lines.count, 1)) * size * Self.lineHeight)
   }

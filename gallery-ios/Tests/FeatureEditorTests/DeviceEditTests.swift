@@ -83,13 +83,13 @@ final class LibraryFake: DeviceEditing {
 
   @Test func whatIsDrawnIsOnTheNewPhoto() async throws {
     let (m, library, server, _, _) = await opened()
-    m.choose(.pen)
+    m.drawing.choose(.pen)
     // A dot in the red quarter.
     let canvas = m.markupCanvas(80, 40)
     m.markup.setColor("#ffffff")
     m.markup.setWidth(200)
-    m.pressMarkup(MarkupPoint(20, 10), canvas)
-    m.releaseMarkup()
+    m.drawing.press(MarkupPoint(20, 10), canvas)
+    m.drawing.release()
     #expect(m.hasChanges && m.canSave)
     #expect(await m.save() && server.calls.isEmpty)
     let (image, _) = DeviceCopyTests.decoded(try #require(library.added.first).jpeg)

@@ -3,6 +3,7 @@ import CoreModel
 import GalleryStrings
 import SwiftUI
 import UIDesign
+import UIEditing
 import UIMotion
 
 /// The collage maker: the page, the photos to choose from, and how it looks.
@@ -34,18 +35,20 @@ public struct CollageScreen: View {
             HStack(alignment: .top, spacing: 20) {
               VStack(spacing: 12) {
                 page(model)
-                SelectedView(model: model)
+                if model.tab == .design { SelectedView(model: model) }
               }
               .padding(.leading, 18)
-              controls(model) { StripView(model: model) }.frame(width: min(360, room.size.width * 0.45))
+              controls(model) { if model.tab == .design { StripView(model: model) } }.frame(width: min(360, room.size.width * 0.45))
             }
             .padding(.top, 8)
           } else {
             VStack(spacing: 0) {
               page(model).frame(maxHeight: max(170, room.size.height * 0.46)).padding(.horizontal, 18).padding(.vertical, 8)
               controls(model) {
-                SelectedView(model: model).padding(.horizontal, 18)
-                StripView(model: model)
+                if model.tab == .design {
+                  SelectedView(model: model).padding(.horizontal, 18)
+                  StripView(model: model)
+                }
               }
             }
           }
@@ -79,14 +82,74 @@ public struct CollageScreen: View {
   }
 
   private func controls(_ model: CollageModel, @ViewBuilder _ first: () -> some View) -> some View {
-    ScrollView {
-      VStack(spacing: 22) {
-        first()
-        CollageControls(model: model, isNaming: $isNaming)
+    VStack(spacing: 10) {
+      Picker(tr(S.collage_tabs), selection: Binding { model.tab } set: { tab in
+        isNaming = false
+        model.open(tab)
+      }) {
+        ForEach(CollageModel.Tab.allCases, id: \.self) { Text(tr(name($0))).tag($0) }
       }
-      .padding(.top, 8).padding(.bottom, 24)
+      .pickerStyle(.segmented)
+      .padding(.horizontal, 18)
+      .accessibilityIdentifier("collage-tabs")
+      ScrollView {
+        VStack(spacing: 22) {
+          first()
+          switch model.tab {
+          case .design: CollageControls(model: model, isNaming: $isNaming)
+          case .looks: LooksView(model: model).padding(.horizontal, 18)
+          case .markup: MarkupControls(model.drawing).padding(.horizontal, 18)
+          }
+        }
+        .padding(.top, 8).padding(.bottom, 24)
+      }
+      .scrollDismissesKeyboard(.interactively)
+      // A finger that signs does not scroll.
+      .scrollDisabled(model.tab == .markup && model.drawing.draft.isSigning)
     }
-    .scrollDismissesKeyboard(.interactively)
+  }
+
+  private func name(_ tab: CollageModel.Tab) -> StringKey {
+    switch tab {
+    case .design: S.collage_design
+    case .looks: S.editor_looks
+    case .markup: S.editor_markup
+    }
+  }
+}
+
+/// The looks of the photo editor, for all photos or for the selected one.
+private struct LooksView: View {
+  let model: CollageModel
+  @State private var samples: [Look?: CGImage] = [:]
+  @Environment(\.strings) private var tr
+
+  /// Whose picture the looks are shown on.
+  private struct Shown: Hashable {
+    let selected: RemoteId?
+    let chosen: [RemoteId]
+    let loaded: Int
+  }
+
+  var body: some View {
+    let maker = model.maker, look = maker.look
+    VStack(alignment: .leading, spacing: 14) {
+      HStack {
+        Text(maker.selected.map { tr(S.collage_look_one, ["number": .number($0 + 1)]) } ?? tr(S.collage_look_all))
+          .font(.footnote).foregroundStyle(.secondary)
+        Spacer(minLength: 12)
+        if maker.selected != nil {
+          Button(tr(S.all_photos)) { model.change { $0.deselect() } }.button(.secondary, small: true).accessibilityIdentifier("collage-look-all")
+        }
+      }
+      .frame(minHeight: 44)
+      LookPicker(pictures: samples, look: look.look, isOriginal: look.look == nil, strength: look.strength) { look, strength in
+        model.change { $0.setLook(CollageMaker.LookChoice(look, strength: strength)) }
+      }
+    }
+    .task(id: Shown(selected: maker.selected.map { maker.chosen[$0] }, chosen: maker.chosen, loaded: model.pictures.count)) {
+      samples = await model.lookPictures()
+    }
   }
 }
 
@@ -113,20 +176,25 @@ private struct PageView: View {
   @State private var titleFrom: Collage.Point?
   @State private var lineFrom: Double?
   @State private var pinchedFrom: Double?
+  @State private var looked = LookedPhotos()
   @Environment(\.strings) private var tr
+  @Environment(\.displayScale) private var pixels
 
   var body: some View {
     let maker = model.maker, frames = maker.frames
     // Read here: what the canvas draws with is not watched.
     let pictures = maker.chosen.map { model.pictures[$0] }, views = maker.chosen.map(maker.view)
     GeometryReader { place in
-      let scale = place.size.width / Collage.pageWidth
+      let scale = place.size.width / Collage.pageWidth, shown = CollageDrawing(maker.design, frames, width: place.size.width)
+      let parts = frames.indices.map { looked.part(shown, maker, at: $0, pictures[$0], pixels: pixels) }
       ZStack(alignment: .topLeading) {
         Canvas { context, size in
           context.withCGContext { context in
             let drawing = CollageDrawing(maker.design, frames, width: size.width)
             drawing.begin(context, shadowDown: 1)
-            for index in frames.indices { drawing.photo(context, at: index, pictures[index], views[index]) }
+            for index in frames.indices {
+              drawing.photo(context, at: index, parts[index] ?? pictures[index], views[index], isPart: parts[index] != nil)
+            }
             drawing.end(context, shadowDown: 1)
           }
         }
@@ -134,11 +202,16 @@ private struct PageView: View {
         ForEach(frames.indices, id: \.self) { index in
           spot(index, frames[index], scale, isSelected: maker.selected == index)
         }
-        if maker.selected == nil {
+        .disabled(model.tab == .markup)
+        .accessibilityHidden(model.tab == .markup)
+        if maker.selected == nil, model.tab == .design {
           let lines = maker.lines
           ForEach(lines.indices, id: \.self) { handle($0, lines[$0], scale, isCrossed: lines[$0].isCrossed(by: lines)) }
         }
-        if let title = CollageDrawing.Title(maker.design) { titleSpot(title.box, scale, maker.design.page) }
+        if model.tab == .design, let title = CollageDrawing.Title(maker.design) { titleSpot(title.box, scale, maker.design.page) }
+        let canvas = CollageModel.canvas(place.size.width, place.size.height)
+        MarkupLayers(marks: model.drawing.draft.marks, canvas: canvas)
+        if model.tab == .markup { MarkupPad(model.drawing, canvas) }
       }
     }
     // A collage is a picture: it does not turn around with the language.

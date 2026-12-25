@@ -48,10 +48,30 @@ public struct CollageMaker: Hashable, Sendable {
     }
   }
 
+  /// A one-tap look of the photo editor, and how strong it is.
+  public struct LookChoice: Hashable, Sendable {
+    /// Nil is the photo as it was taken.
+    public let look: Look?
+    /// In percent.
+    public let strength: Double
+    public static let none = LookChoice(nil)
+
+    public init(_ look: Look?, strength: Double = 100) {
+      self.look = look
+      self.strength = look == nil ? 100 : strength
+    }
+
+    public var adjust: ImageAdjust { look?.adjust(strength: strength) ?? .neutral }
+  }
+
   public let photos: [CreatePhoto]
   /// Ids in the order of the frames.
   public private(set) var chosen: [RemoteId] = []
   public private(set) var selected: Int?
+  /// Of every photo that has none of its own.
+  private var sharedLook = LookChoice.none
+  /// Also of the ones that are to stay as they were taken.
+  private var ownLooks: [RemoteId: LookChoice] = [:]
   public var design = Design()
   private var views: [RemoteId: Collage.View] = [:]
 
@@ -79,6 +99,23 @@ public struct CollageMaker: Hashable, Sendable {
     design.cuts = [:]
     arrange(chosen)
   }
+
+  public func look(of id: RemoteId) -> LookChoice { ownLooks[id] ?? sharedLook }
+
+  /// Of the selected photo, or what all of them share.
+  public var look: LookChoice { selected.map { look(of: chosen[$0]) } ?? sharedLook }
+
+  /// Gives the selected photo a look, or all of them when none is selected.
+  public mutating func setLook(_ look: LookChoice) {
+    if let selected {
+      ownLooks[chosen[selected]] = look
+    } else {
+      sharedLook = look
+      ownLooks = [:]
+    }
+  }
+
+  public mutating func deselect() { selected = nil }
 
   public mutating func select(_ index: Int) {
     selected = selected == index || !chosen.indices.contains(index) ? nil : index

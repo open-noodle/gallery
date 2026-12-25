@@ -1,54 +1,27 @@
-import CoreAPI
 import CoreGraphics
 import CoreModel
 import CoreText
 import Foundation
-import ImageIO
 
 /// Draws what is marked on a photo, as `drawMarks` in `web/src/lib/gallery/edit/markup.ts` does, so that a drawing looks the
 /// same wherever it was made.
-enum MarkupDrawing {
+public enum MarkupDrawing {
   /// `highlight` darkens what is under it, like a real highlighter, so that writing stays readable; `ink` lies on it.
-  enum Layer { case highlight, ink }
+  public enum Layer { case highlight, ink }
 
   /// What only darkens cannot be seen on a dark photo, so a highlighter also leaves this much of its colour as ink.
   private static let highlighterInk = 0.5
-  /// The largest picture the server takes, along its long edge and as base64.
-  static let mostEdge = 4096
-  static let mostLetters = 4_400_000
 
-  static func canvas(_ view: MarkupView) -> MarkupCanvas {
-    MarkupCanvas(view) { text, font, size in CTLineGetTypographicBounds(line(text, font, size), nil, nil, nil) }
+  public static func canvas(_ view: MarkupView) -> MarkupCanvas {
+    MarkupCanvas(view) { text, font, size in CTLineGetTypographicBounds(line(text, font, size), nil, nil, nil) } measureSticker: { emoji, size in
+      let ink = ink(line(emoji, .plain, size))
+      return (ink.width, ink.height)
+    }
   }
 
   // MARK: Pictures
 
-  /// The marks with the pictures of them that the server lays on the photo: only this device has the fonts. Nil when they
-  /// cannot be drawn. `view` is of the photo's own shape, `longest` its long edge in pixels.
-  static func upload(_ marks: [MarkupMark], _ view: MarkupView, longest: Int, mostLetters: Int = mostLetters) -> MarkupUpload? {
-    let edge = min(longest, mostEdge)
-    var highlight: Data?
-    if marks.contains(where: { $0.kind == .highlighter }) {
-      highlight = png(marks, view, .highlight, edge, mostLetters)
-      if highlight == nil { return nil }
-    }
-    guard let ink = png(marks, view, .ink, edge, mostLetters) else { return nil }
-    return MarkupUpload(marks: marks, highlight: highlight, ink: ink)
-  }
-
-  /// One layer on the whole photo before all its edits, smaller where it would be too much for the server.
-  private static func png(_ marks: [MarkupMark], _ view: MarkupView, _ layer: Layer, _ longest: Int, _ mostLetters: Int) -> Data? {
-    var edge = Double(longest)
-    while edge >= 1 {
-      let made: Data? = autoreleasepool { picture(marks, view, layer, edge).flatMap(encoded) }
-      guard let made else { return nil }
-      if (made.count + 2) / 3 * 4 <= mostLetters { return made }
-      edge *= 0.75
-    }
-    return nil
-  }
-
-  static func picture(_ marks: [MarkupMark], _ view: MarkupView, _ layer: Layer, _ longest: Double) -> CGImage? {
+  public static func picture(_ marks: [MarkupMark], _ view: MarkupView, _ layer: Layer, _ longest: Double) -> CGImage? {
     let scale = longest / max(view.width, view.height)
     let width = max(Int((view.width * scale).rounded()), 1), height = max(Int((view.height * scale).rounded()), 1)
     guard let context = CGContext(
@@ -62,13 +35,6 @@ enum MarkupDrawing {
     return context.makeImage()
   }
 
-  private static func encoded(_ image: CGImage) -> Data? {
-    let out = NSMutableData()
-    guard let file = CGImageDestinationCreateWithData(out, "public.png" as CFString, 1, nil) else { return nil }
-    CGImageDestinationAddImage(file, image, nil)
-    return CGImageDestinationFinalize(file) ? out as Data : nil
-  }
-
   /// Makes y go down, as everywhere in the drawing.
   private static func down(_ context: CGContext) {
     context.translateBy(x: 0, y: Double(context.height))
@@ -77,8 +43,8 @@ enum MarkupDrawing {
 
   /// Everything on a straightened and coloured photo before its crop, mirroring and turns, as the server lays it: magnifiers show
   /// the photo, the highlighter darkens that, and the ink lies on top.
-  static func lay(_ marks: [MarkupMark], on photo: CGImage, degrees: Double, turn: Turn) -> CGImage? {
-    guard let context = AdjustPreview.canvas(photo, photo.width, photo.height) else { return nil }
+  public static func lay(_ marks: [MarkupMark], on photo: CGImage, degrees: Double, turn: Turn) -> CGImage? {
+    guard let context = PhotoCanvas.canvas(photo, photo.width, photo.height) else { return nil }
     let width = Double(photo.width), height = Double(photo.height)
     context.draw(photo, in: CGRect(x: 0, y: 0, width: width, height: height))
     magnify(context, loupes(marks, width: width, height: height), degrees)
@@ -88,7 +54,12 @@ enum MarkupDrawing {
       context.translateBy(x: width, y: 0)
       context.scaleBy(x: -1, y: 1)
     }
-    let canvas = canvas(MarkupView(width: width, height: height, degrees: degrees, turn: turn))
+    lay(marks, canvas(MarkupView(width: width, height: height, degrees: degrees, turn: turn)), in: context)
+    return context.makeImage()
+  }
+
+  /// Both layers over what a context has already, whose y goes down.
+  public static func lay(_ marks: [MarkupMark], _ canvas: MarkupCanvas, in context: CGContext) {
     context.saveGState()
     context.setBlendMode(.multiply)
     context.beginTransparencyLayer(auxiliaryInfo: nil)
@@ -96,17 +67,16 @@ enum MarkupDrawing {
     context.endTransparencyLayer()
     context.restoreGState()
     draw(marks, canvas, .ink, in: context)
-    return context.makeImage()
   }
 
   // MARK: Magnifiers
 
-  static func loupes(_ marks: [MarkupMark], width: Double, height: Double) -> [Loupe] {
+  public static func loupes(_ marks: [MarkupMark], width: Double, height: Double) -> [Loupe] {
     marks.compactMap { Loupe($0, width: width, height: height) }
   }
 
-  static func magnified(_ photo: CGImage, _ loupes: [Loupe], degrees: Double) -> CGImage? {
-    guard let context = AdjustPreview.canvas(photo, photo.width, photo.height) else { return nil }
+  public static func magnified(_ photo: CGImage, _ loupes: [Loupe], degrees: Double) -> CGImage? {
+    guard let context = PhotoCanvas.canvas(photo, photo.width, photo.height) else { return nil }
     context.draw(photo, in: CGRect(x: 0, y: 0, width: photo.width, height: photo.height))
     magnify(context, loupes, degrees)
     return context.makeImage()
@@ -122,7 +92,7 @@ enum MarkupDrawing {
   // MARK: Marks
 
   /// One layer of the marks, in the units of the frame, on a context whose y goes down.
-  static func draw(_ marks: [MarkupMark], _ canvas: MarkupCanvas, _ layer: Layer, in context: CGContext) {
+  public static func draw(_ marks: [MarkupMark], _ canvas: MarkupCanvas, _ layer: Layer, in context: CGContext) {
     for mark in marks {
       if mark.kind == .highlighter, layer == .ink {
         var faint = mark
@@ -258,7 +228,16 @@ enum MarkupDrawing {
   // MARK: Text
 
   private static func text(_ mark: MarkupMark, _ canvas: MarkupCanvas, _ context: CGContext) {
-    let size = mark.width * canvas.view.unit, (width, height) = canvas.textSize(mark)
+    let size = mark.width * canvas.view.unit
+    if mark.isSticker {
+      // The middle of the picture, not of its line, is where the sticker is.
+      let made = line(mark.text ?? "", .plain, size), ink = Self.ink(made)
+      context.textMatrix = CGAffineTransform(scaleX: 1, y: -1)
+      context.textPosition = CGPoint(x: -ink.midX, y: ink.midY)
+      CTLineDraw(made, context)
+      return
+    }
+    let (width, height) = canvas.textSize(mark)
     var ink = mark.color
     if mark.filled {
       let path = CGMutablePath()
@@ -286,8 +265,36 @@ enum MarkupDrawing {
     return CTLineCreateWithAttributedString(CFAttributedStringCreate(nil, text as CFString, attributes as CFDictionary)!)
   }
 
+  /// What a line covers, from where it starts; its y goes up.
+  private static func ink(_ line: CTLine) -> CGRect {
+    let runs = CTLineGetGlyphRuns(line) as? [CTRun] ?? []
+    return runs.reduce(CGRect.null) { all, run in
+      let count = CTRunGetGlyphCount(run)
+      guard count > 0, let font = font(of: run) else { return all }
+      var glyphs = [CGGlyph](repeating: 0, count: count), places = [CGPoint](repeating: .zero, count: count)
+      var boxes = [CGRect](repeating: .zero, count: count)
+      CTRunGetGlyphs(run, CFRange(), &glyphs)
+      CTRunGetPositions(run, CFRange(), &places)
+      CTFontGetBoundingRectsForGlyphs(font, .default, glyphs, &boxes, count)
+      return zip(boxes, places).reduce(all) { $1.0.isEmpty ? $0 : $0.union($1.0.offsetBy(dx: $1.1.x, dy: $1.1.y)) }
+    }
+  }
+
+  /// Whether this device has a picture for an emoji: one it lacks is an empty box, or falls apart into several.
+  public static func hasPicture(_ emoji: String) -> Bool {
+    let runs = CTLineGetGlyphRuns(line(emoji, .plain, 20)) as? [CTRun] ?? []
+    guard runs.count == 1, let run = runs.first, CTRunGetGlyphCount(run) == 1, let font = font(of: run) else { return false }
+    return CTFontCopyPostScriptName(font) as String == "AppleColorEmoji"
+  }
+
+  private static func font(of run: CTRun) -> CTFont? {
+    guard let font = (CTRunGetAttributes(run) as NSDictionary)[kCTFontAttributeName] as? AnyObject, CFGetTypeID(font) == CTFontGetTypeID()
+    else { return nil }
+    return unsafeDowncast(font, to: CTFont.self)
+  }
+
   /// The ones the web asks for on an Apple device. Letters a font does not have are taken from another one.
-  static func font(_ font: MarkupFont, _ size: Double) -> CTFont {
+  public static func font(_ font: MarkupFont, _ size: Double) -> CTFont {
     let name = switch font {
     case .plain: "Helvetica-Bold"
     case .round: "ArialRoundedMTBold"

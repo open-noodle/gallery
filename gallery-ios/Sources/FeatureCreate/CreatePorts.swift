@@ -3,6 +3,7 @@ import CoreGraphics
 import CoreModel
 import Foundation
 import GalleryStrings
+import UIMotion
 
 /// How large a picture is wanted.
 public enum CreatePictureSize: Hashable, Sendable {
@@ -39,6 +40,9 @@ public struct CreatePorts {
   public var pick: PickWords? = PhoneModel.pick
   /// The Photos tab, where photos are picked.
   public var openPhotos: @MainActor () -> Void = {}
+  /// What drawing keeps for the next time, here and in the photo editor.
+  public var markup = MarkupKept()
+  public var feel: (Haptic) -> Void = { _ in }
 
   public init(
     describe: any DescribeServer, memories: any Memories, picture: @escaping Picture,

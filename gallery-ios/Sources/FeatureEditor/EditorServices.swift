@@ -84,9 +84,7 @@ public protocol DeviceEditing: Sendable {
   /// The guide lines as they were last chosen on this device.
   public var cropGuide: () -> CropGuideChoice = { CropGuideChoice() }
   public var keepCropGuide: (CropGuideChoice) -> Void = { _ in }
-  /// The signature that was last drawn on this device, by whoever is signed in.
-  public var signature: () -> Signature? = { nil }
-  public var keepSignature: (Signature) -> Void = { _ in }
+  public var markup = MarkupKept()
   /// How long a save waits for the server's edited files before it closes anyway (Flutter's 10 s).
   public var readyWait: Duration = .seconds(10)
 

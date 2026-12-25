@@ -45,7 +45,7 @@ extension Features {
 
   private func createPorts() -> CreatePorts {
     let core = core, session = session, strings = main.strings, words = MemoryWords(strings), loader = core.library.loader
-    return CreatePorts(
+    var ports = CreatePorts(
       describe: DescribeCalls(ApiCaller(core.connection.transport(session))), memories: core.memories,
       picture: { photo, size in
         guard let request = Self.request(photo, size) else { throw AppError.gone }
@@ -53,6 +53,9 @@ extension Features {
       },
       save: { data, name in try await Self.save(data, name, core, session) }, strings: strings, title: { words.title($0) }
     )
+    ports.markup = editing.markup
+    ports.feel = editing.feel
+    return ports
   }
 
   nonisolated private static func request(_ photo: CreatePhoto, _ size: CreatePictureSize) -> ImageRequest? {

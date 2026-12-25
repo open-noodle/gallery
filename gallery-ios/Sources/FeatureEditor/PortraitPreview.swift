@@ -1,6 +1,7 @@
 import CoreGraphics
 import CoreModel
 import Foundation
+import UIEditing
 
 extension DepthMap {
   /// The values as they are in the file: drawing the picture would change its greys on the way through a colour space.
@@ -44,7 +45,7 @@ struct PortraitDrawing {
     guard !Task.isCancelled, let out = AdjustPreview.copy(turned.canvas) else { return nil }
     let painter = PortraitPainter(
       portrait, turned.work, blurs: portrait.blur > 0 ? blurs?.made : nil, width: source.width, height: source.height)
-    AdjustPreview.paint(out) { painter.paint($0, bytesPerRow: $1, rows: $2) }
+    PhotoCanvas.paint(out) { painter.paint($0, bytesPerRow: $1, rows: $2) }
     lit = (portrait, out)
     return out
   }

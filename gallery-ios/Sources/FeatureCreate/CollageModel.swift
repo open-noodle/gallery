@@ -3,6 +3,7 @@ import CoreModel
 import Foundation
 import GalleryStrings
 import Observation
+import UIEditing
 
 /// One collage on screen: the maker, its pictures, and saving it.
 @MainActor @Observable
@@ -12,8 +13,16 @@ public final class CollageModel {
     case done(CollageOutcome)
   }
 
+  /// What is changed.
+  public enum Tab: CaseIterable, Hashable, Sendable { case design, looks, markup }
+
   public private(set) var maker: CollageMaker
-  public private(set) var saving = Saving.none
+  public private(set) var tab = Tab.design
+  /// What is drawn on the page. The marks are the page's: they stay where they are when a photo moves.
+  public let drawing: MarkupTools
+  private var lastSaving = Saving.none
+  /// The page `lastSaving` is about.
+  private var asked: Page?
   /// For the page.
   public private(set) var pictures: [RemoteId: CGImage] = [:]
   /// For the strip.
@@ -28,19 +37,66 @@ public final class CollageModel {
     self.ports = ports
     self.maker = maker
     self.now = now
+    drawing = MarkupTools(hasMagnifier: false, kept: ports.markup, strings: ports.strings, feel: ports.feel)
+    drawing.place = { [unowned self] in
+      let height = Collage.pageWidth / self.maker.design.ratio
+      return (Self.canvas(Collage.pageWidth, height), MarkupBox(x: 0, y: 0, width: Collage.pageWidth, height: height))
+    }
   }
+
+  public func change(_ change: (inout CollageMaker) -> Void) { change(&maker) }
+
+  /// Drawing goes over the photos, so none stays selected under it.
+  public func open(_ tab: Tab) {
+    self.tab = tab
+    if tab == .markup { maker.deselect() } else { drawing.draft.finishText() }
+  }
+
+  /// Everything that can be seen on the page.
+  private struct Page: Equatable {
+    let chosen: [RemoteId]
+    let design: CollageMaker.Design
+    let views: [Collage.View]
+    let looks: [CollageMaker.LookChoice]
+    let marks: [MarkupMark]
+  }
+
+  private var page: Page {
+    Page(
+      chosen: maker.chosen, design: maker.design, views: maker.chosen.map(maker.view), looks: maker.chosen.map(maker.look), marks: seenMarks)
+  }
+
+  /// A text without a word is a mark nobody can see.
+  private var seenMarks: [MarkupMark] { drawing.draft.marks.filter { $0.text?.contains { !$0.isWhitespace } ?? true } }
 
   /// A changed page is another collage, which can be saved again. Selecting a frame changes nothing of it.
-  public func change(_ change: (inout CollageMaker) -> Void) {
-    var next = maker
-    change(&next)
-    let isSame = Self.looksSame(next, maker)
-    maker = next
-    if !isSame, saving != .busy { saving = .none }
+  public var saving: Saving {
+    switch lastSaving {
+    case .none, .busy: lastSaving
+    case .failed, .done: asked == page ? lastSaving : .none
+    }
   }
 
-  private static func looksSame(_ a: CollageMaker, _ b: CollageMaker) -> Bool {
-    a.chosen == b.chosen && a.design == b.design && a.chosen.allSatisfy { a.view(of: $0) == b.view(of: $0) }
+  /// The page as something to draw on.
+  nonisolated static func canvas(_ width: Double, _ height: Double) -> MarkupCanvas { MarkupDrawing.canvas(MarkupView(width: width, height: height)) }
+
+  /// The looks on the selected photo, or else on the first one that is here.
+  public func lookPictures() async -> [Look?: CGImage] {
+    let shown = maker.selected.map { [maker.chosen[$0]] } ?? maker.chosen
+    guard let image = shown.lazy.compactMap({ self.pictures[$0] }).first else { return [:] }
+    return await Self.lookPictures(of: image)
+  }
+
+  /// The middle of the photo, small.
+  @concurrent private static func lookPictures(of image: CGImage) async -> [Look?: CGImage] {
+    let edge = Double(min(image.width, image.height)), side = 192
+    let middle = CGRect(x: (Double(image.width) - edge) / 2, y: (Double(image.height) - edge) / 2, width: edge, height: edge)
+    guard let sample = PhotoCanvas.part(image, middle, width: side, height: side, .neutral) else { return [:] }
+    var made: [Look?: CGImage] = [nil: sample]
+    for look in Look.allCases {
+      made[look] = PhotoCanvas.part(sample, CGRect(x: 0, y: 0, width: side, height: side), width: side, height: side, look.adjust(strength: 100))
+    }
+    return made
   }
 
   /// The pictures of the photos on the page that are not here yet. One that cannot be had is a gray place until it is asked for again.
@@ -71,21 +127,22 @@ public final class CollageModel {
   }
 
   public func save() async {
-    guard saving != .busy else { return }
-    saving = .busy
-    let wanted = maker, picture = ports.picture
+    guard lastSaving != .busy else { return }
+    drawing.draft.finishText()
+    lastSaving = .busy
+    // What is changed meanwhile is not saved yet.
+    asked = page
+    let picture = ports.picture
     do {
-      let data = try await CollageDrawing.jpeg(wanted) { photo, side in
+      let data = try await CollageDrawing.jpeg(maker, seenMarks) { photo, side in
         // A large picture that cannot be had is no reason to lose the collage.
         do { return try await picture(photo, .saved(side: side)) } catch is CancellationError { throw CancellationError() } catch {
           return try await picture(photo, .page)
         }
       }
-      let outcome = try await ports.save(data, Self.fileName(now()))
-      // What was changed meanwhile is not saved yet.
-      saving = Self.looksSame(maker, wanted) ? .done(outcome) : .none
+      lastSaving = .done(try await ports.save(data, Self.fileName(now())))
     } catch {
-      saving = .failed
+      lastSaving = .failed
     }
   }
 }
