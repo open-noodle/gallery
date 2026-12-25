@@ -25,6 +25,7 @@ import Testing
       try state.withLock { $0.calls.append("space \(filter)"); return try $0.space.get() }
     }
     func person(_ ref: PersonRef) async throws -> Person { try state.withLock { try $0.person.get() } }
+    func photos(of person: RemoteId, in space: RemoteId) async throws -> [RemoteId] { throw AppError.gone }
     func people(on asset: RemoteId, ownedByViewer: Bool) async throws -> [Person] {
       state.withLock { $0.calls.append("on \(ownedByViewer)") }
       return [Person(PersonRef(RemoteId(high: 5, low: 5)), name: "Theirs", isOthers: !ownedByViewer)]
