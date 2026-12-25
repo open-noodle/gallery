@@ -16,8 +16,11 @@ The Flutter app and the web are not changed.
 - It has the menu entry's gate. Every member has it, viewers too, with the server or without. It is hidden where face recognition is
   off for the space, in read-only mode, while the viewer's role is not known, and where the app has no such page.
 - It is there while the space's cover is. Once the cover has scrolled by, the bar says the name, and the button leaves its room to
-  it. It goes exactly when the name comes, in Years and Months too, and is back at the top. A space without photos has no cover to
+  it. It goes when the name comes, in Years and Months too, and is back at the top. A space without photos has no cover to
   scroll: the button stays.
+- It comes and goes with a short fade, where it stands, while the name takes or gives back its room; the other buttons keep their
+  places. With reduced motion nothing travels. It goes where the name comes, but comes back only once the cover is 24 points (dp)
+  further back in view, so that a finger resting at the edge does not make it blink. In between the menu has the people.
 - While the space is searched it is not on the bar either, which has the search's count.
 - Whenever the button is not there, People is an entry of the "..." menu, and only then: always one way in, never two. One value
   decides both (`peopleOnBar` on iOS, `headerShown` on Android), so they cannot disagree.
@@ -37,3 +40,10 @@ older server or app.
 
 On an iPhone SE a long name was cut after a few letters beside the three buttons. As the button is there only while the bar has no
 name to say, the name has the room it had before. The button is the first one, so the others do not move when it goes.
+
+## Motion
+
+|         | iOS                                                                                                   | Android                                                                                                             |
+| ------- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Fade    | the change of `peopleOnBar` is animated (`MotionPolicy.fade(Motion.base)`): the system's bar moves with it | `AnimatedVisibility` with `MotionPolicy.fade` and `movement` of `Duration.Base`, as long as the cover's own fade     |
+| No blink | `CoverEdge.isPast(_:was:)`                                                                            | `BACK` in `PhotosPage`                                                                                              |

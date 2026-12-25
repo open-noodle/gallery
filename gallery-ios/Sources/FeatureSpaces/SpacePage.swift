@@ -84,6 +84,9 @@ private struct SpacePageContentView: View {
   @State private var pageTop = PageTopHost()
   /// "Leave space" in the menu asks first, as on the members page.
   @State private var leaving = false
+  /// The way to the space's people is a button on the bar, or else an entry of the menu. Never both: this decides the two. It is
+  /// kept, and not worked out where the bar is described, so that the bar can move from one to the other (`peopleBelongOnBar`).
+  @State private var peopleOnBar = true
   @State private var asksUploads = false
   /// The cover's words, which it grows for at large text (`HeroLayout`).
   @State private var wordsHeight: CGFloat = 0
@@ -160,6 +163,8 @@ private struct SpacePageContentView: View {
       if model.pending.contains(where: \.isFailed) { Button(tr(S.clear_failed_count, ["count": .number(model.pending.filter(\.isFailed).count)])) { Task { await model.clearFailedUploads() } } }
     }
     .onAppear {
+      // A page that comes back scrolled has the bar it had, without a change to see.
+      peopleOnBar = peopleBelongOnBar
       prepare()
       stage.appear(grid, in: place)
     }
@@ -171,6 +176,8 @@ private struct SpacePageContentView: View {
       grid.selectable = !on
       if on { grid.view?.clearSelection() }
     }
+    // The bar goes from one to the other with its own animation, for which the change has to say that it is animated.
+    .onChange(of: peopleBelongOnBar) { _, now in withAnimation(policy.fade(Motion.base)) { peopleOnBar = now } }
     .onChange(of: phase) { if phase == .background { scene.keep() } }
     .onChange(of: model.content) { _, now in if now == .gone { closeGone() } }
     .task(id: phase == .background) { if phase != .background { await model.run() } }
@@ -257,11 +264,11 @@ private struct SpacePageContentView: View {
   private var hasCover: Bool { model.content == .photos || model.content == .loading && model.shownCount > 0 }
 
   /// The cover has scrolled by, and the bar says the name.
-  private var isPastCover: Bool { hasCover && grid.shownY >= 190 }
+  private var isPastCover: Bool { hasCover && CoverEdge.isPast(grid.shownY) }
 
-  /// Where the way to the space's people is: on the bar while the cover is there, in the menu past it and while searching, where
-  /// the name needs the room. Never in both.
-  private var peopleOnBar: Bool { !isPastCover && !grid.isSearching }
+  /// Where the way to the space's people belongs: on the bar while the cover is there, in the menu past it and while searching,
+  /// where the name needs the room. `peopleOnBar` follows it.
+  private var peopleBelongOnBar: Bool { !(hasCover && CoverEdge.isPast(grid.shownY, was: !peopleOnBar)) && !grid.isSearching }
 
   @ViewBuilder private var peopleButton: some View {
     if let people = spaces.hooks.people {

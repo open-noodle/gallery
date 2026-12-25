@@ -233,3 +233,12 @@ func pickProblem(_ photos: [AssetRef], _ ports: SpacesPorts) async -> SpacePickP
     return (owner: fact.owner, isLocked: fact.isLocked)
   }, viewer: ports.viewer())
 }
+
+/// Whether a space's cover has scrolled by, and the bar says the name.
+enum CoverEdge {
+  static let gone = 190.0
+  /// How far the cover comes back before the bar's button does: a finger resting at the edge does not make it blink.
+  static let back = 24.0
+
+  static func isPast(_ y: Double, was: Bool = false) -> Bool { y >= (was ? gone - back : gone) }
+}

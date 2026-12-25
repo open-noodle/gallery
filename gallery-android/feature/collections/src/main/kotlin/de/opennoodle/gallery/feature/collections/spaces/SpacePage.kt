@@ -1,5 +1,10 @@
 package de.opennoodle.gallery.feature.collections.spaces
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -88,6 +93,8 @@ import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.Strings
 import de.opennoodle.gallery.ui.design.strings.tr
 import de.opennoodle.gallery.ui.design.theme.OnPhoto
+import de.opennoodle.gallery.ui.motion.Duration
+import de.opennoodle.gallery.ui.motion.LocalMotionPolicy
 import kotlinx.coroutines.launch
 
 /** What a removal from a space has to say (`space_removal.dart`). */
@@ -140,7 +147,13 @@ fun SpacePage(model: SpaceModel, collections: CollectionsPort, grid: PhotoGrid, 
       // The space's people: on the bar while the header is on screen, in the menu otherwise, never in both.
       val people = if (hooks.canOpen(Route.SpacePeople(space.id))) access(SpaceOperation.ViewPeople) else CollectionAccess.Hidden
       val openPeople = { hooks.open(Route.SpacePeople(space.id)) }
-      if (headerShown && people != CollectionAccess.Hidden) BarIcon(Icons.Person, tr(S.people), "space-view-people", people == CollectionAccess.Allowed, openPeople)
+      // It fades where it stands, as long as the cover's own fade, and the name takes its room meanwhile: the buttons after it stay put.
+      val policy = LocalMotionPolicy.current
+      AnimatedVisibility(
+        headerShown && people != CollectionAccess.Hidden,
+        enter = fadeIn(policy.fade(Duration.Base)) + expandHorizontally(policy.movement(Duration.Base), Alignment.End, clip = false),
+        exit = fadeOut(policy.fade(Duration.Base)) + shrinkHorizontally(policy.movement(Duration.Base), Alignment.End, clip = false),
+      ) { BarIcon(Icons.Person, tr(S.people), "space-view-people", people == CollectionAccess.Allowed, openPeople) }
       if (state.context.isOnline) hooks.search?.let { search -> BarIcon(Icons.Search, tr(S.search), "space-search") { search(null, space.id, space.name) } }
       val add = access(SpaceOperation.AddPhotos)
       if (add != CollectionAccess.Hidden) BarIcon(CollectionIcons.AddPhoto, tr(S.add_photos), "space-add", add == CollectionAccess.Allowed) {

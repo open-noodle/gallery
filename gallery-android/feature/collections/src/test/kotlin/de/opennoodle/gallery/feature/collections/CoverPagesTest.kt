@@ -1,6 +1,8 @@
 package de.opennoodle.gallery.feature.collections
 
 import de.opennoodle.gallery.core.model.Route
+import de.opennoodle.gallery.ui.motion.LocalMotionPolicy
+import de.opennoodle.gallery.ui.motion.MotionPolicy
 import org.junit.Assert.assertSame
 import androidx.compose.ui.unit.dp
 import de.opennoodle.gallery.ui.design.shell.PageDock
@@ -95,11 +97,12 @@ class CoverPagesTest {
   private fun spacePage(
     role: SpaceRole = SpaceRole.Owner, cover: AssetDetails? = photo, dock: PageDock? = null, recent: List<AssetDetails> = emptyList(),
     pictures: CollectionPictures = NoPictures, searched: Boolean = false, canOpen: (Route) -> Boolean = { true },
+    policy: MotionPolicy = MotionPolicy.Reduced,
   ) {
     collections.showSpace(covered(space("Family", role, description = "Our photos"), cover, recent))
     compose.setContent {
       Window {
-        CompositionLocalProvider(LocalPageDock provides dock, de.opennoodle.gallery.ui.design.shell.LocalTitleSlot provides count.takeIf { searched }) {
+        CompositionLocalProvider(LocalPageDock provides dock, de.opennoodle.gallery.ui.design.shell.LocalTitleSlot provides count.takeIf { searched }, LocalMotionPolicy provides policy) {
         val scope = rememberCoroutineScope()
         val model = remember { SpaceModel(scope, collections, timelines, MutableStateFlow(context()), syncDone(), family) }
         SpacePage(model, collections, grid, pictures, CollectionHooks({ opened += it }, canOpen = canOpen)) { }
@@ -249,6 +252,76 @@ class CoverPagesTest {
     compose.runOnIdle { overview!!.yearsOffset = 5000f }
     compose.waitForIdle()
     compose.onAllNodesWithTag("space-view-people").assertCountEquals(0)
+  }
+
+  private fun left(tag: String) = compose.onNodeWithTag(tag).fetchSemanticsNode().positionInRoot.x
+
+  private fun isOnBar() = compose.onAllNodesWithTag("space-view-people").fetchSemanticsNodes().isNotEmpty()
+
+  private fun nameRoom() = compose.onNodeWithTag("page-title", useUnmergedTree = true).fetchSemanticsNode().size.width
+
+  /** What the bar looks like in every frame after a scroll, for as long as anything on it could move. */
+  private fun <T> framesAfter(y: Float, read: () -> T): List<T> {
+    compose.mainClock.autoAdvance = false
+    compose.runOnUiThread { scroll!!.y = y }
+    val frames = List(40) { compose.mainClock.advanceTimeByFrame(); read() }
+    compose.mainClock.autoAdvance = true
+    compose.waitForIdle()
+    return frames
+  }
+
+  @Test
+  fun `a space's people leave the bar and come back gradually, and no other button moves`() {
+    // Given a space on its cover, for somebody who has not asked for less motion.
+    spacePage(policy = MotionPolicy.Full)
+    val (people, add, menu) = listOf("space-view-people", "space-add", "space-menu").map(::left)
+    val narrow = nameRoom()
+    for (y in listOf(5000f, 0f)) {
+      // When the cover scrolls by, or comes back.
+      val frames = framesAfter(y) {
+        assertEquals(add, left("space-add"), .5f)
+        assertEquals(menu, left("space-menu"), .5f)
+        // Where it stands, it fades: it does not slide under its neighbours.
+        if (isOnBar()) assertEquals(people, left("space-view-people"), 1f)
+        isOnBar() to nameRoom()
+      }
+      // Then the name's room grows or shrinks over several frames, one way only.
+      val rooms = frames.map { it.second }
+      assertTrue("several steps: $rooms", rooms.distinct().size >= 5)
+      assertEquals(if (y == 0f) rooms.sortedDescending() else rooms.sorted(), rooms)
+      if (y == 0f) assertEquals(narrow, rooms.last()) else assertTrue(rooms.last() > narrow + 40)
+      // And the button goes once, or comes once.
+      assertEquals(1, frames.map { it.first }.let { shown -> (listOf(y != 0f) + shown).zipWithNext().count { (a, b) -> a != b } })
+    }
+  }
+
+  @Test
+  fun `with less motion a space's people give their room to the name at once`() {
+    spacePage(policy = MotionPolicy.Reduced)
+    val narrow = nameRoom()
+    val rooms = framesAfter(5000f, ::nameRoom)
+    // The room jumps, and the last step is the gap beside a button that has faded away.
+    assertTrue("no movement: $rooms", rooms.distinct().size <= 3)
+    assertTrue(rooms[3] > narrow + 40)
+  }
+
+  @Test
+  fun `a finger resting where the cover ends does not make the people blink`() {
+    // Given a space scrolled just as far as its people leave the bar.
+    spacePage()
+    val edge = (0..400).first { y -> scrollTo(y.toFloat()); !isOnBar() }.toFloat()
+    // When the photos go a little back and forth there, then the button stays away.
+    for (y in listOf(edge - 6, edge + 6, edge - 12, edge, edge - 20)) {
+      scrollTo(y)
+      assertTrue("at $y of $edge", !isOnBar())
+    }
+    // Until the cover is clearly back; and then it takes the whole way to go again.
+    for (y in listOf(edge - 30, edge - 12, edge - 1)) {
+      scrollTo(y)
+      assertTrue("at $y of $edge", isOnBar())
+    }
+    scrollTo(edge)
+    assertTrue(!isOnBar())
   }
 
   @Test

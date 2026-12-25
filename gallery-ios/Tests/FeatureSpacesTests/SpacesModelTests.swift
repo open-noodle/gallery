@@ -200,6 +200,22 @@ struct SpacesModelTests {
     try await running { await model.run() } _: { try await body(model) }
   }
 
+  /// The name comes and the way to the people goes at one place; the button comes back a little further, so that a finger
+  /// resting there does not make it blink.
+  @Test func aFingerRestingWhereTheCoverEndsChangesTheBarOnce() {
+    var was = false, changes = 0
+    func scroll(_ y: Double) {
+      let now = CoverEdge.isPast(y, was: was)
+      if now != was { changes += 1 }
+      was = now
+    }
+    for y in [0, 189.9, 190, 188, 191, 180, 190, 167] { scroll(y) }
+    #expect(was && changes == 1, "gone once")
+    for y in [165, 189, 170, 189.9] { scroll(y) }
+    #expect(!was && changes == 2, "back once, and it takes the whole way to go again")
+    #expect(!CoverEdge.isPast(189.9) && CoverEdge.isPast(190), "the name itself has one edge")
+  }
+
   @Test func whatIsShownIsSearchedSortedAndTheSortIsRemembered() async throws {
     let desk = Desk()
     desk.list.set(.ready([
