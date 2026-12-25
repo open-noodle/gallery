@@ -1,6 +1,7 @@
 package de.opennoodle.gallery.core.model.create
 
 import de.opennoodle.gallery.core.model.RemoteId
+import kotlinx.serialization.Serializable
 
 /** What a rule waits for. */
 enum class CreationWhen(val id: String) {
@@ -82,6 +83,7 @@ data class Creation(
 )
 
 /** What a rule finds and makes. */
+@Serializable
 data class CreationRecipe(
   val kind: CreationWhen,
   /** For [CreationWhen.Person]: one of the user's own people or pets. */
@@ -105,6 +107,7 @@ data class CreationRecipe(
 }
 
 /** "When there is this, make that, with this look, at most this often." */
+@Serializable
 data class CreationRule(
   val id: RemoteId,
   val recipe: CreationRecipe,

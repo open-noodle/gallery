@@ -23,6 +23,9 @@ import de.opennoodle.gallery.core.rest.cleanup.ServerKind
 import de.opennoodle.gallery.feature.search.SearchSessions
 import de.opennoodle.gallery.feature.cleanup.CleanupPictures
 import de.opennoodle.gallery.core.model.Capability
+import de.opennoodle.gallery.feature.create.CreationsModel
+import de.opennoodle.gallery.feature.create.SavedCreations
+import kotlinx.coroutines.flow.collectLatest
 import android.app.Application
 import android.content.ComponentCallbacks2
 import android.content.Intent
@@ -311,6 +314,10 @@ class AppCore(
   private val clearCleanup = SessionEndHook { account, reason -> if (AccountData.RemoteTables in reason.clears) cleanupFolder.resolve(account.local).deleteRecursively() }
   private val clearPicture = SessionEndHook { account, reason -> if (AccountData.Caches in reason.clears) picture(account).clear() }
 
+  /** Creations saved here that the server was not told of yet. */
+  private val creationsFolder = app.noBackupFilesDir.resolve("creations")
+  private val clearCreations = SessionEndHook { account, _ -> creationsFolder.resolve(account.local).delete() }
+
   private fun picture(account: AccountKey) = PictureFile(pictures.resolve(account.local))
 
   val appSettings: AppSettingsPort =
@@ -349,7 +356,7 @@ class AppCore(
   private val clearLater = SessionEndLater()
 
   val sessions: SessionManager = runBlocking {
-    SessionManager.restore(scope, store, listOf(clearCookies, clearAddresses(stored), clearSyncedData(database, serverCache), clearPicture, clearCleanup, clearImages, clearMap, clearPin, clearWidgets, endBackup(journal), clearLater)) { log.write(LogLevel.Error, "session", "end hook", it) }
+    SessionManager.restore(scope, store, listOf(clearCookies, clearAddresses(stored), clearSyncedData(database, serverCache), clearPicture, clearCleanup, clearImages, clearMap, clearPin, clearWidgets, clearCreations, endBackup(journal), clearLater)) { log.write(LogLevel.Error, "session", "end hook", it) }
   }
 
   /** Who was signed in when the process started. */
@@ -568,6 +575,31 @@ class AppCore(
   init {
     // A server whose kind was not known when Library asked is asked once it is.
     cleanupScope.launch { facts.state.map(::cleanupKind).distinctUntilChanged().collect { kind -> if (kind != ServerKind.Unknown) cleanup.value?.probe() } }
+  }
+
+  /** The suggestions made of the user's photos, one model per signed-in session: its row of memories and its page show the same. */
+  val creations: StateFlow<CreationsModel?> = sessions.state.map { (it as? SessionState.Active)?.session }.distinctUntilChanged().map { now ->
+    now?.let { CreationsModel(AppCreationPorts(this, scope, it, collages, SavedCreations(creationsFolder.resolve(it.account.local)))) }
+  }.stateIn(scope, SharingStarted.Eagerly, null)
+
+  /** The user came back to where they are shown. */
+  private val creationsAgain = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
+  fun loadCreations() {
+    creationsAgain.tryEmit(Unit)
+  }
+
+  init {
+    // Read while a screen is up, and again when it comes back or the server does.
+    val isWanted = combine(collections.memories.isOn, foreground.state, connection.link, appSettings.state) { isOn, isShown, link, settings ->
+      isOn && isShown && link?.isAvailable == true && !settings.readOnly
+    }.distinctUntilChanged()
+    scope.launch {
+      combine(creations, isWanted, creationsAgain.onStart { emit(Unit) }) { model, wanted, _ -> model.takeIf { wanted } }.collectLatest {
+        it?.load()
+        it?.drawAll()
+      }
+    }
   }
   val mapServer: Flow<MapServer> = combine(facts.state, connection.link, ::mapServer).distinctUntilChanged()
   val placePictures = PlacePictures.of(images.loader)

@@ -226,6 +226,14 @@ sealed interface Route {
   @Serializable
   data class Collage(val photos: List<CreatePhoto>, val title: String = "", val count: Int = CollageMaker.START_COUNT) : Route
 
+  /** Suggestions made of the viewer's new photos, from [focus] on where one was tapped. */
+  @Serializable
+  data class Creations(val focus: RemoteId? = null) : Route
+
+  /** What is suggested, and when: the rules everybody has and the viewer's own. */
+  @Serializable
+  data object CreationRules : Route
+
   companion object {
     /** Pages of the settings, which a wide window shows beside their list. */
     val sections: Set<Route> = setOf(

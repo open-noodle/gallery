@@ -25,6 +25,7 @@ import de.opennoodle.gallery.core.rest.time
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import java.time.Instant
@@ -53,6 +54,17 @@ class CreationServer(private val transport: HttpTransport) : Creations {
     val body = buildJsonObject { put("assets", JsonArray(listOf(asked))) }
     val result = (transport.json("POST", listOf("assets", "bulk-upload-check"), body) as? JsonObject)?.rows("results")?.firstOrNull() ?: throw noAnswer()
     return if (result.bool("isTrashed") == true) null else result.id("assetId")
+  }
+
+  /**
+   * The [original] stays on top, so the timeline does not change; one that is under another photo already stays there. The server takes
+   * the stack of the first photo as a whole.
+   */
+  suspend fun stack(original: RemoteId, copy: RemoteId) {
+    val asset = transport.json("GET", listOf("assets", "$original")) as? JsonObject ?: throw noAnswer()
+    val top = (asset["stack"] as? JsonObject)?.id("primaryAssetId") ?: original
+    val ids = listOf(top, original, copy).distinct().map { JsonPrimitive("$it") }
+    transport.json("POST", listOf("stacks"), buildJsonObject { put("assetIds", JsonArray(ids)) })
   }
 
   override suspend fun rules(): List<CreationRule> = list(listOf("rules")).mapNotNull(::rule)

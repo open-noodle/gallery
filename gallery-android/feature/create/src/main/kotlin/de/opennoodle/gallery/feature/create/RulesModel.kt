@@ -3,7 +3,9 @@ package de.opennoodle.gallery.feature.create
 import android.graphics.Bitmap
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.setValue
+import de.opennoodle.gallery.core.api.Person
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.AppException
 import de.opennoodle.gallery.core.model.RemoteId
@@ -17,6 +19,8 @@ import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.StringKey
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 
 /** The rules everybody has, and the user's own. */
 class RulesModel(val ports: CreationPorts) {
@@ -45,11 +49,12 @@ class RulesModel(val ports: CreationPorts) {
         // Deleted elsewhere is deleted.
         if (e.error != AppError.Gone) throw e
       }
-      rules = rules?.filter { it.id != rule.id }
+      synchronized(this) { rules = rules?.filter { it.id != rule.id } }
     }
   }
 
   /** One that was changed takes its place; a new one comes first. */
+  @Synchronized
   fun put(rule: CreationRule) {
     val all = rules.orEmpty()
     rules = if (all.any { it.id == rule.id }) all.map { if (it.id == rule.id) rule else it } else listOf(rule) + all
@@ -68,7 +73,14 @@ class RulesModel(val ports: CreationPorts) {
 }
 
 /** One rule while it is written, with what it would make now. */
-class RuleEditor(private val ports: CreationPorts, private val rule: CreationRule? = null, private val pause: Long = 600) {
+class RuleEditor private constructor(private val ports: CreationPorts, draft: Draft, private val pause: Long) {
+  constructor(ports: CreationPorts, rule: CreationRule? = null, pause: Long = 600) :
+    this(ports, Draft(rule, rule?.name.orEmpty(), rule?.recipe ?: CreationRecipe(CreationWhen.Pet), rule?.often ?: CreationOften.Week), pause)
+
+  /** What was written so far, which outlives the process. */
+  @Serializable
+  private data class Draft(val rule: CreationRule?, val name: String, val recipe: CreationRecipe, val often: CreationOften, val personName: String? = null)
+
   sealed interface Preview {
     /** The rule does not say yet what it needs, or the server cannot be had. */
     data object None : Preview
@@ -79,13 +91,15 @@ class RuleEditor(private val ports: CreationPorts, private val rule: CreationRul
     data class Found(val picture: CreationPicture) : Preview
   }
 
+  /** The rule as it is on the server; null for a new one. */
+  val rule = draft.rule
   val isNew: Boolean get() = rule == null
-  var name by mutableStateOf(rule?.name.orEmpty())
-  var recipe by mutableStateOf(rule?.recipe ?: CreationRecipe(CreationWhen.Pet))
-  var often by mutableStateOf(rule?.often ?: CreationOften.Week)
+  var name by mutableStateOf(draft.name)
+  var recipe by mutableStateOf(draft.recipe)
+  var often by mutableStateOf(draft.often)
 
   /** Of the chosen person, for the rule's own name. */
-  var personName by mutableStateOf<String?>(null)
+  var personName by mutableStateOf(draft.personName)
     private set
   var isSaving by mutableStateOf(false)
     private set
@@ -160,4 +174,38 @@ class RuleEditor(private val ports: CreationPorts, private val rule: CreationRul
       isSaving = false
     }
   }
+
+  companion object {
+    /** Also of none. */
+    fun saver(ports: CreationPorts): Saver<RuleEditor?, String> = Saver(
+      save = { editor -> editor?.run { Json.encodeToString(Draft.serializer(), Draft(rule, name, recipe, often, personName)) } },
+      restore = { RuleEditor(ports, Json.decodeFromString(Draft.serializer(), it), pause = 600) },
+    )
+  }
+}
+
+/** The people a rule can be about, read once. */
+class RulePeople(private val ports: CreationPorts) {
+  /** Null until they are here. */
+  var all by mutableStateOf<List<Person>?>(null)
+    private set
+  var problem by mutableStateOf<StringKey?>(null)
+    private set
+
+  suspend fun load() {
+    if (all != null) return
+    try {
+      all = ports.people()
+      problem = null
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      problem = CreateModel.wordsOf(e, S.errors_something_went_wrong)
+    }
+  }
+
+  fun find(id: RemoteId?): Person? = all?.find { it.ref.id == id }
+
+  /** Those with [text] in their name; everybody while nothing is typed. */
+  fun named(text: String): List<Person> = all.orEmpty().filter { it.name.contains(text.trim(), ignoreCase = true) }
 }

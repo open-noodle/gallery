@@ -16,8 +16,11 @@ import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId
 
-/** The suggestions on screen. One that was answered stays with what became of it until the page is left. */
-class CreationsModel(private val ports: CreationPorts, private val now: () -> Instant = Instant::now) {
+/**
+ * The suggestions of one account, for the row of memories and for their page: what is answered in one has gone from the other. One that
+ * was answered stays with what became of it until the page is opened again. Any thread may call it.
+ */
+class CreationsModel(val ports: CreationPorts, private val now: () -> Instant = Instant::now) {
   sealed interface State {
     data object Open : State
     data object Saving : State
@@ -32,6 +35,7 @@ class CreationsModel(private val ports: CreationPorts, private val now: () -> In
 
   data class Item(val creation: Creation, val state: State = State.Open) {
     val id: RemoteId get() = creation.id
+    internal val isUnanswered get() = state !is State.Saved && state != State.Dismissed
   }
 
   var items by mutableStateOf(emptyList<Item>())
@@ -47,13 +51,17 @@ class CreationsModel(private val ports: CreationPorts, private val now: () -> In
   val images = mutableStateMapOf<RemoteId, Bitmap>()
   private val seen = HashSet<RemoteId>()
 
-  /** What is new is added below what is there. */
+  /** For a row of cards: what can still be answered, once it is drawn. */
+  val waiting: List<Pair<Creation, Bitmap>>
+    get() = items.filter { it.isUnanswered }.mapNotNull { item -> images[item.id]?.let { item.creation to it } }
+
+  /** What is new is added below what is there; what the server no longer suggests goes, unless it was answered here. */
   suspend fun load() {
     ports.saved.settle(ports, now())
     try {
       val creations = ports.creations.creations()
-      val waiting = ports.saved.ids()
-      items = items + creations.filter { it.id !in waiting && seen.add(it.id) }.map { Item(it) }
+      val told = ports.saved.ids()
+      take(creations.filter { it.id !in told }, creations.mapTo(HashSet()) { it.id })
       isLoaded = true
       problem = null
     } catch (e: CancellationException) {
@@ -63,8 +71,23 @@ class CreationsModel(private val ports: CreationPorts, private val now: () -> In
     }
   }
 
+  @Synchronized
+  private fun take(new: List<Creation>, suggested: Set<RemoteId>) {
+    val gone = items.filter { it.id !in suggested && it.isUnanswered && it.state != State.Saving }.map { it.id }
+    gone.forEach(::remove)
+    seen -= gone.toSet()
+    items = items + new.filter { seen.add(it.id) }.map { Item(it) }
+  }
+
+  /** All that is there, one after the other: each needs up to six photos. */
+  suspend fun drawAll() {
+    for (item in items) draw(item.creation)
+  }
+
   suspend fun draw(creation: Creation, width: Int = 900) {
-    if (creation.id !in images) ports.imageOrNull(creation.picture, width)?.let { images[creation.id] = it }
+    if (creation.id in images) return
+    val image = ports.imageOrNull(creation.picture, width) ?: return
+    synchronized(this) { if (items.any { it.id == creation.id }) images[creation.id] = image }
   }
 
   /** In the app's scope: it goes on when the page is left. */
@@ -112,17 +135,25 @@ class CreationsModel(private val ports: CreationPorts, private val now: () -> In
     return true
   }
 
+  /** What is saved, or was not for them, has been seen. */
+  @Synchronized
+  fun clearAnswered() = items.filter { !it.isUnanswered }.forEach { remove(it.id) }
+
+  @Synchronized
   fun remove(id: RemoteId) {
     items = items.filter { it.id != id }
+    images -= id
   }
 
   /** Null when it is being answered, or was. */
+  @Synchronized
   private fun begin(id: RemoteId, state: State): Creation? {
     val item = items.find { it.id == id }?.takeIf { it.state == State.Open || it.state == State.Failed } ?: return null
     set(id, state)
     return item.creation
   }
 
+  @Synchronized
   private fun set(id: RemoteId, state: State) {
     items = items.map { if (it.id == id) it.copy(state = state) else it }
   }

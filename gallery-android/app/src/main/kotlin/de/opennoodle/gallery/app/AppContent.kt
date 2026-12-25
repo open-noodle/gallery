@@ -71,6 +71,7 @@ import de.opennoodle.gallery.feature.connect.Question
 import de.opennoodle.gallery.feature.connect.Step
 import de.opennoodle.gallery.feature.locked.LockedScreen
 import de.opennoodle.gallery.feature.locked.PlainLockedGrid
+import de.opennoodle.gallery.feature.memories.LocalMemoryExtras
 import de.opennoodle.gallery.feature.memories.LocalMemoryStage
 import de.opennoodle.gallery.feature.memories.MemoryPlayer
 import de.opennoodle.gallery.feature.people.PeopleModel
@@ -262,11 +263,12 @@ private fun SignedIn(
   val pictures = remember(core) { devicePictures(core) }
   val wide = isWideWindow()
   val hasCleanup = rememberHasCleanup(core)
+  val extras = remember(core, model) { AppMemoryExtras(core) { to -> model.navigate { it.push(to) } } }
   if (!settings.introduced) {
     CompositionLocalProvider(LocalDevicePictures provides pictures) { Arrival(modifier) { Introduction(graph, core, model, activity) } }
     return
   }
-  CompositionLocalProvider(LocalDevicePictures provides pictures, LocalMemoryStage provides stage, LocalSelectionSearch provides selectionSearch, LocalSearchSession provides search) { Arrival(modifier) { Shell(
+  CompositionLocalProvider(LocalDevicePictures provides pictures, LocalMemoryStage provides stage, LocalMemoryExtras provides extras, LocalSelectionSearch provides selectionSearch, LocalSearchSession provides search) { Arrival(modifier) { Shell(
     ShellState(
       navigation, capabilities, policy, Connection.of(link), syncing,
       AccountMark(name, color, picture, backup, hasNotice = notice != null),
@@ -548,7 +550,7 @@ private fun PageContent(
     // It opens over whatever there is, and is no page of its own.
     is Route.Asset -> AssetDestination(route, core, model, leave)
     is Route.Incoming, is Route.OpenedFile -> IncomingDestination(route, core, settings, leave)
-    Route.Create, is Route.Collage -> CreateDestination(route, core, settings, model, leave)
+    Route.Create, is Route.Collage, is Route.Creations, Route.CreationRules -> CreateDestination(route, core, settings, model, leave)
     is Route.Album, is Route.Space, is Route.SpaceMembers, is Route.SpaceAlbums, is Route.SpaceAlbum, is Route.AddPhotos ->
       // Somebody else has the phone: Photos is all there is.
       if (settings.readOnly) LaunchedEffect(id) { leave() } else CollectionsDestination(route, id, core, model, activity, leave)

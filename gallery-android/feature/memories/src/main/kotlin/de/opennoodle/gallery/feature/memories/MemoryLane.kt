@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -58,9 +59,13 @@ fun MemoryLane(memories: Memories, stage: MemoryStage, modifier: Modifier = Modi
   MemoryRow(lane.orEmpty(), stage, modifier)
 }
 
+/** [memories], and after them what else the app suggests. */
+
 @Composable
 fun MemoryRow(memories: List<Memory>, stage: MemoryStage, modifier: Modifier = Modifier) {
-  if (memories.isEmpty()) return
+  val extras = LocalMemoryExtras.current
+  val suggested = extras?.cards().orEmpty()
+  if (memories.isEmpty() && suggested.isEmpty()) return
   val (w, h) = laneCard(LocalConfiguration.current)
   val radius = with(LocalDensity.current) { CardRadius.toPx() }
   val row = rememberLazyListState()
@@ -74,6 +79,7 @@ fun MemoryRow(memories: List<Memory>, stage: MemoryStage, modifier: Modifier = M
     itemsIndexed(memories, { _, memory -> "${memory.id}" }, { _, _ -> "memory" }) { k, memory ->
       MemoryCard(memory, cardText(memory, words.title(memory), words.subtitle(memory)), cards, stage, Modifier.size(w, h)) { stage.open(memories, k, cards) }
     }
+    items(suggested, { "extra ${it.id}" }, { "extra" }) { extra -> ExtraCard(extra, Modifier.size(w, h)) { extras?.open(extra.id) } }
   }
 }
 

@@ -1,6 +1,15 @@
 package de.opennoodle.gallery.feature.create
 
 import android.graphics.Bitmap
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Dp
+import de.opennoodle.gallery.core.api.Person
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.AppException
 import de.opennoodle.gallery.core.model.RemoteId
@@ -11,10 +20,11 @@ import de.opennoodle.gallery.core.model.create.CreationPicture
 import de.opennoodle.gallery.core.model.create.CreationRecipe
 import de.opennoodle.gallery.core.model.create.CreationRule
 import de.opennoodle.gallery.core.model.create.Creations
-import kotlinx.coroutines.CoroutineScope
 import java.io.File
 import java.security.MessageDigest
 import java.util.Base64
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
 
 /** An app and its server that answer as they are told to, and keep what was [said]. */
 class FakeCreations(override val scope: CoroutineScope) : CreationPorts, Creations {
@@ -89,8 +99,21 @@ class FakeCreations(override val scope: CoroutineScope) : CreationPorts, Creatio
   override suspend fun picture(photo: CreationPhoto, size: CreatePictureSize): Bitmap {
     pictured += size
     if (isLargeGone && size is CreatePictureSize.Saved) throw AppException(AppError.Gone)
-    return picture(40, 30, 0x808080)
+    return picture(40, 30, FakePorts.COLORS[(photo.id.low % FakePorts.COLORS.size).toInt()])
   }
+
+  override val hasMemories = MutableStateFlow(true)
+  var persons = emptyList<Person>()
+  var peopleFail: AppError? = null
+
+  override suspend fun people(): List<Person> {
+    peopleFail?.let { throw AppException(it) }
+    return persons
+  }
+
+  @Composable
+  override fun Face(person: Person, size: Dp) =
+    Box(Modifier.size(size).background(Color(CollageDrawing.opaque(FakePorts.COLORS[(person.ref.id.low % FakePorts.COLORS.size).toInt()])), CircleShape))
 
   override suspend fun save(jpeg: ByteArray, name: String): CollageOutcome {
     saveFails?.let { throw it }

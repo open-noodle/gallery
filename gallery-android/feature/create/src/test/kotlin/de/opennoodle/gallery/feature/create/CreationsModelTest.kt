@@ -196,6 +196,37 @@ class CreationsModelTest {
   }
 
   @Test
+  fun `what the server no longer suggests goes`() = runBlocking {
+    val model = model(creation(1), creation(2), creation(3)) { saveFails = AppException(AppError.Quota) }
+    model.drawAll()
+    model.save(id(2))!!.join()
+    ports.list = listOf(creation(3))
+    model.load()
+    assertEquals(listOf(id(3)), model.items.map { it.id })
+    assertEquals(setOf(id(3)), model.images.keys.toSet())
+    ports.list = listOf(creation(3), creation(1))
+    model.load()
+    assertEquals("it may come back", listOf(id(3), id(1)), model.items.map { it.id })
+  }
+
+  @Test
+  fun `the row has what is drawn and can be answered`() = runBlocking {
+    val model = model(creation(1, rule = rule), creation(2), creation(3)) { saveFails = AppException(AppError.Quota) }
+    assertTrue(model.waiting.isEmpty())
+    model.draw(model.items[0].creation)
+    assertEquals(listOf(id(1)), model.waiting.map { it.first.id })
+    model.drawAll()
+    model.dismiss(id(1))!!.join()
+    model.save(id(2))!!.join()
+    assertEquals("a failed one is still there to be saved", listOf(id(2), id(3)), model.waiting.map { it.first.id })
+    ports.saveFails = null
+    model.save(id(2))!!.join()
+    assertEquals(listOf(id(3)), model.waiting.map { it.first.id })
+    model.clearAnswered()
+    assertEquals(listOf(id(3)), model.items.map { it.id })
+  }
+
+  @Test
   fun `draws each once`() = runBlocking {
     val model = model(creation(1))
     model.draw(model.items[0].creation, 400)

@@ -70,11 +70,11 @@ internal fun Strings.lineOf(rule: CreationRule): String {
   return listOfNotNull(waitsFor, get(recipe.make.words), look, get(rule.often.words)).joinToString(" · ")
 }
 
-internal fun Strings.titleOf(picture: CreationPicture): String =
+fun Strings.titleOf(picture: CreationPicture): String =
   get(if (picture.make == CreationMake.Styled && picture.look != CreationLook.None) picture.look.words else picture.make.words)
 
 /** Why this creation exists: every one says so. */
-internal fun Strings.reasonOf(creation: Creation): String {
+fun Strings.reasonOf(creation: Creation): String {
   val rule = creation.rule
   val reason = when {
     rule != null && rule.fixedKey == null -> get(S.creation_why_own, "name" to rule.name)

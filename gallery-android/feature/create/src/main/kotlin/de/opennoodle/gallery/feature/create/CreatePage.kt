@@ -79,17 +79,17 @@ fun createRows() = LibraryRows { listOf(LibraryRow("library:create", Route.Creat
 
 /** Create, with the state of its page. [open] shows the collage maker, [openPhotos] the Photos tab, where photos are picked. */
 @Composable
-fun CreatePage(ports: CreatePorts, open: (Route) -> Unit, openPhotos: () -> Unit, onBack: () -> Unit) {
+fun CreatePage(ports: CreatePorts, open: (Route) -> Unit, openPhotos: () -> Unit, onBack: () -> Unit, creations: CreationsModel? = null) {
   val scope = rememberCoroutineScope()
   val strings by rememberUpdatedState(LocalStrings.current)
   val language = remember { { strings.locale.tag } }
   val model = rememberSaveable(ports, saver = remember(ports) { CreateModel.saver(scope, ports, language) }) { CreateModel(scope, ports, language) }
   LaunchedEffect(model) { model.follow() }
-  CreatePage(model, open, openPhotos, onBack)
+  CreatePage(model, open, openPhotos, onBack, creations)
 }
 
 @Composable
-internal fun CreatePage(model: CreateModel, open: (Route) -> Unit, openPhotos: () -> Unit, onBack: () -> Unit) {
+internal fun CreatePage(model: CreateModel, open: (Route) -> Unit, openPhotos: () -> Unit, onBack: () -> Unit, creations: CreationsModel? = null) {
   FormPage(Modifier.testTag("create"), tr(S.create), onBack) {
     Describe(model, open)
     if (model.moments.isNotEmpty()) Moments(model, open)
@@ -97,6 +97,12 @@ internal fun CreatePage(model: CreateModel, open: (Route) -> Unit, openPhotos: (
       Heading(S.create_pick)
       Hint(S.create_pick_hint)
       SecondButton(tr(S.photos), openPhotos, Modifier.testTag("create-pick"), icon = Icons.Photos, fill = false)
+    }
+    // Only a server that has them.
+    if (creations?.isLoaded == true) Column(Modifier.padding(top = 12.dp), Arrangement.spacedBy(12.dp)) {
+      Heading(S.creations)
+      Hint(S.creations_hint)
+      SecondButton(tr(S.creations), { open(Route.Creations()) }, Modifier.testTag("create-creations"), icon = CreateIcons.Wand, fill = false)
     }
   }
 }

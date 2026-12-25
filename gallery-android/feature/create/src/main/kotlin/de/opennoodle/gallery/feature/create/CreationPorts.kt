@@ -1,6 +1,9 @@
 package de.opennoodle.gallery.feature.create
 
 import android.graphics.Bitmap
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.unit.Dp
+import de.opennoodle.gallery.core.api.Person
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.create.CollageSize
 import de.opennoodle.gallery.core.model.create.CreationPhoto
@@ -12,6 +15,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
 
 /** What the creations need of the app. */
@@ -28,6 +32,15 @@ interface CreationPorts {
 
   /** The [original] stays on top, so the timeline does not change. A stack it is already in is kept whole. */
   suspend fun stack(original: RemoteId, copy: RemoteId)
+
+  /** Without memories nothing is suggested. */
+  val hasMemories: Flow<Boolean>
+
+  /** The user's own people and pets, for a rule about one of them: a space's are its members', and the server refuses them. */
+  suspend fun people(): List<Person>
+
+  @Composable
+  fun Face(person: Person, size: Dp)
 }
 
 private suspend fun CreationPorts.drawing(recipe: CreationPicture): Pair<CreationDrawing, List<Bitmap>> = coroutineScope {

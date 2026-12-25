@@ -2,6 +2,8 @@ package de.opennoodle.gallery.feature.create
 
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import de.opennoodle.gallery.core.api.Person
+import de.opennoodle.gallery.core.api.PersonRef
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.create.Creation
 import de.opennoodle.gallery.core.model.create.CreationLook
@@ -182,6 +184,41 @@ class RulesModelTest {
     assertEquals(S.backup_say_away, changed.problem)
     assertTrue(changed.canSave)
     assertEquals(listOf("change Flowers", "change Flowers"), ports.said)
+  }
+
+  @Test
+  fun `what was written outlives the process`() = runBlocking {
+    val editor = editor(own)
+    editor.name = "Roses"
+    editor.often = CreationOften.Day
+    editor.recipe = editor.recipe.copy(look = CreationLook.Noir).waitingFor(CreationWhen.Person)
+    editor.choose(id(5), "Ada")
+    val saver = RuleEditor.saver(ports)
+    val again = saver.restore(with(saver) { Savable.save(editor) }!!)!!
+    assertEquals(own, again.rule)
+    assertEquals(listOf("Roses", CreationOften.Day, editor.recipe, "Ada"), listOf(again.name, again.often, again.recipe, again.personName))
+    assertNull(with(saver) { Savable.save(null) })
+  }
+
+  @Test
+  fun `people are read once, and found by name`() = runBlocking {
+    ports = FakeCreations(this).apply { peopleFail = AppError.Offline }
+    val people = RulePeople(ports)
+    people.load()
+    assertNull(people.all)
+    assertEquals(S.backup_say_away, people.problem)
+    val ada = Person(PersonRef(id(5)), "Ada")
+    val rex = Person(PersonRef(id(6)), "Rex", isPet = true)
+    ports.peopleFail = null
+    ports.persons = listOf(ada, rex)
+    people.load()
+    assertNull(people.problem)
+    ports.persons = emptyList()
+    people.load()
+    assertEquals(listOf(ada, rex), people.named(" "))
+    assertEquals(listOf(rex), people.named("rE"))
+    assertEquals(rex, people.find(id(6)))
+    assertNull(people.find(null))
   }
 
   private fun strings(language: String): Strings = StringsLoader(ApplicationProvider.getApplicationContext()).load(AppLocale(language))

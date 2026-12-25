@@ -90,6 +90,25 @@ class CreationServerTest {
   }
 
   @Test
+  fun `stacks under the original, or under the one that is on top already`() {
+    fun stacking(asset: String): List<String> = runBlocking {
+      for (body in listOf(asset, "{}")) server.enqueue(MockResponse.Builder().addHeader("Content-Type", "application/json").body(body).build())
+      calls.stack(id(1), id(2))
+      listOf(sent(), sent())
+    }
+    val read = "GET /api/assets/${id(1)}"
+    assertEquals(listOf(read, """POST /api/stacks {"assetIds":["${id(1)}","${id(2)}"]}"""), stacking("""{"id":"${id(1)}","stack":null}"""))
+    assertEquals(
+      listOf(read, """POST /api/stacks {"assetIds":["${id(3)}","${id(1)}","${id(2)}"]}"""),
+      stacking("""{"id":"${id(1)}","stack":{"id":"${id(8)}","primaryAssetId":"${id(3)}","assetCount":2}}"""),
+    )
+    assertEquals(
+      listOf(read, """POST /api/stacks {"assetIds":["${id(1)}","${id(2)}"]}"""),
+      stacking("""{"id":"${id(1)}","stack":{"id":"${id(8)}","primaryAssetId":"${id(1)}","assetCount":2}}"""),
+    )
+  }
+
+  @Test
   fun `reads and writes rules`() {
     assertEquals(listOf(garden), answering("""[$rule,{"id":"${id(3)}","when":"eclipse"}]""") { rules() })
     assertEquals("GET /api/creations/rules", sent())

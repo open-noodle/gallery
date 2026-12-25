@@ -1,7 +1,7 @@
 package de.opennoodle.gallery.feature.create
 
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
@@ -23,6 +23,7 @@ import de.opennoodle.gallery.core.model.Route
 import de.opennoodle.gallery.core.model.create.Described
 import de.opennoodle.gallery.core.model.create.DescribedKind
 import de.opennoodle.gallery.core.model.create.DescribedPart
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -103,6 +104,22 @@ class CreatePageTest {
     assertEquals(listOf(id(11), id(12), id(13)), (opened.single() as Route.Collage).photos.map { it.id })
     compose.onNodeWithTag("create-pick").performScrollTo().performClick()
     assertEquals(1, toPhotos)
+  }
+
+  @Test
+  fun `creations are here once the server has them`() {
+    lateinit var creations: CreationsModel
+    compose.setContent {
+      Window {
+        val scope = rememberCoroutineScope()
+        creations = remember { CreationsModel(FakeCreations(scope)) }
+        CreatePage(remember { FakePorts(scope) }, { opened += it }, {}, {}, creations)
+      }
+    }
+    compose.onNodeWithTag("create-creations").assertDoesNotExist()
+    runBlocking { creations.load() }
+    compose.onNodeWithTag("create-creations").performScrollTo().performClick()
+    assertEquals(listOf<Route>(Route.Creations()), opened)
   }
 
   @Test
