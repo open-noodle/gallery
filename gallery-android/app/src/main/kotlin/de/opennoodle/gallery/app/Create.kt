@@ -98,9 +98,9 @@ class AppCreationPorts(
     return core.pictureToCreate(photo.id, photo.thumbHash, size)
   }
 
-  override suspend fun save(jpeg: ByteArray, name: String): CollageOutcome {
+  override suspend fun save(file: ByteArray, name: String): CollageOutcome {
     checkSession()
-    return collages.save(jpeg, name)
+    return collages.save(file, name)
   }
 
   override suspend fun stack(original: RemoteId, copy: RemoteId) {

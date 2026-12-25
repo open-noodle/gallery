@@ -19,12 +19,18 @@ enum class CreationMake(val id: String) {
   Strip("strip"),
   Styled("styled"),
   ThenAndNow("then_and_now"),
+  Flipbook("flipbook"),
   ;
 
   companion object {
-    /** A then and now compares one person, or one place. */
-    fun of(kind: CreationWhen): List<CreationMake> =
-      entries.filter { it != ThenAndNow || kind == CreationWhen.Person || kind == CreationWhen.Place }
+    /** A then and now compares one person, or one place. A flipbook moves only when its photos belong together. */
+    fun of(kind: CreationWhen): List<CreationMake> = entries.filter { make ->
+      when (make) {
+        ThenAndNow -> kind == CreationWhen.Person || kind == CreationWhen.Place
+        Flipbook -> kind == CreationWhen.Burst
+        else -> true
+      }
+    }
   }
 }
 
@@ -45,11 +51,11 @@ data class CreationPicture(
   val place: String? = null,
 ) {
   /**
-   * How the photos are laid out once their sizes are known, and the photos in the order of the frames. Null for a single photo, which
-   * has no page.
+   * How the photos are laid out once their sizes are known, and the photos in the order of the frames. Null for a single photo and
+   * for a [Flipbook], which have no page.
    */
   fun design(sizes: List<CollageSize>): Pair<CollageDesign, List<Int>>? = when (make) {
-    CreationMake.Styled -> null
+    CreationMake.Styled, CreationMake.Flipbook -> null
     CreationMake.Strip -> CollageDesign(layout = CollageLayout.Booth, background = STRIP) to sizes.indices.toList()
     CreationMake.ThenAndNow -> {
       // Wide photos above each other, others side by side: the page stays about square.
@@ -67,6 +73,24 @@ data class CreationPicture(
   private companion object {
     const val STRIP = 0xF6C9C4
   }
+}
+
+/** The photos of a burst one after the other, saved as an animated GIF. */
+object Flipbook {
+  /** Pixels on the longer side: a GIF is a large file for what it shows. */
+  private const val SIDE = 800
+
+  /** Hundredths of a second one of its photos stands. */
+  const val DELAY = 14
+
+  /** Width and height. It has the shape of its [first] photo; the others are cut to it. */
+  fun size(first: CollageSize): Pair<Int, Int> {
+    val scale = SIDE / maxOf(first.width, first.height)
+    return maxOf(1, Math.round(first.width * scale).toInt()) to maxOf(1, Math.round(first.height * scale).toInt())
+  }
+
+  /** There and back again, so nothing jumps where it starts over. */
+  fun order(count: Int): List<Int> = (0 until count) + (count - 2 downTo 1)
 }
 
 /**

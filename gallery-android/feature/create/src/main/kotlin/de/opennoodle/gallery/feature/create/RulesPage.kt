@@ -1,6 +1,5 @@
 package de.opennoodle.gallery.feature.create
 
-import android.graphics.Bitmap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -263,7 +262,7 @@ private fun <T> PartSheet(title: StringKey, all: List<T>, now: T, words: (T) -> 
 @Composable
 private fun Preview(editor: RuleEditor) = Box(Modifier.fillMaxWidth().testTag("creation-rule-preview"), Alignment.Center) {
   val preview = editor.preview
-  var image by remember(editor) { mutableStateOf<Bitmap?>(null) }
+  var image by remember(editor) { mutableStateOf<DrawnCreation?>(null) }
   if (preview is RuleEditor.Preview.Found) {
     // The one before stays until the next is drawn.
     LaunchedEffect(preview.picture) { editor.draw(preview.picture)?.let { image = it } }

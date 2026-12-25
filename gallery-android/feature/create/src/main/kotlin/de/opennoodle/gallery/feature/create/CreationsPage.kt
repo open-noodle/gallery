@@ -1,6 +1,5 @@
 package de.opennoodle.gallery.feature.create
 
-import android.graphics.Bitmap
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -32,6 +31,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -52,6 +52,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import de.opennoodle.gallery.core.model.RemoteId
+import de.opennoodle.gallery.core.model.create.Flipbook
 import de.opennoodle.gallery.ui.design.components.EmptyState
 import de.opennoodle.gallery.ui.design.components.Icons
 import de.opennoodle.gallery.ui.design.components.LargePage
@@ -71,6 +72,7 @@ import de.opennoodle.gallery.ui.motion.Haptic
 import de.opennoodle.gallery.ui.motion.LocalHaptics
 import de.opennoodle.gallery.ui.motion.LocalMotionPolicy
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** Every suggestion with why it is there, and what can be done with it. It opens at [focus], the card that was tapped. */
@@ -206,9 +208,9 @@ private fun Answers(model: CreationsModel, item: CreationsModel.Item, say: (susp
 private fun Choices(content: @Composable () -> Unit) =
   FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) { content() }
 
-/** All of a creation: a collage that is cut off is no collage. */
+/** All of a creation: a collage that is cut off is no collage. A flipbook stands still for those who want less motion. */
 @Composable
-internal fun CreationArt(image: Bitmap?, label: String, modifier: Modifier = Modifier) {
+internal fun CreationArt(image: DrawnCreation?, label: String, modifier: Modifier = Modifier) {
   val shown by animateFloatAsState(if (image == null) 0f else 1f, LocalMotionPolicy.current.fade(), label = "creation")
   Box(
     modifier.fillMaxWidth().aspectRatio(1f).clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surfaceContainerHighest).clearAndSetSemantics {
@@ -217,9 +219,27 @@ internal fun CreationArt(image: Bitmap?, label: String, modifier: Modifier = Mod
     },
     Alignment.Center,
   ) {
-    if (image != null) Image(
-      remember(image) { image.asImageBitmap() }, null,
-      Modifier.padding(16.dp).aspectRatio(image.width.toFloat() / image.height).alpha(shown).shadow(8.dp, MaterialTheme.shapes.extraSmall),
-    )
+    if (image != null) {
+      val frames = remember(image) { image.frames.map { it.asImageBitmap() } }
+      Image(
+        frames[frameOf(frames.size)], null,
+        Modifier.padding(16.dp).aspectRatio(image.first.width.toFloat() / image.first.height).alpha(shown).shadow(8.dp, MaterialTheme.shapes.extraSmall),
+      )
+    }
   }
+}
+
+/** Which of [count] pictures is shown now. */
+@Composable
+private fun frameOf(count: Int): Int {
+  if (count == 1 || LocalMotionPolicy.current.reduced) return 0
+  val order = remember(count) { Flipbook.order(count) }
+  var at by remember(count) { mutableIntStateOf(0) }
+  LaunchedEffect(order) {
+    while (true) {
+      delay(Flipbook.DELAY * 10L)
+      at = (at + 1) % order.size
+    }
+  }
+  return order[at]
 }

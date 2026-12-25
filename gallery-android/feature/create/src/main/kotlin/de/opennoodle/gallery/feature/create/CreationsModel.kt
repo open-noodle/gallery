@@ -48,12 +48,12 @@ class CreationsModel(val ports: CreationPorts, private val now: () -> Instant = 
     private set
 
   /** Each creation as it was drawn. */
-  val images = mutableStateMapOf<RemoteId, Bitmap>()
+  val images = mutableStateMapOf<RemoteId, DrawnCreation>()
   private val seen = HashSet<RemoteId>()
 
-  /** For a row of cards: what can still be answered, once it is drawn. */
+  /** For a row of cards: what can still be answered, once it is drawn. Of a flipbook the first: cards that all move are hard to look at. */
   val waiting: List<Pair<Creation, Bitmap>>
-    get() = items.filter { it.isUnanswered }.mapNotNull { item -> images[item.id]?.let { item.creation to it } }
+    get() = items.filter { it.isUnanswered }.mapNotNull { item -> images[item.id]?.let { item.creation to it.first } }
 
   /** What is new is added below what is there; what the server no longer suggests goes, unless it was answered here. */
   suspend fun load() {
@@ -95,8 +95,8 @@ class CreationsModel(val ports: CreationPorts, private val now: () -> Instant = 
     val creation = begin(id, State.Saving) ?: return null
     return ports.scope.launch {
       val (entry, outcome) = try {
-        val jpeg = ports.jpeg(creation.picture)
-        SavedCreations.Entry.of(creation, jpeg, now()) to ports.save(jpeg, CollageModel.fileName(now(), ZoneId.systemDefault(), "creation"))
+        val (file, ending) = ports.file(creation.picture)
+        SavedCreations.Entry.of(creation, file, now()) to ports.save(file, CollageModel.fileName(now(), ZoneId.systemDefault(), "creation", ending))
       } catch (e: CancellationException) {
         set(id, State.Failed)
         throw e

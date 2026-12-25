@@ -36,12 +36,12 @@ class CollageUploads(
   private val io: CoroutineDispatcher = Dispatchers.IO,
 ) {
   /** Once this returns, the photo is on the server, or safe here until it is. Throws when it is neither. */
-  suspend fun save(jpeg: ByteArray, name: String): CollageOutcome {
+  suspend fun save(file: ByteArray, name: String): CollageOutcome {
     val folder = root.resolve(UUID.randomUUID().toString())
     val task = try {
       withContext(io) {
         if (!folder.mkdirs()) throw AppException(AppError.DeviceFull)
-        folder.resolve(name).writeBytes(jpeg)
+        folder.resolve(name).writeBytes(file)
       }
       request(folder) ?: throw AppException(AppError.Unauthorized)
     } catch (e: Throwable) {

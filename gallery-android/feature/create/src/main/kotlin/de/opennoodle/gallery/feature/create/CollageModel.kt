@@ -94,7 +94,8 @@ class CollageModel(val ports: CreatePorts, maker: CollageMaker, private val now:
     private val time = DateTimeFormatter.ofPattern("uuuu-MM-dd-HHmmss", Locale.ROOT)
 
     /** In the calendar and digits photos have, whatever the phone's are. */
-    internal fun fileName(at: Instant, zone: ZoneId, kind: String = "collage"): String = "$kind-${time.format(at.atZone(zone))}.jpg"
+    internal fun fileName(at: Instant, zone: ZoneId, kind: String = "collage", ending: String = "jpg"): String =
+      "$kind-${time.format(at.atZone(zone))}.$ending"
 
     /** What is on the page outlives the process; its pictures are loaded again. */
     fun saver(ports: CreatePorts): Saver<CollageModel, String> = Saver(

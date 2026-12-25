@@ -128,7 +128,7 @@ class RulesModelTest {
     val picture = (editor.preview as Preview.Found).picture
     assertEquals(CreationLook.Noir, picture.look)
     assertEquals(2, picture.photos.size)
-    assertEquals(300, editor.draw(picture, 300)?.width)
+    assertEquals(300, editor.draw(picture, 300)?.first?.width)
     editor.recipe = editor.recipe.copy(make = CreationMake.Strip)
     assertEquals(Preview.Looking, editor.preview)
   }

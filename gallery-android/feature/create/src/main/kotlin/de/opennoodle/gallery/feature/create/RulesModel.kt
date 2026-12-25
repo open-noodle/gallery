@@ -1,6 +1,5 @@
 package de.opennoodle.gallery.feature.create
 
-import android.graphics.Bitmap
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.Saver
@@ -144,7 +143,7 @@ class RuleEditor private constructor(private val ports: CreationPorts, draft: Dr
     found = asked to orNull { ports.creations.preview(asked) }
   }
 
-  suspend fun draw(picture: CreationPicture, width: Int = 900): Bitmap? = ports.imageOrNull(picture, width)
+  suspend fun draw(picture: CreationPicture, width: Int = 900): DrawnCreation? = ports.imageOrNull(picture, width)
 
   /** Left empty, a rule is called what it waits for; [kind] is the words for that. */
   fun finalName(kind: String): String {

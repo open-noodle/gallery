@@ -147,6 +147,15 @@ class FakePictures(var inexact: Boolean = false, var missing: Boolean = false) :
     if (photo.ref.row in hdr && purpose != ImagePurpose.Whole) bitmap.gainmap = android.graphics.Gainmap(Bitmap.createBitmap(10, 8, Bitmap.Config.ARGB_8888))
     return ViewerPicture(bitmap, isExact = !inexact)
   }
+
+  /** Files that move, by photo. */
+  val files = HashMap<RowKey, ByteArray>()
+  val moving = ArrayList<Pair<RowKey, android.graphics.drawable.AnimatedImageDrawable>>()
+
+  override suspend fun animation(photo: AssetDetails, side: Int): android.graphics.drawable.AnimatedImageDrawable? {
+    val source = android.graphics.ImageDecoder.createSource(java.nio.ByteBuffer.wrap(files[photo.ref.row] ?: throw IllegalStateException("not there")))
+    return (android.graphics.ImageDecoder.decodeDrawable(source) as android.graphics.drawable.AnimatedImageDrawable).also { moving += photo.ref.row to it }
+  }
 }
 
 /** Appendix B as the app has it, recording what is asked. */

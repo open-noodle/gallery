@@ -90,6 +90,22 @@ class CreationDrawingTest {
   }
 
   @Test
+  fun `a flipbook has the shape of its first photo`() {
+    val colors = listOf(red, green, blue, 0xF0F0EB, 0x181818)
+    val shapes = listOf(300 to 400, 300 to 400, 400 to 300, 300 to 400, 300 to 400)
+    val drawing = CreationDrawing.of(
+      recipe(CreationMake.Flipbook, years = List(5) { 2026 }), shapes.map { (width, height) -> CollageSize(width.toDouble(), height.toDouble()) },
+    )!!
+    val images = colors.zip(shapes).map { (color, shape) -> picture(shape.first, shape.second, color, lower = 0x808080) }
+    val frames = runBlocking { drawing.frames { photo, _ -> images[photo] } }
+    assertEquals(List(5) { 600 to 800 }, frames.map { it.width to it.height })
+    frames.zip(colors).forEach { (frame, color) ->
+      assertTrue("the middle of it", frame.isNear(500.0, 200.0, color))
+      assertTrue("its lower half is the lower one", frame.isNear(500.0, 1100.0, 0x808080))
+    }
+  }
+
+  @Test
   fun `needs a shape for every photo`() {
     val collage = recipe(CreationMake.Collage)
     assertNull(CreationDrawing.of(collage, listOf(CollageSize(4.0, 3.0))))

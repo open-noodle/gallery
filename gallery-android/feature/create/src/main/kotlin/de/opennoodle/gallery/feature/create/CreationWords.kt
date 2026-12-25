@@ -29,6 +29,7 @@ internal val CreationMake.words: StringKey
     CreationMake.Strip -> S.creation_make_strip
     CreationMake.Styled -> S.creation_make_styled
     CreationMake.ThenAndNow -> S.creation_make_then_and_now
+    CreationMake.Flipbook -> S.creation_make_flipbook
   }
 
 internal val CreationLook.words: StringKey
@@ -58,6 +59,7 @@ internal fun Strings.nameOf(rule: CreationRule): String = when (rule.fixedKey) {
   "photo_booth" -> get(S.creation_fixed_photo_booth)
   "pet_collage" -> get(S.creation_fixed_pet_collage)
   "then_and_now" -> get(S.creation_fixed_then_and_now)
+  "flipbook" -> get(S.creation_fixed_flipbook)
   // One of a later server has no name here: what it waits for says enough.
   else -> rule.name.ifEmpty { get(rule.recipe.kind.words) }
 }

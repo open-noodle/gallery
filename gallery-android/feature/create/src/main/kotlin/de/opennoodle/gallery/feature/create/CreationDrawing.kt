@@ -17,6 +17,8 @@ import de.opennoodle.gallery.core.model.create.CollageView
 import de.opennoodle.gallery.core.model.create.CreationLook
 import de.opennoodle.gallery.core.model.create.CreationMake
 import de.opennoodle.gallery.core.model.create.CreationPicture
+import de.opennoodle.gallery.core.model.create.Flipbook
+import de.opennoodle.gallery.core.model.create.Gif
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import java.io.ByteArrayOutputStream
@@ -29,16 +31,16 @@ import kotlin.math.roundToInt
 internal class CreationDrawing private constructor(
   private val picture: CreationPicture,
   private val sizes: List<CollageSize>,
-  /** Null for a single photo, which has no page. */
+  /** Null for a single photo and a flipbook, which have no page. */
   val design: CollageDesign?,
   /** Places in the picture's photos, in the order of the frames. */
   private val order: List<Int>,
 ) {
-  /** Width by height. */
+  /** Width by height. Of a flipbook, that of its first photo. */
   val ratio: Double get() = design?.ratio ?: (sizes[0].width / sizes[0].height)
 
   /**
-   * One photo in memory at a time. [load] gives the photo at a place of [CreationPicture.photos], with at least so many pixels on its
+   * One photo in memory at a time; of a flipbook, only the first. [load] gives the photo at a place of [CreationPicture.photos], with at least so many pixels on its
    * shorter side if it has them.
    */
   suspend fun draw(width: Int, load: suspend (photo: Int, side: Int) -> Bitmap): Bitmap {
@@ -71,6 +73,19 @@ internal class CreationDrawing private constructor(
       return file.toByteArray()
     } finally {
       page.recycle()
+    }
+  }
+
+  /** The photos of a flipbook, each cut to the shape of the first. */
+  suspend fun frames(load: suspend (photo: Int, side: Int) -> Bitmap): List<Bitmap> {
+    val (width, height) = Flipbook.size(sizes[0])
+    return order.map { photo ->
+      val size = sizes[photo]
+      val scale = max(width / size.width, height / size.height)
+      val image = styled(photo, side(photo, scale), load)
+      val left = ((width - size.width * scale) / 2).toFloat()
+      val top = ((height - size.height * scale) / 2).toFloat()
+      createBitmap(width, height).also { Canvas(it).drawBitmap(image, null, RectF(left, top, width - left, height - top), Paint(Paint.FILTER_BITMAP_FLAG)) }
     }
   }
 
@@ -114,7 +129,17 @@ internal class CreationDrawing private constructor(
     fun of(picture: CreationPicture, sizes: List<CollageSize>): CreationDrawing? {
       if (sizes.isEmpty() || sizes.size != picture.photos.size || sizes.any { it.width <= 0 || it.height <= 0 }) return null
       val page = picture.design(sizes)
-      return CreationDrawing(picture, sizes, page?.first, page?.second ?: listOf(0))
+      return CreationDrawing(picture, sizes, page?.first, page?.second ?: sizes.indices.toList())
     }
+
+    /** A flipbook as a file. */
+    fun gif(frames: List<Bitmap>): ByteArray = Gif.file(
+      frames.map { frame ->
+        val pixels = IntArray(frame.width * frame.height)
+        frame.getPixels(pixels, 0, frame.width, 0, 0, frame.width, frame.height)
+        Gif.Image(frame.width, frame.height, pixels)
+      },
+      Flipbook.order(frames.size), Flipbook.DELAY,
+    )
   }
 }

@@ -26,8 +26,17 @@ class CreationTest {
   }
 
   @Test
-  fun `a single photo has no page`() {
-    assertNull(CreationPicture(CreationMake.Styled, CreationLook.Film, emptyList()).design(listOf(CollageSize(4.0, 3.0))))
+  fun `only a burst becomes a flipbook`() {
+    assertEquals(listOf(CreationWhen.Burst), CreationWhen.entries.filter { CreationMake.Flipbook in CreationMake.of(it) })
+    val recipe = CreationRecipe(CreationWhen.Burst, make = CreationMake.Flipbook)
+    assertEquals(CreationMake.Collage, recipe.waitingFor(CreationWhen.Pet).make)
+  }
+
+  @Test
+  fun `a single photo and a flipbook have no page`() {
+    for (make in listOf(CreationMake.Styled, CreationMake.Flipbook)) {
+      assertNull(CreationPicture(make, CreationLook.Film, emptyList()).design(listOf(CollageSize(4.0, 3.0))))
+    }
   }
 
   @Test

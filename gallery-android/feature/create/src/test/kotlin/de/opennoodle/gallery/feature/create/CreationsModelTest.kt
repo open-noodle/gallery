@@ -1,5 +1,7 @@
 package de.opennoodle.gallery.feature.create
 
+import android.graphics.ImageDecoder
+import android.graphics.drawable.AnimatedImageDrawable
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.AppException
@@ -21,6 +23,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.nio.ByteBuffer
 import java.time.Duration
 import java.time.Instant
 
@@ -71,6 +74,26 @@ class CreationsModelTest {
     assertNull(model.dismiss(id(1)))
     saving.join()
     assertEquals(1, ports.files.size)
+  }
+
+  @Test
+  fun `a flipbook is saved as a GIF that moves`() = runBlocking {
+    val photos = List(5) { CreationPhoto(id(100 + it), 2026) }
+    val flipbook = Creation(id(1), null, CreationWhen.Burst, CreationPicture(CreationMake.Flipbook, CreationLook.None, photos))
+    val model = model(flipbook)
+    model.draw(flipbook)
+    assertEquals(5, model.images.getValue(id(1)).frames.size)
+    assertEquals("the row shows the first", model.images.getValue(id(1)).first, model.waiting.single().second)
+    model.save(id(1))!!.join()
+    assertEquals(listOf(State.Saved(id(50), isStacked = false)), model.states)
+    assertTrue(ports.stacked.isEmpty())
+    val (name, file) = ports.files.single()
+    assertTrue(name, Regex("creation-\\d{4}-\\d\\d-\\d\\d-\\d{6}\\.gif").matches(name))
+    // Android reads the file back, so this does not repeat what the writer believes about the format.
+    val drawable = ImageDecoder.decodeDrawable(ImageDecoder.createSource(ByteBuffer.wrap(file)))
+    assertTrue("$drawable", drawable is AnimatedImageDrawable)
+    assertEquals(800 to 600, drawable.intrinsicWidth to drawable.intrinsicHeight)
+    assertEquals("over and over", AnimatedImageDrawable.REPEAT_INFINITE, (drawable as AnimatedImageDrawable).repeatCount)
   }
 
   @Test
@@ -230,8 +253,8 @@ class CreationsModelTest {
   fun `draws each once`() = runBlocking {
     val model = model(creation(1))
     model.draw(model.items[0].creation, 400)
-    assertEquals(400 to 300, model.images.getValue(id(1)).let { it.width to it.height })
+    assertEquals(400 to 300, model.images.getValue(id(1)).first.let { it.width to it.height })
     model.draw(model.items[0].creation, 800)
-    assertEquals(400, model.images.getValue(id(1)).width)
+    assertEquals(400, model.images.getValue(id(1)).first.width)
   }
 }

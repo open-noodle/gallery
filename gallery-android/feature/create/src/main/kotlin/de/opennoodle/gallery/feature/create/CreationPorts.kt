@@ -6,6 +6,7 @@ import androidx.compose.ui.unit.Dp
 import de.opennoodle.gallery.core.api.Person
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.create.CollageSize
+import de.opennoodle.gallery.core.model.create.CreationMake
 import de.opennoodle.gallery.core.model.create.CreationPhoto
 import de.opennoodle.gallery.core.model.create.CreationPicture
 import de.opennoodle.gallery.core.model.create.Creations
@@ -27,8 +28,8 @@ interface CreationPorts {
 
   suspend fun picture(photo: CreationPhoto, size: CreatePictureSize): Bitmap
 
-  /** A JPEG file of the user's from now on, with its [name]. Throws when it is neither uploaded nor waiting. */
-  suspend fun save(jpeg: ByteArray, name: String): CollageOutcome
+  /** A [file] of the user's from now on, with its [name]. Throws when it is neither uploaded nor waiting. */
+  suspend fun save(file: ByteArray, name: String): CollageOutcome
 
   /** The [original] stays on top, so the timeline does not change. A stack it is already in is kept whole. */
   suspend fun stack(original: RemoteId, copy: RemoteId)
@@ -43,6 +44,11 @@ interface CreationPorts {
   fun Face(person: Person, size: Dp)
 }
 
+/** A creation as it is seen: one picture, or those of a flipbook. */
+class DrawnCreation(val frames: List<Bitmap>) {
+  val first: Bitmap get() = frames[0]
+}
+
 private suspend fun CreationPorts.drawing(recipe: CreationPicture): Pair<CreationDrawing, List<Bitmap>> = coroutineScope {
   val images = recipe.photos.map { async { picture(it, CreatePictureSize.Page) } }.awaitAll()
   val sizes = images.map { CollageSize(it.width.toDouble(), it.height.toDouble()) }
@@ -50,16 +56,22 @@ private suspend fun CreationPorts.drawing(recipe: CreationPicture): Pair<Creatio
 }
 
 /** As it is seen on a card, or as the preview of a rule. Null when it cannot be drawn now. */
-internal suspend fun CreationPorts.imageOrNull(recipe: CreationPicture, width: Int): Bitmap? = orNull {
+internal suspend fun CreationPorts.imageOrNull(recipe: CreationPicture, width: Int): DrawnCreation? = orNull {
   val (drawing, images) = drawing(recipe)
-  withContext(Dispatchers.Default) { drawing.draw(width) { photo, _ -> images[photo] } }
+  withContext(Dispatchers.Default) {
+    DrawnCreation(
+      if (recipe.make == CreationMake.Flipbook) drawing.frames { photo, _ -> images[photo] } else listOf(drawing.draw(width) { photo, _ -> images[photo] }),
+    )
+  }
 }
 
-/** In full size. A large picture that cannot be had is no reason to lose the creation. */
-internal suspend fun CreationPorts.jpeg(recipe: CreationPicture): ByteArray {
+/** In full size, with the ending of its name. A large picture that cannot be had is no reason to lose the creation. */
+internal suspend fun CreationPorts.file(recipe: CreationPicture): Pair<ByteArray, String> {
   val (drawing, images) = drawing(recipe)
   return withContext(Dispatchers.Default) {
-    drawing.jpeg { photo, side -> orNull { picture(recipe.photos[photo], CreatePictureSize.Saved(side)) } ?: images[photo] }
+    // The pictures of a page have more pixels than a flipbook needs.
+    if (recipe.make == CreationMake.Flipbook) CreationDrawing.gif(drawing.frames { photo, _ -> images[photo] }) to "gif"
+    else drawing.jpeg { photo, side -> orNull { picture(recipe.photos[photo], CreatePictureSize.Saved(side)) } ?: images[photo] } to "jpg"
   }
 }
 
