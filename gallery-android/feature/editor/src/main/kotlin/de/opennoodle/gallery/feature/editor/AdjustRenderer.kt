@@ -13,6 +13,7 @@ import de.opennoodle.gallery.core.rest.editor.Adjust
 import de.opennoodle.gallery.core.rest.editor.AdjustPixels
 import de.opennoodle.gallery.core.rest.editor.CropBox
 import de.opennoodle.gallery.core.rest.editor.DepthMap
+import de.opennoodle.gallery.core.rest.editor.Loupe
 import de.opennoodle.gallery.core.rest.editor.Portrait
 import de.opennoodle.gallery.core.rest.editor.PortraitWork
 import de.opennoodle.gallery.core.rest.editor.Straighten
@@ -60,21 +61,24 @@ class AdjustRenderer(
 
   /**
    * [region] is the crop, where a vignette sits. Without one the straightening is left to the canvas, which keeps up with a finger.
-   * A portrait is drawn with [depth], on the straightened photo as on the server. One call at a time; one that is cancelled leaves
-   * what is shown as it was.
+   * A portrait is drawn with [depth], and what [loupes] magnify, on the straightened photo as on the server. One call at a time; one
+   * that is cancelled leaves what is shown as it was.
    */
-  suspend fun render(adjust: Adjust, region: CropBox = CropBox.Whole, depth: DepthMap? = null): Rendered {
+  suspend fun render(adjust: Adjust, region: CropBox = CropBox.Whole, depth: DepthMap? = null, loupes: List<Loupe> = emptyList()): Rendered {
     val portrait = adjust.portrait.takeIf { it.isActive && depth != null }
-    if (adjust.hasNeutralColours && portrait == null) return original
+    if (adjust.hasNeutralColours && portrait == null && loupes.isEmpty()) return original
     return withContext(on) {
       val started = System.nanoTime()
-      val degrees = if (adjust.vignette == 0.0 && portrait == null) 0.0 else adjust.straighten
+      val degrees = if (adjust.vignette == 0.0 && portrait == null && loupes.isEmpty()) 0.0 else adjust.straighten
       val from = if (portrait == null) straightened(degrees) else portrayed(portrait, degrees, depth!!)
-      val drawn = if (adjust.hasNeutralColours) from else out
-      if (drawn === out) {
+      val drawn = if (adjust.hasNeutralColours && loupes.isEmpty()) from else out
+      if (adjust.hasNeutralColours) {
+        if (drawn === out) from.copyInto(out)
+      } else {
         val drawer = AdjustPixels(adjust, width, height, region)
         inParts(pixels.size) { drawer.apply(from, out, it.first, it.last + 1) }
       }
+      Loupe.magnify(drawn, width, height, loupes, degrees)
       val target = next
       next = 1 - next
       synchronized(buffers) {

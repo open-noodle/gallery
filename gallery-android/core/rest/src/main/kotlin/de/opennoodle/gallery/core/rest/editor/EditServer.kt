@@ -169,13 +169,13 @@ class EditServer(transport: HttpTransport) : EditCalls {
   private fun mark(value: JsonObject): MarkupMark? {
     fun text(name: String) = (value[name] as? JsonPrimitive)?.contentOrNull
     fun number(name: String) = (value[name] as? JsonPrimitive)?.doubleOrNull
-    fun numbers(list: JsonArray) = list.map { (it as? JsonPrimitive)?.doubleOrNull ?: return null }
+    fun numbers(list: JsonArray): List<Double>? = list.map { (it as? JsonPrimitive)?.doubleOrNull ?: return null }
     val font = text("font")?.let { MarkupFont.of(it) ?: return null }
     return MarkupMark(
-      MarkupKind.of(text("kind")) ?: return null, numbers(value["points"] as? JsonArray ?: return null), text("color") ?: return null,
+      MarkupKind.of(text("kind")) ?: return null, numbers(value["points"] as? JsonArray ?: return null) ?: return null, text("color") ?: return null,
       number("width") ?: return null, number("opacity") ?: return null, text("text"), font,
       filled = (value["filled"] as? JsonPrimitive)?.booleanOrNull ?: false,
-      strokes = (value["strokes"] as? JsonArray)?.map { numbers(it as? JsonArray ?: return null) },
+      strokes = (value["strokes"] as? JsonArray)?.map { numbers(it as? JsonArray ?: return null) ?: return null },
     )
   }
 

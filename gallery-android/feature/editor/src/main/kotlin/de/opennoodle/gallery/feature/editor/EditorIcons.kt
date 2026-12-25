@@ -1,6 +1,7 @@
 package de.opennoodle.gallery.feature.editor
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
@@ -69,10 +70,33 @@ internal object EditorIcons {
     "M12 5V2L8 6l4 4V7c3.31 0 6 2.69 6 6 0 2.97-2.17 5.43-5 5.91v2.02c3.95-.49 7-3.85 7-7.93 0-4.42-3.58-8-8-8zm-6 8c0-1.65.67-3.15 1.76-4.24L6.34" +
       " 7.34C4.9 8.79 4 10.79 4 13c0 4.08 3.05 7.44 7 7.93v-2.02c-2.83-.48-5-2.94-5-5.91z",
   )
+  val Markup = icon(
+    "M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z",
+  )
+  val Pen = icon("M12 2L8.5 9.5 10 18h4l1.5-8.5L12 2zM11.2 9.2a.8.8 0 1 1 1.6 0a.8.8 0 1 1-1.6 0zM9.5 19.5h5V22h-5z", evenOdd = true)
+  val Highlighter = icon("M7 2h10v8l-2.5 3v3.5L9.5 19v-6L7 10V2zM9 8h6V4H9v4zM4 20.5h16V22H4z", evenOdd = true)
+  val Eraser = icon(
+    "M15.14 3c-.51 0-1.02.2-1.41.59L2.59 14.73c-.78.77-.78 2.04 0 2.83L5.03 20h7.66l8.72-8.73c.79-.77.79-2.04 0-2.83l-4.85-4.85c-.39-.39-.91-.59-1.42-.59z" +
+      "M11.86 18H5.86l-1.85-1.85 5.01-5.01 5.31 4.39L11.86 18z",
+    evenOdd = true,
+  )
+  val Select = icon("M5 2l14 11-6.3.7 3.6 7.2-2.7 1.3-3.5-7.3L5 19z")
+  val Ruler = icon(
+    "M17.66 17.66l-1.06 1.06-.71-.71 1.06-1.06-1.94-1.94-1.06 1.06-.71-.71 1.06-1.06-1.94-1.94-1.06 1.06-.71-.71 1.06-1.06L9.7 9.7l-1.06 1.06" +
+      "-.71-.71 1.06-1.06-1.94-1.94-1.06 1.06-.71-.71 1.06-1.06L4 4v14c0 1.1.9 2 2 2h14l-2.34-2.34zM7 17v-5.76L12.76 17H7z",
+    evenOdd = true,
+  )
+  val Line = icon("M4.4 21L3 19.6 19.6 3 21 4.4z")
+  val Arrow = icon("M9 5v2h6.59L4 18.59 5.41 20 17 8.41V15h2V5z")
+  val Box = icon("M3 3v18h18V3H3zm16 16H5V5h14v14z")
+  val Oval = icon("M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8z")
+  val Bubble = icon("M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm0 14H6l-2 2V4h16v12z")
+  val Text = icon("M5 4v3h5.5v12h3V7H19V4z")
+  val Signature = icon("M4 7l3.94 2.63C7.4 12.1 6 14.8 6 16.5 6 18 6.9 19 8.2 19c2.6 0 5.1-3.9 5.1-3.9s-.2 2.4 1.7 2.4c1.5 0 2.5-1.3 3-2v3h2v-6h-2s-1.4 3-2.8 3c-.9 0-.6-1.9-.6-1.9L13 13s-2.9 4-4.7 4C7.8 17 8 16 8.4 15c.8-2.2 2.6-6.2 2.6-9 0-1.7-.7-3-2-3C7 3 5 5 4 7z")
   val Play = icon("M8 5v14l11-7z")
   val Pause = icon("M6 19h4V5H6v14zm8-14v14h4V5h-4z")
 
-  private fun icon(path: String, mirrored: Boolean = false) = ImageVector.Builder(defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f, autoMirror = mirrored)
-    .addPath(addPathNodes(path), fill = SolidColor(Color.Black))
+  private fun icon(path: String, mirrored: Boolean = false, evenOdd: Boolean = false) = ImageVector.Builder(defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f, autoMirror = mirrored)
+    .addPath(addPathNodes(path), if (evenOdd) PathFillType.EvenOdd else PathFillType.NonZero, fill = SolidColor(Color.Black))
     .build()
 }

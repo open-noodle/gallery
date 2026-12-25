@@ -37,6 +37,7 @@ import de.opennoodle.gallery.core.rest.editor.EditServer
 import de.opennoodle.gallery.core.rest.editor.EditSession
 import de.opennoodle.gallery.core.rest.editor.EditTools
 import de.opennoodle.gallery.core.rest.editor.EditorServer
+import de.opennoodle.gallery.core.rest.editor.Signature
 import de.opennoodle.gallery.feature.editor.EditorClip
 import de.opennoodle.gallery.feature.editor.EditorPorts
 import de.opennoodle.gallery.feature.editor.EditorStage
@@ -114,6 +115,10 @@ private class AppEditorPorts(private val core: AppCore, private val context: Con
   override var cropGuide: CropGuideChoice
     get() = CropGuideChoice.of(core.appSettings.state.value.cropGuide)
     set(value) = core.appSettings.change { it.copy(cropGuide = value.text) }
+
+  override var signature: Signature?
+    get() = core.appSettings.state.value.signatureFor("${session.account.userId}")?.let(Signature::of)
+    set(value) = core.appSettings.change { it.copy(signature = value?.text, signatureOf = "${session.account.userId}") }
 
   override val phone: PhonePhotos = AppPhonePhotos(context)
 

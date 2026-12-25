@@ -82,7 +82,7 @@ interface PhonePhotos {
 
 /**
  * One photo of the phone while it is edited: its file, which is read once, and the copy that is drawn of it at full size, as the server
- * draws it (straightened, coloured, cropped, then mirrored and turned), with what its file says of when, where and how it was taken.
+ * draws it (straightened, coloured, drawn on, cropped, then mirrored and turned), with what its file says of when, where and how it was taken.
  */
 internal class PhoneCopy(private val here: PhotoHere, private val phone: PhonePhotos) {
   private val reading = Mutex()
@@ -160,6 +160,7 @@ internal class PhoneCopy(private val here: PhotoHere, private val phone: PhonePh
     suspend fun drawn(photo: Bitmap, draft: EditDraft): Bitmap {
       val straight = straightened(photo, draft.adjust.straighten)
       if (!draft.adjust.hasNeutralColours) colour(straight, draft.adjust, draft.transform.crop)
+      draft.seenMarks.takeIf { it.isNotEmpty() }?.let { MarkupDrawing.lay(it, straight, draft.adjust.straighten, draft.transform.orientation) }
       // The same part of the photo, also where it was too large to be read whole.
       val crop = draft.transform.actions(PhotoSize(straight.width, straight.height)).filterIsInstance<EditAction.Crop>().firstOrNull()
       val turn = draft.transform.orientation

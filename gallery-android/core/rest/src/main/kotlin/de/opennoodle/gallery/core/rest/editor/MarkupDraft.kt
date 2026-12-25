@@ -1,5 +1,6 @@
 package de.opennoodle.gallery.core.rest.editor
 
+import de.opennoodle.gallery.core.rest.ApiCaller
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.atan2
@@ -7,6 +8,7 @@ import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.Serializable
 
 /** [kind] is what it draws; null for the eraser and Select. */
@@ -17,7 +19,17 @@ enum class MarkupTool(val kind: MarkupKind?) {
 /** A signature kept on this device: its lines as parts of its box, and how wide the box is for its height. */
 @Serializable
 data class Signature(val strokes: List<List<Double>>, val ratio: Double) {
+  /** As it is stored. */
+  val text: String get() = ApiCaller.json.encodeToString(serializer(), this)
+
   companion object {
+    /** Null for what is none. */
+    fun of(text: String): Signature? = try {
+      ApiCaller.json.decodeFromString(serializer(), text)
+    } catch (_: SerializationException) {
+      null
+    }
+
     /** Of what a finger drew; null when that is nothing. */
     fun drawn(lines: List<List<MarkupPoint>>): Signature? {
       if (lines.none { it.size > 1 }) return null

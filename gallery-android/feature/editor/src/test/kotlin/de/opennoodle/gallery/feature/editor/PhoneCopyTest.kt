@@ -15,6 +15,8 @@ import de.opennoodle.gallery.core.rest.editor.AdjustPixels
 import de.opennoodle.gallery.core.rest.editor.CropBox
 import de.opennoodle.gallery.core.rest.editor.EditDraft
 import de.opennoodle.gallery.core.rest.editor.Look
+import de.opennoodle.gallery.core.rest.editor.MarkupKind
+import de.opennoodle.gallery.core.rest.editor.MarkupMark
 import de.opennoodle.gallery.core.rest.editor.PhotoSize
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertArrayEquals
@@ -114,6 +116,18 @@ class PhoneCopyTest {
     // Clockwise: red on the left has come up over the middle, green on the right has gone down.
     assertEquals(RED, made[40, 2])
     assertEquals(GREEN, made[72, 22])
+  }
+
+  /** In the photo's own places, whatever was cropped or turned after it. */
+  @Test
+  fun `a drawing is on it, under the crop and the turns`() {
+    val dot = MarkupMark(MarkupKind.Pen, listOf(.75, .25), "#000000", width = 200.0)
+    val black = Color.BLACK
+    assertEquals(listOf(RED, black, BLUE, WHITE), drawn(EditDraft(marks = listOf(dot))).corners())
+    assertEquals(listOf(BLUE, RED, WHITE, black), drawn(EditDraft(marks = listOf(dot)).turned(1)).corners())
+    assertEquals(listOf(black, RED, WHITE, BLUE), drawn(EditDraft(marks = listOf(dot)).flippedHorizontally()).corners())
+    assertEquals(black, drawn(EditDraft(marks = listOf(dot)).cropped(CropBox(.5, 0.0, 1.0, .5)))[20, 10])
+    assertEquals("over the colours", black, drawn(EditDraft(adjust = Adjust(invert = true), marks = listOf(dot)))[60, 10])
   }
 
   @Test

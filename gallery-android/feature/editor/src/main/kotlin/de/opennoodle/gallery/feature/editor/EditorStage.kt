@@ -15,6 +15,7 @@ import de.opennoodle.gallery.core.rest.editor.EditSession
 import de.opennoodle.gallery.core.rest.editor.EditTools
 import de.opennoodle.gallery.core.rest.editor.PhoneEdits
 import de.opennoodle.gallery.core.rest.editor.PortraitAim
+import de.opennoodle.gallery.core.rest.editor.Signature
 import de.opennoodle.gallery.ui.design.strings.StringKey
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -62,6 +63,9 @@ interface EditorPorts {
   /** The lines over a crop, as they were last chosen on this device. */
   var cropGuide: CropGuideChoice
 
+  /** The signature that was last drawn on this device, by whoever is signed in. */
+  var signature: Signature?
+
   /** Everything was saved: the new pictures arrive through the sync. */
   fun saved(photo: RemoteId)
 
@@ -93,6 +97,8 @@ class OpenEdit internal constructor(
   /** The straighten slider is held, which is when lines to compare with help most. */
   internal var straightening by mutableStateOf(false)
   internal var straightened by mutableStateOf<Straightened?>(null)
+
+  internal val desk = MarkupDesk(session)
 
   internal var depth by mutableStateOf<Depth>(Depth.None)
     private set
@@ -134,16 +140,18 @@ internal class Tapped(val x: Float, val y: Float)
 internal enum class Straightened { Already, Unclear }
 
 enum class EditorTool {
-  Looks, Crop, Adjust, Trim, Portrait;
+  Looks, Crop, Adjust, Trim, Portrait, Markup;
 
   companion object {
     /** Looks are made of the newer colours, so only a server that has them offers any; the colours stand beside them then. */
-    fun of(tools: EditTools, support: AdjustSupport, hasDepth: Boolean = false): List<EditorTool> = buildList {
+    fun of(tools: EditTools, support: AdjustSupport, hasDepth: Boolean = false, canDraw: Boolean = false): List<EditorTool> = buildList {
       val hasLooks = tools.adjust && support.looks
       if (hasLooks) addAll(listOf(Looks, Adjust))
       if (tools.adjust && support.portrait && hasDepth) add(Portrait)
+      if (canDraw && hasLooks) add(Markup)
       if (tools.transforms) add(Crop)
       if (tools.adjust && !hasLooks) add(Adjust)
+      if (canDraw && !hasLooks) add(Markup)
       if (tools.trim) add(Trim)
     }
   }

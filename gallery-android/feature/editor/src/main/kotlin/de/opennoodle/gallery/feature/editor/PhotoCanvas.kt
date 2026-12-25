@@ -51,6 +51,7 @@ import de.opennoodle.gallery.core.rest.editor.CropGuideChoice
 import de.opennoodle.gallery.core.rest.editor.Frame
 import de.opennoodle.gallery.core.rest.editor.Grip
 import de.opennoodle.gallery.core.rest.editor.GuideStep
+import de.opennoodle.gallery.core.rest.editor.MarkupMark
 import de.opennoodle.gallery.core.rest.editor.Orientation
 import de.opennoodle.gallery.core.rest.editor.Straighten
 import de.opennoodle.gallery.ui.design.strings.S
@@ -102,7 +103,8 @@ internal fun gripAt(at: Offset, shown: Rect, reach: Float): Grip? {
  * [frame] says, the part outside the crop dimmed. With [cropping] the frame has handles and guide lines: a finger moves it ([onMove])
  * until it lets go ([onSettle]), and a screen reader moves each side as a value of its own. While [drawing] the finger draws a new
  * box instead ([onDraw]). A turn or a mirror plays as one spring of the whole layer. With [onTap] a tap on the photo tells where it
- * was, in parts of the photo as seen, and [tapped] is marked for a moment; for a screen reader the Focus slider does the same.
+ * was, in parts of the photo as seen, and [tapped] is marked for a moment; for a screen reader the Focus slider does the same. [marks]
+ * are drawn on the photo, and [pad] lies over it, told where the photo is.
  */
 @Composable
 internal fun PhotoCanvas(
@@ -119,6 +121,8 @@ internal fun PhotoCanvas(
   modifier: Modifier = Modifier,
   tapped: Tapped? = null,
   onTap: ((Float, Float) -> Unit)? = null,
+  marks: List<MarkupMark> = emptyList(),
+  pad: (@Composable (FramePlace) -> Unit)? = null,
 ) {
   val density = LocalDensity.current
   val margin = with(density) { 24.dp.toPx() }
@@ -172,6 +176,7 @@ internal fun PhotoCanvas(
     val canvas = with(density) { Size(maxWidth.toPx(), maxHeight.toPx()) }
     val place = placement(canvas, frame, margin)
     val shown = frame.frame.let { Rect(place.rect.left + it.left.toFloat() * place.scale, place.rect.top + it.top.toFloat() * place.scale, place.rect.left + it.right.toFloat() * place.scale, place.rect.top + it.bottom.toFloat() * place.scale) }
+    val inFrame = FramePlace(place.rect, frame.orientation, degrees, density.density)
     var dragging by remember { mutableStateOf(false) }
 
     Canvas(
@@ -244,6 +249,7 @@ internal fun PhotoCanvas(
         ),
     ) {
       drawPhoto(picture, degrees - picture.straightened, place.rect, frame.orientation)
+      drawMarks(marks, inFrame)
       dim(place.rect, shown)
       if (tapped != null && mark.value > 0) {
         val side = 64.dp.toPx()
@@ -258,6 +264,7 @@ internal fun PhotoCanvas(
         frameLines(shown, density.density)
       }
     }
+    pad?.invoke(inFrame)
     if (cropping) Box(Modifier.fillMaxSize(), contentAlignment = AbsoluteAlignment.TopLeft) { Handles(shown, frame, onMove = move, onSettle = settle) }
   }
 }

@@ -36,7 +36,10 @@ import de.opennoodle.gallery.core.rest.editor.EditCopy
 import de.opennoodle.gallery.core.rest.editor.EditSession
 import de.opennoodle.gallery.core.rest.editor.EditTools
 import de.opennoodle.gallery.core.rest.editor.EditedPhoto
+import de.opennoodle.gallery.core.rest.editor.MarkupRead
+import de.opennoodle.gallery.core.rest.editor.MarkupUpload
 import de.opennoodle.gallery.core.rest.editor.PhotoSize
+import de.opennoodle.gallery.core.rest.editor.Signature
 import de.opennoodle.gallery.core.rest.editor.Trim
 import de.opennoodle.gallery.ui.design.strings.ProvideStrings
 import de.opennoodle.gallery.ui.design.strings.rememberStringsLoader
@@ -83,6 +86,8 @@ class FakeCalls(
   var lengthMs: Long = 4_000,
   /** None of the newer colours, as an older server. */
   var support: AdjustSupport = AdjustSupport(),
+  /** Null: a server that keeps no drawings. */
+  var drawing: MarkupRead? = null,
 ) : EditCalls {
   val calls = mutableListOf<String>()
   var failing: AppError? = null
@@ -120,10 +125,26 @@ class FakeCalls(
     adjust = Adjust.Neutral
   }
 
+  /** The pictures that came with the last drawing. */
+  var sent: MarkupUpload? = null
+
+  override suspend fun markup(id: RemoteId) = drawing.also { check() }
+
+  override suspend fun saveMarkup(id: RemoteId, markup: MarkupUpload) {
+    saving("markup ${markup.marks.size}")
+    drawing = MarkupRead(markup.marks)
+    sent = markup
+  }
+
+  override suspend fun removeMarkup(id: RemoteId) {
+    saving("no markup")
+    drawing = MarkupRead()
+  }
+
   /** Whether a copy comes into a stack with its original. */
   var stacks = true
-  override suspend fun saveCopy(id: RemoteId, actions: List<EditAction>, adjust: Adjust?, support: AdjustSupport): EditCopy {
-    saving("copy $actions $adjust")
+  override suspend fun saveCopy(id: RemoteId, actions: List<EditAction>, adjust: Adjust?, support: AdjustSupport, markup: MarkupUpload?): EditCopy {
+    saving("copy $actions $adjust" + markup?.let { " with ${it.marks.size} marks" }.orEmpty())
     return EditCopy(RemoteId(5, 6), stacks)
   }
 
@@ -164,6 +185,7 @@ class FakePorts(val calls: FakeCalls = FakeCalls()) : EditorPorts {
   val clip = FakeClip()
   var pictureAsked = 0
   override var cropGuide = CropGuideChoice()
+  override var signature: Signature? = null
 
   override fun session(photo: RemoteId, tools: EditTools, kept: EditSession.Kept?, scope: CoroutineScope) =
     EditSession(photo, tools, calls, edited, scope, kept, patienceMs = 50)

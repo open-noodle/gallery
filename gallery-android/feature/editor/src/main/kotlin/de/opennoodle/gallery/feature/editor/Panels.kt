@@ -433,7 +433,7 @@ private fun decimal(value: Double): String = NumberFormat.getNumberInstance(Loca
 
 /** A slider with its name and value above it. A double tap on those puts it back ([onZero]), as a double click does on the web. */
 @Composable
-private fun LabelledSlider(
+internal fun LabelledSlider(
   label: String, shown: String, value: Double, range: ClosedFloatingPointRange<Double>, enabled: Boolean, tag: String, onMove: (Double) -> Unit, onSettle: () -> Unit,
   onZero: (() -> Unit)?, modifier: Modifier = Modifier,
 ) {

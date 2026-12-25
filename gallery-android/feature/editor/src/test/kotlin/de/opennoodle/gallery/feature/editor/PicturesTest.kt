@@ -1,8 +1,11 @@
 package de.opennoodle.gallery.feature.editor
 
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -18,6 +21,10 @@ import de.opennoodle.gallery.core.rest.editor.CropGuideChoice
 import de.opennoodle.gallery.core.rest.editor.EditAction
 import de.opennoodle.gallery.core.rest.editor.EditTools
 import de.opennoodle.gallery.core.rest.editor.EditorState
+import de.opennoodle.gallery.core.rest.editor.MarkupFont
+import de.opennoodle.gallery.core.rest.editor.MarkupKind
+import de.opennoodle.gallery.core.rest.editor.MarkupMark
+import de.opennoodle.gallery.core.rest.editor.MarkupRead
 import de.opennoodle.gallery.core.rest.editor.Portrait
 import de.opennoodle.gallery.core.rest.editor.PortraitLight
 import de.opennoodle.gallery.core.rest.editor.Trim
@@ -112,6 +119,51 @@ class PicturesTest {
   @Test fun portraitLargestFont() = picture("portrait-font-200", fontScale = 2f, language = "de", ports = lit(stage)) { portrayed(it) }
   @Test fun portraitTablet() = picture("portrait-tablet", Tablet, ports = lit(stage.copy(blur = 60.0))) { portrayed(it) }
   @Test fun portraitStraightened() = picture("portrait-straightened", Tablet, ports = lit(stage, Adjust(warmth = 40.0, vignette = 50.0, straighten = 10.0))) { portrayed(it) }
+
+  /** One of everything on a photo that is turned, and a server that keeps it. */
+  private val drawing = listOf(
+    MarkupMark(MarkupKind.Highlighter, listOf(.1, .3, .5, .3), "#ffd23f", width = 50.0, opacity = 45.0),
+    MarkupMark(MarkupKind.Pen, listOf(.1, .8, .2, .7, .3, .8, .4, .7), "#ffffff", width = 12.0), MarkupMark(MarkupKind.Arrow, listOf(.55, .85, .8, .6), "#1d7afc", width = 12.0),
+    MarkupMark(MarkupKind.Bubble, listOf(.6, .1, .92, .4), "#000000", width = 6.0), MarkupMark(MarkupKind.Magnifier, listOf(.5, .5, .62, .5), "#ffffff"),
+    MarkupMark(MarkupKind.Text, listOf(.3, .5), "#ffffff", width = 70.0, text = "Anna", font = MarkupFont.Round, filled = false),
+  )
+
+  private fun drawn(marks: List<MarkupMark> = drawing, edits: List<EditAction> = emptyList(), adjust: Adjust = Adjust.Neutral) =
+    FakePorts(FakeCalls(edits = edits, adjust = adjust, support = AdjustSupport(looks = true, straighten = true, portrait = true), drawing = MarkupRead(marks))).apply { makesDepth = true }
+
+  /** Tabs and chips lie in rows of their own. */
+  private fun press(tag: String) {
+    compose.onNodeWithTag(tag, useUnmergedTree = true).performSemanticsAction(SemanticsActions.OnClick)
+    compose.waitForIdle()
+  }
+
+  private fun drawing(stage: EditorStage, add: MarkupKind? = null) {
+    stage.sampled()
+    press("tool-Markup")
+    if (add != null) {
+      press("markup-add")
+      press("markup-add-${add.name}")
+    }
+    compose.mainClock.advanceTimeBy(1_000)
+  }
+
+  @Test fun markup() = picture("markup", ports = drawn()) { drawing(it) }
+  @Test fun markupText() = picture("markup-text", language = "de", ports = drawn(emptyList())) { drawing(it, MarkupKind.Text) }
+  @Test fun markupRightToLeft() = picture("markup-rtl", language = "ar", ports = drawn()) { drawing(it, MarkupKind.Star) }
+  @Test fun markupLargestFont() = picture("markup-font-200", fontScale = 2f, language = "de", ports = drawn()) { drawing(it) }
+  @Test fun markupTablet() = picture("markup-tablet", Tablet, ports = drawn(edits = listOf(EditAction.Mirror(true)), adjust = Adjust(warmth = 40.0, straighten = 8.0))) { drawing(it, MarkupKind.Box) }
+  @Test fun markupLying() = picture("markup-lying", DpSize(915.dp, 412.dp), ports = drawn()) { drawing(it) }
+  @Test fun markupTurned() = picture("markup-turned", ports = drawn(edits = listOf(EditAction.Rotate(90)))) { drawing(it, MarkupKind.Arrow) }
+  @Test fun markupSignature() = picture("markup-signature", ports = drawn()) {
+    drawing(it, MarkupKind.Signature)
+    compose.onNodeWithTag("signature-pad").performTouchInput {
+      down(percentOffset(.2f, .3f))
+      for (i in 1..30) moveTo(percentOffset(.2f + i * .02f, .5f + .25f * kotlin.math.sin(i * .7f)))
+      up()
+    }
+  }
+  @Test fun markupInAnyColor() = picture("markup-color", ports = drawn()) { drawing(it); press("markup-color-any") }
+  @Test fun markupUnderACrop() = picture("markup-crop", ports = drawn(edits = listOf(EditAction.Crop(40, 30, 300, 220)))) { it.sampled(); press("tool-Crop") }
 
   private val copying = EditTools(transforms = true, adjust = true, copies = true)
   @Test fun saveCopy() = picture("save-copy", tools = copying, ports = newest(edits = listOf(EditAction.Rotate(90)))) { it.sampled() }
