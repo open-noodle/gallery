@@ -5,12 +5,16 @@ import android.graphics.Color
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.create.Collage
+import de.opennoodle.gallery.core.model.create.CollageFont
 import de.opennoodle.gallery.core.model.create.CollageLayout
 import de.opennoodle.gallery.core.model.create.CollageMaker
+import de.opennoodle.gallery.core.model.create.CollagePoint
+import de.opennoodle.gallery.core.model.create.CollageTitlePlace
 import de.opennoodle.gallery.core.model.create.CollageView
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -101,6 +105,59 @@ class CollageDrawingTest {
       assertTrue("$title reaches from ${inked.first()} to ${inked.last()}", inked.first() >= box.x - 2 && inked.last() <= box.x + box.width + 2)
       assertTrue("in the middle", abs((inked.first() + inked.last()) / 2.0 - 500) < 6)
     }
+  }
+
+  @Test
+  fun `a title on the photos is where it was put, in its color, size and font`() {
+    for (font in CollageFont.entries) {
+      val maker = maker("III") {
+        val maker = it.withLayout(CollageLayout.Grid1)
+        maker.with(maker.design.copy(titleSize = 180.0, titleFont = font, titleColor = green)).moveTitle(CollagePoint(.3, .25))
+      }
+      val title = CollageTitle.of(maker.design)!!
+      val box = title.box
+      assertEquals(180.0, title.size, 0.0)
+      assertFalse("dark letters need no shadow", title.hasShadow)
+      assertEquals(300.0, box.x + box.width / 2, 1.0)
+      assertEquals(maker.design.page.height * .25, box.y + box.height / 2, 1.0)
+      val page = allRed(maker)
+      val inked = generateSequence(box.y) { it + 3 }.takeWhile { it < box.y + box.height }.any { y ->
+        generateSequence(box.x) { it + 1 }.takeWhile { it < box.x + box.width }.any { page.isNear(it, y, green, within = 25) }
+      }
+      assertTrue("$font", inked)
+      assertTrue("nothing under it", page.isNear(300.0, box.y + box.height + 60, red))
+    }
+  }
+
+  @Test
+  fun `light letters on a photo have a shadow, and a band holds the largest ones`() {
+    val design = maker("Oslo") { it }.design
+    assertEquals(false to 60.0, CollageTitle.of(design)!!.let { it.hasShadow to it.size })
+    assertTrue(CollageTitle.of(design.copy(titlePlace = CollageTitlePlace.Free))!!.hasShadow)
+    val low = design.copy(titlePlace = CollageTitlePlace.Above, titleSize = 180.0, ratio = 1.5)
+    val title = CollageTitle.of(low)!!
+    val band = low.page.titleBox
+    assertTrue(title.size < 180 && title.box.y >= band.y && title.box.y + title.box.height <= band.y + band.height)
+    assertTrue(band.y + band.height < low.page.height / 3)
+    assertNull(CollageTitle.of(design.copy(title = "  ")))
+  }
+
+  @Test
+  fun `slanted photos share no corner, and a centerpiece has a ring of the background`() {
+    val slanted = maker { it.withLayout(CollageLayout.Slanted) }
+    val leaning = allRed(slanted)
+    val first = slanted.frames[0]
+    // High pages are cut by lines that lean sideways: one of the lower corners is higher than the other.
+    val cut = first.outline!!.filter { it.y < first.box.y + first.box.height - 5 }.maxBy { it.y }
+    assertTrue("the corner of its box is not the photo's", leaning.isNear(cut.x.coerceIn(20.0, 980.0), cut.y + 8, 0xFFFFFF))
+    assertTrue(leaning.isNear(500.0, first.box.y + 100, red))
+    val center = maker { it.withLayout(CollageLayout.Centerpiece).let { maker -> maker.with(maker.design.copy(background = 0xBCD7E6)) } }
+    val round = center.frames[1]
+    val ring = round.rim!!
+    val page = allRed(center)
+    val middle = round.box.y + round.box.height / 2
+    assertTrue(page.isNear(round.box.x - ring / 2, middle, 0xBCD7E6) && page.isNear(round.box.x + 20, middle, red))
+    assertTrue(page.isNear(round.box.x - ring - 20, middle, red))
   }
 
   @Test

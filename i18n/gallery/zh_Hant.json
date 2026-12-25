@@ -1340,6 +1340,8 @@
   "collage_waiting": "連線到伺服器後，拼貼就會儲存到您的相片。",
   "collage_zoom": "縮放",
   "collections": "精選集",
+  "color_brightness": "亮度",
+  "color_hue": "色相",
   "confirm_delete_unassigned_face": "您確定要從該項目中刪除這張未指派的臉孔嗎？",
   "confirm_keep_this_delete_others_in_album": "堆疊中的其他 {count} 個項目將從您的媒體庫中刪除，而不只是從此相簿中移除。您確定要繼續嗎？",
   "connect_again": "請重新登入",

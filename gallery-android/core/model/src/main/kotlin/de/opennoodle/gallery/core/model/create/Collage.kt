@@ -13,17 +13,28 @@ data class CollageSize(val width: Double, val height: Double)
 
 data class CollageBox(val x: Double, val y: Double, val width: Double, val height: Double)
 
+@Serializable
+data class CollagePoint(val x: Double, val y: Double)
+
 /** White paper around a photo, as on a print; [bottom] is the wider edge, and can reach under other frames. */
 data class CollagePaper(val edge: Double, val bottom: Double)
 
-/** [turn] is in degrees, clockwise. The corners of a frame that [isSquare] stay square whatever the page's setting. */
+/**
+ * [turn] is in degrees, clockwise. The corners of a frame that [isSquare] stay square whatever the page's setting. [outline] is the
+ * corners of a photo that is not cut straight, on the page. One with a [rim] lies on other photos, with a ring of the background that
+ * wide around it.
+ */
 data class CollageFrame(
   val box: CollageBox,
   val turn: Double = 0.0,
   val isRound: Boolean = false,
   val isSquare: Boolean = false,
   val paper: CollagePaper? = null,
-)
+  val outline: List<CollagePoint>? = null,
+  val rim: Double? = null,
+) {
+  internal fun movedDown(by: Double) = copy(box = box.copy(y = box.y + by), outline = outline?.map { it.copy(y = it.y + by) })
+}
 
 /** The part of a photo a frame shows: the point it centers on, in parts of the photo, and how far it is zoomed in. */
 @Serializable
@@ -34,13 +45,34 @@ data class CollageView(val x: Double, val y: Double, val zoom: Double) {
   }
 }
 
-data class CollagePage(val ratio: Double, val gap: Double, val hasTitle: Boolean) {
+/** [Free] is anywhere on the page, over the photos. */
+enum class CollageTitlePlace(val id: String) {
+  Below("below"),
+  Above("above"),
+  Free("free"),
+}
+
+/** [titleSize] is the height of the title's letters, in units of the page. [cuts] is where the lines of a grid were moved to: [CollageLine]. */
+data class CollagePage(
+  val ratio: Double,
+  val gap: Double,
+  val hasTitle: Boolean,
+  val titlePlace: CollageTitlePlace = CollageTitlePlace.Below,
+  val titleSize: Double = Collage.TITLE_START,
+  val cuts: Map<String, Double> = emptyMap(),
+) {
   val height: Double get() = Collage.PAGE_WIDTH / ratio
 
-  /** Where the title goes: a band at the bottom of the page. */
+  /** The band of the page that is the title's alone: its size and room around it, up to a part of the page. */
+  internal val titleBand: Double get() = if (hasTitle && titlePlace != CollageTitlePlace.Free) min(titleSize * (11.0 / 6), height * 0.22) else 0.0
+
+  /** Where a title above or below the photos goes. */
   val titleBox: CollageBox
-    get() = CollageBox(40.0, height - Collage.TITLE_HEIGHT, Collage.PAGE_WIDTH - 80, Collage.TITLE_HEIGHT - 20)
-  internal val room: CollageSize get() = CollageSize(Collage.PAGE_WIDTH, height - (if (hasTitle) Collage.TITLE_HEIGHT else 0.0))
+    get() {
+      val high = titleBand * 9 / 11
+      return CollageBox(40.0, if (titlePlace == CollageTitlePlace.Above) titleBand - high else height - titleBand, Collage.PAGE_WIDTH - 80, high)
+    }
+  internal val room: CollageSize get() = CollageSize(Collage.PAGE_WIDTH, height - titleBand)
 }
 
 enum class CollageLayout(val id: String) {
@@ -50,6 +82,11 @@ enum class CollageLayout(val id: String) {
   Prints("prints"),
   Booth("booth"),
   Portholes("portholes"),
+  Slanted("slanted"),
+  Centerpiece("centerpiece"),
+  Steps("steps"),
+  Strip("strip"),
+  Bubbles("bubbles"),
 }
 
 /**
@@ -62,26 +99,47 @@ object Collage {
   const val MIN_PHOTOS = 2
   const val MAX_PHOTOS = 6
   const val MAX_ZOOM = 4.0
-  internal const val TITLE_HEIGHT = 110.0
+  const val TITLE_START = 60.0
+
+  /** Of the title's letters, in units of the page. */
+  val titleSizes = 24.0..180.0
 
   /** The pages' shapes: the label and width by height. */
   val shapes: List<Pair<String, Double>> = listOf("4:5" to 4.0 / 5, "1:1" to 1.0, "9:16" to 9.0 / 16, "3:2" to 3.0 / 2)
   val backgrounds: List<Int> = listOf(0xFFFFFF, 0xF3EAD9, 0x18191C, 0xF6C9C4, 0xBCD7E6, 0xC9D8BD)
 
-  fun frames(layout: CollageLayout, count: Int, page: CollagePage): List<CollageFrame> = when (layout) {
+  fun frames(layout: CollageLayout, count: Int, page: CollagePage): List<CollageFrame> {
+    val frames = inRoom(layout, count, page)
+    return if (page.titlePlace == CollageTitlePlace.Above && page.titleBand > 0) frames.map { it.movedDown(page.titleBand) } else frames
+  }
+
+  private fun inRoom(layout: CollageLayout, count: Int, page: CollagePage): List<CollageFrame> = when (layout) {
     CollageLayout.Grid1 -> grid(0, count, page)
     CollageLayout.Grid2 -> grid(1, count, page)
     CollageLayout.Grid3 -> grid(2, count, page)
     CollageLayout.Prints -> prints(count, page)
     CollageLayout.Booth -> booth(count, page)
     CollageLayout.Portholes -> portholes(count, page)
+    CollageLayout.Slanted -> CollageLayouts.slanted(count, page.room, page.gap)
+    CollageLayout.Centerpiece -> CollageLayouts.centerpiece(under(count - 1, page), page.room, page.gap)
+    CollageLayout.Steps -> CollageLayouts.steps(count, page.room, page.gap)
+    CollageLayout.Strip -> CollageLayouts.bigAndStrip(count, page.room, page.gap)
+    CollageLayout.Bubbles -> CollageLayouts.bubbles(count, page.room, page.gap)
+  }
+
+  /** What lies under a centerpiece. */
+  private fun under(count: Int, page: CollagePage): List<CollageFrame> {
+    val gap = page.gap
+    val room = page.room
+    if (count == 1) return listOf(CollageFrame(CollageBox(gap, gap, room.width - 2 * gap, room.height - 2 * gap)))
+    return grid(0, count, page.copy(cuts = emptyMap()))
   }
 
   /** The gap is the same between photos and around the page. */
   private fun grid(index: Int, count: Int, page: CollagePage): List<CollageFrame> {
     val gap = page.gap
     val room = page.room
-    return CollageGrids.parts.getValue(count)[index].map { part ->
+    return CollageGrids.moved(CollageGrids.parts.getValue(count)[index], page.cuts).map { part ->
       CollageFrame(
         CollageBox(
           x = gap / 2 + part.x * (room.width - gap) + gap / 2,
@@ -167,6 +225,14 @@ object Collage {
         paper = if (place == 0) CollagePaper(between, (inStrip - 1) * (height + between) + between) else null,
       )
     }
+  }
+
+  /** The lines between the photos of a grid, which can be moved. None in a layout that is not a grid. */
+  fun lines(layout: CollageLayout, count: Int, page: CollagePage): List<CollageLine> = when (layout) {
+    CollageLayout.Grid1 -> CollageGrids.lines(0, count, page)
+    CollageLayout.Grid2 -> CollageGrids.lines(1, count, page)
+    CollageLayout.Grid3 -> CollageGrids.lines(2, count, page)
+    else -> emptyList()
   }
 
   /** The part of a photo that fills a frame, in the photo's own pixels: never past its edges. */

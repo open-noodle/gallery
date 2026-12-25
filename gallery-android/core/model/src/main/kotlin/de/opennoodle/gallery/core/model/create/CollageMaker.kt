@@ -2,6 +2,9 @@ package de.opennoodle.gallery.core.model.create
 
 import de.opennoodle.gallery.core.model.RemoteId
 import kotlinx.serialization.Serializable
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
 
 /** A photo to make something of: its shape is known before its picture is. A server that does not say the size gives a square. */
 @Serializable
@@ -13,7 +16,18 @@ data class CreatePhoto(val id: RemoteId, val size: CollageSize = CollageSize(1.0
   )
 }
 
-/** How the page looks. */
+/** [Plain] is the font of the app. The others are the device's. */
+enum class CollageFont(val id: String) {
+  Plain("plain"),
+  Serif("serif"),
+  Hand("hand"),
+  Typed("typed"),
+}
+
+/**
+ * How the page looks. [titleAt] is the middle of a title that is anywhere, in parts of the page. Without a [titleColor] it is whatever can
+ * be read there. [cuts] is where the lines of a grid were moved to.
+ */
 @Serializable
 data class CollageDesign(
   val layout: CollageLayout = CollageLayout.Grid1,
@@ -22,8 +36,14 @@ data class CollageDesign(
   val corners: Double = 0.0,
   val background: Int = Collage.backgrounds[0],
   val title: String = "",
+  val titlePlace: CollageTitlePlace = CollageTitlePlace.Below,
+  val titleAt: CollagePoint = CollagePoint(0.5, 0.82),
+  val titleSize: Double = Collage.TITLE_START,
+  val titleFont: CollageFont = CollageFont.Plain,
+  val titleColor: Int? = null,
+  val cuts: Map<String, Double> = emptyMap(),
 ) {
-  val page: CollagePage get() = CollagePage(ratio, gap, title.isNotBlank())
+  val page: CollagePage get() = CollagePage(ratio, gap, title.isNotBlank(), titlePlace, titleSize, cuts)
 }
 
 /**
@@ -41,6 +61,7 @@ data class CollageMaker private constructor(
   private val views: Map<RemoteId, CollageView> = emptyMap(),
 ) {
   val frames: List<CollageFrame> get() = Collage.frames(design.layout, chosen.size, design.page)
+  val lines: List<CollageLine> get() = Collage.lines(design.layout, chosen.size, design.page)
   val canAdd: Boolean get() = chosen.size < Collage.MAX_PHOTOS
   val canRemove: Boolean get() = chosen.size > Collage.MIN_PHOTOS
 
@@ -49,7 +70,7 @@ data class CollageMaker private constructor(
   /** Everything about the page but its layout, which decides where the photos go: [withLayout]. */
   fun with(design: CollageDesign): CollageMaker = copy(design = design.copy(layout = this.design.layout))
 
-  fun withLayout(layout: CollageLayout): CollageMaker = copy(design = design.copy(layout = layout)).arranged(chosen)
+  fun withLayout(layout: CollageLayout): CollageMaker = copy(design = design.copy(layout = layout, cuts = emptyMap())).arranged(chosen)
 
   fun select(index: Int): CollageMaker = copy(selected = index.takeIf { it != selected && it in chosen.indices })
 
@@ -86,14 +107,31 @@ data class CollageMaker private constructor(
     return copy(views = views + (id to Collage.drag(sizeOf(id), frames[index], viewOf(id), dx, dy)))
   }
 
+  /** Moves a line of the grid, held where a photo beside it would get too narrow. */
+  fun move(line: CollageLine, to: Double): CollageMaker {
+    val at = if (abs(to - line.start) < SNAP) line.start else min(line.max, max(line.min, to))
+    return copy(design = design.copy(cuts = design.cuts + (line.id to at)))
+  }
+
+  /** Puts the middle of the title at a point of the page, in parts of it. From then on it is on the photos. */
+  fun moveTitle(to: CollagePoint): CollageMaker {
+    fun hold(value: Double) = if (abs(value - 0.5) < SNAP) 0.5 else value.coerceIn(0.04, 0.96)
+    return copy(design = design.copy(titlePlace = CollageTitlePlace.Free, titleAt = CollagePoint(hold(to.x), hold(to.y))))
+  }
+
   private fun sizeOf(id: RemoteId) = photos.first { it.id == id }.size
 
   private fun arranged(ids: List<RemoteId>): CollageMaker {
+    // Another number of photos has other lines.
+    val design = if (ids.size == chosen.size) design else design.copy(cuts = emptyMap())
     val order = Collage.arrange(ids.map(::sizeOf), Collage.frames(design.layout, ids.size, design.page)).first
-    return copy(chosen = order.map { ids[it] }, selected = null)
+    return copy(chosen = order.map { ids[it] }, selected = null, design = design)
   }
 
   companion object {
+    /** How near its place a moved line or title returns to it, in parts of the page. */
+    private const val SNAP = 0.015
+
     /** Photos to choose from in one collage. */
     const val MAX_CANDIDATES = 24
 

@@ -1329,6 +1329,8 @@
   "collage_waiting": "Die Collage kommt zu deinen Fotos, sobald dein Server erreichbar ist.",
   "collage_zoom": "Zoom",
   "collections": "Sammlungen",
+  "color_brightness": "Helligkeit",
+  "color_hue": "Farbton",
   "confirm_delete_unassigned_face": "Bist du sicher, dass du dieses nicht zugewiesene Gesicht aus der Datei entfernen willst?",
   "confirm_keep_this_delete_others_in_album": "{count, plural, one {Die andere Datei im Stapel wird} other {Die # anderen Dateien im Stapel werden}} aus deiner Bibliothek gelöscht, nicht nur aus diesem Album entfernt. Bist du sicher, dass du fortfahren möchtest?",
   "connect_again": "Bitte melde dich erneut an",

@@ -5,6 +5,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
@@ -23,10 +24,15 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.AppException
 import de.opennoodle.gallery.core.model.Route
+import de.opennoodle.gallery.core.model.create.Collage
+import de.opennoodle.gallery.core.model.create.CollageAxis
+import de.opennoodle.gallery.core.model.create.CollageFont
 import de.opennoodle.gallery.core.model.create.CollageLayout
 import de.opennoodle.gallery.core.model.create.CollageMaker
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -90,7 +96,7 @@ class CollagePageTest {
   }
 
   @Test
-  fun `a photo that is not selected lets the page scroll`() {
+  fun `a photo that is not selected does not move`() {
     show { it.zoom(0, 3.0) }
     val before = model.maker
     compose.onNodeWithTag("collage-frame-0").performTouchInput {
@@ -132,6 +138,70 @@ class CollagePageTest {
       assertEquals(CollageLayout.Prints to 1.0, design.layout to design.ratio)
       assertEquals(0x18191C to 80, design.background to design.title.length)
     }
+  }
+
+  private fun drag(tag: String, x: Float, y: Float) = compose.onNodeWithTag(tag).performTouchInput {
+    down(center)
+    repeat(10) { moveBy(Offset(x / 10, y / 10)) }
+    up()
+  }
+
+  @Test
+  fun `a line between photos is pulled, by a finger or with TalkBack, and not while a photo is selected`() {
+    show { it.withLayout(CollageLayout.Grid1) }
+    val line = model.maker.lines.first()
+    val before = model.maker.frames
+    if (line.axis == CollageAxis.X) drag("collage-line-0", 200f, 0f) else drag("collage-line-0", 0f, 200f)
+    val pulled = compose.runOnIdle { model.maker.lines.first().at }
+    assertTrue("$pulled", pulled > line.at + .05)
+    compose.runOnIdle { assertNotEquals(before, model.maker.frames) }
+    compose.onNodeWithTag("collage-line-0").performSemanticsAction(SemanticsActions.SetProgress) { it(line.start.toFloat()) }
+    compose.runOnIdle { assertEquals(before, model.maker.frames) }
+    compose.onNodeWithTag("collage-frame-0").performClick()
+    compose.onNodeWithTag("collage-line-0").assertDoesNotExist()
+  }
+
+  @Test
+  fun `the title goes where it is dragged, and a tap leads to its words`() {
+    show(language = "ar") { it.with(it.design.copy(title = "Iceland")) }
+    compose.onNodeWithTag("collage-move-title").performClick()
+    compose.onNodeWithTag("collage-title").assertIsFocused()
+    compose.onNodeWithTag("collage-title-below").performScrollTo().assertIsSelected()
+    drag("collage-move-title", -120f, -300f)
+    compose.onNodeWithTag("collage-title-free").assertIsSelected()
+    val at = compose.runOnIdle { model.maker.design.titleAt }
+    assertTrue("$at", at.x < .45 && at.y < .8)
+    compose.onNodeWithTag("collage-move-title").performSemanticsAction(SemanticsActions.ScrollBy) { it(-60f, 0f) }
+    compose.runOnIdle { assertTrue(model.maker.design.titleAt.x > at.x) }
+  }
+
+  @Test
+  fun `the title takes its looks, and any color`() {
+    show { it.with(it.design.copy(title = "Iceland")) }
+    compose.onNodeWithTag("collage-font-hand").performScrollTo().performClick().assertIsSelected()
+    compose.onNodeWithTag("collage-color-auto").performScrollTo().assertIsSelected()
+    compose.onNodeWithTag("collage-color-2").performScrollTo().performClick().assertIsSelected()
+    compose.runOnIdle { assertEquals(CollageFont.Hand to 0xC2410C, model.maker.design.let { it.titleFont to it.titleColor }) }
+    compose.onNodeWithTag("collage-color-any").performScrollTo().performClick().assertIsSelected()
+    compose.onNodeWithTag("collage-color-hue").performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { it(120f) }
+    compose.onNodeWithTag("collage-color-saturation").performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { it(1f) }
+    compose.onNodeWithTag("collage-color-brightness").performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { it(1f) }
+    compose.runOnIdle { assertEquals(0x00FF00, model.maker.design.titleColor) }
+    // Black has no hue, but the slider keeps it.
+    compose.onNodeWithTag("collage-color-brightness").performSemanticsAction(SemanticsActions.SetProgress) { it(0f) }
+    compose.onNodeWithTag("collage-color-brightness").performSemanticsAction(SemanticsActions.SetProgress) { it(1f) }
+    compose.runOnIdle { assertEquals(0x00FF00, model.maker.design.titleColor) }
+    compose.onNodeWithTag("collage-color-auto").performScrollTo().performClick().assertIsSelected()
+    compose.onNodeWithTag("collage-color-hue").assertDoesNotExist()
+    compose.runOnIdle { assertNull(model.maker.design.titleColor) }
+  }
+
+  @Test
+  fun `any background starts as one whose hue can be seen`() {
+    show()
+    compose.onNodeWithTag("collage-background-any").performScrollTo().performClick().assertIsSelected()
+    compose.onNodeWithTag("collage-background-0").assertIsNotSelected()
+    compose.runOnIdle { assertTrue(model.maker.design.background !in Collage.backgrounds) }
   }
 
   @Test

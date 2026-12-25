@@ -1327,6 +1327,8 @@
   "collage_waiting": "Le collage rejoindra vos photos dès que votre serveur sera joignable.",
   "collage_zoom": "Zoom",
   "collections": "Collections",
+  "color_brightness": "Luminosité",
+  "color_hue": "Teinte",
   "confirm_delete_unassigned_face": "Êtes-vous sûr de vouloir supprimer ce visage non attribué du média ?",
   "confirm_keep_this_delete_others_in_album": "{count, plural, one {L'autre média de la pile sera supprimé de votre bibliothèque, et pas seulement retiré de cet album.} other {Les # autres médias de la pile seront supprimés de votre bibliothèque, et pas seulement retirés de cet album.}} Êtes-vous sûr de vouloir continuer ?",
   "connect_again": "Veuillez vous reconnecter",

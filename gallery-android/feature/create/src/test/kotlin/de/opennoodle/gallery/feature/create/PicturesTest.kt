@@ -5,6 +5,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.DpSize
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.dropbox.differ.SimpleImageComparator
@@ -13,8 +15,11 @@ import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.AppException
+import de.opennoodle.gallery.core.model.create.CollageFont
 import de.opennoodle.gallery.core.model.create.CollageLayout
 import de.opennoodle.gallery.core.model.create.CollageMaker
+import de.opennoodle.gallery.core.model.create.CollagePoint
+import de.opennoodle.gallery.core.model.create.CollageTitlePlace
 import de.opennoodle.gallery.core.model.create.Described
 import de.opennoodle.gallery.core.model.create.DescribedKind
 import de.opennoodle.gallery.core.model.create.DescribedPart
@@ -92,6 +97,19 @@ class PicturesTest {
   @Test fun `collage of prints in the dark, one selected`() = collage("collage-prints-dark", dark = true) { it.withLayout(CollageLayout.Prints).let { maker -> maker.with(maker.design.copy(background = 0xBCD7E6)) }.select(1) }
   @Test fun `collage of portholes from the right`() = collage("collage-portholes-rtl", language = "ar") { it.withLayout(CollageLayout.Portholes) }
   @Test fun `collage of a photo booth, in large letters`() = collage("collage-booth-font-200", fontScale = 2f) { it.withLayout(CollageLayout.Booth) }
+  @Test fun `collage with its title on the photos, in any color`() {
+    collage("collage-title-free", title = "Iceland") {
+      val maker = it.withLayout(CollageLayout.Slanted)
+      maker.with(maker.design.copy(titleSize = 150.0, titleFont = CollageFont.Hand)).moveTitle(CollagePoint(.5, .2))
+    }
+    compose.onNodeWithTag("collage-color-any").performScrollTo().performClick()
+    compose.onNodeWithTag("collage-color-brightness").performScrollTo()
+    capture("collage-title-color")
+  }
+  @Test fun `collage with bubbles and a title above, in the dark from the right`() = collage("collage-bubbles-dark-rtl", dark = true, language = "ar", title = "Iceland") {
+    val maker = it.withLayout(CollageLayout.Bubbles)
+    maker.with(maker.design.copy(background = 0x18191C, titlePlace = CollageTitlePlace.Above, titleSize = 100.0, titleFont = CollageFont.Serif))
+  }
   @Test fun `collage on a phone that lies`() = collage("collage-lying", size = PhoneLying)
   @Test fun `collage on a tablet`() = collage("collage-tablet", size = Tablet, title = "Iceland")
 }

@@ -1,7 +1,9 @@
 package de.opennoodle.gallery.core.model.create
 
 import de.opennoodle.gallery.core.model.RemoteId
+import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -66,6 +68,45 @@ class CollageMakerTest {
     assertEquals(maker.chosen to maker.design.layout, titled.chosen to titled.design.layout)
     assertTrue(titled.design.page.hasTitle)
     assertEquals(CollageLayout.Booth, maker.withLayout(CollageLayout.Booth).design.layout)
+  }
+
+  @Test
+  fun `a line returns to its place, and is held before a photo gets too narrow`() {
+    val maker = make(4, 4).withLayout(CollageLayout.Grid1)
+    val line = maker.lines.first()
+    val moved = maker.move(line, 0.7)
+    assertEquals(0.7, moved.design.cuts.getValue(line.id), 0.0)
+    assertNotEquals(maker.frames, moved.frames)
+    assertEquals(line.max, moved.move(line, 5.0).design.cuts.getValue(line.id), 0.0)
+    assertEquals(maker.frames, moved.move(line, line.start + 0.01).frames)
+  }
+
+  @Test
+  fun `moved lines are forgotten with another layout or number of photos`() {
+    val maker = make(6, 4).withLayout(CollageLayout.Grid1)
+    val moved = maker.move(maker.lines.first(), 0.7)
+    val replaced = moved.select(0).choose(id(6))
+    assertEquals("another photo in the same place leaves them", moved.design.cuts, replaced.design.cuts)
+    val added = replaced.choose(id(5))
+    assertEquals(5, added.chosen.size)
+    assertTrue(added.design.cuts.isEmpty() && moved.withLayout(CollageLayout.Grid2).design.cuts.isEmpty())
+  }
+
+  @Test
+  fun `a title that is moved is on the photos and cannot be lost`() {
+    val maker = make(3, 3).let { it.with(it.design.copy(title = "Oslo")) }
+    assertEquals(90.0, maker.design.page.titleBox.height, 1e-9)
+    val moved = maker.moveTitle(CollagePoint(0.51, 3.0))
+    assertEquals(CollageTitlePlace.Free to CollagePoint(0.5, 0.96), moved.design.titlePlace to moved.design.titleAt)
+    assertEquals("a title on the photos takes no room from them", moved.with(moved.design.copy(title = " ")).frames, moved.frames)
+  }
+
+  @Test
+  fun `a page of an earlier version is read, and a new one is kept as it is`() {
+    val old = Json.decodeFromString<CollageDesign>("""{"layout":"Booth","title":"Oslo"}""")
+    assertEquals(CollageDesign(CollageLayout.Booth, title = "Oslo"), old)
+    val new = old.copy(titleFont = CollageFont.Hand, titleColor = 0xC2410C, cuts = mapOf("x50" to 0.7), titleAt = CollagePoint(0.2, 0.3), titlePlace = CollageTitlePlace.Free)
+    assertEquals(new, Json.decodeFromString<CollageDesign>(Json.encodeToString(new)))
   }
 
   @Test

@@ -1327,6 +1327,8 @@
   "collage_waiting": "Il collage arriverà tra le tue foto appena il tuo server sarà raggiungibile.",
   "collage_zoom": "Zoom",
   "collections": "Raccolte",
+  "color_brightness": "Luminosità",
+  "color_hue": "Tonalità",
   "confirm_delete_unassigned_face": "Sei sicuro di voler eliminare questo volto non assegnato dalla risorsa?",
   "confirm_keep_this_delete_others_in_album": "{count, plural, one {L'altra risorsa del gruppo verrà eliminata dalla tua libreria, non solo rimossa da questo album.} other {Le altre # risorse del gruppo verranno eliminate dalla tua libreria, non solo rimosse da questo album.}} Sei sicuro di voler continuare?",
   "connect_again": "Accedi di nuovo",

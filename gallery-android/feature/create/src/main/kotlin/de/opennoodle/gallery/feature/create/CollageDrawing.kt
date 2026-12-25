@@ -10,10 +10,14 @@ import android.graphics.Typeface
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.withScale
 import de.opennoodle.gallery.core.model.create.Collage
+import de.opennoodle.gallery.core.model.create.CollageBox
 import de.opennoodle.gallery.core.model.create.CollageDesign
+import de.opennoodle.gallery.core.model.create.CollageFont
 import de.opennoodle.gallery.core.model.create.CollageFrame
 import de.opennoodle.gallery.core.model.create.CollageMaker
+import de.opennoodle.gallery.core.model.create.CollagePoint
 import de.opennoodle.gallery.core.model.create.CollageSize
+import de.opennoodle.gallery.core.model.create.CollageTitlePlace
 import de.opennoodle.gallery.core.model.create.CollageView
 import de.opennoodle.gallery.core.model.create.CreatePhoto
 import kotlinx.coroutines.currentCoroutineContext
@@ -60,7 +64,16 @@ internal class CollageDrawing(private val design: CollageDesign, private val fra
     val frame = frames[index]
     inFrame(canvas, frame) { box ->
       val shape = Path()
-      if (frame.isRound) {
+      frame.rim?.let { rim -> canvas.drawCircle(0f, 0f, box.width() / 2 + rim.toFloat(), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = opaque(design.background) }) }
+      val outline = frame.outline
+      if (outline != null) {
+        outline.forEachIndexed { corner, point ->
+          val x = (point.x - frame.box.x).toFloat() + box.left
+          val y = (point.y - frame.box.y).toFloat() + box.top
+          if (corner == 0) shape.moveTo(x, y) else shape.lineTo(x, y)
+        }
+        shape.close()
+      } else if (frame.isRound) {
         shape.addOval(box, Path.Direction.CW)
       } else {
         val radius = if (frame.isSquare) 0f else min(design.corners.toFloat(), min(box.width(), box.height()) / 2)
@@ -81,21 +94,12 @@ internal class CollageDrawing(private val design: CollageDesign, private val fra
     }
   }
 
+  /** The title, over everything. */
   fun end(canvas: Canvas) {
-    if (!design.page.hasTitle) return
-    val box = design.page.titleBox
-    val text = design.title.trim()
-    val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
-      typeface = Typeface.DEFAULT_BOLD
-      color = opaque(if (isDark(design.background)) 0xFFFFFF else 0x18191C)
-      textAlign = Paint.Align.CENTER
-      textSize = 60f
+    val title = CollageTitle.of(design) ?: return
+    canvas.withScale(scale, scale) {
+      drawText(title.text, title.middle.x.toFloat(), title.middle.y.toFloat() - (title.paint.ascent() + title.paint.descent()) / 2, title.paint)
     }
-    while (paint.textSize > 18 && paint.measureText(text) > box.width) paint.textSize -= 2
-    // One that is still too long is pressed together, as a browser does.
-    paint.textScaleX = min(1f, box.width.toFloat() / max(paint.measureText(text), 1f))
-    val middle = (box.y + box.height / 2).toFloat() - (paint.ascent() + paint.descent()) / 2
-    canvas.withScale(scale, scale) { drawText(text, (box.x + box.width / 2).toFloat(), middle, paint) }
   }
 
   /** With the origin at the middle of a frame, turned with it, in units of the page. */
@@ -116,6 +120,17 @@ internal class CollageDrawing(private val design: CollageDesign, private val fra
     /** As soft as a canvas' blur of 16 in a browser. */
     private const val SHADOW = 13f
     private const val SHADOW_DOWN = 5.0
+
+    /** Letters a font does not have are taken from another one, as everywhere on the device. */
+    fun typeface(font: CollageFont): Typeface = when (font) {
+      CollageFont.Plain -> Typeface.DEFAULT_BOLD
+      CollageFont.Serif -> Typeface.create(Typeface.SERIF, Typeface.BOLD)
+      CollageFont.Hand -> Typeface.create("cursive", Typeface.BOLD)
+      CollageFont.Typed -> Typeface.create("serif-monospace", Typeface.BOLD)
+    }
+
+    /** Black or white, whichever can be read on the background. */
+    fun inkOn(background: Int): Int = if (isDark(background)) 0xFFFFFF else 0x18191C
 
     fun opaque(rgb: Int): Int = rgb or 0xFF000000.toInt()
 
@@ -161,5 +176,48 @@ internal class CollageDrawing(private val design: CollageDesign, private val fra
 
     /** One that lies in the graphics memory cannot be drawn into a file. */
     private fun Bitmap.software(): Bitmap = if (config == Bitmap.Config.HARDWARE) copy(Bitmap.Config.ARGB_8888, false) else this
+  }
+}
+
+/** The words of a page, as large as they fit, and where they are. */
+internal class CollageTitle private constructor(val text: String, val paint: Paint, val middle: CollagePoint, val hasShadow: Boolean) {
+  /** Of the letters, in units of the page. */
+  val size: Double get() = paint.textSize.toDouble()
+
+  /** Where it is, in units of the page. */
+  val box: CollageBox = paint.measureText(text).toDouble().let { CollageBox(middle.x - it / 2, middle.y - size * .65, it, size * 1.3) }
+
+  companion object {
+    fun of(design: CollageDesign): CollageTitle? {
+      val page = design.page
+      if (!page.hasTitle) return null
+      val room = page.titleBox
+      val text = design.title.trim()
+      val isFree = design.titlePlace == CollageTitlePlace.Free
+      val ink = design.titleColor ?: if (isFree) 0xFFFFFF else CollageDrawing.inkOn(design.background)
+      // Light letters on a photo have to be readable on a light one.
+      val hasShadow = isFree && !CollageDrawing.isDark(ink)
+      val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
+        typeface = CollageDrawing.typeface(design.titleFont)
+        color = CollageDrawing.opaque(ink)
+        textAlign = Paint.Align.CENTER
+        // Its band is not as high as the largest letters on a low page.
+        textSize = (if (isFree) design.titleSize else min(design.titleSize, room.height * 2 / 3)).toFloat()
+        val wide = measureText(text)
+        if (wide > room.width) textSize *= room.width.toFloat() / wide
+        // Fonts are not exactly as wide in every size: what is still too wide is pressed together, as a browser does.
+        textScaleX = min(1f, room.width.toFloat() / max(measureText(text), 1f))
+        if (hasShadow) setShadowLayer(textSize * .25f * SHADOW_SHARE, 0f, textSize * .03f, Color.argb(140, 0, 0, 0))
+      }
+      val middle = if (isFree) {
+        CollagePoint(design.titleAt.x * Collage.PAGE_WIDTH, design.titleAt.y * page.height)
+      } else {
+        CollagePoint(room.x + room.width / 2, room.y + room.height / 2)
+      }
+      return CollageTitle(text, paint, middle, hasShadow)
+    }
+
+    /** A blur here, in parts of a browser's. */
+    private const val SHADOW_SHARE = 13f / 16
   }
 }
