@@ -2193,6 +2193,18 @@ export type AssetEditsCreateDto = {
     /** List of edit actions to apply (crop, rotate, or mirror) */
     edits: AssetEditActionItemDto[];
 };
+export type AssetEditCopyDto = {
+    /** The colour, straighten and portrait values to apply; none when left out */
+    adjust?: AssetImageAdjustDto;
+    /** List of edit actions to apply (crop, rotate, or mirror); none when left out */
+    edits?: AssetEditActionItemDto[];
+};
+export type AssetEditCopyResponseDto = {
+    /** Asset ID of the copy */
+    id: string;
+    /** The stack that holds the original and the copy, if there is one */
+    stackId: string | null;
+};
 export type AssetMetadataResponseDto = {
     /** Metadata key */
     key: string;
@@ -7808,6 +7820,22 @@ export function editAsset({ id, assetEditsCreateDto }: {
         ...opts,
         method: "PUT",
         body: assetEditsCreateDto
+    })));
+}
+/**
+ * Save an edited copy of an image
+ */
+export function createAssetEditCopy({ id, assetEditCopyDto }: {
+    id: string;
+    assetEditCopyDto: AssetEditCopyDto;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 201;
+        data: AssetEditCopyResponseDto;
+    }>(`/assets/${encodeURIComponent(id)}/edits/copy`, oazapfts.json({
+        ...opts,
+        method: "POST",
+        body: assetEditCopyDto
     })));
 }
 /**

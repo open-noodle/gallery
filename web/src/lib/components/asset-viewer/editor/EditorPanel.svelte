@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SaveEdits from '#lib/gallery/edit/SaveEdits.svelte';
   import { EditToolType, editManager, type EditActions } from '#lib/managers/edit/edit-manager.svelte.ts';
   import { editAssetMutation, getAssetEditsQuery, removeAssetEditsMutation } from '#lib/queries/asset.query.ts';
   import { createMutation, queryClient } from '#lib/queries/client.ts';
@@ -78,7 +79,7 @@
       />
       <p class="text-lg text-immich-fg capitalize dark:text-immich-dark-fg">{$t('editor')}</p>
     </HStack>
-    <Button shape="round" size="small" onclick={applyEdits} loading={editManager.isApplyingEdits}>{$t('save')}</Button>
+    <SaveEdits {asset} onSave={applyEdits} {onClose} />
   </HStack>
 
   <section>

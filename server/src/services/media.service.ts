@@ -293,7 +293,7 @@ export class MediaService extends BaseService {
     return best ? { buffer: best.buffer, format: best.format } : null;
   }
 
-  private async extractOriginalImage(
+  protected async extractOriginalImage(
     asset: ThumbnailAsset,
     image: SystemConfig['image'],
     useEdits = false,

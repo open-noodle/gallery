@@ -6920,6 +6920,73 @@
         "x-immich-state": "Beta"
       }
     },
+    "/assets/{id}/edits/copy": {
+      "post": {
+        "description": "Renders the image with the given edits into a new photo of the requesting user, with the date, place and description of the original, and stacks it under the original when both belong to them. The original and its own edits do not change. Needs edit access to the image and permission to upload.",
+        "operationId": "createAssetEditCopy",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssetEditCopyDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetEditCopyResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Save an edited copy of an image",
+        "tags": [
+          "Assets"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v1"
+          },
+          {
+            "state": "Beta",
+            "version": "v1"
+          }
+        ],
+        "x-immich-permission": "asset.edit.create",
+        "x-immich-state": "Beta"
+      }
+    },
     "/assets/{id}/metadata": {
       "get": {
         "description": "Retrieve all metadata key-value pairs associated with the specified asset.",
@@ -34395,6 +34462,47 @@
           "action",
           "id",
           "parameters"
+        ],
+        "type": "object"
+      },
+      "AssetEditCopyDto": {
+        "properties": {
+          "adjust": {
+            "$ref": "#/components/schemas/AssetImageAdjustDto",
+            "description": "The colour, straighten and portrait values to apply; none when left out"
+          },
+          "edits": {
+            "description": "List of edit actions to apply (crop, rotate, or mirror); none when left out",
+            "items": {
+              "$ref": "#/components/schemas/AssetEditActionItemDto"
+            },
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "AssetEditCopyResponseDto": {
+        "properties": {
+          "id": {
+            "description": "Asset ID of the copy",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+            "type": "string"
+          },
+          "stackId": {
+            "description": "The stack that holds the original and the copy, if there is one",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "stackId"
         ],
         "type": "object"
       },
