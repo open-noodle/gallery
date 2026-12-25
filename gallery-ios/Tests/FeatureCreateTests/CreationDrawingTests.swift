@@ -50,10 +50,11 @@ struct CreationDrawingTests {
       return first
     }
     #expect(asked.value == [0] && image.width == wide && image.height == high && abs(drawing.ratio - Double(wide) / Double(high)) < 0.001)
-    let pixels = try Pixels(image), x = Double(wide) / 2, y = Double(high) / 2
-    #expect(pixels.isNear(x, 20, red) && pixels.isNear(x, Double(high) - 20, blue), "the right way up")
+    // Places are those of a page, which is so many wide.
+    let pixels = try Pixels(image), unit = Collage.pageWidth / Double(wide), x = Collage.pageWidth / 2, y = Double(high) / 2 * unit
+    #expect(pixels.isNear(x, 160 * unit, red) && pixels.isNear(x, (Double(high) - 160) * unit, blue), "the right way up")
     #expect(pixels.isNear(x, y, 0xFFFFFF))
-    let mark = pixels.color(x - 540 * 0.13 * 0.8, y - 4)
+    let mark = pixels.color(x - 540 * 0.13 * 0.8 * unit, y - 4 * unit)
     #expect(mark.allSatisfy { $0 < 100 }, "a dark circle around it")
   }
 

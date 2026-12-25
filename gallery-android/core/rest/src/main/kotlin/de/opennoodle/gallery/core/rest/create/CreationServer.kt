@@ -19,6 +19,7 @@ import de.opennoodle.gallery.core.model.create.Creations
 import de.opennoodle.gallery.core.model.create.Film
 import de.opennoodle.gallery.core.rest.bool
 import de.opennoodle.gallery.core.rest.id
+import de.opennoodle.gallery.core.rest.int
 import de.opennoodle.gallery.core.rest.json
 import de.opennoodle.gallery.core.rest.rows
 import de.opennoodle.gallery.core.rest.text

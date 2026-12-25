@@ -185,7 +185,7 @@ class PicturesTest {
   private fun creation(number: Int, make: CreationMake, look: CreationLook, photos: Int, rule: CreationRule = rules[0]) =
     Creation(id(number), rule, CreationWhen.Trip, CreationPicture(make, look, List(photos) { CreationPhoto(id(number + it), 2021 + it) }, "Lisbon"))
 
-  private fun film() = Creation(
+  private fun suggestedFilm() = Creation(
     id(54), CreationRule(id(3), CreationRecipe(CreationWhen.Trip, make = CreationMake.Film), fixedKey = "trip_film"), CreationWhen.Trip,
     CreationPicture(CreationMake.Film, CreationLook.None, List(8) { CreationPhoto(id(54 + it), 2026, width = 400, height = 300) }, "Lisbon"),
   )
@@ -247,10 +247,10 @@ class PicturesTest {
     compose.onNodeWithTag("creations-list").performScrollToNode(hasTestTag("creation-just-this"))
   }
   @Test fun `creations on a tablet`() = creations("creations-tablet", size = Tablet)
-  @Test fun `a suggested film`() = creations("creations-film", set = { list = listOf(film(), creation(43, CreationMake.Strip, CreationLook.Noir, 4)) })
+  @Test fun `a suggested film`() = creations("creations-film", set = { list = listOf(suggestedFilm(), creation(43, CreationMake.Strip, CreationLook.Noir, 4)) })
   @Test fun `a suggested film from the right in the dark, in large letters`() =
-    creations("creations-film-dark-rtl-font-200", dark = true, language = "ar", fontScale = 2f, set = { list = listOf(film()) })
-  @Test fun `a film that is being made`() = creations("creations-filmed", set = { list = listOf(film()) }) { model ->
+    creations("creations-film-dark-rtl-font-200", dark = true, language = "ar", fontScale = 2f, set = { list = listOf(suggestedFilm()) })
+  @Test fun `a film that is being made`() = creations("creations-filmed", set = { list = listOf(suggestedFilm()) }) { model ->
     model.filmed(model.items[0].id)
     settled(model, 0) { it == CreationsModel.State.Filmed }
   }

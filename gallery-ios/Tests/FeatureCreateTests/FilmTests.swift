@@ -247,6 +247,25 @@ struct FilmModelTests {
     #expect(silent.title.isEmpty && silent.titlePicture == nil && silent.music == nil && silent.loopSamples == nil && silent.hold == 2)
   }
 
+  @Test func aSuggestionIsAnsweredOnceWhenItsFilmWasSent() async throws {
+    let filmed = Shared<[RemoteId]>([])
+    var ports = ports(FilmShelf(server))
+    ports.filmed = { suggestion in filmed.change { $0.append(suggestion) } }
+    let model = try #require(FilmModel(ports, FilmStart(photos(1...4), title: "Lisbon", suggestion: remote(7)), music: try music(nil)))
+    server.refuses.change { $0 = true }
+    await model.make()
+    #expect(filmed.value.isEmpty, "not yet")
+    server.refuses.change { $0 = false }
+    await model.make()
+    #expect(filmed.value == [remote(7)])
+    model.setTitle("Porto")
+    await model.make()
+    #expect(server.orders.value.count == 2 && filmed.value == [remote(7)], "the second one is one's own")
+    let own = try #require(FilmModel(ports, FilmStart(photos(1...4)), music: try music(nil)))
+    await own.make()
+    #expect(server.orders.value.count == 3 && filmed.value.count == 1)
+  }
+
   @Test func aRefusedFilmCanBeSentAgain() async throws {
     let model = try model(FilmStart(photos(1...3)))
     server.refuses.change { $0 = true }
