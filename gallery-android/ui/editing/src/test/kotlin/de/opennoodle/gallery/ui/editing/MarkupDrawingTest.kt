@@ -189,7 +189,9 @@ class MarkupDrawingTest {
       val seen = covered(made)!!
       assertTrue("$size $longest: $seen", abs(seen.center.x - .5f) < .02f && abs(seen.center.y - .5f) < .02f)
       val box = MarkupDrawing.canvas(view).box(sticker(size))
-      assertTrue("$size $longest: $seen in $box", abs(seen.width * 400 - box.width) < box.width * .06 && abs(seen.height * 300 - box.height) < box.height * .06)
+      // Each edge may be soft, which is a pixel.
+      val slack = 2 * 400 / longest
+      assertTrue("$size $longest: $seen in $box", abs(seen.width * 400 - box.width) < box.width * .06 + slack && abs(seen.height * 300 - box.height) < box.height * .06 + slack)
       assertTrue(made.at(.5, .5).let { Color.blue(it) > 180 && Color.red(it) < 120 })
     }
   }
@@ -206,5 +208,7 @@ class MarkupDrawingTest {
   fun `a device says which emoji it has`() {
     assertTrue(Stickers.has("🐶"))
     assertFalse(Stickers.has("\uDBFF\uDFFD"))
+    val here = Stickers.here.flatMap { it.second }
+    assertTrue("${here.size}", here.size > 1000 && here.any { it.emoji == "🐶" })
   }
 }

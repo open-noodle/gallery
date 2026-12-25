@@ -63,9 +63,8 @@ import kotlinx.coroutines.withContext
 @Composable
 internal fun StickerSheet(desk: MarkupDesk, onDismiss: () -> Unit, onPick: (String) -> Unit) = Sheet(tr(S.editor_markup_sticker), onDismiss) {
   val drawing = LocalDrawing.current
-  // Looked at once: new emoji are tried out to see whether there is a picture of them.
   val groups by produceState(emptyList<Pair<EmojiGroup, List<Emoji>>>()) {
-    value = withContext(drawing) { EmojiGroup.entries.map { group -> group to Emoji.all(group).filter { !it.isRecent || Stickers.has(it.emoji) } } }
+    value = withContext(drawing) { Stickers.here }
   }
   var query by remember { mutableStateOf("") }
   var tone by remember { mutableIntStateOf(desk.stickers.tone) }

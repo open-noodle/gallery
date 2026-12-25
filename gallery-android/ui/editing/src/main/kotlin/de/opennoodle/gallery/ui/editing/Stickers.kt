@@ -7,6 +7,8 @@ import android.graphics.Rect
 import android.graphics.RectF
 import android.util.LruCache
 import androidx.core.graphics.createBitmap
+import de.opennoodle.gallery.core.rest.editor.Emoji
+import de.opennoodle.gallery.core.rest.editor.EmojiGroup
 import kotlin.math.max
 
 /** Emoji as the font of this device has them, around the middle of their picture: the line they are on has more room under it than over it. */
@@ -63,6 +65,9 @@ object Stickers {
     }
     return if (isDrawn) made else null
   }
+
+  /** Those this device has. The makers of Android phones have fonts of their own, so each one is tried out, once. Takes a moment. */
+  val here: List<Pair<EmojiGroup, List<Emoji>>> by lazy { EmojiGroup.entries.map { group -> group to Emoji.all(group).filter { has(it.emoji) } } }
 
   /** Whether this device has a picture for an emoji. */
   fun has(emoji: String): Boolean = letters(20f).hasGlyph(emoji)
