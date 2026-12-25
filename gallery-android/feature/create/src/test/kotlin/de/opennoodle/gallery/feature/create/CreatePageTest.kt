@@ -23,6 +23,7 @@ import de.opennoodle.gallery.core.model.Route
 import de.opennoodle.gallery.core.model.create.Described
 import de.opennoodle.gallery.core.model.create.DescribedKind
 import de.opennoodle.gallery.core.model.create.DescribedPart
+import de.opennoodle.gallery.core.model.create.MadeFilm
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -120,6 +121,34 @@ class CreatePageTest {
     runBlocking { creations.load() }
     compose.onNodeWithTag("create-creations").performScrollTo().performClick()
     assertEquals(listOf<Route>(Route.Creations()), opened)
+  }
+
+  @Test
+  fun `where the server makes films, a sentence and a moment lead to one`() {
+    show {
+      films.value = FilmShelf(FakeFilms().apply { made = listOf(MadeFilm(id(1), "June", MadeFilm.Stage.Ready(id(77)))) })
+      answers["Iceland"] = Result.success(Described("Iceland", emptyList(), photos(1..9)))
+      lane.value = listOf(memory(100, memoryPhoto(11), memoryPhoto(12), memoryPhoto(13)), memory(101, memoryPhoto(14), memoryPhoto(15)))
+    }
+    compose.onNodeWithTag("film-view").performClick()
+    find("Iceland")
+    compose.onNodeWithTag("create-film").performScrollTo().performClick()
+    // The other moment has two photos.
+    compose.onNodeWithContentDescription("Create a film of 3 years ago").performScrollTo().performClick()
+    assertEquals(
+      listOf(Route.Asset(id(77)), Route.Film(photos(1..9), "Iceland"), Route.Film(photos(11..13), "3 years ago")),
+      opened,
+    )
+  }
+
+  @Test
+  fun `an older server is not asked for films`() {
+    show {
+      films.value = FilmShelf(FakeFilms().apply { answer = { throw AppException(AppError.Unsupported) } })
+      lane.value = listOf(memory(100, memoryPhoto(11), memoryPhoto(12), memoryPhoto(13)))
+    }
+    compose.onNodeWithTag("create-moment").assertExists()
+    compose.onNodeWithTag("create-moment-film").assertDoesNotExist()
   }
 
   @Test

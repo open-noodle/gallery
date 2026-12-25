@@ -550,7 +550,7 @@ private fun PageContent(
     // It opens over whatever there is, and is no page of its own.
     is Route.Asset -> AssetDestination(route, core, model, leave)
     is Route.Incoming, is Route.OpenedFile -> IncomingDestination(route, core, settings, leave)
-    Route.Create, is Route.Collage, is Route.Creations, Route.CreationRules -> CreateDestination(route, core, settings, model, leave)
+    Route.Create, is Route.Collage, is Route.Film, is Route.Creations, Route.CreationRules -> CreateDestination(route, core, settings, model, leave)
     is Route.Album, is Route.Space, is Route.SpaceMembers, is Route.SpaceAlbums, is Route.SpaceAlbum, is Route.AddPhotos ->
       // Somebody else has the phone: Photos is all there is.
       if (settings.readOnly) LaunchedEffect(id) { leave() } else CollectionsDestination(route, id, core, model, activity, leave)

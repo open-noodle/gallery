@@ -1,5 +1,6 @@
 package de.opennoodle.gallery.feature.create
 
+import android.graphics.Bitmap
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -99,6 +100,7 @@ import de.opennoodle.gallery.ui.design.components.pressed
 import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.StringKey
 import de.opennoodle.gallery.ui.design.strings.tr
+import de.opennoodle.gallery.ui.design.theme.OnPhoto
 import de.opennoodle.gallery.ui.motion.Haptic
 import de.opennoodle.gallery.ui.motion.LocalHaptics
 import kotlin.math.cos
@@ -147,7 +149,7 @@ internal fun CollagePage(model: CollageModel, onBack: () -> Unit) {
   }
 }
 
-private val Side = 18.dp
+internal val Side = 18.dp
 
 @Composable
 private fun PageAndPhotos(model: CollageModel, most: Dp) {
@@ -273,24 +275,35 @@ private fun Strip(model: CollageModel) = Column(verticalArrangement = Arrangemen
 
 @Composable
 private fun Choice(model: CollageModel, index: Int, photo: CreatePhoto) {
-  val haptics = LocalHaptics.current
   val maker = model.maker
-  val colors = MaterialTheme.colorScheme
   val isChosen = photo.id in maker.chosen
   val isOff = maker.selected == null && (if (isChosen) !maker.canRemove else !maker.canAdd)
+  LaunchedEffect(model, photo.id) { model.loadSmall(photo) }
+  StripPicture(model.small[photo.id], index, "collage-choice-$index", isChosen, !isOff, if (isOff && !isChosen) .4f else 1f) { model.change { it.choose(photo.id) } }
+}
+
+/** One of the photos to choose from. */
+@Composable
+internal fun StripPicture(picture: Bitmap?, index: Int, tag: String, isChosen: Boolean, isEnabled: Boolean, opacity: Float, isVideo: Boolean = false, onTap: () -> Unit) {
+  val haptics = LocalHaptics.current
+  val colors = MaterialTheme.colorScheme
   val source = remember { MutableInteractionSource() }
   val shape = MaterialTheme.shapes.small
-  val label = tr(S.collage_photo_number, "number" to index + 1)
-  LaunchedEffect(model, photo.id) { model.loadSmall(photo) }
+  val label = listOfNotNull(tr(S.collage_photo_number, "number" to index + 1), if (isVideo) tr(S.video) else null).joinToString()
   Box(
-    Modifier.size(64.dp).testTag("collage-choice-$index").focusRing(source, shape).pressed(source, Press.Tile).clip(shape)
-      .selectable(isChosen, source, null, enabled = !isOff, role = Role.Checkbox) {
+    Modifier.size(64.dp).testTag(tag).focusRing(source, shape).pressed(source, Press.Tile).clip(shape)
+      .selectable(isChosen, source, null, enabled = isEnabled, role = Role.Checkbox) {
         haptics.play(Haptic.Tick)
-        model.change { it.choose(photo.id) }
+        onTap()
       }
-      .semantics { contentDescription = label }.alpha(if (isOff && !isChosen) .4f else 1f),
+      .semantics { contentDescription = label }.alpha(opacity),
   ) {
-    FadedPicture(model.small[photo.id], Modifier.fillMaxSize())
+    FadedPicture(picture, Modifier.fillMaxSize())
+    if (isVideo) {
+      Icon(
+        Icons.Videocam, null, Modifier.align(Alignment.BottomStart).padding(5.dp).size(18.dp).background(OnPhoto.scrim, CircleShape).padding(3.dp), tint = OnPhoto.content,
+      )
+    }
     if (isChosen) {
       Box(Modifier.fillMaxSize().border(3.dp, colors.primary, shape))
       Icon(Icons.Check, null, Modifier.align(Alignment.TopEnd).padding(5.dp).size(18.dp).background(colors.primary, CircleShape).padding(2.dp), tint = colors.onPrimary)
@@ -342,7 +355,7 @@ private fun Design(model: CollageModel) {
 }
 
 @Composable
-private fun Choices(title: StringKey, content: @Composable () -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+internal fun Choices(title: StringKey, content: @Composable () -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
   Text(tr(title), Modifier.padding(horizontal = Side).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
   Row(
     Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup().padding(horizontal = Side), Arrangement.spacedBy(10.dp), Alignment.CenterVertically,
@@ -350,7 +363,7 @@ private fun Choices(title: StringKey, content: @Composable () -> Unit) = Column(
 }
 
 @Composable
-private fun Chip(isOn: Boolean, label: String, tag: String, onClick: () -> Unit, isRound: Boolean = false, content: @Composable () -> Unit) {
+internal fun Chip(isOn: Boolean, label: String, tag: String, onClick: () -> Unit, isRound: Boolean = false, content: @Composable () -> Unit) {
   val haptics = LocalHaptics.current
   val colors = MaterialTheme.colorScheme
   val source = remember { MutableInteractionSource() }

@@ -71,6 +71,23 @@ export const AssetAspectClassSchema = z
 
 export type AssetAspectClass = z.infer<typeof AssetAspectClassSchema>;
 
+// Films (specs/2026-12-25-films-design.md)
+export enum FilmShape {
+  Landscape = 'landscape',
+  Square = 'square',
+  Portrait = 'portrait',
+}
+
+export const FilmShapeSchema = z.enum(FilmShape).describe('Shape of a film').meta({ id: 'FilmShape' });
+
+export enum FilmStatus {
+  Making = 'making',
+  Ready = 'ready',
+  Failed = 'failed',
+}
+
+export const FilmStatusSchema = z.enum(FilmStatus).describe('How far a film is').meta({ id: 'FilmStatus' });
+
 // Creations (specs/2026-12-24-creations-design.md). The values are stored.
 export enum CreationWhen {
   Trip = 'trip',

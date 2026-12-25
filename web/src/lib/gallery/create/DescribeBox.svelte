@@ -2,6 +2,7 @@
   import { MIN_PHOTOS } from '#lib/gallery/create/collage.ts';
   import { START_COUNT, rememberPhotos } from '#lib/gallery/create/create-photos.ts';
   import { CreateRoute } from '#lib/gallery/create/create-route.ts';
+  import { MIN_FILM_PHOTOS } from '#lib/gallery/create/film.ts';
   import { getAssetMediaUrl } from '#lib/utils.ts';
   import { handleError } from '#lib/utils/handle-error.ts';
   import { DescribePartKind, describePhotos, type DescribePartDto, type DescribeResponseDto } from '@immich/sdk';
@@ -12,6 +13,7 @@
     mdiHeartOutline,
     mdiMagnify,
     mdiMapMarkerOutline,
+    mdiMovieOpenOutline,
     mdiViewDashboardOutline,
   } from '@mdi/js';
   import { onMount } from 'svelte';
@@ -78,6 +80,11 @@
     return goto(CreateRoute.collage({ ids: assets.map(({ id }) => id), title, count: START_COUNT }));
   };
 
+  const makeFilm = ({ assets, title }: DescribeResponseDto) => {
+    rememberPhotos(assets);
+    return goto(CreateRoute.film({ ids: assets.map(({ id }) => id), title }));
+  };
+
   onMount(() => {
     void find();
   });
@@ -142,14 +149,21 @@
       {/if}
 
       {#if result.assets.length >= MIN_PHOTOS}
-        <Button
-          class="mt-4"
-          shape="round"
-          leadingIcon={mdiViewDashboardOutline}
-          onclick={() => result && makeCollage(result)}
-        >
-          {$t('create_collage')}
-        </Button>
+        <div class="mt-4 flex flex-wrap gap-2">
+          <Button shape="round" leadingIcon={mdiViewDashboardOutline} onclick={() => result && makeCollage(result)}>
+            {$t('create_collage')}
+          </Button>
+          {#if result.assets.length >= MIN_FILM_PHOTOS}
+            <Button
+              shape="round"
+              variant="outline"
+              leadingIcon={mdiMovieOpenOutline}
+              onclick={() => result && makeFilm(result)}
+            >
+              {$t('create_film')}
+            </Button>
+          {/if}
+        </div>
       {:else}
         <p class="mt-4 text-sm">
           {result.assets.length === 0 ? $t('create_describe_nothing') : $t('create_describe_only_one')}

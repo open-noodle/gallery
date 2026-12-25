@@ -26,6 +26,10 @@ export const galleryHandlers = (data: MockData): Handlers => ({
   getCreationRules: () => ({ json: [] }),
   getCreations: () => ({ json: [] }),
   previewCreationRule: () => ({ json: { photos: [], place: null } }),
+  // The Create page shows the films being made; none here.
+  getFilms: () => ({ json: [] }),
+  // The Memories page starts with the recaps; none here.
+  getRecaps: () => ({ json: { years: [], allTimeCount: 0, since: null } }),
   getAllGroups: () => ({ json: [] }),
   getAllSpaces: () => ({ json: [] }),
   // The editor loads the stored image adjustment, and the person page its face suggestions; neither here.

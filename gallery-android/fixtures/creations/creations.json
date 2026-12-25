@@ -118,13 +118,13 @@
       "id": "what a rule can make",
       "tags": ["fork"],
       "steps": [
-        {"fn":"makesFor","input":{"when":"trip"},"expected":["collage","strip","styled"]},
-        {"fn":"makesFor","input":{"when":"person"},"expected":["collage","strip","styled","then_and_now"]},
-        {"fn":"makesFor","input":{"when":"pet"},"expected":["collage","strip","styled"]},
-        {"fn":"makesFor","input":{"when":"favorite"},"expected":["collage","strip","styled"]},
-        {"fn":"makesFor","input":{"when":"words"},"expected":["collage","strip","styled"]},
+        {"fn":"makesFor","input":{"when":"trip"},"expected":["collage","strip","styled","film"]},
+        {"fn":"makesFor","input":{"when":"person"},"expected":["collage","strip","styled","then_and_now","film"]},
+        {"fn":"makesFor","input":{"when":"pet"},"expected":["collage","strip","styled","film"]},
+        {"fn":"makesFor","input":{"when":"favorite"},"expected":["collage","strip","styled","film"]},
+        {"fn":"makesFor","input":{"when":"words"},"expected":["collage","strip","styled","film"]},
         {"fn":"makesFor","input":{"when":"burst"},"expected":["collage","strip","styled","flipbook"]},
-        {"fn":"makesFor","input":{"when":"place"},"expected":["collage","strip","styled","then_and_now"]}
+        {"fn":"makesFor","input":{"when":"place"},"expected":["collage","strip","styled","then_and_now","film"]}
       ]
     }
   ]

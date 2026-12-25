@@ -96,8 +96,9 @@ class BarFixtureTest {
       val photos = row.getValue("selection").jsonArray.map { archetypes.getValue(it.jsonPrimitive.content) }
       val stage = Stage(scope, photos, surface(row.getValue("surface").jsonPrimitive.content, env["origin"]?.jsonPrimitive?.content), context(env), all)
       val offered = stage.actions.offered.value!!
-      // The album page's Slideshow of what is chosen, and a collage of it, are this app's: the Flutter app has neither.
-      val here = offered.map { it.first }.filter { it != AssetAction.AddTo && it != AssetAction.Slideshow && it != AssetAction.CreateCollage }.map(::wire)
+      // The album page's Slideshow of what is chosen, and a collage or film of it, are this app's: the Flutter app has none of them.
+      val own = setOf(AssetAction.AddTo, AssetAction.Slideshow, AssetAction.CreateCollage, AssetAction.CreateFilm)
+      val here = offered.map { it.first }.filter { it !in own }.map(::wire)
       // Flutter deletes device copies; this app does not yet, so neither that action nor a delete of the phone's files alone.
       val ownOnServer = photos.any { it.remote && it.owner == ME }
       val expected = row.getValue("offers").jsonArray.map { it.jsonPrimitive.content }

@@ -48,6 +48,8 @@ const galleryFeatureMessageRelease = SemVer(major: 6, minor: 1, patch: 0);
 const List<FeatureHighlight> galleryFeatureMessageHighlights = [
   // An entry is a member of upstream's FeatureHighlight enum, whose title/body switches name its words; the batch and the
   // version stay here. The native apps show the same batch: WhatsNew.swift and WhatsNew.kt.
+  FeatureHighlight.yearRecaps,
   FeatureHighlight.createCollages,
   FeatureHighlight.madeForYou,
+  FeatureHighlight.filmsWithMusic,
 ];

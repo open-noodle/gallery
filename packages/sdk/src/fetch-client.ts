@@ -2500,12 +2500,18 @@ export type UserConfigDto = {
     user: UserConfigUserDto;
 };
 export type CreationPhotoDto = {
+    /** Length of a video in milliseconds; null for a photo */
+    duration: number | null;
+    /** Height in pixels, as it is shown */
+    height: number | null;
     /** Asset ID */
     id: string;
     /** When it was taken, in its own local time written as UTC */
     takenAt: string;
     /** Thumbhash, base64 encoded */
     thumbhash: string | null;
+    /** Width in pixels, as it is shown */
+    width: number | null;
 };
 export type CreationRuleResponseDto = {
     /** Which of the rules everybody has, or null for one you wrote. Of a fixed rule only the switch changes */
@@ -2730,6 +2736,40 @@ export type VideoFaceSightingSplitResponseDto = {
     faceId: string;
     /** The sightings the original face has left, as GET /faces/{id}/sightings lists them */
     sightings: VideoFaceSightingDto[];
+};
+export type FilmResponseDto = {
+    /** The finished film. Null until it is ready, and when it was deleted since */
+    assetId: string | null;
+    createdAt: string;
+    id: string;
+    status: FilmStatus;
+    title: string;
+};
+export type FilmClipDto = {
+    assetId: string;
+    /** How many times `hold` it stays */
+    holds: number;
+    /** Seconds into the video where it starts */
+    start: number;
+};
+export type FilmCreateDto = {
+    /** The photos and videos, in the order they are shown */
+    assetIds: string[];
+    /** Whether the videos are heard, over quieter music */
+    clipSound?: boolean;
+    /** Which part of a video is shown. A video that is not named here starts at its beginning and stays once */
+    clips?: FilmClipDto[];
+    /** Seconds each photo stays. With music, a whole number of its bars keeps the changes on the beat */
+    hold: number;
+    /** For music that is a loop: the length of one round in samples at 44.1 kHz. Without it a song plays once */
+    loopSamples?: number;
+    /** The music: an MP3, M4A, OGG, FLAC, WAV or AAC file */
+    music?: Blob;
+    shape: FilmShape;
+    /** Names the file. What the film shows is the title picture */
+    title?: string;
+    /** The title as a PNG with a transparent background, in the shape of the film */
+    titlePicture?: Blob;
 };
 export type QueueStatisticsDto = {
     /** Number of active jobs */
@@ -3404,6 +3444,145 @@ export type QueueJobResponseDto = {
     name: JobName;
     /** Job creation timestamp */
     timestamp: number;
+};
+export type RecapAssetDto = {
+    /** Local date, YYYY-MM-DD */
+    date: string;
+    id: string;
+    thumbhash: string | null;
+    "type": AssetTypeEnum;
+};
+export type RecapSummaryDto = {
+    asset: RecapAssetDto | null;
+    count: number;
+    year: number;
+};
+export type RecapListResponseDto = {
+    /** Photos in the all-time recap, 0 when there is none */
+    allTimeCount: number;
+    /** Date of the first photo, YYYY-MM-DD */
+    since: string | null;
+    /** Years with enough photos for a recap, newest first */
+    years: RecapSummaryDto[];
+};
+export type RecapGroupDto = {
+    asset: RecapAssetDto;
+    people: number;
+};
+export type RecapBusiestDayDto = {
+    asset: RecapAssetDto | null;
+    city: string | null;
+    count: number;
+    /** Local date, YYYY-MM-DD */
+    date: string;
+};
+export type RecapCameraDto = {
+    count: number;
+    name: string;
+};
+export type RecapPlaceDto = {
+    asset: RecapAssetDto | null;
+    city: string | null;
+    /** Photos taken there */
+    count: number;
+    country: string | null;
+    /** Days with a photo there */
+    days: number;
+    /** Distance from that year’s home, if known */
+    distanceKm: number | null;
+    /** Local date, YYYY-MM-DD */
+    firstDate: string;
+    latitude: number;
+    longitude: number;
+    /** Years with a photo there, oldest first */
+    years: number[];
+};
+export type RecapSpanDto = {
+    days: number;
+    /** Local date, YYYY-MM-DD */
+    end: string;
+    /** Local date, YYYY-MM-DD */
+    start: string;
+};
+export type RecapMilestoneDto = {
+    asset: RecapAssetDto;
+    "number": number;
+};
+export type RecapPersonDto = {
+    /** Photos they are in */
+    count: number;
+    /** Days with a photo of them */
+    days: number;
+    /** Date of the first photo of them in the whole library, YYYY-MM-DD */
+    firstDate: string;
+    id: string;
+    isPet: boolean;
+    name: string;
+};
+export type RecapPairDto = {
+    asset: RecapAssetDto | null;
+    count: number;
+    people: RecapPersonDto[];
+};
+export type RecapPeriodDto = {
+    asset: RecapAssetDto | null;
+    count: number;
+    /** Month (1-12) in a year recap, year in the all-time recap */
+    period: number;
+};
+export type RecapResponseDto = {
+    biggestGroup: RecapGroupDto | null;
+    busiestDay: RecapBusiestDayDto | null;
+    cameras: RecapCameraDto[];
+    cityCount: number;
+    /** Average colours of the period photos, #rrggbb */
+    colors: string[];
+    /** Photos and videos */
+    count: number;
+    /** Countries, the most photographed first */
+    countries: string[];
+    /** Days with a photo */
+    dayCount: number;
+    /** The days with a photo. Empty in the all-time recap */
+    days: string[];
+    /** Straight-line distance between the places, in order */
+    distanceKm: number;
+    firstAsset: RecapAssetDto | null;
+    furthest: RecapPlaceDto | null;
+    home: RecapPlaceDto | null;
+    /** Photos per hour of the day, 24 numbers */
+    hours: number[];
+    lastAsset: RecapAssetDto | null;
+    longestBreak: RecapSpanDto | null;
+    longestStreak: RecapSpanDto | null;
+    milestones: RecapMilestoneDto[];
+    /** People and pets first photographed this year */
+    newPeople: RecapPersonDto[];
+    newPeopleCount: number;
+    newPlaceCount: number;
+    /** Places never photographed before this year */
+    newPlaces: RecapPlaceDto[];
+    /** The pages worth showing, in order. Skip a name you do not know: later versions add pages */
+    pages: string[];
+    pair: RecapPairDto | null;
+    /** Named people, the most photographed first */
+    people: RecapPersonDto[];
+    peopleCount: number;
+    /** Every month, or every year with a photo */
+    periods: RecapPeriodDto[];
+    /** Named pets, the most photographed first */
+    pets: RecapPersonDto[];
+    /** The places with the most days, for the map */
+    places: RecapPlaceDto[];
+    /** Count of the year before, or null when it has none */
+    previousCount: number | null;
+    /** Places photographed in several years. All-time recap only */
+    returnedPlaces: RecapPlaceDto[];
+    tripCount: number;
+    videoCount: number;
+    videoSeconds: number;
+    /** Null for the all-time recap */
+    year: number | null;
 };
 export type DescribeRequestDto = {
     /** Language the text is written in; English is always understood too */
@@ -4384,6 +4563,8 @@ export type ServerFeaturesDto = {
     email: boolean;
     /** Whether facial recognition is enabled */
     facialRecognition: boolean;
+    /** Whether a film may have videos in it (`clips` of POST /films). Absent on older servers. */
+    filmVideos?: boolean;
     /** Whether face import is enabled */
     importFaces: boolean;
     /** Whether takenAfter/takenBefore filters compare the local (wall-clock) taken time with an exclusive end. Absent on older servers, which compare the UTC instant with an inclusive end. */
@@ -8878,6 +9059,32 @@ export function getAssetFaceThumbnail({ id }: {
     }));
 }
 /**
+ * Retrieve films
+ */
+export function getFilms(opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: FilmResponseDto[];
+    }>("/films", {
+        ...opts
+    }));
+}
+/**
+ * Make a film
+ */
+export function createFilm({ filmCreateDto }: {
+    filmCreateDto: FilmCreateDto;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 202;
+        data: FilmResponseDto;
+    }>("/films", oazapfts.multipart({
+        ...opts,
+        method: "POST",
+        body: filmCreateDto
+    })));
+}
+/**
  * Get filtered map markers
  */
 export function getFilteredMapMarkers({ albumId, aspectClasses, city, country, description, isFavorite, isInAlbum, isNotInAlbum, lensModel, make, model, ocr, originalFileName, ownerId, personIds, rating, spaceId, state, tagIds, takenAfter, takenBefore, $type, withSharedSpaces }: {
@@ -10266,6 +10473,41 @@ export function getQueueJobs({ name, status }: {
     }>(`/queues/${encodeURIComponent(name)}/jobs${QS.query(QS.explode({
         status
     }))}`, {
+        ...opts
+    }));
+}
+/**
+ * List recaps
+ */
+export function getRecaps(opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: RecapListResponseDto;
+    }>("/recaps", {
+        ...opts
+    }));
+}
+/**
+ * Get the all-time recap
+ */
+export function getAllTimeRecap(opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: RecapResponseDto;
+    }>("/recaps/all-time", {
+        ...opts
+    }));
+}
+/**
+ * Get the recap of a year
+ */
+export function getRecap({ year }: {
+    year: number;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: RecapResponseDto;
+    }>(`/recaps/${encodeURIComponent(year)}`, {
         ...opts
     }));
 }
@@ -13840,7 +14082,8 @@ export enum CreationMake {
     Strip = "strip",
     Styled = "styled",
     ThenAndNow = "then_and_now",
-    Flipbook = "flipbook"
+    Flipbook = "flipbook",
+    Film = "film"
 }
 export enum CreationOften {
     Day = "day",
@@ -13864,6 +14107,16 @@ export enum SourceType {
     MachineLearning = "machine-learning",
     Exif = "exif",
     Manual = "manual"
+}
+export enum FilmStatus {
+    Making = "making",
+    Ready = "ready",
+    Failed = "failed"
+}
+export enum FilmShape {
+    Landscape = "landscape",
+    Square = "square",
+    Portrait = "portrait"
 }
 export enum AssetAspectClass {
     Landscape = "landscape",
@@ -14084,7 +14337,8 @@ export enum JobName {
     AssetAnalyzeQuality = "AssetAnalyzeQuality",
     MemoryRuleGenerate = "MemoryRuleGenerate",
     CreationGenerate = "CreationGenerate",
-    AssetVideoTrimGenerate = "AssetVideoTrimGenerate"
+    AssetVideoTrimGenerate = "AssetVideoTrimGenerate",
+    FilmGenerate = "FilmGenerate"
 }
 export enum QueueJobStatus {
     Active = "active",

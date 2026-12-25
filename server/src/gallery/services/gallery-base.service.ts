@@ -98,6 +98,8 @@ export abstract class GalleryBaseService {
   declare protected videoFaceRepository: GalleryRepositories['videoFaceRepository'];
   declare protected personCoverRepository: GalleryRepositories['personCoverRepository'];
   declare protected creationRepository: GalleryRepositories['creationRepository'];
+  declare protected recapRepository: GalleryRepositories['recapRepository'];
+  declare protected filmRepository: GalleryRepositories['filmRepository'];
 
   declare protected identityMergePropagationService: IdentityMergePropagationService;
   declare protected faceAssignmentService: FaceAssignmentService;

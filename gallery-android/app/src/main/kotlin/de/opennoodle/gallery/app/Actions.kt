@@ -6,17 +6,9 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.testTagsAsResourceId
-import de.opennoodle.gallery.core.model.create.CollageMaker
-import de.opennoodle.gallery.ui.design.strings.LocalStrings
-import de.opennoodle.gallery.ui.design.strings.S
-import de.opennoodle.gallery.ui.design.strings.tr
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -25,7 +17,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.Dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.opennoodle.gallery.app.platform.shareIntent
 import de.opennoodle.gallery.core.api.AssetAction
 import de.opennoodle.gallery.core.api.AssetDetails
@@ -42,6 +39,8 @@ import de.opennoodle.gallery.core.model.DeviceKey
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.Route
 import de.opennoodle.gallery.core.model.RowKey
+import de.opennoodle.gallery.core.model.create.CollageMaker
+import de.opennoodle.gallery.core.model.create.Film
 import de.opennoodle.gallery.core.rest.links.LinkDraft
 import de.opennoodle.gallery.core.rest.transfer.Downloads
 import de.opennoodle.gallery.core.rest.transfer.OutgoingShares
@@ -53,9 +52,12 @@ import de.opennoodle.gallery.feature.actions.SelectionActions
 import de.opennoodle.gallery.feature.actions.SelectionActionsLayer
 import de.opennoodle.gallery.feature.actions.Shared
 import de.opennoodle.gallery.feature.collections.pick.AddToSheet
+import de.opennoodle.gallery.feature.create.tooFew
 import de.opennoodle.gallery.feature.locked.rememberLockPhotos
 import de.opennoodle.gallery.feature.viewer.TagPicker
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import de.opennoodle.gallery.ui.design.strings.LocalStrings
+import de.opennoodle.gallery.ui.design.strings.S
+import de.opennoodle.gallery.ui.design.strings.tr
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -111,6 +113,15 @@ fun BoxScope.PhotoActions(
           val collage = collageOf(details(eligible.targets.take(CollageMaker.MAX_CANDIDATES).map { it.ref.row }))
           if (collage == null) return@launch say(strings.get(S.collage_too_few))
           open(collage)
+          selected.clear()
+        }
+      },
+      AssetAction.CreateFilm to ActionHandler { eligible, selected ->
+        scope.launch {
+          val takesVideos = core.films.value?.takesVideos?.value == true
+          val film = filmOf(details(eligible.targets.take(Film.MAX_PHOTOS).map { it.ref.row }), takesVideos)
+          if (film == null) return@launch say(strings.get(tooFew(takesVideos)))
+          open(film)
           selected.clear()
         }
       },

@@ -226,6 +226,10 @@ sealed interface Route {
   @Serializable
   data class Collage(val photos: List<CreatePhoto>, val title: String = "", val count: Int = CollageMaker.START_COUNT) : Route
 
+  /** The film maker, with these [photos]. No link leads here. */
+  @Serializable
+  data class Film(val photos: List<CreatePhoto>, val title: String = "") : Route
+
   /** Suggestions made of the viewer's new photos, from [focus] on where one was tapped. */
   @Serializable
   data class Creations(val focus: RemoteId? = null) : Route

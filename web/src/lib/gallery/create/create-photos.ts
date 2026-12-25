@@ -1,8 +1,9 @@
 import { MAX_PHOTOS, MIN_PHOTOS } from '#lib/gallery/create/collage.ts';
+import { MAX_FILM_PHOTOS } from '#lib/gallery/create/film.ts';
 import { AssetTypeEnum, getAssetInfo, type AssetResponseDto } from '@immich/sdk';
 
-/** Photos to choose from in one collage: what still fits in a URL and a strip of thumbnails. */
-export const MAX_CANDIDATES = 24;
+/** Photos to choose from: a whole film. They still fit in a URL and a strip of thumbnails. */
+export const MAX_CANDIDATES = MAX_FILM_PHOTOS;
 /** Photos on the page when nobody chose how many. */
 export const START_COUNT = 4;
 
@@ -19,11 +20,15 @@ export const rememberPhotos = (assets: AssetResponseDto[]) => {
   }
 };
 
+/** What a film can be made of. */
+export const photosAndVideos = <T extends { type: AssetTypeEnum }>(assets: T[]) =>
+  assets.filter(({ type }) => type === AssetTypeEnum.Image || type === AssetTypeEnum.Video).slice(0, MAX_CANDIDATES);
+
 /** The photos that can still be opened: one that was deleted meanwhile does not cost the others. */
-export const loadPhotos = async (ids: string[]): Promise<AssetResponseDto[]> => {
+export const loadPhotos = async (ids: string[], choose = photosOnly): Promise<AssetResponseDto[]> => {
   const unique = [...new Set(ids)].slice(0, MAX_CANDIDATES);
   const results = await Promise.allSettled(unique.map(async (id) => known.get(id) ?? (await getAssetInfo({ id }))));
-  return photosOnly(results.filter((result) => result.status === 'fulfilled').map(({ value }) => value));
+  return choose(results.filter((result) => result.status === 'fulfilled').map(({ value }) => value));
 };
 
 export const startCount = (available: number, wanted?: number) =>

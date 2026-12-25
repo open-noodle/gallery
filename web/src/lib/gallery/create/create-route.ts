@@ -12,4 +12,6 @@ export const CreateRoute = {
     '/create/collage' + asQueryString({ ids: ids.join(','), title, count: count?.toString() }),
   creations: (params?: { id?: string }) => '/create/creations' + (params?.id ? `#${params.id}` : ''),
   creationRules: () => '/create/creations/rules',
+  film: ({ ids, title }: { ids: string[]; title?: string }) =>
+    '/create/film' + asQueryString({ ids: ids.join(','), title }),
 };

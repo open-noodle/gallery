@@ -63,7 +63,7 @@ class PageSearchTest {
     assertEquals(SearchedList.Places, PageSearch.listOf(Route.Places, Tab.Library))
     assertEquals("a page put in the bar is the same page", SearchedList.People(), PageSearch.listOf(null, Tab.People))
     assertEquals(SearchedList.Places, PageSearch.listOf(null, Tab.Places))
-    for (route in listOf(Route.Collections, Route.SpaceMembers(a), Route.Album(a), Route.Memory(a), Route.Partner(a), Route.Photos(PhotoList.Trash), Route.Create, Route.Collage(emptyList()), Route.Creations(a), Route.CreationRules)) {
+    for (route in listOf(Route.Collections, Route.SpaceMembers(a), Route.Album(a), Route.Memory(a), Route.Partner(a), Route.Photos(PhotoList.Trash), Route.Create, Route.Collage(emptyList()), Route.Film(emptyList()), Route.Creations(a), Route.CreationRules)) {
       assertNull("$route", PageSearch.listOf(route, Tab.Library))
     }
     for (tab in listOf(Tab.Photos, Tab.Library, Tab.Favorites, Tab.Trash, Tab.Cleanup)) assertNull("$tab", PageSearch.listOf(null, tab))

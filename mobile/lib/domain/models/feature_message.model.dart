@@ -14,8 +14,10 @@ enum FeatureHighlight {
   // gallery-fork (#931): the Spaces-in-nav card. Upstream's members above are kept as the
   // catalogue/type; the BATCH that actually renders is galleryFeatureMessageHighlights.
   spacesInNav(image: 'assets/feature_message/spaces_in_nav.webp'),
+  yearRecaps(image: 'assets/feature_message/year_recaps.webp'),
   createCollages(image: 'assets/feature_message/create_collages.webp'),
-  madeForYou(image: 'assets/feature_message/made_for_you.webp');
+  madeForYou(image: 'assets/feature_message/made_for_you.webp'),
+  filmsWithMusic(image: 'assets/feature_message/films_with_music.webp');
 
   /// Asset path of the feature screenshot, or null to show a placeholder.
   final String? image;
@@ -33,8 +35,10 @@ enum FeatureHighlight {
     FeatureHighlight.openInImmich => t.open_in_immich_title,
     FeatureHighlight.uploadToAlbum => t.upload_to_album_title,
     FeatureHighlight.spacesInNav => t.spaces_in_nav_title,
+    FeatureHighlight.yearRecaps => t.year_recaps_title,
     FeatureHighlight.createCollages => t.create_collages_title,
     FeatureHighlight.madeForYou => t.made_for_you_title,
+    FeatureHighlight.filmsWithMusic => t.films_with_music_title,
   };
 
   String body(Translations t) => switch (this) {
@@ -45,8 +49,10 @@ enum FeatureHighlight {
     FeatureHighlight.openInImmich => t.open_in_immich_body,
     FeatureHighlight.uploadToAlbum => t.upload_to_album_body,
     FeatureHighlight.spacesInNav => t.spaces_in_nav_body,
+    FeatureHighlight.yearRecaps => t.year_recaps_body,
     FeatureHighlight.createCollages => t.create_collages_body,
     FeatureHighlight.madeForYou => t.made_for_you_body,
+    FeatureHighlight.filmsWithMusic => t.films_with_music_body,
   };
 }
 

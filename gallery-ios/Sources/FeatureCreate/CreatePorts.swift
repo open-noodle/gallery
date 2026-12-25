@@ -41,6 +41,12 @@ public struct CreatePorts {
   public var openPhotos: @MainActor () -> Void = {}
   /// The suggestions. Nil where the server makes none.
   public var creations: CreationsModel?
+  /// To play in the preview of a film. Nil when there is nothing to play now.
+  public var video: @Sendable (CreatePhoto) async -> CreateVideo? = { _ in nil }
+  /// Nil without films.
+  public var films: FilmShelf?
+  /// A film that is ready, in the viewer.
+  public var openPhoto: @MainActor (RemoteId) -> Void = { _ in }
 
   public init(
     describe: any DescribeServer, memories: any Memories, picture: @escaping Picture,
@@ -71,9 +77,11 @@ public struct CollageStart: Hashable, Sendable, Identifiable {
 }
 
 extension CreatePhoto {
-  /// Nil for videos, and for what is not on the server.
-  public init?(_ facts: PhotoFacts) {
-    guard facts.kind == .image, !facts.isLocked, let id = facts.ref.remote else { return nil }
-    self.init(id: id, width: facts.width, height: facts.height, thumbHash: facts.thumbHash)
+  /// Nil for videos, unless they are wanted too, and for what is not on the server.
+  public init?(_ facts: PhotoFacts, orVideo: Bool = false) {
+    guard facts.kind == .image || orVideo && facts.kind == .video, !facts.isLocked, let id = facts.ref.remote else { return nil }
+    self.init(
+      id: id, width: facts.width, height: facts.height, thumbHash: facts.thumbHash,
+      seconds: facts.kind == .video ? Double(facts.milliseconds ?? 0) / 1_000 : nil)
   }
 }

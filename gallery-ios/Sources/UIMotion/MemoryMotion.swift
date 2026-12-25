@@ -9,6 +9,8 @@ public enum MemoryTimes {
   public static let tap = 0.28
   public static let chromeAfter = 0.06
   public static let chromeOut = 0.09
+  /// A photo that joins others on their page.
+  public static let arrival = 0.5
   /// How long the clock waits for a picture or a video that does not come: as long as a photo is up.
   public static let patience = Approved.Memory.photo
 }
@@ -50,6 +52,14 @@ public enum MemoryShape {
   /// As high as this a photo fills its frame, and the whole of it shows when the frame is the screen.
   public static let cardHeight = 230.0
   public static let overshoot = -0.15
+  // Photos that share a page.
+  /// Half of what is between them.
+  public static let seam = 1.0
+  public static let pileCorner = 10.0
+  /// How much darker those are that came before the last.
+  public static let veil = 0.28
+  /// One of a pile comes from this much larger.
+  public static let arrival = 1.12
 }
 
 extension LayerMotion {
@@ -74,6 +84,11 @@ extension LayerMotion {
       withDuration: isShown ? Motion.quick : MemoryTimes.chromeOut, delay: isShown ? MemoryTimes.chromeAfter : 0,
       options: [.curveEaseOut, .beginFromCurrentState, .allowUserInteraction], animations: change
     )
+  }
+
+  /// A photo takes its place beside the others on its page.
+  @MainActor public static func arriving(_ change: @escaping () -> Void) {
+    UIView.animate(springDuration: MemoryTimes.arrival, bounce: 0.15, options: [.beginFromCurrentState, .allowUserInteraction], animations: change)
   }
 
   /// A short fade, reduced or not.

@@ -206,6 +206,7 @@ dependencies {
   implementation(project(":ui:design"))
   implementation(project(":ui:map"))
   implementation(project(":ui:motion"))
+  implementation(project(":ui:music"))
   implementation(project(":ui:timeline"))
   implementation(libs.activity.compose)
   implementation(libs.androidx.core)

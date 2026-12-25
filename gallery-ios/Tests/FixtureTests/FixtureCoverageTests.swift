@@ -27,6 +27,10 @@ struct FixtureCoverageTests {
       file: "creations/creations.json", test: "CreationsFixtureTests",
       functions: ["applyLook", "designOf", "encodeGif", "flipbookOrder", "flipbookSize", "makesFor"], tags: ["fork"]
     ),
+    Runner(
+      file: "film/film.json", test: "FilmFixtureTests",
+      functions: ["holdFor", "suggestShape", "fillsFrame", "shotsAt", "titleAt", "lightAt", "linesOf"], tags: ["fork"]
+    ),
     Runner(file: "album_sort/album_sort.json", test: "AlbumSortFixtureTests", functions: ["sortAlbums"], tags: ["native-differs"]),
     Runner(file: "actions/appendix-b.json", test: "SelectionActionFixtureTests", functions: [], tags: []),
     Runner(file: "actions/viewer-eligibility.json", test: "ViewerActionFixtureTests", functions: [], tags: []),
@@ -51,6 +55,7 @@ struct FixtureCoverageTests {
 
   /// Run by a test of another module: its file or folder, the test, and the tags that test handles.
   static let elsewhere: [String: (test: String, tags: Set<String>)] = [
+    "memory_collage/memory_collage.json": ("MemoryCollageTests", []),
     "sync/canonical-schema.json": ("CanonicalExportTests", []),
     "sync/backfill_and_sync_ack": ("SyncFixtureTests", []),
     "sync/deletes": ("SyncFixtureTests", []),

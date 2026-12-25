@@ -9,6 +9,7 @@ import UIMotion
 public struct CreateFlow: View {
   @State private var model: CreateModel
   @State private var collage: CollageStart?
+  @State private var film: FilmStart?
   private let close: () -> Void
 
   public init(_ ports: CreatePorts, close: @escaping () -> Void) {
@@ -18,8 +19,9 @@ public struct CreateFlow: View {
 
   public var body: some View {
     NavigationStack {
-      CreateScreen(model, collage: $collage, close: close)
+      CreateScreen(model, collage: $collage, film: $film, close: close)
         .navigationDestination(item: $collage) { CollageScreen(model.ports, $0) }
+        .navigationDestination(item: $film) { FilmScreen(model.ports, $0) }
     }
   }
 }
@@ -27,19 +29,22 @@ public struct CreateFlow: View {
 struct CreateScreen: View {
   @Bindable private var model: CreateModel
   @Binding private var collage: CollageStart?
+  @Binding private var film: FilmStart?
   private let close: () -> Void
   @FocusState private var isTyping: Bool
   @Environment(\.strings) private var tr
 
-  init(_ model: CreateModel, collage: Binding<CollageStart?>, close: @escaping () -> Void) {
+  init(_ model: CreateModel, collage: Binding<CollageStart?>, film: Binding<FilmStart?>, close: @escaping () -> Void) {
     self.model = model
     _collage = collage
+    _film = film
     self.close = close
   }
 
   var body: some View {
     ScrollView {
       VStack(alignment: .leading, spacing: 30) {
+        if let films = model.films?.films, !films.isEmpty { VStack(spacing: 8) { FilmList(films: films, open: model.ports.openPhoto) } }
         describe
         if !model.moments.isEmpty { moments }
         pick
@@ -52,6 +57,7 @@ struct CreateScreen: View {
     .navigationTitle(tr(S.create))
     .toolbar { CancelButton(action: close) }
     .task { await model.run() }
+    .task(id: model.ports.films?.isMaking) { await model.ports.films?.follow() }
   }
 
   private func title(_ key: StringKey) -> some View { Text(tr(key)).font(.title3.bold()).accessibilityAddTraits(.isHeader) }
@@ -82,7 +88,7 @@ struct CreateScreen: View {
         .accessibilityIdentifier("create-text")
       MainButton(tr(S.create_describe_find), isBusy: model.isFinding, action: find).disabled(!model.canFind).accessibilityIdentifier("create-find")
       if let problem = model.problem { Notice(tr(problem), .problem).accessibilityIdentifier("create-problem") }
-      if let found = model.found { FoundView(model: model, found: found) { collage = $0 } }
+      if let found = model.found { FoundView(model: model, found: found, make: { collage = $0 }, makeFilm: { film = $0 }) }
     }
   }
 
@@ -107,6 +113,18 @@ struct CreateScreen: View {
           .accessibilityElement(children: .ignore)
           .accessibilityLabel(moment.title).accessibilityAddTraits(.isButton)
           .accessibilityIdentifier("create-moment")
+          .overlay(alignment: .topTrailing) {
+            if let start = model.film(of: moment) {
+              Button { film = start } label: {
+                Image(systemName: "movieclapper").font(.subheadline.weight(.semibold)).foregroundStyle(.black)
+                  .frame(width: 34, height: 34).background(.white.opacity(0.9), in: .circle)
+                  .padding(5).contentShape(.circle)
+              }
+              .buttonStyle(PressStyle())
+              .accessibilityLabel(tr(S.film_of, ["title": .text(moment.title)]))
+              .accessibilityIdentifier("create-moment-film")
+            }
+          }
         }
       }
     }
@@ -117,7 +135,7 @@ struct CreateScreen: View {
   private var pick: some View {
     VStack(alignment: .leading, spacing: 12) {
       title(S.create_pick)
-      Text(tr(S.create_pick_hint)).font(.subheadline).foregroundStyle(.secondary)
+      Text(tr(model.films == nil ? S.create_pick_hint : S.create_pick_hint_film)).font(.subheadline).foregroundStyle(.secondary)
       Button(tr(S.photos), systemImage: "photo.on.rectangle") { model.ports.openPhotos() }.button(.secondary).accessibilityIdentifier("create-pick")
     }
   }
@@ -136,7 +154,7 @@ extension CreateScreen {
 
 /// What the server understood, and the photos it found.
 private struct FoundView: View {
-  let model: CreateModel, found: Described, make: (CollageStart) -> Void
+  let model: CreateModel, found: Described, make: (CollageStart) -> Void, makeFilm: (FilmStart) -> Void
   @Environment(\.strings) private var tr
 
   private static func symbol(_ kind: Described.Kind) -> String {
@@ -179,6 +197,9 @@ private struct FoundView: View {
       }
       if let start = model.collage {
         MainButton(tr(S.create_collage)) { make(start) }.accessibilityIdentifier("create-collage")
+        if let film = model.film {
+          Button(tr(S.create_film), systemImage: "movieclapper") { makeFilm(film) }.button(.secondary, wide: true).accessibilityIdentifier("create-film")
+        }
       } else {
         Text(tr(found.photos.isEmpty ? S.create_describe_nothing : S.create_describe_only_one)).font(.subheadline)
           .accessibilityIdentifier("create-nothing")

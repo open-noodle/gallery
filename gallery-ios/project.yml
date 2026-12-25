@@ -57,6 +57,7 @@ targets:
       - { package: GalleryKit, product: GalleryStrings }
       - { package: GalleryKit, product: UIDesign }
       - { package: GalleryKit, product: UIMotion }
+      - { package: GalleryKit, product: UIMusic }
       - { package: GalleryKit, product: UITimeline }
       - { package: GalleryKit, product: ShareHandOver }
       - { package: GalleryKit, product: HomeWidgets }
@@ -155,6 +156,7 @@ targets:
       - { package: GalleryKit, product: FeatureSharing }
       - { package: GalleryKit, product: FeatureEditor }
       - { package: GalleryKit, product: UIMotion }
+      - { package: GalleryKit, product: UIMusic }
       - { package: GalleryKit, product: UITimeline }
       - { package: GalleryKit, product: FeatureAlbums }
       - { package: GalleryKit, product: FeatureSpaces }

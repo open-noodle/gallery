@@ -21,6 +21,19 @@ extension Features {
       SelectionMore(id: "create-collage", title: S.create_collage, symbol: "square.grid.2x2") { [weak self] rows, done in
         self?.collage(of: rows, done)
       })
+    let films = films
+    actions.hooks.more.append(
+      SelectionMore(id: "create-film", title: S.create_film, symbol: "movieclapper", shows: { films.isSupported }) { [weak self] rows, done in
+        self?.film(of: rows, done)
+      })
+    let link = core.connection.link
+    // Whether the server makes any decides what a selection offers, long before Create is opened. The app may have started without a line.
+    Task { [weak films] in
+      for await now in link.values() where now?.isAvailable == true {
+        await films?.load()
+        if films?.isSupported != false { return }
+      }
+    }
   }
 
   func showCreate() {
@@ -117,7 +130,7 @@ extension Features {
 
   /// The selection stays when nothing comes of it.
   private func collage(of rows: [ViewerRow], _ done: @escaping @MainActor () -> Void) {
-    let photos = rows.compactMap(CreatePhoto.init)
+    let photos = rows.compactMap { CreatePhoto($0) }
     guard photos.count >= Collage.minPhotos else {
       toasts.say(main.strings(S.collage_too_few))
       return
@@ -127,9 +140,20 @@ extension Features {
     done()
   }
 
+  private func film(of rows: [ViewerRow], _ done: @escaping @MainActor () -> Void) {
+    let takesVideos = films.takesVideos, photos = rows.compactMap { CreatePhoto($0, orVideo: takesVideos) }
+    guard photos.count >= Film.minPhotos else {
+      toasts.say(main.strings(takesVideos ? S.film_items_too_few : S.film_too_few))
+      return
+    }
+    let sheets = sheets, ports = createPorts()
+    sheets.present(AnyView(NavigationStack { FilmScreen(ports, FilmStart(photos)) { sheets.dismiss() } }))
+    done()
+  }
+
   private func createPorts() -> CreatePorts {
     let core = core, session = session, strings = main.strings, words = MemoryWords(strings), loader = core.library.loader
-    return CreatePorts(
+    var ports = CreatePorts(
       describe: DescribeCalls(ApiCaller(core.connection.transport(session))), memories: core.memories,
       picture: { photo, size in
         guard let request = Self.request(photo, size) else { throw AppError.gone }
@@ -137,6 +161,19 @@ extension Features {
       },
       save: { data, name in try await Self.save(data, name, core, session) }, strings: strings, title: { words.title($0) }
     )
+    let sheets = sheets, videos = viewer.videos
+    ports.video = { photo in
+      guard let ref = AssetRef(row: RowKey(server: photo.id), remote: photo.id) else { return nil }
+      var row = ViewerRow(ref: ref, createdAt: 0)
+      row.isVideo = true
+      return await videos.video(row).map { CreateVideo($0.asset, keeping: $0) }
+    }
+    ports.films = films
+    ports.openPhoto = { [weak main] id in
+      sheets.dismiss()
+      Task { await main?.openPhoto(id) }
+    }
+    return ports
   }
 
   nonisolated private static func request(_ photo: CreatePhoto, _ size: CreatePictureSize) -> ImageRequest? {
@@ -202,9 +239,11 @@ extension Features {
 }
 
 private extension CreatePhoto {
-  /// Nil for videos, for what is not on the server and for what must not be seen outside its folder.
-  init?(_ row: ViewerRow) {
-    guard !row.isVideo, !row.isTrashed, row.visibility != .locked, let id = row.ref.remote else { return nil }
-    self.init(id: id, width: row.width, height: row.height, thumbHash: row.thumbHash.map { [UInt8]($0) })
+  /// Nil for videos, unless they are wanted too, for what is not on the server and for what must not be seen outside its folder.
+  init?(_ row: ViewerRow, orVideo: Bool = false) {
+    guard !row.isVideo || orVideo, !row.isTrashed, row.visibility != .locked, let id = row.ref.remote else { return nil }
+    self.init(
+      id: id, width: row.width, height: row.height, thumbHash: row.thumbHash.map { [UInt8]($0) },
+      seconds: row.isVideo ? Double(row.durationMs ?? 0) / 1_000 : nil)
   }
 }

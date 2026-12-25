@@ -48,6 +48,7 @@
         "cleanup_decision_assetId_fkey",
         "creation_asset_assetId_fkey",
         "creation_savedAssetId_fkey",
+        "film_assetId_fkey",
         "shared_space_asset_assetId_fkey",
         "shared_space_face_match_backfill_target_assetId_fkey",
         "shared_space_thumbnailAssetId_fkey"
@@ -108,6 +109,7 @@
         "face_person_verdict_actorId_fkey",
         "face_repair_decline_declinedBy_fkey",
         "face_repair_scan_requestedBy_fkey",
+        "film_ownerId_fkey",
         "library_user_userId_fkey",
         "person_group_split_ownerId_fkey",
         "person_group_split_person_ownerId_fkey",

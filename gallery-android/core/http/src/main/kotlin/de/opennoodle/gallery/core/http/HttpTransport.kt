@@ -55,13 +55,16 @@ data class ApiRequest(
   val path: List<String>,
   val query: List<Pair<String, Any?>> = emptyList(),
   val body: String? = null,
-  /** Sent as a form instead of [body]. */
-  val file: ApiFile? = null,
+  /** Sent instead of [body]. */
+  val form: ApiForm? = null,
   /** Of the answer; see [Most]. */
   val most: Long = Most.LIST,
 )
 
-/** A small file, held in memory: a profile picture. Photos have an upload of their own. */
+/** Fields and files, in this order. */
+class ApiForm(val files: List<ApiFile>, val texts: List<Pair<String, String>> = emptyList())
+
+/** A small file, held in memory: a profile picture, a film's music. Photos have an upload of their own. */
 class ApiFile(val field: String, val name: String, val type: String, val bytes: ByteArray)
 
 /**
@@ -95,9 +98,11 @@ class HttpTransport(
       }
     }.build()
     val needsBody = request.method in setOf("POST", "PUT", "PATCH")
-    val form = request.file?.let {
-      MultipartBody.Builder().setType(MultipartBody.FORM)
-        .addFormDataPart(it.field, it.name, it.bytes.toRequestBody(it.type.toMediaType())).build()
+    val form = request.form?.let { form ->
+      MultipartBody.Builder().setType(MultipartBody.FORM).apply {
+        form.texts.forEach { (name, text) -> addFormDataPart(name, text) }
+        form.files.forEach { addFormDataPart(it.field, it.name, it.bytes.toRequestBody(it.type.toMediaType())) }
+      }.build()
     }
     val body = form ?: (request.body ?: if (needsBody) "" else null)?.toRequestBody(if (request.body != null) JSON else null)
     return Request.Builder().url(url).method(request.method, body).header("Accept", "application/json")
