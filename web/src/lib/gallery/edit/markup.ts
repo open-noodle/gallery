@@ -33,6 +33,15 @@ export const markupFont = (id: MarkupFont | undefined, size: number, appFont = '
   const { family, weight } = MARKUP_FONTS[id ?? MarkupFont.Plain] ?? MARKUP_FONTS.plain;
   return `${weight} ${size}px ${family || appFont}`;
 };
+export const appFont = () => getComputedStyle(document.body).fontFamily || 'sans-serif';
+
+/** A canvas draws with another font while the wanted one is still loading. */
+export const loadMarkupFonts = (marks: MarkupMark[]) => {
+  const fonts = new Set(marks.filter(({ text }) => text !== undefined).map(({ font }) => font));
+  const loads = [...fonts].map((font) => document.fonts.load(markupFont(font, 20, appFont())));
+  // One that can't be loaded is drawn with what its family falls back to.
+  return Promise.allSettled(loads);
+};
 
 export const FREEHAND: MarkupKind[] = [MarkupKind.Pen, MarkupKind.Highlighter, MarkupKind.Pencil];
 /** Marks between two ends, or drawn by hand: every point of them turns with the photo. The others keep their shape. */
@@ -46,12 +55,20 @@ export const FILLABLE = new Set<MarkupKind>([
   MarkupKind.Bubble,
   MarkupKind.Text,
 ]);
+/** How large a text can be made. */
+export const TEXT_SIZE = { min: 15, max: 600 };
 /** The server takes this many numbers for one line. */
 const MAX_NUMBERS = 4000;
 const LINE_HEIGHT = 1.2;
 
 export const isHighlight = ({ kind }: MarkupMark) => kind === MarkupKind.Highlighter;
 export const isMagnifier = ({ kind }: MarkupMark) => kind === MarkupKind.Magnifier;
+
+/** One emoji: a flag, a key, or a picture with its skin tone and whatever is joined to it. */
+const EMOJI =
+  /^(?:\p{RI}{2}|[\d#*]\u{FE0F}?\u{20E3}|\p{ExtPict}[\p{EMod}\u{FE0F}]?[\u{E0020}-\u{E007F}]*(?:\u{200D}\p{ExtPict}[\p{EMod}\u{FE0F}]?)*)$/u;
+/** A sticker is a text of one emoji, so nothing that reads marks has to know stickers. */
+export const isSticker = ({ kind, text = '' }: MarkupMark) => kind === MarkupKind.Text && EMOJI.test(text);
 
 const factors = ({ width, height, degrees }: View) => {
   const zoom = straightenZoom({ width, height }, degrees);
@@ -114,11 +131,25 @@ let measuring: OffscreenCanvasRenderingContext2D | undefined;
 const setFont = (context: Context, font: string) => {
   context.font = font;
 };
+/** How far a text reaches from where it is drawn. The line an emoji is on has much more room under it than over it. */
+const inkOf = (context: Context, text: string) => {
+  const ink = context.measureText(text);
+  return {
+    left: ink.actualBoundingBoxLeft,
+    right: ink.actualBoundingBoxRight,
+    top: ink.actualBoundingBoxAscent,
+    bottom: ink.actualBoundingBoxDescent,
+  };
+};
 /** How much room a text takes, upright. */
 const textSize = ({ text = '', font, width }: MarkupMark, view: View, appFont?: string): Point => {
   measuring ??= new OffscreenCanvas(1, 1).getContext('2d')!;
   const size = width * unitOf(view);
   setFont(measuring, markupFont(font, size, appFont));
+  if (EMOJI.test(text)) {
+    const { left, right, top, bottom } = inkOf(measuring, text);
+    return [left + right, top + bottom];
+  }
   const lines = text.split('\n');
   return [Math.max(...lines.map((line) => measuring!.measureText(line).width)), lines.length * size * LINE_HEIGHT];
 };
@@ -224,6 +255,11 @@ const drawText = (context: Context, mark: MarkupMark, view: View, appFont?: stri
     context.fillStyle = isDark(mark.color) ? '#ffffff' : '#111111';
   }
   setFont(context, markupFont(mark.font, size, appFont));
+  if (isSticker(mark)) {
+    const { left, right, top, bottom } = inkOf(context, mark.text!);
+    context.fillText(mark.text!, (left - right) / 2, (top - bottom) / 2);
+    return;
+  }
   context.textAlign = 'center';
   context.textBaseline = 'middle';
   const lines = (mark.text ?? '').split('\n');

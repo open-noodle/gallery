@@ -180,6 +180,121 @@ test('changes the layout, moves, replaces and removes photos', async ({ page, da
   }
 });
 
+test('gives the photos a look', async ({ page, data }) => {
+  const assets = addPhotos(data, 3);
+  await page.goto(`/create/collage?count=3&ids=${assets.map(({ id }) => id).join(',')}`);
+  await expect.poll(() => colorsOf(page)).toBeGreaterThan(4);
+  /** Whether the middle of each frame is gray. */
+  const areGray = () =>
+    page.getByTestId('collage').evaluate((element) => {
+      const canvas = element as HTMLCanvasElement;
+      const page = canvas.getBoundingClientRect();
+      return [...canvas.parentElement!.querySelectorAll('button[aria-label="collage_photo_number"]')].map((frame) => {
+        const { x, y, width, height } = frame.getBoundingClientRect();
+        const scale = canvas.width / page.width;
+        const { data } = canvas
+          .getContext('2d')!
+          .getImageData((x - page.x + width / 4) * scale, (y - page.y + height / 4) * scale, width / 2, height / 2);
+        for (let i = 0; i < data.length; i += 4) {
+          if (Math.max(data[i], data[i + 1], data[i + 2]) - Math.min(data[i], data[i + 1], data[i + 2]) > 2) {
+            return false;
+          }
+        }
+        return true;
+      });
+    });
+  expect(await areGray()).toEqual([false, false, false]);
+
+  await page.getByRole('button', { name: 'editor_looks' }).click();
+  await page.getByRole('button', { name: 'editor_look_mono' }).click();
+  await expect.poll(areGray).toEqual([true, true, true]);
+  await expect(page.getByLabel('editor_strength')).toHaveValue('100');
+
+  await frames(page).nth(1).click();
+  await expect(page.getByText('collage_look_one')).toBeVisible();
+  await page.getByRole('button', { name: 'editor_look_original' }).click();
+  await expect.poll(areGray).toEqual([true, false, true]);
+  await page.getByRole('button', { name: 'all_photos' }).click();
+  await expect(page.getByRole('button', { name: 'editor_look_mono' })).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('draws on the collage, adds a sticker and saves both', async ({ page, data, api }) => {
+  const assets = addPhotos(data, 3);
+  api.on({
+    uploadAsset: () => ({ status: 201, json: { id: assets[0].id, status: AssetMediaStatus.Created } }),
+  });
+  await page.goto(`/create/collage?count=3&ids=${assets.map(({ id }) => id).join(',')}`);
+  await expect.poll(() => colorsOf(page)).toBeGreaterThan(4);
+  // Keeps the picture that is saved, to look at it afterwards.
+  await page.evaluate(() => {
+    const { toBlob } = HTMLCanvasElement.prototype;
+    Object.defineProperty(HTMLCanvasElement.prototype, 'toBlob', {
+      value(this: HTMLCanvasElement, ...args: Parameters<typeof toBlob>) {
+        Object.assign(globalThis, { saved: this });
+
+        toBlob.apply(this, args);
+      },
+    });
+  });
+  /** The color that was saved at a place, given in parts of the page. */
+  const savedAt = (x: number, y: number) =>
+    page.evaluate(
+      ([x, y]) => {
+        const { saved } = globalThis as unknown as { saved: HTMLCanvasElement };
+        return [...saved.getContext('2d')!.getImageData(x * saved.width, y * saved.height, 1, 1).data].slice(0, 3);
+      },
+      [x, y],
+    );
+
+  await page.getByRole('button', { name: 'editor_markup', exact: true }).click();
+  await expect(page.getByTestId('collage-strip')).toBeHidden();
+  await expect(page.getByRole('button', { name: 'editor_markup_magnifier' })).toBeHidden();
+  await page.getByRole('slider', { name: 'editor_markup_thickness' }).fill('40');
+  const box = (await page.getByTestId('markup-pad').boundingBox())!;
+  await page.mouse.move(box.x + box.width * 0.1, box.y + box.height * 0.2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.9, box.y + box.height * 0.2, { steps: 8 });
+  await page.mouse.up();
+  await expect(page.getByRole('button', { name: 'undo' })).toBeEnabled();
+
+  await page.getByRole('button', { name: 'editor_markup_sticker' }).click();
+  await page.getByRole('searchbox', { name: 'editor_sticker_search' }).fill('party popper');
+  await page.getByRole('button', { name: 'party popper' }).click();
+  await expect(page.getByTestId('stickers')).toBeHidden();
+  const sticker = (await page.getByTestId('markup-selection').boundingBox())!;
+  expect(sticker.x + sticker.width / 2).toBeCloseTo(box.x + box.width / 2, -1);
+  // An emoji has no words, font or color to change.
+  await expect(page.getByRole('textbox', { name: 'editor_markup_text' })).toBeHidden();
+  await expect(page.getByRole('button', { name: 'editor_markup_red' })).toBeHidden();
+
+  // Its corner makes it larger.
+  const handle = (await page.getByTestId('markup-handle').boundingBox())!;
+  await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(handle.x + 40, handle.y + 40, { steps: 4 });
+  await page.mouse.up();
+  await expect
+    .poll(async () => (await page.getByTestId('markup-selection').boundingBox())!.width)
+    .toBeGreaterThan(sticker.width * 1.2);
+
+  await page.getByRole('button', { name: 'save', exact: true }).click();
+  await expect(page.getByRole('link', { name: 'collage_view' })).toBeVisible();
+  expect(api.uploadAsset).toHaveBeenCalled();
+  expect(await savedAt(0.5, 0.2)).toEqual([229, 56, 59]);
+
+  // Taking a step back makes it a collage that is not saved yet.
+  await page.getByRole('button', { name: 'undo' }).click();
+  await expect(page.getByRole('link', { name: 'collage_view' })).toBeHidden();
+
+  // The last sticker comes first the next time.
+  await page.getByRole('button', { name: 'editor_markup_sticker' }).click();
+  await expect(page.getByTestId('sticker-grid').getByRole('button')).toHaveText(['🎉']);
+
+  await page.getByRole('button', { name: 'collage_design' }).click();
+  await expect(page.getByTestId('collage-strip')).toBeVisible();
+  await expect(page.getByTestId('markup-pad')).toBeHidden();
+});
+
 test('starts from the photos selected on the Photos page', async ({ page, data, app }) => {
   const [first, second] = data.addTimeline({ years: 1 });
   await page.goto('/photos');

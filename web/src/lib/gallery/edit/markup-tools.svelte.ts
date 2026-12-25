@@ -1,6 +1,7 @@
-import { imageAdjustManager } from '#lib/gallery/edit/image-adjust-manager.svelte.ts';
-import { appFont, currentView } from '#lib/gallery/edit/markup-drawing.ts';
+import type { MarkStep } from '#lib/gallery/edit/image-adjust-manager.svelte.ts';
 import {
+  TEXT_SIZE,
+  appFont,
   boxOf,
   cornersFor,
   extend,
@@ -10,10 +11,11 @@ import {
   toFrame,
   toPhoto,
   unitOf,
+  type Box,
   type Point,
+  type View,
 } from '#lib/gallery/edit/markup.ts';
 import { editorSignature } from '#lib/gallery/stores/preferences.store.ts';
-import { transformManager } from '#lib/managers/edit/transform-manager.svelte.ts';
 import { MarkupFont, MarkupKind, type MarkupMark } from '@immich/sdk';
 import { get } from 'svelte/store';
 
@@ -56,26 +58,47 @@ const RULER_STEP = 15;
 
 const isDrawing = (tool: MarkupTool): tool is DrawingTool => (DRAWING_TOOLS as readonly MarkupTool[]).includes(tool);
 
-/** The Markup tab. What is drawn belongs to `imageAdjustManager`, whose history it is part of. */
-class MarkupTools {
+/** What is drawn on: a photo in the editor, or a collage. It owns the marks and their history. */
+export type MarkupTarget = {
+  marks: MarkupMark[];
+  /** Which of the marks is selected, or -1. */
+  selectedMark: number;
+  commitMarks: (mark: MarkStep, group?: string) => void;
+  readonly view: View;
+  /** The part of the frame that can be seen: what is added goes in the middle of it. */
+  readonly region: Box;
+  /** Where a pointer is in the frame, if that is not simply where it is on the page. */
+  positionOf?: (event: PointerEvent) => Point;
+  /** Whether a magnifier can show what is under it. Left out, there is none to add. */
+  readonly magnifier?: 'ready' | 'waiting' | 'blocked';
+};
+
+/** The tools that draw on a target. */
+export class MarkupTools {
+  readonly target: MarkupTarget;
   tool = $state<MarkupTool>(MarkupKind.Pen);
   isRuler = $state(false);
   color = $state<string>(MARKUP_COLORS.red);
   widths = $state<Record<DrawingTool, number>>({ pen: 6, highlighter: 28, pencil: 4 });
   opacities = $state<Record<DrawingTool, number>>({ pen: 100, highlighter: 45, pencil: 90 });
   isSigning = $state(false);
+  isPickingSticker = $state(false);
 
-  view = $derived(currentView(imageAdjustManager.current.straighten));
-  selected = $derived<MarkupMark | undefined>(
-    this.tool === 'select' ? imageAdjustManager.marks[imageAdjustManager.selectedMark] : undefined,
+  view = $derived.by(() => this.target.view);
+  selected = $derived.by<MarkupMark | undefined>(() =>
+    this.tool === 'select' ? this.target.marks[this.target.selectedMark] : undefined,
   );
   drawing = $derived(isDrawing(this.tool) ? this.tool : undefined);
 
   /** A line that is being drawn, or a mark that is being moved. */
   #stroke: Stroke | undefined;
-  #move: { start: Point; points: number[]; handle?: number } | undefined;
+  #move: { start: Point; mark: MarkupMark; handle?: number } | undefined;
   #before: MarkupMark[] = [];
   #hold: ReturnType<typeof setTimeout> | undefined;
+
+  constructor(target: MarkupTarget) {
+    this.target = target;
+  }
 
   /** Ends typing. A text without a word would be a mark nobody can see. */
   finishText() {
@@ -83,7 +106,7 @@ class MarkupTools {
       return;
     }
     if (this.selected.text.trim()) {
-      imageAdjustManager.commitMarks('changed', `${imageAdjustManager.selectedMark}:text`);
+      this.target.commitMarks('changed', `${this.target.selectedMark}:text`);
     } else {
       this.removeSelected();
     }
@@ -92,8 +115,9 @@ class MarkupTools {
   choose(tool: MarkupTool) {
     this.finishText();
     this.tool = tool;
-    imageAdjustManager.selectedMark = -1;
+    this.target.selectedMark = -1;
     this.isSigning = false;
+    this.isPickingSticker = false;
     if (!isDrawing(tool)) {
       this.isRuler = false;
     }
@@ -112,11 +136,9 @@ class MarkupTools {
       return;
     }
     const changed = { ...this.selected, ...values };
-    imageAdjustManager.marks = imageAdjustManager.marks.map((mark, i) =>
-      i === imageAdjustManager.selectedMark ? changed : mark,
-    );
+    this.target.marks = this.target.marks.map((mark, i) => (i === this.target.selectedMark ? changed : mark));
     if (isDone) {
-      imageAdjustManager.commitMarks('changed', `${imageAdjustManager.selectedMark}:${Object.keys(values).join(',')}`);
+      this.target.commitMarks('changed', `${this.target.selectedMark}:${Object.keys(values).join(',')}`);
     }
   }
 
@@ -127,14 +149,14 @@ class MarkupTools {
 
   removeSelected() {
     if (this.selected) {
-      imageAdjustManager.marks = imageAdjustManager.marks.filter((_, i) => i !== imageAdjustManager.selectedMark);
-      imageAdjustManager.selectedMark = -1;
-      imageAdjustManager.commitMarks('erased');
+      this.target.marks = this.target.marks.filter((_, i) => i !== this.target.selectedMark);
+      this.target.selectedMark = -1;
+      this.target.commitMarks('erased');
     }
   }
 
   /** Puts something in the middle of what the crop keeps. */
-  add(kind: AddedKind, text = '') {
+  add(kind: AddedKind, text = '', step: MarkStep = kind) {
     const signature = get(editorSignature);
     if (kind === MarkupKind.Signature && !signature) {
       this.choose('select');
@@ -142,7 +164,7 @@ class MarkupTools {
       return;
     }
     const { view } = this;
-    const { region } = transformManager;
+    const { region } = this.target;
     const size = Math.min(region.width, region.height);
     const [x, y] = [region.x + region.width / 2, region.y + region.height / 2];
     const isQuarter = view.rotation % 180 !== 0;
@@ -154,7 +176,7 @@ class MarkupTools {
     let mark: MarkupMark;
     switch (kind) {
       case MarkupKind.Text: {
-        const width = Math.round((size * 0.12) / unitOf(view));
+        const width = Math.round((size * (step === 'sticker' ? 0.28 : 0.12)) / unitOf(view));
         mark = { ...base, width, text, font: MarkupFont.Plain, points: toPhoto(view, x, y) };
         break;
       }
@@ -187,9 +209,20 @@ class MarkupTools {
       }
     }
     this.choose('select');
-    imageAdjustManager.marks = [...imageAdjustManager.marks, mark];
-    imageAdjustManager.selectedMark = imageAdjustManager.marks.length - 1;
-    imageAdjustManager.commitMarks(kind);
+    this.target.marks = [...this.target.marks, mark];
+    this.target.selectedMark = this.target.marks.length - 1;
+    this.target.commitMarks(step);
+  }
+
+  /** Opens or closes the stickers to choose from. */
+  toggleStickers() {
+    const isOpening = !this.isPickingSticker;
+    this.choose('select');
+    this.isPickingSticker = isOpening;
+  }
+
+  addSticker(emoji: string) {
+    this.add(MarkupKind.Text, emoji, 'sticker');
   }
 
   /** Keeps a signature on this device, and puts it on the photo. */
@@ -202,8 +235,12 @@ class MarkupTools {
   /** Where the selected mark can be pulled into another shape, in the frame. */
   handles = $derived.by((): { index: number; x: number; y: number }[] => {
     const { selected: mark, view } = this;
-    if (!mark || mark.kind === MarkupKind.Text || this.drawing) {
+    if (!mark || this.drawing) {
       return [];
+    }
+    if (mark.kind === MarkupKind.Text) {
+      const { x, y, width, height } = boxOf(mark, view, appFont());
+      return [{ index: 1, x: x + width, y: y + height }];
     }
     const points = pairs(mark.points);
     if (mark.kind === MarkupKind.Arrow || mark.kind === MarkupKind.Line || mark.kind === MarkupKind.Magnifier) {
@@ -224,17 +261,17 @@ class MarkupTools {
 
   press(x: number, y: number, slack: number, handle?: number) {
     this.finishText();
-    this.#before = imageAdjustManager.marks;
+    this.#before = this.target.marks;
     if (this.tool === 'eraser') {
       this.#erase(x, y, slack);
       return;
     }
     if (this.tool === 'select') {
       if (handle === undefined) {
-        imageAdjustManager.selectedMark = markAt(imageAdjustManager.marks, x, y, this.view, slack, appFont());
+        this.target.selectedMark = markAt(this.target.marks, x, y, this.view, slack, appFont());
       }
       if (this.selected) {
-        this.#move = { start: [x, y], points: this.selected.points, handle };
+        this.#move = { start: [x, y], mark: this.selected, handle };
       }
       return;
     }
@@ -247,7 +284,7 @@ class MarkupTools {
       points: toPhoto(this.view, x, y),
     };
     this.#stroke = { start: [x, y], last: [x, y], path: [[x, y]], isNeat: false };
-    imageAdjustManager.marks = [...imageAdjustManager.marks, mark];
+    this.target.marks = [...this.target.marks, mark];
   }
 
   drag(x: number, y: number, slack: number) {
@@ -262,14 +299,14 @@ class MarkupTools {
 
   release() {
     clearTimeout(this.#hold);
-    const { marks } = imageAdjustManager;
+    const { marks } = this.target;
     const difference = marks.length - this.#before.length;
     if (difference > 0) {
-      imageAdjustManager.commitMarks(marks.at(-1)!.kind);
+      this.target.commitMarks(marks.at(-1)!.kind);
     } else if (difference < 0) {
-      imageAdjustManager.commitMarks('erased');
+      this.target.commitMarks('erased');
     } else if (marks !== this.#before) {
-      imageAdjustManager.commitMarks('changed');
+      this.target.commitMarks('changed');
     }
     this.#stroke = undefined;
     this.#move = undefined;
@@ -279,7 +316,7 @@ class MarkupTools {
   cancel() {
     clearTimeout(this.#hold);
     if (this.#stroke || this.#move || this.tool === 'eraser') {
-      imageAdjustManager.marks = this.#before;
+      this.target.marks = this.#before;
     }
     this.#stroke = undefined;
     this.#move = undefined;
@@ -306,14 +343,15 @@ class MarkupTools {
   }
 
   #erase(x: number, y: number, slack: number) {
-    const index = markAt(imageAdjustManager.marks, x, y, this.view, slack, appFont());
+    const index = markAt(this.target.marks, x, y, this.view, slack, appFont());
     if (index !== -1) {
-      imageAdjustManager.marks = imageAdjustManager.marks.filter((_, i) => i !== index);
+      this.target.marks = this.target.marks.filter((_, i) => i !== index);
     }
   }
 
   #moveTo(x: number, y: number) {
-    const { start, points, handle } = this.#move!;
+    const { start, mark, handle } = this.#move!;
+    const { points, kind } = mark;
     const [dx, dy] = [x - start[0], y - start[1]];
     if (!this.selected || (dx === 0 && dy === 0)) {
       return;
@@ -322,8 +360,14 @@ class MarkupTools {
       this.change({ points: this.#shifted(points, dx, dy) }, false);
       return;
     }
-    const mark = { ...this.selected, points };
-    const { kind } = mark;
+    if (kind === MarkupKind.Text) {
+      // It grows around its middle, as far as its corner is pulled.
+      const { width, height, ...corner } = boxOf(mark, this.view, appFont());
+      const [middleX, middleY] = [corner.x + width / 2, corner.y + height / 2];
+      const size = (mark.width * Math.hypot(x - middleX, y - middleY) * 2) / (Math.hypot(width, height) || 1);
+      this.change({ width: Math.min(Math.max(Math.round(size), TEXT_SIZE.min), TEXT_SIZE.max) }, false);
+      return;
+    }
     if (kind === MarkupKind.Arrow || kind === MarkupKind.Line || kind === MarkupKind.Magnifier) {
       this.change(
         { points: pairs(points).flatMap((point, i) => (i === handle ? toPhoto(this.view, x, y) : point)) },
@@ -346,8 +390,8 @@ class MarkupTools {
   }
 
   #setLast(values: Partial<MarkupMark>) {
-    const { marks } = imageAdjustManager;
-    imageAdjustManager.marks = [...marks.slice(0, -1), { ...marks.at(-1)!, ...values }];
+    const { marks } = this.target;
+    this.target.marks = [...marks.slice(0, -1), { ...marks.at(-1)!, ...values }];
   }
 
   #draw(stroke: Stroke, x: number, y: number) {
@@ -365,7 +409,7 @@ class MarkupTools {
     }
     stroke.last = [x, y];
     stroke.path.push([x, y]);
-    this.#setLast({ points: extend(imageAdjustManager.marks.at(-1)!.points, toPhoto(this.view, x, y)) });
+    this.#setLast({ points: extend(this.target.marks.at(-1)!.points, toPhoto(this.view, x, y)) });
     clearTimeout(this.#hold);
     this.#hold = setTimeout(() => this.#neaten(stroke), HOLD);
   }
@@ -389,5 +433,3 @@ class MarkupTools {
     });
   }
 }
-
-export const markupTools = new MarkupTools();

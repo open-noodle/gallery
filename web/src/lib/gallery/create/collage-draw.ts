@@ -1,3 +1,4 @@
+import { drawWithLook, type Look } from '#lib/gallery/create/collage-looks.ts';
 import {
   PAGE_WIDTH,
   TITLE_SIZE,
@@ -31,7 +32,7 @@ export type CollageDesign = {
   titleColor?: string;
   cuts?: Cuts;
 };
-export type CollagePhoto = { image?: HTMLImageElement; view: View };
+export type CollagePhoto = { image?: HTMLImageElement; view: View; look?: Look };
 
 /** `plain` is the font of the app. The others fall back to what the device has. */
 export const TITLE_FONTS = {
@@ -123,7 +124,12 @@ const drawRim = (context: CanvasRenderingContext2D, frame: Frame, background: st
   context.restore();
 };
 
-const drawPhoto = (context: CanvasRenderingContext2D, frame: Frame, corners: number, { image, view }: CollagePhoto) => {
+const drawPhoto = (
+  context: CanvasRenderingContext2D,
+  frame: Frame,
+  corners: number,
+  { image, view, look }: CollagePhoto,
+) => {
   const { width, height } = frame;
   context.save();
   moveTo(context, frame);
@@ -131,7 +137,13 @@ const drawPhoto = (context: CanvasRenderingContext2D, frame: Frame, corners: num
   context.clip(outline);
   if (image) {
     const crop = cropFor({ width: image.naturalWidth, height: image.naturalHeight }, frame, view);
-    context.drawImage(image, crop.x, crop.y, crop.width, crop.height, -width / 2, -height / 2, width, height);
+    if (look) {
+      const scale = context.canvas.width / PAGE_WIDTH;
+      const picture = drawWithLook(image, crop, { width: width * scale, height: height * scale }, look);
+      context.drawImage(picture, -width / 2, -height / 2, width, height);
+    } else {
+      context.drawImage(image, crop.x, crop.y, crop.width, crop.height, -width / 2, -height / 2, width, height);
+    }
   } else {
     context.fillStyle = 'rgba(128, 128, 128, 0.3)';
     context.fill(outline);

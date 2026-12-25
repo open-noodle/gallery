@@ -46,3 +46,5 @@ which now also cover the lines, the title's place and the five layouts. Decision
 ## Not in this change
 
 Looks, stickers and drawing on a collage. They share their code with the photo editor and come with it.
+
+Looks, stickers and drawing on a collage: see `2026-12-24-collage-looks-markup-design.md`.

@@ -43,7 +43,7 @@ A collage has two to six photos. Gallery starts with the layout that cuts the le
 - **Add a photo** by choosing it from the row while nothing is selected.
 - **Change the layout.** There are three grids, and layouts with prints, photo booth strips, circles, slanted photos, a round photo in the middle, steps, and one large photo with a strip of small ones.
 - **Change the size of the photos** in a grid by pulling a line between them. Choosing another layout, or adding or removing a photo, puts the lines back.
-- **Change the look** with the shape, background color, spacing and rounded corners. Any color can be the background.
+- **Change the page** with the shape, background color, spacing and rounded corners. Any color can be the background.
 
 ### The title
 
@@ -51,10 +51,24 @@ Type a title and choose where it goes: below the photos, above them, or on the p
 
 The handwriting and serif fonts are the ones your device has, so they can look a little different on another device. The saved collage is a picture and looks the same everywhere.
 
-On the web you can also use the keyboard: select a photo with Enter and move it with the arrow keys. The title and the lines between photos move with the arrow keys too.
+### Looks
+
+**Looks** has the same one-tap looks as the [photo editor](editing.mdx), with a **Strength** slider. A look changes every photo in the collage. To change only one, tap that photo first. **All photos** goes back to changing all of them.
+
+### Drawing and stickers
+
+**Markup** has the drawing tools of the [photo editor](editing.mdx#markup): pens, highlighter, eraser, ruler, text, shapes, signature and stickers. The magnifier is only in the photo editor. Drawings and stickers stay in their place on the page when you change the photos or the layout under them.
+
+Undo and redo in this tab are for drawings and stickers, not for other changes.
+
+### With a keyboard
+
+On the web, select a photo with Enter and move it with the arrow keys. The title and the lines between photos move with the arrow keys too.
+
+### Save
 
 **Save** adds the collage to your photos as a new photo with today's date. The photos in it are not changed. On the web, the download button next to it saves the collage to your device instead.
 
 :::note
-A saved collage is an ordinary photo. You cannot open it again to change its layout.
+A saved collage is an ordinary photo. You cannot open it again to change its layout, or what you drew on it.
 :::

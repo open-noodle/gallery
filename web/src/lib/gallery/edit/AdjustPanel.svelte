@@ -6,6 +6,7 @@
   import MarkupPanel from '#lib/gallery/edit/MarkupPanel.svelte';
   import PortraitPanel from '#lib/gallery/edit/PortraitPanel.svelte';
   import ToneChart from '#lib/gallery/edit/ToneChart.svelte';
+  import { markupTools } from '#lib/gallery/edit/editor-markup.svelte.ts';
   import { imageAdjustManager } from '#lib/gallery/edit/image-adjust-manager.svelte.ts';
   import { ADJUST_VALUES, type AdjustValue } from '#lib/gallery/edit/image-adjust.ts';
   import { LOOK_IDS } from '#lib/gallery/edit/looks.ts';
@@ -188,7 +189,16 @@
 {:else if imageAdjustManager.mode === 'portrait'}
   <PortraitPanel />
 {:else if imageAdjustManager.mode === 'markup'}
-  <MarkupPanel />
+  <div class="mt-5">
+    <MarkupPanel tools={markupTools}>
+      {#snippet history()}
+        <AdjustHistory />
+      {/snippet}
+      {#if $editorShowsEverything}
+        <AdjustSteps />
+      {/if}
+    </MarkupPanel>
+  </div>
 {:else}
   <CropTools />
 {/if}
