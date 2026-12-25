@@ -285,6 +285,21 @@ describe(JobRepository.name, () => {
     expect(queue.getJobs).toHaveBeenCalledWith([QueueJobStatus.Active, QueueJobStatus.Waiting], 0, 1000);
   });
 
+  it('gives the one-time metadata restore its own job ids (#1472)', async () => {
+    const { sut, queue } = setup();
+    setHandlers(sut, [JobName.SharedSpacePersonMetadataBackfill]);
+
+    await sut.queueAll([
+      { name: JobName.SharedSpacePersonMetadataBackfill, data: { restore: true } },
+      { name: JobName.SharedSpacePersonMetadataBackfill, data: { restore: true, cursor: 'cursor-1' } },
+    ]);
+
+    expect(queue.add.mock.calls.map((call) => call[2]?.jobId)).toEqual([
+      'shared-space-person-metadata-backfill/restore',
+      'shared-space-person-metadata-backfill/restore/cursor-1',
+    ]);
+  });
+
   it('uses stable job ids for root backfills and unique ids for cursor chunks', async () => {
     const { sut, queue } = setup();
     setHandlers(sut, [JobName.FaceIdentityBackfill, JobName.SharedSpacePersonMetadataBackfill]);
