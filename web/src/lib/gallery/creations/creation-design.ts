@@ -20,7 +20,7 @@ const isWide = ({ width, height }: Size) => width > height;
 
 /** How the photos are laid out: the design, and the photos in the order of its frames. */
 export const designOf = (
-  { make, place }: { make: Exclude<CreationMake, CreationMake.Styled>; place: string | null },
+  { make, place }: { make: Exclude<CreationMake, CreationMake.Styled | CreationMake.Flipbook>; place: string | null },
   sizes: Size[],
 ) => {
   const order = sizes.map((_, index) => index);
@@ -41,8 +41,35 @@ export const designOf = (
   }
 };
 
-/** A then and now compares one person, or one place. */
+/** Pixels on the longer side of a flipbook: a GIF is a large file for what it shows. */
+const FLIPBOOK_SIDE = 800;
+/** Hundredths of a second one of its photos stands. */
+export const FLIPBOOK_DELAY = 14;
+
+/** A flipbook has the shape of its first photo; the others are cut to it. */
+export const flipbookSize = ({ width, height }: Size): Size => {
+  const scale = FLIPBOOK_SIDE / Math.max(width, height);
+  return { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) };
+};
+
+/** There and back again, so nothing jumps where it starts over. */
+export const flipbookOrder = (count: number) => {
+  const there = Array.from({ length: count }, (_, index) => index);
+  return [...there, ...there.slice(1, -1).reverse()];
+};
+
+/** A then and now compares one person, or one place. A flipbook moves only when its photos belong together. */
 export const makesFor = (when: CreationWhen) =>
-  Object.values(CreationMake).filter(
-    (make) => make !== CreationMake.ThenAndNow || when === CreationWhen.Person || when === CreationWhen.Place,
-  );
+  Object.values(CreationMake).filter((make) => {
+    switch (make) {
+      case CreationMake.ThenAndNow: {
+        return when === CreationWhen.Person || when === CreationWhen.Place;
+      }
+      case CreationMake.Flipbook: {
+        return when === CreationWhen.Burst;
+      }
+      default: {
+        return true;
+      }
+    }
+  });

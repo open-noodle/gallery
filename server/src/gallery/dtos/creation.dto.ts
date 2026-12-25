@@ -11,7 +11,7 @@ const WhenSchema = z
   .meta({ id: 'CreationWhen' });
 const MakeSchema = z
   .enum(CreationMake)
-  .describe('What is made: a collage, a photo booth strip, one photo with a look, or a then and now')
+  .describe('What is made: a collage, a photo booth strip, one photo with a look, a then and now, or a flipbook')
   .meta({ id: 'CreationMake' });
 const LookSchema = z.enum(CreationLook).describe('Colors of the photos').meta({ id: 'CreationLook' });
 const OftenSchema = z.enum(CreationOften).describe('At most once in this time').meta({ id: 'CreationOften' });

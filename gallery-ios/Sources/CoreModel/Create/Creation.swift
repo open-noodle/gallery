@@ -12,9 +12,36 @@ public struct Creation: Hashable, Sendable, Identifiable {
   public enum Make: String, CaseIterable, Sendable {
     case collage, strip, styled
     case thenAndNow = "then_and_now"
+    case flipbook
 
-    /// A then and now compares one person, or one place.
-    public static func of(_ when: When) -> [Make] { allCases.filter { $0 != .thenAndNow || when == .person || when == .place } }
+    /// A then and now compares one person, or one place. A flipbook moves only when its photos belong together.
+    public static func of(_ when: When) -> [Make] {
+      allCases.filter { make in
+        switch make {
+        case .thenAndNow: when == .person || when == .place
+        case .flipbook: when == .burst
+        default: true
+        }
+      }
+    }
+  }
+
+  /// A burst that moves, saved as an animated GIF.
+  public enum Flipbook {
+    /// Hundredths of a second one of its photos stands.
+    public static let delay = 14
+    /// Pixels on the longer side: a GIF is a large file for what it shows.
+    private static let side = 800.0
+
+    /// It has the shape of its first photo; the others are cut to it.
+    public static func size(_ first: Collage.Size) -> (width: Int, height: Int) {
+      let scale = side / max(first.width, first.height)
+      func pixels(_ length: Double) -> Int { max(1, Int((length * scale + 0.5).rounded(.down))) }
+      return (pixels(first.width), pixels(first.height))
+    }
+
+    /// There and back again, so nothing jumps where it starts over.
+    public static func order(_ count: Int) -> [Int] { Array(0..<count) + (count > 2 ? (1..<count - 1).reversed() : []) }
   }
 
   public enum Often: String, CaseIterable, Sendable {
@@ -52,12 +79,12 @@ public struct Creation: Hashable, Sendable, Identifiable {
       (self.make, self.look, self.photos, self.place) = (make, look, photos, place)
     }
 
-    /// How the photos are laid out once their sizes are known, and the photos in the order of the frames. Nil for a single photo,
-    /// which has no page.
+    /// How the photos are laid out once their sizes are known, and the photos in the order of the frames. Nil for a single photo and a
+    /// flipbook, which have no page.
     public func design(_ sizes: [Collage.Size]) -> (design: CollageMaker.Design, order: [Int])? {
       var design = CollageMaker.Design(), order = Array(sizes.indices)
       switch make {
-      case .styled: return nil
+      case .styled, .flipbook: return nil
       case .strip:
         design.layout = .booth
         design.background = 0xF6C9C4

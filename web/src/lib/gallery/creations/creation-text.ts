@@ -25,6 +25,7 @@ export const makeText = ($t: MessageFormatter, make: CreationMake) =>
     [CreationMake.Strip]: $t('creation_make_strip'),
     [CreationMake.Styled]: $t('creation_make_styled'),
     [CreationMake.ThenAndNow]: $t('creation_make_then_and_now'),
+    [CreationMake.Flipbook]: $t('creation_make_flipbook'),
   })[make];
 
 export const lookText = ($t: MessageFormatter, look: CreationLook) =>
@@ -61,6 +62,9 @@ export const ruleName = (
     }
     case 'photo_booth': {
       return $t('creation_fixed_photo_booth');
+    }
+    case 'flipbook': {
+      return $t('creation_fixed_flipbook');
     }
     case 'pet_collage': {
       return $t('creation_fixed_pet_collage');

@@ -87,6 +87,7 @@ export enum CreationMake {
   Strip = 'strip',
   Styled = 'styled',
   ThenAndNow = 'then_and_now',
+  Flipbook = 'flipbook',
 }
 
 export enum CreationLook {

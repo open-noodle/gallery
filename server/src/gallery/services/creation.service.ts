@@ -32,6 +32,7 @@ import {
   PREVIEW_DAYS,
   THEN_DAYS,
   findBurst,
+  isKnownMake,
   oneOfEachMoment,
   oneOfEachYear,
   recipeProblem,
@@ -137,7 +138,7 @@ export class CreationService extends BaseService {
           }),
         };
       })
-      .filter(({ make, photos }) => photos.length >= PHOTO_COUNT[make].min);
+      .filter(({ make, photos }) => isKnownMake(make) && photos.length >= PHOTO_COUNT[make].min);
   }
 
   async update(auth: AuthDto, id: string, { status, assetId }: CreationUpdateDto): Promise<void> {
@@ -155,8 +156,8 @@ export class CreationService extends BaseService {
     await this.creationRepository.addFixedRules(auth.user.id);
     const rules = await this.creationRepository.getRules(auth.user.id);
     const keys = Object.keys(FIXED_RULES);
-    const own = rules.filter(({ fixedKey }) => !fixedKey);
-    // A key this version does not know belongs to a newer one.
+    const own = rules.filter(({ fixedKey, make }) => !fixedKey && isKnownMake(make));
+    // A key or kind this version does not know belongs to a newer one.
     const fixed = rules
       .filter(({ fixedKey }) => fixedKey && keys.includes(fixedKey))
       .toSorted((left, right) => keys.indexOf(left.fixedKey!) - keys.indexOf(right.fixedKey!));
@@ -281,7 +282,7 @@ export class CreationService extends BaseService {
     }
 
     const due = rules
-      .filter(({ fixedKey }) => !fixedKey || fixedKey in FIXED_RULES)
+      .filter(({ fixedKey, make }) => (fixedKey ? fixedKey in FIXED_RULES : isKnownMake(make)))
       .map((rule) => ({ ...effective(rule), lastMadeAt: rule.lastMadeAt }))
       .filter(
         (rule) =>

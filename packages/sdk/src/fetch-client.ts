@@ -13839,7 +13839,8 @@ export enum CreationMake {
     Collage = "collage",
     Strip = "strip",
     Styled = "styled",
-    ThenAndNow = "then_and_now"
+    ThenAndNow = "then_and_now",
+    Flipbook = "flipbook"
 }
 export enum CreationOften {
     Day = "day",

@@ -11,7 +11,7 @@ import {
   type CreationResponseDto,
   type CreationRuleResponseDto,
 } from '@immich/sdk';
-import type { Locator } from '@playwright/test';
+import type { Locator, Page, Route } from '@playwright/test';
 
 // Creations: suggestions next to the memories, saved or turned down, and the rules behind them.
 
@@ -57,6 +57,18 @@ const creation = (
   createdAt: '2026-12-24T00:00:00.000Z',
   ...values,
 });
+
+/** A picture of its own for each photo, so it shows which one is drawn. */
+const serveColors = async (page: Page, photos: CreationResponseDto['photos']) => {
+  const url = /\/api\/assets\/[^/]+\/thumbnail/;
+  const serve = (route: Route) => {
+    const index = photos.findIndex(({ id }) => route.request().url().includes(id));
+    const body = `<svg xmlns="http://www.w3.org/2000/svg" width="900" height="1200"><rect width="900" height="1200" fill="hsl(${index * 50} 70% 50%)"/><rect width="450" height="600" fill="#123"/></svg>`;
+    return route.fulfill({ contentType: 'image/svg+xml', body });
+  };
+  await page.route(url, serve);
+  return { [Symbol.asyncDispose]: () => page.unroute(url, serve) };
+};
 
 const pixelsOf = (art: Locator) =>
   art.evaluate((element) => {
@@ -161,6 +173,70 @@ test('draws a look on a photo that a storage host serves, and saves it', async (
     body: { status: 'saved', assetId: copy.id },
   });
   expect(api.createStack).toHaveBeenCalledWith({ body: { assetIds: [original.id, copy.id] } });
+});
+
+test('a flipbook moves, and is saved as a GIF', async ({ page, data, api }) => {
+  const photos = addPhotos(data, 6);
+  await using _ = await serveColors(page, photos);
+  // The tests ask for less motion otherwise.
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  api.on({
+    getCreations: () => ({
+      json: [creation(photos.slice(0, 5), { when: CreationWhen.Burst, make: CreationMake.Flipbook, place: null })],
+    }),
+    uploadAsset: () => ({ status: 201, json: { id: photos[5].id, status: AssetMediaStatus.Created } }),
+    updateCreation: () => ({ status: 204 }),
+  });
+  let sent = Buffer.alloc(0);
+  page.on('request', (request) => {
+    if (request.method() === 'POST' && new URL(request.url()).pathname.endsWith('/assets')) {
+      sent = request.postDataBuffer() ?? sent;
+    }
+  });
+  await page.goto('/create/creations');
+  const item = page.getByRole('article', { name: 'creation_make_flipbook' });
+  const art = item.getByTestId('creation-art');
+  await expect.poll(() => countColors(art)).toBeGreaterThan(1);
+  // Its five photos, one after another.
+  const seen = new Set<string>();
+  await expect
+    .poll(
+      async () => {
+        const pixels = await pixelsOf(art);
+        seen.add(pixels.at(-1)!.join(','));
+        return seen.size;
+      },
+      { intervals: [90] },
+    )
+    .toBe(5);
+
+  await item.getByRole('button', { name: 'save', exact: true }).click();
+  await expect(item).toContainText('creation_saved');
+  await expect(item).not.toContainText('creation_saved_stacked');
+  expect(api.uploadAsset).toHaveBeenCalled();
+  expect(api.updateCreation).toHaveBeenCalledWith({
+    params: { id: CREATION_ID },
+    body: { status: 'saved', assetId: photos[5].id },
+  });
+  expect(sent.includes('.gif"')).toBe(true);
+  const file = sent.subarray(sent.indexOf('GIF89a'));
+  expect([file.readUInt16LE(6), file.readUInt16LE(8)]).toEqual([600, 800]);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+});
+
+test('a flipbook stands still for those who want less motion', async ({ page, data, api }) => {
+  const photos = addPhotos(data, 5);
+  await using _ = await serveColors(page, photos);
+  api.on({
+    getCreations: () => ({ json: [creation(photos, { when: CreationWhen.Burst, make: CreationMake.Flipbook })] }),
+  });
+  await page.goto('/create/creations');
+  const art = page.getByTestId('creation-art');
+  await expect.poll(() => countColors(art)).toBeGreaterThan(1);
+  const first = JSON.stringify(await pixelsOf(art));
+  // Long enough for the whole flipbook at its usual speed.
+  await page.waitForTimeout(1500);
+  expect(JSON.stringify(await pixelsOf(art))).toBe(first);
 });
 
 test('one that is not wanted offers to turn its rule off', async ({ page, data, api }) => {

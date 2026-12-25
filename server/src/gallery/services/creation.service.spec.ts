@@ -208,6 +208,17 @@ describe(CreationService.name, () => {
       expect(listed.map(({ id }) => id)).toEqual([old.id]);
     });
 
+    it('leaves a kind of a newer version alone', async () => {
+      const newer = rule({ make: 'hologram' as CreationMake });
+      const known = rule();
+      mocks.creation.getRules.mockResolvedValue([newer, known]);
+      mocks.creation.getPhotos.mockResolvedValue([photo()]);
+      await sut.handleGenerate();
+      expect(made()).toEqual([known.id]);
+      const listed = await sut.getRules(auth);
+      expect(listed.map(({ id }) => id)).toEqual([known.id]);
+    });
+
     it('makes nothing of words without machine learning', async () => {
       mocks.systemMetadata.get.mockResolvedValue({ machineLearning: { enabled: false } });
       mocks.creation.getRules.mockResolvedValue([rule({ when: CreationWhen.Words, words: 'snow' })]);

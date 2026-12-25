@@ -42,6 +42,7 @@ export const FIXED_RULES: Record<string, FixedRule> = {
     often: CreationOften.Week,
   }),
   photo_booth: fixedRule({ when: CreationWhen.Burst, make: CreationMake.Strip, often: CreationOften.Week }),
+  flipbook: fixedRule({ when: CreationWhen.Burst, make: CreationMake.Flipbook, often: CreationOften.Week }),
   pet_collage: fixedRule({
     when: CreationWhen.Pet,
     make: CreationMake.Collage,
@@ -62,7 +63,11 @@ export const PHOTO_COUNT: Record<CreationMake, { min: number; max: number }> = {
   [CreationMake.Strip]: { min: 3, max: 4 },
   [CreationMake.Styled]: { min: 1, max: 1 },
   [CreationMake.ThenAndNow]: { min: 2, max: 2 },
+  [CreationMake.Flipbook]: { min: 5, max: 10 },
 };
+
+/** Whether this version can make it: a newer one, gone back from, may have left something else. */
+export const isKnownMake = (make: string): make is CreationMake => make in PHOTO_COUNT;
 
 /** Days between two creations of one rule. */
 export const OFTEN_DAYS: Record<CreationOften, number> = {
@@ -94,6 +99,9 @@ export const recipeProblem = ({ when, make, personId, words }: Omit<CreationReci
   }
   if (make === CreationMake.ThenAndNow && when !== CreationWhen.Person && when !== CreationWhen.Place) {
     return 'A then and now needs a person or a place';
+  }
+  if (make === CreationMake.Flipbook && when !== CreationWhen.Burst) {
+    return 'A flipbook needs a burst';
   }
 };
 

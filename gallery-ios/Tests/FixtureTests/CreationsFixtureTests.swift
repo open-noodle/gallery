@@ -8,7 +8,7 @@ struct CreationsFixtureTests {
 
   @Test func theSuiteIsTheOneThisRunnerKnows() {
     #expect(Self.suite.format == 1)
-    #expect(Self.suite.cases.count == 10)
+    #expect(Self.suite.cases.count == 12)
     #expect(Self.suite.cases.allSatisfy { $0.tags == ["fork"] && !$0.steps.isEmpty })
   }
 
@@ -33,6 +33,19 @@ struct CreationsFixtureTests {
       ] as NSDictionary
     case "makesFor":
       return Creation.Make.of(try #require((i["when"] as? String).flatMap(Creation.When.init))).map(\.rawValue) as NSArray
+    case "flipbookSize":
+      return try #require(i["photos"] as? [[NSNumber]]).map {
+        let size = Creation.Flipbook.size(.init($0[0].doubleValue, $0[1].doubleValue))
+        return [size.width, size.height]
+      } as NSArray
+    case "flipbookOrder":
+      return Creation.Flipbook.order(try #require(i["count"] as? Int)) as NSArray
+    case "encodeGif":
+      let width = try #require(i["width"] as? Int), delay = try #require(i["delay"] as? Int)
+      let images = try #require(i["frames"] as? [[Int]]).map { colors in
+        Gif.Image(width: width, height: colors.count / width, pixels: colors.flatMap { [UInt8($0 >> 16), UInt8($0 >> 8 & 255), UInt8($0 & 255), 255] })
+      }
+      return Data(Gif.file(images, order: Creation.Flipbook.order(images.count), delay: delay)).base64EncodedString()
     default:
       throw Unknown(fn: fn)
     }

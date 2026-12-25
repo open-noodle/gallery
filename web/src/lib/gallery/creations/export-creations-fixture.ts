@@ -26,6 +26,21 @@ const mixes = [
   [landscape, portrait, tall, wide, square, landscape],
 ];
 
+/** Soft colors that move with the time, in whole numbers only. */
+const plasma = (width: number, height: number, time: number) =>
+  Array.from({ length: width * height }, (_, index) => {
+    const [x, y] = [index % width, Math.floor(index / width)];
+    const wave = (value: number) => Math.min(255, Math.abs((value % 510) - 255));
+    return (wave(x * 11 + time * 40) << 16) | (wave(y * 13 + x * 3) << 8) | wave((x + y) * 7 + time * 25);
+  });
+const noise = (length: number) => {
+  let seed = 20_261_225;
+  return Array.from({ length }, () => {
+    seed = (seed * 1_103_515_245 + 12_345) % 2_147_483_648;
+    return seed >>> 7;
+  });
+};
+
 const cases = [
   ...Object.values(CreationLook).map((look) => ({
     id: `the look ${look}`,
@@ -46,6 +61,28 @@ const cases = [
     steps: mixes
       .filter((photos) => photos.length === 2)
       .map((photos) => step('designOf', { make: CreationMake.ThenAndNow, place: 'Lisbon', photos })),
+  },
+  {
+    id: 'a flipbook has the shape of its first photo, and goes there and back',
+    steps: [
+      step('flipbookSize', { photos: [portrait, landscape, wide, square, tall, [640, 480], [3, 1000]] }),
+      ...[1, 2, 3, 5, 10].map((count) => step('flipbookOrder', { count })),
+    ],
+  },
+  {
+    id: 'a flipbook is the same file everywhere',
+    steps: [
+      step('encodeGif', { width: 1, delay: 14, frames: [[0x33_66_99]] }),
+      step('encodeGif', {
+        width: 4,
+        delay: 14,
+        frames: [0xff_ff_ff, 0, 0xc8_32_1e].map((color) => Array.from({ length: 12 }, () => color)),
+      }),
+      // More colors than a GIF has, and enough pixels for longer codes.
+      step('encodeGif', { width: 48, delay: 14, frames: [0, 1, 2].map((time) => plasma(48, 36, time)) }),
+      // Every pixel a surprise: the table of codes fills up and starts over.
+      step('encodeGif', { width: 96, delay: 300, frames: [noise(96 * 64)] }),
+    ],
   },
   {
     id: 'what a rule can make',

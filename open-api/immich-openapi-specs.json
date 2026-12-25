@@ -37091,12 +37091,13 @@
         "type": "string"
       },
       "CreationMake": {
-        "description": "What is made: a collage, a photo booth strip, one photo with a look, or a then and now",
+        "description": "What is made: a collage, a photo booth strip, one photo with a look, a then and now, or a flipbook",
         "enum": [
           "collage",
           "strip",
           "styled",
-          "then_and_now"
+          "then_and_now",
+          "flipbook"
         ],
         "type": "string"
       },

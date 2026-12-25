@@ -1,3 +1,4 @@
+import { encodeGif } from '#lib/gallery/create/gif.ts';
 import { designOf, makesFor } from '#lib/gallery/creations/creation-design.ts';
 import { creationReason, creationTitle, ruleName, ruleText } from '#lib/gallery/creations/creation-text.ts';
 import { applyLook } from '#lib/gallery/creations/looks.ts';
@@ -92,10 +93,56 @@ describe('designs', () => {
   });
 });
 
+describe('flipbooks', () => {
+  // A browser reads the file back, so this does not repeat what the writer believes about the format.
+  it('writes a GIF that browsers show in the right colors', async () => {
+    const [width, height] = [60, 40];
+    const plain = (red: number, green: number, blue: number) => ({
+      width,
+      height,
+      data: new Uint8ClampedArray(
+        Array.from({ length: width * height }, (_, index) =>
+          index % width < 30 ? [red, green, blue, 255] : [20, 40, 60, 255],
+        ).flat(),
+      ),
+    });
+    const colors: [number, number, number][] = [
+      [200, 40, 30],
+      [30, 180, 60],
+      [240, 240, 235],
+    ];
+    const file = encodeGif(
+      colors.map((color) => plain(...color)),
+      [0, 1, 2, 1],
+      14,
+    );
+    const decoder = new ImageDecoder({ data: file, type: 'image/gif' });
+    await decoder.tracks.ready;
+    expect(decoder.tracks.selectedTrack).toMatchObject({ frameCount: 4, repetitionCount: Infinity });
+    const canvas = new OffscreenCanvas(width, height);
+    const context = canvas.getContext('2d', { willReadFrequently: true })!;
+    for (const [frameIndex, color] of [0, 1, 2, 1].map((index) => colors[index]).entries()) {
+      const { image } = await decoder.decode({ frameIndex });
+      expect(image.duration).toBe(140_000);
+      context.drawImage(image, 0, 0);
+      const near = (actual: Uint8ClampedArray, expected: number[]) =>
+        Math.max(...expected.map((value, channel) => Math.abs(value - actual[channel])));
+      expect(near(context.getImageData(5, 5, 1, 1).data, color)).toBeLessThan(6);
+      expect(near(context.getImageData(50, 30, 1, 1).data, [20, 40, 60])).toBeLessThan(6);
+      image.close();
+    }
+  });
+});
+
 describe('texts', () => {
   it('offers a then and now only for one person or a place', () => {
     const offering = Object.values(CreationWhen).filter((when) => makesFor(when).includes(CreationMake.ThenAndNow));
     expect(offering).toEqual([CreationWhen.Person, CreationWhen.Place]);
+  });
+
+  it('offers a flipbook only for a burst', () => {
+    const offering = Object.values(CreationWhen).filter((when) => makesFor(when).includes(CreationMake.Flipbook));
+    expect(offering).toEqual([CreationWhen.Burst]);
   });
 
   it('names a rule by its key or as its author did', () => {

@@ -386,6 +386,8 @@ describe('what the rules find', () => {
     await expect(found(sut, auth, { when: CreationWhen.Burst, make: CreationMake.Strip, look })).resolves.toMatchObject(
       { ids: [burst[0], burst[2], burst[4], burst[6]] },
     );
+    const flipbook = { when: CreationWhen.Burst, make: CreationMake.Flipbook, look };
+    await expect(found(sut, auth, flipbook)).resolves.toMatchObject({ ids: burst });
   });
 
   it('something new every time, one a day, until it is answered or turned off', async () => {

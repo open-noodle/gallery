@@ -70,6 +70,7 @@ Every suggestion comes from a rule and says which one. On the web, open **Create
 | Golden hour        | A sunset in warmer colors                                | Once a week  |
 | Dramatic favorites | A new favorite in black and white                        | Once a week  |
 | Photo booth        | A strip of photos taken within a few seconds             | Once a week  |
+| Flipbooks          | A burst that moves, as an animated GIF                   | Once a week  |
 | Pet collages       | A collage of your pets                                   | Once a month |
 | Then and now       | The same spot, about a year or more apart (off at first) | Once a month |
 
@@ -80,7 +81,7 @@ You can turn each of them on or off.
 Choose **New rule** and say:
 
 - **When there is**: a trip, one person or pet, any pet, a new favorite, a burst, a place you went back to, or photos that show something you describe, such as "flowers in a garden"
-- **Make**: a collage, a photo booth strip, one photo with a look, or a then and now (for one person or a place)
+- **Make**: a collage, a photo booth strip, one photo with a look, a then and now (for one person or a place), or a flipbook (for a burst)
 - **Look**: as taken, Golden, Film, Noir, Lively or Candy
 - **How often**: at most once a day, a week or a month
 

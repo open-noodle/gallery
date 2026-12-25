@@ -21,6 +21,7 @@ extension Creation.Make {
     switch self {
     case .collage: S.creation_make_collage
     case .strip: S.creation_make_strip
+    case .flipbook: S.creation_make_flipbook
     case .styled: S.creation_make_styled
     case .thenAndNow: S.creation_make_then_and_now
     }
@@ -54,7 +55,7 @@ struct CreationWords {
   private static let goldenHour = "golden_hour"
   private static let fixed: [String: StringKey] = [
     "trip_collage": S.creation_fixed_trip_collage, goldenHour: S.creation_fixed_golden_hour, "favorite_noir": S.creation_fixed_favorite_noir,
-    "photo_booth": S.creation_fixed_photo_booth, "pet_collage": S.creation_fixed_pet_collage, "then_and_now": S.creation_fixed_then_and_now,
+    "photo_booth": S.creation_fixed_photo_booth, "flipbook": S.creation_fixed_flipbook, "pet_collage": S.creation_fixed_pet_collage, "then_and_now": S.creation_fixed_then_and_now,
   ]
   let strings: Strings
 
