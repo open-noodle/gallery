@@ -17,7 +17,7 @@ import UITimeline
 @MainActor final class Peopling {
   let book: PeopleBook
   let edits: PhotoEdits
-  let strip: PhotoPeopleModel
+  let strips: Recent<RemoteId?, PhotoPeopleModel>
   private weak var presented: UIViewController?
 
   init(_ viewing: Viewing, _ acting: Acting?, _ o: Options) {
@@ -34,7 +34,8 @@ import UITimeline
     p.role = { _ in role }
     p.feel = { Haptics.shared.play($0) }
     book = PeopleBook(p)
-    strip = PhotoPeopleModel(book)
+    let book = book
+    strips = Recent { _ in PhotoPeopleModel(book) }
     let facts = BenchFacts(latency: o.latency, refuse: o.refuse)
     var s = DetailsServices(server: facts, texts: facts, troubleshoot: facts, strings: strings, toasts: acting?.toasts ?? Toasts())
     s.user = { BenchPeople.me }
@@ -67,11 +68,11 @@ import UITimeline
 
   /// What the app would do: the viewer's details and menu, the selection's actions.
   private func register(_ viewing: Viewing, _ acting: Acting?) {
-    let s = viewing.services!, edits = edits, strip = strip
-    let people = ViewerDetailsSection("people", order: 150, shown: { strip.show($0.ref.remote, owner: $0.owner) }) { row, _ in
+    let s = viewing.services!, edits = edits, strips = strips
+    let people = ViewerDetailsSection("people", order: 150, shown: { strips.of($0.ref.remote).show($0.ref.remote, owner: $0.owner) }) { row, _ in
       AnyView(
         PhotoPeopleStrip(
-          strip, asset: row.ref.remote, owner: row.owner, takenOn: dayOf(wallMillis: row.localDateTime ?? row.createdAt),
+          strips.of(row.ref.remote), asset: row.ref.remote, owner: row.owner, takenOn: dayOf(wallMillis: row.localDateTime ?? row.createdAt),
           cameFrom: nil, back: {}))
     }
     s.details = [people] + edits.parts().map { part in ViewerDetailsSection(part.id, order: part.order, shown: part.shown, content: part.view) }
