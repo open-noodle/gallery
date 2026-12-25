@@ -23,3 +23,14 @@ const AssetEditCopyResponseSchema = z
 
 export class AssetEditCopyDto extends createZodDto(AssetEditCopySchema) {}
 export class AssetEditCopyResponseDto extends createZodDto(AssetEditCopyResponseSchema) {}
+
+// Spread into GalleryServerFeaturesExtension (src/gallery/dtos/server.dto.ts). The web always comes with its own server;
+// the apps do not, and ask this before they offer the copy.
+export const EditCopyServerFeatures = {
+  editCopy: z
+    .boolean()
+    .optional()
+    .describe(
+      'Whether POST /assets/{id}/edits/copy exists, which saves edits as a new photo. Absent on older servers.',
+    ),
+};

@@ -4336,6 +4336,8 @@ export type ServerFeaturesDto = {
     dataSaverVideo?: boolean;
     /** Whether duplicate detection is enabled */
     duplicateDetection: boolean;
+    /** Whether POST /assets/{id}/edits/copy exists, which saves edits as a new photo. Absent on older servers. */
+    editCopy?: boolean;
     /** Whether email notifications are enabled */
     email: boolean;
     /** Whether facial recognition is enabled */

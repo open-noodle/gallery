@@ -46319,6 +46319,10 @@
             "description": "Whether duplicate detection is enabled",
             "type": "boolean"
           },
+          "editCopy": {
+            "description": "Whether POST /assets/{id}/edits/copy exists, which saves edits as a new photo. Absent on older servers.",
+            "type": "boolean"
+          },
           "email": {
             "description": "Whether email notifications are enabled",
             "type": "boolean"
