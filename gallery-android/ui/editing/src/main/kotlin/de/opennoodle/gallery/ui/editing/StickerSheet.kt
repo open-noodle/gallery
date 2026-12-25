@@ -21,6 +21,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -58,6 +59,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** Every emoji this device has a picture for, to stick on a photo or a collage. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun StickerSheet(desk: MarkupDesk, onDismiss: () -> Unit, onPick: (String) -> Unit) = Sheet(tr(S.editor_markup_sticker), onDismiss) {
   val drawing = LocalDrawing.current
