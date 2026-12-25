@@ -106,6 +106,58 @@ class SmallMapsTest {
     assertSame(picture, next.await())
   }
 
+  /** Offline: the map of the photo in front is not there, and that of the one beside it is. Both pages wait. */
+  @Test
+  fun `one that does not end lets the others have their turn, and is tried again`() = runTest {
+    val endless = ask(at(1))
+    val other = ask(at(2))
+    advanceTimeBy(2_000)
+    runCurrent()
+    assertEquals("not at once: it may only be slow", listOf(at(1)), drawers.single().asked)
+    advanceTimeBy(2_000)
+    runCurrent()
+    assertTrue(drawers[0].hasEnded)
+    assertEquals(listOf(at(2)), drawers[1].asked)
+    drawers[1].done[0](picture)
+    runCurrent()
+    assertSame(picture, other.await())
+    assertEquals("then it is its turn again", listOf(at(2), at(1)), drawers[1].asked)
+    drawers[1].done[1](picture)
+    assertSame(picture, endless.await())
+  }
+
+  /** Left alone offline, two take turns for ever. The one of the next photo, which is there, still comes soon. */
+  @Test
+  fun `the turns of those that do not end stay short`() = runTest {
+    val endless = listOf(ask(at(1)), ask(at(2)))
+    advanceTimeBy(300_000)
+    runCurrent()
+    val next = ask(at(3))
+    var waited = 0
+    while (drawers.last().asked.last() != at(3) && waited < 300) {
+      advanceTimeBy(1_000)
+      runCurrent()
+      waited++
+    }
+    assertTrue("$waited s", waited <= 12)
+    drawers.last().done.last()(picture)
+    assertSame(picture, next.await())
+    endless.forEach { it.cancel() }
+  }
+
+  @Test
+  fun `with nobody behind it a map may take as long as it needs`() = runTest {
+    val slow = ask(at(1))
+    advanceTimeBy(60_000)
+    runCurrent()
+    assertFalse(drawers.single().hasEnded || slow.isCompleted)
+    // One that comes later does not wait for as long again.
+    val other = ask(at(2))
+    assertEquals(listOf(at(2)), drawers[1].asked)
+    other.cancel()
+    slow.cancel()
+  }
+
   @Test
   fun `after a failure another one draws`() = runTest {
     val failed = ask(at(1))

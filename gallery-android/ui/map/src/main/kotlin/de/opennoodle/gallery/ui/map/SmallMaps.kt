@@ -2,6 +2,13 @@ package de.opennoodle.gallery.ui.map
 
 import androidx.compose.ui.graphics.ImageBitmap
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
@@ -31,8 +38,44 @@ internal class SmallMaps(private val make: (density: Float) -> MapDrawer?) {
   /** What the drawer is at, also when nobody waits for it any more. */
   private var drawn: CompletableDeferred<ImageBitmap?>? = null
 
-  suspend fun picture(map: SmallMap): ImageBitmap? = turn.withLock {
-    // It can't be stopped half way, only be left. Without the server it may never end.
+  /** How many wait for their turn. */
+  private val behind = MutableStateFlow(0)
+
+  suspend fun picture(map: SmallMap): ImageBitmap? {
+    var most = TURN_MS
+    while (true) {
+      myTurn {
+        val result = begin(map) ?: return null
+        if (isDone(result, most)) {
+          val picture = result.await()
+          // One that failed would fail again: it keeps the error of its style.
+          if (picture == null) drop() else drawn = null
+          return picture
+        }
+        // Without the server it may never end, while those behind it are in the cache. After them it is tried again, for a little longer.
+        drop()
+        most = 2 * TURN_MS
+      }
+    }
+  }
+
+  private suspend inline fun myTurn(act: () -> Unit) {
+    behind.value++
+    var isWaiting = true
+    try {
+      turn.withLock {
+        behind.value--
+        isWaiting = false
+        act()
+      }
+    } finally {
+      if (isWaiting) behind.value--
+    }
+  }
+
+  /** Null where no map can be drawn at all. */
+  private suspend fun begin(map: SmallMap): CompletableDeferred<ImageBitmap?>? {
+    // It can't be stopped half way, only be left.
     drawn?.let { left -> if (withTimeoutOrNull(PATIENCE_MS) { left.await() } == null) drop() }
     if (density != map.density) drop()
     val one = drawer ?: make(map.density)?.also {
@@ -42,10 +85,19 @@ internal class SmallMaps(private val make: (density: Float) -> MapDrawer?) {
     val result = CompletableDeferred<ImageBitmap?>()
     drawn = result
     one.draw(map) { result.complete(it) }
-    val picture = result.await()
-    // One that failed would fail again: it keeps the error of its style.
-    if (picture == null) drop() else drawn = null
-    picture
+    return result
+  }
+
+  /** False: it had its time, and others wait. With nobody behind it, it takes as long as it needs. */
+  private suspend fun isDone(result: Job, most: Long): Boolean = coroutineScope {
+    val others = launch {
+      delay(most)
+      behind.first { it > 0 }
+    }
+    select {
+      result.onJoin { true }
+      others.onJoin { false }
+    }.also { others.cancel() }
   }
 
   /** Nothing is kept of the places that were drawn. */
@@ -59,6 +111,10 @@ internal class SmallMaps(private val make: (density: Float) -> MapDrawer?) {
   }
 
   private companion object {
+    /** For one that nobody waits for any more. */
     const val PATIENCE_MS = 300L
+
+    /** For one that others wait behind. */
+    const val TURN_MS = 3_000L
   }
 }
