@@ -38,13 +38,17 @@ private struct Dots {
 }
 
 struct FilmDrawingTests {
-  private func film(_ frames: [CGImage?], title: CGImage? = nil, at time: Double) throws -> Dots {
+  private func film(
+    _ frames: [CGImage?], title: CGImage? = nil, still: Set<Int> = [], at time: Double, layers: [FilmDrawing.Layers] = [.all]
+  ) throws -> Dots {
     let context = try #require(CGContext(
       data: nil, width: 480, height: 270, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
       bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
     context.translateBy(x: 0, y: 270)
     context.scaleBy(x: 1, y: -1)
-    FilmDrawing.draw(Film(count: frames.count, hold: 3), frames: frames, title: title, at: time, context, CGSize(width: 480, height: 270))
+    for part in layers {
+      FilmDrawing.draw(Film(count: frames.count, hold: 3), frames: frames, still: still, title: title, at: time, layers: part, context, CGSize(width: 480, height: 270))
+    }
     return Dots(try #require(context.makeImage()))
   }
 
@@ -67,6 +71,19 @@ struct FilmDrawingTests {
     #expect(abs(between[0] - 0x70) < 10 && abs(between[2] - 0x70) < 10, "\(between)")
     #expect(try film(frames, at: 7).isNear(0.5, 0.5, 0), "one that is not here yet")
     #expect(try film([picture(96, 54, red)], at: 3).isNear(0.5, 0.5, 0))
+  }
+
+  @Test func inLayersItLooksTheSameAndAVideoDoesNotZoom() throws {
+    let frames = [picture(96, 54, red, lower: blue), picture(96, 54, blue)]
+    for time in [1, 2.95, 5.7] {
+      let whole = try film(frames, at: time), layers = try film(frames, at: time, layers: [.lower, .upper, .over])
+      #expect(whole[0.5, 0.3] == layers[0.5, 0.3] && whole[0.5, 0.8] == layers[0.5, 0.8], "\(time)")
+    }
+    #expect(try film(frames, at: 2.95, layers: [.lower]).isNear(0.5, 0.3, red), "the next photo is not on it yet")
+    // Half way down it changes colour: the middle stays where it is, and the edge between the colours is as sharp as before.
+    let lower = picture(96, 54, red, lower: blue)
+    let photo = try film([lower, lower, lower], at: 5), video = try film([lower, lower, lower], still: [1], at: 5)
+    #expect(photo[0.5, 0.02] == video[0.5, 0.02])
   }
 
   @Test(arguments: Film.Shape.allCases, ["Iceland", String(repeating: "Iceland in June ", count: 5), "Donaudampfschifffahrtsgesellschaftskapitän", "冰岛的夏天和漫长的白昼与午夜太阳"])
@@ -135,6 +152,27 @@ private struct Words: DescribeServer {
   let photos: [CreatePhoto]
   func describe(_: String, language _: String?, look _: String?) async throws -> Described { Described(title: "Iceland", parts: [], photos: photos) }
 }
+
+/// A video of twenty seconds that only notes what it is told.
+@MainActor private final class Tape: FilmPlayer {
+  var onChange: () -> Void = {}
+  var isReady = true, hasFailed = false, isBusy = false, isPlaying = false
+  var position = 0.0, duration: Double? = 20
+  var loudness = 0.0, jumps: [Double] = [], isClosed = false
+
+  func jump(to seconds: Double) {
+    jumps.append(seconds)
+    position = seconds
+  }
+  func play() { isPlaying = true }
+  func pause() { isPlaying = false }
+  func setLoudness(_ loudness: Double) { self.loudness = loudness }
+  func close() { isClosed = true }
+}
+
+private func video(_ number: Int, _ seconds: Double = 20) -> CreatePhoto { CreatePhoto(id: remote(number), width: 400, height: 300, seconds: seconds) }
+
+@MainActor private func until(_ done: () -> Bool) async { for _ in 0..<3_000 where !done() { try? await Task.sleep(for: .milliseconds(1)) } }
 
 private func photos(_ numbers: ClosedRange<Int>, width: Int = 400, height: Int = 300) -> [CreatePhoto] {
   numbers.map { CreatePhoto(id: remote($0), width: width, height: height) }
@@ -259,6 +297,136 @@ struct FilmModelTests {
     #expect(model.frames.values.allSatisfy { $0.width == 540 && $0.height == 540 } && model.frames.count == 4)
   }
 
+  // MARK: Videos
+
+  private func model(_ items: [CreatePhoto], _ tapes: [RemoteId: Tape] = [:]) throws -> FilmModel {
+    try #require(FilmModel(ports(FilmShelf(server, videos: { true })), FilmStart(items), music: try music(nil)) { tapes[$0.id] })
+  }
+
+  @Test func aVideoIsShownForLongerAndSentWithItsPart() async throws {
+    let model = try model(photos(1...2) + [video(3), video(4, 1)])
+    #expect(model.film.holds == [1, 1, 2, 1] && model.film.length == 15 && model.clips.map(\.index) == [2, 3])
+    model.setClip(remote(3), .init(start: 5, holds: 3))
+    #expect(model.film.holds == [1, 1, 3, 1] && model.clips[0].part.room == 11)
+    #expect(model.shown == 6.2, "where it begins, once only it is seen")
+    model.setPace(.slow)
+    #expect(model.clips[0].part.start == 5 && model.clips[0].part.holds == 3 && model.shown == FilmModel.poster)
+    model.setHeard(false)
+    await model.make()
+    let order = try #require(server.orders.value.first)
+    #expect(order.clips == [.init(remote(3), start: 5, holds: 3), .init(remote(4), start: 0, holds: 1)] && !order.clipSound && !model.canMake)
+    model.setHeard(true)
+    #expect(model.canMake, "another film")
+    model.setClip(remote(1), .init(start: 1))
+    #expect(model.choices.count == 1, "a photo has no part")
+    model.toggle(remote(1))
+    #expect(model.clips.map(\.index) == [1, 2] && model.film.holds == [1, 3, 1])
+  }
+
+  @Test func aFilmOfPhotosSaysNothingOfVideos() async throws {
+    let model = try model(photos(1...3))
+    await model.make()
+    #expect(try #require(server.orders.value.first).clips.isEmpty)
+  }
+
+  @Test func aFilmThatIsTooLongIsNotSent() async throws {
+    let model = try model((1...12).map { video($0, 600) })
+    for number in 1...12 { model.setClip(remote(number), .init(start: 0, holds: 8)) }
+    #expect(model.film.length == 288 && model.isTooLong && !model.canMake)
+    await model.make()
+    #expect(server.orders.value.isEmpty)
+    model.toggle(remote(1))
+    model.toggle(remote(2))
+    #expect(model.film.length == 240 && model.canMake)
+  }
+
+  @Test func theVideosPlayInStepWithTheFilm() async throws {
+    let first = Tape(), second = Tape(), start = Date(timeIntervalSince1970: 1_000)
+    let model = try model([video(1), video(2)] + photos(3...3), [remote(1): first, remote(2): second])
+    model.follow()
+    await until { model.playing.ready.contains(remote(1)) }
+    #expect(first.jumps == [FilmModel.poster] && !first.isPlaying && model.playing.players[remote(2)] == nil, "one that is not seen is not loaded")
+    model.setClip(remote(1), .init(start: 4))
+    #expect(first.position == 4 && model.shown == 0)
+    model.play()
+    #expect(first.isPlaying && first.loudness == 1)
+    model.tick(start)
+    // It runs a little behind, and then too far.
+    first.position = 5.8
+    model.tick(start.addingTimeInterval(2))
+    #expect(first.position == 5.8)
+    first.position = 5
+    model.tick(start.addingTimeInterval(2.1))
+    #expect(abs(first.position - 6.1) < 0.001)
+    await until { model.playing.ready.contains(remote(2)) }
+    #expect(!second.isPlaying)
+    // The cross-fade: 6 seconds for the first, and both are heard as they are seen.
+    model.tick(start.addingTimeInterval(5.9))
+    #expect(first.isPlaying && second.isPlaying && abs(second.loudness - 0.25) < 0.001 && abs(first.loudness - 0.75) < 0.001)
+    model.setHeard(false)
+    #expect(first.loudness == 0 && second.loudness == 0)
+    model.tick(start.addingTimeInterval(7))
+    #expect(first.isClosed && second.isPlaying, "a device plays only a few at once")
+    model.stop()
+    #expect(!second.isPlaying)
+    model.close()
+    #expect(second.isClosed && model.playing.ready.isEmpty)
+  }
+
+  @Test func neverMoreThanThreeAreOpen() async throws {
+    var tapes: [RemoteId: Tape] = [:]
+    for number in 1...9 { tapes[remote(number)] = Tape() }
+    let model = try model((1...9).map { video($0) }, tapes), start = Date(timeIntervalSince1970: 1_000)
+    model.setPace(.quick)
+    for number in 1...9 { model.setClip(remote(number), .init(holds: 1)) }
+    model.play()
+    model.tick(start)
+    for step in 1...85 {
+      model.tick(start.addingTimeInterval(Double(step) / 5))
+      for _ in 0..<5 { await Task.yield() }
+      #expect(model.playing.players.count <= 3, "at \(step)")
+    }
+    #expect(Set(model.playing.players.keys) == [remote(9)], "those that were seen are closed")
+  }
+
+  @Test func aVideoThatWaitsOrEndsIsLeftAlone() async throws {
+    let tape = Tape(), start = Date(timeIntervalSince1970: 1_000)
+    let model = try model([video(1, 2)] + photos(2...3), [remote(1): tape])
+    tape.duration = 2
+    model.follow()
+    await until { model.playing.ready.contains(remote(1)) }
+    model.play()
+    model.tick(start)
+    (tape.isBusy, tape.position) = (true, 0.1)
+    let jumps = tape.jumps.count
+    tape.onChange()
+    model.tick(start.addingTimeInterval(1))
+    #expect(tape.jumps.count == jumps, "it waits for more of the video")
+    tape.isBusy = false
+    model.tick(start.addingTimeInterval(2.5))
+    #expect(!tape.isPlaying && tape.position == 1.95, "at its end it stands still")
+    tape.hasFailed = true
+    tape.onChange()
+    #expect(model.playing.ready.isEmpty, "then its picture stays")
+  }
+
+  @Test func videosAreOfferedWhereTheServerTakesThem() async throws {
+    let facts = { (number: Int, isVideo: Bool) in
+      var facts = PhotoFacts(ref: AssetRef(row: RowKey(server: remote(number)), remote: remote(number))!)
+      facts.kind = isVideo ? .video : .image
+      facts.milliseconds = isVideo ? 4_500 : nil
+      return facts
+    }
+    #expect(CreatePhoto(facts(1, true)) == nil && CreatePhoto(facts(1, true), orVideo: true)?.seconds == 4.5)
+    #expect(CreatePhoto(facts(1, false), orVideo: true)?.seconds == nil)
+    let moment = CreateModel.Moment(id: remote(9), title: "A day", photos: photos(1...2), items: photos(1...2) + [video(3)])
+    let takes = Shared(false), shelf = FilmShelf(server, videos: { takes.value }), create = CreateModel(ports(shelf))
+    await shelf.load()
+    #expect(create.film(of: moment) == nil, "two photos are too few")
+    takes.change { $0 = true }
+    #expect(create.film(of: moment)?.photos.count == 3)
+  }
+
   // MARK: The shelf
 
   @Test func filmsAreOfferedOnceAServerAnsweredForThem() async throws {
@@ -272,7 +440,7 @@ struct FilmModelTests {
     server.answer.change { $0 = .success([]) }
     await shelf.load()
     #expect(create.film?.photos.count == 3 && create.film?.title == "Iceland")
-    #expect(create.film(of: .init(id: remote(7), title: "A day", photos: photos(1...2))) == nil)
+    #expect(create.film(of: .init(id: remote(7), title: "A day", photos: photos(1...2), items: photos(1...2))) == nil)
     server.answer.change { $0 = .failure(.offline) }
     await shelf.load()
     #expect(shelf.isSupported, "it did not forget how")

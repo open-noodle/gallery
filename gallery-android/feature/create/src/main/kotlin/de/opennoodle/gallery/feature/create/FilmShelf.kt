@@ -16,9 +16,9 @@ import kotlin.time.Duration.Companion.seconds
 
 /**
  * The films the server was asked for in the last days, and how far they are. [arrived] when one is ready: a video of the library that this
- * phone does not have yet. Of any thread.
+ * phone does not have yet. [takesVideos]: whether the server makes films of them as well. Of any thread.
  */
-class FilmShelf(private val server: FilmServer, private val arrived: () -> Unit = {}) {
+class FilmShelf(private val server: FilmServer, val takesVideos: StateFlow<Boolean> = MutableStateFlow(false), private val arrived: () -> Unit = {}) {
   private val made = MutableStateFlow(emptyList<MadeFilm>())
   private val supported = MutableStateFlow(false)
 

@@ -399,7 +399,11 @@ import UITimeline
       strings: strings
     )
     let rows = viewer.rows
-    films = FilmShelf(FilmCalls(ApiCaller(core.connection.transport(session)))) { core.sync.request() }
+    films = FilmShelf(FilmCalls(ApiCaller(core.connection.transport(session)))) {
+      core.sync.request()
+    } videos: { [state = core.facts.state] in
+      state.value.features?.filmVideos == true
+    }
     slides = SlideshowServices(
       rows: { await rows.load($0) }, pictures: viewer.pictures, videos: viewer.videos, settings: settings, strings: strings,
       words: DateText(locale: strings.locale.locale)

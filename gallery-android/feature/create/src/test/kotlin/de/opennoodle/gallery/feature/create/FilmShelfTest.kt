@@ -8,6 +8,7 @@ import de.opennoodle.gallery.core.model.create.Film
 import de.opennoodle.gallery.core.model.create.FilmOrder
 import de.opennoodle.gallery.core.model.create.MadeFilm
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -80,6 +81,24 @@ class FilmShelfTest {
     shelf.make(FilmOrder(emptyList(), Film.Shape.Square, 3.0))
     runCurrent()
     assertEquals("the next one is", 5, server.asked)
+  }
+
+  @Test
+  fun `videos are offered where the server takes them`() = runTest {
+    val takes = MutableStateFlow(false)
+    val ports = FakePorts(backgroundScope)
+    ports.films.value = FilmShelf(server, takes)
+    val create = CreateModel(backgroundScope, ports, { "en" })
+    backgroundScope.launch { create.follow() }
+    ports.lane.value = listOf(memory(100, memoryPhoto(1), memoryPhoto(2), memoryPhoto(3, isVideo = true)))
+    runCurrent()
+    val moment = create.moments.single()
+    assertNull("two photos are too few", create.film(moment))
+    assertEquals("a collage has none", 2, moment.collage.photos.size)
+    takes.value = true
+    runCurrent()
+    val film = create.film(moment)!!
+    assertEquals(listOf(null, null, 0.0), film.photos.map { it.seconds })
   }
 
   @Test

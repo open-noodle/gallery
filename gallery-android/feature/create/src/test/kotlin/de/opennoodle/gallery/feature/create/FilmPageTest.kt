@@ -2,8 +2,12 @@ package de.opennoodle.gallery.feature.create
 
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
@@ -14,11 +18,13 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.opennoodle.gallery.core.model.Route
 import de.opennoodle.gallery.core.model.create.Film
 import de.opennoodle.gallery.core.model.create.MadeFilm
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -68,6 +74,34 @@ class FilmPageTest {
     runBlocking { model.shelf.load() }
     compose.onNodeWithTag("film-view").performScrollTo().performClick()
     assertEquals(listOf<Route>(Route.Asset(id(77))), opened)
+  }
+
+  @Test
+  fun `which part of a video is shown, and whether it is heard`() {
+    val tape = Tape()
+    compose.setContent {
+      Window {
+        val scope = rememberCoroutineScope()
+        model = remember {
+          ports = FakePorts(scope).apply { tapes[id(1)] = tape }
+          FilmModel(ports, FilmShelf(server, MutableStateFlow(true)), Route.Film(listOf(video(1)) + photos(2..3)), ports.music, EmptyCoroutineContext)
+        }
+        FilmPage(model, {}, {})
+      }
+    }
+    compose.onNodeWithTag("film-count").assertTextEquals("3 of up to 30 photos and videos in the film")
+    compose.onNodeWithTag("film-choice-0").assertContentDescriptionEquals("Photo 1, Video")
+    compose.runOnIdle { assertTrue("a player draws only into a view", tape.isSeen) }
+    compose.onNodeWithTag("film-clip-seconds-0").performScrollTo().assertTextEquals("6 seconds")
+    compose.onNodeWithTag("film-clip-longer-0").performScrollTo().performClick()
+    compose.onNodeWithTag("film-clip-seconds-0").assertTextEquals("9 seconds")
+    compose.onNodeWithTag("film-clip-start-0").performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { it(5f) }
+    compose.runOnIdle { assertEquals(Film.ClipChoice(5.0, 3) to 5.0, model.choices[id(1)] to tape.position) }
+    compose.onNodeWithTag("film-clip-sound").performScrollTo().assertIsOn().performClick().assertIsOff()
+    repeat(2) { compose.onNodeWithTag("film-clip-shorter-0").performScrollTo().performClick() }
+    compose.onNodeWithTag("film-clip-shorter-0").assertIsNotEnabled()
+    compose.onNodeWithTag("film-choice-1").performScrollTo().performClick()
+    compose.onNodeWithTag("film-count").assertTextEquals("A film needs at least three photos or videos.")
   }
 
   @Test

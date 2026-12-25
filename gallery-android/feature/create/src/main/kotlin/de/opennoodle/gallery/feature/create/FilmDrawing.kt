@@ -138,17 +138,29 @@ internal object FilmDrawing {
     }
   }
 
-  /** The [film] as it looks at [time], [width] wide. A photo that is not here yet is black. */
-  fun draw(canvas: Canvas, film: Film, frames: List<Bitmap?>, title: Bitmap?, time: Double, width: Float, height: Float) {
-    canvas.drawRect(0f, 0f, width, height, Paint().apply { color = Color.BLACK })
+  /** What lies on what. A video that plays is between them. */
+  enum class Layer { Lower, Upper, Over }
+
+  /**
+   * The [film] as it looks at [time], [width] wide. A photo that is not here yet is black. [still]: videos, which move by themselves and so do
+   * not zoom.
+   */
+  fun draw(
+    canvas: Canvas, film: Film, frames: List<Bitmap?>, title: Bitmap?, time: Double, width: Float, height: Float, still: Set<Int> = emptySet(),
+    layers: Collection<Layer> = Layer.entries,
+  ) {
+    if (Layer.Lower in layers) canvas.drawRect(0f, 0f, width, height, Paint().apply { color = Color.BLACK })
     val paint = smooth()
-    for (shot in film.shots(time)) {
-      val frame = frames.getOrNull(shot.index) ?: continue
-      val aside = (width * (shot.zoom - 1) / 2).toFloat()
-      val above = (height * (shot.zoom - 1) / 2).toFloat()
+    film.shots(time).forEachIndexed { place, shot ->
+      val frame = frames.getOrNull(shot.index)
+      if (frame == null || (if (place == 0) Layer.Lower else Layer.Upper) !in layers) return@forEachIndexed
+      val zoom = if (shot.index in still) 1.0 else shot.zoom
+      val aside = (width * (zoom - 1) / 2).toFloat()
+      val above = (height * (zoom - 1) / 2).toFloat()
       paint.alpha = byte(shot.opacity)
       canvas.drawBitmap(frame, null, RectF(-aside, -above, width + aside, height + above), paint)
     }
+    if (Layer.Over !in layers) return
     if (title != null) {
       paint.alpha = byte(film.title(time))
       canvas.drawBitmap(title, null, RectF(0f, 0f, width, height), paint)

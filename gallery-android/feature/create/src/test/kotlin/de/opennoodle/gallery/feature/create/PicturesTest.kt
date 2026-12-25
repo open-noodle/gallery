@@ -21,11 +21,12 @@ import de.opennoodle.gallery.core.model.create.DescribedKind
 import de.opennoodle.gallery.core.model.create.DescribedPart
 import de.opennoodle.gallery.core.model.create.Film
 import de.opennoodle.gallery.core.model.create.MadeFilm
-import kotlin.coroutines.EmptyCoroutineContext
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import kotlin.coroutines.EmptyCoroutineContext
 
 @RunWith(AndroidJUnit4::class)
 @Config(qualifiers = "w1300dp-h1300dp-mdpi")
@@ -88,7 +89,7 @@ class PicturesTest {
   }
 
   private fun film(
-    name: String, size: DpSize = Phone, dark: Boolean = false, fontScale: Float = 1f, language: String = "en", title: String = "", from: IntRange = 1..9, set: FilmModel.() -> Unit = {},
+    name: String, size: DpSize = Phone, dark: Boolean = false, fontScale: Float = 1f, language: String = "en", title: String = "", from: IntRange = 1..9, clips: Set<Int> = emptySet(), set: FilmModel.() -> Unit = {},
   ) {
     lateinit var model: FilmModel
     compose.setContent {
@@ -101,7 +102,8 @@ class PicturesTest {
               if (photo.id.low % 2 == 0L) picture(300, 400, color, lower = 0x30343A) else picture(400, 300, color, lower = 0x30343A)
             }
           }
-          FilmModel(ports, FilmShelf(FakeFilms()), Route.Film(photos(from), title), ports.music, EmptyCoroutineContext)
+          val items = photos(from).mapIndexed { index, photo -> if (index in clips) photo.copy(seconds = 20.0) else photo }
+          FilmModel(ports, FilmShelf(FakeFilms(), MutableStateFlow(clips.isNotEmpty())), Route.Film(items, title), ports.music, EmptyCoroutineContext)
         }
         FilmPage(model, {}, {})
       }
@@ -128,6 +130,16 @@ class PicturesTest {
   @Test fun `film from the right`() = film("film-rtl", language = "ar") { shapeTo(Film.Shape.Square) }
   @Test fun `film on a phone that lies`() = film("film-lying", size = PhoneLying)
   @Test fun `film on a tablet, of a tall photo, being made`() = film("film-tablet", size = Tablet, title = "Iceland", from = 2..9) { make() }
+  @Test fun `film with a video`() = film("film-video", from = 1..4, clips = setOf(1)) { clipTo(id(2), Film.ClipChoice(5.0, 2)) }
+  @Test fun `film with videos in the dark, in large letters, too long`() = film("film-videos-dark-font-200", dark = true, fontScale = 2f, from = 1..9, clips = (0..8).toSet()) {
+    paceTo(Film.Pace.Slow)
+    for (number in 1..9) clipTo(id(number), Film.ClipChoice(0.0, 8))
+    for (number in 1..9) clipTo(id(number), Film.ClipChoice(0.0, 4))
+    heardTo(false)
+  }
+  @Test fun `film with videos from the right`() = film("film-videos-rtl", language = "ar", from = 1..4, clips = setOf(0, 1)) { clipTo(id(1), Film.ClipChoice(5.0, 2)) }
+  @Test fun `film with videos on a tablet`() = film("film-videos-tablet", size = Tablet, from = 1..5, clips = setOf(0, 1)) { clipTo(id(2), Film.ClipChoice(5.0, 2)) }
+  @Test fun `film with a video on a phone that lies`() = film("film-video-lying", size = PhoneLying, from = 1..4, clips = setOf(0))
   @Test fun `create in the dark, with what was found`() = create("create-found-dark", "beach", dark = true)
   @Test fun `create, which Ben`() = create("create-which", "Ben")
   @Test fun `create without the server, in large letters`() = create("create-offline-font-200", "away", fontScale = 2f)

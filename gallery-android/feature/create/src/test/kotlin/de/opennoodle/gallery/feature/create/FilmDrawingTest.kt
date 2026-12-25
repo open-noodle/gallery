@@ -26,9 +26,10 @@ class FilmDrawingTest {
 
   private fun Bitmap.isNear(x: Double, y: Double, rgb: Int) = at(x, y).zip(listOf(Color.red(rgb), Color.green(rgb), Color.blue(rgb))).all { abs(it.first - it.second) <= 8 }
 
-  private fun film(frames: List<Bitmap?>, time: Double): Bitmap {
+  /** Each of [parts] is drawn over the last. */
+  private fun film(frames: List<Bitmap?>, time: Double, still: Set<Int> = emptySet(), parts: List<List<FilmDrawing.Layer>> = listOf(FilmDrawing.Layer.entries)): Bitmap {
     val page = Bitmap.createBitmap(480, 270, Bitmap.Config.ARGB_8888)
-    FilmDrawing.draw(Canvas(page), Film(frames.size, 3.0), frames, null, time, 480f, 270f)
+    for (layers in parts) FilmDrawing.draw(Canvas(page), Film(frames.size, 3.0), frames, null, time, 480f, 270f, still, layers)
     return page
   }
 
@@ -54,6 +55,21 @@ class FilmDrawingTest {
     assertTrue("$between", abs(between[0] - 0x70) < 10 && abs(between[2] - 0x70) < 10)
     assertTrue("one that is not here yet", film(frames, 7.0).isNear(.5, .5, 0))
     assertTrue(film(listOf(picture(96, 54, red)), 3.0).isNear(.5, .5, 0))
+  }
+
+  @Test
+  fun `in layers it looks the same, and a video does not zoom`() {
+    val frames = listOf(picture(96, 54, red, lower = blue), picture(96, 54, blue))
+    for (time in listOf(1.0, 2.95, 5.7)) {
+      val whole = film(frames, time)
+      val layers = film(frames, time, parts = FilmDrawing.Layer.entries.map(::listOf))
+      for (y in listOf(.3, .8)) assertEquals("$time", whole.at(.5, y), layers.at(.5, y))
+    }
+    assertTrue("the next photo is not on it yet", film(frames, 2.95, parts = listOf(listOf(FilmDrawing.Layer.Lower))).isNear(.5, .3, red))
+    // Its colors change at a fifth: what zooms moves that up.
+    val picture = picture(96, 60, blue).also { Canvas(it).drawRect(0f, 0f, 96f, 12f, android.graphics.Paint().apply { color = Color.rgb(0xC0, 0x20, 0x20) }) }
+    val photos = List(3) { picture }
+    assertTrue(film(photos, 3.3).isNear(.5, .188, blue) && film(photos, 3.3, still = setOf(1)).isNear(.5, .188, red))
   }
 
   @Test

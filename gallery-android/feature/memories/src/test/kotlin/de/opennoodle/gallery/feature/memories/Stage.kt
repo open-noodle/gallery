@@ -316,6 +316,7 @@ class FakeMusic : RecapMusic {
     isSilent = on
   }
 
+  override fun soften(loudness: Double) = Unit
   override fun stay(wanted: Float) = stays ?: wanted
   override fun restart() = Unit
   override fun position(last: Double): Double? = null

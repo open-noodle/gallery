@@ -1,6 +1,6 @@
 import Foundation
 
-/// A film of photos, as its preview shows it: the same as the web's (`web/src/lib/gallery/create/film.ts`) and the Android
+/// A film of photos and videos, as its preview shows it: the same as the web's (`web/src/lib/gallery/create/film.ts`) and the Android
 /// app's, which all replay `gallery-android/fixtures/film`. The server makes the video itself
 /// (`server/src/gallery/utils/film.ts`). Design: `specs/2026-12-25-films-design.md`.
 public struct Film: Hashable, Sendable {
@@ -11,6 +11,13 @@ public struct Film: Hashable, Sendable {
   private static let mostHidden = 1.0 / 3
   private static let titleStart = 0.2, titleFade = 0.5, shortestTitle = 2.5
   private static let end = 0.8
+  /// The most turns a video is shown for.
+  static let mostClipHolds = 8
+  /// Seconds. Photos alone never get there.
+  public static let longest = 240.0
+  /// About how long a video is shown, unless someone chooses.
+  private static let clipSeconds = 6.0
+  private static let musicUnderClip = 0.3, duck = 0.5
 
   public enum Shape: String, CaseIterable, Sendable {
     case landscape, square, portrait
@@ -63,13 +70,25 @@ public struct Film: Hashable, Sendable {
     }
   }
 
-  /// Photos in it, and the seconds each stays.
-  public let count: Int
+  /// For how many times `hold` seconds each photo stays: one, and a video for several.
+  public let holds: [Int]
   public let hold: Double
+  /// The middle of the cross-fade to each photo.
+  let starts: [Double]
+  public let length: Double
 
-  public init(count: Int, hold: Double) { (self.count, self.hold) = (count, hold) }
+  public init(holds: [Int], hold: Double) {
+    (self.holds, self.hold) = (holds, hold)
+    var starts: [Double] = [], end = 0.0
+    for count in holds {
+      starts.append(end)
+      end += Double(count) * hold
+    }
+    (self.starts, length) = (starts, end)
+  }
 
-  public var length: Double { Double(count) * hold }
+  /// Of photos alone.
+  public init(count: Int, hold: Double) { self.init(holds: Array(repeating: 1, count: count), hold: hold) }
 
   /// Whether a photo fills the frame, or is shown whole over a blurred copy of itself.
   public static func fills(_ frame: Collage.Size, with photo: Collage.Size) -> Bool {
@@ -80,22 +99,71 @@ public struct Film: Hashable, Sendable {
   public struct Shot: Hashable, Sendable {
     public let index: Int
     public let zoom, opacity: Double
+    /// Seconds since it could first be seen.
+    public let at: Double
   }
 
   /// The photos to see at `time`, the lower one first: two in a cross-fade, otherwise one.
   public func shots(at time: Double) -> [Shot] {
-    let last = min(count - 1, Int(((time + Self.fade / 2) / hold).rounded(.down))), top = shot(last, time)
+    let last = starts.lastIndex { time >= $0 - Self.fade / 2 } ?? 0, top = shot(last, time)
     return last > 0 && top.opacity < 1 ? [shot(last - 1, time), top] : [top]
   }
 
+  /// When a photo is seen, with its cross-fades.
+  private func seen(_ index: Int) -> (start: Double, end: Double) {
+    let middle = starts[index]
+    return (index == 0 ? 0 : middle - Self.fade / 2, min(middle + Double(holds[index]) * hold + Self.fade / 2, length))
+  }
+
   private func shot(_ index: Int, _ time: Double) -> Shot {
-    let start = index == 0 ? 0 : Double(index) * hold - Self.fade / 2
-    let end = min(Double(index + 1) * hold + Self.fade / 2, length), part = Self.share((time - start) / (end - start))
+    let (start, end) = seen(index), part = Self.share((time - start) / (end - start))
     // In and out by turns, so two photos in a row do not move the same way.
     return Shot(
       index: index, zoom: 1 + Self.zoom * (index.isMultiple(of: 2) ? part : 1 - part),
-      opacity: index == 0 ? 1 : Self.share((time - start) / Self.fade)
+      opacity: index == 0 ? 1 : Self.share((time - start) / Self.fade), at: max(0, time - start)
     )
+  }
+
+  /// When a photo is first seen.
+  public func start(of index: Int) -> Double { seen(index).start }
+
+  /// When only this photo is seen: after its cross-fade.
+  public func clear(_ index: Int) -> Double { index == 0 ? 0 : starts[index] + Self.fade / 2 }
+
+  /// How loud the music is at `time`: quieter while one of the `heard` videos plays.
+  public func music(at time: Double, heard: [Int]) -> Double {
+    let most = heard.reduce(0.0) { most, index in
+      let (start, end) = seen(index)
+      return max(most, min((time - start + Self.duck) / Self.duck, (end + Self.duck - time) / Self.duck))
+    }
+    return 1 - (1 - Self.musicUnderClip) * min(1, most)
+  }
+
+  /// What was chosen for a video.
+  public struct ClipChoice: Hashable, Sendable {
+    public var start: Double?
+    public var holds: Int?
+
+    public init(start: Double? = nil, holds: Int? = nil) { (self.start, self.holds) = (start, holds) }
+  }
+
+  /// The part of a video that is shown: where it begins, for how many turns, and how much later it could begin.
+  public struct Clip: Hashable, Sendable {
+    public let start: Double
+    public let holds: Int
+    public let room: Double
+
+    /// A slower or a quicker film changes what fits, not what was chosen.
+    public init(_ choice: ClipChoice = .init(), seconds: Double, hold: Double) {
+      holds = min(Self.most(seconds, hold), choice.holds ?? max(1, Int((clipSeconds / hold).rounded())))
+      room = max(0, seconds - Double(holds) * hold)
+      start = min(choice.start ?? 0, room)
+    }
+
+    /// The most turns a video of so many seconds can fill. One that is too short stands still at its end.
+    public static func most(_ seconds: Double, _ hold: Double) -> Int {
+      min(mostClipHolds, max(1, Int((seconds / hold + 0.05).rounded(.down))))
+    }
   }
 
   /// How much of the title there is at `time`.

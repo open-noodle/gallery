@@ -11,6 +11,8 @@ public final class CreateModel {
     public let id: RemoteId
     public let title: String
     public let photos: [CreatePhoto]
+    /// With its videos.
+    public let items: [CreatePhoto]
   }
 
   public var text = ""
@@ -42,7 +44,9 @@ public final class CreateModel {
   }
 
   public func film(of moment: Moment) -> FilmStart? {
-    films == nil || moment.photos.count < Film.minPhotos ? nil : FilmStart(moment.photos, title: moment.title)
+    guard let films else { return nil }
+    let items = films.takesVideos ? moment.items : moment.photos
+    return items.count < Film.minPhotos ? nil : FilmStart(items, title: moment.title)
   }
 
   /// The answer to the last sentence counts, whichever comes last.
@@ -91,8 +95,8 @@ public final class CreateModel {
   public func run() async {
     for await lane in ports.memories.lane.values() {
       moments = (lane ?? []).compactMap { memory in
-        let photos = memory.photos.compactMap { CreatePhoto($0.facts) }
-        return photos.count < Collage.minPhotos ? nil : Moment(id: memory.id, title: ports.title(memory), photos: photos)
+        let photos = memory.photos.compactMap { CreatePhoto($0.facts) }, items = memory.photos.compactMap { CreatePhoto($0.facts, orVideo: true) }
+        return photos.count < Collage.minPhotos ? nil : Moment(id: memory.id, title: ports.title(memory), photos: photos, items: items)
       }
     }
   }

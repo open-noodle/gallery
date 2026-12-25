@@ -40,28 +40,56 @@ public final class FilmModel {
   private(set) var time = 0.0
   private(set) var isPlaying = false
   let music: RecapMusic
+  /// What was chosen for the videos.
+  private(set) var choices: [RemoteId: Film.ClipChoice] = [:]
+  /// Whether the videos are heard.
+  private(set) var isHeard = true
+  /// Another moment to show while the preview stands still: the one that is being chosen.
+  private(set) var glimpse: Double?
+  let playing: FilmClips
   @ObservationIgnored let ports: CreatePorts
   @ObservationIgnored let shelf: FilmShelf
   @ObservationIgnored private var last: Date?
 
   /// Nil with fewer photos than a film has, and without a server that makes films.
-  init?(_ ports: CreatePorts, _ start: FilmStart, music: RecapMusic) {
+  init?(_ ports: CreatePorts, _ start: FilmStart, music: RecapMusic, player: (@MainActor (CreatePhoto) async -> (any FilmPlayer)?)? = nil) {
     guard let shelf = ports.films, start.photos.count >= Film.minPhotos else { return nil }
     self.ports = ports
     self.shelf = shelf
     self.music = music
+    let video = ports.video
+    playing = FilmClips(player ?? { photo in await video(photo).map { SystemFilmPlayer($0) } })
     photos = start.photos
     chosen = start.photos.map(\.id)
     shape = .suggested(for: start.photos.map(\.size))
     title = String(start.title.prefix(Self.longestTitle))
     drawTitle()
+    playing.changed = { [weak self] in self?.follow() }
   }
 
   private var loop: RecapTrack? { if case let .loop(track) = music.chosen { track } else { nil } }
-  var film: Film { Film(count: chosen.count, hold: pace.hold(to: loop?.beat)) }
-  var canMake: Bool { chosen.count >= Film.minPhotos && sending != .busy && sending != .sent }
+  private var hold: Double { pace.hold(to: loop?.beat) }
+  /// For how long each is in the film.
+  var film: Film {
+    let hold = hold
+    return Film(holds: inFilm.map { photo in part(photo, hold)?.holds ?? 1 }, hold: hold)
+  }
+  private var inFilm: [CreatePhoto] { photos.filter { chosen.contains($0.id) } }
+  private func part(_ photo: CreatePhoto, _ hold: Double) -> Film.Clip? {
+    photo.seconds.map { Film.Clip(choices[photo.id] ?? .init(), seconds: $0, hold: hold) }
+  }
+
+  /// The videos in it.
+  var clips: [FilmClip] {
+    let film = film
+    return inFilm.enumerated().compactMap { index, photo in
+      part(photo, film.hold).map { FilmClip(photo: photo, index: index, part: $0, due: film.start(of: index)) }
+    }
+  }
+  var isTooLong: Bool { film.length > Film.longest }
+  var canMake: Bool { chosen.count >= Film.minPhotos && !isTooLong && sending != .busy && sending != .sent }
   /// What the preview shows.
-  var shown: Double { !isPlaying && time == 0 ? Self.poster : time }
+  var shown: Double { glimpse ?? (!isPlaying && time == 0 ? Self.poster : time) }
 
   // MARK: How it looks. A film that is changed after it was sent is another film.
 
@@ -95,13 +123,33 @@ public final class FilmModel {
     changed()
   }
 
+  /// The preview shows where it begins. How long it can be shown depends on the pace.
+  func setClip(_ id: RemoteId, _ choice: Film.ClipChoice) {
+    guard let index = chosen.firstIndex(of: id), photos.contains(where: { $0.id == id && $0.seconds != nil }) else { return }
+    if isPlaying { stop() }
+    choices[id] = choice
+    changed()
+    glimpse = film.clear(index)
+    follow()
+  }
+
+  func setHeard(_ next: Bool) {
+    guard next != isHeard else { return }
+    isHeard = next
+    changed()
+  }
+
   /// Another song, which begins at its beginning.
   func songChanged() {
     time = 0
     changed()
   }
 
-  private func changed() { if sending != .busy { sending = .none } }
+  private func changed() {
+    if sending != .busy { sending = .none }
+    glimpse = nil
+    follow()
+  }
 
   private var name: String { title.trimmingCharacters(in: .whitespacesAndNewlines) }
 
@@ -137,16 +185,32 @@ public final class FilmModel {
 
   // MARK: The preview
 
+  /// The videos show what the film shows.
+  func follow() {
+    let clips = clips
+    playing.follow(clips, film.shots(at: shown), at: shown, isPlaying: isPlaying, isHeard: isHeard)
+  }
+
   func play() {
+    glimpse = nil
     if time == 0 { music.restart() }
     music.pause(false)
     last = nil
     isPlaying = true
+    follow()
   }
 
   func stop() {
     isPlaying = false
     music.pause(true)
+    music.soften(1)
+    playing.pause()
+  }
+
+  func close() {
+    stop()
+    music.close()
+    playing.close()
   }
 
   /// The music leads: that is what the photos change to.
@@ -155,16 +219,25 @@ public final class FilmModel {
     let passed = last.map { max(0, now.timeIntervalSince($0)) } ?? 0
     last = now
     time = music.position(after: time) ?? time + passed
-    guard time >= film.length else { return }
+    let film = film, clips = clips
+    guard time >= film.length else {
+      if !clips.isEmpty {
+        music.soften(film.music(at: time, heard: isHeard ? clips.map(\.index) : []))
+        playing.follow(clips, film.shots(at: time), at: time, isPlaying: true, isHeard: isHeard)
+      }
+      return
+    }
     stop()
     time = 0
+    follow()
   }
 
   /// The song is heard while one is chosen.
   func chooseMusic(_ isOpen: Bool) {
     stop()
+    glimpse = nil
     time = 0
-    if isOpen { music.pause(false) }
+    if isOpen { music.pause(false) } else { follow() }
   }
 
   // MARK: The film
@@ -176,6 +249,8 @@ public final class FilmModel {
     let name = name, sent = design
     do {
       var order = FilmOrder(photos: chosen, shape: shape, hold: film.hold)
+      order.clips = clips.map { FilmOrder.Clip($0.id, start: $0.part.start, holds: $0.part.holds) }
+      order.clipSound = isHeard
       order.music = try music.file()
       order.loopSamples = loop?.samples
       guard (order.music?.count ?? 0) <= FilmOrder.largestFile else { throw TooLarge() }
@@ -192,7 +267,8 @@ public final class FilmModel {
 
   private struct Design: Equatable {
     let chosen: [RemoteId], shape: Film.Shape, pace: Film.Pace, title: String, song: RecapSong?
+    let choices: [RemoteId: Film.ClipChoice], isHeard: Bool
   }
 
-  private var design: Design { Design(chosen: chosen, shape: shape, pace: pace, title: title, song: music.chosen) }
+  private var design: Design { Design(chosen: chosen, shape: shape, pace: pace, title: title, song: music.chosen, choices: choices, isHeard: isHeard) }
 }

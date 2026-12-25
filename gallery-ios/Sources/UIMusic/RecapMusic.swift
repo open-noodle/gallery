@@ -126,6 +126,7 @@ public final class RecapMusic {
   @ObservationIgnored private var player: AVAudioPlayer?
   @ObservationIgnored private var playing: RecapSong?
   @ObservationIgnored private var isPaused = true
+  @ObservationIgnored private var loudness = 1.0
   @ObservationIgnored private let defaults: UserDefaults
   @ObservationIgnored private let folder: URL
   /// Nothing is a choice too, and is kept.
@@ -209,6 +210,15 @@ public final class RecapMusic {
     follow()
   }
 
+  /// From 0 to 1: quieter while something else is heard.
+  public func soften(_ loudness: Double) {
+    guard loudness != self.loudness else { return }
+    self.loudness = loudness
+    if !isPaused { player?.volume = Self.volume(loudness) }
+  }
+
+  static func volume(_ loudness: Double) -> Float { Float(0.8 * loudness) }
+
   public func close() {
     isPaused = true
     stop()
@@ -270,7 +280,7 @@ public final class RecapMusic {
     try? AVAudioSession.sharedInstance().setCategory(.soloAmbient)
     #endif
     player.play()
-    player.setVolume(0.8, fadeDuration: 0.1)
+    player.setVolume(Self.volume(loudness), fadeDuration: 0.1)
   }
 
   private func stop() {

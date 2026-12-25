@@ -1,4 +1,5 @@
 #if canImport(UIKit)
+@preconcurrency import AVFoundation
 import CoreModel
 import GalleryStrings
 import SwiftUI
@@ -11,6 +12,8 @@ public struct FilmScreen: View {
   @State private var model: FilmModel?
   private let close: (() -> Void)?
   @State private var isChoosingMusic = false
+  /// Said when there is no film to make.
+  private let tooFew: StringKey
   @Environment(\.strings) private var tr
   @Environment(\.horizontalSizeClass) private var width
   @Environment(\.scenePhase) private var phase
@@ -19,16 +22,18 @@ public struct FilmScreen: View {
   public init(_ ports: CreatePorts, _ start: FilmStart, close: (() -> Void)? = nil) {
     _model = State(initialValue: FilmModel(ports, start, music: RecapMusic(key: "film.music")))
     self.close = close
+    tooFew = FilmStrip.tooFew(ports.films?.takesVideos == true)
   }
 
   init(_ model: FilmModel) {
     _model = State(initialValue: model)
     close = nil
+    tooFew = FilmStrip.tooFew(model.shelf.takesVideos)
   }
 
   public var body: some View {
     Group {
-      if let model { page(model) } else { EmptyMessage("movieclapper", tr(S.film_too_few), "") }
+      if let model { page(model) } else { EmptyMessage("movieclapper", tr(tooFew), "") }
     }
     .navigationTitle(tr(S.create_film)).inlineTitle()
     .toolbar {
@@ -61,6 +66,11 @@ public struct FilmScreen: View {
     .task(id: model.shelf.isMaking) { await model.shelf.follow() }
     .onChange(of: model.music.chosen) { model.songChanged() }
     .onChange(of: phase) { if phase != .active { model.stop() } }
+    // The headphones were pulled out.
+    .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.routeChangeNotification)) { note in
+      let reason = (note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt).flatMap(AVAudioSession.RouteChangeReason.init)
+      if reason == .oldDeviceUnavailable { Task { @MainActor in model.stop() } }
+    }
     .onChange(of: isChoosingMusic) { model.chooseMusic(isChoosingMusic) }
     .onChange(of: model.sending) { _, now in
       switch now {
@@ -69,7 +79,8 @@ public struct FilmScreen: View {
       case .none, .busy: break
       }
     }
-    .onDisappear { model.music.close() }
+    .onAppear { model.follow() }
+    .onDisappear { model.close() }
     .sheet(isPresented: $isChoosingMusic) { RecapMusicSheet(music: model.music, noneMood: tr(S.film_music_none_mood)) }
   }
 
@@ -120,24 +131,18 @@ struct FilmList: View {
   }
 }
 
+private func clock(_ seconds: Double) -> String { Duration.seconds(seconds.rounded()).formatted(.time(pattern: .minuteSecond)) }
+
 private struct FilmPreview: View {
   let model: FilmModel
   @Environment(\.strings) private var tr
 
-  private static func clock(_ seconds: Double) -> String {
-    Duration.seconds(seconds.rounded()).formatted(.time(pattern: .minuteSecond))
-  }
-
   var body: some View {
     let film = model.film, size = model.shape.size
     VStack(spacing: 8) {
-      // Read here: what the canvas draws with is not watched.
-      let frames = model.chosen.map { model.frames[$0] }, title = model.titlePicture, time = model.shown
-      Canvas { context, size in
-        context.withCGContext { FilmDrawing.draw(film, frames: frames, title: title, at: time, $0, size) }
-      }
+      picture(film)
       .accessibilityHidden(true)
-      .overlay { clock }
+      .overlay { pulse }
       .overlay(alignment: .bottom) {
         GeometryReader { bar in
           Rectangle().fill(.tint).frame(width: bar.size.width * min(1, model.time / max(film.length, 0.1)))
@@ -162,12 +167,38 @@ private struct FilmPreview: View {
       .clipShape(.rect(cornerRadius: 14, style: .continuous))
       .frame(maxHeight: 460)
       // The time that passed comes first in every language: isolated from right-to-left text.
-      Text(verbatim: "\u{2066}\(Self.clock(model.time)) / \(Self.clock(film.length))\u{2069}")
+      Text(verbatim: "\u{2066}\(clock(model.time)) / \(clock(film.length))\u{2069}")
         .font(.footnote.monospacedDigit()).foregroundStyle(.secondary).accessibilityIdentifier("film-time")
     }
   }
 
-  private var clock: some View {
+  private func picture(_ film: Film) -> some View {
+    // Read here: what the canvas draws with is not watched.
+    let frames = model.chosen.map { model.frames[$0] }, time = model.shown, clips = model.clips, still = Set(clips.map(\.index))
+    let title = model.glimpse == nil ? model.titlePicture : nil
+    func layer(_ layers: FilmDrawing.Layers) -> some View {
+      Canvas { context, size in
+        context.withCGContext { FilmDrawing.draw(film, frames: frames, still: still, title: title, at: time, layers: layers, $0, size) }
+      }
+    }
+    let shots = film.shots(at: time)
+    // A video lies on its still picture, and under the next photo that fades in over it.
+    return ZStack {
+      if clips.isEmpty { layer(.all) } else {
+        layer(.lower).zIndex(0)
+        layer(.upper).zIndex(2)
+        layer(.over).zIndex(4)
+        ForEach(clips) { clip in
+          if let place = shots.firstIndex(where: { $0.index == clip.index }), let player = model.playing.players[clip.id] as? SystemFilmPlayer {
+            FilmClipView(layer: player.layer, fills: Film.fills(model.shape.size, with: clip.photo.size))
+              .opacity(model.playing.ready.contains(clip.id) ? shots[place].opacity : 0).zIndex(place == 0 ? 1 : 3)
+          }
+        }
+      }
+    }
+  }
+
+  private var pulse: some View {
     TimelineView(.animation(paused: !model.isPlaying)) { now in
       Color.clear.onChange(of: now.date) { model.tick(now.date) }
     }
@@ -176,18 +207,57 @@ private struct FilmPreview: View {
   }
 }
 
+private struct FilmClipView: UIViewRepresentable {
+  let layer: AVPlayerLayer, fills: Bool
+
+  final class Holder: UIView {
+    var video: AVPlayerLayer? {
+      didSet {
+        guard video !== oldValue else { return }
+        if oldValue?.superlayer === layer { oldValue?.removeFromSuperlayer() }
+        if let video { layer.addSublayer(video) }
+        setNeedsLayout()
+      }
+    }
+
+    override func layoutSubviews() {
+      super.layoutSubviews()
+      CATransaction.begin()
+      CATransaction.setDisableActions(true)
+      video?.frame = bounds
+      CATransaction.commit()
+    }
+  }
+
+  func makeUIView(context: Context) -> Holder {
+    let view = Holder()
+    view.isUserInteractionEnabled = false
+    return view
+  }
+
+  func updateUIView(_ view: Holder, context: Context) {
+    layer.videoGravity = fills ? .resizeAspectFill : .resizeAspect
+    view.video = layer
+  }
+
+  static func dismantleUIView(_ view: Holder, coordinator: ()) { view.video = nil }
+}
+
 /// The photos there are. A tap takes one out of the film, or back to where it was.
 private struct FilmStrip: View {
   let model: FilmModel
   @Environment(\.strings) private var tr
 
+  static func tooFew(_ takesVideos: Bool) -> StringKey { takesVideos ? S.film_items_too_few : S.film_too_few }
+
   var body: some View {
     VStack(alignment: .leading, spacing: 8) {
       Text(
         model.chosen.count < Film.minPhotos
-          ? tr(S.film_too_few) : tr(S.film_count, ["count": .number(model.chosen.count), "total": .number(Film.maxPhotos)])
+          ? tr(Self.tooFew(model.shelf.takesVideos)) : tr(model.shelf.takesVideos ? S.film_items_count : S.film_count, ["count": .number(model.chosen.count), "total": .number(Film.maxPhotos)])
       )
       .font(.footnote).foregroundStyle(.secondary).padding(.horizontal, 18).accessibilityIdentifier("film-count")
+      if model.isTooLong { Notice(tr(S.film_too_long), .problem).padding(.horizontal, 18).accessibilityIdentifier("film-too-long") }
       ScrollView(.horizontal, showsIndicators: false) {
         LazyHStack(spacing: 8) {
           ForEach(Array(model.photos.enumerated()), id: \.element.id) { index, photo in cell(index, photo) }
@@ -204,17 +274,84 @@ private struct FilmStrip: View {
       Haptics.shared.play(.tick)
       model.toggle(photo.id)
     } label: {
-      StripPicture(image: model.small[photo.id], isChosen: isChosen).opacity(isChosen ? 1 : 0.5)
+      StripPicture(image: model.small[photo.id], isChosen: isChosen)
+        .overlay(alignment: .bottomLeading) {
+          if photo.seconds != nil {
+            Image(systemName: "video.fill").font(.system(size: 9)).foregroundStyle(.white).padding(4).background(.black.opacity(0.6), in: .circle).padding(3)
+          }
+        }
+        .opacity(isChosen ? 1 : 0.5)
     }
     .buttonStyle(PressStyle())
     .task { await model.loadSmall(photo) }
     .accessibilityLabel(tr(S.collage_photo_number, ["number": .number(index + 1)]))
+    .accessibilityValue(photo.seconds == nil ? "" : tr(S.video))
     .accessibilityAddTraits(isChosen ? .isSelected : [])
     .accessibilityIdentifier("film-choice-\(index)")
   }
 }
 
-/// Title, music, pace and shape.
+/// Which part of each video is in the film, and whether they are heard.
+private struct FilmClipList: View {
+  let model: FilmModel, clips: [FilmClip]
+  @Environment(\.strings) private var tr
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 10) {
+      Toggle(isOn: Binding { model.isHeard } set: { model.setHeard($0) }) {
+        VStack(alignment: .leading, spacing: 2) {
+          Text(tr(S.film_clip_sound))
+          Text(tr(S.film_clip_sound_hint)).font(.footnote).foregroundStyle(.secondary)
+        }
+      }
+      .accessibilityIdentifier("film-clip-sound")
+      ForEach(clips) { clip in row(clip) }
+    }
+  }
+
+  private func row(_ clip: FilmClip) -> some View {
+    let part = clip.part, hold = model.film.hold
+    let name = tr(S.collage_photo_number, ["number": .number((model.photos.firstIndex(of: clip.photo) ?? 0) + 1)])
+    func holds(_ count: Int) { model.setClip(clip.id, .init(start: part.start, holds: count)) }
+    return HStack(spacing: 12) {
+      StripPicture(image: model.small[clip.id], isChosen: false)
+        .task { await model.loadSmall(clip.photo) }
+        .accessibilityLabel(name)
+      VStack(alignment: .leading, spacing: 4) {
+        if part.room > 0 {
+          Text(tr(S.film_clip_start, ["time": .text(clock(part.start))])).font(.subheadline.monospacedDigit()).accessibilityHidden(true)
+          Slider(
+            value: Binding { part.start } set: { model.setClip(clip.id, .init(start: min(part.room, max(0, $0)), holds: part.holds)) }, in: 0...part.room
+          )
+          .accessibilityLabel(name)
+          .accessibilityValue(tr(S.film_clip_start, ["time": .text(clock(part.start))]))
+          .accessibilityIdentifier("film-clip-start-\(clip.index)")
+        }
+        HStack(spacing: 4) {
+          Text(tr(S.film_clip_seconds, ["seconds": .number(Int((Double(part.holds) * hold).rounded()))]))
+            .font(.subheadline.monospacedDigit()).accessibilityIdentifier("film-clip-seconds-\(clip.index)")
+          Spacer(minLength: 4)
+          step("minus", S.film_clip_shorter, isEnabled: part.holds > 1) { holds(part.holds - 1) }.accessibilityIdentifier("film-clip-shorter-\(clip.index)")
+          step("plus", S.film_clip_longer, isEnabled: part.holds < Film.Clip.most(clip.photo.seconds ?? 0, hold)) { holds(part.holds + 1) }
+            .accessibilityIdentifier("film-clip-longer-\(clip.index)")
+        }
+      }
+    }
+    .padding(10)
+    .background(.fill.tertiary, in: .rect(cornerRadius: 14))
+  }
+
+  private func step(_ symbol: String, _ name: StringKey, isEnabled: Bool, _ action: @escaping () -> Void) -> some View {
+    Button {
+      Haptics.shared.play(.tick)
+      action()
+    } label: { Image(systemName: symbol).frame(width: 44, height: 44).contentShape(.rect) }
+      .buttonStyle(PressStyle()).foregroundStyle(isEnabled ? AnyShapeStyle(.tint) : AnyShapeStyle(.tertiary)).disabled(!isEnabled)
+      .accessibilityLabel(tr(name))
+  }
+}
+
+/// Title, music, the videos, pace and shape.
 private struct FilmDesignView: View {
   let model: FilmModel
   @Binding var isChoosingMusic: Bool
@@ -244,6 +381,8 @@ private struct FilmDesignView: View {
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("film-music")
       }
+      let clips = model.clips
+      if !clips.isEmpty { section(S.videos) { FilmClipList(model: model, clips: clips) } }
       section(S.film_pace) {
         Picker(tr(S.film_pace), selection: Binding { model.pace } set: { model.setPace($0) }) {
           ForEach(Film.Pace.allCases, id: \.self) { Text(tr(Self.name($0))).tag($0) }

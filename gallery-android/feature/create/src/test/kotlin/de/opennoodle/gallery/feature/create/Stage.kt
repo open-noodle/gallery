@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.net.Uri
+import android.view.TextureView
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.MaterialTheme
@@ -82,6 +83,7 @@ val Savable = object : SaverScope {
 }
 
 fun id(number: Int) = RemoteId(0x4000, number.toLong())
+fun video(number: Int, seconds: Double = 20.0) = CreatePhoto(id(number), 400, 300, seconds = seconds)
 fun photos(numbers: IntRange, width: Int = 400, height: Int = 300) = numbers.map { CreatePhoto(id(it), width, height) }
 
 /** One color, or with [lower] another in its lower half. */
@@ -119,6 +121,8 @@ class FakePorts(override val scope: CoroutineScope) : CreatePorts {
   override val films = MutableStateFlow<FilmShelf?>(null)
   val music = FakeMusic()
   override fun music(): RecapMusic = music
+  val tapes = HashMap<RemoteId, Tape>()
+  override fun video(photo: CreatePhoto): FilmPlayer? = tapes[photo.id]
 
   override fun title(memory: Memory) = "3 years ago"
 
@@ -171,6 +175,43 @@ class FakeFilms : FilmServer {
   }
 }
 
+/** Plays nothing, and does what it is told at once. */
+class Tape : FilmPlayer {
+  override var onChange: () -> Unit = {}
+  override var onInterrupted: () -> Unit = {}
+  override var isReady = true
+  override var hasFailed = false
+  override var isBusy = false
+  override var isPlaying = false
+  override var position = 0.0
+  override var duration: Double? = 20.0
+  var loudness = 0.0
+  val jumps = ArrayList<Double>()
+  var isReleased = false
+  var isSeen = false
+
+  override fun showIn(view: TextureView) {
+    isSeen = true
+  }
+
+  override fun jump(seconds: Double) {
+    jumps += seconds
+    position = seconds
+  }
+
+  override fun play(on: Boolean) {
+    isPlaying = on
+  }
+
+  override fun loudness(share: Double) {
+    loudness = share
+  }
+
+  override fun release() {
+    isReleased = true
+  }
+}
+
 val Neon = RecapTrack("neon", 112, 755_968)
 
 /** Silent, and at [at] when that is set. */
@@ -196,6 +237,11 @@ class FakeMusic : RecapMusic {
   override suspend fun play() = Unit
   override fun pause(on: Boolean) {
     isPaused = on
+  }
+
+  var loudness = 1.0
+  override fun soften(loudness: Double) {
+    this.loudness = loudness
   }
 
   override fun stay(wanted: Float) = wanted

@@ -15,6 +15,19 @@ public struct FilmOrder: Sendable {
   public var music: Data?
   /// Of music that is a loop. An own song plays once.
   public var loopSamples: Int?
+  /// Which part of each video is shown. A server from before `filmVideos` takes none.
+  public var clips: [Clip] = []
+  /// Whether the videos are heard.
+  public var clipSound = true
+
+  public struct Clip: Hashable, Sendable {
+    public let video: RemoteId
+    /// Seconds into the video.
+    public let start: Double
+    public let holds: Int
+
+    public init(_ video: RemoteId, start: Double, holds: Int) { (self.video, self.start, self.holds) = (video, start, holds) }
+  }
 
   public init(photos: [RemoteId], shape: Film.Shape, hold: Double) { (self.photos, self.shape, self.hold) = (photos, shape, hold) }
 }

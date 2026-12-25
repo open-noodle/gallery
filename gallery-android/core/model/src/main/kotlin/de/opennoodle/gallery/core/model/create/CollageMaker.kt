@@ -3,13 +3,17 @@ package de.opennoodle.gallery.core.model.create
 import de.opennoodle.gallery.core.model.RemoteId
 import kotlinx.serialization.Serializable
 
-/** A photo to make something of: its shape is known before its picture is. A server that does not say the size gives a square. */
+/**
+ * A photo to make something of: its shape is known before its picture is. A server that does not say the size gives a square. For a film
+ * it can be a video, of so many [seconds].
+ */
 @Serializable
-data class CreatePhoto(val id: RemoteId, val size: CollageSize = CollageSize(1.0, 1.0), val thumbHash: String? = null) {
-  constructor(id: RemoteId, width: Int?, height: Int?, thumbHash: String? = null) : this(
+data class CreatePhoto(val id: RemoteId, val size: CollageSize = CollageSize(1.0, 1.0), val thumbHash: String? = null, val seconds: Double? = null) {
+  constructor(id: RemoteId, width: Int?, height: Int?, thumbHash: String? = null, seconds: Double? = null) : this(
     id,
     if (width != null && height != null && width > 0 && height > 0) CollageSize(width.toDouble(), height.toDouble()) else CollageSize(1.0, 1.0),
     thumbHash,
+    seconds,
   )
 }
 

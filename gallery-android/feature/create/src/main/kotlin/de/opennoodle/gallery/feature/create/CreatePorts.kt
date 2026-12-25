@@ -50,6 +50,9 @@ interface CreatePorts {
   /** A JPEG file of the user's from now on, with its [name]. Throws when it is neither uploaded nor waiting. */
   suspend fun save(jpeg: ByteArray, name: String): CollageOutcome
 
+  /** To play in the preview of a film. Null when there is nothing to play now. */
+  fun video(photo: CreatePhoto): FilmPlayer?
+
   /** The films of who is signed in. */
   val films: StateFlow<FilmShelf?>
 
@@ -57,9 +60,10 @@ interface CreatePorts {
   fun music(): RecapMusic
 }
 
-/** Null for videos, for what is locked or in the trash, and for what is not on the server. */
-fun createPhotoOf(details: AssetDetails): CreatePhoto? {
+/** Null for videos unless [orVideo], for what is locked or in the trash, and for what is not on the server. */
+fun createPhotoOf(details: AssetDetails, orVideo: Boolean = false): CreatePhoto? {
   val id = details.ref.remote ?: return null
-  if (details.owner == null || details.kind != AssetKind.Image || details.visibility == AssetVisibility.Locked || details.deletedAt != null) return null
-  return CreatePhoto(id, details.width, details.height, details.thumbHash?.let { Base64.getEncoder().encodeToString(it) })
+  val isVideo = details.kind == AssetKind.Video
+  if (details.owner == null || details.kind != AssetKind.Image && !(isVideo && orVideo) || details.visibility == AssetVisibility.Locked || details.deletedAt != null) return null
+  return CreatePhoto(id, details.width, details.height, details.thumbHash?.let { Base64.getEncoder().encodeToString(it) }, if (isVideo) (details.durationMs ?: 0) / 1000.0 else null)
 }

@@ -93,19 +93,32 @@ enum FilmDrawing {
 
   // MARK: The film
 
-  /// As it looks at `time`. A photo that is not here yet is black.
-  static func draw(_ film: Film, frames: [CGImage?], title: CGImage?, at time: Double, _ context: CGContext, _ size: CGSize) {
+  /// What lies on what. A video that plays is between them.
+  struct Layers: OptionSet {
+    let rawValue: Int
+    static let lower = Self(rawValue: 1), upper = Self(rawValue: 2), over = Self(rawValue: 4)
+    static let all: Self = [.lower, .upper, .over]
+  }
+
+  /// As it looks at `time`. A photo that is not here yet is black. `still`: videos, which move by themselves and so do not zoom.
+  static func draw(
+    _ film: Film, frames: [CGImage?], still: Set<Int> = [], title: CGImage?, at time: Double, layers: Layers = .all, _ context: CGContext, _ size: CGSize
+  ) {
     let all = CGRect(origin: .zero, size: size)
-    context.setFillColor(black(1))
-    context.fill(all)
+    if layers.contains(.lower) {
+      context.setFillColor(black(1))
+      context.fill(all)
+    }
     context.saveGState()
     context.clip(to: all)
     context.interpolationQuality = .medium
-    for shot in film.shots(at: time) where frames.indices.contains(shot.index) {
+    for (place, shot) in film.shots(at: time).enumerated() where layers.contains(place == 0 ? .lower : .upper) && frames.indices.contains(shot.index) {
       guard let frame = frames[shot.index] else { continue }
+      let zoom = still.contains(shot.index) ? 1 : shot.zoom
       context.setAlpha(shot.opacity)
-      draw(frame, in: all.insetBy(dx: size.width * (1 - shot.zoom) / 2, dy: size.height * (1 - shot.zoom) / 2), context)
+      draw(frame, in: all.insetBy(dx: size.width * (1 - zoom) / 2, dy: size.height * (1 - zoom) / 2), context)
     }
+    guard layers.contains(.over) else { return context.restoreGState() }
     if let title {
       context.setAlpha(film.title(at: time))
       draw(title, in: all, context)

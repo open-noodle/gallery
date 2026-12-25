@@ -38,6 +38,10 @@ class FilmCalls(private val transport: HttpTransport) : FilmServer {
       add("assetIds" to order.photos.joinToString(",", "[", "]") { "\"$it\"" })
       add("shape" to order.shape.id)
       add("hold" to "${order.hold}")
+      if (order.clips.isNotEmpty()) {
+        add("clips" to order.clips.joinToString(",", "[", "]") { "{\"assetId\":\"${it.video}\",\"start\":${it.start},\"holds\":${it.holds}}" })
+        add("clipSound" to "${order.clipSound}")
+      }
       if (order.title.isNotEmpty()) add("title" to order.title)
       if (order.music != null && order.loopSamples != null) add("loopSamples" to "${order.loopSamples}")
     }

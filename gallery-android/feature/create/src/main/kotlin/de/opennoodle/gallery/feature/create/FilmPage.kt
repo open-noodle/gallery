@@ -1,5 +1,6 @@
 package de.opennoodle.gallery.feature.create
 
+import android.view.TextureView
 import androidx.compose.animation.core.withInfiniteAnimationFrameNanos
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -38,12 +39,14 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -56,18 +59,25 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.zIndex
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -79,8 +89,10 @@ import de.opennoodle.gallery.ui.design.components.Icons
 import de.opennoodle.gallery.ui.design.components.LargePage
 import de.opennoodle.gallery.ui.design.components.MainButton
 import de.opennoodle.gallery.ui.design.components.Problem
+import de.opennoodle.gallery.ui.design.components.RoundButton
 import de.opennoodle.gallery.ui.design.components.SecondButton
 import de.opennoodle.gallery.ui.design.components.StatusIcons
+import de.opennoodle.gallery.ui.design.components.SwitchRow
 import de.opennoodle.gallery.ui.design.components.focusRing
 import de.opennoodle.gallery.ui.design.components.largePageBottom
 import de.opennoodle.gallery.ui.design.components.largePageTop
@@ -97,6 +109,8 @@ import de.opennoodle.gallery.ui.music.RecapTrack
 import de.opennoodle.gallery.ui.music.words
 import kotlinx.coroutines.flow.drop
 import java.util.Locale
+import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.roundToInt
 
 /** The film maker: the preview, the photos in it, and how it looks and sounds. */
@@ -160,12 +174,10 @@ private fun Sound(model: FilmModel) {
   LaunchedEffect(music, music.chosen) { music.play() }
   LaunchedEffect(model) { snapshotFlow { music.chosen }.drop(1).collect { model.songChanged() } }
   LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { model.stop() }
-  DisposableEffect(model) {
-    onDispose {
-      model.stop()
-      music.close()
-    }
-  }
+  // What plays videos is scarce: another app may need it.
+  LifecycleEventEffect(Lifecycle.Event.ON_START) { model.follow() }
+  LifecycleEventEffect(Lifecycle.Event.ON_STOP) { model.playing.close() }
+  DisposableEffect(model) { onDispose(model::close) }
 }
 
 @Composable
@@ -223,10 +235,8 @@ private fun Preview(model: FilmModel, most: Dp) {
     Modifier.heightIn(max = most).aspectRatio((size.width / size.height).toFloat()).testTag("film-play").focusRing(source, shape).clip(shape)
       .clickable(source, null, role = Role.Button) { if (model.isPlaying) model.stop() else model.play() }.semantics { contentDescription = label },
   ) {
+    Pictures(model, film)
     Canvas(Modifier.fillMaxSize()) {
-      drawIntoCanvas { canvas ->
-        FilmDrawing.draw(canvas.nativeCanvas, film, model.chosen.map { model.frames[it] }, model.titlePicture, model.shown, this.size.width, this.size.height)
-      }
       val line = Size(this.size.width, 4.dp.toPx())
       val place = Offset(0f, this.size.height - line.height)
       drawRect(OnPhoto.content, place, line, alpha = .3f)
@@ -244,24 +254,75 @@ private fun Preview(model: FilmModel, most: Dp) {
   )
 }
 
-/** The photos there are. A tap takes one out of the film, or back to where it was. */
+/** A video lies on its still picture, and under the next photo that fades in over it. */
 @Composable
-private fun Strip(model: FilmModel) = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-  val count = model.chosen.size
-  Text(
-    if (count < Film.MIN_PHOTOS) tr(S.film_too_few) else tr(S.film_count, "count" to count, "total" to Film.MAX_PHOTOS),
-    Modifier.padding(horizontal = Side).testTag("film-count"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium,
-  )
-  LazyRow(Modifier.fillMaxWidth().testTag("film-choices"), contentPadding = PaddingValues(horizontal = Side), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-    itemsIndexed(model.photos, { _, photo -> photo.id.toString() }) { index, photo ->
-      val isChosen = photo.id in model.chosen
-      LaunchedEffect(model, photo.id) { model.loadSmall(photo) }
-      StripPicture(model.small[photo.id], index, "film-choice-$index", isChosen, isEnabled = true, if (isChosen) 1f else .5f) { model.toggle(photo.id) }
+private fun Pictures(model: FilmModel, film: Film) {
+  val clips = model.clips
+  if (clips.isEmpty()) return Drawn(model, film, emptySet(), FilmDrawing.Layer.entries, 0f)
+  val still = clips.map { it.index }.toSet()
+  Box(Modifier.fillMaxSize()) {
+    Drawn(model, film, still, listOf(FilmDrawing.Layer.Lower), 0f)
+    Drawn(model, film, still, listOf(FilmDrawing.Layer.Upper), 2f)
+    Drawn(model, film, still, listOf(FilmDrawing.Layer.Over), 4f)
+    for (clip in clips) {
+      val player = model.playing.players[clip.id]
+      if (player != null) key(player) { Playing(model, film, clip, player) }
     }
   }
 }
 
-/** Title, music, pace and shape. */
+@Composable
+private fun Drawn(model: FilmModel, film: Film, still: Set<Int>, layers: List<FilmDrawing.Layer>, height: Float) = Canvas(Modifier.fillMaxSize().zIndex(height)) {
+  val title = if (model.glimpse == null) model.titlePicture else null
+  drawIntoCanvas { canvas ->
+    FilmDrawing.draw(canvas.nativeCanvas, film, model.chosen.map { model.frames[it] }, title, model.shown, size.width, size.height, still, layers)
+  }
+}
+
+/** Also there before it is seen: a player draws nothing until it has a place for it. */
+@Composable
+private fun Playing(model: FilmModel, film: Film, clip: FilmClip, player: FilmPlayer) {
+  val isUnder by remember(model, film, clip) { derivedStateOf { film.shots(model.shown).first().index == clip.index } }
+  val photo = clip.photo.size
+  val isWhole = !Film.fills(model.shape.size, photo)
+  AndroidView(
+    { context -> TextureView(context).also(player::showIn) },
+    Modifier.fillMaxSize().zIndex(if (isUnder) 1f else 3f)
+      .graphicsLayer { alpha = if (clip.id in model.playing.ready) film.shots(model.shown).firstOrNull { it.index == clip.index }?.opacity?.toFloat() ?: 0f else 0f }
+      .layout { measurable, constraints ->
+        // As its still picture lies there: it fills the frame, or all of it is seen.
+        val across = constraints.maxWidth / photo.width
+        val down = constraints.maxHeight / photo.height
+        val scale = if (isWhole) min(across, down) else max(across, down)
+        val placed = measurable.measure(Constraints.fixed((photo.width * scale).roundToInt(), (photo.height * scale).roundToInt()))
+        layout(constraints.maxWidth, constraints.maxHeight) { placed.place((constraints.maxWidth - placed.width) / 2, (constraints.maxHeight - placed.height) / 2) }
+      }.clearAndSetSemantics { },
+  )
+}
+
+/** The photos there are. A tap takes one out of the film, or back to where it was. */
+@Composable
+private fun Strip(model: FilmModel) = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+  val count = model.chosen.size
+  val takesVideos by model.shelf.takesVideos.collectAsStateWithLifecycle()
+  Text(
+    if (count < Film.MIN_PHOTOS) tr(tooFew(takesVideos)) else tr(if (takesVideos) S.film_items_count else S.film_count, "count" to count, "total" to Film.MAX_PHOTOS),
+    Modifier.padding(horizontal = Side).testTag("film-count"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium,
+  )
+  if (model.isTooLong) Problem(tr(S.film_too_long), Modifier.padding(horizontal = Side).testTag("film-too-long"))
+  LazyRow(Modifier.fillMaxWidth().testTag("film-choices"), contentPadding = PaddingValues(horizontal = Side), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    itemsIndexed(model.photos, { _, photo -> photo.id.toString() }) { index, photo ->
+      val isChosen = photo.id in model.chosen
+      LaunchedEffect(model, photo.id) { model.loadSmall(photo) }
+      StripPicture(model.small[photo.id], index, "film-choice-$index", isChosen, isEnabled = true, if (isChosen) 1f else .5f, isVideo = photo.seconds != null) { model.toggle(photo.id) }
+    }
+  }
+}
+
+/** What to say where there are not enough for a film. */
+fun tooFew(takesVideos: Boolean): StringKey = if (takesVideos) S.film_items_too_few else S.film_too_few
+
+/** Title, music, the videos, pace and shape. */
 @Composable
 private fun Design(model: FilmModel) {
   OutlinedTextField(
@@ -269,6 +330,13 @@ private fun Design(model: FilmModel) {
     keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
   )
   Part(S.recap_music) { Song(model) }
+  val clips = model.clips
+  if (clips.isNotEmpty()) {
+    Part(S.videos) {
+      SwitchRow(null, tr(S.film_clip_sound), tr(S.film_clip_sound_hint), model.isHeard, "film-clip-sound", onChange = model::heardTo)
+      for (clip in clips) key(clip.id) { ClipRow(model, clip) }
+    }
+  }
   Part(S.film_pace) {
     SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().testTag("film-pace")) {
       val paces = Film.Pace.entries
@@ -327,6 +395,46 @@ private fun Song(model: FilmModel) {
     Icon(Icons.ArrowDropDown, null, tint = colors.onSurfaceVariant)
   }
   if (isChoosing) RecapMusicSheet(model.music, tr(S.film_music_none_mood)) { choose(false) }
+}
+
+/** Which part of one video is in the film. */
+@Composable
+private fun ClipRow(model: FilmModel, clip: FilmClip) {
+  val part = clip.part
+  val hold = model.film.hold
+  val number = model.photos.indexOf(clip.photo)
+  val name = tr(S.collage_photo_number, "number" to number + 1)
+  LaunchedEffect(model, clip.id) { model.loadSmall(clip.photo) }
+  Row(
+    Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerHighest, MaterialTheme.shapes.medium).padding(10.dp), Arrangement.spacedBy(12.dp),
+    Alignment.CenterVertically,
+  ) {
+    FadedPicture(model.small[clip.id], Modifier.size(64.dp).clip(MaterialTheme.shapes.small).semantics { contentDescription = name })
+    Column(Modifier.weight(1f)) {
+      if (part.room > 0) {
+        val start = tr(S.film_clip_start, "time" to clock(part.start.roundToInt()))
+        Text(start, Modifier.clearAndSetSemantics { }, style = MaterialTheme.typography.bodyMedium)
+        Slider(
+          part.start.toFloat(), { model.clipTo(clip.id, Film.ClipChoice(it.toDouble().coerceIn(0.0, part.room), part.holds)) },
+          Modifier.testTag("film-clip-start-${clip.index}").semantics {
+            contentDescription = name
+            stateDescription = start
+          },
+          valueRange = 0f..part.room.toFloat(),
+        )
+      }
+      Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        fun holds(count: Int) = model.clipTo(clip.id, Film.ClipChoice(part.start, count))
+        Text(
+          tr(S.film_clip_seconds, "seconds" to (part.holds * hold).roundToInt()), Modifier.weight(1f).testTag("film-clip-seconds-${clip.index}"),
+          style = MaterialTheme.typography.bodyMedium,
+        )
+        RoundButton(StatusIcons.Remove, tr(S.film_clip_shorter), "film-clip-shorter-${clip.index}", enabled = part.holds > 1) { holds(part.holds - 1) }
+        val most = Film.Clip.most(clip.photo.seconds ?: 0.0, hold)
+        RoundButton(Icons.Add, tr(S.film_clip_longer), "film-clip-longer-${clip.index}", enabled = part.holds < most) { holds(part.holds + 1) }
+      }
+    }
+  }
 }
 
 private fun nameOf(pace: Film.Pace): StringKey = when (pace) {

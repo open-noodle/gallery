@@ -46,6 +46,16 @@ struct FilmCallsTests {
     #expect(request.body == form)
   }
 
+  @Test func sendsWhichPartOfItsVideosIsShown() {
+    var order = FilmOrder(photos: [.number(1), .number(2), .number(3)], shape: .square, hold: 3)
+    #expect(!String(decoding: FilmCalls.form(order, "b"), as: UTF8.self).contains("clip"), "a server from before videos knows neither field")
+    order.clips = [.init(.number(2), start: 4.5, holds: 2), .init(.number(3), start: 0, holds: 1)]
+    order.clipSound = false
+    let form = String(decoding: FilmCalls.form(order, "b"), as: UTF8.self), head = "\r\nContent-Disposition: form-data; name="
+    let clips = #"[{"assetId":"\#(RemoteId.number(2))","start":4.5,"holds":2},{"assetId":"\#(RemoteId.number(3))","start":0.0,"holds":1}]"#
+    #expect(form.contains("\(head)\"clips\"\r\n\r\n\(clips)\r\n") && form.contains("\(head)\"clipSound\"\r\n\r\nfalse\r\n"))
+  }
+
   @Test func aSilentFilmWithoutATitleSendsNeither() {
     let form = String(decoding: FilmCalls.form(FilmOrder(photos: [.number(1)], shape: .square, hold: 3), "b"), as: UTF8.self)
     #expect(form.components(separatedBy: "name=").count == 4 && form.hasSuffix("--b--\r\n"))

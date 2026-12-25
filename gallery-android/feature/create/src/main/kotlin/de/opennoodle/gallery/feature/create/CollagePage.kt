@@ -100,6 +100,7 @@ import de.opennoodle.gallery.ui.design.components.pressed
 import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.StringKey
 import de.opennoodle.gallery.ui.design.strings.tr
+import de.opennoodle.gallery.ui.design.theme.OnPhoto
 import de.opennoodle.gallery.ui.motion.Haptic
 import de.opennoodle.gallery.ui.motion.LocalHaptics
 import kotlin.math.cos
@@ -283,12 +284,12 @@ private fun Choice(model: CollageModel, index: Int, photo: CreatePhoto) {
 
 /** One of the photos to choose from. */
 @Composable
-internal fun StripPicture(picture: Bitmap?, index: Int, tag: String, isChosen: Boolean, isEnabled: Boolean, opacity: Float, onTap: () -> Unit) {
+internal fun StripPicture(picture: Bitmap?, index: Int, tag: String, isChosen: Boolean, isEnabled: Boolean, opacity: Float, isVideo: Boolean = false, onTap: () -> Unit) {
   val haptics = LocalHaptics.current
   val colors = MaterialTheme.colorScheme
   val source = remember { MutableInteractionSource() }
   val shape = MaterialTheme.shapes.small
-  val label = tr(S.collage_photo_number, "number" to index + 1)
+  val label = listOfNotNull(tr(S.collage_photo_number, "number" to index + 1), if (isVideo) tr(S.video) else null).joinToString()
   Box(
     Modifier.size(64.dp).testTag(tag).focusRing(source, shape).pressed(source, Press.Tile).clip(shape)
       .selectable(isChosen, source, null, enabled = isEnabled, role = Role.Checkbox) {
@@ -298,6 +299,11 @@ internal fun StripPicture(picture: Bitmap?, index: Int, tag: String, isChosen: B
       .semantics { contentDescription = label }.alpha(opacity),
   ) {
     FadedPicture(picture, Modifier.fillMaxSize())
+    if (isVideo) {
+      Icon(
+        Icons.Videocam, null, Modifier.align(Alignment.BottomStart).padding(5.dp).size(18.dp).background(OnPhoto.scrim, CircleShape).padding(3.dp), tint = OnPhoto.content,
+      )
+    }
     if (isChosen) {
       Box(Modifier.fillMaxSize().border(3.dp, colors.primary, shape))
       Icon(Icons.Check, null, Modifier.align(Alignment.TopEnd).padding(5.dp).size(18.dp).background(colors.primary, CircleShape).padding(2.dp), tint = colors.onPrimary)

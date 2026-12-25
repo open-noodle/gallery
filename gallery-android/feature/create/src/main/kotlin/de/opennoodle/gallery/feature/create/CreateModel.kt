@@ -33,13 +33,15 @@ class CreateModel(private val scope: CoroutineScope, val ports: CreatePorts, pri
   @Serializable
   data class Kept(val text: String = "", val found: Described? = null)
 
-  data class Moment(val id: RemoteId, val title: String, val photos: List<CreatePhoto>) {
+  /** [items]: its photos and videos. */
+  data class Moment(val id: RemoteId, val title: String, val photos: List<CreatePhoto>, val items: List<CreatePhoto> = photos) {
     val collage: Route.Collage get() = Route.Collage(photos, title)
   }
 
   /** Where films can be made. */
   var hasFilms by mutableStateOf(false)
     private set
+  private var takesVideos by mutableStateOf(false)
   var films by mutableStateOf(emptyList<MadeFilm>())
     private set
 
@@ -64,7 +66,7 @@ class CreateModel(private val scope: CoroutineScope, val ports: CreatePorts, pri
 
   val film: Route.Film? get() = found?.let { filmOf(it.photos, it.title) }
 
-  fun film(moment: Moment): Route.Film? = filmOf(moment.photos, moment.title)
+  fun film(moment: Moment): Route.Film? = filmOf(if (takesVideos) moment.items else moment.photos, moment.title)
 
   private fun filmOf(photos: List<CreatePhoto>, title: String) =
     if (hasFilms && photos.size >= Film.MIN_PHOTOS) Route.Film(photos.take(Film.MAX_PHOTOS), title) else null
@@ -103,11 +105,13 @@ class CreateModel(private val scope: CoroutineScope, val ports: CreatePorts, pri
 
   private fun forget() {
     hasFilms = false
+    takesVideos = false
     films = emptyList()
   }
 
   private suspend fun follow(shelf: FilmShelf): Unit = coroutineScope {
     launch { shelf.isSupported.collect { hasFilms = it } }
+    launch { shelf.takesVideos.collect { takesVideos = it } }
     launch { shelf.films.collect { films = it } }
     launch { shelf.follow() }
   }
@@ -116,7 +120,9 @@ class CreateModel(private val scope: CoroutineScope, val ports: CreatePorts, pri
     ports.memories.lane.collect { lane ->
       moments = lane.orEmpty().mapNotNull { memory ->
         val photos = memory.photos.mapNotNull { createPhotoOf(it.details) }
-        if (photos.size < Collage.MIN_PHOTOS) null else Moment(memory.id, ports.title(memory), photos.take(CollageMaker.MAX_CANDIDATES))
+        val items = memory.photos.mapNotNull { createPhotoOf(it.details, orVideo = true) }
+        if (photos.size < Collage.MIN_PHOTOS) null
+        else Moment(memory.id, ports.title(memory), photos.take(CollageMaker.MAX_CANDIDATES), items.take(Film.MAX_PHOTOS))
       }
     }
   }

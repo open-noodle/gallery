@@ -14,6 +14,7 @@ dependencies {
   implementation(libs.compose.material3)
   implementation(libs.coroutines.android)
   implementation(libs.lifecycle.runtime.compose)
+  implementation(libs.media3.exoplayer)
   implementation(libs.serialization.json)
   testImplementation(libs.coroutines.test)
 }

@@ -46,7 +46,7 @@ extension Features {
 
   /// The selection stays when nothing comes of it.
   private func collage(of rows: [ViewerRow], _ done: @escaping @MainActor () -> Void) {
-    let photos = rows.compactMap(CreatePhoto.init)
+    let photos = rows.compactMap { CreatePhoto($0) }
     guard photos.count >= Collage.minPhotos else {
       toasts.say(main.strings(S.collage_too_few))
       return
@@ -57,9 +57,9 @@ extension Features {
   }
 
   private func film(of rows: [ViewerRow], _ done: @escaping @MainActor () -> Void) {
-    let photos = rows.compactMap(CreatePhoto.init)
+    let takesVideos = films.takesVideos, photos = rows.compactMap { CreatePhoto($0, orVideo: takesVideos) }
     guard photos.count >= Film.minPhotos else {
-      toasts.say(main.strings(S.film_too_few))
+      toasts.say(main.strings(takesVideos ? S.film_items_too_few : S.film_too_few))
       return
     }
     let sheets = sheets, ports = createPorts()
@@ -77,7 +77,13 @@ extension Features {
       },
       save: { data, name in try await Self.save(data, name, core, session) }, strings: strings, title: { words.title($0) }
     )
-    let sheets = sheets
+    let sheets = sheets, videos = viewer.videos
+    ports.video = { photo in
+      guard let ref = AssetRef(row: RowKey(server: photo.id), remote: photo.id) else { return nil }
+      var row = ViewerRow(ref: ref, createdAt: 0)
+      row.isVideo = true
+      return await videos.video(row).map { CreateVideo($0.asset, keeping: $0) }
+    }
     ports.films = films
     ports.openPhoto = { [weak main] id in
       sheets.dismiss()
@@ -149,9 +155,11 @@ extension Features {
 }
 
 private extension CreatePhoto {
-  /// Nil for videos, for what is not on the server and for what must not be seen outside its folder.
-  init?(_ row: ViewerRow) {
-    guard !row.isVideo, !row.isTrashed, row.visibility != .locked, let id = row.ref.remote else { return nil }
-    self.init(id: id, width: row.width, height: row.height, thumbHash: row.thumbHash.map { [UInt8]($0) })
+  /// Nil for videos, unless they are wanted too, for what is not on the server and for what must not be seen outside its folder.
+  init?(_ row: ViewerRow, orVideo: Bool = false) {
+    guard !row.isVideo || orVideo, !row.isTrashed, row.visibility != .locked, let id = row.ref.remote else { return nil }
+    self.init(
+      id: id, width: row.width, height: row.height, thumbHash: row.thumbHash.map { [UInt8]($0) },
+      seconds: row.isVideo ? Double(row.durationMs ?? 0) / 1_000 : nil)
   }
 }

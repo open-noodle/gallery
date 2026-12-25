@@ -64,6 +64,15 @@ class FilmCallsTest {
   }
 
   @Test
+  fun `sends which part of its videos is shown`() = runBlocking {
+    answer("""{"id":"${uuid(9)}","title":"","status":"making"}""")
+    calls.make(FilmOrder(listOf(RemoteId(0, 1)), Film.Shape.Square, 3.0, clips = listOf(FilmOrder.Clip(RemoteId(0, 1), 4.5, 2)), clipSound = false))
+    val parts = sent().toMap()
+    assertEquals("""[{"assetId":"${uuid(1)}","start":4.5,"holds":2}]""", parts["name=\"clips\""])
+    assertEquals("false", parts["name=\"clipSound\""])
+  }
+
+  @Test
   fun `a silent film without a title sends neither`() = runBlocking {
     answer("""{"id":"${uuid(9)}","title":"","status":"making"}""")
     calls.make(silent)

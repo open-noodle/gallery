@@ -10,16 +10,20 @@ public final class FilmShelf {
   /// Films are offered only once a server has answered for them.
   public private(set) var isSupported = false
   @ObservationIgnored private let server: any FilmServer
+  @ObservationIgnored private let videos: @MainActor () -> Bool
   /// A film is ready: a video of the library that this device does not have yet.
   @ObservationIgnored private let arrived: @MainActor () -> Void
   /// Films made here so far. An answer from before the last of them does not have it.
   @ObservationIgnored private var orders = 0
 
-  public init(_ server: any FilmServer, arrived: @escaping @MainActor () -> Void = {}) {
+  /// `videos`: whether the server takes them as well.
+  public init(_ server: any FilmServer, arrived: @escaping @MainActor () -> Void = {}, videos: @escaping @MainActor () -> Bool = { false }) {
     self.server = server
+    self.videos = videos
     self.arrived = arrived
   }
 
+  public var takesVideos: Bool { videos() }
   public var isMaking: Bool { films.contains { $0.stage == .making } }
 
   /// What is known stays when there is no answer.

@@ -1,14 +1,17 @@
 import Foundation
 
-/// A photo to make something of: its shape is known before its picture is.
+/// A photo to make something of: its shape is known before its picture is. For a film it can be a video.
 public struct CreatePhoto: Hashable, Sendable, Identifiable {
   public let id: RemoteId
   public var size: Collage.Size
   public var thumbHash: [UInt8]?
+  /// How long a video is. Nil for a photo.
+  public var seconds: Double?
 
   /// A server that does not say the size gives a square.
-  public init(id: RemoteId, width: Int? = nil, height: Int? = nil, thumbHash: [UInt8]? = nil) {
+  public init(id: RemoteId, width: Int? = nil, height: Int? = nil, thumbHash: [UInt8]? = nil, seconds: Double? = nil) {
     self.id = id
+    self.seconds = seconds
     if let width, let height, width > 0, height > 0 { size = Collage.Size(Double(width), Double(height)) } else { size = Collage.Size(1, 1) }
     self.thumbHash = thumbHash
   }

@@ -2,9 +2,11 @@ package de.opennoodle.gallery.app
 
 import android.content.Context
 import android.graphics.Bitmap
+import androidx.annotation.OptIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.media3.common.util.UnstableApi
 import de.opennoodle.gallery.core.api.AppSettings
 import de.opennoodle.gallery.core.api.AssetDetails
 import de.opennoodle.gallery.core.api.Memory
@@ -27,6 +29,7 @@ import de.opennoodle.gallery.feature.create.CollagePage
 import de.opennoodle.gallery.feature.create.CreatePage
 import de.opennoodle.gallery.feature.create.CreatePictureSize
 import de.opennoodle.gallery.feature.create.CreatePorts
+import de.opennoodle.gallery.feature.create.ExoFilmPlayer
 import de.opennoodle.gallery.feature.create.FilmPage
 import de.opennoodle.gallery.feature.create.createPhotoOf
 import de.opennoodle.gallery.feature.memories.MemoryWords
@@ -39,6 +42,7 @@ class AppCreatePorts(
   private val app: Context, private val core: AppCore, override val scope: CoroutineScope, private val collages: CollageUploads, private val strings: () -> Strings,
 ) : CreatePorts {
   private val session = core.session
+  private val videos = SessionClips(app, core)
   override val memories get() = core.collections.memories
   override val films get() = core.films
 
@@ -62,16 +66,20 @@ class AppCreatePorts(
     return collages.save(jpeg, name)
   }
 
+  @OptIn(UnstableApi::class)
+  override fun video(photo: CreatePhoto) =
+    if (session == null || core.session != session) null else videos.onServer(photo.id)?.let { ExoFilmPlayer(app, it) }
+
   override fun music() = ExoRecapMusic(app, "film-music")
 }
 
 /** The way to the collage maker from a selection: null with fewer photos than a collage has. */
 fun collageOf(photos: List<AssetDetails>): Route.Collage? =
-  photos.mapNotNull(::createPhotoOf).takeIf { it.size >= Collage.MIN_PHOTOS }?.let { Route.Collage(it.take(CollageMaker.MAX_CANDIDATES), count = Collage.MAX_PHOTOS) }
+  photos.mapNotNull { createPhotoOf(it) }.takeIf { it.size >= Collage.MIN_PHOTOS }?.let { Route.Collage(it.take(CollageMaker.MAX_CANDIDATES), count = Collage.MAX_PHOTOS) }
 
-/** The way to the film maker, the same way. */
-fun filmOf(photos: List<AssetDetails>): Route.Film? =
-  photos.mapNotNull(::createPhotoOf).takeIf { it.size >= Film.MIN_PHOTOS }?.let { Route.Film(it.take(Film.MAX_PHOTOS)) }
+/** The way to the film maker, the same way, with videos where the server [takesVideos]. */
+fun filmOf(photos: List<AssetDetails>, takesVideos: Boolean): Route.Film? =
+  photos.mapNotNull { createPhotoOf(it, takesVideos) }.takeIf { it.size >= Film.MIN_PHOTOS }?.let { Route.Film(it.take(Film.MAX_PHOTOS)) }
 
 /** Somebody else may have the phone: then nothing is made. */
 @Composable

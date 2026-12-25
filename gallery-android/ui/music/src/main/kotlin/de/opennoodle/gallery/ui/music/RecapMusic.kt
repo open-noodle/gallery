@@ -99,6 +99,9 @@ interface RecapMusic {
   suspend fun play()
   fun pause(on: Boolean)
 
+  /** How loud it is, from 0 to 1: quieter while something else is heard. */
+  fun soften(loudness: Double)
+
   /** How long the page that begins now stays: [wanted] ms, or a little more or less so that it turns on the beat. */
   fun stay(wanted: Float): Float
 
@@ -128,6 +131,7 @@ interface RecapMusic {
     override suspend fun add(uri: Uri) = Unit
     override suspend fun play() = Unit
     override fun pause(on: Boolean) = Unit
+    override fun soften(loudness: Double) = Unit
     override fun stay(wanted: Float) = wanted
     override fun restart() = Unit
     override fun position(last: Double): Double? = null
@@ -174,6 +178,7 @@ class ExoRecapMusic(private val context: Context, private val key: String = "mus
   private var player: ExoPlayer? = null
   private var playing: RecapSong? = null
   private var isPaused = true
+  private var loudness = 1.0
   private var isClosed = false
   private val preferences by lazy { context.getSharedPreferences("recaps", Context.MODE_PRIVATE) }
 
@@ -277,7 +282,7 @@ class ExoRecapMusic(private val context: Context, private val key: String = "mus
     player = ExoPlayer.Builder(context).setHandleAudioBecomingNoisy(true).build().apply {
       setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), true)
       repeatMode = Player.REPEAT_MODE_ONE
-      volume = VOLUME
+      volume = volumeOf(loudness)
       addListener(object : Player.Listener {
         override fun onPlayerError(error: PlaybackException) {
           if (playing == song && song is OwnSong) failed()
@@ -293,6 +298,14 @@ class ExoRecapMusic(private val context: Context, private val key: String = "mus
     isPaused = on
     player?.playWhenReady = !on
   }
+
+  override fun soften(loudness: Double) {
+    if (loudness == this.loudness) return
+    this.loudness = loudness
+    player?.volume = volumeOf(loudness)
+  }
+
+  private fun volumeOf(loudness: Double) = VOLUME * loudness.toFloat()
 
   override fun stay(wanted: Float): Float {
     // The beat of the user's own is not known.

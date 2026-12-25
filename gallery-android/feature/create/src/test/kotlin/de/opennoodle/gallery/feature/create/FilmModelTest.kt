@@ -4,6 +4,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.AppException
 import de.opennoodle.gallery.core.model.Route
+import de.opennoodle.gallery.core.model.create.CreatePhoto
 import de.opennoodle.gallery.core.model.create.Film
 import de.opennoodle.gallery.core.model.create.FilmOrder
 import de.opennoodle.gallery.core.model.create.FilmServer
@@ -180,19 +181,147 @@ class FilmModelTest {
     assertTrue(model.frames.values.all { it.width == 540 && it.height == 540 })
   }
 
+  // Videos.
+
+  private fun CoroutineScope.model(items: List<CreatePhoto>, vararg tapes: Pair<Int, Tape>) =
+    model(Route.Film(items)).also { for ((number, tape) in tapes) ports.tapes[id(number)] = tape }
+
+  private val second = 1_000_000_000.0
+
+  /** Seconds after the film began. */
+  private fun FilmModel.at(seconds: Double) = tick(((1000 + seconds) * second).toLong())
+
+  @Test
+  fun `a video is shown for longer, and sent with its part`() = runBlocking {
+    val model = model(photos(1..2) + video(3) + video(4, 1.0))
+    assertEquals(listOf(1, 1, 2, 1) to 15.0, model.film.holds to model.film.length)
+    assertEquals(listOf(2, 3), model.clips.map { it.index })
+    model.clipTo(id(3), Film.ClipChoice(5.0, 3))
+    assertEquals(listOf(1, 1, 3, 1) to 11.0, model.film.holds to model.clips[0].part.room)
+    assertEquals("where it begins, once only it is seen", 6.2, model.shown, 1e-9)
+    model.paceTo(Film.Pace.Slow)
+    assertEquals(Film.Clip(5.0, 3, 5.0) to FilmModel.POSTER, model.clips[0].part to model.shown)
+    model.heardTo(false)
+    model.make()!!.join()
+    val order = server.orders.single()
+    assertEquals(listOf(FilmOrder.Clip(id(3), 5.0, 3), FilmOrder.Clip(id(4), 0.0, 1)) to false, order.clips to order.clipSound)
+    assertFalse(model.canMake)
+    model.heardTo(true)
+    assertTrue("another film", model.canMake)
+    model.clipTo(id(1), Film.ClipChoice(1.0))
+    assertEquals("a photo has no part", 1, model.choices.size)
+    model.toggle(id(1))
+    assertEquals(listOf(1, 2) to listOf(1, 3, 1), model.clips.map { it.index } to model.film.holds)
+  }
+
+  @Test
+  fun `a film that is too long is not sent`() = runBlocking {
+    val model = model((1..12).map { video(it, 600.0) })
+    for (number in 1..12) model.clipTo(id(number), Film.ClipChoice(0.0, 8))
+    assertEquals(288.0 to true, model.film.length to model.isTooLong)
+    assertNull(model.make())
+    model.toggle(id(1))
+    model.toggle(id(2))
+    assertEquals(240.0 to true, model.film.length to model.canMake)
+  }
+
+  @Test
+  fun `the videos play in step with the film`() = runBlocking {
+    val first = Tape()
+    val next = Tape()
+    val model = model(listOf(video(1), video(2)) + photos(3..3), 1 to first, 2 to next)
+    model.follow()
+    assertEquals(listOf(FilmModel.POSTER) to false, first.jumps to first.isPlaying)
+    assertEquals("one that is not seen is not loaded", setOf(id(1)), model.playing.ready.keys.toSet())
+    model.clipTo(id(1), Film.ClipChoice(4.0))
+    assertEquals(4.0 to 0.0, first.position to model.shown)
+    model.play()
+    assertEquals(true to 1.0, first.isPlaying to first.loudness)
+    model.at(0.0)
+    // It runs a little behind, and then too far.
+    first.position = 5.8
+    model.at(2.0)
+    assertEquals(5.8, first.position, 0.0)
+    assertEquals("the music is quieter", .3, ports.music.loudness, 1e-6)
+    first.position = 5.0
+    model.at(2.1)
+    assertEquals(6.1, first.position, 1e-3)
+    assertTrue(id(2) in model.playing.ready && !next.isPlaying)
+    // The cross-fade: 6 seconds for the first, and both are heard as they are seen.
+    model.at(5.9)
+    assertTrue(first.isPlaying && next.isPlaying)
+    assertEquals(.25, next.loudness, 1e-3)
+    assertEquals(.75, first.loudness, 1e-3)
+    model.heardTo(false)
+    assertEquals(0.0 to 0.0, first.loudness to next.loudness)
+    model.at(7.0)
+    assertTrue("a phone plays only a few at once", first.isReleased && next.isPlaying)
+    next.onInterrupted()
+    assertTrue("headphones were pulled out", !next.isPlaying && !model.isPlaying && ports.music.isPaused)
+    assertEquals(1.0, ports.music.loudness, 0.0)
+    model.close()
+    assertTrue(next.isReleased && model.playing.ready.isEmpty())
+  }
+
+  @Test
+  fun `never more than three are open`() = runBlocking {
+    val model = model((1..9).map(::video), *(1..9).map { it to Tape() }.toTypedArray())
+    model.paceTo(Film.Pace.Quick)
+    for (number in 1..9) model.clipTo(id(number), Film.ClipChoice(holds = 1))
+    model.play()
+    model.at(0.0)
+    for (step in 1..85) {
+      model.at(step / 5.0)
+      assertTrue("at $step", model.playing.players.size <= 3)
+    }
+    assertEquals("those that were seen are closed", setOf(id(9)), model.playing.players.keys.toSet())
+  }
+
+  @Test
+  fun `a video that waits or ends is left alone`() = runBlocking {
+    val tape = Tape().apply { duration = 2.0 }
+    val model = model(listOf(video(1, 2.0)) + photos(2..3), 1 to tape)
+    model.play()
+    model.at(0.0)
+    tape.isBusy = true
+    tape.position = .1
+    val jumps = tape.jumps.size
+    model.at(1.0)
+    assertEquals("it waits for more of the video", jumps, tape.jumps.size)
+    tape.isBusy = false
+    model.at(2.5)
+    assertEquals("at its end it stands still", false to 1.95, tape.isPlaying to tape.position)
+    tape.hasFailed = true
+    tape.onChange()
+    assertTrue("then its picture stays", model.playing.ready.isEmpty())
+  }
+
+  @Test
+  fun `what was chosen before videos had parts is still read`() = runBlocking {
+    val start = Route.Film(photos(1..4))
+    val model = model(start)
+    val saver = FilmModel.saver { FilmModel(ports, model.shelf, start, ports.music, EmptyCoroutineContext, it) }
+    val kept = with(saver) { Savable.save(model) }!!
+    assertTrue("only what was changed is kept", "choices" !in kept && "isHeard" !in kept)
+    assertEquals(model.chosen to true, saver.restore(kept)!!.let { it.chosen to it.isHeard })
+  }
+
   @Test
   fun `how it looks outlives the process`() = runBlocking {
-    val start = Route.Film(photos(1..4), "Iceland")
+    val start = Route.Film(photos(1..3) + video(4), "Iceland")
     val model = model(start)
     model.toggle(id(2))
     model.shapeTo(Film.Shape.Square)
     model.paceTo(Film.Pace.Slow)
     model.titleTo("June")
+    model.clipTo(id(4), Film.ClipChoice(3.0, 2))
+    model.heardTo(false)
     model.make()!!.join()
     val saver = FilmModel.saver { FilmModel(ports, model.shelf, start, ports.music, EmptyCoroutineContext, it) }
     val kept = with(saver) { Savable.save(model) }!!
     val again = saver.restore(kept)!!
     assertEquals(listOf(model.chosen, model.shape, model.pace, "June", model.made), listOf(again.chosen, again.shape, again.pace, again.title, again.made))
+    assertEquals(model.choices to false, again.choices to again.isHeard)
     assertNotNull(again.titlePicture)
   }
 }

@@ -8,7 +8,7 @@ struct FilmFixtureTests {
 
   @Test func theSuiteIsTheOneThisRunnerKnows() {
     #expect(Self.suite.format == 1)
-    #expect(Self.suite.cases.count == 7)
+    #expect(Self.suite.cases.count == 10)
     #expect(Self.suite.cases.allSatisfy { $0.tags == ["fork"] && !$0.steps.isEmpty })
   }
 
@@ -27,11 +27,21 @@ struct FilmFixtureTests {
     case "fillsFrame":
       return Film.fills(try size(i["frame"]), with: try size(i["photo"]))
     case "shotsAt":
-      return try film(i).shots(at: number(i["time"])).map { [$0.index, whole($0.zoom), whole($0.opacity)] } as NSArray
+      return try film(i).shots(at: number(i["time"])).map { [$0.index, whole($0.zoom), whole($0.opacity), whole($0.at)] } as NSArray
     case "titleAt":
       return whole(try film(i).title(at: number(i["time"])))
     case "lightAt":
       return whole(try film(i).light(at: number(i["time"])))
+    case "filmLength":
+      return whole(try film(i).length)
+    case "musicAt":
+      return whole(try film(i).music(at: number(i["time"]), heard: try #require(i["heard"] as? [Int])))
+    case "mostHolds":
+      return try Film.Clip.most(number(i["seconds"]), number(i["hold"]))
+    case "clipOf":
+      let choice = Film.ClipChoice(start: (i["start"] as? NSNumber)?.doubleValue, holds: i["chosen"] as? Int)
+      let clip = try Film.Clip(choice, seconds: number(i["seconds"]), hold: number(i["hold"]))
+      return [whole(clip.start), clip.holds, whole(clip.room)] as NSArray
     case "linesOf":
       // Every sign is one wide.
       let text = try #require(i["text"] as? String)
@@ -56,7 +66,7 @@ struct FilmFixtureTests {
   }
 
   private func film(_ i: [String: Any]) throws -> Film {
-    Film(count: try #require(i["count"] as? Int), hold: try number(i["hold"]))
+    Film(holds: try #require(i["holds"] as? [Int]), hold: try number(i["hold"]))
   }
 
   private func whole(_ value: Double) -> Int { Int((value * 1_000_000 + 0.5).rounded(.down)) }

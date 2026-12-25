@@ -1,15 +1,19 @@
 package de.opennoodle.gallery.core.model.create
 
+import kotlinx.serialization.Serializable
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 
 /**
- * A film of [count] photos that stay for [hold] seconds each, as its preview shows it: the same as the web's
- * (web/src/lib/gallery/create/film.ts) and the iPhone app's, which all replay fixtures/film. The server makes the video itself.
+ * A film of photos and videos, as its preview shows it. Each stays for as many times [hold] seconds as [holds] says: once, and a video for
+ * several. It is the same as the web's (web/src/lib/gallery/create/film.ts) and the iPhone app's, which all replay fixtures/film. The server makes the video itself.
  * Design: specs/2026-12-25-films-design.md.
  */
-data class Film(val count: Int, val hold: Double) {
+data class Film(val holds: List<Int>, val hold: Double) {
+  /** Of photos alone. */
+  constructor(count: Int, hold: Double) : this(List(count) { 1 }, hold)
+
   /** [id] is what the server calls it. */
   enum class Shape(val id: String, val size: CollageSize) {
     Landscape("landscape", CollageSize(1920.0, 1080.0)),
@@ -45,24 +49,60 @@ data class Film(val count: Int, val hold: Double) {
     }
   }
 
-  data class Shot(val index: Int, val zoom: Double, val opacity: Double)
+  /** [at]: seconds since it could first be seen. */
+  data class Shot(val index: Int, val zoom: Double, val opacity: Double, val at: Double)
 
-  val length get() = count * hold
+  /** The middle of the cross-fade to each photo, and the end. */
+  private val starts: List<Double> = holds.runningFold(0.0) { end, count -> end + count * hold }
+
+  val length: Double get() = starts.last()
 
   /** The photos to see at [time], the lower one first: two in a cross-fade, otherwise one. */
   fun shots(time: Double): List<Shot> {
-    val last = min(count - 1, floor((time + FADE / 2) / hold).toInt())
+    val last = holds.indices.lastOrNull { time >= starts[it] - FADE / 2 } ?: 0
     val top = shot(last, time)
     return if (last > 0 && top.opacity < 1) listOf(shot(last - 1, time), top) else listOf(top)
   }
 
+  /** When a photo is first seen. */
+  fun startOf(index: Int): Double = if (index == 0) 0.0 else starts[index] - FADE / 2
+
+  private fun endOf(index: Int): Double = min(starts[index] + holds[index] * hold + FADE / 2, length)
+
+  /** When only this photo is seen: after its cross-fade. */
+  fun clearOf(index: Int): Double = if (index == 0) 0.0 else starts[index] + FADE / 2
+
   private fun shot(index: Int, time: Double): Shot {
-    val start = if (index == 0) 0.0 else index * hold - FADE / 2
-    val end = min((index + 1) * hold + FADE / 2, length)
-    val part = share((time - start) / (end - start))
+    val start = startOf(index)
+    val part = share((time - start) / (endOf(index) - start))
     // In and out by turns, so two photos in a row do not move the same way.
     val zoom = 1 + ZOOM * if (index % 2 == 0) part else 1 - part
-    return Shot(index, zoom, if (index == 0) 1.0 else share((time - start) / FADE))
+    return Shot(index, zoom, if (index == 0) 1.0 else share((time - start) / FADE), max(0.0, time - start))
+  }
+
+  /** How loud the music is at [time]: quieter while one of the [heard] videos plays. */
+  fun music(time: Double, heard: List<Int>): Double {
+    val most = heard.maxOfOrNull { min((time - startOf(it) + DUCK) / DUCK, (endOf(it) + DUCK - time) / DUCK) } ?: 0.0
+    return 1 - (1 - MUSIC_UNDER_CLIP) * share(most)
+  }
+
+  /** What was chosen for a video: where it begins, and for how many turns it is shown. */
+  @Serializable
+  data class ClipChoice(val start: Double? = null, val holds: Int? = null)
+
+  /** The part of a video that is shown, and how much later it could begin. */
+  data class Clip(val start: Double, val holds: Int, val room: Double) {
+    companion object {
+      /** A slower or a quicker film changes what fits, not what was chosen. */
+      fun of(choice: ClipChoice, seconds: Double, hold: Double): Clip {
+        val holds = min(most(seconds, hold), choice.holds ?: max(1, Math.round(CLIP_SECONDS / hold).toInt()))
+        val room = max(0.0, seconds - holds * hold)
+        return Clip(min(choice.start ?: 0.0, room), holds, room)
+      }
+
+      /** The most turns a video of so many seconds can fill. One that is too short stands still at its end. */
+      fun most(seconds: Double, hold: Double): Int = floor(seconds / hold + .05).toInt().coerceIn(1, MOST_CLIP_HOLDS)
+    }
   }
 
   /** How much of the title there is at [time]. */
@@ -77,6 +117,15 @@ data class Film(val count: Int, val hold: Double) {
   companion object {
     const val MIN_PHOTOS = 3
     const val MAX_PHOTOS = 30
+
+    /** Seconds. Photos alone never get there. */
+    const val LONGEST = 240.0
+
+    /** About how long a video is shown, unless someone chooses. */
+    private const val CLIP_SECONDS = 6.0
+    private const val MOST_CLIP_HOLDS = 8
+    private const val MUSIC_UNDER_CLIP = 0.3
+    private const val DUCK = 0.5
     private const val RATE = 44_100.0
     private const val FADE = 0.4
     private const val ZOOM = 0.08

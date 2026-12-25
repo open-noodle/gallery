@@ -465,9 +465,11 @@ class AppCore(
 
   fun createPorts() = AppCreatePorts(app, this, scope, collages, strings)
 
+  private val takesVideos = facts.state.map { Capability.FilmVideos in it.capabilities() }.stateIn(scope, SharingStarted.Eagerly, false)
+
   /** The films the server makes for who is signed in. */
   val films: StateFlow<FilmShelf?> = sessions.state.map { (it as? SessionState.Active)?.session }.distinctUntilChanged().map { now ->
-    now?.let { FilmShelf(FilmCalls(connection.transport(it)), sync::request) }
+    now?.let { FilmShelf(FilmCalls(connection.transport(it)), takesVideos, sync::request) }
   }.stateIn(scope, SharingStarted.Eagerly, null).also { films ->
     // Whether it makes any decides what is offered for a selection, long before Create is opened.
     scope.launch {

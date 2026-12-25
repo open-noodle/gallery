@@ -43,6 +43,11 @@ public struct FilmCalls: FilmServer {
     text("assetIds", "[\(order.photos.map { "\"\($0)\"" }.joined(separator: ","))]")
     text("shape", order.shape.rawValue)
     text("hold", "\(order.hold)")
+    if !order.clips.isEmpty {
+      let clips = order.clips.map { "{\"assetId\":\"\($0.video)\",\"start\":\($0.start),\"holds\":\($0.holds)}" }
+      text("clips", "[\(clips.joined(separator: ","))]")
+      text("clipSound", "\(order.clipSound)")
+    }
     if !order.title.isEmpty { text("title", order.title) }
     if let music = order.music {
       if let samples = order.loopSamples { text("loopSamples", "\(samples)") }

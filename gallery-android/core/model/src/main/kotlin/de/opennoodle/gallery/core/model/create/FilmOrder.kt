@@ -13,7 +13,14 @@ class FilmOrder(
   val music: ByteArray? = null,
   /** Of music that is a loop. An own song plays once. */
   val loopSamples: Int? = null,
+  /** Which part of each video is shown. A server without `Capability.FilmVideos` takes none. */
+  val clips: List<Clip> = emptyList(),
+  /** Whether the videos are heard. */
+  val clipSound: Boolean = true,
 ) {
+  /** [start]: seconds into the [video]. */
+  data class Clip(val video: RemoteId, val start: Double, val holds: Int)
+
   companion object {
     /** The largest music or title a server takes. */
     const val LARGEST_FILE = 40 * 1024 * 1024
