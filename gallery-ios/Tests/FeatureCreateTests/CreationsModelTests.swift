@@ -198,4 +198,29 @@ struct CreationsModelTests {
     await model.draw(model.items[0].creation, width: 800)
     #expect(model.images[remote(1)]?.width == 400)
   }
+
+  @Test func theRowHasWhatIsDrawnAndUnanswered() async {
+    let model = await model([creation(1, photos: 2), creation(2)])
+    await model.load()
+    #expect(model.suggestions.isEmpty, "nothing is drawn yet")
+    await model.drawAll()
+    #expect(model.suggestions.map(\.id) == [remote(1), remote(2)] && model.suggestions.allSatisfy { !$0.title.isEmpty && !$0.reason.isEmpty })
+    await model.save(remote(2))
+    #expect(model.suggestions.map(\.id) == [remote(1)] && model.items.count == 2, "the page still says what became of it")
+    model.clearAnswered()
+    #expect(model.items.map(\.id) == [remote(1)] && model.images.keys.map { $0 } == [remote(1)])
+  }
+
+  @Test func whatTheServerNoLongerSuggestsGoes() async {
+    let model = await model([creation(1), creation(2), creation(3)])
+    await model.load()
+    await model.save(remote(2))
+    let third = [creation(3)], all = [creation(1), creation(2), creation(3)]
+    server.list.change { $0 = .success(third) }
+    await model.load()
+    #expect(model.items.map(\.id) == [remote(2), remote(3)], "the answered one stays until the page is left")
+    server.list.change { $0 = .success(all) }
+    await model.load()
+    #expect(model.items.map(\.id) == [remote(2), remote(3), remote(1)], "one that is back is shown, an answered one is not suggested again")
+  }
 }

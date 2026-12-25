@@ -29,7 +29,7 @@ enum Registry {
     return [
       ShellTab(
         .photos, hasOwnHeader: true, root: { AnyView(PhotosTab(main.photos, tab: ShellPlace.photos.rawValue)) },
-        again: { main.photos.again() }, tapped: { f.memories.refresh() }
+        again: { main.photos.again() }, tapped: { f.refreshMemories() }
       ),
       ShellTab(.albums, root: { AnyView(AlbumsScreen(f.albums) { nav.open(.album($0)) }.shellToolbar()) }, tapped: { sync.request() }),
       ShellTab(.spaces, root: { AnyView(SpacesScreen(f.spaces) { nav.open(.space($0)) }.shellToolbar()) }, tapped: { sync.request() }),
@@ -38,7 +38,7 @@ enum Registry {
       ShellTab(.people, root: { page(main, .people()) }),
       ShellTab(.places, root: { page(main, .places) }),
       ShellTab(.map, root: { page(main, .map) }),
-      ShellTab(.memories, root: { page(main, .memories) }, tapped: { f.memories.refresh() }),
+      ShellTab(.memories, root: { page(main, .memories) }, tapped: { f.refreshMemories() }),
       ShellTab(.favorites, root: { listPage(main, .favorites) }),
       ShellTab(.folders, root: { page(main, .folder(FolderTree.top)) }),
       ShellTab(.archive, root: { listPage(main, .archive) }),

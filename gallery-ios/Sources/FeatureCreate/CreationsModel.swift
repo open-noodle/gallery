@@ -85,6 +85,14 @@ public final class CreationsModel {
     public let creation: Creation
     public fileprivate(set) var state = State.open
     public var id: RemoteId { creation.id }
+
+    var isUnanswered: Bool {
+      switch state {
+      case .open, .saving, .failed: true
+      case .saved, .dismissed: false
+      }
+    }
+    fileprivate var isAnsweredOrBeing: Bool { !isUnanswered || state == .saving }
   }
 
   public private(set) var items: [Item] = []
@@ -102,16 +110,43 @@ public final class CreationsModel {
     self.now = now
   }
 
-  /// What is new is added below what is there.
+  /// For a row of cards: what can still be answered, once it is drawn.
+  public struct Suggestion: Equatable, Sendable, Identifiable {
+    public let id: RemoteId
+    public let title: String
+    /// Why it is there.
+    public let reason: String
+    public let image: CGImage
+  }
+
+  public var suggestions: [Suggestion] {
+    let words = CreationWords(ports.strings)
+    return items.compactMap { item in
+      guard item.isUnanswered, let image = images[item.id] else { return nil }
+      return Suggestion(id: item.id, title: words.title(item.creation.picture), reason: words.reason(item.creation), image: image)
+    }
+  }
+
+  /// What is new is added below what is there; what the server no longer suggests goes, unless it was answered here.
   public func load() async {
     await ports.saved.settle(ports, now: now())
     do {
       let creations = try await ports.server.creations(), waiting = ports.saved.ids
+      let ids = Set(creations.map(\.id))
+      for gone in items where !gone.isAnsweredOrBeing && !ids.contains(gone.id) {
+        remove(gone.id)
+        seen.remove(gone.id)
+      }
       items += creations.filter { !waiting.contains($0.id) && seen.insert($0.id).inserted }.map { Item(creation: $0) }
       (isLoaded, problem) = (true, nil)
     } catch {
       problem = CreateModel.words(error)
     }
+  }
+
+  /// All that is there, one after the other: each needs up to six photos.
+  public func drawAll() async {
+    for item in items where !Task.isCancelled { await draw(item.creation) }
   }
 
   public func draw(_ creation: Creation, width: Double = 900) async {
@@ -156,15 +191,13 @@ public final class CreationsModel {
 
   /// What is saved, or was not for them, has been seen.
   public func clearAnswered() {
-    items.removeAll { item in
-      switch item.state {
-      case .saved, .dismissed: true
-      case .open, .saving, .failed: false
-      }
-    }
+    for item in items where !item.isUnanswered { remove(item.id) }
   }
 
-  public func remove(_ id: RemoteId) { items.removeAll { $0.id == id } }
+  public func remove(_ id: RemoteId) {
+    items.removeAll { $0.id == id }
+    images[id] = nil
+  }
 
   /// Nil when it is being answered, or was.
   private func begin(_ id: RemoteId, as state: State) -> Creation? {

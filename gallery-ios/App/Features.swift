@@ -84,6 +84,7 @@ import UITimeline
   let listSearch = ListSearchModel()
   /// The Library: its lists, pins and the photo library's albums.
   lazy var libraryModel = makeLibrary()
+  lazy var creations = makeCreations()
   /// What the viewer is over, for its actions: the locked folder's photos are acted on as such.
   /// Where the open viewer was opened from: what its actions act in and what it offers.
   private var viewerOpening = ViewerOpening.main
@@ -623,7 +624,7 @@ import UITimeline
     let memories = memories, photos = main.photos
     memories.onLane = { [weak photos] _ in photos?.laneChanged() }
     photos.hooks.lane = (view: { MemoryLaneView(memories) }, height: MemoryLaneView.height)
-    photos.hooks.laneShows = { !memories.lane.isEmpty }
+    photos.hooks.laneShows = { !memories.isEmpty }
   }
 
   private func connectSharing() {

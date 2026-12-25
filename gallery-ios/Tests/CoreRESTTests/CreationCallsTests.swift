@@ -62,6 +62,21 @@ struct CreationCallsTests {
     await #expect(throws: AppError.self) { try await self.calls(.success("[]")).0.photo(of: Data()) }
   }
 
+  @Test func stacksUnderTheOriginalAndKeepsAStackItIsIn() async throws {
+    func sent(_ asset: String) async throws -> [String] {
+      let (calls, transport) = calls(.success(asset))
+      try await calls.stack(.number(1), .number(2))
+      let made = transport.sent.value
+      #expect(made.map(\.path) == [["assets", RemoteId.number(1).description], ["stacks"]] && made.map(\.method) == ["GET", "POST"])
+      let json = try JSONSerialization.jsonObject(with: try #require(made[1].body)) as? [String: [String]]
+      return json?["assetIds"] ?? []
+    }
+    let one = RemoteId.number(1).description, two = RemoteId.number(2).description, top = RemoteId.number(7).description
+    #expect(try await sent(#"{"stack":null}"#) == [one, two])
+    #expect(try await sent(#"{"stack":{"primaryAssetId":"\#(one)"}}"#) == [one, two])
+    #expect(try await sent(#"{"stack":{"primaryAssetId":"\#(top)"}}"#) == [top, one, two])
+  }
+
   @Test func answersASuggestion() async throws {
     let (calls, transport) = calls(.success(""))
     try await calls.saved(.number(1), as: .number(2))

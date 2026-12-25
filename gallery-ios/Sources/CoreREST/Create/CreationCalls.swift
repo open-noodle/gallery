@@ -33,6 +33,17 @@ public struct CreationCalls: CreationServer {
     return result["isTrashed"] as? Bool == true ? nil : MemoryCalls.id(result["assetId"])
   }
 
+  /// The original stays on top, so the timeline does not change; one that is under another photo already stays there. The server
+  /// takes the stack of the first photo as a whole.
+  public func stack(_ original: RemoteId, _ copy: RemoteId) async throws {
+    let asset = parsedJSON(try await caller.transport.execute(ApiRequest(method: "GET", path: ["assets", original.description])))
+    guard let asset = asset as? [String: Any] else { throw AppError.bug(NoAnswer()) }
+    let top = MemoryCalls.id((asset["stack"] as? [String: Any])?["primaryAssetId"]) ?? original
+    let ids = (top == original ? [original, copy] : [top, original, copy]).map { JSONValue.string($0.description) }
+    let body = try caller.encode(JSONValue.object(["assetIds": .array(ids)]))
+    _ = try await caller.transport.execute(ApiRequest(method: "POST", path: ["stacks"], body: body))
+  }
+
   public func rules() async throws -> [CreationRule] {
     guard let list = try await ask("GET", ["rules"]) as? [Any] else { throw AppError.bug(NoAnswer()) }
     return list.compactMap { ($0 as? [String: Any]).flatMap(Self.rule) }

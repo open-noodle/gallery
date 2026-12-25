@@ -8,8 +8,10 @@ import Foundation
 import GalleryImages
 import GalleryPhotos
 import GalleryStrings
+import Observation
 import ShareHandOver
 import SwiftUI
+import UITimeline
 
 /// Create: from the Library, and "Create collage" in the selection's More. A collage is saved the way a file shared into the
 /// app is: kept on the device first, then uploaded, also after the app ended or the line dropped.
@@ -28,7 +30,77 @@ extension Features {
       sheets.dismiss()
       self?.main.nav.select(.photos)
     }
+    ports.creations = creations
     sheets.present(AnyView(CreateFlow(ports) { sheets.dismiss() }))
+  }
+
+  // MARK: Creations
+
+  /// One for the row and for its page: what is answered in one has gone from the other.
+  func makeCreations() -> CreationsModel {
+    let core = core, session = session, sheets = sheets, toasts = toasts, faces = people.faces
+    let caller = ApiCaller(core.connection.transport(session)), calls = CreationCalls(caller), loader = core.library.loader
+    var ports = CreationPorts(
+      server: calls,
+      picture: { photo, size in
+        guard let request = Self.request(CreatePhoto(id: photo.id, width: 0, height: 0, thumbHash: photo.thumbHash), size) else { throw AppError.gone }
+        return try await loader.load(request).image
+      },
+      save: { data, name in try await Self.save(data, name, core, session) },
+      stack: { original, copy in
+        try await calls.stack(original, copy)
+        core.sync.request()
+      },
+      saved: SavedCreations(AppBase.savedCreations), strings: main.strings
+    )
+    // A rule is about the user's own people: a space's are its members', and the server refuses them.
+    ports.people = { try await PeopleCalls(caller).everybody(.all).filter { $0.ref.space == nil && !$0.isOthers } }
+    ports.face = { person, side in AnyView(FaceView(faces, person: person, side: side)) }
+    ports.open = { [weak main] id in
+      sheets.dismiss()
+      Task { await main?.openPhoto(id) }
+    }
+    ports.say = { toasts.say($0) }
+    ports.hasMemories = { core.memories.isOn.value }
+    return CreationsModel(ports)
+  }
+
+  /// Until it is cancelled. The user who wants no memories gets no suggestions either.
+  func runCreations() async {
+    memories.openExtra = { [weak self] id in
+      guard let self else { return }
+      let sheets = sheets
+      sheets.present(AnyView(CreationsFlow(creations, start: id) { sheets.dismiss() }))
+    }
+    followCreations()
+    for await _ in core.memories.isOn.values() { await loadCreations() }
+  }
+
+  func refreshMemories() {
+    memories.refresh()
+    Task { await loadCreations() }
+  }
+
+  private func loadCreations() async {
+    guard core.memories.isOn.value else { return memories.show([]) }
+    await creations.load()
+    await creations.drawAll()
+    showCreations()
+  }
+
+  private func followCreations() {
+    withObservationTracking {
+      showCreations()
+    } onChange: { [weak self] in
+      Task { @MainActor in self?.followCreations() }
+    }
+  }
+
+  private func showCreations() {
+    let all = creations.suggestions
+    memories.show(core.memories.isOn.value ? all.map {
+      MemoryExtra(id: $0.id, title: $0.title, label: "\($0.title), \($0.reason)", image: $0.image)
+    } : [])
   }
 
   /// The selection stays when nothing comes of it.

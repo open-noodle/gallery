@@ -43,7 +43,7 @@ struct CreateScreen: View {
         describe
         if !model.moments.isEmpty { moments }
         pick
-        if let creations = model.ports.creations { suggestions(creations) }
+        if let creations = model.ports.creations, creations.isLoaded { suggestions(creations) }
       }
       .padding(.horizontal, 18).padding(.vertical, 12)
       .frame(maxWidth: 760).frame(maxWidth: .infinity)
