@@ -115,10 +115,10 @@ class FakeCreations(override val scope: CoroutineScope) : CreationPorts, Creatio
   override fun Face(person: Person, size: Dp) =
     Box(Modifier.size(size).background(Color(CollageDrawing.opaque(FakePorts.COLORS[(person.ref.id.low % FakePorts.COLORS.size).toInt()])), CircleShape))
 
-  override suspend fun save(jpeg: ByteArray, name: String): CollageOutcome {
+  override suspend fun save(file: ByteArray, name: String): CollageOutcome {
     saveFails?.let { throw it }
-    files += name to jpeg
-    if (outcome == CollageOutcome.Uploaded) has[sha1(jpeg)] = id(50)
+    files += name to file
+    if (outcome == CollageOutcome.Uploaded) has[sha1(file)] = id(50)
     return outcome
   }
 

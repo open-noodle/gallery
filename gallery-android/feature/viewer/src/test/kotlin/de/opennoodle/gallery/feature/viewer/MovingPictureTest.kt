@@ -6,6 +6,7 @@ import android.graphics.ImageDecoder
 import android.graphics.RectF
 import android.graphics.drawable.AnimatedImageDrawable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -43,14 +44,14 @@ class MovingPictureTest {
     listOf(red, green).map { color -> Gif.Image(width, height, IntArray(width * height) { if (it % width < width / 2) color / 2 and 0x7F7F7F else color }) }, listOf(0, 1), 10,
   )
 
-  private fun moving(number: Long) = photo(number).copy(isAnimated = true)
+  private fun moving(number: Long) = photo(number, animated = true)
 
   private fun show(vararg photos: AssetDetails, reduced: Boolean = false, files: Boolean = true) {
     compose.setContent {
       val scope = rememberCoroutineScope()
       Window {
         CompositionLocalProvider(LocalMotionPolicy provides if (reduced) MotionPolicy.Reduced else MotionPolicy.Full) {
-          val made = androidx.compose.runtime.remember { Scene(scope).also { scene = it } }
+          val made = remember { Scene(scope).also { scene = it } }
           ViewerOverlay(made.stage, { made.covers = it })
         }
       }

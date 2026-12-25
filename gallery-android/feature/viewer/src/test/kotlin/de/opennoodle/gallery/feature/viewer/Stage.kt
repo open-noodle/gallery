@@ -77,10 +77,11 @@ fun photo(
   height: Int = 3000,
   orientation: Int = 0,
   edited: Boolean = false,
+  animated: Boolean = false,
 ) = AssetDetails(
   AssetRef(row(n), if (remote) RemoteId(1, n) else null, if (device) DeviceKey("external_primary", "1", n) else null), owner, kind, "IMG_$n.jpg",
   1_764_590_400_000 + n * 60_000, 1_764_590_400_000 + n * 60_000, width, height, if (kind == AssetKind.Video) 61_000 else null, favorite, edited,
-  if (motion) RemoteId(2, n) else null, motion, false, visibility, if (deleted) 1L else null, null, stack, null, null, null, orientation,
+  if (motion) RemoteId(2, n) else null, motion, animated, visibility, if (deleted) 1L else null, null, stack, null, null, null, orientation,
 )
 
 fun list(vararg rows: Long) = IndexSnapshot(
