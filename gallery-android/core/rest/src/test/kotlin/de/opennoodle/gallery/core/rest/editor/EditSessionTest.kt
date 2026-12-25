@@ -31,6 +31,7 @@ class EditSessionTest {
       down.get() -> 503 to "{}"
       call.startsWith("GET /assets/$photo/edits") -> 200 to """{"assetId":"$photo","edits":[]}"""
       call.startsWith("GET /assets/$photo/adjust") -> 200 to """{"exposure":0,"contrast":0,"saturation":0,"invert":false}"""
+      call.startsWith("GET /assets/$photo/markup") -> 404 to "{}"
       call.startsWith("GET /assets/$photo") -> 200 to """{"id":"$photo","type":"IMAGE","exifInfo":{"exifImageWidth":400,"exifImageHeight":300,"orientation":null}}"""
       call.startsWith("PUT /assets/$photo/edits") && failEdits.get() -> 500 to "{}"
       call.startsWith("PUT") || call.startsWith("DELETE") -> 200 to "{}"
@@ -249,6 +250,8 @@ class EditSessionTest {
       assertNull(session.save())
       assertTrue(server.changes().none { "markup" in it })
     }
+    // Nor one that answers with something else.
+    Server(me).answering { call -> if ("/markup" in call) 200 to "{}" else adjusted(modern)(call) }.use { server -> assertTrue(!server.session(patienceMs = 50).ready().canDraw) }
   }
 
   @Test

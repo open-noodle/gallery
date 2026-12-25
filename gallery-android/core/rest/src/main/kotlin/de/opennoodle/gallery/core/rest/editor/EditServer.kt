@@ -160,7 +160,8 @@ class EditServer(transport: HttpTransport) : EditCalls {
       if (e.error == AppError.Gone) return null
       throw e
     }
-    val all = (answer["marks"] as? JsonArray).orEmpty()
+    // Without a list it is no drawing, so nothing is offered that would be saved over it.
+    val all = answer["marks"] as? JsonArray ?: return null
     val marks = all.mapNotNull { (it as? JsonObject)?.let(::mark) }
     return MarkupRead(marks, hasUnknown = marks.size < all.size)
   }
