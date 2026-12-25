@@ -89,7 +89,7 @@ export const LENS_ART = {
   whiskers: [
     150,
     56,
-    `<path d="M66 14q9-8 18 0-2 10-9 12-7-2-9-12z" fill="#f29ab0"/><path d="M75 26v7q-7 9-15 4M75 33q7 9 15 4" stroke="#2b2b33" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M42 22L4 14M42 30L2 32M44 38L8 50M108 22l38-8M108 30l40 2M106 38l36 12" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/>`,
+    `<path d="M66 14q9-8 18 0-2 10-9 12-7-2-9-12z" fill="#f29ab0"/><path d="M75 26v7q-7 9-15 4M75 33q7 9 15 4" stroke="#2b2b33" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M42 22L4 14M42 30L2 32M44 38L8 50M108 22l38-8M108 30l40 2M106 38l36 12" stroke="#fff" stroke-width="3.5" stroke-linecap="round" fill="none"/>`,
   ],
   bunnyEars: [
     130,
@@ -124,7 +124,7 @@ export const LENS_ART = {
   snowflake: [
     80,
     80,
-    `<g stroke="#e8f4ff" stroke-width="5" stroke-linecap="round"><g transform="rotate(0 40 40)"><path d="M40 6v68M30 14l10 9 10-9M30 66l10-9 10 9"/></g><g transform="rotate(60 40 40)"><path d="M40 6v68M30 14l10 9 10-9M30 66l10-9 10 9"/></g><g transform="rotate(120 40 40)"><path d="M40 6v68M30 14l10 9 10-9M30 66l10-9 10 9"/></g></g>`,
+    `<g stroke="#e8f4ff" stroke-width="5" stroke-linecap="round" fill="none"><g transform="rotate(0 40 40)"><path d="M40 6v68M30 14l10 9 10-9M30 66l10-9 10 9"/></g><g transform="rotate(60 40 40)"><path d="M40 6v68M30 14l10 9 10-9M30 66l10-9 10 9"/></g><g transform="rotate(120 40 40)"><path d="M40 6v68M30 14l10 9 10-9M30 66l10-9 10 9"/></g></g>`,
   ],
   star: [
     90,
