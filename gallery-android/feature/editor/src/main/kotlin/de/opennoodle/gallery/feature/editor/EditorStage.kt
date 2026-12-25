@@ -13,6 +13,7 @@ import de.opennoodle.gallery.core.rest.editor.CropGuideChoice
 import de.opennoodle.gallery.core.rest.editor.DepthMap
 import de.opennoodle.gallery.core.rest.editor.EditSession
 import de.opennoodle.gallery.core.rest.editor.EditTools
+import de.opennoodle.gallery.core.rest.editor.PhoneEdits
 import de.opennoodle.gallery.core.rest.editor.PortraitAim
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -62,11 +63,23 @@ interface EditorPorts {
 
   /** Everything was saved: the new pictures arrive through the sync. */
   fun saved(photo: RemoteId)
+
+  /** Null edits nothing on this phone. */
+  val phone: PhonePhotos? get() = null
 }
 
-/** One photo in the editor. Its session lives as long as it is open. */
+/** One photo in the editor. Its session lives as long as it is open. It is the server's [photo], or one that is edited [here]. */
 @Stable
-class OpenEdit internal constructor(val photo: RemoteId, val tools: EditTools, val session: EditSession, internal val scope: CoroutineScope) {
+class OpenEdit internal constructor(
+  val photo: RemoteId?,
+  val tools: EditTools,
+  val session: EditSession,
+  internal val scope: CoroutineScope,
+  val here: PhotoHere? = null,
+  private val copy: PhoneCopy? = null,
+) {
+  internal suspend fun picture(ports: EditorPorts, longest: Int): Bitmap = copy?.picture(longest) ?: ports.picture(photo!!, longest)
+
   /** The tool shown; null is the first there is. */
   var tool by mutableStateOf<EditorTool?>(null)
 
@@ -93,7 +106,7 @@ class OpenEdit internal constructor(val photo: RemoteId, val tools: EditTools, v
     scope.launch {
       depth = try {
         val faces = async { session.faces() }
-        val map = ports.depth(photo)
+        val map = ports.depth(photo!!)
         withContext(on) { Depth.Ready(map, PortraitAim.of(map, faces.await())) }
       } catch (e: CancellationException) {
         throw e
@@ -144,12 +157,30 @@ class EditorStage(private val scope: CoroutineScope, internal val ports: EditorP
   var opened by mutableStateOf<OpenEdit?>(null)
     private set
 
+  /** A photo of this phone was added, which is said once the editor is closed. */
+  internal var added by mutableStateOf(false)
+
   fun open(photo: RemoteId, tools: EditTools) = open(photo, tools, null, null)
 
+  /** On this phone, for a photo that is another one once it is saved. */
+  fun open(here: PhotoHere) = open(here, null, null)
+
   private fun open(photo: RemoteId, tools: EditTools, kept: EditSession.Kept?, tool: EditorTool?) {
-    close()
-    val own = CoroutineScope(scope.coroutineContext + SupervisorJob(scope.coroutineContext[Job]))
+    val own = begin()
     opened = OpenEdit(photo, tools, ports.session(photo, tools, kept, own), own).also { it.tool = tool }
+  }
+
+  private fun open(here: PhotoHere, kept: EditSession.Kept?, tool: EditorTool?) {
+    val copy = PhoneCopy(here, ports.phone ?: return)
+    val own = begin()
+    own.coroutineContext[Job]!!.invokeOnCompletion { copy.close() }
+    opened = OpenEdit(null, PhoneEdits.TOOLS, PhoneEdits(copy::size, copy::save).session(own, kept), own, here, copy).also { it.tool = tool }
+  }
+
+  private fun begin(): CoroutineScope {
+    close()
+    added = false
+    return CoroutineScope(scope.coroutineContext + SupervisorJob(scope.coroutineContext[Job]))
   }
 
   /** Without asking: whoever calls has asked. */
@@ -159,13 +190,15 @@ class EditorStage(private val scope: CoroutineScope, internal val ports: EditorP
   }
 
   @Serializable
-  private class Saved(val photo: String, val transforms: Boolean, val adjust: Boolean, val trim: Boolean, val tool: EditorTool?, val kept: String?)
+  private class Saved(
+    val photo: String?, val transforms: Boolean, val adjust: Boolean, val trim: Boolean, val tool: EditorTool?, val kept: String?, val here: PhotoHere? = null,
+  )
 
   /** What to keep over a process death; empty while closed. */
   fun save(): String {
     val open = opened ?: return ""
     val kept = open.session.keep()?.let(EditSession::write)
-    return ApiCaller.json.encodeToString(Saved.serializer(), Saved("${open.photo}", open.tools.transforms, open.tools.adjust, open.tools.trim, open.tool, kept))
+    return ApiCaller.json.encodeToString(Saved.serializer(), Saved(open.photo?.toString(), open.tools.transforms, open.tools.adjust, open.tools.trim, open.tool, kept, open.here))
   }
 
   fun restore(text: String) {
@@ -175,7 +208,8 @@ class EditorStage(private val scope: CoroutineScope, internal val ports: EditorP
     } catch (_: Exception) {
       return
     }
-    val photo = RemoteId.parse(saved.photo) ?: return
+    saved.here?.let { return open(it, saved.kept?.let(EditSession::restore), saved.tool) }
+    val photo = saved.photo?.let(RemoteId::parse) ?: return
     // Nobody is signed in any more: there is nothing to edit.
     try {
       open(photo, EditTools(saved.transforms, saved.adjust, saved.trim), saved.kept?.let(EditSession::restore), saved.tool)

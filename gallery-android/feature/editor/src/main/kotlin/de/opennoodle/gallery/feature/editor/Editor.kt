@@ -25,6 +25,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
@@ -75,6 +76,7 @@ import de.opennoodle.gallery.ui.design.components.MainButton
 import de.opennoodle.gallery.ui.design.components.Notice
 import de.opennoodle.gallery.ui.design.components.Problem
 import de.opennoodle.gallery.ui.design.components.RoundButton
+import de.opennoodle.gallery.ui.design.components.ToastHost
 import de.opennoodle.gallery.ui.design.theme.OnPhoto
 import de.opennoodle.gallery.ui.design.shell.BackLayer
 import de.opennoodle.gallery.ui.design.shell.LocalBackDepth
@@ -105,6 +107,7 @@ fun EditorOverlay(stage: EditorStage, onCovers: (Boolean) -> Unit, modifier: Mod
   val open = stage.opened
   if (open == null) {
     LaunchedEffect(Unit) { onCovers(false) }
+    if (stage.added) Added(stage, modifier)
     return
   }
   LaunchedEffect(open) { onCovers(true) }
@@ -115,6 +118,18 @@ fun EditorOverlay(stage: EditorStage, onCovers: (Boolean) -> Unit, modifier: Mod
   }
 }
 
+
+/** Where the edited photo went, over what is beneath: it is not the one that was opened. */
+@Composable
+private fun Added(stage: EditorStage, modifier: Modifier) {
+  val toasts = remember { SnackbarHostState() }
+  val text = tr(S.editor_device_saved)
+  LaunchedEffect(toasts) {
+    toasts.showSnackbar(text)
+    stage.added = false
+  }
+  Box(modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(bottom = 72.dp), Alignment.BottomCenter) { ToastHost(toasts, onPhoto = true) }
+}
 
 /** The editor's own look: dark, as photo editors are, in the app's accent. */
 @Composable
@@ -131,7 +146,9 @@ private fun Color.luminance() = .2126f * red + .7152f * green + .0722f * blue
 @Composable
 internal fun EditorScreen(open: OpenEdit, stage: EditorStage, modifier: Modifier = Modifier) {
   val state by open.session.state.collectAsState()
-  val online by stage.ports.online.collectAsState()
+  val reachable by stage.ports.online.collectAsState()
+  // On this phone no server is needed.
+  val online = reachable || open.here != null
   val scope = rememberCoroutineScope()
   val haptics = LocalHaptics.current
   var asking by remember { mutableStateOf(false) }
@@ -145,8 +162,9 @@ internal fun EditorScreen(open: OpenEdit, stage: EditorStage, modifier: Modifier
   LaunchedEffect(state) {
     if (state == EditorState.Saved) {
       haptics.play(Haptic.Confirm)
-      stage.ports.saved(open.photo)
+      open.photo?.let(stage.ports::saved)
       stage.close()
+      stage.added = open.here != null
     }
   }
   // The server came back: an editor that could not open tries again.
@@ -170,7 +188,10 @@ internal fun EditorScreen(open: OpenEdit, stage: EditorStage, modifier: Modifier
         )
         when (val now = state) {
           EditorState.Loading, EditorState.Saved -> Box(Modifier.fillMaxSize())
-          is EditorState.Failed -> Failure(now.error, onRetry = open.session::load)
+          is EditorState.Failed -> Failure(
+            now.error, mayRetry = if (open.here == null) now.error.isServerAway || now.error == AppError.Unreachable else now.error != AppError.Unsupported,
+            onRetry = open.session::load,
+          )
           is EditorState.Ready -> Ready(open, now, online, wide, stage.ports)
         }
       }
@@ -212,7 +233,7 @@ private fun TopBar(ready: EditorState.Ready?, online: Boolean, onClose: () -> Un
 }
 
 @Composable
-private fun Failure(error: AppError, onRetry: () -> Unit) {
+private fun Failure(error: AppError, mayRetry: Boolean, onRetry: () -> Unit) {
   // Closed from the bar above, as always.
   EmptyState(
     Icons.Warning,
@@ -223,7 +244,7 @@ private fun Failure(error: AppError, onRetry: () -> Unit) {
     },
     null,
     Modifier.testTag("editor-problem").semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
-    action = if (error.isServerAway || error == AppError.Unreachable) tr(S.retry) else null, actionTag = "retry", onAction = onRetry,
+    action = if (mayRetry) tr(S.retry) else null, actionTag = "retry", onAction = onRetry,
   )
 }
 
@@ -247,13 +268,18 @@ private fun Ready(open: OpenEdit, ready: EditorState.Ready, online: Boolean, wid
     !online -> tr(S.editor_offline_kept) to false
     ready.error != null -> ready.error!!.let {
       if (it.isServerAway) tr(S.editor_offline_kept) to false
+      else if (it == AppError.DeviceFull) tr(S.download_no_space) to true
       else (if (it is AppError.Validation && !it.message.isNullOrBlank()) ServerText.line(it.message) else tr(S.editor_edits_applied_error)) to true
     }
     ready.transformsLocked && tool == EditorTool.Crop -> tr(S.editor_newer_edits) to false
+    open.here != null -> listOfNotNull(
+      tr(if (open.here.isOnServer) S.editor_device_offline_note else S.editor_device_only_note),
+      if (open.here.isMotion) tr(S.editor_device_still_note) else null,
+    ).joinToString(" ") to false
     else -> null to false
   }
   var position by remember { mutableLongStateOf(ready.draft.trim?.startMs ?: 0) }
-  val clip = remember(open) { if (ready.tools.trim) ports.clip(open.photo) else null }
+  val clip = remember(open) { if (ready.tools.trim) open.photo?.let(ports::clip) else null }
   var playing by remember { mutableStateOf(false) }
 
   val preview: @Composable (Modifier) -> Unit = { modifier ->
@@ -460,9 +486,9 @@ private fun PhotoPreview(
 ) {
   val window = LocalWindowInfo.current.containerSize
   val longest = max(window.width, window.height).coerceIn(720, MAX_PICTURE)
-  val source by produceState<Bitmap?>(null, open.photo) {
+  val source by produceState<Bitmap?>(null, open) {
     value = try {
-      ports.picture(open.photo, longest)
+      open.picture(ports, longest)
     } catch (e: CancellationException) {
       throw e
     } catch (_: Exception) {

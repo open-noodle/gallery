@@ -46,10 +46,11 @@ class PicturesTest {
     language: String = "en",
     tools: EditTools = EditTools(transforms = true, adjust = true),
     ports: FakePorts = FakePorts(),
+    here: PhotoHere? = null,
     before: (EditorStage) -> Unit = {},
   ) {
     val stage = EditorStage(scope, ports)
-    stage.open(PHOTO, tools)
+    if (here == null) stage.open(PHOTO, tools) else stage.open(here)
     compose.setContent { Window(size, dark, fontScale, language) { EditorOverlay(stage, {}) } }
     compose.waitUntil(10_000) { stage.opened?.session?.state?.value.let { it is EditorState.Ready || it is EditorState.Failed } }
     compose.waitForIdle()
@@ -97,6 +98,9 @@ class PicturesTest {
   @Test fun looks() = picture("looks", ports = newest()) { it.sampled(); compose.waitForIdle(); tap("look-Golden") }
   @Test fun looksRightToLeft() = picture("looks-rtl", language = "ar", ports = newest()) { it.sampled() }
   @Test fun looksLargestFont() = picture("looks-font-200", fontScale = 2f, language = "de", ports = newest()) { it.sampled(); compose.waitForIdle(); tap("look-Vivid") }
+  @Test fun onlyHere() = picture("here", here = HERE) { it.sampled(); compose.waitForIdle(); tap("look-Golden") }
+  @Test fun hereOfflineRightToLeft() = picture("here-offline-rtl", language = "ar", here = HERE.copy(isOnServer = true, isMotion = true)) { it.sampled() }
+  @Test fun hereLargestFont() = picture("here-font-200", fontScale = 2f, language = "de", here = HERE) { it.sampled() }
   @Test fun looksTablet() = picture("looks-tablet", Tablet, ports = newest()) { it.sampled(); compose.waitForIdle(); tap("look-Film") }
   @Test fun everySlider() = picture("adjust-all", Tablet, ports = newest(Adjust(exposure = 12.0, warmth = 30.0, vignette = 60.0))) { it.sampled(); tap("tool-Adjust") }
   @Test fun straightened() = picture("crop-straightened", ports = newest(Adjust(straighten = 6.0), guide = CropGuideChoice(CropGuide.Spiral, 1))) { tap("tool-Crop") }

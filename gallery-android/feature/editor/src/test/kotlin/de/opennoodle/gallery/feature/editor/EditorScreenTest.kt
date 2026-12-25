@@ -505,4 +505,78 @@ class EditorScreenTest {
     again.opened!!.session.undo()
     assertTrue(!(again.opened!!.session.state.value as EditorState.Ready).draft.adjust.invert)
   }
+
+  /** A photo of this phone, with no server in reach. */
+  private fun showHere(here: PhotoHere = HERE) {
+    ports.online.value = false
+    stage.open(here)
+    compose.setContent { Window { EditorOverlay(stage, {}) } }
+    readyOrFailed()
+  }
+
+  private fun assertGone(tag: String) = assertTrue(tag, compose.onAllNodes(hasTestTag(tag), useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
+
+  @Test
+  fun `a photo only the phone has is edited without a server, and saved as another one`() {
+    showHere()
+    for (tool in listOf("Looks", "Adjust", "Crop")) compose.onNodeWithTag("tool-$tool", useUnmergedTree = true).assertExists()
+    assertGone("tool-Portrait")
+    compose.onNodeWithTag("editor-notice", useUnmergedTree = true).assertTextContains("This photo is only on this device. Saving adds a new photo and leaves this one as it is.")
+    compose.onNodeWithTag("save").assertIsNotEnabled()
+    tap("tool-Crop")
+    tap("rotate-right")
+    compose.onNodeWithTag("save").assertIsEnabled()
+    tap("save")
+    saved()
+    assertEquals(listOf("IMG_7_edited.jpg"), ports.phone.added)
+    assertEquals("no server was asked", emptyList<String>(), calls.calls)
+    assertEquals("nor is one told", emptyList<Any>(), ports.saved)
+    compose.onNodeWithText("Saved as a new photo on this device").assertIsDisplayed()
+  }
+
+  @Test
+  fun `it says why the phone's file is edited, and that a motion photo keeps no motion`() {
+    showHere(HERE.copy(isOnServer = true, isMotion = true))
+    compose.onNodeWithTag("editor-notice", useUnmergedTree = true).assertTextContains("The server can't be reached", substring = true)
+    compose.onNodeWithTag("editor-notice", useUnmergedTree = true).assertTextContains("The new photo has no motion.", substring = true)
+  }
+
+  @Test
+  fun `a full phone says so and keeps the changes`() {
+    ports.phone.full = true
+    showHere()
+    tap("tool-Crop")
+    tap("rotate-right")
+    tap("save")
+    compose.waitUntil(10_000) { (stage.opened?.session?.state?.value as? EditorState.Ready)?.error != null }
+    compose.onNodeWithText("Not enough space on this device").assertExists()
+    ports.phone.full = false
+    tap("save")
+    saved()
+    assertEquals(1, ports.phone.added.size)
+  }
+
+  @Test
+  fun `a file that is gone is tried again`() {
+    ports.phone.unreadable = true
+    showHere()
+    compose.onNodeWithTag("editor-problem").assertIsDisplayed()
+    ports.phone.unreadable = false
+    tap("retry")
+    compose.waitUntil(10_000) { stage.opened?.session?.state?.value is EditorState.Ready }
+  }
+
+  @Test
+  fun `a photo of the phone comes back after the process ended`() {
+    showHere()
+    tap("tool-Crop")
+    tap("rotate-right")
+    val text = stage.save()
+    stage.close()
+    val again = EditorStage(scope, ports)
+    again.restore(text)
+    compose.waitUntil(10_000) { again.opened?.session?.state?.value is EditorState.Ready }
+    assertEquals(HERE, again.opened!!.here)
+    assertEquals(1, (again.opened!!.session.state.value as EditorState.Ready).draft.transform.orientation.quarterTurns)
+  }
 }

@@ -146,7 +146,8 @@ class AdjustPixels(adjust: Adjust, private val width: Int = 0, height: Int = 0, 
   private val across = if (vignette == 0.0) DoubleArray(0) else reach(width, region.left, region.right - region.left)
   private val down = if (vignette == 0.0) DoubleArray(0) else reach(height, region.top, region.bottom - region.top)
 
-  fun apply(pixels: IntArray, into: IntArray = pixels, from: Int = 0, until: Int = pixels.size) {
+  /** [row]: where the first of [pixels] lies in the picture, for one that is drawn a strip at a time. */
+  fun apply(pixels: IntArray, into: IntArray = pixels, from: Int = 0, until: Int = pixels.size, row: Int = 0) {
     if (!mixes && vignette == 0.0) {
       for (i in from until until) {
         val p = pixels[i]
@@ -179,7 +180,7 @@ class AdjustPixels(adjust: Adjust, private val width: Int = 0, height: Int = 0, 
         into[i] = (p and ALPHA) or (reds[atRed] shl 16) or (greens[atGreen] shl 8) or blues[atBlue]
         continue
       }
-      val distance = down[i / width] + across[i % width]
+      val distance = down[row + i / width] + across[i % width]
       val amount = vignette * distance * distance
       into[i] = (p and ALPHA) or (shaded(red[atRed], amount) shl 16) or (shaded(green[atGreen], amount) shl 8) or shaded(blue[atBlue], amount)
     }

@@ -19,6 +19,7 @@ gallery-android/fixtures/
   search_scope/search_scope.json         the people translation and the scope stack (move, back, Library), from the iOS build's tests
   editor/editor.json                     the editor's colours, looks, Auto, straightening and guide lines, exported by the web (below)
   portrait/portrait.json                 the editor's blur and lights by depth, exported by the web (below)
+  edit_place/edit_place.json             whether a photo is edited on the server or on the phone, written by hand (below)
 mobile/test/gallery/native_fixtures/     the Dart exporters (they are tests)
 ```
 
@@ -315,3 +316,11 @@ cd web && node src/lib/gallery/edit/export-portrait-fixture.ts
 | `depthAt` | `depth`, `x`, `y` | 0 to 100 |
 | `unstraightened` | `x`, `y`, `width`, `height`, `degrees` | `[x, y]` in millionths, on the photo as it was taken |
 | `aperture` | `blur` | its name, as on a lens |
+
+## Where a photo is edited (`edit_place`, written by hand)
+
+The table of `specs/2026-12-24-edit-on-the-phone-design.md`, for the two apps: the web edits on the server alone.
+
+| `fn` | input | expected |
+| --- | --- | --- |
+| `editPlace` | `kind` (`image`, `video`, `motion`, `animated`, `unsupported`), `onServer`, `onDevice`, `offline`, `edited` (on the server), `trashed`, `locked`, `readOnly` | `server`, `device`, or null for nowhere |

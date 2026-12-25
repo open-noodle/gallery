@@ -4,6 +4,7 @@ import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.AppException
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.rest.ApiCaller
+import de.opennoodle.gallery.core.rest.transfer.errorOf as fileErrorOf
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -151,6 +152,11 @@ class EditSession(
     var original = start.original
     _state.value = start.copy(history = start.history.settled(), saving = true, error = null)
     return try {
+      (server as? PhoneEdits)?.let {
+        it.copy(draft)
+        _state.value = EditorState.Saved
+        return null
+      }
       if (start.adjustDiffers) {
         if (draft.cleared && start.support.hasMore && !draft.adjust.isNeutral) {
           val cleared = readiness()
@@ -194,9 +200,11 @@ class EditSession(
     withTimeoutOrNull(patienceMs) { edited.first { it == photo } }
   }
 
-  private fun errorOf(e: Exception): AppError = when (e) {
-    is AppException -> e.error
-    is IOException -> AppError.Unreachable
+  private fun errorOf(e: Exception): AppError = when {
+    // What fails on the phone is no matter of a server.
+    server is PhoneEdits -> fileErrorOf(e)
+    e is AppException -> e.error
+    e is IOException -> AppError.Unreachable
     else -> AppError.Bug(e)
   }
 

@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.AppException
+import de.opennoodle.gallery.core.model.DeviceKey
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.rest.editor.Adjust
 import de.opennoodle.gallery.core.rest.editor.AdjustRead
@@ -47,6 +48,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import java.io.File
+import java.io.FileNotFoundException
+import java.io.IOException
+import java.util.UUID
 
 val Phone = DpSize(412.dp, 915.dp)
 val Tablet = DpSize(1280.dp, 800.dp)
@@ -180,10 +185,32 @@ class FakePorts(val calls: FakeCalls = FakeCalls()) : EditorPorts {
 
   override fun clip(photo: RemoteId): EditorClip = clip
 
+  override val phone = FakePhone()
+
   override fun saved(photo: RemoteId) {
     saved += photo
   }
 }
+
+/** The phone's photos: every file is [picture], and what is added is counted. */
+class FakePhone : PhonePhotos {
+  override val folder: File = File(System.getProperty("java.io.tmpdir"), "editor-${UUID.randomUUID()}").apply { deleteOnExit() }
+  val added = mutableListOf<String>()
+  var unreadable = false
+  var full = false
+
+  override suspend fun read(photo: DeviceKey, into: File) {
+    if (unreadable) throw FileNotFoundException("gone")
+    into.outputStream().use { picture().compress(Bitmap.CompressFormat.PNG, 100, it) }
+  }
+
+  override suspend fun add(name: String, photo: File) {
+    if (full) throw IOException("write failed: ENOSPC (No space left on device)")
+    added += name
+  }
+}
+
+val HERE = PhotoHere(DeviceKey("external_primary", "1", 7), "IMG_7.jpg", 1_700_000_000_000)
 
 /** Four colours in four quarters, so that a turn or a mirror shows. */
 fun picture(width: Int = 400, height: Int = 300): Bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).apply {
