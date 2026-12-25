@@ -1,5 +1,6 @@
 // The geometry of a collage. A page is PAGE_WIDTH units wide whatever its size in pixels, so the preview and the saved
 // photo are the same drawing at two scales (design: specs/2026-12-23-create-design.md).
+import { bigAndStrip, bubbles, centerpiece, slanted, steps } from '#lib/gallery/create/collage-layouts.ts';
 
 export const PAGE_WIDTH = 1000;
 export const MIN_PHOTOS = 2;
@@ -7,7 +8,8 @@ export const MAX_PHOTOS = 6;
 export const MAX_ZOOM = 4;
 
 export type Size = { width: number; height: number };
-export type Box = Size & { x: number; y: number };
+export type Point = { x: number; y: number };
+export type Box = Size & Point;
 export type Frame = Box & {
   /** Degrees, clockwise. */
   turn?: number;
@@ -16,6 +18,10 @@ export type Frame = Box & {
   paper?: { edge: number; bottom: number };
   /** Its corners stay square whatever the page's setting. */
   isSquare?: boolean;
+  /** The corners of a photo that is not cut straight, on the page. */
+  outline?: Point[];
+  /** Lies on other photos, with a ring of the background this wide around it. */
+  rim?: number;
 };
 /** The part of a photo a frame shows: the point it centers on, in parts of the photo, and how far it is zoomed in. */
 export type View = { x: number; y: number; zoom: number };
@@ -29,32 +35,52 @@ export const SHAPES = [
 
 export const BACKGROUNDS = ['#ffffff', '#f3ead9', '#18191c', '#f6c9c4', '#bcd7e6', '#c9d8bd'] as const;
 
+/** `free` is anywhere on the page, over the photos. */
+export type TitlePlace = 'below' | 'above' | 'free';
+
+/** Where the lines of a grid were moved to, by the id of the line, in parts of the room. */
+export type Cuts = Partial<Record<string, number>>;
+
 export type Page = {
   ratio: number;
   gap: number;
   hasTitle: boolean;
+  titlePlace?: TitlePlace;
+  /** Height of the title's letters, in units of the page. */
+  titleSize?: number;
+  cuts?: Cuts;
 };
 type Layout = { id: string; frames: (count: number, page: Page) => Frame[] };
 
 /** Photos are seldom centered on what matters: heads are nearer the top. */
 export const START_VIEW: View = { x: 0.5, y: 0.42, zoom: 1 };
 
-const TITLE_HEIGHT = 110;
+export const TITLE_SIZE = { min: 24, start: 60, max: 180 };
+/** What a title takes of the page: its size, and room around it. */
+const TITLE_ROOM = 11 / 6;
+const MAX_TITLE_PART = 0.22;
 
 export const pageHeight = ({ ratio }: Pick<Page, 'ratio'>) => PAGE_WIDTH / ratio;
 
-/** Where the title goes: a band at the bottom of the page. */
-export const titleBox = (page: Page): Box => ({
-  x: 40,
-  y: pageHeight(page) - TITLE_HEIGHT,
-  width: PAGE_WIDTH - 80,
-  height: TITLE_HEIGHT - 20,
-});
+/** The band of the page that is the title's alone. */
+const titleBand = (page: Page) =>
+  page.hasTitle && page.titlePlace !== 'free'
+    ? Math.min((page.titleSize ?? TITLE_SIZE.start) * TITLE_ROOM, pageHeight(page) * MAX_TITLE_PART)
+    : 0;
 
-const roomForPhotos = (page: Page): Size => ({
-  width: PAGE_WIDTH,
-  height: pageHeight(page) - (page.hasTitle ? TITLE_HEIGHT : 0),
-});
+/** Where a title above or below the photos goes. */
+export const titleBox = (page: Page): Box => {
+  const band = titleBand(page);
+  const height = (band * 9) / 11;
+  return {
+    x: 40,
+    y: page.titlePlace === 'above' ? band - height : pageHeight(page) - band,
+    width: PAGE_WIDTH - 80,
+    height,
+  };
+};
+
+const roomForPhotos = (page: Page): Size => ({ width: PAGE_WIDTH, height: pageHeight(page) - titleBand(page) });
 
 const HALF = 1 / 2;
 const THIRD = 1 / 3;
@@ -164,13 +190,23 @@ const GRIDS: Record<number, Part[][]> = {
   ],
 };
 
+type Axis = 'x' | 'y';
+const lineId = (axis: Axis, at: number) => `${axis}${Math.round(at * 100)}`;
+const cutAt = (axis: Axis, at: number, cuts: Cuts = {}) => cuts[lineId(axis, at)] ?? at;
+
+const cutParts = (parts: Part[], cuts?: Cuts): Part[] =>
+  parts.map(([x, y, width, height]) => {
+    const [left, top] = [cutAt('x', x, cuts), cutAt('y', y, cuts)];
+    return [left, top, cutAt('x', x + width, cuts) - left, cutAt('y', y + height, cuts) - top];
+  });
+
 /** The gap is the same between photos and around the page. */
 const grid =
   (index: number) =>
   (count: number, page: Page): Frame[] => {
     const { gap } = page;
     const room = roomForPhotos(page);
-    return GRIDS[count][index].map(([x, y, width, height]) => ({
+    return cutParts(GRIDS[count][index], page.cuts).map(([x, y, width, height]) => ({
       x: gap / 2 + x * (room.width - gap) + gap / 2,
       y: gap / 2 + y * (room.height - gap) + gap / 2,
       width: width * (room.width - gap) - gap,
@@ -263,6 +299,15 @@ const booth = (count: number, page: Page): Frame[] => {
   });
 };
 
+/** What lies under a centerpiece. */
+const background = (count: number, page: Page): Frame[] => {
+  const { gap } = page;
+  const { width, height } = roomForPhotos(page);
+  return count === 1
+    ? [{ x: gap, y: gap, width: width - 2 * gap, height: height - 2 * gap }]
+    : grid(0)(count, { ...page, cuts: undefined });
+};
+
 export const LAYOUTS: Layout[] = [
   { id: 'grid-1', frames: grid(0) },
   { id: 'grid-2', frames: grid(1) },
@@ -270,10 +315,103 @@ export const LAYOUTS: Layout[] = [
   { id: 'prints', frames: prints },
   { id: 'booth', frames: booth },
   { id: 'portholes', frames: portholes },
+  { id: 'slanted', frames: (count, page) => slanted(count, roomForPhotos(page), page.gap) },
+  {
+    id: 'centerpiece',
+    frames: (count, page) => centerpiece(background(count - 1, page), roomForPhotos(page), page.gap),
+  },
+  { id: 'steps', frames: (count, page) => steps(count, roomForPhotos(page), page.gap) },
+  { id: 'strip', frames: (count, page) => bigAndStrip(count, roomForPhotos(page), page.gap) },
+  { id: 'bubbles', frames: (count, page) => bubbles(count, roomForPhotos(page), page.gap) },
 ];
 
-export const getFrames = (layoutId: string, count: number, page: Page) =>
-  (LAYOUTS.find(({ id }) => id === layoutId) ?? LAYOUTS[0]).frames(count, page);
+export const getFrames = (layoutId: string, count: number, page: Page): Frame[] => {
+  const frames = (LAYOUTS.find(({ id }) => id === layoutId) ?? LAYOUTS[0]).frames(count, page);
+  const down = page.titlePlace === 'above' ? titleBand(page) : 0;
+  return down === 0
+    ? frames
+    : frames.map((frame) => ({
+        ...frame,
+        y: frame.y + down,
+        ...(frame.outline && { outline: frame.outline.map(({ x, y }) => ({ x, y: y + down })) }),
+      }));
+};
+
+/** Joins what touches: a line can have a photo across it in the middle. */
+const stretches = (parts: [from: number, to: number][]) => {
+  const joined: [number, number][] = [];
+  // A copy: toSorted() is missing from the oldest supported browsers.
+
+  for (const [from, to] of [...parts].sort(([a], [b]) => a - b)) {
+    const last = joined.at(-1);
+    if (last && from <= last[1] + 1e-6) {
+      last[1] = Math.max(last[1], to);
+    } else {
+      joined.push([from, to]);
+    }
+  }
+  return joined;
+};
+
+/** A line between photos of a grid that can be moved. Moving it moves every edge on it. */
+export type Line = {
+  id: string;
+  axis: Axis;
+  /** Where it is, where it was made, and how far it can go, in parts of the room. */
+  at: number;
+  start: number;
+  min: number;
+  max: number;
+  /** The room it moves over, in units of the page. */
+  length: number;
+  /** The stretch of it with photos on both sides, on the page. */
+  box: Box;
+};
+
+/** A photo keeps at least this part of the room. */
+const MIN_PART = 0.15;
+
+export const getLines = (layoutId: string, count: number, page: Page): Line[] => {
+  const parts = GRIDS[count]?.[LAYOUTS.slice(0, 3).findIndex(({ id }) => id === layoutId)];
+  if (!parts) {
+    return [];
+  }
+  const { gap } = page;
+  const room = roomForPhotos(page);
+  const down = page.titlePlace === 'above' ? titleBand(page) : 0;
+  const cut = cutParts(parts, page.cuts);
+  return (['x', 'y'] as const).flatMap((axis) => {
+    const [along, across] = axis === 'x' ? [0, 1] : [1, 0];
+    const starts = [...new Set(parts.map((part) => part[along]).filter((start) => start > 0))];
+    return starts.flatMap((start) => {
+      const id = lineId(axis, start);
+      const isOn = (at: number) => lineId(axis, at) === id;
+      const before = cut.filter((_, index) => isOn(parts[index][along] + parts[index][along + 2]));
+      const after = cut.filter((_, index) => isOn(parts[index][along]));
+      const at = cutAt(axis, start, page.cuts);
+      const line = {
+        id,
+        axis,
+        at,
+        start,
+        min: Math.max(...before.map((part) => part[along])) + MIN_PART,
+        max: Math.min(...after.map((part) => part[along] + part[along + 2])) - MIN_PART,
+        length: (axis === 'x' ? room.width : room.height) - gap,
+      };
+      return stretches(after.map((part) => [part[across], part[across] + part[across + 2]])).map(([from, to]) => {
+        const place = (part: number, size: number) => gap / 2 + part * (size - gap);
+        const [width, height] = [(to - from) * (room.width - gap), (to - from) * (room.height - gap)];
+        return {
+          ...line,
+          box:
+            axis === 'x'
+              ? { x: place(at, room.width), y: down + place(from, room.height), width: 0, height }
+              : { x: place(from, room.width), y: down + place(at, room.height), width, height: 0 },
+        };
+      });
+    });
+  });
+};
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 

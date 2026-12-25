@@ -59,7 +59,7 @@ test('makes a collage from a sentence and saves it', async ({ page, data, api })
 
   await expect(page).toHaveURL(/\/create\/collage\?ids=/);
   await expect(frames(page)).toHaveCount(4);
-  await expect(page.getByLabel('collage_title')).toHaveValue('Ben, summer 2026');
+  await expect(page.getByRole('textbox', { name: 'collage_title' })).toHaveValue('Ben, summer 2026');
   await expect.poll(() => colorsOf(page)).toBeGreaterThan(4);
 
   await page.getByRole('button', { name: 'save', exact: true }).click();

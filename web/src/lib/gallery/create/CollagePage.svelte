@@ -1,6 +1,14 @@
 <script lang="ts">
   import UserPageLayout from '#lib/components/layouts/UserPageLayout.svelte';
-  import { drawCollage, pageOf, savedWidth, toJpeg } from '#lib/gallery/create/collage-draw.ts';
+  import {
+    TITLE_FONTS,
+    drawCollage,
+    inkOn,
+    savedWidth,
+    titleFont,
+    toJpeg,
+    type TitleFont,
+  } from '#lib/gallery/create/collage-draw.ts';
   import { CollageEditor } from '#lib/gallery/create/collage-editor.svelte.ts';
   import {
     BACKGROUNDS,
@@ -10,9 +18,13 @@
     MIN_PHOTOS,
     PAGE_WIDTH,
     SHAPES,
+    TITLE_SIZE,
     getFrames,
     pageHeight,
+    type Box,
     type Frame,
+    type Line,
+    type TitlePlace,
   } from '#lib/gallery/create/collage.ts';
   import { CreateRoute } from '#lib/gallery/create/create-route.ts';
   import { loadImageForCanvas } from '#lib/gallery/create/load-image.ts';
@@ -27,7 +39,7 @@
   import { mdiCheckCircle, mdiClose, mdiDownload } from '@mdi/js';
   import { DateTime } from 'luxon';
   import { untrack } from 'svelte';
-  import { t } from 'svelte-i18n';
+  import { t, type Translations } from 'svelte-i18n';
 
   type Props = {
     pageTitle: string;
@@ -48,6 +60,11 @@
   let shownWidth = $state(0);
   let isSaving = $state(false);
   let savedId = $state<string>();
+  /** Where the title was drawn. */
+  let titleRect = $state.raw<Box>();
+  let titleInput = $state<HTMLInputElement | null>(null);
+  /** Counts the fonts that arrived, to draw again. */
+  let fontsLoaded = $state(0);
   /** Where the pointer last was while it drags a photo, in pixels. */
   let drag: { index: number; x: number; y: number; hasMoved: boolean } | undefined;
 
@@ -65,6 +82,17 @@
 
   const fontOf = (element: HTMLElement) => getComputedStyle(element).fontFamily || 'sans-serif';
 
+  /** A canvas draws with another font while the wanted one is still loading. */
+  const loadTitleFont = () => document.fonts.load(titleFont(editor!.design.titleFont, 20, fontOf(canvas!)));
+
+  $effect(() => {
+    if (canvas && editor?.design.title) {
+      loadTitleFont()
+        .then(() => fontsLoaded++)
+        .catch(() => {});
+    }
+  });
+
   $effect(() => {
     for (const id of editor?.chosen ?? []) {
       const asset = photos.find((photo) => photo.id === id)!;
@@ -78,9 +106,10 @@
   });
 
   $effect(() => {
+    void fontsLoaded;
     if (editor && canvas && shownWidth > 0) {
       const width = shownWidth * Math.min(window.devicePixelRatio || 1, 2);
-      drawCollage(canvas, editor.design, editor.drawn, { width, font: fontOf(canvas) });
+      titleRect = drawCollage(canvas, editor.design, editor.drawn, { width, font: fontOf(canvas) });
     }
   });
 
@@ -101,6 +130,7 @@
         return { image, view };
       }),
     );
+    await loadTitleFont().catch(() => {});
     const target = document.createElement('canvas');
     drawCollage(target, editor!.design, large, { width: savedWidth(editor!.design.ratio), font: fontOf(canvas!) });
     const name = `collage-${DateTime.now().toFormat('yyyy-MM-dd-HHmmss')}.jpg`;
@@ -175,7 +205,96 @@
     }
   };
 
-  const placeOf = ({ x, y, width, height, turn = 0, isRound }: Frame, ratio: number) => {
+  /** Follows a pointer from where it went down, in units of the page. */
+  const follow = (event: PointerEvent, onMove: (by: { x: number; y: number }) => void, onTap?: () => void) => {
+    if (event.button !== 0) {
+      return;
+    }
+    const target = event.currentTarget as HTMLElement;
+    let hasMoved = false;
+    const move = (next: PointerEvent) => {
+      const [x, y] = [next.clientX - event.clientX, next.clientY - event.clientY];
+      hasMoved ||= Math.hypot(x, y) >= DRAG_START;
+      if (hasMoved) {
+        onMove({ x: (x / shownWidth) * PAGE_WIDTH, y: (y / shownWidth) * PAGE_WIDTH });
+      }
+    };
+    const end = (next: PointerEvent) => {
+      target.removeEventListener('pointermove', move);
+      if (!hasMoved && next.type === 'pointerup') {
+        onTap?.();
+      }
+    };
+    target.setPointerCapture(event.pointerId);
+    target.addEventListener('pointermove', move);
+    target.addEventListener('pointerup', end, { once: true });
+    target.addEventListener('pointercancel', end, { once: true });
+  };
+
+  const moveTitle = ({ x, y, width, height }: Box, by: { x: number; y: number }) =>
+    editor!.moveTitle({
+      x: (x + width / 2 + by.x) / PAGE_WIDTH,
+      y: (y + height / 2 + by.y) / pageHeight(editor!.design),
+    });
+
+  const onTitlePointerDown = (event: PointerEvent, from: Box) =>
+    follow(
+      event,
+      (by) => moveTitle(from, by),
+      () => titleInput?.focus(),
+    );
+
+  const onTitleKeyDown = (event: KeyboardEvent, from: Box) => {
+    const by = KEYS[event.key];
+    if (by) {
+      event.preventDefault();
+      moveTitle(from, by);
+    }
+  };
+
+  const onLinePointerDown = (event: PointerEvent, line: Line) => {
+    event.stopPropagation();
+    follow(event, (by) => editor!.moveLine(line, line.at + by[line.axis] / line.length));
+  };
+
+  const LINE_STEP = 0.02;
+  const onLineKeyDown = (event: KeyboardEvent, line: Line) => {
+    const by = KEYS[event.key]?.[line.axis];
+    if (by) {
+      event.preventDefault();
+      editor!.moveLine(line, line.at + Math.sign(by) * LINE_STEP);
+    }
+  };
+
+  const percent = (part: number) => `${part * 100}%`;
+  const linePlace = ({ axis, box }: Line, ratio: number) => {
+    const full = pageHeight({ ratio });
+    return [
+      `left: ${percent(box.x / PAGE_WIDTH)}`,
+      `top: ${percent(box.y / full)}`,
+      axis === 'x' ? `height: ${percent(box.height / full)}` : `width: ${percent(box.width / PAGE_WIDTH)}`,
+    ].join(';');
+  };
+
+  /** Whether another line goes through its middle, where the handles of both would be. */
+  const isCrossed = ({ axis, box }: Line, lines: Line[]) => {
+    const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+    return lines.some(({ axis: otherAxis, box: other }) => {
+      if (otherAxis === axis) {
+        return false;
+      }
+      return axis === 'x'
+        ? Math.abs(other.y - y) < 60 && other.x <= x && x <= other.x + other.width
+        : Math.abs(other.x - x) < 60 && other.y <= y && y <= other.y + other.height;
+    });
+  };
+
+  /** The outline of a frame that is not cut straight, in percent of its box. */
+  const cornersOf = ({ x, y, width, height, outline }: Frame) =>
+    outline?.map((point) => [((point.x - x) / width) * 100, ((point.y - y) / height) * 100]);
+
+  const placeOf = (frame: Frame, ratio: number) => {
+    const { x, y, width, height, turn = 0, isRound } = frame;
     const full = pageHeight({ ratio });
     return [
       `left: ${(x / PAGE_WIDTH) * 100}%`,
@@ -184,9 +303,29 @@
       `height: ${(height / full) * 100}%`,
       `transform: rotate(${turn}deg)`,
       isRound ? 'border-radius: 50%' : '',
+      frame.outline
+        ? `clip-path: polygon(${cornersOf(frame)!
+            .map(([left, top]) => `${left}% ${top}%`)
+            .join(', ')})`
+        : '',
     ].join(';');
   };
 
+  const TITLE_PLACES: { id: TitlePlace; label: Translations }[] = [
+    { id: 'below', label: 'collage_title_below' },
+    { id: 'above', label: 'collage_title_above' },
+    { id: 'free', label: 'collage_title_free' },
+  ];
+  const FONT_NAMES: Record<TitleFont, Translations> = {
+    plain: 'collage_font_plain',
+    serif: 'collage_font_serif',
+    hand: 'collage_font_hand',
+    typed: 'collage_font_typed',
+  };
+  const TITLE_COLORS = ['#ffffff', '#18191c', '#c2410c', '#b91c1c', '#1d4ed8', '#15803d'];
+
+  const swatch =
+    'size-9 shrink-0 rounded-full border border-gray-400 outline-offset-2 aria-pressed:outline-3 aria-pressed:outline-primary';
   const chip =
     'flex items-center justify-center rounded-xl border-2 border-transparent bg-gray-200 p-1.5 aria-pressed:border-primary dark:bg-gray-700';
 </script>
@@ -202,6 +341,25 @@
       {step}
       {value}
       oninput={(event) => onInput(Number(event.currentTarget.value))}
+    />
+  </label>
+{/snippet}
+
+{#snippet anyColor(value: string, isUsed: boolean, onInput: (color: string) => void)}
+  <label
+    class="relative size-9 shrink-0 overflow-hidden rounded-full border border-gray-400 focus-within:outline-3 focus-within:outline-primary"
+    class:outline-3={isUsed}
+    class:outline-offset-2={isUsed}
+    class:outline-primary={isUsed}
+    style="background: conic-gradient(#f43, #fc3, #4c4, #3cd, #36f, #c3f, #f43)"
+    title={$t('collage_any_color')}
+  >
+    <input
+      type="color"
+      class="absolute inset-0 size-full cursor-pointer opacity-0"
+      aria-label={$t('collage_any_color')}
+      {value}
+      oninput={(event) => onInput(event.currentTarget.value)}
     />
   </label>
 {/snippet}
@@ -227,7 +385,8 @@
     {const frames = $derived(editor.frames)}
     {const selected = $derived(editor.selected)}
     <div class="mx-auto flex max-w-6xl flex-col gap-6 p-2 sm:p-4 lg:flex-row">
-      <div class="flex min-w-0 grow flex-col items-center gap-3">
+      <!-- On a small screen the collage stays in view over its controls, so it is not in a column of its own there. -->
+      <div class="flex min-w-0 grow flex-col items-center gap-3 self-start max-lg:contents lg:sticky lg:top-4">
         {#if savedId}
           <Alert color="success" size="small" class="w-full" title={$t('collage_saved')}>
             <a class="underline" href={Route.viewAsset({ id: savedId })}>{$t('collage_view')}</a>
@@ -235,34 +394,94 @@
         {/if}
 
         <div
-          class="relative shadow-lg"
-          style="aspect-ratio: {design.ratio}; width: min(100%, {56 * design.ratio}vh)"
-          bind:clientWidth={shownWidth}
+          class="z-10 flex shrink-0 justify-center self-stretch [--high:56vh] max-lg:sticky max-lg:-top-2 max-lg:-mx-2 max-lg:bg-light max-lg:py-2 max-lg:[--high:42vh]"
         >
-          <canvas bind:this={canvas} class="size-full" aria-hidden="true" data-testid="collage"></canvas>
-          {#each frames as frame, index (index)}
-            <button
-              type="button"
-              class="absolute cursor-grab outline-offset-2 focus-visible:outline-3 focus-visible:outline-primary active:cursor-grabbing"
-              class:outline-3={selected === index}
-              class:outline-primary={selected === index}
-              class:touch-none={selected === index}
-              style={placeOf(frame, design.ratio)}
-              aria-label={$t('collage_photo_number', { values: { number: index + 1 } })}
-              aria-pressed={selected === index}
-              onpointerdown={(event) => onPointerDown(event, index)}
-              onpointermove={onPointerMove}
-              onpointerup={onPointerEnd}
-              onpointercancel={onPointerEnd}
-              onclick={() => onClick(index)}
-              onkeydown={(event) => onKeyDown(event, index)}
-            ></button>
-          {/each}
+          <div
+            class="relative shadow-lg"
+            style="aspect-ratio: {design.ratio}; width: min(100%, var(--high) * {design.ratio})"
+            bind:clientWidth={shownWidth}
+          >
+            <canvas bind:this={canvas} class="size-full" aria-hidden="true" data-testid="collage"></canvas>
+            {#each frames as frame, index (index)}
+              <button
+                type="button"
+                class="group absolute cursor-grab outline-offset-2 focus-visible:outline-3 focus-visible:outline-primary active:cursor-grabbing"
+                class:outline-3={selected === index}
+                class:outline-primary={selected === index}
+                class:touch-none={selected === index}
+                style={placeOf(frame, design.ratio)}
+                aria-label={$t('collage_photo_number', { values: { number: index + 1 } })}
+                aria-pressed={selected === index}
+                onpointerdown={(event) => onPointerDown(event, index)}
+                onpointermove={onPointerMove}
+                onpointerup={onPointerEnd}
+                onpointercancel={onPointerEnd}
+                onclick={() => onClick(index)}
+                onkeydown={(event) => onKeyDown(event, index)}
+              >
+                {#if frame.outline}
+                  <svg viewBox="0 0 100 100" preserveAspectRatio="none" class="size-full" aria-hidden="true">
+                    <polygon
+                      points={cornersOf(frame)!.join(' ')}
+                      class="fill-transparent stroke-transparent stroke-6 group-focus-visible:stroke-primary group-aria-pressed:stroke-primary"
+                      vector-effect="non-scaling-stroke"
+                    />
+                  </svg>
+                {/if}
+              </button>
+            {/each}
+            {#if selected === undefined}
+              {#each editor.lines as line, index (`${line.id} ${index}`)}
+                <div
+                  role="slider"
+                  tabindex="0"
+                  class={[
+                    'absolute touch-none rounded-sm focus-visible:outline-3 focus-visible:outline-primary',
+                    line.axis === 'x'
+                      ? 'w-6 -translate-x-1/2 cursor-col-resize'
+                      : 'h-6 -translate-y-1/2 cursor-row-resize',
+                  ]}
+                  style={linePlace(line, design.ratio)}
+                  aria-label={$t('collage_move_line')}
+                  aria-orientation={line.axis === 'x' ? 'horizontal' : 'vertical'}
+                  aria-valuemin={Math.round(line.min * 100)}
+                  aria-valuemax={Math.round(line.max * 100)}
+                  aria-valuenow={Math.round(line.at * 100)}
+                  onpointerdown={(event) => onLinePointerDown(event, line)}
+                  onkeydown={(event) => onLineKeyDown(event, line)}
+                >
+                  <span
+                    class={[
+                      'absolute -translate-1/2 rounded-full border border-white bg-primary shadow-sm',
+                      line.axis === 'x' ? 'left-1/2 h-9 max-h-1/2 w-2' : 'top-1/2 h-2 w-9 max-w-1/2',
+                    ]}
+                    style="{line.axis === 'x' ? 'top' : 'left'}: {isCrossed(line, editor.lines) ? 25 : 50}%"
+                  ></span>
+                </div>
+              {/each}
+            {/if}
+            {#if titleRect}
+              {const rect = $derived(titleRect)}
+              <button
+                type="button"
+                class="absolute cursor-move touch-none rounded-sm outline-1 outline-transparent outline-dashed hover:outline-primary focus-visible:outline-3 focus-visible:outline-primary"
+                style={placeOf(rect, design.ratio)}
+                aria-label={$t('collage_move_title')}
+                onpointerdown={(event) => onTitlePointerDown(event, rect)}
+                onkeydown={(event) => onTitleKeyDown(event, rect)}
+              ></button>
+            {/if}
+          </div>
         </div>
 
         <div class="flex min-h-14 w-full max-w-xl items-center gap-4">
           {#if selected === undefined}
-            <p class="grow text-center text-sm text-gray-600 dark:text-gray-300">{$t('collage_hint')}</p>
+            <p class="grow text-center text-sm text-gray-600 dark:text-gray-300">
+              {$t('collage_hint')}
+              {#if editor.lines.length > 0}
+                {$t('collage_line_hint')}
+              {/if}
+            </p>
           {:else}
             <div class="grow">
               {@render slider(
@@ -328,7 +547,9 @@
         </div>
       </div>
 
-      <div class="flex shrink-0 flex-col gap-5 lg:w-72">
+      <div
+        class="flex shrink-0 flex-col gap-5 lg:w-72 max-lg:[&_button]:scroll-mt-[48vh] max-lg:[&_input]:scroll-mt-[48vh]"
+      >
         <div role="group" aria-label={$t('collage_layout')}>
           <p class="mb-2 text-sm">{$t('collage_layout')}</p>
           <div class="grid grid-cols-6 gap-2 lg:grid-cols-3">
@@ -341,16 +562,25 @@
                 onclick={() => editor.setLayout(layout.id)}
               >
                 <svg viewBox="0 0 {PAGE_WIDTH} {pageHeight(design)}" class="h-14 w-full" aria-hidden="true">
-                  {#each getFrames( layout.id, editor.chosen.length, { ...pageOf(design), gap: 30 } ) as { x, y, width, height, turn = 0, isRound } (`${x} ${y}`)}
-                    <rect
-                      {x}
-                      {y}
-                      {width}
-                      {height}
-                      rx={isRound ? width / 2 : 20}
-                      transform="rotate({turn} {x + width / 2} {y + height / 2})"
-                      class="fill-gray-500 dark:fill-gray-300"
-                    />
+                  {#each getFrames( layout.id, editor.chosen.length, { ratio: design.ratio, gap: 30, hasTitle: false } ) as { x, y, width, height, turn = 0, isRound, outline, rim } (`${x} ${y}`)}
+                    {#if outline}
+                      <polygon
+                        points={outline.map((point) => `${point.x},${point.y}`).join(' ')}
+                        class="fill-gray-500 dark:fill-gray-300"
+                      />
+                    {:else}
+                      <rect
+                        {x}
+                        {y}
+                        {width}
+                        {height}
+                        rx={isRound ? width / 2 : 20}
+                        transform="rotate({turn} {x + width / 2} {y + height / 2})"
+                        class="fill-gray-500 dark:fill-gray-300 {rim ? 'stroke-gray-200 dark:stroke-gray-700' : ''}"
+                        stroke-width={rim ? 60 : 0}
+                        paint-order="stroke"
+                      />
+                    {/if}
                   {/each}
                 </svg>
               </button>
@@ -380,17 +610,22 @@
 
         <div role="group" aria-label={$t('collage_background')}>
           <p class="mb-2 text-sm">{$t('collage_background')}</p>
-          <div class="flex gap-2">
+          <div class="flex flex-wrap gap-1.5">
             {#each BACKGROUNDS as background, index (background)}
               <button
                 type="button"
-                class="size-9 rounded-full border border-gray-400 outline-offset-2 aria-pressed:outline-3 aria-pressed:outline-primary"
+                class={swatch}
                 style="background: {background}"
                 aria-pressed={design.background === background}
                 aria-label={$t('collage_background_number', { values: { number: index + 1 } })}
                 onclick={() => (design.background = background)}
               ></button>
             {/each}
+            {@render anyColor(
+              design.background,
+              BACKGROUNDS.every((background) => background !== design.background),
+              (color) => (design.background = color),
+            )}
           </div>
         </div>
 
@@ -398,8 +633,72 @@
         {@render slider($t('collage_corners'), design.corners, 80, (value) => (design.corners = value))}
 
         <Field label={$t('collage_title')}>
-          <Input bind:value={design.title} maxlength={80} />
+          <Input bind:value={design.title} bind:ref={titleInput} maxlength={80} />
         </Field>
+        {#if design.title.trim()}
+          <div class="flex flex-col gap-4">
+            <div class="flex flex-wrap gap-2">
+              {#each TITLE_PLACES as place (place.id)}
+                <button
+                  type="button"
+                  class="{chip} grow px-2 text-sm"
+                  aria-pressed={(design.titlePlace ?? 'below') === place.id}
+                  onclick={() => (design.titlePlace = place.id)}
+                >
+                  {$t(place.label)}
+                </button>
+              {/each}
+            </div>
+            {@render slider(
+              $t('collage_title_size'),
+              design.titleSize ?? TITLE_SIZE.start,
+              TITLE_SIZE.max,
+              (value) => (design.titleSize = value),
+              TITLE_SIZE.min,
+            )}
+            <div class="grid grid-cols-2 gap-2">
+              {#each Object.keys(TITLE_FONTS) as TitleFont[] as font (font)}
+                <button
+                  type="button"
+                  class="{chip} min-h-10 px-2"
+                  style="font: {titleFont(font, 15, 'inherit')}"
+                  aria-pressed={(design.titleFont ?? 'plain') === font}
+                  onclick={() => (design.titleFont = font)}
+                >
+                  {$t(FONT_NAMES[font])}
+                </button>
+              {/each}
+            </div>
+            <div role="group" aria-label={$t('collage_title_color')}>
+              <p class="mb-2 text-sm">{$t('collage_title_color')}</p>
+              <div class="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  class="{chip} px-2 text-sm"
+                  aria-pressed={!design.titleColor}
+                  onclick={() => (design.titleColor = undefined)}
+                >
+                  {$t('collage_color_auto')}
+                </button>
+                {#each TITLE_COLORS as color, index (color)}
+                  <button
+                    type="button"
+                    class={swatch}
+                    style="background: {color}"
+                    aria-pressed={design.titleColor === color}
+                    aria-label={$t('collage_color_number', { values: { number: index + 1 } })}
+                    onclick={() => (design.titleColor = color)}
+                  ></button>
+                {/each}
+                {@render anyColor(
+                  design.titleColor ?? inkOn(design.background),
+                  !!design.titleColor && !TITLE_COLORS.includes(design.titleColor),
+                  (color) => (design.titleColor = color),
+                )}
+              </div>
+            </div>
+          </div>
+        {/if}
       </div>
     </div>
   {:else}
