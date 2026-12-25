@@ -61,13 +61,13 @@ public final class CollageModel {
   }
 
   /// `yyyy-MM-dd-HHmmss` in the calendar photos have, whatever the device's is.
-  static func fileName(_ date: Date, in zone: TimeZone = .current) -> String {
+  static func fileName(_ date: Date, of kind: String = "collage", in zone: TimeZone = .current) -> String {
     var calendar = Calendar(identifier: .gregorian)
     calendar.timeZone = zone
     let part = calendar.dateComponents([.year, .month, .day, .hour, .minute, .second], from: date)
     func two(_ number: Int?) -> String { String(format: "%02d", locale: Locale(identifier: "en_US_POSIX"), number ?? 0) }
     let year = String(format: "%04d", locale: Locale(identifier: "en_US_POSIX"), part.year ?? 0)
-    return "collage-\(year)-\(two(part.month))-\(two(part.day))-\(two(part.hour))\(two(part.minute))\(two(part.second)).jpg"
+    return "\(kind)-\(year)-\(two(part.month))-\(two(part.day))-\(two(part.hour))\(two(part.minute))\(two(part.second)).jpg"
   }
 
   public func save() async {
