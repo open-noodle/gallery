@@ -19,6 +19,7 @@ gallery-android/fixtures/
   search_scope/search_scope.json         the people translation and the scope stack (move, back, Library), from the iOS build's tests
   editor/editor.json                     the editor's colours, looks, Auto, straightening and guide lines, exported by the web (below)
   portrait/portrait.json                 the editor's blur and lights by depth, exported by the web (below)
+  markup/markup.json                     where a drawing lies on a photo, neat shapes and the magnifier, exported by the web (below)
   edit_place/edit_place.json             whether a photo is edited on the server or on the phone, written by hand (below)
 mobile/test/gallery/native_fixtures/     the Dart exporters (they are tests)
 ```
@@ -316,6 +317,32 @@ cd web && node src/lib/gallery/edit/export-portrait-fixture.ts
 | `depthAt` | `depth`, `x`, `y` | 0 to 100 |
 | `unstraightened` | `x`, `y`, `width`, `height`, `degrees` | `[x, y]` in millionths, on the photo as it was taken |
 | `aperture` | `blur` | its name, as on a lens |
+
+## Markup (`markup`, exported by the web)
+
+Where a drawing lies on a photo that is straightened, mirrored and turned, the shape a line looks like, and the magnifier.
+The web replays the file too (`markup-fixture.spec.ts`); its magnified pictures are those of
+`native/crates/native_core/tests/fixtures/magnify.csv`, which the server's renderer is held to. Write it again with:
+
+```bash
+cd web && node src/lib/gallery/edit/export-markup-fixture.ts
+```
+
+A `view` is `[width, height, degrees straightened, mirrored left to right, mirrored top to bottom, rotation]`. The frame is the
+photo as it is shown before its quarter turns. A mark's `width` is 10 when it has none.
+
+| `fn` | input | expected |
+| --- | --- | --- |
+| `toFrame` | `view`, `places` of the photo | places in the frame, in thousandths |
+| `toPhoto` | `view`, `places` in the frame | places of the photo, in hundred thousandths |
+| `photoMatrix` | `view`, `across`: how wide the picture of the photo is | `a b c d x y`, in millionths |
+| `unitOf` | `view` | a thousandth of the photo's long edge, in millionths |
+| `cornersFor` | `view`, `box` (`x y width height`) | two corners on the photo, in hundred thousandths |
+| `boxOf` | `view`, `mark` | `x y width height`, in thousandths |
+| `markAt` | `view`, `marks`, `places`, `slack` | which mark is there, the highest first; -1 for none |
+| `neaten` | `points` | `kind`, `from`, `to`, or null |
+| `loupeOf` | `mark`, `size` of the photo | `x y radius`, in millionths |
+| `magnify` | `photo` (`width`, `height`, `colors`), `loupes`, `degrees` | all pixels; a value may be one off |
 
 ## Where a photo is edited (`edit_place`, written by hand)
 
