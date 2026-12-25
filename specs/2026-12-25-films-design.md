@@ -44,6 +44,29 @@ Photos the viewer may download, like a copy of them. Locked photos are refused: 
 ffmpeg opens playlists as well as songs, and a playlist can name any file on the server. So only the audio formats of the
 list are opened, and only from disk.
 
+### The apps play the preview themselves
+
+The preview is drawn on the phone, from the same arithmetic as the web's: how long a photo stays, where the fades are, how
+it moves, and where a title breaks. `gallery-android/fixtures/film/` holds cases made from the web's code, which
+the web and both apps replay. The music leads the preview, so a photo changes on the beat that is heard.
+
+Only the server's film is the film. The preview is smaller, and its blur is each platform's own.
+
+### A film is not kept for later
+
+A collage is a finished picture, so an app without a connection keeps it and uploads it later. A film is only a recipe, and
+the server has to agree to it: that the photos may be used, and that fewer than three films are waiting. So the app sends it
+at once or says that it could not.
+
+### Which app meets which server
+
+| App     | Server                 | What one sees                                                              |
+| ------- | ---------------------- | -------------------------------------------------------------------------- |
+| New     | New                    | Films                                                                      |
+| New     | Older, or stock Immich | No films: they are offered only once the server has answered for them      |
+| Older   | New                    | No films to make. Those made elsewhere are ordinary videos                 |
+| Offline | Any                    | No films until the server has answered once since the app was started      |
+
 ## Later
 
 - Videos in a film, with their sound under the music.
