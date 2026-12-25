@@ -1,4 +1,13 @@
-import { FILM_SIZES, fillsFrame, lightAt, linesOf, shotsAt, titleAt, type Size } from '#lib/gallery/create/film.ts';
+import {
+  FILM_SIZES,
+  fillsFrame,
+  lightAt,
+  linesOf,
+  shotsAt,
+  titleAt,
+  type FilmTiming,
+  type Size,
+} from '#lib/gallery/create/film.ts';
 import type { FilmShape } from '@immich/sdk';
 
 const cover = (from: Size, to: Size) => {
@@ -19,10 +28,19 @@ const newCanvas = ({ width, height }: Size) => {
   return { canvas, context: canvas.getContext('2d')! };
 };
 
-/** One photo in the frame of the film, before it moves. */
-export const drawFrame = (image: HTMLImageElement, size: Size) => {
-  const photo = { width: image.naturalWidth, height: image.naturalHeight };
-  const { canvas, context } = newCanvas(size);
+const sizeOf = (image: HTMLImageElement | HTMLVideoElement) =>
+  image instanceof HTMLVideoElement
+    ? { width: image.videoWidth, height: image.videoHeight }
+    : { width: image.naturalWidth, height: image.naturalHeight };
+
+/** One photo in the frame of the film, before it moves. A video draws every picture of it on the same `canvas`. */
+export const drawFrame = (
+  image: HTMLImageElement | HTMLVideoElement,
+  size: Size,
+  canvas: HTMLCanvasElement = newCanvas(size).canvas,
+) => {
+  const photo = sizeOf(image);
+  const context = canvas.getContext('2d')!;
   if (fillsFrame(photo, size)) {
     drawMiddle(context, image, cover(photo, size), size);
     return canvas;
@@ -86,12 +104,16 @@ export const titlePicture = (title: string, shape: FilmShape, font: string) =>
     ),
   );
 
-export type FilmScene = { frames: (HTMLCanvasElement | undefined)[]; title?: HTMLCanvasElement; hold: number };
+export type FilmScene = FilmTiming & {
+  frames: (HTMLCanvasElement | undefined)[];
+  /** Those that move by themselves, and so do not zoom. */
+  clips?: ReadonlySet<number>;
+  title?: HTMLCanvasElement;
+};
 
 /** The film as it looks at `time`. */
-export const drawFilm = (canvas: HTMLCanvasElement, { frames, title, hold }: FilmScene, time: number) => {
+export const drawFilm = (canvas: HTMLCanvasElement, { frames, clips, title, ...film }: FilmScene, time: number) => {
   const context = canvas.getContext('2d')!;
-  const film = { count: frames.length, hold };
   context.globalAlpha = 1;
   context.fillStyle = '#000000';
   context.fillRect(0, 0, canvas.width, canvas.height);
@@ -101,7 +123,8 @@ export const drawFilm = (canvas: HTMLCanvasElement, { frames, title, hold }: Fil
       continue;
     }
     context.globalAlpha = opacity;
-    drawMiddle(context, frame, { width: canvas.width * zoom, height: canvas.height * zoom }, canvas);
+    const scale = clips?.has(index) ? 1 : zoom;
+    drawMiddle(context, frame, { width: canvas.width * scale, height: canvas.height * scale }, canvas);
   }
   if (title) {
     context.globalAlpha = titleAt(time, film);

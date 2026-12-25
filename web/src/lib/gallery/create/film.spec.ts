@@ -1,8 +1,20 @@
-import { fillsFrame, holdFor, lightAt, linesOf, shotsAt, suggestShape, titleAt } from '#lib/gallery/create/film.ts';
+import {
+  clipOf,
+  fillsFrame,
+  filmLength,
+  filmStarts,
+  holdFor,
+  lightAt,
+  linesOf,
+  musicAt,
+  shotsAt,
+  suggestShape,
+  titleAt,
+} from '#lib/gallery/create/film.ts';
 import { RECAP_TRACKS, findTrack } from '#lib/gallery/recap/recap-music.ts';
 import { FilmShape } from '@immich/sdk';
 
-const film = { count: 4, hold: 3 };
+const film = { holds: [1, 1, 1, 1], hold: 3 };
 
 describe('holdFor', () => {
   it('uses the pace as it is when nobody knows the beat', () => {
@@ -50,7 +62,7 @@ it('fills the frame when that hides a third at most', () => {
 
 describe('shotsAt', () => {
   it('shows one photo, and two while they change', () => {
-    expect(shotsAt(0, film)).toEqual([{ index: 0, zoom: 1, opacity: 1 }]);
+    expect(shotsAt(0, film)).toEqual([{ index: 0, zoom: 1, opacity: 1, at: 0 }]);
     expect(shotsAt(1.5, film).map(({ index }) => index)).toEqual([0]);
     expect(shotsAt(2.9, film).map(({ index }) => index)).toEqual([0, 1]);
     expect(shotsAt(3.1, film).map(({ index }) => index)).toEqual([0, 1]);
@@ -69,13 +81,55 @@ describe('shotsAt', () => {
   });
 });
 
+describe('a video in a film', () => {
+  // 0 to 3, 3 to 9 and 9 to 12
+  const film = { holds: [1, 2, 1], hold: 3 };
+
+  it('stays for several turns, and what follows is still on the beat', () => {
+    expect(filmLength(film)).toBe(12);
+    expect(filmStarts(film)).toEqual([0, 3, 9]);
+    expect(shotsAt(6, film).map(({ index }) => index)).toEqual([1]);
+    expect(shotsAt(9, film).map(({ index }) => index)).toEqual([1, 2]);
+    expect(shotsAt(9, film)[1].opacity).toBeCloseTo(0.5);
+  });
+
+  it('says how far into the video the film is, from the moment it can first be seen', () => {
+    expect(shotsAt(2.9, film)[1].at).toBeCloseTo(0.1);
+    expect(shotsAt(6, film)[0].at).toBeCloseTo(3.2);
+  });
+
+  it('makes the music quieter for as long as it is seen', () => {
+    expect(musicAt(1, film, [1])).toBe(1);
+    expect(musicAt(2.55, film, [1])).toBeCloseTo(0.65);
+    expect(musicAt(3, film, [1])).toBeCloseTo(0.3);
+    expect(musicAt(9.1, film, [1])).toBeCloseTo(0.3);
+    expect(musicAt(11, film, [1])).toBe(1);
+    expect(musicAt(5, film, [])).toBe(1);
+  });
+
+  it('shows about six seconds of it, and never more than there are', () => {
+    expect(clipOf(undefined, 60, 3)).toEqual({ start: 0, holds: 2, room: 54 });
+    expect(clipOf(undefined, 60, 2)).toMatchObject({ holds: 3 });
+    expect(clipOf(undefined, 4, 3)).toEqual({ start: 0, holds: 1, room: 1 });
+    expect(clipOf(undefined, 1, 3)).toEqual({ start: 0, holds: 1, room: 0 });
+    expect(clipOf(undefined, 0, 3)).toMatchObject({ holds: 1 });
+    expect(clipOf({ start: 0, holds: 20 }, 600, 3)).toMatchObject({ holds: 8 });
+  });
+
+  it('keeps the chosen part inside the video when the pace changes', () => {
+    const choice = { start: 7, holds: 3 };
+    expect(clipOf(choice, 13, 2)).toEqual({ start: 7, holds: 3, room: 7 });
+    expect(clipOf(choice, 13, 5)).toEqual({ start: 3, holds: 2, room: 3 });
+  });
+});
+
 it('shows the title over the first photo and ends in black', () => {
   expect(titleAt(0, film)).toBe(0);
   expect(titleAt(1.5, film)).toBe(1);
   expect(titleAt(3, film)).toBe(0);
   expect(titleAt(8, film)).toBe(0);
   // Long enough to read, even when the photos change fast.
-  expect(titleAt(2, { count: 4, hold: 1 })).toBe(1);
+  expect(titleAt(2, { holds: [1, 1, 1, 1], hold: 1 })).toBe(1);
   expect(lightAt(6, film)).toBe(1);
   expect(lightAt(12, film)).toBe(0);
 });

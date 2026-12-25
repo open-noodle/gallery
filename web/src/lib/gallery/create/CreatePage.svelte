@@ -3,7 +3,7 @@
   import DescribeBox from '#lib/gallery/create/DescribeBox.svelte';
   import FilmList from '#lib/gallery/create/FilmList.svelte';
   import { MIN_PHOTOS } from '#lib/gallery/create/collage.ts';
-  import { START_COUNT, photosOnly, rememberPhotos } from '#lib/gallery/create/create-photos.ts';
+  import { START_COUNT, photosAndVideos, photosOnly, rememberPhotos } from '#lib/gallery/create/create-photos.ts';
   import { CreateRoute } from '#lib/gallery/create/create-route.ts';
   import { MIN_FILM_PHOTOS } from '#lib/gallery/create/film.ts';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
@@ -29,7 +29,12 @@
   }));
   const moments = $derived(
     (memories.data ?? [])
-      .map((memory) => ({ id: memory.id, title: $memoryLaneTitle(memory), photos: photosOnly(memory.assets) }))
+      .map((memory) => ({
+        id: memory.id,
+        title: $memoryLaneTitle(memory),
+        photos: photosOnly(memory.assets),
+        items: photosAndVideos(memory.assets),
+      }))
       .filter(({ photos }) => photos.length >= MIN_PHOTOS),
   );
 </script>
@@ -66,7 +71,7 @@
                 </span>
                 <span class="mt-2 block text-sm font-medium">{moment.title}</span>
               </a>
-              {#if moment.photos.length >= MIN_FILM_PHOTOS}
+              {#if moment.items.length >= MIN_FILM_PHOTOS}
                 <span class="absolute inset-e-2 top-2 rounded-full bg-white/90 text-black">
                   <IconButton
                     icon={mdiMovieOpenOutline}
@@ -75,8 +80,8 @@
                     shape="round"
                     size="small"
                     variant="ghost"
-                    href={CreateRoute.film({ ids: moment.photos.map(({ id }) => id), title: moment.title })}
-                    onclick={() => rememberPhotos(moment.photos)}
+                    href={CreateRoute.film({ ids: moment.items.map(({ id }) => id), title: moment.title })}
+                    onclick={() => rememberPhotos(moment.items)}
                   />
                 </span>
               {/if}
