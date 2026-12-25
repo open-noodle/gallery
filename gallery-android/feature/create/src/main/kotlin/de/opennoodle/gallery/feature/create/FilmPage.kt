@@ -238,7 +238,8 @@ private fun Preview(model: FilmModel, most: Dp) {
   }
   val at by remember(model) { derivedStateOf { model.time.roundToInt() } }
   Text(
-    "${clock(at)} / ${clock(film.length.roundToInt())}", Modifier.testTag("film-time"), color = MaterialTheme.colorScheme.onSurfaceVariant,
+    // The time that passed comes first in every language: isolated from right-to-left text.
+    "\u2066${clock(at)} / ${clock(film.length.roundToInt())}\u2069", Modifier.testTag("film-time"), color = MaterialTheme.colorScheme.onSurfaceVariant,
     style = MaterialTheme.typography.bodyMedium,
   )
 }

@@ -56,7 +56,7 @@ class FilmPageTest {
     compose.onNodeWithTag("film-count").assertTextEquals("5 of up to 30 photos in the film")
     compose.onNodeWithTag("film-choice-1").performClick()
     compose.onNodeWithTag("film-count").assertTextEquals("4 of up to 30 photos in the film")
-    compose.onNodeWithTag("film-time").assertTextEquals("0:00 / 0:12")
+    compose.onNodeWithTag("film-time").assertTextEquals("\u20660:00 / 0:12\u2069")
     compose.onNodeWithTag("film-title").performScrollTo().performTextReplacement("June")
     compose.onNodeWithTag("film-pace-Quick").performScrollTo().performClick().assertIsSelected()
     compose.onNodeWithTag("film-shape-square").performScrollTo().performClick().assertIsSelected()
