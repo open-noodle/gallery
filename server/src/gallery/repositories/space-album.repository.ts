@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Kysely, sql } from 'kysely';
 import { InjectKysely } from 'nestjs-kysely';
-import { Chunked, ChunkedSet, DummyValue, GenerateSql } from 'src/decorators.js';
+import { Chunked, ChunkedSet, DATABASE_PARAMETER_CHUNK_SIZE, DummyValue, GenerateSql } from 'src/decorators.js';
 import { AlbumUserRole } from 'src/enum.js';
 import { DB } from 'src/schema/index.js';
 import { albumMembership } from 'src/utils/shared-space-album-scope.js';
@@ -185,6 +185,7 @@ export class SpaceAlbumRepository {
       [{ albumId: DummyValue.UUID, assetId: DummyValue.UUID, spaceId: DummyValue.UUID, addedById: DummyValue.UUID }],
     ],
   })
+  @Chunked({ chunkSize: DATABASE_PARAMETER_CHUNK_SIZE / 5 })
   async addContributedAssets(
     values: { albumId: string; assetId: string; spaceId: string; addedById: string }[],
   ): Promise<void> {

@@ -49,23 +49,22 @@ export class GalleryAssetRepository {
   }
 
   @GenerateSql({ params: [DummyValue.UUID] })
-  getByLibraryIdWithFaces(libraryId: string, limit = 1000, offset = 0) {
+  getByLibraryIdWithFaces(libraryId: string, limit = 1000, afterAssetId?: string) {
     return this.db
       .selectFrom('asset')
-      .innerJoin('asset_face', 'asset_face.assetId', 'asset.id')
       .select('asset.id')
+      .where((eb) => eb.exists(eb.selectFrom('asset_face').whereRef('asset_face.assetId', '=', 'asset.id')))
+      .$if(!!afterAssetId, (qb) => qb.where('asset.id', '>', afterAssetId!))
       .where('asset.libraryId', '=', libraryId)
       .where('asset.deletedAt', 'is', null)
       .where('asset.isOffline', '=', false)
-      .groupBy('asset.id')
       .orderBy('asset.id')
       .limit(limit)
-      .offset(offset)
       .execute();
   }
 
   @GenerateSql({ params: [DummyValue.UUID, DummyValue.UUID, 1000, 0] })
-  getByAlbumIdWithFaces(albumId: string, spaceId: string, limit = 1000, offset = 0) {
+  getByAlbumIdWithFaces(albumId: string, spaceId: string, limit = 1000, afterAssetId?: string) {
     // #752 P1-7 / D1-b: link-time face sync must also page retained contributions on re-link, and
     // only those made through the syncing space, so an S2 link-sync never pages an S1 contribution.
     return this.db
@@ -74,14 +73,13 @@ export class GalleryAssetRepository {
         (eb) => albumMembership(eb, [albumId], { spaceId }).as('album_members'),
         (join) => join.onRef('album_members.assetId', '=', 'asset.id'),
       )
-      .innerJoin('asset_face', 'asset_face.assetId', 'asset.id')
       .select('asset.id')
+      .where((eb) => eb.exists(eb.selectFrom('asset_face').whereRef('asset_face.assetId', '=', 'asset.id')))
+      .$if(!!afterAssetId, (qb) => qb.where('asset.id', '>', afterAssetId!))
       .where('asset.deletedAt', 'is', null)
       .where('asset.isOffline', '=', false)
-      .groupBy('asset.id')
       .orderBy('asset.id')
       .limit(limit)
-      .offset(offset)
       .execute();
   }
 

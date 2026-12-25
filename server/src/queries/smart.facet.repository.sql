@@ -2660,17 +2660,11 @@ where
         1
       FROM
         person
+        INNER JOIN person_identity ON person_identity."personGroupId" = person."personGroupId"
       WHERE
         person."ownerId" = $17
         AND NOT person."isHidden"
-        AND (
-          SELECT
-            "person_identity"."identityId"
-          FROM
-            "person_identity"
-          WHERE
-            "person_identity"."personGroupId" = "person"."personGroupId"
-        ) = "facet_fif"."identityId"
+        AND person_identity."identityId" = "facet_fif"."identityId"
         AND NULLIF(person.name, '') IS NOT NULL
     )
     OR EXISTS (

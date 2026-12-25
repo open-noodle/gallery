@@ -32,22 +32,12 @@ export class ClassificationRepository {
 
     const tagIds = tags.map((t) => t.id);
 
-    const affectedAssets = await this.db
-      .selectFrom('tag_asset')
-      .select('assetId')
-      .where('tagId', 'in', tagIds)
+    await this.db
+      .updateTable('asset')
+      .set({ visibility: AssetVisibility.Timeline })
+      .where('id', 'in', (eb) => eb.selectFrom('tag_asset').select('assetId').where('tagId', 'in', tagIds))
+      .where('visibility', '=', AssetVisibility.Archive)
       .execute();
-
-    const assetIds = affectedAssets.map((a) => a.assetId);
-
-    if (assetIds.length > 0) {
-      await this.db
-        .updateTable('asset')
-        .set({ visibility: AssetVisibility.Timeline })
-        .where('id', 'in', assetIds)
-        .where('visibility', '=', AssetVisibility.Archive)
-        .execute();
-    }
 
     await this.db.deleteFrom('tag_asset').where('tagId', 'in', tagIds).execute();
   }
