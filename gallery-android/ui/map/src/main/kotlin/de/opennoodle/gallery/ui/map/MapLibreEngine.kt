@@ -74,7 +74,7 @@ class MapLibreEngine(context: Context, private val folder: File, userAgent: Stri
   private val app = context.applicationContext
   private val http: Call.Factory by lazy { tileClient(userAgent) }
   private var isReady = false
-  private val smallMaps = SmallMaps { density -> if (prepare()) Snapshots(density) else null }
+  private val smallMaps = SmallMaps { density -> if (prepare()) SureDrawer(Snapshots(density)) else null }
 
   /** Main thread. False where its library does not load. */
   private fun prepare(): Boolean {
