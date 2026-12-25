@@ -93,5 +93,7 @@
 1801300000000-AddPersonIdentityManualLink
 1801400000000-AddSpacePersonMetadataAuthor
 1801500000000-AddSpacePeopleSync
+1801650000000-RestoreSpacePersonMetadataAuthors
 1802000000000-RaiseAspectClassPanoramaThreshold
+1802300000000-AddSharedSpaceWithheldNames
 1802600000000-AddFilmTable
