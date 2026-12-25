@@ -14,6 +14,7 @@ import {
 } from 'src/enum.js';
 import { FIXED_RULES } from 'src/gallery/utils/creations.js';
 import { personIsPet } from 'src/gallery/utils/person-sidecar.js';
+import { projectedDuration } from 'src/gallery/utils/projected-duration.js';
 import { DB } from 'src/schema/index.js';
 import type { CreationRuleTable } from 'src/schema/tables/creation-rule.table.js';
 import type { CreationTable } from 'src/schema/tables/creation.table.js';
@@ -48,6 +49,8 @@ export type CreationPhotoFilter = {
   hasLocation?: boolean;
   /** Leaves out what this rule already used. */
   unusedBy?: string;
+  /** A film shows videos too. */
+  withVideos?: boolean;
   order?: 'asc' | 'desc';
   limit?: number;
 };
@@ -60,6 +63,10 @@ export type CreationPhoto = {
   city: string | null;
   latitude: number | null;
   longitude: number | null;
+  width: number | null;
+  height: number | null;
+  type: AssetType;
+  duration: number | null;
 };
 
 // What a camera or a scanner writes when it has no clock.
@@ -75,7 +82,7 @@ export class CreationRepository {
 
   /**
   Photos a creation may show: the owner's own, on their timeline, with a preview, with nobody in them the owner has
-  hidden, and not a saved creation itself. Every photo of a creation comes through here, when it is made and when read.
+  hidden, and not a saved creation or a film itself. Every photo of a creation comes through here, when it is made and when read.
   */
   @GenerateSql(
     { params: [{ id: DummyValue.UUID }, { from: DummyValue.DATE, before: DummyValue.DATE, limit: 100 }] },
@@ -83,6 +90,7 @@ export class CreationRepository {
     { name: 'person', params: [{ id: DummyValue.UUID }, { personId: DummyValue.UUID, unusedBy: DummyValue.UUID }] },
     { name: 'pets', params: [{ id: DummyValue.UUID }, { withPet: true }] },
     { name: 'favorites', params: [{ id: DummyValue.UUID }, { isFavorite: true, order: 'desc' }] },
+    { name: 'videos', params: [{ id: DummyValue.UUID }, { withVideos: true }] },
     {
       name: 'near',
       params: [{ id: DummyValue.UUID }, { near: { latitude: 1, longitude: 1 }, city: DummyValue.STRING }],
@@ -91,7 +99,7 @@ export class CreationRepository {
   getPhotos(owner: CreationOwner, filter: CreationPhotoFilter): Promise<CreationPhoto[]> {
     const { hiddenScope, visibleSpaceIds = [] } = owner;
     const { from, before, ids, personId, withPet, isFavorite, country, city, near, hasLocation, unusedBy } = filter;
-    const { order = 'asc', limit } = filter;
+    const { withVideos, order = 'asc', limit } = filter;
     return this.db
       .selectFrom('asset')
       .leftJoin('asset_exif', 'asset_exif.assetId', 'asset.id')
@@ -103,9 +111,14 @@ export class CreationRepository {
         'asset_exif.city',
         'asset_exif.latitude',
         'asset_exif.longitude',
+        'asset.type',
+        'asset.width',
+        'asset.height',
       ])
+      .select((eb) => projectedDuration(eb as unknown as ExpressionBuilder<DB, 'asset'>))
       .where('asset.ownerId', '=', owner.id)
-      .where('asset.type', '=', AssetType.Image)
+      .$if(!withVideos, (qb) => qb.where('asset.type', '=', AssetType.Image))
+      .$if(!!withVideos, (qb) => qb.where('asset.type', 'in', [AssetType.Image, AssetType.Video]))
       .where('asset.visibility', '=', AssetVisibility.Timeline)
       .where('asset.deletedAt', 'is', null)
       .where(localDay, 'not in', NO_CLOCK_DAYS)
@@ -145,6 +158,9 @@ export class CreationRepository {
         eb.not(
           eb.exists(eb.selectFrom('creation').select('creation.id').whereRef('creation.savedAssetId', '=', 'asset.id')),
         ),
+      )
+      .where((eb) =>
+        eb.not(eb.exists(eb.selectFrom('film').select('film.id').whereRef('film.assetId', '=', 'asset.id'))),
       )
       .$if(!!from, (qb) => qb.where('asset.localDateTime', '>=', from!))
       .$if(!!before, (qb) => qb.where('asset.localDateTime', '<', before!))

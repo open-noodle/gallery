@@ -26,6 +26,7 @@ export const makeText = ($t: MessageFormatter, make: CreationMake) =>
     [CreationMake.Styled]: $t('creation_make_styled'),
     [CreationMake.ThenAndNow]: $t('creation_make_then_and_now'),
     [CreationMake.Flipbook]: $t('creation_make_flipbook'),
+    [CreationMake.Film]: $t('creation_make_film'),
   })[make];
 
 export const lookText = ($t: MessageFormatter, look: CreationLook) =>
@@ -53,6 +54,9 @@ export const ruleName = (
   switch (fixedKey) {
     case 'trip_collage': {
       return $t('creation_fixed_trip_collage');
+    }
+    case 'trip_film': {
+      return $t('creation_fixed_trip_film');
     }
     case 'golden_hour': {
       return $t('creation_fixed_golden_hour');

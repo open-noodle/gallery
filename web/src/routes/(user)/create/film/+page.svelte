@@ -10,5 +10,5 @@
 </script>
 
 {#key data.photos}
-  <FilmPage pageTitle={data.meta.title} photos={data.photos} title={data.title} />
+  <FilmPage pageTitle={data.meta.title} photos={data.photos} title={data.title} creationId={data.creationId} />
 {/key}

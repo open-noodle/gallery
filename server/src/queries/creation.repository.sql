@@ -8,7 +8,21 @@ select
   "asset_exif"."country",
   "asset_exif"."city",
   "asset_exif"."latitude",
-  "asset_exif"."longitude"
+  "asset_exif"."longitude",
+  "asset"."type",
+  "asset"."width",
+  "asset"."height",
+  coalesce(
+    (
+      select
+        "asset_video_trim"."duration"
+      from
+        "asset_video_trim"
+      where
+        "asset_video_trim"."assetId" = "asset"."id"
+    ),
+    "asset"."duration"
+  ) as "duration"
 from
   "asset"
   left join "asset_exif" on "asset_exif"."assetId" = "asset"."id"
@@ -49,6 +63,14 @@ where
       "creation"
     where
       "creation"."savedAssetId" = "asset"."id"
+  )
+  and not exists (
+    select
+      "film"."id"
+    from
+      "film"
+    where
+      "film"."assetId" = "asset"."id"
   )
   and "asset"."localDateTime" >= $9
   and "asset"."localDateTime" < $10
@@ -66,7 +88,21 @@ select
   "asset_exif"."country",
   "asset_exif"."city",
   "asset_exif"."latitude",
-  "asset_exif"."longitude"
+  "asset_exif"."longitude",
+  "asset"."type",
+  "asset"."width",
+  "asset"."height",
+  coalesce(
+    (
+      select
+        "asset_video_trim"."duration"
+      from
+        "asset_video_trim"
+      where
+        "asset_video_trim"."assetId" = "asset"."id"
+    ),
+    "asset"."duration"
+  ) as "duration"
 from
   "asset"
   left join "asset_exif" on "asset_exif"."assetId" = "asset"."id"
@@ -107,6 +143,14 @@ where
       "creation"
     where
       "creation"."savedAssetId" = "asset"."id"
+  )
+  and not exists (
+    select
+      "film"."id"
+    from
+      "film"
+    where
+      "film"."assetId" = "asset"."id"
   )
   and "asset"."id" = any ($9::uuid[])
 order by
@@ -121,7 +165,21 @@ select
   "asset_exif"."country",
   "asset_exif"."city",
   "asset_exif"."latitude",
-  "asset_exif"."longitude"
+  "asset_exif"."longitude",
+  "asset"."type",
+  "asset"."width",
+  "asset"."height",
+  coalesce(
+    (
+      select
+        "asset_video_trim"."duration"
+      from
+        "asset_video_trim"
+      where
+        "asset_video_trim"."assetId" = "asset"."id"
+    ),
+    "asset"."duration"
+  ) as "duration"
 from
   "asset"
   left join "asset_exif" on "asset_exif"."assetId" = "asset"."id"
@@ -162,6 +220,14 @@ where
       "creation"
     where
       "creation"."savedAssetId" = "asset"."id"
+  )
+  and not exists (
+    select
+      "film"."id"
+    from
+      "film"
+    where
+      "film"."assetId" = "asset"."id"
   )
   and exists (
     select
@@ -198,7 +264,21 @@ select
   "asset_exif"."country",
   "asset_exif"."city",
   "asset_exif"."latitude",
-  "asset_exif"."longitude"
+  "asset_exif"."longitude",
+  "asset"."type",
+  "asset"."width",
+  "asset"."height",
+  coalesce(
+    (
+      select
+        "asset_video_trim"."duration"
+      from
+        "asset_video_trim"
+      where
+        "asset_video_trim"."assetId" = "asset"."id"
+    ),
+    "asset"."duration"
+  ) as "duration"
 from
   "asset"
   left join "asset_exif" on "asset_exif"."assetId" = "asset"."id"
@@ -239,6 +319,14 @@ where
       "creation"
     where
       "creation"."savedAssetId" = "asset"."id"
+  )
+  and not exists (
+    select
+      "film"."id"
+    from
+      "film"
+    where
+      "film"."assetId" = "asset"."id"
   )
   and exists (
     select
@@ -271,7 +359,21 @@ select
   "asset_exif"."country",
   "asset_exif"."city",
   "asset_exif"."latitude",
-  "asset_exif"."longitude"
+  "asset_exif"."longitude",
+  "asset"."type",
+  "asset"."width",
+  "asset"."height",
+  coalesce(
+    (
+      select
+        "asset_video_trim"."duration"
+      from
+        "asset_video_trim"
+      where
+        "asset_video_trim"."assetId" = "asset"."id"
+    ),
+    "asset"."duration"
+  ) as "duration"
 from
   "asset"
   left join "asset_exif" on "asset_exif"."assetId" = "asset"."id"
@@ -312,6 +414,14 @@ where
       "creation"
     where
       "creation"."savedAssetId" = "asset"."id"
+  )
+  and not exists (
+    select
+      "film"."id"
+    from
+      "film"
+    where
+      "film"."assetId" = "asset"."id"
   )
   and exists (
     select
@@ -326,6 +436,82 @@ order by
   "asset"."localDateTime" desc,
   "asset"."id" desc
 
+-- CreationRepository.getPhotos (videos)
+select
+  "asset"."id",
+  "asset"."localDateTime",
+  "asset"."thumbhash",
+  "asset_exif"."country",
+  "asset_exif"."city",
+  "asset_exif"."latitude",
+  "asset_exif"."longitude",
+  "asset"."type",
+  "asset"."width",
+  "asset"."height",
+  coalesce(
+    (
+      select
+        "asset_video_trim"."duration"
+      from
+        "asset_video_trim"
+      where
+        "asset_video_trim"."assetId" = "asset"."id"
+    ),
+    "asset"."duration"
+  ) as "duration"
+from
+  "asset"
+  left join "asset_exif" on "asset_exif"."assetId" = "asset"."id"
+where
+  "asset"."ownerId" = $1
+  and "asset"."type" in ($2, $3)
+  and "asset"."visibility" = $4
+  and "asset"."deletedAt" is null
+  and to_char(
+    asset."localDateTime" at time zone 'UTC',
+    'YYYY-MM-DD'
+  ) not in ($5, $6)
+  and exists (
+    select
+      "asset_file"."assetId"
+    from
+      "asset_file"
+    where
+      "asset_file"."assetId" = "asset"."id"
+      and "asset_file"."type" = $7
+  )
+  and not exists (
+    select
+      "hidden_face"."id"
+    from
+      "asset_face" as "hidden_face"
+      inner join "person" as "hidden_person" on "hidden_person"."personGroupId" = "hidden_face"."personGroupId"
+    where
+      "hidden_face"."assetId" = "asset"."id"
+      and "hidden_face"."deletedAt" is null
+      and "hidden_person"."ownerId" = $8
+      and "hidden_person"."isHidden" = $9
+  )
+  and not exists (
+    select
+      "creation"."id"
+    from
+      "creation"
+    where
+      "creation"."savedAssetId" = "asset"."id"
+  )
+  and not exists (
+    select
+      "film"."id"
+    from
+      "film"
+    where
+      "film"."assetId" = "asset"."id"
+  )
+order by
+  "asset"."localDateTime" asc,
+  "asset"."id" asc
+
 -- CreationRepository.getPhotos (near)
 select
   "asset"."id",
@@ -334,7 +520,21 @@ select
   "asset_exif"."country",
   "asset_exif"."city",
   "asset_exif"."latitude",
-  "asset_exif"."longitude"
+  "asset_exif"."longitude",
+  "asset"."type",
+  "asset"."width",
+  "asset"."height",
+  coalesce(
+    (
+      select
+        "asset_video_trim"."duration"
+      from
+        "asset_video_trim"
+      where
+        "asset_video_trim"."assetId" = "asset"."id"
+    ),
+    "asset"."duration"
+  ) as "duration"
 from
   "asset"
   left join "asset_exif" on "asset_exif"."assetId" = "asset"."id"
@@ -375,6 +575,14 @@ where
       "creation"
     where
       "creation"."savedAssetId" = "asset"."id"
+  )
+  and not exists (
+    select
+      "film"."id"
+    from
+      "film"
+    where
+      "film"."assetId" = "asset"."id"
   )
   and "asset_exif"."city" = $9
   and "asset_exif"."latitude" >= $10
@@ -424,7 +632,8 @@ values
   ($28, $29, $30, $31, $32, $33, $34, $35, $36),
   ($37, $38, $39, $40, $41, $42, $43, $44, $45),
   ($46, $47, $48, $49, $50, $51, $52, $53, $54),
-  ($55, $56, $57, $58, $59, $60, $61, $62, $63)
+  ($55, $56, $57, $58, $59, $60, $61, $62, $63),
+  ($64, $65, $66, $67, $68, $69, $70, $71, $72)
 on conflict ("ownerId", "fixedKey") do nothing
 
 -- CreationRepository.getRules

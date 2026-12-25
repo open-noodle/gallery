@@ -52,7 +52,8 @@
   const recipe: CreationRecipeDto = $derived({
     when,
     make,
-    look,
+    // A film shows its photos as they are.
+    look: make === CreationMake.Film ? CreationLook.None : look,
     personId: when === CreationWhen.Person ? personId : undefined,
     words: when === CreationWhen.Words ? words.trim() : undefined,
   });
@@ -146,9 +147,11 @@
       <Field label={$t('creation_rule_make')}>
         <Select bind:value={make} options={optionsOf(makesFor(when), (value) => makeText($t, value))} />
       </Field>
-      <Field label={$t('creation_rule_look')}>
-        <Select bind:value={look} options={optionsOf(Object.values(CreationLook), (value) => lookText($t, value))} />
-      </Field>
+      {#if make !== CreationMake.Film}
+        <Field label={$t('creation_rule_look')}>
+          <Select bind:value={look} options={optionsOf(Object.values(CreationLook), (value) => lookText($t, value))} />
+        </Field>
+      {/if}
       <Field label={$t('creation_rule_often')}>
         <Select bind:value={often} options={optionsOf(Object.values(CreationOften), (value) => oftenText($t, value))} />
       </Field>

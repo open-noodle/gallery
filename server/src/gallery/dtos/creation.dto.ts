@@ -11,7 +11,9 @@ const WhenSchema = z
   .meta({ id: 'CreationWhen' });
 const MakeSchema = z
   .enum(CreationMake)
-  .describe('What is made: a collage, a photo booth strip, one photo with a look, a then and now, or a flipbook')
+  .describe(
+    'What is made: a collage, a photo booth strip, one photo with a look, a then and now, a flipbook, or a film. A film is opened in the film maker, with these photos and videos',
+  )
   .meta({ id: 'CreationMake' });
 const LookSchema = z.enum(CreationLook).describe('Colors of the photos').meta({ id: 'CreationLook' });
 const OftenSchema = z.enum(CreationOften).describe('At most once in this time').meta({ id: 'CreationOften' });
@@ -68,6 +70,9 @@ const CreationPhotoSchema = z
     id: z.uuid().describe('Asset ID'),
     takenAt: isoDatetimeToDate.describe('When it was taken, in its own local time written as UTC'),
     thumbhash: z.string().nullable().describe('Thumbhash, base64 encoded'),
+    width: z.int().nullable().describe('Width in pixels, as it is shown'),
+    height: z.int().nullable().describe('Height in pixels, as it is shown'),
+    duration: z.int().nullable().describe('Length of a video in milliseconds; null for a photo'),
   })
   .meta({ id: 'CreationPhotoDto' });
 
@@ -95,7 +100,7 @@ const CreationUpdateSchema = z
     status: z
       .enum(CreationStatus)
       .extract(['Saved', 'Dismissed'])
-      .describe('`saved` once its photo is uploaded, `dismissed` when it is not wanted')
+      .describe('`saved` once its photo is uploaded or its film is asked for, `dismissed` when it is not wanted')
       .meta({ id: 'CreationAnswer' }),
     assetId: z.uuid().optional().describe('The uploaded photo, so that no later creation is made of it'),
   })

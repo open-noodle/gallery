@@ -1,5 +1,6 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import {
+  AssetType,
   CreationLook,
   CreationMake,
   CreationOften,
@@ -20,7 +21,7 @@ const DAY = 24 * 60 * 60 * 1000;
 const now = new Date('2026-12-24T03:00:00.000Z');
 const daysAgo = (days: number) => new Date(now.getTime() - days * DAY);
 
-const photo = (localDateTime = now): CreationPhoto => ({
+const photo = (localDateTime = now, more: Partial<CreationPhoto> = {}): CreationPhoto => ({
   id: newUuid(),
   localDateTime,
   thumbhash: null,
@@ -28,6 +29,11 @@ const photo = (localDateTime = now): CreationPhoto => ({
   city: null,
   latitude: null,
   longitude: null,
+  type: AssetType.Image,
+  width: 4000,
+  height: 3000,
+  duration: null,
+  ...more,
 });
 
 const rule = (more: object = {}) => ({
@@ -233,13 +239,13 @@ describe(CreationService.name, () => {
     const trip = rule({ when: CreationWhen.Trip, make: CreationMake.Collage });
     const photos = Array.from({ length: 9 }, (_, index) => photo(new Date(daysAgo(10).getTime() + index * 3_600_000)));
 
-    const run = async (clusters: object[], unused = photos) => {
+    const run = async (clusters: object[], unused = photos, { all = photos, rule = trip } = {}) => {
       mocks.memoryRuleAsset.getMemoryLocationClusters.mockImplementation((_, { takenBefore }) =>
         Promise.resolve((takenBefore < daysAgo(20) ? [home] : clusters) as never),
       );
-      mocks.creation.getRules.mockResolvedValue([trip]);
+      mocks.creation.getRules.mockResolvedValue([rule]);
       mocks.creation.getPhotos.mockImplementation((_, { unusedBy }: CreationPhotoFilter) =>
-        Promise.resolve(unusedBy ? unused : photos),
+        Promise.resolve(unusedBy ? unused : all),
       );
       await sut.handleGenerate();
       return mocks.creation.create.mock.calls.map(([{ place }, ids]) => [place, ids.length]);
@@ -253,6 +259,22 @@ describe(CreationService.name, () => {
     });
     it('is not home, nor an afternoon', async () => {
       await expect(run([home, cluster('Lisbon', [9, 9], { dayCount: 1 })])).resolves.toEqual([]);
+    });
+    it('makes a film of more of it, with the videos', async () => {
+      const longer = Array.from({ length: 30 }, (_, index) =>
+        photo(new Date(daysAgo(12).getTime() + index * 3_600_000), index % 5 === 0 ? { type: AssetType.Video } : {}),
+      );
+      const film = rule({ when: CreationWhen.Trip, make: CreationMake.Film });
+      const found = await run([cluster('Lisbon', [12, 8])], longer, { all: longer, rule: film });
+      expect(found).toEqual([['Lisbon', 20]]);
+      for (const [, filter] of mocks.creation.getPhotos.mock.calls) {
+        expect(filter).toMatchObject({ withVideos: true });
+      }
+    });
+    it('makes no film of too few moments', async () => {
+      const film = rule({ when: CreationWhen.Trip, make: CreationMake.Film });
+      const all = Array.from({ length: 12 }, (_, index) => photo(new Date(daysAgo(10).getTime() + index * 1000)));
+      await expect(run([cluster('Lisbon', [12, 8])], all, { all, rule: film })).resolves.toEqual([]);
     });
     it('suggests a trip once', async () => {
       await expect(run([cluster('Lisbon', [12, 8])], photos.slice(1))).resolves.toEqual([]);
@@ -270,6 +292,21 @@ describe(CreationService.name, () => {
       expect(all.map(({ id, photos }) => [id, photos.map((photo) => photo.id)])).toEqual([
         [enough.id, [a.id, b.id, c.id]],
       ]);
+    });
+
+    it('shows videos in a film only, and says how long they are', async () => {
+      const video = photo(now, { type: AssetType.Video, duration: 9500 });
+      // Its length is not known yet.
+      const other = photo(now, { type: AssetType.Video });
+      const gif = photo(now, { duration: 1200 });
+      const photos = Array.from({ length: 6 }, () => photo());
+      const assetIds = [video, other, gif, ...photos].map(({ id }) => id);
+      mocks.creation.getOpen.mockResolvedValue([open({ assetIds }), open({ assetIds, make: CreationMake.Film })]);
+      mocks.creation.getPhotos.mockResolvedValue([video, other, gif, ...photos]);
+      const [collage, film] = await sut.getAll(auth);
+      expect(collage.photos.map(({ id }) => id)).toEqual(assetIds.slice(2));
+      expect(film.photos.map(({ duration }) => duration)).toEqual([9500, 0, null, ...photos.map(() => null)]);
+      expect(film.photos[0]).toMatchObject({ width: 4000, height: 3000 });
     });
 
     it('asks for no photos when there is nothing', async () => {
@@ -293,6 +330,18 @@ describe(CreationService.name, () => {
       const created = await sut.createRule(auth, { ...dto, personId: newUuid() });
       expect(created).toMatchObject({ ...dto, personId: null, isEnabled: true, fixedKey: null });
       expect(mocks.creation.getPerson).not.toHaveBeenCalled();
+    });
+
+    it('gives a film no look', async () => {
+      mocks.creation.createRule.mockImplementation((value) => Promise.resolve(rule(value) as never));
+      const film = await sut.createRule(auth, { ...dto, make: CreationMake.Film });
+      expect(film).toMatchObject({ make: CreationMake.Film, look: CreationLook.None });
+      const mine = rule({ when: CreationWhen.Pet, look: CreationLook.Candy });
+      mocks.creation.getRules.mockResolvedValue([mine]);
+      mocks.creation.updateRule.mockResolvedValue(mine);
+      await sut.updateRule(auth, mine.id, { make: CreationMake.Film });
+      const values = expect.objectContaining({ make: CreationMake.Film, look: CreationLook.None });
+      expect(mocks.creation.updateRule).toHaveBeenCalledWith(auth.user.id, mine.id, values);
     });
 
     it('has an end', async () => {

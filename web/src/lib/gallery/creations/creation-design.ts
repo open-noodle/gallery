@@ -18,11 +18,11 @@ const page = (design: Partial<CollageDesign>): CollageDesign => ({
 
 const isWide = ({ width, height }: Size) => width > height;
 
+/** Those that are photos on a page. */
+export type PageMake = Exclude<CreationMake, CreationMake.Styled | CreationMake.Flipbook | CreationMake.Film>;
+
 /** How the photos are laid out: the design, and the photos in the order of its frames. */
-export const designOf = (
-  { make, place }: { make: Exclude<CreationMake, CreationMake.Styled | CreationMake.Flipbook>; place: string | null },
-  sizes: Size[],
-) => {
+export const designOf = ({ make, place }: { make: PageMake; place: string | null }, sizes: Size[]) => {
   const order = sizes.map((_, index) => index);
   switch (make) {
     case CreationMake.Strip: {
@@ -58,7 +58,7 @@ export const flipbookOrder = (count: number) => {
   return [...there, ...there.slice(1, -1).reverse()];
 };
 
-/** A then and now compares one person, or one place. A flipbook moves only when its photos belong together. */
+/** A then and now compares one person, or one place. A flipbook needs photos of one moment, and a film more than that. */
 export const makesFor = (when: CreationWhen) =>
   Object.values(CreationMake).filter((make) => {
     switch (make) {
@@ -67,6 +67,9 @@ export const makesFor = (when: CreationWhen) =>
       }
       case CreationMake.Flipbook: {
         return when === CreationWhen.Burst;
+      }
+      case CreationMake.Film: {
+        return when !== CreationWhen.Burst;
       }
       default: {
         return true;

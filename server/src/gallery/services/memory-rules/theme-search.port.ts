@@ -13,5 +13,6 @@ export interface ThemeSearchPort {
     takenAfter: Date;
     takenBefore: Date;
     size: number;
+    withVideos?: boolean;
   }): Promise<ThemeSearchAsset[]>;
 }

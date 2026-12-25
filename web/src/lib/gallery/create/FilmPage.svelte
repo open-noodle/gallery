@@ -23,6 +23,7 @@
     type Pace,
   } from '#lib/gallery/create/film.ts';
   import { loadImageForCanvas } from '#lib/gallery/create/load-image.ts';
+  import { answerWithFilm } from '#lib/gallery/creations/creation.query.ts';
   import RecapMusicSheet from '#lib/gallery/recap/RecapMusicSheet.svelte';
   import { MusicChoice } from '#lib/gallery/recap/music-choice.svelte.ts';
   import { FIRST_TRACK, OWN_SONG, findTrack, loadTrackFile } from '#lib/gallery/recap/recap-music.ts';
@@ -43,9 +44,11 @@
     pageTitle: string;
     photos: AssetResponseDto[];
     title: string;
+    /** The suggestion it was opened from. */
+    creationId?: string;
   };
 
-  const { pageTitle, photos, title: firstTitle }: Props = $props();
+  const { pageTitle, photos, title: firstTitle, creationId }: Props = $props();
 
   /** The preview is this much smaller than the film. */
   const PREVIEW = 0.5;
@@ -269,6 +272,9 @@
         ...(track && { loopSamples: track.samples }),
         ...(name && { title: name, titlePicture: await titlePicture(name, shape, fontOf(canvas!)) }),
       });
+      if (creationId && made.length === 0) {
+        void answerWithFilm(creationId);
+      }
       made = [id, ...made];
       isMade = true;
       await tick();

@@ -26,9 +26,11 @@ import {
   CreationOften,
   CreationStatus,
   CreationWhen,
+  FilmStatus,
   SharedSpaceRole,
 } from 'src/enum.js';
 import { CreationRepository } from 'src/gallery/repositories/creation.repository.js';
+import { FilmRepository } from 'src/gallery/repositories/film.repository.js';
 import { MemoryRuleAssetRepository } from 'src/gallery/repositories/memory-rule-asset.repository.js';
 import { CreationService } from 'src/gallery/services/creation.service.js';
 import type { ThemeSearchPort } from 'src/gallery/services/memory-rules/theme-search.port.js';
@@ -63,6 +65,7 @@ const setup = () =>
       AssetFavoriteRepository,
       CreationRepository,
       FaceIdentityRepository,
+      FilmRepository,
       MemoryRuleAssetRepository,
       SharedSpaceRepository,
       UserRepository,
@@ -311,6 +314,59 @@ describe('which photos', () => {
     expect(creation.photos.map(({ id }) => id)).toEqual(plain);
   });
 
+  // What a film may show is the same, but for the videos.
+  it.each(KEPT_OUT.filter((what) => what !== 'a video'))('leaves one that is %s out of a film too', async (what) => {
+    const { ctx, sut, auth, personId } = await setupPhotos();
+    const userId = auth.user.id;
+    const plain = await Array.fromAsync([16, 15, 14, 13, 12, 11, 10], (index) =>
+      newPhoto(ctx, userId, daysAgo(index), { people: [personId] }),
+    );
+    const other = await add(ctx, userId, personId, what);
+    const { when, look } = recipe;
+    const make = CreationMake.Film;
+    const { photos } = await sut.preview(auth, { when, make, look, personId });
+    expect(photos).toHaveLength(plain.length + 3);
+    expect(photos.map(({ id }) => id)).not.toContain(other);
+
+    await ctx
+      .get(CreationRepository)
+      .create({ ownerId: userId, when, make, look }, [other, ...plain, photos.at(-1)!.id]);
+    const [creation] = await sut.getAll(auth);
+    expect(creation.photos.map(({ id }) => id)).toEqual([...plain, photos.at(-1)!.id]);
+  });
+
+  it('shows videos in a film, but never a film', async () => {
+    const { ctx, sut, auth, personId } = await setupPhotos();
+    const people = [personId];
+    const plain = await Array.fromAsync([14, 13, 12, 11], (index) =>
+      newPhoto(ctx, auth.user.id, daysAgo(index), { people }),
+    );
+    const video = await newPhoto(ctx, auth.user.id, daysAgo(2), { people, type: AssetType.Video, duration: 9500 });
+    const film = await newPhoto(ctx, auth.user.id, daysAgo(1), { people, type: AssetType.Video, duration: 60_000 });
+    const { id } = await ctx.database
+      .insertInto('film')
+      .values({ ownerId: auth.user.id, status: FilmStatus.Ready, assetId: film })
+      .returning('id')
+      .executeTakeFirstOrThrow();
+    const dto = { ...recipe, make: CreationMake.Film, personId };
+    const { photos } = await sut.preview(auth, dto);
+    expect(photos.slice(0, 4).map(({ id }) => id)).toEqual(plain);
+    expect(photos).toHaveLength(8);
+    expect(photos.at(-1)).toMatchObject({ id: video, duration: 9500 });
+
+    // It is known as one for as long as it is there, not only while the list shows it.
+    await ctx.database
+      .updateTable('film')
+      .set({ createdAt: daysAgo(30) })
+      .where('id', '=', id)
+      .execute();
+    const films = ctx.get(FilmRepository);
+    await expect(films.deleteBefore(auth.user.id, daysAgo(7))).resolves.toEqual([]);
+    await expect(films.getAll(auth.user.id, daysAgo(7))).resolves.toEqual([]);
+    const later = await sut.preview(auth, dto);
+    expect(later.photos.map(({ id }) => id)).not.toContain(film);
+  });
+
   it('finds words only among the photos of the owner', async () => {
     const { ctx, sut, auth, personId, plain } = await setupPhotos();
     const theirs = await add(ctx, auth.user.id, personId, 'of somebody else');
@@ -340,6 +396,27 @@ describe('what the rules find', () => {
     expect(place).toBe('Lisbon');
     expect(ids).toHaveLength(5);
     expect(ids).toEqual(trip.filter((id) => ids.includes(id)));
+  });
+
+  it('a film of a trip, and of a city over the years', async () => {
+    const { ctx, sut, auth, userId } = await setupOwner();
+    for (let index = 0; index < 10; index++) {
+      await newPhoto(ctx, userId, daysAgo(400 + index), { exif: porto });
+    }
+    const film = { make: CreationMake.Film, look };
+    const trip = await Array.fromAsync(Array.from({ length: 9 }).keys(), (index) => {
+      const type = index === 4 ? AssetType.Video : AssetType.Image;
+      return newPhoto(ctx, userId, daysAgo(12 - Math.floor(index / 3), index * HOUR), { exif: lisbon, type });
+    });
+    await expect(found(sut, auth, { ...film, when: CreationWhen.Trip })).resolves.toEqual({
+      ids: trip,
+      place: 'Lisbon',
+    });
+    const before = await newPhoto(ctx, userId, daysAgo(1500), { exif: lisbon });
+    await expect(found(sut, auth, { ...film, when: CreationWhen.Place })).resolves.toEqual({
+      ids: [before, ...trip],
+      place: 'Lisbon',
+    });
   });
 
   it('the same spot, years apart', async () => {

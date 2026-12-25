@@ -49,7 +49,9 @@ export type FilmFiles = { [FilmFieldName.Music]?: File[]; [FilmFieldName.Title]?
 export const MAX_FILM_FILE = 40 * 1024 * 1024;
 /** Films of one person being made at a time: each keeps the processor busy for a while. */
 export const MAX_MAKING = 3;
+/** Days the list of films shows one. */
 const KEPT_DAYS = 7;
+const keptSince = () => new Date(Date.now() - KEPT_DAYS * 86_400_000);
 /** Nothing takes this long. The server was stopped, or its queue was cleared. */
 const LOST_AFTER_HOURS = 6;
 const RENDER_TIMEOUT = 60 * 60 * 1000;
@@ -72,7 +74,7 @@ export const isTitlePicture = (file: Buffer) => {
 @Injectable()
 export class FilmService extends BaseService {
   async getAll(auth: AuthDto): Promise<FilmResponseDto[]> {
-    const films = await this.filmRepository.getAll(auth.user.id);
+    const films = await this.filmRepository.getAll(auth.user.id, keptSince());
     return films.map((film) => this.map(film));
   }
 
@@ -287,7 +289,7 @@ export class FilmService extends BaseService {
   }
 
   private async forgetOld(ownerId: string) {
-    const old = await this.filmRepository.deleteBefore(ownerId, new Date(Date.now() - KEPT_DAYS * 86_400_000));
+    const old = await this.filmRepository.deleteBefore(ownerId, keptSince());
     for (const { id } of old) {
       // Empty by now, unless the server was stopped in the middle of one.
       await this.removeFolder(this.folderOf({ id, ownerId }));

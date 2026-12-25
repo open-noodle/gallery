@@ -8,6 +8,8 @@ import {
   type CollageImage,
 } from '#lib/gallery/create/collage-draw.ts';
 import { START_VIEW, getFrames } from '#lib/gallery/create/collage.ts';
+import { drawFrame } from '#lib/gallery/create/film-draw.ts';
+import { FILM_SIZES, suggestShape } from '#lib/gallery/create/film.ts';
 import { encodeGif } from '#lib/gallery/create/gif.ts';
 import { loadImageForCanvas } from '#lib/gallery/create/load-image.ts';
 import {
@@ -30,6 +32,9 @@ import { DateTime } from 'luxon';
 
 /** What is needed to draw a creation, or the preview of a rule. */
 export type Recipe = Pick<CreationResponseDto, 'make' | 'look' | 'photos' | 'place'>;
+
+/** The photos a drawing shows: of a film only the first. */
+export const drawnPhotos = ({ make, photos }: Recipe) => (make === CreationMake.Film ? photos.slice(0, 1) : photos);
 
 export const loadPhoto = ({ id, thumbhash }: CreationPhotoDto, size: AssetMediaSize) =>
   loadImageForCanvas(getAssetMediaUrl({ id, size, cacheKey: thumbhash }));
@@ -106,7 +111,33 @@ export const playFlipbook = (canvas: HTMLCanvasElement, frames: HTMLCanvasElemen
   return () => clearInterval(timer);
 };
 
-/** Draws a creation from its loaded photos, which are in the order of `recipe.photos`. */
+/** The first picture of a film, in the shape the film maker will suggest, with the mark of something to play. */
+const drawFilmPoster = (
+  canvas: HTMLCanvasElement,
+  photos: CreationPhotoDto[],
+  image: HTMLImageElement,
+  widthFor: (ratio: number) => number,
+) => {
+  const shape = FILM_SIZES[suggestShape(photos)];
+  canvas.width = widthFor(shape.width / shape.height);
+  canvas.height = Math.round((canvas.width * shape.height) / shape.width);
+  drawFrame(image, canvas, canvas);
+  const context = canvas.getContext('2d')!;
+  const [x, y, radius] = [canvas.width / 2, canvas.height / 2, Math.min(canvas.width, canvas.height) * 0.13];
+  context.fillStyle = 'rgba(0, 0, 0, 0.6)';
+  context.beginPath();
+  context.arc(x, y, radius, 0, Math.PI * 2);
+  context.fill();
+  context.fillStyle = PAPER;
+  context.beginPath();
+  // A little to the right, where a triangle looks centered.
+  context.moveTo(x - radius * 0.3, y - radius * 0.48);
+  context.lineTo(x + radius * 0.54, y);
+  context.lineTo(x - radius * 0.3, y + radius * 0.48);
+  context.fill();
+};
+
+/** Draws a creation from its loaded photos, which are in the order of `drawnPhotos`. */
 export const drawCreation = (
   canvas: HTMLCanvasElement,
   recipe: Recipe,
@@ -117,6 +148,10 @@ export const drawCreation = (
   const sizes = images.map(({ naturalWidth, naturalHeight }) => ({ width: naturalWidth, height: naturalHeight }));
   const widthFor = (ratio: number) => Math.round(typeof width === 'number' ? width : width(ratio));
 
+  if (make === CreationMake.Film) {
+    drawFilmPoster(canvas, recipe.photos, images[0], widthFor);
+    return;
+  }
   if (make === CreationMake.Flipbook) {
     playFlipbook(canvas, flipbookFrames(recipe, images), { isStill: true });
     return;
@@ -159,7 +194,7 @@ export const showCreation = (
   return () => {};
 };
 
-/** The creation in full size, as a photo to upload. */
+/** The creation in full size, as a photo to upload. A film is made by the server instead. */
 export const renderCreation = async (recipe: Recipe, font: string) => {
   const lastModified = Date.now();
   const name = `creation-${DateTime.now().toFormat('yyyy-MM-dd-HHmmss')}`;

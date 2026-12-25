@@ -15,12 +15,13 @@ export class FilmRepository {
     return this.db.insertInto('film').values({ ownerId, title }).returningAll().executeTakeFirstOrThrow();
   }
 
-  @GenerateSql({ params: [DummyValue.UUID] })
-  getAll(ownerId: string) {
+  @GenerateSql({ params: [DummyValue.UUID, DummyValue.DATE] })
+  getAll(ownerId: string, since: Date) {
     return this.db
       .selectFrom('film')
       .selectAll()
       .where('ownerId', '=', asUuid(ownerId))
+      .where('createdAt', '>=', since)
       .orderBy('createdAt', 'desc')
       .orderBy('id')
       .execute();
@@ -36,12 +37,14 @@ export class FilmRepository {
     await this.db.updateTable('film').set(values).where('id', '=', asUuid(id)).execute();
   }
 
+  /** One that is there stays: it keeps the film out of what the rules suggest. */
   @GenerateSql({ params: [DummyValue.UUID, DummyValue.DATE] })
   deleteBefore(ownerId: string, date: Date) {
     return this.db
       .deleteFrom('film')
       .where('ownerId', '=', asUuid(ownerId))
       .where('createdAt', '<', date)
+      .where('assetId', 'is', null)
       .returning('id')
       .execute();
   }

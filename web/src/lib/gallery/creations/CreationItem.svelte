@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { CreateRoute } from '#lib/gallery/create/create-route.ts';
   import CreationArt from '#lib/gallery/creations/CreationArt.svelte';
   import { renderCreation } from '#lib/gallery/creations/creation-draw.ts';
   import { creationReason, creationTitle, ruleName } from '#lib/gallery/creations/creation-text.ts';
@@ -7,7 +8,7 @@
   import { Route } from '#lib/route.ts';
   import { fileUploadHandler } from '#lib/utils/file-uploader.ts';
   import { handleError } from '#lib/utils/handle-error.ts';
-  import { CreationAnswer, createStack, getAssetInfo, type CreationResponseDto } from '@immich/sdk';
+  import { CreationAnswer, CreationMake, createStack, getAssetInfo, type CreationResponseDto } from '@immich/sdk';
   import { Button, toastManager } from '@immich/ui';
   import { t } from 'svelte-i18n';
 
@@ -30,6 +31,10 @@
 
   const title = $derived(creationTitle($t, creation));
   const { id, rule } = $derived(creation);
+  /** The film maker, where everything can still be changed. The suggestion is answered once the film is sent. */
+  const filmRoute = $derived(
+    CreateRoute.film({ ids: creation.photos.map(({ id }) => id), title: creation.place ?? undefined, creationId: id }),
+  );
 
   /** The original stays on top, so the timeline does not change. A stack it is already in is kept whole. */
   const stackWithOriginal = async (originalId: string, copyId: string) => {
@@ -116,7 +121,11 @@
         {$t('creation_just_this')}
       </Button>
     {:else}
-      <Button shape="round" size="small" loading={isSaving} onclick={save}>{$t('save')}</Button>
+      {#if creation.make === CreationMake.Film}
+        <Button shape="round" size="small" href={filmRoute}>{$t('create_film')}</Button>
+      {:else}
+        <Button shape="round" size="small" loading={isSaving} onclick={save}>{$t('save')}</Button>
+      {/if}
       <Button
         shape="round"
         size="small"

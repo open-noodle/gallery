@@ -15,6 +15,7 @@ from
   "film"
 where
   "ownerId" = $1::uuid
+  and "createdAt" >= $2
 order by
   "createdAt" desc,
   "id"
@@ -40,5 +41,6 @@ delete from "film"
 where
   "ownerId" = $1::uuid
   and "createdAt" < $2
+  and "assetId" is null
 returning
   "id"

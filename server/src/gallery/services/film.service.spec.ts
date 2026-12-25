@@ -191,6 +191,13 @@ describe(FilmService.name, () => {
   });
 
   describe('getAll', () => {
+    it('lists those of the last week', async () => {
+      mocks.film.getAll.mockResolvedValue([]);
+      await sut.getAll(auth);
+      const [, since] = mocks.film.getAll.mock.calls[0];
+      expect(Math.round((Date.now() - since.getTime()) / 86_400_000)).toBe(7);
+    });
+
     it('calls a film failed that nobody is making anymore', async () => {
       mocks.film.getAll.mockResolvedValue([film(), film({ createdAt: new Date(Date.now() - 7 * 3_600_000) })]);
       const films = await sut.getAll(auth);

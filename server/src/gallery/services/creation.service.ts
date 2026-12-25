@@ -2,7 +2,16 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { DateTime } from 'luxon';
 import { OnJob } from 'src/decorators.js';
 import { AuthDto } from 'src/dtos/auth.dto.js';
-import { CreationMake, CreationStatus, CreationWhen, JobName, JobStatus, QueueName } from 'src/enum.js';
+import {
+  AssetType,
+  CreationLook,
+  CreationMake,
+  CreationStatus,
+  CreationWhen,
+  JobName,
+  JobStatus,
+  QueueName,
+} from 'src/enum.js';
 import {
   CreationPreviewResponseDto,
   CreationRecipeDto,
@@ -61,6 +70,9 @@ const MAX_MATCHES = 50;
 const MAX_SPOTS = 12;
 const MAX_SCANNED = 5000;
 
+const isVideo = ({ type }: CreationPhoto) => type === AssetType.Video;
+/** A film shows its photos as they are. */
+const lookFor = (make: CreationMake, look: CreationLook) => (make === CreationMake.Film ? CreationLook.None : look);
 const placeOf = ({ city, country }: { city: string | null; country: string | null }) => city ?? country;
 
 const madeAt = ({ lastMadeAt }: { lastMadeAt: Date | null }) => lastMadeAt?.getTime() ?? 0;
@@ -79,10 +91,14 @@ const mapRule = (row: CreationRuleRow): CreationRuleResponseDto => {
 };
 
 const mapFound = ({ photos, place }: Found): CreationPreviewResponseDto => ({
-  photos: photos.map(({ id, localDateTime, thumbhash }) => ({
+  photos: photos.map(({ id, localDateTime, thumbhash, type, width, height, duration }) => ({
     id,
     takenAt: localDateTime,
     thumbhash: thumbhash ? hexOrBufferToBase64(thumbhash) : null,
+    width,
+    height,
+    // An animated photo has a length too.
+    duration: type === AssetType.Video ? (duration ?? 0) : null,
   })),
   place,
 });
@@ -120,10 +136,14 @@ export class CreationService extends BaseService {
     const ids = open.flatMap(({ assetIds }) => assetIds);
     // Checked again: since the night it was made, a photo can have been deleted, locked or hidden.
     const photos = new Map(
-      (ids.length > 0 ? await this.creationRepository.getPhotos(owner, { ids }) : []).map((photo) => [photo.id, photo]),
+      (ids.length > 0 ? await this.creationRepository.getPhotos(owner, { ids, withVideos: true }) : []).map((photo) => [
+        photo.id,
+        photo,
+      ]),
     );
     return open
       .map(({ assetIds, ...creation }) => {
+        const isFilm = creation.make === CreationMake.Film;
         const rule = rules.find(({ id }) => id === creation.ruleId);
         return {
           id: creation.id,
@@ -133,7 +153,10 @@ export class CreationService extends BaseService {
           look: creation.look,
           createdAt: creation.createdAt,
           ...mapFound({
-            photos: assetIds.map((id) => photos.get(id)).filter((photo) => photo !== undefined),
+            photos: assetIds
+              .map((id) => photos.get(id))
+              .filter((photo) => photo !== undefined)
+              .filter((photo) => isFilm || !isVideo(photo)),
             place: creation.place,
           }),
         };
@@ -170,7 +193,8 @@ export class CreationService extends BaseService {
       throw new BadRequestException(`You can have up to ${MAX_OWN_RULES} rules of your own`);
     }
     const recipe = await this.checkRecipe(auth, dto);
-    const { name, look, often, isEnabled = true } = dto;
+    const { name, often, isEnabled = true } = dto;
+    const look = lookFor(recipe.make, dto.look);
     const ownerId = auth.user.id;
     return mapRule(await this.creationRepository.createRule({ ownerId, name, look, often, isEnabled, ...recipe }));
   }
@@ -183,7 +207,8 @@ export class CreationService extends BaseService {
       }
       return mapRule(await this.creationRepository.updateRule(auth.user.id, id, { isEnabled: dto.isEnabled }));
     }
-    const { name = rule.name, look = rule.look, often = rule.often, isEnabled = rule.isEnabled } = dto;
+    const { name = rule.name, often = rule.often, isEnabled = rule.isEnabled } = dto;
+    const look = lookFor(dto.make ?? rule.make, dto.look ?? rule.look);
     // Turning a rule off or on works even when its person is gone.
     const isRecipeChanged = [dto.when, dto.make, dto.personId, dto.words].some((value) => value !== undefined);
     const recipe = isRecipeChanged
@@ -326,8 +351,16 @@ export class CreationService extends BaseService {
 
   private async findPhotos(search: Search, count: number, themes: ThemeSearchPort): Promise<Found | undefined> {
     const { owner, recipe, from, before, ruleId } = search;
+    const withVideos = recipe.make === CreationMake.Film;
     const get = (filter: CreationPhotoFilter) =>
-      this.creationRepository.getPhotos(owner, { from, before, unusedBy: ruleId, limit: MAX_SCANNED, ...filter });
+      this.creationRepository.getPhotos(owner, {
+        from,
+        before,
+        unusedBy: ruleId,
+        limit: MAX_SCANNED,
+        withVideos,
+        ...filter,
+      });
     /** Different moments, spread over the time; for a single photo the newest. */
     const pick = (photos: CreationPhoto[]) => (count === 1 ? photos.slice(-1) : spread(oneOfEachMoment(photos), count));
 
@@ -363,6 +396,7 @@ export class CreationService extends BaseService {
           takenAfter: from,
           takenBefore: before,
           size: MAX_MATCHES,
+          withVideos,
         });
         const ids = matches.map(({ id }) => id);
         const photos = ids.length > 0 ? await get({ ids }) : [];
@@ -380,7 +414,7 @@ export class CreationService extends BaseService {
 
   /** The newest trip that is over, as a spread of its photos. */
   private async findTrip(
-    { owner, from, before, ruleId }: Search,
+    { owner, recipe, from, before, ruleId }: Search,
     pick: (photos: CreationPhoto[]) => CreationPhoto[],
   ): Promise<Found | undefined> {
     const home = await this.findHome(owner, from);
@@ -401,7 +435,8 @@ export class CreationService extends BaseService {
       )
       .toSorted((left, right) => right.lastDate.getTime() - left.lastDate.getTime());
     for (const { country, city } of trips) {
-      const place = { country: country ?? undefined, city: city ?? undefined };
+      const withVideos = recipe.make === CreationMake.Film;
+      const place = { country: country ?? undefined, city: city ?? undefined, withVideos };
       const all = await this.creationRepository.getPhotos(owner, { from, before, limit: MAX_SCANNED, ...place });
       const unused = ruleId
         ? await this.creationRepository.getPhotos(owner, {
@@ -448,7 +483,10 @@ export class CreationService extends BaseService {
 
     const cities = new Map(away.filter(({ city }) => city).map((photo) => [photo.city!, photo]));
     for (const [city, { country }] of cities.entries().take(MAX_SPOTS)) {
-      const photos = oneOfEachYear(await get({ city, country: country ?? undefined, from: undefined }));
+      const all = await get({ city, country: country ?? undefined, from: undefined });
+      const years = oneOfEachYear(all);
+      // A film has room for more than one of each year.
+      const photos = recipe.make === CreationMake.Film && years.length > 1 ? oneOfEachMoment(all) : years;
       if (photos.length > 1 && photos.length >= PHOTO_COUNT[recipe.make].min) {
         return { photos: spread(photos, PHOTO_COUNT[recipe.make].max), place: city };
       }

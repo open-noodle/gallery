@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { loadPhoto, showCreation, type Recipe } from '#lib/gallery/creations/creation-draw.ts';
+  import { drawnPhotos, loadPhoto, showCreation, type Recipe } from '#lib/gallery/creations/creation-draw.ts';
   import { mediaQueryManager } from '#lib/stores/media-query-manager.svelte.ts';
   import { handleError } from '#lib/utils/handle-error.ts';
   import { AssetMediaSize } from '@immich/sdk';
@@ -26,7 +26,7 @@
     // A recipe that changed meanwhile draws itself; this one is not shown anymore.
     let isCurrent = true;
     let stop = () => {};
-    Promise.all(wanted.photos.map((photo) => loadPhoto(photo, AssetMediaSize.Preview)))
+    Promise.all(drawnPhotos(wanted).map((photo) => loadPhoto(photo, AssetMediaSize.Preview)))
       .then((images) => {
         if (isCurrent) {
           const font = getComputedStyle(target).fontFamily || 'sans-serif';

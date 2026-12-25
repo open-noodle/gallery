@@ -1,5 +1,6 @@
 import { asMutation, queryClient } from '#lib/queries/client.ts';
 import {
+  CreationAnswer,
   createCreationRule,
   deleteCreationRule,
   getCreationRules,
@@ -43,6 +44,12 @@ export const updateCreationMutation = () =>
       );
     },
   });
+
+/** Its film is being made. One that was answered elsewhere meanwhile needs no answer. */
+export const answerWithFilm = async (id: string) => {
+  await updateCreation({ id, creationUpdateDto: { status: CreationAnswer.Saved } }).catch(() => {});
+  await queryClient.invalidateQueries({ queryKey: keys.open });
+};
 
 const updateRules = (update: (rules: CreationRuleResponseDto[]) => CreationRuleResponseDto[]) =>
   queryClient.setQueryData<CreationRuleResponseDto[]>(keys.rules, (rules) => rules && update(rules));

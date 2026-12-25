@@ -28,6 +28,7 @@ from here, so a better default reaches everyone. A key is stored, never rename o
 */
 export const FIXED_RULES: Record<string, FixedRule> = {
   trip_collage: fixedRule({ when: CreationWhen.Trip, make: CreationMake.Collage, often: CreationOften.Month }),
+  trip_film: fixedRule({ when: CreationWhen.Trip, make: CreationMake.Film, often: CreationOften.Month }),
   golden_hour: fixedRule({
     when: CreationWhen.Words,
     words: 'a sunset with a colorful sky',
@@ -64,6 +65,8 @@ export const PHOTO_COUNT: Record<CreationMake, { min: number; max: number }> = {
   [CreationMake.Styled]: { min: 1, max: 1 },
   [CreationMake.ThenAndNow]: { min: 2, max: 2 },
   [CreationMake.Flipbook]: { min: 5, max: 10 },
+  // About a minute at an easy pace.
+  [CreationMake.Film]: { min: 8, max: 20 },
 };
 
 /** Whether this version can make it: a newer one, gone back from, may have left something else. */
@@ -102,6 +105,9 @@ export const recipeProblem = ({ when, make, personId, words }: Omit<CreationReci
   }
   if (make === CreationMake.Flipbook && when !== CreationWhen.Burst) {
     return 'A flipbook needs a burst';
+  }
+  if (make === CreationMake.Film && when === CreationWhen.Burst) {
+    return 'A film needs more than a burst';
   }
 };
 

@@ -13,7 +13,8 @@ import { UserTable } from 'src/schema/tables/user.table.js';
 
 /**
 How far a film is. The film itself is an ordinary video in the library (`assetId`), and what it is made of travels with
-the job, so a row says nothing once the film is there and goes after a few days.
+the job. After a few days the row is no longer listed. It stays as long as the film does: that is how the rules of the
+creations know a film.
 */
 @Table('film')
 export class FilmTable {

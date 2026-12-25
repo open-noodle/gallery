@@ -8,6 +8,7 @@ import {
   CreationMake,
   CreationOften,
   CreationWhen,
+  FilmStatus,
   type CreationResponseDto,
   type CreationRuleResponseDto,
 } from '@immich/sdk';
@@ -40,7 +41,14 @@ const addPhotos = (data: MockData, count: number) => {
     factory.asset({ width: index % 2 ? 4000 : 3000, height: index % 2 ? 3000 : 4000 }),
   );
   data.addAssets(assets);
-  return assets.map(({ id, thumbhash }) => ({ id, thumbhash, takenAt: '2026-12-20T10:00:00.000Z' }));
+  return assets.map(({ id, thumbhash, width, height }) => ({
+    id,
+    thumbhash,
+    width,
+    height,
+    duration: null,
+    takenAt: '2026-12-20T10:00:00.000Z',
+  }));
 };
 
 const creation = (
@@ -224,6 +232,84 @@ test('a flipbook moves, and is saved as a GIF', async ({ page, data, api }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
 });
 
+test('a film opens in the film maker, and is answered once it is sent', async ({ page, data, api }) => {
+  const photos = addPhotos(data, 9);
+  await using _ = await serveColors(page, photos);
+  let open = [
+    creation(photos, { make: CreationMake.Film, rule: rule({ fixedKey: 'trip_film', make: CreationMake.Film }) }),
+  ];
+  api.on({
+    getCreations: () => ({ json: open }),
+    createFilm: () => ({
+      status: 201,
+      json: {
+        id: OWN_ID,
+        title: 'Oslo',
+        status: FilmStatus.Making,
+        assetId: null,
+        createdAt: '2026-12-25T00:00:00.000Z',
+      },
+    }),
+    updateCreation: () => {
+      open = [];
+      return { status: 204 };
+    },
+  });
+  await page.goto('/create/creations');
+  const item = page.getByRole('article', { name: 'creation_make_film' });
+  await expect(item).toContainText('creation_when_trip · Oslo');
+  const art = item.getByTestId('creation-art');
+  await expect.poll(() => countColors(art)).toBeGreaterThan(4);
+  // Most of the photos are upright, and so is the film. The mark to play it is in the middle.
+  const [ratio, middle] = await art.evaluate((element) => {
+    const canvas = element as HTMLCanvasElement;
+    const [x, y] = [Math.round(canvas.width / 2), Math.round(canvas.height / 2)];
+    return [canvas.width / canvas.height, [...canvas.getContext('2d')!.getImageData(x, y, 1, 1).data]];
+  });
+  expect(ratio).toBeCloseTo(9 / 16, 1);
+  expect(middle).toEqual([255, 255, 255, 255]);
+  await expect(item.getByRole('button', { name: 'save', exact: true })).toHaveCount(0);
+
+  await item.getByRole('link', { name: 'create_film' }).click();
+  await expect(page.getByLabel('collage_title')).toHaveValue('Oslo');
+  await expect(page.getByTestId('film-strip').getByRole('button', { pressed: true })).toHaveCount(9);
+  expect(api.updateCreation).not.toHaveBeenCalled();
+
+  await page.getByRole('button', { name: 'film_make', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'film_make', exact: true })).toBeDisabled();
+  await expect.poll(() => open.length).toBe(0);
+  expect(api.updateCreation).toHaveBeenCalledWith({ params: { id: CREATION_ID }, body: { status: 'saved' } });
+  expect(api.createFilm).toHaveBeenCalled();
+  expect(api.uploadAsset).not.toHaveBeenCalled();
+  await page.goto('/photos');
+  await expect(page.getByTestId('creation-card')).toHaveCount(0);
+});
+
+test('a rule can make a film, which has no look', async ({ page, data, api }) => {
+  const photos = addPhotos(data, 8);
+  await using _ = await serveColors(page, photos);
+  api.on({
+    getCreationRules: () => ({ json: [own({ look: CreationLook.Noir })] }),
+    previewCreationRule: () => ({ json: { photos, place: null } }),
+    updateCreationRule: () => ({ json: own({ make: CreationMake.Film }) }),
+  });
+  await page.goto('/create/creations/rules');
+  await page.getByRole('button', { name: 'edit' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByText('creation_rule_look')).toBeVisible();
+  await dialog.getByLabel('creation_rule_make').click();
+  await page.getByRole('option', { name: 'creation_make_film' }).click();
+  await expect(dialog.getByText('creation_rule_look')).toHaveCount(0);
+  await expect.poll(() => countColors(dialog.getByTestId('creation-art'))).toBeGreaterThan(4);
+  await dialog.getByRole('button', { name: 'save', exact: true }).click();
+  await expect
+    .poll(() => api.updateCreationRule)
+    .toHaveBeenCalledWith({
+      params: { id: OWN_ID },
+      body: expect.objectContaining({ make: 'film', look: 'none', when: 'words' }),
+    });
+});
+
 test('a flipbook stands still for those who want less motion', async ({ page, data, api }) => {
   const photos = addPhotos(data, 5);
   await using _ = await serveColors(page, photos);
@@ -343,6 +429,7 @@ test('a then and now is only offered where it can be made', async ({ page, api }
     'creation_make_collage',
     'creation_make_strip',
     'creation_make_styled',
+    'creation_make_film',
   ]);
 });
 

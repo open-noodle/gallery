@@ -10,6 +10,7 @@ export const load = (async ({ url }) => {
   return {
     photos: await loadPhotos(url.searchParams.get('ids')?.split(',').filter(Boolean) ?? [], photosAndVideos),
     title: url.searchParams.get('title') ?? '',
+    creationId: url.searchParams.get('creation') ?? undefined,
     meta: { title: $t('create_film') },
   };
 }) satisfies PageLoad;

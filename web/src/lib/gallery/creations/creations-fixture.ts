@@ -1,14 +1,20 @@
 // Calls the creations' own rules by the names and in the shapes of gallery-android/fixtures/creations/creations.json, as the
 // runners of the two native apps do.
 import { encodeGif } from '#lib/gallery/create/gif.ts';
-import { designOf, flipbookOrder, flipbookSize, makesFor } from '#lib/gallery/creations/creation-design.ts';
+import {
+  designOf,
+  flipbookOrder,
+  flipbookSize,
+  makesFor,
+  type PageMake,
+} from '#lib/gallery/creations/creation-design.ts';
 import { applyLook } from '#lib/gallery/creations/looks.ts';
-import type { CreationLook, CreationMake, CreationWhen } from '@immich/sdk';
+import type { CreationLook, CreationWhen } from '@immich/sdk';
 
 type Input = {
   look: CreationLook;
   pixels: number[];
-  make: Exclude<CreationMake, CreationMake.Styled | CreationMake.Flipbook>;
+  make: PageMake;
   place: string | null;
   photos: [number, number][];
   when: CreationWhen;

@@ -12,6 +12,7 @@ export const CreateRoute = {
     '/create/collage' + asQueryString({ ids: ids.join(','), title, count: count?.toString() }),
   creations: (params?: { id?: string }) => '/create/creations' + (params?.id ? `#${params.id}` : ''),
   creationRules: () => '/create/creations/rules',
-  film: ({ ids, title }: { ids: string[]; title?: string }) =>
-    '/create/film' + asQueryString({ ids: ids.join(','), title }),
+  /** `creationId` is the suggestion it was opened from. */
+  film: ({ ids, title, creationId }: { ids: string[]; title?: string; creationId?: string }) =>
+    '/create/film' + asQueryString({ ids: ids.join(','), title, creation: creationId }),
 };

@@ -15,14 +15,14 @@ const ids = (photos: { id: string }[]) => photos.map(({ id }) => id).join('');
 describe('recipeProblem', () => {
   const words = (when: CreationWhen) => ({ when, personId: 'someone', words: 'snow' });
 
-  // Which rules can be written: a then and now needs two times to compare, a flipbook something that moves.
+  // Which rules can be written: a then and now needs two times to compare, a flipbook something that moves, a film more than that.
   it.each(Object.values(CreationWhen))('%s with every kind', (when) => {
     const possible = Object.values(CreationMake).filter((make) => !recipeProblem({ ...words(when), make }));
     const all = Object.values(CreationMake);
     const hasTwoTimes = when === CreationWhen.Person || when === CreationWhen.Place;
     const impossible = new Set([
       ...(hasTwoTimes ? [] : [CreationMake.ThenAndNow]),
-      ...(when === CreationWhen.Burst ? [] : [CreationMake.Flipbook]),
+      when === CreationWhen.Burst ? CreationMake.Film : CreationMake.Flipbook,
     ]);
     expect(possible).toEqual(all.filter((make) => !impossible.has(make)));
   });
