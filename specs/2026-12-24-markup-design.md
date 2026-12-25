@@ -53,4 +53,22 @@ The tab is hidden when `GET` fails: saving would replace a drawing the editor do
 - A font can look different in the editor on another device. The saved picture keeps the font it was drawn with until
   someone saves the drawing again.
 - A magnifier shows the photo, not the ink on it.
-- The iPhone and Android editors cannot draw yet. That is its own change.
+
+## In the iPhone and Android apps
+
+Both apps have the same tools, and open and save the same marks. Their geometry replays the web's cases
+(`gallery-android/fixtures/markup/`). Decisions:
+
+- **The app draws its two pictures itself**, with the device's fonts, as the web does. They are at most as large as the
+  photo and get smaller when they would be more than the server takes.
+- **Undo and redo are the editor's**, not a second pair in the tab: a line, a move and all the typing in a text are one
+  step each.
+- **A second finger takes back the line** the first one began. The tab does not zoom.
+- **Add puts things in the middle of what the crop keeps**, so they are on the screen.
+- **The signature stays on the device**, with the account it belongs to: someone else who signs in there does not get it.
+- **Photos that are only on the phone** can be drawn on too. There the app also lays the drawing on the photo, in the
+  server's order.
+- **A drawing with something this app does not know** hides the tab, and Save a copy with it, because both would lose
+  that part.
+- **Any color:** iPhone uses the system's color picker; Android has none, so the app has sliders for hue, saturation and
+  brightness.
