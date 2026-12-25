@@ -2573,5 +2573,7 @@
   "widget_unreachable_ios": "无法连接到服务器",
   "workflow_close_summary": "关闭摘要",
   "workflow_space_album_choose_space_first": "请先选择 Space",
-  "workflow_space_unavailable": "Space 不可用"
+  "workflow_space_unavailable": "Space 不可用",
+  "year_recaps_body": "现在，每个有照片的年份都有一份回顾，还有一份涵盖所有时间的回顾。您可以在“精选集”下的“那年今日”页面找到它们。",
+  "year_recaps_title": "您的年度回顾"
 }

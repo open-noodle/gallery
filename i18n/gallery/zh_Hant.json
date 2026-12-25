@@ -2567,5 +2567,7 @@
   "widget_unreachable_ios": "無法連線到伺服器",
   "workflow_close_summary": "關閉摘要",
   "workflow_space_album_choose_space_first": "請先選擇 Space",
-  "workflow_space_unavailable": "Space 無法使用"
+  "workflow_space_unavailable": "Space 無法使用",
+  "year_recaps_body": "現在，每個有相片的年份都有一份回顧，還有一份涵蓋所有時間的回顧。您可以在「精選集」下的「回憶」頁面找到它們。",
+  "year_recaps_title": "您的年度回顧"
 }

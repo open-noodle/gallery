@@ -2558,5 +2558,7 @@
   "widget_unreachable_ios": "Keine Verbindung zum Server",
   "workflow_close_summary": "Zusammenfassung schließen",
   "workflow_space_album_choose_space_first": "Wähle zuerst einen Space aus",
-  "workflow_space_unavailable": "Space nicht verfügbar"
+  "workflow_space_unavailable": "Space nicht verfügbar",
+  "year_recaps_body": "Für jedes Jahr mit Fotos gibt es jetzt einen Rückblick, und einen für die gesamte Zeit. Du findest sie auf der Seite Erinnerungen unter Sammlungen.",
+  "year_recaps_title": "Deine Jahre im Rückblick"
 }
