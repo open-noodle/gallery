@@ -28,7 +28,21 @@ People who tried the collage maker asked for control over the title (where, how 
 - **Fonts:** the app's two bundled ones, and a serif and a handwriting from the device. Bundling more would add to every
   page load for a font few choose, and what is saved is a picture.
 
+## In the iPhone and Android apps
+
+Both apps have the same options. Their geometry replays the web's cases (`gallery-android/fixtures/collage/collage.json`),
+which now also cover the lines, the title's place and the five layouts. Decisions:
+
+- **The collage stays in view above its controls**, and beside them on a tablet or a phone that lies. Before, it scrolled
+  away, so a change of its colors or title could not be seen.
+- **Dragging the title or a line works like on the web.** With VoiceOver and TalkBack a line is adjusted like a slider,
+  and the title is moved by scrolling it.
+- **Fonts are the device's**, so letters differ a little between iPhone, Android and web. The saved picture is one file.
+- **Any color:** iPhone uses the system's color picker. Android has none, so the app has three sliders for hue,
+  saturation and brightness.
+- **On Android an open collage is saved with the page's state.** The new fields have defaults that draw what was drawn
+  before, so one that an earlier version saved can still be read.
+
 ## Not in this change
 
-Looks, stickers and drawing on a collage. They share their code with the photo editor and come with it. The iPhone and
-Android apps get these options in their own change, with the same cases in the shared fixture.
+Looks, stickers and drawing on a collage. They share their code with the photo editor and come with it.

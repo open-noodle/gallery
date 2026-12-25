@@ -51,7 +51,7 @@ Type a title and choose where it goes: below the photos, above them, or on the p
 
 The handwriting and serif fonts are the ones your device has, so they can look a little different on another device. The saved collage is a picture and looks the same everywhere.
 
-With a keyboard, select a photo with Enter and move it with the arrow keys. The title and the lines between photos move with the arrow keys too.
+On the web you can also use the keyboard: select a photo with Enter and move it with the arrow keys. The title and the lines between photos move with the arrow keys too.
 
 **Save** adds the collage to your photos as a new photo with today's date. The photos in it are not changed. On the web, the download button next to it saves the collage to your device instead.
 
