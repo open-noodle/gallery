@@ -764,6 +764,10 @@ DROP TABLE IF EXISTS "asset_image_adjust" CASCADE;
 DROP TABLE IF EXISTS "cleanup_decision" CASCADE;
 DROP TABLE IF EXISTS "cleanup_day_review" CASCADE;
 DROP TABLE IF EXISTS "asset_quality" CASCADE;
+
+-- Films: how far each one is. The finished ones are ordinary videos and stay.
+DROP TABLE IF EXISTS "film" CASCADE;
+
 -- Spatial Scene depth maps. Immich has no equivalent; the <assetId>_depth.png
 -- files stay in the thumbnails folder, where Immich never reads them.
 DROP TABLE IF EXISTS "asset_spatial_scene" CASCADE;
@@ -1312,6 +1316,7 @@ DELETE FROM "kysely_migrations"
   '1801300000000-AddPersonIdentityManualLink',
   '1801400000000-AddSpacePersonMetadataAuthor',
   '1801500000000-AddSpacePeopleSync',
+  '1802600000000-AddFilmTable',
   -- Pre-rename name, recorded by builds from before the ledger split: this migration was
   -- renumbered off 1793000000000 when fork PR #1060 took that timestamp, but rolling RC instances
   -- had already recorded the pre-rename name. Drop that row too, or upstream's migrator aborts
@@ -1432,6 +1437,7 @@ BEGIN
        'person_pet',
        'person_group_split', 'person_group_split_share', 'person_group_split_person',
        'cleanup_decision', 'cleanup_day_review', 'asset_quality',
+       'film',
        'gallery_migrations', 'gallery_migrations_lock'
      );
   IF fork_tables_left > 0 THEN

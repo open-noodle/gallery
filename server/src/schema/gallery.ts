@@ -22,6 +22,7 @@ import { FacePersonVerdictTable } from 'src/schema/tables/face-person-verdict.ta
 import { FaceRepairDeclineTable } from 'src/schema/tables/face-repair-decline.table.js';
 import { FaceRepairScanFlaggedFaceTable } from 'src/schema/tables/face-repair-scan-flagged-face.table.js';
 import { FaceRepairScanTable } from 'src/schema/tables/face-repair-scan.table.js';
+import { FilmTable } from 'src/schema/tables/film.table.js';
 import { LibraryAssetAuditTable } from 'src/schema/tables/library-asset-audit.table.js';
 import { LibraryAuditTable } from 'src/schema/tables/library-audit.table.js';
 import { LibraryUserTable } from 'src/schema/tables/library-user.table.js';
@@ -133,6 +134,7 @@ export const galleryTables = [
   UserGroupTable,
   UserGroupMemberTable,
   StorageMigrationLogTable,
+  FilmTable,
 ];
 
 export interface GalleryDB {
@@ -202,4 +204,5 @@ export interface GalleryDB {
   user_group: UserGroupTable;
   user_group_member: UserGroupMemberTable;
   storage_migration_log: StorageMigrationLogTable;
+  film: FilmTable;
 }

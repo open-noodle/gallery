@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { CleanupRepository } from 'src/gallery/repositories/cleanup.repository.js';
 import { DataSaverVideoRepository } from 'src/gallery/repositories/data-saver-video.repository.js';
 import { FaceSearchRepository } from 'src/gallery/repositories/face-search.repository.js';
+import { FilmRepository } from 'src/gallery/repositories/film.repository.js';
 import { FilterSuggestionRepository } from 'src/gallery/repositories/filter-suggestion.repository.js';
 import { GalleryAssetRepository } from 'src/gallery/repositories/gallery-asset.repository.js';
 import { GalleryDuplicateRepository } from 'src/gallery/repositories/gallery-duplicate.repository.js';
@@ -66,6 +67,7 @@ export const GALLERY_REPOSITORY_DEPENDENCIES = [
   VideoFaceRepository,
   PersonCoverRepository,
   RecapRepository,
+  FilmRepository,
 ] as const;
 
 // Every fork repository a service needs, injected into upstream's BaseService as one constructor parameter.
@@ -104,5 +106,6 @@ export class GalleryRepositories {
     public videoFaceRepository: VideoFaceRepository,
     public personCoverRepository: PersonCoverRepository,
     public recapRepository: RecapRepository,
+    public filmRepository: FilmRepository,
   ) {}
 }

@@ -2642,6 +2642,29 @@ export type VideoFaceSightingSplitResponseDto = {
     /** The sightings the original face has left, as GET /faces/{id}/sightings lists them */
     sightings: VideoFaceSightingDto[];
 };
+export type FilmResponseDto = {
+    /** The finished film. Null until it is ready, and when it was deleted since */
+    assetId: string | null;
+    createdAt: string;
+    id: string;
+    status: FilmStatus;
+    title: string;
+};
+export type FilmCreateDto = {
+    /** The photos, in the order they are shown */
+    assetIds: string[];
+    /** Seconds each photo stays. With music, a whole number of its bars keeps the changes on the beat */
+    hold: number;
+    /** For music that is a loop: the length of one round in samples at 44.1 kHz. Without it a song plays once */
+    loopSamples?: number;
+    /** The music: an MP3, M4A, OGG, FLAC, WAV or AAC file */
+    music?: Blob;
+    shape: FilmShape;
+    /** Names the file. What the film shows is the title picture */
+    title?: string;
+    /** The title as a PNG with a transparent background, in the shape of the film */
+    titlePicture?: Blob;
+};
 export type QueueStatisticsDto = {
     /** Number of active jobs */
     active: number;
@@ -3316,33 +3339,6 @@ export type QueueJobResponseDto = {
     /** Job creation timestamp */
     timestamp: number;
 };
-export type DescribeRequestDto = {
-    /** Language the text is written in; English is always understood too */
-    language?: string;
-    /** Number of photos to return at most */
-    size?: number;
-    /** What the photos should show: people, places, dates and anything else */
-    text: string;
-};
-export type DescribePartDto = {
-    /** Whether the photos were chosen by it */
-    isUsed: boolean;
-    kind: DescribePartKind;
-    /** What they were taken for */
-    label: string;
-    /** The people it could be, when there is more than one */
-    options?: string[];
-    /** The words it was found in */
-    text: string;
-};
-export type DescribeResponseDto = {
-    /** Photos that fit, the best first: any number of them from the start is spread over the whole time */
-    assets: AssetResponseDto[];
-    /** What was understood, in the order of the text */
-    parts: DescribePartDto[];
-    /** A name for what is made of the photos. Empty when nothing was understood */
-    title: string;
-};
 export type RecapAssetDto = {
     /** Local date, YYYY-MM-DD */
     date: string;
@@ -3481,6 +3477,33 @@ export type RecapResponseDto = {
     videoSeconds: number;
     /** Null for the all-time recap */
     year: number | null;
+};
+export type DescribeRequestDto = {
+    /** Language the text is written in; English is always understood too */
+    language?: string;
+    /** Number of photos to return at most */
+    size?: number;
+    /** What the photos should show: people, places, dates and anything else */
+    text: string;
+};
+export type DescribePartDto = {
+    /** Whether the photos were chosen by it */
+    isUsed: boolean;
+    kind: DescribePartKind;
+    /** What they were taken for */
+    label: string;
+    /** The people it could be, when there is more than one */
+    options?: string[];
+    /** The words it was found in */
+    text: string;
+};
+export type DescribeResponseDto = {
+    /** Photos that fit, the best first: any number of them from the start is spread over the whole time */
+    assets: AssetResponseDto[];
+    /** What was understood, in the order of the text */
+    parts: DescribePartDto[];
+    /** A name for what is made of the photos. Empty when nothing was understood */
+    title: string;
 };
 export type SearchExploreItem = {
     data: AssetResponseDto;
@@ -8834,6 +8857,32 @@ export function getAssetFaceThumbnail({ id }: {
     }));
 }
 /**
+ * Retrieve films
+ */
+export function getFilms(opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: FilmResponseDto[];
+    }>("/films", {
+        ...opts
+    }));
+}
+/**
+ * Make a film
+ */
+export function createFilm({ filmCreateDto }: {
+    filmCreateDto: FilmCreateDto;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 202;
+        data: FilmResponseDto;
+    }>("/films", oazapfts.multipart({
+        ...opts,
+        method: "POST",
+        body: filmCreateDto
+    })));
+}
+/**
  * Get filtered map markers
  */
 export function getFilteredMapMarkers({ albumId, aspectClasses, city, country, description, isFavorite, isInAlbum, isNotInAlbum, lensModel, make, model, ocr, originalFileName, ownerId, personIds, rating, spaceId, state, tagIds, takenAfter, takenBefore, $type, withSharedSpaces }: {
@@ -13823,6 +13872,16 @@ export enum SourceType {
     Exif = "exif",
     Manual = "manual"
 }
+export enum FilmStatus {
+    Making = "making",
+    Ready = "ready",
+    Failed = "failed"
+}
+export enum FilmShape {
+    Landscape = "landscape",
+    Square = "square",
+    Portrait = "portrait"
+}
 export enum AssetAspectClass {
     Landscape = "landscape",
     Square = "square",
@@ -14041,7 +14100,8 @@ export enum JobName {
     AssetAnalyzeQualityQueueAll = "AssetAnalyzeQualityQueueAll",
     AssetAnalyzeQuality = "AssetAnalyzeQuality",
     MemoryRuleGenerate = "MemoryRuleGenerate",
-    AssetVideoTrimGenerate = "AssetVideoTrimGenerate"
+    AssetVideoTrimGenerate = "AssetVideoTrimGenerate",
+    FilmGenerate = "FilmGenerate"
 }
 export enum QueueJobStatus {
     Active = "active",

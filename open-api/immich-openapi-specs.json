@@ -10795,6 +10795,110 @@
         "x-immich-state": "Stable"
       }
     },
+    "/films": {
+      "get": {
+        "description": "The films you asked for in the last days and how far they are, the newest first.",
+        "operationId": "getFilms",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/FilmResponseDto"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Retrieve films",
+        "tags": [
+          "Assets"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v4"
+          },
+          {
+            "state": "Beta",
+            "version": "v4"
+          }
+        ],
+        "x-immich-permission": "asset.read",
+        "x-immich-state": "Beta"
+      },
+      "post": {
+        "description": "Makes a video of photos, with music and a title, and adds it to your library. It is made in the background: ask for your films to see when it is ready. Needs asset.download for the photos too.",
+        "operationId": "createFilm",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/FilmCreateDto"
+              }
+            }
+          },
+          "description": "What the film is made of",
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FilmResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Make a film",
+        "tags": [
+          "Assets"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v4"
+          },
+          {
+            "state": "Beta",
+            "version": "v4"
+          }
+        ],
+        "x-immich-permission": "asset.upload",
+        "x-immich-state": "Beta"
+      }
+    },
     "/gallery/map/markers": {
       "get": {
         "description": "Retrieve map markers with rich content filtering (people, camera, tags, etc.)",
@@ -38963,6 +39067,112 @@
         ],
         "type": "object"
       },
+      "FilmCreateDto": {
+        "properties": {
+          "assetIds": {
+            "description": "The photos, in the order they are shown",
+            "items": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            },
+            "maxItems": 30,
+            "minItems": 3,
+            "type": "array"
+          },
+          "hold": {
+            "description": "Seconds each photo stays. With music, a whole number of its bars keeps the changes on the beat",
+            "format": "double",
+            "maximum": 8,
+            "minimum": 1,
+            "type": "number"
+          },
+          "loopSamples": {
+            "description": "For music that is a loop: the length of one round in samples at 44.1 kHz. Without it a song plays once",
+            "maximum": 26460000,
+            "minimum": 44100,
+            "type": "integer"
+          },
+          "music": {
+            "description": "The music: an MP3, M4A, OGG, FLAC, WAV or AAC file",
+            "format": "binary",
+            "type": "string"
+          },
+          "shape": {
+            "$ref": "#/components/schemas/FilmShape"
+          },
+          "title": {
+            "description": "Names the file. What the film shows is the title picture",
+            "maxLength": 100,
+            "type": "string"
+          },
+          "titlePicture": {
+            "description": "The title as a PNG with a transparent background, in the shape of the film",
+            "format": "binary",
+            "type": "string"
+          }
+        },
+        "required": [
+          "assetIds",
+          "hold",
+          "shape"
+        ],
+        "type": "object"
+      },
+      "FilmResponseDto": {
+        "properties": {
+          "assetId": {
+            "description": "The finished film. Null until it is ready, and when it was deleted since",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/FilmStatus"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "assetId",
+          "createdAt",
+          "id",
+          "status",
+          "title"
+        ],
+        "type": "object"
+      },
+      "FilmShape": {
+        "description": "Shape of a film",
+        "enum": [
+          "landscape",
+          "square",
+          "portrait"
+        ],
+        "type": "string"
+      },
+      "FilmStatus": {
+        "description": "How far a film is",
+        "enum": [
+          "making",
+          "ready",
+          "failed"
+        ],
+        "type": "string"
+      },
       "FilterSuggestionsPersonDto": {
         "properties": {
           "id": {
@@ -39406,7 +39616,8 @@
           "AssetAnalyzeQualityQueueAll",
           "AssetAnalyzeQuality",
           "MemoryRuleGenerate",
-          "AssetVideoTrimGenerate"
+          "AssetVideoTrimGenerate",
+          "FilmGenerate"
         ],
         "type": "string"
       },

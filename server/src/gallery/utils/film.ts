@@ -6,6 +6,8 @@ export type FilmMusic = {
   loopSamples?: number;
 };
 export type FilmPlan = {
+  /** Written into the file. The same photos with the same song would otherwise be one file, and so one asset. */
+  id: string;
   photos: FilmPhoto[];
   /** How long one photo stays, from the middle of a cross-fade to the middle of the next. */
   hold: number;
@@ -13,6 +15,12 @@ export type FilmPlan = {
   music?: FilmMusic;
   /** A picture with a transparent background, as large as the film. */
   titlePath?: string;
+};
+
+export const FILM_SIZES = {
+  landscape: { width: 1920, height: 1080 },
+  square: { width: 1080, height: 1080 },
+  portrait: { width: 1080, height: 1920 },
 };
 
 export const MIN_FILM_PHOTOS = 3;
@@ -120,6 +128,6 @@ export const filmArguments = (plan: FilmPlan, output: string, { threads }: { thr
   if (threads > 0) {
     args.push('-threads', String(threads));
   }
-  args.push('-map_metadata', '-1', '-movflags', '+faststart', '-f', 'mp4', output);
+  args.push('-map_metadata', '-1', '-metadata', `comment=${plan.id}`, '-movflags', '+faststart', '-f', 'mp4', output);
   return args;
 };

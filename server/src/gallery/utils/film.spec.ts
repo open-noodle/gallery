@@ -5,6 +5,7 @@ const wide = { width: 1920, height: 1080 };
 const tall = { width: 1080, height: 1920 };
 const photo = (index: number, width = 1440, height = 960) => ({ path: `/photos/${index}.jpg`, width, height });
 const plan = (values: Partial<FilmPlan> = {}): FilmPlan => ({
+  id: 'film-1',
   photos: [photo(0), photo(1), photo(2)],
   hold: 3,
   size: wide,
@@ -105,6 +106,10 @@ describe('filmArguments', () => {
     const filter = filterOf({ titlePath: '/tmp/title.png', music: { path: '/tmp/song' } });
     expect(filter).toContain("[x2][t]overlay=0:0:enable='lt(t,3)'[o]");
     expect(filter).toContain('[4:a:0]');
+  });
+
+  it('is a file of its own, even with the same photos and song as another', () => {
+    expect(argumentsOf().join(' ')).toContain('-metadata comment=film-1');
   });
 
   it('leaves the number of threads to ffmpeg unless the server sets one', () => {
