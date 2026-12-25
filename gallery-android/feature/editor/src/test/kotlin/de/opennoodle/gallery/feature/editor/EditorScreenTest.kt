@@ -521,7 +521,7 @@ class EditorScreenTest {
     showHere()
     for (tool in listOf("Looks", "Adjust", "Crop")) compose.onNodeWithTag("tool-$tool", useUnmergedTree = true).assertExists()
     assertGone("tool-Portrait")
-    compose.onNodeWithTag("editor-notice", useUnmergedTree = true).assertTextContains("This photo is only on this device. Saving adds a new photo and leaves this one as it is.")
+    compose.onNodeWithTag("editor-notice").assertTextContains("This photo is only on this device. Saving adds a new photo and leaves this one as it is.")
     compose.onNodeWithTag("save").assertIsNotEnabled()
     tap("tool-Crop")
     tap("rotate-right")
@@ -537,8 +537,8 @@ class EditorScreenTest {
   @Test
   fun `it says why the phone's file is edited, and that a motion photo keeps no motion`() {
     showHere(HERE.copy(isOnServer = true, isMotion = true))
-    compose.onNodeWithTag("editor-notice", useUnmergedTree = true).assertTextContains("The server can't be reached", substring = true)
-    compose.onNodeWithTag("editor-notice", useUnmergedTree = true).assertTextContains("The new photo has no motion.", substring = true)
+    compose.onNodeWithTag("editor-notice").assertTextContains("The server can't be reached", substring = true)
+    compose.onNodeWithTag("editor-notice").assertTextContains("The new photo has no motion.", substring = true)
   }
 
   @Test
