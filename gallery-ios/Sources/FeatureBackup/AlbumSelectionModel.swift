@@ -10,7 +10,7 @@ public final class AlbumSelectionModel {
 
   /// Nil until they were read.
   public private(set) var albums: [DeviceAlbum]?
-  public private(set) var access: PhotoAccess
+  public private(set) var index: IndexStatus
   public private(set) var hasFailed = false
   public var query = ""
   public var message: Message?
@@ -22,7 +22,29 @@ public final class AlbumSelectionModel {
   public init(_ catalog: any DeviceCatalog, _ account: AccountKey) {
     self.catalog = catalog
     self.account = account
-    access = catalog.index.value.access
+    index = catalog.index.value
+  }
+
+  public var access: PhotoAccess { index.access }
+
+  /// What the page shows where the albums go.
+  public enum Listing: Hashable, Sendable {
+    case loading
+    /// The library is being read and no album is stored yet (`NoAlbums`).
+    case reading(seen: Int, total: Int)
+    case unreadable
+    case failed
+    case albums([DeviceAlbum])
+  }
+
+  public var listing: Listing {
+    guard let albums else { return hasFailed ? .failed : .loading }
+    guard albums.isEmpty else { return .albums(albums) }
+    return switch index.noAlbums {
+    case .none: .albums([])
+    case let .reading(seen, total): .reading(seen: seen, total: total)
+    case .unreadable: .unreadable
+    }
   }
 
   /// Follows the albums and the access to them until it is cancelled.
@@ -38,7 +60,7 @@ public final class AlbumSelectionModel {
   }
 
   private func followAccess() async {
-    for await status in catalog.index.values() { access = status.access }
+    for await status in catalog.index.values() { index = status }
   }
 
   /// Those whose name fits the search.
