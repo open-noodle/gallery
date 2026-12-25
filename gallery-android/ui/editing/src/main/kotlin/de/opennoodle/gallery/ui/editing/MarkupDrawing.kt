@@ -64,7 +64,7 @@ object MarkupDrawing {
 
   /** An uploaded sticker that is not here yet would be missing in what is saved. */
   fun requirePictures(marks: List<MarkupMark>) {
-    if (marks.any { it.picture != null && StickerPictures[it.picture] == null }) throw IOException("a sticker has no picture")
+    if (marks.mapNotNull { it.picture }.any { StickerPictures[it] == null }) throw IOException("a sticker has no picture")
   }
 
   /** One layer on the whole photo before all its edits, smaller where it would be too much for the server. */
