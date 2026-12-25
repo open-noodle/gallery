@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { Expression, ExpressionBuilder, Kysely, SelectQueryBuilder, SqlBool, Transaction, sql } from 'kysely';
 import { InjectKysely } from 'nestjs-kysely';
 import { DummyValue, GenerateSql } from 'src/decorators.js';
+import { personDisplayName } from 'src/gallery/utils/person-display-name.js';
 import { personIdentityId, personIsPet } from 'src/gallery/utils/person-sidecar.js';
 import { DB } from 'src/schema/index.js';
 import { FacePersonVerdictSource } from 'src/schema/tables/face-person-verdict.table.js';
@@ -446,11 +447,14 @@ export class FacePersonVerdictRepository {
   // 1-indexed, matching PersonFaceSuggestionPageQueryDto's convention. Ordered by createdAt DESC with `id`
   // (a UUID v7, itself roughly time-ordered but never EQUAL between rows) as a tie-break, so paging is stable
   // even across rows written in the same instant.
-  @GenerateSql({ params: [{ page: 1, size: 50 }] })
-  async listNegativeVerdicts(opts: {
-    page: number;
-    size: number;
-  }): Promise<{ total: number; items: NegativeVerdictListRow[] }> {
+  @GenerateSql({ params: [{ page: 1, size: 50 }, DummyValue.UUID] })
+  async listNegativeVerdicts(
+    opts: {
+      page: number;
+      size: number;
+    },
+    viewerId: string,
+  ): Promise<{ total: number; items: NegativeVerdictListRow[] }> {
     const base = this.db.selectFrom('face_person_verdict as fpv').where('fpv.status', 'in', ['rejected', 'ignored']);
 
     const totalRow = await base.select((eb) => eb.fn.countAll<string>().as('total')).executeTakeFirstOrThrow();
@@ -467,7 +471,11 @@ export class FacePersonVerdictRepository {
         'fpv.source as source',
         'fpv.createdAt as createdAt',
         'fpv.personGroupId as personId',
-        'person.name as personName',
+        sql<
+          string | null
+        >`COALESCE(${personDisplayName('person', viewerId)}, CASE WHEN "person"."personGroupId" IS NOT NULL THEN '' END)`.as(
+          'personName',
+        ),
         'person.faceAssetId as personThumbnailFaceId',
         'fpv.spacePersonId as spacePersonId',
         'ssp.name as spacePersonName',

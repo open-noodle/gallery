@@ -1,8 +1,11 @@
 import { Kysely, Transaction, sql } from 'kysely';
 import { InjectKysely } from 'nestjs-kysely';
-import { SourceType } from 'src/enum.js';
+import { AssetVisibility, SourceType } from 'src/enum.js';
+import { personDisplayName, trimmedPersonDisplayName } from 'src/gallery/utils/person-display-name.js';
+import { personType } from 'src/gallery/utils/person-sidecar.js';
 import { DB } from 'src/schema/index.js';
 import { FaceWithPhotoContext, reviewableAssetVisibility } from 'src/utils/face-review.js';
+import { accessibleTimelineAssetPredicate } from 'src/utils/shared-space-album-scope.js';
 
 export interface EligibleFaceRow {
   assetFaceId: string;
@@ -37,6 +40,7 @@ export class FaceRepairRepository {
   async searchOwnerPeople(
     ownerId: string,
     options: { query?: string; page: number; size: number },
+    viewerId: string,
   ): Promise<{ people: OwnerPersonRow[]; total: number; hasMore: boolean }> {
     const trimmed = options.query?.trim();
     const escaped = trimmed
@@ -45,33 +49,134 @@ export class FaceRepairRepository {
       .replaceAll('_', String.raw`\_`);
     const namePattern = escaped ? `%${escaped}%` : undefined;
 
-    const base = this.db
-      .selectFrom('person')
-      .where('person.ownerId', '=', ownerId)
-      .$if(!!namePattern, (qb) =>
-        qb.where(() => sql`f_unaccent("person"."name") ILIKE f_unaccent(${namePattern}) ESCAPE '\\'`),
-      );
+    // Start from the visibly named shared-space profiles and join them to the owner's people, once,
+    // instead of running a correlated name subquery for every owner person. The picker is often the
+    // owner's 20k+ unnamed clusters with only a handful of shared names; those sparse shared names
+    // drive the CTE. The owner rows still have to be read for the list and face counts, but the
+    // resolved-name expression is no longer evaluated per person by both the count and page queries.
+    const resolvedBase = () =>
+      this.db
+        .with('timeline_spaces', (qb) =>
+          qb
+            .selectFrom('shared_space_member')
+            .select('spaceId')
+            .where('userId', '=', viewerId)
+            .where('showInTimeline', '=', true),
+        )
+        .with(
+          (cte) => cte('named_shared_people').materialized(),
+          (qb) =>
+            qb
+              .selectFrom('shared_space_person as display_space_person')
+              .innerJoin(
+                'person_identity as display_person_identity',
+                'display_person_identity.identityId',
+                'display_space_person.identityId',
+              )
+              .innerJoin(
+                'person as owned_person',
+                'owned_person.personGroupId',
+                'display_person_identity.personGroupId',
+              )
+              .innerJoin('shared_space_member as display_space_member', (join) =>
+                join
+                  .onRef('display_space_member.spaceId', '=', 'display_space_person.spaceId')
+                  .on('display_space_member.userId', '=', viewerId)
+                  .on('display_space_member.showInTimeline', '=', true),
+              )
+              .distinctOn('owned_person.personGroupId')
+              .select([
+                'owned_person.personGroupId as personGroupId',
+                sql<string>`${trimmedPersonDisplayName('display_space_person.name')}`.as('sharedName'),
+              ])
+              .where('owned_person.ownerId', '=', ownerId)
+              .where(sql<boolean>`NULLIF(${trimmedPersonDisplayName('owned_person.name')}, '') IS NULL`)
+              .where('display_space_person.isHidden', '=', false)
+              .where(sql<boolean>`"display_space_person"."type" = ${personType('owned_person')}`)
+              .where(sql<boolean>`NULLIF(${trimmedPersonDisplayName('display_space_person.name')}, '') IS NOT NULL`)
+              .where((eb) =>
+                eb.exists(
+                  eb
+                    .selectFrom('shared_space_person_face as display_space_person_face')
+                    .innerJoin(
+                      'asset_face as display_profile_face',
+                      'display_profile_face.id',
+                      'display_space_person_face.assetFaceId',
+                    )
+                    .innerJoin('asset', 'asset.id', 'display_profile_face.assetId')
+                    .select(sql`1`.as('one'))
+                    .whereRef('display_space_person_face.personId', '=', 'display_space_person.id')
+                    .where('display_profile_face.deletedAt', 'is', null)
+                    .where('display_profile_face.isVisible', '=', true)
+                    .where('asset.deletedAt', 'is', null)
+                    .where('asset.isOffline', '=', false)
+                    .where('asset.visibility', '=', AssetVisibility.Timeline)
+                    .where(
+                      sql<boolean>`(${accessibleTimelineAssetPredicate({ userId: viewerId, hasTimelineSpaces: true })})`,
+                    ),
+                ),
+              )
+              .orderBy('owned_person.personGroupId')
+              .orderBy(sql`lower(${trimmedPersonDisplayName('display_space_person.name')})`)
+              .orderBy('display_space_person.updatedAt', 'desc')
+              .orderBy('display_space_person.id', 'asc'),
+        )
+        .with(
+          (cte) => cte('resolved_people').materialized(),
+          (qb) =>
+            qb
+              .selectFrom('person')
+              .leftJoin('named_shared_people', 'named_shared_people.personGroupId', 'person.personGroupId')
+              .select([
+                'person.ownerId',
+                'person.personGroupId',
+                'person.faceAssetId',
+                sql<string | null>`COALESCE(
+                  NULLIF(${trimmedPersonDisplayName('person.name')}, ''),
+                  NULLIF(${trimmedPersonDisplayName('named_shared_people.sharedName')}, '')
+                )`.as('resolvedName'),
+              ])
+              .where('person.ownerId', '=', ownerId),
+        )
+        .selectFrom('resolved_people')
+        .$if(!!namePattern, (qb) =>
+          qb.where(
+            () =>
+              sql`f_unaccent(${sql.ref('resolved_people.resolvedName')}) ILIKE f_unaccent(${namePattern}) ESCAPE '\\'`,
+          ),
+        );
 
-    const { count } = await base.select((eb) => eb.fn.countAll().as('count')).executeTakeFirstOrThrow();
-    const total = Number(count);
-
-    const rows = await base
+    const rows = await resolvedBase()
       .leftJoin('asset_face', (join) =>
         join
-          .onRef('asset_face.personGroupId', '=', 'person.personGroupId')
+          .onRef('asset_face.personGroupId', '=', 'resolved_people.personGroupId')
           .on('asset_face.deletedAt', 'is', null)
           .on('asset_face.isVisible', '=', true),
       )
-      .select(['person.personGroupId as id', 'person.name as name', 'person.faceAssetId as thumbnailFaceId'])
+      .select(['resolved_people.personGroupId as id', 'resolved_people.faceAssetId as thumbnailFaceId'])
+      .select(sql<string>`COALESCE(${sql.ref('resolved_people.resolvedName')}, '')`.as('name'))
       .select((eb) => eb.fn.count('asset_face.id').as('faceCount'))
-      // grouped by the composite PRIMARY KEY — see face-repair-scan.repository.ts
-      .groupBy(['person.ownerId', 'person.personGroupId'])
-      .orderBy(sql`NULLIF(BTRIM(person.name), '') is null`, 'asc')
-      .orderBy('person.name', 'asc')
-      .orderBy('person.personGroupId', 'asc')
+      .select(sql<string>`count(*) over ()`.as('total'))
+      .groupBy([
+        'resolved_people.ownerId',
+        'resolved_people.personGroupId',
+        'resolved_people.faceAssetId',
+        'resolved_people.resolvedName',
+      ])
+      .orderBy(sql`${sql.ref('resolved_people.resolvedName')} IS NULL`, 'asc')
+      .orderBy(sql`${sql.ref('resolved_people.resolvedName')}`, 'asc')
+      .orderBy('resolved_people.personGroupId', 'asc')
       .limit(options.size + 1)
       .offset(options.page * options.size)
       .execute();
+
+    let total = rows.length > 0 ? Number(rows[0].total) : 0;
+    if (rows.length === 0 && options.page > 0) {
+      const totalRow = await resolvedBase()
+        .select((eb) => eb.fn.countAll<string>().as('count'))
+        .executeTakeFirstOrThrow();
+      total = Number(totalRow.count);
+    }
 
     const hasMore = rows.length > options.size;
     const people = rows.slice(0, options.size).map((row) => ({
@@ -89,7 +194,7 @@ export class FaceRepairRepository {
   // searchOwnerPeople's exact join conditions (deletedAt is null, isVisible = true) so faceCount agrees between
   // the browser grid and this review-page header — a mismatch there would read as a bug. No `@GenerateSql`:
   // this repository has none.
-  async getPersonMetadata(personGroupId: string): Promise<PersonMetadataRow | undefined> {
+  async getPersonMetadata(personGroupId: string, viewerId: string): Promise<PersonMetadataRow | undefined> {
     const row = await this.db
       .selectFrom('person')
       .leftJoin('asset_face', (join) =>
@@ -100,7 +205,7 @@ export class FaceRepairRepository {
       )
       .select([
         'person.personGroupId as id',
-        'person.name as name',
+        sql<string>`COALESCE(${personDisplayName('person', viewerId)}, '')`.as('name'),
         'person.ownerId as ownerId',
         'person.faceAssetId as thumbnailFaceId',
       ])

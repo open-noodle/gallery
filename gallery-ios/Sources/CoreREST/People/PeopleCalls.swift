@@ -59,6 +59,12 @@ public struct PeopleCalls: PeopleServer {
     }
   }
 
+  public func photos(of person: RemoteId, in space: RemoteId) async throws -> [RemoteId] {
+    let ids: [Tolerant<String>] = try await caller.fetch(
+      ApiRequest(method: "GET", path: ["shared-spaces", space.description, "people", person.description, "assets"]))
+    return ids.compactMap { $0.value.flatMap(RemoteId.init) }
+  }
+
   /// A space's person comes with the id of its profile and the space the photo was reached through; both are needed, or it is
   /// the owner's own (`person_api_repository.dart` `_toAssetPerson`). On another's photo nobody here owns the own ones.
   public func people(on asset: RemoteId, ownedByViewer: Bool) async throws -> [Person] {

@@ -561,6 +561,7 @@ DELETE FROM "system_metadata"
    'shared-space-face-job-cleanup-state',
    'face-suggestion-default-on-state',
    'person-suggestion-scan-job-cleanup-state',
+   'space-person-metadata-restore-state',
    'storage-template-s3-state'
  );
 
@@ -705,6 +706,7 @@ DROP TABLE IF EXISTS "shared_space_album_audit" CASCADE;
 DROP TABLE IF EXISTS "shared_space_album" CASCADE;
 DROP TABLE IF EXISTS "shared_space_album_folder_audit" CASCADE;
 DROP TABLE IF EXISTS "shared_space_album_folder" CASCADE;
+DROP TABLE IF EXISTS "shared_space_withheld_names" CASCADE;
 DROP TABLE IF EXISTS "shared_space_member" CASCADE;
 DROP TABLE IF EXISTS "shared_space" CASCADE;
 
@@ -1312,8 +1314,10 @@ DELETE FROM "kysely_migrations"
   '1801300000000-AddPersonIdentityManualLink',
   '1801400000000-AddSpacePersonMetadataAuthor',
   '1801500000000-AddSpacePeopleSync',
+  '1801650000000-RestoreSpacePersonMetadataAuthors',
   '1801800000000-AddImageAdjustLooks',
   '1802000000000-RaiseAspectClassPanoramaThreshold',
+  '1802300000000-AddSharedSpaceWithheldNames',
   -- Pre-rename name, recorded by builds from before the ledger split: this migration was
   -- renumbered off 1793000000000 when fork PR #1060 took that timestamp, but rolling RC instances
   -- had already recorded the pre-rename name. Drop that row too, or upstream's migrator aborts
@@ -1406,6 +1410,7 @@ BEGIN
        'shared_space_face_match_backfill_target',
        'shared_space_asset_audit', 'shared_space_member_audit',
        'shared_space_audit', 'shared_space_asset', 'shared_space_member',
+       'shared_space_withheld_names',
        'shared_space_album', 'shared_space_album_audit',
        'shared_space_album_user', 'shared_space_album_user_audit',
        'shared_space_album_hidden', 'shared_space_album_hidden_audit',
