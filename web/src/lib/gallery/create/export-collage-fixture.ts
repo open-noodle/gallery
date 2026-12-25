@@ -2,11 +2,16 @@
 // same collage. `node src/lib/gallery/create/export-collage-fixture.ts` from web/, then review the diff.
 import { writeFileSync } from 'node:fs';
 import { run } from './collage-fixture.ts';
-import { LAYOUTS, SHAPES, START_VIEW } from './collage.ts';
+import { LAYOUTS, SHAPES, START_VIEW, type Page } from './collage.ts';
 
 const counts = [2, 3, 4, 5, 6];
 const step = (fn: string, input: object) => ({ fn, input, expected: run(fn, input) });
-const page = (ratio: number, gap: number, hasTitle: boolean) => ({ ratio, gap, hasTitle });
+const page = (ratio: number, gap: number, hasTitle: boolean, more: Partial<Page> = {}) => ({
+  ratio,
+  gap,
+  hasTitle,
+  ...more,
+});
 
 const portrait = [3024, 4032];
 const landscape = [4032, 3024];
@@ -41,6 +46,46 @@ const cases = [
     steps: [step('getFrames', { layout: 'from-a-later-version', count: 3, page: page(1, 0, false) })],
   },
   { id: 'the title is a band at the bottom', steps: SHAPES.map(({ ratio }) => step('titleBox', { ratio })) },
+  {
+    id: 'a title takes the room its size and place need',
+    steps: SHAPES.flatMap(({ ratio }) =>
+      (['below', 'above', 'free'] as const).flatMap((titlePlace) =>
+        [24, 90, 180].flatMap((titleSize) => {
+          const titled = page(ratio, 14, true, { titlePlace, titleSize });
+          return [
+            step('titleBox', { page: titled }),
+            step('getFrames', { layout: 'grid-1', count: 3, page: titled }),
+            step('getFrames', { layout: 'slanted', count: 3, page: titled }),
+          ];
+        }),
+      ),
+    ),
+  },
+  {
+    id: 'the lines of a grid',
+    steps: ['grid-1', 'grid-2', 'grid-3', 'prints', 'centerpiece'].flatMap((layout) =>
+      counts.flatMap((count) => [
+        step('getLines', { layout, count, page: page(0.8, 14, false) }),
+        step('getLines', { layout, count, page: page(1.5, 40, true, { titlePlace: 'above' }) }),
+      ]),
+    ),
+  },
+  {
+    id: 'a line that was moved takes the photos beside it along',
+    steps: [
+      { layout: 'grid-1', count: 2, cuts: { x50: 0.7 } },
+      { layout: 'grid-1', count: 4, cuts: { x50: 0.3, y50: 0.62 } },
+      { layout: 'grid-2', count: 5, cuts: { x64: 0.5, y33: 0.2 } },
+      { layout: 'grid-2', count: 6, cuts: { x33: 0.25, x67: 0.8, y67: 0.55 } },
+      { layout: 'grid-3', count: 6, cuts: { x33: 0.4, y42: 0.3, y58: 0.75 } },
+      // Lines of another grid, and a layout without any.
+      { layout: 'grid-1', count: 3, cuts: { x64: 0.5 } },
+      { layout: 'centerpiece', count: 5, cuts: { x50: 0.7 } },
+    ].flatMap(({ layout, count, cuts }) => {
+      const moved = page(0.8, 14, false, { cuts });
+      return [step('getFrames', { layout, count, page: moved }), step('getLines', { layout, count, page: moved })];
+    }),
+  },
   {
     id: 'a crop fills its frame and stays on the photo',
     steps: [portrait, landscape, wide, tall].flatMap((photo) =>
@@ -91,7 +136,7 @@ const lines = cases.map(
       .join(',\n')}\n      ]\n    }`,
 );
 const notes =
-  'Written by web/src/lib/gallery/create/export-collage-fixture.ts. Boxes and paper are in thousandths of a page unit, the x, y and zoom of an expected view in millionths, all rounded to whole numbers (halves up).';
+  'Written by web/src/lib/gallery/create/export-collage-fixture.ts. Boxes, outlines, rims, paper and the length of a line are in thousandths of a page unit, the x, y and zoom of an expected view and the parts of a line (at, start, min, max) in millionths, all rounded to whole numbers (halves up).';
 writeFileSync(
   new URL('../../../../../gallery-android/fixtures/collage/collage.json', import.meta.url),
   `{\n  "format": 1,\n  "suite": "collage",\n  "source": "web/src/lib/gallery/create/collage.ts",\n  "notes": ${JSON.stringify(notes)},\n  "cases": [\n${lines.join(',\n')}\n  ]\n}\n`,
