@@ -301,7 +301,7 @@ private struct FilmClipList: View {
       Toggle(isOn: Binding { model.isHeard } set: { model.setHeard($0) }) {
         VStack(alignment: .leading, spacing: 2) {
           Text(tr(S.film_clip_sound))
-          Text(tr(S.film_clip_sound_hint)).font(.footnote).foregroundStyle(.secondary)
+          Text(tr(S.film_clip_sound_hint)).font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
       }
       .accessibilityIdentifier("film-clip-sound")

@@ -70,6 +70,12 @@ the web and both apps replay. The music leads the preview, so a photo changes on
 
 Only the server's film is the film. The preview is smaller, and its blur is each platform's own.
 
+A video in the preview is played by the platform's player, which follows the film: a jump when it is more than 0.3 seconds
+off, and none while it is still loading. It lies between two drawn layers, its still picture below and the next photo and
+the title above. The web page keeps every video open. A phone can decode only a few at once, so the apps open those that
+are seen and the next one: at most three. A video that cannot be played now stays its still picture, and is in the film
+all the same.
+
 ### A film is not kept for later
 
 A collage is a finished picture, so an app without a connection keeps it and uploads it later. A film is only a recipe, and
@@ -80,9 +86,10 @@ at once or says that it could not.
 
 | App     | Server                 | What one sees                                                              |
 | ------- | ---------------------- | -------------------------------------------------------------------------- |
-| New     | New                    | Films                                                                      |
+| New     | New                    | Films of photos and videos                                                 |
+| New     | Films, but no videos   | Films of photos: the server does not say `filmVideos`                      |
 | New     | Older, or stock Immich | No films: they are offered only once the server has answered for them      |
-| Older   | New                    | No films to make. Those made elsewhere are ordinary videos                 |
+| Older   | New                    | Films of photos, or none to make. Those made elsewhere are ordinary videos |
 | Offline | Any                    | No films until the server has answered once since the app was started      |
 
 ## Later

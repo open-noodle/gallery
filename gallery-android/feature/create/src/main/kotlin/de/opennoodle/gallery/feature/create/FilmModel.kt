@@ -84,7 +84,7 @@ class FilmModel(
   /** Another moment to show while the preview stands still: the one that is being chosen. */
   var glimpse by mutableStateOf<Double?>(null)
     private set
-  val playing = FilmClips(ports::video, ::follow, ::stop)
+  val playing: FilmClips = FilmClips(ports::video, ::follow, ::stop)
   private var last: Long? = null
 
   init {
@@ -205,7 +205,9 @@ class FilmModel(
   // The preview.
 
   /** The videos show what the film shows. */
-  fun follow() = playing.follow(clips, film.shots(shown), shown, isPlaying, isHeard)
+  fun follow() {
+    playing.follow(clips, film.shots(shown), shown, isPlaying, isHeard)
+  }
 
   fun play() {
     glimpse = null
