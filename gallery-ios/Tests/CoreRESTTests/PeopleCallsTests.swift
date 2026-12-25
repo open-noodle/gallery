@@ -98,6 +98,14 @@ struct PeopleCallsTests {
     #expect(server.requests.allSatisfy { $0.path == ["shared-spaces", Self.s, "people"] && Self.value($0, "type") == ["person"] })
   }
 
+  @Test func thePhotosOfASpacesPersonAreAskedOfTheSpace() async throws {
+    let server = Server { _ in #"["\#(Self.a)","no id","\#(Self.b)"]"# }
+    let photos = try await PeopleCalls(ApiCaller(server)).photos(of: RemoteId(Self.b)!, in: RemoteId(Self.s)!)
+    #expect(photos == [RemoteId(Self.a)!, RemoteId(Self.b)!])
+    #expect(server.requests.map(\.method) == ["GET"])
+    #expect(server.requests.map(\.path) == [["shared-spaces", Self.s, "people", Self.b, "assets"]])
+  }
+
   /// `getAssetPeople`: a space's person needs both its profile id and the space the photo came through.
   @Test func whoIsOnAPhotoIsTheSpacesWhereItCameThroughOne() async throws {
     let spaced = #"""
