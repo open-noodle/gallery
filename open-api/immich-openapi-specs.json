@@ -47176,6 +47176,10 @@
             "description": "Whether facial recognition is enabled",
             "type": "boolean"
           },
+          "filmVideos": {
+            "description": "Whether a film may have videos in it (`clips` of POST /films). Absent on older servers.",
+            "type": "boolean"
+          },
           "importFaces": {
             "description": "Whether face import is enabled",
             "type": "boolean"

@@ -4468,6 +4468,8 @@ export type ServerFeaturesDto = {
     email: boolean;
     /** Whether facial recognition is enabled */
     facialRecognition: boolean;
+    /** Whether a film may have videos in it (`clips` of POST /films). Absent on older servers. */
+    filmVideos?: boolean;
     /** Whether face import is enabled */
     importFaces: boolean;
     /** Whether takenAfter/takenBefore filters compare the local (wall-clock) taken time with an exclusive end. Absent on older servers, which compare the UTC instant with an inclusive end. */
