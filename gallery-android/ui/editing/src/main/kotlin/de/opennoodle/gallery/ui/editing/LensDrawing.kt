@@ -37,9 +37,11 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
 
-/** A picture that lenses are made of: shapes on a small canvas. */
-internal class LensPicture private constructor(private val width: Double, height: Double, private val shapes: List<Pair<Path, Paint>>) {
-  private val tall = height
+/**
+ * A picture that lenses are made of: shapes on a small canvas. Its sides are not called `width` and `height`: a canvas has
+ * those too, and inside of its blocks they would be meant.
+ */
+internal class LensPicture private constructor(private val wide: Double, private val tall: Double, private val shapes: List<Pair<Path, Paint>>) {
   val isEmpty: Boolean get() = shapes.isEmpty()
 
   /** Around a place, [across] wide. */
@@ -47,11 +49,11 @@ internal class LensPicture private constructor(private val width: Double, height
     translate(x.toFloat(), y.toFloat())
     scale(squeeze.toFloat(), 1f)
     rotate((turn * 180 / PI).toFloat())
-    val part = (across / width).toFloat()
+    val part = (across / wide).toFloat()
     scale(part, part)
-    translate((-width / 2).toFloat(), (-tall / 2).toFloat())
+    translate((-wide / 2).toFloat(), (-tall / 2).toFloat())
     // What is outside of it is not drawn on the web either.
-    clipRect(0f, 0f, width.toFloat(), tall.toFloat())
+    clipRect(0f, 0f, wide.toFloat(), tall.toFloat())
     for ((path, paint) in shapes) drawPath(path, paint)
   }
 
