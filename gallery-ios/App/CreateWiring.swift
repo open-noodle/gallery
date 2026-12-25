@@ -65,7 +65,7 @@ extension Features {
     return CreationsModel(ports)
   }
 
-  /// Until it is cancelled. The user who wants no memories gets no suggestions either.
+  /// Until it is cancelled. A user who wants no memories gets no suggestions either.
   func runCreations() async {
     memories.openExtra = { [weak self] id in
       guard let self else { return }
@@ -73,8 +73,20 @@ extension Features {
       sheets.present(AnyView(CreationsFlow(creations, start: id) { sheets.dismiss() }))
     }
     followCreations()
-    for await _ in core.memories.isOn.values() { await loadCreations() }
+    await withTaskGroup(of: Void.self) { group in
+      group.addTask { @MainActor in for await _ in self.core.memories.isOn.values() { await self.loadCreations() } }
+      group.addTask { @MainActor in
+        var wasReadOnly = self.core.appSettings.value.readOnly
+        for await now in self.core.appSettings.state.values() where now.readOnly != wasReadOnly {
+          wasReadOnly = now.readOnly
+          await self.loadCreations()
+        }
+      }
+    }
   }
+
+  /// Not in the hands of somebody else, who can answer nothing.
+  private var showsCreations: Bool { core.memories.isOn.value && !core.appSettings.value.readOnly }
 
   func refreshMemories() {
     memories.refresh()
@@ -82,7 +94,7 @@ extension Features {
   }
 
   private func loadCreations() async {
-    guard core.memories.isOn.value else { return memories.show([]) }
+    guard showsCreations else { return memories.show([]) }
     await creations.load()
     await creations.drawAll()
     showCreations()
@@ -98,7 +110,7 @@ extension Features {
 
   private func showCreations() {
     let all = creations.suggestions
-    memories.show(core.memories.isOn.value ? all.map {
+    memories.show(showsCreations ? all.map {
       MemoryExtra(id: $0.id, title: $0.title, label: "\($0.title), \($0.reason)", image: $0.image)
     } : [])
   }

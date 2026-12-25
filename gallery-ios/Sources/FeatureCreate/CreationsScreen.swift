@@ -119,7 +119,7 @@ private struct CreationCard: View {
       FlowLayout(spacing: 10) {
         Button(tr(S.creation_turn_rule_off)) {
           let name = item.creation.rule.map(words.name) ?? ""
-          Task { if await model.turnOff(item.id) { model.ports.say(tr(S.creation_rule_off, ["name": .text(name)])) } }
+          Task { model.ports.say(await model.turnOff(item.id) ? tr(S.creation_rule_off, ["name": .text(name)]) : tr(S.errors_something_went_wrong)) }
         }
         .button(.secondary, small: true).accessibilityIdentifier("creation-turn-off")
         Button(tr(S.creation_just_this)) { model.remove(item.id) }.button(.secondary, small: true).accessibilityIdentifier("creation-just-this")
