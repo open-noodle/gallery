@@ -137,6 +137,60 @@ struct CollageDrawingTests {
     }
   }
 
+  @Test func aTitleOnThePhotosIsWhereItWasPutInItsColorSizeAndFont() async throws {
+    for font in CollageMaker.TitleFont.allCases {
+      let maker = try maker(2, title: "III") { maker in
+        maker.setLayout(.grid1)
+        maker.design.titleSize = 180
+        maker.design.titleFont = font
+        maker.design.titleColor = 0x20A040
+        maker.moveTitle(to: Collage.Point(x: 0.3, y: 0.25))
+      }
+      let title = try #require(CollageDrawing.Title(maker.design)), box = title.box
+      #expect(title.size == 180 && !title.hasShadow, "dark letters need no shadow")
+      #expect(abs(box.x + box.width / 2 - 300) < 1 && abs(box.y + box.height / 2 - maker.design.page.height * 0.25) < 1)
+      let pixels = try await draw(maker, Dictionary(uniqueKeysWithValues: maker.chosen.map { ($0, picture(400, 400, red)) }))
+      let inked = stride(from: box.y, to: box.y + box.height, by: 3).contains { y in
+        stride(from: box.x, to: box.x + box.width, by: 1).contains { pixels.isNear($0, y, green, within: 25) }
+      }
+      #expect(inked, "\(font)")
+      #expect(pixels.isNear(300, box.y + box.height + 60, red), "nothing under it")
+    }
+  }
+
+  @Test func lightLettersOnAPhotoHaveAShadowAndABandHoldsTheLargestOnes() throws {
+    var design = try maker(2, title: "Oslo").design
+    #expect(CollageDrawing.Title(design)?.hasShadow == false && CollageDrawing.Title(design)?.size == 60)
+    design.titlePlace = .free
+    #expect(CollageDrawing.Title(design)?.hasShadow == true)
+    design.titlePlace = .above
+    design.titleSize = 180
+    design.ratio = 1.5
+    let title = try #require(CollageDrawing.Title(design)), band = design.page.titleBox
+    #expect(title.size < 180 && title.box.y >= band.y && title.box.y + title.box.height <= band.y + band.height)
+    #expect(band.y + band.height < design.page.height / 3)
+    design.title = "  "
+    #expect(CollageDrawing.Title(design) == nil)
+  }
+
+  @Test func slantedPhotosShareNoCornerAndACenterpieceHasARingOfTheBackground() async throws {
+    let slanted = try maker(2) { $0.setLayout(.slanted) }
+    let images = Dictionary(uniqueKeysWithValues: slanted.chosen.map { ($0, picture(400, 400, red)) })
+    let first = slanted.frames[0], outline = try #require(first.outline), leaning = try await draw(slanted, images)
+    // High pages are cut by lines that lean sideways: one of the lower corners is higher than the other.
+    let cut = try #require(outline.filter { $0.y < first.box.y + first.box.height - 5 }.max { $0.y < $1.y })
+    #expect(leaning.isNear(min(max(cut.x, 20), 980), cut.y + 8, 0xFFFFFF), "the corner of its box is not the photo's")
+    #expect(leaning.isNear(500, first.box.y + 100, red))
+    let center = try maker(2) { maker in
+      maker.setLayout(.centerpiece)
+      maker.design.background = 0xBCD7E6
+    }
+    let round = center.frames[1], ring = try #require(round.rim), page = try await draw(center, images)
+    let middle = round.box.y + round.box.height / 2
+    #expect(page.isNear(round.box.x - ring / 2, middle, 0xBCD7E6) && page.isNear(round.box.x + 20, middle, red))
+    #expect(page.isNear(round.box.x - ring - 20, middle, red))
+  }
+
   @Test func asksForNoMorePixelsThanAFrameShows() throws {
     let maker = try maker(2) { $0.setLayout(.grid1) }
     let photo = maker.photos[0], frame = maker.frames[0], scale = CollageDrawing.savedWidth(maker.design.ratio) / Collage.pageWidth

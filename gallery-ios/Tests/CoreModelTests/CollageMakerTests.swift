@@ -62,6 +62,46 @@ struct CollageMakerTests {
     #expect(maker.view(of: maker.chosen[0]).x < Collage.View.start.x)
   }
 
+  @Test func aLineReturnsToItsPlaceAndIsHeldBeforeAPhotoGetsTooNarrow() throws {
+    var maker = try make(4, 4)
+    maker.setLayout(.grid1)
+    let line = try #require(maker.lines.first)
+    let before = maker.frames
+    maker.move(line, to: 0.7)
+    #expect(maker.design.cuts[line.id] == 0.7 && maker.frames != before)
+    maker.move(line, to: 5)
+    #expect(maker.design.cuts[line.id] == line.max)
+    maker.move(line, to: line.start + 0.01)
+    #expect(maker.frames == before)
+  }
+
+  @Test func movedLinesAreForgottenWithAnotherLayoutOrNumberOfPhotos() throws {
+    var maker = try make(6, 4)
+    maker.setLayout(.grid1)
+    let line = try #require(maker.lines.first)
+    maker.move(line, to: 0.7)
+    let pulled = maker
+    maker.select(0)
+    maker.choose(.number(6))
+    #expect(maker.design.cuts == [line.id: 0.7], "another photo in the same place leaves them")
+    maker.choose(.number(5))
+    #expect(maker.design.cuts.isEmpty && maker.chosen.count == 5)
+    maker = pulled
+    maker.setLayout(.grid2)
+    #expect(maker.design.cuts.isEmpty)
+  }
+
+  @Test func aTitleThatIsMovedIsOnThePhotosAndCannotBeLost() throws {
+    var maker = try make(3, 3)
+    maker.design.title = "Oslo"
+    #expect(maker.design.page.titleBox.height == 90 && maker.design.titlePlace == .below)
+    maker.moveTitle(to: Collage.Point(x: 0.51, y: 3))
+    #expect(maker.design.titlePlace == .free && maker.design.titleAt == Collage.Point(x: 0.5, y: 0.96))
+    var untitled = maker
+    untitled.design.title = " "
+    #expect(maker.frames == untitled.frames, "a title on the photos takes no room from them")
+  }
+
   @Test func worksWithPhotosWhoseSizeIsNotKnown() throws {
     let maker = try #require(CollageMaker([CreatePhoto(id: .number(1)), CreatePhoto(id: .number(2))]))
     #expect(maker.chosen == [.number(1), .number(2)])

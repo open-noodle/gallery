@@ -11,6 +11,8 @@ public struct CollageScreen: View {
   private let close: (() -> Void)?
   @Environment(\.strings) private var tr
   @Environment(\.horizontalSizeClass) private var width
+  @Environment(\.verticalSizeClass) private var height
+  @FocusState private var isNaming: Bool
 
   /// `close` where it is a sheet of its own.
   public init(_ ports: CreatePorts, _ start: CollageStart, close: (() -> Void)? = nil) {
@@ -26,22 +28,28 @@ public struct CollageScreen: View {
   public var body: some View {
     Group {
       if let model {
-        ScrollView {
-          if width == .regular {
-            HStack(alignment: .top, spacing: 32) {
-              VStack(spacing: 18) { page(model) }
-              DesignView(model: model).frame(width: 320)
+        // The page stays in view while its looks are changed.
+        GeometryReader { room in
+          if width == .regular || height == .compact {
+            HStack(alignment: .top, spacing: 20) {
+              VStack(spacing: 12) {
+                page(model)
+                SelectedView(model: model)
+              }
+              .padding(.leading, 18)
+              controls(model) { StripView(model: model) }.frame(width: min(360, room.size.width * 0.45))
             }
-            .padding(24)
+            .padding(.top, 8)
           } else {
-            VStack(spacing: 22) {
-              page(model)
-              DesignView(model: model)
+            VStack(spacing: 0) {
+              page(model).frame(maxHeight: max(170, room.size.height * 0.46)).padding(.horizontal, 18).padding(.vertical, 8)
+              controls(model) {
+                SelectedView(model: model).padding(.horizontal, 18)
+                StripView(model: model)
+              }
             }
-            .padding(.vertical, 12)
           }
         }
-        .scrollDismissesKeyboard(.interactively)
         .task(id: model.maker.chosen) { await model.load() }
         .onChange(of: model.saving) { _, now in
           switch now {
@@ -64,10 +72,21 @@ public struct CollageScreen: View {
   }
 
   @ViewBuilder private func page(_ model: CollageModel) -> some View {
-    SavedNotice(saving: model.saving).padding(.horizontal, 18)
-    PageView(model: model).padding(.horizontal, 18)
-    SelectedView(model: model).padding(.horizontal, 18)
-    StripView(model: model)
+    VStack(spacing: 8) {
+      SavedNotice(saving: model.saving)
+      PageView(model: model, isNaming: $isNaming)
+    }
+  }
+
+  private func controls(_ model: CollageModel, @ViewBuilder _ first: () -> some View) -> some View {
+    ScrollView {
+      VStack(spacing: 22) {
+        first()
+        CollageControls(model: model, isNaming: $isNaming)
+      }
+      .padding(.top, 8).padding(.bottom, 24)
+    }
+    .scrollDismissesKeyboard(.interactively)
   }
 }
 
@@ -84,10 +103,15 @@ private struct SavedNotice: View {
   }
 }
 
-/// The page itself. A frame is tapped to select its photo, which is then dragged and pinched in it.
+/// The page itself. A frame is tapped to select its photo, which is then dragged and pinched in it. While none is, the lines between
+/// the photos of a grid can be pulled. The title goes where it is dragged.
 private struct PageView: View {
   let model: CollageModel
+  let isNaming: FocusState<Bool>.Binding
   @State private var dragged = CGSize.zero
+  /// Where the title or a line was when a finger took it.
+  @State private var titleFrom: Collage.Point?
+  @State private var lineFrom: Double?
   @State private var pinchedFrom: Double?
   @Environment(\.strings) private var tr
 
@@ -103,15 +127,22 @@ private struct PageView: View {
             let drawing = CollageDrawing(maker.design, frames, width: size.width)
             drawing.begin(context, shadowDown: 1)
             for index in frames.indices { drawing.photo(context, at: index, pictures[index], views[index]) }
-            drawing.end(context)
+            drawing.end(context, shadowDown: 1)
           }
         }
         .accessibilityHidden(true)
         ForEach(frames.indices, id: \.self) { index in
           spot(index, frames[index], scale, isSelected: maker.selected == index)
         }
+        if maker.selected == nil {
+          let lines = maker.lines
+          ForEach(lines.indices, id: \.self) { handle($0, lines[$0], scale, isCrossed: lines[$0].isCrossed(by: lines)) }
+        }
+        if let title = CollageDrawing.Title(maker.design) { titleSpot(title.box, scale, maker.design.page) }
       }
     }
+    // A collage is a picture: it does not turn around with the language.
+    .environment(\.layoutDirection, .leftToRight)
     .aspectRatio(maker.design.ratio, contentMode: .fit)
     .clipShape(.rect(cornerRadius: 4))
     .shadow(color: .black.opacity(0.2), radius: 14, y: 5)
@@ -119,7 +150,8 @@ private struct PageView: View {
   }
 
   private func spot(_ index: Int, _ frame: Collage.Frame, _ scale: Double, isSelected: Bool) -> some View {
-    let box = frame.box, shape = frame.isRound ? AnyShape(.circle) : AnyShape(.rect(cornerRadius: 3))
+    let box = frame.box
+    let shape = frame.outline.map { AnyShape(Corners($0, of: box)) } ?? (frame.isRound ? AnyShape(.circle) : AnyShape(.rect(cornerRadius: 3)))
     return Button {
       Haptics.shared.play(.tick)
       model.change { $0.select(index) }
@@ -147,6 +179,67 @@ private struct PageView: View {
       }
     }
     .accessibilityIdentifier("collage-frame-\(index)")
+  }
+
+  private func handle(_ index: Int, _ line: Collage.Line, _ scale: Double, isCrossed: Bool) -> some View {
+    let isUpright = line.axis == .x, part = isCrossed ? 0.25 : 0.5, long = isUpright ? line.box.height : line.box.width
+    let grip = min(34, long * scale * 0.5)
+    return Capsule().fill(.tint).overlay { Capsule().strokeBorder(.white, lineWidth: 1) }.shadow(radius: 1)
+      .frame(width: isUpright ? 8 : grip, height: isUpright ? grip : 8)
+      .frame(width: isUpright ? 36 : max(44, grip), height: isUpright ? max(44, grip) : 36)
+      .contentShape(.rect)
+      .highPriorityGesture(
+        DragGesture(minimumDistance: 2, coordinateSpace: .global)
+          .onChanged { now in
+            let from = lineFrom ?? line.at
+            lineFrom = from
+            let by = isUpright ? now.translation.width : now.translation.height
+            model.change { $0.move(line, to: from + by / scale / line.length) }
+          }
+          .onEnded { _ in lineFrom = nil }
+      )
+      .accessibilityElement()
+      .accessibilityLabel(tr(S.collage_move_line))
+      .accessibilityValue(line.at.formatted(.percent.precision(.fractionLength(0))))
+      .accessibilityAdjustableAction { direction in
+        model.change { $0.move(line, to: line.at + (direction == .increment ? 0.03 : -0.03)) }
+      }
+      .accessibilityIdentifier("collage-line-\(index)")
+      .position(
+        x: (line.box.x + line.box.width * (isUpright ? 0 : part)) * scale, y: (line.box.y + line.box.height * (isUpright ? part : 0)) * scale)
+  }
+
+  private func titleSpot(_ box: Collage.Box, _ scale: Double, _ page: Collage.Page) -> some View {
+    let at = Collage.Point(x: (box.x + box.width / 2) / Collage.pageWidth, y: (box.y + box.height / 2) / page.height)
+    return Color.clear
+      .frame(width: max(44, box.width * scale), height: max(44, box.height * scale))
+      .contentShape(.rect)
+      .onTapGesture { isNaming.wrappedValue = true }
+      .highPriorityGesture(
+        DragGesture(minimumDistance: 4, coordinateSpace: .global)
+          .onChanged { now in
+            let from = titleFrom ?? at
+            titleFrom = from
+            let x = now.translation.width / scale / Collage.pageWidth, y = now.translation.height / scale / page.height
+            model.change { $0.moveTitle(to: Collage.Point(x: from.x + x, y: from.y + y)) }
+          }
+          .onEnded { _ in titleFrom = nil }
+      )
+      .accessibilityElement()
+      .accessibilityAddTraits(.isButton)
+      .accessibilityLabel(tr(S.collage_move_title))
+      .accessibilityAction { isNaming.wrappedValue = true }
+      .accessibilityScrollAction { edge in
+        let step = 0.04, by = switch edge {
+        case .top: (0.0, step)
+        case .bottom: (0.0, -step)
+        case .leading: (step, 0.0)
+        case .trailing: (-step, 0.0)
+        }
+        model.change { $0.moveTitle(to: Collage.Point(x: at.x + by.0, y: at.y + by.1)) }
+      }
+      .accessibilityIdentifier("collage-move-title")
+      .position(x: (box.x + box.width / 2) * scale, y: (box.y + box.height / 2) * scale)
   }
 
   private func move(_ index: Int, _ scale: Double) -> some Gesture {
@@ -192,7 +285,7 @@ private struct SelectedView: View {
       }
       .frame(minHeight: 44)
     } else {
-      Text(tr(S.collage_hint)).font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center).frame(minHeight: 44)
+      Text(maker.lines.isEmpty ? tr(S.collage_hint) : tr(S.collage_hint) + " " + tr(S.collage_line_hint)).font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center).frame(minHeight: 44)
     }
   }
 }
@@ -245,124 +338,6 @@ private struct StripView: View {
     .accessibilityLabel(tr(S.collage_photo_number, ["number": .number(index + 1)]))
     .accessibilityAddTraits(isChosen ? .isSelected : [])
     .accessibilityIdentifier("collage-choice-\(index)")
-  }
-}
-
-/// Layout, shape, background, spacing, corners and title.
-private struct DesignView: View {
-  let model: CollageModel
-  @Environment(\.strings) private var tr
-
-  var body: some View {
-    let design = model.maker.design
-    VStack(alignment: .leading, spacing: 22) {
-      section(S.collage_layout) {
-        ForEach(Array(Collage.Layout.allCases.enumerated()), id: \.element) { index, layout in
-          chip(isOn: design.layout == layout, tr(S.collage_layout_number, ["number": .number(index + 1)]), "collage-layout-\(layout.rawValue)") {
-            model.change { $0.setLayout(layout) }
-          } label: {
-            LayoutPicture(layout: layout, count: model.maker.chosen.count, page: design.page)
-          }
-        }
-      }
-      section(S.collage_shape) {
-        ForEach(Collage.shapes, id: \.label) { shape in
-          chip(isOn: design.ratio == shape.ratio, shape.label, "collage-shape-\(shape.label)") {
-            model.change { $0.design.ratio = shape.ratio }
-          } label: {
-            VStack(spacing: 5) {
-              RoundedRectangle(cornerRadius: 3).stroke(lineWidth: 2).aspectRatio(shape.ratio, contentMode: .fit).frame(width: 26, height: 26)
-              Text(shape.label).font(.caption2.monospacedDigit())
-            }
-          }
-        }
-      }
-      section(S.collage_background) {
-        ForEach(Array(Collage.backgrounds.enumerated()), id: \.element) { index, background in
-          Button { model.change { $0.design.background = background } } label: {
-            Circle().fill(Color(cgColor: CollageDrawing.color(background)))
-              .overlay { Circle().strokeBorder(.separator) }
-              .frame(width: 34, height: 34)
-              .padding(5)
-              .overlay { if design.background == background { Circle().strokeBorder(.tint, lineWidth: 3) } }
-          }
-          .buttonStyle(PressStyle())
-          .accessibilityLabel(tr(S.collage_background_number, ["number": .number(index + 1)]))
-          .accessibilityAddTraits(design.background == background ? .isSelected : [])
-          .accessibilityIdentifier("collage-background-\(index)")
-        }
-      }
-      slider(S.collage_spacing, 40, design.gap) { gap in model.change { $0.design.gap = gap } }
-      slider(S.collage_corners, 80, design.corners) { corners in model.change { $0.design.corners = corners } }
-      VStack(alignment: .leading, spacing: 8) {
-        Text(tr(S.collage_title)).font(.headline).accessibilityHidden(true)
-        TextField(tr(S.collage_title), text: Binding { design.title } set: { title in model.change { $0.design.title = String(title.prefix(80)) } })
-          .submitLabel(.done)
-          .padding(.horizontal, 14).padding(.vertical, 12)
-          .background(.fill.tertiary, in: .rect(cornerRadius: 14))
-          .accessibilityIdentifier("collage-title")
-      }
-      .padding(.horizontal, 18)
-    }
-  }
-
-  private func section(_ title: StringKey, @ViewBuilder _ content: () -> some View) -> some View {
-    VStack(alignment: .leading, spacing: 8) {
-      Text(tr(title)).font(.headline).padding(.horizontal, 18).accessibilityAddTraits(.isHeader)
-      ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 10) { content() }.padding(.horizontal, 18) }
-    }
-  }
-
-  private func chip(
-    isOn: Bool, _ label: String, _ id: String, action: @escaping () -> Void, @ViewBuilder label picture: () -> some View
-  ) -> some View {
-    Button {
-      Haptics.shared.play(.tick)
-      action()
-    } label: {
-      picture()
-        .foregroundStyle(.primary)
-        .frame(width: 62, height: 62)
-        .background(.fill.tertiary, in: .rect(cornerRadius: 12))
-        .overlay { if isOn { RoundedRectangle(cornerRadius: 12).strokeBorder(.tint, lineWidth: 3) } }
-    }
-    .buttonStyle(PressStyle())
-    .accessibilityElement(children: .ignore)
-    .accessibilityLabel(label)
-    .accessibilityAddTraits(isOn ? [.isButton, .isSelected] : .isButton)
-    .accessibilityIdentifier(id)
-  }
-
-  private func slider(_ title: StringKey, _ end: Double, _ value: Double, _ set: @escaping (Double) -> Void) -> some View {
-    VStack(alignment: .leading, spacing: 4) {
-      Text(tr(title)).font(.headline).accessibilityHidden(true)
-      Slider(value: Binding { value } set: { set($0) }, in: 0...end) { Text(tr(title)) }
-    }
-    .padding(.horizontal, 18)
-  }
-}
-
-private struct LayoutPicture: View {
-  let layout: Collage.Layout, count: Int, page: Collage.Page
-
-  var body: some View {
-    var wide = page
-    wide.gap = 30
-    let frames = Collage.frames(layout, count: count, page: wide)
-    return Canvas { context, size in
-      let scale = size.width / Collage.pageWidth
-      for frame in frames {
-        var turned = context
-        turned.translateBy(x: (frame.box.x + frame.box.width / 2) * scale, y: (frame.box.y + frame.box.height / 2) * scale)
-        turned.rotate(by: .degrees(frame.turn))
-        let box = CGRect(
-          x: -frame.box.width * scale / 2, y: -frame.box.height * scale / 2, width: frame.box.width * scale, height: frame.box.height * scale)
-        turned.fill(frame.isRound ? Path(ellipseIn: box) : Path(roundedRect: box, cornerRadius: 1.5), with: .foreground)
-      }
-    }
-    .aspectRatio(page.ratio, contentMode: .fit)
-    .frame(maxWidth: 46, maxHeight: 46)
-    .opacity(0.7)
   }
 }
 #endif

@@ -12,7 +12,9 @@ public enum Collage {
   /// The pages' shapes: width by height.
   public static let shapes: [(label: String, ratio: Double)] = [("4:5", 4.0 / 5), ("1:1", 1), ("9:16", 9.0 / 16), ("3:2", 3.0 / 2)]
   public static let backgrounds: [UInt32] = [0xFFFFFF, 0xF3EAD9, 0x18191C, 0xF6C9C4, 0xBCD7E6, 0xC9D8BD]
-  static let titleHeight = 110.0
+  /// Height of the title's letters, in units of the page.
+  public static let titleSizes = 24.0...180
+  public static let titleStart = 60.0
 
   public struct Size: Hashable, Sendable {
     public var width, height: Double
@@ -25,6 +27,11 @@ public enum Collage {
       (self.x, self.y, self.width, self.height) = (x, y, width, height)
     }
     public var size: Size { Size(width, height) }
+  }
+
+  public struct Point: Hashable, Sendable {
+    public var x, y: Double
+    public init(x: Double, y: Double) { (self.x, self.y) = (x, y) }
   }
 
   /// White paper around a photo, as on a print; `bottom` is the wider edge, and can reach under other frames.
@@ -40,9 +47,23 @@ public enum Collage {
     /// Its corners stay square whatever the page's setting.
     public var isSquare = false
     public var paper: Paper?
+    /// The corners of a photo that is not cut straight, on the page.
+    public var outline: [Point]?
+    /// Lies on other photos, with a ring of the background this wide around it.
+    public var rim: Double?
 
-    public init(box: Box, turn: Double = 0, isRound: Bool = false, isSquare: Bool = false, paper: Paper? = nil) {
+    public init(
+      box: Box, turn: Double = 0, isRound: Bool = false, isSquare: Bool = false, paper: Paper? = nil, outline: [Point]? = nil, rim: Double? = nil
+    ) {
       (self.box, self.turn, self.isRound, self.isSquare, self.paper) = (box, turn, isRound, isSquare, paper)
+      (self.outline, self.rim) = (outline, rim)
+    }
+
+    fileprivate func moved(down: Double) -> Frame {
+      var frame = self
+      frame.box.y += down
+      frame.outline = outline?.map { Point(x: $0.x, y: $0.y + down) }
+      return frame
     }
   }
 
@@ -54,25 +75,47 @@ public enum Collage {
     public static let start = View(x: 0.5, y: 0.42, zoom: 1)
   }
 
+  /// `free` is anywhere on the page, over the photos.
+  public enum TitlePlace: String, CaseIterable, Sendable { case below, above, free }
+
   public struct Page: Hashable, Sendable {
     public var ratio, gap: Double
     public var hasTitle: Bool
-    public init(ratio: Double, gap: Double, hasTitle: Bool) { (self.ratio, self.gap, self.hasTitle) = (ratio, gap, hasTitle) }
+    public var titlePlace: TitlePlace
+    public var titleSize: Double
+    public var cuts: Cuts
+
+    public init(
+      ratio: Double, gap: Double, hasTitle: Bool, titlePlace: TitlePlace = .below, titleSize: Double = titleStart, cuts: Cuts = [:]
+    ) {
+      (self.ratio, self.gap, self.hasTitle) = (ratio, gap, hasTitle)
+      (self.titlePlace, self.titleSize, self.cuts) = (titlePlace, titleSize, cuts)
+    }
 
     public var height: Double { pageWidth / ratio }
-    /// Where the title goes: a band at the bottom of the page.
-    public var titleBox: Box { Box(x: 40, y: height - titleHeight, width: pageWidth - 80, height: titleHeight - 20) }
-    var room: Size { Size(pageWidth, height - (hasTitle ? titleHeight : 0)) }
+    /// The band of the page that is the title's alone: its size and room around it, up to a part of the page.
+    var titleBand: Double { hasTitle && titlePlace != .free ? min(titleSize * (11.0 / 6), height * 0.22) : 0 }
+    /// Where a title above or below the photos goes.
+    public var titleBox: Box {
+      let band = titleBand, high = (band * 9) / 11
+      return Box(x: 40, y: titlePlace == .above ? band - high : height - band, width: pageWidth - 80, height: high)
+    }
+    var room: Size { Size(pageWidth, height - titleBand) }
   }
 
   public enum Layout: String, CaseIterable, Sendable {
     case grid1 = "grid-1"
     case grid2 = "grid-2"
     case grid3 = "grid-3"
-    case prints, booth, portholes
+    case prints, booth, portholes, slanted, centerpiece, steps, strip, bubbles
   }
 
   public static func frames(_ layout: Layout, count: Int, page: Page) -> [Frame] {
+    let frames = inRoom(layout, count, page)
+    return page.titlePlace == .above && page.titleBand > 0 ? frames.map { $0.moved(down: page.titleBand) } : frames
+  }
+
+  private static func inRoom(_ layout: Layout, _ count: Int, _ page: Page) -> [Frame] {
     switch layout {
     case .grid1: grid(0, count, page)
     case .grid2: grid(1, count, page)
@@ -80,15 +123,29 @@ public enum Collage {
     case .prints: prints(count, page)
     case .booth: booth(count, page)
     case .portholes: portholes(count, page)
+    case .slanted: slanted(count, page.room, page.gap)
+    case .centerpiece: centerpiece(under(count - 1, page), page.room, page.gap)
+    case .steps: steps(count, page.room, page.gap)
+    case .strip: bigAndStrip(count, page.room, page.gap)
+    case .bubbles: bubbles(count, page.room, page.gap)
     }
   }
 
   // MARK: Layouts
 
+  /// What lies under a centerpiece.
+  private static func under(_ count: Int, _ page: Page) -> [Frame] {
+    let gap = page.gap, room = page.room
+    if count == 1 { return [Frame(box: Box(x: gap, y: gap, width: room.width - 2 * gap, height: room.height - 2 * gap))] }
+    var uncut = page
+    uncut.cuts = [:]
+    return grid(0, count, uncut)
+  }
+
   /// The gap is the same between photos and around the page.
   private static func grid(_ index: Int, _ count: Int, _ page: Page) -> [Frame] {
     let gap = page.gap, room = page.room
-    return CollageGrids.parts(count, index).map { part in
+    return moved(CollageGrids.parts(count, index), page.cuts).map { part in
       Frame(
         box: Box(
           x: gap / 2 + part[0] * (room.width - gap) + gap / 2, y: gap / 2 + part[1] * (room.height - gap) + gap / 2,

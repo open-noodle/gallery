@@ -25,11 +25,13 @@ public struct CollageDrawing {
 
   public static func savedWidth(_ ratio: Double) -> Double { (ratio >= 1 ? savedSide : savedSide * ratio).rounded() }
 
-  /// Black or white, whichever can be read on the background.
   public static func isDark(_ background: UInt32) -> Bool {
     let red = Double(background >> 16 & 0xFF), green = Double(background >> 8 & 0xFF), blue = Double(background & 0xFF)
     return red * 0.299 + green * 0.587 + blue * 0.114 <= 140
   }
+
+  /// Black or white, whichever can be read on the background.
+  static func ink(on background: UInt32) -> UInt32 { isDark(background) ? 0xFFFFFF : 0x18191C }
 
   static func color(_ rgb: UInt32) -> CGColor {
     CGColor(srgbRed: CGFloat(rgb >> 16 & 0xFF) / 255, green: CGFloat(rgb >> 8 & 0xFF) / 255, blue: CGFloat(rgb & 0xFF) / 255, alpha: 1)
@@ -59,7 +61,14 @@ public struct CollageDrawing {
   public func photo(_ context: CGContext, at index: Int, _ image: CGImage?, _ view: Collage.View) {
     let frame = frames[index]
     inFrame(context, frame) { box in
-      if frame.isRound {
+      if let rim = frame.rim {
+        context.setFillColor(Self.color(design.background))
+        context.fillEllipse(in: box.insetBy(dx: -rim, dy: -rim))
+      }
+      if let outline = frame.outline {
+        context.addLines(between: outline.map { CGPoint(x: $0.x - frame.box.x + box.minX, y: $0.y - frame.box.y + box.minY) })
+        context.closePath()
+      } else if frame.isRound {
         context.addEllipse(in: box)
       } else {
         let radius = frame.isSquare ? 0 : min(design.corners, box.width / 2, box.height / 2)
@@ -83,33 +92,76 @@ public struct CollageDrawing {
     }
   }
 
-  public func end(_ context: CGContext) {
-    guard design.page.hasTitle else { return }
-    let box = design.page.titleBox, text = design.title.trimmingCharacters(in: .whitespacesAndNewlines)
-    var size = 60.0, line = Self.line(text, size, design.background)
-    while size > 18, CTLineGetTypographicBounds(line, nil, nil, nil) > box.width {
-      size -= 2
-      line = Self.line(text, size, design.background)
-    }
-    var ascent: CGFloat = 0, descent: CGFloat = 0
-    let width = CTLineGetTypographicBounds(line, &ascent, &descent, nil)
-    // One that is still too long is pressed together, as a browser does.
-    let press = min(1, box.width / max(width, 1))
+  /// The title, over everything.
+  public func end(_ context: CGContext, shadowDown: Double) {
+    guard let title = Title(design) else { return }
     context.saveGState()
     context.scaleBy(x: scale, y: scale)
-    context.translateBy(x: box.x + box.width / 2 - width * press / 2, y: box.y + box.height / 2 + (ascent - descent) / 2)
-    context.scaleBy(x: press, y: -1)
+    if title.hasShadow {
+      context.setShadow(
+        offset: CGSize(width: 0, height: title.size * 0.03 * scale * shadowDown), blur: title.size * 0.25 * scale,
+        color: CGColor(srgbRed: 0, green: 0, blue: 0, alpha: 0.55))
+    }
+    context.translateBy(x: title.middle.x - title.width * title.press / 2, y: title.middle.y + (title.ascent - title.descent) / 2)
+    context.scaleBy(x: title.press, y: -1)
     context.textMatrix = .identity
     context.textPosition = .zero
-    CTLineDraw(line, context)
+    CTLineDraw(title.line, context)
     context.restoreGState()
   }
 
-  private static func line(_ text: String, _ size: Double, _ background: UInt32) -> CTLine {
-    let font = CTFontCreateUIFontForLanguage(.emphasizedSystem, size, nil) ?? CTFontCreateWithName("Helvetica-Bold" as CFString, size, nil)
-    let ink = color(isDark(background) ? 0xFFFFFF : 0x18191C)
-    let attributes = [kCTFontAttributeName: font, kCTForegroundColorAttributeName: ink] as CFDictionary
-    return CTLineCreateWithAttributedString(CFAttributedStringCreate(nil, text as CFString, attributes)!)
+  /// The words of a page, as large as they fit, and where they are.
+  struct Title {
+    let line: CTLine
+    /// Of the letters, in units of the page.
+    let size: Double
+    let middle: Collage.Point
+    let width, ascent, descent: Double
+    /// Fonts are not exactly as wide in every size: what is still too wide is pressed together.
+    let press: Double
+    /// Light letters on a photo have to be readable on a light one.
+    let hasShadow: Bool
+
+    init?(_ design: CollageMaker.Design) {
+      let page = design.page
+      guard page.hasTitle else { return nil }
+      let box = page.titleBox, text = design.title.trimmingCharacters(in: .whitespacesAndNewlines), isFree = design.titlePlace == .free
+      middle = isFree
+        ? Collage.Point(x: design.titleAt.x * Collage.pageWidth, y: design.titleAt.y * page.height)
+        : Collage.Point(x: box.x + box.width / 2, y: box.y + box.height / 2)
+      let ink = design.titleColor ?? (isFree ? 0xFFFFFF : CollageDrawing.ink(on: design.background))
+      // Its band is not as high as the largest letters on a low page.
+      let wanted = isFree ? design.titleSize : min(design.titleSize, (box.height * 2) / 3)
+      let wide = CTLineGetTypographicBounds(Self.line(text, wanted, design.titleFont, ink), nil, nil, nil)
+      size = wide > box.width ? wanted * box.width / wide : wanted
+      line = Self.line(text, size, design.titleFont, ink)
+      var up: CGFloat = 0, down: CGFloat = 0
+      width = CTLineGetTypographicBounds(line, &up, &down, nil)
+      (ascent, descent) = (up, down)
+      press = min(1, box.width / max(width, 1))
+      hasShadow = isFree && !CollageDrawing.isDark(ink)
+    }
+
+    /// Where it is, in units of the page.
+    var box: Collage.Box {
+      Collage.Box(x: middle.x - width * press / 2, y: middle.y - size * 0.65, width: width * press, height: size * 1.3)
+    }
+
+    private static func line(_ text: String, _ size: Double, _ font: CollageMaker.TitleFont, _ ink: UInt32) -> CTLine {
+      let attributes = [kCTFontAttributeName: CollageDrawing.font(font, size), kCTForegroundColorAttributeName: CollageDrawing.color(ink)] as CFDictionary
+      return CTLineCreateWithAttributedString(CFAttributedStringCreate(nil, text as CFString, attributes)!)
+    }
+  }
+
+  /// Letters a font does not have are taken from another one, as everywhere on the device.
+  static func font(_ font: CollageMaker.TitleFont, _ size: Double) -> CTFont {
+    let name = switch font {
+    case .plain: "Helvetica-Bold"
+    case .serif: "Georgia-Bold"
+    case .hand: "BradleyHandITCTT-Bold"
+    case .typed: "CourierNewPS-BoldMT"
+    }
+    return (font == .plain ? CTFontCreateUIFontForLanguage(.emphasizedSystem, size, nil) : nil) ?? CTFontCreateWithName(name as CFString, size, nil)
   }
 
   /// With the origin at the middle of a frame, turned with it, in units of the page.
@@ -151,7 +203,7 @@ public struct CollageDrawing {
       let view = maker.view(of: id)
       drawing.photo(context, at: index, try await picture(photo, side(of: photo, in: frames[index], view, scale: drawing.scale)), view)
     }
-    drawing.end(context)
+    drawing.end(context, shadowDown: -1)
     let data = NSMutableData()
     guard let image = context.makeImage(),
           let file = CGImageDestinationCreateWithData(data, UTType.jpeg.identifier as CFString, 1, nil)

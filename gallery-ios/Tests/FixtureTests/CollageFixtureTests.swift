@@ -8,7 +8,7 @@ struct CollageFixtureTests {
 
   @Test func theSuiteIsTheOneThisRunnerKnows() {
     #expect(Self.suite.format == 1)
-    #expect(Self.suite.cases.count == 12)
+    #expect(Self.suite.cases.count == 20)
     #expect(Self.suite.cases.allSatisfy { $0.tags == ["fork"] && !$0.steps.isEmpty })
   }
 
@@ -21,7 +21,10 @@ struct CollageFixtureTests {
     case "getFrames":
       return Collage.frames(try layout(i), count: try #require(i["count"] as? Int), page: try page(i)).map(wire) as NSArray
     case "titleBox":
-      return wire(Collage.Page(ratio: try number(i["ratio"]), gap: 0, hasTitle: true).titleBox)
+      let page = i["page"] == nil ? Collage.Page(ratio: try number(i["ratio"]), gap: 0, hasTitle: true) : try page(i)
+      return wire(page.titleBox)
+    case "getLines":
+      return Collage.lines(try layout(i), count: try #require(i["count"] as? Int), page: try page(i)).map(wire) as NSArray
     case "cropFor":
       return wire(Collage.crop(try size(i["photo"]), in: try frame(i).box, try view(i)))
     case "dragView":
@@ -53,7 +56,11 @@ struct CollageFixtureTests {
 
   private func page(_ i: [String: Any]) throws -> Collage.Page {
     let p = try #require(i["page"] as? [String: Any])
-    return Collage.Page(ratio: try number(p["ratio"]), gap: try number(p["gap"]), hasTitle: try #require(p["hasTitle"] as? Bool))
+    var page = Collage.Page(ratio: try number(p["ratio"]), gap: try number(p["gap"]), hasTitle: try #require(p["hasTitle"] as? Bool))
+    if let place = p["titlePlace"] as? String { page.titlePlace = try #require(Collage.TitlePlace(rawValue: place)) }
+    if let size = p["titleSize"] { page.titleSize = try number(size) }
+    if let cuts = p["cuts"] { page.cuts = try #require(cuts as? [String: Any]).mapValues(number) }
+    return page
   }
 
   /// A layout of a later version is drawn as the first one, as on the web.
@@ -78,11 +85,20 @@ struct CollageFixtureTests {
 
   private func wire(_ b: Collage.Box) -> NSArray { whole(1000, [b.x, b.y, b.width, b.height]) }
 
+  private func wire(_ l: Collage.Line) -> NSDictionary {
+    [
+      "id": l.id, "axis": l.axis.rawValue, "parts": whole(1_000_000, [l.at, l.start, l.min, l.max]), "length": whole(1000, [l.length])[0],
+      "box": wire(l.box),
+    ]
+  }
+
   private func wire(_ f: Collage.Frame) -> NSDictionary {
     var out: [String: Any] = ["box": wire(f.box)]
     if f.turn != 0 { out["turn"] = Int(f.turn) }
     if f.isRound { out["isRound"] = true }
     if f.isSquare { out["isSquare"] = true }
+    if let outline = f.outline { out["outline"] = outline.map { whole(1000, [$0.x, $0.y]) } }
+    if let rim = f.rim { out["rim"] = whole(1000, [rim])[0] }
     if let paper = f.paper { out["paper"] = whole(1000, [paper.edge, paper.bottom]) }
     return out as NSDictionary
   }

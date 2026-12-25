@@ -21,7 +21,7 @@ struct FixtureCoverageTests {
     ),
     Runner(
       file: "collage/collage.json", test: "CollageFixtureTests",
-      functions: ["getFrames", "titleBox", "cropFor", "dragView", "arrange", "suggestLayout"], tags: ["fork"]
+      functions: ["getFrames", "getLines", "titleBox", "cropFor", "dragView", "arrange", "suggestLayout"], tags: ["fork"]
     ),
     Runner(file: "album_sort/album_sort.json", test: "AlbumSortFixtureTests", functions: ["sortAlbums"], tags: ["native-differs"]),
     Runner(file: "actions/appendix-b.json", test: "SelectionActionFixtureTests", functions: [], tags: []),

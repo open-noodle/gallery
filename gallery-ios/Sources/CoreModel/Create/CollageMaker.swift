@@ -22,6 +22,9 @@ public struct CollageMaker: Hashable, Sendable {
   /// Photos on the page when nobody chose how many.
   public static let startCount = 4
 
+  /// `plain` is the font of the app. The others are the device's.
+  public enum TitleFont: String, CaseIterable, Sendable { case plain, serif, hand, typed }
+
   public struct Design: Hashable, Sendable {
     public var layout = Collage.Layout.grid1
     public var ratio = Collage.shapes[0].ratio
@@ -29,10 +32,19 @@ public struct CollageMaker: Hashable, Sendable {
     public var corners = 0.0
     public var background = Collage.backgrounds[0]
     public var title = ""
+    public var titlePlace = Collage.TitlePlace.below
+    /// The middle of a title that is anywhere, in parts of the page.
+    public var titleAt = Collage.Point(x: 0.5, y: 0.82)
+    public var titleSize = Collage.titleStart
+    public var titleFont = TitleFont.plain
+    /// Whatever can be read there when there is none.
+    public var titleColor: UInt32?
+    public var cuts: Collage.Cuts = [:]
 
     public init() {}
+    public var hasTitle: Bool { !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     public var page: Collage.Page {
-      Collage.Page(ratio: ratio, gap: gap, hasTitle: !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+      Collage.Page(ratio: ratio, gap: gap, hasTitle: hasTitle, titlePlace: titlePlace, titleSize: titleSize, cuts: cuts)
     }
   }
 
@@ -56,6 +68,7 @@ public struct CollageMaker: Hashable, Sendable {
   }
 
   public var frames: [Collage.Frame] { Collage.frames(design.layout, count: chosen.count, page: design.page) }
+  public var lines: [Collage.Line] { Collage.lines(design.layout, count: chosen.count, page: design.page) }
   public var canAdd: Bool { chosen.count < Collage.maxPhotos }
   public var canRemove: Bool { chosen.count > Collage.minPhotos }
 
@@ -63,6 +76,7 @@ public struct CollageMaker: Hashable, Sendable {
 
   public mutating func setLayout(_ layout: Collage.Layout) {
     design.layout = layout
+    design.cuts = [:]
     arrange(chosen)
   }
 
@@ -107,9 +121,26 @@ public struct CollageMaker: Hashable, Sendable {
     views[id] = Collage.drag(size(of: id), in: frames[index], view(of: id), by: dx, dy)
   }
 
+  /// How near its place a moved line or title returns to it, in parts of the page.
+  private static let snap = 0.015
+
+  /// Moves a line of the grid, held where a photo beside it would get too narrow.
+  public mutating func move(_ line: Collage.Line, to: Double) {
+    design.cuts[line.id] = abs(to - line.start) < Self.snap ? line.start : min(line.max, max(line.min, to))
+  }
+
+  /// Puts the middle of the title at a point of the page, in parts of it. From then on it is on the photos.
+  public mutating func moveTitle(to at: Collage.Point) {
+    func hold(_ value: Double) -> Double { abs(value - 0.5) < Self.snap ? 0.5 : min(0.96, max(0.04, value)) }
+    design.titlePlace = .free
+    design.titleAt = Collage.Point(x: hold(at.x), y: hold(at.y))
+  }
+
   private func size(of id: RemoteId) -> Collage.Size { photos.first { $0.id == id }?.size ?? Collage.Size(1, 1) }
 
   private mutating func arrange(_ ids: [RemoteId]) {
+    // Another number of photos has other lines.
+    if ids.count != chosen.count { design.cuts = [:] }
     let frames = Collage.frames(design.layout, count: ids.count, page: design.page)
     chosen = Collage.arrange(ids.map(size), in: frames).order.map { ids[$0] }
     selected = nil
