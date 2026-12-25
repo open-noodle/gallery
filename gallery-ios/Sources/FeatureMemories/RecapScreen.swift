@@ -7,6 +7,7 @@ import ImageIO
 import SwiftUI
 import UIDesign
 import UIMotion
+import UIMusic
 import UniformTypeIdentifiers
 
 /// A recap over everything, page after page.

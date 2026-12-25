@@ -3,15 +3,19 @@ import SwiftUI
 import UIDesign
 import UniformTypeIdentifiers
 
-/// Which music plays under the recap or the memory, or none. It plays while one chooses.
-struct RecapMusicSheet: View {
+/// Which music plays under the recap, the memory or the film, or none. It plays while one chooses.
+public struct RecapMusicSheet: View {
   let music: RecapMusic
+  /// What it means to choose none.
+  let noneMood: String?
   @Environment(\.strings) private var tr
   @Environment(\.dismiss) private var dismiss
   @State private var isPicking = false
   @State private var unfolded: Set<RecapTrack.Set> = []
 
-  var body: some View {
+  public init(music: RecapMusic, noneMood: String? = nil) { (self.music, self.noneMood) = (music, noneMood) }
+
+  public var body: some View {
     NavigationStack {
       List {
         if let suited = music.suited {
@@ -34,7 +38,7 @@ struct RecapMusicSheet: View {
           .accessibilityElement(children: .combine)
           .accessibilityIdentifier("recap-music-add")
         }
-        row(nil, "speaker.slash", tr(S.recap_music_none), tr(S.recap_music_none_mood))
+        row(nil, "speaker.slash", tr(S.recap_music_none), noneMood ?? tr(S.recap_music_none_mood))
       }
       .pageColor()
       .navigationTitle(tr(S.recap_music))

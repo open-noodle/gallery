@@ -1,38 +1,34 @@
 import AVFoundation
+import CoreModel
 import Foundation
 import GalleryStrings
 import Observation
 
-/// One of the loops under a recap. The files and their list are the web's own.
-struct RecapTrack: Decodable, Identifiable, Equatable, Sendable {
-  let id: String
+/// One of the loops under a recap, a memory or a film. The files and their list are the web's own.
+public struct RecapTrack: Decodable, Identifiable, Equatable, Sendable {
+  public let id: String
   let bpm: Double
   /// A page turns after so many of them.
   let beats: Int
   /// How long the loop is, at 44.1 kHz.
-  let samples: Int
+  public let samples: Int
   /// Those of a set are folded away in the list.
-  let set: Set?
+  public let set: Set?
 
-  enum Set: String, Decodable, CaseIterable { case holidays, seasons }
+  public enum Set: String, Decodable, CaseIterable, Sendable { case holidays, seasons }
 
   private static let rate = 44_100.0
   /// Every file holds its loop and half a second more of the same, so it is cut where a decoder's silence at the start has ended.
   private static let cut = 11_025
 
-  static let all: [RecapTrack] = {
+  public static let all: [RecapTrack] = {
     guard let url = file("tracks", "json"), let data = try? Data(contentsOf: url) else { return [] }
     return (try? JSONDecoder().decode([RecapTrack].self, from: data)) ?? []
   }()
 
   static func file(_ name: String, _ type: String) -> URL? { Bundle.module.url(forResource: name, withExtension: type, subdirectory: "Music") }
 
-  /// How long a page stays that begins `position` seconds into the loop, so that it ends on a beat pages turn on and near `wanted`.
-  func fitting(_ position: Double, _ wanted: Double) -> Double {
-    // Not 60 / bpm: a loop is a whole number of samples, so its beats are a hair off.
-    let seconds = Double(samples) / Self.rate, step = seconds / (seconds * bpm / 60).rounded() * Double(beats)
-    return ((position + wanted) / step).rounded() * step - position
-  }
+  public var beat: Film.Beat { .init(bpm: bpm, beats: beats, samples: samples) }
 
   /// Seconds into the loop for a player of `loop()` that is at `time`.
   func position(at time: Double) -> Double { time + Double(Self.cut) / Self.rate }
@@ -76,8 +72,8 @@ struct RecapTrack: Decodable, Identifiable, Equatable, Sendable {
 }
 
 /// A music file of the user's: a copy, so it plays when the first is moved or in a cloud.
-struct OwnSong: Equatable, Sendable {
-  let name: String
+public struct OwnSong: Equatable, Sendable {
+  public let name: String
   /// In the folder of `RecapMusic`. New for every song, so another one of the same name is another.
   let file: String
 
@@ -104,12 +100,12 @@ struct OwnSong: Equatable, Sendable {
   }
 }
 
-enum RecapSong: Equatable, Sendable {
+public enum RecapSong: Equatable, Sendable {
   case loop(RecapTrack)
   case own(OwnSong)
 
   /// What is kept of the choice.
-  var id: String {
+  public var id: String {
     switch self {
     case .loop(let track): track.id
     case .own: "own"
@@ -117,16 +113,16 @@ enum RecapSong: Equatable, Sendable {
   }
 }
 
-/// The music under a recap or a memory: what was chosen last on this device, for each its own. Until then a loop, unless another app plays.
+/// The music under a recap, a memory or a film: what was chosen last on this device, for each its own. Until then a loop, unless another app plays.
 @MainActor @Observable
-final class RecapMusic {
-  private(set) var chosen: RecapSong?
-  private(set) var own: OwnSong?
+public final class RecapMusic {
+  public private(set) var chosen: RecapSong?
+  public private(set) var own: OwnSong?
   /// The loop that suits what is shown, where one is picked, and whether that is what is chosen.
-  private(set) var suited: RecapTrack?
-  private(set) var isPicked = false
+  public private(set) var suited: RecapTrack?
+  public private(set) var isPicked = false
   /// The user's file could not be read or played.
-  private(set) var hasFailed = false
+  public private(set) var hasFailed = false
   @ObservationIgnored private var player: AVAudioPlayer?
   @ObservationIgnored private var playing: RecapSong?
   @ObservationIgnored private var isPaused = true
@@ -138,7 +134,7 @@ final class RecapMusic {
   private static let nameKey = "recap.song.name", fileKey = "recap.song.file"
 
   /// `picks`: until something is chosen, a loop is picked for each thing that is shown (`suggest`).
-  init(
+  public init(
     _ defaults: UserDefaults = .standard, key: String = "recap.music", picks: Bool = false,
     folder: URL = .applicationSupportDirectory.appendingPathComponent("RecapSong"), othersPlay: Bool = RecapMusic.othersPlay
   ) {
@@ -155,26 +151,26 @@ final class RecapMusic {
     isPicked = picks && id == Self.picked
   }
 
-  func choose(_ song: RecapSong?) {
+  public func choose(_ song: RecapSong?) {
     isPicked = false
     chosen = song
     defaults.set(song?.id ?? Self.none, forKey: key)
   }
 
   /// What suits what is shown from now on.
-  func suggest(_ track: String) {
+  public func suggest(_ track: String) {
     suited = RecapTrack.all.first { $0.id == track }
     if isPicked { chosen = suited.map(RecapSong.loop) }
   }
 
-  func choosePicked() {
+  public func choosePicked() {
     isPicked = true
     chosen = suited.map(RecapSong.loop)
     defaults.set(Self.picked, forKey: key)
   }
 
   /// Takes a file of the user's in place of the one before, and chooses it.
-  func add(_ url: URL) async {
+  public func add(_ url: URL) async {
     let folder = folder
     let song = await Task.detached(priority: .userInitiated) { try? OwnSong.copy(url, to: folder) }.value
     hasFailed = song == nil
@@ -187,7 +183,7 @@ final class RecapMusic {
   }
 
   /// Plays what is chosen, once it is read. For a task that begins again with every choice.
-  func play() async {
+  public func play() async {
     guard chosen != playing else { return }
     stop()
     guard let song = chosen else { return release() }
@@ -208,18 +204,18 @@ final class RecapMusic {
     follow()
   }
 
-  func pause(_ paused: Bool) {
+  public func pause(_ paused: Bool) {
     isPaused = paused
     follow()
   }
 
-  func close() {
+  public func close() {
     isPaused = true
     stop()
     release()
   }
 
-  nonisolated static var othersPlay: Bool {
+  public nonisolated static var othersPlay: Bool {
     #if os(iOS)
     AVAudioSession.sharedInstance().isOtherAudioPlaying
     #else
@@ -235,9 +231,34 @@ final class RecapMusic {
   }
 
   /// How long the page that begins now stays: `wanted`, or a little more or less so that it turns on the beat of a loop.
-  func stay(_ wanted: Double) -> Double {
+  public func stay(_ wanted: Double) -> Double {
     guard let player, case .loop(let track) = playing, player.isPlaying else { return wanted }
-    return track.fitting(track.position(at: player.currentTime), wanted)
+    return track.beat.fitting(track.position(at: player.currentTime), wanted)
+  }
+
+  /// Back to where the song begins.
+  public func restart() { player?.currentTime = 0 }
+
+  /// Seconds since the song began, which a film's photos follow. Nil while none plays: a clock has to do then. A loop shorter than
+  /// the film begins again, so `last` is where the film was.
+  public func position(after last: Double) -> Double? {
+    guard let player, player.isPlaying, player.duration > 0 else { return nil }
+    return Self.position(player.currentTime, of: player.duration, after: last)
+  }
+
+  static func position(_ now: Double, of duration: Double, after last: Double) -> Double {
+    now + max(0, ((last - now) / duration).rounded()) * duration
+  }
+
+  /// What is chosen, as the file it is, for the server to put under a film. Nil for no music.
+  public func file() throws -> Data? {
+    switch chosen {
+    case nil: return nil
+    case .own(let own): return try Data(contentsOf: folder.appendingPathComponent(own.file), options: .mappedIfSafe)
+    case .loop(let track):
+      guard let url = RecapTrack.file(track.id, "mp3") else { throw CocoaError(.fileNoSuchFile) }
+      return try Data(contentsOf: url)
+    }
   }
 
   private func follow() {
@@ -261,7 +282,7 @@ final class RecapMusic {
 
 extension RecapTrack {
   /// What it is called and what it is like.
-  func words(_ tr: Strings) -> (name: String, mood: String) {
+  public func words(_ tr: Strings) -> (name: String, mood: String) {
     switch id {
     case "daylight": (tr(S.recap_music_daylight), tr(S.recap_music_daylight_mood))
     case "neon": (tr(S.recap_music_neon), tr(S.recap_music_neon_mood))

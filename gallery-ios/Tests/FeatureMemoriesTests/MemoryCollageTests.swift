@@ -3,6 +3,7 @@ import CoreModel
 import Foundation
 import Testing
 @testable import FeatureMemories
+import UIMusic
 
 /// The cases the web and Android run too: gallery-android/fixtures/memory_collage.
 struct MemoryCollageTests {

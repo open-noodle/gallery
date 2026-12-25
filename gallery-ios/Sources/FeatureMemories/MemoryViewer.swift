@@ -7,6 +7,7 @@ import SwiftUI
 import UIDesign
 import UIKit
 import UIMotion
+import UIMusic
 import UITimeline
 
 /// The memory that is open, over everything. Nothing when none is.
