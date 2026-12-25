@@ -56,13 +56,13 @@ class PinchTest {
 
   private fun box(): Rect = compose.onNodeWithTag("viewer-text-line").fetchSemanticsNode().let { Rect(it.positionInRoot, it.size.toSize()) }
 
-  /** Two fingers go apart around a spot at [x] of the width, halfway down: the first up and to the left, the second down and to the right. */
-  private fun spread(x: Float = .5f) = touch {
-    down(0, percentOffset(x - .05f, .46f))
+  /** Two fingers go apart around a spot at [x] of the width and [y] of the height: the first up and to the left, the second down and to the right. */
+  private fun spread(x: Float = .5f, y: Float = .5f, steps: Int = 20) = touch {
+    down(0, percentOffset(x - .05f, y - .04f))
     advanceEventTime(16)
-    down(1, percentOffset(x + .05f, .54f))
+    down(1, percentOffset(x + .05f, y + .04f))
     val by = percentOffset(.01f, .016f)
-    repeat(20) {
+    repeat(steps) {
       updatePointerBy(0, -by)
       updatePointerBy(1, by)
       move(16)
@@ -206,5 +206,98 @@ class PinchTest {
     settle()
     assertEquals("across: $held to ${box()}", held.center.x, box().center.x, 2f)
     assertEquals("down: $held to ${box()}", held.center.y, box().center.y, 2f)
+  }
+
+  @Test
+  fun `a photo lower than the screen stays in the middle of its height while it is zoomed beside it, and once let go`() {
+    show()
+    val fitted = box()
+    // A few steps: still lower than the screen.
+    spread(y = .42f, steps = 4)
+    compose.waitForIdle()
+    val held = box()
+    assertTrue("zoomed: $fitted to $held", held.width > fitted.width * 1.5f)
+    assertEquals("held: $fitted to $held", fitted.center.y, held.center.y, 2f)
+    lift(0)
+    settle()
+    assertEquals("let go: $held to ${box()}", held.center.y, box().center.y, 2f)
+  }
+
+  @Test
+  fun `a photo lower than the screen stays in the middle of its height when only one of the fingers moves`() {
+    show()
+    val fitted = box()
+    touch {
+      down(0, percentOffset(.45f, .5f))
+      advanceEventTime(16)
+      down(1, percentOffset(.55f, .42f))
+      repeat(8) {
+        updatePointerBy(1, percentOffset(.01f, -.016f))
+        move(16)
+      }
+    }
+    compose.waitForIdle()
+    val held = box()
+    assertTrue("zoomed: $fitted to $held", held.width > fitted.width * 1.3f)
+    assertEquals("held: $fitted to $held", fitted.center.y, held.center.y, 2f)
+    lift(0)
+    settle()
+    assertEquals("let go: $held to ${box()}", held.center.y, box().center.y, 2f)
+  }
+
+  @Test
+  fun `one finger still pulls a zoomed photo past its edge, a second one does not make it leap, and it springs back`() {
+    show()
+    val fitted = box()
+    spread(steps = 4)
+    lift(0)
+    settle()
+    touch {
+      down(0, percentOffset(.5f, .4f))
+      repeat(10) {
+        updatePointerBy(0, percentOffset(0f, .02f))
+        move(16)
+      }
+    }
+    compose.waitForIdle()
+    val pulled = box()
+    assertTrue("pulled: $fitted to $pulled", pulled.center.y > fitted.center.y + 10f)
+    touch {
+      down(1, percentOffset(.5f, .4f))
+      repeat(2) {
+        updatePointerBy(0, Offset(0f, 1f))
+        updatePointerBy(1, Offset(0f, -1f))
+        move(16)
+      }
+    }
+    compose.waitForIdle()
+    assertEquals("two fingers: $pulled to ${box()}", pulled.center.y, box().center.y, 2f)
+    lift(1)
+    settle()
+    assertEquals("let go: $pulled to ${box()}", fitted.center.y, box().center.y, 2f)
+  }
+
+  @Test
+  fun `pinched below its size a photo goes with the fingers, and comes back`() {
+    show()
+    val fitted = box()
+    touch {
+      down(0, percentOffset(.2f, .4f))
+      advanceEventTime(16)
+      down(1, percentOffset(.8f, .5f))
+      repeat(8) {
+        updatePointerBy(0, percentOffset(.02f, .02f))
+        updatePointerBy(1, percentOffset(-.02f, .02f))
+        move(16)
+      }
+    }
+    compose.waitForIdle()
+    val held = box()
+    assertTrue("smaller: $fitted to $held", held.width < fitted.width)
+    assertTrue("with the fingers: $fitted to $held", held.center.y > fitted.center.y + 10f)
+    lift(0)
+    settle()
+    assertEquals("$held to ${box()}", fitted.center.y, box().center.y, 2f)
+    assertEquals("$held to ${box()}", fitted.width, box().width, 2f)
   }
 }
