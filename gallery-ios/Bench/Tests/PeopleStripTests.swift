@@ -74,7 +74,7 @@ import XCTest
     row.owner = owner
     details.show(row)
     let host = UIHostingController(rootView: DetailsView(
-      model: details, text: DetailsText(strings), more: [people], side: false, close: {}
+      model: details, text: DetailsText(strings), more: [people], close: {}
     ).environment(\.strings, strings))
     window.rootViewController = host
     return strip

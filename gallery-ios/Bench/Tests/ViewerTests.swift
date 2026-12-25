@@ -7,6 +7,7 @@ import GalleryImages
 @_spi(Bench) import UIMotion
 @testable @_spi(Bench) import UITimeline
 import UIDesign
+import SwiftUI
 import XCTest
 
 /// The viewer over a grid in a window of its own. Its motion stands still between steps.
@@ -35,6 +36,12 @@ import XCTest
     window.makeKeyAndVisible()
     timeline = GalleryBench.Timeline(Options())
     viewing = Viewing(timeline, Options())
+    // High enough to scroll on whatever is known of a photo.
+    viewing.services.details = [
+      ViewerDetailsSection("tall", order: 900) { row, _ in
+        AnyView(Section { Text(row.name).frame(height: 700).accessibilityIdentifier("tall") })
+      }
+    ]
     ViewerController.slowness = .infinity
     grid = GridView(timeline.model.thumbs)
     grid.head = 140
@@ -395,9 +402,9 @@ import XCTest
     viewer.escapeKey()
     XCTAssertFalse(page.zoomed)
     viewer.showDetails()
-    XCTAssertEqual(viewer.info.target, 1)
+    XCTAssertTrue(viewer.info.isOpen)
     viewer.escapeKey()
-    XCTAssertEqual(viewer.info.target, 0)
+    XCTAssertFalse(viewer.info.isOpen)
     viewer.escapeKey()
     await until("closed") { closed == 1 }
   }
@@ -544,38 +551,268 @@ import XCTest
     XCTAssertEqual(viewer.chrome.state?.bars.bar, [.item(.action(.restoreTrash)), .info, .item(.action(.delete))])
   }
 
-  func testDetailsArePulledUpAndTickOncePerCrossing() async throws {
-    await opened(try photo)
-    down(CGPoint(x: 0, y: -100))
-    let h = viewer.view.bounds.height
-    for y in stride(from: 0, through: 0.3, by: 0.05) { drag(0, -h * y) }
-    XCTAssertEqual(heard, [.threshold])
-    up()
-    XCTAssertEqual(viewer.info.target, 1)
-    for _ in 0..<400 { viewer.step(frame) }
-    XCTAssertEqual(viewer.info.value, 1)
-    let panel = try XCTUnwrap(viewer.panel?.view)
-    XCTAssertEqual(panel.frame.height, h * 0.56, accuracy: 1)
-    XCTAssertFalse(viewer.controls.visible)
-    down()
-    drag(0, h * 0.1)
-    up(CGPoint(x: 0, y: 700))
-    XCTAssertEqual(viewer.info.target, 0)
-    for _ in 0..<400 { viewer.step(frame) }
-    await until("controls") { viewer.controls.visible }
-    XCTAssertTrue(viewer.pager.transform.isIdentity)
+  // MARK: the page of a picture and its details
+
+  /// Until the page rests.
+  private func rest() {
+    for _ in 0..<1000 where viewer.info.isMoving { viewer.step(frame) }
+    XCTAssertFalse(viewer.info.isMoving)
   }
 
-  func testNextToALandscapePhotoTheDetailsAreAtTheSide() async throws {
+  private func openedDetails(_ key: RowKey) async throws -> PageDetails {
+    await opened(key)
+    viewer.showDetails()
+    rest()
+    let details = try XCTUnwrap(viewer.page?.details)
+    await until("its list") { details.list != nil }
+    return details
+  }
+
+  /// Where the picture and the ground of the details are on the screen.
+  private var picture: CGRect { viewer.page.map { $0.stage.convert($0.stage.bounds, to: viewer.view) } ?? .null }
+  private func ground(_ d: PageDetails) -> CGFloat { d.ground.view.convert(d.ground.view.bounds, to: viewer.view).minY }
+
+  /// As far as the list says itself that it is scrolled.
+  private func scrolled(_ d: PageDetails) throws -> Double {
+    let list = try XCTUnwrap(d.list)
+    return Double(list.contentOffset.y + list.adjustedContentInset.top)
+  }
+
+  func testThePageFollowsTheFingerAndGoesToItsStop() async throws {
     await opened(try photo)
+    let whole = picture
+    down(CGPoint(x: 0, y: -100))
+    drag(0, -120)
+    let details = try XCTUnwrap(viewer.page?.details)
+    XCTAssertEqual(viewer.info.at, 120)
+    XCTAssertTrue(near(picture, whole.offsetBy(dx: 0, dy: -120)), "as large as it was, and as far up as the finger")
+    XCTAssertEqual(ground(details), picture.maxY - 24, accuracy: 1, "right below the picture, over its lowest 24")
+    XCTAssertEqual(viewer.chrome.alpha, 0, "the controls went with the pull, and do not lie on the details")
+    drag(0, -30)
+    XCTAssertEqual(Double(viewer.chrome.alpha), 1 - 30 / viewer.info.shape.stop / 0.4, accuracy: 0.02)
+    drag(0, -120)
+    up()
+    XCTAssertTrue(viewer.info.isOpen, "known at once")
+    rest()
+    XCTAssertEqual(ground(details), viewer.view.bounds.height / 3, accuracy: 1, "a third of the way down")
+    XCTAssertEqual(ground(details), picture.maxY - 24, accuracy: 1)
+    XCTAssertEqual(picture.size.height, whole.size.height, accuracy: 1)
+    await until("the list is there too") { (try? abs(self.scrolled(details) - self.viewer.info.at)) ?? 99 < 1 }
+    XCTAssertFalse(viewer.controls.visible)
+    XCTAssertEqual(heard, [], "no tick on the way")
+  }
+
+  /// By the button, the menu, a key or VoiceOver: no finger holds the page while its list is made and tells where it stands.
+  func testOpenedWithoutAFingerTheDetailsAreThere() async throws {
+    await opened(try photo)
+    viewer.chrome.info()
+    XCTAssertNotNil(viewer.page?.details)
+    for _ in 0..<6 { viewer.step(frame) }
+    await wait(0.2)
+    XCTAssertTrue(viewer.info.isMoving && viewer.info.isOpen, "nothing stops it on the way")
+    rest()
+    let details = try XCTUnwrap(viewer.page?.details)
+    XCTAssertEqual(ground(details), viewer.view.bounds.height / 3, accuracy: 1)
+    await until("its list stands there") { (try? abs(self.scrolled(details) - self.viewer.info.at)) ?? 99 < 1 }
+  }
+
+  func testAFastSwipeGoesWhereItWasHeadingAndASlowOneToTheNearerStop() async throws {
+    await opened(try photo)
+    func swipe(_ y: CGFloat, _ speed: CGFloat) -> Bool {
+      down(CGPoint(x: 0, y: -100))
+      drag(0, y)
+      up(CGPoint(x: 0, y: speed))
+      let open = viewer.info.isOpen
+      if open { viewer.back() }
+      rest()
+      return open
+    }
+    XCTAssertFalse(swipe(-20, 0))
+    XCTAssertTrue(swipe(-20, -800))
+    XCTAssertTrue(swipe(-120, 0))
+    XCTAssertFalse(swipe(-120, 800))
+    XCTAssertNil(viewer.page?.details, "back at the picture they are gone")
+    await until("controls") { viewer.controls.visible }
+  }
+
+  func testATouchTheSystemTakesAwayPutsThePageBack() async throws {
+    await opened(try photo)
+    let whole = picture
+    down(CGPoint(x: 0, y: -100))
+    drag(0, -300)
+    up(CGPoint(x: 0, y: -2000), .cancelled)
+    rest()
+    XCTAssertFalse(viewer.info.isOpen)
+    XCTAssertTrue(near(picture, whole))
+  }
+
+  func testTheListScrollsThePictureOutAndBack() async throws {
+    let details = try await openedDetails(try photo)
+    let list = try XCTUnwrap(details.list), stop = viewer.info.at
+    await until("long enough") { details.most > stop + 40 }
+    list.contentOffset.y += 40
+    XCTAssertEqual(viewer.info.at, stop + 40, accuracy: 1)
+    XCTAssertEqual(ground(details), viewer.view.bounds.height / 3 - 40, accuracy: 1)
+    XCTAssertEqual(ground(details), picture.maxY - 24, accuracy: 1, "both in the same step")
+    // Flung back it halts at the stop.
+    details.onTouch(.down)
+    details.onTouch(.up(-5000))
+    XCTAssertTrue(viewer.info.isOpen)
+    rest()
+    XCTAssertEqual(viewer.info.at, stop, accuracy: 0.5)
+    XCTAssertEqual(try scrolled(details), stop, accuracy: 1)
+    // The next one goes back to the picture, and ends there.
+    list.contentOffset.y -= 60
+    details.onTouch(.up(-900))
+    XCTAssertFalse(viewer.info.isOpen)
+    rest()
+    XCTAssertEqual(viewer.info.at, 0)
+    XCTAssertNil(viewer.page?.details)
+    XCTAssertFalse(viewer.pager.isHidden, "the viewer stays open")
+  }
+
+  /// VoiceOver and a keyboard scroll it without a finger.
+  func testItDoesNotStayBetweenItsStops() async throws {
+    let details = try await openedDetails(try photo)
+    let list = try XCTUnwrap(details.list), stop = viewer.info.at
+    list.contentOffset.y -= CGFloat(stop / 2)
+    XCTAssertEqual(viewer.info.at, stop / 2, accuracy: 1)
+    await until("it moves on") { viewer.info.isMoving }
+    rest()
+    XCTAssertEqual(viewer.info.at, stop, accuracy: 0.5)
+  }
+
+  func testSwipedToTheNextPhotoItsDetailsAreOpenAndTheOnesLeftStayWhereTheyWere() async throws {
+    let key = timeline.index.key(40), next = timeline.index.key(41)
+    let details = try await openedDetails(key)
+    let stop = viewer.info.at
+    await until("those beside it too") { viewer.pager.pages[next]?.details != nil }
+    let beside = try XCTUnwrap(viewer.pager.pages[next])
+    XCTAssertEqual(try XCTUnwrap(beside.details).at, beside.stops.stop, accuracy: 0.5)
+    await until("long enough") { details.most > stop + 30 }
+    try XCTUnwrap(details.list).contentOffset.y += 30
+    func swipe(_ way: CGFloat) {
+      viewer.pager.scroll.contentOffset.x += way * (viewer.view.bounds.width + 16)
+      viewer.pager.scrollViewDidEndDecelerating(viewer.pager.scroll)
+    }
+    swipe(1)
+    XCTAssertEqual(viewer.key, next)
+    XCTAssertTrue(viewer.info.isOpen)
+    XCTAssertEqual(viewer.info.at, beside.stops.stop, accuracy: 0.5)
+    XCTAssertEqual(ground(try XCTUnwrap(beside.details)), viewer.view.bounds.height / 3, accuracy: 1)
+    swipe(-1)
+    XCTAssertEqual(viewer.key, key)
+    XCTAssertEqual(viewer.info.at, stop + 30, accuracy: 1)
+    // Closed, all of them are, and the places are forgotten.
+    viewer.back()
+    rest()
+    XCTAssertTrue(viewer.pager.pages.values.allSatisfy { $0.details == nil })
+    viewer.showDetails()
+    rest()
+    XCTAssertEqual(viewer.info.at, stop, accuracy: 0.5)
+  }
+
+  func testAVideoStaysOnItsFrameAndMovesWithThePage() async throws {
+    await opened(try video)
+    await until("it plays") { viewer.session?.status == .playing }
+    let session = viewer.session, layer = try XCTUnwrap(viewer.page?.video)
+    down(CGPoint(x: 0, y: -100))
+    await until("held") { viewer.session?.plays == false }
+    for y in stride(from: 40.0, through: 200, by: 40) {
+      drag(0, -y)
+      XCTAssertEqual(ground(try XCTUnwrap(viewer.page?.details)), picture.maxY - 24, accuracy: 1)
+      XCTAssertTrue(layer.superlayer === viewer.page?.stage.layer && layer.frame == viewer.page?.stage.bounds)
+    }
+    up()
+    rest()
+    XCTAssertTrue(viewer.session === session, "the same player")
+    viewer.back()
+    rest()
+    await until("plays again") { viewer.session?.plays == true }
+    XCTAssertTrue(viewer.session === session)
+  }
+
+  func testInAWideWindowThePageIsTheSame() async throws {
+    let details = try await openedDetails(try photo)
     viewer.view.frame = CGRect(x: 0, y: 0, width: 900, height: 500)
     viewer.view.layoutIfNeeded()
-    ViewerController.motion = MotionPolicy(reduced: true)
+    XCTAssertTrue(viewer.info.isOpen, "turned with its details open")
+    XCTAssertEqual(viewer.info.at, viewer.page?.stops.stop ?? 0, accuracy: 0.5)
+    XCTAssertEqual(details.frame, viewer.page?.bounds)
+    XCTAssertEqual(ground(details), picture.maxY - 24, accuracy: 1)
+    XCTAssertEqual(details.ground.view.bounds.width, 900, accuracy: 1)
+    viewer.back()
+    rest()
+    XCTAssertEqual(picture.midY, 250, accuracy: 1)
+  }
+
+  func testARoundButtonTakesThePlaceOfTheBars() async throws {
+    await opened(try photo)
+    viewer.spaceKey()
+    XCTAssertTrue(viewer.prefersStatusBarHidden)
+    XCTAssertTrue(viewer.detailsBars.isHidden)
     viewer.showDetails()
-    let panel = try XCTUnwrap(viewer.panel?.view)
-    XCTAssertEqual(panel.frame.width, 900 * 0.42, accuracy: 1)
-    XCTAssertEqual(panel.frame.maxX, 900, accuracy: 1)
-    XCTAssertLessThan(viewer.pager.frame.midX, 450)
+    rest()
+    XCTAssertFalse(viewer.prefersStatusBarHidden, "the details scroll beneath it")
+    XCTAssertFalse(viewer.detailsBars.isHidden)
+    XCTAssertEqual(viewer.detailsBars.alpha, 1)
+    XCTAssertTrue(near(viewer.detailsBars.button.convert(viewer.detailsBars.button.bounds, to: nil),
+      viewer.chrome.backButton.convert(viewer.chrome.backButton.bounds, to: nil)))
+    viewer.detailsBars.back()
+    rest()
+    XCTAssertTrue(viewer.detailsBars.isHidden)
+    XCTAssertTrue(viewer.prefersStatusBarHidden, "hidden before, it is hidden again")
+  }
+
+  func testPulledPastTheirEndTheDetailsStandStill() async throws {
+    let details = try await openedDetails(try photo)
+    viewer.back()
+    rest()
+    XCTAssertNil(viewer.page?.details)
+    down(CGPoint(x: 0, y: -100))
+    XCTAssertTrue(viewer.page?.details === details, "the list is used again")
+    await until("its length is known") { details.most > viewer.info.shape.stop + 100 }
+    drag(0, -5000)
+    XCTAssertEqual(viewer.info.at, details.most, accuracy: 1)
+    let end = viewer.info.at
+    up(CGPoint(x: 0, y: -900))
+    rest()
+    XCTAssertEqual(viewer.info.at, end, accuracy: 2, "no jump when it is let go")
+  }
+
+  /// The list of the photo before is used again.
+  func testDetailsUsedAgainAreAllOfTheOtherPhoto() async throws {
+    let first = try await openedDetails(timeline.index.key(40))
+    XCTAssertEqual(first.model.row?.ref.row, timeline.index.key(40))
+    viewer.back()
+    rest()
+    viewer.turn(to: timeline.index.key(60))
+    viewer.showDetails()
+    rest()
+    let second = try XCTUnwrap(viewer.page?.details)
+    XCTAssertEqual(second.model.row?.ref.row, timeline.index.key(60))
+    XCTAssertEqual(viewer.info.at, viewer.page?.stops.stop ?? 0, accuracy: 0.5)
+    await until("its list stands there") { (try? abs(self.scrolled(second) - self.viewer.info.at)) ?? 99 < 1 }
+  }
+
+  func testOnlyWhatIsInFrontIsOfferedToVoiceOver() async throws {
+    let next = timeline.index.key(41)
+    let details = try await openedDetails(timeline.index.key(40))
+    await until("those beside it") { viewer.pager.pages[next]?.details != nil }
+    XCTAssertFalse(details.accessibilityElementsHidden)
+    XCTAssertTrue(viewer.pager.pages.values.filter { $0 !== viewer.page }.allSatisfy { $0.details?.accessibilityElementsHidden != false })
+    viewer.turn(to: next)
+    XCTAssertEqual(viewer.page?.details?.accessibilityElementsHidden, false)
+    XCTAssertTrue(details.accessibilityElementsHidden)
+  }
+
+  func testClosedFromItsDetailsThePhotoFliesHomeFromWhereItIsSeen() async throws {
+    _ = try await openedDetails(try photo)
+    let seen = picture
+    viewer.close()
+    XCTAssertTrue(near(flyer, seen), "\(flyer) \(seen)")
+    fly()
+    await until("closed") { closed == 1 }
   }
 
   func testRightToLeftEverythingChangesSides() async throws {
@@ -602,7 +839,7 @@ import XCTest
     viewer.leftKey()
     XCTAssertEqual(viewer.key, timeline.index.key(39))
     viewer.upKey()
-    XCTAssertEqual(viewer.info.target, 1)
+    XCTAssertTrue(viewer.info.isOpen)
   }
 
   func testAtTheEndsThereIsNothingMore() async throws {
@@ -664,7 +901,7 @@ import XCTest
     XCTAssertTrue(try act("Zoom out"))
     XCTAssertEqual(viewer.page?.zoomed, false)
     XCTAssertTrue(try act("Details"))
-    XCTAssertEqual(viewer.info.target, 1)
+    XCTAssertTrue(viewer.info.isOpen)
     viewer.escapeKey()
     XCTAssertTrue(try act("Close"))
     await until("closed") { closed == 1 }

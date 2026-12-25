@@ -4,10 +4,6 @@ public enum Approved {
   public enum Viewer {
     /// Pulled down this far of the height, or this fast in points per second, it closes.
     public static let closeAt = 0.12, closeSpeed = 900.0
-    /// Pulled up this far of the panel, or this fast, it shows the details.
-    public static let detailsAt = 0.35, detailsSpeed = 600.0
-    /// The panel's share of the height in portrait.
-    public static let panel = 0.56
     public static let zoom = 5.0, doubleTap = 2.5
   }
 

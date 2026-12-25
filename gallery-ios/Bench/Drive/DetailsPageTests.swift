@@ -1,0 +1,104 @@
+import XCTest
+
+/// The page of a photo and its details under a real finger, which the tests inside the app cannot have: the list's own scrolling and
+/// the spring that takes over from it.
+final class DetailsPageTests: XCTestCase {
+  private var app = XCUIApplication()
+
+  override func setUp() { continueAfterFailure = false }
+
+  /// The photo at 3 is on this device only, with little in its details; the one at 5 is on the server, with people and a description.
+  private func open(_ photo: Int = 3) {
+    app = XCUIApplication()
+    app.launchArguments = ["-show", "\(photo)"]
+    app.launchWhole()
+    XCTAssertTrue(app.buttons["Share"].waitToExist(timeout: 60), "the viewer did not open")
+  }
+
+  /// By `y` points, at a speed, and either held at the end or let go in full speed.
+  private func swipe(from: Double, by y: Double, speed: Double, hold: Double = 0, x: Double = 0) {
+    let at = app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: from))
+    at.press(
+      forDuration: 0.02, thenDragTo: at.withOffset(CGVector(dx: x, dy: y)), withVelocity: XCUIGestureVelocity(rawValue: speed),
+      thenHoldForDuration: hold)
+  }
+
+  /// Where the details begin on the screen, by the first line in them.
+  private var top: Double { Double(app.staticTexts["details-day"].firstMatch.frame.minY) }
+  private var stop: Double { Double(app.windows.firstMatch.frame.height) / 3 }
+
+  private func rests(at y: Double, _ what: String, line: UInt = #line) {
+    app.staticTexts["details-day"].firstMatch.waitUntilStill()
+    // The line is a little below where they begin.
+    XCTAssertEqual(top, y + 45, accuracy: 30, what, line: line)
+  }
+
+  func testLetGoAnywhereItEndsAtItsStopOrThePicture() {
+    open()
+    swipe(from: 0.7, by: -120, speed: 300, hold: 0.4)
+    XCTAssertTrue(app.buttons["Share"].waitToGo(timeout: 5))
+    rests(at: stop, "slowly up")
+    // Now the finger is the list's.
+    swipe(from: 0.6, by: 90, speed: 300, hold: 0.4)
+    rests(at: stop, "a little back and let go")
+    swipe(from: 0.5, by: 150, speed: 2500)
+    XCTAssertTrue(app.buttons["Share"].waitToExist(timeout: 5), "flicked back to the picture")
+    swipe(from: 0.7, by: -200, speed: 2500)
+    XCTAssertTrue(app.buttons["Share"].waitToGo(timeout: 5))
+    rests(at: stop, "flicked up")
+  }
+
+  func testBackWhileTheListRunsOut() {
+    open()
+    swipe(from: 0.7, by: -200, speed: 2000)
+    rests(at: stop, "open")
+    swipe(from: 0.7, by: -250, speed: 3000)
+    app.buttons["Back"].firstMatch.tap()
+    XCTAssertTrue(app.buttons["Share"].waitToExist(timeout: 5), "back at the picture")
+    app.buttons["Share"].waitUntilStill()
+    XCTAssertFalse(app.staticTexts["details-day"].exists && app.staticTexts["details-day"].firstMatch.isHittable, "and it stays there")
+  }
+
+  func testSidewaysFromTheDetailsAndATapOnThePicture() {
+    open()
+    swipe(from: 0.7, by: -200, speed: 2000)
+    rests(at: stop, "open")
+    let day = app.staticTexts["details-day"].firstMatch.label
+    swipe(from: 0.7, by: 0, speed: 1500, x: -220)
+    let other = app.staticTexts.matching(NSPredicate(format: "identifier == 'details-day' AND label != %@", day)).firstMatch
+    XCTAssertTrue(other.waitToExist(timeout: 5), "the next photo's")
+    app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.2)).tap()
+    XCTAssertTrue(app.buttons["Share"].waitToExist(timeout: 5), "a tap on the picture closes them")
+  }
+
+  /// All of the people are in sight: nothing to scroll there, so the swipe is the page's.
+  func testASwipeOnAShortRowOfPeopleTurnsThePage() {
+    open(5)
+    swipe(from: 0.7, by: -200, speed: 2000)
+    rests(at: stop, "open")
+    let person = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Ann'")).firstMatch
+    XCTAssertTrue(person.waitToExist(timeout: 5), app.debugDescription)
+    let day = app.staticTexts["details-day"].firstMatch.label
+    let at = Double(person.frame.midY / app.windows.firstMatch.frame.height)
+    swipe(from: at, by: 0, speed: 1500, x: -220)
+    let other = app.staticTexts.matching(NSPredicate(format: "identifier == 'details-day' AND label != %@", day)).firstMatch
+    XCTAssertTrue(other.waitToExist(timeout: 5), "the next photo's")
+  }
+
+  /// A field that is written in stays above the keyboard, and what is written stays with its photo.
+  func testWritingADescription() {
+    open(5)
+    swipe(from: 0.7, by: -200, speed: 2000)
+    rests(at: stop, "open")
+    let field = app.textViews.firstMatch.exists ? app.textViews.firstMatch : app.textFields.firstMatch
+    XCTAssertTrue(field.waitToExist(timeout: 5), app.debugDescription)
+    field.tap()
+    let keyboard = app.keyboards.firstMatch
+    XCTAssertTrue(keyboard.waitToExist(timeout: 10))
+    app.typeText("Lake")
+    field.waitUntilStill()
+    XCTAssertLessThan(field.frame.maxY, keyboard.frame.minY, "above the keyboard")
+    swipe(from: 0.3, by: 0, speed: 1500, x: -220)
+    XCTAssertTrue(keyboard.waitToGo(timeout: 5), "the edit ends with the photo")
+  }
+}
