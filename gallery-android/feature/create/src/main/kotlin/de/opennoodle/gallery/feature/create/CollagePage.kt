@@ -172,19 +172,19 @@ private fun PageAndPhotos(model: CollageModel, most: Dp) {
 private fun Page(model: CollageModel, modifier: Modifier) {
   val maker = model.maker
   val frames = maker.frames
-  BoxWithConstraints(modifier.shadow(8.dp, MaterialTheme.shapes.extraSmall).clip(MaterialTheme.shapes.extraSmall)) {
-    val unit = maxWidth / Collage.PAGE_WIDTH.toFloat()
-    val pixels = with(LocalDensity.current) { unit.toPx() }
-    Canvas(Modifier.fillMaxSize()) {
-      drawIntoCanvas { canvas ->
-        val drawing = CollageDrawing(maker.design, frames, size.width.toDouble())
-        drawing.begin(canvas.nativeCanvas)
-        maker.chosen.forEachIndexed { index, id -> drawing.photo(canvas.nativeCanvas, index, model.pictures[id], maker.viewOf(id)) }
-        drawing.end(canvas.nativeCanvas)
+  // A collage is a picture: it does not turn around with the language, and neither does the box its photos lie in.
+  CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+    BoxWithConstraints(modifier.shadow(8.dp, MaterialTheme.shapes.extraSmall).clip(MaterialTheme.shapes.extraSmall)) {
+      val unit = maxWidth / Collage.PAGE_WIDTH.toFloat()
+      val pixels = with(LocalDensity.current) { unit.toPx() }
+      Canvas(Modifier.fillMaxSize()) {
+        drawIntoCanvas { canvas ->
+          val drawing = CollageDrawing(maker.design, frames, size.width.toDouble())
+          drawing.begin(canvas.nativeCanvas)
+          maker.chosen.forEachIndexed { index, id -> drawing.photo(canvas.nativeCanvas, index, model.pictures[id], maker.viewOf(id)) }
+          drawing.end(canvas.nativeCanvas)
+        }
       }
-    }
-    // A collage is a picture: it does not turn around with the language.
-    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
       frames.forEachIndexed { index, frame -> Spot(model, index, frame, unit, pixels, isSelected = maker.selected == index) }
     }
   }
