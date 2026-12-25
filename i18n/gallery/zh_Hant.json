@@ -1887,6 +1887,8 @@
   "nav_library": "媒體庫",
   "nav_photos": "相片",
   "nav_search_photos_hint": "搜尋相片",
+  "new_photo_editor_body": "在相片上點一下「編輯」，即可使用一鍵風格、自動調整和更多滑桿。在「裁剪」中，您現在可以拉直相片，也可以自己繪製選框。",
+  "new_photo_editor_title": "全新相片編輯器",
   "new_space": "新增 Space",
   "new_space_requires_name": "請輸入名稱以建立 Space",
   "new_timeline": "新增時間軸",

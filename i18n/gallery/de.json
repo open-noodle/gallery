@@ -1877,6 +1877,8 @@
   "nav_library": "Bibliothek",
   "nav_photos": "Fotos",
   "nav_search_photos_hint": "Fotos suchen",
+  "new_photo_editor_body": "Tippe bei einem Foto auf Bearbeiten: Dort findest du fertige Looks, Automatisch und mehr Regler. Unter Zuschneiden kannst du das Foto jetzt gerade ausrichten und einen eigenen Rahmen zeichnen.",
+  "new_photo_editor_title": "Ein neuer Foto-Editor",
   "new_space": "Neuer Space",
   "new_space_requires_name": "Gib einen Namen ein, um einen Space zu erstellen",
   "new_timeline": "Neue Zeitleiste",

@@ -1876,6 +1876,8 @@
   "nav_library": "Bibliothèque",
   "nav_photos": "Photos",
   "nav_search_photos_hint": "Rechercher des photos",
+  "new_photo_editor_body": "Touchez Modifier sur une photo pour trouver des styles tout prêts, Auto et davantage de réglages. Sous Recadrer, vous pouvez maintenant redresser la photo et tracer votre propre cadre.",
+  "new_photo_editor_title": "Un nouvel éditeur de photos",
   "new_space": "Nouvel espace",
   "new_space_requires_name": "Saisissez un nom pour créer un espace",
   "new_timeline": "Nouvelle vue chronologique",

@@ -1881,6 +1881,8 @@
   "nav_library": "Library",
   "nav_photos": "Photos",
   "nav_search_photos_hint": "Search photos",
+  "new_photo_editor_body": "Tap Edit on a photo for one-tap looks, Auto and more sliders. Under Crop you can now straighten the photo and draw your own box.",
+  "new_photo_editor_title": "A new photo editor",
   "new_space": "New Space",
   "new_space_requires_name": "Enter a name to create a space",
   "new_timeline": "New Timeline",
