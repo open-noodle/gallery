@@ -348,6 +348,7 @@ import UITimeline
     e.markup.keepSignature = { made in settings.change { $0.keep(made, of: user.description) } }
     e.markup.stickers = { settings.value.stickers }
     e.markup.keepStickers = { now in settings.change { $0.stickers = now } }
+    e.markup.own = StickerCalls(caller) { id in try await connection.picture(session, ["stickers", id], query: [], .thumbnail) }
     editing = e
     editorEntry = EditorEntry(e)
     rotation = BatchRotation(e)

@@ -24,6 +24,9 @@ import UIMotion
     case ready
   }
 
+  /// The two eyes of every face, the largest first.
+  public enum LensFaces: Equatable, Sendable { case unknown, looking, found([[Double]]), failed }
+
   public enum Depth: Equatable, Sendable { case none, loading, ready(DepthMap), failed }
 
   /// Where the photo was tapped, on it as it is seen, 0 to 1. Each tap is another one.
@@ -43,7 +46,12 @@ import UIMotion
   @ObservationIgnored private var file: Data?
   public private(set) var phase = Phase.loading
   public private(set) var tools: [EditorTool: ToolState] = [:]
-  public var tool = EditorTool.transform { didSet { if isHeld { hold(false) } } }
+  public var tool = EditorTool.transform {
+    didSet {
+      if isHeld { hold(false) }
+      if tool != oldValue { markup.showLenses(tool == .lenses) }
+    }
+  }
   public private(set) var asset: EditableAsset?
   /// The photo without its edits.
   public private(set) var picture: CGImage?
@@ -77,6 +85,11 @@ import UIMotion
   public private(set) var markupBase: [MarkupMark] = []
   /// The server holds a mark this app cannot draw; the drawing stays the server's.
   public private(set) var hasUnknownMarks = false
+  public private(set) var lensFaces = LensFaces.unknown
+  /// The lens that was chosen while the faces are still looked for.
+  public private(set) var waitingLens: LensId?
+  /// What a lens with words says: when the photo was taken, until someone changes it.
+  public private(set) var lensText = ""
   /// Reset takes away what the server holds, also values this app does not know.
   private var wasReset = false
   /// Small copies of the untouched photo, for Auto, the looks' pictures and finding a horizon.
@@ -180,6 +193,7 @@ import UIMotion
         async let list = crops ? server.edits(id) : nil
         async let colours = colors ? server.adjust(id) : nil
         async let drawn = colors ? server.markup(id) : nil
+        async let own: Void? = colors ? drawing.own?.load() : nil
         async let image = pictures.original(id, longest: 2048)
         if let list = try await list {
           hasUnknownEdits = list.hasUnknown
@@ -193,8 +207,15 @@ import UIMotion
         if read.support.portrait, services.makesDepth() || read.adjust.portrait.isActive { offered[.portrait] = offered[.adjust] }
         let marks = try await drawn
         (markupBase, hasUnknownMarks) = (marks?.marks ?? [], marks?.hasUnknown ?? false)
+        await keep(marks?.pictures ?? [:])
+        await own
         // Without the photo's size its pictures cannot be drawn.
-        if marks != nil, !hasUnknownMarks, !a.size.isEmpty { offered[.markup] = offered[.adjust] }
+        if marks != nil, !hasUnknownMarks, !a.size.isEmpty {
+          offered[.markup] = offered[.adjust]
+          // It came with the uploaded stickers.
+          if drawing.own?.isKnown ?? false { offered[.lenses] = offered[.adjust] }
+        }
+        lensText = markupBase.first { $0.kind == .lens }?.text ?? time(a.takenHere, .gmt)
         facesFit = transformBase?.isNeutral ?? false && read.adjust.straighten == 0
         let loaded = try await image
         picture = loaded
@@ -216,6 +237,18 @@ import UIMotion
     } catch {
       phase = .failed
     }
+  }
+
+  /// A sticker without its picture cannot be drawn again, so nothing is.
+  private func keep(_ pictures: [String: Data]) async {
+    await Task.detached { for (id, data) in pictures { StickerPictures.shared.add(data, as: id) } }.value
+    if markupBase.contains(where: { $0.kind == .picture && $0.picture.flatMap { StickerPictures.shared[$0] } == nil }) { hasUnknownMarks = true }
+  }
+
+  private func time(_ taken: Date?, _ zone: TimeZone) -> String {
+    var style = Date.FormatStyle(date: .omitted, time: .shortened, locale: strings.locale.locale)
+    style.timeZone = zone
+    return taken?.formatted(style) ?? ""
   }
 
   private func takeSamples(of loaded: CGImage, wantsDraft: Bool) async {
@@ -242,6 +275,7 @@ import UIMotion
     (depth, aim, tapped, showsDepth) = (.none, nil, nil, false)
     tools = offered
     (isHeld, drawnStep, showsHistory, hiddenTones) = (false, nil, false, [])
+    (lensFaces, waitingLens) = (.unknown, nil)
     history = EditHistory(shown)
     isRecording = true
   }
@@ -263,6 +297,7 @@ import UIMotion
       picture = loaded
       transformBase = TransformDraft(size: size)
       support = AdjustSupport(looks: true, straighten: true)
+      lensText = time(photo.taken, .current)
       await takeSamples(of: loaded, wantsDraft: false)
       var facts = EditorFacts(kind: .image, isOnServer: false, isOwner: true)
       facts.isOnDevice = true
@@ -295,7 +330,7 @@ import UIMotion
 
   /// A text that is being typed may be empty, which nobody could see.
   private var sentMarks: [MarkupMark] {
-    markup.marks.filter { $0.text?.contains { !$0.isWhitespace } ?? true }
+    markup.marks.filter { $0.kind != .text || $0.text?.contains { !$0.isWhitespace } ?? false }
   }
 
   /// Writing stands upright on the turned and straightened photo, so a turn draws it anew.
@@ -562,6 +597,61 @@ import UIMotion
   public func lightPictures() async -> [PortraitLight: CGImage] {
     guard let sample, let depthMap, let lightAim else { return [:] }
     let work = Task.detached { sample.lights(depthMap, lightAim) }
+    return await withTaskCancellationHandler { await work.value } onCancel: { work.cancel() }
+  }
+
+  // MARK: Lenses
+
+  /// The one that is worn.
+  public var lens: LensId? { markup.lenses.first?.lens }
+  public var faces: [[Double]] { if case let .found(all) = lensFaces { all } else { [] } }
+
+  /// Looks for the faces once. On a photo of this device nobody looks, and a lens is put on by hand.
+  public func findFaces() async {
+    guard lensFaces == .unknown || lensFaces == .failed else { return }
+    guard let id else {
+      lensFaces = .found([])
+      return
+    }
+    lensFaces = .looking
+    let found = try? await services.server.eyes(id)
+    guard lensFaces == .looking else { return }
+    lensFaces = found.map { .found($0) } ?? .failed
+    if let waitingLens, tool == .lenses { put(waitingLens) }
+    waitingLens = nil
+  }
+
+  /// One lens on every face; nil takes it off.
+  public func wear(_ lens: LensId?) {
+    waitingLens = nil
+    if lens != nil, markup.lenses.isEmpty, lensFaces == .looking {
+      waitingLens = lens
+      return
+    }
+    put(lens)
+    services.feel(.tick)
+  }
+
+  private func put(_ lens: LensId?) {
+    let (canvas, region) = markupPlace
+    markup.choose(lens: lens, faces: faces, text: lensText, in: region, canvas)
+  }
+
+  public func setLensText(_ text: String, isDone: Bool = true) {
+    lensText = text
+    markup.setLensText(text, isDone: isDone)
+  }
+
+  /// A face with each lens, nil as it is.
+  public func lensPictures(_ eyes: [Double]?, side: Int) async -> [LensId?: CGImage] {
+    let picture = picture, text = lensText
+    let work = Task.detached {
+      var out: [LensId?: CGImage] = [:]
+      for lens in [nil] + LensId.allCases.map(Optional.some) where !Task.isCancelled {
+        out[lens] = MarkupDrawing.sample(lens, on: picture, eyes: eyes, text: text, side: side)
+      }
+      return out
+    }
     return await withTaskCancellationHandler { await work.value } onCancel: { work.cancel() }
   }
 

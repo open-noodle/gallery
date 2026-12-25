@@ -48,7 +48,8 @@ public struct EditorCalls: EditorServer {
     do {
       let read: WireMarkup = try await caller.fetch(ApiRequest(method: "GET", path: ["assets", id.description, "markup"]))
       let marks = read.marks.compactMap { $0.value?.mark }
-      return MarkupRead(marks, hasUnknown: marks.count < read.marks.count)
+      let pictures: [String: Data] = (read.pictures ?? []).reduce(into: [:]) { $0[$1.id] = Data(base64Encoded: $1.data) }
+      return MarkupRead(marks, hasUnknown: marks.count < read.marks.count, pictures: pictures)
     } catch AppError.gone {
       return nil
     }
@@ -61,6 +62,11 @@ public struct EditorCalls: EditorServer {
 
   public func removeMarkup(_ id: RemoteId) async throws {
     try await caller.send(ApiRequest(method: "DELETE", path: ["assets", id.description, "markup"]))
+  }
+
+  public func eyes(_ id: RemoteId) async throws -> [[Double]] {
+    let read: WireLensFaces = try await caller.fetch(ApiRequest(method: "GET", path: ["assets", id.description, "markup", "faces"]))
+    return read.faces.map(\.eyes).filter { $0.count == 4 }
   }
 
   public func saveCopy(
@@ -128,13 +134,14 @@ public struct EditorCalls: EditorServer {
 
   private static func wire(_ markup: MarkupUpload) -> [String: JSONValue] {
     var values: [String: JSONValue] = [
-      "marks": .array(markup.marks.map { .object(wire($0)) }), "ink": .string(markup.ink.base64EncodedString()),
+      "marks": .array(markup.marks.enumerated().map { i, mark in .object(wire(mark, markup.bends.indices.contains(i) ? markup.bends[i] : [])) }),
+      "ink": .string(markup.ink.base64EncodedString()),
     ]
     if let highlight = markup.highlight { values["highlight"] = .string(highlight.base64EncodedString()) }
     return values
   }
 
-  private static func wire(_ mark: MarkupMark) -> [String: JSONValue] {
+  private static func wire(_ mark: MarkupMark, _ bends: [LensBend]) -> [String: JSONValue] {
     var values: [String: JSONValue] = [
       "kind": .string(mark.kind.rawValue), "color": .string(mark.color), "width": .double(mark.width), "opacity": .double(mark.opacity),
       "points": .array(mark.points.map { .double($0) }),
@@ -142,6 +149,13 @@ public struct EditorCalls: EditorServer {
     if let text = mark.text { values["text"] = .string(text) }
     if let font = mark.font { values["font"] = .string(font.rawValue) }
     if mark.filled { values["filled"] = .bool(true) }
+    if let picture = mark.picture { values["picture"] = .string(picture) }
+    if let lens = mark.lens { values["lens"] = .string(lens.rawValue) }
+    if !bends.isEmpty {
+      values["bends"] = .array(bends.map { bend in
+        .object(["points": .array(bend.points.map { .double($0) }), "across": .double(bend.across), "down": .double(bend.down)])
+      })
+    }
     if let strokes = mark.strokes { values["strokes"] = .array(strokes.map { .array($0.map { .double($0) }) }) }
     return values
   }
@@ -186,6 +200,7 @@ struct WireEditableAsset: Decodable {
   var duration: JSONValue?
   var isTrashed: Bool?
   var visibility: String?
+  var localDateTime: String?
   var exif: Exif?
 
   struct Exif: Decodable {
@@ -196,7 +211,7 @@ struct WireEditableAsset: Decodable {
   }
 
   enum CodingKeys: String, CodingKey {
-    case type, livePhotoVideoId, originalFileName, originalPath, ownerId, canEdit, duration, isTrashed, visibility
+    case type, livePhotoVideoId, originalFileName, originalPath, ownerId, canEdit, duration, isTrashed, visibility, localDateTime
     case exif = "exifInfo"
   }
 
@@ -212,6 +227,7 @@ struct WireEditableAsset: Decodable {
     duration = read(.duration)
     isTrashed = read(.isTrashed)
     visibility = read(.visibility)
+    localDateTime = read(.localDateTime)
     exif = read(.exif)
   }
 
@@ -237,7 +253,8 @@ struct WireEditableAsset: Decodable {
     let size = PixelSize(exifWidth: exif?.exifImageWidth ?? 0, exifHeight: exif?.exifImageHeight ?? 0, orientation: orientation)
     return EditableAsset(
       id: id, kind: kind, owner: ownerId.flatMap(RemoteId.init), canEdit: canEdit, size: size,
-      durationSeconds: durationSeconds(duration), isTrashed: isTrashed ?? false, isLocked: visibility == "locked")
+      durationSeconds: durationSeconds(duration), isTrashed: isTrashed ?? false, isLocked: visibility == "locked",
+      takenHere: MemoryCalls.time(localDateTime).map { Date(timeIntervalSince1970: Double($0) / 1000) })
   }
 }
 
@@ -276,10 +293,22 @@ struct WireEdit: Decodable {
 }
 
 struct WireMarkup: Decodable {
+  struct Picture: Decodable {
+    var id: String
+    var data: String
+  }
+
   var marks: [Tolerant<WireMark>] = []
+  /// Not from a server without uploaded stickers.
+  var pictures: [Picture]?
 }
 
-/// Nil `mark` for a kind or font this app does not know.
+struct WireLensFaces: Decodable {
+  struct Face: Decodable { var eyes: [Double] }
+  var faces: [Face]
+}
+
+/// Nil `mark` for a kind, font or lens this app does not know.
 struct WireMark: Decodable {
   var kind: String
   var color: String
@@ -290,12 +319,17 @@ struct WireMark: Decodable {
   var font: String?
   var filled: Bool?
   var strokes: [[Double]]?
+  var picture: String?
+  var lens: String?
 
   var mark: MarkupMark? {
     guard let kind = MarkupKind(rawValue: kind), font == nil || MarkupFont(rawValue: font!) != nil else { return nil }
+    let known = lens.flatMap(LensId.init)
+    if kind == .lens, known == nil || points.count != 4 { return nil }
+    if kind == .picture, picture == nil { return nil }
     return MarkupMark(
       kind, points: points, color: color, width: width, opacity: opacity, text: text, font: font.flatMap(MarkupFont.init),
-      filled: filled ?? false, strokes: strokes)
+      filled: filled ?? false, strokes: strokes, picture: picture, lens: known)
   }
 }
 

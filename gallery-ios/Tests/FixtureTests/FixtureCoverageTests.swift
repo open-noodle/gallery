@@ -32,6 +32,9 @@ struct FixtureCoverageTests {
       functions: ["toFrame", "toPhoto", "photoMatrix", "unitOf", "cornersFor", "boxOf", "markAt", "neaten", "loupeOf", "magnify"],
       tags: ["fork"]
     ),
+    Runner(
+      file: "lenses/lenses.json", test: "LensesFixtureTests", functions: ["boxOf", "belowOf", "bendsOf", "markAt", "chance", "bend"], tags: ["fork"]
+    ),
     Runner(file: "stickers/stickers.json", test: "StickersFixtureTests", functions: ["isSticker", "withTone"], tags: ["fork"]),
     Runner(file: "edit_place/edit_place.json", test: "EditPlaceFixtureTests", functions: ["editPlace"], tags: ["fork"]),
     Runner(file: "edit_steps/edit_steps.json", test: "EditStepsFixtureTests", functions: ["editStep"], tags: ["fork"]),

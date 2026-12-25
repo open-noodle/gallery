@@ -16,6 +16,8 @@ public enum MarkupDrawing {
     MarkupCanvas(view) { text, font, size in CTLineGetTypographicBounds(line(text, font, size), nil, nil, nil) } measureSticker: { emoji, size in
       let ink = ink(line(emoji, .plain, size))
       return (ink.width, ink.height)
+    } measurePicture: { id in
+      StickerPictures.shared[id].map { (Double($0.width), Double($0.height)) } ?? (1, 1)
     }
   }
 
@@ -41,12 +43,13 @@ public enum MarkupDrawing {
     context.scaleBy(x: 1, y: -1)
   }
 
-  /// Everything on a straightened and coloured photo before its crop, mirroring and turns, as the server lays it: magnifiers show
-  /// the photo, the highlighter darkens that, and the ink lies on top.
+  /// Everything on a straightened and coloured photo before its crop, mirroring and turns, as the server lays it: lenses bend it,
+  /// magnifiers show that, the highlighter darkens that, and the ink lies on top.
   public static func lay(_ marks: [MarkupMark], on photo: CGImage, degrees: Double, turn: Turn) -> CGImage? {
     guard let context = PhotoCanvas.canvas(photo, photo.width, photo.height) else { return nil }
     let width = Double(photo.width), height = Double(photo.height)
     context.draw(photo, in: CGRect(x: 0, y: 0, width: width, height: height))
+    bend(context, bends(marks, width: width, height: height), degrees)
     magnify(context, loupes(marks, width: width, height: height), degrees)
     down(context)
     // The frame that is drawn in is mirrored already.
@@ -69,15 +72,29 @@ public enum MarkupDrawing {
     draw(marks, canvas, .ink, in: context)
   }
 
-  // MARK: Magnifiers
+  // MARK: Lenses and magnifiers
+
+  public static func bends(_ marks: [MarkupMark], width: Double, height: Double) -> [LensBend] {
+    let view = MarkupView(width: width, height: height)
+    return marks.flatMap { LensBend.all($0, view) }
+  }
+
+  static func bend(_ context: CGContext, _ bends: [LensBend], _ degrees: Double) {
+    guard !bends.isEmpty, let data = context.data else { return }
+    LensBend.bend(
+      data.assumingMemoryBound(to: UInt8.self), bytesPerRow: context.bytesPerRow, width: context.width, height: context.height, bends,
+      degrees: degrees)
+  }
 
   public static func loupes(_ marks: [MarkupMark], width: Double, height: Double) -> [Loupe] {
     marks.compactMap { Loupe($0, width: width, height: height) }
   }
 
-  public static func magnified(_ photo: CGImage, _ loupes: [Loupe], degrees: Double) -> CGImage? {
+  /// With what the lenses bend, and then what the magnifiers show.
+  public static func magnified(_ photo: CGImage, _ bends: [LensBend], _ loupes: [Loupe], degrees: Double) -> CGImage? {
     guard let context = PhotoCanvas.canvas(photo, photo.width, photo.height) else { return nil }
     context.draw(photo, in: CGRect(x: 0, y: 0, width: photo.width, height: photo.height))
+    bend(context, bends, degrees)
     magnify(context, loupes, degrees)
     return context.makeImage()
   }
@@ -93,8 +110,11 @@ public enum MarkupDrawing {
 
   /// One layer of the marks, in the units of the frame, on a context whose y goes down.
   public static func draw(_ marks: [MarkupMark], _ canvas: MarkupCanvas, _ layer: Layer, in context: CGContext) {
+    moods(marks, canvas.view, layer, context)
     for mark in marks {
-      if mark.kind == .highlighter, layer == .ink {
+      if mark.kind == .lens {
+        lens(mark, canvas.view, layer, context)
+      } else if mark.kind == .highlighter, layer == .ink {
         var faint = mark
         faint.opacity *= highlighterInk
         draw(faint, canvas, layer, context)
@@ -157,6 +177,11 @@ public enum MarkupDrawing {
     }
     switch mark.kind {
     case .text: text(mark, canvas, context)
+    case .picture:
+      guard let picture = mark.picture.flatMap({ StickerPictures.shared[$0] }) else { return }
+      context.interpolationQuality = .high
+      context.scaleBy(x: 1, y: -1)
+      context.draw(picture, in: CGRect(x: -width / 2, y: -height / 2, width: width, height: height))
     // Only its ring: what it shows is worked out from the pixels of the photo.
     case .magnifier: context.strokeEllipse(in: CGRect(x: -width / 2, y: -width / 2, width: width, height: width))
     case .signature:

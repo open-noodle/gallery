@@ -15,12 +15,12 @@ extension MarkupDrawing {
   static func upload(_ marks: [MarkupMark], _ view: MarkupView, longest: Int, mostLetters: Int = mostLetters) -> MarkupUpload? {
     let edge = min(longest, mostEdge)
     var highlight: Data?
-    if marks.contains(where: { $0.kind == .highlighter }) {
+    if marks.contains(where: \.darkens) {
       highlight = png(marks, view, .highlight, edge, mostLetters)
       if highlight == nil { return nil }
     }
     guard let ink = png(marks, view, .ink, edge, mostLetters) else { return nil }
-    return MarkupUpload(marks: marks, highlight: highlight, ink: ink)
+    return MarkupUpload(marks: marks, bends: marks.map { LensBend.all($0, view) }, highlight: highlight, ink: ink)
   }
 
   /// One layer on the whole photo before all its edits, smaller where it would be too much for the server.

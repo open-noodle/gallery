@@ -21,7 +21,7 @@ struct CropStage: View {
   @State private var draft = AdjustPreview()
   /// The portrait last drawn at full size, which a change of colour does not draw again.
   @State private var drawn: (portrait: Portrait, degrees: Double)?
-  /// What the magnifiers show, for the picture and the magnifiers it was made of.
+  /// What the lenses bend and the magnifiers show, for the picture and the marks it was made of.
   @State private var magnified: (image: CGImage, of: Magnified)?
 
   private struct Shown {
@@ -41,14 +41,15 @@ struct CropStage: View {
 
   private struct Magnified: Equatable {
     var picture: ObjectIdentifier?
+    var bends: [LensBend]
     var loupes: [Loupe]
   }
 
   private var magnifiers: Magnified {
-    let marks = model.showsDepth ? [] : model.markup.marks
+    let marks = model.showsDepth ? [] : model.markup.marks, width = Double(model.picture?.width ?? 1), height = Double(model.picture?.height ?? 1)
     return Magnified(
-      picture: shown.map { ObjectIdentifier($0.image) },
-      loupes: MarkupDrawing.loupes(marks, width: Double(model.picture?.width ?? 1), height: Double(model.picture?.height ?? 1)))
+      picture: shown.map { ObjectIdentifier($0.image) }, bends: MarkupDrawing.bends(marks, width: width, height: height),
+      loupes: MarkupDrawing.loupes(marks, width: width, height: height))
   }
 
   private var look: Look {
@@ -110,7 +111,7 @@ struct CropStage: View {
     Group {
       if let shown {
         let degrees = model.adjust.straighten - shown.straightened
-        Image(decorative: magnified.flatMap { $0.of == magnifiers ? $0.image : nil } ?? shown.image, scale: 1).resizable()
+        Image(decorative: bent ?? shown.image, scale: 1).resizable()
           .scaleEffect(degrees == 0 ? 1 : Straighten.zoom(width: w, height: h, degrees: degrees))
           .rotationEffect(.degrees(degrees))
           .colorMultiply(kept)
@@ -125,9 +126,16 @@ struct CropStage: View {
     .overlay { if !model.markup.marks.isEmpty, !(model.showsDepth && model.depthMap != nil) { MarkupLayers(marks: model.markup.marks, canvas: model.markupCanvas(w, h)) } }
     // The highlighter darkens the photo, not what is behind it.
     .compositingGroup()
-    .overlay { if model.tool == .markup { MarkupPad(model.drawing, model.markupCanvas(w, h)).disabled(model.tools[.markup] != .available) } }
+    .overlay { if model.tool == .markup || model.tool == .lenses { MarkupPad(model.drawing, model.markupCanvas(w, h)).disabled(model.tools[model.tool] != .available) } }
     .rotationEffect(.degrees(Double(spin) * 90))
     .position(x: box.midX, y: box.midY)
+  }
+
+  /// A face that is pulled at stays bent as it was until the next picture of it is there.
+  private var bent: CGImage? {
+    let wanted = magnifiers
+    guard let magnified, magnified.of == wanted || magnified.of.picture == wanted.picture && !wanted.bends.isEmpty else { return nil }
+    return magnified.image
   }
 
   /// Taken out of the photo alone, not of what is drawn on it.
@@ -137,11 +145,13 @@ struct CropStage: View {
   }
 
   private func magnify(_ wanted: Magnified) async {
-    guard !wanted.loupes.isEmpty, let shown else {
+    guard !wanted.loupes.isEmpty || !wanted.bends.isEmpty, let shown else {
       magnified = nil
       return
     }
-    guard let made = await preview.magnified(shown.image, wanted.loupes, degrees: shown.straightened), !Task.isCancelled else { return }
+    guard let made = await preview.magnified(shown.image, wanted.bends, wanted.loupes, degrees: shown.straightened) else { return }
+    // One that came late is still nearer to the finger than the one before.
+    if Task.isCancelled, wanted.bends.isEmpty { return }
     magnified = (made, wanted)
   }
 

@@ -127,6 +127,7 @@ public struct EditorScreen: View {
           case .transform: CropControls(model: model)
           case .adjust: AdjustControls(model: model)
           case .portrait: PortraitControls(model: model)
+          case .lenses: LensControls(model: model)
           case .markup: MarkupControls(model.drawing, hasSteps: false).disabled(model.tools[.markup] != .available)
           case .trim: TrimControls(model: model)
           }
@@ -160,7 +161,7 @@ public struct EditorScreen: View {
   private var showsTones: Bool { model.showsTones && model.tool == .adjust }
 
   private var imageTools: [EditorTool] {
-    let all: [EditorTool] = model.support.looks ? [.looks, .adjust, .portrait, .markup, .transform] : [.transform, .adjust, .markup]
+    let all: [EditorTool] = model.support.looks ? [.looks, .adjust, .portrait, .lenses, .markup, .transform] : [.transform, .adjust, .markup]
     return all.filter { model.tools[$0, default: .hidden] != .hidden }
   }
 
@@ -194,6 +195,7 @@ public struct EditorScreen: View {
     case .transform: S.crop
     case .adjust: S.editor_adjust
     case .portrait: S.editor_portrait
+    case .lenses: S.editor_lenses
     case .markup: S.editor_markup
     case .trim: S.edit
     }

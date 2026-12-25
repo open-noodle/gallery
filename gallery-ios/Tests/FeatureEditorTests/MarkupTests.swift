@@ -68,10 +68,12 @@ struct MarkupDrawingTests {
 
   /// Every kind is drawn, inside its box and the thickness of its lines.
   @Test(arguments: MarkupKind.allCases) func everyKindIsDrawnInItsPlace(_ kind: MarkupKind) throws {
-    let places: [Double] = kind == .text ? [0.5, 0.5] : kind == .magnifier ? [0.5, 0.5, 0.6, 0.5] : [0.3, 0.3, 0.7, 0.7]
+    let places: [Double] = kind.isSized ? [0.5, 0.5] : kind == .lens ? [0.45, 0.4, 0.55, 0.4] : kind == .magnifier ? [0.5, 0.5, 0.6, 0.5] : [0.3, 0.3, 0.7, 0.7]
     let mark = MarkupMark(
-      kind, points: places, width: kind == .text ? 80 : 10, text: kind == .text ? "Wedding" : nil, font: kind == .text ? .plain : nil,
-      strokes: kind == .signature ? [[0, 0, 0.5, 1, 1, 0]] : nil)
+      kind, points: places, width: kind == .text ? 80 : kind == .picture ? 300 : 10, text: kind == .text ? "Wedding" : nil, font: kind == .text ? .plain : nil,
+      strokes: kind == .signature ? [[0, 0, 0.5, 1, 1, 0]] : nil,
+      picture: kind == .picture ? "drawn" : nil, lens: kind == .lens ? .shades : nil)
+    if kind == .picture { StickerPictures.shared.add(LensDrawingTests.png(40, 20), as: "drawn") }
     let view = MarkupView(width: 400, height: 300), covered = Self.covered(try ink([mark]))
     let box = MarkupDrawing.canvas(view).box(mark)
     let want = CGRect(x: box.x / 400, y: box.y / 300, width: box.width / 400, height: box.height / 300).insetBy(dx: -0.06, dy: -0.08)

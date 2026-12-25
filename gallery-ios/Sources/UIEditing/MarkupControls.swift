@@ -40,13 +40,13 @@ public struct MarkupControls: View {
         if let selected = markup.selected, selected.kind == .text, !selected.isSticker { text(selected) }
         if markup.selected != nil || markup.tool.kind != nil {
           // An emoji has its own colours.
-          if markup.selected?.isSticker != true { colors }
+          if markup.selected?.hasOwnColors != true { colors }
           sliders
         }
         if let selected = markup.selected { change(selected) }
       }
     }
-    .onDisappear { tools.draft.choose(tools.draft.tool.kind == nil ? .pen : tools.draft.tool) }
+    .onDisappear { if !tools.draft.isLenses { tools.draft.choose(tools.draft.tool.kind == nil ? .pen : tools.draft.tool) } }
   }
 
   // MARK: Tools
@@ -151,7 +151,7 @@ public struct MarkupControls: View {
   }
 
   @ViewBuilder private var sliders: some View {
-    let isText = tools.draft.selected?.kind == .text
+    let isText = tools.draft.selected?.kind.isSized ?? false
     slider(
       isText ? S.editor_markup_size : S.editor_markup_thickness, tools.draft.shownWidth, in: isText ? MarkupMark.textSizes : 1...60, id: "markup-width"
     ) { tools.draft.setWidth($0, isDone: $1) }
@@ -272,6 +272,8 @@ public struct MarkupControls: View {
     case .text: "textformat"
     case .signature: "signature"
     case .magnifier: "plus.magnifyingglass"
+    case .picture: "photo"
+    case .lens: "face.smiling"
     }
   }
 

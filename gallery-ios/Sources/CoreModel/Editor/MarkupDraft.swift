@@ -40,6 +40,8 @@ public struct MarkupDraft: Equatable, Sendable {
   static let mostMarks = 1000
   /// The ruler turns a line in steps of this many degrees.
   private static let rulerStep = 15.0
+  /// The server takes this many lenses.
+  static let mostLenses = 20
 
   /// The lowest first.
   public private(set) var marks: [MarkupMark]
@@ -53,6 +55,11 @@ public struct MarkupDraft: Equatable, Sendable {
   public private(set) var isSigning = false
   /// The stickers to choose from are open.
   public var isPickingSticker = false
+
+  /// The Lenses tab is open: fingers only move lenses.
+  public private(set) var isLenses = false
+  /// The tool that comes back when it closes.
+  private var toolBefore = MarkupTool.pen
 
   /// Every state the drawing had, to go back to. The first is what was opened.
   private var steps: [[MarkupMark]]
@@ -131,6 +138,7 @@ public struct MarkupDraft: Equatable, Sendable {
 
   /// Ends typing. A text without a word would be a mark nobody can see.
   public mutating func finishText() {
+    if isLenses { return commit("lens:text") }
     guard let selected, let selection, selected.kind == .text else { return }
     if selected.text?.contains(where: { !$0.isWhitespace }) ?? false { commit("\(selection):text") } else { removeSelected() }
   }
@@ -156,6 +164,52 @@ public struct MarkupDraft: Equatable, Sendable {
   }
 
   public mutating func stopSigning() { isSigning = false }
+
+  // MARK: Lenses
+
+  /// Changes between drawing and moving lenses.
+  public mutating func showLenses(_ isLenses: Bool) {
+    guard isLenses != self.isLenses else { return }
+    if isLenses { toolBefore = tool.kind == nil ? .pen : tool }
+    choose(isLenses ? .select : toolBefore)
+    self.isLenses = isLenses
+  }
+
+  public var lenses: [MarkupMark] { marks.filter { $0.kind == .lens } }
+
+  /// One lens, on every face of the photo; nil takes it away. Another one goes where the last one was, also when its eyes were
+  /// moved. Without a face it goes in the middle of `region`, for people to pull onto the eyes.
+  public mutating func choose(lens: LensId?, faces: [[Double]], text: String, in region: MarkupBox, _ canvas: MarkupCanvas) {
+    cancel()
+    let now = lenses, others = marks.filter { $0.kind != .lens }, opacity = now.first?.opacity ?? 100
+    let eyes = !now.isEmpty ? now.map(\.points) : faces.isEmpty ? [Self.middle(region, canvas.view)] : faces
+    let room = max(min(Self.mostLenses, Self.mostMarks - others.count), 0)
+    let added = lens.map { id in
+      eyes.prefix(room).map { eyes in
+        MarkupMark(.lens, points: eyes, color: MarkupColor.white.hex, width: 1, opacity: opacity, text: id.lens.hasText ? text : nil, lens: id)
+      }
+    } ?? []
+    marks = others + added
+    // On a face it needs no pulling, and the dots would hide what it looks like.
+    selection = !added.isEmpty && faces.isEmpty ? others.count : nil
+    commit()
+  }
+
+  private static func middle(_ region: MarkupBox, _ view: MarkupView) -> [Double] {
+    let reach = min(region.width, region.height) * 0.08, angle = -Double(view.rotation) * .pi / 180
+    // What is mirrored on screen has its left eye on the right.
+    let side = view.mirrorsAcross == view.mirrorsDown ? 1.0 : -1
+    let dx = cos(angle) * reach * side, dy = sin(angle) * reach * side, x = region.x + region.width / 2, y = region.y + region.height / 2
+    return ends(MarkupPoint(x - dx, y - dy), MarkupPoint(x + dx, y + dy), view)
+  }
+
+  public mutating func setLensStrength(_ opacity: Double, isDone: Bool = true) { changeLenses("opacity", isDone) { $0.opacity = opacity } }
+  public mutating func setLensText(_ text: String, isDone: Bool = true) { changeLenses("text", isDone) { $0.text = String(text.prefix(40)) } }
+
+  private mutating func changeLenses(_ name: String, _ isDone: Bool, _ body: (inout MarkupMark) -> Void) {
+    for i in marks.indices where marks[i].kind == .lens { body(&marks[i]) }
+    if isDone { commit("lens:\(name)") }
+  }
 
   // MARK: Steps
 
@@ -217,10 +271,16 @@ public struct MarkupDraft: Equatable, Sendable {
     add(.text, text: sticker, of: 0.28, in: region, canvas)
   }
 
+  /// One that was uploaded, by its id.
+  public mutating func add(picture: String, in region: MarkupBox, _ canvas: MarkupCanvas) {
+    isPickingSticker = false
+    add(.picture, of: 0.28, picture: picture, in: region, canvas)
+  }
+
   /// Puts something in the middle of `region`, which is what the crop keeps of the frame. A signature needs one that was made. Letters
   /// are `part` of its shorter side.
   public mutating func add(
-    _ kind: MarkupKind, text: String = "", of part: Double = 0.12, signature: Signature? = nil, in region: MarkupBox, _ canvas: MarkupCanvas
+    _ kind: MarkupKind, text: String = "", of part: Double = 0.12, signature: Signature? = nil, picture: String? = nil, in region: MarkupBox, _ canvas: MarkupCanvas
   ) {
     if kind == .signature, signature == nil {
       choose(.select)
@@ -245,6 +305,12 @@ public struct MarkupDraft: Equatable, Sendable {
       mark.text = text
       mark.font = .plain
       mark.points = place(0, 0)
+    case .picture:
+      mark.width = min(max(webRound(size * part / view.unit), 1), 1000)
+      mark.picture = picture
+      mark.points = place(0, 0)
+    // They are chosen on their own tab.
+    case .lens: return
     case .magnifier:
       mark.color = MarkupColor.white.hex
       mark.points = place(0, 0) + place(size * 0.2, 0)
@@ -277,14 +343,14 @@ public struct MarkupDraft: Equatable, Sendable {
   /// Where the selected mark can be pulled into another shape.
   public func handles(_ canvas: MarkupCanvas) -> [Handle] {
     guard let mark = selected, !mark.kind.isFreehand else { return [] }
-    if mark.kind == .text {
+    if mark.kind.isSized {
       let b = canvas.box(mark)
       return [Handle(index: 1, place: MarkupPoint(b.x + b.width, b.y + b.height))]
     }
     let places = MarkupMark.places(mark.points)
     guard places.count == 2 else { return [] }
     switch mark.kind {
-    case .arrow, .line: return places.enumerated().map { Handle(index: $0.offset, place: canvas.view.toFrame($0.element)) }
+    case .arrow, .line, .lens: return places.enumerated().map { Handle(index: $0.offset, place: canvas.view.toFrame($0.element)) }
     case .magnifier: return [Handle(index: 1, place: canvas.view.toFrame(places[1]))]
     default:
       let b = canvas.box(mark)
@@ -301,7 +367,7 @@ public struct MarkupDraft: Equatable, Sendable {
     case .eraser: erase(p, slack, canvas)
     case .select:
       let handle = handles(canvas).first { $0.place.distance(to: p) < reach }?.index
-      if handle == nil { selection = canvas.index(of: marks, at: p, slack: slack) }
+      if handle == nil { selection = canvas.index(of: marks, at: p, slack: slack, isLenses: isLenses) }
       if let selected { move = Move(start: p, points: selected.points, width: selected.width, handle: handle) }
     case .pen, .highlighter, .pencil:
       guard marks.count < Self.mostMarks, let kind = tool.kind else { return }
@@ -380,7 +446,7 @@ public struct MarkupDraft: Equatable, Sendable {
     guard var mark = selected else { return }
     let view = canvas.view
     mark.points = move.points
-    if mark.kind == .text, move.handle != nil {
+    if mark.kind.isSized, move.handle != nil {
       // It grows around its middle, as far as its corner is pulled.
       mark.width = move.width
       let b = canvas.box(mark), long = hypot(b.width, b.height)
@@ -390,7 +456,7 @@ public struct MarkupDraft: Equatable, Sendable {
     }
     let points: [Double]
     if let handle = move.handle {
-      if [.arrow, .line, .magnifier].contains(mark.kind) {
+      if [.arrow, .line, .magnifier, .lens].contains(mark.kind) {
         let place = view.toPhoto(p)
         var all = move.points
         (all[handle * 2], all[handle * 2 + 1]) = (place.x, place.y)

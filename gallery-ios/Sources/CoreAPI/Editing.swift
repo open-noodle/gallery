@@ -14,10 +14,12 @@ public struct EditableAsset: Hashable, Sendable {
   public var durationSeconds: Double?
   public var isTrashed: Bool
   public var isLocked: Bool
+  /// When it was taken on the clock where it was, written as if that were UTC.
+  public var takenHere: Date?
 
   public init(
     id: RemoteId, kind: EditorFacts.Kind, owner: RemoteId?, canEdit: Bool? = nil, size: PixelSize,
-    durationSeconds: Double? = nil, isTrashed: Bool = false, isLocked: Bool = false
+    durationSeconds: Double? = nil, isTrashed: Bool = false, isLocked: Bool = false, takenHere: Date? = nil
   ) {
     self.id = id
     self.kind = kind
@@ -27,6 +29,7 @@ public struct EditableAsset: Hashable, Sendable {
     self.durationSeconds = durationSeconds
     self.isTrashed = isTrashed
     self.isLocked = isLocked
+    self.takenHere = takenHere
   }
 }
 
@@ -47,20 +50,26 @@ public struct MarkupRead: Hashable, Sendable {
   public var marks: [MarkupMark]
   /// Something this app cannot draw: sent back without it, it would be gone.
   public var hasUnknown: Bool
-  public init(_ marks: [MarkupMark] = [], hasUnknown: Bool = false) {
+  /// The uploaded stickers among them, by their ids: whoever put them there may have deleted them.
+  public var pictures: [String: Data]
+  public init(_ marks: [MarkupMark] = [], hasUnknown: Bool = false, pictures: [String: Data] = [:]) {
     self.marks = marks
     self.hasUnknown = hasUnknown
+    self.pictures = pictures
   }
 }
 
 /// A drawing with the pictures of it that the server lays on the photo: PNGs of the whole photo before all its edits.
 public struct MarkupUpload: Hashable, Sendable {
   public var marks: [MarkupMark]
-  /// What the highlighter drew, which darkens the photo.
+  /// What each of them bends in the photo.
+  public var bends: [[LensBend]]
+  /// What the highlighter and the lenses drew that darkens the photo.
   public var highlight: Data?
   public var ink: Data
-  public init(marks: [MarkupMark], highlight: Data?, ink: Data) {
+  public init(marks: [MarkupMark], bends: [[LensBend]] = [], highlight: Data?, ink: Data) {
     self.marks = marks
+    self.bends = bends
     self.highlight = highlight
     self.ink = ink
   }
@@ -94,6 +103,8 @@ public protocol EditorServer: Sendable {
   func markup(_ id: RemoteId) async throws -> MarkupRead?
   func setMarkup(_ id: RemoteId, _ markup: MarkupUpload) async throws
   func removeMarkup(_ id: RemoteId) async throws
+  /// The two eyes of every face on the photo without its edits, as a lens takes them, the largest face first.
+  func eyes(_ id: RemoteId) async throws -> [[Double]]
   /// A new photo with these edits; the one it is made of keeps its own. No adjustment or drawing is none, also where the photo
   /// has one; a given adjustment keeps what the server knows and this app does not. The same again gives the same copy.
   func saveCopy(_ id: RemoteId, _ edits: [AssetEdit], _ adjust: ImageAdjust?, _ support: AdjustSupport, _ markup: MarkupUpload?) async throws

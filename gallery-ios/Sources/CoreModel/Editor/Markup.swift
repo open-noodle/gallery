@@ -3,12 +3,18 @@ import Foundation
 /// What can be drawn on a photo, with the server's names (`MarkupKind`).
 public enum MarkupKind: String, CaseIterable, Hashable, Sendable {
   case pen, highlighter, pencil, line, arrow, box, oval, star, bubble, text, signature, magnifier
+  /// A sticker someone uploaded.
+  case picture
+  /// On a face.
+  case lens
 
   public var isFreehand: Bool { self == .pen || self == .highlighter || self == .pencil }
   /// Between two ends, or drawn by hand: every point of it turns with the photo. The others keep their shape.
   public var isLine: Bool { isFreehand || self == .line || self == .arrow }
   /// It has a right way up.
-  public var isUpright: Bool { self == .text || self == .star || self == .bubble || self == .signature }
+  public var isUpright: Bool { [.text, .star, .bubble, .signature, .picture].contains(self) }
+  /// It has a middle and a size.
+  public var isSized: Bool { self == .text || self == .picture }
   public var canBeFilled: Bool { [.box, .oval, .star, .bubble, .text].contains(self) }
 }
 
@@ -19,12 +25,13 @@ public struct MarkupMark: Hashable, Sendable {
   public var kind: MarkupKind
   /// `#rrggbb`, in lower case.
   public var color: String
-  /// How thick its lines are, or how large a text is, in thousandths of the photo's long edge.
+  /// How thick its lines are, how large a text is, or the longer side of an uploaded sticker, in thousandths of the photo's long edge.
   public var width: Double
   /// 1 to 100.
   public var opacity: Double
   /// Places as parts of the untouched photo: x, y, x, y. All of a line drawn by hand; two ends; two opposite corners; the
-  /// middle of a text; the middle of a magnifier and a place on its edge.
+  /// middle of a text or a sticker; the middle of a magnifier and a place on its edge; the two eyes under a lens, the one on
+  /// the left first.
   public var points: [Double]
   public var text: String?
   public var font: MarkupFont?
@@ -32,10 +39,14 @@ public struct MarkupMark: Hashable, Sendable {
   public var filled: Bool
   /// The lines of a signature, as parts of its box.
   public var strokes: [[Double]]?
+  /// The server's id of an uploaded sticker.
+  public var picture: String?
+  public var lens: LensId?
 
   public init(
     _ kind: MarkupKind, points: [Double], color: String = MarkupColor.red.hex, width: Double = 8, opacity: Double = 100,
-    text: String? = nil, font: MarkupFont? = nil, filled: Bool = false, strokes: [[Double]]? = nil
+    text: String? = nil, font: MarkupFont? = nil, filled: Bool = false, strokes: [[Double]]? = nil,
+    picture: String? = nil, lens: LensId? = nil
   ) {
     self.kind = kind
     self.color = color
@@ -46,12 +57,18 @@ public struct MarkupMark: Hashable, Sendable {
     self.font = font
     self.filled = filled
     self.strokes = strokes
+    self.picture = picture
+    self.lens = lens
   }
 
   /// A sticker is a text of one emoji, so nothing that reads marks has to know stickers.
   public var isSticker: Bool { kind == .text && Emoji.isOne(text ?? "") }
+  /// Its colour cannot be chosen.
+  public var hasOwnColors: Bool { isSticker || kind == .picture || kind == .lens }
+  /// It needs the layer that darkens.
+  public var darkens: Bool { kind == .highlighter || lens?.lens.darkens ?? false }
 
-  /// How large a text can be made.
+  /// How large a text or a sticker can be made.
   public static let textSizes = 15.0...600
 
   /// The server takes this many numbers for one line.
@@ -163,6 +180,13 @@ public struct MarkupView: Hashable, Sendable {
     return MarkupPoint(mirrorsAcross ? width - x : x, mirrorsDown ? height - y : y)
   }
 
+  /// The transform (a, b, c, d, x, y) that draws the untouched photo, in the units of the view, in the frame.
+  public var photoToFrame: [Double] {
+    let flipX = mirrorsAcross ? -zoom : zoom, flipY = mirrorsDown ? -zoom : zoom
+    let a = flipX * cosine, b = flipY * sine, c = -flipX * sine, d = flipY * cosine
+    return [a, b, c, d, (width - a * width - c * height) / 2, (height - b * width - d * height) / 2]
+  }
+
   /// The transform (a, b, c, d, x, y) that draws the frame on a picture of the whole untouched photo, `across` pixels wide.
   public func photoMatrix(across: Double) -> [Double] {
     let scale = across / width, flipX = mirrorsAcross ? -1.0 : 1, flipY = mirrorsDown ? -1.0 : 1
@@ -187,7 +211,7 @@ public struct MarkupView: Hashable, Sendable {
     return [middle.x - across, middle.y - down, middle.x + across, middle.y + down].map(Self.round)
   }
 
-  private static func round(_ value: Double) -> Double { webRound(min(max(value, -4), 5) * 100_000) / 100_000 }
+  static func round(_ value: Double) -> Double { webRound(min(max(value, -4), 5) * 100_000) / 100_000 }
 
   var enlarged: Double { zoom }
 }
@@ -198,20 +222,31 @@ public struct MarkupCanvas: Sendable {
   public typealias Measure = @Sendable (_ text: String, _ font: MarkupFont, _ size: Double) -> Double
   /// How much room an emoji takes as it is drawn: the line it is on has much more room under it than over it.
   public typealias MeasureSticker = @Sendable (_ emoji: String, _ size: Double) -> (width: Double, height: Double)
+  /// The shape of an uploaded sticker.
+  public typealias MeasurePicture = @Sendable (_ id: String) -> (width: Double, height: Double)
   public static let lineHeight = 1.2
 
   public let view: MarkupView
   public let measure: Measure
   public let measureSticker: MeasureSticker
+  public let measurePicture: MeasurePicture
 
-  public init(_ view: MarkupView, measure: @escaping Measure, measureSticker: @escaping MeasureSticker = { ($1, $1) }) {
+  public init(
+    _ view: MarkupView, measure: @escaping Measure, measureSticker: @escaping MeasureSticker = { ($1, $1) },
+    measurePicture: @escaping MeasurePicture = { _ in (1, 1) }
+  ) {
     self.view = view
     self.measure = measure
     self.measureSticker = measureSticker
+    self.measurePicture = measurePicture
   }
 
-  /// How much room a text takes, upright.
+  /// How much room a text or a sticker takes, upright.
   public func textSize(_ mark: MarkupMark) -> (width: Double, height: Double) {
+    if let picture = mark.picture {
+      let shape = measurePicture(picture), scale = mark.width * view.unit / max(shape.width, shape.height)
+      return (shape.width * scale, shape.height * scale)
+    }
     if mark.isSticker { return measureSticker(mark.text ?? "", mark.width * view.unit) }
     let size = mark.width * view.unit, lines = (mark.text ?? "").split(separator: "\n", omittingEmptySubsequences: false)
     return (lines.map { measure(String($0), mark.font ?? .plain, size) }.max() ?? 0, Double(max(lines.count, 1)) * size * Self.lineHeight)
@@ -219,6 +254,7 @@ public struct MarkupCanvas: Sendable {
 
   /// What a mark covers in the frame, without the thickness of its lines.
   public func box(_ mark: MarkupMark) -> MarkupBox {
+    if mark.kind == .lens { return LensFace(mark, view).box(view) }
     let points = MarkupMark.places(mark.points)
     guard let first = points.first else { return MarkupBox(x: 0, y: 0, width: 0, height: 0) }
     if mark.kind.isLine {
@@ -229,7 +265,7 @@ public struct MarkupCanvas: Sendable {
     var middle = view.toFrame(MarkupPoint((first.x + other.x) / 2, (first.y + other.y) / 2))
     var width = abs(other.x - first.x) * view.width * view.enlarged, height = abs(other.y - first.y) * view.height * view.enlarged
     switch mark.kind {
-    case .text:
+    case .text, .picture:
       (width, height) = textSize(mark)
       if view.isSideways { (width, height) = (height, width) }
     case .magnifier:
@@ -241,9 +277,10 @@ public struct MarkupCanvas: Sendable {
     return MarkupBox(x: middle.x - width / 2, y: middle.y - height / 2, width: width, height: height)
   }
 
-  /// The highest mark at a place of the frame, or nearer to it than `slack`.
-  public func index(of marks: [MarkupMark], at point: MarkupPoint, slack: Double) -> Int? {
-    marks.lastIndex { isOn($0, point, slack) }
+  /// The highest mark at a place of the frame, or nearer to it than `slack`. Lenses are changed by themselves, or they would be
+  /// over all others.
+  public func index(of marks: [MarkupMark], at point: MarkupPoint, slack: Double, isLenses: Bool = false) -> Int? {
+    marks.lastIndex { ($0.kind == .lens) == isLenses && isOn($0, point, slack) }
   }
 
   private func isOn(_ mark: MarkupMark, _ p: MarkupPoint, _ slack: Double) -> Bool {

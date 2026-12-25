@@ -116,6 +116,26 @@ public struct StickerMemory: Codable, Hashable, Sendable {
   public mutating func used(_ emoji: String) { recent = Array(([emoji] + recent.filter { $0 != emoji }).prefix(Self.most)) }
 }
 
+/// The server's calls for the stickers someone uploaded. `list` throws on a server that does not know them.
+public struct StickerCalls: Sendable {
+  /// Their ids, the newest first.
+  public let list: @Sendable () async throws -> [String]
+  public let picture: @Sendable (_ id: String) async throws -> Data
+  /// Takes a PNG and gives its id.
+  public let add: @Sendable (_ png: Data) async throws -> String
+  public let remove: @Sendable (_ id: String) async throws -> Void
+
+  public init(
+    list: @escaping @Sendable () async throws -> [String], picture: @escaping @Sendable (_ id: String) async throws -> Data,
+    add: @escaping @Sendable (_ png: Data) async throws -> String, remove: @escaping @Sendable (_ id: String) async throws -> Void
+  ) {
+    self.list = list
+    self.picture = picture
+    self.add = add
+    self.remove = remove
+  }
+}
+
 /// What the drawing tools keep on this device.
 @MainActor public struct MarkupKept {
   /// The one that was last drawn, by whoever is signed in.
@@ -123,6 +143,8 @@ public struct StickerMemory: Codable, Hashable, Sendable {
   public var keepSignature: (Signature) -> Void = { _ in }
   public var stickers: () -> StickerMemory = { StickerMemory() }
   public var keepStickers: (StickerMemory) -> Void = { _ in }
+  /// Nil without a server.
+  public var own: StickerCalls?
 
   public init() {}
 }

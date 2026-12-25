@@ -39,6 +39,7 @@ struct StickerSheet: View {
     }
     .presentationDetents([.medium, .large])
     .task { groups = await Self.drawn() }
+    .task { await tools.own?.load() }
   }
 
   /// Nil while nothing is searched for.
@@ -59,6 +60,7 @@ struct StickerSheet: View {
       }
     } else {
       LazyVStack(alignment: .leading, spacing: 8) {
+        if let own = tools.own, own.isKnown { OwnStickerGrid(own: own, cell: cell) { tools.add(picture: $0) } }
         if !memory.recent.isEmpty {
           title(S.recent)
           // They have the tone they were used with.

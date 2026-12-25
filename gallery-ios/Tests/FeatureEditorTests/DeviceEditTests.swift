@@ -53,7 +53,7 @@ final class LibraryFake: DeviceEditing {
   @Test func itOpensWithEveryToolThatNeedsNoServer() async {
     let (m, _, server, _, _) = await opened()
     #expect(m.phase == .ready && m.tool == .looks && !m.needsServer && !m.hasChanges)
-    #expect(m.tools.filter { $0.value != .hidden } == [.looks: .available, .transform: .available, .adjust: .available, .markup: .available])
+    #expect(m.tools.filter { $0.value != .hidden } == [.looks: .available, .transform: .available, .adjust: .available, .lenses: .available, .markup: .available])
     #expect(m.support.looks && m.support.straighten && !m.support.portrait)
     #expect(m.transform?.size == PixelSize(width: 80, height: 40))
     #expect(await m.lookPictures().count == Look.allCases.count + 1)

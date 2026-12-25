@@ -20,6 +20,8 @@ final class EditorServerFake: EditorServer, EditReadiness, EditorPictures, Video
     /// Near where the photo is on the left half, or none.
     var depth: CGImage? = EditorFixtures.depth()
     var faces: [UnitRect] = []
+    /// The two eyes of each face.
+    var eyes: [[Double]] = []
     var trim: TrimRead?
     /// Nil on a server that keeps no drawings.
     var markup: MarkupRead?
@@ -122,6 +124,11 @@ final class EditorServerFake: EditorServer, EditReadiness, EditorPictures, Video
   func faces(_ id: RemoteId) async throws -> [UnitRect] {
     try call("faces")
     return state.withLock { $0.faces }
+  }
+
+  func eyes(_ id: RemoteId) async throws -> [[Double]] {
+    try call("eyes")
+    return state.withLock { $0.eyes }
   }
 
   func depth(_ id: RemoteId) async throws -> CGImage {
@@ -245,7 +252,7 @@ enum EditorFixtures {
     #expect(m.transform?.edits == [.crop(PixelRect(x: 10, y: 20, width: 100, height: 50)), .rotate(90)])
     #expect(m.adjust == ImageAdjust(exposure: 30))
     #expect(!m.hasChanges, "opening is no change")
-    #expect(m.tools == [.looks: .hidden, .transform: .available, .adjust: .available, .portrait: .hidden, .markup: .hidden, .trim: .hidden], "an older server knows no looks")
+    #expect(m.tools == [.looks: .hidden, .transform: .available, .adjust: .available, .portrait: .hidden, .lenses: .hidden, .markup: .hidden, .trim: .hidden], "an older server knows no looks")
   }
 
   @Test func anEditThisAppCannotSendBackTurnsCropOff() async {

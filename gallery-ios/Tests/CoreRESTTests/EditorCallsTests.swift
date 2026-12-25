@@ -139,6 +139,43 @@ struct EditorCallsTests {
     #expect(body(copy.requests[0]).hasPrefix(#"{"markup":{"ink":"AQID","marks":[{"#))
   }
 
+  @Test func aLensIsSentWithWhatItBendsAndAStickerByItsId() async throws {
+    let marks = [
+      MarkupMark(.lens, points: [0.4, 0.4, 0.6, 0.4], width: 1, lens: .tinyFace), MarkupMark(.lens, points: [0.1, 0.1, 0.2, 0.1], width: 1, lens: .cat),
+      MarkupMark(.picture, points: [0.5, 0.5], width: 200, picture: Self.b.description),
+    ]
+    let server = Server { _ in "{}" }
+    let bends = [[LensBend(points: [0.5, 0.5, 0.75, 0.5], across: 1.5, down: 0.5)], [], []]
+    try await EditorCalls(ApiCaller(server)).setMarkup(Self.a, MarkupUpload(marks: marks, bends: bends, highlight: nil, ink: Data([1])))
+    let sent = body(server.requests[0])
+    #expect(sent.contains(#""bends":[{"across":1.5,"down":0.5,"points":[0.5,0.5,0.75,0.5]}]"#) && sent.components(separatedBy: "bends").count == 2)
+    #expect(sent.contains(#""lens":"tiny_face""#) && sent.contains(#""picture":"\#(Self.b)""#))
+    let answer = sent.dropLast() + #","pictures":[{"id":"\#(Self.b)","data":"AQID"}]}"#
+    let back = try await EditorCalls(ApiCaller(Server { _ in String(answer) })).markup(Self.a)
+    #expect(back == MarkupRead(marks, pictures: [Self.b.description: Data([1, 2, 3])]))
+    let newer = String(answer).replacingOccurrences(of: #""tiny_face""#, with: #""dragon""#)
+    #expect(try await EditorCalls(ApiCaller(Server { _ in newer })).markup(Self.a)?.hasUnknown == true, "a lens this app cannot draw")
+  }
+
+  @Test func theEyesOfTheFacesAreRead() async throws {
+    let server = Server { _ in #"{"faces":[{"eyes":[0.1,0.2,0.3,0.2]},{"eyes":[]}]}"# }
+    #expect(try await EditorCalls(ApiCaller(server)).eyes(Self.a) == [[0.1, 0.2, 0.3, 0.2]])
+    #expect(server.requests[0].path == ["assets", Self.a.description, "markup", "faces"])
+  }
+
+  @Test func uploadedStickersAreListedAddedAndDeleted() async throws {
+    let answers = Mutex([#"[{"id":"x"},{"id":"y"}]"#, #"{"id":"z"}"#, ""])
+    let server = Server { _ in answers.withLock { $0.removeFirst() } }
+    let calls = StickerCalls(ApiCaller(server)) { _ in Data() }
+    #expect(try await calls.list() == ["x", "y"])
+    #expect(try await calls.add(Data([1, 2, 3])) == "z")
+    try await calls.remove("x")
+    let sent = server.requests
+    #expect(sent.map(\.method) == ["GET", "POST", "DELETE"] && sent.map(\.path) == [["stickers"], ["stickers"], ["stickers", "x"]])
+    #expect(body(sent[1]) == #"{"picture":"AQID"}"#)
+    await #expect(throws: (any Error).self, "404: a server without them") { try await StickerCalls(ApiCaller(Server { _ in nil })) { _ in Data() }.list() }
+  }
+
   @Test func aDrawingOfANewerServerIsSeenNotDropped() async throws {
     func mark(_ kind: String, _ more: String = "") -> String {
       ##"{"kind":"\##(kind)","color":"#112233","width":8,"opacity":100,"points":[0.5,0.5,0.6,0.6]\##(more)}"##

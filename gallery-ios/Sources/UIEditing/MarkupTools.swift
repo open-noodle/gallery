@@ -13,6 +13,8 @@ import UIMotion
   /// A magnifier shows the pixels of one photo.
   public let hasMagnifier: Bool
   @ObservationIgnored let kept: MarkupKept
+  /// Nil without a server.
+  @ObservationIgnored public let own: OwnStickers?
   @ObservationIgnored let strings: Strings
   @ObservationIgnored let feel: (Haptic) -> Void
   /// The frame that is drawn in, and the part of it that can be seen: what is added goes in the middle of it.
@@ -25,6 +27,7 @@ import UIMotion
   public init(hasMagnifier: Bool, kept: MarkupKept, strings: Strings, feel: @escaping (Haptic) -> Void) {
     self.hasMagnifier = hasMagnifier
     self.kept = kept
+    own = kept.own.map(OwnStickers.init)
     self.strings = strings
     self.feel = feel
   }
@@ -56,6 +59,13 @@ import UIMotion
     var memory = kept.stickers()
     memory.used(sticker)
     kept.keepStickers(memory)
+    feel(.tick)
+  }
+
+  /// One that was uploaded and is ready to be drawn.
+  func add(picture: String) {
+    let (canvas, region) = place()
+    draft.add(picture: picture, in: region, canvas)
     feel(.tick)
   }
 

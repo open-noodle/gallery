@@ -16,6 +16,8 @@ extension MarkupKind {
     case .text: S.editor_markup_text
     case .signature: S.editor_markup_signature
     case .magnifier: S.editor_markup_magnifier
+    case .picture: S.editor_markup_picture
+    case .lens: S.editor_markup_lens
     }
   }
 }

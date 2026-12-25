@@ -143,9 +143,11 @@ public enum EditStep: Hashable, Sendable {
   }
 
   private static func drawn(_ old: [MarkupMark], _ new: [MarkupMark]) -> EditStep {
+    // Another lens takes the place of the last one.
+    if let lens = new.last(where: { $0.kind == .lens })?.lens, lens != old.last(where: { $0.kind == .lens })?.lens { return .mark(.lens) }
     if new.count < old.count { return .markErased }
     guard new.count > old.count, let last = new.last else { return .markChanged }
-    return last.isSticker ? .sticker : .mark(last.kind)
+    return last.isSticker || last.kind == .picture ? .sticker : .mark(last.kind)
   }
 
   /// The first change also aims it, which is not what was chosen.

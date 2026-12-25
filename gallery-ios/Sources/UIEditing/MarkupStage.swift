@@ -17,7 +17,7 @@ public struct MarkupLayers: View {
 
   public var body: some View {
     ZStack {
-      if marks.contains(where: { $0.kind == .highlighter }) { layer(.highlight).blendMode(.multiply) }
+      if marks.contains(where: \.darkens) { layer(.highlight).blendMode(.multiply) }
       layer(.ink)
     }
     .allowsHitTesting(false)
@@ -87,7 +87,7 @@ public struct MarkupPad: View {
   }
 
   private func selection(_ mark: MarkupMark) -> some View {
-    let b = canvas.box(mark), line = mark.kind == .text ? 0 : mark.width * canvas.view.unit
+    let b = canvas.box(mark), line = mark.kind.isSized || mark.kind == .lens ? 0 : mark.width * canvas.view.unit
     let outline = RoundedRectangle(cornerRadius: 3)
     return ZStack {
       Group {

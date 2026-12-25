@@ -9,7 +9,7 @@ struct EditStepsFixtureTests {
 
   @Test func theSuiteIsTheOneThisRunnerKnows() {
     #expect(Self.suite.format == 1)
-    #expect(Self.suite.cases.count == 37)
+    #expect(Self.suite.cases.count == 42)
     #expect(Self.suite.cases.allSatisfy { $0.tags == ["fork"] && !$0.steps.isEmpty })
   }
 
@@ -69,7 +69,9 @@ struct EditStepsFixtureTests {
     out.marks = try (i["marks"] as? [String] ?? []).map { mark in
       if mark == "sticker" { return MarkupMark(.text, points: [0.5, 0.5], color: "#ffffff", text: "🎉") }
       let parts = mark.split(separator: ":").map(String.init), kind = try #require(MarkupKind(rawValue: parts[0]))
-      return MarkupMark(kind, points: [0.1, 0.1, 0.5, 0.5], color: "#ffffff", text: kind == .text ? parts.last : nil)
+      return MarkupMark(
+        kind, points: [0.1, 0.1, 0.5, parts.count > 2 ? 0.6 : 0.5], color: "#ffffff", text: kind == .text ? parts.last : nil,
+        lens: kind == .lens ? LensId(rawValue: parts[1]) : nil)
     }
     return out
   }
