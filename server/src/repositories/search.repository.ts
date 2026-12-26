@@ -22,7 +22,7 @@ import { notOtherFaceOfSameVideo } from 'src/gallery/utils/video-face-search.js'
 import { probes } from 'src/repositories/database.repository.js';
 import { DB } from 'src/schema/index.js';
 import { AssetExifTable } from 'src/schema/tables/asset-exif.table.js';
-import { searchAssetBuilderWithLocalTaken } from 'src/utils/asset-filter.js';
+import { readsWholeScope, searchAssetBuilderWithLocalTaken } from 'src/utils/asset-filter.js';
 import {
   anyUuid,
   asUuid,
@@ -167,6 +167,8 @@ export interface SearchAlbumOptions {
 }
 
 export interface SearchSpaceOptions extends LibraryViewOptions {
+  /** See `TimelineScopeOptions.wholeScope`. */
+  wholeScope?: boolean;
   spaceId?: string;
   spacePersonIds?: string[];
   timelineSpaceIds?: string[];
@@ -388,7 +390,9 @@ export class SearchRepository {
     ],
   })
   searchStatistics(options: AssetSearchOptions) {
-    return searchAssetBuilderWithLocalTaken(this.db, options)
+    // A plain count is quick with the EXISTS arms; an album filter looks up every asset in scope.
+    const wholeScope = !!(options.isInAlbum || options.isNotInAlbum) && readsWholeScope(options);
+    return searchAssetBuilderWithLocalTaken(this.db, { ...options, wholeScope })
       .select((qb) => qb.fn.countAll<number>().as('total'))
       .executeTakeFirstOrThrow();
   }
@@ -435,7 +439,7 @@ export class SearchRepository {
   })
   searchLargeAssets(size: number, options: LargeAssetSearchOptions) {
     const orderDirection = (options.orderDirection?.toLowerCase() || 'desc') as OrderByDirection;
-    return searchAssetBuilderWithLocalTaken(this.db, options)
+    return searchAssetBuilderWithLocalTaken(this.db, { ...options, wholeScope: readsWholeScope(options) })
       .select(columns.searchAsset)
       .$if(!!options.authUserId, (qb) =>
         // #763: see searchMetadata above for why this lives per-caller rather than in searchAssetBuilderLegacy.

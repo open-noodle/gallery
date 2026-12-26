@@ -169,9 +169,11 @@ export function withTimeBucketAssetFilters<O>(
       )
       .$if(!!options.isNotInAlbum && !options.albumId, (qb) =>
         // #1162: albums the caller can see, not any album.
-        qb.where((eb) => eb.not(inViewerAlbum(eb, options.authUserId))),
+        qb.where((eb) => eb.not(inViewerAlbum(eb, options.authUserId, options.wholeScope))),
       )
-      .$if(!!options.isInAlbum && !options.albumId, (qb) => qb.where((eb) => inViewerAlbum(eb, options.authUserId)))
+      .$if(!!options.isInAlbum && !options.albumId, (qb) =>
+        qb.where((eb) => inViewerAlbum(eb, options.authUserId, options.wholeScope)),
+      )
       .$if(!!options.spaceId, (qb) =>
         qb.where((eb) =>
           // Fork RBAC (Fix A): the space-membership predicate is intersected with an

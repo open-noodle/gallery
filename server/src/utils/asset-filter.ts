@@ -51,6 +51,25 @@ export const assetFilterKeys = [
   'aspectClasses',
 ] as const satisfies (keyof AssetFilter)[];
 
+/**
+Whether a query without a date window or an early stop reads most of its scope. Not when the chosen people or the caller's
+favorites leave a few assets: testing those costs milliseconds, collecting a large space's assets over 100 ms.
+*/
+export const readsWholeScope = (options: {
+  personIds?: string[];
+  identityIds?: string[];
+  spacePersonIds?: string[];
+  isFavorite?: boolean | null;
+}) =>
+  !options.personIds?.length &&
+  !options.identityIds?.length &&
+  !options.spacePersonIds?.length &&
+  options.isFavorite !== true;
+
+/** Whether a place, camera, date, rating, shape or tag filter leaves part of a scope, which is quicker to test than to collect. */
+export const isNarrowed = (options: AssetFilter & { tagIds?: string[] | null }) =>
+  options.tagIds !== undefined || assetFilterKeys.some((key) => options[key] !== undefined);
+
 const exifColumns = ['country', 'state', 'city', 'make', 'model', 'lensModel'] as const;
 
 /**
