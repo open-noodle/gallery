@@ -804,6 +804,23 @@ import XCTest
     XCTAssertTrue(viewer.session === session)
   }
 
+  /// Turned and back, one reads on where one was.
+  func testTurnedInTheMiddleOfTheDetailsTheyStayThere() async throws {
+    let details = try await openedDetails(try photo), upright = viewer.view.frame, stop = viewer.info.at
+    await until("long enough") { details.most > stop + 120 }
+    await settled(details)
+    try XCTUnwrap(details.list).contentOffset.y += 120
+    XCTAssertEqual(viewer.info.at, stop + 120, accuracy: 1)
+    for frame in [CGRect(x: 0, y: 0, width: 900, height: 500), upright] {
+      viewer.view.frame = frame
+      viewer.view.layoutIfNeeded()
+      for _ in 0..<12 { await wait(0.05) }
+      await settled(details)
+      XCTAssertEqual(viewer.info.at, viewer.info.shape.stop + 120, accuracy: 1, "\(frame.width)")
+      XCTAssertEqual(try scrolled(details), viewer.info.at, accuracy: 1, "\(frame.width)")
+    }
+  }
+
   /// The room below short details depends on their height, and a new room has the list measure them again: that ends.
   func testShortDetailsComeToRest() async throws {
     viewing.services.details = []

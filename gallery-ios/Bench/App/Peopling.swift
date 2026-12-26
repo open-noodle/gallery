@@ -13,7 +13,7 @@ import UIMotion
 import UITimeline
 
 /// People and the details' edits over the bundled library, with a server that answers as the launch arguments say:
-/// -latency 0.4 -refuse 1 -unreachable 1 -offline 1 -readOnly 1 -role viewer -theirs 1 -noSpaces 1 -page people.
+/// -latency 0.4 -refuse 1 -unreachable 1 -offline 1 -readOnly 1 -role viewer -theirs 1 -noSpaces 1 -manyPeople 1 -page people.
 @MainActor final class Peopling {
   let book: PeopleBook
   let edits: PhotoEdits
@@ -221,7 +221,10 @@ final class BenchPeople: PeopleServer, OwnPeople, FacePictures {
 
   func people(of user: RemoteId, minimumFaces: Int) async throws -> [Person] { Self.people.filter { $0.ref.space == nil } }
 
-  func people(on asset: RemoteId) async throws -> [Person] { Array(Self.people.filter { $0.ref.space == nil }.prefix(3)) }
+  /// -manyPeople 1: more than fit beside each other.
+  func people(on asset: RemoteId) async throws -> [Person] {
+    Array(Self.people.filter { $0.ref.space == nil }.prefix(UserDefaults.standard.bool(forKey: "manyPeople") ? 9 : 3))
+  }
 
   /// The bench syncs no space people: a space's list is the server's, as against a server without the space people streams.
   func people(in space: RemoteId, of user: RemoteId, minimumFaces: Int) async throws -> [Person]? { nil }

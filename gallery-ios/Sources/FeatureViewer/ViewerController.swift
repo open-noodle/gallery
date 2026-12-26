@@ -236,6 +236,15 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
     stackStrip.frame = CGRect(x: 0, y: over - 60, width: view.bounds.width, height: 46)
   }
 
+  public override func viewWillTransition(to size: CGSize, with coordinator: any UIViewControllerTransitionCoordinator) {
+    super.viewWillTransition(to: size, with: coordinator)
+    // A window that is resized by hand keeps its rows, and so does VoiceOver, which would lose its place in them.
+    guard info.isUp, !coordinator.targetTransform.isIdentity, !UIAccessibility.isVoiceOverRunning else { return }
+    let turned = pager.pages.values.compactMap { $0.details }
+    for d in turned { d.hideRows(true) }
+    coordinator.animate(alongsideTransition: nil) { _ in for d in turned { d.hideRows(false) } }
+  }
+
   /// Turned, or another window size. What flies goes on from the same place of the new screen; the gesture that held it is over.
   private func resized(from old: CGSize, to new: CGSize) {
     flight.turn(from: old, to: new)
