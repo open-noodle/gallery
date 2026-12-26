@@ -175,7 +175,7 @@ fun filmOf(photos: List<AssetDetails>, takesVideos: Boolean): Route.Film? =
 @Composable
 fun CreateDestination(route: Route, core: AppCore, settings: AppSettings, model: MainViewModel, leave: () -> Unit) {
   if (settings.readOnly) return LaunchedEffect(route) { leave() }
-  val open = { to: Route -> model.navigate { it.push(to) } }
+  val open: (Route) -> Unit = { to -> model.navigate { it.push(to) } }
   val creations by core.creations.collectAsStateWithLifecycle()
   if (route is Route.Creations || route == Route.CreationRules) {
     val suggested = creations ?: return LaunchedEffect(route) { leave() }
@@ -184,7 +184,6 @@ fun CreateDestination(route: Route, core: AppCore, settings: AppSettings, model:
     return
   }
   val ports = remember(core) { core.createPorts() }
-  val open: (Route) -> Unit = { to -> model.navigate { it.push(to) } }
   if (route is Route.Collage) return CollagePage(ports, route, leave)
   if (route is Route.Film) return FilmPage(ports, route, open, leave)
   CreatePage(

@@ -133,13 +133,17 @@ class RulesPageTest {
   }
 
   @Test
-  fun `only somebody or a place is compared with then`() {
+  fun `only somebody or a place is compared with then, and only what the server makes is offered`() {
+    ports.ruleList += listOf(CreationMake.Strip, CreationMake.ThenAndNow).mapIndexed { k, make ->
+      CreationRule(id(20 + k), CreationRecipe(CreationWhen.Person, make = make), fixedKey = make.id)
+    }
     show()
     at("creation-rule-new").performClick()
     at("creation-rule-make").performScrollTo().performClick()
     compose.waitForIdle()
     at("choice:${CreationMake.Strip.id}").assertExists()
     at("choice:${CreationMake.ThenAndNow.id}").assertDoesNotExist()
+    at("choice:${CreationMake.Film.id}").assertDoesNotExist()
   }
 
   @Test
