@@ -1511,6 +1511,7 @@
   "filter_show_sections_hint": "Utilisez l'engrenage ci-dessus pour afficher les filtres",
   "filter_sort_newest_first": "Trier : du plus récent au plus ancien",
   "filter_sort_oldest_first": "Trier : du plus ancien au plus récent",
+  "filter_tags_inside": "{count} dedans",
   "filter_text": "Texte",
   "filter_to": "Au",
   "folder_subfolders_count": "{count, plural, one {# dossier} other {# dossiers}}",

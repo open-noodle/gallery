@@ -4,6 +4,7 @@ import { InjectKysely } from 'nestjs-kysely';
 import { DummyValue, GenerateSql } from 'src/decorators.js';
 import { AssetAspectClass, AssetType, AssetVisibility } from 'src/enum.js';
 import { ASPECT_CLASSES } from 'src/gallery/utils/aspect-class-sql.js';
+import { hasAnyTagOrChild } from 'src/gallery/utils/database.js';
 import { personIdentityId, personIsPet } from 'src/gallery/utils/person-sidecar.js';
 import { inViewerAlbum } from 'src/gallery/utils/viewer-albums.js';
 import { DB } from 'src/schema/index.js';
@@ -711,67 +712,61 @@ export class FilterSuggestionRepository {
   private buildFilteredAssetIds(userIds: string[], options: FilterSuggestionsOptions, stopsEarly = false) {
     const visibility = options.visibility;
 
-    return this.applySuggestionScope(
-      this.db
-        .selectFrom('asset')
-        .select('asset.id')
-        .$if(!!visibility, (qb) =>
-          visibility === 'not-locked'
-            ? qb.where('asset.visibility', '!=', sql.lit(AssetVisibility.Locked))
-            : qb.where('asset.visibility', '=', visibility!),
-        )
-        .where('asset.deletedAt', 'is', null),
-      userIds,
-      options,
-      stopsEarly,
-    )
-      .$if(!!options.forceEmptyResult, (qb) => qb.where(sql<SqlBool>`false`))
-      .$if(!!options.isNotInAlbum && !options.albumId, (qb) =>
-        // #1162: albums the caller (userIds[0], see isFavorite below) can see, not any album.
-        qb.where((eb) => eb.not(inViewerAlbum(eb, userIds[0]))),
+    return (
+      this.applySuggestionScope(
+        this.db
+          .selectFrom('asset')
+          .select('asset.id')
+          .$if(!!visibility, (qb) =>
+            visibility === 'not-locked'
+              ? qb.where('asset.visibility', '!=', sql.lit(AssetVisibility.Locked))
+              : qb.where('asset.visibility', '=', visibility!),
+          )
+          .where('asset.deletedAt', 'is', null),
+        userIds,
+        options,
+        stopsEarly,
       )
-      .$if(!!options.isInAlbum && !options.albumId, (qb) => qb.where((eb) => inViewerAlbum(eb, userIds[0])))
-      .$call((qb) => withAssetFilter(qb, options))
-      .$if(options.ownerId !== undefined, (qb) => qb.where('asset.ownerId', '=', asUuid(options.ownerId!)))
-      .$if(!!options.personIds?.length && !!options.spaceId, (qb) => hasSpacePeople(qb, options.personIds!))
-      .$if(!!options.personIds?.length && !options.spaceId, (qb) => hasPeople(qb, options.personIds!))
-      .$if(!!options.identityIds?.length, (qb) =>
-        qb.where((eb) =>
-          eb.and(
-            options.identityIds!.map((identityId) =>
-              eb.exists(
-                eb
-                  .selectFrom('asset_face')
-                  .innerJoin('face_identity_face', 'face_identity_face.assetFaceId', 'asset_face.id')
-                  .whereRef('asset_face.assetId', '=', 'asset.id')
-                  .where('asset_face.deletedAt', 'is', null)
-                  .where('asset_face.isVisible', 'is', true)
-                  .where('face_identity_face.identityId', '=', asUuid(identityId)),
+        .$if(!!options.forceEmptyResult, (qb) => qb.where(sql<SqlBool>`false`))
+        .$if(!!options.isNotInAlbum && !options.albumId, (qb) =>
+          // #1162: albums the caller (userIds[0], see isFavorite below) can see, not any album.
+          qb.where((eb) => eb.not(inViewerAlbum(eb, userIds[0]))),
+        )
+        .$if(!!options.isInAlbum && !options.albumId, (qb) => qb.where((eb) => inViewerAlbum(eb, userIds[0])))
+        .$call((qb) => withAssetFilter(qb, options))
+        .$if(options.ownerId !== undefined, (qb) => qb.where('asset.ownerId', '=', asUuid(options.ownerId!)))
+        .$if(!!options.personIds?.length && !!options.spaceId, (qb) => hasSpacePeople(qb, options.personIds!))
+        .$if(!!options.personIds?.length && !options.spaceId, (qb) => hasPeople(qb, options.personIds!))
+        .$if(!!options.identityIds?.length, (qb) =>
+          qb.where((eb) =>
+            eb.and(
+              options.identityIds!.map((identityId) =>
+                eb.exists(
+                  eb
+                    .selectFrom('asset_face')
+                    .innerJoin('face_identity_face', 'face_identity_face.assetFaceId', 'asset_face.id')
+                    .whereRef('asset_face.assetId', '=', 'asset.id')
+                    .where('asset_face.deletedAt', 'is', null)
+                    .where('asset_face.isVisible', 'is', true)
+                    .where('face_identity_face.identityId', '=', asUuid(identityId)),
+                ),
               ),
             ),
           ),
-        ),
-      )
-      .$if(!!options.tagIds?.length, (qb) =>
-        qb.where((eb) =>
-          eb.exists(
-            eb
-              .selectFrom('tag_asset')
-              .whereRef('tag_asset.assetId', '=', 'asset.id')
-              .where('tag_asset.tagId', '=', anyUuid(options.tagIds!)),
+        )
+        // A picked parent narrows by its whole branch, as the timeline does (`withAnyTagId`).
+        .$if(!!options.tagIds?.length, (qb) => qb.where((eb) => hasAnyTagOrChild(eb, options.tagIds!)))
+        .$if(!!options.mediaType, (qb) => qb.where('asset.type', '=', options.mediaType!))
+        .$if(options.isFavorite !== undefined && options.isFavorite !== null, (qb) =>
+          qb.where((eb) =>
+            // #763: buildFilteredAssetIds has no dedicated authUserId param — userIds[0] is the
+            // caller here (every call path resolves userIds via SearchService.getUserIdsToSearch,
+            // which always returns `[auth.user.id, ...partnerIds]`; unlike searchAssetBuilder's
+            // options.userIds, this is never left unset or reordered on a space/album path).
+            options.isFavorite ? favoriteExistsFor(eb, userIds[0]) : eb.not(favoriteExistsFor(eb, userIds[0])),
           ),
-        ),
-      )
-      .$if(!!options.mediaType, (qb) => qb.where('asset.type', '=', options.mediaType!))
-      .$if(options.isFavorite !== undefined && options.isFavorite !== null, (qb) =>
-        qb.where((eb) =>
-          // #763: buildFilteredAssetIds has no dedicated authUserId param — userIds[0] is the
-          // caller here (every call path resolves userIds via SearchService.getUserIdsToSearch,
-          // which always returns `[auth.user.id, ...partnerIds]`; unlike searchAssetBuilder's
-          // options.userIds, this is never left unset or reordered on a space/album path).
-          options.isFavorite ? favoriteExistsFor(eb, userIds[0]) : eb.not(favoriteExistsFor(eb, userIds[0])),
-        ),
-      );
+        )
+    );
   }
 
   private async getFilteredCountries(userIds: string[], options: FilterSuggestionsOptions): Promise<string[]> {
@@ -807,11 +802,14 @@ export class FilterSuggestionRepository {
     options: FilterSuggestionsOptions,
   ): Promise<Array<{ id: string; value: string }>> {
     const filteredIds = this.buildFilteredAssetIds(userIds, options);
+    // Every level above a tag on a listed photo, so a parent can be picked (#891): the levels of a tag always belong
+    // to its owner, and each one's name is already in the tag's value.
     return this.db
       .selectFrom('tag')
       .select(['tag.id', 'tag.value'])
       .distinct()
-      .innerJoin('tag_asset', 'tag.id', 'tag_asset.tagId')
+      .innerJoin('tag_closure', 'tag_closure.id_ancestor', 'tag.id')
+      .innerJoin('tag_asset', 'tag_asset.tagId', 'tag_closure.id_descendant')
       .where('tag_asset.assetId', 'in', filteredIds)
       .orderBy('tag.value')
       .orderBy('tag.id')

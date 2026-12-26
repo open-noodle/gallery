@@ -289,7 +289,8 @@ select distinct
   "tag"."value"
 from
   "tag"
-  inner join "tag_asset" on "tag"."id" = "tag_asset"."tagId"
+  inner join "tag_closure" on "tag_closure"."id_ancestor" = "tag"."id"
+  inner join "tag_asset" on "tag_asset"."tagId" = "tag_closure"."id_descendant"
 where
   "tag_asset"."assetId" in (
     select

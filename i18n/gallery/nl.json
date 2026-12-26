@@ -1512,6 +1512,7 @@
   "filter_show_sections_hint": "Gebruik het tandwiel hierboven om filters te tonen",
   "filter_sort_newest_first": "Sorteren: nieuwste eerst",
   "filter_sort_oldest_first": "Sorteren: oudste eerst",
+  "filter_tags_inside": "{count} erin",
   "filter_text": "Tekst",
   "filter_to": "Tot",
   "folder_subfolders_count": "{count, plural, one {# map} other {# mappen}}",

@@ -1526,6 +1526,7 @@
   "filter_show_sections_hint": "使用上方的齿轮图标显示筛选条件",
   "filter_sort_newest_first": "排序：最新优先",
   "filter_sort_oldest_first": "排序：最旧优先",
+  "filter_tags_inside": "内含 {count} 个",
   "filter_text": "文字",
   "filter_to": "到",
   "folder_subfolders_count": "{count, plural, one {# 个文件夹} other {# 个文件夹}}",
