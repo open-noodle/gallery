@@ -1,0 +1,20 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`Save a copy: actor × state of the original × timeline preference > gives the copy to whoever may edit the photo, and writes nothing for anyone else 1`] = `
+[
+  "self/in timeline: SSS-CCS",
+  "self/not in timeline: SSS-CCS",
+  "space owner/in timeline: CC-----",
+  "space owner/not in timeline: CC-----",
+  "space editor/in timeline: CC-----",
+  "space editor/not in timeline: CC-----",
+  "space viewer/in timeline: -------",
+  "space viewer/not in timeline: -------",
+  "outsider/in timeline: -------",
+  "outsider/not in timeline: -------",
+  "admin/in timeline: -------",
+  "admin/not in timeline: -------",
+  "partner/in timeline: -------",
+  "partner/not in timeline: -------",
+]
+`;

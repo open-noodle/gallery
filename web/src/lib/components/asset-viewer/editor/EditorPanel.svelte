@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SaveEdits from '#lib/gallery/edit/SaveEdits.svelte';
   import { EditToolType, editManager, type EditActions } from '#lib/managers/edit/edit-manager.svelte.ts';
   import { editAssetMutation, getAssetEditsQuery, removeAssetEditsMutation } from '#lib/queries/asset.query.ts';
   import { createMutation, queryClient } from '#lib/queries/client.ts';
@@ -64,8 +65,9 @@
   ])}
 />
 
-<section class="dark relative flex h-full flex-col p-2 pt-3 dark:bg-immich-dark-bg dark:text-immich-dark-fg">
-  <HStack class="me-4 justify-between">
+<!-- Gallery: the panel can be longer than the screen, so its background grows with it and Save stays in reach. -->
+<section class="dark relative flex min-h-full flex-col p-2 pt-0 dark:bg-immich-dark-bg dark:text-immich-dark-fg">
+  <HStack class="sticky top-0 z-10 justify-between bg-immich-dark-bg pe-4 pt-3 pb-1">
     <HStack>
       <IconButton
         shape="round"
@@ -77,7 +79,7 @@
       />
       <p class="text-lg text-immich-fg capitalize dark:text-immich-dark-fg">{$t('editor')}</p>
     </HStack>
-    <Button shape="round" size="small" onclick={applyEdits} loading={editManager.isApplyingEdits}>{$t('save')}</Button>
+    <SaveEdits {asset} onSave={applyEdits} {onClose} />
   </HStack>
 
   <section>

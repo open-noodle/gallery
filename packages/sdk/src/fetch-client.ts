@@ -2073,24 +2073,86 @@ export type UpdateAssetDto = {
     visibility?: AssetVisibility;
 };
 export type AssetImageAdjustResponseDto = {
+    /** Portrait: darkens (-100) or lightens (100) what is behind the focus, 0 = unchanged */
+    backdrop?: number;
+    /** Portrait: how much is blurred by its distance from the focus, 0 to 100 */
+    blur?: number;
     /** Contrast, -100 to 100 (CSS contrast, 0 = unchanged) */
     contrast: number;
     /** Exposure, -100 to 100 (CSS brightness, 0 = unchanged) */
     exposure: number;
+    /** Fade, 0 to 100: lifts black and dims white (0 = unchanged) */
+    fade?: number;
+    /** Portrait: the depth that stays sharp, 0 (far) to 100 (near) */
+    focus?: number;
+    /** Highlights, -100 to 100 (0 = unchanged) */
+    highlights?: number;
     /** Invert the colours, for scanned film negatives */
     invert: boolean;
+    light?: PortraitLight;
+    /** Portrait: how tall the lit face is, as part of the height of the original photo, 0 to 1 */
+    lightSize?: number;
+    /** Portrait: how strong the light is, 0 to 100 */
+    lightStrength?: number;
+    /** Portrait: where the lit face is, from the left of the original photo, 0 to 1 */
+    lightX?: number;
+    /** Portrait: where the lit face is, from the top of the original photo, 0 to 1 */
+    lightY?: number;
     /** Saturation, -100 to 100 (CSS saturate, 0 = unchanged) */
     saturation: number;
+    /** Shadows, -100 to 100 (0 = unchanged) */
+    shadows?: number;
+    /** Degrees the photo is turned clockwise before its crop, enlarged to still fill its frame (0 = unchanged) */
+    straighten?: number;
+    /** Tint, -100 (green) to 100 (magenta), 0 = unchanged */
+    tint?: number;
+    /** Vibrance, -100 to 100: saturation that spares strong colours (0 = unchanged) */
+    vibrance?: number;
+    /** Vignette, -100 (light corners) to 100 (dark corners), 0 = unchanged */
+    vignette?: number;
+    /** Warmth, -100 (blue) to 100 (yellow), 0 = unchanged */
+    warmth?: number;
 };
 export type AssetImageAdjustDto = {
+    /** Portrait: darkens (-100) or lightens (100) what is behind the focus, 0 = unchanged */
+    backdrop?: number;
+    /** Portrait: how much is blurred by its distance from the focus, 0 to 100 */
+    blur?: number;
     /** Contrast, -100 to 100 (CSS contrast, 0 = unchanged) */
     contrast?: number;
     /** Exposure, -100 to 100 (CSS brightness, 0 = unchanged) */
     exposure?: number;
+    /** Fade, 0 to 100: lifts black and dims white (0 = unchanged) */
+    fade?: number;
+    /** Portrait: the depth that stays sharp, 0 (far) to 100 (near) */
+    focus?: number;
+    /** Highlights, -100 to 100 (0 = unchanged) */
+    highlights?: number;
     /** Invert the colours, for scanned film negatives */
     invert?: boolean;
+    light?: PortraitLight;
+    /** Portrait: how tall the lit face is, as part of the height of the original photo, 0 to 1 */
+    lightSize?: number;
+    /** Portrait: how strong the light is, 0 to 100 */
+    lightStrength?: number;
+    /** Portrait: where the lit face is, from the left of the original photo, 0 to 1 */
+    lightX?: number;
+    /** Portrait: where the lit face is, from the top of the original photo, 0 to 1 */
+    lightY?: number;
     /** Saturation, -100 to 100 (CSS saturate, 0 = unchanged) */
     saturation?: number;
+    /** Shadows, -100 to 100 (0 = unchanged) */
+    shadows?: number;
+    /** Degrees the photo is turned clockwise before its crop, enlarged to still fill its frame (0 = unchanged) */
+    straighten?: number;
+    /** Tint, -100 (green) to 100 (magenta), 0 = unchanged */
+    tint?: number;
+    /** Vibrance, -100 to 100: saturation that spares strong colours (0 = unchanged) */
+    vibrance?: number;
+    /** Vignette, -100 (light corners) to 100 (dark corners), 0 = unchanged */
+    vignette?: number;
+    /** Warmth, -100 (blue) to 100 (yellow), 0 = unchanged */
+    warmth?: number;
 };
 export type CropParameters = {
     /** Height of the crop */
@@ -2130,6 +2192,80 @@ export type AssetEditActionItemDto = {
 export type AssetEditsCreateDto = {
     /** List of edit actions to apply (crop, rotate, or mirror) */
     edits: AssetEditActionItemDto[];
+};
+export type MarkupLensBend = {
+    /** How much is shown in the middle, towards that place: 0.5 is twice as large */
+    across: number;
+    /** The same beside it */
+    down: number;
+    /** The middle of the part and a place on its edge, as parts of the width and height of the photo before all its edits: x, y, x, y */
+    points: number[];
+};
+export type MarkupMark = {
+    /** The parts of the photo that a lens bends, one after the other. The server draws these */
+    bends?: MarkupLensBend[];
+    /** The color, as #rrggbb in lower case */
+    color: string;
+    /** Whether a shape is filled, or a text has a background */
+    filled?: boolean;
+    font?: MarkupFont;
+    kind: MarkupKind;
+    /** Which lens is on the face. A client that does not know it must not change the drawing */
+    lens?: string;
+    /** How opaque it is, 1 to 100 */
+    opacity: number;
+    /** The sticker that a picture shows */
+    picture?: string;
+    /** Places as parts of the width and height of the photo before all its edits: x, y, x, y and so on. All points of a line drawn by hand; the two ends of a line or an arrow; two opposite corners of a box, an oval, a star, a bubble or a signature; the middle of a text or a picture; the middle of a magnifier and a point on its edge; the left and the right eye under a lens */
+    points: number[];
+    /** The lines of a signature */
+    strokes?: number[][];
+    /** What a text says, or a lens with a text on it */
+    text?: string;
+    /** How thick the lines are, how large a text is, or how long the longer side of a picture is, in thousandths of the long edge of the photo */
+    width: number;
+};
+export type AssetMarkupDto = {
+    /** What the highlighter drew, which darkens the photo: a PNG with transparency that covers the whole photo before all its edits, at most 4096 pixels long */
+    highlight?: string;
+    /** Everything else that was drawn, without what a magnifier shows: a PNG like `highlight` */
+    ink?: string;
+    /** Everything drawn on the photo, the lowest first, so that it can be changed later. None removes it */
+    marks: MarkupMark[];
+};
+export type AssetEditCopyDto = {
+    /** The colour, straighten and portrait values to apply; none when left out */
+    adjust?: AssetImageAdjustDto;
+    /** List of edit actions to apply (crop, rotate, or mirror); none when left out */
+    edits?: AssetEditActionItemDto[];
+    /** What to draw on the copy; nothing when left out */
+    markup?: AssetMarkupDto;
+};
+export type AssetEditCopyResponseDto = {
+    /** Asset ID of the copy */
+    id: string;
+    /** The stack that holds the original and the copy, if there is one */
+    stackId: string | null;
+};
+export type MarkupPictureDto = {
+    /** The PNG file */
+    data: string;
+    /** Sticker ID */
+    id: string;
+};
+export type AssetMarkupResponseDto = {
+    /** Everything drawn on the photo, the lowest first */
+    marks: MarkupMark[];
+    /** The stickers in the marks. The photo keeps them when their owner deletes them */
+    pictures?: MarkupPictureDto[];
+};
+export type AssetMarkupFaceDto = {
+    /** The left and the right eye, as parts of the width and height of the photo before all its edits: x, y, x, y */
+    eyes: number[];
+};
+export type AssetMarkupFacesResponseDto = {
+    /** The largest first */
+    faces: AssetMarkupFaceDto[];
 };
 export type AssetMetadataResponseDto = {
     /** Metadata key */
@@ -3315,6 +3451,33 @@ export type QueueJobResponseDto = {
     name: JobName;
     /** Job creation timestamp */
     timestamp: number;
+};
+export type DescribeRequestDto = {
+    /** Language the text is written in; English is always understood too */
+    language?: string;
+    /** Number of photos to return at most */
+    size?: number;
+    /** What the photos should show: people, places, dates and anything else */
+    text: string;
+};
+export type DescribePartDto = {
+    /** Whether the photos were chosen by it */
+    isUsed: boolean;
+    kind: DescribePartKind;
+    /** What they were taken for */
+    label: string;
+    /** The people it could be, when there is more than one */
+    options?: string[];
+    /** The words it was found in */
+    text: string;
+};
+export type DescribeResponseDto = {
+    /** Photos that fit, the best first: any number of them from the start is spread over the whole time */
+    assets: AssetResponseDto[];
+    /** What was understood, in the order of the text */
+    parts: DescribePartDto[];
+    /** A name for what is made of the photos. Empty when nothing was understood */
+    title: string;
 };
 export type SearchExploreItem = {
     data: AssetResponseDto;
@@ -4917,6 +5080,16 @@ export type StackCreateDto = {
 export type StackUpdateDto = {
     /** Primary asset ID */
     primaryAssetId?: string;
+};
+export type StickerResponseDto = {
+    /** When it was uploaded */
+    createdAt: string;
+    /** Sticker ID */
+    id: string;
+};
+export type StickerCreateDto = {
+    /** A PNG, which may have transparency, at most 512 pixels wide and high */
+    picture: string;
 };
 export type StorageMigrationFileTypesDto = {
     /** Include encoded video files */
@@ -7667,6 +7840,19 @@ export function updateAssetAdjust({ id, assetImageAdjustDto }: {
     })));
 }
 /**
+ * Retrieve the depth map for portrait adjustments
+ */
+export function getAssetAdjustDepth({ id }: {
+    id: string;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchBlob<{
+        status: 200;
+        data: Blob;
+    }>(`/assets/${encodeURIComponent(id)}/adjust/depth`, {
+        ...opts
+    }));
+}
+/**
  * View the depth map of a photo
  */
 export function viewAssetDepth({ id, key, slug }: {
@@ -7734,6 +7920,75 @@ export function editAsset({ id, assetEditsCreateDto }: {
         method: "PUT",
         body: assetEditsCreateDto
     })));
+}
+/**
+ * Save an edited copy of an image
+ */
+export function createAssetEditCopy({ id, assetEditCopyDto }: {
+    id: string;
+    assetEditCopyDto: AssetEditCopyDto;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 201;
+        data: AssetEditCopyResponseDto;
+    }>(`/assets/${encodeURIComponent(id)}/edits/copy`, oazapfts.json({
+        ...opts,
+        method: "POST",
+        body: assetEditCopyDto
+    })));
+}
+/**
+ * Remove what is drawn on an image
+ */
+export function removeAssetMarkup({ id }: {
+    id: string;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchText(`/assets/${encodeURIComponent(id)}/markup`, {
+        ...opts,
+        method: "DELETE"
+    }));
+}
+/**
+ * Retrieve what is drawn on an image
+ */
+export function getAssetMarkup({ id }: {
+    id: string;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: AssetMarkupResponseDto;
+    }>(`/assets/${encodeURIComponent(id)}/markup`, {
+        ...opts
+    }));
+}
+/**
+ * Draw on an image
+ */
+export function updateAssetMarkup({ id, assetMarkupDto }: {
+    id: string;
+    assetMarkupDto: AssetMarkupDto;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: AssetMarkupResponseDto;
+    }>(`/assets/${encodeURIComponent(id)}/markup`, oazapfts.json({
+        ...opts,
+        method: "PUT",
+        body: assetMarkupDto
+    })));
+}
+/**
+ * Find the eyes in an image
+ */
+export function getAssetMarkupFaces({ id }: {
+    id: string;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: AssetMarkupFacesResponseDto;
+    }>(`/assets/${encodeURIComponent(id)}/markup/faces`, {
+        ...opts
+    }));
 }
 /**
  * Get asset metadata
@@ -10071,6 +10326,21 @@ export function getAssetsByCity(opts?: Oazapfts.RequestOpts) {
     }));
 }
 /**
+ * Find photos for a sentence
+ */
+export function describePhotos({ describeRequestDto }: {
+    describeRequestDto: DescribeRequestDto;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: DescribeResponseDto;
+    }>("/search/describe", oazapfts.json({
+        ...opts,
+        method: "POST",
+        body: describeRequestDto
+    })));
+}
+/**
  * Retrieve explore data
  */
 export function getExploreData(opts?: Oazapfts.RequestOpts) {
@@ -11842,6 +12112,56 @@ export function removeAssetFromStack({ assetId, id }: {
     }));
 }
 /**
+ * List your own stickers
+ */
+export function getStickers(opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: StickerResponseDto[];
+    }>("/stickers", {
+        ...opts
+    }));
+}
+/**
+ * Upload a sticker
+ */
+export function createSticker({ stickerCreateDto }: {
+    stickerCreateDto: StickerCreateDto;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 201;
+        data: StickerResponseDto;
+    }>("/stickers", oazapfts.json({
+        ...opts,
+        method: "POST",
+        body: stickerCreateDto
+    })));
+}
+/**
+ * Delete a sticker
+ */
+export function deleteSticker({ id }: {
+    id: string;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchText(`/stickers/${encodeURIComponent(id)}`, {
+        ...opts,
+        method: "DELETE"
+    }));
+}
+/**
+ * Retrieve the picture of a sticker
+ */
+export function getStickerPicture({ id }: {
+    id: string;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchBlob<{
+        status: 200;
+        data: Blob;
+    }>(`/stickers/${encodeURIComponent(id)}`, {
+        ...opts
+    }));
+}
+/**
  * Get storage migration estimate
  */
 export function getEstimate({ direction }: {
@@ -13543,6 +13863,14 @@ export enum AssetJobName {
     RegenerateThumbnail = "regenerate-thumbnail",
     TranscodeVideo = "transcode-video"
 }
+export enum PortraitLight {
+    Natural = "natural",
+    Studio = "studio",
+    Contour = "contour",
+    Stage = "stage",
+    StageMono = "stageMono",
+    HighKey = "highKey"
+}
 export enum AssetEditAction {
     Crop = "crop",
     Rotate = "rotate",
@@ -13551,6 +13879,29 @@ export enum AssetEditAction {
 export enum MirrorAxis {
     Horizontal = "horizontal",
     Vertical = "vertical"
+}
+export enum MarkupFont {
+    Plain = "plain",
+    Round = "round",
+    Serif = "serif",
+    Hand = "hand",
+    Typed = "typed"
+}
+export enum MarkupKind {
+    Pen = "pen",
+    Highlighter = "highlighter",
+    Pencil = "pencil",
+    Line = "line",
+    Arrow = "arrow",
+    Box = "box",
+    Oval = "oval",
+    Star = "star",
+    Bubble = "bubble",
+    Text = "text",
+    Signature = "signature",
+    Magnifier = "magnifier",
+    Picture = "picture",
+    Lens = "lens"
 }
 export enum AssetMediaSize {
     Fullsize = "fullsize",
@@ -13833,6 +14184,13 @@ export enum QueueJobStatus {
     Completed = "completed",
     Delayed = "delayed",
     Waiting = "waiting"
+}
+export enum DescribePartKind {
+    Person = "person",
+    Place = "place",
+    Time = "time",
+    Favorite = "favorite",
+    Search = "search"
 }
 export enum LibraryView {
     Personal = "personal",
