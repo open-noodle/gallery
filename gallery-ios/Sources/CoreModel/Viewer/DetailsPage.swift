@@ -14,6 +14,8 @@ public struct DetailsPage: Equatable, Sendable {
   /// The details lie over this much of the picture's lower edge, so that no black shows in their round corners.
   public static let overlap = 24.0
   private static let leastStop = 60.0, fast = 700.0, near = 30.0
+  /// So much of the details is in the window at first, and they are fully there after this part of the way.
+  private static let peek = 60.0, faded = 0.75
 
   /// Where the details begin on the page.
   public var begin: Double { (window + picture) / 2 - Self.overlap }
@@ -32,6 +34,21 @@ public struct DetailsPage: Equatable, Sendable {
     if speed < -Self.fast { return isOpen(at) ? stop : 0 }
     return at < Self.near ? 0 : stop
   }
+
+  /// On their way in the details are so far below their place at the picture: they come from near the lower edge of the window, faster than
+  /// the picture moves up, and have caught up with it at the stop. They slow down to its speed, and don't bump into it.
+  public func lag(at: Double) -> Double {
+    let left = 1 - way(at)
+    return max(0, window - Self.peek - begin) * left * left
+  }
+
+  /// How much they have faded in, from 0 to 1.
+  public func shown(at: Double) -> Double {
+    let part = min(1, way(at) / Self.faded)
+    return part * part * (3 - 2 * part)
+  }
+
+  private func way(_ at: Double) -> Double { min(1, max(0, at / stop)) }
 
   /// At its stop or further. A position is whole pixels, so it may be a little less than the stop itself.
   public func isOpen(_ at: Double) -> Bool { at > stop - 1 }

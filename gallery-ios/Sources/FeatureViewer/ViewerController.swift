@@ -431,6 +431,8 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
     guard !policy.reduced, let cell = home else { return leaveWithoutTile() }
     // The details stay behind and fade, while the photo flies from where it is seen.
     let left = info.isUp ? page?.details?.snapshotView(afterScreenUpdates: false) : nil
+    // Closed while they are on their way in, they are not all there.
+    left?.alpha = page?.details?.alpha ?? 1
     if !flight.isMoving { lift() }
     if let left {
       view.insertSubview(left, belowSubview: flyer)
@@ -1106,6 +1108,7 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
         changed: changed
       ) { [weak self] in self?.openInfo(false) }
     }
+    d.isReduced = policy.reduced
     d.begin(p.shown, p.stops)
     let safe = view.safeAreaInsets
     d.keepClear(leading: rtl ? safe.right : safe.left, trailing: rtl ? safe.left : safe.right)

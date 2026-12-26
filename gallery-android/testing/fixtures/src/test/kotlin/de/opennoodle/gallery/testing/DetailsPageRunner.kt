@@ -15,7 +15,7 @@ import kotlin.math.roundToInt
 /** Replays `fixtures/details_page`. Every answer in it is a whole number: another one fails, rather than being rounded to it. */
 object DetailsPageRunner : SuiteRunner {
   override val suite = "details_page"
-  override val functions = setOf("page", "rest")
+  override val functions = setOf("page", "rest", "rise")
 
   private fun JsonObject.number(key: String) = getValue(key).jsonPrimitive.float
 
@@ -37,6 +37,12 @@ object DetailsPageRunner : SuiteRunner {
         val rest = page.rest(at, speed, end)
         put("rest", rest?.let(::whole) ?: JsonNull)
         check(large.rest(at * PIXELS, speed * PIXELS, end * PIXELS) == rest?.let { it * PIXELS }) { "$large" }
+      }
+      "rise" -> buildJsonObject {
+        val at = input.number("at")
+        put("lag", whole(page.lag(at)))
+        put("shown", whole(page.shown(at) * 100))
+        check(abs(large.lag(at * PIXELS) - page.lag(at) * PIXELS) < .01f && abs(large.shown(at * PIXELS) - page.shown(at)) < .0001f) { "$large" }
       }
       else -> error("unknown function $fn")
     }

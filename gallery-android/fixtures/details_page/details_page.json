@@ -2,7 +2,7 @@
   "format": 1,
   "suite": "details_page",
   "source": "mobile/lib/presentation/widgets/asset_viewer/asset_page.widget.dart, mobile/lib/extensions/scroll_extensions.dart",
-  "notes": "Lengths in dp or pt, speeds a second, above 0 further into the details. rest null: like any list. The Flutter app has no least stop and no tolerance at the stop.",
+  "notes": "Lengths in dp or pt, speeds a second, above 0 further into the details. rest null: like any list. rise is not from the Flutter app: shown is in percent. The Flutter app has no least stop and no tolerance at the stop.",
   "cases": [
     {
       "id": "[fixture-only] the details begin over the picture's lowest 24, and at the stop a third of the way down",
@@ -431,6 +431,210 @@
           },
           "expected": {
             "rest": 276
+          }
+        }
+      ]
+    },
+    {
+      "id": "[fixture-only] the details rise from near the lower edge, faster than the picture, and are at it at the stop",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "rise",
+          "input": {
+            "window": 900,
+            "picture": 316,
+            "at": 0
+          },
+          "expected": {
+            "lag": 256,
+            "shown": 0
+          }
+        },
+        {
+          "fn": "rise",
+          "input": {
+            "window": 900,
+            "picture": 316,
+            "at": 106.5
+          },
+          "expected": {
+            "lag": 100,
+            "shown": 50
+          }
+        },
+        {
+          "fn": "rise",
+          "input": {
+            "window": 900,
+            "picture": 316,
+            "at": 213
+          },
+          "expected": {
+            "lag": 16,
+            "shown": 100
+          }
+        },
+        {
+          "fn": "rise",
+          "input": {
+            "window": 900,
+            "picture": 316,
+            "at": 284
+          },
+          "expected": {
+            "lag": 0,
+            "shown": 100
+          }
+        },
+        {
+          "fn": "rise",
+          "input": {
+            "window": 900,
+            "picture": 316,
+            "at": 900
+          },
+          "expected": {
+            "lag": 0,
+            "shown": 100
+          }
+        }
+      ]
+    },
+    {
+      "id": "[fixture-only] a higher picture leaves them less of a way",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "rise",
+          "input": {
+            "window": 900,
+            "picture": 572,
+            "at": 0
+          },
+          "expected": {
+            "lag": 128,
+            "shown": 0
+          }
+        },
+        {
+          "fn": "rise",
+          "input": {
+            "window": 900,
+            "picture": 572,
+            "at": 154.5
+          },
+          "expected": {
+            "lag": 50,
+            "shown": 50
+          }
+        },
+        {
+          "fn": "rise",
+          "input": {
+            "window": 900,
+            "picture": 572,
+            "at": 309
+          },
+          "expected": {
+            "lag": 8,
+            "shown": 100
+          }
+        }
+      ]
+    },
+    {
+      "id": "[fixture-only] below a picture as high as the window they only fade in",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "rise",
+          "input": {
+            "window": 900,
+            "picture": 900,
+            "at": 0
+          },
+          "expected": {
+            "lag": 0,
+            "shown": 0
+          }
+        },
+        {
+          "fn": "rise",
+          "input": {
+            "window": 900,
+            "picture": 900,
+            "at": 216
+          },
+          "expected": {
+            "lag": 0,
+            "shown": 50
+          }
+        },
+        {
+          "fn": "rise",
+          "input": {
+            "window": 420,
+            "picture": 420,
+            "at": 96
+          },
+          "expected": {
+            "lag": 0,
+            "shown": 50
+          }
+        },
+        {
+          "fn": "rise",
+          "input": {
+            "window": 420,
+            "picture": 420,
+            "at": 192
+          },
+          "expected": {
+            "lag": 0,
+            "shown": 100
+          }
+        }
+      ]
+    },
+    {
+      "id": "[fixture-only] a very low window",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "rise",
+          "input": {
+            "window": 240,
+            "picture": 40,
+            "at": 0
+          },
+          "expected": {
+            "lag": 64,
+            "shown": 0
+          }
+        },
+        {
+          "fn": "rise",
+          "input": {
+            "window": 240,
+            "picture": 40,
+            "at": 22.5
+          },
+          "expected": {
+            "lag": 25,
+            "shown": 50
+          }
+        },
+        {
+          "fn": "rise",
+          "input": {
+            "window": 240,
+            "picture": 40,
+            "at": 60
+          },
+          "expected": {
+            "lag": 0,
+            "shown": 100
           }
         }
       ]

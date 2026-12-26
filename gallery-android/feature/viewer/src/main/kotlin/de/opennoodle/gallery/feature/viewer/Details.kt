@@ -50,6 +50,7 @@ import de.opennoodle.gallery.core.api.AssetDetails
 import de.opennoodle.gallery.ui.design.strings.LocalStrings
 import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.tr
+import de.opennoodle.gallery.ui.motion.LocalMotionPolicy
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZoneOffset
@@ -70,6 +71,7 @@ internal fun DetailsScroller(details: PageDetails, fling: FlingBehavior, onPictu
   val title = tr(S.details)
   LaunchedEffect(details) { details.arrive() }
   val rows = remember { RowKeepsItsSwipe() }
+  val isReduced = LocalMotionPolicy.current.reduced
   Column(
     // Shorter while the keyboard is up, so that the field that is written in is scrolled above it. No stretch at its ends: the picture
     // beneath would not stretch along.
@@ -81,11 +83,13 @@ internal fun DetailsScroller(details: PageDetails, fling: FlingBehavior, onPictu
     )
     Column(
       Modifier.fillMaxWidth().heightIn(min = with(density) { shape.least.toDp() })
-        // A picture as high as the window has them over its lower edge from the start. What is drawn fades by itself: a layer that fades as a whole
-        // needs a buffer in its size, made in the very frame in which the finger sets the page going.
+        // They rise from below and fade in, both by how far the page is, so that a finger can hold them anywhere. What is drawn fades by itself: a
+        // layer that fades as a whole needs a buffer in its size, made in the very frame in which the finger sets the page going.
         .graphicsLayer {
+          val at = details.scroll.value.toFloat()
           compositingStrategy = CompositingStrategy.ModulateAlpha
-          alpha = (details.scroll.value / shape.overlap).coerceIn(0f, 1f)
+          translationY = if (isReduced) 0f else shape.lag(at)
+          alpha = shape.shown(at)
         }
         .background(MaterialTheme.colorScheme.surface, corners).semantics { paneTitle = title }.testTag("viewer-details").nestedScroll(rows)
         .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))

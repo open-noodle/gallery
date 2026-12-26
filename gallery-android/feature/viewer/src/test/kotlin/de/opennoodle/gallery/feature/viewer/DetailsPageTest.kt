@@ -63,6 +63,7 @@ import de.opennoodle.gallery.core.api.AssetDetails
 import de.opennoodle.gallery.core.api.AssetKind
 import de.opennoodle.gallery.core.api.TimelineScope
 import de.opennoodle.gallery.core.api.ViewerSettings
+import de.opennoodle.gallery.core.model.viewer.DetailsPage
 import de.opennoodle.gallery.ui.motion.LocalMotionPolicy
 import de.opennoodle.gallery.ui.motion.MotionPolicy
 import org.junit.Assert.assertEquals
@@ -223,11 +224,25 @@ class DetailsPageTest {
     drag(-100f, lift = false)
     assertEquals(whole.top - 100 * dp, picture.top, 2f)
     assertEquals(whole.size, picture.size)
-    assertEquals("the details come up with it", picture.bottom - 24 * dp, details, 1.5f)
+    // On their way in they are below it, and faster.
+    val lag = DetailsPage(window.height, whole.height, dp).lag(100 * dp)
+    assertTrue("$lag", lag > 20 * dp)
+    assertEquals("the details rise to it", picture.bottom - 24 * dp + lag, details, 1.5f)
     touch { up() }
     compose.waitForIdle()
     assertAtStop()
     assertEquals(whole.size, picture.size)
+  }
+
+  @Test
+  fun `with reduced motion the details only fade in, right below the picture`() {
+    policy = MotionPolicy.Reduced
+    show()
+    drag(-100f, lift = false)
+    assertEquals(picture.bottom - 24 * dp, details, 1.5f)
+    touch { up() }
+    compose.waitForIdle()
+    assertAtStop()
   }
 
   @Test
@@ -433,9 +448,10 @@ class DetailsPageTest {
       val block = layer.inspectableElements.single { it.name == "block" }.value as GraphicsLayerScope.() -> Unit
       return compose.runOnIdle { GraphicsLayerScope().apply(block).alpha }
     }
-    drag(-12f, lift = false)
-    assertEquals("half of the 24 dp they lie over it", .5f, alpha(), .1f)
-    val more = 20 * dp
+    // Fully there after three quarters of the 176 dp to their stop.
+    drag(-66f, lift = false)
+    assertEquals("half way there", .5f, alpha(), .05f)
+    val more = 70 * dp
     touch { moveBy(Offset(0f, -more)) }
     compose.waitForIdle()
     assertEquals(1f, alpha())
