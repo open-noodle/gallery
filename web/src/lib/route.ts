@@ -209,6 +209,7 @@ export const Route = {
   faceCleanup: () => '/admin/face-cleanup',
   faceCleanupScan: () => '/admin/face-cleanup/scan',
   faceCleanupPeople: () => '/admin/face-cleanup/people',
+  faceCleanupScattered: () => '/admin/face-cleanup/scattered',
   viewFaceCleanupPerson: ({ id }: { id: string }) => `/admin/face-cleanup/${id}`,
   viewFaceCleanupManualPerson: ({ id }: { id: string }) => `/admin/face-cleanup/people/${id}`,
   faceCleanupResolutions: () => '/admin/face-cleanup/resolutions',

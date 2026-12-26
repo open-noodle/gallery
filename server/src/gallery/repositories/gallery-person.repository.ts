@@ -32,6 +32,28 @@ export interface DormantPerson {
   name: string;
 }
 
+export interface ScatteredPeopleOptions {
+  /** People with fewer detected faces than this are not checked. */
+  minFaces: number;
+  /** A person is returned when their average distance is above this. */
+  minAverageDistance: number;
+  /** At most this many faces of a person are measured. */
+  sampleSize: number;
+  /** The short side of the preview, which face widths are converted to. */
+  previewSize: number;
+  limit: number;
+}
+
+export interface ScatteredPerson {
+  id: string;
+  ownerId: string;
+  name: string;
+  thumbnailFaceId: string | null;
+  faceCount: number;
+  averageDistance: number;
+  medianFaceSize: number;
+}
+
 export interface PeopleOverviewStatistics {
   total: number;
   hidden: number;
@@ -823,6 +845,78 @@ export class GalleryPersonRepository {
       .orderBy('person.personGroupId', 'asc')
       .limit(limit)
       .execute();
+  }
+
+  /**
+  People whose faces resemble each other so little that they are probably a mix of different faces
+  (specs/2026-12-22-scattered-people-design.md). Reads every user's people, so callers must be admin-only.
+
+  Only detected faces count, and only a sample per person is measured. The sample follows the face id, which is
+  random, so it is not biased by date and stays the same between calls. Faces without an embedding cannot be measured
+  and do not use up the sample. Pets are skipped.
+  */
+  @GenerateSql({
+    params: [{ minFaces: 50, minAverageDistance: 0.5, sampleSize: 200, previewSize: 1440, limit: 100 }],
+  })
+  async getScatteredPeople(options: ScatteredPeopleOptions): Promise<ScatteredPerson[]> {
+    const { rows } = await sql<ScatteredPerson>`
+      WITH candidate AS MATERIALIZED (
+        SELECT asset_face."personGroupId" AS id, count(*)::int AS "faceCount"
+        FROM asset_face
+        WHERE asset_face."personGroupId" IS NOT NULL
+          AND asset_face."deletedAt" IS NULL
+          AND asset_face."isVisible" = true
+          AND asset_face."sourceType" = ${sql.lit(SourceType.MachineLearning)}
+          AND NOT EXISTS (SELECT FROM person_pet WHERE person_pet."personGroupId" = asset_face."personGroupId")
+        GROUP BY asset_face."personGroupId"
+        HAVING count(*) >= ${options.minFaces}
+      ),
+      measured AS (
+        SELECT candidate.id, candidate."faceCount", face."averageDistance", face."medianFaceSize"
+        FROM candidate
+        CROSS JOIN LATERAL (
+          WITH sampled AS MATERIALIZED (
+            SELECT
+              face_search.embedding,
+              (asset_face."boundingBoxX2" - asset_face."boundingBoxX1") * least(
+                1,
+                ${options.previewSize}::float8 / nullif(least(asset_face."imageWidth", asset_face."imageHeight"), 0)
+              ) AS width
+            FROM asset_face
+            INNER JOIN face_search ON face_search."faceId" = asset_face.id
+            WHERE asset_face."personGroupId" = candidate.id
+              AND asset_face."deletedAt" IS NULL
+              AND asset_face."isVisible" = true
+              AND asset_face."sourceType" = ${sql.lit(SourceType.MachineLearning)}
+            ORDER BY asset_face.id
+            LIMIT ${options.sampleSize}
+          ),
+          centre AS (
+            SELECT avg(sampled.embedding) AS embedding FROM sampled
+          )
+          SELECT
+            avg(sampled.embedding <=> centre.embedding) AS "averageDistance",
+            coalesce(round(percentile_cont(0.5) WITHIN GROUP (ORDER BY sampled.width)), 0)::int AS "medianFaceSize"
+          FROM sampled
+          CROSS JOIN centre
+        ) AS face
+      )
+      SELECT
+        person."personGroupId" AS id,
+        person."ownerId",
+        person.name,
+        person."faceAssetId" AS "thumbnailFaceId",
+        measured."faceCount",
+        measured."averageDistance",
+        measured."medianFaceSize"
+      FROM measured
+      INNER JOIN person ON person."personGroupId" = measured.id
+      WHERE measured."averageDistance" > ${options.minAverageDistance}
+      ORDER BY measured."averageDistance" DESC, person."personGroupId"
+      LIMIT ${options.limit}
+    `.execute(this.db);
+
+    return rows;
   }
 
   /** The identities among `identityIds` that the user has favorited, through their own person or the fallback row. */

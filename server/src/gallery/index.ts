@@ -17,6 +17,7 @@ import { GalleryServerController } from 'src/gallery/controllers/gallery-server.
 import { GallerySpacePersonController } from 'src/gallery/controllers/gallery-space-person.controller.js';
 import { GalleryTimelineController } from 'src/gallery/controllers/gallery-timeline.controller.js';
 import { GalleryRawUploadController } from 'src/gallery/controllers/raw-upload.controller.js';
+import { ScatteredPeopleAdminController } from 'src/gallery/controllers/scattered-people-admin.controller.js';
 import { SpatialSceneAdminController } from 'src/gallery/controllers/spatial-scene-admin.controller.js';
 import { CleanupRepository } from 'src/gallery/repositories/cleanup.repository.js';
 import { DataSaverVideoRepository } from 'src/gallery/repositories/data-saver-video.repository.js';
@@ -106,6 +107,7 @@ export const galleryControllers = [
   GallerySearchController,
   GalleryServerController,
   GalleryTimelineController,
+  ScatteredPeopleAdminController,
   SpatialSceneAdminController,
 ];
 
