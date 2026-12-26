@@ -252,7 +252,12 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
     after(ViewerTimes.settle, "end") { [weak self] in
       guard let self, let d = page?.details, !d.isWriting, let last = d.last else { return }
       guard last == was else { return endSooner(last) }
-      if info.at > last + 0.5 { showInfo(last) }
+      if info.at > last + 0.5 {
+        showInfo(last)
+      } else if !info.isMoving, !infoDrag, !d.isBusy {
+        // It may have moved once more on its own, with nothing after it that would put it back.
+        d.place(info.at)
+      }
     }
   }
 

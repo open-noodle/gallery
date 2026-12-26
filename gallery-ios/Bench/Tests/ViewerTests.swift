@@ -836,12 +836,14 @@ import XCTest
       same = abs(details.most - end) < 1 ? same + 1 : 0
     }
     XCTAssertEqual(viewer.info.at, try XCTUnwrap(details.last), accuracy: 2, "at the end")
+    XCTAssertGreaterThan(details.most - viewer.info.shape.stop, 600, "the high row has its height")
     viewer.view.frame = upright
     viewer.view.layoutIfNeeded()
     await until("it goes back") { viewer.info.isMoving }
     rest()
     XCTAssertEqual(viewer.info.at, try XCTUnwrap(details.last), accuracy: 2, "at the end upright")
     await until("the list is there too") { (try? abs(self.scrolled(details) - self.viewer.info.at)) ?? 99 < 1 }
+    XCTAssertEqual(try scrolled(details), viewer.info.at, accuracy: 1)
   }
 
   func testARoundButtonTakesThePlaceOfTheBars() async throws {
