@@ -10,7 +10,7 @@ import ShareHandOver
 /// The extension sends with the share extension's upload key, which exists only while `ShareUploadKeys.isOn`; without it it
 /// is never offered: the rules are never written, the system never calls it, and background backup takes over. The rest of the conditions: iOS 27, signed in, backup on, a complete sync of
 /// the session, full access to the library, an address the share extension may send to, and a server that declares
-/// `rawUpload`. Any one missing removes the rules and turns the system's switch off.
+/// `rawUpload`; and photos that others share are not left out. Any one missing removes the rules and turns the system's switch off.
 public actor ExtensionUploads {
   public struct Parts: Sendable {
     let folder: UploadJobsFolder
@@ -69,12 +69,19 @@ public actor ExtensionUploads {
     guard parts.isOffered, case let .active(session) = backup.sessions.state.value else { return try await stop(.none) }
     guard try await parts.engine.settings(session.account).isOn else { return try await stop(.none) }
     guard parts.system.isAvailable else { return try await stop(.oldSystem) }
+    // The extension has no database: it cannot tell a shared photo from any other, and would upload it. The app itself can.
+    var skipsShared = false
+    for try await skips in parts.engine.skipsShared(session.account) {
+      skipsShared = skips
+      break
+    }
     let synced = backup.sync.status.value
     // Before a complete sync, or while a held type decides what the server has, the extension would send what it has.
     let index = backup.device.index.value
     guard synced.completedAt != nil, !synced.holdsBackup, index.access == .full else { return try await stop(.none) }
     // The token handed over must be one the app's index has seen everything before; until then the last rules stay.
-    guard index.phase == .upToDate else { return }
+    // None may stay while shared photos are left out.
+    guard index.phase == .upToDate || skipsShared else { return }
     guard let grant = parts.grants.grant(), grant.account == session.account, grant.generation == session.generation,
           let key = parts.grants.key(for: grant), ShareSender.canSend(grant.endpoint), !key.secret.isEmpty
     else { return try await stop(.cannotSendHere) }
@@ -83,6 +90,8 @@ public actor ExtensionUploads {
     case false?: return try await stop(.oldServer)
     case true?: break
     }
+    // Last, so that it is only named where the extension could send otherwise.
+    if skipsShared { return try await stop(.skipsShared) }
     let settings = try await parts.engine.settings(session.account)
     let albums = try await chosenAlbums(session.account)
     var known: [String] = []

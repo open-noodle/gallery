@@ -59,14 +59,14 @@ class SayTest {
       if (said.case == Case.Done || said.case == Case.AwayDone) {
         assertEquals(where, totals.total, totals.backedUp)
         assertFalse(where, status.onlyPicked)
-        assertEquals(where, 0, totals.leftOut + totals.keptOff)
+        assertEquals(where, 0, totals.leftOut + totals.keptOff + totals.shared)
       }
       // Those that are kept as other copies are not counted as backed up.
       if (said.case in setOf(Case.Some, Case.OnlyPicked, Case.Done, Case.AwayDone)) assertEquals(where, totals.backedUp, said.count)
       if (status.onlyPicked) assertFalse(where, said.case in setOf(Case.Done, Case.AwayDone, Case.Some))
       // A number that is said is a number of something.
       if (said.case !in setOf(Case.Empty, Case.Away, Case.Off) && said.known) assertTrue(where, said.count > 0 || said.case in NoCount)
-      assertTrue(where, said.count <= totals.total + totals.leftOut + totals.keptOff)
+      assertTrue(where, said.count <= totals.total + totals.leftOut + totals.keptOff + totals.shared)
       // The ring is full only with success.
       if (said.progress == 1f) assertEquals(where, 0, totals.pending + totals.unreadable)
     }
@@ -127,6 +127,14 @@ class SayTest {
     val said = say(situation(totals(keptOff = 2)))
     assertEquals(Case.Some to 2, said.case to said.keptOff)
     assertEquals(Case.Away, case(situation(totals(keptOff = 1), GlobalReason.Offline)))
+  }
+
+  @Test
+  fun `what others share is not said to be backed up, and is said to be shared`() {
+    val said = say(situation(totals(shared = 2)))
+    assertEquals(Case.Some to 2, said.case to said.shared)
+    assertEquals(Case.Away, case(situation(totals(shared = 1), GlobalReason.Offline)))
+    assertEquals("none is the user's own", Case.Empty to 2, say(situation(totals(0, shared = 2))).let { it.case to it.shared })
   }
 
   @Test

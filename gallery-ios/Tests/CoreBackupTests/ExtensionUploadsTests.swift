@@ -161,6 +161,63 @@ struct ExtensionUploadsTests {
     }
   }
 
+  /// It has no database, so it would send what others share like any other photo. The app sends the rest itself.
+  @Test func whileSharedPhotosAreLeftOutTheAppSends() async throws {
+    try await rig { rig in
+      try rig.grant()
+      _ = await rig.app.sync.sync()
+      await rig.uploads.refresh()
+      #expect(rig.uploads.state.value == .on)
+      try await rig.app.engine.skipShared(rig.app.account, true)
+      await rig.uploads.refresh()
+      #expect(rig.folder.rules() == nil && rig.uploads.state.value == .skipsShared)
+      #expect(rig.system.calls == ["enable true", "cancel", "disable"])
+      try await rig.app.run()
+      #expect(rig.cloud.uploads == ["a.HEIC"])
+      try await rig.app.engine.skipShared(rig.app.account, false)
+      await rig.uploads.refresh()
+      #expect(rig.folder.rules() != nil && rig.uploads.state.value == .on)
+    }
+  }
+
+  /// Turning the choice off again would change nothing there, so it is not what is named.
+  @Test func sharedPhotosAreNotBlamedWhereItCouldNotSendAnyway() async throws {
+    try await rig { rig in
+      try rig.grant()
+      _ = await rig.app.sync.sync()
+      try await rig.app.engine.skipShared(rig.app.account, true)
+      for (server, state) in [(false, UploadExtensionState.oldServer), (nil, .none), (true, .skipsShared)] {
+        rig.raw.set(server)
+        await rig.uploads.refresh()
+        #expect(rig.uploads.state.value == state)
+        #expect(rig.folder.rules() == nil && rig.system.calls.isEmpty)
+      }
+    }
+    try await rig { rig in
+      try rig.grant(key: false)
+      _ = await rig.app.sync.sync()
+      try await rig.app.engine.skipShared(rig.app.account, true)
+      await rig.uploads.refresh()
+      #expect(rig.uploads.state.value == .cannotSendHere)
+    }
+  }
+
+  /// Rules stay while the index is behind, but not those that would send what is shared.
+  @Test func whileSharedPhotosAreLeftOutNoRulesStayAlsoWhereTheIndexIsBehind() async throws {
+    try await rig { rig in
+      try rig.grant()
+      _ = await rig.app.sync.sync()
+      await rig.uploads.refresh()
+      let current = rig.app.index.index.value
+      rig.app.index.index.set(IndexStatus(access: current.access, phase: .unknown, completedAt: current.completedAt))
+      await rig.uploads.refresh()
+      #expect(rig.folder.rules() != nil && rig.uploads.state.value == .on)
+      try await rig.app.engine.skipShared(rig.app.account, true)
+      await rig.uploads.refresh()
+      #expect(rig.folder.rules() == nil && !rig.system.isEnabled && rig.uploads.state.value == .skipsShared)
+    }
+  }
+
   @Test func anOlderSystemSaysSo() async throws {
     try await rig(available: false) { rig in
       try rig.grant()

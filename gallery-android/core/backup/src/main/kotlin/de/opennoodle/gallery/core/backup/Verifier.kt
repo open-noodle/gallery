@@ -23,6 +23,9 @@ enum class VerifyGroup(internal val copy: ServerCopy?) {
   KeptAsDuplicate(ServerCopy.None),
   NeedsAttention(ServerCopy.None),
   Missing(ServerCopy.None),
+
+  /** The server has none of the user's own, and others share it with them, who chose to leave such out. */
+  Shared(ServerCopy.None),
   NotHashed(null),
   Unreadable(null),
   NotSupported(null),
@@ -155,7 +158,7 @@ internal class Verifier(
         }
         is CheckAnswer.Wanted, is CheckAnswer.Refused -> when {
           !file.isSupported -> VerifyGroup.NotSupported
-          else -> VerifyGroup.Missing.also { if (sha1 != null) journal.settled(session.account, listOf(sha1)) }
+          else -> (if (file.isShared) VerifyGroup.Shared else VerifyGroup.Missing).also { if (sha1 != null) journal.settled(session.account, listOf(sha1)) }
         }
         null -> when (file.hash) {
           FileHash.Unreadable -> VerifyGroup.Unreadable

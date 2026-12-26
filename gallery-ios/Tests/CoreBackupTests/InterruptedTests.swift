@@ -272,5 +272,7 @@ final class LateFacts: BackupFacts {
   func acceptTypes(_ account: AccountKey, _ extensions: Set<String>?) async throws {
     try await facts.acceptTypes(account, extensions)
   }
+  func skipsShared(_ account: AccountKey) -> AsyncThrowingStream<Bool, any Error> { facts.skipsShared(account) }
+  func skipShared(_ account: AccountKey, _ skip: Bool) async throws { try await facts.skipShared(account, skip) }
   func deletedOnServer(_ session: Session) async throws -> [DeletedOnServer]? { try await facts.deletedOnServer(session) }
 }

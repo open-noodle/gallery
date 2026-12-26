@@ -4,6 +4,7 @@ import FeatureBackup
 import CoreGraphics
 import Foundation
 import SwiftUI
+import Synchronization
 
 /// The backup screens in one of their states, to look at: `-screen backup -state queued|done|...`.
 struct BackupScreens: View {
@@ -31,7 +32,7 @@ enum Shown {
     let backup = ShownBackup(state)
     return BackupPorts(
       backup: backup, background: ShownBackground(state), catalog: catalog, links: ShownLinks(state), sessions: ShownSessions(),
-      device: ShownDevice(state), now: { now }, thumbnail: { row, side in picture(row, side) })
+      device: ShownDevice(state), now: { now }, closed: LiveValue(state == "shared" ? .skipsShared : .none), thumbnail: { row, side in picture(row, side) })
   }
 
   static let now: Int64 = Int64(Date().timeIntervalSince1970 * 1000)
@@ -83,6 +84,9 @@ enum Shown {
     case "nomotion":
       t.backedUp = 48_207
       t.noMotion = 6
+    // Left out, because others share them.
+    case "shared":
+      t.shared = 5
     default: break
     }
     return t
@@ -142,8 +146,17 @@ private final class ShownBackup: Backup {
 
   func settings(_: AccountKey) async throws -> BackupSettings { BackupSettings(isOn: !["never", "off"].contains(state)) }
   func choose(_: AccountKey, _: BackupSettings) async throws {}
+  func skipsShared(_: AccountKey) -> AsyncThrowingStream<Bool, any Error> {
+    let skips = state == "shared"
+    return AsyncThrowingStream { $0.yield(skips) }
+  }
+  func skipShared(_: AccountKey, _: Bool) async throws {}
   func run(_: RunReason, _: RunBudget) async throws -> RunResult { RunResult(stop: .done) }
-  func upload(_: [AssetRef]) async throws -> [ManualUpload] { [] }
+  private let asked = Mutex(Set<DeviceKey>())
+  func upload(_ photos: [AssetRef]) async throws -> [ManualUpload] {
+    asked.withLock { $0.formUnion(photos.compactMap(\.device)) }
+    return []
+  }
   func manualUploads() async throws -> [ManualUpload] { [] }
   func cancel(_: [Int64]) async throws {}
   func retryFailed() async throws {}
@@ -161,6 +174,16 @@ private final class ShownBackup: Backup {
           device: DeviceKey("m\(i)"), row: RowKey(low: Int64(i + 1)), name: "IMG_48\(20 + i).HEIC", createdAt: at,
           sha1: Data(repeating: UInt8(i + 1), count: 20), standing: .noMotion, reason: nil, albums: albums,
           photoIsOnServer: i == 1)
+      }
+      return StandingPage(photos: photos, next: nil)
+    }
+    if state == "shared" {
+      let asked = asked.withLock { $0 }
+      let photos: [StandingPhoto] = (0..<5).map { (i: Int) -> StandingPhoto in
+        StandingPhoto(
+          device: DeviceKey("s\(i)"), row: RowKey(low: Int64(i + 1)), name: "IMG_47\(20 + i).HEIC", createdAt: Shown.now - Int64(i) * 86_400_000,
+          sha1: Data(repeating: UInt8(i + 1), count: 20), standing: .shared, reason: asked.contains(DeviceKey("s\(i)")) ? .next : nil,
+          albums: ["Recents"])
       }
       return StandingPage(photos: photos, next: nil)
     }

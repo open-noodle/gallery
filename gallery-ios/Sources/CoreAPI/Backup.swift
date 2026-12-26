@@ -149,12 +149,14 @@ public enum PhotoStanding: String, CaseIterable, Sendable {
   /// A Live Photo whose video cannot be read on this device, while its photo can (`UploadError.noMotion`): it waits for the
   /// user, who backs it up without its motion, tries again, or keeps it off the server. Looked at again once a day meanwhile.
   case noMotion
+  /// Not backed up: others share it with the user, who chose to leave such out (`Backup.skipShared`). Outside the totals.
+  case shared
   /// Outside the totals.
   case notSupported
 }
 
 /// Photos of the albums selected for backup. `total` is the sum of `backedUp`, `inServerTrash`, `confirming`, `keptAsDuplicate`,
-/// `waiting`, `unreadable`, `noMotion`, `keptOff` and `heldForAnswer`; `notSupported` are outside it.
+/// `waiting`, `unreadable`, `noMotion`, `keptOff` and `heldForAnswer`; `notSupported` and `shared` are outside it.
 public struct BackupTotals: Hashable, Sendable {
   public var total = 0
   public var backedUp = 0
@@ -178,6 +180,8 @@ public struct BackupTotals: Hashable, Sendable {
   /// Live Photos whose video cannot be read here, waiting for the user: not in `waiting`.
   public var noMotion = 0
   public var notSupported = 0
+  /// Not backed up, because others share them with the user, who chose to leave such out (`Backup.skipShared`).
+  public var shared = 0
   /// Never uploaded again, as the user chose: neither in the server's trash nor waiting any more.
   public var keptOff = 0
   /// Outside the sum, and some of them in `inServerTrash` or `heldForAnswer` too: what `Backup.deletedOnServer` lists.
@@ -294,7 +298,7 @@ public struct StandingPhoto: Hashable, Sendable {
   public let createdAt: Int64
   public let sha1: Data?
   public let standing: PhotoStanding
-  /// Of one that waits.
+  /// Of one that waits, and `next` of one others share that the user asked for all the same.
   public let reason: PhotoReason?
   /// The selected albums it is in.
   public var albums: [String] = []
@@ -375,6 +379,8 @@ public enum VerifyGroup: String, CaseIterable, Sendable {
   case keptAsDuplicate
   case needsAttention
   case missing
+  /// The server has none of the user's own, and others share it with them, who chose to leave such out.
+  case shared
   case notHashed
   case unreadable
   case notSupported
@@ -598,6 +604,12 @@ public protocol Backup: Sendable {
 
   /// Takes effect at once, on what is on its way too.
   func choose(_ account: AccountKey, _ settings: BackupSettings) async throws
+
+  /// Whether photos that others already share with the user are left out. Off until they say so. Emits at once and after changes.
+  func skipsShared(_ account: AccountKey) -> AsyncThrowingStream<Bool, any Error>
+
+  /// Takes effect at once, on what is on its way and what the system was handed too.
+  func skipShared(_ account: AccountKey, _ skip: Bool) async throws
 
   /// Uploads until nothing is left that can go now, whoever else runs it meanwhile. Cancelling the last one that runs it stops
   /// what is on its way; the journal knows.

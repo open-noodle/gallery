@@ -240,7 +240,9 @@ struct SayTests {
     #expect(BackupGroup.of(photo(.inServerTrash, nil)) == .trash)
     #expect(BackupGroup.of(photo(.waiting, .video)) == .waiting, "a Live Photo's video is on its way, nothing to decide")
     #expect(BackupGroup.of(photo(.notSupported, nil)) == .unsupported)
-    let totals = Self.totals(backedUp: 4, waiting: 5, inCloud: 2, failing: 1)
-    #expect(BackupGroup.allCases.map { count($0, totals) } == [1, 2, 2, 0, 0, 0, 0, 0])
+    #expect(BackupGroup.of(photo(.shared, nil)) == .shared)
+    var totals = Self.totals(backedUp: 4, waiting: 5, inCloud: 2, failing: 1)
+    totals.shared = 3
+    #expect(BackupGroup.allCases.map { count($0, totals) } == [1, 2, 2, 0, 0, 0, 0, 3, 0])
   }
 }

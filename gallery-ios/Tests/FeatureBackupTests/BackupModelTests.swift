@@ -26,6 +26,7 @@ import Testing
       var keepOff: AppError?
       var notBackedUp: [StandingPhoto] = []
       var withoutMotion: AppError?
+      var skipShared: AppError?
     }
 
     let calls: Calls
@@ -47,8 +48,26 @@ import Testing
       chosen.withLock { $0.append(settings) }
       if let error = answers.withLock({ $0.choose }) { throw error }
     }
+    let skips = LiveValue(false)
+    func skipsShared(_: AccountKey) -> AsyncThrowingStream<Bool, any Error> {
+      AsyncThrowingStream { [skips] sink in
+        let task = Task {
+          for await skip in skips.values() { sink.yield(skip) }
+          sink.finish()
+        }
+        sink.onTermination = { _ in task.cancel() }
+      }
+    }
+    func skipShared(_: AccountKey, _ skip: Bool) async throws {
+      calls.add("skipShared \(skip)")
+      if let error = answers.withLock({ $0.skipShared }) { throw error }
+      skips.set(skip)
+    }
     func run(_: RunReason, _: RunBudget) async throws -> RunResult { RunResult(stop: .done) }
-    func upload(_: [AssetRef]) async throws -> [ManualUpload] { [] }
+    func upload(_ photos: [AssetRef]) async throws -> [ManualUpload] {
+      calls.add("upload \(photos.compactMap { $0.device?.localIdentifier }.joined(separator: " "))")
+      return []
+    }
     func manualUploads() async throws -> [ManualUpload] { [] }
     func cancel(_: [Int64]) async throws {}
     func retryFailed() async throws {

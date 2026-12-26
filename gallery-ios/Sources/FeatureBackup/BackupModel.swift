@@ -67,7 +67,7 @@ public struct BackupPorts: Sendable {
 
 /// The groups of photos that are not simply backed up.
 public enum BackupGroup: String, CaseIterable, Hashable, Sendable {
-  case failed, waiting, inCloud, confirming, kept, trash, keptOff, unsupported
+  case failed, waiting, inCloud, confirming, kept, trash, keptOff, shared, unsupported
 
   static func of(_ photo: StandingPhoto) -> BackupGroup? {
     switch photo.standing {
@@ -79,6 +79,7 @@ public enum BackupGroup: String, CaseIterable, Hashable, Sendable {
     case .unreadable: return .failed
     // On a card of their own.
     case .noMotion: return nil
+    case .shared: return .shared
     case .notSupported: return .unsupported
     case .waiting:
       switch photo.reason {
@@ -100,6 +101,7 @@ func count(_ group: BackupGroup, _ totals: BackupTotals) -> Int {
   case .kept: totals.keptAsDuplicate
   case .trash: totals.inServerTrash
   case .keptOff: totals.keptOff
+  case .shared: totals.shared
   case .unsupported: totals.notSupported
   }
 }
@@ -163,6 +165,8 @@ public final class BackupModel {
   public private(set) var situation = Situation()
   public private(set) var system = SystemFacts()
   public private(set) var settings: BackupSettings?
+  /// Photos that others share with the user are left out. Nil while that is not known.
+  public private(set) var skipsShared: Bool?
   public private(set) var verify = VerifyState.idle
   public private(set) var begun: BackUpNowBegun?
   public private(set) var hasFailed = false
@@ -244,8 +248,26 @@ public final class BackupModel {
       verify = .idle
       await readSettings()
       await followAlbums()
+      followShared()
     }
     albumsTask?.cancel()
+    sharedTask?.cancel()
+  }
+
+  private var sharedTask: Task<Void, Never>?
+
+  private func followShared() {
+    sharedTask?.cancel()
+    skipsShared = nil
+    guard let account else { return }
+    let backup = ports.backup
+    sharedTask = Task { @MainActor [weak self] in
+      do {
+        for try await skips in backup.skipsShared(account) { self?.skipsShared = skips }
+      } catch {
+        if !Task.isCancelled { self?.hasFailed = true }
+      }
+    }
   }
 
   private var albumsTask: Task<Void, Never>?
@@ -285,6 +307,19 @@ public final class BackupModel {
     } catch {
       settings = before
       situation.settings = before
+      hasFailed = true
+    }
+  }
+
+  /// Whether photos that others share with the user are left out.
+  public func skipShared(_ skip: Bool) async {
+    guard let account else { return }
+    let before = skipsShared
+    skipsShared = skip
+    do {
+      try await ports.backup.skipShared(account, skip)
+    } catch {
+      skipsShared = before
       hasFailed = true
     }
   }

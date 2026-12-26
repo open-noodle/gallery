@@ -39,6 +39,7 @@ public struct DatabaseBackupFacts: BackupFacts {
           var counts = WaitingCounts()
           counts.all = row.int(0)
           counts.inCloud = row.int(1)
+          counts.shared = row.int(2)
           return counts
         } ?? WaitingCounts()
       }
@@ -155,6 +156,14 @@ public struct DatabaseBackupFacts: BackupFacts {
 }
 
 extension DatabaseBackupFacts {
+  public func skipsShared(_ account: AccountKey) -> AsyncThrowingStream<Bool, any Error> {
+    db.observe([skipsSharedStatement]) { try $0.skipsShared(account) }
+  }
+
+  public func skipShared(_ account: AccountKey, _ skip: Bool) async throws {
+    try await db.write { try $0.skipShared(account, skip) }
+  }
+
   public func deletedOnServer(_ session: Session) async throws -> [DeletedOnServer]? {
     try await db.read { try $0.deletedOnServer(session) }
   }
@@ -183,13 +192,30 @@ private let cloudStatement = """
   LIMIT ?5
   """
 
+let skipsSharedStatement = "SELECT skip_shared FROM account"
+
+extension Sql {
+  /// Whether backup leaves out what others already share with the user. Off until they say so.
+  public func skipsShared(_ account: AccountKey) throws -> Bool {
+    try single("SELECT skip_shared FROM account WHERE id = ?1", accountId(account)) { $0.bool(0) } ?? false
+  }
+}
+
+extension Transaction {
+  public func skipShared(_ account: AccountKey, _ skip: Bool) throws {
+    try execute("UPDATE account SET skip_shared = ?2 WHERE id = ?1 AND skip_shared <> ?2", accountId(account), skip)
+  }
+}
+
+/// The server has none of them, and nothing but `shared` keeps one from waiting.
 private let waits = """
   d.available = 1 AND d.state <> 'unreadable' AND NOT EXISTS (SELECT 1 FROM \(onServer))
   AND \(selectedForBackup) AND NOT \(unsupported)
   """
 
 let waitingBySha1 = """
-  SELECT count(*), coalesce(sum(d.in_cloud), 0) FROM device_asset d WHERE d.checksum = ?3 AND \(waits)
+  SELECT count(*) FILTER (WHERE NOT shared), count(*) FILTER (WHERE NOT shared AND in_cloud = 1), count(*) FILTER (WHERE shared)
+  FROM (SELECT d.in_cloud AS in_cloud, \(shared) AS shared FROM device_asset d WHERE d.checksum = ?3 AND \(waits))
   """
 
 /// Also a Live Photo whose video the server lacks, which waits for it as any upload does.
@@ -208,14 +234,17 @@ private func selectedPhoto(_ row: Row) -> SelectedPhoto {
   }
   return SelectedPhoto(
     item: backupItem(row), copy: copy, lacksVideo: !row.isNull(2), isSupported: !row.bool(backupItemColumns + 1),
-    hash: PhotoHash(rawValue: row.text(backupItemColumns + 2)) ?? .pending
+    hash: PhotoHash(rawValue: row.text(backupItemColumns + 2)) ?? .pending, isShared: row.bool(backupItemColumns + 3)
   )
 }
+
+/// See `SelectedPhoto.isShared`.
+private let sharedOnly = "NOT EXISTS (SELECT 1 FROM \(onServer)) AND \(shared)"
 
 private let selectedByKey = """
   SELECT \(backupItemOf(withoutVideo)), (
     SELECT max(CASE WHEN r.deleted_at IS NOT NULL THEN 1 WHEN r.visibility = 'locked' THEN 2 ELSE 3 END) FROM \(onServer)
-  ), \(unsupported), d.state
+  ), \(unsupported), d.state, \(sharedOnly)
   FROM device_asset d
   WHERE d.id = ?3 AND d.available = 1 AND \(selectedForBackup)
   """
@@ -223,7 +252,7 @@ private let selectedByKey = """
 private let selectedStatement = """
   SELECT \(backupItemOf(withoutVideo)), (
     SELECT max(CASE WHEN r.deleted_at IS NOT NULL THEN 1 WHEN r.visibility = 'locked' THEN 2 ELSE 3 END) FROM \(onServer)
-  ), \(unsupported), d.state
+  ), \(unsupported), d.state, \(sharedOnly)
   FROM device_asset d
   WHERE (d.created_at, d.row_key) < (?3, ?4) AND d.available = 1 AND \(selectedForBackup)
   ORDER BY d.created_at DESC, d.row_key DESC

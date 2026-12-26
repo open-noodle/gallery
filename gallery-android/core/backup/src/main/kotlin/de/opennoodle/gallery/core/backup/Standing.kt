@@ -1,6 +1,7 @@
 package de.opennoodle.gallery.core.backup
 
 import de.opennoodle.gallery.core.api.FileHash
+import de.opennoodle.gallery.core.api.SelectedFile
 import de.opennoodle.gallery.core.api.ServerCopy
 
 /** What the journal knows about some bytes that the last complete sync has not settled. */
@@ -15,8 +16,8 @@ enum class JournalFact {
   TrashedDuplicate,
 }
 
-/** Everything that decides how one photo stands. [supported]: the server takes its type. */
-data class PhotoFacts(val server: ServerCopy, val journal: JournalFact, val supported: Boolean, val hash: FileHash)
+/** Everything that decides how one photo stands. [supported]: the server takes its type. [shared]: see [SelectedFile.isShared]. */
+data class PhotoFacts(val server: ServerCopy, val journal: JournalFact, val supported: Boolean, val hash: FileHash, val shared: Boolean = false)
 
 /** Whether the file on the phone may be deleted. Never for anything but [AfterLiveCheck], and then only after one. */
 enum class FreeUp { Never, AfterLiveCheck }
@@ -31,6 +32,9 @@ enum class Standing(val upload: Boolean = false, val freeUp: FreeUp = FreeUp.Nev
   InServerTrash,
   KeptAsDuplicate,
   NeedsAttention,
+
+  /** Not backed up: others share it with the user, who chose to leave such out. */
+  Shared(inTotals = false),
   Waiting(upload = true),
   NotSupported(inTotals = false),
 }
@@ -47,7 +51,11 @@ fun standing(facts: PhotoFacts): Standing = when (facts.server) {
     JournalFact.Accepted -> Standing.Confirming
     JournalFact.KeptDuplicate -> Standing.KeptAsDuplicate
     JournalFact.TrashedDuplicate -> Standing.NeedsAttention
-    JournalFact.None -> if (facts.supported) Standing.Waiting else Standing.NotSupported
+    JournalFact.None -> when {
+      !facts.supported -> Standing.NotSupported
+      facts.shared -> Standing.Shared
+      else -> Standing.Waiting
+    }
   }
 }
 

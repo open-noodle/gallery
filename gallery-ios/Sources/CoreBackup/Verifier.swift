@@ -70,7 +70,7 @@ struct Verifier: Sendable {
     case .backedUp, .backedUpOtherVideo: copy != .untrashed
     case .backedUpNotCheckable: copy != .locked
     case .inServerTrash: copy != .trashed
-    case .keptAsDuplicate, .missing: copy != .none
+    case .keptAsDuplicate, .missing, .shared: copy != .none
     // Either: a Live Photo without its video is untrashed, what is kept instead of it in the trash is none.
     case .needsAttention: copy == .trashed || copy == .locked
     case .notHashed, .unreadable, .notSupported: false
@@ -116,7 +116,7 @@ struct Verifier: Sendable {
       case let .has(id, isTrashed):
         out.append(try await found(photo, sha1, id, isTrashed, video: photo.item.pairedSha1.flatMap { bySha1[$0] ?? nil }))
       case .wanted, .refused:
-        out.append(photo.isSupported ? .missing : .notSupported)
+        out.append(!photo.isSupported ? .notSupported : photo.isShared ? .shared : .missing)
         // What the journal has of it is of a server that is no more.
         try await journal.settled(session.account, [sha1])
       case nil: out.append(.missing)

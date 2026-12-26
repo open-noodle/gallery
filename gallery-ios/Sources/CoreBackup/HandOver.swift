@@ -150,6 +150,18 @@ final class HandOver: Sendable {
     try await forget(files.map(\.id))
   }
 
+  /// What others share with the user by now, who chose to leave such out. What they asked for themselves goes on.
+  func takeBackShared(_ session: Session, _ facts: any BackupFacts) async throws {
+    let files = try await journal.handed(session.account).filter { $0.kind == .automatic }
+    if files.isEmpty { return }
+    let photos = try await facts.selected(session, keys: files.map(\.device))
+    var shared = Set<String>()
+    for (file, photo) in zip(files, photos) where photo?.isShared == true {
+      if try await !journal.isRequested(session.account, file.device) { shared.insert(file.id) }
+    }
+    try await takeBack(session.account) { shared.contains($0.id) }
+  }
+
   /// What has not begun to go out, when the app is there to send it itself.
   func takeBackIdle(_ account: AccountKey) async throws {
     let running = await uploads.running()

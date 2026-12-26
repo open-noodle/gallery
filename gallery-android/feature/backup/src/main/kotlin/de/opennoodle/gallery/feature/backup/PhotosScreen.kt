@@ -76,6 +76,9 @@ interface PhotoActions {
   fun retry(photos: List<BackupPhoto>)
   fun leaveOut(photo: BackupPhoto)
 
+  /** Of [BackupGroup.Shared]: the user wants a copy of their own all the same. */
+  fun upload(photo: BackupPhoto)
+
   /** Of the server's trash. */
   fun restore(photo: BackupPhoto)
   fun back()
@@ -138,6 +141,7 @@ internal val BackupGroup.title: StringKey
     BackupGroup.NotSupported -> S.backup_group_unsupported
     BackupGroup.LeftOut -> S.backup_group_left_out
     BackupGroup.KeptOff -> S.backup_group_kept_off
+    BackupGroup.Shared -> S.backup_group_shared
   }
 
 private val BackupGroup.lead: StringKey?
@@ -151,6 +155,7 @@ private val BackupGroup.lead: StringKey?
     BackupGroup.NotSupported -> S.backup_lead_unsupported
     BackupGroup.LeftOut -> S.backup_lead_left_out
     BackupGroup.KeptOff -> S.backup_lead_kept_off
+    BackupGroup.Shared -> S.backup_lead_shared
   }
 
 @Composable
@@ -246,13 +251,17 @@ private fun long(reason: PhotoReason): String = when (reason) {
 @Composable
 private fun PhotoRow(photo: BackupPhoto, state: PhotosState, modifier: Modifier, busy: Boolean, actions: PhotoActions) {
   val colors = MaterialTheme.colorScheme
+  val asked = state.group == BackupGroup.Shared && (busy || photo.reason != null)
   Row(modifier.padding(vertical = 6.dp).testTag("photo:${photo.item.name}"), verticalAlignment = Alignment.CenterVertically) {
     Row(Modifier.weight(1f).semantics(mergeDescendants = true) { }, verticalAlignment = Alignment.CenterVertically) {
       Thumb(photo.picture, Modifier.size(64.dp).clip(MaterialTheme.shapes.medium))
       Column(Modifier.weight(1f).padding(start = 14.dp, end = 8.dp)) {
         Text(photo.item.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.MiddleEllipsis)
         Text(facts(photo, state), color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
-        photo.reason?.let { Text(short(it), color = if (it == PhotoReason.Next || it == PhotoReason.Hashing) colors.onSurfaceVariant else colors.error, style = MaterialTheme.typography.bodyMedium) }
+        if (asked) {
+          for (text in if (state.away) listOf(S.backup_say_away, S.backup_detail_away) else listOf(S.backup_why_next)) Text(tr(text), color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+        }
+        photo.reason?.takeIf { !asked }?.let { Text(short(it), color = if (it == PhotoReason.Next || it == PhotoReason.Hashing) colors.onSurfaceVariant else colors.error, style = MaterialTheme.typography.bodyMedium) }
         if (state.group == BackupGroup.Waiting) Checksum(photo)
       }
     }
@@ -260,6 +269,7 @@ private fun PhotoRow(photo: BackupPhoto, state: PhotosState, modifier: Modifier,
       BackupGroup.InServerTrash -> if (photo.remote != null) QuietButton(tr(S.restore), "restore:${photo.item.name}", enabled = !state.away && !busy) { actions.restore(photo) }
       BackupGroup.LeftOut -> QuietButton(tr(S.backup_after_all), "take-back:${photo.item.name}") { actions.retry(listOf(photo)) }
       BackupGroup.KeptOff -> QuietButton(tr(S.backup_allow_again), "upload-again:${photo.item.name}") { actions.retry(listOf(photo)) }
+      BackupGroup.Shared -> QuietButton(tr(S.backup_after_all), "upload:${photo.item.name}", enabled = !asked) { actions.upload(photo) }
       else -> Unit
     }
   }

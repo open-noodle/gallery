@@ -149,7 +149,8 @@ final class UploadContext: Sendable {
     try await following.withLock { try await settler.followUp(session, server, everything: everything) }
   }
 
-  /// Why an upload that is on its way must not go on. That its album was deselected is no reason.
+  /// Why an upload that is on its way must not go on. That its album was deselected is no reason; that others share it is, for
+  /// who chose to leave such out.
   func reasonToStop(_ item: BackupItem, _ kind: UploadKind) async throws -> GaveUp? {
     let isAsked = try await journal.isRequested(account, item.device)
     if !isAsked {
@@ -158,7 +159,9 @@ final class UploadContext: Sendable {
       if reason == .off || reason == .noWiFi { return .withdrawn }
     }
     guard let now = try await facts.find(item.device) else { return .gone }
-    return now.version == item.version ? nil : .changed
+    if now.version != item.version { return .changed }
+    if !isAsked, try await facts.selected(session, keys: [item.device]).contains(where: { $0?.isShared == true }) { return .withdrawn }
+    return nil
   }
 
   /// Returns once it must not go on; nil when the caller is cancelled.

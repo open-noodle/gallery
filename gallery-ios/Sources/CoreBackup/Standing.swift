@@ -18,6 +18,8 @@ struct PhotoFacts: Hashable, Sendable {
   var lacksVideo = false
   var journal = JournalFact.none
   var isSupported = true
+  /// See `SelectedPhoto.isShared`.
+  var isShared = false
   var hash = PhotoHash.hashed
   /// The user chose that it is never uploaded again.
   var isKeptOff = false
@@ -53,6 +55,7 @@ struct PhotoFacts: Hashable, Sendable {
     case .none: break
     }
     if !isSupported { return .notSupported }
+    if isShared { return .shared }
     if hash == .unreadable { return .unreadable }
     return motion == .unreadable ? .noMotion : .waiting
   }
