@@ -20,6 +20,7 @@ The `immich-server` Docker image comes preinstalled with an administrative CLI (
 | `schema-check`             | Verify database migrations and check for schema drift         |
 | `setup-enable`             | Make the initial admin setup available again                  |
 | `setup-disable`            | Mark the initial admin setup as complete                      |
+| `switch-to-immich`         | Leave Gallery: remove everything it added to the database     |
 
 ## How to run a command
 
@@ -171,3 +172,5 @@ Migrations are up to date
 
 No schema drift detected
 ```
+
+`switch-to-immich` runs with the server stopped, so it is started differently. See [Leave Gallery](/guides/switch-back-to-immich.md#leave-gallery).
