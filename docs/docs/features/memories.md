@@ -125,7 +125,7 @@ The built-in types each have a stable key used in configuration:
 | `trip_anniversary`    | Trip anniversaries      | A past trip resurfaced on the anniversary of the day it began                 |
 | `themed`              | Themes                  | Photo themes like sunsets, food, and beach days, found automatically          |
 | `person_throwback`    | Times with someone      | A warm chapter with someone who has not appeared in your photos for a while   |
-| `year_recap` | Year recap | Last year in numbers and pictures, see [Year recaps](#year-recaps) |
+| `year_recap`          | Year recap              | Last year in numbers and pictures, see [Year recaps](#year-recaps)            |
 
 All default to **on**.
 
@@ -155,7 +155,7 @@ Once created, a memory stays in the memory lane on the home page for its visibil
 | `people_together`     | the 20th                                           | 7 days                       |
 | `themed`              | the 22nd                                           | 5 days                       |
 | `season_recap`        | the 1st of March, June, September, and December    | 10 days                      |
-| `year_recap` | 1 January, or the first run after an update | 14 days |
+| `year_recap`          | 1 January, or the first run after an update        | 14 days                      |
 
 A type generates a memory only when your library has enough matching photos for it, so a qualifying day does not guarantee a card. The cap of 6 rule memories per day also applies, and it counts memories still inside their window from earlier days: when more qualify than there is room for, the highest-scoring cards win and the rest are skipped. **On this day** memories and the year recap are not part of that cap. The year recap may also show photos that another memory shows on the same day, which no other memory does.
 
