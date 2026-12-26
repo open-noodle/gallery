@@ -1,5 +1,9 @@
 # Google Photos Import — Web UI Wizard
 
+> The screens, the component layout and the "skip duplicates" option described here were replaced by
+> [2026-12-22-google-photos-import-redesign-design.md](2026-12-22-google-photos-import-redesign-design.md).
+> The parsing and matching rules still apply.
+
 ## Overview
 
 A guided wizard in the web UI for importing Google Takeout exports into Immich. Users select their Takeout zip files or extracted folders, the browser streams through them to parse metadata, presents a preview with album selection, then uploads everything through the existing asset API with metadata injected.

@@ -3,6 +3,7 @@
   import OnEvents from '#lib/components/OnEvents.svelte';
   import GlobalSearch from '#lib/components/global-search/global-search.svelte';
   import OpenInAppBanner from '#lib/components/shared-components/open-in-app-banner.svelte';
+  import TakeoutImportPanel from '#lib/gallery/import/TakeoutImportPanel.svelte';
   import { setupMotion } from '#lib/gallery/motion/index.ts';
   import { nextSearchMode } from '#lib/gallery/search/full-path-search.ts';
   import { documentShortcuts } from '#lib/gallery/utils/document-shortcuts.ts';
@@ -290,6 +291,7 @@
 
     <DownloadPanel />
     <UploadPanel />
+    <TakeoutImportPanel />
     {#if globalSearchManager.isOpen && globalSearchManager.presentation === 'modal'}
       <GlobalSearch manager={globalSearchManager} />
     {/if}

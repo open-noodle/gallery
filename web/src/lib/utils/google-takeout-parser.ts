@@ -30,6 +30,11 @@ export const MEDIA_EXTENSIONS = new Set([
   '.m2ts',
 ]);
 
+const VIDEO_EXTENSIONS = new Set(['.mp4', '.mov', '.avi', '.mkv', '.webm', '.m4v', '.3gp', '.mts', '.m2ts']);
+
+export const isTakeoutVideo = (path: string) =>
+  VIDEO_EXTENSIONS.has(path.slice(Math.max(0, path.lastIndexOf('.'))).toLowerCase());
+
 /**
 Extract the trailing `(N)` duplicate-index from a filename, if present.
 Recognises both `file(1).ext` and `file(1)` (no extension) shapes; rejects
@@ -63,6 +68,10 @@ export interface TakeoutMediaItem {
   size: number;
   lastModified: number;
   getFile: () => Promise<File>;
+  /** Of the content. Zips list it; for other sources it is only worked out when it is needed to compare photos. */
+  crc32?: number;
+  /** Drawn while a source was read that is slow to go back to. `null` if there is none. */
+  thumbnail?: Blob | null;
   metadata?: TakeoutMetadata;
   albumName?: string;
 }
@@ -345,6 +354,31 @@ export function matchEditedName(jsonName: string, fileName: string): boolean {
 }
 
 /**
+The paths a sidecar can belong to, out of the sorted paths of its folder. Every matcher above needs the
+photo's name to start with the sidecar's name up to the first `.` or `(`, so the rest need not be tried:
+comparing each sidecar with each photo takes minutes in a folder of ten thousand.
+*/
+export function getMatchCandidates(sidecarPath: string, sortedPaths: string[]): string[] {
+  const nameStart = sidecarPath.lastIndexOf('/') + 1;
+  const prefix = sidecarPath.slice(0, nameStart) + /^[^.(]*/.exec(sidecarPath.slice(nameStart))![0];
+
+  let start = 0;
+  let end = sortedPaths.length;
+  while (start < end) {
+    const middle = (start + end) >> 1;
+    if (sortedPaths[middle] < prefix) {
+      start = middle + 1;
+    } else {
+      end = middle;
+    }
+  }
+  while (end < sortedPaths.length && sortedPaths[end].startsWith(prefix)) {
+    end++;
+  }
+  return sortedPaths.slice(start, end);
+}
+
+/**
 Match a JSON sidecar to one or more media files in the same directory.
 
 Returns an array of matching media paths. A single sidecar may bind to
@@ -354,9 +388,15 @@ Takeout photo sidecar or has no matching candidates.
 */
 export function matchSidecarToMedia(sidecarPath: string, sidecarContent: string, mediaFilePaths: string[]): string[] {
   const metadata = parseGoogleTakeoutSidecar(sidecarContent);
-  if (!metadata) {
-    return [];
-  }
+  return metadata ? matchParsedSidecarToMedia(sidecarPath, metadata, mediaFilePaths) : [];
+}
+
+/** `matchSidecarToMedia` for a sidecar that is already parsed, so its text need not be kept. */
+export function matchParsedSidecarToMedia(
+  sidecarPath: string,
+  metadata: TakeoutMetadata,
+  mediaFilePaths: string[],
+): string[] {
   if (!sidecarPath.endsWith('.json')) {
     return [];
   }

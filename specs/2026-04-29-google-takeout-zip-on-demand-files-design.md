@@ -1,5 +1,9 @@
 # Google Takeout Zip On-Demand Files Design
 
+> The zip readers' lifetime changed with
+> [2026-12-22-google-photos-import-redesign-design.md](2026-12-22-google-photos-import-redesign-design.md), and
+> `import-wizard.svelte` no longer exists. Extracting each item only when it is uploaded still applies.
+
 Date: 2026-04-29
 
 ## Context

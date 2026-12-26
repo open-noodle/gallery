@@ -228,10 +228,8 @@ features:
       - docs/docs/administration/remote-database-backups.md
       - server/src/gallery/repositories/storage-usage.repository*.ts
       - web/src/routes/admin/storage-migration/**
-      - web/src/lib/components/import/**
       - server/src/gallery/dtos/env.dto.ts
       - server/src/gallery/dtos/queue.dto.ts
-      - web/src/lib/managers/import-manager.svelte.ts
       - web/src/lib/utils/google-takeout-*.ts
       - web/src/routes/admin/system-settings/StorageUsageSettings.svelte
       - scripts/revert-to-immich.sql
@@ -261,6 +259,8 @@ features:
       - server/src/repositories/asset.repository.ts
       - server/src/repositories/storage.repository.ts
       - web/src/routes/admin/system-settings/+page.svelte
+      # shows the progress of a Google Photos import on every page
+      - web/src/routes/+layout.svelte
       - server/Dockerfile
       - e2e/docker-compose.yml
       # database backups to S3: the backup service stops doing its own file IO and works through
