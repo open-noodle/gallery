@@ -179,6 +179,28 @@ struct HasherTests {
     }
   }
 
+  /// A reading that ends well and gives no bytes: its checksum would be the same for every such photo, and the server takes
+  /// none of them.
+  @Test func aPhotoThatGivesNoBytesGetsNoChecksumAndIsReadAgain() async throws {
+    try await hashing { r in
+      r.phone.add("1.jpg", content: "")
+      r.phone.add("2.jpg")
+    } body: { h in
+      try await h.settled { $0.hashed == 1 && $0.failed == [.unreadable: 1] }
+      #expect(try await h.rig.index().compactMap(\.checksum) == [sha1("bytes of 2.jpg")])
+    }
+  }
+
+  @Test func aLivePhotoWhoseVideoGivesNoBytesIsHashedByItsPhoto() async throws {
+    try await hashing { r in
+      r.phone.add("live.heic", video: "")
+    } body: { h in
+      try await h.settled { $0.hashed == 1 }
+      let row = try await h.rig.index().first
+      #expect(row?.checksum == sha1("bytes of live.heic") && row?.paired == nil)
+    }
+  }
+
   /// A video only in iCloud, or one there is no room for, is in the way for now: the photo waits as any other does.
   @Test func aLivePhotoWhoseVideoIsOnlyInICloudIsNotHashedWithoutIt() async throws {
     try await hashing { r in

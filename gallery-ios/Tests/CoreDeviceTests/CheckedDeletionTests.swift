@@ -71,6 +71,13 @@ struct CheckedDeletionTests {
     #expect(Set(checked.sure.keys) == [live] && checked.kept == [cloud: .inCloud, gone: .gone])
   }
 
+  @Test func oneThatGivesNoBytesStays() async {
+    let empty = DeviceKey(phone.add("empty", content: "")), live = DeviceKey(phone.add("live", video: ""))
+    let checked = await deletion().check([empty, live])
+    #expect(checked.sure.isEmpty && server.state.withLock { $0.asked }.isEmpty)
+    #expect(checked.kept[empty] == .unreadable && checked.kept[live] != nil)
+  }
+
   @Test func oneThatWasEditedAfterItWasCheckedStays() async {
     let a = DeviceKey(phone.add("a")), b = DeviceKey(phone.add("b")), c = DeviceKey(phone.add("c"))
     let checked = await deletion().check([a, b, c])
