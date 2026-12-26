@@ -1,0 +1,15 @@
+import { loadPhotos } from '#lib/gallery/create/create-photos.ts';
+import { authenticate } from '#lib/utils/auth.ts';
+import { getFormatter } from '#lib/utils/i18n.ts';
+import type { PageLoad } from './$types';
+
+export const load = (async ({ url }) => {
+  await authenticate(url);
+  const $t = await getFormatter();
+
+  return {
+    photos: await loadPhotos(url.searchParams.get('ids')?.split(',').filter(Boolean) ?? []),
+    title: url.searchParams.get('title') ?? '',
+    meta: { title: $t('create_film') },
+  };
+}) satisfies PageLoad;
