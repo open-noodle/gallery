@@ -42,6 +42,17 @@ public struct TrimRead: Hashable, Sendable {
   }
 }
 
+/// A new photo made of another one's edits.
+public struct EditCopy: Hashable, Sendable {
+  public var id: RemoteId
+  /// It lies in one stack with the photo it was made of.
+  public var isStacked: Bool
+  public init(id: RemoteId, isStacked: Bool) {
+    self.id = id
+    self.isStacked = isStacked
+  }
+}
+
 /// The editor's server calls. Each waits for the server; nothing is queued while it cannot be asked. Nothing
 /// here writes to the photo library: an edit is the server's, kept beside the original.
 public protocol EditorServer: Sendable {
@@ -50,10 +61,16 @@ public protocol EditorServer: Sendable {
   /// Replaces them all; never called with none.
   func setEdits(_ id: RemoteId, _ edits: [AssetEdit]) async throws
   func removeEdits(_ id: RemoteId) async throws
-  /// Neutral when there is none.
-  func adjust(_ id: RemoteId) async throws -> ImageAdjust
-  func setAdjust(_ id: RemoteId, _ adjust: ImageAdjust) async throws
+  /// Neutral when there is none, and which values this server knows.
+  func adjust(_ id: RemoteId) async throws -> AdjustRead
+  /// Sends only what the server knows; it keeps what it is not told of.
+  func setAdjust(_ id: RemoteId, _ adjust: ImageAdjust, _ support: AdjustSupport) async throws
   func removeAdjust(_ id: RemoteId) async throws
+  /// A new photo with these edits; the one it is made of keeps its own. No adjustment is none, also where the photo has
+  /// one; a given one keeps what the server knows and this app does not. The same again gives the same copy.
+  func saveCopy(_ id: RemoteId, _ edits: [AssetEdit], _ adjust: ImageAdjust?, _ support: AdjustSupport) async throws -> EditCopy
+  /// Where the faces are, on the photo with its edits.
+  func faces(_ id: RemoteId) async throws -> [UnitRect]
   /// Nil when the video is not trimmed.
   func trim(_ id: RemoteId) async throws -> TrimRead?
   func setTrim(_ id: RemoteId, start: Double, end: Double) async throws

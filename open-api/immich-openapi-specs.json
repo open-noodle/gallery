@@ -6570,6 +6570,64 @@
         "x-immich-state": "Beta"
       }
     },
+    "/assets/{id}/adjust/depth": {
+      "get": {
+        "description": "Returns a depth map of the photo without its edits, which a portrait blur or light is drawn by: an 8-bit greyscale PNG, normalised per photo, brighter is nearer. Made on the first request, which may take some seconds. Needs edit access to the photo. Responds 400 when it has none yet and Spatial Scene is disabled.",
+        "operationId": "getAssetAdjustDepth",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Retrieve the depth map for portrait adjustments",
+        "tags": [
+          "Assets"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v1"
+          },
+          {
+            "state": "Beta",
+            "version": "v1"
+          }
+        ],
+        "x-immich-permission": "asset.edit.create",
+        "x-immich-state": "Beta"
+      }
+    },
     "/assets/{id}/depth": {
       "get": {
         "description": "Returns the Spatial Scene depth map of a photo: an 8-bit greyscale PNG, normalised per photo, brighter is nearer. Responds 404 when the photo has none.",
@@ -6856,6 +6914,73 @@
           {
             "state": "Beta",
             "version": "v2.5.0"
+          }
+        ],
+        "x-immich-permission": "asset.edit.create",
+        "x-immich-state": "Beta"
+      }
+    },
+    "/assets/{id}/edits/copy": {
+      "post": {
+        "description": "Renders the image with the given edits into a new photo of the requesting user, with the date, place and description of the original, and stacks it under the original when both belong to them. The original and its own edits do not change. Needs edit access to the image and permission to upload.",
+        "operationId": "createAssetEditCopy",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssetEditCopyDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetEditCopyResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Save an edited copy of an image",
+        "tags": [
+          "Assets"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v1"
+          },
+          {
+            "state": "Beta",
+            "version": "v1"
           }
         ],
         "x-immich-permission": "asset.edit.create",
@@ -34340,6 +34465,47 @@
         ],
         "type": "object"
       },
+      "AssetEditCopyDto": {
+        "properties": {
+          "adjust": {
+            "$ref": "#/components/schemas/AssetImageAdjustDto",
+            "description": "The colour, straighten and portrait values to apply; none when left out"
+          },
+          "edits": {
+            "description": "List of edit actions to apply (crop, rotate, or mirror); none when left out",
+            "items": {
+              "$ref": "#/components/schemas/AssetEditActionItemDto"
+            },
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "AssetEditCopyResponseDto": {
+        "properties": {
+          "id": {
+            "description": "Asset ID of the copy",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+            "type": "string"
+          },
+          "stackId": {
+            "description": "The stack that holds the original and the copy, if there is one",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "stackId"
+        ],
+        "type": "object"
+      },
       "AssetEditableDto": {
         "properties": {
           "assetIds": {
@@ -34742,6 +34908,20 @@
       },
       "AssetImageAdjustDto": {
         "properties": {
+          "backdrop": {
+            "description": "Portrait: darkens (-100) or lightens (100) what is behind the focus, 0 = unchanged",
+            "format": "double",
+            "maximum": 100,
+            "minimum": -100,
+            "type": "number"
+          },
+          "blur": {
+            "description": "Portrait: how much is blurred by its distance from the focus, 0 to 100",
+            "format": "double",
+            "maximum": 100,
+            "minimum": 0,
+            "type": "number"
+          },
           "contrast": {
             "default": 0,
             "description": "Contrast, -100 to 100 (CSS contrast, 0 = unchanged)",
@@ -34753,6 +34933,27 @@
           "exposure": {
             "default": 0,
             "description": "Exposure, -100 to 100 (CSS brightness, 0 = unchanged)",
+            "format": "double",
+            "maximum": 100,
+            "minimum": -100,
+            "type": "number"
+          },
+          "fade": {
+            "description": "Fade, 0 to 100: lifts black and dims white (0 = unchanged)",
+            "format": "double",
+            "maximum": 100,
+            "minimum": 0,
+            "type": "number"
+          },
+          "focus": {
+            "description": "Portrait: the depth that stays sharp, 0 (far) to 100 (near)",
+            "format": "double",
+            "maximum": 100,
+            "minimum": 0,
+            "type": "number"
+          },
+          "highlights": {
+            "description": "Highlights, -100 to 100 (0 = unchanged)",
             "format": "double",
             "maximum": 100,
             "minimum": -100,
@@ -34763,9 +34964,82 @@
             "description": "Invert the colours, for scanned film negatives",
             "type": "boolean"
           },
+          "light": {
+            "$ref": "#/components/schemas/PortraitLight"
+          },
+          "lightSize": {
+            "description": "Portrait: how tall the lit face is, as part of the height of the original photo, 0 to 1",
+            "format": "double",
+            "maximum": 1,
+            "minimum": 0,
+            "type": "number"
+          },
+          "lightStrength": {
+            "description": "Portrait: how strong the light is, 0 to 100",
+            "format": "double",
+            "maximum": 100,
+            "minimum": 0,
+            "type": "number"
+          },
+          "lightX": {
+            "description": "Portrait: where the lit face is, from the left of the original photo, 0 to 1",
+            "format": "double",
+            "maximum": 1,
+            "minimum": 0,
+            "type": "number"
+          },
+          "lightY": {
+            "description": "Portrait: where the lit face is, from the top of the original photo, 0 to 1",
+            "format": "double",
+            "maximum": 1,
+            "minimum": 0,
+            "type": "number"
+          },
           "saturation": {
             "default": 0,
             "description": "Saturation, -100 to 100 (CSS saturate, 0 = unchanged)",
+            "format": "double",
+            "maximum": 100,
+            "minimum": -100,
+            "type": "number"
+          },
+          "shadows": {
+            "description": "Shadows, -100 to 100 (0 = unchanged)",
+            "format": "double",
+            "maximum": 100,
+            "minimum": -100,
+            "type": "number"
+          },
+          "straighten": {
+            "description": "Degrees the photo is turned clockwise before its crop, enlarged to still fill its frame (0 = unchanged)",
+            "format": "double",
+            "maximum": 45,
+            "minimum": -45,
+            "type": "number"
+          },
+          "tint": {
+            "description": "Tint, -100 (green) to 100 (magenta), 0 = unchanged",
+            "format": "double",
+            "maximum": 100,
+            "minimum": -100,
+            "type": "number"
+          },
+          "vibrance": {
+            "description": "Vibrance, -100 to 100: saturation that spares strong colours (0 = unchanged)",
+            "format": "double",
+            "maximum": 100,
+            "minimum": -100,
+            "type": "number"
+          },
+          "vignette": {
+            "description": "Vignette, -100 (light corners) to 100 (dark corners), 0 = unchanged",
+            "format": "double",
+            "maximum": 100,
+            "minimum": -100,
+            "type": "number"
+          },
+          "warmth": {
+            "description": "Warmth, -100 (blue) to 100 (yellow), 0 = unchanged",
             "format": "double",
             "maximum": 100,
             "minimum": -100,
@@ -34776,6 +35050,20 @@
       },
       "AssetImageAdjustResponseDto": {
         "properties": {
+          "backdrop": {
+            "description": "Portrait: darkens (-100) or lightens (100) what is behind the focus, 0 = unchanged",
+            "format": "double",
+            "maximum": 100,
+            "minimum": -100,
+            "type": "number"
+          },
+          "blur": {
+            "description": "Portrait: how much is blurred by its distance from the focus, 0 to 100",
+            "format": "double",
+            "maximum": 100,
+            "minimum": 0,
+            "type": "number"
+          },
           "contrast": {
             "description": "Contrast, -100 to 100 (CSS contrast, 0 = unchanged)",
             "format": "double",
@@ -34790,12 +35078,106 @@
             "minimum": -100,
             "type": "number"
           },
+          "fade": {
+            "description": "Fade, 0 to 100: lifts black and dims white (0 = unchanged)",
+            "format": "double",
+            "maximum": 100,
+            "minimum": 0,
+            "type": "number"
+          },
+          "focus": {
+            "description": "Portrait: the depth that stays sharp, 0 (far) to 100 (near)",
+            "format": "double",
+            "maximum": 100,
+            "minimum": 0,
+            "type": "number"
+          },
+          "highlights": {
+            "description": "Highlights, -100 to 100 (0 = unchanged)",
+            "format": "double",
+            "maximum": 100,
+            "minimum": -100,
+            "type": "number"
+          },
           "invert": {
             "description": "Invert the colours, for scanned film negatives",
             "type": "boolean"
           },
+          "light": {
+            "$ref": "#/components/schemas/PortraitLight"
+          },
+          "lightSize": {
+            "description": "Portrait: how tall the lit face is, as part of the height of the original photo, 0 to 1",
+            "format": "double",
+            "maximum": 1,
+            "minimum": 0,
+            "type": "number"
+          },
+          "lightStrength": {
+            "description": "Portrait: how strong the light is, 0 to 100",
+            "format": "double",
+            "maximum": 100,
+            "minimum": 0,
+            "type": "number"
+          },
+          "lightX": {
+            "description": "Portrait: where the lit face is, from the left of the original photo, 0 to 1",
+            "format": "double",
+            "maximum": 1,
+            "minimum": 0,
+            "type": "number"
+          },
+          "lightY": {
+            "description": "Portrait: where the lit face is, from the top of the original photo, 0 to 1",
+            "format": "double",
+            "maximum": 1,
+            "minimum": 0,
+            "type": "number"
+          },
           "saturation": {
             "description": "Saturation, -100 to 100 (CSS saturate, 0 = unchanged)",
+            "format": "double",
+            "maximum": 100,
+            "minimum": -100,
+            "type": "number"
+          },
+          "shadows": {
+            "description": "Shadows, -100 to 100 (0 = unchanged)",
+            "format": "double",
+            "maximum": 100,
+            "minimum": -100,
+            "type": "number"
+          },
+          "straighten": {
+            "description": "Degrees the photo is turned clockwise before its crop, enlarged to still fill its frame (0 = unchanged)",
+            "format": "double",
+            "maximum": 45,
+            "minimum": -45,
+            "type": "number"
+          },
+          "tint": {
+            "description": "Tint, -100 (green) to 100 (magenta), 0 = unchanged",
+            "format": "double",
+            "maximum": 100,
+            "minimum": -100,
+            "type": "number"
+          },
+          "vibrance": {
+            "description": "Vibrance, -100 to 100: saturation that spares strong colours (0 = unchanged)",
+            "format": "double",
+            "maximum": 100,
+            "minimum": -100,
+            "type": "number"
+          },
+          "vignette": {
+            "description": "Vignette, -100 (light corners) to 100 (dark corners), 0 = unchanged",
+            "format": "double",
+            "maximum": 100,
+            "minimum": -100,
+            "type": "number"
+          },
+          "warmth": {
+            "description": "Warmth, -100 (blue) to 100 (yellow), 0 = unchanged",
             "format": "double",
             "maximum": 100,
             "minimum": -100,
@@ -43180,6 +43562,18 @@
         ],
         "type": "object"
       },
+      "PortraitLight": {
+        "description": "Portrait: the light on the subject",
+        "enum": [
+          "natural",
+          "studio",
+          "contour",
+          "stage",
+          "stageMono",
+          "highKey"
+        ],
+        "type": "string"
+      },
       "PublicConfigDto": {
         "description": "Configuration properties that are visible to everyone",
         "properties": {
@@ -45923,6 +46317,10 @@
           },
           "duplicateDetection": {
             "description": "Whether duplicate detection is enabled",
+            "type": "boolean"
+          },
+          "editCopy": {
+            "description": "Whether POST /assets/{id}/edits/copy exists, which saves edits as a new photo. Absent on older servers.",
             "type": "boolean"
           },
           "email": {

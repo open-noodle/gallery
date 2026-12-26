@@ -69,6 +69,19 @@ data class CropFrame(val size: PhotoSize, val orientation: Orientation, val crop
     return with(if (grip.isCorner) corner(start, grip, dx, dy, shape) else side(start, grip, dx, dy, shape))
   }
 
+  /** The box between two places a finger was at, in any direction and at least [least] pixels each way, within the photo. */
+  fun drawn(fromX: Double, fromY: Double, toX: Double, toY: Double, least: Double): CropBox {
+    fun side(from: Double, to: Double, all: Double): Pair<Double, Double> {
+      val start = from.coerceIn(0.0, all)
+      val end = to.coerceIn(0.0, all)
+      val length = max(abs(end - start), max(least, minSide)).coerceAtMost(all)
+      return (if (end < start) start - length else start).coerceIn(0.0, all - length) to length
+    }
+    val (left, width) = side(fromX, toX, shownWidth)
+    val (top, height) = side(fromY, toY, shownHeight)
+    return with(Frame(left, top, left + width, top + height))
+  }
+
   private fun free(start: Frame, grip: Grip, dx: Double, dy: Double): Frame {
     val min = minSide
     var (l, t, r, b) = listOf(start.left, start.top, start.right, start.bottom)

@@ -54,7 +54,7 @@ class DraftTest {
   @Test
   fun `a reset is as the photo was taken, a step of its own, and keeps the video's length`() {
     val edited = EditDraft(TransformEdits(CropBox(0.1, 0.1, 0.9, 0.9), Orientation(2, true)), CropRatio.Square, Adjust(10.0), Trim(1_000, 3_000, 4_000))
-    assertEquals(EditDraft(trim = Trim(0, 4_000, 4_000)), edited.reset())
+    assertEquals(EditDraft(trim = Trim(0, 4_000, 4_000), cleared = true), edited.reset())
     val history = EditHistory(edited).changed(edited.reset()).undo()
     assertEquals(edited, history.present)
   }
@@ -80,6 +80,29 @@ class DraftTest {
   }
 
   @Test
+  fun `a look replaces the colours, keeps a negative and the straightening, and a slider ends it`() {
+    val level = start.copy(adjust = Adjust(exposure = 30.0, invert = true, straighten = 2.0))
+    val film = level.looking(AppliedLook(Look.Film))
+    assertEquals(Look.Film.adjust(100.0, invert = true).copy(straighten = 2.0), film.adjust)
+    assertEquals(17.0, film.looking(AppliedLook(Look.Film, 50.0)).adjust.fade, 0.0)
+    val moved = film.coloured(film.adjust.with(Amount.Fade, 40.0))
+    assertEquals(null, moved.look)
+    assertEquals(2.0, moved.adjust.straighten, 0.0)
+    assertEquals(Adjust(invert = true, straighten = 2.0), film.looking(null).adjust)
+    assertTrue(film.looking(null).isOriginal && !film.isOriginal)
+  }
+
+  @Test
+  fun `straightening follows what is seen, mirrored or not`() {
+    val turned = start.straightened(3.14)
+    assertEquals(3.1, turned.adjust.straighten, 0.0)
+    val mirrored = turned.flippedHorizontally()
+    assertEquals(-3.1, mirrored.shownDegrees, 0.0)
+    assertEquals(-5.0, mirrored.straightened(5.0).adjust.straighten, 0.0)
+    assertEquals(start.flippedHorizontally(), mirrored.straightened(0.0))
+  }
+
+  @Test
   fun `the trim's handles keep a second between them and stay within the video`() {
     val trim = Trim.whole(4_000)
     assertEquals(3_000L, trim.startingAt(3_500).startMs)
@@ -94,7 +117,7 @@ class DraftTest {
 
   @Test
   fun `what the editor shows survives the process, undo included`() {
-    val history = EditHistory(start).changed(start.turned(1).copy(adjust = Adjust(12.5, invert = true), ratio = CropRatio.Tall9x16))
+    val history = EditHistory(start).changed(start.turned(1).copy(adjust = Adjust(12.5, invert = true), ratio = CropRatio.Tall9x16)).changed(start.looking(AppliedLook(Look.Noir, 60.0)))
     val kept = EditSession.Kept("photo", history)
     assertEquals(kept, EditSession.restore(EditSession.write(kept)))
     assertEquals(null, EditSession.restore("{"))

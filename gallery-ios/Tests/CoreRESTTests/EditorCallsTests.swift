@@ -2,6 +2,7 @@ import CoreAPI
 import CoreHTTP
 import CoreModel
 import Foundation
+import Synchronization
 import Testing
 @testable import CoreREST
 
@@ -45,9 +46,9 @@ struct EditorCallsTests {
       }
     }
     let calls = EditorCalls(ApiCaller(server))
-    #expect(try await calls.adjust(Self.a) == ImageAdjust(exposure: 12.5, contrast: -3, invert: true))
+    #expect(try await calls.adjust(Self.a) == AdjustRead(ImageAdjust(exposure: 12.5, contrast: -3, invert: true)), "an older server")
     #expect(try await calls.trim(Self.a) == nil, "404 is a video that is not trimmed")
-    try await calls.setAdjust(Self.a, ImageAdjust(exposure: 10, saturation: -20))
+    try await calls.setAdjust(Self.a, ImageAdjust(exposure: 10, saturation: -20), AdjustSupport())
     try await calls.removeAdjust(Self.a)
     try await calls.setTrim(Self.a, start: 1.5, end: 4)
     try await calls.removeTrim(Self.a)
@@ -61,6 +62,64 @@ struct EditorCallsTests {
     ])
     let trimmed = Server { _ in #"{"startTime":1,"endTime":3.5,"originalDuration":9.25}"# }
     #expect(try await EditorCalls(ApiCaller(trimmed)).trim(Self.a) == TrimRead(start: 1, end: 3.5, originalDuration: 9.25))
+  }
+
+  @Test func aServerIsSentWhatItsAnswerKnows() async throws {
+    let answer = #"{"exposure":0,"contrast":0,"saturation":0,"invert":false,"highlights":-20,"shadows":0,"warmth":7,"tint":0,"vibrance":0,"fade":5,"vignette":0"#
+    let looks = try await EditorCalls(ApiCaller(Server { _ in answer + "}" })).adjust(Self.a)
+    #expect(looks == AdjustRead(ImageAdjust([.highlights: -20, .warmth: 7, .fade: 5]), support: AdjustSupport(looks: true)))
+    let all = try await EditorCalls(ApiCaller(Server { _ in answer + #","straighten":-2.5,"blur":40}"# })).adjust(Self.a)
+    #expect(all.adjust.straighten == -2.5 && all.support == AdjustSupport(looks: true, straighten: true, hasMore: true))
+    let server = Server { _ in "{}" }
+    let calls = EditorCalls(ApiCaller(server))
+    try await calls.setAdjust(Self.a, all.adjust, looks.support)
+    try await calls.setAdjust(Self.a, all.adjust, all.support)
+    let sent = server.requests.map(body)
+    #expect(sent[0].contains(#""warmth":7"#) && !sent[0].contains("straighten"))
+    #expect(sent[1].contains(#""straighten":-2.5"#) && !sent[1].contains("blur"))
+  }
+
+  @Test func aPortraitIsSentToAServerThatKnowsIt() async throws {
+    @Sendable func answer(_ light: String) -> String {
+      #"{"exposure":0,"contrast":0,"saturation":0,"invert":false,"highlights":0,"straighten":0,"blur":40,"backdrop":-10,"focus":88,"light":"\#(light)","lightStrength":70,"lightX":0.25,"lightY":0.5,"lightSize":0.125}"#
+    }
+    let read = try await EditorCalls(ApiCaller(Server { _ in answer("stageMono") })).adjust(Self.a)
+    let portrait = Portrait(blur: 40, backdrop: -10, focus: 88, light: .stageMono, lightStrength: 70, lightX: 0.25, lightY: 0.5, lightSize: 0.125)
+    #expect(read.adjust.portrait == portrait && read.support == AdjustSupport(looks: true, straighten: true, portrait: true))
+    let newer = try await EditorCalls(ApiCaller(Server { _ in answer("neon") })).adjust(Self.a)
+    #expect(newer.adjust.portrait == .none && !newer.support.portrait && newer.support.hasMore, "a light from a newer server is left alone")
+
+    let server = Server { _ in "{}" }
+    try await EditorCalls(ApiCaller(server)).setAdjust(Self.a, read.adjust, read.support)
+    try await EditorCalls(ApiCaller(server)).setAdjust(Self.a, newer.adjust, newer.support)
+    let sent = server.requests.map(body)
+    #expect(sent[0].contains(#""light":"stageMono","lightSize":0.125,"lightStrength":70,"lightX":0.25,"lightY":0.5"#) && sent[0].contains(#""focus":88"#))
+    #expect(!sent[1].contains("light\"") && !sent[1].contains("blur"))
+  }
+
+  @Test func aCopyIsSentWhatItIsMadeOf() async throws {
+    let answers = Mutex([#"{"id":"\#(Self.b)","stackId":"\#(Self.c)"}"#, #"{"id":"\#(Self.b)","stackId":null}"#, #"{"id":"else","stackId":null}"#])
+    let server = Server { _ in answers.withLock { $0.removeFirst() } }
+    let calls = EditorCalls(ApiCaller(server)), support = AdjustSupport(looks: true, straighten: true)
+    #expect(try await calls.saveCopy(Self.a, [.rotate(90)], ImageAdjust(exposure: 10), support) == EditCopy(id: Self.b, isStacked: true))
+    #expect(try await calls.saveCopy(Self.a, [], nil, support) == EditCopy(id: Self.b, isStacked: false))
+    await #expect(throws: AppError.self) { try await calls.saveCopy(Self.a, [.rotate(90)], nil, support) }
+    let sent = server.requests
+    #expect(sent[0].method == "POST" && sent[0].path == ["assets", Self.a.description, "edits", "copy"])
+    let first = body(sent[0])
+    #expect(first.contains(#""exposure":10"#) && first.contains(#""straighten":0"#) && !first.contains("blur"), "what the server knows")
+    #expect(first.contains(#""edits":[{"action":"rotate","parameters":{"angle":90}}]"#))
+    #expect(body(sent[1]) == "{}", "an empty list is refused, so none is sent")
+    #expect(body(sent[2]) == #"{"edits":[{"action":"rotate","parameters":{"angle":90}}]}"#)
+  }
+
+  @Test func facesAreReadInPartsOfThePictureTheyWereFoundIn() async throws {
+    let server = Server { _ in
+      #"[{"id":"x","imageWidth":200,"imageHeight":100,"boundingBoxX1":20,"boundingBoxY1":10,"boundingBoxX2":60,"boundingBoxY2":60,"person":null},"#
+        + #"{"id":"y","imageWidth":0,"imageHeight":0,"boundingBoxX1":0,"boundingBoxY1":0,"boundingBoxX2":0,"boundingBoxY2":0},{"id":"z"}]"#
+    }
+    #expect(try await EditorCalls(ApiCaller(server)).faces(Self.a) == [UnitRect(x: 0.1, y: 0.1, width: 0.2, height: 0.5)])
+    #expect(server.requests[0].path == ["faces"])
   }
 
   @Test func whoMayEditIsAskedAndOnlyWhatWasAskedCounts() async throws {
@@ -90,12 +149,17 @@ struct EditorCallsTests {
     #expect(try await read(#"{"type":"IMAGE","exifInfo":{"exifImageWidth":"wide"}}"#).size.isEmpty, "one odd field takes nothing else")
   }
 
-  @Test func theServersFactsSayWhatItsEditorHas() {
+  @Test func theServersFactsSayWhatItsEditorHas() throws {
     #expect(ServerFacts().editorSupport == .none, "nothing before the server was heard")
     let gallery = ServerFacts(version: ServerVersion(5, 11, 1), features: ServerFeatures(syncRequestTypes: ["AssetEditsV1"]))
     #expect(gallery.editorSupport == EditorSupport(edits: true, trim: true, adjust: true, asksWhoMayEdit: true))
     #expect(ServerFacts(version: ServerVersion(3, 4, 2)).editorSupport == EditorSupport(edits: true))
     #expect(ServerFacts(version: ServerVersion("5.9.0-rc.0")).editorSupport.trim)
     #expect(!ServerFacts(version: ServerVersion("5.9.0-rc.0")).editorSupport.adjust)
+    #expect(!gallery.editorSupport.copies, "a server that says nothing of copies")
+    let copies = try JSONDecoder().decode(ServerFeatures.self, from: Data(#"{"editCopy":true}"#.utf8))
+    #expect(ServerFacts(version: ServerVersion(6, 0, 0), features: copies).editorSupport.copies)
+    let odd = try JSONDecoder().decode(ServerFeatures.self, from: Data(#"{"editCopy":"yes","map":true}"#.utf8))
+    #expect(odd.editCopy == nil && odd.map == true)
   }
 }

@@ -4,6 +4,7 @@ import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.AppException
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.rest.ApiCaller
+import de.opennoodle.gallery.core.rest.transfer.errorOf as fileErrorOf
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -39,14 +40,33 @@ sealed interface EditorState {
     val error: AppError? = null,
     /** The server's crop, mirror or turn are of a kind this app cannot keep: they are shown as they are and not offered. */
     val transformsLocked: Boolean = false,
+    /** Which colours the server knows, and whether it straightens. */
+    val support: AdjustSupport = AdjustSupport(),
+    /** [error] is of a copy, not of saving. */
+    val copyFailed: Boolean = false,
   ) : EditorState {
     val draft: EditDraft get() = history.present
-    val hasChanges: Boolean get() = draft.differsFrom(original, size)
-    val canReset: Boolean get() = draft != draft.reset()
+    val adjustDiffers: Boolean get() = draft.adjust != original.adjust || draft.cleared && support.hasMore
+    val hasChanges: Boolean get() = adjustDiffers || draft.differsFrom(original, size)
+    /** The server found its faces on the photo with its edits, so they are only where this photo has them without any. */
+    val facesFit: Boolean get() = original.transform.isNone && original.adjust.straighten == 0.0
+    val canReset: Boolean get() = draft.copy(cleared = true) != draft.reset()
+
+    /** The copy is made of what is sent, so every edit has to be known here. */
+    val offersCopy: Boolean get() = tools.copies && !transformsLocked
+
+    /** Also of edits that are saved already. Of the untouched original there is nothing to make. */
+    val canCopy: Boolean
+      get() = offersCopy && (!draft.transform.isNone || !draft.adjust.isNeutral) &&
+        // The server keeps what this app does not know, so it cannot be told that a reset took that away.
+        !(draft.cleared && support.hasMore && !draft.adjust.isNeutral)
   }
 
   /** Everything was saved, and the server has made the new pictures or was given ten seconds to. */
   data object Saved : EditorState
+
+  /** What was on the screen is a photo of its own, and the one that was opened is as it was. */
+  data class Copied(val stacked: Boolean) : EditorState
 }
 
 /**
@@ -98,14 +118,14 @@ class EditSession(
     val facts = server.photo(photo)
     val actions = if (tools.transforms) server.edits(photo) else emptyList()
     val transform = TransformEdits.of(actions, facts.size)
-    val adjust = if (tools.adjust) server.adjust(photo) else Adjust.Neutral
+    val (adjust, support) = if (tools.adjust) server.adjust(photo) else AdjustRead()
     val trim = if (tools.trim) server.trim(photo) ?: Trim.whole(facts.durationMs ?: 0) else null
     val original = EditDraft(transform ?: TransformEdits(), adjust = adjust, trim = trim)
     // A crop needs the photo's size, which an old photo may lack: then crop, mirror and turn are not offered.
     val locked = transform == null || facts.size == null
     val history = kept?.takeIf { !locked } ?: EditHistory(original)
     kept = null
-    return EditorState.Ready(tools, facts.size, original, history, transformsLocked = locked)
+    return EditorState.Ready(tools, facts.size, original, history, transformsLocked = locked, support = support)
   }
 
   /** A step of its own. */
@@ -115,6 +135,15 @@ class EditSession(
   fun move(to: EditDraft) = ready { it.copy(history = it.history.moving(to)) }
 
   fun settle() = ready { it.copy(history = it.history.settled()) }
+
+  /** What a portrait may be of. None where the server cannot say: the nearest thing is the subject then. */
+  suspend fun faces(): List<CropBox> = try {
+    if ((state.value as? EditorState.Ready)?.facesFit == true) server.faces(photo) else emptyList()
+  } catch (e: CancellationException) {
+    throw e
+  } catch (_: Exception) {
+    emptyList()
+  }
 
   fun undo() = ready { it.copy(history = it.history.undo()) }
 
@@ -135,11 +164,23 @@ class EditSession(
     if (start.saving) return null
     val draft = start.draft
     var original = start.original
-    _state.value = start.copy(history = start.history.settled(), saving = true, error = null)
+    _state.value = start.copy(history = start.history.settled(), saving = true, error = null, copyFailed = false)
     return try {
-      if (draft.adjust != original.adjust) {
+      (server as? PhoneEdits)?.let {
+        it.copy(draft)
+        _state.value = EditorState.Saved
+        return null
+      }
+      if (start.adjustDiffers) {
+        if (draft.cleared && start.support.hasMore && !draft.adjust.isNeutral) {
+          val cleared = readiness()
+          server.removeAdjust(photo)
+          original = original.copy(adjust = Adjust.Neutral)
+          cleared.await()
+        }
         val ready = readiness()
-        server.saveAdjust(photo, draft.adjust)
+        // Zeros are sent like any other value, so that what this app does not know stays; only a reset takes that away too.
+        if (draft.adjust.isNeutral && (draft.cleared || !start.support.looks)) server.removeAdjust(photo) else server.saveAdjust(photo, draft.adjust, start.support)
         original = original.copy(adjust = draft.adjust)
         // The turn's job would otherwise draw the photo while the colours' job does.
         if (draft.transformDiffers(original, start.size)) ready.await() else ready.cancel()
@@ -168,14 +209,37 @@ class EditSession(
     }
   }
 
+  /** What is on the screen as another photo. Null when it was made. A lost answer is asked for again without a second copy. */
+  suspend fun saveCopy(): AppError? {
+    val start = state.value as? EditorState.Ready ?: return null
+    val size = start.size ?: return null
+    if (start.saving || !start.canCopy) return null
+    val draft = start.draft
+    _state.value = start.copy(history = start.history.settled(), saving = true, error = null, copyFailed = false)
+    return try {
+      // Zeros are sent only to keep what this app does not know.
+      val colours = draft.adjust.takeUnless { it.isNeutral && (draft.cleared || !start.support.hasMore) }
+      _state.value = EditorState.Copied(server.saveCopy(photo, draft.transform.actions(size), colours, start.support).stacked)
+      null
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      val error = errorOf(e)
+      _state.update { (it as? EditorState.Ready)?.copy(saving = false, error = error, copyFailed = true) ?: it }
+      error
+    }
+  }
+
   /** Listens before asking, so that a quick answer is not missed. */
   private fun readiness(): Deferred<RemoteId?> = scope.async(start = CoroutineStart.UNDISPATCHED) {
     withTimeoutOrNull(patienceMs) { edited.first { it == photo } }
   }
 
-  private fun errorOf(e: Exception): AppError = when (e) {
-    is AppException -> e.error
-    is IOException -> AppError.Unreachable
+  private fun errorOf(e: Exception): AppError = when {
+    // What fails on the phone is no matter of a server.
+    server is PhoneEdits -> fileErrorOf(e)
+    e is AppException -> e.error
+    e is IOException -> AppError.Unreachable
     else -> AppError.Bug(e)
   }
 

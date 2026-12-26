@@ -1,25 +1,30 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { isAbsolute } from 'node:path';
+import { Readable } from 'node:stream';
 import { StorageCore } from 'src/cores/storage.core.js';
 import { AssetEditableDto, AssetEditableResponseDto, AssetFavoriteUpdateDto } from 'src/dtos/asset.dto.js';
 import type { AuthDto } from 'src/dtos/auth.dto.js';
-import { AssetType, JobName, Permission } from 'src/enum.js';
+import { AssetType, CacheControl, JobName, Permission } from 'src/enum.js';
 import { AssetSpacesDto, AssetSpacesResponseDto } from 'src/gallery/dtos/asset-spaces.dto.js';
 import {
   AssetImageAdjustDto,
   AssetImageAdjustResponseDto,
   NEUTRAL_IMAGE_ADJUST,
+  hasPortrait,
   isNeutralImageAdjust,
+  mergeImageAdjust,
 } from 'src/gallery/dtos/image-adjust.dto.js';
 import { AssetVideoTrimDto, AssetVideoTrimResponseDto } from 'src/gallery/dtos/video-trim.dto.js';
 import { checkAssetEditAccess } from 'src/gallery/utils/access-grants.js';
 import { logCrossOwnerEdit } from 'src/gallery/utils/cross-owner-edit.js';
+import { requireEditableImage } from 'src/gallery/utils/editable-image.js';
+import { isSpatialSceneEnabled } from 'src/gallery/utils/spatial-scene.js';
 import { AccessRepository } from 'src/repositories/access.repository.js';
 import { AssetFavoriteRepository } from 'src/repositories/asset-favorite.repository.js';
 import { Resource } from 'src/resource-paths.js';
 import { BaseService } from 'src/services/base.service.js';
 import { requireAccess } from 'src/utils/access.js';
-import { isPanorama } from 'src/utils/asset.util.js';
+import { ImmichStreamResponse, type ImmichMediaResponse } from 'src/utils/file.js';
 
 /**
 #763 canonical write surface for per-user favorites (PUT /assets/favorites), also called by
@@ -193,44 +198,75 @@ export class GalleryAssetService extends BaseService {
   async setAdjust(auth: AuthDto, id: string, dto: AssetImageAdjustDto): Promise<AssetImageAdjustResponseDto> {
     await this.requireAccess({ auth, permission: Permission.AssetEditCreate, ids: [id] });
 
+    const adjust = mergeImageAdjust(await this.imageAdjustRepository.get(id), dto);
+
     // Web sends all-neutral values when the sliders are back at zero: that removes the adjustment.
-    if (isNeutralImageAdjust(dto)) {
+    if (isNeutralImageAdjust(adjust)) {
       await this.removeAdjust(auth, id);
       return { ...NEUTRAL_IMAGE_ADJUST };
     }
 
-    // The same images Immich lets you edit (AssetService.editAsset): the adjusted thumbnails are its edited ones.
-    const asset = await this.assetRepository.getForEdit(id);
-    if (!asset) {
-      throw new BadRequestException('Asset not found');
+    await this.requireAdjustable(id);
+    // The editor asks for the map before it can blur anything, so only another client gets here without one.
+    if (hasPortrait(adjust) && !(await this.imageAdjustRepository.getDepthMap(id))) {
+      throw new BadRequestException('A portrait blur or light needs the depth map of the photo');
     }
 
-    if (asset.type !== AssetType.Image) {
-      throw new BadRequestException('Only images can be adjusted');
-    }
-
-    if (asset.livePhotoVideoId) {
-      throw new BadRequestException('Adjusting live photos is not supported');
-    }
-
-    if (isPanorama(asset)) {
-      throw new BadRequestException('Adjusting panorama images is not supported');
-    }
-
-    const extension = asset.originalPath?.toLowerCase();
-    if (extension?.endsWith('.gif') || extension?.endsWith('.svg')) {
-      throw new BadRequestException('Adjusting GIF or SVG images is not supported');
-    }
-
-    const { exposure, contrast, saturation, invert } = dto;
-    await this.imageAdjustRepository.upsert(id, { exposure, contrast, saturation, invert });
+    await this.imageAdjustRepository.upsert(id, adjust);
     await this.jobRepository.queue({
       name: JobName.AssetEditThumbnailGeneration,
       data: await this.assetEditJobData(auth, id),
     });
     await logCrossOwnerEdit(this.accessRepository, this.sharedSpaceRepository, this.logger, auth, [id]);
 
-    return { exposure, contrast, saturation, invert };
+    return adjust;
+  }
+
+  /**
+  The depth map the Portrait tools draw by, of the photo as it was taken. Made when an editor first asks for it: a job
+  could wait behind a whole library's Spatial Scene maps while someone looks at a spinner.
+  */
+  async getAdjustDepth(auth: AuthDto, id: string): Promise<ImmichMediaResponse> {
+    await this.requireAccess({ auth, permission: Permission.AssetEditCreate, ids: [id] });
+
+    // Kept maps stay usable while Spatial Scene is off, so a saved blur can still be changed.
+    const depth = (await this.imageAdjustRepository.getDepthMap(id)) ?? (await this.createAdjustDepth(id));
+    // Not from storage, which may answer with a redirect to S3: the editor reads the pixels.
+    return new ImmichStreamResponse({
+      stream: Readable.from(depth),
+      length: depth.length,
+      contentType: 'image/png',
+      cacheControl: CacheControl.PrivateWithoutCache,
+    });
+  }
+
+  private async createAdjustDepth(id: string): Promise<Buffer> {
+    const { machineLearning } = await this.getConfig({ withCache: true });
+    if (!isSpatialSceneEnabled(machineLearning)) {
+      throw new BadRequestException('Spatial Scene is disabled');
+    }
+    await this.requireAdjustable(id);
+    const preview = await this.imageAdjustRepository.getOriginalPreview(id);
+    if (!preview) {
+      throw new NotFoundException('Asset has no preview');
+    }
+
+    const { modelName } = machineLearning.spatialScene;
+    try {
+      const { depth } = await this.galleryMachineLearningRepository.estimateDepth(preview, { modelName });
+      const map = Buffer.from(depth, 'base64');
+      await this.imageAdjustRepository.addDepthMap(id, map);
+      return map;
+    } catch (error) {
+      this.logger.error(`Could not make a depth map of asset ${id}: ${error instanceof Error ? error.message : error}`);
+      throw new ServiceUnavailableException('Could not make a depth map');
+    }
+  }
+
+  /** The same images Immich lets you edit (AssetService.editAsset): the adjusted thumbnails are its edited ones. */
+  private async requireAdjustable(id: string) {
+    const asset = await this.assetRepository.getForEdit(id);
+    requireEditableImage(asset);
   }
 
   async removeAdjust(auth: AuthDto, id: string): Promise<void> {

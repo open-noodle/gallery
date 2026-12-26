@@ -1,0 +1,162 @@
+{
+  "format": 1,
+  "suite": "edit_place",
+  "source": "specs/2026-12-24-edit-on-the-phone-design.md",
+  "notes": "Where a photo is edited: beside the original on the server, or on the file of this device, which makes another photo. Null is nowhere. Written by hand from the table in the design. Who may edit on the server is not asked here.",
+  "cases": [
+    {
+      "id": "on the server only",
+      "tags": ["fork"],
+      "steps": [
+        {"fn":"editPlace","input":{"kind":"image","onServer":true,"onDevice":false,"offline":false,"edited":false,"trashed":false,"locked":false,"readOnly":false},"expected":"server"}
+      ]
+    },
+    {
+      "id": "on the server and here",
+      "tags": ["fork"],
+      "steps": [
+        {"fn":"editPlace","input":{"kind":"image","onServer":true,"onDevice":true,"offline":false,"edited":false,"trashed":false,"locked":false,"readOnly":false},"expected":"server"}
+      ]
+    },
+    {
+      "id": "only here",
+      "tags": ["fork"],
+      "steps": [
+        {"fn":"editPlace","input":{"kind":"image","onServer":false,"onDevice":true,"offline":false,"edited":false,"trashed":false,"locked":false,"readOnly":false},"expected":"device"}
+      ]
+    },
+    {
+      "id": "only here, offline",
+      "tags": ["fork"],
+      "steps": [
+        {"fn":"editPlace","input":{"kind":"image","onServer":false,"onDevice":true,"offline":true,"edited":false,"trashed":false,"locked":false,"readOnly":false},"expected":"device"}
+      ]
+    },
+    {
+      "id": "on the server only, offline",
+      "tags": ["fork"],
+      "steps": [
+        {"fn":"editPlace","input":{"kind":"image","onServer":true,"onDevice":false,"offline":true,"edited":false,"trashed":false,"locked":false,"readOnly":false},"expected":"server"}
+      ]
+    },
+    {
+      "id": "on the server and here, offline",
+      "tags": ["fork"],
+      "steps": [
+        {"fn":"editPlace","input":{"kind":"image","onServer":true,"onDevice":true,"offline":true,"edited":false,"trashed":false,"locked":false,"readOnly":false},"expected":"device"}
+      ]
+    },
+    {
+      "id": "edited on the server, offline",
+      "tags": ["fork"],
+      "steps": [
+        {"fn":"editPlace","input":{"kind":"image","onServer":true,"onDevice":true,"offline":true,"edited":true,"trashed":false,"locked":false,"readOnly":false},"expected":"server"}
+      ]
+    },
+    {
+      "id": "edited on the server, online",
+      "tags": ["fork"],
+      "steps": [
+        {"fn":"editPlace","input":{"kind":"image","onServer":true,"onDevice":true,"offline":false,"edited":true,"trashed":false,"locked":false,"readOnly":false},"expected":"server"}
+      ]
+    },
+    {
+      "id": "a Live Photo only here",
+      "tags": ["fork"],
+      "steps": [
+        {"fn":"editPlace","input":{"kind":"motion","onServer":false,"onDevice":true,"offline":false,"edited":false,"trashed":false,"locked":false,"readOnly":false},"expected":"device"}
+      ]
+    },
+    {
+      "id": "a Live Photo on the server and here, offline",
+      "tags": ["fork"],
+      "steps": [
+        {"fn":"editPlace","input":{"kind":"motion","onServer":true,"onDevice":true,"offline":true,"edited":false,"trashed":false,"locked":false,"readOnly":false},"expected":"device"}
+      ]
+    },
+    {
+      "id": "a Live Photo on the server and here",
+      "tags": ["fork"],
+      "steps": [
+        {"fn":"editPlace","input":{"kind":"motion","onServer":true,"onDevice":true,"offline":false,"edited":false,"trashed":false,"locked":false,"readOnly":false},"expected":"server"}
+      ]
+    },
+    {
+      "id": "a video only here",
+      "tags": ["fork"],
+      "steps": [
+        {"fn":"editPlace","input":{"kind":"video","onServer":false,"onDevice":true,"offline":false,"edited":false,"trashed":false,"locked":false,"readOnly":false},"expected":null}
+      ]
+    },
+    {
+      "id": "a video on the server and here, offline",
+      "tags": ["fork"],
+      "steps": [
+        {"fn":"editPlace","input":{"kind":"video","onServer":true,"onDevice":true,"offline":true,"edited":false,"trashed":false,"locked":false,"readOnly":false},"expected":"server"}
+      ]
+    },
+    {
+      "id": "an animated picture only here",
+      "tags": ["fork"],
+      "steps": [
+        {"fn":"editPlace","input":{"kind":"animated","onServer":false,"onDevice":true,"offline":false,"edited":false,"trashed":false,"locked":false,"readOnly":false},"expected":null}
+      ]
+    },
+    {
+      "id": "a panorama only here",
+      "tags": ["fork"],
+      "steps": [
+        {"fn":"editPlace","input":{"kind":"unsupported","onServer":false,"onDevice":true,"offline":false,"edited":false,"trashed":false,"locked":false,"readOnly":false},"expected":null}
+      ]
+    },
+    {
+      "id": "read-only, only here",
+      "tags": ["fork"],
+      "steps": [
+        {"fn":"editPlace","input":{"kind":"image","onServer":false,"onDevice":true,"offline":false,"edited":false,"trashed":false,"locked":false,"readOnly":true},"expected":null}
+      ]
+    },
+    {
+      "id": "read-only, offline",
+      "tags": ["fork"],
+      "steps": [
+        {"fn":"editPlace","input":{"kind":"image","onServer":true,"onDevice":true,"offline":true,"edited":false,"trashed":false,"locked":false,"readOnly":true},"expected":null}
+      ]
+    },
+    {
+      "id": "read-only, online",
+      "tags": ["fork"],
+      "steps": [
+        {"fn":"editPlace","input":{"kind":"image","onServer":true,"onDevice":true,"offline":false,"edited":false,"trashed":false,"locked":false,"readOnly":true},"expected":null}
+      ]
+    },
+    {
+      "id": "in the trash, offline",
+      "tags": ["fork"],
+      "steps": [
+        {"fn":"editPlace","input":{"kind":"image","onServer":true,"onDevice":true,"offline":true,"edited":false,"trashed":true,"locked":false,"readOnly":false},"expected":null}
+      ]
+    },
+    {
+      "id": "in the trash, online",
+      "tags": ["fork"],
+      "steps": [
+        {"fn":"editPlace","input":{"kind":"image","onServer":true,"onDevice":false,"offline":false,"edited":false,"trashed":true,"locked":false,"readOnly":false},"expected":null}
+      ]
+    },
+    {
+      "id": "in the locked folder, offline",
+      "tags": ["fork"],
+      "steps": [
+        {"fn":"editPlace","input":{"kind":"image","onServer":true,"onDevice":true,"offline":true,"edited":false,"trashed":false,"locked":true,"readOnly":false},"expected":null}
+      ]
+    },
+    {
+      "id": "in the locked folder, online",
+      "tags": ["fork"],
+      "steps": [
+        {"fn":"editPlace","input":{"kind":"image","onServer":true,"onDevice":false,"offline":false,"edited":false,"trashed":false,"locked":true,"readOnly":false},"expected":null}
+      ]
+    }
+  ]
+}
