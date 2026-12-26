@@ -77,10 +77,11 @@ fun photo(
   height: Int = 3000,
   orientation: Int = 0,
   edited: Boolean = false,
+  animated: Boolean = false,
 ) = AssetDetails(
   AssetRef(row(n), if (remote) RemoteId(1, n) else null, if (device) DeviceKey("external_primary", "1", n) else null), owner, kind, "IMG_$n.jpg",
   1_764_590_400_000 + n * 60_000, 1_764_590_400_000 + n * 60_000, width, height, if (kind == AssetKind.Video) 61_000 else null, favorite, edited,
-  if (motion) RemoteId(2, n) else null, motion, false, visibility, if (deleted) 1L else null, null, stack, null, null, null, orientation,
+  if (motion) RemoteId(2, n) else null, motion, animated, visibility, if (deleted) 1L else null, null, stack, null, null, null, orientation,
 )
 
 fun list(vararg rows: Long) = IndexSnapshot(
@@ -146,6 +147,15 @@ class FakePictures(var inexact: Boolean = false, var missing: Boolean = false) :
     Canvas(bitmap).drawColor(Color.HSVToColor(floatArrayOf(photo.ref.row.low * 40f % 360, .5f, .8f)))
     if (photo.ref.row in hdr && purpose != ImagePurpose.Whole) bitmap.gainmap = android.graphics.Gainmap(Bitmap.createBitmap(10, 8, Bitmap.Config.ARGB_8888))
     return ViewerPicture(bitmap, isExact = !inexact)
+  }
+
+  /** Files that move, by photo. */
+  val files = HashMap<RowKey, ByteArray>()
+  val moving = ArrayList<Pair<RowKey, android.graphics.drawable.AnimatedImageDrawable>>()
+
+  override suspend fun animation(photo: AssetDetails, side: Int): android.graphics.drawable.AnimatedImageDrawable? {
+    val source = android.graphics.ImageDecoder.createSource(java.nio.ByteBuffer.wrap(files[photo.ref.row] ?: throw IllegalStateException("not there")))
+    return (android.graphics.ImageDecoder.decodeDrawable(source) as android.graphics.drawable.AnimatedImageDrawable).also { moving += photo.ref.row to it }
   }
 }
 

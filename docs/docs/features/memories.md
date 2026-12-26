@@ -60,6 +60,8 @@ Rule memories run only through the current day and are capped at 6 rule-generate
 
 You can enable, disable, or reschedule this task from **Administration → Settings → Nightly Tasks**. The same setting is exposed as `nightlyTasks.generateMemories` in the [config file](/install/config-file).
 
+Suggested collages and other [creations](/features/create#creations) are made at the end of the same task.
+
 ## Generated memory controls
 
 You can browse retained memories from **Memories** in the Library section of the web sidebar. The page shows all retained generated memories, grouped by the date they were shown. It has local search and an **All/Saved** filter. Opening a card uses the same full-screen memory viewer as the daily memory lane.

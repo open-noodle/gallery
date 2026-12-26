@@ -186,6 +186,8 @@ private class AppViewerPictures(private val core: AppCore) : ViewerPictures {
     val loaded = core.images.loader.load(ImageRequest(ImageSubject.Photo.of(photo), purpose, side))
     return ViewerPicture(loaded.picture, loaded.isExact)
   }
+
+  override suspend fun animation(photo: AssetDetails, side: Int) = core.images.animation(ImageSubject.Photo.of(photo), side)
 }
 
 /**
