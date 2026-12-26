@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
@@ -114,6 +115,18 @@ class PicturesTest {
 
   @Config(qualifiers = "w800dp-h1280dp-mdpi")
   @Test fun laneTablet() = picture("lane-tablet", Tablet) { Lane(it) }
+
+  @Config(qualifiers = "w412dp-h915dp-mdpi")
+  @Test fun laneWithSuggestions() = picture("lane-extras") { Suggested(it) }
+
+  @Config(qualifiers = "w412dp-h915dp-mdpi")
+  @Test fun laneWithSuggestionsLargestFont() = picture("lane-extras-font-200-rtl", fontScale = 2f, language = "ar") { Suggested(it) }
+
+  @Composable
+  private fun Suggested(world: World) = Column(Modifier.fillMaxSize()) {
+    val extras = remember { SomeExtras(extra("Collage"), extra("Golden", 300, 200), extra("Photo booth strip", 100, 320)) }
+    CompositionLocalProvider(LocalMemoryExtras provides extras) { MemoryRow(lane.take(1), world.stage) }
+  }
 
   @Config(qualifiers = "w412dp-h915dp-mdpi")
   @Test fun laneBeforeItsPictures() = picture("lane-loading", set = { pictures.inMemory = false; pictures.missing = lane.map { it.cover.id }.toSet() }) { Lane(it) }

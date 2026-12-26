@@ -9,6 +9,7 @@ import de.opennoodle.gallery.core.model.Tab
 import de.opennoodle.gallery.feature.collections.albums.AlbumsTab
 import de.opennoodle.gallery.feature.collections.spaces.SpacesTab
 import de.opennoodle.gallery.feature.cleanup.cleanupRows
+import de.opennoodle.gallery.feature.create.createRows
 import de.opennoodle.gallery.feature.folders.folderRows
 import de.opennoodle.gallery.feature.locked.lockedRows
 import de.opennoodle.gallery.feature.photos.PhotosTab
@@ -57,10 +58,11 @@ object Registry {
   }
 
   /**
-   * Rows of Library's quiet group, in this order: archive, locked folder, trash, links and partners, folders, the phone's albums.
+   * Rows of Library's quiet group, in this order: Create, archive, locked folder, trash, links and partners, folders, the phone's albums.
    * Places and memories are shelves. Cleanup and then Free up space come at the end.
    */
   fun library(core: AppCore): List<LibraryRows> = listOf(
+    createRows(),
     listRows(core.library, PhotoList.RecentlyTaken, PhotoList.Archive),
     lockedRows(core.facts.state.map { it.capabilities() }.distinctUntilChanged()),
     listRows(core.library, PhotoList.Trash),
@@ -103,6 +105,7 @@ object Registry {
     Route.Cleanup, is Route.CleanupRewind, is Route.CleanupQueue, is Route.CleanupYear -> true
     is Route.Album, is Route.Space, is Route.SpaceMembers, is Route.SpaceAlbums, is Route.SpaceAlbum, is Route.AddPhotos -> true
     is Route.Asset -> true
+    Route.Create, is Route.Collage, is Route.Creations, Route.CreationRules -> true
     // Only what another app hands over leads here (MainActivity), never a link.
     is Route.Incoming, is Route.OpenedFile -> true
     Route.Connect -> false

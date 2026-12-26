@@ -1135,6 +1135,8 @@ export enum JobName {
 
   // Rule memories, queued by MemoryGenerate
   MemoryRuleGenerate = 'MemoryRuleGenerate',
+  // Creations, queued by MemoryRuleGenerate
+  CreationGenerate = 'CreationGenerate',
 
   // Video trim encode, poster and thumbnails (or their removal), queued by trim writes
   AssetVideoTrimGenerate = 'AssetVideoTrimGenerate',
