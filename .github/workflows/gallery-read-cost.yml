@@ -1,0 +1,76 @@
+# Fails when a read costs more as the server fills up with photos its viewer cannot see (#1466). It counts database pages
+# and rows instead of milliseconds, so the runner's speed does not matter, and names the query to look at. The nightly
+# Gallery Space Sweep covers what only goes wrong on larger servers. See specs/2026-12-21-read-cost-gate-design.md.
+name: Gallery Read Cost
+on:
+  workflow_dispatch:
+    inputs:
+      only:
+        description: 'Only reads whose viewer and name match this expression, such as ^personal'
+        default: ''
+        type: string
+  pull_request:
+    paths:
+      - '.github/workflows/gallery-read-cost.yml'
+      - 'server/src/**'
+      - 'server/test/medium/specs/gallery/read-cost*'
+      - 'server/test/medium/specs/gallery/space-read-sweep.fixtures.ts'
+      - 'server/test/medium/specs/gallery/space-read-sweep.reads.ts'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  read-cost:
+    name: Read cost (${{ matrix.server }})
+    runs-on: ubuntu-latest
+    container:
+      image: ghcr.io/immich-app/base-server-dev:202612190043@sha256:e71d7c0dd51e25069d7b295b698bd5a91156df4d917250debb42790c6c459d5b
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        server: [space, library]
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: ./server
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: 'recursive'
+          token: ${{ github.token }}
+
+      - name: Setup Mise
+        uses: immich-app/devtools/actions/use-mise@e92a4508ccceb1df90266909c3d6a11346af1ca3 # use-mise-action-v3.2.5
+        with:
+          github_token: ${{ github.token }}
+
+      # The steps of ci-medium, with one spec.
+      - name: Build
+        run: mise run :install && mise run //:plugins && mise run //native:node:build && mise run //packages/plugin-core:build
+
+      - name: Measure
+        env:
+          READ_COST: ${{ matrix.server }}
+          READ_COST_ONLY: ${{ inputs.only }}
+          READ_COST_REPORT: read-cost-report
+        run: mise run :test-medium --run test/medium/specs/gallery/read-cost.medium.spec.ts
+
+      - name: Summary
+        if: ${{ !cancelled() }}
+        run: if [ -d read-cost-report ]; then cat read-cost-report/*.md >> "$GITHUB_STEP_SUMMARY"; fi
+
+      - name: Upload the SQL and plans
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: read-cost-${{ matrix.server }}
+          path: server/read-cost-report
+          if-no-files-found: ignore

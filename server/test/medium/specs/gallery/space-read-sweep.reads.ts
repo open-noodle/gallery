@@ -27,7 +27,7 @@ export type Reads = Record<string, () => Promise<unknown>>;
 
 const YEAR = 365 * 86_400_000;
 
-type Filter = {
+export type Filter = {
   people?: number;
   after?: Date;
   type?: AssetType;
@@ -47,7 +47,7 @@ type Filter = {
 };
 
 /** The filters of the filter panel, alone and in a few combinations. People and dates differ per screen. */
-const filters = ({ tagId, ownerId }: World): Record<string, Filter> => ({
+export const filters = ({ tagId, ownerId }: Pick<World, 'tagId' | 'ownerId'>): Record<string, Filter> => ({
   'a person': { people: 1 },
   'two people': { people: 2 },
   favorites: { isFavorite: true },
