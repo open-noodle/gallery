@@ -150,6 +150,7 @@ the apps.
   rows are added.
 - **Laid out anew,** for another window or with other room around its rows, the list moves by itself for a moment. That is not taken for scrolling,
   and it is put back. With other rows it moves too, but sets itself right in the same moment, so there it is left alone.
+  How long it is, the page reads from the list itself: on iOS 26.5 SwiftUI does not always tell of the last change.
 - **The keyboard:** the list has the whole page, so it can't make room by itself. The page moves the line that is written in above the keyboard, with the
   same number as everything else, also when the device is turned or the text grows. Where the keyboard is, its layout guide says. What is being
   written is a draft (`PhotoEdits`), which the viewer sends when the details go, as the field may be gone before it hears that it lost the focus.

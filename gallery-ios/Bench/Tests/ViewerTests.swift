@@ -804,6 +804,19 @@ import XCTest
     XCTAssertTrue(viewer.session === session)
   }
 
+  /// The room below short details depends on their height, and a new room has the list measure them again: that ends.
+  func testShortDetailsComeToRest() async throws {
+    viewing.services.details = []
+    let details = try await openedDetails(try photo)
+    var resting = 0
+    for _ in 0..<20 {
+      await wait(0.05)
+      if details.settling == 0 { resting += 1 }
+    }
+    XCTAssertGreaterThan(resting, 15, "at rest")
+    XCTAssertEqual(viewer.info.at, viewer.page?.stops.stop ?? 0, accuracy: 1)
+  }
+
   func testInAWideWindowThePageIsTheSame() async throws {
     let details = try await openedDetails(try photo)
     viewer.view.frame = CGRect(x: 0, y: 0, width: 900, height: 500)
@@ -835,6 +848,7 @@ import XCTest
       await settled(details)
       same = abs(details.most - end) < 1 ? same + 1 : 0
     }
+    XCTAssertEqual(try XCTUnwrap(details.last), details.most, accuracy: 2, "its length is known")
     XCTAssertEqual(viewer.info.at, try XCTUnwrap(details.last), accuracy: 2, "at the end")
     XCTAssertGreaterThan(details.most - viewer.info.shape.stop, 600, "the high row has its height")
     viewer.view.frame = upright
