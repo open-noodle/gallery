@@ -14,9 +14,9 @@ final class DetailsPageTests: XCTestCase {
   override func tearDown() { XCUIDevice.shared.orientation = .portrait }
 
   /// The photo at 3 is on this device only, with little in its details; the one at 5 is on the server, with people and a description.
-  private func open(_ photo: Int = 3) {
+  private func open(_ photo: Int = 3, _ more: [String] = []) {
     app = XCUIApplication()
-    app.launchArguments = ["-show", "\(photo)"]
+    app.launchArguments = ["-show", "\(photo)"] + more
     app.launchWhole()
     XCTAssertTrue(app.buttons["Share"].waitToExist(timeout: 60), "the viewer did not open")
   }
@@ -88,6 +88,31 @@ final class DetailsPageTests: XCTestCase {
     let at = Double(person.frame.midY / app.windows.firstMatch.frame.height)
     swipe(from: at, by: 0, speed: 1500, x: -220)
     let other = app.staticTexts.matching(NSPredicate(format: "identifier == 'details-day' AND label != %@", day)).firstMatch
+    XCTAssertTrue(other.waitToExist(timeout: 5), "the next photo's")
+  }
+
+  /// It goes to its end first. From there the swipe is the page's, and back it is the row's again.
+  func testALongRowOfPeopleTurnsThePageOnlyAtItsEnd() {
+    open(5, ["-manyPeople", "1"])
+    swipe(from: 0.7, by: -200, speed: 2000)
+    rests(at: stop, "open")
+    let person = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Ann'")).firstMatch
+    XCTAssertTrue(person.waitToExist(timeout: 5), app.debugDescription)
+    let day = app.staticTexts["details-day"].firstMatch.label, start = person.frame.minX
+    let at = Double(person.frame.midY / app.windows.firstMatch.frame.height)
+    let other = app.staticTexts.matching(NSPredicate(format: "identifier == 'details-day' AND label != %@", day)).firstMatch
+    swipe(from: at, by: 0, speed: 1500, x: -220)
+    screenStill(upTo: 3)
+    XCTAssertLessThan(person.exists ? person.frame.minX : -1, start - 50, "the row went on")
+    XCTAssertFalse(other.exists && other.isHittable, "and not the page")
+    swipe(from: at, by: 0, speed: 1500, x: 150)
+    screenStill(upTo: 3)
+    XCTAssertFalse(other.exists && other.isHittable, "back is the row's as well")
+    // Far enough for all of them, each time from rest, and once more at its end.
+    for _ in 0..<5 where !(other.exists && other.isHittable) {
+      swipe(from: at, by: 0, speed: 1500, x: -220)
+      screenStill(upTo: 3)
+    }
     XCTAssertTrue(other.waitToExist(timeout: 5), "the next photo's")
   }
 

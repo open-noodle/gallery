@@ -5,6 +5,7 @@ import Observation
 import SwiftUI
 import UIDesign
 import UIKit
+import UIMotion
 
 /// What the list of the details leaves free around them.
 @MainActor @Observable final class DetailsRoom {
@@ -43,13 +44,12 @@ final class PageDetails: UIView {
   private let room: DetailsRoom
   private(set) var at = 0.0
   private(set) weak var list: UIScrollView?
-  private var watches: [NSKeyValueObservation] = []
-  private var isMeasuring = false
+  private var watch: NSKeyValueObservation?
   private var isPlacing = false
   /// Something else than the list moves the page, or nothing yet: what the list does by itself is not heard.
   var isTaken = false
-  /// Laid out anew, for another window or with other room around its rows, the list moves by itself. That is not heard either, and it is
-  /// put back a moment later. So many times it was, and has not been yet.
+  /// Laid out anew, for another window or with other room around its rows, the list moves by itself, on iOS 26.5 also as an animation. That is
+  /// not heard either, and it is put back a moment later. So many times it was, and has not been yet.
   private(set) var settling = 0
   private var extent = DetailsExtent()
   /// How high the details themselves are.
@@ -147,7 +147,8 @@ final class PageDetails: UIView {
       settle()
       host.view.frame = bounds
     }
-    let size = CGSize(width: bounds.width, height: bounds.height + Self.above)
+    // High enough for the device turned as well: while it turns, both heights are seen.
+    let size = CGSize(width: bounds.width, height: max(bounds.width, bounds.height) + Self.above)
     if ground.view.bounds.size != size { ground.view.bounds.size = size }
     cover()
     show()
@@ -160,8 +161,13 @@ final class PageDetails: UIView {
       guard let self else { return }
       update()
       settling -= 1
-      if settling == 0 { measure() }
+      if settling == 0, !isBusy { place(wanted ?? at) }
     }
+  }
+
+  /// While the device turns the rows are in their new places at once, and what lies beneath them only on its way there.
+  func hideRows(_ on: Bool) {
+    UIView.animate(withDuration: Motion.quick) { self.host.view.alpha = on ? 0 : 1 }
   }
 
   /// SwiftUI takes in now what it was told, and does not wait for its next turn.
@@ -181,11 +187,7 @@ final class PageDetails: UIView {
     list = s
     s.scrollsToTop = false
     s.panGestureRecognizer.addTarget(self, action: #selector(panned))
-    watches = [
-      s.observe(\.contentOffset) { [weak self] _, _ in MainActor.assumeIsolated { self?.scrolled() } },
-      // SwiftUI does not always tell of the last change of its length (iOS 26.5).
-      s.observe(\.contentSize) { [weak self] _, _ in MainActor.assumeIsolated { self?.measureSoon() } },
-    ]
+    watch = s.observe(\.contentOffset) { [weak self] _, _ in MainActor.assumeIsolated { self?.scrolled() } }
     place(wanted ?? at)
   }
 
@@ -231,7 +233,14 @@ final class PageDetails: UIView {
     isPlacing = true
     let offset = CGFloat(y) - list.adjustedContentInset.top
     // Set again, it would end a scroll of VoiceOver's. It is rounded to pixels.
-    if abs(list.contentOffset.y - offset) > 0.2 { list.contentOffset.y = offset }
+    if abs(list.contentOffset.y - offset) > 0.2 {
+      if list.isScrollAnimating {
+        // On its way somewhere by itself, it would go on.
+        list.setContentOffset(CGPoint(x: list.contentOffset.x, y: offset), animated: false)
+      } else {
+        list.contentOffset.y = offset
+      }
+    }
     isPlacing = false
   }
 
@@ -248,7 +257,7 @@ final class PageDetails: UIView {
     let y = Double(list.contentOffset.y + list.adjustedContentInset.top)
     if isTaken, !list.isTracking { return }
     // With other rows it does so too, but sets itself right in the same moment.
-    if !isScrolling, settling > 0 { return }
+    if settling > 0, !isBusy { return }
     // What it does by itself while it is not long enough yet is none of the user's.
     if wanted != nil, !isBusy { return }
     wanted = nil
@@ -373,23 +382,6 @@ final class PageDetails: UIView {
     guard new != extent else { return }
     extent = new
     find()
-    measure()
-  }
-
-  /// Once it is laid out: until then its length and the room around its rows may not belong together.
-  private func measureSoon() {
-    if isMeasuring { return }
-    isMeasuring = true
-    Task { [weak self] in
-      self?.isMeasuring = false
-      self?.measure()
-    }
-  }
-
-  /// How high the rows are, and what follows from that.
-  private func measure() {
-    // What is told while it settles is still on its way. That ends with a measure of its own.
-    guard settling == 0 else { return }
     if let list {
       // The free room is a part of the content (iOS 26.5), and would be none if it were an inset.
       let isWithin = list.adjustedContentInset.top < 1
@@ -398,7 +390,7 @@ final class PageDetails: UIView {
       if abs(high - rows) > 0.5 { rows = high }
     }
     fit()
-    if !isScrolling { place(wanted ?? at) }
+    if !isBusy { place(wanted ?? at) }
     followField()
   }
 }
