@@ -192,6 +192,11 @@ member's sharing off, the privacy-safe side. No upstream table changes.
 
 ## Tests
 
+- `server/test/medium/specs/gallery/shared-favorites-boundary.medium.spec.ts`: the edges of the read gate on
+  every endpoint that takes `withSharedFavorites`, for every actor: a photo a non-member sees through another
+  space, a heart outside the space, private photos, and sharing that ends (switched off, a member leaves or is
+  removed, a photo or album leaves the space). Mutation-checked: dropping the viewer's membership or the
+  `spaceId` scope fails it, and nothing else.
 - `server/test/medium/specs/gallery/shared-favorites-matrix.medium.spec.ts`: the rule-7 matrix above,
   every `SharedSpaceRole` plus non-member and admin non-member, sharing on and off, over the Space
   tab, Photos, search and both suggestion scopes; the write gate; the grid snapshot. Mutation-checked:
