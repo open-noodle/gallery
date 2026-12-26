@@ -32,6 +32,7 @@
         "hasPeople": false,
         "hasPlaces": true,
         "hasRatings": false,
+        "hasSharedFavorites": false,
         "hasTags": true,
         "hasVideos": false
       }

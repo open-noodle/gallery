@@ -83,6 +83,9 @@ class FakeAsset {
   final String? city;
   final bool video;
   final bool favorite;
+
+  /// A member who shares their favourites with me in a space hearted it (the Shared favorites filter).
+  final bool sharedFavorite;
   final int? rating;
   final String? make;
   final String? model;
@@ -106,6 +109,7 @@ class FakeAsset {
     this.city,
     this.video = false,
     this.favorite = false,
+    this.sharedFavorite = false,
     this.rating,
     this.make,
     this.model,
@@ -130,6 +134,7 @@ class FakeAsset {
     city: city,
     video: video ?? this.video,
     favorite: favorite,
+    sharedFavorite: sharedFavorite,
     rating: rating == null ? this.rating : rating(),
     make: make,
     model: model,
@@ -311,7 +316,7 @@ class FakeSearchRepository implements GallerySearchRepository {
     if (p.visibility == SearchVisibility.archive && !a.archived) {
       return false;
     }
-    if (p.isFavorite == true && !a.favorite) {
+    if (p.isFavorite == true && !a.favorite && !(p.withSharedFavorites == true && a.sharedFavorite)) {
       return false;
     }
     if (p.ownerId != null && a.owner != p.ownerId) {
@@ -559,6 +564,7 @@ class FakeSearchRepository implements GallerySearchRepository {
               hasImages: images > 0,
               hasVideos: videos > 0,
               hasFavorites: all.any((a) => a.favorite),
+              hasSharedFavorites: all.any((a) => a.sharedFavorite),
               hasAssetsInAlbum: all.any((a) => a.inAlbum),
               hasAssetsNotInAlbum: all.any((a) => !a.inAlbum),
             )

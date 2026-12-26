@@ -42,10 +42,17 @@ import { page } from '$app/state';
 // in the space; albumConfinedToViewer, run with no timelineSpaceIds under a spaceId query, demands
 // it be in no space at all) and the server 400s it. Dropping it here means a hand-typed
 // /map?spaceId=S&albumId=A degrades to the space map instead of erroring.
-const hydrateMapFilters = (url: URL): FilterState => {
+// Shared favorites are not offered on the map (specs/2026-12-05-shared-favorites-design.md): a link from a filtered
+// timeline arrives as plain Favorites, which is what the markers show.
+export const hydrateMapFilters = (url: URL): FilterState => {
   const decoded = decodeFilterParams(url);
   const urlSpaceId = url.searchParams.get(QueryParameter.SPACE_ID) || undefined;
-  return { ...createFilterState(), ...decoded, albumId: urlSpaceId ? undefined : decoded.albumId };
+  return {
+    ...createFilterState(),
+    ...decoded,
+    albumId: urlSpaceId ? undefined : decoded.albumId,
+    sharedFavorites: undefined,
+  };
 };
 
 /**

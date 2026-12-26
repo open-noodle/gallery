@@ -66,6 +66,10 @@ const SharedSpaceMemberResponseSchema = z
     avatarColor: z.string().optional().describe('Avatar color'),
     showInTimeline: z.boolean().describe('Show space assets in timeline'),
     sharePersonMetadata: z.boolean().describe('Share person names and birth dates with this space'),
+    shareFavorites: z
+      .boolean()
+      .optional()
+      .describe("Show this member's favorites on the space's photos to the other members"),
     contributionCount: z.int().optional().describe('Number of photos contributed by this member'),
     lastActiveAt: z.string().nullable().optional().describe('Last time this member added a photo'),
     recentAssetId: z.string().nullable().optional().describe('Most recently added asset ID by this member'),
@@ -144,6 +148,7 @@ const SharedSpaceMemberPreferencesSchema = z
   .object({
     showInTimeline: z.boolean().optional().describe('Show space assets in personal timeline'),
     sharePersonMetadata: z.boolean().optional().describe('Share person names and birth dates with this space'),
+    shareFavorites: z.boolean().optional().describe("Show my favorites on the space's photos to the other members"),
   })
   .meta({ id: 'SharedSpaceMemberPreferencesDto' });
 
