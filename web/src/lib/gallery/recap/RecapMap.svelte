@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { arc, fitMap, isNamedOnLeft, landPath } from '#lib/gallery/recap/recap.ts';
+  import { arc, fitMap, landPath, placeLabels } from '#lib/gallery/recap/recap.ts';
   import type { RecapPlaceDto } from '@immich/sdk';
 
   type Props = { places: RecapPlaceDto[]; home: RecapPlaceDto | null };
@@ -22,6 +22,14 @@
       .map((place) => ({ place, at: map.toBox(place.latitude, place.longitude) })),
   );
   const start = $derived(home && map.toBox(home.latitude, home.longitude));
+  const named = $derived(away.slice(0, LABELS).filter(({ place }) => place.city));
+  const labels = $derived(
+    placeLabels(
+      named.map(({ place, at }) => ({ name: place.city!, at })),
+      start,
+      width,
+    ),
+  );
 </script>
 
 <div class="size-full" bind:clientWidth={width} bind:clientHeight={height}>
@@ -35,8 +43,11 @@
         <path class="way" pathLength="1" d={arc(start, at)} style:animation-delay="{0.3 + index * 0.12}s" />
       {/if}
       <circle cx={at.x} cy={at.y} r="4.5" fill="#f6c945" />
-      {#if index < LABELS && place.city}
-        {const isLeft = $derived(isNamedOnLeft(place.city, at, start, width))}
+    {/each}
+    {#each named as { place, at }, index (`${place.country}/${place.city}`)}
+      {const side = $derived(labels[index])}
+      {#if side}
+        {const isLeft = $derived(side === 'left')}
         <text x={at.x + (isLeft ? -9 : 9)} y={at.y + 4} text-anchor={isLeft ? 'end' : 'start'} class="label">
           {place.city}
         </text>

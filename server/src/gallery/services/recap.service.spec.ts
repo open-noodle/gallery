@@ -10,6 +10,7 @@ const photo = (id: string, date = '2025-01-01') => ({
   type: AssetType.Image,
   localDateTime: new Date(`${date}T12:00:00Z`),
   thumbhash: Buffer.from('1QcSHQRnh493V4dIh4eXh1h4kJUI', 'base64'),
+  duplicateId: null,
 });
 const person = (id: string, firstDay: string) => ({ id, name: id, isPet: false, count: 5, days: 4, firstDay });
 const hamburg = { country: 'Germany', city: 'Hamburg', latitude: 53.55, longitude: 9.99 };
@@ -46,7 +47,8 @@ describe(RecapService.name, () => {
     mocks.recap.getBiggestGroup.mockResolvedValue(void 0);
     mocks.recap.getMilestones.mockResolvedValue([]);
     mocks.recap.getPicks.mockResolvedValue([]);
-    mocks.recap.getPick.mockResolvedValue(void 0);
+    mocks.recap.getPick.mockResolvedValue([]);
+    mocks.recap.getBusiestDay.mockResolvedValue({ day: '2025-02-02', count: 60 });
     mocks.recap.getEnd.mockResolvedValue(void 0);
   });
 
@@ -123,6 +125,23 @@ describe(RecapService.name, () => {
       expect(recap.hours[18]).toBe(70);
     });
 
+    it('has no busiest day when nothing tells when the photos were taken', async () => {
+      mocks.recap.getDays.mockResolvedValue([{ day: '2025-02-01', count: 500 }]);
+      mocks.recap.getBusiestDay.mockResolvedValue(void 0);
+      const recap = await sut.getYear(auth, 2025);
+      expect(recap.busiestDay).toBeNull();
+      expect(recap.pages).not.toContain('busiest_day');
+    });
+
+    it('does not show the photo of a month again on another page', async () => {
+      const best = photo('best', '2025-02-02');
+      mocks.recap.getPicks.mockResolvedValue([{ ...best, period: 2 }]);
+      mocks.recap.getPick.mockResolvedValue([best, photo('next', '2025-02-03')]);
+      const recap = await sut.getYear(auth, 2025);
+      expect(recap.periods[1]!.asset?.id).toBe('best');
+      expect(recap.busiestDay?.asset?.id).toBe('next');
+    });
+
     it('says nothing about places, people, pairs, groups or cameras it knows nothing about', async () => {
       const recap = await sut.getYear(auth, 2025);
       expect(recap).toMatchObject({
@@ -147,7 +166,7 @@ describe(RecapService.name, () => {
         at('2025-02-02', hamburg),
         at('2025-08-01', lisbon),
       ]);
-      mocks.recap.getPick.mockResolvedValue(photo('there'));
+      mocks.recap.getPick.mockResolvedValue([photo('there')]);
       const recap = await sut.getYear(auth, 2025);
       expect(recap.home?.city).toBe('Hamburg');
       expect(recap.tripCount).toBe(1);
@@ -223,7 +242,7 @@ describe(RecapService.name, () => {
       mocks.recap.getCameras.mockResolvedValue([{ make: 'Apple', model: 'iPhone 17', count: 900 }]);
       mocks.recap.getMilestones.mockResolvedValue([{ ...asset, number: 1000 }]);
       mocks.recap.getPicks.mockResolvedValue([1, 2, 3, 4].map((period) => ({ ...asset, period })));
-      mocks.recap.getPick.mockResolvedValue(asset);
+      mocks.recap.getPick.mockResolvedValue([asset]);
       mocks.recap.getEnd.mockResolvedValueOnce(photo('first')).mockResolvedValueOnce(photo('last'));
 
       const recap = await sut.getYear(auth, 2025);

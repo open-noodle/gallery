@@ -344,11 +344,13 @@ private fun PlacesOnMap(recap: Recap, modifier: Modifier) {
       val away = recap.places.filterNot { it.isSamePlace(recap.home) }.map { it to map.point(it) }
       val ways = home?.let { from -> away.map { (_, at) -> RecapMap.way(from, at) } }.orEmpty()
       val line = Stroke(2.dp.toPx(), cap = StrokeCap.Round)
-      val names = away.take(NAMED).mapNotNull { (place, at) ->
-        val city = place.city ?: return@mapNotNull null
+      val named = away.take(NAMED).mapNotNull { (place, at) -> place.city?.let { it to at } }
+      val sides = RecapMap.labels(named.map { (city, at) -> city to at / density }, home?.let { it / density }, size.width / density)
+      val names = named.zip(sides).mapNotNull { (place, side) ->
+        if (side == null) return@mapNotNull null
+        val (city, at) = place
         val text = texts.measure(city, style, maxLines = 1, softWrap = false)
-        val isLeft = RecapMap.isNamedOnLeft(city, at.x / density, home?.let { it.x / density }, size.width / density)
-        text to Offset(if (isLeft) at.x - 9.dp.toPx() - text.size.width else at.x + 9.dp.toPx(), at.y - text.size.height / 2f)
+        text to Offset(if (side == RecapMap.Label.Left) at.x - 9.dp.toPx() - text.size.width else at.x + 9.dp.toPx(), at.y - text.size.height / 2f)
       }
       onDrawBehind {
         drawPath(land, RecapInk.land)

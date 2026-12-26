@@ -10,6 +10,7 @@ import {
   isNamedOnLeft,
   knownPages,
   landPath,
+  placeLabels,
   placeName,
   spreadPhotos,
   yearDots,
@@ -98,6 +99,26 @@ describe('isNamedOnLeft', () => {
     ['on the right where neither side has room', 'Llanfairpwllgwyngyllgogerychwyrndrobwll', 100, home, false],
   ])('names a place %s', (_, name, x, start, expected) => {
     expect(isNamedOnLeft(name, { x, y: 100 }, start, 400)).toBe(expected);
+  });
+});
+
+// The same cases as in both apps.
+describe('placeLabels', () => {
+  const home = { x: 200, y: 200 };
+  const at = (name: string, x: number, y: number) => ({ name, at: { x, y } });
+
+  it.each([
+    ['both, away from each other', [at('Vienna', 230, 260), at('Budapest', 245, 263)], ['left', 'right']],
+    [
+      'only what fits between its neighbours',
+      [at('Vienna', 230, 260), at('Budapest', 245, 263), at('Linz', 215, 258)],
+      [null, 'right', 'left'],
+    ],
+    ['two on top of each other', [at('Ulan Bator', 330, 100), at('Saynshand', 338, 112)], ['left', null]],
+    ['far apart', [at('Lisbon', 60, 300), at('Oslo', 210, 80)], ['left', 'right']],
+    ['not across home', [at('Bern', 190, 203), at('Rome', 188, 300)], ['left', 'left']],
+  ])('names %s', (_, places, expected) => {
+    expect(placeLabels(places, home, 400)).toEqual(expected);
   });
 });
 

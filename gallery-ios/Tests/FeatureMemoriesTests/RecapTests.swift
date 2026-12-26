@@ -123,6 +123,20 @@ struct RecapPartsTests {
     #expect(!RecapMap.isNamedOnLeft("Vík", at: CGPoint(x: 100, y: 100), home: nil, width: 400))
   }
 
+  /// The same cases as the web's.
+  @Test func namesOnTheMapDoNotCoverEachOther() {
+    let home = CGPoint(x: 200, y: 200)
+    let vienna = (name: "Vienna", at: CGPoint(x: 230, y: 260)), budapest = (name: "Budapest", at: CGPoint(x: 245, y: 263))
+    let cases: [([(name: String, at: CGPoint)], [RecapMap.Label?])] = [
+      ([vienna, budapest], [.left, .right]),
+      ([vienna, budapest, ("Linz", CGPoint(x: 215, y: 258))], [nil, .right, .left]),
+      ([("Ulan Bator", CGPoint(x: 330, y: 100)), ("Saynshand", CGPoint(x: 338, y: 112))], [.left, nil]),
+      ([("Lisbon", CGPoint(x: 60, y: 300)), ("Oslo", CGPoint(x: 210, y: 80))], [.left, .right]),
+      ([("Bern", CGPoint(x: 190, y: 203)), ("Rome", CGPoint(x: 188, y: 300))], [.left, .left]),
+    ]
+    for (places, expected) in cases { #expect(RecapMap.labels(places, home: home, width: 400) == expected, "\(places.map(\.name))") }
+  }
+
   /// One file for the web and the apps.
   @Test func theCoastsAreTheWebs() throws {
     #expect(RecapMap.coasts.count > 100)

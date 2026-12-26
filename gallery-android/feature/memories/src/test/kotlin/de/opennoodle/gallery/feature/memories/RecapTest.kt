@@ -141,6 +141,22 @@ class RecapTest {
   }
 
   @Test
+  fun `names on the map do not cover each other`() {
+    val left = RecapMap.Label.Left
+    val right = RecapMap.Label.Right
+    val vienna = "Vienna" to Offset(230f, 260f)
+    val budapest = "Budapest" to Offset(245f, 263f)
+    val cases = listOf(
+      listOf(vienna, budapest) to listOf(left, right),
+      listOf(vienna, budapest, "Linz" to Offset(215f, 258f)) to listOf(null, right, left),
+      listOf("Ulan Bator" to Offset(330f, 100f), "Saynshand" to Offset(338f, 112f)) to listOf(left, null),
+      listOf("Lisbon" to Offset(60f, 300f), "Oslo" to Offset(210f, 80f)) to listOf(left, right),
+      listOf("Bern" to Offset(190f, 203f), "Rome" to Offset(188f, 300f)) to listOf(left, left),
+    )
+    for ((places, expected) in cases) assertEquals(places.joinToString { it.first }, expected, RecapMap.labels(places, Offset(200f, 200f), 400f))
+  }
+
+  @Test
   fun `the coasts are there`() {
     val coasts = RecapMap.coasts(context)
     assertTrue(coasts.size > 100 && coasts.all { it.size % 2 == 0 && it.size >= 6 })

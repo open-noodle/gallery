@@ -48,6 +48,20 @@ test('turns the page by itself until it is paused', async ({ page, api }) => {
   await expect(page.getByTestId('recap-page-count')).toBeVisible();
 });
 
+test('grows with a tall window and fills a phone', async ({ page, api }) => {
+  api.on({ getRecap: () => ({ json: fullRecap({ pages: ['count', 'poster'] }) }) });
+  for (const [width, height, expected] of [
+    [1920, 1400, 875],
+    [1440, 900, 562.5],
+    [390, 844, 390],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await page.goto('/recaps/2025');
+    const box = await page.getByTestId('recap-page-count').boundingBox();
+    expect(box).toMatchObject({ width: expected, height });
+  }
+});
+
 test('holding a page pauses it, and letting go stays on it', async ({ page, api }) => {
   api.on({ getRecap: () => ({ json: fullRecap({ pages: ['cover', 'count', 'hours', 'poster'] }) }) });
   await page.goto('/recaps/2025');

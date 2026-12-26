@@ -55,8 +55,15 @@ the same recap and a later page can be added on the server first.
   it.
 - **New people and places** are those whose first photo ever is in that year. A library's first year has none: everyone
   would be new.
-- **Photos on the pages** are a favourite if there is one, then one a camera took, then a fixed pseudo-random pick, so a
-  recap shows the same photos each time it is opened.
+- **The busiest day** counts only photos with a camera or coordinates. Files without either often got the time they were
+  imported, and 140 of those would beat every real day. Without any such photo there is no busiest day.
+- **Photos on the pages** are ranked: favourites, the owner's stars, not a screenshot, one a camera took, stills, somebody
+  the owner named, anybody at all, then sharpness. Screenshots and sharpness are known only where Library Cleanup has
+  looked. The hash of the id settles what is left, so a recap shows the same photos each time it is opened. `PhotoPicker`
+  then passes over a photo that is already shown, a duplicate of one, or taken within a minute of one, as long as one of
+  the best twelve is different.
+- **Names on the map**: a place among the first five is named on the other side of its dot, or not at all, where its name
+  would cover another name, another of the five or home. The three clients run the same cases.
 
 ### The map is drawn, not loaded
 

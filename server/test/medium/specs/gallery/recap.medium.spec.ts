@@ -55,6 +55,8 @@ const newPhoto = async (ctx: Context, ownerId: string, at: string, photo: Photo 
   return asset.id;
 };
 
+const at = (hour: number) => `2023-03-01T${String(hour).padStart(2, '0')}:00:00`;
+
 beforeAll(async () => {
   defaultDatabase = await getKyselyDB();
 });
@@ -182,13 +184,13 @@ describe(RecapService.name, () => {
   it('counts photos without a preview but never shows one', async () => {
     const { ctx, sut } = setup();
     const { user } = await ctx.newUser();
-    await newPhoto(ctx, user.id, '2023-05-01T10:00:00', { preview: false });
+    await newPhoto(ctx, user.id, '2023-05-01T10:00:00', { preview: false, exif: { model: 'Canon R6' } });
 
     const recap = await sut.getYear(factory.auth({ user }), 2023);
 
     expect(recap.count).toBe(1);
     expect(recap.firstAsset).toBeNull();
-    expect(recap.busiestDay?.asset).toBeNull();
+    expect(recap.busiestDay).toMatchObject({ count: 1, asset: null });
   });
 
   it('picks a favourite for a month, else a photo a camera took', async () => {
@@ -207,6 +209,88 @@ describe(RecapService.name, () => {
     expect(periods[2]!.asset?.id).toBe(favorite);
     expect(periods[3]!.asset?.id).toBe(camera);
     expect(cameras).toEqual([{ name: 'Canon R6', count: 1 }]);
+  });
+
+  it('does not take an import for the busiest day', async () => {
+    const { ctx, sut } = setup();
+    const { user } = await ctx.newUser();
+    for (let minute = 10; minute < 20; minute++) {
+      await newPhoto(ctx, user.id, `2023-10-13T10:${minute}:00`);
+      await newPhoto(ctx, user.id, `2023-10-13T11:${minute}:00`, { exif: { model: '' } });
+    }
+    await newPhoto(ctx, user.id, '2023-06-01T10:00:00', { exif: { model: 'Canon R6' } });
+    const place = await newPhoto(ctx, user.id, '2023-06-01T12:00:00', { exif: lisbon });
+    await newPhoto(ctx, user.id, '2023-06-01T14:00:00');
+    await newPhoto(ctx, user.id, '2023-07-01T10:00:00', { exif: hamburg });
+
+    const { busiestDay, count } = await sut.getYear(factory.auth({ user }), 2023);
+
+    expect(count).toBe(24);
+    expect(busiestDay).toMatchObject({ date: '2023-06-01', count: 2, city: 'Lisbon' });
+    // June already shows the photo with a camera; the one with neither is not of this day
+    expect(busiestDay!.asset!.id).toBe(place);
+  });
+
+  it('has no busiest day without a camera or a place', async () => {
+    const { ctx, sut } = setup();
+    const { user } = await ctx.newUser();
+    await newPhoto(ctx, user.id, '2023-10-13T10:00:00');
+    await expect(sut.getYear(factory.auth({ user }), 2023)).resolves.toMatchObject({ count: 1, busiestDay: null });
+  });
+
+  // Each photo is better than all before it, whatever their ids.
+  it('ranks what it knows about a photo', async () => {
+    const { ctx } = setup();
+    const { user } = await ctx.newUser();
+    const { person } = await ctx.newPerson({ ownerId: user.id, name: 'Ada' });
+    const exif = { model: 'Canon R6' };
+    const quality = (assetId: string, sharpness: number, isScreenshot = false) =>
+      ctx.database
+        .insertInto('asset_quality')
+        .values({ assetId, ownerId: user.id, sharpness, isScreenshot, version: 1, screenshotVersion: 1 })
+        .execute();
+    const people = [person.personGroupId];
+
+    const screenshot = await newPhoto(ctx, user.id, at(1), { exif, people });
+    await quality(screenshot, 900, true);
+    const noCamera = await newPhoto(ctx, user.id, at(2));
+    const video = await newPhoto(ctx, user.id, at(3), { exif, type: AssetType.Video, people });
+    const nobody = await newPhoto(ctx, user.id, at(4), { exif });
+    const blurry = await newPhoto(ctx, user.id, at(5), { exif });
+    await quality(blurry, 5);
+    const sharp = await newPhoto(ctx, user.id, at(6), { exif });
+    await quality(sharp, 500);
+    const stranger = await newPhoto(ctx, user.id, at(7), { exif, strangers: 1 });
+    const named = await newPhoto(ctx, user.id, at(8), { exif, people });
+    const starred = await newPhoto(ctx, user.id, at(9));
+    await ctx.newExif({ assetId: starred, rating: 5 });
+    const favorite = await newPhoto(ctx, user.id, at(10));
+    await ctx.database.insertInto('asset_favorite').values({ assetId: favorite, userId: user.id }).execute();
+
+    const range = { from: new Date('2023-01-01Z'), before: new Date('2024-01-01Z') };
+    const picks = await ctx.get(RecapRepository).getPicks({ id: user.id }, range, 'month');
+
+    expect(picks.map(({ id }) => id)).toEqual(
+      [screenshot, noCamera, video, nobody, blurry, sharp, stranger, named, starred, favorite].toReversed(),
+    );
+  });
+
+  it('shows another photo on the next page, not one of the same moment', async () => {
+    const { ctx, sut } = setup();
+    const { user } = await ctx.newUser();
+    const exif = { ...lisbon, model: 'Canon R6' };
+    const { person } = await ctx.newPerson({ ownerId: user.id, name: 'Ada' });
+    const one = await newPhoto(ctx, user.id, '2023-06-01T10:00:00', { exif, people: [person.personGroupId] });
+    const two = await newPhoto(ctx, user.id, '2023-06-01T10:00:20', { exif, people: [person.personGroupId] });
+    const other = await newPhoto(ctx, user.id, '2023-06-01T15:00:00', { exif });
+    // so that neither end of the year is one of them
+    await newPhoto(ctx, user.id, '2023-01-01T10:00:00');
+    await newPhoto(ctx, user.id, '2023-12-01T10:00:00');
+
+    const { periods, busiestDay } = await sut.getYear(factory.auth({ user }), 2023);
+
+    expect([one, two]).toContain(periods[5]!.asset?.id);
+    expect(busiestDay!.asset?.id).toBe(other);
   });
 
   it('finds the trip, the new place and a photo from there', async () => {

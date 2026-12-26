@@ -2,6 +2,7 @@ package de.opennoodle.gallery.feature.memories
 
 import android.content.Context
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Path
 import de.opennoodle.gallery.core.api.RecapPlace
@@ -51,6 +52,9 @@ internal class RecapMap(places: List<RecapPlace>, private val size: Size, paddin
     }
   }
 
+  /** The side of its dot a place is named on. */
+  enum class Label { Left, Right }
+
   companion object {
     private const val CLOSEST = .03
 
@@ -62,6 +66,31 @@ internal class RecapMap(places: List<RecapPlace>, private val size: Size, paddin
       val room = 12 + name.length * 8
       val fitsRight = x + room <= width
       return x >= room && (!fitsRight || homeX != null && x < homeX)
+    }
+
+    /**
+     * On which side of its dot each place is named, the most important place first, or null where its name would cover another name, another of
+     * these places or home. All in dp. The same rule as the web's `placeLabels`.
+     */
+    fun labels(places: List<Pair<String, Offset>>, home: Offset?, width: Float): List<Label?> {
+      fun dot(at: Offset) = Rect(at.x - 6, at.y - 6, at.x + 6, at.y + 6)
+      val names = mutableListOf<Rect>()
+      return places.mapIndexed { k, (name, at) ->
+        val taken = names + places.filterIndexed { other, _ -> other != k }.map { dot(it.second) } + listOfNotNull(home?.let(::dot))
+        val first = if (isNamedOnLeft(name, at.x, home?.x, width)) Label.Left else Label.Right
+        val side = listOf(first, if (first == Label.Left) Label.Right else Label.Left).firstOrNull { on ->
+          val box = nameBox(name, at, on)
+          // The first side is the better one even where a long name fits on neither.
+          (on == first || box.left >= 0 && box.right <= width) && taken.none(box::overlaps)
+        }
+        side?.also { names += nameBox(name, at, it) }
+      }
+    }
+
+    private fun nameBox(name: String, at: Offset, side: Label): Rect {
+      val length = name.length * 8f
+      val left = if (side == Label.Left) at.x - 9 - length else at.x + 9
+      return Rect(left, at.y - 8, left + length, at.y + 8)
     }
 
     /** A line that bows upwards, so there and back again do not cover each other. */

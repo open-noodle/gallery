@@ -1,6 +1,11 @@
 import { thumbHashToAverageRGBA } from 'thumbhash';
 import type { RecapResponseDto } from 'src/gallery/dtos/recap.dto.js';
-import type { RecapDay, RecapDayPlace, RecapPersonRow } from 'src/gallery/repositories/recap.repository.js';
+import type {
+  RecapDay,
+  RecapDayPlace,
+  RecapPersonRow,
+  RecapPickRow,
+} from 'src/gallery/repositories/recap.repository.js';
 
 /** Fewer photos than this and a year gets a short recap: most of the long one's pages would say little. */
 export const RECAP_FULL_COUNT = 150;
@@ -165,6 +170,32 @@ export const rankPlaces = (places: RecapPlace[], limit: number) =>
 /** Everyone whose first photo ever is in `year`. Nobody is new in a library's first year. */
 export const findNewPeople = (people: RecapPersonRow[], year: number, firstYear: number) =>
   year === firstYear ? [] : people.filter(({ firstDay }) => yearOf(firstDay) === year);
+
+const NEAR_MS = 60_000;
+
+/**
+Chooses the best photo of each list, passing over one that is already shown, a duplicate of it, or taken within a
+minute of it. Where every candidate is like that, the best one is shown again rather than none.
+*/
+export class PhotoPicker {
+  private shown: RecapPickRow[] = [];
+
+  choose(candidates: RecapPickRow[]): RecapPickRow | undefined {
+    const pick = candidates.find((row) => this.shown.every((other) => !this.isAlike(row, other))) ?? candidates[0];
+    if (pick) {
+      this.shown.push(pick);
+    }
+    return pick;
+  }
+
+  private isAlike(a: RecapPickRow, b: RecapPickRow) {
+    return (
+      a.id === b.id ||
+      (!!a.duplicateId && a.duplicateId === b.duplicateId) ||
+      Math.abs(a.localDateTime.getTime() - b.localDateTime.getTime()) < NEAR_MS
+    );
+  }
+}
 
 /** "Canon" + "Canon EOS R6" is "Canon EOS R6"; "Apple" + "iPhone 17" stays "Apple iPhone 17". */
 export const cameraName = (make: string | null, model: string) => {

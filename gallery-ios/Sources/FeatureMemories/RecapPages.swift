@@ -482,11 +482,14 @@ private struct RecapMapView: View {
         if let home {
           for place in away { context.stroke(Path(RecapMap.way(from: home, to: map.point(place))), with: .color(RecapInk.yellow), style: StrokeStyle(lineWidth: 2, lineCap: .round)) }
         }
-        for (k, place) in away.enumerated() {
+        for place in away {
           let at = map.point(place)
           context.fill(Path(ellipseIn: CGRect(x: at.x - 4.5, y: at.y - 4.5, width: 9, height: 9)), with: .color(RecapInk.yellow))
-          guard k < Self.labels, let city = place.city else { continue }
-          let isLeft = RecapMap.isNamedOnLeft(city, at: at, home: home, width: room.width)
+        }
+        let named = away.prefix(Self.labels).compactMap { place in place.city.map { (name: $0, at: map.point(place)) } }
+        for ((city, at), side) in zip(named, RecapMap.labels(named, home: home, width: room.width)) {
+          guard let side else { continue }
+          let isLeft = side == .left
           var label = context
           label.addFilter(.shadow(color: RecapInk.night, radius: 2))
           label.draw(Text(city).font(.system(size: 13, weight: .bold)).foregroundStyle(.white), at: CGPoint(x: at.x + (isLeft ? -9 : 9), y: at.y), anchor: isLeft ? .trailing : .leading)

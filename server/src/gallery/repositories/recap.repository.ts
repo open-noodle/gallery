@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { sql, type ExpressionBuilder, type Kysely } from 'kysely';
+import { expressionBuilder, sql, type ExpressionBuilder, type Kysely } from 'kysely';
 import { InjectKysely } from 'nestjs-kysely';
 import { DummyValue, GenerateSql } from 'src/decorators.js';
 import { AssetFileType, AssetType, AssetVisibility } from 'src/enum.js';
@@ -50,7 +50,7 @@ export interface RecapPersonRow {
 }
 
 export interface RecapPickFilter {
-  /** Only this day, YYYY-MM-DD. */
+  /** Only this day, YYYY-MM-DD, and only what was taken then, as `getBusiestDay` counts it. */
   day?: string;
   country?: string | null;
   city?: string | null;
@@ -65,10 +65,20 @@ export interface RecapAssetRow {
   thumbhash: Buffer | null;
 }
 
+/** A photo that could stand for something, and what tells near-duplicates apart. */
+export interface RecapPickRow extends RecapAssetRow {
+  duplicateId: string | null;
+}
+
 const localDay = sql<string>`to_char(asset."localDateTime" at time zone 'UTC', 'YYYY-MM-DD')`;
+
+const wasTaken = sql<boolean>`(nullif(asset_exif.model, '') is not null or asset_exif.latitude is not null)`;
 
 // What a camera or a scanner writes when it has no clock. Nobody's first photo ever.
 const NO_CLOCK_DAYS = ['1904-01-01', '1970-01-01'];
+
+/** How many photos to choose from, so one that looks like another on the pages can be passed over. */
+const CANDIDATES = 12;
 
 const dummyOwner: RecapOwner = { id: DummyValue.UUID };
 const range: RecapRange = { from: DummyValue.DATE, before: DummyValue.DATE };
@@ -91,6 +101,24 @@ export class RecapRepository {
       .groupBy(localDay)
       .orderBy('day', 'asc')
       .execute();
+  }
+
+  /**
+  The day with the most photos taken on it. Only those with a camera or a place count: files without either often got
+  the time they were imported, and an import is not a day somebody lived.
+  */
+  @GenerateSql({ params: [dummyOwner, range] })
+  getBusiestDay(owner: RecapOwner, range: RecapRange): Promise<RecapDay | undefined> {
+    return this.counted(owner, range)
+      .innerJoin('asset_exif', 'asset_exif.assetId', 'asset.id')
+      .where(wasTaken)
+      .select(localDay.as('day'))
+      .select((eb) => eb.fn.countAll<number>().$castTo<number>().as('count'))
+      .groupBy(localDay)
+      .orderBy('count', 'desc')
+      .orderBy('day', 'asc')
+      .limit(1)
+      .executeTakeFirst();
   }
 
   /** Where each day was spent: one row per day and city, oldest first, the most photographed city of a day first. */
@@ -240,32 +268,39 @@ export class RecapRepository {
       .execute();
   }
 
-  /** The best photo of every month or year: a favourite if there is one, else one a camera took. */
+  /** The best photos of every month or year, the best first. */
   @GenerateSql({ params: [dummyOwner, range, 'month'] })
   getPicks(owner: RecapOwner, range: RecapRange, per: 'month' | 'year') {
     const period = sql<number>`extract(${sql.raw(per)} from asset."localDateTime" at time zone 'UTC')::int`;
-    return this.pickable(owner, range)
-      .leftJoin('asset_exif', 'asset_exif.assetId', 'asset.id')
-      .distinctOn(period)
-      .select(period.as('period'))
-      .orderBy(period)
-      .orderBy((eb) => favoriteExistsFor(eb as unknown as ExpressionBuilder<DB, keyof DB>, owner.id), 'desc')
-      .orderBy(sql`asset_exif.model is not null`, 'desc')
-      .orderBy(sql`asset.type = ${sql.lit(AssetType.Image)}`, 'desc')
-      .orderBy(sql`md5(asset.id::text)`)
+    return this.db
+      .selectFrom(
+        this.rankable(owner, range)
+          .select('asset.duplicateId')
+          .select(period.as('period'))
+          .select(
+            sql<number>`(row_number() over (partition by ${period} order by ${this.bestFirst(owner.id)}))::int`.as(
+              'rank',
+            ),
+          )
+          .as('pick'),
+      )
+      .select(['pick.id', 'pick.type', 'pick.localDateTime', 'pick.thumbhash', 'pick.duplicateId', 'pick.period'])
+      .where('pick.rank', '<=', CANDIDATES)
+      .orderBy('pick.period', 'asc')
+      .orderBy('pick.rank', 'asc')
       .execute();
   }
 
-  /** The best photo of one day, place or group of people, by the same order as `getPicks`. */
+  /** The best photos of one day, place or group of people, by the same order as `getPicks`. */
   @GenerateSql(
     { name: 'day', params: [dummyOwner, range, { day: DummyValue.STRING }] },
     { name: 'place', params: [dummyOwner, range, { country: DummyValue.STRING, city: DummyValue.STRING }] },
     { name: 'people', params: [dummyOwner, range, { personIds: [DummyValue.UUID] }] },
   )
   getPick(owner: RecapOwner, range: RecapRange, { day, country, city, personIds }: RecapPickFilter) {
-    return this.pickable(owner, range)
-      .leftJoin('asset_exif', 'asset_exif.assetId', 'asset.id')
-      .$if(day !== undefined, (qb) => qb.where(localDay, '=', day!))
+    return this.rankable(owner, range)
+      .select('asset.duplicateId')
+      .$if(day !== undefined, (qb) => qb.where(localDay, '=', day!).where(wasTaken))
       .$if(country !== undefined, (qb) => qb.where('asset_exif.country', 'is not distinct from', country!))
       .$if(city !== undefined, (qb) => qb.where('asset_exif.city', 'is not distinct from', city!))
       .$if(!!personIds, (qb) =>
@@ -285,12 +320,9 @@ export class RecapRepository {
           ),
         ),
       )
-      .orderBy((eb) => favoriteExistsFor(eb as unknown as ExpressionBuilder<DB, keyof DB>, owner.id), 'desc')
-      .orderBy(sql`asset_exif.model is not null`, 'desc')
-      .orderBy(sql`asset.type = ${sql.lit(AssetType.Image)}`, 'desc')
-      .orderBy(sql`md5(asset.id::text)`)
-      .limit(1)
-      .executeTakeFirst();
+      .orderBy(this.bestFirst(owner.id))
+      .limit(CANDIDATES)
+      .execute();
   }
 
   /** The first or last photo of the range. */
@@ -350,6 +382,40 @@ export class RecapRepository {
           ),
         ),
       );
+  }
+
+  private rankable(owner: RecapOwner, range: RecapRange) {
+    return this.pickable(owner, range)
+      .leftJoin('asset_exif', 'asset_exif.assetId', 'asset.id')
+      .leftJoin('asset_quality', 'asset_quality.assetId', 'asset.id');
+  }
+
+  /**
+  Favourites, then the owner's stars, then photos a camera took, stills, and photos with somebody the owner named, then
+  with anybody. Library Cleanup, where it has looked at a photo, puts screenshots last and the sharpest first. The id
+  only settles what is left, so a recap shows the same photos each time it is opened.
+  */
+  private bestFirst(ownerId: string) {
+    const eb = expressionBuilder<DB, 'asset' | 'asset_exif' | 'asset_quality'>();
+    const face = eb
+      .selectFrom('asset_face')
+      .select('asset_face.id')
+      .whereRef('asset_face.assetId', '=', 'asset.id')
+      .where('asset_face.deletedAt', 'is', null)
+      .where('asset_face.isVisible', '=', true);
+    const named = face
+      .innerJoin('person', 'person.personGroupId', 'asset_face.personGroupId')
+      .where((eb) => this.knownFace(eb, ownerId));
+    return sql`
+      ${favoriteExistsFor(eb as unknown as ExpressionBuilder<DB, keyof DB>, ownerId)} desc,
+      coalesce(asset_exif.rating, 0) desc,
+      coalesce(asset_quality."isScreenshot", false) asc,
+      (asset_exif.model is not null) desc,
+      (asset.type = ${sql.lit(AssetType.Image)}) desc,
+      ${eb.exists(named)} desc,
+      ${eb.exists(face)} desc,
+      asset_quality.sharpness desc nulls last,
+      md5(asset.id::text)`;
   }
 
   private knownFace(eb: ExpressionBuilder<DB, 'asset_face' | 'person'>, ownerId: string) {

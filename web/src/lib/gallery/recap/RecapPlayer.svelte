@@ -106,7 +106,10 @@
 <svelte:window {onkeydown} />
 
 <div class="fixed inset-0 flex justify-center bg-black" lang={$locale}>
-  <div class="relative size-full max-w-md overflow-hidden select-none" class:paused={isPaused || isHeld}>
+  <div
+    class="relative h-full w-[max(28rem,62.5dvh)] max-w-full overflow-hidden select-none"
+    class:paused={isPaused || isHeld}
+  >
     {#key index}
       <RecapPage {recap} page={pages[index]} />
     {/key}

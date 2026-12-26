@@ -172,6 +172,47 @@ export const isNamedOnLeft = (name: string, at: MapPoint, home: MapPoint | null,
   return fitsLeft && (!fitsRight || (!!home && at.x < home.x));
 };
 
+export type MapLabel = 'left' | 'right' | null;
+const LETTER = 8;
+const LABEL_GAP = 9;
+const LABEL_HEIGHT = 16;
+const DOT = 6;
+
+/**
+On which side of its dot each place is named, the most important place first, or null where its name would cover
+another name, another of these places or home.
+*/
+export const placeLabels = (
+  places: { name: string; at: MapPoint }[],
+  home: MapPoint | null,
+  width: number,
+): MapLabel[] => {
+  type Box = { left: number; right: number; top: number; bottom: number };
+  const dot = ({ x, y }: MapPoint): Box => ({ left: x - DOT, right: x + DOT, top: y - DOT, bottom: y + DOT });
+  const names: Box[] = [];
+  return places.map(({ name, at }, index) => {
+    const dots = places.filter((_, other) => other !== index).map((other) => dot(other.at));
+    const taken = [...names, ...dots, ...(home ? [dot(home)] : [])];
+    const first = isNamedOnLeft(name, at, home, width) ? 'left' : 'right';
+    for (const side of [first, first === 'left' ? 'right' : 'left'] as const) {
+      const length = name.length * LETTER;
+      const left = side === 'left' ? at.x - LABEL_GAP - length : at.x + LABEL_GAP;
+      const box = { left, right: left + length, top: at.y - LABEL_HEIGHT / 2, bottom: at.y + LABEL_HEIGHT / 2 };
+      // the first side is the better one even where a long name fits on neither
+      const isInside = side === first || (box.left >= 0 && box.right <= width);
+      const isFree = taken.every(
+        (other) =>
+          box.right <= other.left || box.left >= other.right || box.bottom <= other.top || box.top >= other.bottom,
+      );
+      if (isInside && isFree) {
+        names.push(box);
+        return side;
+      }
+    }
+    return null;
+  });
+};
+
 /** A line that bows upwards, so there and back again do not cover each other. */
 export const arc = (from: MapPoint, to: MapPoint) => {
   const bow = Math.hypot(to.x - from.x, to.y - from.y) * 0.18;

@@ -68,6 +68,11 @@ up to date.
   hidden are counted but never shown.
 - A page appears only when there is something to show. The map needs photos with locations, and the pages about people
   need [named people](/features/facial-recognition). A year with fewer than 150 photos gets a shorter recap.
+- Your busiest day counts only photos with a camera or a location, because files without either often carry the time they
+  were imported.
+- The photos on the pages are your favorites first, then your highest rated ones, then photos from a camera with people
+  in them. If [Library Cleanup](/features/cleanup) has checked your photos, sharp ones come before blurry ones and
+  screenshots come last. Two photos of the same moment are not both shown if there is another to choose.
 - **Home** is the city you photographed on the most days that year. Distances are straight lines between the places in
   your photos, so the real ones are longer.
 - Photos dated 1 January 1970 or 1904, or in the future, are left out, because that is what a camera with a wrong clock

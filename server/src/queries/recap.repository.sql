@@ -27,6 +27,41 @@ group by
 order by
   "day" asc
 
+-- RecapRepository.getBusiestDay
+select
+  to_char(
+    asset."localDateTime" at time zone 'UTC',
+    'YYYY-MM-DD'
+  ) as "day",
+  count(*) as "count"
+from
+  "asset"
+  inner join "asset_exif" on "asset_exif"."assetId" = "asset"."id"
+where
+  "asset"."ownerId" = $1
+  and "asset"."visibility" = $2
+  and "asset"."deletedAt" is null
+  and "asset"."localDateTime" >= $3
+  and "asset"."localDateTime" < $4
+  and to_char(
+    asset."localDateTime" at time zone 'UTC',
+    'YYYY-MM-DD'
+  ) not in ($5, $6)
+  and (
+    nullif(asset_exif.model, '') is not null
+    or asset_exif.latitude is not null
+  )
+group by
+  to_char(
+    asset."localDateTime" at time zone 'UTC',
+    'YYYY-MM-DD'
+  )
+order by
+  "count" desc,
+  "day" asc
+limit
+  $7
+
 -- RecapRepository.getDayPlaces
 select
   to_char(
@@ -359,84 +394,133 @@ order by
   "numbered"."number" asc
 
 -- RecapRepository.getPicks
-select distinct
-  on (
-    extract(
-      month
-      from
-        asset."localDateTime" at time zone 'UTC'
-    )::int
-  ) "asset"."id",
-  "asset"."type",
-  "asset"."localDateTime",
-  "asset"."thumbhash",
-  extract(
-    month
-    from
-      asset."localDateTime" at time zone 'UTC'
-  )::int as "period"
+select
+  "pick"."id",
+  "pick"."type",
+  "pick"."localDateTime",
+  "pick"."thumbhash",
+  "pick"."duplicateId",
+  "pick"."period"
 from
-  "asset"
-  left join "asset_exif" on "asset_exif"."assetId" = "asset"."id"
+  (
+    select
+      "asset"."id",
+      "asset"."type",
+      "asset"."localDateTime",
+      "asset"."thumbhash",
+      "asset"."duplicateId",
+      extract(
+        month
+        from
+          asset."localDateTime" at time zone 'UTC'
+      )::int as "period",
+      (
+        row_number() over (
+          partition by
+            extract(
+              month
+              from
+                asset."localDateTime" at time zone 'UTC'
+            )::int
+          order by
+            exists (
+              select
+                1 as "exists"
+              from
+                "asset_favorite"
+              where
+                "asset_favorite"."assetId" = "asset"."id"
+                and "asset_favorite"."userId" = $1::uuid
+            ) desc,
+            coalesce(asset_exif.rating, 0) desc,
+            coalesce(asset_quality."isScreenshot", false) asc,
+            (asset_exif.model is not null) desc,
+            (asset.type = 'IMAGE') desc,
+            exists (
+              select
+                "asset_face"."id"
+              from
+                "asset_face"
+                inner join "person" on "person"."personGroupId" = "asset_face"."personGroupId"
+              where
+                "asset_face"."assetId" = "asset"."id"
+                and "asset_face"."deletedAt" is null
+                and "asset_face"."isVisible" = $2
+                and (
+                  "asset_face"."deletedAt" is null
+                  and "asset_face"."isVisible" = $3
+                  and "person"."ownerId" = $4
+                  and "person"."isHidden" = $5
+                  and "person"."name" != $6
+                )
+            ) desc,
+            exists (
+              select
+                "asset_face"."id"
+              from
+                "asset_face"
+              where
+                "asset_face"."assetId" = "asset"."id"
+                and "asset_face"."deletedAt" is null
+                and "asset_face"."isVisible" = $7
+            ) desc,
+            asset_quality.sharpness desc nulls last,
+            md5(asset.id::text)
+        )
+      )::int as "rank"
+    from
+      "asset"
+      left join "asset_exif" on "asset_exif"."assetId" = "asset"."id"
+      left join "asset_quality" on "asset_quality"."assetId" = "asset"."id"
+    where
+      "asset"."ownerId" = $8
+      and "asset"."visibility" = $9
+      and "asset"."deletedAt" is null
+      and "asset"."localDateTime" >= $10
+      and "asset"."localDateTime" < $11
+      and to_char(
+        asset."localDateTime" at time zone 'UTC',
+        'YYYY-MM-DD'
+      ) not in ($12, $13)
+      and exists (
+        select
+          "asset_file"."assetId"
+        from
+          "asset_file"
+        where
+          "asset_file"."assetId" = "asset"."id"
+          and "asset_file"."type" = $14
+      )
+      and not exists (
+        select
+          "hidden_face"."id"
+        from
+          "asset_face" as "hidden_face"
+          inner join "person" as "hidden_person" on "hidden_person"."personGroupId" = "hidden_face"."personGroupId"
+        where
+          "hidden_face"."assetId" = "asset"."id"
+          and "hidden_face"."deletedAt" is null
+          and "hidden_person"."ownerId" = $15
+          and "hidden_person"."isHidden" = $16
+      )
+  ) as "pick"
 where
-  "asset"."ownerId" = $1
-  and "asset"."visibility" = $2
-  and "asset"."deletedAt" is null
-  and "asset"."localDateTime" >= $3
-  and "asset"."localDateTime" < $4
-  and to_char(
-    asset."localDateTime" at time zone 'UTC',
-    'YYYY-MM-DD'
-  ) not in ($5, $6)
-  and exists (
-    select
-      "asset_file"."assetId"
-    from
-      "asset_file"
-    where
-      "asset_file"."assetId" = "asset"."id"
-      and "asset_file"."type" = $7
-  )
-  and not exists (
-    select
-      "hidden_face"."id"
-    from
-      "asset_face" as "hidden_face"
-      inner join "person" as "hidden_person" on "hidden_person"."personGroupId" = "hidden_face"."personGroupId"
-    where
-      "hidden_face"."assetId" = "asset"."id"
-      and "hidden_face"."deletedAt" is null
-      and "hidden_person"."ownerId" = $8
-      and "hidden_person"."isHidden" = $9
-  )
+  "pick"."rank" <= $17
 order by
-  extract(
-    month
-    from
-      asset."localDateTime" at time zone 'UTC'
-  )::int,
-  exists (
-    select
-      1 as "exists"
-    from
-      "asset_favorite"
-    where
-      "asset_favorite"."assetId" = "asset"."id"
-      and "asset_favorite"."userId" = $10::uuid
-  ) desc,
-  asset_exif.model is not null desc,
-  asset.type = 'IMAGE' desc,
-  md5(asset.id::text)
+  "pick"."period" asc,
+  "pick"."rank" asc
 
 -- RecapRepository.getPick (day)
 select
   "asset"."id",
   "asset"."type",
   "asset"."localDateTime",
-  "asset"."thumbhash"
+  "asset"."thumbhash",
+  "asset"."duplicateId"
 from
   "asset"
   left join "asset_exif" on "asset_exif"."assetId" = "asset"."id"
+  left join "asset_quality" on "asset_quality"."assetId" = "asset"."id"
 where
   "asset"."ownerId" = $1
   and "asset"."visibility" = $2
@@ -472,6 +556,10 @@ where
     asset."localDateTime" at time zone 'UTC',
     'YYYY-MM-DD'
   ) = $10
+  and (
+    nullif(asset_exif.model, '') is not null
+    or asset_exif.latitude is not null
+  )
 order by
   exists (
     select
@@ -482,21 +570,54 @@ order by
       "asset_favorite"."assetId" = "asset"."id"
       and "asset_favorite"."userId" = $11::uuid
   ) desc,
-  asset_exif.model is not null desc,
-  asset.type = 'IMAGE' desc,
+  coalesce(asset_exif.rating, 0) desc,
+  coalesce(asset_quality."isScreenshot", false) asc,
+  (asset_exif.model is not null) desc,
+  (asset.type = 'IMAGE') desc,
+  exists (
+    select
+      "asset_face"."id"
+    from
+      "asset_face"
+      inner join "person" on "person"."personGroupId" = "asset_face"."personGroupId"
+    where
+      "asset_face"."assetId" = "asset"."id"
+      and "asset_face"."deletedAt" is null
+      and "asset_face"."isVisible" = $12
+      and (
+        "asset_face"."deletedAt" is null
+        and "asset_face"."isVisible" = $13
+        and "person"."ownerId" = $14
+        and "person"."isHidden" = $15
+        and "person"."name" != $16
+      )
+  ) desc,
+  exists (
+    select
+      "asset_face"."id"
+    from
+      "asset_face"
+    where
+      "asset_face"."assetId" = "asset"."id"
+      and "asset_face"."deletedAt" is null
+      and "asset_face"."isVisible" = $17
+  ) desc,
+  asset_quality.sharpness desc nulls last,
   md5(asset.id::text)
 limit
-  $12
+  $18
 
 -- RecapRepository.getPick (place)
 select
   "asset"."id",
   "asset"."type",
   "asset"."localDateTime",
-  "asset"."thumbhash"
+  "asset"."thumbhash",
+  "asset"."duplicateId"
 from
   "asset"
   left join "asset_exif" on "asset_exif"."assetId" = "asset"."id"
+  left join "asset_quality" on "asset_quality"."assetId" = "asset"."id"
 where
   "asset"."ownerId" = $1
   and "asset"."visibility" = $2
@@ -540,21 +661,54 @@ order by
       "asset_favorite"."assetId" = "asset"."id"
       and "asset_favorite"."userId" = $12::uuid
   ) desc,
-  asset_exif.model is not null desc,
-  asset.type = 'IMAGE' desc,
+  coalesce(asset_exif.rating, 0) desc,
+  coalesce(asset_quality."isScreenshot", false) asc,
+  (asset_exif.model is not null) desc,
+  (asset.type = 'IMAGE') desc,
+  exists (
+    select
+      "asset_face"."id"
+    from
+      "asset_face"
+      inner join "person" on "person"."personGroupId" = "asset_face"."personGroupId"
+    where
+      "asset_face"."assetId" = "asset"."id"
+      and "asset_face"."deletedAt" is null
+      and "asset_face"."isVisible" = $13
+      and (
+        "asset_face"."deletedAt" is null
+        and "asset_face"."isVisible" = $14
+        and "person"."ownerId" = $15
+        and "person"."isHidden" = $16
+        and "person"."name" != $17
+      )
+  ) desc,
+  exists (
+    select
+      "asset_face"."id"
+    from
+      "asset_face"
+    where
+      "asset_face"."assetId" = "asset"."id"
+      and "asset_face"."deletedAt" is null
+      and "asset_face"."isVisible" = $18
+  ) desc,
+  asset_quality.sharpness desc nulls last,
   md5(asset.id::text)
 limit
-  $13
+  $19
 
 -- RecapRepository.getPick (people)
 select
   "asset"."id",
   "asset"."type",
   "asset"."localDateTime",
-  "asset"."thumbhash"
+  "asset"."thumbhash",
+  "asset"."duplicateId"
 from
   "asset"
   left join "asset_exif" on "asset_exif"."assetId" = "asset"."id"
+  left join "asset_quality" on "asset_quality"."assetId" = "asset"."id"
 where
   "asset"."ownerId" = $1
   and "asset"."visibility" = $2
@@ -607,11 +761,42 @@ order by
       "asset_favorite"."assetId" = "asset"."id"
       and "asset_favorite"."userId" = $12::uuid
   ) desc,
-  asset_exif.model is not null desc,
-  asset.type = 'IMAGE' desc,
+  coalesce(asset_exif.rating, 0) desc,
+  coalesce(asset_quality."isScreenshot", false) asc,
+  (asset_exif.model is not null) desc,
+  (asset.type = 'IMAGE') desc,
+  exists (
+    select
+      "asset_face"."id"
+    from
+      "asset_face"
+      inner join "person" on "person"."personGroupId" = "asset_face"."personGroupId"
+    where
+      "asset_face"."assetId" = "asset"."id"
+      and "asset_face"."deletedAt" is null
+      and "asset_face"."isVisible" = $13
+      and (
+        "asset_face"."deletedAt" is null
+        and "asset_face"."isVisible" = $14
+        and "person"."ownerId" = $15
+        and "person"."isHidden" = $16
+        and "person"."name" != $17
+      )
+  ) desc,
+  exists (
+    select
+      "asset_face"."id"
+    from
+      "asset_face"
+    where
+      "asset_face"."assetId" = "asset"."id"
+      and "asset_face"."deletedAt" is null
+      and "asset_face"."isVisible" = $18
+  ) desc,
+  asset_quality.sharpness desc nulls last,
   md5(asset.id::text)
 limit
-  $13
+  $19
 
 -- RecapRepository.getEnd
 select

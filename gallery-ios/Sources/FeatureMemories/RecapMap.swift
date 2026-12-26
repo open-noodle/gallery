@@ -58,6 +58,30 @@ struct RecapMap {
     return fitsLeft && (!fitsRight || home.map { at.x < $0.x } ?? false)
   }
 
+  enum Label { case left, right }
+
+  /// On which side of its dot each place is named, the most important place first, or nil where its name would cover another name, another of
+  /// these places or home. The same rule as the web's `placeLabels`.
+  static func labels(_ places: [(name: String, at: CGPoint)], home: CGPoint?, width: Double) -> [Label?] {
+    func dot(_ at: CGPoint) -> CGRect { CGRect(x: at.x - 6, y: at.y - 6, width: 12, height: 12) }
+    var names: [CGRect] = []
+    return places.enumerated().map { k, place in
+      let (name, at) = place
+      let taken = names + places.enumerated().filter { $0.offset != k }.map { dot($0.element.at) } + [home].compactMap { $0.map(dot) }
+      let first: Label = isNamedOnLeft(name, at: at, home: home, width: width) ? .left : .right
+      for side in [first, first == .left ? .right : .left] {
+        let length = Double(name.count) * 8
+        let box = CGRect(x: side == .left ? at.x - 9 - length : at.x + 9, y: at.y - 8, width: length, height: 16)
+        // The first side is the better one even where a long name fits on neither.
+        let isInside = side == first || box.minX >= 0 && box.maxX <= width
+        guard isInside, !taken.contains(where: box.intersects) else { continue }
+        names.append(box)
+        return side
+      }
+      return nil
+    }
+  }
+
   /// A line that bows upwards, so there and back again do not cover each other.
   static func way(from a: CGPoint, to b: CGPoint) -> CGPath {
     let path = CGMutablePath()

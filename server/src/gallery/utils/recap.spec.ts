@@ -1,5 +1,7 @@
+import { AssetType } from 'src/enum.js';
 import type { RecapDay, RecapDayPlace } from 'src/gallery/repositories/recap.repository.js';
 import {
+  PhotoPicker,
   averageColor,
   cameraName,
   distanceKm,
@@ -173,5 +175,31 @@ describe('averageColor', () => {
   it('has none without a thumbhash', () => {
     expect(averageColor(null)).toBeNull();
     expect(averageColor(Buffer.from([1]))).toBeNull();
+  });
+});
+
+const pickRow = (id: string, time: string, duplicateId: string | null = null) => ({
+  id,
+  duplicateId,
+  type: AssetType.Image,
+  thumbhash: null,
+  localDateTime: new Date(`2025-06-01T${time}Z`),
+});
+
+describe('PhotoPicker', () => {
+  it.each([
+    ['the same photo', pickRow('a', '10:00:00')],
+    ['a duplicate', pickRow('b', '15:00:00', 'group')],
+    ['one from the same minute', pickRow('b', '10:00:59')],
+  ])('passes over %s', (_, alike) => {
+    const picker = new PhotoPicker();
+    picker.choose([pickRow('a', '10:00:00', 'group')]);
+    expect(picker.choose([alike, pickRow('c', '12:00:00')])?.id).toBe('c');
+  });
+
+  it('shows the best one again when there is nothing else', () => {
+    const picker = new PhotoPicker();
+    const only = [pickRow('a', '10:00:00'), pickRow('b', '10:00:10')];
+    expect([picker.choose(only)?.id, picker.choose(only)?.id, picker.choose([])]).toEqual(['a', 'a', undefined]);
   });
 });
