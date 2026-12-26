@@ -77,6 +77,20 @@ only their start and finish, so a library of phone clips does not flood the log.
 const PROGRESS_MIN_FRAMES = 100;
 const PROGRESS_STEP_PERCENT = 10;
 
+type StoredVideoFace = NonNullable<Awaited<ReturnType<VideoFaceRepository['getForDetect']>>>['faces'][number];
+
+const isDetectedFace = (face: StoredVideoFace) => face.sourceType === SourceType.MachineLearning && !face.isPet;
+
+const toExistingFace = (face: StoredVideoFace): ExistingVideoFace => ({
+  id: face.id,
+  embedding: face.embedding ? parseEmbedding(face.embedding) : undefined,
+  hasFrame: !!face.framePath,
+  imageWidth: face.imageWidth,
+  imageHeight: face.imageHeight,
+  box: { x1: face.boundingBoxX1, y1: face.boundingBoxY1, x2: face.boundingBoxX2, y2: face.boundingBoxY2 },
+  personGroupId: face.personGroupId,
+});
+
 /** Near-miss face pairs logged per video at debug level; a crowd scene could otherwise log hundreds. */
 const UNMERGED_LOG_LIMIT = 20;
 
@@ -343,7 +357,7 @@ export class VideoFaceDetector {
       };
       const faces = sharpened.size > 0 ? mergeSeenApart(tracks, mergeOptions) : tracks;
 
-      const { added, updated, removed, faceIds } = await this.applyTracks(asset, faces, framePaths, frameSize, {
+      const { added, updated, removed, hidden, faceIds } = await this.applyTracks(asset, faces, framePaths, frameSize, {
         maxDistance: sameFaceDistance,
         start,
         force,
@@ -357,6 +371,7 @@ export class VideoFaceDetector {
           `${humanDuration(Date.now() - startedAt)}: ${added} added, ${updated} updated, ${removed} deleted, ` +
           `${candidates.length - kept.length} dropped as too small or unsure, ` +
           `${plural(sharpened.size, 'sharper view')} from ${plural(sharpenTimes.length, 'extra frame')}` +
+          (hidden > 0 ? `, ${hidden} left hidden` : '') +
           (faces.length < tracks.length ? `, ${tracks.length - faces.length} merged after sharper views` : '') +
           (unreadable > 0 ? `, ${plural(unreadable, 'frame')} unreadable` : ''),
       );
@@ -469,19 +484,20 @@ export class VideoFaceDetector {
     { maxDistance, start, force }: { maxDistance: number; start: number; force?: boolean },
   ) {
     // Pets and manual faces belong to other jobs and to the user; only this job's own kind of face is replaced.
-    const replaceable = asset.faces.filter((face) => face.sourceType === SourceType.MachineLearning && !face.isPet);
-    const existing: ExistingVideoFace[] = replaceable.map((face) => ({
-      id: face.id,
-      embedding: face.embedding ? parseEmbedding(face.embedding) : undefined,
-      hasFrame: !!face.framePath,
-      imageWidth: face.imageWidth,
-      imageHeight: face.imageHeight,
-      box: { x1: face.boundingBoxX1, y1: face.boundingBoxY1, x2: face.boundingBoxX2, y2: face.boundingBoxY2 },
-      personGroupId: face.personGroupId,
-    }));
+    const replaceable = asset.faces.filter((face) => isDetectedFace(face));
+    const existing = replaceable.map((face) => toExistingFace(face));
     const matchOptions = { maxDistance, frame: frameSize, start };
     const matches = matchExistingFaces(existing, tracks, matchOptions);
     const absorbed = absorbedFaces(existing, tracks, matches, matchOptions);
+    // Someone found again who is hidden stays hidden, as on a photo: their track is dropped, or the scan would add them
+    // as a new face for recognition to group again. Faces on show are matched first, so nobody visible is lost to one.
+    const unmatched = tracks.filter((_, index) => !matches.has(index));
+    const hidden = matchExistingFaces(
+      asset.hiddenFaces.filter((face) => isDetectedFace(face)).map((face) => toExistingFace(face)),
+      unmatched,
+      matchOptions,
+    );
+    const hiddenIds = new Map([...hidden].map(([index, faceId]) => [unmatched[index], faceId]));
 
     const { StorageService } = await import('../../services/storage.service.js');
     const backend = StorageService.getWriteBackend();
@@ -492,6 +508,11 @@ export class VideoFaceDetector {
     const matchedIds: string[] = [];
     const faceIds = new Map<FaceTrack, string>();
     for (const [index, track] of tracks.entries()) {
+      const hiddenId = hiddenIds.get(track);
+      if (hiddenId) {
+        faceIds.set(track, hiddenId);
+        continue;
+      }
       const matchedId = matches.get(index);
       const faceId = matchedId ?? this.deps.cryptoRepository.randomUUID();
       faceIds.set(track, faceId);
@@ -582,6 +603,7 @@ export class VideoFaceDetector {
       added: changes.insert.length,
       updated: changes.update.length,
       removed: changes.deleteIds.length,
+      hidden: hiddenIds.size,
       faceIds,
     };
   }

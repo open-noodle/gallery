@@ -1058,6 +1058,120 @@
         ]
       }
     },
+    "/admin/face-repair/dissolves": {
+      "get": {
+        "operationId": "getFaceDissolves",
+        "parameters": [
+          {
+            "description": "Page number",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "maximum": 9007199254740991,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Number of dissolves per page",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DissolveListResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "List dissolved people, newest first, with how many hidden faces can still be restored",
+        "tags": [
+          "Faces"
+        ],
+        "x-immich-admin-only": true,
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v1"
+          }
+        ]
+      }
+    },
+    "/admin/face-repair/dissolves/{id}/restore": {
+      "post": {
+        "operationId": "restoreFaceDissolve",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DissolveRestoreResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Restore the faces a dissolve hid, as unnamed faces",
+        "tags": [
+          "Faces"
+        ],
+        "x-immich-admin-only": true,
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v1"
+          }
+        ]
+      }
+    },
     "/admin/face-repair/faces/{assetFaceId}/preview": {
       "get": {
         "operationId": "getFaceRepairFacePreview",
@@ -1283,6 +1397,109 @@
         ]
       }
     },
+    "/admin/face-repair/people": {
+      "get": {
+        "operationId": "getFaceRepairPeopleHealth",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "ownerId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Page number",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "maximum": 9007199254740991,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Number of people per page",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "exifFaces"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "enum": [
+                    "facesWithoutEmbedding"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "enum": [
+                    "faceCount"
+                  ],
+                  "type": "string"
+                }
+              ],
+              "default": "faceCount"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PeopleHealthResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "List people with per-source face counts, to find a person worth dissolving",
+        "tags": [
+          "Faces"
+        ],
+        "x-immich-admin-only": true,
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v1"
+          }
+        ]
+      }
+    },
     "/admin/face-repair/person/{personId}": {
       "get": {
         "operationId": "getFaceRepairPersonMetadata",
@@ -1320,6 +1537,124 @@
           }
         ],
         "summary": "Get a person for manual review",
+        "tags": [
+          "Faces"
+        ],
+        "x-immich-admin-only": true,
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v1"
+          }
+        ]
+      }
+    },
+    "/admin/face-repair/person/{personId}/dissolve": {
+      "post": {
+        "operationId": "dissolvePerson",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "personId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DissolveRequestDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DissolveResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Dissolve a person",
+        "tags": [
+          "Faces"
+        ],
+        "x-immich-admin-only": true,
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v1"
+          }
+        ]
+      }
+    },
+    "/admin/face-repair/person/{personId}/dissolve/preview": {
+      "post": {
+        "operationId": "previewDissolvePerson",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "personId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DissolveRequestDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DissolveResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Preview what dissolving a person would change",
         "tags": [
           "Faces"
         ],
@@ -36849,6 +37184,271 @@
         ],
         "type": "object"
       },
+      "DissolveListResponseDto": {
+        "properties": {
+          "hasMore": {
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "properties": {
+                "createdAt": {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                "deletedCount": {
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                },
+                "hiddenCount": {
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "ownerId": {
+                  "type": "string"
+                },
+                "ownerName": {
+                  "type": "string"
+                },
+                "personName": {
+                  "type": "string"
+                },
+                "restorableCount": {
+                  "description": "Hidden faces a restore would still bring back",
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                },
+                "restoredAt": {
+                  "format": "date-time",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "scope": {
+                  "type": "string"
+                },
+                "unassignedCount": {
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "createdAt",
+                "deletedCount",
+                "hiddenCount",
+                "id",
+                "ownerId",
+                "ownerName",
+                "personName",
+                "restorableCount",
+                "restoredAt",
+                "scope",
+                "unassignedCount"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "hasMore",
+          "items"
+        ],
+        "type": "object"
+      },
+      "DissolveRequestDto": {
+        "properties": {
+          "expectedFaceCount": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/DissolveScope"
+          }
+        },
+        "required": [
+          "expectedFaceCount",
+          "scope"
+        ],
+        "type": "object"
+      },
+      "DissolveResponseDto": {
+        "properties": {
+          "counts": {
+            "properties": {
+              "assets": {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "delete": {
+                "description": "Imported metadata faces that will be deleted, their photos re-scanned",
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "faces": {
+                "description": "Every in-scope face; the apply must be sent this as expectedFaceCount",
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "hide": {
+                "description": "Detected faces that will be hidden, and can be restored",
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "keep": {
+                "description": "Hand-drawn or manual faces that will be unassigned and kept on the photo",
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "notRedetectable": {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "personRemoved": {
+                "type": "boolean"
+              },
+              "remainingFaces": {
+                "description": "Faces of the person outside the selection",
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "rescanAssets": {
+                "description": "Photos re-scanned: those of the deleted faces",
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "sharedAssets": {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "softDeleted": {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "spacePersonsKept": {
+                "description": "Space persons that also hold other photos and will remain",
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "spacePersonsRemoved": {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "spacesKept": {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "assets",
+              "delete",
+              "faces",
+              "hide",
+              "keep",
+              "notRedetectable",
+              "personRemoved",
+              "remainingFaces",
+              "rescanAssets",
+              "sharedAssets",
+              "softDeleted",
+              "spacePersonsKept",
+              "spacePersonsRemoved",
+              "spacesKept"
+            ],
+            "type": "object"
+          },
+          "dissolveId": {
+            "description": "The restore record, set by an apply that touched any face",
+            "type": "string"
+          },
+          "expectedFaceCount": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "personId": {
+            "type": "string"
+          },
+          "warnings": {
+            "items": {
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "count": {
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "code",
+                "count"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "counts",
+          "expectedFaceCount",
+          "personId",
+          "warnings"
+        ],
+        "type": "object"
+      },
+      "DissolveRestoreResponseDto": {
+        "properties": {
+          "restored": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "skipped": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "restored",
+          "skipped"
+        ],
+        "type": "object"
+      },
+      "DissolveScope": {
+        "description": "Which faces a dissolve touches",
+        "enum": [
+          "all",
+          "exif",
+          "machine-learning",
+          "without-embedding"
+        ],
+        "type": "string"
+      },
       "DownloadArchiveDto": {
         "properties": {
           "archiveName": {
@@ -41747,6 +42347,76 @@
           "detectedFaceCount",
           "namedVisiblePersonCount",
           "unassignedFaceCount"
+        ],
+        "type": "object"
+      },
+      "PeopleHealthResponseDto": {
+        "properties": {
+          "hasMore": {
+            "type": "boolean"
+          },
+          "people": {
+            "items": {
+              "properties": {
+                "exif": {
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                },
+                "faceCount": {
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                },
+                "facesWithoutEmbedding": {
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "machineLearning": {
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                },
+                "manual": {
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "ownerId": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "exif",
+                "faceCount",
+                "facesWithoutEmbedding",
+                "id",
+                "machineLearning",
+                "manual",
+                "name",
+                "ownerId"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "total": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "hasMore",
+          "people",
+          "total"
         ],
         "type": "object"
       },

@@ -54,7 +54,10 @@ const writeSightings = async (
 export class VideoFaceRepository {
   constructor(@InjectKysely() private db: Kysely<DB>) {}
 
-  /** The video, its trim, and every face it already has, with what a re-scan needs to keep their ids. */
+  /**
+  The video, its trim, and every face it already has, with what a re-scan needs to keep their ids. Hidden faces
+  (dissolved, or marked "Not a face") come separately: a re-scan must recognise them, but never show or change them.
+  */
   @GenerateSql({ params: [DummyValue.UUID] })
   async getForDetect(id: string) {
     const asset = await this.db
@@ -93,12 +96,16 @@ export class VideoFaceRepository {
         'face_search.embedding',
         'asset_face_video_frame.path as framePath',
         petFacePredicate(eb).as('isPet'),
+        'asset_face.deletedAt',
       ])
       .where('asset_face.assetId', '=', asUuid(id))
-      .where('asset_face.deletedAt', 'is', null)
       .execute();
 
-    return { ...asset, faces };
+    return {
+      ...asset,
+      faces: faces.filter((face) => !face.deletedAt),
+      hiddenFaces: faces.filter((face) => face.deletedAt),
+    };
   }
 
   /** Applies one re-scan in a single transaction, so a video never shows half of an old scan and half of a new one. */

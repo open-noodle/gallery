@@ -120,6 +120,9 @@ apply to Immich unchanged and can be offered upstream; Immich has not been conta
   does the same to older rows. Stock clients receive only on-this-day memories, so they see fewer and smaller cards
   than Immich would make, and a stock server after a rollback keeps the reduced set. The alternative, a fork
   reservation table applied per client, touches the generator, search, four sync streams and audit synthesis.
+- **Dissolve records** (`face_dissolve`, `face_dissolve_face`): the migration's `down()` drops them instead of moving
+  them back, because Immich has no place for them. The hidden faces stay hidden in Immich's own `asset_face.deletedAt`;
+  only the ability to restore them is lost. See `2026-09-06-dissolve-person-design.md`, "Restore".
 - **The memories union** (`memoryAccessibleTo`, `server/src/gallery/utils/memory-access.ts`): `GET /memories` lists
   a memory through a hand-written owner/partner/Space union rather than `ownedOrSharedWithViewer`, because that helper
   would admit archived Space assets and drop the offline-library filter.
