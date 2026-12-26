@@ -45,6 +45,10 @@ public struct MemoryPorts {
   public var isFavorite: (@MainActor (MemoryPhoto) async -> Bool?)?
   /// Makes it a favourite or not, as the viewer's heart does; false when that did not happen.
   public var setFavorite: (@MainActor (MemoryPhoto, Bool) async -> Bool)?
+  /// Whether photos share pages in a memory that opens now.
+  public var isCollage: @MainActor () -> Bool = { true }
+  /// Nil: no recaps above the memories.
+  public var recaps: RecapPorts?
 
   public init(_ memories: any Memories, _ pictures: MemoryPictures, strings: Strings) {
     self.memories = memories
@@ -60,11 +64,30 @@ public enum MemoryDestination: Equatable, Sendable {
   case space(RemoteId, RowKey)
 }
 
+/// Something else to look back at, after the day's memories in their lane.
+public struct MemoryExtra: Equatable, Sendable, Identifiable {
+  public let id: RemoteId
+  public let title: String
+  /// What VoiceOver says of it.
+  public let label: String
+  /// Shown whole.
+  public let image: CGImage
+
+  public init(id: RemoteId, title: String, label: String, image: CGImage) {
+    (self.id, self.title, self.label, self.image) = (id, title, label, image)
+  }
+}
+
 /// Memories on screen: the lane, and what is open over everything.
 @MainActor @Observable
 public final class MemoriesModel {
   /// Empty until something is known.
   public private(set) var lane: [Memory] = []
+  /// They stand after the memories, and also where there are none.
+  public private(set) var extras: [MemoryExtra] = []
+  @ObservationIgnored public var openExtra: (RemoteId) -> Void = { _ in }
+  /// The lane has nothing to show.
+  public var isEmpty: Bool { lane.isEmpty && extras.isEmpty }
   public private(set) var open: OpenMemories?
   /// There is none, or there is one again: the lane takes no place when it is empty.
   @ObservationIgnored public var onLane: (_ isEmpty: Bool) -> Void = { _ in }
@@ -87,23 +110,27 @@ public final class MemoriesModel {
 
   private func show(_ now: [Memory]?) {
     // Another account's, or none's, is not shown a moment longer.
-    let next = now ?? []
-    if next != lane {
-      let was = lane.isEmpty
-      lane = next
-      if was != next.isEmpty { onLane(next.isEmpty) }
-    }
+    set(now ?? [], now == nil ? [] : extras)
     if let restoring, now != nil {
       self.restoring = nil
       restore(restoring)
     }
   }
 
+  public func show(_ extras: [MemoryExtra]) { set(lane, extras) }
+
+  private func set(_ lane: [Memory], _ extras: [MemoryExtra]) {
+    let was = isEmpty
+    if lane != self.lane { self.lane = lane }
+    if extras != self.extras { self.extras = extras }
+    if was != isEmpty { onLane(isEmpty) }
+  }
+
   // MARK: Opening
 
   public func open(_ memories: [Memory], at index: Int, photo: Int = 0, from places: (any MemoryPlaces)? = nil) {
     guard open == nil, memories.indices.contains(index) else { return }
-    open = OpenMemories(MemoryPlay(memories, at: index, photo: photo), from: places)
+    open = OpenMemories(MemoryPlay(memories, at: index, photo: photo, isCollage: ports.isCollage()), from: places)
   }
 
   /// A link: one memory by its id, which is always the viewer's own and here, or today's lane.

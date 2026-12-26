@@ -23,6 +23,9 @@ import de.opennoodle.gallery.core.rest.cleanup.ServerKind
 import de.opennoodle.gallery.feature.search.SearchSessions
 import de.opennoodle.gallery.feature.cleanup.CleanupPictures
 import de.opennoodle.gallery.core.model.Capability
+import de.opennoodle.gallery.feature.create.CreationsModel
+import de.opennoodle.gallery.feature.create.SavedCreations
+import kotlinx.coroutines.flow.collectLatest
 import android.app.Application
 import android.content.ComponentCallbacks2
 import android.content.Intent
@@ -151,9 +154,11 @@ import de.opennoodle.gallery.core.rest.folders.LiveFolderLists
 import de.opennoodle.gallery.core.rest.connect.LiveServerFacts
 import de.opennoodle.gallery.core.rest.connect.ServerSignIn
 import de.opennoodle.gallery.core.rest.connect.SignIn
+import de.opennoodle.gallery.core.rest.create.FilmCalls
 import de.opennoodle.gallery.core.rest.links.LiveSharedLinks
 import de.opennoodle.gallery.core.rest.links.SharedLinks
 import de.opennoodle.gallery.core.rest.memories.LiveMemoryLists
+import de.opennoodle.gallery.core.rest.memories.LiveRecaps
 import de.opennoodle.gallery.core.rest.search.migrated
 import de.opennoodle.gallery.core.rest.search.needsMigration
 import de.opennoodle.gallery.core.rest.transfer.Downloads
@@ -167,6 +172,7 @@ import de.opennoodle.gallery.feature.collections.PhotoGrid
 import de.opennoodle.gallery.feature.collections.TimelineGrid
 import de.opennoodle.gallery.feature.collections.albums.AlbumsModel
 import de.opennoodle.gallery.feature.collections.spaces.SpacesModel
+import de.opennoodle.gallery.feature.create.FilmShelf
 import de.opennoodle.gallery.feature.locked.LockedModel
 import de.opennoodle.gallery.feature.memories.LoadedMemoryPictures
 import de.opennoodle.gallery.feature.memories.LocalMemoryStage
@@ -203,8 +209,10 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -273,7 +281,7 @@ class AppCore(
   private val network: NetworkState,
   foreground: AppForeground,
   private val conditions: AndroidBackupConditions,
-  strings: () -> Strings,
+  private val strings: () -> Strings,
   notifications: BackupNotifications,
   questions: SystemQuestions,
 ) {
@@ -309,6 +317,10 @@ class AppCore(
   // Marks not applied belong to the synced library of the account that made them.
   private val clearCleanup = SessionEndHook { account, reason -> if (AccountData.RemoteTables in reason.clears) cleanupFolder.resolve(account.local).deleteRecursively() }
   private val clearPicture = SessionEndHook { account, reason -> if (AccountData.Caches in reason.clears) picture(account).clear() }
+
+  /** Creations saved here that the server was not told of yet. */
+  private val creationsFolder = app.noBackupFilesDir.resolve("creations")
+  private val clearCreations = SessionEndHook { account, _ -> creationsFolder.resolve(account.local).delete() }
 
   private fun picture(account: AccountKey) = PictureFile(pictures.resolve(account.local))
 
@@ -348,7 +360,7 @@ class AppCore(
   private val clearLater = SessionEndLater()
 
   val sessions: SessionManager = runBlocking {
-    SessionManager.restore(scope, store, listOf(clearCookies, clearAddresses(stored), clearSyncedData(database, serverCache), clearPicture, clearCleanup, clearImages, clearMap, clearPin, clearWidgets, endBackup(journal), clearLater)) { log.write(LogLevel.Error, "session", "end hook", it) }
+    SessionManager.restore(scope, store, listOf(clearCookies, clearAddresses(stored), clearSyncedData(database, serverCache), clearPicture, clearCleanup, clearImages, clearMap, clearPin, clearWidgets, clearCreations, endBackup(journal), clearLater)) { log.write(LogLevel.Error, "session", "end hook", it) }
   }
 
   /** Who was signed in when the process started. */
@@ -455,6 +467,25 @@ class AppCore(
   /** What other apps share with this one or open with it. */
   val incoming = AppIncoming(app, scope, backup, tasks, strings)
 
+  /** Collages made here, until they are uploaded. */
+  private val collages = CollageUploads(app.noBackupFilesDir.resolve("collages"), scope, incoming.uploads, { connection.link.value?.isAvailable == true })
+
+  fun createPorts() = AppCreatePorts(app, this, scope, collages, strings)
+
+  private val takesVideos = facts.state.map { Capability.FilmVideos in it.capabilities() }.stateIn(scope, SharingStarted.Eagerly, false)
+
+  /** The films the server makes for who is signed in. */
+  val films: StateFlow<FilmShelf?> = sessions.state.map { (it as? SessionState.Active)?.session }.distinctUntilChanged().map { now ->
+    now?.let { FilmShelf(FilmCalls(connection.transport(it)), takesVideos, sync::request) }
+  }.stateIn(scope, SharingStarted.Eagerly, null).also { films ->
+    // Whether it makes any decides what is offered for a selection, long before Create is opened.
+    scope.launch {
+      combine(films, connection.link.map { it?.isAvailable == true }.distinctUntilChanged(), ::Pair).collectLatest { (shelf, isHere) ->
+        if (shelf != null && isHere && !shelf.isSupported.value) shelf.load()
+      }
+    }
+  }
+
   /** The one way to the media store's deletion; Android asks the user each time. */
   private val deleter = MediaStoreDeleter(app, questions)
   private val fileTypes = DeviceFileTypes { backupFacts.find(it)?.type }
@@ -505,6 +536,13 @@ class AppCore(
     UploadsIntoCollections(backup, backupFacts, sessions), log = { level, text, error -> log.write(level, "collections", text, error) },
     memories = LiveMemoryLists(serverLists, { facts.state.value.capabilities() }, transport = connection::transport),
   ).also { collections -> clearLater += { collections.people.forget() } }
+
+  val recaps = LiveRecaps(sessions, connection::transport).also { recaps ->
+    clearLater += {
+      recaps.forget()
+      withContext(Dispatchers.IO) { sharedRecaps(app.cacheDir).listFiles()?.forEach { it.delete() } }
+    }
+  }
 
   /** What only the server knows of folders. */
   val folders: FolderLists = LiveFolderLists(serverLists, connection::transport)
@@ -563,6 +601,31 @@ class AppCore(
     // A server whose kind was not known when Library asked is asked once it is.
     cleanupScope.launch { facts.state.map(::cleanupKind).distinctUntilChanged().collect { kind -> if (kind != ServerKind.Unknown) cleanup.value?.probe() } }
   }
+
+  /** The suggestions made of the user's photos, one model per signed-in session: its row of memories and its page show the same. */
+  val creations: StateFlow<CreationsModel?> = sessions.state.map { (it as? SessionState.Active)?.session }.distinctUntilChanged().map { now ->
+    now?.let { CreationsModel(AppCreationPorts(this, scope, it, collages, SavedCreations(creationsFolder.resolve(it.account.local)))) }
+  }.stateIn(scope, SharingStarted.Eagerly, null)
+
+  /** The user came back to where they are shown. */
+  private val creationsAgain = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
+  fun loadCreations() {
+    creationsAgain.tryEmit(Unit)
+  }
+
+  init {
+    // Read while a screen is up, and again when it comes back or the server does.
+    val isWanted = combine(collections.memories.isOn, foreground.state, connection.link, appSettings.state) { isOn, isShown, link, settings ->
+      isOn && isShown && link?.isAvailable == true && !settings.readOnly
+    }.distinctUntilChanged()
+    scope.launch {
+      combine(creations, isWanted, creationsAgain.onStart { emit(Unit) }) { model, wanted, _ -> model.takeIf { wanted } }.collectLatest {
+        it?.load()
+        it?.drawAll()
+      }
+    }
+  }
   val mapServer: Flow<MapServer> = combine(facts.state, connection.link, ::mapServer).distinctUntilChanged()
   val placePictures = PlacePictures.of(images.loader)
   val mapKit = MapKit(
@@ -610,12 +673,15 @@ class AppCore(
   )
   val lockedPictures = lockedPictures(images.loader)
 
+  /** Whether the server can be had, and whether it makes films. */
+  private val hereWithFilms = combine(connection.link.map { it?.isAvailable == true }, films.flatMapLatest { it?.isSupported ?: flowOf(false) }, ::Pair)
+
   /** What decides which actions are offered, besides the photos. */
   val actionContext: Flow<ActionContext> =
-    combine(sessions.state, facts.state, appSettings.state, connection.link, sync.preferences) { session, facts, settings, link, preferences ->
+    combine(sessions.state, facts.state, appSettings.state, hereWithFilms, sync.preferences) { session, facts, settings, (isHere, hasFilms), preferences ->
       ActionContext(
-        (session as? SessionState.Active)?.session?.account?.userId, facts.capabilities(), Policy(readOnly = settings.readOnly), preferences, link?.isAvailable == true,
-        troubleshooting = settings.troubleshooting, deviceDeletion = DeviceDeletionSwitch.isOn,
+        (session as? SessionState.Active)?.session?.account?.userId, facts.capabilities(), Policy(readOnly = settings.readOnly), preferences, isHere,
+        troubleshooting = settings.troubleshooting, deviceDeletion = DeviceDeletionSwitch.isOn, films = hasFilms,
       )
     }
 
@@ -677,8 +743,15 @@ class AppCore(
     clearLater += {
       tasks.clear()
       taskNotices.clear()
-      withContext(Dispatchers.IO) { incoming.store.batches().forEach { incoming.store.delete(it.id) } }
+      withContext(Dispatchers.IO) {
+        incoming.store.batches().forEach { incoming.store.delete(it.id) }
+        collages.clear()
+      }
       casting.disconnect()
+    }
+    scope.launch {
+      sessions.state.first { it is SessionState.Active }
+      collages.start()
     }
     val chosen = sessions.state.flatMapLatest { state -> (state as? SessionState.Active)?.let { backup.settings(it.session.account) } ?: flowOf(null) }
     scope.launch(Dispatchers.IO) {

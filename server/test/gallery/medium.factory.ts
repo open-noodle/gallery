@@ -1,7 +1,9 @@
 import { Kysely } from 'kysely';
 import { CleanupRepository } from 'src/gallery/repositories/cleanup.repository.js';
+import { CreationRepository } from 'src/gallery/repositories/creation.repository.js';
 import { DataSaverVideoRepository } from 'src/gallery/repositories/data-saver-video.repository.js';
 import { FaceSearchRepository } from 'src/gallery/repositories/face-search.repository.js';
+import { FilmRepository } from 'src/gallery/repositories/film.repository.js';
 import { FilterSuggestionRepository } from 'src/gallery/repositories/filter-suggestion.repository.js';
 import { GalleryAssetRepository } from 'src/gallery/repositories/gallery-asset.repository.js';
 import { GalleryDuplicateRepository } from 'src/gallery/repositories/gallery-duplicate.repository.js';
@@ -12,6 +14,7 @@ import { MemoryRuleAssetRepository } from 'src/gallery/repositories/memory-rule-
 import { PersonCoverRepository } from 'src/gallery/repositories/person-cover.repository.js';
 import { PetFaceRepository } from 'src/gallery/repositories/pet-face.repository.js';
 import { QueueMaintenanceRepository } from 'src/gallery/repositories/queue-maintenance.repository.js';
+import { RecapRepository } from 'src/gallery/repositories/recap.repository.js';
 import { SmartFacetRepository } from 'src/gallery/repositories/smart-facet.repository.js';
 import { SpaceAlbumRepository } from 'src/gallery/repositories/space-album.repository.js';
 import { SpatialSceneRepository } from 'src/gallery/repositories/spatial-scene.repository.js';
@@ -50,6 +53,7 @@ export const withGalleryRepositories = (deps: Dep[], instances: unknown[]) => {
 
 export const newGalleryRealRepository = <T extends ClassConstructor<any>>(key: T, db: Kysely<DB>): InstanceType<T> => {
   switch (key) {
+    case CreationRepository:
     case AssetFavoriteRepository:
     case FaceIdentityRepository:
     case FaceRepairDeclineRepository:
@@ -71,7 +75,9 @@ export const newGalleryRealRepository = <T extends ClassConstructor<any>>(key: T
     case SpatialSceneRepository:
     case DataSaverVideoRepository:
     case VideoFaceRepository:
-    case PersonCoverRepository: {
+    case PersonCoverRepository:
+    case FilmRepository:
+    case RecapRepository: {
       return new key(db) as InstanceType<T>;
     }
 
@@ -108,7 +114,9 @@ export const newGalleryMockRepository = <T>(key: ClassConstructor<T>) => {
     case SpatialSceneRepository:
     case DataSaverVideoRepository:
     case VideoFaceRepository:
-    case PersonCoverRepository: {
+    case PersonCoverRepository:
+    case FilmRepository:
+    case RecapRepository: {
       return automock(key);
     }
 

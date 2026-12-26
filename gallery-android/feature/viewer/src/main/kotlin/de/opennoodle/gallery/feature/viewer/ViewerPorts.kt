@@ -1,6 +1,7 @@
 package de.opennoodle.gallery.feature.viewer
 
 import android.graphics.Bitmap
+import android.graphics.drawable.AnimatedImageDrawable
 import de.opennoodle.gallery.core.api.AssetDetails
 import de.opennoodle.gallery.core.api.PhotoText
 import de.opennoodle.gallery.core.api.TimelineScope
@@ -23,6 +24,9 @@ class ViewerPicture(val bitmap: Bitmap, val isExact: Boolean)
 fun interface ViewerPictures {
   /** [side]: the shorter side it is drawn at, in pixels. */
   suspend fun load(photo: AssetDetails, purpose: ImagePurpose, side: Int): ViewerPicture
+
+  /** A photo that moves by itself (a GIF, an animated WebP). Null when there is nothing in it that moves. */
+  suspend fun animation(photo: AssetDetails, side: Int): AnimatedImageDrawable? = null
 }
 
 /**

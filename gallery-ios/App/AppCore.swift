@@ -50,6 +50,8 @@ struct AppBase: Sendable {
   static let folder = URL.applicationSupportDirectory.appendingPathComponent("Gallery")
   /// Cleanup's pending marks, in no backup like the rest of the folder, and the account's: cleared at its end.
   static let cleanupFolder = folder.appendingPathComponent("cleanup")
+  /// Creations the server was not told of yet (`SavedCreations`).
+  static let savedCreations = folder.appendingPathComponent("creations-saved")
 
   static func info(_ key: String) -> String? { Bundle.main.object(forInfoDictionaryKey: key) as? String }
   static let version = info("CFBundleShortVersionString") ?? "0"
@@ -230,6 +232,9 @@ final class AppCore: Sendable {
       rows.clear()
       opened.removeAll()
       await SystemDownloadNotices.removeDelivered()
+    })
+    endLater.add(SessionEndHook { _, _ in
+      if FileManager.default.fileExists(atPath: AppBase.savedCreations.path) { try FileManager.default.removeItem(at: AppBase.savedCreations) }
     })
     let sessions = sessions, sync = sync
     let deviceDeletion = PhotoDeleter.checked(server: SessionCopyCheck(sessions.state) { connection.transport($0) })

@@ -24,6 +24,9 @@ fork_surface:
       - server/test/gallery/**
     web:
       - web/src/lib/gallery/**
+      - web/src/routes/(user)/create/**
+      - web/test/common/gallery/**
+      - web/test/medium/specs/gallery/**
       # FUTO Backups is hidden: its pages redirect (web/src/lib/gallery/futo-backups.ts)
       - web/src/routes/admin/backups/+layout.ts
       - web/src/**/*.gallery.spec.ts
@@ -542,6 +545,7 @@ features:
       - server/src/schema/gallery-migration-ledger.ts
       - server/src/schema/gallery.ts
       - tools/upstream-preflight/**
+      - tools/recap-music/**
       - scripts/spec-citation-check.sh
       - scripts/upstream-review-pr.sh
       - Template/**

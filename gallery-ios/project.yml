@@ -46,6 +46,7 @@ targets:
       - { package: GalleryKit, product: FeatureBackup }
       - { package: GalleryKit, product: FeatureEditor }
       - { package: GalleryKit, product: FeatureCleanup }
+      - { package: GalleryKit, product: FeatureCreate }
       - { package: GalleryKit, product: FeatureSlideshow }
       - { package: GalleryKit, product: FeatureLocked }
       - { package: GalleryKit, product: FeatureFolders }
@@ -56,6 +57,7 @@ targets:
       - { package: GalleryKit, product: GalleryStrings }
       - { package: GalleryKit, product: UIDesign }
       - { package: GalleryKit, product: UIMotion }
+      - { package: GalleryKit, product: UIMusic }
       - { package: GalleryKit, product: UITimeline }
       - { package: GalleryKit, product: ShareHandOver }
       - { package: GalleryKit, product: HomeWidgets }
@@ -154,6 +156,7 @@ targets:
       - { package: GalleryKit, product: FeatureSharing }
       - { package: GalleryKit, product: FeatureEditor }
       - { package: GalleryKit, product: UIMotion }
+      - { package: GalleryKit, product: UIMusic }
       - { package: GalleryKit, product: UITimeline }
       - { package: GalleryKit, product: FeatureAlbums }
       - { package: GalleryKit, product: FeatureSpaces }

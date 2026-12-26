@@ -61,12 +61,14 @@ export class MemoryThemeSearchAdapter implements ThemeSearchPort {
     takenAfter,
     takenBefore,
     size,
+    withVideos = false,
   }: {
     ownerId: string;
     embedding: string;
     takenAfter: Date;
     takenBefore: Date;
     size: number;
+    withVideos?: boolean;
   }): Promise<ThemeSearchAsset[]> {
     const config = await this.getConfig();
     const widenedAfter = new Date(takenAfter.getTime() - SEARCH_WINDOW_MARGIN_MS);
@@ -79,7 +81,7 @@ export class MemoryThemeSearchAdapter implements ThemeSearchPort {
         userIds: [ownerId],
         takenAfter: widenedAfter,
         takenBefore: widenedBefore,
-        type: AssetType.Image,
+        type: withVideos ? undefined : AssetType.Image,
         visibility: AssetVisibility.Timeline,
         maxDistance: config.memories.themeMaxDistance,
       },

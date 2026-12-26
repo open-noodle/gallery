@@ -73,6 +73,30 @@ struct MemoriesModelTests {
     #expect(told == [false, true], "another account's is gone")
   }
 
+  @Test func whatStandsAfterTheMemoriesKeepsTheLaneThereWithoutThem() async throws {
+    let context = CGContext(
+      data: nil, width: 2, height: 2, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+    let extra = MemoryExtra(id: memory(7).id, title: "Collage", label: "Collage, A trip", image: try #require(context?.makeImage()))
+    let (model, _) = make()
+    var told: [Bool] = []
+    model.onLane = { told.append($0) }
+    let run = Task { await model.run() }
+    defer { run.cancel() }
+    source.lane.set([])
+    model.show([extra])
+    #expect(!model.isEmpty && told == [false])
+    source.lane.set([memory(1)])
+    await until { model.lane.count == 1 }
+    #expect(model.extras == [extra], "new memories leave them there")
+    source.lane.set([])
+    await until { model.lane.isEmpty }
+    #expect(told == [false], "they hold its place alone")
+    source.lane.set(nil)
+    await until { model.extras.isEmpty }
+    #expect(told == [false, true], "another account's are gone")
+  }
+
   @Test func oneMemoryIsOpenAtATime() {
     let (model, _) = make(), places = Places()
     model.open([memory(1), memory(2)], at: 1, from: places)
