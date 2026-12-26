@@ -1,0 +1,126 @@
+import CoreAPI
+import CoreModel
+import CoreREST
+import FeatureActions
+import FeatureCreate
+import FeatureMemories
+import Foundation
+import GalleryImages
+import GalleryPhotos
+import GalleryStrings
+import ShareHandOver
+import SwiftUI
+
+/// Create: from the Library, and "Create collage" in the selection's More. A collage is saved the way a file shared into the
+/// app is: kept on the device first, then uploaded, also after the app ended or the line dropped.
+extension Features {
+  func connectCreate() {
+    actions.hooks.more.append(
+      SelectionMore(id: "create-collage", title: S.create_collage, symbol: "square.grid.2x2") { [weak self] rows, done in
+        self?.collage(of: rows, done)
+      })
+  }
+
+  func showCreate() {
+    let sheets = sheets
+    var ports = createPorts()
+    ports.openPhotos = { [weak self] in
+      sheets.dismiss()
+      self?.main.nav.select(.photos)
+    }
+    sheets.present(AnyView(CreateFlow(ports) { sheets.dismiss() }))
+  }
+
+  /// The selection stays when nothing comes of it.
+  private func collage(of rows: [ViewerRow], _ done: @escaping @MainActor () -> Void) {
+    let photos = rows.compactMap(CreatePhoto.init)
+    guard photos.count >= Collage.minPhotos else {
+      toasts.say(main.strings(S.collage_too_few))
+      return
+    }
+    let sheets = sheets, ports = createPorts()
+    sheets.present(AnyView(NavigationStack { CollageScreen(ports, CollageStart(photos)) { sheets.dismiss() } }))
+    done()
+  }
+
+  private func createPorts() -> CreatePorts {
+    let core = core, session = session, strings = main.strings, words = MemoryWords(strings), loader = core.library.loader
+    return CreatePorts(
+      describe: DescribeCalls(ApiCaller(core.connection.transport(session))), memories: core.memories,
+      picture: { photo, size in
+        guard let request = Self.request(photo, size) else { throw AppError.gone }
+        return try await loader.load(request).image
+      },
+      save: { data, name in try await Self.save(data, name, core, session) }, strings: strings, title: { words.title($0) }
+    )
+  }
+
+  nonisolated private static func request(_ photo: CreatePhoto, _ size: CreatePictureSize) -> ImageRequest? {
+    guard let ref = AssetRef(row: RowKey(server: photo.id), remote: photo.id) else { return nil }
+    let facts = PhotoFacts(ref: ref, thumbHash: photo.thumbHash)
+    return switch size {
+    case .small: ImageRequest(facts, .card, side: 240)
+    case .page: ImageRequest(facts, .preview, side: 1080)
+    case let .saved(side): ImageRequest(facts, .original, side: side)
+    }
+  }
+
+  /// Once this returns, the file is on the server, or safe on this device until it is. Throws when it is neither.
+  nonisolated private static func save(_ data: Data, _ name: String, _ core: AppCore, _ session: Session) async throws -> CollageOutcome {
+    guard case .active(session) = core.sessions.state.value else { throw AppError.unauthorized }
+    let parts = core.sharingParts
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let file = folder.appendingPathComponent(name)
+    try data.write(to: file, options: .completeFileProtectionUnlessOpen)
+    let draft = try parts.inbox.draft(session.account) { freeSpace() }
+    // The page says how it went, so the page for shared files does not.
+    parts.watched.insert(draft.id)
+    do {
+      _ = try draft.add(
+        file, name: name, kind: .image,
+        fields: ShareForm.fields(deviceId: parts.grants.grant()?.deviceId ?? "", date: Date(), isPairedVideo: false)
+      )
+      try draft.commit(isSent: false)
+    } catch {
+      draft.discard()
+      parts.watched.remove(draft.id)
+      throw error
+    }
+    let outcome = await sent(draft.id, core)
+    // What fails later has no page of its own any more.
+    if outcome == .waiting { parts.watched.remove(draft.id) }
+    guard let outcome else { throw AppError.offline }
+    if outcome == .uploaded { core.sync.request() }
+    return outcome
+  }
+
+  /// Nil when the server refused it.
+  nonisolated private static func sent(_ share: String, _ core: AppCore) async -> CollageOutcome? {
+    let shared = core.shared
+    // A pass under way takes it up when it ends, and returns at once here.
+    await shared.run()
+    var idle = 0
+    while !Task.isCancelled {
+      switch shared.uploads.value.first(where: { $0.share == share })?.state {
+      case .uploaded: return .uploaded
+      case .failed: return nil
+      case .sending, .withTheSystem: idle = 0
+      case .waiting, nil:
+        idle += 1
+        if shared.reason.value != nil || idle > 10 { return .waiting }
+      }
+      try? await Task.sleep(for: .milliseconds(200))
+    }
+    return .waiting
+  }
+}
+
+private extension CreatePhoto {
+  /// Nil for videos, for what is not on the server and for what must not be seen outside its folder.
+  init?(_ row: ViewerRow) {
+    guard !row.isVideo, !row.isTrashed, row.visibility != .locked, let id = row.ref.remote else { return nil }
+    self.init(id: id, width: row.width, height: row.height, thumbHash: row.thumbHash.map { [UInt8]($0) })
+  }
+}

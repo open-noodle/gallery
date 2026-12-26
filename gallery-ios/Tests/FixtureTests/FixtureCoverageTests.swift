@@ -19,6 +19,10 @@ struct FixtureCoverageTests {
         "filterAndSortSpaceAlbums", "filterAndSortSpaces", "spaceAlbumSortMode", "spaceSortMode", "spaceAlbumSortModes",
       ], tags: []
     ),
+    Runner(
+      file: "collage/collage.json", test: "CollageFixtureTests",
+      functions: ["getFrames", "getLines", "titleBox", "cropFor", "dragView", "arrange", "suggestLayout"], tags: ["fork"]
+    ),
     Runner(file: "album_sort/album_sort.json", test: "AlbumSortFixtureTests", functions: ["sortAlbums"], tags: ["native-differs"]),
     Runner(file: "actions/appendix-b.json", test: "SelectionActionFixtureTests", functions: [], tags: []),
     Runner(file: "actions/viewer-eligibility.json", test: "ViewerActionFixtureTests", functions: [], tags: []),

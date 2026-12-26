@@ -3316,6 +3316,35 @@ export type QueueJobResponseDto = {
     /** Job creation timestamp */
     timestamp: number;
 };
+export type DescribeRequestDto = {
+    /** Language the text is written in; English is always understood too */
+    language?: string;
+    /** Words of the text that say what can be seen, to search for in place of all that is left of it */
+    look?: string;
+    /** Number of photos to return at most */
+    size?: number;
+    /** What the photos should show: people, places, dates and anything else */
+    text: string;
+};
+export type DescribePartDto = {
+    /** Whether the photos were chosen by it */
+    isUsed: boolean;
+    kind: DescribePartKind;
+    /** What they were taken for */
+    label: string;
+    /** The people it could be, when there is more than one */
+    options?: string[];
+    /** The words it was found in */
+    text: string;
+};
+export type DescribeResponseDto = {
+    /** Photos that fit, the best first: any number of them from the start is spread over the whole time */
+    assets: AssetResponseDto[];
+    /** What was understood, in the order of the text */
+    parts: DescribePartDto[];
+    /** A name for what is made of the photos. Empty when nothing was understood */
+    title: string;
+};
 export type SearchExploreItem = {
     data: AssetResponseDto;
     /** Explore value */
@@ -10071,6 +10100,21 @@ export function getAssetsByCity(opts?: Oazapfts.RequestOpts) {
     }));
 }
 /**
+ * Find photos for a sentence
+ */
+export function describePhotos({ describeRequestDto }: {
+    describeRequestDto: DescribeRequestDto;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: DescribeResponseDto;
+    }>("/search/describe", oazapfts.json({
+        ...opts,
+        method: "POST",
+        body: describeRequestDto
+    })));
+}
+/**
  * Retrieve explore data
  */
 export function getExploreData(opts?: Oazapfts.RequestOpts) {
@@ -13833,6 +13877,13 @@ export enum QueueJobStatus {
     Completed = "completed",
     Delayed = "delayed",
     Waiting = "waiting"
+}
+export enum DescribePartKind {
+    Person = "person",
+    Place = "place",
+    Time = "time",
+    Favorite = "favorite",
+    Search = "search"
 }
 export enum LibraryView {
     Personal = "personal",
