@@ -132,6 +132,8 @@ describe('/server', () => {
         dataSaverVideo: false,
         // POST /assets/raw, the bare-file upload of the iOS upload extension
         rawUpload: true,
+        // Videos in POST /films
+        filmVideos: true,
         // The full list mirrors the SyncRequestType enum; pin the fork's space-album types,
         // which mobile's sync gate opens on (capability signalling).
         syncRequestTypes: expect.arrayContaining([

@@ -654,6 +654,13 @@ class ScreensTest {
   }
 
   @Test
+  fun `photos of a memory share pages until that is switched off`() {
+    compose.setContent { Host { ViewerSettingsScreen(settings.viewer, true, true, { edit -> settings = settings.copy(viewer = edit(settings.viewer)) }, {}) } }
+    node("memory-collages").assertIsOn().performClick().assertIsOff()
+    assertEquals(false, settings.viewer.memoryCollages)
+  }
+
+  @Test
   fun `memories above the photos are on until switched off, as in the Library's display options`() {
     photoGrid()
     node("memory-lane").assertIsOn().assert(hasText("Show memories")).performClick().assertIsOff()

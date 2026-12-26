@@ -17,12 +17,14 @@ struct MemoryStage {
     var count: Int
     var photo: Int
     var photos: Int
+    /// The photo after it, or before it, is on the same page, which stays.
+    var joinsNext = false, joinsPrevious = false
     var hasEnded: Bool { memory >= count }
   }
 
   /// 0 in its card, 1 the whole screen.
   var grow = SpringMotion(Motion.flight)
-  /// The photo that is seen, as it slides.
+  /// The page of photos that is seen, as it slides.
   var shot = SpringMotion(Motion.shot)
   /// What the finger adds across photos, and across memories.
   var pullX = SpringMotion(Motion.turn)
@@ -60,8 +62,8 @@ struct MemoryStage {
     }
   }
 
-  /// Of a photo of the open memory, in widths.
-  func offset(photo: Int) -> Double { Double(photo) - shot.value + pullX.value }
+  /// Of a page of the open memory, in widths.
+  func offset(page: Int) -> Double { Double(page) - shot.value + pullX.value }
 
   /// What is shifted while a pull closes, in points.
   func closingShift(_ open: Open) -> CGSize {
@@ -93,6 +95,12 @@ struct MemoryStage {
     return CGSize(width: max(1, cover.width + (fit.width - cover.width) * t), height: max(1, cover.height + (fit.height - cover.height) * t))
   }
 
+  /// A photo of `ratio` that covers all of a frame.
+  static func cover(_ ratio: Double, _ frame: CGSize) -> CGSize {
+    ratio > frame.width / max(1, frame.height)
+      ? CGSize(width: frame.height * ratio, height: frame.height) : CGSize(width: frame.width, height: frame.width / ratio)
+  }
+
   // MARK: Time
 
   var isResting: Bool { grow.isResting && shot.isResting && pullX.isResting && pullY.isResting && sideways.isResting }
@@ -112,7 +120,7 @@ struct MemoryStage {
 
   mutating func open() { grow.target = 1 }
 
-  mutating func show(photo: Int) { shot.target = Double(photo) }
+  mutating func show(page: Int) { shot.target = Double(page) }
 
   /// To another memory, from where the finger left it.
   mutating func turn(from memory: Int, to next: Int) {
@@ -154,7 +162,7 @@ struct MemoryStage {
     case .none: break
     case .photos:
       let x = forwards(translation.width)
-      let isPast = open.hasEnded || open.photo == 0 && x > 0
+      let isPast = open.hasEnded || open.photo == 0 && x > 0 || (x > 0 ? open.joinsPrevious : open.joinsNext)
       pullX.hold(at: base + x / size.width * (isPast ? MemoryShape.end : 1))
     case .memories:
       pullY.hold(at: base + translation.height / size.height)

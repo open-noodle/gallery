@@ -70,6 +70,23 @@ class MemoryStageTest {
   }
 
   @Test
+  fun `the collage's switch counts from the next memory that is opened`() {
+    var isOn = false
+    val scope = CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined)
+    val stage = World(scope).run { MemoryStage(scope, memories, pictures, clips, actions, online, isCollage = { isOn }) }
+    val one = listOf(memory("m", *(1..4).map { photo("p$it") }.toTypedArray()))
+    fun largest(): Int {
+      stage.open(one, 0, null)
+      val play = stage.play!!
+      stage.closed(play)
+      return play.now!!.shots.maxOf { it.sheet.page.count }
+    }
+    assertEquals(1, largest())
+    isOn = true
+    assertTrue(largest() > 1)
+  }
+
+  @Test
   fun `nothing of one session is in another`() {
     var session by mutableIntStateOf(1)
     lateinit var stage: MemoryStage
