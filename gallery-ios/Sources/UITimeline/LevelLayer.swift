@@ -160,7 +160,7 @@ final class LevelLayer: Still {
     over.zPosition = 6
     over.anchorPoint = .zero
     addSublayer(over)
-    if paged { gapMask = makeGaps(view.look) }
+    if paged, g.gap > 0 { gapMask = makeGaps(view.look) }
   }
 
   override init(layer: Any) {

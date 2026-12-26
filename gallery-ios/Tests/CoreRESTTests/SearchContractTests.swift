@@ -193,7 +193,6 @@ struct SearchContractTests {
     switch name {
     case "options-reject-album-with-shared": p.albumId = "\(id("album:trip"))"; p.withSharedSpaces = true
     case "options-reject-partners-archive": p.visibility = .archive; p.withPartners = true
-    case "options-reject-shared-without-visibility", "timeline-buckets-reject-archive-with-shared": p.withSharedSpaces = true
     case "options-reject-space-people-without-space":
       p.spacePersonIds = ["\(id("space-person:pia"))"]
       p.visibility = .timeline
@@ -202,6 +201,7 @@ struct SearchContractTests {
     case "options-reject-space-with-shared": p.spaceId = "\(family)"; p.withSharedSpaces = true
     case "options-partners-without-visibility", "timeline-buckets-partners-without-visibility":
       p.isFavorite = false; p.withPartners = true
+    case "options-shared-without-visibility", "timeline-buckets-shared-without-visibility": p.withSharedSpaces = true
     default: break
     }
     return p
@@ -222,7 +222,7 @@ struct SearchContractTests {
       replayed.append(try await one(flow.prefix) { try await self.allOptions(flow.plan.params, $0, flow.prefix) })
     }
     for flow in Self.bucketsOnly { replayed.append(try await replay(flow.prefix, "timeline-buckets", flow.plan)) }
-    for contract in Self.set.all where contract.name.contains("-reject-") || contract.name.contains("partners-without-visibility")
+    for contract in Self.set.all where contract.name.contains("-reject-") || contract.name.hasSuffix("-without-visibility")
     {
       let p = Self.byHand(contract.name)
       replayed.append(try await one(contract.name) { server in

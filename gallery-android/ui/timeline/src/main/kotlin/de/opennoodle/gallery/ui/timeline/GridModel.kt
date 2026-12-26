@@ -35,16 +35,16 @@ class DrawnGrid {
   /** Down the screen, where it is stretched: three a row on its way to one photo a row at each photo's shape. */
   var scaleY = 1f
 
-  /** The pinched photo, drawn whole however far the others have faded ([around]); -1 when there is none. */
+  /** The pinched photo of such a stretch, and where its rows are; -1 and none otherwise. */
   var anchor = -1
-  var around = 1f
+  var rows: MorphRows? = null
 
   /** Photos are shown whole, at their own shape, and not as the middle square. */
   var whole = false
 
   fun set(
     layout: GridLayout, level: Int, scale: Float, x: Float, y: Double, alpha: Float, covers: Boolean, isMain: Boolean, scaleY: Float = scale,
-    anchor: Int = -1, around: Float = 1f,
+    anchor: Int = -1, rows: MorphRows? = null,
   ) {
     this.layout = layout
     this.level = level
@@ -56,7 +56,7 @@ class DrawnGrid {
     this.isMain = isMain
     this.scaleY = scaleY
     this.anchor = anchor
-    this.around = around
+    this.rows = rows
     whole = layout.isShaped || anchor >= 0
   }
 }
@@ -77,8 +77,8 @@ class DrawnGrid {
  *
  * Where the list knows each photo's shape, one a row shows each photo whole at its shape ([GridLayout.isShaped]). Between three
  * a row and that, the three-a-row grid alone grows and every row stretches by the same amount, the side columns as much as the
- * middle, until the pinched photo stands at its shape; only in the last [HAND_OVER] of the way does one a row lie under it,
- * the others giving way to it (iOS `MorphLayer`).
+ * middle, until the pinched photo stands at its shape; in the last [MorphRows.HAND_OVER] of the way the photos above and below
+ * it give way to those of one a row, each inside the frame it has ([MorphRows], iOS `MorphLayer`).
  */
 class GridModel(
   private val reduced: () -> Boolean = { false },
@@ -878,9 +878,9 @@ class GridModel(
 
   private fun draw(
     layout: GridLayout, level: Int, scale: Float, x: Float, y: Double, alpha: Float, covers: Boolean, isMain: Boolean, scaleY: Float = scale,
-    anchor: Int = -1, around: Float = 1f,
+    anchor: Int = -1, rows: MorphRows? = null,
   ) {
-    if (alpha >= .004f && drawnCount < pool.size) pool[drawnCount++].set(layout, level, scale, x, y, alpha, covers, isMain, scaleY, anchor, around)
+    if (alpha >= .004f && drawnCount < pool.size) pool[drawnCount++].set(layout, level, scale, x, y, alpha, covers, isMain, scaleY, anchor, rows)
   }
 
   /** Moves on by [seconds] and says what to draw. True while there is more to come without anybody doing anything. */
@@ -961,6 +961,7 @@ class GridModel(
 
   /** Between three a row and one a row at each photo's own shape: no fade, the one grid stretches (see the class). */
   private var isMorphing = false
+  private val morphRows = MorphRows()
 
   private fun morph(near: GridLayout, far: GridLayout, scaleA: Float, scaleB: Float) {
     isMorphing = true
@@ -994,8 +995,9 @@ class GridModel(
     val scaleY = h / far.cell
     val edgeB = yB + far.first * scaleB
     edge = (edgeB + (edgeA - edgeB) * e).toFloat()
-    if (f < HAND_OVER) draw(near, 0, scaleA, xA, yA, 1f, covers = false, isMain = true)
-    draw(far, 1, scaleX, x - far.left(anchor) * scaleX, y - far.top(anchor) * scaleY, 1f, covers = false, isMain = true, scaleY, anchor, min(1f, f / HAND_OVER))
+    val originY = y - far.top(anchor) * scaleY
+    morphRows.set(near, far, anchor, f, yA, scaleA, originY, scaleY, metrics.height)
+    draw(far, 1, scaleX, x - far.left(anchor) * scaleX, originY, 1f, covers = false, isMain = true, scaleY, anchor, morphRows)
   }
 
   /** A level on its way out stays until the one under it has its pictures, for a moment. */
@@ -1036,9 +1038,6 @@ class GridModel(
     /** The part of the way between two levels in which one becomes the other. */
     private const val SWAP_FROM = .18f
     private const val SWAP_OVER = .64f
-
-    /** The share of the way from one a row to three in which one a row lies under the stretching grid (iOS `MorphLayer.handOver`). */
-    const val HAND_OVER = .3f
 
     /** The longest one level waits for the pictures of the next, in seconds. */
     private const val WAIT = .5f

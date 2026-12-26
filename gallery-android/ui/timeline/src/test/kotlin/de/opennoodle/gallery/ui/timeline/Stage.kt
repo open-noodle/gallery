@@ -29,10 +29,10 @@ internal object SoftwareGraphics : PageGraphics<Bitmap> by BitmapGraphics {
     val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).apply { eraseColor(background) }
     val canvas = Canvas(bitmap)
     return object : PageCanvas<Bitmap> {
-      override fun photo(left: Float, top: Float, side: Float, picture: Bitmap) =
-        canvas.drawBitmap(picture, null, android.graphics.RectF(left, top, left + side, top + side), null)
-      override fun fill(left: Float, top: Float, side: Float, argb: Int) = canvas.drawRect(left, top, left + side, top + side, Paint().apply { color = argb })
-      override fun hash(left: Float, top: Float, side: Float, pixels: de.opennoodle.gallery.core.image.HashPixels) = Unit
+      override fun photo(left: Float, top: Float, side: Float, tall: Float, picture: Bitmap) =
+        canvas.drawBitmap(picture, null, android.graphics.RectF(left, top, left + side, top + tall), null)
+      override fun fill(left: Float, top: Float, side: Float, tall: Float, argb: Int) = canvas.drawRect(left, top, left + side, top + tall, Paint().apply { color = argb })
+      override fun hash(left: Float, top: Float, side: Float, tall: Float, pixels: de.opennoodle.gallery.core.image.HashPixels) = Unit
       override fun snapshot(): Bitmap? = bitmap.copy(Bitmap.Config.ARGB_8888, false)
       override fun recycle() = bitmap.recycle()
     }

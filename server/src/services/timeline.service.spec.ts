@@ -298,12 +298,20 @@ describe(TimelineService.name, () => {
         ).rejects.toThrow(BadRequestException);
       });
 
-      it('should throw with visibility unset unless the request is for favourites', async () => {
-        // withPartners alone no longer throws: upstream defaults a partner request to the timeline (immich-32565).
+      it('should accept visibility unset and pass it through unchanged (#1530)', async () => {
+        mocks.asset.getTimeBuckets.mockResolvedValue([]);
+
         for (const dto of [{ withSharedSpaces: true }, { withSharedSpaces: true, isFavorite: false }]) {
-          await expect(sut.getTimeBuckets(authStub.admin, dto)).rejects.toThrow(BadRequestException);
+          mocks.asset.getTimeBuckets.mockClear();
+          await sut.getTimeBuckets(authStub.admin, dto);
+
+          // Unset reaches the query, where withOwnArchiveOnly admits an archived photo only when the caller owns it.
+          expect(mocks.asset.getTimeBuckets.mock.calls[0][0].visibility).toBeUndefined();
+          expect(mocks.asset.getTimeBuckets).toHaveBeenCalledWith(
+            expect.objectContaining({ withSharedSpaces: true, authUserId: authStub.admin.user.id }),
+            authStub.admin,
+          );
         }
-        expect(mocks.asset.getTimeBuckets).not.toHaveBeenCalled();
       });
 
       it('should accept the Favorites screen: favourites with partners and shared spaces, visibility unset', async () => {
@@ -324,14 +332,13 @@ describe(TimelineService.name, () => {
         );
       });
 
-      it('should throw when combined with undefined visibility', async () => {
-        await expect(
-          sut.getTimeBuckets(authStub.admin, {
-            withSharedSpaces: true,
-            visibility: undefined,
-            bucketSize: TimeBucketSize.Year,
-          }),
-        ).rejects.toThrow(BadRequestException);
+      it('should keep upstream’s timeline default when partners are added, visibility unset', async () => {
+        mocks.asset.getTimeBuckets.mockResolvedValue([]);
+        mocks.partner.getAll.mockResolvedValue([]);
+
+        await sut.getTimeBuckets(authStub.admin, { withSharedSpaces: true, withPartners: true });
+
+        expect(mocks.asset.getTimeBuckets.mock.calls[0][0].visibility).toBe(AssetVisibility.Timeline);
       });
 
       // #763: the favourite-filtered browse resolves its space scope from EVERY membership, not

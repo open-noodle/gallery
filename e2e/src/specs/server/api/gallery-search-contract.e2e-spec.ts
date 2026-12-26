@@ -1389,8 +1389,8 @@ const fixtureCases = (): FixtureCase[] => [
     withSharedSpaces: true,
   })),
   options(
-    'options-reject-shared-without-visibility',
-    'Rejected as on /timeline/buckets: withSharedSpaces, no visibility',
+    'options-shared-without-visibility',
+    'As on /timeline/buckets since #1530: withSharedSpaces with no visibility means your own timeline + archive and the spaces as the timeline shows them',
     () => ({
       withSharedSpaces: true,
     }),
@@ -1445,8 +1445,9 @@ const fixtureCases = (): FixtureCase[] => [
     },
   },
   {
-    name: 'timeline-buckets-reject-archive-with-shared',
-    description: 'Rejected: withSharedSpaces without a timeline visibility',
+    name: 'timeline-buckets-shared-without-visibility',
+    description:
+      'Since #1530: withSharedSpaces without a visibility means your own timeline + archive and the spaces as the timeline shows them',
     actor: 'me',
     request: { method: 'GET', path: '/api/timeline/buckets', query: { withSharedSpaces: 'true' } },
   },

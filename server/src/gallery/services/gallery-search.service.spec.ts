@@ -275,11 +275,7 @@ describe(GallerySearchService.name, () => {
     });
 
     it.each([
-      [{ withSharedSpaces: true }, 'withSharedSpaces is only supported for non-archived, non-trashed assets'],
-      [
-        { withSharedSpaces: true, isFavorite: false },
-        'withSharedSpaces is only supported for non-archived, non-trashed assets',
-      ],
+      // { withSharedSpaces: true } alone is accepted, as /timeline/buckets does (#1530; see below)
       // { withPartners: true } alone now defaults to timeline visibility, as /timeline/buckets does (immich-32565)
       [
         { withPartners: true, visibility: AssetVisibility.Archive },
@@ -302,6 +298,20 @@ describe(GallerySearchService.name, () => {
       await expect(sut.getSearchOptions(auth, dto)).rejects.toThrow(new BadRequestException(message));
       expect(mocks.smartFacet.getSearchOptions).not.toHaveBeenCalled();
     });
+
+    it.each([{ withSharedSpaces: true }, { withSharedSpaces: true, isFavorite: false }])(
+      'browse mode accepts %o with visibility unset, as /timeline/buckets does (#1530)',
+      async (dto) => {
+        await sut.getSearchOptions(auth, { ...dto, tagIds: [newUuid()], dimensions: ['total'] });
+
+        // Unset reaches the query, where withOwnArchiveOnly admits an archived photo only when the caller owns it.
+        const [, surface, request] = vi.mocked(sut.resolveViewerScope).mock.calls[0];
+        expect(surface).toBe('timeline');
+        expect(request).toMatchObject({ withSharedSpaces: true });
+        expect(request?.visibility).toBeUndefined();
+        expect(browse().timeline).toMatchObject({ withSharedSpaces: true, authUserId: auth.user.id });
+      },
+    );
 
     it('requires an elevated session for locked visibility', async () => {
       await expect(sut.getSearchOptions(auth, { visibility: AssetVisibility.Locked })).rejects.toThrow();
