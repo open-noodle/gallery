@@ -16,6 +16,25 @@ On this day and each rule memory type can be enabled or disabled both globally b
 
 Saved memories stay available after their normal display window. Hidden or deleted assets are excluded from generated memories.
 
+## Playing a memory
+
+On the web and in the native iOS and Android apps, a memory shows one photo after another. Now and then, two or three
+photos share the screen as a collage:
+
+- A collage counts as one step: its photos appear together, and one tap or click moves on to what comes next.
+- At least three single photos come before each collage, starting with the photo from the card.
+- Photos are combined only when they suit your screen. If a collage would cut off more than a fifth of any photo, you see one photo instead.
+  A phone held upright and a wide monitor can therefore show different collages of the same memory.
+- Videos, panoramas, photos of unknown size, and photos taken within 20 seconds of each other are not put together.
+
+To use a button for one photo of a collage:
+
+- **On the web**, point at the photo. It shows its own heart, menu and **View in timeline**. On a touch screen they are always visible.
+- **In the apps**, tap the heart, **Share** or **View in timeline**, then choose the photo.
+
+To always see one photo at a time, turn off **Collages in memories**. On the web it is in `Account Settings > App Settings`, in
+the iOS app under `Settings > Photo Viewer`, in the Android app under `Settings > Asset Viewer`. Each device has its own switch.
+
 ## Birthday memories
 
 Birthday memories use the upstream memory type, so stock upstream apps show them too. They are generated for every named, visible person or pet in your own people with a birthday set, from the year after they were born.

@@ -49,6 +49,10 @@ public enum MemoryShape {
   public static let fills = 0.25
   /// As high as this a photo fills its frame, and the whole of it shows when the frame is the screen.
   public static let cardHeight = 230.0
+  /// Between the photos of a collage.
+  public static let seam = 2.0
+  /// The choices grow out of their button from this size.
+  public static let chooserFrom = 0.3
   public static let overshoot = -0.15
 }
 

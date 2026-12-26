@@ -84,13 +84,18 @@ struct MemoryStage {
   /// A photo of `ratio` in a frame: fills a card, shows whole on the whole screen, and anything between on the way. One that is
   /// nearly the screen's shape fills that too.
   static func picture(_ ratio: Double, in frame: CGSize, screen: CGSize) -> CGSize {
-    let shape = frame.width / max(1, frame.height)
-    let cover = ratio > shape ? CGSize(width: frame.height * ratio, height: frame.height) : CGSize(width: frame.width, height: frame.width / ratio)
+    let shape = frame.width / max(1, frame.height), cover = cover(ratio, in: frame)
     let full = screen.width / max(1, screen.height)
     if full * (1 - MemoryShape.fills) < ratio, full * (1 + MemoryShape.fills) > ratio { return cover }
     let fit = ratio > shape ? CGSize(width: frame.width, height: frame.width / ratio) : CGSize(width: frame.height * ratio, height: frame.height)
     let t = min(max((frame.height - MemoryShape.cardHeight) / max(1, screen.height - MemoryShape.cardHeight), 0), 1)
     return CGSize(width: max(1, cover.width + (fit.width - cover.width) * t), height: max(1, cover.height + (fit.height - cover.height) * t))
+  }
+
+  /// A photo of `ratio` that fills a frame.
+  static func cover(_ ratio: Double, in frame: CGSize) -> CGSize {
+    ratio > frame.width / max(1, frame.height)
+      ? CGSize(width: frame.height * ratio, height: frame.height) : CGSize(width: frame.width, height: frame.width / ratio)
   }
 
   // MARK: Time

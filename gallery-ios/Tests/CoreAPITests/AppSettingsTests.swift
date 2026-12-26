@@ -49,6 +49,7 @@ struct AppSettingsTests {
       $0.videosStartMuted = true
       $0.liveText = false
       $0.viewsHDR = true
+      $0.memoryCollages = false
       $0.slideshowRepeat = false
       $0.slideshowSeconds = 20
       $0.slideshowLook = .cover

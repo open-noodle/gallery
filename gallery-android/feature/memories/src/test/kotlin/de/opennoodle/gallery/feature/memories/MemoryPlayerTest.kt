@@ -243,6 +243,132 @@ class MemoryPlayerTest {
     assertEquals(listOf(3, 4, 5, 6), reel.shots.filter { it.sharp != null }.map { it.k })
   }
 
+  // Photos that share a slide
+
+  private val reel get() = play!!.now!!
+  private fun press(tag: String) {
+    compose.onNodeWithTag(tag).performClick()
+    pass(300)
+  }
+
+  private fun showCollage(policy: MotionPolicy = MotionPolicy.Full) {
+    show(listOf(collage(), two), policy = policy)
+    repeat(3) { tap(); pass(500) }
+    assertEquals(3, reel.slide.shots.size)
+  }
+
+  @Test
+  fun `a collage is up as long as one photo, and one tap goes on`() {
+    showCollage()
+    pass(3_500)
+    assertEquals(0 to 3, place)
+    pass(1_800)
+    assertEquals("past all three", 0 to 6, place)
+    tap(.1f)
+    pass(600)
+    assertEquals(0 to 3, place)
+    assertEquals(3, reel.slide.shots.count { it.sharp != null })
+  }
+
+  @Test
+  fun `it waits for every photo of a collage`() {
+    show(listOf(collage()))
+    repeat(2) { tap(); pass(500) }
+    val late = reel.shots[5]
+    late.drop()
+    pass(5_100)
+    assertEquals("one of the three is not here", 0 to 2, place)
+    pass(2_000)
+    assertEquals(0 to 3, place)
+  }
+
+  @Test
+  fun `a collage has its days and no city, and counts as one`() {
+    showCollage()
+    player.assertContentDescriptionEquals("3 years ago, Photo 4 of 5, June 4\u2009–\u20096, 2021")
+  }
+
+  @Test
+  fun `a button asks which photo it is about, and everything waits`() {
+    showCollage()
+    press("memory-share")
+    compose.onAllNodesWithTag("memory-choices").assertCountIs(1)
+    pass(8_000)
+    assertEquals(0 to 3, place)
+    press("memory-choice-1")
+    assertEquals(listOf("share collage 5.jpg"), world.actions.done)
+    compose.onAllNodesWithTag("memory-choices").assertCountIs(0)
+  }
+
+  @Test
+  fun `hearts stay up until one taps beside them, which does nothing else`() {
+    showCollage()
+    press("memory-favorite")
+    press("memory-choice-2")
+    press("memory-choice-0")
+    assertEquals(listOf("favorite collage 6.jpg true", "favorite collage 4.jpg true"), world.actions.done)
+    compose.onNodeWithTag("memory-favorite").assertContentDescriptionEquals("Favorite")
+    press("memory-choice-1")
+    compose.onNodeWithTag("memory-favorite").assertContentDescriptionEquals("Unfavorite")
+    tap(.5f, .3f)
+    pass(300)
+    compose.onAllNodesWithTag("memory-choices").assertCountIs(0)
+    assertEquals(0 to 3, place)
+    tap()
+    assertEquals(0 to 6, place)
+  }
+
+  private fun choices() = compose.onNodeWithTag("memory-choices").fetchSemanticsNode().boundsInRoot
+
+  @Test
+  fun `the choices grow out of their button and go back into it`() {
+    showCollage()
+    val button = compose.onNodeWithTag("memory-share").fetchSemanticsNode().boundsInRoot
+    compose.onNodeWithTag("memory-share").performClick()
+    pass(32)
+    val small = choices()
+    pass(600)
+    val whole = choices()
+    assertTrue("$small of $whole", small.width < whole.width * .8f && small.bottom > whole.bottom)
+    // As far from the button as it is small: it comes from there and from nowhere else.
+    val scale = small.width / whole.width
+    assertEquals(button.center.x + (whole.center.x - button.center.x) * scale, small.center.x, 12f)
+
+    compose.onNodeWithTag("memory-share").performClick()
+    pass(48)
+    assertTrue(choices().width < whole.width)
+    pass(600)
+    compose.onAllNodesWithTag("memory-choices").assertCountIs(0)
+  }
+
+  @Test
+  fun `with reduced motion the choices only fade`() {
+    showCollage(MotionPolicy.Reduced)
+    compose.onNodeWithTag("memory-share").performClick()
+    pass(32)
+    val first = choices()
+    pass(600)
+    assertEquals(choices(), first)
+  }
+
+  @Test
+  fun `back takes the choices away first`() {
+    showCollage()
+    press("memory-timeline")
+    compose.runOnIdle { back(commit = true) }
+    pass(600)
+    compose.onAllNodesWithTag("memory-choices").assertCountIs(0)
+    assertEquals(0 to 3, place)
+  }
+
+  @Test
+  fun `the chosen photo is the one that is looked for in the timeline`() {
+    showCollage()
+    press("memory-timeline")
+    press("memory-choice-2")
+    assertEquals(listOf("timeline collage 6.jpg"), world.actions.done)
+  }
+
   // Taps
 
   @Test

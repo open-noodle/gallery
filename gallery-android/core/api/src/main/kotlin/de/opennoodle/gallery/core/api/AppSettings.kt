@@ -135,6 +135,8 @@ data class ViewerSettings(
   val originalVideo: Boolean = false,
   /** The server's smaller copy of a video off unmetered networks, where it has one. */
   val dataSaver: Boolean = true,
+  /** Now and then two or three photos of a memory share a slide. Off, they come one at a time. */
+  val memoryCollages: Boolean = true,
   val slideshow: SlideshowSettings = SlideshowSettings(),
 )
 

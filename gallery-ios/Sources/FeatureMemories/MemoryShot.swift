@@ -6,7 +6,8 @@ import UIKit
 import UIMotion
 
 /// One photo of a memory: on its own color, drifting while it is up. A video does not drift: it plays over its poster, which
-/// stands still, and fades in where the poster is (issue 1422), as on Android.
+/// stands still, and fades in where the poster is (issue 1422), as on Android. One that shares its slide fills its place there and
+/// stands still too.
 final class MemoryShot: UIView {
   let photo: MemoryPhoto
   private let pictures: MemoryPictures
@@ -16,6 +17,9 @@ final class MemoryShot: UIView {
   private let drifter = CALayer(), picture = CALayer()
   private let anchor: CGPoint
   private var ratio: Double
+  private let isShared: Bool
+  /// The slide it is on, from its own corner.
+  private var slide = CGRect.zero
   private var isDrifted = false
   private var screen = CGSize.zero
   private var load: Task<Void, Never>?
@@ -36,10 +40,11 @@ final class MemoryShot: UIView {
   var isSettled: Bool { isVideo ? isPlaying || hasNoVideo && isPictureDone : isPictureDone }
 
   init(
-    _ photo: MemoryPhoto, isOdd: Bool, isRightToLeft: Bool, _ pictures: MemoryPictures,
+    _ photo: MemoryPhoto, isOdd: Bool, isShared: Bool, isRightToLeft: Bool, _ pictures: MemoryPictures,
     video: @escaping @Sendable (MemoryPhoto) async -> MemoryVideo?
   ) {
     self.photo = photo
+    self.isShared = isShared
     self.pictures = pictures
     self.video = video
     let width = Double(photo.facts.width ?? 0), height = Double(photo.facts.height ?? 0)
@@ -78,9 +83,11 @@ final class MemoryShot: UIView {
     setNeedsLayout()
   }
 
-  /// `screen`: what it is laid out in when it has grown.
-  func place(_ frame: CGRect, screen: CGSize) {
-    let isSame = bounds.size == frame.size && self.screen == screen
+  /// `slide`: the one it is on, and its frame when nothing shares it. `screen`: what that is laid out in when it has grown.
+  func place(_ frame: CGRect, on slide: CGRect, screen: CGSize) {
+    let slide = slide.offsetBy(dx: -frame.minX, dy: -frame.minY)
+    let isSame = bounds.size == frame.size && self.slide == slide && self.screen == screen
+    self.slide = slide
     self.screen = screen
     CATransaction.begin()
     CATransaction.setDisableActions(true)
@@ -99,11 +106,12 @@ final class MemoryShot: UIView {
 
   private func arrange() {
     tone.frame = bounds
-    shade.frame = bounds
+    // One shade for the whole slide, of which each photo has its part.
+    shade.frame = slide
     drifter.bounds.size = bounds.size
     drifter.position = CGPoint(x: bounds.width * anchor.x, y: bounds.height * anchor.y)
     guard ratio > 0, bounds.height > 0 else { return }
-    let size = MemoryStage.picture(ratio, in: bounds.size, screen: screen)
+    let size = isShared ? MemoryStage.cover(ratio, in: bounds.size) : MemoryStage.picture(ratio, in: bounds.size, screen: screen)
     let frame = CGRect(x: (bounds.width - size.width) / 2, y: (bounds.height - size.height) / 2, width: size.width, height: size.height)
     picture.frame = frame
     player?.layer.frame = frame
@@ -147,7 +155,7 @@ final class MemoryShot: UIView {
     isUp = up
     if up {
       // A video's poster drifting under it, while the video did not, showed the picture twice, out of step.
-      if !isVideo { drift(reduced) }
+      if !isVideo, !isShared { drift(reduced) }
     } else {
       stop()
     }

@@ -27,5 +27,13 @@ dependencies {
   implementation(libs.coroutines.android)
   implementation(libs.lifecycle.runtime.compose)
   implementation(libs.media3.exoplayer)
+  testImplementation(project(":testing:fixtures"))
   testImplementation(libs.coroutines.test)
+}
+
+// How photos share a slide, as the web and iOS replay it too.
+tasks.withType<Test>().configureEach {
+  val fixtures = layout.settingsDirectory.dir("fixtures")
+  systemProperty("gallery.fixtures.dir", fixtures.asFile.path)
+  inputs.dir(fixtures.dir("memory_collage")).withPropertyName("memoryCollageFixtures")
 }

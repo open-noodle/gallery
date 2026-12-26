@@ -112,9 +112,16 @@ internal class PlayerState(val play: MemoryPlay, val stage: MemoryStage, val sco
   /** 1: held, nothing but the photo. */
   val quiet = Animatable(0f)
 
-  /** The new photo over the old one. */
+  /** The new slide over the old one. */
   val fade = Animatable(1f)
-  var out by mutableStateOf<Shot?>(null)
+  var out by mutableStateOf<Slide?>(null)
+
+  /** Asks which photo of a collage a button is about. */
+  var picking by mutableStateOf<MemoryAction?>(null)
+
+  /** The one that flies to its tile. */
+  var flying by mutableStateOf<Shot?>(null)
+    private set
 
   /** Which way the last change went. */
   var way = 1
@@ -149,7 +156,7 @@ internal class PlayerState(val play: MemoryPlay, val stage: MemoryStage, val sco
   val now: Reel? get() = play.now
   val landed get() = open > .995f && !closing
   val isStill get() = slide.value == Offset.Zero && drag.value == Offset.Zero && back.value == 0f
-  val running get() = landed && !touching && !paused && inFront && !covered && quiet.value == 0f && isStill && now != null
+  val running get() = landed && !touching && !paused && inFront && !covered && picking == null && quiet.value == 0f && isStill && now != null
   val isSolid get() = open > .999f && isStill && appear.value == 1f && !closing
 
   fun isFavorite(photo: AssetDetails) = photo.ref.remote?.let { favorites[it] } ?: photo.isFavorite
@@ -171,7 +178,7 @@ internal class PlayerState(val play: MemoryPlay, val stage: MemoryStage, val sco
   }
 
   suspend fun enter() {
-    now?.shot?.take()
+    now?.slide?.shots?.forEach { it.take() }
     play.cards?.hidden = play.card.id
     scope.launch { policy.fading { appear.animateTo(1f, policy.fade()) } }
     flight.animateTo(UNIT, policy.movement(Spring.Flight))
@@ -186,14 +193,24 @@ internal class PlayerState(val play: MemoryPlay, val stage: MemoryStage, val sco
     cards.reveal(play.card.id)
   }
 
+  /** The window has another shape, and other photos may share a slide. */
+  fun fit(to: Size) {
+    size = to
+    if (to.height > 0 && play.fit(to.width.toDouble() / to.height)) {
+      out = null
+      picking = null
+    }
+  }
+
   fun show(k: Int, auto: Boolean) {
     val reel = now ?: return
-    val from = reel.shot
+    val from = reel.slide
+    picking = null
     if (out == null || fade.value > .5f) out = from
     way = if (k >= reel.at) 1 else -1
     reel.at = k
     reel.shot.t = 0f
-    reel.shot.take()
+    reel.slide.shots.forEach { it.take() }
     scope.launch {
       fade.snapTo(0f)
       policy.fading { fade.animateTo(1f, policy.fade(if (auto) Duration.Slow else Duration.Base)) }
@@ -203,7 +220,8 @@ internal class PlayerState(val play: MemoryPlay, val stage: MemoryStage, val sco
 
   /** The page changes at once, and the rest of the way is a spring without overshoot (it would show the next page), so it can be caught anywhere. */
   fun go(to: Int, by: Offset, speed: Offset = Offset.Zero) {
-    val from = now?.shot
+    val from = now?.slide
+    picking = null
     play.at = to
     out = if (policy.reduced) from else null
     scope.launch {
@@ -252,12 +270,12 @@ internal class PlayerState(val play: MemoryPlay, val stage: MemoryStage, val sco
         val passed = if (last == 0L) 0f else ((t - last) / 1e6f).coerceAtMost(64f) / MEMORY_STAY_MILLIS
         last = t
         val shot = now?.shot ?: break
-        out?.let { it.t += passed }
+        out?.let { it.shot.t += passed }
         if (!shot.isFilm || shot.noClip) shot.t += passed
         if (shot.t >= 1f && !clipBusy) {
           // Never on to a photo that is not there yet, and not waiting for one that will not come.
-          val next = play.ahead(1).firstOrNull()
-          if (next != null && next.sharp == null) withTimeoutOrNull(WAIT_MS) { snapshotFlow { next.sharp != null || next.failed }.first { it } }
+          val next = play.following()
+          if (next != null && !next.isSettled) withTimeoutOrNull(WAIT_MS) { snapshotFlow { next.isSettled }.first { it } }
           if (running) step(1, auto = true)
         }
       }
@@ -267,6 +285,7 @@ internal class PlayerState(val play: MemoryPlay, val stage: MemoryStage, val sco
   fun close(speed: Offset = Offset.Zero, density: Float = 1f) {
     if (closing) return
     closing = true
+    picking = null
     val cards = play.cards
     val id = play.card.id
     closeJob = scope.launch {
@@ -292,8 +311,7 @@ internal class PlayerState(val play: MemoryPlay, val stage: MemoryStage, val sco
   }
 
   /** The photo flies to its own place, or, where that cannot be seen, the player goes away over it. */
-  fun toTimeline(refused: () -> Unit) {
-    val shot = now?.shot ?: return
+  fun toTimeline(shot: Shot, refused: () -> Unit) {
     if (closing) return
     closing = true
     closeJob = scope.launch {
@@ -304,6 +322,7 @@ internal class PlayerState(val play: MemoryPlay, val stage: MemoryStage, val sco
       }
       play.cards?.hidden = null
       cell = inside(visit.tile())
+      flying = shot
       tile = visit.takeIf { cell != null }
       tile?.hide(true)
       try {
@@ -411,6 +430,11 @@ private fun Player(stage: MemoryStage, play: MemoryPlay, covered: Boolean, modif
   OnBackGesture(BackLayer.Viewer) { events ->
     // A second back while it is on its way home must not leave the app.
     if (state.closing) return@OnBackGesture events.collect { }
+    if (state.picking != null) {
+      events.collect { }
+      state.picking = null
+      return@OnBackGesture
+    }
     try {
       events.collect { state.pull(it.progress) }
     } catch (e: CancellationException) {
@@ -430,14 +454,14 @@ private fun Player(stage: MemoryStage, play: MemoryPlay, covered: Boolean, modif
   val playing = tr(if (state.paused) S.play_memories else S.pause_memories)
   val close = tr(S.close)
   val label = if (reel == null) tr(S.memories_all_caught_up) else {
-    val place = tr(S.memories_photo_of, "index" to reel.at + 1, "count" to reel.shots.size)
-    listOfNotNull(words.title(reel.memory, reel.shot.details), place, words.date(reel.shot.details), reel.shot.photo.city).joinToString(", ")
+    val place = tr(S.memories_photo_of, "index" to reel.at + 1, "count" to reel.slides.size)
+    (listOf(words.title(reel.memory, reel.shot.details), place) + words.line(reel.slide)).joinToString(", ")
   }
   val pane = tr(S.memories)
   Box(
     modifier.fillMaxSize().graphicsLayer { alpha = state.appear.value }
       .onGloballyPositioned {
-        state.size = Size(it.size.width.toFloat(), it.size.height.toFloat())
+        state.fit(Size(it.size.width.toFloat(), it.size.height.toFloat()))
         state.origin = it.positionInWindow()
         placed = true
       }
@@ -463,7 +487,7 @@ private fun Player(stage: MemoryStage, play: MemoryPlay, covered: Boolean, modif
           Key.PageDown -> state.memory(1)
           Key.PageUp -> state.memory(-1)
           Key.MediaPlayPause, Key.K -> state.paused = !state.paused
-          Key.Escape -> state.close()
+          Key.Escape -> if (state.picking != null) state.picking = null else state.close()
           else -> return@onPreviewKeyEvent false
         }
         true
@@ -474,7 +498,7 @@ private fun Player(stage: MemoryStage, play: MemoryPlay, covered: Boolean, modif
     Stage(state, rtl)
     if (reel != null) key(play.at, reel.shot) {
       val shot = reel.shot
-      if (shot.isFilm || shot.details.isMotion) ClipView(state, shot, muted) { state.step(1, auto = true) }
+      if (!reel.slide.isShared && (shot.isFilm || shot.details.isMotion)) ClipView(state, shot, muted) { state.step(1, auto = true) }
     }
     val beside = rememberBeside(state)
     for (k in play.at - 1..play.at + 1) if (k in 0..play.memories.size && (k == play.at || k in beside)) key(k) {
@@ -558,7 +582,7 @@ private fun Immersed(state: PlayerState) {
 private fun Loading(state: PlayerState, online: Boolean) {
   val play = state.play
   val side = remember(state.size) { minOf(state.size.width, state.size.height).toInt().coerceIn(1, 1440) }
-  LaunchedEffect(state, play.at, state.now?.at, online, side) {
+  LaunchedEffect(state, play.at, state.now?.slide, online, side) {
     val reel = state.now ?: return@LaunchedEffect
     if (side <= 1) return@LaunchedEffect
     snapshotFlow { state.open > .99f && state.slide.value == Offset.Zero }.first { it }
@@ -566,14 +590,14 @@ private fun Loading(state: PlayerState, online: Boolean) {
     // However fast the taps come, there is at least a small picture.
     launch {
       // A swipe can bring either neighbour at any time.
-      for (shot in listOfNotNull(play.reel(play.at + 1)?.shot, play.reel(play.at - 1)?.shot) + reel.shots.drop(reel.at).take(SMALL) + reel.shots.take(reel.at).takeLast(SMALL / 2)) shot.loadSmall()
+      for (shot in listOfNotNull(play.reel(play.at + 1)?.shot, play.reel(play.at - 1)?.shot) + reel.shots.drop(play.photo).take(SMALL) + reel.shots.take(play.photo).takeLast(SMALL / 2)) shot.loadSmall()
     }
-    launch { reel.shot.sharpen(side, state.policy) }
+    for (shot in reel.slide.shots) launch { shot.sharpen(side, state.policy) }
     val ahead = play.ahead(AHEAD)
     for (shot in ahead) shot.load(side)
-    val before = play.before()
-    if (before?.sharp == null) before?.load(side)
-    val keep = (ahead + reel.shot + listOfNotNull(before, state.out)).toSet()
+    val before = play.before()?.shots.orEmpty()
+    for (shot in before) if (shot.sharp == null) shot.load(side)
+    val keep = (ahead + reel.slide.shots + before + state.out?.shots.orEmpty()).toSet()
     play.loaded().forEach { if (it !in keep) it.drop() }
   }
 }
@@ -587,6 +611,15 @@ private fun Modifier.playerGestures(m: PlayerState, rtl: Boolean, haptic: (Hapti
   val play = m.play
   awaitEachGesture {
     val first = awaitFirstDown()
+    // Beside the choices: only they go.
+    if (m.picking != null) {
+      m.picking = null
+      do {
+        val event = awaitPointerEvent()
+        event.changes.forEach { it.consume() }
+      } while (event.changes.any { it.pressed })
+      return@awaitEachGesture
+    }
     val caught = m.closing
     if (caught && !m.caught()) return@awaitEachGesture
     m.touching = true

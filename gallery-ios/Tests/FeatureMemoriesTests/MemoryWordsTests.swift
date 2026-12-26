@@ -5,11 +5,14 @@ import GalleryStrings
 import Testing
 @testable import FeatureMemories
 
-func photo(_ n: Int64, _ day: CalendarDay = CalendarDay(year: 2020, month: 5, day: 10), video: Int64? = nil, owner: UInt64 = 1) -> MemoryPhoto {
+func photo(
+  _ n: Int64, _ day: CalendarDay = CalendarDay(year: 2020, month: 5, day: 10), video: Int64? = nil, owner: UInt64 = 1, width: Int? = nil, height: Int? = nil,
+  at: Int64? = nil
+) -> MemoryPhoto {
   let ref = AssetRef(row: RowKey(low: n), remote: RemoteId(high: 7, low: UInt64(n)))!
-  let at = Int64(day.number) * 86_400_000 + 43_200_000
+  let at = at ?? Int64(day.number) * 86_400_000 + 43_200_000
   return MemoryPhoto(
-    PhotoFacts(ref: ref, owner: RemoteId(high: 0, low: owner), kind: video == nil ? .image : .video, createdAt: at, milliseconds: video),
+    PhotoFacts(ref: ref, owner: RemoteId(high: 0, low: owner), kind: video == nil ? .image : .video, createdAt: at, width: width, height: height, milliseconds: video),
     localDateTime: at)
 }
 

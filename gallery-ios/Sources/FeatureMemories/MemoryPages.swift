@@ -5,17 +5,22 @@ import GalleryStrings
 import UIKit
 import UIMotion
 
-/// One memory: the photo that is seen and those beside it, and over the first its title.
+/// One memory: the slide that is seen and those beside it, and over the first its title.
 final class MemoryPageView: UIView {
   let memory: Memory
-  private let make: (MemoryPhoto, Int) -> MemoryShot
-  private var shots: [Int: MemoryShot] = [:]
+  private let slides: () -> [CollagePage]
+  private let make: (Int, CollagePage) -> MemoryShot
+  private var shown: [Int: (page: CollagePage, shots: [MemoryShot])] = [:]
   private let title = UILabel()
   private let isRightToLeft: Bool
   private var titleRoom = -1.0
 
-  init(_ memory: Memory, title text: String, isRightToLeft: Bool, make: @escaping (MemoryPhoto, Int) -> MemoryShot) {
+  /// `make`: the photo of this number, on its slide.
+  init(
+    _ memory: Memory, title text: String, isRightToLeft: Bool, slides: @escaping () -> [CollagePage], make: @escaping (Int, CollagePage) -> MemoryShot
+  ) {
     self.memory = memory
+    self.slides = slides
     self.make = make
     self.isRightToLeft = isRightToLeft
     super.init(frame: .zero)
@@ -40,27 +45,37 @@ final class MemoryPageView: UIView {
 
   required init?(coder: NSCoder) { nil }
 
-  var all: [MemoryShot] { Array(shots.values) }
-  func shot(_ photo: Int) -> MemoryShot? { shots[photo] }
+  var all: [MemoryShot] { shown.values.flatMap { $0.shots } }
+  func shots(on slide: Int) -> [MemoryShot] { shown[slide]?.shots ?? [] }
 
-  /// `offset`: of a photo, in widths, forwards. The title stays where the finger has it and fades as the first photo leaves.
-  func place(photo: Int, offset: (Int) -> Double, screen: CGSize, titleAlpha: Double, titleShift: Double) {
-    let first = max(0, photo - 1), last = min(memory.photos.count - 1, photo + 1)
-    for (k, shot) in shots where k < first || k > last {
-      shot.removeFromSuperview()
-      shots[k] = nil
+  /// `offset`: of a slide, in widths, forwards. The title stays where the finger has it and fades as the first slide leaves.
+  func place(slide: Int, offset: (Int) -> Double, screen: CGSize, titleAlpha: Double, titleShift: Double) {
+    let slides = slides(), first = max(0, slide - 1), last = min(slides.count - 1, slide + 1)
+    // Those further away, and those the screen's new shape has put together differently.
+    for (k, old) in shown where k < first || k > last || slides[k] != old.page {
+      old.shots.forEach {
+        $0.set(up: false, reduced: true)
+        $0.removeFromSuperview()
+      }
+      shown[k] = nil
     }
-    for k in first...max(first, last) {
-      let shot = shots[k] ?? {
-        let new = make(memory.photos[k], k)
-        shots[k] = new
-        insertSubview(new, belowSubview: title)
+    guard first <= last else { return }
+    for k in first...last {
+      let page = slides[k]
+      let shots = shown[k]?.shots ?? {
+        let new = page.photos.map { make($0, page) }
+        shown[k] = (page, new)
+        new.forEach { insertSubview($0, belowSubview: title) }
         return new
       }()
-      let x = offset(k) * screen.width * (isRightToLeft ? -1 : 1)
-      shot.layer.zPosition = k == photo ? 1 : 0
-      shot.place(CGRect(x: x, y: 0, width: bounds.width, height: bounds.height), screen: screen)
-      shot.isHidden = abs(x) >= max(bounds.width, screen.width) && k != photo
+      let x = offset(k) * screen.width * (isRightToLeft ? -1 : 1), whole = CGRect(origin: CGPoint(x: x, y: 0), size: bounds.size)
+      let places = page.isShared
+        ? CollagePlace.places(memory.photos[page.photos].map(CollagePhoto.init), shape: screen.width / max(1, screen.height)) : [.whole]
+      for (shot, place) in zip(shots, places) {
+        shot.layer.zPosition = k == slide ? 1 : 0
+        shot.place(place.frame(in: whole.size, isRightToLeft: isRightToLeft).offsetBy(dx: x, dy: 0), on: whole, screen: screen)
+        shot.isHidden = abs(x) >= max(bounds.width, screen.width) && k != slide
+      }
     }
     title.alpha = titleAlpha
     title.isHidden = titleAlpha <= 0

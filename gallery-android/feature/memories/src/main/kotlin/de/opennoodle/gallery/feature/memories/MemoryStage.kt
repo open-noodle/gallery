@@ -73,6 +73,8 @@ class MemoryStage(
   val actions: MemoryActions,
   val online: StateFlow<Boolean>,
   val recaps: RecapPorts = RecapPorts.None,
+  /** Whether photos may share slides in a memory that opens now. */
+  private val isCollage: () -> Boolean = { true },
 ) {
   /** What is open. Null: nothing is. */
   var play by mutableStateOf<MemoryPlay?>(null)
@@ -117,10 +119,10 @@ class MemoryStage(
     isMissing = false
     val chosen = list[k]
     val year = chosen.facts.recapYear
-    if (recaps === RecapPorts.None) play = MemoryPlay(list, k, 0, cards, pictures)
+    if (recaps === RecapPorts.None) play = MemoryPlay(list, k, 0, cards, pictures, isCollage())
     // A year recap has pages of its own, which open from its card alone: whoever plays the memories passes over it.
     else if (year != null) recap = OpenRecap(chosen.id, year, chosen.isSaved, chosen.isSeen)
-    else list.filter { it.facts.recapYear == null }.let { played -> play = MemoryPlay(played, played.indexOf(chosen), 0, cards, pictures) }
+    else list.filter { it.facts.recapYear == null }.let { played -> play = MemoryPlay(played, played.indexOf(chosen), 0, cards, pictures, isCollage()) }
     return true
   }
 
@@ -186,7 +188,7 @@ class MemoryStage(
     waiting = null
     val wanted = ids.getOrNull(at)
     val k = if (wanted == null) found.size else found.indexOfFirst { it.id == wanted }
-    if (found.isNotEmpty() && k >= 0 && play == null) play = MemoryPlay(found, k, photo, null, pictures)
+    if (found.isNotEmpty() && k >= 0 && play == null) play = MemoryPlay(found, k, photo, null, pictures, isCollage())
   }
 
   private companion object {

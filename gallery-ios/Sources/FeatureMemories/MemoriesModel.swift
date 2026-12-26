@@ -45,6 +45,8 @@ public struct MemoryPorts {
   public var isFavorite: (@MainActor (MemoryPhoto) async -> Bool?)?
   /// Makes it a favourite or not, as the viewer's heart does; false when that did not happen.
   public var setFavorite: (@MainActor (MemoryPhoto, Bool) async -> Bool)?
+  /// Whether photos may share a slide in a memory that opens now.
+  public var isCollage: @MainActor () -> Bool = { true }
   /// Nil: a year recap plays its photos, like any other memory.
   public var recaps: RecapPorts?
 
@@ -109,7 +111,7 @@ public final class MemoriesModel {
     guard open == nil, recap == nil, memories.indices.contains(index) else { return }
     let chosen = memories[index]
     guard ports.recaps != nil else {
-      open = OpenMemories(MemoryPlay(memories, at: index, photo: photo), from: places)
+      open = OpenMemories(MemoryPlay(memories, at: index, photo: photo, isCollage: ports.isCollage()), from: places)
       return
     }
     // A year recap has pages of its own, which open from its card alone: whoever plays the memories passes over it.
@@ -118,7 +120,7 @@ public final class MemoriesModel {
       return
     }
     let played = memories.filter { $0.recapYear == nil }
-    open = OpenMemories(MemoryPlay(played, at: played.firstIndex { $0.id == chosen.id } ?? 0, photo: photo), from: places)
+    open = OpenMemories(MemoryPlay(played, at: played.firstIndex { $0.id == chosen.id } ?? 0, photo: photo, isCollage: ports.isCollage()), from: places)
   }
 
   /// A link: one memory by its id, which is always the viewer's own and here, or today's lane.

@@ -31,6 +31,16 @@ public struct MemoryWords: Sendable {
   }
 
   public func date(_ photo: MemoryPhoto) -> String { long(day(photo)) }
+  /// The day they were taken, or from which to which.
+  public func dates(_ photos: [MemoryPhoto]) -> String {
+    let days = photos.map(day)
+    guard let first = days.min(by: { $0.number < $1.number }), let last = days.max(by: { $0.number < $1.number }) else { return "" }
+    if first == last { return long(first) }
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = .gmt
+    let style = Date.IntervalFormatStyle(date: .long, time: .omitted, locale: strings.locale.locale, calendar: calendar, timeZone: .gmt)
+    return (Self.noon(first)..<Self.noon(last)).formatted(style)
+  }
   public func day(_ photo: MemoryPhoto) -> CalendarDay { photo.day(in: zone()) }
   public func hasCake(_ memory: Memory) -> Bool { memory.kind == .birthday }
 

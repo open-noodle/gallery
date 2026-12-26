@@ -10,6 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.DpSize
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
@@ -149,6 +150,31 @@ class PicturesTest {
   @Test fun playerReadOnly() = player("player-read-only", set = { actions.offers = mapOf(MemoryAction.Timeline to Offer.Enabled) })
 
   @Test fun playerWithoutPictures() = player("player-no-picture", set = { pictures.inMemory = false; pictures.missing = lane.flatMap { one -> one.photos.map { it.id } }.toSet() })
+
+  // Photos that share a slide
+
+  private fun toCollage(): () -> Unit = { world.stage.play!!.now!!.run { at = slides.indexOfFirst { it.isShared }.also { check(it > 0) } } }
+
+  private val standing = memory("standing", *(1..6).map { photo("standing $it", LocalDate.of(2021, 6, it)) }.toTypedArray())
+
+  @Test fun playerCollage() = player("player-collage", list = listOf(collage()), act = toCollage(), after = 600)
+
+  @Test fun playerCollageLying() = player("player-collage-lying", PhoneLying, list = listOf(standing), act = toCollage(), after = 600)
+
+  @Test fun playerCollageRightToLeft() = player("player-collage-rtl", Tablet, language = "ar", list = listOf(mixed), act = toCollage(), after = 600)
+
+  @Test fun playerCollageTabletLying() = player("player-collage-tablet-lying", DpSize(Tablet.height, Tablet.width), list = listOf(mixed), act = toCollage(), after = 600)
+
+  @Test fun playerCollageChoosing() {
+    player("player-collage", list = listOf(collage()), act = toCollage(), after = 600)
+    compose.onNodeWithTag("memory-favorite").performClick()
+    pass(400)
+    capture("player-collage-choosing")
+  }
+
+  private val mixed = memory(
+    "mixed", photo("m1"), photo("m2"), photo("m3"), photo("m4", LocalDate.of(2021, 6, 4), 4000, 3000), photo("m5", LocalDate.of(2021, 6, 5)), photo("m6", LocalDate.of(2021, 6, 6)),
+  )
 
   @Test fun epilogue() = player("epilogue", act = { world.stage.play!!.at = lane.size }, after = 800)
 

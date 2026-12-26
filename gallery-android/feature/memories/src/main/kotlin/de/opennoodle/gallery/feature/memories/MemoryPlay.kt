@@ -92,14 +92,40 @@ internal class Shot(val photo: MemoryPhoto, val k: Int, private val pictures: Me
 }
 
 @Stable
-internal class Reel(val memory: Memory, pictures: MemoryPictures) {
+internal class Reel(val memory: Memory, pictures: MemoryPictures, shape: Double) {
   val shots = memory.photos.mapIndexed { k, photo -> Shot(photo, k, pictures) }
+  private val photos = shots.map { CollagePhoto(it.details) }
+
+  /** [shape]: the screen's, width by height. 0 where every photo has a slide of its own. */
+  var slides by mutableStateOf(slides(shape))
+    private set
+
+  /** The slide that is seen. */
   var at by mutableIntStateOf(0)
-  val shot: Shot get() = shots[at]
+  val slide: Slide get() = slides[at.coerceAtMost(slides.lastIndex)]
+  val shot: Shot get() = slide.shot
+
+  private fun slides(shape: Double) = CollagePage.pages(photos, shape).map { page ->
+    Slide(page, shots.slice(page.photos), if (page.count == 1) listOf(CollagePlace.Whole) else CollagePlace.places(photos.slice(page.photos), shape))
+  }
+
+  fun show(photo: Int) {
+    at = slides.indexOfFirst { photo in it.page.photos }.coerceAtLeast(0)
+  }
+
+  /** The screen has another shape: what is seen stays, with those that now share its slide. */
+  fun fit(shape: Double) {
+    val seen = slide.page.start
+    val t = shot.t
+    slides = slides(shape)
+    show(seen)
+    shot.t = t
+  }
 }
 
 /** Where a step leads. */
 internal sealed interface Step {
+  /** [k]: the slide's number. */
   data class Photo(val k: Int) : Step
   data class Memory(val to: Int, val atLast: Boolean) : Step
 
@@ -107,62 +133,71 @@ internal sealed interface Step {
   data object Again : Step
 }
 
-/** Which memories are open, and which one and which photo of it is seen. One past the last is the closing page. */
+/** Which memories are open, and which one and which photo of it is seen. One past the last is the closing page. [isCollage]: photos may share slides. */
 @Stable
-class MemoryPlay internal constructor(val memories: List<Memory>, at: Int, photo: Int, internal val cards: MemoryCards?, private val pictures: MemoryPictures) {
+class MemoryPlay internal constructor(val memories: List<Memory>, at: Int, photo: Int, internal val cards: MemoryCards?, private val pictures: MemoryPictures, private val isCollage: Boolean = false) {
   init {
     require(memories.isNotEmpty())
   }
 
   private val reels = HashMap<Int, Reel>()
+  private var shape = 0.0
 
   var at by mutableIntStateOf(at.coerceIn(0, memories.size))
     internal set
 
-  /** The photo of the current memory. */
-  val photo: Int get() = now?.at ?: 0
+  /** The photo of the current memory, or the first of those that are seen together. */
+  val photo: Int get() = now?.slide?.page?.start ?: 0
+
+  /** The screen's shape, width by height: it decides which photos share a slide. Says whether the slides changed. */
+  internal fun fit(shape: Double): Boolean {
+    if (!isCollage || shape == this.shape) return false
+    this.shape = shape
+    reels.values.forEach { it.fit(shape) }
+    return true
+  }
 
   internal val isAtEnd: Boolean get() = at == memories.size
 
   /** The card everything goes back to. */
   internal val card: Memory get() = memories[at.coerceAtMost(memories.lastIndex)]
 
-  internal fun reel(k: Int): Reel? = if (k in memories.indices) reels.getOrPut(k) { Reel(memories[k], pictures) } else null
+  internal fun reel(k: Int): Reel? = if (k in memories.indices) reels.getOrPut(k) { Reel(memories[k], pictures, shape) } else null
 
   internal val now: Reel? get() = reel(at)
 
   internal fun loaded(): List<Shot> = reels.values.flatMap { it.shots }
 
   init {
-    now?.let { it.at = photo.coerceIn(0, it.shots.lastIndex) }
+    now?.let { it.show(photo.coerceIn(0, it.shots.lastIndex)) }
   }
 
   internal fun step(by: Int): Step {
     val reel = now ?: return if (by < 0) Step.Memory(memories.lastIndex, true) else Step.Again
     return when {
-      reel.at + by in reel.shots.indices -> Step.Photo(reel.at + by)
+      reel.at + by in reel.slides.indices -> Step.Photo(reel.at + by)
       by > 0 -> Step.Memory(at + 1, false)
       at > 0 -> Step.Memory(at - 1, true)
       else -> Step.Again
     }
   }
 
-  /** Puts a memory at its first photo, or its last, before it is seen. */
+  /** Puts a memory at its first slide, or its last, before it is seen. */
   internal fun rewind(k: Int, atLast: Boolean = false) {
     val reel = reel(k) ?: return
-    reel.at = if (atLast) reel.shots.lastIndex else 0
+    reel.at = if (atLast) reel.slides.lastIndex else 0
     reel.shot.t = 0f
-    reel.shot.take()
+    reel.slide.shots.forEach { it.take() }
   }
 
-  /** What comes next, wherever it is. */
+  /** What comes next, wherever it is: so many photos, and all of a slide. */
   internal fun ahead(count: Int): List<Shot> {
     val out = ArrayList<Shot>(count)
     var k = at
     var i = (now ?: return out).at + 1
     while (out.size < count) {
       val reel = reel(k) ?: break
-      if (i < reel.shots.size) out += reel.shots[i++] else {
+      if (i < reel.slides.size) out += reel.slides[i++].shots else {
         k++
         i = 0
       }
@@ -170,5 +205,6 @@ class MemoryPlay internal constructor(val memories: List<Memory>, at: Int, photo
     return out
   }
 
-  internal fun before(): Shot? = now?.let { it.shots.getOrNull(it.at - 1) } ?: reel(at - 1)?.shots?.last()
+  internal fun following(): Slide? = now?.let { it.slides.getOrNull(it.at + 1) } ?: reel(at + 1)?.slides?.first()
+  internal fun before(): Slide? = now?.let { it.slides.getOrNull(it.at - 1) } ?: reel(at - 1)?.slides?.last()
 }

@@ -186,8 +186,12 @@ public final class MemoryViewController: UIViewController, UIGestureRecognizerDe
   private var timelineHost: UIHostingController<MemoryButton>?
   private var shareHost: UIHostingController<MemoryButton>?
   private var heartHost: UIHostingController<MemoryButton>?
-  /// The heart of the photo on screen: nil while unknown or not to be had, and then no heart is shown.
-  private var heart: (photo: MemoryPhoto, isOn: Bool?)?
+  /// Of each photo on screen: nil while unknown or not to be had.
+  private var hearts: [(photo: MemoryPhoto, isOn: Bool?)] = []
+  private enum Topic { case share, heart, timeline }
+  /// Asks which photo of a collage a button is about.
+  private var chooser: (topic: Topic, photos: [MemoryPhoto], act: (MemoryPhoto) -> Void, host: UIHostingController<MemoryChooser>)?
+  private var isFinding = false { didSet { cover() } }
   private let finger = MemoryFinger()
   private var link: CADisplayLink?
   private var lastFrame = 0.0
@@ -200,9 +204,14 @@ public final class MemoryViewController: UIViewController, UIGestureRecognizerDe
   public var isInFront = true {
     didSet {
       guard isInFront != oldValue else { return }
-      play.isCovered = !isInFront
-      updateVideo()
+      cover()
     }
+  }
+
+  /// It stands still while something lies over it, and while one chooses.
+  private func cover() {
+    play.isCovered = !isInFront || isFinding || chooser != nil
+    updateVideo()
   }
 
   init(_ model: MemoriesModel, _ open: OpenMemories, tint: UIColor, isRightToLeft: Bool) {
@@ -223,7 +232,7 @@ public final class MemoryViewController: UIViewController, UIGestureRecognizerDe
   public static var motion: MotionPolicy?
   private var policy: MotionPolicy { Self.motion ?? .system }
   private var opened: MemoryStage.Open {
-    MemoryStage.Open(memory: play.memory, count: play.memories.count, photo: play.photo, photos: play.current?.photos.count ?? 0)
+    MemoryStage.Open(memory: play.memory, count: play.memories.count, photo: play.index, photos: play.slides(of: play.memory).count)
   }
 
   // MARK: What there is
@@ -310,7 +319,7 @@ public final class MemoryViewController: UIViewController, UIGestureRecognizerDe
   public func gestureRecognizer(_: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
     guard let hit = touch.view else { return true }
     if hit is UIControl { return false }
-    return [closeHost?.view, timelineHost?.view, shareHost?.view, heartHost?.view].allSatisfy { host in host.map { !hit.isDescendant(of: $0) } ?? true }
+    return [closeHost?.view, timelineHost?.view, shareHost?.view, heartHost?.view, chooser?.host.view].allSatisfy { host in host.map { !hit.isDescendant(of: $0) } ?? true }
   }
 
   public override var prefersStatusBarHidden: Bool { true }
@@ -356,6 +365,16 @@ public final class MemoryViewController: UIViewController, UIGestureRecognizerDe
     guard size.width > 0, size.height > 0 else { return }
     stage.size = size
     stage.isRightToLeft = isRightToLeft
+    let shape = size.width / size.height
+    if play.shape != shape {
+      closeChooser()
+      play.shape = shape
+      // Other photos may share a slide now.
+      if isUnderWay, !isLeaving, !play.hasEnded {
+        stage.shot.snap(to: Double(play.index))
+        updateCaption(animated: false)
+      }
+    }
     if !isUnderWay { enter() }
     layoutChrome()
     render()
@@ -386,6 +405,13 @@ public final class MemoryViewController: UIViewController, UIGestureRecognizerDe
     for (k, button) in buttons.enumerated() {
       button.frame = mirrored(CGRect(x: size.width - end - 48 - Double(k) * 60, y: bottom - 48, width: 48, height: 48))
     }
+    if let chooser {
+      let wanted = MemoryChooser.size(chooser.photos.count), width = min(wanted.width, size.width - start - end)
+      let frame = mirrored(CGRect(x: size.width - end - width, y: bottom - 48 - 14 - wanted.height, width: width, height: wanted.height))
+      // Not its frame: it may still be growing.
+      chooser.host.view.bounds.size = frame.size
+      chooser.host.view.center = CGPoint(x: frame.midX, y: frame.midY)
+    }
     let button = Double(buttons.count) * 60
     let height = min(220, size.height * 0.4)
     captionHost?.view.frame = mirrored(CGRect(x: start, y: bottom - height, width: size.width - start - end - button, height: height))
@@ -399,7 +425,7 @@ public final class MemoryViewController: UIViewController, UIGestureRecognizerDe
     card = play.current.flatMap { places?.rect($0.id) }.map { view.convert($0, from: nil) }
       ?? CGRect(x: size.width * (1 - share) / 2, y: size.height * (1 - share) / 2, width: size.width * share, height: size.height * share)
     if let memory = play.current { places?.hide(memory.id) }
-    stage.shot.snap(to: Double(play.photo))
+    stage.shot.snap(to: Double(play.index))
     stage.open()
     updateCaption(animated: false)
     if policy.reduced {
@@ -428,6 +454,7 @@ public final class MemoryViewController: UIViewController, UIGestureRecognizerDe
   /// `then`: when it has gone.
   func leave(then: @escaping () -> Void = {}) {
     if isLeaving { return }
+    closeChooser()
     isLeaving = true
     after = then
     play.isReady = false
@@ -457,9 +484,100 @@ public final class MemoryViewController: UIViewController, UIGestureRecognizerDe
     after = {}
   }
 
+  // MARK: What the buttons are about
+
+  /// The photo that is seen, or the one that is chosen of those that share the slide.
   private func share() {
-    guard !isLeaving, let photo = play.shown else { return }
-    model.ports.share?(photo)
+    pick(.share) { [weak self] in self?.model.ports.share?($0) }
+  }
+
+  private func showInTimeline() {
+    pick(.timeline) { [weak self] in self?.showInTimeline($0) }
+  }
+
+  private func toggleHeart() {
+    pick(.heart) { [weak self] in self?.toggleHeart(of: $0) }
+  }
+
+  private func pick(_ topic: Topic, _ act: @escaping (MemoryPhoto) -> Void) {
+    guard !isLeaving else { return }
+    let isOpen = chooser?.topic == topic
+    closeChooser()
+    let photos = topic == .heart ? hearts.compactMap { $0.isOn == nil ? nil : $0.photo } : play.seen
+    if isOpen { return }
+    guard play.slide.isShared, !photos.isEmpty else {
+      if let photo = photos.first { act(photo) }
+      return
+    }
+    let host = UIHostingController(rootView: choices(topic, photos, act))
+    host.view.backgroundColor = .clear
+    host.safeAreaRegions = []
+    host.view.accessibilityViewIsModal = true
+    addChild(host)
+    chrome.addSubview(host.view)
+    host.didMove(toParent: self)
+    chooser = (topic, photos, act, host)
+    cover()
+    layoutChrome()
+    host.view.alpha = 0
+    if !policy.reduced {
+      host.view.transform = small(host.view, topic)
+      let grow = Motion.snappy.animator()
+      grow.addAnimations { host.view.transform = .identity }
+      grow.startAnimation()
+    }
+    // The writing would lie beneath it.
+    LayerMotion.fade {
+      host.view.alpha = 1
+      self.captionHost?.view.alpha = 0
+    }
+    updateElements()
+    UIAccessibility.post(notification: .layoutChanged, argument: host.view)
+  }
+
+  /// The choices at the button they come out of and go back into.
+  private func small(_ choices: UIView, _ topic: Topic) -> CGAffineTransform {
+    let host = switch topic {
+    case .share: shareHost?.view
+    case .heart: heartHost?.view
+    case .timeline: timelineHost?.view
+    }
+    guard let button = host?.center else { return .identity }
+    let from = MemoryShape.chooserFrom
+    return CGAffineTransform(translationX: (button.x - choices.center.x) * (1 - from), y: (button.y - choices.center.y) * (1 - from)).scaledBy(x: from, y: from)
+  }
+
+  private func choices(_ topic: Topic, _ photos: [MemoryPhoto], _ act: @escaping (MemoryPhoto) -> Void) -> MemoryChooser {
+    let choices = photos.enumerated().map { k, photo in
+      MemoryChooser.Choice(
+        id: k, image: pictures.peek(photo, .screen),
+        label: [strings(S.memories_photo_of, ["index": .number(k + 1), "count": .number(photos.count)]), words.date(photo)].joined(separator: ", "),
+        isFavorite: topic == .heart ? hearts.first { $0.photo == photo }?.isOn : nil)
+    }
+    return MemoryChooser(title: strings(S.memory_choose_photo), choices: choices) { [weak self] k in
+      // Hearts stay up, to see what they became and for the next one.
+      if topic != .heart { self?.closeChooser() }
+      act(photos[k])
+    }
+  }
+
+  private func closeChooser() {
+    guard let (topic, _, _, old) = chooser else { return }
+    chooser = nil
+    old.view.isUserInteractionEnabled = false
+    let away = policy.reduced ? .identity : small(old.view, topic)
+    LayerMotion.fade {
+      self.captionHost?.view.alpha = 1
+      old.view.alpha = 0
+      old.view.transform = away
+    } then: {
+      old.willMove(toParent: nil)
+      old.view.removeFromSuperview()
+      old.removeFromParent()
+    }
+    cover()
+    updateElements()
+    UIAccessibility.post(notification: .layoutChanged, argument: element)
   }
 
   private func heartButton(_ isOn: Bool) -> MemoryButton {
@@ -468,48 +586,52 @@ public final class MemoryViewController: UIViewController, UIGestureRecognizerDe
     ) { [weak self] in self?.toggleHeart() }
   }
 
-  /// The photo on screen changed, or what is known of it: its heart, once known, and none for one that cannot have one.
-  private func updateHeart(_ photo: MemoryPhoto) {
-    guard let heartHost, let isFavorite = model.ports.isFavorite else { return }
-    if heart?.photo == photo {
-      heartHost.view.isHidden = play.hasEnded || heart?.isOn == nil
-      return
-    }
-    heart = (photo, nil)
-    heartHost.view.isHidden = true
-    Task { [weak self] in
-      let isOn = await isFavorite(photo)
-      guard let self, heart?.photo == photo else { return }
-      showHeart(photo, isOn)
+  /// What is on screen changed: its hearts, once known, and no button where nothing can have one.
+  private func updateHearts() {
+    guard heartHost != nil, let isFavorite = model.ports.isFavorite else { return }
+    let photos = play.seen
+    if hearts.map({ $0.photo }) == photos { return showHearts() }
+    hearts = photos.map { ($0, nil) }
+    showHearts()
+    for photo in photos {
+      Task { [weak self] in
+        let isOn = await isFavorite(photo)
+        self?.setHeart(photo, isOn)
+      }
     }
   }
 
-  private func showHeart(_ photo: MemoryPhoto, _ isOn: Bool?) {
-    heart = (photo, isOn)
-    heartHost?.rootView = heartButton(isOn ?? false)
-    heartHost?.view.isHidden = play.hasEnded || isOn == nil
+  private func setHeart(_ photo: MemoryPhoto, _ isOn: Bool?) {
+    guard let k = hearts.firstIndex(where: { $0.photo == photo }) else { return }
+    hearts[k].isOn = isOn
+    showHearts()
+    if let chooser, chooser.topic == .heart { chooser.host.rootView = choices(.heart, chooser.photos, chooser.act) }
     updateElements()
   }
 
+  /// Full once every photo on the slide has one.
+  private func showHearts() {
+    let known = hearts.compactMap { $0.isOn }
+    heartHost?.rootView = heartButton(!known.isEmpty && !known.contains(false))
+    heartHost?.view.isHidden = play.hasEnded || known.isEmpty
+  }
+
   /// At once on screen, and back if it did not happen.
-  private func toggleHeart() {
-    guard !isLeaving, let heart, let was = heart.isOn, let set = model.ports.setFavorite else { return }
-    let photo = heart.photo
-    showHeart(photo, !was)
+  private func toggleHeart(of photo: MemoryPhoto) {
+    guard !isLeaving, let was = hearts.first(where: { $0.photo == photo })?.isOn, let set = model.ports.setFavorite else { return }
+    setHeart(photo, !was)
     Task { [weak self] in
-      let done = await set(photo, !was)
-      guard let self, !done, self.heart?.photo == photo else { return }
-      showHeart(photo, was)
+      if await !set(photo, !was) { self?.setHeart(photo, was) }
     }
   }
 
-  private func showInTimeline() {
-    guard !isLeaving, let photo = play.shown else { return }
-    play.isCovered = true
+  private func showInTimeline(_ photo: MemoryPhoto) {
+    guard !isLeaving else { return }
+    isFinding = true
     Task {
       // Found before anything closes.
       let found = await model.destination(of: photo)
-      play.isCovered = !isInFront
+      isFinding = false
       guard let found else { return model.ports.say(strings(S.memories_not_in_timeline)) }
       leave { [model] in model.ports.showInTimeline?(found) }
     }
@@ -550,10 +672,10 @@ public final class MemoryViewController: UIViewController, UIGestureRecognizerDe
   private func take(_ step: MemoryPlay.Step, byItself: Bool) {
     switch step {
     case .again: break
-    case let .photo(photo):
+    case .photo:
       if !byItself { Haptics.shared.play(.fastTick) }
       if policy.reduced { dissolve() }
-      stage.show(photo: photo)
+      stage.show(photo: play.index)
       updateCaption(animated: true)
       render()
     case .done:
@@ -580,6 +702,8 @@ public final class MemoryViewController: UIViewController, UIGestureRecognizerDe
 
   private func landed() {
     guard !isLeaving else { return }
+    // Beside the choices: only they go.
+    if chooser != nil { return closeChooser() }
     hold(true)
     stage.down()
   }
@@ -639,13 +763,14 @@ public final class MemoryViewController: UIViewController, UIGestureRecognizerDe
       page.transform = CGAffineTransform(scaleX: smaller, y: smaller)
       page.layer.cornerRadius = away > 0.001 ? MemoryShape.awayCorner : 0
       guard let page = page as? MemoryPageView else { continue }
-      let isOpen = memory == play.memory, photo = play.photo(of: memory)
+      let isOpen = memory == play.memory, slide = play.index(of: play.photo(of: memory), in: memory)
       page.place(
-        photo: photo, offset: { isOpen ? stage.offset(photo: $0) : Double($0 - photo) }, screen: size,
-        titleAlpha: grown * (isOpen ? 1 - min(abs(stage.shot.value), 1) : photo == 0 ? 1 : 0), titleShift: isOpen ? stage.pullX.value : 0
+        slide: slide, offset: { isOpen ? stage.offset(photo: $0) : Double($0 - slide) }, screen: size,
+        titleAlpha: grown * (isOpen ? 1 - min(abs(stage.shot.value), 1) : slide == 0 ? 1 : 0), titleShift: isOpen ? stage.pullX.value : 0
       )
+      let up = isOpen && !isLeaving ? page.shots(on: slide) : []
       for shot in page.all {
-        shot.set(up: isOpen && !isLeaving && shot === page.shot(photo), reduced: policy.reduced)
+        shot.set(up: up.contains { $0 === shot }, reduced: policy.reduced)
         shot.loadPicture(side: pictureSide)
       }
     }
@@ -659,8 +784,10 @@ public final class MemoryViewController: UIViewController, UIGestureRecognizerDe
     let page: UIView
     if memory < play.memories.count {
       let shown = play.memories[memory]
-      page = MemoryPageView(shown, title: words.title(shown), isRightToLeft: isRightToLeft) { [weak self, pictures, model, isRightToLeft] photo, k in
-        let shot = MemoryShot(photo, isOdd: k % 2 == 1, isRightToLeft: isRightToLeft, pictures, video: model.ports.video)
+      page = MemoryPageView(shown, title: words.title(shown), isRightToLeft: isRightToLeft, slides: { [play] in play.slides(of: memory) }) {
+        [weak self, pictures, model, isRightToLeft] photo, slide in
+        let shot = MemoryShot(
+          shown.photos[photo], isOdd: photo % 2 == 1, isShared: slide.isShared, isRightToLeft: isRightToLeft, pictures, video: model.ports.video)
         shot.onChange = { self?.settled() }
         return shot
       }
@@ -673,30 +800,37 @@ public final class MemoryViewController: UIViewController, UIGestureRecognizerDe
   }
 
   private var shots: [MemoryShot] { pages.values.compactMap { $0 as? MemoryPageView }.flatMap(\.all) }
-  private var upShot: MemoryShot? { (pages[play.memory] as? MemoryPageView)?.shot(play.photo) }
+  private var upShots: [MemoryShot] { (pages[play.memory] as? MemoryPageView)?.shots(on: play.index) ?? [] }
 
-  /// The photo that is up has come, or will not.
+  /// Every photo that is up has come, or will not.
   private func settled() {
-    let shot = upShot
-    if !play.hasEnded { play.wait(shot?.isSettled == false) }
-    let note = shot?.hasNoVideo == true ? strings(S.memories_video_needs_server) : ""
+    let shots = upShots, isSettled = !shots.isEmpty && shots.allSatisfy(\.isSettled)
+    if !play.hasEnded { play.wait(!shots.isEmpty && !isSettled) }
+    let note = shots.contains(where: \.hasNoVideo) ? strings(S.memories_video_needs_server) : ""
     if caption.note != note { caption.note = note }
     updateVideo()
     // What comes next is here when it is wanted.
-    if shot?.isSettled == true, warmed != opened {
+    if isSettled, warmed != opened {
       warmed = opened
-      for photo in play.ahead(2) { pictures.warm(photo, .screen, side: pictureSide) }
+      for photo in play.ahead(3) { pictures.warm(photo, .screen, side: pictureSide) }
     }
   }
 
-  private func updateVideo() { upShot?.play(play.isReady && !play.isHeld && !play.isCovered && !isLeaving) }
+  private func updateVideo() {
+    let plays = play.isReady && !play.isHeld && !play.isCovered && !isLeaving
+    upShots.forEach { $0.play(plays) }
+  }
 
   private func showTicks() {
     ticks.isHidden = play.hasEnded
-    ticks.show(count: play.current?.photos.count ?? 0, photo: play.photo, progress: play.progress)
+    ticks.show(count: play.slides(of: play.memory).count, photo: play.index, progress: play.progress)
   }
 
+  /// The city, unless there may be several.
+  private var city: String { play.slide.isShared ? "" : play.shown?.facts.city ?? "" }
+
   private func updateCaption(animated: Bool) {
+    closeChooser()
     captionHost?.view.isHidden = play.hasEnded
     timelineHost?.view.isHidden = play.hasEnded
     shareHost?.view.isHidden = play.hasEnded
@@ -704,11 +838,11 @@ public final class MemoryViewController: UIViewController, UIGestureRecognizerDe
       heartHost?.view.isHidden = true
       return updateElements()
     }
-    updateHeart(photo)
+    updateHearts()
     let change = {
       self.caption.title = self.words.title(memory, photo: photo)
-      self.caption.date = self.words.date(photo)
-      self.caption.city = photo.facts.city ?? ""
+      self.caption.date = self.words.dates(self.play.seen)
+      self.caption.city = self.city
     }
     if animated { withAnimation(policy.reduced ? policy.fade() : Motion.shot.animation, change) } else { change() }
     updateElements()
@@ -741,8 +875,8 @@ public final class MemoryViewController: UIViewController, UIGestureRecognizerDe
     element.accessibilityTraits = [.image, .adjustable]
     element.accessibilityIdentifier = "memory-photo"
     if let memory = play.current, let photo = play.shown {
-      let position = strings(S.memories_photo_of, ["index": .number(play.photo + 1), "count": .number(memory.photos.count)])
-      element.accessibilityLabel = [words.title(memory, photo: photo), words.date(photo), photo.facts.city].compactMap(\.self).joined(separator: ", ")
+      let position = strings(S.memories_photo_of, ["index": .number(play.index + 1), "count": .number(play.slides(of: play.memory).count)])
+      element.accessibilityLabel = [words.title(memory, photo: photo), words.dates(play.seen), city].filter { !$0.isEmpty }.joined(separator: ", ")
       element.accessibilityValue = position
       func action(_ key: StringKey, _ act: @escaping () -> Void) -> UIAccessibilityCustomAction {
         UIAccessibilityCustomAction(name: strings(key)) { _ in
@@ -757,14 +891,14 @@ public final class MemoryViewController: UIViewController, UIGestureRecognizerDe
         action(S.previous_memory) { [weak self] in if let self { turn(to: play.memory - 1) } },
       ]
       let elements: [NSObject?] = [closeHost?.view, element, shareHost?.view, heartHost?.view, timelineHost?.view]
-      view.accessibilityElements = elements.compactMap(\.self)
+      view.accessibilityElements = chooser.map { [$0.host.view as Any] } ?? elements.compactMap(\.self)
     } else {
       view.accessibilityElements = [closeHost?.view, pages[play.memory]].compactMap(\.self)
     }
   }
 
   public override func accessibilityPerformEscape() -> Bool {
-    leave()
+    if chooser != nil { closeChooser() } else { leave() }
     return true
   }
 
@@ -789,6 +923,7 @@ public final class MemoryViewController: UIViewController, UIGestureRecognizerDe
 
   @objc private func pressed(_ command: UIKeyCommand) {
     guard !isLeaving else { return }
+    if chooser != nil { return closeChooser() }
     switch command.input {
     case UIKeyCommand.inputEscape: leave()
     case " ": hold(!play.isHeld)

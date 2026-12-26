@@ -95,6 +95,10 @@ fun memory(
   facts: MemoryFacts = MemoryFacts(kind, year), saved: Boolean = false, day: LocalDate = LocalDate.of(2021, 6, 1),
 ) = Memory(id(name), facts, saved, day.toEpochDay() * 86_400_000L, photos.toList())
 
+/** Seven lying photos, a day apart: on an upright phone the fourth to the sixth share a slide. */
+fun collage(name: String = "collage"): Memory =
+  memory(name, *(1..7).map { photo("$name $it", LocalDate.of(2021, 6, it), 4000, 3000, city = "Lisbon") }.toTypedArray())
+
 /** The card of a year's recap. */
 fun yearRecap(year: Int = 2025, saved: Boolean = false, seen: Boolean = false): Memory {
   val facts = MemoryFacts(MemoryKind.Rule, rule = "year_recap", numbers = mapOf("year" to year, "count" to 1302))
