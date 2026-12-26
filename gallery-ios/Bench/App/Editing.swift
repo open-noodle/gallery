@@ -123,19 +123,19 @@ final class BenchEditorServer: EditorServer, EditReadiness, EditorPictures, @unc
 
   func removeEdits(_ id: RemoteId) async throws { try await setEdits(id, []) }
 
-  func adjust(_ id: RemoteId) async throws -> ImageAdjust {
+  func adjust(_ id: RemoteId) async throws -> AdjustRead {
     try await wait()
-    return state.withLock { $0.adjust[id] ?? .neutral }
+    return AdjustRead(state.withLock { $0.adjust[id] ?? .neutral }, support: AdjustSupport(looks: true, straighten: true))
   }
 
-  func setAdjust(_ id: RemoteId, _ adjust: ImageAdjust) async throws {
+  func setAdjust(_ id: RemoteId, _ adjust: ImageAdjust, _ support: AdjustSupport) async throws {
     try await wait()
     try refuse()
     state.withLock { $0.adjust[id] = adjust }
     done(id)
   }
 
-  func removeAdjust(_ id: RemoteId) async throws { try await setAdjust(id, .neutral) }
+  func removeAdjust(_ id: RemoteId) async throws { try await setAdjust(id, .neutral, AdjustSupport()) }
 
   func trim(_ id: RemoteId) async throws -> TrimRead? {
     try await wait()

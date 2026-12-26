@@ -5,6 +5,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -13,12 +14,18 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.rest.editor.Adjust
+import de.opennoodle.gallery.core.rest.editor.AdjustSupport
+import de.opennoodle.gallery.core.rest.editor.CropGuide
+import de.opennoodle.gallery.core.rest.editor.CropGuideChoice
 import de.opennoodle.gallery.core.rest.editor.EditAction
 import de.opennoodle.gallery.core.rest.editor.EditTools
 import de.opennoodle.gallery.core.rest.editor.EditorState
+import de.opennoodle.gallery.core.rest.editor.Look
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -157,6 +164,130 @@ class EditorScreenTest {
     assertEquals(listOf("adjust ${Adjust(exposure = 40.0, invert = true)}"), calls.calls)
   }
 
+  private val draft get() = (stage.opened!!.session.state.value as EditorState.Ready).draft
+
+  /** A server with the web editor's looks and straightening, and the photo's small copies made. */
+  private fun showNewest() {
+    calls.support = AdjustSupport(looks = true, straighten = true)
+    show()
+    compose.waitUntil(10_000) { stage.opened?.samples != null }
+  }
+
+  private fun slide(tag: String, to: Float) {
+    compose.onNodeWithTag(tag).performSemanticsAction(SemanticsActions.SetProgress) { it(to) }
+    compose.waitForIdle()
+  }
+
+  @Test
+  fun `looks come first where the server has them, and one tap is saved as its sliders`() {
+    showNewest()
+    compose.onNodeWithTag("look-Original", useUnmergedTree = true).assertIsSelected()
+    tap("look-Film")
+    compose.onNodeWithTag("look-Film", useUnmergedTree = true).assertIsSelected()
+    slide("look-strength", 50f)
+    compose.onNodeWithText("50%").assertExists()
+    tap("tool-Adjust")
+    compose.onNodeWithTag("fade").assertExists()
+    tap("save")
+    saved()
+    assertEquals(listOf("adjust ${Look.Film.adjust(50.0)}"), calls.calls)
+  }
+
+  @Test
+  fun `a slider moved by hand ends the look, and undo brings it back`() {
+    showNewest()
+    tap("look-Noir")
+    tap("tool-Adjust")
+    slide("warmth", 25f)
+    assertNull(draft.look)
+    assertEquals(25.0, draft.adjust.warmth, 0.0)
+    tap("undo")
+    assertEquals(Look.Noir, draft.look?.look)
+  }
+
+  @Test
+  fun `Auto sets the sliders and keeps the straightening`() {
+    showNewest()
+    tap("tool-Crop")
+    slide("straighten", 4f)
+    tap("tool-Adjust")
+    tap("auto")
+    assertEquals(4.0, draft.adjust.straighten, 0.0)
+    assertTrue("the test picture's brightest tones are lifted", draft.adjust.exposure > 0)
+    assertNull(draft.look)
+  }
+
+  @Test
+  fun `the colours stand beside the looks, and after the crop on a server without them`() {
+    val tools = EditTools(transforms = true, adjust = true)
+    assertEquals(listOf(EditorTool.Looks, EditorTool.Adjust, EditorTool.Crop), EditorTool.of(tools, AdjustSupport(looks = true)))
+    assertEquals(listOf(EditorTool.Crop, EditorTool.Adjust), EditorTool.of(tools, AdjustSupport()))
+  }
+
+  @Test
+  fun `a server without looks offers neither them nor straightening, and is sent only what it knows`() {
+    show()
+    assertTrue(compose.onAllNodes(hasTestTag("tool-Looks"), useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
+    assertTrue(compose.onAllNodes(hasTestTag("straighten"), useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
+    tap("tool-Adjust")
+    for (tag in listOf("auto", "warmth")) assertTrue(tag, compose.onAllNodes(hasTestTag(tag), useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
+  }
+
+  @Test
+  fun `a mirrored photo is straightened the way it is seen`() {
+    showNewest()
+    tap("tool-Crop")
+    tap("flip-horizontal")
+    slide("straighten", 5f)
+    compose.onNodeWithText("5.0°").assertExists()
+    assertEquals(-5.0, draft.adjust.straighten, 0.0)
+  }
+
+  @Test
+  fun `Auto-straighten says so when nothing is there to go by or the photo is straight`() {
+    showNewest()
+    tap("tool-Crop")
+    // Its quarters meet in one level and one upright line.
+    tap("straighten-auto")
+    compose.waitUntil(10_000) { stage.opened!!.straightened != null }
+    compose.waitForIdle()
+    compose.onNodeWithTag("crop-hint").assertTextContains("already straight", substring = true)
+    slide("straighten", 2f)
+    assertNull(stage.opened!!.straightened)
+  }
+
+  @Test
+  fun `a box is drawn over the photo once, in any direction, and is free of a shape`() {
+    show()
+    tap("ratio-Square")
+    tap("draw-box")
+    compose.onNodeWithTag("crop-hint").assertTextContains("Drag over", substring = true)
+    // The whole photo lies in the middle of the canvas, 24 dp from its sides.
+    compose.onNodeWithTag("editor-canvas").performTouchInput {
+      val side = width - 48.dp.toPx()
+      val top = centerY - side * 3 / 8
+      down(androidx.compose.ui.geometry.Offset(centerX + side / 4, top + side * 9 / 16))
+      for (i in 1..10) moveBy(androidx.compose.ui.geometry.Offset(-side / 20, -side * 3 / 80))
+      up()
+    }
+    compose.waitForIdle()
+    assertTrue("only one box", !stage.opened!!.drawing)
+    val crop = draft.transform.crop
+    for ((expected, is_) in listOf(.25 to crop.left, .25 to crop.top, .75 to crop.right, .75 to crop.bottom)) assertEquals("$crop", expected, is_, .01)
+    tap("undo")
+    assertEquals("one step of undo", de.opennoodle.gallery.core.rest.editor.CropRatio.Square, draft.ratio)
+  }
+
+  @Test
+  fun `the guide lines chosen are kept for the next photo`() {
+    show()
+    tap("guides")
+    compose.onNodeWithTag("choice:spiral").performClick()
+    compose.waitForIdle()
+    tap("guide-turn")
+    assertEquals(CropGuideChoice(CropGuide.Spiral, 1), ports.cropGuide)
+  }
+
   @Test
   fun `a side of the crop is a value a screen reader sets`() {
     show()
@@ -178,7 +309,7 @@ class EditorScreenTest {
     tap("reset")
     tap("save")
     saved()
-    assertEquals(listOf("adjust ${Adjust.Neutral}", "edits []"), calls.calls)
+    assertEquals(listOf("no adjust", "edits []"), calls.calls)
   }
 
   @Test
@@ -279,7 +410,7 @@ class EditorScreenTest {
     val ready = again.opened!!.session.state.value as EditorState.Ready
     assertEquals(1, ready.draft.transform.orientation.quarterTurns)
     assertTrue(ready.draft.adjust.invert)
-    assertEquals("the tool shown", 1, again.opened!!.tool)
+    assertEquals("the tool shown", EditorTool.Adjust, again.opened!!.tool)
     again.opened!!.session.undo()
     assertTrue(!(again.opened!!.session.state.value as EditorState.Ready).draft.adjust.invert)
   }

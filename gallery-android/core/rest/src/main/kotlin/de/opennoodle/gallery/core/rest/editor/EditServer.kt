@@ -28,10 +28,14 @@ interface EditCalls {
   /** None is a removal. */
   suspend fun saveEdits(id: RemoteId, actions: List<EditAction>)
 
-  suspend fun adjust(id: RemoteId): Adjust
+  /** Neutral when there is none, and which values this server knows. */
+  suspend fun adjust(id: RemoteId): AdjustRead
 
-  /** Neutral is a removal. */
-  suspend fun saveAdjust(id: RemoteId, adjust: Adjust)
+  /** Sends only what the server knows; it keeps what it is not told of. */
+  suspend fun saveAdjust(id: RemoteId, adjust: Adjust, support: AdjustSupport)
+
+  /** Everything the server holds of it, also what this app does not know. */
+  suspend fun removeAdjust(id: RemoteId)
 
   /** Null where the video is not trimmed. */
   suspend fun trim(id: RemoteId): Trim?
@@ -71,22 +75,26 @@ class EditServer(transport: HttpTransport) : EditCalls {
     api.send("PUT", listOf("assets", "$id", "edits"), body = "$body")
   }
 
-  override suspend fun adjust(id: RemoteId): Adjust {
+  /** The answer names every value its server knows, so what is missing is what it cannot do. */
+  override suspend fun adjust(id: RemoteId): AdjustRead {
     val answer = api.fetch<JsonObject>("GET", listOf("assets", "$id", "adjust"))
-    fun amount(name: String) = ((answer[name] as? JsonPrimitive)?.doubleOrNull ?: 0.0).coerceIn(Adjust.RANGE)
-    return Adjust(amount("exposure"), amount("contrast"), amount("saturation"), (answer["invert"] as? JsonPrimitive)?.booleanOrNull ?: false)
+    fun number(name: String, range: ClosedFloatingPointRange<Double>) = ((answer[name] as? JsonPrimitive)?.doubleOrNull ?: 0.0).coerceIn(range)
+    val start = Adjust(invert = (answer["invert"] as? JsonPrimitive)?.booleanOrNull ?: false, straighten = number(STRAIGHTEN, Adjust.STRAIGHTEN))
+    val adjust = Amount.entries.fold(start) { sum, amount -> sum.with(amount, number(amount.wire, amount.range)) }
+    val known = Amount.entries.mapTo(mutableSetOf("invert", STRAIGHTEN)) { it.wire }
+    return AdjustRead(adjust, AdjustSupport(looks = Amount.Highlights.wire in answer, straighten = STRAIGHTEN in answer, hasMore = !known.containsAll(answer.keys)))
   }
 
-  override suspend fun saveAdjust(id: RemoteId, adjust: Adjust) {
-    if (adjust.isNeutral) return api.send("DELETE", listOf("assets", "$id", "adjust"))
+  override suspend fun saveAdjust(id: RemoteId, adjust: Adjust, support: AdjustSupport) {
     val body = buildJsonObject {
-      put("exposure", adjust.exposure)
-      put("contrast", adjust.contrast)
-      put("saturation", adjust.saturation)
+      for (amount in Amount.entries) if (amount.isFirst || support.looks) put(amount.wire, adjust[amount])
       put("invert", adjust.invert)
+      if (support.straighten) put(STRAIGHTEN, adjust.straighten)
     }
     api.send("PUT", listOf("assets", "$id", "adjust"), body = "$body")
   }
+
+  override suspend fun removeAdjust(id: RemoteId) = api.send("DELETE", listOf("assets", "$id", "adjust"))
 
   /** The server says "not trimmed" with a 404. */
   override suspend fun trim(id: RemoteId): Trim? {
@@ -112,6 +120,8 @@ class EditServer(transport: HttpTransport) : EditCalls {
   }
 
   private companion object {
+    const val STRAIGHTEN = "straighten"
+
     fun JsonObject?.int(name: String) = (this?.get(name) as? JsonPrimitive)?.intOrNull
 
     val JsonPrimitive.contentOrNull: String? get() = if (isString) content else content.takeIf { it != "null" }

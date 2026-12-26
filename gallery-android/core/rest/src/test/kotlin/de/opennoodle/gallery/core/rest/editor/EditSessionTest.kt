@@ -38,6 +38,14 @@ class EditSessionTest {
     }
   }
 
+  private val modern = """"exposure":30,"contrast":0,"saturation":0,"invert":false,"highlights":0,"shadows":0,"warmth":0,"tint":0,"vibrance":0,"fade":0,"vignette":0,"straighten":0"""
+
+  private fun adjusted(answer: String): (String) -> Pair<Int, String> = { call ->
+    if (call.startsWith("GET /assets/$photo/adjust")) 200 to "{$answer}" else answers()(call)
+  }
+
+  private fun Server.changes() = calls.filter { !it.startsWith("GET") }
+
   private suspend fun EditSession.ready() = withTimeout(60_000) { state.first { it is EditorState.Ready } as EditorState.Ready }
 
   @Test
@@ -55,6 +63,51 @@ class EditSessionTest {
       assertNull(saving.await())
       assertEquals(EditorState.Saved, session.state.value)
       assertEquals("""PUT /assets/$photo/edits {"edits":[{"action":"rotate","parameters":{"angle":90}}]}""", server.calls.last())
+    }
+  }
+
+  @Test
+  fun `zeros are sent, so that what a later web editor set stays, and only a reset removes`() = runBlocking {
+    Server(me).answering(adjusted(modern)).use { server ->
+      val session = server.session(patienceMs = 50)
+      val ready = session.ready()
+      assertEquals(AdjustSupport(looks = true, straighten = true), ready.support)
+      session.change(ready.draft.coloured(Adjust.Neutral))
+      assertNull(session.save())
+      assertTrue(server.changes().single(), server.changes().single().startsWith("""PUT /assets/$photo/adjust {"exposure":0.0"""))
+    }
+    Server(me).answering(adjusted(modern)).use { server ->
+      val session = server.session(patienceMs = 50)
+      session.ready()
+      session.reset()
+      assertNull(session.save())
+      assertEquals(listOf("DELETE /assets/$photo/adjust"), server.changes().map { it.trim() })
+    }
+  }
+
+  @Test
+  fun `new values after a reset do not keep what this app does not know`() = runBlocking {
+    Server(me).answering(adjusted("$modern,\"blur\":40")).use { server ->
+      val session = server.session(patienceMs = 50)
+      assertTrue(session.ready().support.hasMore)
+      session.reset()
+      session.change((session.state.value as EditorState.Ready).draft.coloured(Adjust(warmth = 12.0)))
+      assertNull(session.save())
+      val sent = server.changes()
+      assertEquals(listOf("DELETE", "PUT"), sent.map { it.substringBefore(' ') })
+      assertTrue(sent.last(), "\"warmth\":12.0" in sent.last() && "blur" !in sent.last())
+    }
+  }
+
+  @Test
+  fun `an older server is sent only what it knows`() = runBlocking {
+    Server(me).answering(answers()).use { server ->
+      val session = server.session(patienceMs = 50)
+      val ready = session.ready()
+      assertEquals(AdjustSupport(), ready.support)
+      session.change(ready.draft.coloured(Adjust(exposure = 30.0)))
+      assertNull(session.save())
+      assertEquals(listOf("""PUT /assets/$photo/adjust {"exposure":30.0,"contrast":0.0,"saturation":0.0,"invert":false}"""), server.changes())
     }
   }
 

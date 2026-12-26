@@ -33,6 +33,9 @@ public protocol VideoFrames: Sendable {
   /// Read-only mode: nothing can be changed.
   public var isReadOnly: () -> Bool = { false }
   public var feel: (Haptic) -> Void = { _ in }
+  /// The guide lines as they were last chosen on this device.
+  public var cropGuide: () -> CropGuideChoice = { CropGuideChoice() }
+  public var keepCropGuide: (CropGuideChoice) -> Void = { _ in }
   /// How long a save waits for the server's edited files before it closes anyway (Flutter's 10 s).
   public var readyWait: Duration = .seconds(10)
 

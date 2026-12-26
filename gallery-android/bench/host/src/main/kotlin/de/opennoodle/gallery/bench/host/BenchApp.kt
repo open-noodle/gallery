@@ -81,6 +81,9 @@ import de.opennoodle.gallery.core.rest.cleanup.ServerKind
 import de.opennoodle.gallery.core.rest.cleanup.Support
 import de.opennoodle.gallery.core.rest.cleanup.monthDayOf
 import de.opennoodle.gallery.core.rest.editor.Adjust
+import de.opennoodle.gallery.core.rest.editor.AdjustRead
+import de.opennoodle.gallery.core.rest.editor.AdjustSupport
+import de.opennoodle.gallery.core.rest.editor.CropGuideChoice
 import de.opennoodle.gallery.core.rest.editor.EditAction
 import de.opennoodle.gallery.core.rest.editor.EditCalls
 import de.opennoodle.gallery.core.rest.editor.EditSession
@@ -586,6 +589,7 @@ class BenchApp(private val activity: ComponentActivity, val core: FakeCore, val 
     override fun session(photo: RemoteId, tools: EditTools, kept: EditSession.Kept?, scope: CoroutineScope) = EditSession(photo, tools, EditServer, emptyFlow(), scope, kept)
     override suspend fun picture(photo: RemoteId, longest: Int): Bitmap = editorPicture(PREVIEWS.jpeg(photo.low), longest)
     override fun clip(photo: RemoteId): EditorClip? = null
+    override var cropGuide = CropGuideChoice()
     override fun saved(photo: RemoteId) = Unit
   }
 
@@ -593,8 +597,9 @@ class BenchApp(private val activity: ComponentActivity, val core: FakeCore, val 
     override suspend fun photo(id: RemoteId) = EditedPhoto(PhotoSize(4032, 3024), false, null)
     override suspend fun edits(id: RemoteId) = emptyList<EditAction>()
     override suspend fun saveEdits(id: RemoteId, actions: List<EditAction>) = Unit
-    override suspend fun adjust(id: RemoteId) = Adjust.Neutral
-    override suspend fun saveAdjust(id: RemoteId, adjust: Adjust) = Unit
+    override suspend fun adjust(id: RemoteId) = AdjustRead(support = AdjustSupport(looks = true, straighten = true))
+    override suspend fun saveAdjust(id: RemoteId, adjust: Adjust, support: AdjustSupport) = Unit
+    override suspend fun removeAdjust(id: RemoteId) = Unit
     override suspend fun trim(id: RemoteId): Trim? = null
     override suspend fun saveTrim(id: RemoteId, trim: Trim) = Unit
   }

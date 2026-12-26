@@ -10,6 +10,10 @@ data class EditDraft(
   val adjust: Adjust = Adjust.Neutral,
   /** Of a video; null for a photo. */
   val trim: Trim? = null,
+  /** The look the colours are, until one of them is moved by hand. */
+  val look: AppliedLook? = null,
+  /** Reset: what the server holds goes, also values this app does not know. */
+  val cleared: Boolean = false,
 ) {
   fun turned(quarters: Int) = copy(
     transform = transform.copy(orientation = transform.orientation.turned(quarters)),
@@ -22,8 +26,28 @@ data class EditDraft(
 
   fun cropped(crop: CropBox) = copy(transform = transform.copy(crop = crop))
 
+  /** A box drawn over the photo is held to no shape. */
+  fun boxed(crop: CropBox) = cropped(crop).copy(ratio = CropRatio.Free)
+
+  /** Colours moved by hand, straightened as before: they are no look any more. */
+  fun coloured(to: Adjust) = copy(adjust = adjust.coloursOf(to), look = null)
+
+  /** A look takes the place of the other colours; null is the photo's own. A negative stays inverted. */
+  fun looking(to: AppliedLook?) =
+    copy(adjust = adjust.coloursOf(to?.look?.adjust(to.strength, adjust.invert) ?: Adjust(invert = adjust.invert)), look = to)
+
+  /** The photo in its own colours, turned from a negative or not. */
+  val isOriginal: Boolean get() = adjust.colours() == Adjust(invert = adjust.invert)
+
+  /** Straightened by [degrees] as the photo is seen, clockwise: a mirrored one turns the other way than the original that is stored turned. */
+  fun straightened(degrees: Double) = copy(adjust = adjust.copy(straighten = webRound(degrees * 10) / 10 * sign + 0.0))
+
+  val shownDegrees: Double get() = adjust.straighten * sign + 0.0
+
+  private val sign: Int get() = if (transform.orientation.mirrored) -1 else 1
+
   /** As the photo was before any edit, the trim's length kept. */
-  fun reset() = EditDraft(trim = trim?.whole())
+  fun reset() = EditDraft(trim = trim?.whole(), cleared = true)
 
   /** Whether saving this over [other] would change anything on the server, in [size]. */
   fun differsFrom(other: EditDraft, size: PhotoSize?): Boolean =

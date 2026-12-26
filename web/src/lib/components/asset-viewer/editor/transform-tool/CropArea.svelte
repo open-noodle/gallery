@@ -1,5 +1,11 @@
 <script lang="ts">
+  import AdjustPreview from '#lib/gallery/edit/AdjustPreview.svelte';
+  import CropDraw from '#lib/gallery/edit/CropDraw.svelte';
+  import CropGuides from '#lib/gallery/edit/CropGuides.svelte';
+  import { cropTools } from '#lib/gallery/edit/crop-tools.svelte.ts';
   import { imageAdjustManager } from '#lib/gallery/edit/image-adjust-manager.svelte.ts';
+  import { straightenStyle } from '#lib/gallery/edit/straighten.ts';
+  import { editorCropGuide } from '#lib/gallery/stores/preferences.store.ts';
   import { ResizeBoundary, transformManager } from '#lib/managers/edit/transform-manager.svelte.ts';
   import { getAssetMediaUrl } from '#lib/utils.ts';
   import { getAltText } from '#lib/utils/thumbnail-util.ts';
@@ -37,6 +43,8 @@
     return transforms.join(' ');
   });
 
+  let straightened = $derived(straightenStyle(transformManager.cropImageSize, imageAdjustManager.current.straighten));
+
   const edges = [ResizeBoundary.Top, ResizeBoundary.Right, ResizeBoundary.Bottom, ResizeBoundary.Left];
   const corners = [
     ResizeBoundary.TopLeft,
@@ -61,7 +69,10 @@
   });
 </script>
 
-<div class="flex size-full flex-col items-center justify-center p-8" bind:this={canvasContainer}>
+<div
+  class="flex size-full flex-col items-center justify-center p-8 max-md:h-1/2 max-md:p-4"
+  bind:this={canvasContainer}
+>
   <div
     class="crop-area max-h-full max-w-full transition-transform motion-reduce:transition-none"
     class:rotated={transformManager.normalizedRotation % 180 > 0}
@@ -74,9 +85,12 @@
       src={imageSrc}
       alt={$getAltText(toTimelineAsset(asset))}
       class="h-full transition-transform select-none motion-reduce:transition-none"
-      style:transform={imageTransform}
+      style:transform={`${imageTransform} ${straightened.transform}`}
+      style:clip-path={straightened.clipPath}
+      style:transition={straightened.clipPath && 'none'}
       style:filter={imageAdjustManager.filter}
     />
+    <AdjustPreview src={imageSrc} transform={imageTransform} />
     <div
       class={[
         'overlay pointer-events-none absolute top-0 size-full transition-colors motion-reduce:transition-none',
@@ -95,10 +109,11 @@
       <div
         class={[
           'grid size-full cursor-move transition-opacity motion-reduce:transition-none',
-          transformManager.isInteracting ? 'opacity-100' : 'opacity-0',
+          transformManager.isInteracting && $editorCropGuide.guide === 'thirds' ? 'opacity-100' : 'opacity-0',
         ]}
         onmousedown={(e) => transformManager.handleMouseDownOn(e, ResizeBoundary.None)}
       ></div>
+      <CropGuides />
 
       {#each edges as edge (edge)}
         {const rotatedEdge = $derived(rotateBoundary(edges, edge, transformManager.normalizedRotation / 90))}
@@ -123,6 +138,9 @@
         </button>
       {/each}
     </div>
+    {#if cropTools.isDrawing}
+      <CropDraw />
+    {/if}
   </div>
 </div>
 
@@ -190,6 +208,11 @@
   .crop-area.rotated {
     max-width: calc(100vh - 16 * var(--spacing));
     max-height: calc(100vw - 400px - 16 * var(--spacing));
+
+    @media (max-width: 767px) {
+      max-width: calc(50vh - 8 * var(--spacing));
+      max-height: calc(100vw - 8 * var(--spacing));
+    }
 
     .left,
     .right {

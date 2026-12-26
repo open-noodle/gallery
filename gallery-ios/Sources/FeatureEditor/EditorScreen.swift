@@ -10,7 +10,7 @@ import UIMotion
 public struct EditorScreen: View {
   @State private var model: EditorModel
   @Environment(\.strings) private var tr
-  @Environment(\.horizontalSizeClass) private var width
+  @State private var panel: CGFloat = 300
 
   public init(_ model: EditorModel) { _model = State(initialValue: model) }
 
@@ -94,6 +94,7 @@ public struct EditorScreen: View {
             .accessibilityIdentifier("editor-tools")
           }
           switch model.tool {
+          case .looks: LooksControls(model: model)
           case .transform: CropControls(model: model)
           case .adjust: AdjustControls(model: model)
           case .trim: TrimControls(model: model)
@@ -115,18 +116,22 @@ public struct EditorScreen: View {
         .disabled(model.isSaving)
       }
       .scrollBounceBehavior(.basedOnSize)
-      .frame(maxHeight: width == .regular ? 340 : 300)
+      .frame(maxHeight: panel)
       .fixedSize(horizontal: false, vertical: true)
       .background(.bar)
     }
+    // Half of the screen at most: the crop tools fit without scrolling on a phone, and a phone on its side keeps its photo.
+    .onGeometryChange(for: CGFloat.self) { min(max($0.size.height / 2, 200), 400) } action: { panel = $0 }
   }
 
   private var imageTools: [EditorTool] {
-    [EditorTool.transform, .adjust].filter { model.tools[$0, default: .hidden] != .hidden }
+    let all: [EditorTool] = model.support.looks ? [.looks, .adjust, .transform] : [.transform, .adjust]
+    return all.filter { model.tools[$0, default: .hidden] != .hidden }
   }
 
   private func title(_ tool: EditorTool) -> StringKey {
     switch tool {
+    case .looks: S.editor_looks
     case .transform: S.crop
     case .adjust: S.editor_adjust
     case .trim: S.edit

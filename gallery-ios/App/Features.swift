@@ -339,6 +339,8 @@ import UITimeline
     e.isOffline = offline
     e.isReadOnly = { settings.value.readOnly }
     e.feel = { Haptics.shared.play($0) }
+    e.cropGuide = { CropGuideChoice(text: settings.value.cropGuide) }
+    e.keepCropGuide = { choice in settings.change { $0.cropGuide = choice.text } }
     editing = e
     editorEntry = EditorEntry(e)
     rotation = BatchRotation(e)

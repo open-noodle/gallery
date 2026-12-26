@@ -44,7 +44,6 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
@@ -58,10 +57,16 @@ import androidx.compose.ui.unit.dp
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.ServerText
 import de.opennoodle.gallery.core.model.isServerAway
+import de.opennoodle.gallery.core.rest.editor.Adjust
+import de.opennoodle.gallery.core.rest.editor.AppliedLook
+import de.opennoodle.gallery.core.rest.editor.CropBox
 import de.opennoodle.gallery.core.rest.editor.CropFrame
+import de.opennoodle.gallery.core.rest.editor.CropGuideChoice
 import de.opennoodle.gallery.core.rest.editor.EditDraft
 import de.opennoodle.gallery.core.rest.editor.EditorState
 import de.opennoodle.gallery.core.rest.editor.PhotoSize
+import de.opennoodle.gallery.core.rest.editor.Straighten
+import de.opennoodle.gallery.core.rest.editor.autoAdjust
 import de.opennoodle.gallery.ui.design.components.Confirm
 import de.opennoodle.gallery.ui.design.components.EmptyState
 import de.opennoodle.gallery.ui.design.components.Icons
@@ -79,8 +84,11 @@ import de.opennoodle.gallery.ui.motion.Haptic
 import de.opennoodle.gallery.ui.motion.LocalHaptics
 import de.opennoodle.gallery.ui.motion.LocalMotionPolicy
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 
@@ -214,8 +222,11 @@ private fun Failure(error: AppError, onRetry: () -> Unit) {
 
 @Composable
 private fun Ready(open: OpenEdit, ready: EditorState.Ready, online: Boolean, wide: Boolean, ports: EditorPorts) {
-  val tools = EditorTool.of(ready.tools)
-  val tool = tools.getOrElse(open.tool) { tools.first() }
+  val tools = EditorTool.of(ready.tools, ready.support)
+  val tool = open.tool?.takeIf { it in tools } ?: tools.first()
+  val scope = rememberCoroutineScope()
+  val haptics = LocalHaptics.current
+  var guide by remember { mutableStateOf(ports.cropGuide) }
   val enabled = !ready.saving
   // Something to know first, or what went wrong.
   val (notice, failed) = when {
@@ -235,7 +246,7 @@ private fun Ready(open: OpenEdit, ready: EditorState.Ready, online: Boolean, wid
     if (tool == EditorTool.Trim) {
       TrimPreview(clip, ready.draft.trim!!, playing, { position = it }, { playing = false }, modifier)
     } else {
-      PhotoPreview(open, ready, tool == EditorTool.Crop && !ready.transformsLocked && enabled, ports, modifier)
+      PhotoPreview(open, ready, tool == EditorTool.Crop && !ready.transformsLocked && enabled, guide, ports, modifier)
     }
   }
   val panel: @Composable () -> Unit = {
@@ -244,12 +255,26 @@ private fun Ready(open: OpenEdit, ready: EditorState.Ready, online: Boolean, wid
         val place = Modifier.padding(horizontal = 20.dp, vertical = 8.dp).testTag("editor-notice")
         if (failed) Problem(notice, place) else Notice(notice, place, warning = false)
       }
-      if (tools.size > 1) ToolTabs(tools, tool) { open.tool = tools.indexOf(it) }
+      if (tools.size > 1) ToolTabs(tools, tool) {
+        open.tool = it
+        open.drawing = false
+      }
       val draft = ready.draft
       val session = open.session
+      val auto = {
+        open.samples?.let {
+          session.change(draft.coloured(autoAdjust(it.small.pixels, draft.adjust.invert)))
+          haptics.play(Haptic.Tick)
+        }
+        Unit
+      }
       when (tool) {
-        EditorTool.Crop -> CropPanel(
-          draft.ratio, enabled && !ready.transformsLocked && ready.size != null,
+        EditorTool.Looks -> LooksPanel(
+          draft, open.samples, enabled, onMove = { session.move(draft.looking(it)) }, onSettle = session::settle,
+          onPick = { look -> session.change(draft.looking(look?.let { AppliedLook(it) })) }, onAuto = auto,
+        )
+        EditorTool.Crop -> { val crops = enabled && !ready.transformsLocked && ready.size != null; CropPanel(
+          draft.ratio, crops,
           onTurn = { session.change(draft.turned(it)) },
           onFlipHorizontally = { session.change(draft.flippedHorizontally()) },
           onFlipVertically = { session.change(draft.flippedVertically()) },
@@ -258,9 +283,45 @@ private fun Ready(open: OpenEdit, ready: EditorState.Ready, online: Boolean, wid
             session.change(draft.copy(ratio = ratio, transform = draft.transform.copy(crop = frame?.crop ?: draft.transform.crop)))
           },
         )
+        LevelPanel(
+          draft.shownDegrees.takeIf { ready.support.straighten }, open.straightened, open.drawing, guide, crops,
+          onMove = {
+            open.straightened = null
+            open.straightening = true
+            session.move(draft.straightened(it))
+          },
+          onSettle = {
+            open.straightening = false
+            session.settle()
+          },
+          onStraighten = {
+            open.samples?.let { samples ->
+              scope.launch {
+                val found = withContext(Dispatchers.Default) { samples.findStraight() }
+                open.straightened = when {
+                  found == null -> Straightened.Unclear
+                  abs(found) < Straighten.STRAIGHT -> Straightened.Already
+                  else -> null
+                }
+                val now = (session.state.value as? EditorState.Ready)?.draft
+                if (found != null && now != null) session.change(now.copy(adjust = now.adjust.copy(straighten = if (open.straightened == null) found else 0.0)))
+                haptics.play(Haptic.Tick)
+              }
+            }
+          },
+          onDraw = { open.drawing = !open.drawing },
+          onGuide = {
+            guide = it
+            ports.cropGuide = it
+          },
+        ) }
         EditorTool.Adjust -> AdjustPanel(
-          draft.adjust, enabled, onMove = { session.move(draft.copy(adjust = it)) }, onSettle = session::settle,
-          onChange = { session.change(draft.copy(adjust = it)) },
+          draft.adjust, ready.support, enabled, open.samples != null, onMove = { session.move(draft.coloured(it)) }, onSettle = session::settle,
+          onChange = { to ->
+            // A negative keeps its look, which is drawn on the positive.
+            session.change(if (to.invert != draft.adjust.invert) draft.copy(adjust = to) else draft.coloured(to))
+          },
+          onAuto = auto,
         )
         EditorTool.Trim -> { val trim = draft.trim!!; TrimPanel(
           trim, position, playing, enabled,
@@ -277,7 +338,11 @@ private fun Ready(open: OpenEdit, ready: EditorState.Ready, online: Boolean, wid
         ) }
       }
       // A video's own reset is "Reset to full duration".
-      if (tool != EditorTool.Trim) ResetRow(enabled && ready.canReset, session::reset)
+      if (tool != EditorTool.Trim) ResetRow(enabled && ready.canReset) {
+        open.straightened = null
+        open.drawing = false
+        session.reset()
+      }
     }
   }
 
@@ -308,6 +373,7 @@ private fun ToolTabs(tools: List<EditorTool>, shown: EditorTool, onPick: (Editor
         ) {
           Icon(
             when (tool) {
+              EditorTool.Looks -> EditorIcons.Looks
               EditorTool.Crop -> EditorIcons.Crop
               EditorTool.Adjust -> EditorIcons.Adjust
               EditorTool.Trim -> EditorIcons.Trim
@@ -317,6 +383,7 @@ private fun ToolTabs(tools: List<EditorTool>, shown: EditorTool, onPick: (Editor
           Text(
             tr(
               when (tool) {
+                EditorTool.Looks -> S.editor_looks
                 EditorTool.Crop -> S.crop
                 EditorTool.Adjust -> S.editor_adjust
                 EditorTool.Trim -> S.editor_trim
@@ -332,7 +399,7 @@ private fun ToolTabs(tools: List<EditorTool>, shown: EditorTool, onPick: (Editor
 
 /** The unedited photo, its colours drawn live, a frame after the other. */
 @Composable
-private fun PhotoPreview(open: OpenEdit, ready: EditorState.Ready, cropping: Boolean, ports: EditorPorts, modifier: Modifier) {
+private fun PhotoPreview(open: OpenEdit, ready: EditorState.Ready, cropping: Boolean, guide: CropGuideChoice, ports: EditorPorts, modifier: Modifier) {
   val window = LocalWindowInfo.current.containerSize
   val longest = max(window.width, window.height).coerceIn(720, MAX_PICTURE)
   val source by produceState<Bitmap?>(null, open.photo) {
@@ -345,14 +412,17 @@ private fun PhotoPreview(open: OpenEdit, ready: EditorState.Ready, cropping: Boo
     }
   }
   val bitmap = source ?: return Box(modifier)
-  val renderer = remember(bitmap) { AdjustRenderer(bitmap) }
+  val drawing = LocalDrawing.current
+  val renderer = remember(bitmap) { AdjustRenderer(bitmap, on = drawing) }
   androidx.compose.runtime.DisposableEffect(renderer) { onDispose { renderer.release() } }
   var shown by remember(renderer) { mutableStateOf(renderer.original) }
+  LaunchedEffect(bitmap) { open.samples = withContext(drawing) { Samples(bitmap) } }
   val adjust = ready.draft.adjust
-  val latest by androidx.compose.runtime.rememberUpdatedState(adjust)
+  // Without a vignette neither the crop nor the straightening changes the pixels: the canvas draws those.
+  val latest by androidx.compose.runtime.rememberUpdatedState(if (adjust.vignette == 0.0) adjust.colours() to CropBox.Whole else adjust to ready.draft.transform.crop)
   LaunchedEffect(renderer) {
-    snapshotFlow { latest }.conflate().collect {
-      shown = renderer.render(it)
+    snapshotFlow { latest }.conflate().collect { (colours: Adjust, region: CropBox) ->
+      shown = renderer.render(colours, region)
       // The other buffer is written next; this one is drawn in the coming frame first.
       withFrameNanos { }
     }
@@ -365,9 +435,13 @@ private fun PhotoPreview(open: OpenEdit, ready: EditorState.Ready, cropping: Boo
   val draft: EditDraft = ready.draft
   val frame = CropFrame(size, draft.transform.orientation, draft.transform.crop, draft.ratio)
   PhotoCanvas(
-    shown, frame, cropping,
+    shown, adjust.straighten, frame, cropping, open.drawing, guide, open.straightening,
+    onDraw = { from, to, least -> open.session.move(draft.boxed(frame.drawn(from.x.toDouble(), from.y.toDouble(), to.x.toDouble(), to.y.toDouble(), least.toDouble()))) },
     onMove = { start, grip, dx, dy -> open.session.move(draft.cropped(frame.dragged(start, grip, dx, dy))) },
-    onSettle = open.session::settle,
+    onSettle = {
+      open.drawing = false
+      open.session.settle()
+    },
     modifier = modifier.graphicsLayer { alpha = appear.value },
   )
 }

@@ -21,7 +21,7 @@
   let videoSrc = $derived(getAssetPlaybackUrl({ id: asset.id, cacheKey: asset.thumbhash }));
 </script>
 
-<div class="flex size-full flex-col items-center justify-center gap-4 p-4">
+<div class="flex size-full flex-col items-center justify-center gap-4 p-4 max-md:h-1/2">
   <!-- Video player (no native controls — TrimTimeline handles playback) -->
   <div class="relative flex min-h-0 w-full flex-1 items-center justify-center">
     <video
