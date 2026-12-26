@@ -17,6 +17,7 @@ import de.opennoodle.gallery.core.db.DatabaseBackupFacts
 import de.opennoodle.gallery.core.db.DatabaseServerCache
 import de.opennoodle.gallery.core.db.DeviceStore
 import de.opennoodle.gallery.core.db.openTestDatabase
+import de.opennoodle.gallery.core.device.CameraPhotos
 import de.opennoodle.gallery.core.device.DeviceIndex
 import de.opennoodle.gallery.core.device.DeviceScanner
 import de.opennoodle.gallery.core.device.Phone
@@ -167,8 +168,9 @@ class App(
   }
   val device = DeviceIndex(scope, phone, deviceStore, phone, sessions.state, signals)
   val facts = wrapFacts(DatabaseBackupFacts(db))
+  private val cameraPhotos = CameraPhotos(phone) { setOf(CAMERA_APP) }
   val engine = BackupEngine(
-    scope, sessions, connection, facts, device, phone, sync, journal, conditions, limits = limits, clock = { install.clock }, steps = watch,
+    scope, sessions, connection, facts, device, phone, sync, journal, conditions, cameraPhotos::has, limits = limits, clock = { install.clock }, steps = watch,
     log = { text, e -> logged += "$text ${e?.stackTraceToString() ?: ""}" },
   )
 

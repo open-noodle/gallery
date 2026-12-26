@@ -64,11 +64,12 @@ class UploadsIntoCollections(private val engine: BackupEngine, private val facts
     AttemptError.TooLarge, AttemptError.Rejected -> AppError.Validation(request.detail)
     AttemptError.Changed, AttemptError.Unreadable, AttemptError.Failed, null -> AppError.Unreachable
   }
-
-  private val CollectionTarget.destination: Destination
-    get() = when (this) {
-      is CollectionTarget.Album -> Destination.Album(album)
-      is CollectionTarget.SpaceAlbum -> Destination.Album(album)
-      is CollectionTarget.Space -> Destination.Space(space)
-    }
 }
+
+/** A space album is an album as far as adding goes. */
+internal val CollectionTarget.destination: Destination
+  get() = when (this) {
+    is CollectionTarget.Album -> Destination.Album(album)
+    is CollectionTarget.SpaceAlbum -> Destination.Album(album)
+    is CollectionTarget.Space -> Destination.Space(space)
+  }

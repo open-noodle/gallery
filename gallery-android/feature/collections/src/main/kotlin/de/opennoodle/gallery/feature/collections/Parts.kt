@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.SnackbarHostState
@@ -229,13 +230,19 @@ internal fun failure(error: AppError?, what: StringKey): String = when {
   else -> tr(what)
 }
 
-/** A row of a sheet that picks an album, a space or a folder: its picture, its name. Rows of a [de.opennoodle.gallery.ui.design.components.Group]. */
+/**
+ * A row of a sheet that picks an album, a space or a folder: its picture, its name. Rows of a [de.opennoodle.gallery.ui.design.components.Group].
+ * [checked]: one of many that can be chosen, with a check where it is.
+ */
 @Composable
 internal fun PickRow(
-  label: String, tag: String, onClick: () -> Unit, modifier: Modifier = Modifier, sub: String? = null, enabled: Boolean = true, picture: @Composable () -> Unit,
+  label: String, tag: String, onClick: () -> Unit, modifier: Modifier = Modifier, sub: String? = null, enabled: Boolean = true, checked: Boolean? = null,
+  picture: @Composable () -> Unit,
 ) {
+  val pressed = if (checked == null) Modifier.clickable(enabled, role = Role.Button, onClick = onClick)
+  else Modifier.toggleable(checked, enabled = enabled, role = Role.Checkbox) { onClick() }
   Row(
-    modifier.fillMaxWidth().heightIn(min = 56.dp).testTag(tag).clickable(enabled, role = Role.Button, onClick = onClick).alpha(if (enabled) 1f else .5f)
+    modifier.fillMaxWidth().heightIn(min = 56.dp).testTag(tag).then(pressed).alpha(if (enabled) 1f else .5f)
       .padding(start = 18.dp, end = 14.dp, top = 8.dp, bottom = 8.dp),
     Arrangement.spacedBy(16.dp), Alignment.CenterVertically,
   ) {
@@ -244,6 +251,8 @@ internal fun PickRow(
       Text(label, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
       if (sub != null) Text(sub, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
     }
+    if (checked == true) Icon(Icons.Check, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.primary)
+    else if (checked == false) Spacer(Modifier.size(24.dp))
   }
 }
 

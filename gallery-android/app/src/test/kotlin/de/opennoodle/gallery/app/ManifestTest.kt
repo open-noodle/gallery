@@ -142,14 +142,21 @@ class ManifestTest {
     .associate { it.getAttribute("android:name").removePrefix("android.permission.") to it.getAttribute("android:maxSdkVersion") }
 
   @Test
-  fun `no service in the foreground where there are transfer jobs, so nothing to declare at Play`() {
+  fun `backup has no service in the foreground where there are transfer jobs, and the camera bubble is the one declared at Play`() {
     val declared = permissions()
-    assertEquals("33", declared["FOREGROUND_SERVICE"])
-    assertEquals(emptyList<String>(), declared.keys.filter { it.startsWith("FOREGROUND_SERVICE_") })
-    val service = application.getElementsByTagName("service").elements().single { it.getAttribute("android:foregroundServiceType").isNotEmpty() }
-    assertEquals("@bool/backup_service", service.getAttribute("android:enabled"))
-    assertEquals("dataSync", service.getAttribute("android:foregroundServiceType"))
+    // The bubble's service runs on every version; backup's only before transfer jobs.
+    assertEquals("", declared["FOREGROUND_SERVICE"])
+    assertEquals(listOf("FOREGROUND_SERVICE_SPECIAL_USE"), declared.keys.filter { it.startsWith("FOREGROUND_SERVICE_") })
+    val services = application.getElementsByTagName("service").elements().filter { it.getAttribute("android:foregroundServiceType").isNotEmpty() }
+    val backup = services.single { it.getAttribute("android:foregroundServiceType") == "dataSync" }
+    assertEquals("@bool/backup_service", backup.getAttribute("android:enabled"))
     assertEquals(listOf("true", "false"), listOf("values", "values-v34").map { xml("res/$it/background.xml").getElementsByTagName("bool").elements().single().textContent })
+    val bubble = services.single { it.getAttribute("android:foregroundServiceType") == "specialUse" }
+    assertEquals(".bubble.CameraBubbleService", bubble.getAttribute("android:name"))
+    // Play asks why; the answer is in the manifest.
+    val property = bubble.getElementsByTagName("property").elements().single()
+    assertEquals("android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE", property.getAttribute("android:name"))
+    assertEquals(2, services.size)
   }
 
   @Test
