@@ -1,7 +1,9 @@
 package de.opennoodle.gallery.app
 
+import android.content.ContentUris
 import android.content.Context
 import android.graphics.Bitmap
+import android.provider.MediaStore
 import android.view.TextureView
 import androidx.annotation.OptIn
 import androidx.compose.runtime.Composable
@@ -18,10 +20,19 @@ import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import de.opennoodle.gallery.core.api.AssetDetails
+import de.opennoodle.gallery.core.api.DeviceFileType
+import de.opennoodle.gallery.core.api.OriginalsNotAllowedException
+import de.opennoodle.gallery.core.media.AndroidDeviceLibrary
+import de.opennoodle.gallery.core.media.AndroidOriginals
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.AppException
+import de.opennoodle.gallery.core.model.Capability
+import de.opennoodle.gallery.core.model.DeviceKey
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.SessionState
+import de.opennoodle.gallery.core.rest.editor.CropGuideChoice
+import de.opennoodle.gallery.core.rest.editor.DepthMap
+import de.opennoodle.gallery.core.rest.editor.EditPlace
 import de.opennoodle.gallery.core.rest.editor.EditServer
 import de.opennoodle.gallery.core.rest.editor.EditSession
 import de.opennoodle.gallery.core.rest.editor.EditTools
@@ -29,13 +40,21 @@ import de.opennoodle.gallery.core.rest.editor.EditorServer
 import de.opennoodle.gallery.feature.editor.EditorClip
 import de.opennoodle.gallery.feature.editor.EditorPorts
 import de.opennoodle.gallery.feature.editor.EditorStage
+import de.opennoodle.gallery.feature.editor.PhonePhotos
+import de.opennoodle.gallery.feature.editor.editorDepth
 import de.opennoodle.gallery.feature.editor.editorPicture
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.withContext
 import okhttp3.Call
+import java.io.File
+import java.io.FileNotFoundException
+import java.time.Duration
 
 /** The editor of this session, over the viewer; it comes back after the process was ended, with what it showed. */
 @Composable
@@ -52,6 +71,10 @@ fun rememberEditor(core: AppCore, context: Context): EditorStage {
 
 /** Which tools [photo] has in the editor here and now; null: none, and no Edit button. */
 fun AppCore.editTools(photo: AssetDetails): EditTools? = EditTools.of(photo, viewer(), EditorServer.of(facts.state.value))
+
+/** Where [photo] is edited here and now; null: nowhere. */
+fun AppCore.editPlace(photo: AssetDetails): EditPlace? =
+  EditPlace.of(photo, online = connection.link.value?.isAvailable == true, readOnly = appSettings.state.value.readOnly)
 
 private class AppEditorPorts(private val core: AppCore, private val context: Context, scope: CoroutineScope) : EditorPorts {
   override val online: StateFlow<Boolean> =
@@ -70,6 +93,13 @@ private class AppEditorPorts(private val core: AppCore, private val context: Con
     return editorPicture(bytes, longest)
   }
 
+  override val makesDepth: Boolean get() = Capability.SpatialScene in core.facts.state.value.capabilities()
+
+  override suspend fun depth(photo: RemoteId): DepthMap {
+    val bytes = core.connection.picture(session, listOf("assets", "$photo", "adjust", "depth"), emptyList(), PICTURE_LIMIT, Duration.ofSeconds(60))
+    return editorDepth(bytes)
+  }
+
   @OptIn(UnstableApi::class)
   override fun clip(photo: RemoteId): EditorClip? {
     val active = (core.sessions.state.value as? SessionState.Active)?.session ?: return null
@@ -81,6 +111,14 @@ private class AppEditorPorts(private val core: AppCore, private val context: Con
     return ExoEditorClip(context, source)
   }
 
+  override var cropGuide: CropGuideChoice
+    get() = CropGuideChoice.of(core.appSettings.state.value.cropGuide)
+    set(value) = core.appSettings.change { it.copy(cropGuide = value.text) }
+
+  override val markup = AppMarkupKept(core)
+
+  override val phone: PhonePhotos = AppPhonePhotos(context)
+
   override fun saved(photo: RemoteId) {
     // The new pictures came with the edit's event, which the sync stored: the viewer and the grids follow on their own.
     core.sync.request()
@@ -88,6 +126,39 @@ private class AppEditorPorts(private val core: AppCore, private val context: Con
 
   private companion object {
     const val PICTURE_LIMIT = 40 * 1024 * 1024
+  }
+}
+
+private class AppPhonePhotos(private val context: Context) : PhonePhotos {
+  private val originals = AndroidOriginals(context)
+  private val library = AndroidDeviceLibrary(context)
+
+  // Anything in it is of a process that ended.
+  override val folder = File(context.cacheDir, "editor").also { it.deleteRecursively() }
+
+  override suspend fun read(photo: DeviceKey, into: File) = withContext(Dispatchers.IO) {
+    val file = try {
+      originals.open(photo, DeviceFileType.Image).input
+    } catch (_: OriginalsNotAllowedException) {
+      // The user keeps to themselves where photos were taken: then the copy does not say it either.
+      if (MediaStore.getVersion(context, photo.volume) != photo.storeVersion) throw FileNotFoundException("the store was rebuilt")
+      val address = ContentUris.withAppendedId(MediaStore.Images.Media.getContentUri(photo.volume), photo.id)
+      context.contentResolver.openInputStream(address) ?: throw FileNotFoundException("no answer for a file")
+    }
+    file.use { from -> into.outputStream().use { from.copyTo(it) } }
+    Unit
+  }
+
+  override suspend fun add(name: String, photo: File) = withContext(Dispatchers.IO) {
+    val made = library.create(name, "image/jpeg", isVideo = false)
+    try {
+      made.open().use { out -> photo.inputStream().use { it.copyTo(out) } }
+      made.publish()
+    } catch (e: Throwable) {
+      withContext(NonCancellable) { made.discard() }
+      throw e
+    }
+    Unit
   }
 }
 

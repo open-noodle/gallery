@@ -26,6 +26,7 @@ import { FaceRepairDeclineRepository } from 'src/repositories/face-repair-declin
 import { FaceRepairScanRepository } from 'src/repositories/face-repair-scan.repository.js';
 import { FaceRepairRepository } from 'src/repositories/face-repair.repository.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
+import { MetadataRepository } from 'src/repositories/metadata.repository.js';
 import { SharedSpaceRepository } from 'src/repositories/shared-space.repository.js';
 import { DB } from 'src/schema/index.js';
 import { BASE_SERVICE_DEPENDENCIES } from 'src/services/base.service.js';
@@ -110,6 +111,10 @@ export const newGalleryMockRepository = <T>(key: ClassConstructor<T>) => {
     case VideoFaceRepository:
     case PersonCoverRepository: {
       return automock(key);
+    }
+
+    case MetadataRepository: {
+      return automock(MetadataRepository, { args: [{ setContext: () => {} }] });
     }
 
     case QueueMaintenanceRepository: {

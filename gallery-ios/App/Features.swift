@@ -23,6 +23,7 @@ import FeatureSearch
 import FeatureSpaces
 import FeatureViewer
 import GalleryImages
+import struct GalleryPhotos.PhotoAdder
 import struct GalleryPhotos.PhotoDeleter
 import GalleryStrings
 import SwiftUI
@@ -334,11 +335,19 @@ import UITimeline
       server: EditorCalls(caller), readiness: SyncEditReadiness(sync: sync), pictures: EditorServerPictures(connection: connection, session: session),
       frames: originalVideo(originals), strings: strings, toasts: toasts
     )
+    e.device = LibraryEditing(adder: PhotoAdder())
     e.user = { user }
     e.support = { facts.value.editorSupport }
+    e.makesDepth = { facts.value.features?.spatialScene ?? false }
     e.isOffline = offline
     e.isReadOnly = { settings.value.readOnly }
     e.feel = { Haptics.shared.play($0) }
+    e.cropGuide = { CropGuideChoice(text: settings.value.cropGuide) }
+    e.keepCropGuide = { choice in settings.change { $0.cropGuide = choice.text } }
+    e.markup.signature = { settings.value.signature(of: user.description) }
+    e.markup.keepSignature = { made in settings.change { $0.keep(made, of: user.description) } }
+    e.markup.stickers = { settings.value.stickers }
+    e.markup.keepStickers = { now in settings.change { $0.stickers = now } }
     editing = e
     editorEntry = EditorEntry(e)
     rotation = BatchRotation(e)
@@ -467,6 +476,7 @@ import UITimeline
     connectEditor()
     connectCleanup()
     connectSlideshow()
+    connectCreate()
     connectLocked()
     connectFolders()
     connectScenes()
@@ -678,8 +688,15 @@ import UITimeline
 
   /// Full screen over whatever is on top, the viewer included; it closes itself.
   private func edit(_ row: ViewerRow) {
-    guard !isEditing, let id = row.ref.remote else { return }
-    let model = EditorModel(editing, id: id)
+    guard !isEditing else { return }
+    let model: EditorModel
+    if let photo = editorEntry.onDevice(row) {
+      model = EditorModel(editing, photo: photo)
+    } else if let id = row.ref.remote {
+      model = EditorModel(editing, id: id)
+    } else {
+      return
+    }
     guard let host = sheets.present(AnyView(EditorScreen(model)), fullScreen: true) else { return }
     isEditing = true
     model.onClose = { [weak self, weak host] in

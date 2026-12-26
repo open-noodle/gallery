@@ -29,21 +29,57 @@ public struct EditorCalls: EditorServer {
     try await caller.send(ApiRequest(method: "DELETE", path: ["assets", id.description, "edits"]))
   }
 
-  public func adjust(_ id: RemoteId) async throws -> ImageAdjust {
-    let a: WireAdjust = try await caller.fetch(ApiRequest(method: "GET", path: ["assets", id.description, "adjust"]))
-    return ImageAdjust(exposure: a.exposure ?? 0, contrast: a.contrast ?? 0, saturation: a.saturation ?? 0, invert: a.invert ?? false)
+  public func adjust(_ id: RemoteId) async throws -> AdjustRead {
+    let answer: [String: JSONValue] = try await caller.fetch(ApiRequest(method: "GET", path: ["assets", id.description, "adjust"]))
+    return adjustRead(answer)
   }
 
-  public func setAdjust(_ id: RemoteId, _ adjust: ImageAdjust) async throws {
-    let body = try caller.encode(JSONValue.object([
-      "exposure": .double(adjust.exposure), "contrast": .double(adjust.contrast), "saturation": .double(adjust.saturation),
-      "invert": .bool(adjust.invert),
-    ]))
+  public func setAdjust(_ id: RemoteId, _ adjust: ImageAdjust, _ support: AdjustSupport) async throws {
+    let body = try caller.encode(JSONValue.object(Self.wire(adjust, support)))
     try await caller.send(ApiRequest(method: "PUT", path: ["assets", id.description, "adjust"], body: body))
   }
 
   public func removeAdjust(_ id: RemoteId) async throws {
     try await caller.send(ApiRequest(method: "DELETE", path: ["assets", id.description, "adjust"]))
+  }
+
+  /// The server answers 404 when it knows no drawings.
+  public func markup(_ id: RemoteId) async throws -> MarkupRead? {
+    do {
+      let read: WireMarkup = try await caller.fetch(ApiRequest(method: "GET", path: ["assets", id.description, "markup"]))
+      let marks = read.marks.compactMap { $0.value?.mark }
+      return MarkupRead(marks, hasUnknown: marks.count < read.marks.count)
+    } catch AppError.gone {
+      return nil
+    }
+  }
+
+  public func setMarkup(_ id: RemoteId, _ markup: MarkupUpload) async throws {
+    let body = try caller.encode(JSONValue.object(Self.wire(markup)))
+    try await caller.send(ApiRequest(method: "PUT", path: ["assets", id.description, "markup"], body: body))
+  }
+
+  public func removeMarkup(_ id: RemoteId) async throws {
+    try await caller.send(ApiRequest(method: "DELETE", path: ["assets", id.description, "markup"]))
+  }
+
+  public func saveCopy(
+    _ id: RemoteId, _ edits: [AssetEdit], _ adjust: ImageAdjust?, _ support: AdjustSupport, _ markup: MarkupUpload?
+  ) async throws -> EditCopy {
+    var values: [String: JSONValue] = [:]
+    // The server refuses an empty list.
+    if !edits.isEmpty { values["edits"] = .array(edits.map(Self.wire)) }
+    if let adjust { values["adjust"] = .object(Self.wire(adjust, support)) }
+    if let markup { values["markup"] = .object(Self.wire(markup)) }
+    let made: WireEditCopy = try await caller.fetch(
+      ApiRequest(method: "POST", path: ["assets", id.description, "edits", "copy"], body: try caller.encode(JSONValue.object(values))))
+    guard let copy = RemoteId(made.id) else { throw AppError.unsupported }
+    return EditCopy(id: copy, isStacked: made.stackId != nil)
+  }
+
+  public func faces(_ id: RemoteId) async throws -> [UnitRect] {
+    let all: [Tolerant<WireFaceBox>] = try await caller.fetch(ApiRequest(method: "GET", path: ["faces"], query: [("id", [id.description])]))
+    return all.compactMap { $0.value?.box }
   }
 
   /// The server answers 404 for a video that is not trimmed.
@@ -74,6 +110,42 @@ public struct EditorCalls: EditorServer {
     return Set(read.editableAssetIds.compactMap(RemoteId.init)).intersection(ids)
   }
 
+  /// Only what the server knows.
+  private static func wire(_ adjust: ImageAdjust, _ support: AdjustSupport) -> [String: JSONValue] {
+    var values: [String: JSONValue] = ["invert": .bool(adjust.invert)]
+    for amount in ImageAdjust.Amount.allCases where amount.isFirst || support.looks { values[amount.rawValue] = .double(adjust[amount]) }
+    if support.straighten { values["straighten"] = .double(adjust.straighten) }
+    if support.portrait { values.merge(wire(adjust.portrait)) { $1 } }
+    return values
+  }
+
+  private static func wire(_ p: Portrait) -> [String: JSONValue] {
+    [
+      "blur": .double(p.blur), "backdrop": .double(p.backdrop), "focus": .double(p.focus), "light": .string(p.light.rawValue),
+      "lightStrength": .double(p.lightStrength), "lightX": .double(p.lightX), "lightY": .double(p.lightY), "lightSize": .double(p.lightSize),
+    ]
+  }
+
+  private static func wire(_ markup: MarkupUpload) -> [String: JSONValue] {
+    var values: [String: JSONValue] = [
+      "marks": .array(markup.marks.map { .object(wire($0)) }), "ink": .string(markup.ink.base64EncodedString()),
+    ]
+    if let highlight = markup.highlight { values["highlight"] = .string(highlight.base64EncodedString()) }
+    return values
+  }
+
+  private static func wire(_ mark: MarkupMark) -> [String: JSONValue] {
+    var values: [String: JSONValue] = [
+      "kind": .string(mark.kind.rawValue), "color": .string(mark.color), "width": .double(mark.width), "opacity": .double(mark.opacity),
+      "points": .array(mark.points.map { .double($0) }),
+    ]
+    if let text = mark.text { values["text"] = .string(text) }
+    if let font = mark.font { values["font"] = .string(font.rawValue) }
+    if mark.filled { values["filled"] = .bool(true) }
+    if let strokes = mark.strokes { values["strokes"] = .array(strokes.map { .array($0.map { .double($0) }) }) }
+    return values
+  }
+
   static func wire(_ edit: AssetEdit) -> JSONValue {
     switch edit {
     case let .crop(r):
@@ -97,6 +169,11 @@ func durationSeconds(_ value: JSONValue?) -> Double? {
     return h * 3600 + m * 60 + s
   default: return nil
   }
+}
+
+struct WireEditCopy: Decodable {
+  var id: String
+  var stackId: String?
 }
 
 struct WireEditableAsset: Decodable {
@@ -198,11 +275,72 @@ struct WireEdit: Decodable {
   }
 }
 
-struct WireAdjust: Decodable {
-  var exposure: Double?
-  var contrast: Double?
-  var saturation: Double?
-  var invert: Bool?
+struct WireMarkup: Decodable {
+  var marks: [Tolerant<WireMark>] = []
+}
+
+/// Nil `mark` for a kind or font this app does not know.
+struct WireMark: Decodable {
+  var kind: String
+  var color: String
+  var width: Double
+  var opacity: Double
+  var points: [Double]
+  var text: String?
+  var font: String?
+  var filled: Bool?
+  var strokes: [[Double]]?
+
+  var mark: MarkupMark? {
+    guard let kind = MarkupKind(rawValue: kind), font == nil || MarkupFont(rawValue: font!) != nil else { return nil }
+    return MarkupMark(
+      kind, points: points, color: color, width: width, opacity: opacity, text: text, font: font.flatMap(MarkupFont.init),
+      filled: filled ?? false, strokes: strokes)
+  }
+}
+
+/// The answer names every value its server knows, so what is missing is what it cannot do.
+func adjustRead(_ answer: [String: JSONValue]) -> AdjustRead {
+  func number(_ name: String) -> Double {
+    switch answer[name] {
+    case let .int(n): Double(n)
+    case let .double(n): n
+    default: 0
+    }
+  }
+  var adjust = ImageAdjust(straighten: number("straighten"))
+  if case .bool(true) = answer["invert"] { adjust.invert = true }
+  for amount in ImageAdjust.Amount.allCases { adjust[amount] = number(amount.rawValue) }
+  var known = Set(ImageAdjust.Amount.allCases.map(\.rawValue) + ["invert", "straighten"])
+  // A light this app does not know cannot be drawn or sent back: the portrait stays the server's.
+  var light: PortraitLight?
+  if case let .string(name) = answer["light"] { light = PortraitLight(rawValue: name) }
+  if let light {
+    adjust.portrait = Portrait(
+      blur: number("blur"), backdrop: number("backdrop"), focus: number("focus"), light: light, lightStrength: number("lightStrength"),
+      lightX: number("lightX"), lightY: number("lightY"), lightSize: number("lightSize"))
+    known.formUnion(["blur", "backdrop", "focus", "light", "lightStrength", "lightX", "lightY", "lightSize"])
+  }
+  return AdjustRead(adjust, support: AdjustSupport(
+    looks: answer["highlights"] != nil, straighten: answer["straighten"] != nil, portrait: light != nil,
+    hasMore: !known.isSuperset(of: answer.keys)))
+}
+
+/// A face as `GET /faces` answers: its corners in pixels of the picture it was found in.
+struct WireFaceBox: Decodable {
+  var imageWidth: Double
+  var imageHeight: Double
+  var boundingBoxX1: Double
+  var boundingBoxY1: Double
+  var boundingBoxX2: Double
+  var boundingBoxY2: Double
+
+  var box: UnitRect? {
+    guard imageWidth > 0, imageHeight > 0, boundingBoxX2 > boundingBoxX1, boundingBoxY2 > boundingBoxY1 else { return nil }
+    return UnitRect(
+      x: boundingBoxX1 / imageWidth, y: boundingBoxY1 / imageHeight, width: (boundingBoxX2 - boundingBoxX1) / imageWidth,
+      height: (boundingBoxY2 - boundingBoxY1) / imageHeight)
+  }
 }
 
 struct WireTrim: Decodable {
@@ -224,7 +362,9 @@ extension ServerFacts {
   /// What its editor may offer. Unknown until version and features were read: nothing then.
   public var editorSupport: EditorSupport {
     guard let version else { return .none }
-    return EditorSupport(
+    var support = EditorSupport(
       version: (version.major, version.minor, version.patch, version.prerelease), declaredSyncTypes: features?.syncRequestTypes)
+    support.copies = features?.editCopy ?? false
+    return support
   }
 }

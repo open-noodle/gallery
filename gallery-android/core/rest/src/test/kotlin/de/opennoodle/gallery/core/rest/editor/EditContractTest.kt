@@ -23,7 +23,11 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import mockwebserver3.Dispatcher
+import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
+import mockwebserver3.RecordedRequest
+import okhttp3.Headers
 import okhttp3.OkHttpClient
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -58,7 +62,12 @@ class EditContractTest(private val server: String) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val web = MockWebServer()
     val contract = ContractDispatcher(ContractFixtures.load(fixtures) { it.drop(4) in only }, once = true)
-    web.dispatcher = contract
+    web.dispatcher = object : Dispatcher() {
+      // None of these servers knew drawings yet: they answer as to any address they do not have.
+      override fun dispatch(request: RecordedRequest) =
+        if (request.url.encodedPath.endsWith("/markup")) MockResponse(404, Headers.headersOf("Content-Type", "application/json"), """{"message":"Not Found"}""")
+        else contract.dispatch(request)
+    }
     web.start()
     try {
       block(Scene(EditServer(HttpTransport(OkHttpClient().patient(), { web.url("/api") })), scope))

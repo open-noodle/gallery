@@ -25,6 +25,7 @@ import {
 } from 'src/enum.js';
 import type { ImageAdjust } from 'src/gallery/dtos/image-adjust.dto.js';
 import { getRelativeEncodedVideoPath, getRelativePersonThumbnailPath } from 'src/gallery/utils/storage-keys.js';
+import { frameOf, straightenBitmap } from 'src/gallery/utils/straighten.js';
 import { AssetJobRepository } from 'src/repositories/asset-job.repository.js';
 import { BoundingBox } from 'src/repositories/machine-learning.repository.js';
 import { EmbeddedImage } from 'src/repositories/media.repository.js';
@@ -292,7 +293,7 @@ export class MediaService extends BaseService {
     return best ? { buffer: best.buffer, format: best.format } : null;
   }
 
-  private async extractOriginalImage(
+  protected async extractOriginalImage(
     asset: ThumbnailAsset,
     image: SystemConfig['image'],
     useEdits = false,
@@ -333,7 +334,7 @@ export class MediaService extends BaseService {
     adjust?: ImageAdjust,
   ) {
     const original = await this.extractOriginalImage(asset, image, useEdits, localOriginalPath);
-    using bitmap = original.bitmap;
+    using bitmap = await straightenBitmap(original.bitmap, adjust);
     const { generateFullsize, convertFullsize, extracted } = original;
     const { isTransparent } = bitmap;
 
@@ -913,16 +914,16 @@ export class MediaService extends BaseService {
           x2: crop.parameters.x + crop.parameters.width,
           y2: crop.parameters.y + crop.parameters.height,
         }
-      : undefined;
+      : frameOf(asset.edits, getDimensions(asset.exifInfo!));
 
     const originalDimensions = getDimensions(asset.exifInfo!);
     const assetFaces = await this.personRepository.getFaces(asset.id, { viewingUserId: asset.ownerId });
     const ocrData = await this.ocrRepository.getByAssetId(asset.id, {});
 
-    const faceStatuses = checkFaceVisibility(assetFaces, originalDimensions, cropBox);
+    const faceStatuses = checkFaceVisibility(assetFaces, originalDimensions, cropBox, asset.edits);
     await this.personRepository.updateVisibility(faceStatuses.visible, faceStatuses.hidden);
 
-    const ocrStatuses = checkOcrVisibility(ocrData, originalDimensions, cropBox);
+    const ocrStatuses = checkOcrVisibility(ocrData, originalDimensions, cropBox, asset.edits);
     const searchText = (cropBox ? ocrStatuses.visible : ocrData)
       .flatMap(({ text }) => tokenizeForSearch(text))
       .join(' ');
