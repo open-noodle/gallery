@@ -11,9 +11,11 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.Instant
 import java.time.LocalDate
 import java.util.Locale
 import java.util.UUID
@@ -35,7 +37,7 @@ class LiveMemoryListsTest {
   private fun answering(answer: (String) -> Pair<Int, String>, block: suspend (Server, LiveMemoryLists) -> Unit) = runBlocking {
     Server(me).use { server ->
       server.answering(answer)
-      withTimeout(20_000) { block(server, LiveMemoryLists(server.lists, { capabilities }, { today }, server.transport)) }
+      withTimeout(20_000) { block(server, LiveMemoryLists(server.lists, server.sessions, { capabilities }, { today }, server.transport)) }
     }
   }
 
@@ -55,6 +57,23 @@ class LiveMemoryListsTest {
       assertNull(lists.lane.state.value.value)
     }
     return error
+  }
+
+  @Test
+  fun `a memory is changed where the server takes it, and only what is given`() {
+    answering({ 200 to memory("one") }) { server, lists ->
+      assertNull(lists.change(id("one"), isSaved = true))
+      assertNull(lists.change(id("one"), seenAt = Instant.parse("2026-01-05T08:00:00.123456Z")))
+      assertEquals(listOf("""{"isSaved":true}""", """{"seenAt":"2026-01-05T08:00:00.123Z"}""").map { "PATCH /memories/${uuid("one")} $it" }, server.calls.toList())
+      server.sessions.signOut()
+      assertEquals(AppError.Unauthorized, lists.change(id("one"), isSaved = true))
+    }
+    answering({ 503 to "" }) { _, lists -> assertNotNull(lists.change(id("one"), isSaved = true)) }
+  }
+
+  @Test
+  fun `whether it was opened is read, and is nothing where an older server does not say`() {
+    assertEquals(listOf(1_767_600_000_000, null), lane(memory("one", more = ""","seenAt":"2026-01-05T08:00:00.000Z""""), memory("two")).map { it.seenAt })
   }
 
   // The lane
@@ -171,7 +190,7 @@ class LiveMemoryListsTest {
   fun `it is there after a restart, of this account only`() = runBlocking {
     Server(me).use { server ->
       server.answering { 200 to "[${memory("m")}]" }
-      LiveMemoryLists(server.lists, { capabilities }, { today }, server.transport).lane.refresh()
+      LiveMemoryLists(server.lists, server.sessions, { capabilities }, { today }, server.transport).lane.refresh()
       val kept = server.kept.entries.single()
       assertEquals(me, kept.key.first.userId)
       assertFalse("no address, and nothing of a session", "http" in kept.value)

@@ -59,6 +59,7 @@ public struct MemoryWords: Sendable {
     case let .happyBirthday(name): strings(S.memory_birthday_title, ["name": .text(name)])
     case let .together(a, b): strings(S.memory_people_together_title, ["nameA": .text(a), "nameB": .text(b)])
     case let .person(name): strings(S.memory_person_throwback_title, ["name": .text(name)])
+    case let .yearRecap(year): strings(S.recap_cover_year, ["year": .text("\(year)")])
     case let .birthday(name, age):
       if let age {
         strings(S.birthday_memory_title_with_age, ["name": .text(name), "age": .number(age)])

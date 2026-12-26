@@ -45,6 +45,8 @@ public struct MemoryPorts {
   public var isFavorite: (@MainActor (MemoryPhoto) async -> Bool?)?
   /// Makes it a favourite or not, as the viewer's heart does; false when that did not happen.
   public var setFavorite: (@MainActor (MemoryPhoto, Bool) async -> Bool)?
+  /// Nil: a year recap plays its photos, like any other memory.
+  public var recaps: RecapPorts?
 
   public init(_ memories: any Memories, _ pictures: MemoryPictures, strings: Strings) {
     self.memories = memories
@@ -66,6 +68,8 @@ public final class MemoriesModel {
   /// Empty until something is known.
   public private(set) var lane: [Memory] = []
   public private(set) var open: OpenMemories?
+  /// The year recap whose pages are open.
+  public private(set) var recap: Memory?
   /// There is none, or there is one again: the lane takes no place when it is empty.
   @ObservationIgnored public var onLane: (_ isEmpty: Bool) -> Void = { _ in }
   @ObservationIgnored public let ports: MemoryPorts
@@ -102,8 +106,19 @@ public final class MemoriesModel {
   // MARK: Opening
 
   public func open(_ memories: [Memory], at index: Int, photo: Int = 0, from places: (any MemoryPlaces)? = nil) {
-    guard open == nil, memories.indices.contains(index) else { return }
-    open = OpenMemories(MemoryPlay(memories, at: index, photo: photo), from: places)
+    guard open == nil, recap == nil, memories.indices.contains(index) else { return }
+    let chosen = memories[index]
+    guard ports.recaps != nil else {
+      open = OpenMemories(MemoryPlay(memories, at: index, photo: photo), from: places)
+      return
+    }
+    // A year recap has pages of its own, which open from its card alone: whoever plays the memories passes over it.
+    if chosen.recapYear != nil {
+      recap = chosen
+      return
+    }
+    let played = memories.filter { $0.recapYear == nil }
+    open = OpenMemories(MemoryPlay(played, at: played.firstIndex { $0.id == chosen.id } ?? 0, photo: photo), from: places)
   }
 
   /// A link: one memory by its id, which is always the viewer's own and here, or today's lane.
@@ -113,12 +128,30 @@ public final class MemoriesModel {
     } else if lane.isEmpty {
       ports.say(ports.strings(S.memories_empty))
     } else {
-      open(lane, at: 0)
+      open(lane, at: lane.firstIndex { $0.recapYear == nil } ?? 0)
     }
   }
 
   /// Called when it has gone back into its card.
   func closed() { open = nil }
+
+  // MARK: A year recap
+
+  func closeRecap() { recap = nil }
+
+  /// Its pages are on screen. Once is enough.
+  func sawRecap() async {
+    if let recap, !recap.isSeen { await ports.memories.markSeen(recap.id) }
+  }
+
+  /// False when that did not happen, which is said.
+  func saveRecap(_ on: Bool) async -> Bool {
+    guard let recap, await ports.memories.setSaved(recap.id, on) else {
+      ports.say(ports.strings(S.errors_something_went_wrong))
+      return false
+    }
+    return true
+  }
 
   /// Where `photo` stands. What is not here stands nowhere. Asked before anything closes.
   func destination(of photo: MemoryPhoto) async -> MemoryDestination? {

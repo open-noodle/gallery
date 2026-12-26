@@ -65,12 +65,12 @@ private func midnight(_ day: CalendarDay) -> Int64 { Int64(day.number) * 86_400_
 
 extension Sql {
   private struct Line {
-    let id: RemoteId, type: String, data: String, isSaved: Bool, memoryAt: Int64, photo: RemoteId
+    let id: RemoteId, type: String, data: String, isSaved: Bool, memoryAt: Int64, photo: RemoteId, showAt: Int64?, isSeen: Bool
   }
 
   fileprivate func memories(_ statement: String, _ args: (any Bindable)?...) throws -> [Memory] {
     let lines = try query(statement, args) {
-      Line(id: $0.id(0), type: $0.text(1), data: $0.text(2), isSaved: $0.bool(3), memoryAt: $0.long(4), photo: $0.id(5))
+      Line(id: $0.id(0), type: $0.text(1), data: $0.text(2), isSaved: $0.bool(3), memoryAt: $0.long(4), photo: $0.id(5), showAt: $0.longOrNil(6), isSeen: $0.bool(7))
     }
     var order: [Line] = [], photos: [RemoteId: [RemoteId]] = [:]
     for line in lines {
@@ -81,6 +81,7 @@ extension Sql {
     return order.compactMap { line in
       Memory(
         id: line.id, kind: MemoryKind(named: line.type), data: Data(line.data.utf8), isSaved: line.isSaved, memoryAt: line.memoryAt,
+        showAt: line.showAt, isSeen: line.isSeen,
         photos: (photos[line.id] ?? []).compactMap { known[$0] }
       )
     }
@@ -104,7 +105,7 @@ extension Sql {
 }
 
 private let columns = """
-  SELECT m.id, m.type, m.data, m.is_saved, m.memory_at, r.id
+  SELECT m.id, m.type, m.data, m.is_saved, m.memory_at, r.id, m.show_at, m.seen_at IS NOT NULL
   FROM memory m JOIN memory_asset l ON l.memory_id = m.id
   JOIN remote_asset r ON r.id = l.asset_id AND r.deleted_at IS NULL AND r.visibility = 'timeline'
   WHERE m.owner_id = ?1 AND m.deleted_at IS NULL

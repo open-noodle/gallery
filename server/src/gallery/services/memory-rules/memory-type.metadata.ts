@@ -18,7 +18,15 @@ export interface MemoryTypeMetadata {
   how the one-photo "N years ago" card gets removed.
   */
   minAssets: number;
+  /**
+  May show a photo that another of the day's memories shows too: it neither takes photos from them nor gives any up.
+  For a card that sums up a longer time, which would otherwise empty the smaller ones or be emptied by them.
+  */
+  mayOverlap?: boolean;
 }
+
+/** The year recap, whose card opens the recap pages. */
+export const YEAR_RECAP_RULE = 'year_recap';
 
 export const MEMORY_TYPE_METADATA: MemoryTypeMetadata[] = [
   { key: 'on_this_day', kind: 'on_this_day', defaultEnabled: true, adminConfigurable: true, minAssets: 3 },
@@ -32,6 +40,7 @@ export const MEMORY_TYPE_METADATA: MemoryTypeMetadata[] = [
   { key: 'trip_anniversary', kind: 'rule', defaultEnabled: true, adminConfigurable: true, minAssets: 2 },
   { key: 'themed', kind: 'rule', defaultEnabled: true, adminConfigurable: true, minAssets: 5 },
   { key: 'person_throwback', kind: 'rule', defaultEnabled: true, adminConfigurable: true, minAssets: 4 },
+  { key: YEAR_RECAP_RULE, kind: 'rule', defaultEnabled: true, adminConfigurable: true, minAssets: 1, mayOverlap: true },
 ];
 
 export const MEMORY_TYPE_KEYS = MEMORY_TYPE_METADATA.map((m) => m.key);

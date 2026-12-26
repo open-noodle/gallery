@@ -154,6 +154,7 @@ import de.opennoodle.gallery.core.rest.connect.SignIn
 import de.opennoodle.gallery.core.rest.links.LiveSharedLinks
 import de.opennoodle.gallery.core.rest.links.SharedLinks
 import de.opennoodle.gallery.core.rest.memories.LiveMemoryLists
+import de.opennoodle.gallery.core.rest.memories.LiveRecaps
 import de.opennoodle.gallery.core.rest.search.migrated
 import de.opennoodle.gallery.core.rest.search.needsMigration
 import de.opennoodle.gallery.core.rest.transfer.Downloads
@@ -503,8 +504,14 @@ class AppCore(
   val collections: CollectionsPort = Collections(
     scope, sessions, connection, database, LiveCollectionLists(serverLists, { facts.state.value.capabilities() }, connection::transport), serverLists, sync,
     UploadsIntoCollections(backup, backupFacts, sessions), log = { level, text, error -> log.write(level, "collections", text, error) },
-    memories = LiveMemoryLists(serverLists, { facts.state.value.capabilities() }, transport = connection::transport),
+    memories = LiveMemoryLists(serverLists, sessions, { facts.state.value.capabilities() }, transport = connection::transport),
   ).also { collections -> clearLater += { collections.people.forget() } }
+
+  val recaps = LiveRecaps(sessions, connection::transport).also {
+    clearLater += {
+      withContext(Dispatchers.IO) { sharedRecaps(app.cacheDir).listFiles()?.forEach { it.delete() } }
+    }
+  }
 
   /** What only the server knows of folders. */
   val folders: FolderLists = LiveFolderLists(serverLists, connection::transport)

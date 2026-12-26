@@ -15,6 +15,7 @@
   import FavoriteAction from '#lib/gallery/actions/FavoriteAction.svelte';
   import FilteredTimelinePage from '#lib/gallery/filtered-timeline/FilteredTimelinePage.svelte';
   import { createPhotosTimeline } from '#lib/gallery/filtered-timeline/photos-timeline.ts';
+  import { memoryHref } from '#lib/gallery/recap/year-recap.ts';
   import RemoveFromSpaceButton from '#lib/gallery/space-remove/RemoveFromSpaceButton.svelte';
   import { assetMultiSelectManager } from '#lib/managers/asset-multi-select-manager.svelte.ts';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
@@ -22,7 +23,6 @@
   import { TimelineManager } from '#lib/managers/timeline-manager/timeline-manager.svelte.ts';
   import { createQuery } from '#lib/queries/client.ts';
   import { searchMemoriesQuery } from '#lib/queries/memory.query.ts';
-  import { Route } from '#lib/route.ts';
   import { getAssetBulkActions } from '#lib/services/asset.service.ts';
   import { getStackBulkActions } from '#lib/services/stack.service.ts';
   import { getAssetMediaUrl, memoryLaneTitle } from '#lib/utils.ts';
@@ -73,7 +73,7 @@
     (memoryLane.data ?? []).map((memory) => ({
       id: memory.id,
       title: $memoryLaneTitle(memory),
-      href: Route.viewMemory({ id: memory.id, assetId: memory.assets[0].id }),
+      href: memoryHref(memory),
       alt: $t('memory_lane_title', { values: { title: $getAltText(toTimelineAsset(memory.assets[0])) } }),
       src: getAssetMediaUrl({ id: memory.assets[0].id }),
       type: memory.type,

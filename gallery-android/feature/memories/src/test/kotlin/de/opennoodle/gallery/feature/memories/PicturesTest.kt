@@ -8,6 +8,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.DpSize
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -19,6 +20,8 @@ import de.opennoodle.gallery.core.api.Memory
 import de.opennoodle.gallery.core.api.MemoryFacts
 import de.opennoodle.gallery.core.api.MemoryKind
 import de.opennoodle.gallery.core.api.MemoryPage
+import de.opennoodle.gallery.core.api.Recap
+import de.opennoodle.gallery.core.api.RecapPage
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.ui.motion.MotionPolicy
 import org.junit.Rule
@@ -186,4 +189,53 @@ class PicturesTest {
   @Test fun listEmpty() = picture("list-empty") { Listed(it, MemoryPage(emptyList()), saved = true) }
 
   @Test fun listMissing() = picture("list-missing", set = { online.value = false }) { Listed(it, MemoryPage(emptyList(), isLocal = true, error = AppError.Unreachable)) }
+
+  // A year recap
+
+  @Config(qualifiers = "w412dp-h915dp-mdpi")
+  @Test fun laneRecap() = picture("lane-recap") { world -> Column(Modifier.fillMaxSize()) { MemoryRow(listOf(yearRecap()) + lane, world.stage) } }
+
+  private fun recap(name: String, page: RecapPage, size: DpSize = Phone, fontScale: Float = 1f, language: String = "en", known: Recap? = fullRecap()) {
+    compose.setContent {
+      Window(size, fontScale = fontScale, language = language) {
+        val scope = rememberCoroutineScope()
+        world = remember { World(scope).also { it.recaps.known = known?.copy(pages = listOf(page)) } }
+        Box(Modifier.fillMaxSize()) { MemoryPlayer(world.stage) }
+      }
+    }
+    compose.runOnIdle { world.stage.openRecap() }
+    // The coasts are read, and the pictures got, beside the test.
+    compose.waitUntil(20_000) { compose.onAllNodesWithTag("recap-loading").fetchSemanticsNodes().isEmpty() }
+    Thread.sleep(400)
+    compose.waitForIdle()
+    capture(name)
+  }
+
+  @Test fun recapCover() = recap("recap-cover", RecapPage.Cover)
+  @Test fun recapCount() = recap("recap-count", RecapPage.Count)
+  @Test fun recapDays() = recap("recap-days", RecapPage.Days)
+  @Test fun recapBusiestDay() = recap("recap-busiest-day", RecapPage.BusiestDay)
+  @Test fun recapMap() = recap("recap-map", RecapPage.Map)
+  @Test fun recapFurthest() = recap("recap-furthest", RecapPage.Furthest)
+  @Test fun recapNewPlaces() = recap("recap-new-places", RecapPage.NewPlaces)
+  @Test fun recapPeople() = recap("recap-people", RecapPage.People)
+  @Test fun recapPets() = recap("recap-pets", RecapPage.Pets)
+  @Test fun recapNewPeople() = recap("recap-new-people", RecapPage.NewPeople)
+  @Test fun recapPair() = recap("recap-pair", RecapPage.Pair)
+  @Test fun recapGroup() = recap("recap-group", RecapPage.Group)
+  @Test fun recapHours() = recap("recap-hours", RecapPage.Hours)
+  @Test fun recapCameras() = recap("recap-cameras", RecapPage.Cameras)
+  @Test fun recapMilestones() = recap("recap-milestones", RecapPage.Milestones)
+  @Test fun recapEnds() = recap("recap-ends", RecapPage.Ends)
+  @Test fun recapPeriods() = recap("recap-periods", RecapPage.Periods)
+  @Test fun recapColors() = recap("recap-colors", RecapPage.Colors)
+  @Test fun recapPoster() = recap("recap-poster", RecapPage.Poster)
+
+  // Where the most has to fit.
+  @Test fun recapPosterLargestFont() = recap("recap-poster-font-200", RecapPage.Poster, fontScale = 2f, language = "de")
+  @Test fun recapHoursRightToLeft() = recap("recap-hours-rtl", RecapPage.Hours, language = "ar")
+  @Test fun recapMapLying() = recap("recap-map-lying", RecapPage.Map, size = PhoneLying)
+  @Test fun recapPosterLying() = recap("recap-poster-lying", RecapPage.Poster, size = PhoneLying)
+  @Test fun recapPeriodsTablet() = recap("recap-periods-tablet", RecapPage.Periods, size = Tablet)
+  @Test fun recapMissing() = recap("recap-missing", RecapPage.Cover, known = null)
 }

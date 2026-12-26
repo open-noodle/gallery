@@ -93,6 +93,19 @@ class MemoryStageTest {
     assertEquals(id("m500"), again.play!!.card.id)
   }
 
+  @Test
+  fun `today's memories pass over the recap, a link to it opens it, and without its pages it plays its photos`() = stage { world ->
+    world.memories.lane.value = listOf(yearRecap()) + all
+    world.stage.follow(null)
+    assertEquals(id("m0"), world.stage.play!!.card.id)
+    world.stage.follow(yearRecap().id)
+    assertNull(world.stage.play)
+    assertEquals(2025, world.stage.recap!!.year)
+    val without = MemoryStage(this, world.memories, world.pictures, world.clips, world.actions, world.online)
+    assertTrue(without.open(listOf(yearRecap()), 0, null))
+    assertEquals(1, without.play!!.memories.size)
+  }
+
   private fun stage(block: suspend TestScope.(World) -> Unit) = runTest(StandardTestDispatcher()) { block(World(this)) }
 
   @Test

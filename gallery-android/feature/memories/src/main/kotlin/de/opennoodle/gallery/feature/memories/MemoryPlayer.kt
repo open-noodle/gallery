@@ -347,12 +347,13 @@ internal class PlayerState(val play: MemoryPlay, val stage: MemoryStage, val sco
 }
 
 /**
- * Over everything while a memory is open. [onCovers]: what is beneath is not seen. [covered]: something of the app's lies over it, so it
+ * Over everything while a memory or a recap is open. [onCovers]: what is beneath is not seen. [covered]: something of the app's lies over it, so it
  * stands still.
  */
 @Composable
 fun MemoryPlayer(stage: MemoryStage, modifier: Modifier = Modifier, covered: Boolean = false, onCovers: (Boolean) -> Unit = {}) {
   Missing(stage)
+  stage.recap?.let { open -> key(open) { RecapPlayer(stage, open, covered, modifier, onCovers) } }
   val play = stage.play ?: return
   key(play) { Player(stage, play, covered, modifier, onCovers) }
 }

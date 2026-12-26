@@ -145,7 +145,9 @@ private fun Grid(page: MemoryPage, stage: MemoryStage, actions: MemoryListAction
   val isNarrowed = !searched.isNullOrBlank()
   val radius = with(LocalDensity.current) { CardRadius.toPx() }
   val shown by rememberUpdatedState(memories)
-  val cards = remember(radius) { PlacedCards(radius) { id -> shown.indexOfFirst { it.id == id }.let { if (it >= 0) grid.scrollToItem(it + if (page.isLocal) 1 else 0) } } }
+  // What stands above the memories.
+  val above by rememberUpdatedState(if (page.isLocal) 1 else 0)
+  val cards = remember(radius) { PlacedCards(radius) { id -> shown.indexOfFirst { it.id == id }.let { if (it >= 0) grid.scrollToItem(it + above) } } }
   val nearEnd by remember { derivedStateOf { (grid.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) >= grid.layoutInfo.totalItemsCount - AHEAD } }
   // One that failed waits for the reader to come back to it, and for the server.
   val online by stage.online.collectAsStateWithLifecycle()
@@ -154,7 +156,8 @@ private fun Grid(page: MemoryPage, stage: MemoryStage, actions: MemoryListAction
   LaunchedEffect(wantsMore, page.hasMore, page.memories?.size, online) { if (wantsMore && page.hasMore && online) actions.more() }
   val bottom = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom).asPaddingValues().calculateBottomPadding()
   LazyVerticalGrid(
-    GridCells.Adaptive(cardWidth()), Modifier.fillMaxSize().testTag("memories"), grid, PaddingValues(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 24.dp + bottom + room),
+    GridCells.Adaptive(cardWidth()), Modifier.fillMaxSize().testTag("memories"), grid,
+    PaddingValues(start = GridSide, end = GridSide, top = 6.dp, bottom = 24.dp + bottom + room),
     horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
   ) {
     if (page.isLocal) item("local", { GridItemSpan(maxLineSpan) }) {
@@ -200,4 +203,5 @@ private fun Note(icon: ImageVector, title: String, tag: String, text: String? = 
   )
 }
 
+private val GridSide = 14.dp
 private const val AHEAD = 12

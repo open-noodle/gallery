@@ -38,7 +38,7 @@ internal val MEMORY_TABLES = setOf("memory", "memory_asset")
 
 private class Line(val memory: SyncedMemory, val photo: RemoteId)
 
-private fun Row.line() = Line(SyncedMemory(id(0), MemoryFacts.of(text(1), data(text(2))), boolean(3), long(4), emptyList()), id(5))
+private fun Row.line() = Line(SyncedMemory(id(0), MemoryFacts.of(text(1), data(text(2))), boolean(3), long(4), emptyList(), longOrNull(6), boolean(7)), id(5))
 
 private fun data(text: String): JsonObject = try {
   Json.parseToJsonElement(text) as? JsonObject
@@ -47,10 +47,10 @@ private fun data(text: String): JsonObject = try {
 } ?: JsonObject(emptyMap())
 
 private fun gathered(lines: List<Line>): List<SyncedMemory> = lines.groupBy { it.memory.id }.values.map { of ->
-  of.first().memory.let { SyncedMemory(it.id, it.facts, it.isSaved, it.memoryAt, of.map { line -> line.photo }) }
+  of.first().memory.let { SyncedMemory(it.id, it.facts, it.isSaved, it.memoryAt, of.map { line -> line.photo }, it.showAt, it.isSeen) }
 }
 
-private const val COLUMNS = """SELECT m.id, m.type, m.data, m.is_saved, m.memory_at, r.id
+private const val COLUMNS = """SELECT m.id, m.type, m.data, m.is_saved, m.memory_at, r.id, m.show_at, m.seen_at IS NOT NULL
 FROM memory m JOIN memory_asset l ON l.memory_id = m.id
 JOIN remote_asset r ON r.id = l.asset_id AND r.deleted_at IS NULL AND r.visibility = 'timeline'
 WHERE m.owner_id = ?1 AND m.deleted_at IS NULL"""

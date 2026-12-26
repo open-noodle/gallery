@@ -204,7 +204,8 @@ private final class ShelfSource: ShelfLibrary {
   func memories(count: Int) async throws -> [ShelfCandidate]? {
     guard let lane = memories.lane.value else { return nil }
     var said: [(photo: RemoteId, caption: String, memory: RemoteId)] = []
-    for memory in lane {
+    // A year recap has the most photos and may stand first: it does not take the places of the day's own memories.
+    for memory in lane.filter({ $0.recapYear == nil }) + lane.filter({ $0.recapYear != nil }) {
       for photo in memory.photos where photo.facts.kind == .image && said.count < count {
         if let id = photo.id, !said.contains(where: { $0.photo == id }) { said.append((id, words.title(memory, photo: photo), memory.id)) }
       }

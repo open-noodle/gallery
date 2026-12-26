@@ -70,6 +70,8 @@ class MemoryWords(private val strings: Strings, private val today: () -> LocalDa
       "on_this_day_place" -> said(S.memory_on_this_day_place_title, "city", text("city"))
       "people_together" -> text("personAName")?.let { a -> text("personBName")?.let { b -> strings.get(S.memory_people_together_title, "nameA" to a, "nameB" to b) } }
       "person_throwback" -> said(S.memory_person_throwback_title, "name", text("personName"))
+      // As text, like a season's.
+      "year_recap" -> facts.recapYear?.let { strings.get(S.recap_cover_year, "year" to "$it") }
       else -> null
     }
   }

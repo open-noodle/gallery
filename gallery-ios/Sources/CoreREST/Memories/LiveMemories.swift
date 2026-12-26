@@ -15,6 +15,7 @@ public final class LiveMemories: Memories {
   private let local: any SyncedMemories
   private let transport: @Sendable (Session) -> any HTTPTransport
   private let today: @Sendable () -> CalendarDay
+  private let now: @Sendable () -> Date
   private let onProblem: @Sendable (String, any Error) -> Void
   private let preferences: LiveValue<UserPreferences?>
   private let tasks = Mutex<[Task<Void, Never>]>([])
@@ -44,6 +45,7 @@ public final class LiveMemories: Memories {
     self.preferences = preferences
     let today: @Sendable () -> CalendarDay = { CalendarDay(now(), in: zone()) }
     self.today = today
+    self.now = now
     let keeper = LaneKeeper(sessions, link, local, cache, transport, today, lane, isOn, onProblem)
     self.keeper = keeper
     preferences.observe { [weak self] in self?.follow() }
@@ -122,7 +124,7 @@ public final class LiveMemories: Memories {
   public func synced(saved: Bool) async -> [Memory] {
     guard let account = keeper.account, isOn.value else { return [] }
     do {
-      return try await local.all(of: account, by: today(), saved: saved).map { $0.with(data: cleanedText(of: $0.data)) }
+      return try await local.all(of: account, by: today(), saved: saved).map { $0.with(data: cleanedText(of: $0.data)) }.newRecapFirst(on: today())
     } catch {
       onProblem("synced memories cannot be read", error)
       return []
@@ -137,6 +139,25 @@ public final class LiveMemories: Memories {
       onProblem("a memory cannot be read", error)
       return nil
     }
+  }
+
+  public func markSeen(_ id: RemoteId) async {
+    _ = await update(id, DTO.MemoryUpdateDto(seenAt: now().formatted(.iso8601)))
+  }
+
+  public func setSaved(_ id: RemoteId, _ on: Bool) async -> Bool { await update(id, DTO.MemoryUpdateDto(isSaved: on)) }
+
+  /// The lane is asked for again: its order may be another now.
+  private func update(_ id: RemoteId, _ change: DTO.MemoryUpdateDto) async -> Bool {
+    guard case let .active(session) = sessions.state.value else { return false }
+    do {
+      try await MemoryCalls(transport: transport(session)).update(id, change)
+    } catch {
+      onProblem("a memory cannot be changed", error)
+      return false
+    }
+    await keeper.update(.afterwards)
+    return true
   }
 
   public func space(of photo: MemoryPhoto) async -> RemoteId? {
@@ -356,7 +377,7 @@ private actor LaneKeeper {
         let here = Set(memories.map(\.id))
         memories += try await local.shown((said?.memories ?? []).filter { !here.contains($0.id) && $0.isShown(on: day) })
       }
-      if isOn.value { show(memories, to: account) }
+      if isOn.value { show(memories.newRecapFirst(on: day), to: account) }
     } catch {
       onProblem("the memory lane cannot be put together", error)
     }

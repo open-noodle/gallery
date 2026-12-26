@@ -13,7 +13,7 @@ import { InjectKysely } from 'nestjs-kysely';
 import { Chunked, ChunkedSet, DummyValue, GenerateSql } from 'src/decorators.js';
 import { MemorySearchDto } from 'src/dtos/memory.dto.js';
 import { AssetFileType, AssetOrderWithRandom, AssetVisibility, MemoryType } from 'src/enum.js';
-import { memoryAccessibleTo } from 'src/gallery/utils/memory-access.js';
+import { memoryAccessibleTo, newYearRecapFirst } from 'src/gallery/utils/memory-access.js';
 import { projectedDuration } from 'src/gallery/utils/projected-duration.js';
 import { type YearMonthDay } from 'src/repositories/asset.repository.js';
 import { DB } from 'src/schema/index.js';
@@ -313,6 +313,9 @@ export class MemoryRepository implements IBulkAsset {
           // order, or the offset lets a page repeat one of them and skip its twin.
           const direction = (dto.order?.toLowerCase() || 'desc') as OrderByDirection;
           return qb
+            .$if(direction === 'desc', (qb) =>
+              qb.orderBy(newYearRecapFirst(dto.for ?? asLocalTime(DateTime.now())), 'desc'),
+            )
             .orderBy('showAt', (ob) => (direction === 'asc' ? ob.asc() : ob.desc()).nullsLast())
             .orderBy('memoryAt', direction)
             .orderBy('memory.id', direction);

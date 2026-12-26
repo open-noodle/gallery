@@ -2,10 +2,13 @@ import { Injectable } from '@nestjs/common';
 import { DateTime } from 'luxon';
 import { UserAdmin } from 'src/database.js';
 import { OnJob } from 'src/decorators.js';
+import type { AuthDto } from 'src/dtos/auth.dto.js';
 import type { SystemConfig } from 'src/dtos/config.dto.js';
 import { DatabaseLock, JobName, MemoryType, QueueName, SystemMetadataKey } from 'src/enum.js';
+import type { RecapOwner } from 'src/gallery/repositories/recap.repository.js';
 import type { MemoryRule, MemoryRuleCandidate } from 'src/gallery/services/memory-rules/memory-rule.interface.js';
 import {
+  YEAR_RECAP_RULE,
   getAdminAvailableMemoryTypeKeys,
   getMemoryTypeFloor,
   getMemoryTypeKeyForMemory,
@@ -134,6 +137,8 @@ export class RuleMemoryService extends BaseService {
         this.logger.error(`Failed to backfill memory overlap: ${error}`);
       }
 
+      await this.createYearRecaps(users, today, nextState, enabledRuleKeysById);
+
       const reconcileTo = today.plus({ days: DAYS });
       for (const owner of users) {
         try {
@@ -252,12 +257,15 @@ export class RuleMemoryService extends BaseService {
     // filter an invisible memory still ranks and claims, and can end up deleting a *visible*
     // lower-ranked card that lost its assets to something the user can't even see. See spec F1.
     // Reuses `isMemoryTypeVisible` (used by `search`) rather than a second copy that can drift.
-    const rows = allRows.filter((row) =>
-      isMemoryTypeVisible(
-        { type: row.type as MemoryType, data: row.data, isSaved: row.isSaved },
-        availableTypes,
-        userTypes,
-      ),
+    // The same goes for a type that may overlap: it has no part in who gets a photo.
+    const rows = allRows.filter(
+      (row) =>
+        !getMemoryTypeMetadata(getMemoryTypeKeyForMemory(row.type as MemoryType, row.data) ?? '')?.mayOverlap &&
+        isMemoryTypeVisible(
+          { type: row.type as MemoryType, data: row.data, isSaved: row.isSaved },
+          availableTypes,
+          userTypes,
+        ),
     );
 
     if (rows.length === 0) {
@@ -325,8 +333,78 @@ export class RuleMemoryService extends BaseService {
       memoryRuleAssetRepository: this.memoryRuleAssetRepository,
       memoryRepository: this.memoryRepository,
       themeSearchPort: this.getThemeSearchPort(),
+      recapRepository: this.recapRepository,
+      getRecapOwner: (ownerId) => this.getRecapOwner(ownerId),
       memories,
     });
+  }
+
+  /** Every user's recap of last year: on 1 January, or the first night after an update or an import that brings one. */
+  private async createYearRecaps(
+    users: UserAdmin[],
+    today: DateTime,
+    state: MemoriesState,
+    enabledRuleKeysById: Map<string, string[]>,
+  ) {
+    const year = today.year - 1;
+    const done = new Map(Object.entries(state.yearRecaps ?? {}));
+    const { memories } = await this.getConfig({ withCache: true });
+    const rule = this.getMemoryRules([YEAR_RECAP_RULE], memories).find(({ id }) => id === YEAR_RECAP_RULE);
+
+    for (const { id } of users) {
+      if (!enabledRuleKeysById.get(id)?.includes(YEAR_RECAP_RULE) || (done.get(id) ?? 0) >= year) {
+        continue;
+      }
+
+      try {
+        const [candidate] = (await rule?.evaluate({ ownerId: id, target: today })) ?? [];
+        if (!candidate) {
+          continue;
+        }
+        if (!(await this.memoryRuleAssetRepository.hasRuleMemory(id, candidate.ruleId, candidate.dedupeKey))) {
+          await this.insertRuleMemory(id, candidate, today);
+        }
+        done.set(id, year);
+        state.yearRecaps = Object.fromEntries(done);
+        await this.systemMetadataRepository.set(SystemMetadataKey.MemoriesState, { ...state });
+      } catch (error) {
+        this.logger.error(`Failed to create the ${year} recap for ${id}: ${error}`);
+      }
+    }
+  }
+
+  private async getRecapOwner(ownerId: string): Promise<RecapOwner> {
+    const auth = { user: { id: ownerId } } as AuthDto;
+    const { hiddenScope, visibleSpaceIds } = await this.resolveViewerScope(auth, 'memories');
+    return { id: ownerId, hiddenScope, visibleSpaceIds };
+  }
+
+  private async insertRuleMemory(ownerId: string, candidate: MemoryRuleCandidate, startOfDay: DateTime) {
+    const showAt = startOfDay.toJSDate();
+    const hideAt = startOfDay
+      .plus({ days: Math.max(1, candidate.visibleForDays ?? 1) - 1 })
+      .endOf('day')
+      .toJSDate();
+
+    await this.memoryRepository.create(
+      {
+        ownerId,
+        type: MemoryType.Rule,
+        data: {
+          ruleId: candidate.ruleId,
+          dedupeKey: candidate.dedupeKey,
+          title: candidate.title,
+          subtitle: candidate.subtitle,
+          score: candidate.score,
+          context: candidate.context,
+        },
+        memoryAt: candidate.memoryAt.toJSDate(),
+        showAt,
+        hideAt,
+      },
+      new Set(candidate.assetIds),
+    );
+    return showAt;
   }
 
   private async createRuleMemories(ownerId: string, target: DateTime, enabledRuleKeys: Iterable<string>) {
@@ -334,21 +412,28 @@ export class RuleMemoryService extends BaseService {
       type: MemoryType.Rule,
       for: target.toJSDate(),
     });
-    const remainingSlots = Math.max(0, RULE_DAILY_LIMIT - existingRuleMemories.length);
+    // the year recap has a place of its own
+    const slotsTaken = existingRuleMemories.filter(
+      ({ type, data }) => getMemoryTypeKeyForMemory(type as MemoryType, data) !== YEAR_RECAP_RULE,
+    ).length;
+    const remainingSlots = Math.max(0, RULE_DAILY_LIMIT - slotsTaken);
 
     if (remainingSlots === 0) {
       return;
     }
 
     const startOfDay = target.startOf('day');
-    const showAt = startOfDay.toJSDate();
     const seenDedupeKeys = new Set<string>();
     // A multi-day (recap) rule may occupy at most one slot per trigger day. Without this, a
     // single recap type that qualifies for several past years could take BOTH daily slots and
     // hold them for its whole 7–10-day window, monthly starving the 1-day rules. 1-day rules
     // are unaffected and may still fill every remaining slot on their own day.
     const insertedMultiDayRuleIds = new Set<string>();
-    const evaluatedCandidates = await this.evaluateRuleCandidates(ownerId, target, enabledRuleKeys);
+    const evaluatedCandidates = await this.evaluateRuleCandidates(
+      ownerId,
+      target,
+      [...enabledRuleKeys].filter((key) => key !== YEAR_RECAP_RULE),
+    );
     const candidates = evaluatedCandidates.toSorted((left, right) => right.score - left.score);
     let inserted = 0;
 
@@ -372,29 +457,7 @@ export class RuleMemoryService extends BaseService {
         continue;
       }
 
-      const hideAt = startOfDay
-        .plus({ days: Math.max(1, candidate.visibleForDays ?? 1) - 1 })
-        .endOf('day')
-        .toJSDate();
-
-      await this.memoryRepository.create(
-        {
-          ownerId,
-          type: MemoryType.Rule,
-          data: {
-            ruleId: candidate.ruleId,
-            dedupeKey: candidate.dedupeKey,
-            title: candidate.title,
-            subtitle: candidate.subtitle,
-            score: candidate.score,
-            context: candidate.context,
-          },
-          memoryAt: candidate.memoryAt.toJSDate(),
-          showAt,
-          hideAt,
-        },
-        new Set(candidate.assetIds),
-      );
+      const showAt = await this.insertRuleMemory(ownerId, candidate, startOfDay);
       // A card that stands in for the day's plain "N years ago" memory replaces it rather than
       // sitting beside it — the two hold substantially the same photos. Safe to run after the
       // insert: the on-this-day loop writes up to DAYS ahead and runs first inside this lock,

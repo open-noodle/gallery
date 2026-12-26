@@ -539,6 +539,11 @@ export type MemoriesState = {
   backfill; when it reaches today the backfill never runs again.
   */
   overlapBackfilledAt?: string;
+  /**
+  The last year each user got a year recap for, by user id. Kept here because the card itself goes away, by hand or
+  with the retention period, and must not come back.
+  */
+  yearRecaps?: Record<string, number>;
 };
 export type MediaLocation = { location: string };
 

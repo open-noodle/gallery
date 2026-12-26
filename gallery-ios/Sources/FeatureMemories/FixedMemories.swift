@@ -30,5 +30,7 @@ public struct FixedMemories: Memories {
 
   public func synced(saved: Bool) async -> [Memory] { all.prefix(3).filter { !saved || $0.isSaved } }
   public func one(_ id: RemoteId) async -> Memory? { all.first { $0.id == id } }
+  public func markSeen(_: RemoteId) async {}
+  public func setSaved(_: RemoteId, _: Bool) async -> Bool { true }
   public func space(of photo: MemoryPhoto) async -> RemoteId? { photo.id.flatMap { spaces[$0] } }
 }

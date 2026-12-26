@@ -3,8 +3,8 @@ import GalleryStrings
 import SwiftUI
 import UIDesign
 
-/// Today's memories as a shelf of the Library: the lane of the Photos tab, and the way to all of them. Nothing while
-/// there are none (no gap when empty).
+/// Today's memories as a shelf of the Library: the lane of the Photos tab, and the way to all of them. On a day without
+/// any only the title is there: it still leads to the other memories.
 public struct MemoriesShelf: View {
   private let model: MemoriesModel
   private let all: () -> Void
@@ -16,11 +16,9 @@ public struct MemoriesShelf: View {
   }
 
   public var body: some View {
-    if !model.lane.isEmpty {
-      VStack(alignment: .leading, spacing: 0) {
-        ShelfTitle(tr(S.memories), more: all)
-        Lane(model: model).frame(height: MemoryLaneView.height).accessibilityIdentifier("memories-shelf")
-      }
+    VStack(alignment: .leading, spacing: 0) {
+      ShelfTitle(tr(S.memories), more: all)
+      if !model.lane.isEmpty { Lane(model: model).frame(height: MemoryLaneView.height).accessibilityIdentifier("memories-shelf") }
     }
   }
 

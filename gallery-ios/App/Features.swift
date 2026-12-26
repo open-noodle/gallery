@@ -250,6 +250,7 @@ import UITimeline
       case let .space(space, key): main?.openSpace(space, at: key)
       }
     }
+    remembering.recaps = RecapPorts(RecapCalls(caller, user: user), core.library.loader)
     memories = MemoriesModel(remembering)
 
     // People, the details' edits and places.
