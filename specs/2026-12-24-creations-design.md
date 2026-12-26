@@ -2,7 +2,7 @@
 
 At night the server looks for something worth making of a person's new photos: a collage of a trip, a sunset in warmer
 colors. The web app shows it next to the memories, and it becomes a photo only when it is saved. What is made follows
-rules: six that everybody has, and those people write themselves.
+rules: some that everybody has, and those people write themselves.
 
 ## Decisions
 
@@ -32,6 +32,21 @@ Saving uploads an ordinary photo dated now and tells the server its id, so a cre
 One photo with a look is stacked with its original. The original stays on top: its place in the timeline does not
 change, and the copy is one tap away. If it is in a stack already, the copy joins that stack. A collage has no single
 original and stands by itself, on the day it was saved.
+
+### A film is a head start, not a finished film
+
+A film is the one creation the client cannot draw: the server makes the video, which takes minutes and space. Making it at
+night for somebody who may never look would cost both for nothing. So the suggestion is the first photo with a play mark, and
+its button opens the film maker ([Films](2026-12-25-films-design.md)) with the photos, the videos and the place as the title.
+There it can be played at once, changed and given music.
+
+The suggestion is answered when the film is sent, not when the film maker opens: who goes back finds it where it was. The
+server answers it without a photo id, because the film does not exist yet. It keeps no link from the one to the other. A
+second film from the same page is one's own and answers nothing.
+
+A film has 8 to 20 photos, evenly from the whole trip, and has no look. It is the only creation with videos: the others are
+still pictures. "Trip films" runs once a month and "Trip collages" stays, so a trip can bring either. A burst is a flipbook,
+never a film.
 
 ### A treat, not a feed
 
@@ -92,9 +107,11 @@ everywhere. What differs from the web:
   saved and stacks the photo with its original. An entry older than 30 days is dropped, and the suggestion may come again.
 - **Stacking**: the stack the original is in already is kept whole, with its top photo first.
 - **Server without creations**: the list answers 404, and the apps show neither the row's cards nor the section under Create.
+- **Rules a server cannot carry out**: the server says nowhere which kinds it can make, but it has a ready-made rule for each.
+  The rule editor offers the kinds found there, and the kind the rule has already.
 - **What an app does not know**: a creation or rule with a kind, look or layout of a later server is left out, not shown as
   something else.
 
 ## Later
 
-- Flipbooks, films with music and comic prints, once Create can make them.
+- Comic prints, once Create can make them.

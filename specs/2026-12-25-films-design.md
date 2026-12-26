@@ -92,6 +92,8 @@ at once or says that it could not.
 | Older   | New                    | Films of photos, or none to make. Those made elsewhere are ordinary videos |
 | Offline | Any                    | No films until the server has answered once since the app was started      |
 
-## Later
+### A rule can suggest one
 
-- Films suggested by a rule (Creations).
+[Creations](2026-12-24-creations-design.md) suggests a film of a trip. The suggestion opens the film maker, so everything
+here holds for it too. A finished film is never put into another suggested one: its row in `film` stays as long as the video
+does, and the search for photos leaves those videos out. The list on the Create page still shows only recent films.

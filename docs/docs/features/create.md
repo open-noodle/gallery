@@ -74,6 +74,7 @@ A film shows 3 to 30 photos and videos, with music and a title. The photos move 
 Overnight, Gallery can make something of your new photos and suggest it. Suggestions stand in the row of memories, after the memories of the day, and under **Create → Creations**. The row is on top of the **Photos** page of the web app and at the top of the Library in the [iPhone and Android apps](/features/native-apps/using-the-apps#create).
 
 - **Save** adds it to your photos as a new photo. Until then nothing is added and no file is kept. A single photo with a look is stacked with its original, which stays on top and is not changed. If the app cannot reach your server, it keeps the photo on the phone and does the rest later.
+- **Create film** is there instead of **Save** when the suggestion is a film. It opens the film maker with the photos and videos chosen for you, where you can still change them, add music and press play. The suggestion is done once you choose **Make film**.
 - **Not for me** hides it. You can also turn off the rule behind it, so nothing more like it comes.
 
 There is at most one new suggestion a day, and at most three wait at a time. One you do not answer goes away after two weeks.
@@ -89,6 +90,7 @@ Every suggestion comes from a rule and says which one. On the web, open **Create
 | Dramatic favorites | A new favorite in black and white                        | Once a week  |
 | Photo booth        | A strip of photos taken within a few seconds             | Once a week  |
 | Flipbooks          | A burst that moves, as an animated GIF                   | Once a week  |
+| Trip films         | A film of a trip that just ended                         | Once a month |
 | Pet collages       | A collage of your pets                                   | Once a month |
 | Then and now       | The same spot, about a year or more apart (off at first) | Once a month |
 
@@ -99,14 +101,14 @@ You can turn each of them on or off.
 Choose **New rule** and say:
 
 - **When there is**: a trip, one person or pet, any pet, a new favorite, a burst, a place you went back to, or photos that show something you describe, such as "flowers in a garden"
-- **Make**: a collage, a photo booth strip, one photo with a look, a then and now (for one person or a place), or a flipbook (for a burst)
-- **Look**: as taken, Golden, Film, Noir, Lively or Candy
+- **Make**: a collage, a photo booth strip, one photo with a look, a then and now (for one person or a place), a flipbook (for a burst), or a film (for anything but a burst)
+- **Look**: as taken, Golden, Film, Noir, Lively or Candy. A film shows its photos as they are.
 - **How often**: at most once a day, a week or a month
 
 The preview shows what the rule would have made of the last year. Your own rules go before the ready-made ones, and you can have up to 20.
 
 ### Which photos are used
 
-Only your own photos. Photos in the archive, the trash or the locked folder are left out, and so are photos you keep off your timeline and photos of people you have hidden.
+Only your own photos, and in films your own videos too. Photos in the archive, the trash or the locked folder are left out, and so are photos you keep off your timeline and photos of people you have hidden.
 
 Rules that look for something in a photo need [smart search](/features/searching). Creations are made by the nightly **Generate memories** task, and only for people who have memories turned on in their settings.
