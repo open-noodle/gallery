@@ -5,7 +5,15 @@ select
   "exposure",
   "contrast",
   "saturation",
-  "invert"
+  "invert",
+  "highlights",
+  "shadows",
+  "warmth",
+  "tint",
+  "vibrance",
+  "fade",
+  "vignette",
+  "straighten"
 from
   "asset_image_adjust"
 where
@@ -19,16 +27,46 @@ insert into
     "exposure",
     "contrast",
     "saturation",
-    "invert"
+    "invert",
+    "highlights",
+    "shadows",
+    "warmth",
+    "tint",
+    "vibrance",
+    "fade",
+    "vignette",
+    "straighten"
   )
 values
-  ($1, $2, $3, $4, $5)
+  (
+    $1,
+    $2,
+    $3,
+    $4,
+    $5,
+    $6,
+    $7,
+    $8,
+    $9,
+    $10,
+    $11,
+    $12,
+    $13
+  )
 on conflict ("assetId") do update
 set
-  "exposure" = $6,
-  "contrast" = $7,
-  "saturation" = $8,
-  "invert" = $9
+  "exposure" = $14,
+  "contrast" = $15,
+  "saturation" = $16,
+  "invert" = $17,
+  "highlights" = $18,
+  "shadows" = $19,
+  "warmth" = $20,
+  "tint" = $21,
+  "vibrance" = $22,
+  "fade" = $23,
+  "vignette" = $24,
+  "straighten" = $25
 rollback
 
 -- ImageAdjustRepository.markEdited

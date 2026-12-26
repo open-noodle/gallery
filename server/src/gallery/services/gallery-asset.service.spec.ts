@@ -1,5 +1,6 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { AssetType, JobName } from 'src/enum.js';
+import { NEUTRAL_IMAGE_ADJUST } from 'src/gallery/dtos/image-adjust.dto.js';
 import { GalleryAssetService } from 'src/gallery/services/gallery-asset.service.js';
 import { Resource } from 'src/resource-paths.js';
 import { AuthFactory } from 'test/factories/auth.factory.js';
@@ -396,7 +397,7 @@ describe(GalleryAssetService.name, () => {
 
   describe('image adjust', () => {
     let assetId: string;
-    const adjust = { exposure: 20, contrast: -10, saturation: 0, invert: true };
+    const adjust = { ...NEUTRAL_IMAGE_ADJUST, exposure: 20, contrast: -10, invert: true };
 
     beforeEach(() => {
       assetId = newUuid();
@@ -413,12 +414,7 @@ describe(GalleryAssetService.name, () => {
       it('returns neutral values for an unadjusted image', async () => {
         mocks.imageAdjust.get.mockResolvedValue(void 0);
 
-        await expect(sut.getAdjust(authStub.admin, assetId)).resolves.toEqual({
-          exposure: 0,
-          contrast: 0,
-          saturation: 0,
-          invert: false,
-        });
+        await expect(sut.getAdjust(authStub.admin, assetId)).resolves.toEqual(NEUTRAL_IMAGE_ADJUST);
       });
 
       it('requires read access', async () => {
@@ -448,7 +444,7 @@ describe(GalleryAssetService.name, () => {
 
         await expect(
           sut.setAdjust(authStub.admin, assetId, { exposure: 0, contrast: 0, saturation: 0, invert: false }),
-        ).resolves.toEqual({ exposure: 0, contrast: 0, saturation: 0, invert: false });
+        ).resolves.toEqual(NEUTRAL_IMAGE_ADJUST);
 
         expect(mocks.imageAdjust.upsert).not.toHaveBeenCalled();
         expect(mocks.imageAdjust.delete).toHaveBeenCalledWith(assetId);
@@ -456,6 +452,37 @@ describe(GalleryAssetService.name, () => {
           name: JobName.AssetEditThumbnailGeneration,
           data: { id: assetId },
         });
+      });
+
+      it('keeps the newer values an installed app does not know', async () => {
+        mocks.asset.getForEdit.mockResolvedValue(image());
+        mocks.imageAdjust.get.mockResolvedValue({ ...adjust, warmth: 30, vignette: 20 });
+        const sent = { exposure: 5, contrast: 0, saturation: 0, invert: false };
+
+        await sut.setAdjust(authStub.admin, assetId, sent);
+
+        const stored = { ...NEUTRAL_IMAGE_ADJUST, ...sent, warmth: 30, vignette: 20 };
+        expect(mocks.imageAdjust.upsert).toHaveBeenCalledWith(assetId, stored);
+      });
+
+      it('keeps a look when an installed app sets its own values back to zero', async () => {
+        mocks.asset.getForEdit.mockResolvedValue(image());
+        mocks.imageAdjust.get.mockResolvedValue({ ...adjust, fade: 40 });
+
+        await sut.setAdjust(authStub.admin, assetId, { exposure: 0, contrast: 0, saturation: 0, invert: false });
+
+        expect(mocks.imageAdjust.delete).not.toHaveBeenCalled();
+        expect(mocks.imageAdjust.upsert).toHaveBeenCalledWith(assetId, { ...NEUTRAL_IMAGE_ADJUST, fade: 40 });
+      });
+
+      it('removes a look when the web editor sends every value as zero', async () => {
+        mocks.imageAdjust.get.mockResolvedValue({ ...adjust, fade: 40 });
+        mocks.imageAdjust.delete.mockResolvedValue(true);
+
+        await sut.setAdjust(authStub.admin, assetId, { ...NEUTRAL_IMAGE_ADJUST });
+
+        expect(mocks.imageAdjust.delete).toHaveBeenCalledWith(assetId);
+        expect(mocks.imageAdjust.upsert).not.toHaveBeenCalled();
       });
 
       it('requires edit access', async () => {

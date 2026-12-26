@@ -24,6 +24,14 @@ impl From<Grey> for Pixels {
 
 #[napi]
 impl Bitmap {
+    #[napi(ts_return_type = "Promise<Bitmap>")]
+    pub fn straightened(&self, degrees: f64) -> Result<AsyncTask<Work<Bitmap>>> {
+        let bitmap = self.open()?.clone();
+        Ok(Work::new(move || {
+            Ok(Bitmap(Some(bitmap.straightened(degrees)?)))
+        }))
+    }
+
     #[napi(ts_return_type = "Promise<void>")]
     pub fn save_adjusted(
         &self,
