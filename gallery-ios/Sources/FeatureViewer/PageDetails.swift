@@ -211,7 +211,11 @@ final class PageDetails: UIView {
   }
 
   /// Whether the picture is seen there, and not the details.
-  func isPicture(_ p: CGPoint) -> Bool { Double(p.y) < page.begin - at }
+  func isPicture(_ p: CGPoint) -> Bool { Double(p.y) < page.begin - at + lag }
+
+  /// With Reduce Motion they only fade in, at the picture's edge.
+  var isReduced = false
+  private var lag: Double { isReduced ? 0 : page.lag(at: at) }
 
   /// One scrolls the page. It stays where that ends, wherever the line is that is written in.
   func held() {
@@ -283,11 +287,14 @@ final class PageDetails: UIView {
     }
   }
 
-  /// The ground stands where the details begin, and what lies over the picture from the start fades in.
+  /// They rise from below and fade in, the rows and the ground beneath them alike.
   private func show() {
-    let top = max(page.begin - at, -Self.above)
+    let lag = lag, top = max(page.begin - at + lag, -Self.above)
+    // What the list draws, and not the list: it stays over the whole page, and every touch is its own.
+    if let list, list.layer.sublayerTransform.m42 != CGFloat(lag) { list.layer.sublayerTransform = CATransform3DMakeTranslation(0, CGFloat(lag), 0) }
     ground.view.center = CGPoint(x: bounds.midX, y: CGFloat(top) + ground.view.bounds.height / 2)
-    alpha = CGFloat(min(1, max(0, at / DetailsPage.overlap)))
+    // Below 0.01 it would get no touches.
+    alpha = at > 0 ? CGFloat(max(0.02, page.shown(at: at))) : 0
   }
 
   private func fit() {
@@ -351,7 +358,8 @@ final class PageDetails: UIView {
       let caret = text.caretRect(for: end)
       if caret.maxY.isFinite, caret.height > 0 { line = caret }
     }
-    return Double(list.convert(line, from: field).maxY + list.adjustedContentInset.top)
+    // The conversion counts in what `show` moves the rows by.
+    return Double(list.convert(line, from: field).maxY + list.adjustedContentInset.top) - lag
   }
 
   private func keepFieldInSight() {

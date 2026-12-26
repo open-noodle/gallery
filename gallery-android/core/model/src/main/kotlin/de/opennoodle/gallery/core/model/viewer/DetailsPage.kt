@@ -1,6 +1,7 @@
 package de.opennoodle.gallery.core.model.viewer
 
 import kotlin.math.max
+import kotlin.math.min
 
 /**
  * The page of a picture and its details, which scrolls as one piece: the picture in the middle of the window, its details right below it.
@@ -9,7 +10,7 @@ import kotlin.math.max
  */
 data class DetailsPage(val window: Float, val picture: Float, val dp: Float = 1f) {
   /** The details lie over this much of the picture's lower edge, so that no black shows in their round corners. */
-  val overlap: Float get() = OVERLAP * dp
+  private val overlap: Float get() = OVERLAP * dp
 
   /** Where the details begin on the page. */
   val begin: Float = (window + picture) / 2 - overlap
@@ -35,10 +36,33 @@ data class DetailsPage(val window: Float, val picture: Float, val dp: Float = 1f
   /** At its stop or further. A position is whole pixels, so it may be a little less than the stop itself. */
   fun isOpen(at: Float): Boolean = at > stop - dp
 
+  /**
+   * On their way in the details are so far below their place at the picture: they come from near the lower edge of the window, faster than the
+   * picture moves up, and have caught up with it at the stop. They slow down to its speed, and don't bump into it.
+   */
+  fun lag(at: Float): Float {
+    val left = 1 - way(at)
+    return max(0f, window - PEEK * dp - begin) * left * left
+  }
+
+  /** How much they have faded in, from 0 to 1. */
+  fun shown(at: Float): Float {
+    val part = min(1f, way(at) / FADED)
+    return part * part * (3 - 2 * part)
+  }
+
+  private fun way(at: Float) = (at / stop).coerceIn(0f, 1f)
+
   private companion object {
     const val OVERLAP = 24f
     const val LEAST_STOP = 60f
     const val FAST = 700f
     const val NEAR = 30f
+
+    /** So much of the details is in the window at first. */
+    const val PEEK = 60f
+
+    /** They are fully there after this part of the way. */
+    const val FADED = .75f
   }
 }

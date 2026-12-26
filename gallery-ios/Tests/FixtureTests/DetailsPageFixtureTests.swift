@@ -19,6 +19,10 @@ struct DetailsPageFixtureTests {
       case "rest":
         let rest = page.rest(at: try number(s.input, "at"), speed: try number(s.input, "speed"), end: try number(s.input, "end"))
         #expect(rest == (e["rest"] is NSNull ? nil : try number(e, "rest")), "\(s.input)")
+      case "rise":
+        let at = try number(s.input, "at")
+        #expect(abs(page.lag(at: at) - (try number(e, "lag"))) < 0.01, "\(s.input)")
+        #expect(abs(page.shown(at: at) * 100 - (try number(e, "shown"))) < 0.01, "\(s.input)")
       default: Issue.record("no runner for \(s.fn)")
       }
     }

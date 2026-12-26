@@ -21,8 +21,9 @@ scrolls inside it.
 
 ### Up and down
 
-- **Given** a picture, **when** it is swiped up, **then** the page follows the finger, and the details come up right below the picture. The
-  picture keeps its size.
+- **Given** a picture, **when** it is swiped up, **then** the page follows the finger, and the picture keeps its size. The details rise from near
+  the lower edge of the window, faster than the picture, and fade in on the way. They have caught up with it at the stop, and go along with it from
+  there. Closed, they go the same way back.
 - **Given** the page is let go between the picture and the stop, **then** it goes where a fast swipe was heading. After a slow one it goes
   to the stop, or back to the picture if that is very close.
 - **Given** the page is at the stop, **when** it is swiped up, **then** it scrolls on freely, and the picture leaves at the top.
@@ -59,7 +60,8 @@ scrolls inside it.
   brings them back after it ended the app. iOS brings them back at the stop.
 - **Given** open details, **when** the list of photos changes (a backup, a sync), **then** they stay where they are, and a video on its frame.
 - **Given** a text field in the details is being written in, **then** it stays above the keyboard.
-- **Given** reduced motion, **then** buttons and Back move the page at once. It still follows a finger.
+- **Given** reduced motion, **then** buttons and Back move the page at once. It still follows a finger, and the details only fade in, right below
+  the picture.
 - **Given** a screen reader, **then** opening the details moves its focus to them, and closing them moves it back to the picture.
 
 The small vibration that marks when a pull is far enough goes. That point is now so close to the picture that nearly every swipe would set it
@@ -78,8 +80,16 @@ In dp or pt. `H` is the window's height, `P` the picture's height as it fits the
 | Fast swipe        | more than 700 per second                       |
 | "Very close"      | less than 30 from the picture                  |
 
-The details cover the picture's lowest 24, so that no black shows in their round corners. A picture as high as the window would have them over
-it from the start, so they fade in over the first 24 of the way.
+The details cover the picture's lowest 24, so that no black shows in their round corners.
+
+On their way in they are lower than that, as in Apple's Photos. `w` is how much of the way to the stop the page has gone, from 0 to 1:
+
+| Name             | Value                                                                    |
+| ---------------- | ------------------------------------------------------------------------ |
+| Below the edge   | `(H - 60 - B) * (1 - w)²`, at least 0: at first 60 of them are in sight  |
+| Faded in         | smoothly from 0 to 1 over the first three quarters of the way            |
+
+At first they came up attached to the picture and faded in over the first 24. After the button that looked as if they popped up.
 
 In a very low window (a small split screen) `S` can come out near 0. It is at least 60, so that open and closed stay apart.
 
@@ -149,8 +159,10 @@ the apps.
   let go that may not rest there, the list's own movement ends and the viewer's spring takes over. A position set from outside holds, also while
   rows are added.
 - **Laid out anew,** for another window or with other room around its rows, the list moves by itself for a moment. That is not taken for scrolling,
-  and it is put back. With other rows it moves too, but sets itself right in the same moment, so there it is left alone.
-  How long it is, the page reads from the list itself: on iOS 26.5 SwiftUI does not always tell of the last change.
+  and it is put back. On iOS 26.5 it does so as an animation, which is ended. With other rows it moves too, but sets itself right in the same moment,
+  so there it is left alone. While the device turns the rows fade out: they are in their new places at once, and what lies beneath them is not.
+- **A row that scrolls sideways,** such as that of the people, has the finger while it can go on that way. At its end the pager's pan comes first
+  (`PagerScroll`).
 - **The keyboard:** the list has the whole page, so it can't make room by itself. The page moves the line that is written in above the keyboard, with the
   same number as everything else, also when the device is turned or the text grows. Where the keyboard is, its layout guide says. What is being
   written is a draft (`PhotoEdits`), which the viewer sends when the details go, as the field may be gone before it hears that it lost the focus.

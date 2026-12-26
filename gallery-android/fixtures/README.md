@@ -147,6 +147,7 @@ above 0 further into the details. Every answer is a whole number.
 | --- | --- | --- |
 | `page` | `window`, `picture`: heights | `{begin, stop, least}`: where the details begin, how far the page scrolls to its stop, the least height of the details |
 | `rest` | `window`, `picture`, `at`, `speed`, `end` (where a list's own fling would end) | `{rest}`: 0 the picture, or the stop; null: on like any list |
+| `rise` | `window`, `picture`, `at` | `{lag, shown}`: so far below the picture's edge the details still are, and how much they have faded in, in percent. Not in the Flutter app |
 
 ## Search layout (`search_layout`, shared with iOS)
 
