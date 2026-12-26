@@ -18,6 +18,8 @@ final class PhotoPage: UIView, UIScrollViewDelegate {
   private(set) var chosen: ViewerRow?
   var shown: ViewerRow? { chosen ?? row }
 
+  /// The picture and what belongs to it, which moves up with the page.
+  private let sheet = UIView()
   let zoom = UIScrollView()
   /// What is shown, in one box: the picture, and over it what moves.
   let stage = UIView()
@@ -57,7 +59,8 @@ final class PhotoPage: UIView, UIScrollViewDelegate {
     zoom.decelerationRate = .fast
     zoom.isScrollEnabled = false
     zoom.scrollsToTop = false
-    addSubview(zoom)
+    addSubview(sheet)
+    sheet.addSubview(zoom)
     zoom.addSubview(stage)
     image.contentMode = .scaleAspectFill
     image.clipsToBounds = true
@@ -69,10 +72,10 @@ final class PhotoPage: UIView, UIScrollViewDelegate {
     note.textAlignment = .center
     note.numberOfLines = 0
     note.isHidden = true
-    addSubview(note)
+    sheet.addSubview(note)
     wheel.color = .white
     wheel.hidesWhenStopped = true
-    addSubview(wheel)
+    sheet.addSubview(wheel)
     placeholder()
     image.isAccessibilityElement = true
     image.accessibilityTraits = .image
@@ -102,6 +105,7 @@ final class PhotoPage: UIView, UIScrollViewDelegate {
     let old = row
     row = new
     dress()
+    details?.model.show(shown)
     // Locked while open: its reading goes now, not when the list lets it go.
     if new.visibility == .locked, old?.visibility != .locked {
       forgetText()
@@ -160,6 +164,7 @@ final class PhotoPage: UIView, UIScrollViewDelegate {
     forgetText()
     chosen = to
     dress()
+    details?.model.show(shown)
     loaded = nil
     shape()
     describe()
@@ -355,6 +360,11 @@ final class PhotoPage: UIView, UIScrollViewDelegate {
   private var sized = CGSize.zero
   override func layoutSubviews() {
     super.layoutSubviews()
+    if sheet.bounds.size != bounds.size {
+      sheet.bounds.size = bounds.size
+      sheet.center = CGPoint(x: bounds.midX, y: bounds.midY)
+    }
+    if let details, details.frame != bounds { details.frame = bounds }
     wheel.center = CGPoint(x: bounds.midX, y: bounds.midY)
     if sized == bounds.size { return }
     sized = bounds.size
@@ -363,6 +373,33 @@ final class PhotoPage: UIView, UIScrollViewDelegate {
   }
 
   var fit: CGRect { Flight.fit(ratio, bounds) }
+
+  // MARK: its details
+
+  /// While they are open or on their way.
+  private(set) var details: PageDetails?
+
+  /// Where it stops, for this window and picture.
+  var stops: DetailsPage { DetailsPage(window: Double(bounds.height), picture: Double(fit.height)) }
+
+  func open(_ d: PageDetails) {
+    details = d
+    d.frame = bounds
+    addSubview(d)
+    d.layoutIfNeeded()
+  }
+
+  func closeDetails() {
+    let d = details
+    details = nil
+    d?.removeFromSuperview()
+  }
+
+  /// The page is scrolled this far.
+  func scrolled(_ y: Double) { sheet.bounds.origin.y = CGFloat(y) }
+
+  /// Under its details it is nothing to look at.
+  func hidePicture(_ on: Bool) { sheet.accessibilityElementsHidden = on }
 
   private func layoutStage() {
     guard bounds.width > 0 else { return }

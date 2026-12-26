@@ -10,6 +10,7 @@ import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pinch
 import androidx.compose.ui.test.swipeLeft
@@ -112,6 +113,54 @@ class PhotoTurnTest {
     assertTrue("open, without a flight", scene.covers)
     assertFalse(picture.isRecycled)
     assertEquals("it has all there is", emptyList<Any>(), scene.pictures.asked)
+  }
+
+  @Test
+  fun `with its details open, the picture is where its page is before the list is read`() {
+    show(photo(1))
+    /** How far down the picture begins: it is bright, and the ground above it dark. */
+    fun top(): Int = compose.runOnUiThread {
+      val view = compose.activity.window.decorView
+      val shot = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888).also { view.draw(android.graphics.Canvas(it)) }
+      (0 until shot.height).first { android.graphics.Color.red(shot.getPixel(shot.width / 2, it)) > 120 }
+    }
+    val whole = top()
+    compose.onNodeWithTag("viewer-menu").performClick()
+    compose.onNodeWithTag("menu:OpenInfo").performClick()
+    compose.waitForIdle()
+    val up = top()
+    assertTrue("$up of $whole", up < whole / 2)
+    turn()
+    standIns(1)
+    assertEquals(up, top())
+    read(photo(1))
+    assertEquals(up, top())
+    compose.onNodeWithTag("viewer-details").assertExists()
+  }
+
+  @Test
+  fun `they come back for whichever photo was opened, and for that one only`() {
+    fun open() {
+      compose.runOnIdle { scene.stage.close() }
+      compose.waitForIdle()
+      compose.runOnIdle { scene.stage.open(TimelineScope.Main(), row(1)) }
+      compose.waitForIdle()
+    }
+    show(photo(1))
+    // Each window counts its openings anew: this is the third of the first one.
+    repeat(2) { open() }
+    compose.onNodeWithTag("viewer-menu").performClick()
+    compose.onNodeWithTag("menu:OpenInfo").performClick()
+    compose.waitForIdle()
+    repeat(2) {
+      turn()
+      read(photo(1))
+      compose.onNodeWithTag("viewer-details").assertExists()
+    }
+    repeat(3) {
+      open()
+      compose.onNodeWithTag("viewer-details").assertDoesNotExist()
+    }
   }
 
   @Test

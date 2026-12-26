@@ -13,11 +13,11 @@ import UIMotion
 import UITimeline
 
 /// People and the details' edits over the bundled library, with a server that answers as the launch arguments say:
-/// -latency 0.4 -refuse 1 -unreachable 1 -offline 1 -readOnly 1 -role viewer -theirs 1 -noSpaces 1 -page people.
+/// -latency 0.4 -refuse 1 -unreachable 1 -offline 1 -readOnly 1 -role viewer -theirs 1 -noSpaces 1 -manyPeople 1 -page people.
 @MainActor final class Peopling {
   let book: PeopleBook
   let edits: PhotoEdits
-  let strip: PhotoPeopleModel
+  let strips: Recent<RemoteId?, PhotoPeopleModel>
   private weak var presented: UIViewController?
 
   init(_ viewing: Viewing, _ acting: Acting?, _ o: Options) {
@@ -34,7 +34,8 @@ import UITimeline
     p.role = { _ in role }
     p.feel = { Haptics.shared.play($0) }
     book = PeopleBook(p)
-    strip = PhotoPeopleModel(book)
+    let book = book
+    strips = Recent { _ in PhotoPeopleModel(book) }
     let facts = BenchFacts(latency: o.latency, refuse: o.refuse)
     var s = DetailsServices(server: facts, texts: facts, troubleshoot: facts, strings: strings, toasts: acting?.toasts ?? Toasts())
     s.user = { BenchPeople.me }
@@ -67,11 +68,11 @@ import UITimeline
 
   /// What the app would do: the viewer's details and menu, the selection's actions.
   private func register(_ viewing: Viewing, _ acting: Acting?) {
-    let s = viewing.services!, edits = edits, strip = strip
-    let people = ViewerDetailsSection("people", order: 150, shown: { strip.show($0.ref.remote, owner: $0.owner) }) { row, _ in
+    let s = viewing.services!, edits = edits, strips = strips
+    let people = ViewerDetailsSection("people", order: 150, shown: { strips.of($0.ref.remote).show($0.ref.remote, owner: $0.owner) }) { row, _ in
       AnyView(
         PhotoPeopleStrip(
-          strip, asset: row.ref.remote, owner: row.owner, takenOn: dayOf(wallMillis: row.localDateTime ?? row.createdAt),
+          strips.of(row.ref.remote), asset: row.ref.remote, owner: row.owner, takenOn: dayOf(wallMillis: row.localDateTime ?? row.createdAt),
           cameFrom: nil, back: {}))
     }
     s.details = [people] + edits.parts().map { part in ViewerDetailsSection(part.id, order: part.order, shown: part.shown, content: part.view) }
@@ -79,6 +80,7 @@ import UITimeline
       edits.dateOffer(row, facts).map { ViewerDetailsButton(isEnabled: $0.isEnabled, note: $0.note, perform: $0.perform) }
     }
     s.detailsShown = { edits.load($0) }
+    s.detailsLeft = { edits.endWriting() }
     s.overlay = { row in row.ref.remote.map { TextLayer(edits, asset: $0) } }
     s.items.append(
       ViewerItem(.action(.advancedInfo), S.troubleshoot, symbol: "stethoscope", needsServer: false) { subject, _ in
@@ -224,7 +226,10 @@ final class BenchPeople: PeopleServer, OwnPeople, FacePictures {
 
   func people(of user: RemoteId, minimumFaces: Int) async throws -> [Person] { Self.people.filter { $0.ref.space == nil } }
 
-  func people(on asset: RemoteId) async throws -> [Person] { Array(Self.people.filter { $0.ref.space == nil }.prefix(3)) }
+  /// -manyPeople 1: more than fit beside each other.
+  func people(on asset: RemoteId) async throws -> [Person] {
+    Array(Self.people.filter { $0.ref.space == nil }.prefix(UserDefaults.standard.bool(forKey: "manyPeople") ? 9 : 3))
+  }
 
   /// The bench syncs no space people: a space's list is the server's, as against a server without the space people streams.
   func people(in space: RemoteId, of user: RemoteId, minimumFaces: Int) async throws -> [Person]? { nil }

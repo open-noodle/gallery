@@ -16,7 +16,10 @@ struct ViewerControls: Equatable {
   /// VoiceOver or Switch Control: what cannot be seen cannot be reached.
   var assisted = false
 
-  var visible: Bool { !away && details < 0.4 && (assisted || (wanted && !zoomed)) }
+  /// From here on the details are over them.
+  static let under = 0.4
+
+  var visible: Bool { !away && details < Self.under && (assisted || (wanted && !zoomed)) }
 
   /// Videos open with their controls hidden.
   mutating func opened(video: Bool) { if video { wanted = false } }

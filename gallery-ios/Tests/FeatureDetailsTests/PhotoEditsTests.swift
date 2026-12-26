@@ -89,6 +89,76 @@ import UIDesign
     #expect(server.calls.count == 2)
   }
 
+  /// The field and the viewer both end an edit, and the details may be gone before the field hears of it.
+  @Test func whatWasWrittenIsSentOnceWhoeverEndsIt() async {
+    let server = Server()
+    let (edits, _) = edits(server)
+    let row = Self.row(1)
+    edits.write(row, "La", was: "") { _ in Issue.record("put back") }
+    edits.write(row, "Lake", was: "") { _ in Issue.record("put back") }
+    #expect(server.calls.isEmpty, "not with each letter")
+    edits.endWriting()
+    edits.write(row, "Lake", was: "") { _ in Issue.record("put back") }
+    edits.endWriting()
+    await edits.sending?.value
+    #expect(server.calls == ["description Lake"])
+    #expect(edits.description(row, nil) == "Lake")
+  }
+
+  @Test func aWordCorrectedAtTheEndIsSentAfterWhatWasThere() async {
+    let server = Server()
+    let (edits, _) = edits(server)
+    edits.write(Self.row(1), "At teh", was: "") { _ in }
+    edits.endWriting()
+    edits.write(Self.row(1), "At the", was: "") { _ in }
+    edits.endWriting()
+    await edits.sending?.value
+    #expect(server.calls == ["description At teh", "description At the"])
+    #expect(edits.description(Self.row(1), nil) == "At the")
+  }
+
+  /// The keyboard puts back the very word that was mistyped, after the mistyped one went out.
+  @Test func correctedToWhatWasThereItIsSentAsWell() async {
+    let server = Server()
+    let (edits, _) = edits(server)
+    for text in ["Lakr", "Lake"] {
+      edits.write(Self.row(1), text, was: "Lake") { _ in }
+      edits.endWriting()
+    }
+    await edits.sending?.value
+    #expect(server.calls == ["description Lakr", "description Lake"])
+  }
+
+  @Test func aRefusalLeavesWhatIsBeingWrittenMeanwhile() async {
+    let server = Server()
+    let (edits, _) = edits(server)
+    server.state.withLock { $0.refuse = .forbidden }
+    var back: [String] = []
+    edits.write(Self.row(1), "Lake", was: "") { back.append($0) }
+    edits.endWriting()
+    edits.write(Self.row(1), "Lake two", was: "") { back.append($0) }
+    await edits.sending?.value
+    #expect(back.isEmpty)
+    server.state.withLock { $0.refuse = nil }
+    edits.endWriting()
+    await edits.sending?.value
+    #expect(edits.description(Self.row(1), nil) == "Lake two")
+  }
+
+  @Test func aRefusedOneIsPutBackAndCanBeWrittenAgain() async {
+    let server = Server()
+    let (edits, _) = edits(server)
+    server.state.withLock { $0.refuse = .forbidden }
+    var back: [String] = []
+    for _ in 0..<2 {
+      edits.write(Self.row(1), "Lake", was: "Sea") { back.append($0) }
+      edits.endWriting()
+      await edits.sending?.value
+    }
+    #expect(back == ["Sea", "Sea"])
+    #expect(server.calls == ["description Lake", "description Lake"])
+  }
+
   /// #1471: the Done key of the description adds a line, which is how it is known.
   @Test func returnEndsTheDescriptionAndKeepsWhatWasWritten() {
     #expect(endedByReturn("A day", "A day\n") == "A day")
@@ -202,15 +272,19 @@ import UIDesign
     #if canImport(UIKit)
       #expect(edits.parts().filter { $0.shown != nil }.map(\.id) == ["text"], "the app passes it on as the section's shown")
     #endif
+    func shown(_ n: UInt64) -> PhotoEdits.Shown? { Self.row(n).ref.remote.flatMap { edits.shown[$0] } }
     await edits.readShown(Self.row(3))
-    #expect(edits.shownFor == Self.row(3).ref.remote)
-    #expect(edits.shownText.map(\.text) == ["Exit 3"])
-    #expect(edits.shownAlbums.map(\.name) == ["A", "b"])
+    #expect(shown(3)?.text.map(\.text) == ["Exit 3"])
+    #expect(shown(3)?.albums.map(\.name) == ["A", "b"])
     flags.offline = true
     await edits.readShown(Self.row(4))
-    #expect(edits.shownFor == Self.row(4).ref.remote)
-    #expect(edits.shownAlbums.isEmpty, "offline the albums are not asked for, and the last photo's are gone")
+    #expect(shown(4)?.text.map(\.text) == ["Exit 4"])
+    #expect(shown(4)?.albums == [], "offline the albums are not asked for, and are not the other photo's")
     #expect(server.calls.filter { $0 == "albums" }.count == 1)
+    // One swipes back and forth: what was read of the photo beside it is still there. Not of all that were ever shown.
+    #expect(shown(3)?.text.map(\.text) == ["Exit 3"])
+    for n in 5...8 { await edits.readShown(Self.row(UInt64(n))) }
+    #expect(shown(3) == nil && shown(4) != nil)
   }
 
 }

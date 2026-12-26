@@ -42,7 +42,10 @@ import UITimeline
   let selection: SelectionModel
   let screen: WindowScreen
   let people: PeopleBook
-  let strip: PhotoPeopleModel
+  /// Who is on the photos whose details are open: of the one in front, and of those beside it.
+  let strips: Recent<RemoteId?, PhotoPeopleModel>
+  /// What is kept of the photos beside the open one goes with the viewer.
+  var forgets: [() -> Void] = []
   let edits: PhotoEdits
   let places: PlacesModel
   let map: MapModel
@@ -270,7 +273,8 @@ import UITimeline
       return nil
     }
     people = PeopleBook(p)
-    strip = PhotoPeopleModel(people)
+    let book = people
+    strips = Recent { _ in PhotoPeopleModel(book) }
     peopleShelf = PeopleModel(people)
     var d = DetailsServices(server: PhotoFactsCalls(caller), texts: DatabasePeople(db), troubleshoot: DatabasePeople(db), strings: strings, toasts: toasts)
     d.user = { user }
@@ -507,13 +511,14 @@ import UITimeline
   }
 
   private func connectDetails() {
-    let edits = edits, strip = strip, locations = locations
-    let faces = ViewerDetailsSection("people", order: 150, shown: { strip.show($0.ref.remote, owner: $0.owner) }) { row, _ in
+    let edits = edits, strips = strips, locations = locations
+    let faces = ViewerDetailsSection("people", order: 150, shown: { strips.of($0.ref.remote).show($0.ref.remote, owner: $0.owner) }) { row, _ in
       AnyView(PhotoPeopleStrip(
-        strip, asset: row.ref.remote, owner: row.owner, takenOn: dayOf(wallMillis: row.localDateTime ?? row.createdAt), cameFrom: nil,
+        strips.of(row.ref.remote), asset: row.ref.remote, owner: row.owner, takenOn: dayOf(wallMillis: row.localDateTime ?? row.createdAt), cameFrom: nil,
         back: {}
       ))
     }
+    forgets.append { strips.clear() }
     let place = ViewerDetailsSection("place", order: 100) { row, facts in locations.section(row, facts) }
     viewer.details = [faces, place] + edits.parts().map { ViewerDetailsSection($0.id, order: $0.order, shown: $0.shown, content: $0.view) }
     viewer.editDate = { row, facts in
@@ -523,6 +528,7 @@ import UITimeline
       if row.visibility == .locked, let id = row.ref.remote { self?.lockedSeen.insert(id) }
       edits.load(row)
     }
+    viewer.detailsLeft = { edits.endWriting() }
     viewer.overlay = { row in row.ref.remote.map { TextLayer(edits, asset: $0) } }
     viewer.showsServerText = { edits.showsText }
     viewer.items.append(
@@ -847,6 +853,7 @@ import UITimeline
       self?.open = nil
       // The cast and Spatial Scene follow the photo in front.
       self?.viewer.shown?(nil)
+      self?.forgets.forEach { $0() }
       self?.onClose?()
       self?.onClose = nil
     }

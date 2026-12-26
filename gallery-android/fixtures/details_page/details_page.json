@@ -1,0 +1,643 @@
+{
+  "format": 1,
+  "suite": "details_page",
+  "source": "mobile/lib/presentation/widgets/asset_viewer/asset_page.widget.dart, mobile/lib/extensions/scroll_extensions.dart",
+  "notes": "Lengths in dp or pt, speeds a second, above 0 further into the details. rest null: like any list. rise is not from the Flutter app: shown is in percent. The Flutter app has no least stop and no tolerance at the stop.",
+  "cases": [
+    {
+      "id": "[fixture-only] the details begin over the picture's lowest 24, and at the stop a third of the way down",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "page",
+          "input": {
+            "window": 900,
+            "picture": 232
+          },
+          "expected": {
+            "begin": 542,
+            "stop": 242,
+            "least": 600
+          }
+        },
+        {
+          "fn": "page",
+          "input": {
+            "window": 900,
+            "picture": 300
+          },
+          "expected": {
+            "begin": 576,
+            "stop": 276,
+            "least": 600
+          }
+        },
+        {
+          "fn": "page",
+          "input": {
+            "window": 900,
+            "picture": 540
+          },
+          "expected": {
+            "begin": 696,
+            "stop": 396,
+            "least": 600
+          }
+        },
+        {
+          "fn": "page",
+          "input": {
+            "window": 900,
+            "picture": 732
+          },
+          "expected": {
+            "begin": 792,
+            "stop": 492,
+            "least": 600
+          }
+        },
+        {
+          "fn": "page",
+          "input": {
+            "window": 900,
+            "picture": 900
+          },
+          "expected": {
+            "begin": 876,
+            "stop": 576,
+            "least": 600
+          }
+        }
+      ]
+    },
+    {
+      "id": "[fixture-only] a wide window has the same page",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "page",
+          "input": {
+            "window": 420,
+            "picture": 420
+          },
+          "expected": {
+            "begin": 396,
+            "stop": 256,
+            "least": 280
+          }
+        },
+        {
+          "fn": "page",
+          "input": {
+            "window": 840,
+            "picture": 420
+          },
+          "expected": {
+            "begin": 606,
+            "stop": 326,
+            "least": 560
+          }
+        }
+      ]
+    },
+    {
+      "id": "[fixture-only] in a very low window the stop is at least 60",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "page",
+          "input": {
+            "window": 240,
+            "picture": 40
+          },
+          "expected": {
+            "begin": 116,
+            "stop": 60,
+            "least": 184
+          }
+        },
+        {
+          "fn": "page",
+          "input": {
+            "window": 120,
+            "picture": 120
+          },
+          "expected": {
+            "begin": 96,
+            "stop": 60,
+            "least": 84
+          }
+        }
+      ]
+    },
+    {
+      "id": "[fixture-only] let go slowly, it goes to the stop unless the picture is less than 30 away",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "rest",
+          "input": {
+            "window": 900,
+            "picture": 300,
+            "at": 0,
+            "speed": 0,
+            "end": 0
+          },
+          "expected": {
+            "rest": 0
+          }
+        },
+        {
+          "fn": "rest",
+          "input": {
+            "window": 900,
+            "picture": 300,
+            "at": 29,
+            "speed": 0,
+            "end": 29
+          },
+          "expected": {
+            "rest": 0
+          }
+        },
+        {
+          "fn": "rest",
+          "input": {
+            "window": 900,
+            "picture": 300,
+            "at": 30,
+            "speed": 0,
+            "end": 30
+          },
+          "expected": {
+            "rest": 276
+          }
+        },
+        {
+          "fn": "rest",
+          "input": {
+            "window": 900,
+            "picture": 300,
+            "at": 29,
+            "speed": 700,
+            "end": 150
+          },
+          "expected": {
+            "rest": 0
+          }
+        },
+        {
+          "fn": "rest",
+          "input": {
+            "window": 900,
+            "picture": 300,
+            "at": 274,
+            "speed": -700,
+            "end": 150
+          },
+          "expected": {
+            "rest": 276
+          }
+        },
+        {
+          "fn": "rest",
+          "input": {
+            "window": 900,
+            "picture": 300,
+            "at": 200,
+            "speed": -300,
+            "end": 120
+          },
+          "expected": {
+            "rest": 276
+          }
+        }
+      ]
+    },
+    {
+      "id": "[fixture-only] let go fast, it goes where it was heading",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "rest",
+          "input": {
+            "window": 900,
+            "picture": 300,
+            "at": 10,
+            "speed": 701,
+            "end": 120
+          },
+          "expected": {
+            "rest": 276
+          }
+        },
+        {
+          "fn": "rest",
+          "input": {
+            "window": 900,
+            "picture": 300,
+            "at": 200,
+            "speed": 2000,
+            "end": 600
+          },
+          "expected": {
+            "rest": 276
+          },
+          "note": "a fling up halts at the stop, however far it would go"
+        },
+        {
+          "fn": "rest",
+          "input": {
+            "window": 900,
+            "picture": 300,
+            "at": 270,
+            "speed": -701,
+            "end": 150
+          },
+          "expected": {
+            "rest": 0
+          }
+        },
+        {
+          "fn": "rest",
+          "input": {
+            "window": 900,
+            "picture": 300,
+            "at": 40,
+            "speed": -3000,
+            "end": -500
+          },
+          "expected": {
+            "rest": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "[fixture-only] from the stop on it goes on like any list",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "rest",
+          "input": {
+            "window": 900,
+            "picture": 300,
+            "at": 276,
+            "speed": 0,
+            "end": 276
+          },
+          "expected": {
+            "rest": null
+          }
+        },
+        {
+          "fn": "rest",
+          "input": {
+            "window": 900,
+            "picture": 300,
+            "at": 276,
+            "speed": 3000,
+            "end": 1200
+          },
+          "expected": {
+            "rest": null
+          }
+        },
+        {
+          "fn": "rest",
+          "input": {
+            "window": 900,
+            "picture": 300,
+            "at": 900,
+            "speed": -900,
+            "end": 700
+          },
+          "expected": {
+            "rest": null
+          }
+        },
+        {
+          "fn": "rest",
+          "input": {
+            "window": 900,
+            "picture": 300,
+            "at": 900,
+            "speed": 0,
+            "end": 900
+          },
+          "expected": {
+            "rest": null
+          }
+        }
+      ]
+    },
+    {
+      "id": "[fixture-only] flung back from below, it halts at the stop",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "rest",
+          "input": {
+            "window": 900,
+            "picture": 300,
+            "at": 900,
+            "speed": -5000,
+            "end": -200
+          },
+          "expected": {
+            "rest": 276
+          }
+        },
+        {
+          "fn": "rest",
+          "input": {
+            "window": 900,
+            "picture": 300,
+            "at": 400,
+            "speed": -800,
+            "end": 250
+          },
+          "expected": {
+            "rest": 276
+          }
+        },
+        {
+          "fn": "rest",
+          "input": {
+            "window": 900,
+            "picture": 300,
+            "at": 300,
+            "speed": -600,
+            "end": 200
+          },
+          "expected": {
+            "rest": 276
+          }
+        },
+        {
+          "fn": "rest",
+          "input": {
+            "window": 900,
+            "picture": 300,
+            "at": 276,
+            "speed": -5000,
+            "end": -900
+          },
+          "expected": {
+            "rest": 276
+          },
+          "note": "the next swipe is the one that goes to the picture"
+        }
+      ]
+    },
+    {
+      "id": "[fixture-only] a position less than 1 before the stop is at it, as positions are whole pixels",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "rest",
+          "input": {
+            "window": 900,
+            "picture": 300,
+            "at": 275.5,
+            "speed": 3000,
+            "end": 1200
+          },
+          "expected": {
+            "rest": null
+          }
+        },
+        {
+          "fn": "rest",
+          "input": {
+            "window": 900,
+            "picture": 300,
+            "at": 275.5,
+            "speed": 0,
+            "end": 275.5
+          },
+          "expected": {
+            "rest": null
+          }
+        },
+        {
+          "fn": "rest",
+          "input": {
+            "window": 900,
+            "picture": 300,
+            "at": 275,
+            "speed": 3000,
+            "end": 1200
+          },
+          "expected": {
+            "rest": 276
+          }
+        }
+      ]
+    },
+    {
+      "id": "[fixture-only] the details rise from near the lower edge, faster than the picture, and are at it at the stop",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "rise",
+          "input": {
+            "window": 900,
+            "picture": 316,
+            "at": 0
+          },
+          "expected": {
+            "lag": 256,
+            "shown": 0
+          }
+        },
+        {
+          "fn": "rise",
+          "input": {
+            "window": 900,
+            "picture": 316,
+            "at": 106.5
+          },
+          "expected": {
+            "lag": 100,
+            "shown": 50
+          }
+        },
+        {
+          "fn": "rise",
+          "input": {
+            "window": 900,
+            "picture": 316,
+            "at": 213
+          },
+          "expected": {
+            "lag": 16,
+            "shown": 100
+          }
+        },
+        {
+          "fn": "rise",
+          "input": {
+            "window": 900,
+            "picture": 316,
+            "at": 284
+          },
+          "expected": {
+            "lag": 0,
+            "shown": 100
+          }
+        },
+        {
+          "fn": "rise",
+          "input": {
+            "window": 900,
+            "picture": 316,
+            "at": 900
+          },
+          "expected": {
+            "lag": 0,
+            "shown": 100
+          }
+        }
+      ]
+    },
+    {
+      "id": "[fixture-only] a higher picture leaves them less of a way",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "rise",
+          "input": {
+            "window": 900,
+            "picture": 572,
+            "at": 0
+          },
+          "expected": {
+            "lag": 128,
+            "shown": 0
+          }
+        },
+        {
+          "fn": "rise",
+          "input": {
+            "window": 900,
+            "picture": 572,
+            "at": 154.5
+          },
+          "expected": {
+            "lag": 50,
+            "shown": 50
+          }
+        },
+        {
+          "fn": "rise",
+          "input": {
+            "window": 900,
+            "picture": 572,
+            "at": 309
+          },
+          "expected": {
+            "lag": 8,
+            "shown": 100
+          }
+        }
+      ]
+    },
+    {
+      "id": "[fixture-only] below a picture as high as the window they only fade in",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "rise",
+          "input": {
+            "window": 900,
+            "picture": 900,
+            "at": 0
+          },
+          "expected": {
+            "lag": 0,
+            "shown": 0
+          }
+        },
+        {
+          "fn": "rise",
+          "input": {
+            "window": 900,
+            "picture": 900,
+            "at": 216
+          },
+          "expected": {
+            "lag": 0,
+            "shown": 50
+          }
+        },
+        {
+          "fn": "rise",
+          "input": {
+            "window": 420,
+            "picture": 420,
+            "at": 96
+          },
+          "expected": {
+            "lag": 0,
+            "shown": 50
+          }
+        },
+        {
+          "fn": "rise",
+          "input": {
+            "window": 420,
+            "picture": 420,
+            "at": 192
+          },
+          "expected": {
+            "lag": 0,
+            "shown": 100
+          }
+        }
+      ]
+    },
+    {
+      "id": "[fixture-only] a very low window",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "rise",
+          "input": {
+            "window": 240,
+            "picture": 40,
+            "at": 0
+          },
+          "expected": {
+            "lag": 64,
+            "shown": 0
+          }
+        },
+        {
+          "fn": "rise",
+          "input": {
+            "window": 240,
+            "picture": 40,
+            "at": 22.5
+          },
+          "expected": {
+            "lag": 25,
+            "shown": 50
+          }
+        },
+        {
+          "fn": "rise",
+          "input": {
+            "window": 240,
+            "picture": 40,
+            "at": 60
+          },
+          "expected": {
+            "lag": 0,
+            "shown": 100
+          }
+        }
+      ]
+    }
+  ]
+}

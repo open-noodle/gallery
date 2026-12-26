@@ -74,6 +74,7 @@ class MapLibreEngine(context: Context, private val folder: File, userAgent: Stri
   private val app = context.applicationContext
   private val http: Call.Factory by lazy { tileClient(userAgent) }
   private var isReady = false
+  private val smallMaps = SmallMaps { density -> if (prepare()) SureDrawer(Snapshots(density)) else null }
 
   /** Main thread. False where its library does not load. */
   private fun prepare(): Boolean {
@@ -129,24 +130,39 @@ class MapLibreEngine(context: Context, private val folder: File, userAgent: Stri
   override suspend fun picture(look: MapLook, position: MapPosition, width: Int, height: Int, density: Float): ImageBitmap? {
     val style = look.style ?: return null
     if (width <= 0 || height <= 0) return null
-    return withContext(Dispatchers.Main.immediate) {
-      if (!prepare()) return@withContext null
-      suspendCancellableCoroutine<ImageBitmap?> { waiting ->
-        val options = MapSnapshotter.Options(width, height).withPixelRatio(density).withLogo(false).withAttribution(true)
-          .withStyleBuilder(Style.Builder().fromUri(style)).withCameraPosition(position.camera())
-        val snapshotter = MapSnapshotter(app, options)
-        snapshotter.start({ if (waiting.isActive) waiting.resume(it.bitmap.asImageBitmap()) }, { if (waiting.isActive) waiting.resume(null) })
-        waiting.invokeOnCancellation { view(snapshotter::cancel) }
-      }
+    return withContext(Dispatchers.Main.immediate) { smallMaps.picture(SmallMap(style, position, width, height, density)) }
+  }
+
+  private inner class Snapshots(private val density: Float) : MapDrawer {
+    private var snapshotter: MapSnapshotter? = null
+    private var style: String? = null
+
+    override fun draw(map: SmallMap, done: (ImageBitmap?) -> Unit) {
+      val snapshotter = snapshotter?.also {
+        it.setSize(map.width, map.height)
+        it.setCameraPosition(map.position.camera())
+        // The same one again would be loaded anew.
+        if (style != map.style) it.setStyleUrl(map.style)
+      } ?: MapSnapshotter(
+        app,
+        MapSnapshotter.Options(map.width, map.height).withPixelRatio(density).withLogo(false).withAttribution(true)
+          .withStyleBuilder(Style.Builder().fromUri(map.style)).withCameraPosition(map.position.camera()),
+      ).also { snapshotter = it }
+      style = map.style
+      // It is ready for the next one only after it has told of this one.
+      snapshotter.start({ app.mainExecutor.execute { done(it.bitmap.asImageBitmap()) } }, { app.mainExecutor.execute { done(null) } })
+    }
+
+    override fun end() {
+      snapshotter?.cancel()
     }
   }
 
-  private fun view(run: () -> Unit) {
-    app.mainExecutor.execute(run)
-  }
-
   override suspend fun clear() {
-    val open = withContext(Dispatchers.Main.immediate) { isReady }
+    val open = withContext(Dispatchers.Main.immediate) {
+      smallMaps.clear()
+      isReady
+    }
     if (open) {
       withContext(Dispatchers.Main.immediate) {
         suspendCancellableCoroutine<Unit> { waiting ->

@@ -4,7 +4,6 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.pm.ActivityInfo
-import android.graphics.Bitmap
 import android.graphics.Paint
 import android.graphics.RectF
 import androidx.compose.animation.core.Animatable
@@ -29,7 +28,6 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -45,6 +43,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
@@ -65,6 +64,7 @@ import de.opennoodle.gallery.core.api.AssetKind
 import de.opennoodle.gallery.core.api.IndexSnapshot
 import de.opennoodle.gallery.core.image.ImagePurpose
 import de.opennoodle.gallery.core.model.RowKey
+import de.opennoodle.gallery.core.model.viewer.DetailsPage
 import de.opennoodle.gallery.ui.design.shell.BackLayer
 import de.opennoodle.gallery.ui.design.shell.OnBack
 import de.opennoodle.gallery.ui.design.shell.OnBackGesture
@@ -82,6 +82,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.max
 
@@ -112,7 +113,9 @@ fun ViewerOverlay(
     return
   }
   WindowLightOverATurn()
-  key(stage.visit) { Viewer(stage, opened, onCovers, modifier, immersive, details) }
+  // Each window counts its openings anew, and what is saved of one is found by its number: it keeps the one it had in the first window.
+  val ahead = rememberSaveable(stage, saver = Saver<Int, Int>(save = { stage.visit + it }, restore = { it - stage.visit })) { 0 }
+  key(stage.visit + ahead) { Viewer(stage, opened, onCovers, modifier, immersive, details) }
 }
 
 /**
@@ -152,6 +155,7 @@ internal class ViewerMotion(
   reduced: Boolean,
   /** What the window before left of the photo (a turn): it is there at once, without a flight. */
   given: KeptPicture.Kept? = null,
+  val details: ViewerDetails = ViewerDetails(),
 ) {
   /** 0 in its cell, 1 on the screen. Below 0 and above 1 while a spring overshoots. */
   val open = Animatable(if (given != null) 1f else 0f)
@@ -160,8 +164,11 @@ internal class ViewerMotion(
   val fade = Animatable(if (reduced && given == null) 0f else 1f)
   val drag = Animatable(Offset.Zero, Offset.VectorConverter)
 
-  /** 0 the photo alone, 1 its details. */
-  val info = Animatable(0f)
+  /** The page in front. */
+  var page by mutableStateOf<PageDetails?>(null)
+
+  /** 0 the photo alone, 1 its details are open. */
+  val info get() = page?.openness ?: 0f
 
   /** Its cell, in the viewer's own pixels; null when there is none to fly to. */
   var cell by mutableStateOf<RectF?>(null)
@@ -211,7 +218,9 @@ private fun Viewer(stage: ViewerStage, opened: OpenPhoto, onCovers: (Boolean) ->
   LaunchedEffect(session) { session.follow() }
   val policy = LocalMotionPolicy.current
   val given = remember { stage.keptPicture?.take(opened.row) }
-  val m = remember { ViewerMotion(policy.reduced, given) }
+  // Open details come back after the process was ended or the window was made again, as does what is typed into them.
+  val opens = rememberSaveable(saver = ViewerDetails.Saver) { ViewerDetails() }
+  val m = remember { ViewerMotion(policy.reduced, given, opens) }
   val snapshot = session.snapshot
   LaunchedEffect(Unit) { if (!m.isGiven) m.first = stage.prepared(opened.row) }
   // The flight's picture goes with the viewer; the stage let go of what it had prepared when it closed.
@@ -228,7 +237,7 @@ private fun Viewer(stage: ViewerStage, opened: OpenPhoto, onCovers: (Boolean) ->
   // A list that is still being read after a start may be empty at first: it is waited for, not taken for one that emptied.
   val seen = remember { BooleanArray(1) }
   if (snapshot == null || snapshot.size == 0) {
-    given?.let { StandIn(it, modifier) }
+    given?.let { StandIn(it, opens, modifier) }
     // One that had photos and has none now closes at once (`asset_viewer.page.dart`).
     LaunchedEffect(session.failed, seen[0]) {
       if (!session.failed && !seen[0]) delay(FIRST_LIST_MS)
@@ -245,15 +254,27 @@ private fun Viewer(stage: ViewerStage, opened: OpenPhoto, onCovers: (Boolean) ->
   }
   // Not saved with the window: the stage keeps which photo is open, and where it is now is found from that (#1474).
   val pager = remember { PagerState(start.position) { session.snapshot?.size ?: 0 } }
+  // The pager finds the open photo in another list by itself, but only once it is laid out. Until then its page would not be the one in front,
+  // and a video in it would start anew.
+  DisposableEffect(session, pager) {
+    session.onList = { next ->
+      val page = pager.currentPage
+      val open = session.snapshot?.takeIf { page < it.size }?.key(page)
+      val to = if (open == null || pager.isScrollInProgress) null else follow(next, open, page) as? Follow.At
+      if (to != null && to.position != page) pager.requestScrollToPage(to.position)
+    }
+    onDispose { session.onList = {} }
+  }
   ViewerContent(stage, opened, session, m, pager, start.row, onCovers, modifier, immersive, details)
 }
 
 /** Where the photo of the window before lies in this one, while its list is still being read: the page draws it in the same place. */
 @Composable
-private fun StandIn(kept: KeptPicture.Kept, modifier: Modifier) {
+private fun StandIn(kept: KeptPicture.Kept, details: ViewerDetails, modifier: Modifier) {
   Canvas(modifier.fillMaxSize().testTag("viewer-turned")) {
     drawRect(backdrop(kept.color.takeIf { it != 0 } ?: 0xFF000000.toInt()))
     val fit = RectF().also { fitRect(kept.bitmap.width, kept.bitmap.height, size.width, size.height, it) }
+    fit.offset(0f, -details.at(kept.row, DetailsPage(size.height, fit.height(), density)).toFloat())
     drawIntoCanvas { if (!kept.bitmap.isRecycled) it.nativeCanvas.drawBitmap(kept.bitmap, null, fit, Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)) }
   }
 }
@@ -437,21 +458,19 @@ private fun ViewerContent(
   val covers by remember { derivedStateOf { m.open.value >= 1f && m.fade.value >= 1f && !m.isClosing && !m.peeking && m.drag.value == Offset.Zero } }
   LaunchedEffect(covers) { onCovers(covers) }
   DisposableEffect(Unit) { onDispose { onCovers(false) } }
-  SystemBars(!immersive || chromeShown && !zoomed)
+  SystemBars(!immersive || chromeShown && !zoomed || m.details.isOpen, isNavigationLight = !m.details.isOpen)
   val light by remember { derivedStateOf { windowLight(settings.hdr, m.landed, m.isClosing, stage.show != null, note.settled) } }
   WindowBrightness(light)
 
-  val infoOpen by remember { derivedStateOf { m.info.value > .5f } }
-  // Open details come back after the process was ended, as does what is typed into them.
-  var detailsWereOpen by rememberSaveable { mutableStateOf(false) }
-  LaunchedEffect(Unit) {
-    if (detailsWereOpen) {
-      snapshotFlow { m.landed }.first { it }
-      m.info.snapTo(1f)
-    }
-    snapshotFlow { infoOpen }.collect { detailsWereOpen = it }
+  fun showDetails(on: Boolean) {
+    val page = m.page ?: return
+    if (on) m.details.open() else m.details.close()
+    scope.launch { page.goTo(if (on) page.stop else 0, policy.ofPage()) }
   }
-  OnBack(BackLayer.Details, infoOpen && !m.isClosing) { scope.launch { m.info.animateTo(0f, policy.movement(Spring.Photo)) } }
+  // What is written in the details of a photo is saved when it is swiped away.
+  val focus = LocalFocusManager.current
+  LaunchedEffect(row) { focus.clearFocus() }
+  OnBack(BackLayer.Details, m.details.isOpen && !m.isClosing) { showDetails(false) }
   OnBackGesture(BackLayer.Viewer, !m.isClosing) { gesture ->
     try {
       m.peeking = true
@@ -483,9 +502,7 @@ private fun ViewerContent(
     val actions = remember(stage, scope) { PageActions() }
     actions.onTap = { x ->
       when (tapIs(x, w, settings.tapToNavigate, rtl)) {
-        TapIs.Toggle -> if (m.info.value > .5f) {
-          scope.launch { m.info.animateTo(0f, policy.movement(Spring.Photo)) }
-        } else {
+        TapIs.Toggle -> {
           chrome.toggle()
           chromeShown = chrome.shown
         }
@@ -496,27 +513,16 @@ private fun ViewerContent(
     actions.onCatch = { catchClose(m, scope) }
     actions.onDrag = { delta ->
       scope.launch {
-        val up = m.drag.value == Offset.Zero && delta.y < 0f && m.open.value > .99f
-        if (m.info.value > 0f || up) {
-          val was = m.info.value
-          m.info.snapTo((was - delta.y / (h * INFO_SHARE)).coerceIn(0f, 1f))
-          if ((was < INFO_THRESHOLD) != (m.info.value < INFO_THRESHOLD)) haptics.play(if (m.info.value >= INFO_THRESHOLD) Haptic.ThresholdOn else Haptic.ThresholdOff)
-        } else {
-          if (!m.peeking) {
-            m.peeking = true
-            prepareClose(stage, m, row)
-          }
-          m.drag.snapTo(m.drag.value + delta / m.open.value.coerceIn(.3f, 1f))
+        if (!m.peeking) {
+          m.peeking = true
+          prepareClose(stage, m, row)
         }
+        m.drag.snapTo(m.drag.value + delta / m.open.value.coerceIn(.3f, 1f))
       }
     }
     actions.onDragEnd = { speed ->
       scope.launch {
         when {
-          m.info.value > 0f -> {
-            val open = speed.y < -INFO_FLING * dp || m.info.value > INFO_THRESHOLD && speed.y < INFO_FLING * dp
-            m.info.animateTo(if (open) 1f else 0f, policy.movement(Spring.Photo), -speed.y / (h * INFO_SHARE))
-          }
           dismisses(m.drag.value.y, speed.y, dp) || m.open.value < .4f -> {
             haptics.play(Haptic.End)
             close(stage, m, scope, policy, visit, row, speed)
@@ -532,12 +538,15 @@ private fun ViewerContent(
     actions.onZoomed = { zoomed = it }
     actions.onMotion = { motionPlaying = it }
 
+    // Not only [PagerState.isScrollInProgress]: the end of a fling in the details reaches the pager, which moves for a moment and goes nowhere.
+    val isPagerStill by remember { derivedStateOf { !pager.isScrollInProgress || pager.currentPageOffsetFraction == 0f } }
+    val isStill by remember { derivedStateOf { isPagerStill && m.page?.scroll?.isScrollInProgress != true } }
     HorizontalPager(
       pager,
       Modifier.fillMaxSize().testTag("viewer-pages"),
       pageSpacing = PAGE_GAP,
       beyondViewportPageCount = 1,
-      userScrollEnabled = !zoomed && m.info.value < .01f && !m.isClosing && m.landed,
+      userScrollEnabled = !zoomed && !m.isClosing && m.landed,
       // Kept in a bundle: a key the system can store.
       key = { session.snapshot?.takeIf { s -> it < s.size }?.let { s -> "${s.keyHigh(it)}:${s.keyLow(it)}" } ?: "$it" },
     ) { index ->
@@ -545,11 +554,15 @@ private fun ViewerContent(
       if (index >= list.size) return@HorizontalPager
       val pageRow = list.key(index)
       val isCurrent = index == pager.currentPage
-      PhotoPage(
-        stage, session, m, actions, pageRow, firstRow, stackShown[pageRow], list.colors.getOrNull(index) ?: 0, isCurrent,
-        isCurrent && index == pager.settledPage && !pager.isScrollInProgress, settings, online, motionPlaying && pageRow == row, player, note, w, h, ::pull,
-        spatial, moments.box?.takeIf { it.row == pageRow }, text,
-      )
+      Box(Modifier.fillMaxSize()) {
+        PhotoPage(
+          stage, session, m, actions, pageRow, firstRow, stackShown[pageRow], list.colors.getOrNull(index) ?: 0, isCurrent,
+          isCurrent && index == pager.settledPage && isPagerStill, settings, online, motionPlaying && pageRow == row, player, note, w, h, ::pull,
+          spatial, moments.box?.takeIf { it.row == pageRow }, text,
+          isVisible = { abs(pager.currentPage + pager.currentPageOffsetFraction - index) < 1f }, isStill = { isStill },
+          onCloseDetails = { showDetails(false) }, details = detailsSlot,
+        )
+      }
     }
 
     // While a television shows photos, it shows the one open here (`asset_viewer.page.dart`, `_handleCasting`).
@@ -570,16 +583,16 @@ private fun ViewerContent(
 
     val photo = stackShown[row] ?: current
     if (photo != null && current != null) {
-      val visible by remember { derivedStateOf { !m.isClosing && m.drag.value == Offset.Zero && m.info.value < .4f && m.open.value > .72f } }
+      val visible by remember { derivedStateOf { !m.isClosing && m.drag.value == Offset.Zero && m.info < .4f && m.open.value > .72f } }
       ViewerChrome(
         stage, opened.origin, photo, session.stacks[row].orEmpty(), chromeShown && !zoomed && visible, online, motionPlaying, player, note,
         onStack = { stackShown[row] = it }, stackShown = stackShown[row],
         onBack = { close(stage, m, scope, policy, visit, row, Offset.Zero) },
-        onDetails = { scope.launch { m.info.animateTo(1f, policy.movement(Spring.Photo)) } },
+        onDetails = { showDetails(true) },
         onMotion = { motionPlaying = !motionPlaying },
         extras = ChromeExtras(row, spatial, moments, text),
         modifier = Modifier.graphicsLayer {
-          alpha = ((m.open.value - .72f) / .28f).coerceIn(0f, 1f) * (1 - m.info.value * 2).coerceIn(0f, 1f)
+          alpha = ((m.open.value - .72f) / .28f).coerceIn(0f, 1f) * (1 - m.info * 2).coerceIn(0f, 1f)
         },
         onSlideshow = { stage.play(opened.scope, row) },
         onCast = { castOpen = true },
@@ -587,8 +600,7 @@ private fun ViewerContent(
         onTold = { told = null },
       )
       LaunchedEffect(row, current.stack) { session.needStack(row, current) }
-      val showDetails by remember { derivedStateOf { m.info.value > 0f } }
-      if (showDetails) DetailsPanel(m, scope, w, h, photo, detailsSlot)
+      DetailsBars(m) { showDetails(false) }
     }
   }
 }
@@ -622,7 +634,8 @@ private fun close(stage: ViewerStage, m: ViewerMotion, scope: CoroutineScope, po
   m.closing = scope.launch {
     try {
       prepareClose(stage, m, row)
-      launch { m.info.animateTo(0f, policy.movement(Spring.ChromeOut)) }
+      m.details.close()
+      launch { m.page?.goTo(0, policy.ofPage(Spring.ChromeOut)) }
       if (policy.reduced) {
         withFrameNanos { }
         policy.fading { m.fade.animateTo(0f, policy.fade()) }
@@ -650,12 +663,16 @@ private fun catchClose(m: ViewerMotion, scope: CoroutineScope) {
 
 /** The system's bars: light while the viewer is open, away while its own are. */
 @Composable
-internal fun SystemBars(shown: Boolean) {
+internal fun SystemBars(
+  shown: Boolean,
+  /** What lies behind the navigation bar is dark too, and not details in the colors of the theme. */
+  isNavigationLight: Boolean = true,
+) {
   val view = LocalView.current
   val window = LocalContext.current.findActivity()?.window ?: return
   val controller = remember(window) { WindowCompat.getInsetsController(window, view) }
   // Over everything: what lies behind the bars is the viewer's dark ground, whatever page is beneath.
-  LightBarIcons(navigation = true)
+  LightBarIcons(navigation = isNavigationLight)
   DisposableEffect(controller) {
     onDispose { controller.show(WindowInsetsCompat.Type.systemBars()) }
   }
@@ -713,9 +730,6 @@ private const val WARM_FRAMES = 3
 internal const val CELL_SIDE = 360
 private const val BACK_PULL = .38f
 private const val BACKDROP_TINT = .2f
-private const val INFO_SHARE = .45f
-private const val INFO_THRESHOLD = .35f
-private const val INFO_FLING = 600f
 private const val THROW_FRICTION = 2.2f
 private const val SPEED_TO_PROGRESS = 2400f
 private const val MAX_CLOSE_SPEED = 4f
