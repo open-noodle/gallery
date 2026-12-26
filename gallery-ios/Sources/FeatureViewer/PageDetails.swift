@@ -43,7 +43,8 @@ final class PageDetails: UIView {
   private let room: DetailsRoom
   private(set) var at = 0.0
   private(set) weak var list: UIScrollView?
-  private var watch: NSKeyValueObservation?
+  private var watches: [NSKeyValueObservation] = []
+  private var isMeasuring = false
   private var isPlacing = false
   /// Something else than the list moves the page, or nothing yet: what the list does by itself is not heard.
   var isTaken = false
@@ -159,7 +160,7 @@ final class PageDetails: UIView {
       guard let self else { return }
       update()
       settling -= 1
-      if settling == 0, !isScrolling { place(wanted ?? at) }
+      if settling == 0 { measure() }
     }
   }
 
@@ -180,7 +181,11 @@ final class PageDetails: UIView {
     list = s
     s.scrollsToTop = false
     s.panGestureRecognizer.addTarget(self, action: #selector(panned))
-    watch = s.observe(\.contentOffset) { [weak self] _, _ in MainActor.assumeIsolated { self?.scrolled() } }
+    watches = [
+      s.observe(\.contentOffset) { [weak self] _, _ in MainActor.assumeIsolated { self?.scrolled() } },
+      // SwiftUI does not always tell of the last change of its length (iOS 26.5).
+      s.observe(\.contentSize) { [weak self] _, _ in MainActor.assumeIsolated { self?.measureSoon() } },
+    ]
     place(wanted ?? at)
   }
 
@@ -368,6 +373,23 @@ final class PageDetails: UIView {
     guard new != extent else { return }
     extent = new
     find()
+    measure()
+  }
+
+  /// Once it is laid out: until then its length and the room around its rows may not belong together.
+  private func measureSoon() {
+    if isMeasuring { return }
+    isMeasuring = true
+    Task { [weak self] in
+      self?.isMeasuring = false
+      self?.measure()
+    }
+  }
+
+  /// How high the rows are, and what follows from that.
+  private func measure() {
+    // What is told while it settles is still on its way. That ends with a measure of its own.
+    guard settling == 0 else { return }
     if let list {
       // The free room is a part of the content (iOS 26.5), and would be none if it were an inset.
       let isWithin = list.adjustedContentInset.top < 1
