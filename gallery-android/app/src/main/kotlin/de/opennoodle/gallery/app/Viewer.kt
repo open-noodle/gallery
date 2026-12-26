@@ -84,6 +84,8 @@ import de.opennoodle.gallery.feature.viewer.ViewerExtras
 import de.opennoodle.gallery.feature.viewer.spatial.drawsScenes
 import de.opennoodle.gallery.core.model.AppException
 import de.opennoodle.gallery.core.rest.ApiCaller
+import de.opennoodle.gallery.core.rest.editor.EditPlace
+import de.opennoodle.gallery.feature.editor.PhotoHere
 import de.opennoodle.gallery.core.rest.extras.MomentPerson
 import de.opennoodle.gallery.core.rest.extras.SpatialFacts
 import de.opennoodle.gallery.core.rest.extras.VideoMoment
@@ -278,7 +280,11 @@ private class AppViewerActions(
 
   override fun handles(button: ViewerButton) = button in BUTTONS
 
-  override fun mayEdit(photo: AssetDetails): Boolean = core.editTools(photo) != null
+  override fun mayEdit(photo: AssetDetails): Boolean = when (core.editPlace(photo)) {
+    EditPlace.Device -> true
+    EditPlace.Server -> core.editTools(photo) != null
+    null -> false
+  }
 
   override fun mayFavorite(photo: AssetDetails, origin: ViewerOrigin): Boolean {
     val settings = core.appSettings.state.value
@@ -336,8 +342,15 @@ private class AppViewerActions(
     }
   }
 
-  /** Over the viewer, which stays. Offline it does not open, and says why. */
+  /**
+   * Over the viewer, which stays. A photo only the phone has is edited on it, and so is a file of the phone while the server is away;
+   * any other does not open offline, and says why.
+   */
   private fun edit(photo: AssetDetails): ActOutcome {
+    if (core.editPlace(photo) == EditPlace.Device) {
+      PhotoHere.of(photo)?.let { core.editor?.open(it) }
+      return ActOutcome.Done
+    }
     val id = photo.ref.remote ?: return ActOutcome.Done
     val tools = core.editTools(photo) ?: return ActOutcome.Done
     if (!online) return ActOutcome.Told(strings().get(S.editor_needs_server))

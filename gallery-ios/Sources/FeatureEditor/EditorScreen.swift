@@ -10,7 +10,7 @@ import UIMotion
 public struct EditorScreen: View {
   @State private var model: EditorModel
   @Environment(\.strings) private var tr
-  @Environment(\.horizontalSizeClass) private var width
+  @State private var panel: CGFloat = 300
 
   public init(_ model: EditorModel) { _model = State(initialValue: model) }
 
@@ -42,10 +42,20 @@ public struct EditorScreen: View {
         .keyboardShortcut(.cancelAction)
         .accessibilityIdentifier("editor-cancel")
     }
+    if model.offersCopy, !model.isSaving, !model.needsServer {
+      ToolbarItem(placement: .topBarTrailing) {
+        Menu(tr(S.editor_save_more), systemImage: "ellipsis") {
+          Button(tr(S.editor_save_copy), systemImage: "plus.square.on.square") { Task { await model.saveCopy() } }
+            .disabled(!model.canSaveCopy)
+            .accessibilityIdentifier("editor-save-copy")
+        }
+        .accessibilityIdentifier("editor-save-more")
+      }
+    }
     ToolbarItem(placement: .confirmationAction) {
       if model.isSaving {
         ProgressView().accessibilityLabel(tr(S.editor_saving))
-      } else if model.services.isOffline() {
+      } else if model.needsServer {
         // Nothing is queued: it says why it cannot save.
         Text(tr(S.offline)).foregroundStyle(.secondary).accessibilityIdentifier("editor-offline")
       } else {
@@ -86,16 +96,26 @@ public struct EditorScreen: View {
       ScrollView {
         VStack(spacing: 16) {
           if model.hasUnknownEdits { Notice(tr(S.editor_unknown_edits), .note) }
+          if !model.notes.isEmpty {
+            Notice(model.notes.map { tr($0) }.joined(separator: " "), .note).accessibilityIdentifier("editor-device-note")
+          }
           if imageTools.count > 1 {
-            Picker(tr(S.editor), selection: $model.tool) {
-              ForEach(imageTools, id: \.self) { tool in Text(tr(title(tool))).tag(tool) }
+            if imageTools.count > 4 {
+              tabs
+            } else {
+              Picker(tr(S.editor), selection: $model.tool) {
+                ForEach(imageTools, id: \.self) { tool in Text(tr(title(tool))).tag(tool) }
+              }
+              .pickerStyle(.segmented)
+              .accessibilityIdentifier("editor-tools")
             }
-            .pickerStyle(.segmented)
-            .accessibilityIdentifier("editor-tools")
           }
           switch model.tool {
+          case .looks: LooksControls(model: model)
           case .transform: CropControls(model: model)
           case .adjust: AdjustControls(model: model)
+          case .portrait: PortraitControls(model: model)
+          case .markup: MarkupControls(model: model)
           case .trim: TrimControls(model: model)
           }
           HStack {
@@ -115,20 +135,52 @@ public struct EditorScreen: View {
         .disabled(model.isSaving)
       }
       .scrollBounceBehavior(.basedOnSize)
-      .frame(maxHeight: width == .regular ? 340 : 300)
+      // A finger that signs does not scroll.
+      .scrollDisabled(model.tool == .markup && model.markup.isSigning)
+      .frame(maxHeight: panel)
       .fixedSize(horizontal: false, vertical: true)
       .background(.bar)
     }
+    // Half of the screen at most: the crop tools fit without scrolling on a phone, and a phone on its side keeps its photo.
+    .onGeometryChange(for: CGFloat.self) { min(max($0.size.height / 2, 200), 400) } action: { panel = $0 }
   }
 
   private var imageTools: [EditorTool] {
-    [EditorTool.transform, .adjust].filter { model.tools[$0, default: .hidden] != .hidden }
+    let all: [EditorTool] = model.support.looks ? [.looks, .adjust, .portrait, .markup, .transform] : [.transform, .adjust, .markup]
+    return all.filter { model.tools[$0, default: .hidden] != .hidden }
+  }
+
+  /// Five names do not fit beside each other on a phone, least of all in German, so they scroll.
+  private var tabs: some View {
+    ScrollViewReader { row in
+      ScrollView(.horizontal, showsIndicators: false) {
+        HStack(spacing: 8) {
+          ForEach(imageTools, id: \.self) { tool in
+            let isOn = model.tool == tool
+            Button { model.tool = tool } label: {
+              Text(tr(title(tool))).font(.subheadline.weight(isOn ? .semibold : .medium)).padding(.horizontal, 14).frame(minHeight: 36)
+                .background(Color.white.opacity(isOn ? 0.28 : 0.08), in: .capsule)
+            }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(isOn ? .isSelected : [])
+            .accessibilityIdentifier("editor-tab-\(tool.rawValue)")
+          }
+        }
+      }
+      .onChange(of: model.tool, initial: true) { row.scrollTo(model.tool, anchor: .center) }
+    }
+    .accessibilityElement(children: .contain)
+    .accessibilityLabel(tr(S.editor))
+    .accessibilityIdentifier("editor-tools")
   }
 
   private func title(_ tool: EditorTool) -> StringKey {
     switch tool {
+    case .looks: S.editor_looks
     case .transform: S.crop
     case .adjust: S.editor_adjust
+    case .portrait: S.editor_portrait
+    case .markup: S.editor_markup
     case .trim: S.edit
     }
   }

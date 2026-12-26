@@ -37,6 +37,8 @@ public struct ViewerItem {
   public let symbol: String
   /// Disabled with "Offline" without a server.
   public let needsServer: Bool
+  /// A photo it can be done to without a server all the same.
+  public let worksOffline: @MainActor (ViewerSubject) -> Bool
   public let isDestructive: Bool
   /// Beyond what `ViewerActionContext` says.
   public let shows: @MainActor (ViewerSubject) -> Bool
@@ -51,6 +53,7 @@ public struct ViewerItem {
 
   public init(
     _ id: ViewerItemID, _ title: StringKey, symbol: String, needsServer: Bool = true, isDestructive: Bool = false,
+    worksOffline: @escaping @MainActor (ViewerSubject) -> Bool = { _ in false },
     shows: @escaping @MainActor (ViewerSubject) -> Bool = { _ in true },
     isOn: @escaping @MainActor (ViewerSubject) -> Bool = { _ in false },
     onTitle: StringKey? = nil, titled: (@MainActor (ViewerSubject) -> StringKey)? = nil,
@@ -61,6 +64,7 @@ public struct ViewerItem {
     self.title = title
     self.symbol = symbol
     self.needsServer = needsServer
+    self.worksOffline = worksOffline
     self.isDestructive = isDestructive
     self.shows = shows
     self.isOn = isOn

@@ -74,6 +74,8 @@ data class ServerFeatures(
   val peopleStatistics: Boolean? = null,
   /** Of Immich from 3.0 on, and of Gallery from 5.0 on. */
   val realtimeTranscoding: Boolean? = null,
+  /** `POST /assets/{id}/edits/copy`. Absent on older Gallery servers and stock Immich: no copy is offered. */
+  val editCopy: Boolean? = null,
 )
 
 @Serializable

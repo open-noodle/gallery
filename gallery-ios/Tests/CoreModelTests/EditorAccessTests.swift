@@ -84,6 +84,15 @@ struct EditorAccessTests {
     }
   }
 
+  /// These wait for the server's own answer, and Markup needs none for a photo of this device.
+  @Test func whatTheServerMustSayFirstIsNotOfferedYet() throws {
+    let tools = editorTools(Self.facts(.owner, .image), try #require(Self.support[.gallery510]))
+    #expect(tools[.looks] == .hidden && tools[.portrait] == .hidden && tools[.markup] == .hidden)
+    var here = Self.facts(.owner, .image)
+    (here.isOnServer, here.isOnDevice) = (false, true)
+    #expect(editorTools(here, .none)[.markup] == .available)
+  }
+
   @Test func everyServerOffersWhatItHas() throws {
     for server in Server.allCases {
       let support = try #require(Self.support[server]), want = try #require(Self.byServer[server])

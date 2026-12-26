@@ -1,6 +1,7 @@
 import { createZodDto } from '@immich/nestjs-standard-schema/zod';
 import z from 'zod';
 import { DataSaverVideoServerFeatures } from 'src/gallery/dtos/data-saver-video.dto.js';
+import { EditCopyServerFeatures } from 'src/gallery/dtos/edit-copy.dto.js';
 import { RawUploadServerFeatures } from 'src/gallery/dtos/raw-upload.dto.js';
 import { SpatialSceneServerFeatures } from 'src/gallery/dtos/spatial-scene.dto.js';
 
@@ -43,6 +44,7 @@ export const GalleryServerFeaturesExtension = {
   ...SpatialSceneServerFeatures,
   ...DataSaverVideoServerFeatures,
   ...RawUploadServerFeatures,
+  ...EditCopyServerFeatures,
 };
 
 const ServerMlHealthResponseSchema = z
