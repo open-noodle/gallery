@@ -3,10 +3,9 @@ import CoreHTTP
 import CoreModel
 import Foundation
 
-/// `GET /recaps`. Read by hand and leniently, as the memories are: what cannot be read is missing, and a page without what it is about
+/// `GET /recaps/:year`. Read by hand and leniently, as the memories are: what cannot be read is missing, and a page without what it is about
 /// is left out.
 public struct RecapCalls: Recaps {
-  private static let path = ["recaps"]
   /// Of anything the server lists.
   private static let most = 400
 
@@ -19,34 +18,17 @@ public struct RecapCalls: Recaps {
     self.user = user
   }
 
-  public func list() async throws -> RecapList {
-    let json: [String: Any]
-    do {
-      json = try await get(Self.path)
-    } catch AppError.unsupported, AppError.gone {
-      return RecapList(years: [], allTimeCount: 0)
-    }
-    return RecapList(
-      years: rows(json["years"]).compactMap { row in
-        int(row["year"]).map { RecapList.Year($0, count: int(row["count"]) ?? 0, cover: photo(row["asset"])) }
-      },
-      allTimeCount: int(json["allTimeCount"]) ?? 0
-    )
-  }
-
-  public func recap(_ year: Int?) async throws -> Recap {
-    let json = try await get(Self.path + [year.map { "\($0)" } ?? "all-time"])
+  public func recap(_ year: Int) async throws -> Recap {
+    let json = try await get(["recaps", "\(year)"])
     var recap = Recap(year: year)
     recap.count = int(json["count"]) ?? 0
     recap.previousCount = int(json["previousCount"])
-    recap.videoSeconds = (json["videoSeconds"] as? NSNumber)?.doubleValue ?? 0
     recap.periods = rows(json["periods"]).compactMap { row in
       int(row["period"]).map { RecapPeriod($0, count: int(row["count"]) ?? 0, photo: photo(row["asset"])) }
     }
     recap.dayCount = int(json["dayCount"]) ?? 0
     recap.days = list(json["days"]).compactMap(day)
     recap.longestStreak = int(row(json["longestStreak"])?["days"])
-    recap.longestBreak = int(row(json["longestBreak"])?["days"])
     recap.busiestDay = row(json["busiestDay"]).flatMap { row in
       day(row["date"]).map { Recap.BusiestDay(day: $0, count: int(row["count"]) ?? 0, city: text(row["city"]), photo: photo(row["asset"])) }
     }
@@ -61,7 +43,6 @@ public struct RecapCalls: Recaps {
     recap.furthest = place(json["furthest"])
     recap.newPlaces = list(json["newPlaces"]).compactMap(place)
     recap.newPlaceCount = int(json["newPlaceCount"]) ?? 0
-    recap.returnedPlaces = list(json["returnedPlaces"]).compactMap(place)
     recap.people = list(json["people"]).compactMap(person)
     recap.pets = list(json["pets"]).compactMap(person)
     recap.newPeople = list(json["newPeople"]).compactMap(person)
@@ -124,7 +105,7 @@ public struct RecapCalls: Recaps {
     else { return nil }
     return RecapPlace(
       country: text(row["country"]), city: text(row["city"]), latitude: latitude, longitude: longitude, count: int(row["count"]) ?? 0,
-      firstDay: day(row["firstDate"]), years: list(row["years"]).compactMap(int), kilometers: int(row["distanceKm"]), photo: photo(row["asset"])
+      firstDay: day(row["firstDate"]), kilometers: int(row["distanceKm"]), photo: photo(row["asset"])
     )
   }
 
@@ -138,15 +119,12 @@ extension Recap {
   /// Whether what the page is about came with it.
   func has(_ page: RecapPage) -> Bool {
     switch page {
-    case .cover, .records, .poster: true
+    case .cover, .days, .poster: true
     case .count, .periods: !periods.isEmpty
-    case .first: firstPhoto != nil
-    case .days: year != nil
     case .busiestDay: busiestDay?.photo != nil
     case .map: !places.isEmpty
     case .furthest: furthest?.photo != nil
     case .newPlaces: !newPlaces.isEmpty
-    case .returnedPlaces: !returnedPlaces.isEmpty
     case .people: !people.isEmpty
     case .pets: !pets.isEmpty
     case .newPeople: !newPeople.isEmpty

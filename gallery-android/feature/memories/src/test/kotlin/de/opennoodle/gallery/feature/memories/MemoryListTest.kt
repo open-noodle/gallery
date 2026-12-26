@@ -18,7 +18,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.opennoodle.gallery.core.api.MemoryFacts
 import de.opennoodle.gallery.core.api.MemoryKind
 import de.opennoodle.gallery.core.api.MemoryPage
-import de.opennoodle.gallery.core.api.RecapList
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.rest.search.ListQuery
 import de.opennoodle.gallery.core.rest.search.ListSearch
@@ -27,6 +26,7 @@ import de.opennoodle.gallery.ui.design.shell.LocalPageDock
 import de.opennoodle.gallery.ui.design.shell.PageDock
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -183,71 +183,20 @@ class MemoryListTest {
     assertTrue(!shows("memories-local") && !shows("offline"))
   }
 
-  // The recaps above them
-
-  private val years = RecapList(listOf(RecapList.Year(2025, 1302, shot("y25")), RecapList.Year(2024, 1, shot("y24"))), 5_120)
+  // A year recap among them
 
   @Test
-  fun `the recaps are above the memories, and each opens`() {
-    show(MemoryPage(many))
-    assertEquals(listOf("list"), world.recaps.asked.toList())
-    assertTrue("there are none yet", !shows("recap-shelf"))
-    world.recaps.list.value = years
-    compose.waitForIdle()
-    compose.onNodeWithTag("recap:all-time").assertIsDisplayed().assertContentDescriptionEquals("All time, 5,120 photos")
-    compose.onNodeWithTag("recap:2024").assertContentDescriptionEquals("2024, 1 photo")
-    compose.onNodeWithTag("recap:2025").performClick()
+  fun `a year recap opens its pages, and the others are played without it`() {
+    show(MemoryPage(listOf(yearRecap()) + many))
+    card("recap 2025").assertContentDescriptionEquals("Memory, Your 2025, 1 photo").performClick()
     assertEquals(2025, world.stage.recap!!.year)
+    assertNull(world.stage.play)
     compose.runOnIdle { world.stage.closed(world.stage.recap!!) }
-    compose.onNodeWithTag("recap:all-time").performClick()
-    assertEquals(null, world.stage.recap!!.year)
-  }
-
-  @Test
-  fun `a memory below the recaps still opens at its own place, and is found again`() {
-    show(MemoryPage(many))
-    world.recaps.list.value = years
-    compose.waitForIdle()
     card("m2").performClick()
     compose.waitForIdle()
-    assertEquals(2, world.stage.play!!.at)
-    val cards = world.stage.play!!.cards!!
-    assertNotNull(cards.rectOf(id("m2")))
-  }
-
-  @Test
-  fun `the saved ones have no recaps, and a viewer without memories still does`() {
-    show(MemoryPage(emptyList()), MemoryPage(listOf(memory("s", saved = true))))
-    world.recaps.list.value = years
-    compose.waitForIdle()
-    assertTrue(shows("recap-shelf") && shows("memories-empty"))
-    compose.onNodeWithTag("memories-saved").performClick()
-    compose.waitForIdle()
-    assertTrue(!shows("recap-shelf"))
-  }
-
-  @Test
-  fun `they step aside for what a search finds, and come back after it`() {
-    show(MemoryPage(many))
-    world.recaps.list.value = years
-    search.follow(SearchedList.Memories)
-    compose.waitForIdle()
-    assertTrue("opened, nothing changes yet", shows("recap-shelf"))
-    search.set(ListQuery("xyz"))
-    compose.waitForIdle()
-    assertTrue(!shows("recap-shelf") && shows("memories-none"))
-    search.set(ListQuery(""))
-    compose.waitForIdle()
-    assertTrue(shows("recap-shelf"))
-  }
-
-  @Test
-  fun `they are asked for once there is a server`() {
-    show(MemoryPage(many), online = false)
-    assertEquals(emptyList<String>(), world.recaps.asked.toList())
-    world.online.value = true
-    compose.waitForIdle()
-    assertEquals(listOf("list"), world.recaps.asked.toList())
+    val play = world.stage.play!!
+    assertEquals(listOf(many.size, 2), listOf(play.memories.size, play.at))
+    assertNotNull("and is found again", play.cards!!.rectOf(id("m2")))
   }
 
   @Test

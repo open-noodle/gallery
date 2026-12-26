@@ -52,15 +52,23 @@ Trip memories show a few representative photos instead of every near-duplicate b
 - Medium trips use 7 or 8 photos depending on day and photo count.
 - Long trips use up to 10 photos and preserve coverage across the trip window.
 
-## Recaps
+## Year recaps
 
-A recap plays the story of a year, page by page: how many photos you took, your busiest day and longest streak, where you
-went, who you were with, the cameras you used and more, with a poster to save at the end. **All time** does the same for
-your whole library.
+A year recap plays the story of last year, page by page: how many photos you took, your busiest day and longest streak,
+where you went, who you were with, the cameras you used and more, with a poster to save at the end.
 
-Find them at the top of the **Memories** page, on the web and in the native apps. Every year with at least 10 photos has one,
-including all past years, and there is nothing to generate first: a recap is counted when you open it, so it is always
-up to date.
+It is a card among your memories, called **Your 2025** for the year 2025. Open it from the memory lane or the **Memories**
+page, on the web and in the native apps. It needs at least 10 photos from that year.
+
+- The card is made in the night to 1 January. A server that is updated during the year makes one for last year in the
+  next nightly run. Earlier years do not get one.
+- A new card comes before your other memories until you open it, for up to a week. It stays in the memory lane for two weeks.
+- Tap the heart to keep it. Otherwise it is removed like any other memory once
+  [`memories.retentionDays`](#admin-settings) have passed, and it does not come back.
+- Only you see your recap.
+- Apps without recaps show the card as an ordinary memory with up to 24 photos of the year.
+
+The numbers are counted when you open the recap, so they are always up to date.
 
 - Recaps count your own photos and videos on the timeline. Archived, locked and trashed items are left out, and so is
   everything partners and Shared Spaces share with you.
@@ -117,6 +125,7 @@ The built-in types each have a stable key used in configuration:
 | `trip_anniversary`    | Trip anniversaries      | A past trip resurfaced on the anniversary of the day it began                 |
 | `themed`              | Themes                  | Photo themes like sunsets, food, and beach days, found automatically          |
 | `person_throwback`    | Times with someone      | A warm chapter with someone who has not appeared in your photos for a while   |
+| `year_recap` | Year recap | Last year in numbers and pictures, see [Year recaps](#year-recaps) |
 
 All default to **on**.
 
@@ -146,8 +155,9 @@ Once created, a memory stays in the memory lane on the home page for its visibil
 | `people_together`     | the 20th                                           | 7 days                       |
 | `themed`              | the 22nd                                           | 5 days                       |
 | `season_recap`        | the 1st of March, June, September, and December    | 10 days                      |
+| `year_recap` | 1 January, or the first run after an update | 14 days |
 
-A type generates a memory only when your library has enough matching photos for it, so a qualifying day does not guarantee a card. The cap of 6 rule memories per day also applies, and it counts memories still inside their window from earlier days: when more qualify than there is room for, the highest-scoring cards win and the rest are skipped. **On this day** memories are not part of that cap.
+A type generates a memory only when your library has enough matching photos for it, so a qualifying day does not guarantee a card. The cap of 6 rule memories per day also applies, and it counts memories still inside their window from earlier days: when more qualify than there is room for, the highest-scoring cards win and the rest are skipped. **On this day** memories and the year recap are not part of that cap. The year recap may also show photos that another memory shows on the same day, which no other memory does.
 
 `on_this_day_place` is deliberately narrow, because it sits on top of what `on_this_day` already shows. A year counts towards it only if that year has at least 4 photos on this date and at least 60% of that year's geotagged photos for the day are in one place, and the memory is only created when **two or more** years qualify for the same place. One year in one city is what the plain **On this day** card already shows, so naming the city would add nothing. Two years in one place is something no other memory type tells you. The result is a single card covering all the qualifying years ("11 photos from 2021 and 2023"), with its photos drawn evenly from each year rather than from whichever year you shot most.
 

@@ -1,25 +1,47 @@
-import { fullRecap, recapAsset } from '#test/common/gallery/recap.ts';
+import type { MockData } from '#test/common/data.ts';
+import { factory } from '#test/common/factories.ts';
+import { fullRecap } from '#test/common/gallery/recap.ts';
 import { expect, test } from '#test/medium/fixtures.ts';
+import { MemoryType, type MemoryResponseDto } from '@immich/sdk';
+import { DateTime } from 'luxon';
 
-const recaps = {
-  years: [
-    { year: 2025, count: 1302, asset: recapAsset(1) },
-    { year: 2024, count: 1162, asset: null },
-  ],
-  allTimeCount: 2464,
-  since: '2024-01-03',
+const now = DateTime.utc().startOf('day');
+/** The card of 2025's recap, opened before unless a test says otherwise. */
+const newRecap = (data: MockData, overrides: Partial<MemoryResponseDto> = {}) => {
+  const asset = factory.asset();
+  data.addAssets(asset);
+  const memory = factory.memory({
+    type: MemoryType.Rule,
+    data: { ruleId: 'year_recap', dedupeKey: 'year_recap:2025', context: { year: 2025, count: 1302 } },
+    memoryAt: '2025-12-31T00:00:00.000Z',
+    showAt: now.minus({ days: 2 }).toISO()!,
+    seenAt: now.toISO()!,
+    assets: [asset],
+    ...overrides,
+  });
+  data.addMemories(memory);
+  return memory;
+};
+const newMemory = (data: MockData, showAt: DateTime) => {
+  const asset = factory.asset();
+  data.addAssets(asset);
+  const memory = factory.memory({ assets: [asset], data: { year: 2020 }, showAt: showAt.toISO()! });
+  data.addMemories(memory);
+  return memory;
 };
 
-// The recap player: the shelf on the Memories page, turning pages, and what an unknown page does.
-test('opens a year from the Memories page, turns its pages and comes back', async ({ page, api }) => {
+// A year recap is a card among the memories: it opens the recap's pages, never the memory viewer.
+test('opens from its card, turns its pages, is marked as seen and comes back', async ({ page, api, data }) => {
+  const memory = newRecap(data, { seenAt: undefined });
   const recap = fullRecap();
-  api.on({ getRecaps: () => ({ json: recaps }), getRecap: () => ({ json: recap }) });
+  api.on({ getRecap: () => ({ json: recap }) });
   await page.goto('/memories');
 
-  const shelf = page.getByTestId('recap-shelf');
-  await expect(shelf.getByRole('link')).toHaveCount(3);
-  await shelf.getByRole('link', { name: '2025' }).click();
-  await expect(page).toHaveURL(/\/recaps\/2025$/);
+  const card = page.getByTestId('memory-card');
+  await expect(card).toHaveCount(1);
+  expect(api.updateMemory.calls).toHaveLength(0);
+  await card.click();
+  await expect(page).toHaveURL(new RegExp(`/recaps/${memory.id}$`));
 
   // with the timer stopped only the arrow keys turn the pages
   await page.getByRole('button', { name: 'pause' }).click();
@@ -32,14 +54,66 @@ test('opens a year from the Memories page, turns its pages and comes back', asyn
   await expect(page.getByTestId('recap-page-poster')).toBeVisible();
   await page.keyboard.press('ArrowLeft');
   await expect(page.getByTestId('recap-page-colors')).toBeVisible();
+  expect(api.updateMemory).toHaveBeenCalledWith({
+    params: { id: memory.id },
+    body: { seenAt: expect.any(String) },
+  });
+  expect(api.updateMemory.calls).toHaveLength(1);
 
   await page.keyboard.press('Escape');
   await expect(page).toHaveURL(/\/memories$/);
 });
 
-test('turns the page by itself until it is paused', async ({ page, api }) => {
-  api.on({ getRecap: () => ({ json: fullRecap({ pages: ['cover', 'count', 'hours', 'poster'] }) }) });
+test('an opened one is not marked again', async ({ page, api, data }) => {
+  const memory = newRecap(data);
+  api.on({ getRecap: () => ({ json: fullRecap() }) });
+  await page.goto(`/recaps/${memory.id}`);
+  await expect(page.getByTestId('recap-page-cover')).toBeVisible();
+  expect(api.updateMemory.calls).toHaveLength(0);
+});
+
+test('is saved from its pages, so that it is kept', async ({ page, api, data }) => {
+  const memory = newRecap(data);
+  api.on({ getRecap: () => ({ json: fullRecap() }) });
+  await page.goto(`/recaps/${memory.id}`);
+
+  await page.getByRole('button', { name: 'favorite', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'unfavorite', exact: true })).toBeVisible();
+  expect(api.updateMemory).toHaveBeenCalledWith({ params: { id: memory.id }, body: { isSaved: true } });
+});
+
+test('the memory viewer leads to it from a link, and passes over it between two others', async ({
+  page,
+  api,
+  data,
+}) => {
+  const recap = newRecap(data, { memoryAt: '2025-06-15T00:00:00.000Z' });
+  const newer = newMemory(data, now);
+  const older = newMemory(data, now.minus({ days: 1 }));
+  data.addMemories([
+    { ...newer, memoryAt: '2025-06-20T00:00:00.000Z' },
+    { ...older, memoryAt: '2025-06-10T00:00:00.000Z' },
+  ]);
+  api.on({ getRecap: () => ({ json: fullRecap() }) });
+  await page.goto(`/memories/${recap.id}`);
+  await expect(page).toHaveURL(new RegExp(`/recaps/${recap.id}$`));
+
+  await page.goto(`/memories/${newer.id}`);
+  await expect(page).toHaveURL(new RegExp(newer.assets[0].id));
+  await page.keyboard.press('ArrowRight');
+  await expect(page).toHaveURL(new RegExp(`/memories/${older.id}`));
+});
+
+test('goes back to the memories when it is gone', async ({ page }) => {
+  await page.goto('/recaps/00000000-0000-4000-8000-000000000000');
+  await expect(page).toHaveURL(/\/memories$/);
   await page.goto('/recaps/2025');
+  await expect(page).toHaveURL(/\/memories$/);
+});
+
+test('turns the page by itself until it is paused', async ({ page, api, data }) => {
+  api.on({ getRecap: () => ({ json: fullRecap({ pages: ['cover', 'count', 'hours', 'poster'] }) }) });
+  await page.goto(`/recaps/${newRecap(data).id}`);
 
   await expect(page.getByTestId('recap-page-cover')).toBeVisible();
   await expect(page.getByTestId('recap-page-count')).toBeVisible();
@@ -48,7 +122,7 @@ test('turns the page by itself until it is paused', async ({ page, api }) => {
   await expect(page.getByTestId('recap-page-count')).toBeVisible();
 });
 
-test('grows with a tall window and fills a phone', async ({ page, api }) => {
+test('grows with a tall window and fills a phone', async ({ page, api, data }) => {
   api.on({ getRecap: () => ({ json: fullRecap({ pages: ['count', 'poster'] }) }) });
   for (const [width, height, expected] of [
     [1920, 1400, 875],
@@ -56,15 +130,15 @@ test('grows with a tall window and fills a phone', async ({ page, api }) => {
     [390, 844, 390],
   ]) {
     await page.setViewportSize({ width, height });
-    await page.goto('/recaps/2025');
+    await page.goto(`/recaps/${newRecap(data).id}`);
     const box = await page.getByTestId('recap-page-count').boundingBox();
     expect(box).toMatchObject({ width: expected, height });
   }
 });
 
-test('holding a page pauses it, and letting go stays on it', async ({ page, api }) => {
+test('holding a page pauses it, and letting go stays on it', async ({ page, api, data }) => {
   api.on({ getRecap: () => ({ json: fullRecap({ pages: ['cover', 'count', 'hours', 'poster'] }) }) });
-  await page.goto('/recaps/2025');
+  await page.goto(`/recaps/${newRecap(data).id}`);
   const next = page.getByRole('button', { name: 'next' });
   const touch = async (hold: number, ends: string[]) => {
     await next.dispatchEvent('pointerdown', { pointerType: 'touch' });
@@ -89,9 +163,9 @@ test('holding a page pauses it, and letting go stays on it', async ({ page, api 
   await expect(page.getByTestId('recap-page-hours')).toBeVisible();
 });
 
-test('saves the last page as a picture', async ({ page, api }) => {
+test('saves the last page as a picture', async ({ page, api, data }) => {
   api.on({ getRecap: () => ({ json: fullRecap({ pages: ['poster'] }) }) });
-  await page.goto('/recaps/2025');
+  await page.goto(`/recaps/${newRecap(data).id}`);
 
   // the mock matches every download to an API operation, and this picture is made in the browser
   page.removeAllListeners('download');
@@ -101,19 +175,10 @@ test('saves the last page as a picture', async ({ page, api }) => {
   expect(picture.suggestedFilename()).toBe('recap-2025.jpg');
 });
 
-test('leaves out a page a newer server knows and this player does not', async ({ page, api }) => {
-  api.on({
-    getAllTimeRecap: () => ({
-      json: fullRecap({ year: null, days: [], pages: ['cover', 'from_the_future', 'poster'] }),
-    }),
-  });
-  await page.goto('/recaps/all-time');
+test('leaves out a page a newer server knows and this player does not', async ({ page, api, data }) => {
+  api.on({ getRecap: () => ({ json: fullRecap({ pages: ['cover', 'from_the_future', 'poster'] }) }) });
+  await page.goto(`/recaps/${newRecap(data).id}`);
 
   await page.getByRole('button', { name: 'next' }).click();
   await expect(page.getByTestId('recap-page-poster')).toBeVisible();
-});
-
-test('shows no shelf without recaps', async ({ page }) => {
-  await page.goto('/memories');
-  await expect(page.getByTestId('recap-shelf')).toHaveCount(0);
 });

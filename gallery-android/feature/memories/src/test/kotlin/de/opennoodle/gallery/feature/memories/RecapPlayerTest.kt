@@ -31,6 +31,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.opennoodle.gallery.core.api.Recap
 import de.opennoodle.gallery.core.api.RecapPage
 import de.opennoodle.gallery.core.api.RecapPeriod
+import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.ui.design.shell.BackGesture
 import de.opennoodle.gallery.ui.design.shell.BackOrder
 import de.opennoodle.gallery.ui.design.shell.LocalBackOrder
@@ -63,7 +64,7 @@ class RecapPlayerTest {
   private var covered by mutableStateOf(false)
   private val recap = Recap(2025, listOf(RecapPage.Cover, RecapPage.Count, RecapPage.Poster), count = 1302, periods = (1..12).map { RecapPeriod(it, it, shot("m$it")) })
 
-  private fun show(known: Recap? = recap, year: Int? = 2025, language: String = "en", waits: CompletableDeferred<Unit>? = null) {
+  private fun show(known: Recap? = recap, language: String = "en", waits: CompletableDeferred<Unit>? = null) {
     compose.mainClock.autoAdvance = false
     compose.setContent {
       Window(policy = MotionPolicy.Full, language = language) {
@@ -76,7 +77,7 @@ class RecapPlayerTest {
       }
     }
     compose.mainClock.advanceTimeByFrame()
-    compose.runOnIdle { world.stage.openRecap(year) }
+    compose.runOnIdle { world.stage.openRecap() }
     pass(600)
   }
 
@@ -173,17 +174,16 @@ class RecapPlayerTest {
   }
 
   @Test
-  fun `back, the cross, a key and the last button all close it`() {
+  fun `back, the cross and a key all close it`() {
     show()
     val ways = listOf(
       { compose.runOnIdle { scope.launch { order.go(flow { emit(BackGesture(.5f)) }) } }; Unit },
       { compose.onNodeWithTag("recap-close").performClick(); Unit },
       { player.performKeyInput { pressKey(Key.Escape) } },
-      { compose.runOnIdle { world.stage.recap!! }; repeat(3) { tap(.8f) }; compose.onNodeWithTag("recap-all").performClick(); Unit },
     )
     for ((k, way) in ways.withIndex()) {
       if (k > 0) {
-        compose.runOnIdle { world.stage.openRecap(2025) }
+        compose.runOnIdle { world.stage.openRecap() }
         pass(600)
       }
       way()
@@ -222,9 +222,9 @@ class RecapPlayerTest {
   /** A server so new that this app knows none of its pages. */
   @Test
   fun `one without a page is none`() {
-    show(known = Recap(null), year = null)
+    show(known = Recap(2025))
     assertTrue(shows("recap-failed"))
-    assertEquals(listOf("all time"), world.recaps.asked.toList())
+    assertEquals(listOf("2025"), world.recaps.asked.toList())
   }
 
   @Test
@@ -253,6 +253,37 @@ class RecapPlayerTest {
   }
 
   @Test
+  fun `it is said to be seen once its pages are there, and only once`() {
+    show(known = null)
+    assertEquals(emptyList<String>(), world.memories.changed)
+    compose.runOnIdle { world.recaps.known = recap }
+    compose.onNodeWithTag("recap-retry").performClick()
+    pass(200)
+    assertEquals(listOf("seen"), world.memories.changed)
+    compose.onNodeWithTag("recap-close").performClick()
+    pass(900)
+    compose.runOnIdle { world.stage.open(listOf(yearRecap(seen = true)), 0, null) }
+    pass(600)
+    assertEquals(listOf("seen"), world.memories.changed)
+  }
+
+  @Test
+  fun `the heart saves it, and goes back where the server does not`() {
+    show()
+    val heart = compose.onNodeWithTag("recap-favorite")
+    heart.assertContentDescriptionEquals("Favorite").performClick()
+    pass(100)
+    heart.assertContentDescriptionEquals("Unfavorite")
+    assertFalse(shows("toast"))
+    world.memories.refusal = AppError.Unreachable
+    heart.performClick()
+    compose.waitUntil(10_000) { compose.mainClock.advanceTimeByFrame(); shows("toast") }
+    heart.assertContentDescriptionEquals("Unfavorite")
+    assertEquals(listOf("seen", "saved true", "saved false"), world.memories.changed)
+    assertTrue("a press of it is no tap on the page", sees(RecapPage.Cover))
+  }
+
+  @Test
   fun `it comes back at its page after the process ended, and what was closed stays closed`() {
     lateinit var stage: MemoryStage
     compose.mainClock.autoAdvance = false
@@ -264,13 +295,13 @@ class RecapPlayerTest {
       }
     }
     compose.mainClock.advanceTimeByFrame()
-    compose.runOnIdle { stage.openRecap(null) }
+    compose.runOnIdle { stage.openRecap(2024) }
     pass(600)
     tap(.8f)
     assertTrue(sees(RecapPage.Count))
     tester.emulateSavedInstanceStateRestore()
     pass(600)
-    assertNull(stage.recap!!.year)
+    assertEquals(2024, stage.recap!!.year)
     assertTrue(sees(RecapPage.Count))
     compose.runOnIdle { stage.closed(stage.recap!!) }
     tester.emulateSavedInstanceStateRestore()
@@ -283,7 +314,7 @@ class RecapPlayerTest {
     show()
     compose.runOnIdle {
       assertFalse(world.stage.open(listOf(memory("one")), 0, null))
-      world.stage.openRecap(null)
+      world.stage.openRecap(2024)
       assertEquals(2025, world.stage.recap!!.year)
     }
     // A link or a widget leads to its memory all the same.

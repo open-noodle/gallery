@@ -31,7 +31,7 @@ import java.util.Locale
 class RecapTest {
   private val context = ApplicationProvider.getApplicationContext<Context>()
 
-  private fun words(language: String = "en", year: Int? = 2025, region: String = "US", is24: Boolean = false): RecapWords {
+  private fun words(language: String = "en", year: Int = 2025, region: String = "US", is24: Boolean = false): RecapWords {
     val configuration = Configuration(context.resources.configuration).apply { setLocale(Locale.forLanguageTag(language)) }
     return RecapWords(StringsLoader(context).load(configuration), year, is24, Locale.Builder().setLanguage(language).setRegion(region).build())
   }
@@ -41,15 +41,15 @@ class RecapTest {
   // Words
 
   @Test
-  fun `a day is the day it was, and only a recap of more than one year says which`() {
+  fun `a day is the day it was`() {
     val day = LocalDate.of(2025, 1, 1)
-    assertEquals(listOf("January 1", "January 1, 2025", "1. Januar"), listOf(words().day(day), words(year = null).day(day), words("de").day(day)))
+    assertEquals(listOf("January 1", "1. Januar"), listOf(words().day(day), words("de").day(day)))
   }
 
   @Test
-  fun `a period is a month of a year, and a year of all time`() {
-    assertEquals(listOf("July", "Jul", "J"), RecapWords.MonthWidth.entries.map { words().period(7, it) })
-    assertEquals("2019", words(year = null).period(2019))
+  fun `a month is told in the reader's language`() {
+    assertEquals(listOf("July", "Jul", "J"), RecapWords.MonthWidth.entries.map { words().month(7, it) })
+    assertEquals("März", words("de").month(3))
   }
 
   @Test
@@ -60,11 +60,10 @@ class RecapTest {
   }
 
   @Test
-  fun `distances are in the reader's units, and lengths in hours or minutes`() {
+  fun `distances are in the reader's units`() {
     assertEquals("7.800 km", words("de", region = "DE").distance(7800).plain())
     assertEquals("whoever reads English in Germany has kilometres", "7,800 km", words(region = "DE").distance(7800).plain())
     assertEquals("4,847 mi", words().distance(7800).plain())
-    assertEquals(listOf("30 minutes", "2 hours", "1 minute"), listOf(1800.0, 7200.0, 5.0).map { words().length(it) })
   }
 
   @Test
@@ -79,12 +78,6 @@ class RecapTest {
   fun `travels say countries only where there are several`() {
     assertEquals(RecapWords.Said("4 Länder", "9 Städte · 3 Reisen"), words("de").travels(Recap(2025, countryCount = 4, cityCount = 9, tripCount = 3)))
     assertEquals(RecapWords.Said("1 city", ""), words().travels(Recap(2025, countryCount = 1, cityCount = 1)))
-  }
-
-  @Test
-  fun `records that are not there are left out`() {
-    assertEquals(emptyList<Any>(), words().records(Recap(2025)))
-    assertEquals(listOf("14 days", "2 hours"), words().records(Recap(2025, longestStreak = 14, videoSeconds = 7200.0)).map { it.title })
   }
 
   // Parts
@@ -102,7 +95,7 @@ class RecapTest {
     val leap = Recap(2024, days = listOf(LocalDate.of(2024, 1, 1), LocalDate.of(2024, 12, 31))).dots()
     assertEquals(listOf(366, 2), listOf(leap.size, leap.count { it }))
     assertTrue(leap.first() && leap.last())
-    assertEquals(365 to 0, Recap(2025).dots().size to Recap(null).dots().size)
+    assertEquals(365, Recap(2025).dots().size)
   }
 
   // The map

@@ -41,17 +41,29 @@ public struct Memory: Hashable, Sendable, Identifiable {
   public let isSaved: Bool
   /// The day it is about: a date, kept as its midnight in UTC.
   public let memoryAt: Int64
+  /// The first day it is shown, kept the same way.
+  public let showAt: Int64?
+  /// It was opened, on any device. Only a year recap is ever said to be.
+  public let isSeen: Bool
+  /// The year it is the recap of. Nil for every other memory.
+  public let recapYear: Int?
   /// In the order they were taken. Never empty.
   public let photos: [MemoryPhoto]
 
   /// Nil without photos: there is nothing to show.
-  public init?(id: RemoteId, kind: MemoryKind, data: Data, isSaved: Bool = false, memoryAt: Int64 = 0, photos: [MemoryPhoto]) {
+  public init?(
+    id: RemoteId, kind: MemoryKind, data: Data, isSaved: Bool = false, memoryAt: Int64 = 0, showAt: Int64? = nil, isSeen: Bool = false,
+    photos: [MemoryPhoto]
+  ) {
     if photos.isEmpty { return nil }
     self.id = id
     self.kind = kind
     self.data = data
     self.isSaved = isSaved
     self.memoryAt = memoryAt
+    self.showAt = showAt
+    self.isSeen = isSeen
+    recapYear = kind == .rule ? MemoryFacts(json: data).recapYear : nil
     self.photos = photos
   }
 
@@ -59,7 +71,22 @@ public struct Memory: Hashable, Sendable, Identifiable {
   public var day: CalendarDay { CalendarDay(number: wholeDays(memoryAt)) }
 
   public func with(data: Data) -> Memory {
-    Memory(id: id, kind: kind, data: data, isSaved: isSaved, memoryAt: memoryAt, photos: photos) ?? self
+    Memory(id: id, kind: kind, data: data, isSaved: isSaved, memoryAt: memoryAt, showAt: showAt, isSeen: isSeen, photos: photos) ?? self
+  }
+
+  /// A year recap comes before every other memory until it is opened, for up to a week: the server's rule, which the web and both apps
+  /// have too. Its first day is a date, so it is the viewer's day that counts.
+  public func isNewRecap(on day: CalendarDay) -> Bool {
+    guard recapYear != nil, !isSeen, let showAt else { return false }
+    return (0..<7).contains(day.number - wholeDays(showAt))
+  }
+}
+
+extension [Memory] {
+  /// A new year recap first, and the others as they were.
+  public func newRecapFirst(on day: CalendarDay) -> [Memory] {
+    let new = filter { $0.isNewRecap(on: day) }
+    return new.isEmpty ? self : new + filter { !$0.isNewRecap(on: day) }
   }
 }
 
@@ -146,6 +173,12 @@ public protocol Memories: Sendable {
 
   /// One that was synced: a link is never about somebody else's, since the server shows one by its id to its owner alone.
   func one(_ id: RemoteId) async -> Memory?
+
+  /// A year recap was opened: from now on it is a memory like the others. Only the server keeps that, so without it nothing happens.
+  func markSeen(_ id: RemoteId) async
+
+  /// Saved ones stay when their days are over. False when that did not happen.
+  func setSaved(_ id: RemoteId, _ on: Bool) async -> Bool
 
   /// The space whose timeline has the photo, where the viewer has it only through one. A photo of their own is in their timeline,
   /// whatever else it is in.

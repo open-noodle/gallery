@@ -5,20 +5,17 @@ import { AssetMediaSize, type RecapAssetDto, type RecapPlaceDto, type RecapRespo
 export const RECAP_PAGES = [
   'cover',
   'count',
-  'first',
   'days',
   'busiest_day',
   'map',
   'furthest',
   'new_places',
-  'returned_places',
   'people',
   'pets',
   'new_people',
   'pair',
   'group',
   'hours',
-  'records',
   'cameras',
   'milestones',
   'ends',
@@ -52,11 +49,10 @@ export const spreadPhotos = (recap: RecapResponseDto, count: number): RecapAsset
 
 // A recap's dates are calendar days in the photo's own time, so they are formatted in UTC whatever the viewer's zone.
 const date = (day: string) => new Date(`${day}T12:00:00Z`);
-export const formatDay = (day: string, locale: string | undefined, withYear = false) =>
+export const formatDay = (day: string, locale: string | undefined) =>
   date(day).toLocaleDateString(locale, {
     day: 'numeric',
     month: 'long',
-    year: withYear ? 'numeric' : undefined,
     timeZone: 'UTC',
   });
 export const formatMonth = (month: number, locale: string | undefined, month_: 'long' | 'short' | 'narrow' = 'long') =>
@@ -79,16 +75,6 @@ export const formatDistance = (km: number, locale: string | undefined) => {
     maximumFractionDigits: 0,
   });
 };
-export const formatHours = (seconds: number, locale: string | undefined) => {
-  const inMinutes = seconds < 3600;
-  return (inMinutes ? Math.max(1, seconds / 60) : seconds / 3600).toLocaleString(locale, {
-    style: 'unit',
-    unit: inMinutes ? 'minute' : 'hour',
-    unitDisplay: 'long',
-    maximumFractionDigits: 0,
-  });
-};
-
 export const placeName = ({ city, country }: Pick<RecapPlaceDto, 'city' | 'country'>) =>
   [city, country].filter(Boolean).join(', ');
 

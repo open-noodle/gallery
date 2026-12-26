@@ -41,7 +41,6 @@ const place = (
   count: 214 - index * 20,
   days: 6,
   firstDate: `2025-0${index + 2}-10`,
-  years: [2023, 2024, 2025],
   asset: recapAsset(index + 20),
 });
 
@@ -80,8 +79,6 @@ export const fullRecap = (overrides: Partial<RecapResponseDto> = {}): RecapRespo
     ],
     count: 1302,
     previousCount: 1162,
-    videoCount: 24,
-    videoSeconds: 50_400,
     periods: counts.map((count, index) => ({
       period: index + 1,
       count,
@@ -92,7 +89,6 @@ export const fullRecap = (overrides: Partial<RecapResponseDto> = {}): RecapRespo
       new Date(Date.UTC(2025, 0, 1 + ((index * 7) % 365))).toISOString().slice(0, 10),
     ),
     longestStreak: { start: '2025-06-01', end: '2025-07-11', days: 41 },
-    longestBreak: { start: '2025-11-01', end: '2025-11-19', days: 19 },
     busiestDay: { date: '2025-06-14', count: 118, city: 'Skógafoss', asset: recapAsset(5) },
     hours: [2, 1, 0, 0, 0, 4, 12, 30, 48, 60, 72, 80, 84, 78, 70, 74, 90, 120, 160, 190, 140, 70, 30, 10],
     countries: ['Germany', 'Iceland', 'Norway', 'France'],
@@ -104,7 +100,6 @@ export const fullRecap = (overrides: Partial<RecapResponseDto> = {}): RecapRespo
     furthest: places[0],
     newPlaces: places,
     newPlaceCount: 3,
-    returnedPlaces: [],
     people,
     peopleCount: 3,
     pets: [{ ...recapPerson(4, 'Biscuit', 96), isPet: true }],

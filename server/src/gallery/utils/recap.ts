@@ -5,11 +5,12 @@ import type {
   RecapDayPlace,
   RecapPersonRow,
   RecapPickRow,
+  RecapRange,
 } from 'src/gallery/repositories/recap.repository.js';
 
 /** Fewer photos than this and a year gets a short recap: most of the long one's pages would say little. */
 export const RECAP_FULL_COUNT = 150;
-/** A year needs this many photos to be on the shelf at all. */
+/** A year needs this many photos to have a recap at all. */
 export const RECAP_MIN_COUNT = 10;
 /** Closer to home than this is not a trip. */
 export const RECAP_AWAY_KM = 50;
@@ -34,14 +35,21 @@ export interface RecapPlace {
   count: number;
   days: number;
   firstDay: string;
-  /** The years it was photographed in, oldest first. */
-  years: number[];
 }
+
+// A photo dated later than tomorrow has a wrong clock; tomorrow covers a viewer ahead of the server.
+export const wholeLibrary = (): RecapRange => ({
+  from: new Date(Date.UTC(1800, 0, 1)),
+  before: new Date(Date.now() + DAY_MS),
+});
+
+export const yearRange = (year: number): RecapRange => ({
+  from: new Date(Date.UTC(year, 0, 1)),
+  before: new Date(Math.min(Date.UTC(year + 1, 0, 1), wholeLibrary().before.getTime())),
+});
 
 export const yearOf = (day: string) => Number(day.slice(0, 4));
 const dayNumber = (day: string) => Math.round(Date.parse(`${day}T00:00:00Z`) / DAY_MS);
-const dayAfter = (day: string, offset: number) =>
-  new Date((dayNumber(day) + offset) * DAY_MS).toISOString().slice(0, 10);
 const placeKey = ({ country, city }: Pick<RecapDayPlace, 'country' | 'city'>) => JSON.stringify([country, city]);
 
 export const distanceKm = (
@@ -71,19 +79,6 @@ export const longestStreak = (days: RecapDay[]): RecapSpan | null => {
   return best;
 };
 
-/** The longest run of days without a photo, between two that have one. */
-export const longestBreak = (days: RecapDay[]): RecapSpan | null => {
-  let best: RecapSpan | null = null;
-  for (let index = 1; index < days.length; index++) {
-    const previous = days[index - 1]!.day;
-    const gap = dayNumber(days[index]!.day) - dayNumber(previous) - 1;
-    if (gap > (best?.days ?? 0)) {
-      best = { start: dayAfter(previous, 1), end: dayAfter(days[index]!.day, -1), days: gap };
-    }
-  }
-  return best;
-};
-
 /** One entry per city, in the order it was first photographed. */
 export const groupPlaces = (rows: RecapDayPlace[]): RecapPlace[] => {
   const places = new Map<string, RecapPlace>();
@@ -91,14 +86,11 @@ export const groupPlaces = (rows: RecapDayPlace[]): RecapPlace[] => {
     const key = placeKey({ country, city });
     const place = places.get(key);
     if (!place) {
-      places.set(key, { country, city, latitude, longitude, count, days: 1, firstDay: day, years: [yearOf(day)] });
+      places.set(key, { country, city, latitude, longitude, count, days: 1, firstDay: day });
       continue;
     }
     place.count += count;
     place.days += 1;
-    if (place.years.at(-1) !== yearOf(day)) {
-      place.years.push(yearOf(day));
-    }
   }
   return places.values().toArray();
 };
@@ -181,7 +173,17 @@ export class PhotoPicker {
   private shown: RecapPickRow[] = [];
 
   choose(candidates: RecapPickRow[]): RecapPickRow | undefined {
-    const pick = candidates.find((row) => this.shown.every((other) => !this.isAlike(row, other))) ?? candidates[0];
+    const pick = this.chooseNew(candidates);
+    if (pick || candidates.length === 0) {
+      return pick;
+    }
+    this.shown.push(candidates[0]!);
+    return candidates[0];
+  }
+
+  /** The best that looks like nothing already shown, or none. */
+  chooseNew(candidates: RecapPickRow[]): RecapPickRow | undefined {
+    const pick = candidates.find((row) => this.shown.every((other) => !this.isAlike(row, other)));
     if (pick) {
       this.shown.push(pick);
     }
@@ -224,28 +226,24 @@ later reaches them all; each skips the names it does not know. Without locations
 are simply not in the list.
 */
 export const recapPages = (recap: Omit<RecapResponseDto, 'pages'>): string[] => {
-  const isYear = recap.year !== null;
   const isFull = recap.count >= RECAP_FULL_COUNT;
   const pages: Array<[page: string, isWorthIt: boolean]> = [
     ['cover', true],
     ['count', true],
-    ['first', !isYear && !!recap.firstAsset],
-    ['days', isYear && isFull && recap.dayCount >= 7],
-    ['busiest_day', isYear && isFull && !!recap.busiestDay?.asset],
+    ['days', isFull && recap.dayCount >= 7],
+    ['busiest_day', isFull && !!recap.busiestDay?.asset],
     ['map', isFull && recap.cityCount > 1],
     ['furthest', !!recap.furthest?.asset],
     ['new_places', isFull && recap.newPlaces.length > 0],
-    ['returned_places', recap.returnedPlaces.length > 0],
     ['people', isFull && recap.people.length > 0],
     ['pets', isFull && recap.pets.length > 0],
     ['new_people', isFull && recap.newPeople.length > 0],
     ['pair', isFull && !!recap.pair?.asset],
     ['group', isFull && !!recap.biggestGroup],
     ['hours', isFull],
-    ['records', !isYear && isFull],
     ['cameras', recap.cameras.length > 0],
     ['milestones', recap.milestones.length > 0],
-    ['ends', isYear && !!recap.firstAsset && !!recap.lastAsset && recap.firstAsset.id !== recap.lastAsset.id],
+    ['ends', !!recap.firstAsset && !!recap.lastAsset && recap.firstAsset.id !== recap.lastAsset.id],
     ['periods', isFull && recap.periods.filter(({ asset }) => asset).length >= 4],
     ['colors', isFull && recap.colors.length >= 4],
     ['poster', !!recap.firstAsset],

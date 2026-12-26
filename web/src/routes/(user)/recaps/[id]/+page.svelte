@@ -6,4 +6,4 @@
   const { data }: Props = $props();
 </script>
 
-<RecapPlayer recap={data.recap} />
+<RecapPlayer recap={data.recap} memory={data.memory} />

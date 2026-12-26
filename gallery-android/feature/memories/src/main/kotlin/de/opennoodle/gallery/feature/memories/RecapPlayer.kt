@@ -10,7 +10,6 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -159,6 +158,7 @@ internal fun RecapPlayer(stage: MemoryStage, open: OpenRecap, covered: Boolean, 
     recap = stage.recaps.recaps.recap(open.year)?.takeIf { it.pages.isNotEmpty() }
     hasFailed = recap == null
   }
+  LaunchedEffect(recap != null) { if (recap != null) stage.saw(open) }
   LaunchedEffect(way) { way.enter() }
   LaunchedEffect(way) { snapshotFlow { way.isSolid }.collect { tell(it) } }
   DisposableEffect(Unit) { onDispose { tell(false) } }
@@ -228,12 +228,23 @@ private fun Pages(stage: MemoryStage, open: OpenRecap, recap: Recap, words: Reca
     isSharing = true
     scope.launch {
       val poster = RecapPoster(recap, words, isRtl).file(stage.pictures)
-      if (poster == null || !stage.recaps.share(poster, "recap-${recap.year ?: "all-time"}.jpg")) {
+      if (poster == null || !stage.recaps.share(poster, "recap-${recap.year}.jpg")) {
         haptics.play(Haptic.Reject)
         isSharing = false
         toasts.showSnackbar(notShared)
       }
       isSharing = false
+    }
+  }
+
+  val notSaved = tr(S.errors_something_went_wrong)
+  fun save() {
+    val saving = stage.save(open, !open.isSaved)
+    haptics.play(Haptic.Tick)
+    scope.launch {
+      if (saving.await()) return@launch
+      haptics.play(Haptic.Reject)
+      toasts.showSnackbar(notSaved)
     }
   }
 
@@ -284,13 +295,15 @@ private fun Pages(stage: MemoryStage, open: OpenRecap, recap: Recap, words: Reca
         Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp)) {
           RoundButton(Icons.Close, close, "recap-close", tint = ink) { way.close() }
           Spacer(Modifier.weight(1f))
+          RoundButton(
+            if (open.isSaved) MemoryIcons.Favorite else MemoryIcons.FavoriteOutline, tr(if (open.isSaved) S.unfavorite else S.favorite), "recap-favorite", tint = ink,
+          ) { save() }
           if (!play.isLast) RoundButton(if (play.isPaused) MemoryIcons.Play else MemoryIcons.Pause, playing, "recap-pause", tint = ink) { play.isPaused = !play.isPaused }
         }
         Spacer(Modifier.weight(1f))
         ToastHost(toasts, onPhoto = true)
-        if (play.isLast) Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp), Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally)) {
-          if (page == RecapPage.Poster && recap.spread(1).isNotEmpty()) Pill(tr(S.recap_save_poster), "recap-save", Modifier.weight(1f, fill = false), ::share)
-          Pill(tr(S.recap_all_recaps), "recap-all", Modifier.weight(1f, fill = false)) { way.close() }
+        if (page == RecapPage.Poster && recap.spread(1).isNotEmpty()) {
+          Pill(tr(S.recap_save_poster), "recap-save", Modifier.align(Alignment.CenterHorizontally).padding(start = 16.dp, end = 16.dp, bottom = 12.dp), ::share)
         }
       }
     }
@@ -360,7 +373,6 @@ private suspend fun RecapPlay.run() {
 
 /** The large photos of a page. */
 private fun Recap.large(page: RecapPage): List<RecapPhoto> = when (page) {
-  RecapPage.First -> listOf(firstPhoto)
   RecapPage.BusiestDay -> listOf(busiestDay?.photo)
   RecapPage.Furthest -> listOf(furthest?.photo)
   RecapPage.Pair -> listOf(pair?.photo)

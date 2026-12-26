@@ -17,6 +17,8 @@ import de.opennoodle.gallery.core.api.Memory
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.RemoteId
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
@@ -85,12 +87,21 @@ class MemoryStage(
 
   private var waiting: Saved? = null
 
-  /** The recap of a [year] or, with none, of all time. */
-  fun openRecap(year: Int?) {
-    if (play != null || recap != null) return
-    waiting = null
-    isMissing = false
-    recap = OpenRecap(year)
+  /** Its pages are on screen. Once is enough, and it is said whatever becomes of the player. */
+  internal fun saw(one: OpenRecap) {
+    if (one.isSeen) return
+    one.isSeen = true
+    scope.launch { memories.markSeen(one.memory) }
+  }
+
+  /** Saved, it stays when its days are over. False when that did not happen. */
+  internal fun save(one: OpenRecap, on: Boolean): Deferred<Boolean> {
+    one.isSaved = on
+    return scope.async {
+      val isDone = memories.setSaved(one.memory, on) == null
+      if (!isDone && one.isSaved == on) one.isSaved = !on
+      isDone
+    }
   }
 
   internal fun closed(one: OpenRecap) {
@@ -104,7 +115,12 @@ class MemoryStage(
     if (play != null || recap != null || k !in list.indices) return false
     waiting = null
     isMissing = false
-    play = MemoryPlay(list, k, 0, cards, pictures)
+    val chosen = list[k]
+    val year = chosen.facts.recapYear
+    if (recaps === RecapPorts.None) play = MemoryPlay(list, k, 0, cards, pictures)
+    // A year recap has pages of its own, which open from its card alone: whoever plays the memories passes over it.
+    else if (year != null) recap = OpenRecap(chosen.id, year, chosen.isSaved, chosen.isSeen)
+    else list.filter { it.facts.recapYear == null }.let { played -> play = MemoryPlay(played, played.indexOf(chosen), 0, cards, pictures) }
     return true
   }
 
@@ -127,7 +143,7 @@ class MemoryStage(
       // Whatever else was open gives way to it.
       play = null
       recap = null
-      open(found, 0, null)
+      open(found, found.indexOfFirst { it.facts.recapYear == null }.coerceAtLeast(0), null)
     }
   }
 
@@ -140,7 +156,7 @@ class MemoryStage(
   private data class Saved(val ids: List<RemoteId>, val at: Int, val photo: Int)
 
   internal fun save(): ArrayList<String>? {
-    recap?.let { return arrayListOf(RECAP, it.year?.toString().orEmpty(), "${it.page}") }
+    recap?.let { return arrayListOf(RECAP, "${it.memory}", "${it.year}", "${it.page}", "${it.isSaved}", "${it.isSeen}") }
     val (ids, at, photo) = waiting ?: play?.let { Saved(it.memories.map { one -> one.id }, it.at, it.photo) } ?: return null
     // What the system keeps is small: those around the one that is seen.
     val from = (at - KEPT / 2).coerceAtLeast(0)
@@ -150,7 +166,11 @@ class MemoryStage(
 
   internal fun restore(from: List<String>) {
     if (from[0] == RECAP) {
-      if (play == null) recap = OpenRecap(from[1].toIntOrNull(), from[2].toIntOrNull() ?: 0)
+      val memory = RemoteId.parse(from[1])
+      val year = from.getOrNull(2)?.toIntOrNull()
+      if (play == null && memory != null && year != null) {
+        recap = OpenRecap(memory, year, from.getOrNull(4).toBoolean(), from.getOrNull(5).toBoolean(), from.getOrNull(3)?.toIntOrNull() ?: 0)
+      }
       return
     }
     val ids = from.drop(2).mapNotNull(RemoteId::parse)

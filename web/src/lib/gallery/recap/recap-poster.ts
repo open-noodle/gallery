@@ -76,7 +76,7 @@ export const saveRecapPoster = async (recap: RecapResponseDto, text: { title: st
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
-  link.download = `recap-${recap.year ?? 'all-time'}.jpg`;
+  link.download = `recap-${recap.year}.jpg`;
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 };

@@ -18,13 +18,22 @@ public struct MemoryOverlay: View {
   public init(_ model: MemoriesModel) { self.model = model }
 
   public var body: some View {
-    if let open = model.open {
-      MemoryHost(model: model, open: open, tint: UIColor(accent.color), isRightToLeft: direction == .rightToLeft)
-        .id(ObjectIdentifier(open))
-        .ignoresSafeArea()
-        .statusBarHidden()
-        .persistentSystemOverlays(.hidden)
-        .environment(\.colorScheme, .dark)
+    ZStack {
+      // Something for the cover to hang on while no memory is open.
+      Color.clear.allowsHitTesting(false).accessibilityHidden(true)
+        .fullScreenCover(item: Binding { model.recap } set: { if $0 == nil { model.closeRecap() } }) { memory in
+          if let ports = model.ports.recaps, let year = memory.recapYear {
+            RecapScreen(model, ports, memory, year: year) { model.closeRecap() }.statusBarHidden()
+          }
+        }
+      if let open = model.open {
+        MemoryHost(model: model, open: open, tint: UIColor(accent.color), isRightToLeft: direction == .rightToLeft)
+          .id(ObjectIdentifier(open))
+          .ignoresSafeArea()
+          .statusBarHidden()
+          .persistentSystemOverlays(.hidden)
+          .environment(\.colorScheme, .dark)
+      }
     }
   }
 }

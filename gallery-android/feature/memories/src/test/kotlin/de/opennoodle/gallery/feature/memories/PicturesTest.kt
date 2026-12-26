@@ -21,7 +21,6 @@ import de.opennoodle.gallery.core.api.MemoryFacts
 import de.opennoodle.gallery.core.api.MemoryKind
 import de.opennoodle.gallery.core.api.MemoryPage
 import de.opennoodle.gallery.core.api.Recap
-import de.opennoodle.gallery.core.api.RecapList
 import de.opennoodle.gallery.core.api.RecapPage
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.ui.motion.MotionPolicy
@@ -191,19 +190,12 @@ class PicturesTest {
 
   @Test fun listMissing() = picture("list-missing", set = { online.value = false }) { Listed(it, MemoryPage(emptyList(), isLocal = true, error = AppError.Unreachable)) }
 
-  // The recaps
+  // A year recap
 
-  private val shelf = RecapList((2025 downTo 2019).map { RecapList.Year(it, 1302 - (2025 - it) * 97, shot("y$it", LocalDate.of(it, 7, 4))) }, 7_077)
+  @Config(qualifiers = "w412dp-h915dp-mdpi")
+  @Test fun laneRecap() = picture("lane-recap") { world -> Column(Modifier.fillMaxSize()) { MemoryRow(listOf(yearRecap()) + lane, world.stage) } }
 
-  @Test fun listRecaps() = picture("list-recaps", set = { recaps.list.value = shelf }) { Listed(it) }
-
-  @Test fun listRecapsRightToLeft() = picture("list-recaps-rtl", language = "ar", set = { recaps.list.value = shelf }) { Listed(it) }
-
-  @Test fun listRecapsLargestFont() = picture("list-recaps-font-200", fontScale = 2f, language = "de", dark = true, set = { recaps.list.value = shelf }) { Listed(it) }
-
-  @Test fun listRecapsOnly() = picture("list-recaps-only", set = { recaps.list.value = shelf }) { Listed(it, MemoryPage(emptyList())) }
-
-  private fun recap(name: String, page: RecapPage, year: Int? = 2025, size: DpSize = Phone, fontScale: Float = 1f, language: String = "en", known: Recap? = fullRecap(year)) {
+  private fun recap(name: String, page: RecapPage, size: DpSize = Phone, fontScale: Float = 1f, language: String = "en", known: Recap? = fullRecap()) {
     compose.setContent {
       Window(size, fontScale = fontScale, language = language) {
         val scope = rememberCoroutineScope()
@@ -211,7 +203,7 @@ class PicturesTest {
         Box(Modifier.fillMaxSize()) { MemoryPlayer(world.stage) }
       }
     }
-    compose.runOnIdle { world.stage.openRecap(year) }
+    compose.runOnIdle { world.stage.openRecap() }
     // The coasts are read, and the pictures got, beside the test.
     compose.waitUntil(20_000) { compose.onAllNodesWithTag("recap-loading").fetchSemanticsNodes().isEmpty() }
     Thread.sleep(400)
@@ -221,30 +213,25 @@ class PicturesTest {
 
   @Test fun recapCover() = recap("recap-cover", RecapPage.Cover)
   @Test fun recapCount() = recap("recap-count", RecapPage.Count)
-  @Test fun recapFirst() = recap("recap-first", RecapPage.First, year = null)
   @Test fun recapDays() = recap("recap-days", RecapPage.Days)
   @Test fun recapBusiestDay() = recap("recap-busiest-day", RecapPage.BusiestDay)
   @Test fun recapMap() = recap("recap-map", RecapPage.Map)
   @Test fun recapFurthest() = recap("recap-furthest", RecapPage.Furthest)
   @Test fun recapNewPlaces() = recap("recap-new-places", RecapPage.NewPlaces)
-  @Test fun recapReturnedPlaces() = recap("recap-returned-places", RecapPage.ReturnedPlaces, year = null)
   @Test fun recapPeople() = recap("recap-people", RecapPage.People)
   @Test fun recapPets() = recap("recap-pets", RecapPage.Pets)
   @Test fun recapNewPeople() = recap("recap-new-people", RecapPage.NewPeople)
   @Test fun recapPair() = recap("recap-pair", RecapPage.Pair)
   @Test fun recapGroup() = recap("recap-group", RecapPage.Group)
   @Test fun recapHours() = recap("recap-hours", RecapPage.Hours)
-  @Test fun recapRecords() = recap("recap-records", RecapPage.Records)
   @Test fun recapCameras() = recap("recap-cameras", RecapPage.Cameras)
   @Test fun recapMilestones() = recap("recap-milestones", RecapPage.Milestones)
   @Test fun recapEnds() = recap("recap-ends", RecapPage.Ends)
   @Test fun recapPeriods() = recap("recap-periods", RecapPage.Periods)
-  @Test fun recapPeriodsAllTime() = recap("recap-periods-all-time", RecapPage.Periods, year = null)
   @Test fun recapColors() = recap("recap-colors", RecapPage.Colors)
   @Test fun recapPoster() = recap("recap-poster", RecapPage.Poster)
 
   // Where the most has to fit.
-  @Test fun recapRecordsLargestFont() = recap("recap-records-font-200", RecapPage.Records, fontScale = 2f, language = "de")
   @Test fun recapPosterLargestFont() = recap("recap-poster-font-200", RecapPage.Poster, fontScale = 2f, language = "de")
   @Test fun recapHoursRightToLeft() = recap("recap-hours-rtl", RecapPage.Hours, language = "ar")
   @Test fun recapMapLying() = recap("recap-map-lying", RecapPage.Map, size = PhoneLying)

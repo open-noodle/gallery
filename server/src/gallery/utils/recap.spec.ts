@@ -9,7 +9,6 @@ import {
   findHomes,
   findNewPeople,
   groupPlaces,
-  longestBreak,
   longestStreak,
   rankPlaces,
   summarizeTravel,
@@ -45,20 +44,6 @@ describe('longestStreak', () => {
   });
 });
 
-describe('longestBreak', () => {
-  it('counts the days between, not the days with photos', () => {
-    expect(longestBreak(days('2025-01-01', '2025-01-02', '2025-01-10'))).toEqual({
-      start: '2025-01-03',
-      end: '2025-01-09',
-      days: 7,
-    });
-  });
-
-  it('has none when every day has a photo', () => {
-    expect(longestBreak(days('2025-01-01', '2025-01-02'))).toBeNull();
-  });
-});
-
 describe('groupPlaces', () => {
   it('adds up days and photos per city and lists each year once', () => {
     const [hamburg, lisbon] = groupPlaces([
@@ -67,8 +52,8 @@ describe('groupPlaces', () => {
       at('2023-07-01', 'Hamburg', 2),
       at('2025-01-01', 'Hamburg'),
     ]);
-    expect(hamburg).toMatchObject({ city: 'Hamburg', count: 7, days: 3, firstDay: '2023-01-01', years: [2023, 2025] });
-    expect(lisbon).toMatchObject({ city: 'Lisbon', count: 1, days: 1, years: [2023] });
+    expect(hamburg).toMatchObject({ city: 'Hamburg', count: 7, days: 3, firstDay: '2023-01-01' });
+    expect(lisbon).toMatchObject({ city: 'Lisbon', count: 1, days: 1 });
   });
 
   it('does not mix up cities of the same name in two countries', () => {

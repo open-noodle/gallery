@@ -6,7 +6,6 @@ import {
   formatDay,
   formatDistance,
   formatHour,
-  formatHours,
   isNamedOnLeft,
   knownPages,
   landPath,
@@ -43,7 +42,7 @@ describe('spreadPhotos', () => {
 
 describe('formatting', () => {
   it('does not move a day into the zone of the viewer', () => {
-    expect(formatDay('2025-01-01', 'en-GB', true)).toBe('1 January 2025');
+    expect(formatDay('2025-01-01', 'en-GB')).toBe('1 January');
   });
 
   it('names an hour the way the locale does', () => {
@@ -54,11 +53,6 @@ describe('formatting', () => {
   it('uses miles where people do', () => {
     expect(formatDistance(1000, 'de-DE')).toBe('1.000 km');
     expect(formatDistance(1000, 'en-US')).toBe('621 mi');
-  });
-
-  it('counts short videos in minutes', () => {
-    expect(formatHours(50_400, 'en-US')).toBe('14 hours');
-    expect(formatHours(20, 'en-US')).toBe('1 minute');
   });
 
   it('names a place without a city by its country', () => {

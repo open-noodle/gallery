@@ -9,19 +9,17 @@ import UIMotion
 @testable import FeatureMemories
 
 private final class Server: Recaps {
-  let years = Mutex<Result<RecapList, AppError>>(.success(RecapList(years: [], allTimeCount: 0)))
   let one = Mutex<Result<Recap, AppError>>(.failure(.unreachable))
-  let asked = Mutex<[Int?]>([])
+  let asked = Mutex<[Int]>([])
 
-  func list() async throws -> RecapList { try years.withLock { $0 }.get() }
-  func recap(_ year: Int?) async throws -> Recap {
+  func recap(_ year: Int) async throws -> Recap {
     asked.withLock { $0.append(year) }
     return try one.withLock { $0 }.get()
   }
 }
 
 private func shot(_ n: Int64) -> RecapPhoto { RecapPhoto(photo(n), day: CalendarDay(year: 2025, month: 7, day: 4)) }
-private func recap(_ year: Int? = 2025, _ change: (inout Recap) -> Void = { _ in }) -> Recap {
+private func recap(_ year: Int = 2025, _ change: (inout Recap) -> Void = { _ in }) -> Recap {
   var made = Recap(year: year)
   made.pages = [.cover, .count, .poster]
   change(&made)
@@ -30,23 +28,20 @@ private func recap(_ year: Int? = 2025, _ change: (inout Recap) -> Void = { _ in
 
 /// The same as the web's `recap.spec.ts`.
 struct RecapWordsTests {
-  private func words(_ locale: String = "en", _ year: Int? = 2025) -> RecapWords {
-    RecapWords(StringCatalog.shared.strings(AppLocale(locale)), year: year)
-  }
+  private func words(_ locale: String = "en") -> RecapWords { RecapWords(StringCatalog.shared.strings(AppLocale(locale))) }
 
-  /// No zone moves a day, and only a recap of more than one year says which.
+  /// No zone moves a day.
   @Test func aDayIsTheDayItWas() {
     let day = CalendarDay(year: 2025, month: 1, day: 1)
-    #expect(words().day(day) == "January 1" && words("en", nil).day(day) == "January 1, 2025" && words("de").day(day) == "1. Januar")
+    #expect(words().day(day) == "January 1" && words("de").day(day) == "1. Januar")
   }
 
-  @Test func aPeriodIsAMonthOfAYearAndAYearOfAllTime() {
-    #expect(words().period(7) == "July" && words().period(7, .abbreviated) == "Jul" && words("en", nil).period(2019) == "2019")
+  @Test func monthsAreInTheReadersLanguage() {
+    #expect(words().month(7) == "July" && words().month(7, .abbreviated) == "Jul" && words("de").month(3) == "März")
   }
 
   @Test func distancesAreInTheReadersUnits() {
     #expect(words("de").distance(7800).filter { !$0.isWhitespace } == "7.800km")
-    #expect(words().length(seconds: 1800) == "30 minutes" && words().length(seconds: 7200) == "2 hours" && words().length(seconds: 5) == "1 minute")
   }
 
   @Test(arguments: [(1300, 1000, "30% more than the year before"), (900, 1000, "10% less than the year before")])
@@ -66,12 +61,6 @@ struct RecapWordsTests {
     let home = words().travels(recap { $0.countryCount = 1; $0.cityCount = 1 })
     #expect(home.title == "1 city" && home.text.isEmpty)
   }
-
-  @Test func recordsThatAreNotThereAreLeftOut() {
-    #expect(words().records(recap()).isEmpty)
-    let some = words().records(recap { $0.longestStreak = 14; $0.videoSeconds = 7200 })
-    #expect(some.map(\.value) == ["14 days", "2 hours"])
-  }
 }
 
 struct RecapPartsTests {
@@ -89,7 +78,7 @@ struct RecapPartsTests {
   @Test func everyDayOfTheYearHasADot() {
     let leap = recap(2024) { $0.days = [CalendarDay(year: 2024, month: 1, day: 1), CalendarDay(year: 2024, month: 12, day: 31)] }.dots
     #expect(leap.count == 366 && leap.first == true && leap.last == true && leap.filter { $0 }.count == 2)
-    #expect(recap(2025).dots.count == 365 && recap(nil).dots.isEmpty)
+    #expect(recap(2025).dots.count == 365)
   }
 
   private let hamburg = RecapPlace(city: "Hamburg", latitude: 53.55, longitude: 9.99), vik = RecapPlace(city: "Vík", latitude: 63.42, longitude: -19)
@@ -192,15 +181,6 @@ struct RecapPlayTests {
 struct RecapModelTests {
   private let server = Server()
 
-  @Test func theShelfKeepsWhatItHadWhenTheServerIsAway() async {
-    let shelf = RecapShelfModel(server), list = RecapList(years: [.init(2025, count: 3)], allTimeCount: 3)
-    server.years.withLock { $0 = .success(list) }
-    await shelf.load()
-    server.years.withLock { $0 = .failure(.unreachable) }
-    await shelf.load()
-    #expect(shelf.list == list)
-  }
-
   @Test func aRecapThatFailedIsAskedForAgain() async {
     let model = RecapModel(server, year: 2025)
     await model.load()
@@ -212,8 +192,8 @@ struct RecapModelTests {
 
   /// A server so new that this app knows none of its pages.
   @Test func aRecapWithoutAPageIsNone() async {
-    server.one.withLock { $0 = .success(Recap(year: nil)) }
-    let model = RecapModel(server, year: nil)
+    server.one.withLock { $0 = .success(Recap(year: 2025)) }
+    let model = RecapModel(server, year: 2025)
     await model.load()
     #expect(model.content == .failed)
   }

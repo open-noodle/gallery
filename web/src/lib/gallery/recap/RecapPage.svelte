@@ -6,7 +6,6 @@
     formatDay,
     formatDistance,
     formatHour,
-    formatHours,
     formatMonth,
     formatPercent,
     placeName,
@@ -30,11 +29,9 @@
   type Props = { recap: RecapResponseDto; page: RecapPageName };
   const { recap, page }: Props = $props();
 
-  const isYear = $derived(recap.year !== null);
   const number = (value: number) => value.toLocaleString($locale);
-  const day = (value: string) => formatDay(value, $locale, !isYear);
-  const period = (value: number, style: 'long' | 'short' | 'narrow' = 'long') =>
-    isYear ? formatMonth(value, $locale, style) : String(value);
+  const day = (value: string) => formatDay(value, $locale);
+  const period = (value: number, style: 'long' | 'short' | 'narrow' = 'long') => formatMonth(value, $locale, style);
   const join = (...parts: (string | null | undefined | false)[]) => parts.filter(Boolean).join(' · ');
   const photos = (count: number) => $t('memory_assets_count', { values: { count } });
   const face = (person: RecapPersonDto) => createUrl(getPeopleThumbnailPath(person.id));
@@ -43,8 +40,7 @@
   const counts = $derived(recap.periods.map(({ count }) => count));
   const busiest = $derived(busiestIndex(counts));
   const peakHour = $derived(busiestIndex(recap.hours));
-  const title = $derived(isYear ? $t('recap_cover_year', { values: { year: recap.year } }) : $t('recap_all_time'));
-  const labelEvery = $derived(isYear ? 1 : Math.ceil(recap.periods.length / 6));
+  const title = $derived($t('recap_cover_year', { values: { year: String(recap.year) } }));
 
   const personPage = $derived(
     {
@@ -64,28 +60,7 @@
         places: recap.newPlaces,
         note: $t('recap_new_places_count', { values: { count: recap.newPlaceCount } }),
       },
-      returned_places: { title: $t('recap_returned_places'), places: recap.returnedPlaces, note: '' },
     }[page as string],
-  );
-  const records = $derived(
-    [
-      recap.busiestDay && {
-        value: photos(recap.busiestDay.count),
-        label: $t('recap_record_day', { values: { date: day(recap.busiestDay.date) } }),
-      },
-      recap.longestStreak && {
-        value: $t('recap_day_count', { values: { count: recap.longestStreak.days } }),
-        label: $t('recap_record_streak'),
-      },
-      recap.longestBreak && {
-        value: $t('recap_day_count', { values: { count: recap.longestBreak.days } }),
-        label: $t('recap_record_break'),
-      },
-      recap.videoSeconds > 0 && {
-        value: formatHours(recap.videoSeconds, $locale),
-        label: $t('recap_record_video'),
-      },
-    ].filter((record) => !!record),
   );
 </script>
 
@@ -108,13 +83,13 @@
 {/snippet}
 
 {#snippet place(item: RecapPlaceDto, index: number)}
-  {const value = $derived(
-    page === 'new_places'
-      ? formatMonth(Number(item.firstDate.slice(5, 7)), $locale)
-      : $t('recap_years', { values: { count: item.years.length } }),
-  )}
   {#if item.asset}
-    {@render round(recapPhotoUrl(item.asset, AssetMediaSize.Thumbnail), item.city ?? '', value, index)}
+    {@render round(
+      recapPhotoUrl(item.asset, AssetMediaSize.Thumbnail),
+      item.city ?? '',
+      formatMonth(Number(item.firstDate.slice(5, 7)), $locale),
+      index,
+    )}
   {/if}
 {/snippet}
 
@@ -130,9 +105,6 @@
       />
     {/each}
     <h2 class="big relative mt-auto text-6xl">{title}</h2>
-    {#if !isYear && recap.firstAsset}
-      <p class="mt-3 font-semibold">{$t('recap_since', { values: { date: day(recap.firstAsset.date) } })}</p>
-    {/if}
   {:else if page === 'count'}
     <p class="text-7xl font-extrabold tracking-tighter">{number(recap.count)}</p>
     <div class="mt-1 text-xl/snug font-bold">
@@ -155,18 +127,12 @@
             style:animation-delay="{index * 0.04}s"
           ></div>
           <span class="mt-1 h-4 whitespace-nowrap">
-            {index % labelEvery === 0
-              ? isYear
-                ? period(item.period, 'narrow')
-                : `’${String(item.period).slice(2)}`
-              : ''}
+            {period(item.period, 'narrow')}
           </span>
         </div>
       {/each}
     </div>
-  {:else if page === 'first' && recap.firstAsset}
-    {@render photoPage(recap.firstAsset, $t('recap_first'), day(recap.firstAsset.date), '')}
-  {:else if page === 'days' && recap.year !== null}
+  {:else if page === 'days'}
     <h2 class="heading">
       {$t('recap_days', { values: { count: recap.dayCount } })}
       {#if recap.longestStreak && recap.longestStreak.days > 1}
@@ -225,7 +191,7 @@
   {:else if personPage}
     {const [top] = $derived(personPage.people)}
     <h2 class="heading">{personPage.title}</h2>
-    {#if personPage.people.length === 1 || (isYear && page === 'people')}
+    {#if personPage.people.length === 1 || page === 'people'}
       <img class="drop mx-auto mt-10 aspect-square w-3/4 rounded-full object-cover" src={face(top)} alt="" />
       <div class="rise mt-auto text-center">
         <p class="big">{top.name}</p>
@@ -283,16 +249,6 @@
       </text>
     </svg>
     <p class="font-semibold">{$t('recap_hours_hint', { values: { time: formatHour(peakHour, $locale) } })}</p>
-  {:else if page === 'records'}
-    <h2 class="big">{$t('recap_records')}</h2>
-    <ul class="mt-10 flex flex-col gap-7">
-      {#each records as { value, label }, index (label)}
-        <li class="rise" style:animation-delay="{index * 0.12}s">
-          <p class="text-4xl font-extrabold tracking-tight">{value}</p>
-          <p class="mt-1 font-semibold">{label}</p>
-        </li>
-      {/each}
-    </ul>
   {:else if page === 'cameras'}
     <h2 class="heading">{$t('recap_cameras')}</h2>
     <ul class="mt-10 flex flex-col gap-6">
@@ -337,11 +293,9 @@
       {/each}
     </div>
   {:else if page === 'periods'}
-    <h2 class="heading">{$t(isYear ? 'recap_periods_year' : 'recap_periods_all_time')}</h2>
-    <div
-      class="mt-6 grid min-h-0 flex-1 auto-rows-fr gap-2 {recap.periods.length > 12 ? 'grid-cols-4' : 'grid-cols-3'}"
-    >
-      {#each recap.periods.slice(-28) as item, index (item.period)}
+    <h2 class="heading">{$t('recap_periods_year')}</h2>
+    <div class="mt-6 grid min-h-0 flex-1 auto-rows-fr grid-cols-3 gap-2">
+      {#each recap.periods as item, index (item.period)}
         <div
           class="rise relative min-h-0 overflow-hidden rounded-xl bg-white/10"
           style:animation-delay="{index * 0.04}s"
@@ -384,7 +338,7 @@
         {/each}
       </div>
       <div class="flex items-end justify-between gap-3 px-1 pt-6 pb-1">
-        <p class="text-3xl leading-none font-extrabold tracking-tight">{recap.year ?? $t('recap_all_time')}</p>
+        <p class="text-3xl leading-none font-extrabold tracking-tight">{recap.year}</p>
         <p class="text-end text-sm font-bold">
           {photos(recap.count)}
           {#if recap.countries.length > 0}
@@ -408,8 +362,7 @@
     background: #111214;
   }
   [data-page='cover'],
-  [data-page='poster'],
-  [data-page='records'] {
+  [data-page='poster'] {
     background: #eb5440;
   }
   [data-page='count'] {
@@ -424,8 +377,7 @@
   [data-page='map'] {
     background: #12324a;
   }
-  [data-page='new_places'],
-  [data-page='returned_places'] {
+  [data-page='new_places'] {
     background: #2f7f69;
   }
   [data-page='people'],

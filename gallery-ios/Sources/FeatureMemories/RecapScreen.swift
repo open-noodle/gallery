@@ -12,15 +12,17 @@ import UniformTypeIdentifiers
 /// A recap over everything, page after page.
 struct RecapScreen: View {
   @State private var model: RecapModel
-  private let ports: RecapPorts, words: RecapWords, pictures: MemoryPictures
-  @Environment(\.dismiss) private var dismiss
+  @State private var isSaved: Bool
+  private let memories: MemoriesModel, ports: RecapPorts, words: RecapWords, close: () -> Void
   @Environment(\.strings) private var tr
 
-  init(_ ports: RecapPorts, year: Int?, strings: Strings, pictures: MemoryPictures) {
+  init(_ memories: MemoriesModel, _ ports: RecapPorts, _ memory: Memory, year: Int, close: @escaping () -> Void) {
+    self.memories = memories
     self.ports = ports
-    self.pictures = pictures
-    words = RecapWords(strings, year: year)
+    self.close = close
+    words = RecapWords(memories.ports.strings)
     _model = State(initialValue: RecapModel(ports.recaps, year: year))
+    _isSaved = State(initialValue: memory.isSaved)
   }
 
   var body: some View {
@@ -34,13 +36,22 @@ struct RecapScreen: View {
         )
         .environment(\.colorScheme, .dark)
         .accessibilityIdentifier("recap-failed")
-      case let .recap(recap): RecapPlayer(recap: recap, words: words, pictures: pictures, face: ports.face) { dismiss() }
+      case let .recap(recap):
+        RecapPlayer(recap: recap, words: words, pictures: memories.ports.pictures, face: ports.face, isSaved: isSaved, save: save, close: close)
+          .task { await memories.sawRecap() }
       }
       if case .recap = model.content {} else {
-        CloseButton(ink: .white) { dismiss() }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).padding(8)
+        CloseButton(ink: .white, close: close).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).padding(8)
       }
     }
     .task { await model.load() }
+  }
+
+  /// The heart shows the choice at once, and goes back when the server did not take it.
+  private func save() {
+    let on = !isSaved
+    isSaved = on
+    Task { if await !memories.saveRecap(on), isSaved == on { isSaved = !on } }
   }
 }
 
@@ -66,7 +77,7 @@ private struct RecapButton: View {
 }
 
 private struct RecapPlayer: View {
-  let recap: Recap, words: RecapWords, pictures: MemoryPictures, face: RecapPorts.Face, close: () -> Void
+  let recap: Recap, words: RecapWords, pictures: MemoryPictures, face: RecapPorts.Face, isSaved: Bool, save: () -> Void, close: () -> Void
   @State private var play: RecapPlay
   @State private var poster: URL?
   @State private var downAt: Date?
@@ -75,11 +86,16 @@ private struct RecapPlayer: View {
   @Environment(\.layoutDirection) private var direction
   @Environment(\.accessibilityVoiceOverEnabled) private var isHeard
 
-  init(recap: Recap, words: RecapWords, pictures: MemoryPictures, face: @escaping RecapPorts.Face, close: @escaping () -> Void) {
+  init(
+    recap: Recap, words: RecapWords, pictures: MemoryPictures, face: @escaping RecapPorts.Face, isSaved: Bool, save: @escaping () -> Void,
+    close: @escaping () -> Void
+  ) {
     self.recap = recap
     self.words = words
     self.pictures = pictures
     self.face = face
+    self.isSaved = isSaved
+    self.save = save
     self.close = close
     _play = State(initialValue: RecapPlay(count: recap.pages.count))
   }
@@ -163,6 +179,8 @@ private struct RecapPlayer: View {
       HStack {
         CloseButton(ink: ink, close: close)
         Spacer()
+        RecapButton(symbol: isSaved ? "heart.fill" : "heart", label: tr(isSaved ? S.unfavorite : S.to_favorite), ink: ink, act: save)
+          .accessibilityIdentifier("recap-favorite")
         if !play.isLast {
           RecapButton(symbol: play.isPaused ? "play.fill" : "pause.fill", label: tr(play.isPaused ? S.play : S.pause), ink: ink) { play.isPaused.toggle() }
             .accessibilityIdentifier("recap-pause")
@@ -171,12 +189,11 @@ private struct RecapPlayer: View {
       .padding(.horizontal, 8)
       Spacer()
       if play.isLast {
-        HStack(spacing: 12) {
+        ZStack {
           if let poster {
             ShareLink(item: poster) { Text(tr(S.recap_save_poster)).padding(.horizontal, 20).frame(height: 48) }
               .accessibilityIdentifier("recap-save")
           }
-          Button(action: close) { Text(tr(S.recap_all_recaps)).padding(.horizontal, 20).frame(height: 48) }.accessibilityIdentifier("recap-all")
         }
         .font(.headline)
         .lineLimit(1)
@@ -193,7 +210,6 @@ private struct RecapPlayer: View {
   private func warm() async {
     guard recap.pages.indices.contains(play.page + 1) else { return }
     let next: [RecapPhoto?] = switch recap.pages[play.page + 1] {
-    case .first: [recap.firstPhoto]
     case .busiestDay: [recap.busiestDay?.photo]
     case .furthest: [recap.furthest?.photo]
     case .pair: [recap.pair?.photo]
@@ -224,7 +240,7 @@ extension RecapPicture {
     renderer.isOpaque = true
     guard let image = renderer.cgImage else { return nil }
     let folder = FileManager.default.temporaryDirectory.appendingPathComponent("recap", isDirectory: true)
-    let url = folder.appendingPathComponent("recap-\(recap.year.map { "\($0)" } ?? "all-time").jpg")
+    let url = folder.appendingPathComponent("recap-\(recap.year).jpg")
     try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     guard let file = CGImageDestinationCreateWithURL(url as CFURL, UTType.jpeg.identifier as CFString, 1, nil) else { return nil }
     CGImageDestinationAddImage(file, image, [kCGImageDestinationLossyCompressionQuality: 0.92] as CFDictionary)

@@ -1,4 +1,5 @@
 import { QueryParameter, UUID_REGEX } from '#lib/constants.ts';
+import { recapYear } from '#lib/gallery/recap/year-recap.ts';
 import { memoryManager } from '#lib/managers/memory-manager.svelte.ts';
 import { Route } from '#lib/route.ts';
 import { authenticate } from '#lib/utils/auth.ts';
@@ -17,6 +18,11 @@ export const load = (async ({ url, params }) => {
   const memory = await memoryManager.loadMemory(params.id);
   if (!memory) {
     redirect(307, memoryManager.memoriesHref);
+  }
+
+  // Gallery: a year recap has pages of its own
+  if (recapYear(memory) !== undefined) {
+    redirect(307, Route.viewRecap({ id: memory.id }));
   }
 
   if (params.assetId) {

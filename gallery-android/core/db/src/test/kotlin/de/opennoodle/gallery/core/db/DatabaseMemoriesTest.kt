@@ -23,9 +23,9 @@ class DatabaseMemoriesTest {
 
   private suspend fun World.memory(
     name: String, vararg photos: String = arrayOf("photo"), type: String = "onThisDay", data: String = """{"year":2019}""", owner: String = viewer, saved: Boolean = false,
-    at: Long = 0, show: Long? = null, hide: Long? = null, deleted: Boolean = false,
+    at: Long = 0, show: Long? = null, hide: Long? = null, seen: Long? = null, deleted: Boolean = false,
   ) = db.write {
-    upsert(RemoteTable.Memory, id(name), 0L, if (deleted) 1L else null, id(owner), type, data, saved, at, null, show, hide)
+    upsert(RemoteTable.Memory, id(name), 0L, if (deleted) 1L else null, id(owner), type, data, saved, at, seen, show, hide)
     for (photo in photos) upsert(RemoteTable.MemoryAsset, id(name), id(photo))
   }
 
@@ -45,6 +45,17 @@ class DatabaseMemoriesTest {
     assertEquals("Alice", lane.single { it.facts.kind == MemoryKind.Birthday }.facts.personName)
     assertEquals("pets", lane.single { it.facts.kind == MemoryKind.Rule }.facts.rule)
     assertEquals(2019, lane.single { it.facts.kind == MemoryKind.OnThisDay }.facts.year)
+  }
+
+  @Test
+  fun `a year recap says whether it was opened, and since when it is there`() = world {
+    asset("photo")
+    val data = """{"ruleId":"year_recap","context":{"year":2025}}"""
+    memory("new", type = "rule", data = data, show = today)
+    memory("opened", type = "rule", data = data, show = today, seen = today + 1)
+    val lane = lane().associateBy { nameOf(it.id) }
+    assertEquals(mapOf("new" to false, "opened" to true), lane.mapValues { it.value.isSeen })
+    assertEquals(setOf(today to 2025), lane.values.map { it.showAt to it.facts.recapYear }.toSet())
   }
 
   @Test

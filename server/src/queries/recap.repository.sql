@@ -154,39 +154,6 @@ order by
   "count" desc,
   "asset_exif"."model" asc
 
--- RecapRepository.getVideos
-select
-  count(*) as "count",
-  coalesce(sum(video.duration), 0)::double precision as "duration"
-from
-  (
-    select
-      coalesce(
-        (
-          select
-            "asset_video_trim"."duration"
-          from
-            "asset_video_trim"
-          where
-            "asset_video_trim"."assetId" = "asset"."id"
-        ),
-        "asset"."duration"
-      ) as "duration"
-    from
-      "asset"
-    where
-      "asset"."ownerId" = $1
-      and "asset"."visibility" = $2
-      and "asset"."deletedAt" is null
-      and "asset"."localDateTime" >= $3
-      and "asset"."localDateTime" < $4
-      and to_char(
-        asset."localDateTime" at time zone 'UTC',
-        'YYYY-MM-DD'
-      ) not in ($5, $6)
-      and "asset"."type" = $7
-  ) as "video"
-
 -- RecapRepository.getPeople
 select
   "person"."personGroupId" as "id",

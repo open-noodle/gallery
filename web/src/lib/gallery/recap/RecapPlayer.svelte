@@ -1,18 +1,27 @@
 <script lang="ts">
   import RecapPage from '#lib/gallery/recap/RecapPage.svelte';
   import { saveRecapPoster } from '#lib/gallery/recap/recap-poster.ts';
+  import { markRecapSeen } from '#lib/gallery/recap/recap.query.ts';
   import { knownPages } from '#lib/gallery/recap/recap.ts';
+  import { createQuery, executeMutation } from '#lib/queries/client.ts';
+  import { searchMemoriesQuery, updateMemoryMutation } from '#lib/queries/memory.query.ts';
   import { Route } from '#lib/route.ts';
   import { locale } from '#lib/stores/preferences.store.ts';
   import { handleError } from '#lib/utils/handle-error.ts';
-  import type { RecapResponseDto } from '@immich/sdk';
+  import type { MemoryResponseDto, RecapResponseDto } from '@immich/sdk';
   import { Button, IconButton } from '@immich/ui';
-  import { mdiClose, mdiPause, mdiPlay } from '@mdi/js';
+  import { mdiClose, mdiHeart, mdiHeartOutline, mdiPause, mdiPlay } from '@mdi/js';
+  import { onMount } from 'svelte';
   import { t } from 'svelte-i18n';
   import { goto } from '$app/navigation';
 
-  type Props = { recap: RecapResponseDto };
-  const { recap }: Props = $props();
+  type Props = { recap: RecapResponseDto; memory: MemoryResponseDto };
+  const { recap, memory: opened }: Props = $props();
+
+  const query = createQuery(() => ({ ...searchMemoriesQuery({ id: opened.id }), initialData: [opened] }));
+  const memory = $derived(query.data?.[0] ?? opened);
+
+  onMount(() => void markRecapSeen(opened));
 
   // Holding longer than this pauses instead of turning the page.
   const HOLD_MS = 250;
@@ -85,11 +94,19 @@
     }
   };
 
+  const toggleSaved = () => {
+    const isSaved = !memory.isSaved;
+    return executeMutation(
+      () => updateMemoryMutation({ success: { toast: isSaved ? 'added_to_favorites' : 'removed_from_favorites' } }),
+      [{ id: memory.id, memoryUpdateDto: { isSaved } }],
+    );
+  };
+
   const save = async () => {
     isSaving = true;
     try {
       await saveRecapPoster(recap, {
-        title: recap.year === null ? $t('recap_all_time') : String(recap.year),
+        title: String(recap.year),
         lines: [
           $t('memory_assets_count', { values: { count: recap.count } }),
           ...(recap.countries.length > 0 ? [$t('recap_countries', { values: { count: recap.countries.length } })] : []),
@@ -158,24 +175,31 @@
         aria-label={$t('close')}
         onclick={close}
       />
-      {#if !isLast}
+      <div class="flex">
         <IconButton
           shape="round"
           color="secondary"
           variant="ghost"
-          icon={isPaused ? mdiPlay : mdiPause}
-          aria-label={isPaused ? $t('play') : $t('pause')}
-          onclick={() => (isPaused = !isPaused)}
+          icon={memory.isSaved ? mdiHeart : mdiHeartOutline}
+          aria-label={memory.isSaved ? $t('unfavorite') : $t('favorite')}
+          onclick={toggleSaved}
         />
-      {/if}
+        {#if !isLast}
+          <IconButton
+            shape="round"
+            color="secondary"
+            variant="ghost"
+            icon={isPaused ? mdiPlay : mdiPause}
+            aria-label={isPaused ? $t('play') : $t('pause')}
+            onclick={() => (isPaused = !isPaused)}
+          />
+        {/if}
+      </div>
     </div>
 
     {#if isLast}
       <div class="absolute inset-x-6 bottom-6 flex justify-center gap-3">
         <Button shape="round" color="secondary" loading={isSaving} onclick={save}>{$t('recap_save_poster')}</Button>
-        <Button shape="round" color="secondary" variant="filled" href={Route.memories()}>
-          {$t('recap_all_recaps')}
-        </Button>
       </div>
     {/if}
   </div>

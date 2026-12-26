@@ -13,6 +13,7 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.intOrNull
+import java.time.Instant
 import java.time.LocalDate
 import java.util.Base64
 
@@ -50,6 +51,9 @@ data class MemoryFacts(
   val texts: Map<String, String> = emptyMap(),
   val numbers: Map<String, Int> = emptyMap(),
 ) {
+  /** The year it is the recap of. Null for every other memory. */
+  val recapYear: Int? get() = if (kind == MemoryKind.Rule && rule == "year_recap") numbers["year"] else null
+
   companion object {
     /** [data] is what the server wrote, whichever way it came. */
     fun of(type: String?, data: JsonObject): MemoryFacts {
@@ -106,6 +110,7 @@ data class ServerMemory(
   val showAt: Long? = null,
   val hideAt: Long? = null,
   val photos: List<ServerMemoryPhoto> = emptyList(),
+  val seenAt: Long? = null,
 )
 
 /** The lane as it was asked for on [day]. */
@@ -123,6 +128,9 @@ interface MemoryLists {
 
   /** In pages. [saved]: only those. */
   fun all(saved: Boolean): ServerList<ServerMemories>
+
+  /** Changes what is given of a memory of the viewer's own. Null when the server has accepted it. */
+  suspend fun change(id: RemoteId, isSaved: Boolean? = null, seenAt: Instant? = null): AppError?
 
   companion object {
     const val TOPIC = "memories"
@@ -146,6 +154,10 @@ class Memory(
   /** The day it is about: a date, kept as its midnight in UTC. */
   val memoryAt: Long,
   val photos: List<MemoryPhoto>,
+  /** The first day it is shown, kept the same way. */
+  val showAt: Long? = null,
+  /** It was opened, on any device. Only a year recap is ever said to be. */
+  val isSeen: Boolean = false,
 ) {
   init {
     require(photos.isNotEmpty())
@@ -154,8 +166,20 @@ class Memory(
   val cover: MemoryPhoto get() = photos.first()
 
   fun isSame(other: Memory) = id == other.id && facts == other.facts && isSaved == other.isSaved && memoryAt == other.memoryAt &&
-    photos.size == other.photos.size && photos.indices.all { photos[it].isSame(other.photos[it]) }
+    showAt == other.showAt && isSeen == other.isSeen && photos.size == other.photos.size && photos.indices.all { photos[it].isSame(other.photos[it]) }
 }
+
+/**
+ * A year recap comes before every other memory until it is opened, for up to a week: the server's rule, which the web and both apps
+ * have too. Its first day is a date, so it is the viewer's day that counts.
+ */
+fun Memory.isNewRecap(day: LocalDate): Boolean {
+  val since = showAt?.let { day.toEpochDay() - Math.floorDiv(it, DAY_MS) } ?: return false
+  return facts.recapYear != null && !isSeen && since in 0 until 7
+}
+
+/** A new year recap first, and the others as they were. */
+fun List<Memory>.newRecapFirst(day: LocalDate): List<Memory> = sortedByDescending { it.isNewRecap(day) }
 
 /** [memories] is null while nothing is known. */
 class MemoryPage(
@@ -194,6 +218,12 @@ interface Memories {
   /** What is shown may be out of date. */
   fun again()
 
+  /** A year recap was opened: from now on it is a memory like the others. Only the server keeps that, so without it nothing happens. */
+  suspend fun markSeen(id: RemoteId)
+
+  /** Saved ones stay when their days are over. Null when the server has accepted it. */
+  suspend fun setSaved(id: RemoteId, on: Boolean): AppError?
+
   object None : Memories {
     override val isOn = flowOf(false)
     override val lane = flowOf(emptyList<Memory>())
@@ -203,6 +233,8 @@ interface Memories {
     override suspend fun one(id: RemoteId): Memory? = null
     override suspend fun those(ids: List<RemoteId>): List<Memory> = emptyList()
     override fun again() = Unit
+    override suspend fun markSeen(id: RemoteId) = Unit
+    override suspend fun setSaved(id: RemoteId, on: Boolean): AppError? = null
   }
 }
 
@@ -213,18 +245,20 @@ class SyncedMemory(
   val isSaved: Boolean,
   val memoryAt: Long,
   val photos: List<RemoteId>,
+  val showAt: Long? = null,
+  val isSeen: Boolean = false,
 )
 
 /** What is known here of the photos of memories. */
 class KnownPhotos(val shown: Map<RemoteId, MemoryPhoto>, /** Locked, archived, hidden or in the trash since. */ val gone: Set<RemoteId>) {
   fun memory(of: ServerMemory): Memory? {
     val photos = of.photos.mapNotNull { photo -> if (photo.id in gone) null else shown[photo.id] ?: MemoryPhoto(photo.details(), photo.city) }
-    return if (photos.isEmpty()) null else Memory(of.id, of.facts, of.isSaved, of.memoryAt, photos)
+    return if (photos.isEmpty()) null else Memory(of.id, of.facts, of.isSaved, of.memoryAt, photos, of.showAt, of.seenAt != null)
   }
 
   fun memory(of: SyncedMemory): Memory? {
     val photos = of.photos.mapNotNull(shown::get)
-    return if (photos.isEmpty()) null else Memory(of.id, of.facts, of.isSaved, of.memoryAt, photos)
+    return if (photos.isEmpty()) null else Memory(of.id, of.facts, of.isSaved, of.memoryAt, photos, of.showAt, of.isSeen)
   }
 }
 
@@ -252,4 +286,6 @@ fun ServerMemory.isShownOn(day: LocalDate): Boolean {
   return (showAt ?: midnight) <= midnight && (hideAt ?: midnight) >= midnight
 }
 
-fun midnight(day: LocalDate): Long = day.toEpochDay() * 86_400_000L
+fun midnight(day: LocalDate): Long = day.toEpochDay() * DAY_MS
+
+private const val DAY_MS = 86_400_000L

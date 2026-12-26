@@ -1,6 +1,6 @@
 import CoreModel
 
-// A year of photos, or all of them, in numbers and pictures. The server counts them when they are asked for, from the viewer's
+// A year of photos in numbers and pictures. The server counts them when they are asked for, from the viewer's
 // own timeline, and says which pages are worth showing. Nothing of it is kept here.
 
 public struct RecapPhoto: Hashable, Sendable {
@@ -21,15 +21,13 @@ public struct RecapPlace: Hashable, Sendable {
   public var longitude: Double
   public var count: Int
   public var firstDay: CalendarDay?
-  /// Years with a photo there.
-  public var years: [Int]
   /// From that year's home, where that is known.
   public var kilometers: Int?
   public var photo: RecapPhoto?
 
   public init(
     country: String? = nil, city: String? = nil, latitude: Double, longitude: Double, count: Int = 0, firstDay: CalendarDay? = nil,
-    years: [Int] = [], kilometers: Int? = nil, photo: RecapPhoto? = nil
+    kilometers: Int? = nil, photo: RecapPhoto? = nil
   ) {
     self.country = country
     self.city = city
@@ -37,7 +35,6 @@ public struct RecapPlace: Hashable, Sendable {
     self.longitude = longitude
     self.count = count
     self.firstDay = firstDay
-    self.years = years
     self.kilometers = kilometers
     self.photo = photo
   }
@@ -63,7 +60,7 @@ public struct RecapPerson: Hashable, Sendable, Identifiable {
   }
 }
 
-/// A month (1 to 12) of a year, or a year of all time.
+/// A month (1 to 12).
 public struct RecapPeriod: Hashable, Sendable {
   public let period: Int
   public let count: Int
@@ -78,14 +75,13 @@ public struct RecapPeriod: Hashable, Sendable {
 
 /// The pages this app can draw. The server names those worth showing; one it adds later is left out.
 public enum RecapPage: String, CaseIterable, Sendable {
-  case cover, count, first, days
+  case cover, count, days
   case busiestDay = "busiest_day"
   case map, furthest
   case newPlaces = "new_places"
-  case returnedPlaces = "returned_places"
   case people, pets
   case newPeople = "new_people"
-  case pair, group, hours, records, cameras, milestones, ends, periods, colors, poster
+  case pair, group, hours, cameras, milestones, ends, periods, colors, poster
 }
 
 public struct Recap: Hashable, Sendable {
@@ -145,20 +141,17 @@ public struct Recap: Hashable, Sendable {
     }
   }
 
-  /// Nil: all time.
-  public var year: Int?
+  public var year: Int
   public var pages: [RecapPage] = []
   public var count = 0
   /// Of the year before.
   public var previousCount: Int?
-  public var videoSeconds = 0.0
   public var periods: [RecapPeriod] = []
   public var dayCount = 0
-  /// Those with a photo. Empty for all time.
+  /// Those with a photo.
   public var days: [CalendarDay] = []
   /// In days.
   public var longestStreak: Int?
-  public var longestBreak: Int?
   public var busiestDay: BusiestDay?
   /// Photos of each hour, 24 of them or none.
   public var hours: [Int] = []
@@ -171,7 +164,6 @@ public struct Recap: Hashable, Sendable {
   public var furthest: RecapPlace?
   public var newPlaces: [RecapPlace] = []
   public var newPlaceCount = 0
-  public var returnedPlaces: [RecapPlace] = []
   public var people: [RecapPerson] = []
   public var pets: [RecapPerson] = []
   public var newPeople: [RecapPerson] = []
@@ -185,37 +177,9 @@ public struct Recap: Hashable, Sendable {
   /// 0xRRGGBB.
   public var colors: [UInt32] = []
 
-  public init(year: Int?) { self.year = year }
-}
-
-/// The recaps there are.
-public struct RecapList: Hashable, Sendable {
-  public struct Year: Hashable, Sendable, Identifiable {
-    public let year: Int
-    public let count: Int
-    public let cover: RecapPhoto?
-    public var id: Int { year }
-
-    public init(_ year: Int, count: Int, cover: RecapPhoto? = nil) {
-      self.year = year
-      self.count = count
-      self.cover = cover
-    }
-  }
-
-  /// The newest first.
-  public let years: [Year]
-  public let allTimeCount: Int
-
-  public init(years: [Year], allTimeCount: Int) {
-    self.years = years
-    self.allTimeCount = allTimeCount
-  }
+  public init(year: Int) { self.year = year }
 }
 
 public protocol Recaps: Sendable {
-  /// Empty where the server has none, which an older one and stock Immich never have.
-  func list() async throws -> RecapList
-  /// Nil: all time.
-  func recap(_ year: Int?) async throws -> Recap
+  func recap(_ year: Int) async throws -> Recap
 }

@@ -20,7 +20,7 @@ import kotlin.math.min
 /** The picture at the end of a recap, on its page and in the file that is shared. It is 360 units wide, whatever that is in pixels. */
 internal class RecapPoster(recap: Recap, words: RecapWords, private val isRightToLeft: Boolean) {
   val photos = recap.spread(PLACES.size)
-  private val title = recap.year?.toString() ?: words.title()
+  private val title = "${recap.year}"
   private val lines = listOfNotNull(words.photos(recap.count), if (recap.countryCount > 0) words.countries(recap.countryCount) else null)
 
   /** [corner] in units: none in a file, whose corners cannot be seen through. */

@@ -41,7 +41,6 @@ describe(RecapService.name, () => {
     mocks.recap.getDayPlaces.mockResolvedValue([]);
     mocks.recap.getHours.mockResolvedValue([{ hour: 18, count: 70 }]);
     mocks.recap.getCameras.mockResolvedValue([]);
-    mocks.recap.getVideos.mockResolvedValue({ count: 0, duration: 0 });
     mocks.recap.getPeople.mockResolvedValue([]);
     mocks.recap.getPair.mockResolvedValue(void 0);
     mocks.recap.getBiggestGroup.mockResolvedValue(void 0);
@@ -54,36 +53,6 @@ describe(RecapService.name, () => {
 
   afterEach(() => {
     vi.useRealTimers();
-  });
-
-  describe('getAll', () => {
-    it('lists the years newest first with their cover', async () => {
-      mocks.recap.getPicks.mockResolvedValue([{ ...photo('cover'), period: 2025 }]);
-      await expect(sut.getAll(auth)).resolves.toEqual({
-        years: [
-          { year: 2025, count: 70, asset: expect.objectContaining({ id: 'cover' }) },
-          { year: 2024, count: 40, asset: null },
-        ],
-        allTimeCount: 110,
-        since: '2024-05-01',
-      });
-    });
-
-    it('leaves out a year with a handful of photos, but counts them in the all-time recap', async () => {
-      mocks.recap.getDays.mockResolvedValue([
-        { day: '1987-05-01', count: 2 },
-        { day: '2025-02-01', count: 20 },
-      ]);
-      const { years, allTimeCount, since } = await sut.getAll(auth);
-      expect(years.map(({ year }) => year)).toEqual([2025]);
-      expect(allTimeCount).toBe(22);
-      expect(since).toBe('1987-05-01');
-    });
-
-    it('has nothing for an empty library', async () => {
-      mocks.recap.getDays.mockResolvedValue([]);
-      await expect(sut.getAll(auth)).resolves.toEqual({ years: [], allTimeCount: 0, since: null });
-    });
   });
 
   describe('getYear', () => {
@@ -174,7 +143,6 @@ describe(RecapService.name, () => {
       expect(recap.furthest!.distanceKm).toBeGreaterThan(2150);
       expect(recap.newPlaces.map(({ city }) => city)).toEqual(['Lisbon']);
       expect(recap.countries).toEqual(['Germany', 'Portugal']);
-      expect(recap.returnedPlaces).toEqual([]);
     });
 
     it('calls nothing new in the first year of the library', async () => {
@@ -270,39 +238,6 @@ describe(RecapService.name, () => {
       ]);
       expect(recap.people.map(({ name }) => name)).toEqual(['Ada', 'Ben']);
       expect(recap.pets.map(({ name }) => name)).toEqual(['Rex']);
-    });
-
-    it('has records and the first photo ever only in the all-time recap', async () => {
-      mocks.recap.getDays.mockResolvedValue([{ day: '2025-02-01', count: 500 }]);
-      mocks.recap.getEnd.mockResolvedValue(asset);
-      const all = await sut.getAllTime(auth);
-      const year = await sut.getYear(auth, 2025);
-      expect(all.pages).toEqual(['cover', 'count', 'first', 'hours', 'records', 'poster']);
-      expect(year.pages).toEqual(['cover', 'count', 'hours', 'poster']);
-    });
-  });
-
-  describe('getAllTime', () => {
-    it('counts per year and finds the longest break', async () => {
-      const recap = await sut.getAllTime(auth);
-      expect(recap).toMatchObject({ year: null, count: 110, previousCount: null, days: [], dayCount: 4 });
-      expect(recap.periods.map(({ period, count }) => [period, count])).toEqual([
-        [2024, 40],
-        [2025, 70],
-      ]);
-      expect(recap.longestBreak?.days).toBe(275);
-    });
-
-    it('lists the places it came back to, without home', async () => {
-      mocks.recap.getDayPlaces.mockResolvedValue([
-        at('2023-05-01', hamburg),
-        at('2023-06-01', lisbon),
-        at('2024-05-01', hamburg),
-        at('2025-02-01', hamburg),
-        at('2025-08-01', lisbon),
-      ]);
-      const { returnedPlaces } = await sut.getAllTime(auth);
-      expect(returnedPlaces.map(({ city, years }) => [city, years])).toEqual([['Lisbon', [2023, 2025]]]);
     });
   });
 });

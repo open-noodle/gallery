@@ -17,8 +17,8 @@ describe(RecapController.name, () => {
     ctx.reset();
   });
 
-  it.each(['/recaps', '/recaps/all-time', '/recaps/2025'])('GET %s should be an authenticated route', async (url) => {
-    await request(ctx.getHttpServer()).get(url);
+  it('GET /recaps/:year should be an authenticated route', async () => {
+    await request(ctx.getHttpServer()).get('/recaps/2025');
     expect(ctx.authenticate).toHaveBeenCalled();
   });
 
@@ -28,14 +28,7 @@ describe(RecapController.name, () => {
     expect(service.getYear).toHaveBeenCalledWith(undefined, 2025);
   });
 
-  it('does not take all-time for a year', async () => {
-    const { status } = await request(ctx.getHttpServer()).get('/recaps/all-time');
-    expect(status).toBe(200);
-    expect(service.getAllTime).toHaveBeenCalled();
-    expect(service.getYear).not.toHaveBeenCalled();
-  });
-
-  it.each(['last', '20.5', '12', '99999'])('refuses %s as a year', async (year) => {
+  it.each(['last', 'all-time', '20.5', '12', '99999'])('refuses %s as a year', async (year) => {
     const { status } = await request(ctx.getHttpServer()).get(`/recaps/${year}`);
     expect(status).toBe(400);
     expect(service.getYear).not.toHaveBeenCalled();

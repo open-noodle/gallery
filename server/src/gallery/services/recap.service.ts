@@ -1,22 +1,15 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import type { AuthDto } from 'src/dtos/auth.dto.js';
-import {
-  RecapListResponseDto,
-  RecapResponseDto,
-  type RecapAssetDto,
-  type RecapPlaceDto,
-} from 'src/gallery/dtos/recap.dto.js';
+import { RecapResponseDto, type RecapAssetDto, type RecapPlaceDto } from 'src/gallery/dtos/recap.dto.js';
 import type {
   RecapAssetRow,
   RecapOwner,
   RecapPersonRow,
   RecapPickRow,
-  RecapRange,
 } from 'src/gallery/repositories/recap.repository.js';
 import {
   PhotoPicker,
   RECAP_MILESTONES,
-  RECAP_MIN_COUNT,
   averageColor,
   cameraName,
   distanceKm,
@@ -24,17 +17,17 @@ import {
   findHomes,
   findNewPeople,
   groupPlaces,
-  longestBreak,
   longestStreak,
   rankPlaces,
   recapPages,
   summarizeTravel,
+  wholeLibrary,
   yearOf,
+  yearRange,
   type RecapPlace,
 } from 'src/gallery/utils/recap.js';
 import { BaseService } from 'src/services/base.service.js';
 
-const DAY_MS = 86_400_000;
 const MAX_PEOPLE = 10;
 const MAX_MAP_PLACES = 30;
 const MAX_PLACE_PAGES = 6;
@@ -60,7 +53,7 @@ const mapPerson = ({ id, name, isPet, count, days, firstDay }: RecapPersonRow) =
   firstDate: firstDay,
 });
 
-/** The photo of every month or year that has one, in order. */
+/** The photo of every month that has one, in order. */
 const pickPerPeriod = (rows: (RecapPickRow & { period: number })[], picker: PhotoPicker) =>
   new Map(
     [...Map.groupBy(rows, ({ period }) => period)].map(([period, candidates]) => [period, picker.choose(candidates)!]),
@@ -68,34 +61,8 @@ const pickPerPeriod = (rows: (RecapPickRow & { period: number })[], picker: Phot
 
 @Injectable()
 export class RecapService extends BaseService {
-  async getAll(auth: AuthDto): Promise<RecapListResponseDto> {
-    const range = this.wholeLibrary();
-    const owner = await this.ownerOf(auth);
-    const [days, candidates] = await Promise.all([
-      this.recapRepository.getDays(owner, range),
-      this.recapRepository.getPicks(owner, range, 'year'),
-    ]);
-
-    const picks = pickPerPeriod(candidates, new PhotoPicker());
-    const counts = new Map<number, number>();
-    for (const { day, count } of days) {
-      counts.set(yearOf(day), (counts.get(yearOf(day)) ?? 0) + count);
-    }
-    const years = [...counts]
-      .filter(([, count]) => count >= RECAP_MIN_COUNT)
-      .toSorted(([a], [b]) => b - a)
-      .map(([year, count]) => ({ year, count, asset: mapOptional(picks.get(year)) }));
-    const total = days.reduce((sum, { count }) => sum + count, 0);
-
-    return { years, allTimeCount: total >= RECAP_MIN_COUNT ? total : 0, since: days[0]?.day ?? null };
-  }
-
   async getYear(auth: AuthDto, year: number): Promise<RecapResponseDto> {
     return this.build(await this.ownerOf(auth), year);
-  }
-
-  async getAllTime(auth: AuthDto): Promise<RecapResponseDto> {
-    return this.build(await this.ownerOf(auth), null);
   }
 
   /** What somebody hides from their timeline is out of the recaps too, as it is out of the memories. */
@@ -104,18 +71,12 @@ export class RecapService extends BaseService {
     return { id: auth.user.id, hiddenScope, visibleSpaceIds };
   }
 
-  private async build(owner: RecapOwner, year: number | null): Promise<RecapResponseDto> {
-    const whole = this.wholeLibrary();
-    const range: RecapRange =
-      year === null
-        ? whole
-        : {
-            from: new Date(Date.UTC(year, 0, 1)),
-            before: new Date(Math.min(Date.UTC(year + 1, 0, 1), whole.before.getTime())),
-          };
-    const inRange = ({ day }: { day: string }) => year === null || yearOf(day) === year;
+  private async build(owner: RecapOwner, year: number): Promise<RecapResponseDto> {
+    const whole = wholeLibrary();
+    const range = yearRange(year);
+    const inRange = ({ day }: { day: string }) => yearOf(day) === year;
 
-    // The whole library, because "new", "the year before" and "back again" need the other years too.
+    // The whole library, because "new" and "the year before" need the other years too.
     const allDays = await this.recapRepository.getDays(owner, whole);
     const days = allDays.filter((day) => inRange(day));
     const count = days.reduce((sum, day) => sum + day.count, 0);
@@ -124,33 +85,21 @@ export class RecapService extends BaseService {
     }
 
     const repository = this.recapRepository;
-    const [
-      allDayPlaces,
-      hours,
-      cameras,
-      videos,
-      people,
-      pair,
-      group,
-      milestones,
-      periodCandidates,
-      first,
-      last,
-      busiest,
-    ] = await Promise.all([
-      repository.getDayPlaces(owner, whole),
-      repository.getHours(owner, range),
-      repository.getCameras(owner, range),
-      repository.getVideos(owner, range),
-      repository.getPeople(owner, range),
-      repository.getPair(owner, range),
-      repository.getBiggestGroup(owner, range),
-      repository.getMilestones(owner, whole.before, RECAP_MILESTONES),
-      repository.getPicks(owner, range, year === null ? 'year' : 'month'),
-      repository.getEnd(owner, range, 'asc'),
-      repository.getEnd(owner, range, 'desc'),
-      repository.getBusiestDay(owner, range),
-    ]);
+    const [allDayPlaces, hours, cameras, people, pair, group, milestones, periodCandidates, first, last, busiest] =
+      await Promise.all([
+        repository.getDayPlaces(owner, whole),
+        repository.getHours(owner, range),
+        repository.getCameras(owner, range),
+
+        repository.getPeople(owner, range),
+        repository.getPair(owner, range),
+        repository.getBiggestGroup(owner, range),
+        repository.getMilestones(owner, whole.before, RECAP_MILESTONES),
+        repository.getPicks(owner, range),
+        repository.getEnd(owner, range, 'asc'),
+        repository.getEnd(owner, range, 'desc'),
+        repository.getBusiestDay(owner, range),
+      ]);
 
     const firstYear = yearOf(allDays[0]!.day);
     const dayPlaces = allDayPlaces.filter((row) => inRange(row));
@@ -160,7 +109,7 @@ export class RecapService extends BaseService {
     const named = places.filter(({ city }) => city);
     const cities = groupPlaces(allDayPlaces).filter(({ city }) => city);
     const newPlaces =
-      year === null || year === firstYear
+      year === firstYear
         ? []
         : rankPlaces(
             cities
@@ -168,12 +117,6 @@ export class RecapService extends BaseService {
               .map((place) => named.find(({ country, city }) => country === place.country && city === place.city)!),
             Infinity,
           );
-    const returned =
-      year === null
-        ? named
-            .filter((place) => place.years.length > 1 && !this.isSamePlace(findHome(places), place))
-            .toSorted((a, b) => b.years.length - a.years.length || b.days - a.days)
-        : [];
     const furthestPlace = travel.furthest && {
       ...places.find((place) => this.isSamePlace(place, travel.furthest!.row))!,
       latitude: travel.furthest.row.latitude,
@@ -181,7 +124,7 @@ export class RecapService extends BaseService {
     };
 
     const humans = people.filter(({ isPet }) => !isPet);
-    const newPeople = year === null ? [] : findNewPeople(people, year, firstYear);
+    const newPeople = findNewPeople(people, year, firstYear);
     const pairPeople = pair && pair.count >= MIN_PAIR ? [pair.firstId, pair.secondId] : null;
     const countries = new Map<string, number>();
     for (const { country, count } of places) {
@@ -193,13 +136,11 @@ export class RecapService extends BaseService {
     const home = findHome(places);
     const candidatesAt = ({ country, city }: RecapPlace) => repository.getPick(owner, range, { country, city });
     const newPlacesShown = newPlaces.slice(0, MAX_PLACE_PAGES);
-    const returnedShown = returned.slice(0, MAX_PLACE_PAGES);
-    const [ofBusiest, ofPair, ofFurthest, ofNewPlaces, ofReturned] = await Promise.all([
+    const [ofBusiest, ofPair, ofFurthest, ofNewPlaces] = await Promise.all([
       busiest ? repository.getPick(owner, range, { day: busiest.day }) : [],
       pairPeople ? repository.getPick(owner, range, { personIds: pairPeople }) : [],
       furthestPlace ? candidatesAt(furthestPlace) : [],
       Promise.all(newPlacesShown.map((place) => candidatesAt(place))),
-      Promise.all(returnedShown.map((place) => candidatesAt(place))),
     ]);
 
     // One picker for all pages, the full-screen photos after the months the cover is made of.
@@ -208,40 +149,28 @@ export class RecapService extends BaseService {
     const busiestAsset = picker.choose(ofBusiest);
     const pairAsset = picker.choose(ofPair);
     const withAsset = (place: RecapPlace, candidates: RecapPickRow[]): RecapPlaceDto =>
-      this.mapPlace(place, year === null ? null : home, picker.choose(candidates));
+      this.mapPlace(place, home, picker.choose(candidates));
     const furthest = furthestPlace && withAsset(furthestPlace, ofFurthest);
     const newPlacePages = newPlacesShown.map((place, index) => withAsset(place, ofNewPlaces[index]!));
-    const returnedPages = returnedShown.map((place, index) => withAsset(place, ofReturned[index]!));
 
-    const countBy = Map.groupBy(days, ({ day }) => (year === null ? yearOf(day) : Number(day.slice(5, 7))));
-    const periods = (
-      year === null
-        ? countBy
-            .keys()
-            .toArray()
-            .toSorted((a, b) => a - b)
-        : Array.from({ length: 12 }, (_, i) => i + 1)
-    ).map((period) => ({
+    const countBy = Map.groupBy(days, ({ day }) => Number(day.slice(5, 7)));
+    const periods = Array.from({ length: 12 }, (_, i) => i + 1).map((period) => ({
       period,
       count: (countBy.get(period) ?? []).reduce((sum, day) => sum + day.count, 0),
       asset: mapOptional(picks.get(period)),
     }));
-    const previousCount =
-      year === null
-        ? 0
-        : allDays.filter(({ day }) => yearOf(day) === year - 1).reduce((sum, day) => sum + day.count, 0);
+    const previousCount = allDays
+      .filter(({ day }) => yearOf(day) === year - 1)
+      .reduce((sum, { count }) => sum + count, 0);
 
     const recap: Omit<RecapResponseDto, 'pages'> = {
       year,
       count,
       previousCount: previousCount || null,
-      videoCount: videos.count,
-      videoSeconds: Math.round(videos.duration / 1000),
       periods,
       dayCount: days.length,
-      days: year === null ? [] : days.map(({ day }) => day),
+      days: days.map(({ day }) => day),
       longestStreak: longestStreak(days),
-      longestBreak: longestBreak(days),
       busiestDay: busiest
         ? {
             date: busiest.day,
@@ -256,11 +185,10 @@ export class RecapService extends BaseService {
       distanceKm: travel.km,
       tripCount: travel.trips,
       home: home && this.mapPlace(home, null),
-      places: rankPlaces(named, MAX_MAP_PLACES).map((place) => this.mapPlace(place, year === null ? null : home)),
+      places: rankPlaces(named, MAX_MAP_PLACES).map((place) => this.mapPlace(place, home)),
       furthest: furthest && { ...furthest, distanceKm: Math.round(travel.furthest!.km) },
       newPlaces: newPlacePages,
       newPlaceCount: newPlaces.length,
-      returnedPlaces: returnedPages,
       people: humans.slice(0, MAX_PEOPLE).map((person) => mapPerson(person)),
       peopleCount: humans.length,
       pets: people
@@ -294,11 +222,6 @@ export class RecapService extends BaseService {
     return { ...recap, pages: recapPages(recap) };
   }
 
-  // A photo dated later than tomorrow has a wrong clock; tomorrow covers a viewer ahead of the server.
-  private wholeLibrary(): RecapRange {
-    return { from: new Date(Date.UTC(1800, 0, 1)), before: new Date(Date.now() + DAY_MS) };
-  }
-
   private isSamePlace(
     a: Pick<RecapPlace, 'country' | 'city'> | null,
     b: Pick<RecapPlace, 'country' | 'city'>,
@@ -315,7 +238,6 @@ export class RecapService extends BaseService {
       count: place.count,
       days: place.days,
       firstDate: place.firstDay,
-      years: place.years,
       distanceKm: home ? Math.round(distanceKm(home, place)) : null,
       asset: mapOptional(asset),
     };

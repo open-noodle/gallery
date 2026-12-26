@@ -2,7 +2,6 @@ import { Kysely } from 'kysely';
 import { AssetFileType, AssetType, AssetVisibility } from 'src/enum.js';
 import { RecapRepository } from 'src/gallery/repositories/recap.repository.js';
 import { RecapService } from 'src/gallery/services/recap.service.js';
-import { RECAP_MIN_COUNT } from 'src/gallery/utils/recap.js';
 import { AssetFavoriteRepository } from 'src/repositories/asset-favorite.repository.js';
 import { FaceIdentityRepository } from 'src/repositories/face-identity.repository.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
@@ -75,7 +74,7 @@ const keepOffTimeline = async (ctx: Context, userId: string, assetId: string, wa
   await ctx.newSharedSpaceAlbumHidden({ spaceId: space.id, albumId: album.id, userId });
 };
 
-const readBoth = async (ctx: Context, sut: RecapService, way: string) => {
+const read = async (ctx: Context, sut: RecapService, way: string) => {
   const { user } = await ctx.newUser();
   const auth = factory.auth({ user });
   const exif = { ...lisbon, make: 'Canon', model: 'Canon R6' };
@@ -83,8 +82,7 @@ const readBoth = async (ctx: Context, sut: RecapService, way: string) => {
   const subject = await newPhoto(ctx, user.id, '2023-05-01T10:00:00', { exif, people: [person.personGroupId] });
   const kept = await newPhoto(ctx, user.id, '2023-05-02T11:00:00');
   await keepOffTimeline(ctx, user.id, subject, way);
-  const all = [await sut.getYear(auth, 2023), await sut.getAllTime(auth)];
-  return { subject, kept, all };
+  return { subject, kept, recap: await sut.getYear(auth, 2023) };
 };
 
 describe(RecapService.name, () => {
@@ -126,7 +124,7 @@ describe(RecapService.name, () => {
     await newPhoto(ctx, user.id, '1970-01-01T00:00:00');
     await newPhoto(ctx, user.id, '2999-01-01T00:00:00');
 
-    const recap = await sut.getAllTime(auth);
+    const recap = await sut.getYear(auth, 2023);
 
     expect(recap).toMatchObject({ count: 1, dayCount: 1 });
     expect(recap.firstAsset?.id).toBe(kept);
@@ -137,34 +135,18 @@ describe(RecapService.name, () => {
   describe('photos kept off the own timeline', () => {
     it.each(['space', 'album'])('leaves them out of every number and picture: %s', async (way) => {
       const { ctx, sut } = setup();
-      const { subject, kept, all } = await readBoth(ctx, sut, way);
-      for (const recap of all) {
-        expect(recap).toMatchObject({ count: 1, dayCount: 1, cameras: [], people: [] });
-        expect(recap.firstAsset?.id).toBe(kept);
-        expect(JSON.stringify(recap)).not.toContain(subject);
-        expect(JSON.stringify(recap)).not.toContain('Lisbon');
-      }
+      const { subject, kept, recap } = await read(ctx, sut, way);
+      expect(recap).toMatchObject({ count: 1, dayCount: 1, cameras: [], people: [] });
+      expect(recap.firstAsset?.id).toBe(kept);
+      expect(JSON.stringify(recap)).not.toContain(subject);
+      expect(JSON.stringify(recap)).not.toContain('Lisbon');
     });
 
     it('keeps those of a space that shows in the timeline', async () => {
       const { ctx, sut } = setup();
-      const { subject, all } = await readBoth(ctx, sut, 'nothing');
-      for (const recap of all) {
-        expect(recap).toMatchObject({ count: 2, cameras: [{ name: 'Canon R6', count: 1 }] });
-        expect(recap.firstAsset?.id).toBe(subject);
-      }
-    });
-
-    it('leaves them out of the list of years', async () => {
-      const { ctx, sut } = setup();
-      const { user } = await ctx.newUser();
-      const { space } = await ctx.newSharedSpace({ createdById: user.id });
-      await ctx.newSharedSpaceMember({ spaceId: space.id, userId: user.id, role: 'owner', showInTimeline: false });
-      for (let k = 0; k < RECAP_MIN_COUNT; k++) {
-        const id = await newPhoto(ctx, user.id, `2023-05-01T10:${String(k % 60).padStart(2, '0')}:00`);
-        await ctx.newSharedSpaceAsset({ spaceId: space.id, assetId: id });
-      }
-      expect(await sut.getAll(factory.auth({ user }))).toEqual({ years: [], allTimeCount: 0, since: null });
+      const { subject, recap } = await read(ctx, sut, 'nothing');
+      expect(recap).toMatchObject({ count: 2, cameras: [{ name: 'Canon R6', count: 1 }] });
+      expect(recap.firstAsset?.id).toBe(subject);
     });
   });
 
@@ -268,7 +250,7 @@ describe(RecapService.name, () => {
     await ctx.database.insertInto('asset_favorite').values({ assetId: favorite, userId: user.id }).execute();
 
     const range = { from: new Date('2023-01-01Z'), before: new Date('2024-01-01Z') };
-    const picks = await ctx.get(RecapRepository).getPicks({ id: user.id }, range, 'month');
+    const picks = await ctx.get(RecapRepository).getPicks({ id: user.id }, range);
 
     expect(picks.map(({ id }) => id)).toEqual(
       [screenshot, noCamera, video, nobody, blurry, sharp, stranger, named, starred, favorite].toReversed(),
@@ -340,20 +322,6 @@ describe(RecapService.name, () => {
     expect(recap.biggestGroup).toMatchObject({ people: 7, asset: { id: party } });
   });
 
-  it('adds up the length of the videos', async () => {
-    const { ctx, sut } = setup();
-    const { user } = await ctx.newUser();
-    await newPhoto(ctx, user.id, '2023-02-01T10:00:00', { type: AssetType.Video, duration: 90_000 });
-    await newPhoto(ctx, user.id, '2023-02-01T11:00:00', { type: AssetType.Video, duration: 30_000 });
-    await newPhoto(ctx, user.id, '2023-02-01T12:00:00');
-
-    await expect(sut.getYear(factory.auth({ user }), 2023)).resolves.toMatchObject({
-      count: 3,
-      videoCount: 2,
-      videoSeconds: 120,
-    });
-  });
-
   it('numbers photos over the whole library in the order they were taken', async () => {
     const { ctx } = setup();
     const { user } = await ctx.newUser();
@@ -366,20 +334,5 @@ describe(RecapService.name, () => {
       .getMilestones({ id: user.id }, new Date('2025-01-01T00:00:00Z'), [2, 9]);
 
     expect(rows.map(({ number, id }) => [number, id])).toEqual([[2, second]]);
-  });
-
-  it('lists only the years with enough photos', async () => {
-    const { ctx, sut } = setup();
-    const { user } = await ctx.newUser();
-    await newPhoto(ctx, user.id, '2021-02-01T10:00:00');
-    for (let day = 10; day < 20; day++) {
-      await newPhoto(ctx, user.id, `2023-02-${day}T10:00:00`);
-    }
-
-    const { years, allTimeCount, since } = await sut.getAll(factory.auth({ user }));
-
-    expect(years.map(({ year, count }) => [year, count])).toEqual([[2023, 10]]);
-    expect(years[0]!.asset).not.toBeNull();
-    expect({ allTimeCount, since }).toEqual({ allTimeCount: 11, since: '2021-02-01' });
   });
 });

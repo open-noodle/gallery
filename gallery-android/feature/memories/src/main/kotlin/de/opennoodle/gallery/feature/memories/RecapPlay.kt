@@ -11,7 +11,7 @@ import de.opennoodle.gallery.core.api.Recaps
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.ui.motion.MEMORY_STAY_MILLIS
 
-/** What the recaps need of the app. */
+/** What a year recap needs of the app. */
 interface RecapPorts {
   val recaps: Recaps
 
@@ -21,7 +21,7 @@ interface RecapPorts {
   /** Hands the last page to another app, as a picture. False when it could not. */
   suspend fun share(poster: Bitmap, name: String): Boolean
 
-  /** An app without them. */
+  /** An app without them: a year recap plays its photos, like any other memory. */
   object None : RecapPorts {
     override val recaps = Recaps.None
     override suspend fun face(person: RemoteId, side: Int): Bitmap? = null
@@ -29,9 +29,13 @@ interface RecapPorts {
   }
 }
 
-/** The recap that is open, of a [year] or, with none, of all time, and the [page] it is to begin at. */
+/** The recap of a [year] that is open, the [memory] it opened from, and the [page] it is to begin at. */
 @Stable
-class OpenRecap internal constructor(val year: Int?, var page: Int = 0)
+class OpenRecap internal constructor(val memory: RemoteId, val year: Int, isSaved: Boolean, internal var isSeen: Boolean, var page: Int = 0) {
+  /** The choice at once; it goes back when the server did not take it. */
+  var isSaved by mutableStateOf(isSaved)
+    internal set
+}
 
 /** Runs the clock: which page is seen and how far along it is. The last one stays. */
 @Stable

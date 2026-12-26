@@ -3,7 +3,6 @@ import { expressionBuilder, sql, type ExpressionBuilder, type Kysely } from 'kys
 import { InjectKysely } from 'nestjs-kysely';
 import { DummyValue, GenerateSql } from 'src/decorators.js';
 import { AssetFileType, AssetType, AssetVisibility } from 'src/enum.js';
-import { projectedDuration } from 'src/gallery/utils/projected-duration.js';
 import { DB } from 'src/schema/index.js';
 import { favoriteExistsFor } from 'src/utils/favorite.js';
 import {
@@ -166,23 +165,6 @@ export class RecapRepository {
       .execute();
   }
 
-  @GenerateSql({ params: [dummyOwner, range] })
-  getVideos(owner: RecapOwner, range: RecapRange) {
-    return this.db
-      .selectFrom(
-        this.counted(owner, range)
-          .select((eb) => projectedDuration(eb))
-          .where('asset.type', '=', AssetType.Video)
-          .as('video'),
-      )
-      .select((eb) => [
-        eb.fn.countAll<number>().$castTo<number>().as('count'),
-        // milliseconds; double precision, because a big library passes 2^31
-        sql<number>`coalesce(sum(video.duration), 0)::double precision`.as('duration'),
-      ])
-      .executeTakeFirstOrThrow();
-  }
-
   /** Named, not hidden people and pets in the range, the most photographed first. */
   @GenerateSql({ params: [dummyOwner, range] })
   getPeople(owner: RecapOwner, { from, before }: RecapRange): Promise<RecapPersonRow[]> {
@@ -268,10 +250,10 @@ export class RecapRepository {
       .execute();
   }
 
-  /** The best photos of every month or year, the best first. */
-  @GenerateSql({ params: [dummyOwner, range, 'month'] })
-  getPicks(owner: RecapOwner, range: RecapRange, per: 'month' | 'year') {
-    const period = sql<number>`extract(${sql.raw(per)} from asset."localDateTime" at time zone 'UTC')::int`;
+  /** The best photos of every month, the best first. */
+  @GenerateSql({ params: [dummyOwner, range] })
+  getPicks(owner: RecapOwner, range: RecapRange) {
+    const period = sql<number>`extract(month from asset."localDateTime" at time zone 'UTC')::int`;
     return this.db
       .selectFrom(
         this.rankable(owner, range)

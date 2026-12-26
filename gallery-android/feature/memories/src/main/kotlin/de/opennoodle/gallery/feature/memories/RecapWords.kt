@@ -23,15 +23,13 @@ import java.time.format.DateTimeFormatter
 import java.time.temporal.TemporalAccessor
 import java.util.Locale
 import kotlin.math.abs
-import kotlin.math.max
 import kotlin.math.roundToInt
 
 /**
  * Dates, numbers and distances of a recap, in the reader's language. Its days are those of the photos' own places, so no zone moves them.
  * [region] says whether people think in miles there.
  */
-class RecapWords(private val strings: Strings, private val year: Int?, private val is24: Boolean, private val region: Locale) {
-  private val isYear = year != null
+class RecapWords(private val strings: Strings, private val year: Int, private val is24: Boolean, private val region: Locale) {
   private val locale: Locale get() = strings.locale.locale
   private val numbers = NumberFormat.getInstance(locale).apply { maximumFractionDigits = 0 }
   private val percents = NumberFormat.getPercentInstance(locale).apply { maximumFractionDigits = 0 }
@@ -39,17 +37,14 @@ class RecapWords(private val strings: Strings, private val year: Int?, private v
   /** [skeleton]: what it says, in the order and the words of the language. */
   private fun said(skeleton: String, of: TemporalAccessor) = DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, skeleton), locale).format(of)
 
-  /** With its year where the recap is of more than one. */
-  fun day(day: LocalDate): String = said(if (isYear) "MMMMd" else "yMMMMd", day)
+  /** Without its year, which the recap is of. */
+  fun day(day: LocalDate): String = said("MMMMd", day)
 
   /** By itself, not as in a date. */
   fun month(month: Int, width: MonthWidth = MonthWidth.Long): String =
     DateTimeFormatter.ofPattern(width.pattern, locale).format(LocalDate.of(2024, month.coerceIn(1, 12), 15))
 
   enum class MonthWidth(internal val pattern: String) { Long("LLLL"), Short("LLL"), Letter("LLLLL") }
-
-  /** A month of a year, or a year of all time. */
-  fun period(period: Int, width: MonthWidth = MonthWidth.Long): String = if (isYear) month(period, width) else "$period"
 
   fun hour(hour: Int): String = said(if (is24) "H" else "ha", LocalTime.of(hour.coerceIn(0, 23), 0))
   fun number(number: Int): String = numbers.format(number.toLong())
@@ -61,19 +56,12 @@ class RecapWords(private val strings: Strings, private val year: Int?, private v
     return MeasureFormat.getInstance(locale, FormatWidth.SHORT).formatMeasures(measure)
   }
 
-  /** Hours, or minutes where there is less than one. */
-  fun length(seconds: Double): String {
-    val measure = if (seconds < 3600) Measure(max(1, (seconds / 60).roundToInt()), MeasureUnit.MINUTE) else Measure((seconds / 3600).roundToInt(), MeasureUnit.HOUR)
-    return MeasureFormat.getInstance(locale, FormatWidth.WIDE).formatMeasures(measure)
-  }
-
   fun photos(count: Int): String = strings.get(S.memory_assets_count, "count" to count)
   fun days(count: Int): String = strings.get(S.recap_day_count, "count" to count)
   fun countries(count: Int): String = strings.get(S.recap_countries, "count" to count)
-  fun title(): String = title(year)
 
   /** As text: as a number the year would be grouped. */
-  fun title(year: Int?): String = if (year == null) strings.get(S.recap_all_time) else strings.get(S.recap_cover_year, "year" to "$year")
+  fun title(): String = strings.get(S.recap_cover_year, "year" to "$year")
   fun joined(vararg parts: String?): String = parts.filterNot { it.isNullOrEmpty() }.joinToString(" · ")
 
   /** A headline, and what it does not say. */
@@ -100,21 +88,13 @@ class RecapWords(private val strings: Strings, private val year: Int?, private v
     return strings.get(if (change > 0) S.recap_more_than_before else S.recap_less_than_before, "percent" to percent(abs(change)))
   }
 
-  /** What it is, under how much. */
-  fun records(recap: Recap): List<Said> = listOfNotNull(
-    recap.busiestDay?.let { Said(photos(it.count), strings.get(S.recap_record_day, "date" to day(it.day))) },
-    recap.longestStreak?.let { Said(days(it), strings.get(S.recap_record_streak)) },
-    recap.longestBreak?.let { Said(days(it), strings.get(S.recap_record_break)) },
-    if (recap.videoSeconds > 0) Said(length(recap.videoSeconds), strings.get(S.recap_record_video)) else null,
-  )
-
   private companion object {
     const val KILOMETERS_A_MILE = 1.609344
   }
 }
 
 @Composable
-internal fun rememberRecapWords(year: Int?): RecapWords {
+internal fun rememberRecapWords(year: Int): RecapWords {
   val strings = LocalStrings.current
   val context = LocalContext.current
   val region = LocalConfiguration.current.locales[0]
@@ -129,7 +109,7 @@ internal fun Recap.spread(count: Int): List<RecapPhoto> {
 
 /** For every day of the year, whether it has a photo. */
 internal fun Recap.dots(): List<Boolean> {
-  val first = LocalDate.of(year ?: return emptyList(), 1, 1)
+  val first = LocalDate.of(year, 1, 1)
   val taken = days.toHashSet()
   return List(first.lengthOfYear()) { first.plusDays(it.toLong()) in taken }
 }

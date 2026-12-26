@@ -1,7 +1,6 @@
 package de.opennoodle.gallery.core.rest.memories
 
 import de.opennoodle.gallery.core.api.Recap
-import de.opennoodle.gallery.core.api.RecapList
 import de.opennoodle.gallery.core.api.RecapPage
 import de.opennoodle.gallery.core.api.RecapPeriod
 import de.opennoodle.gallery.core.api.RecapPerson
@@ -24,8 +23,6 @@ import de.opennoodle.gallery.core.rest.int
 import de.opennoodle.gallery.core.rest.json
 import de.opennoodle.gallery.core.rest.rows
 import de.opennoodle.gallery.core.rest.text
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -36,47 +33,16 @@ import java.time.LocalDate
 import kotlin.math.abs
 
 /**
- * `GET /recaps`, read by hand and leniently, as the memories are: what cannot be read is missing, and a page without what it is about is
+ * `GET /recaps/:year`, read by hand and leniently, as the memories are: what cannot be read is missing, and a page without what it is about is
  * left out.
  */
 class LiveRecaps(private val sessions: SessionPort, private val transport: (Session) -> HttpTransport) : Recaps {
-  private val known = MutableStateFlow(RecapList())
-  override val list: StateFlow<RecapList> = known
-
   private val session: Session? get() = (sessions.state.value as? SessionState.Active)?.session
 
-  override suspend fun refresh() {
-    val session = session ?: return
-    try {
-      // Never into the list of whoever signs in next.
-      sessions.run(session, { list(session) }) { known.value = it }
-    } catch (_: AppException) {
-      // The memories below are what the page is for: nothing says that this failed.
-    }
-  }
-
-  /** The session has ended. */
-  fun forget() {
-    known.value = RecapList()
-  }
-
-  private suspend fun list(session: Session): RecapList {
-    val json = try {
-      get(session, PATH)
-    } catch (e: AppException) {
-      // An older server, or stock Immich.
-      if (e.error == AppError.Gone || e.error == AppError.Unsupported) return RecapList()
-      throw e
-    }
-    val me = session.account.userId
-    val years = json.rows("years").take(MOST).mapNotNull { row -> row.int("year")?.let { RecapList.Year(it, row.int("count") ?: 0, row.photo("asset", me)) } }
-    return RecapList(years, json.int("allTimeCount") ?: 0)
-  }
-
-  override suspend fun recap(year: Int?): Recap? {
+  override suspend fun recap(year: Int): Recap? {
     val session = session ?: return null
     return try {
-      read(get(session, PATH + (year?.toString() ?: "all-time")), year, session.account.userId)
+      read(get(session, PATH + "$year"), year, session.account.userId)
     } catch (_: AppException) {
       null
     }
@@ -93,17 +59,15 @@ class LiveRecaps(private val sessions: SessionPort, private val transport: (Sess
     private val COLOR = Regex("#[0-9a-fA-F]{6}")
 
     /** [me]: whose photos these are. A recap is only ever of one's own. */
-    fun read(json: JsonObject, year: Int?, me: RemoteId): Recap {
+    fun read(json: JsonObject, year: Int, me: RemoteId): Recap {
       val recap = Recap(
         year,
         count = json.int("count") ?: 0,
         previousCount = json.int("previousCount"),
-        videoSeconds = json.double("videoSeconds") ?: 0.0,
         periods = json.rows("periods").take(MOST).mapNotNull { row -> row.int("period")?.let { RecapPeriod(it, row.int("count") ?: 0, row.photo("asset", me)) } },
         dayCount = json.int("dayCount") ?: 0,
         days = json.list("days").mapNotNull(::day),
         longestStreak = json.row("longestStreak")?.int("days"),
-        longestBreak = json.row("longestBreak")?.int("days"),
         busiestDay = json.row("busiestDay")?.let { row -> day(row["date"])?.let { Recap.BusiestDay(it, row.int("count") ?: 0, row.line("city"), row.photo("asset", me)) } },
         hours = json.list("hours").mapNotNull { (it as? JsonPrimitive)?.intOrNull }.takeIf { it.size == 24 }.orEmpty(),
         countryCount = json.list("countries").size,
@@ -115,7 +79,6 @@ class LiveRecaps(private val sessions: SessionPort, private val transport: (Sess
         furthest = json.row("furthest")?.let { place(it, me) },
         newPlaces = json.places("newPlaces", me),
         newPlaceCount = json.int("newPlaceCount") ?: 0,
-        returnedPlaces = json.places("returnedPlaces", me),
         people = json.people("people"),
         pets = json.people("pets"),
         newPeople = json.people("newPeople"),
@@ -159,7 +122,7 @@ class LiveRecaps(private val sessions: SessionPort, private val transport: (Sess
       val longitude = json.double("longitude")?.takeIf { abs(it) <= 180 } ?: return null
       return RecapPlace(
         json.line("country"), json.line("city"), latitude, longitude, json.int("count") ?: 0, day(json["firstDate"]),
-        json.list("years").mapNotNull { (it as? JsonPrimitive)?.intOrNull }, json.int("distanceKm"), json.photo("asset", me),
+        json.int("distanceKm"), json.photo("asset", me),
       )
     }
 
@@ -171,15 +134,12 @@ class LiveRecaps(private val sessions: SessionPort, private val transport: (Sess
 
 /** Whether what the page is about came with it. */
 private fun Recap.has(page: RecapPage): Boolean = when (page) {
-  RecapPage.Cover, RecapPage.Records, RecapPage.Poster -> true
+  RecapPage.Cover, RecapPage.Days, RecapPage.Poster -> true
   RecapPage.Count, RecapPage.Periods -> periods.isNotEmpty()
-  RecapPage.First -> firstPhoto != null
-  RecapPage.Days -> year != null
   RecapPage.BusiestDay -> busiestDay?.photo != null
   RecapPage.Map -> places.isNotEmpty()
   RecapPage.Furthest -> furthest?.photo != null
   RecapPage.NewPlaces -> newPlaces.isNotEmpty()
-  RecapPage.ReturnedPlaces -> returnedPlaces.isNotEmpty()
   RecapPage.People -> people.isNotEmpty()
   RecapPage.Pets -> pets.isNotEmpty()
   RecapPage.NewPeople -> newPeople.isNotEmpty()

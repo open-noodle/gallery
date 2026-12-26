@@ -174,7 +174,7 @@ describe(MemoryRepository.name, () => {
 
       await sut.searchAccessible(userId, { size: 48, page: 2, order: AssetOrderWithRandom.Desc });
 
-      expect(last().sql).toMatch(/order by "showAt" desc nulls last, "memoryAt" desc, "memory"\."id" desc/);
+      expect(last().sql).toMatch(/ desc, "showAt" desc nulls last, "memoryAt" desc, "memory"\."id" desc limit/);
     });
 
     it('does not offset without a page size to offset by', async () => {
@@ -185,8 +185,8 @@ describe(MemoryRepository.name, () => {
       expect(last().sql).not.toContain('offset');
     });
 
-    // Upstream's order, then `id` as a tiebreak so paging is stable; nothing else may differ.
-    it('orders like upstream search: showAt first, nulls last, then the id tiebreak', async () => {
+    // A new year recap leads, then upstream's order, then `id` as a tiebreak so paging is stable; nothing else may differ.
+    it('orders like upstream search after a new year recap: showAt, nulls last, then the id tiebreak', async () => {
       const { sut, last } = recordingRepository();
 
       await sut.searchAccessible(userId, { order: AssetOrderWithRandom.Desc });
@@ -195,8 +195,10 @@ describe(MemoryRepository.name, () => {
       await sut.search(userId, { order: AssetOrderWithRandom.Desc });
       const upstream = last().sql.slice(last().sql.lastIndexOf('order by'));
 
-      expect(accessible).toBe(`${upstream}, "memory"."id" desc`);
-      expect(accessible).toContain('order by "showAt" desc nulls last, "memoryAt" desc');
+      const newRecapFirst = /^order by \(case\s.*?'year_recap'.*?\send\) desc, /s;
+      expect(accessible).toMatch(newRecapFirst);
+      expect(accessible.replace(newRecapFirst, 'order by ')).toBe(`${upstream}, "memory"."id" desc`);
+      expect(upstream).toContain('order by "showAt" desc nulls last, "memoryAt" desc');
     });
 
     it('orders ascending when asked, still upstream search plus the id tiebreak', async () => {

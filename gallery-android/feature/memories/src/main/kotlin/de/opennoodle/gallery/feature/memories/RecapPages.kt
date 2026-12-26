@@ -113,11 +113,11 @@ internal object RecapInk {
   private val onLight = ink(0x1D1A14)
 
   fun paper(page: RecapPage): Color = when (page) {
-    RecapPage.Cover, RecapPage.Poster, RecapPage.Records -> red
+    RecapPage.Cover, RecapPage.Poster -> red
     RecapPage.Count -> yellow
     RecapPage.Days, RecapPage.Cameras -> cream
     RecapPage.Map -> night
-    RecapPage.NewPlaces, RecapPage.ReturnedPlaces -> green
+    RecapPage.NewPlaces -> green
     RecapPage.People, RecapPage.Pets -> blue
     RecapPage.NewPeople -> plum
     RecapPage.Hours -> purple
@@ -129,9 +129,7 @@ internal object RecapInk {
 }
 
 /** What a page draws with. [zoom]: how large its photo is now, which grows a little while it is seen. */
-private class Paper(val recap: Recap, val words: RecapWords, val pictures: MemoryPictures, val ports: RecapPorts, val zoom: () -> Float) {
-  val isYear = recap.year != null
-}
+private class Paper(val recap: Recap, val words: RecapWords, val pictures: MemoryPictures, val ports: RecapPorts, val zoom: () -> Float)
 
 /** One page of a recap: a big thing to look at, and little to read. */
 @Composable
@@ -147,7 +145,6 @@ internal fun RecapPageView(recap: Recap, page: RecapPage, words: RecapWords, pic
       when (page) {
         RecapPage.Cover -> Cover(paper)
         RecapPage.Count -> Count(paper)
-        RecapPage.First -> recap.firstPhoto?.let { Full(paper, it, tr(S.recap_first), words.day(it.day)) }
         RecapPage.Days -> Days(paper)
         RecapPage.BusiestDay -> recap.busiestDay?.let { day ->
           day.photo?.let { Full(paper, it, tr(S.recap_busiest_day), words.day(day.day), words.joined(words.photos(day.count), day.city)) }
@@ -158,8 +155,7 @@ internal fun RecapPageView(recap: Recap, page: RecapPage, words: RecapWords, pic
           place.photo?.let { Full(paper, it, tr(S.recap_furthest), listOfNotNull(place.city, place.country).joinToString(", "), words.joined(words.photos(place.count), far)) }
         }
         RecapPage.NewPlaces -> Places(paper, recap.newPlaces, tr(S.recap_new_places), tr(S.recap_new_places_count, "count" to recap.newPlaceCount)) { month(words, it.firstDay?.monthValue) }
-        RecapPage.ReturnedPlaces -> Places(paper, recap.returnedPlaces, tr(S.recap_returned_places), null) { tr(S.recap_years, "count" to it.years.size) }
-        RecapPage.People -> People(paper, recap.people, tr(S.recap_people), null, isOne = paper.isYear) { words.photos(it.count) }
+        RecapPage.People -> People(paper, recap.people, tr(S.recap_people), null, isOne = true) { words.photos(it.count) }
         RecapPage.Pets -> People(paper, recap.pets, tr(S.recap_pets), null) { words.photos(it.count) }
         RecapPage.NewPeople -> People(paper, recap.newPeople, tr(S.recap_new_people), tr(S.recap_new_people_count, "count" to recap.newPeopleCount)) { month(words, it.firstDay?.monthValue) }
         RecapPage.Pair -> recap.pair?.let { pair ->
@@ -171,7 +167,6 @@ internal fun RecapPageView(recap: Recap, page: RecapPage, words: RecapWords, pic
         }
         RecapPage.Group -> recap.biggestGroup?.let { Full(paper, it.photo, tr(S.recap_group), tr(S.recap_people_count, "count" to it.people), words.day(it.photo.day)) }
         RecapPage.Hours -> Hours(paper)
-        RecapPage.Records -> Records(paper)
         RecapPage.Cameras -> Cameras(paper)
         RecapPage.Milestones -> Milestones(paper)
         RecapPage.Ends -> Ends(paper)
@@ -262,7 +257,6 @@ private fun Cover(paper: Paper) {
   Words {
     Spacer(Modifier.weight(1f))
     Big(paper.words.title(), size = 60)
-    if (!paper.isYear) paper.recap.firstPhoto?.let { Note(tr(S.recap_since, "date" to paper.words.day(it.day)), Modifier.padding(top = 12.dp)) }
   }
 }
 
@@ -272,11 +266,10 @@ private fun Count(paper: Paper) = Words {
   val busiest = recap.periods.map { it.count }.indexOfMost()
   Big(paper.words.number(recap.count), size = 72, lines = 1)
   Heading(tr(S.recap_count, "count" to recap.count))
-  busiest?.let { Heading(tr(S.recap_busiest_period, "period" to paper.words.period(recap.periods[it].period))) }
+  busiest?.let { Heading(tr(S.recap_busiest_period, "period" to paper.words.month(recap.periods[it].period))) }
   paper.words.change(recap)?.let { Heading(it) }
   Spacer(Modifier.height(24.dp))
   val most = max(1, recap.periods.maxOfOrNull { it.count } ?: 1)
-  val every = if (paper.isYear) 1 else max(1, ceil(recap.periods.size / 6f).toInt())
   val ink = LocalContentColor.current
   Box(Modifier.weight(1f).fillMaxWidth().clearAndSetSemantics { }, Alignment.BottomCenter) {
     Row(Modifier.fillMaxWidth().heightIn(max = 300.dp), Arrangement.spacedBy(4.dp), Alignment.Bottom) {
@@ -287,8 +280,7 @@ private fun Count(paper: Paper) = Words {
               .background(if (k == busiest) RecapInk.red else ink, RoundedCornerShape(topStart = CornerOfBar, topEnd = CornerOfBar)),
           )
         }
-        val label = if (k % every != 0) "" else if (paper.isYear) paper.words.period(period.period, RecapWords.MonthWidth.Letter) else "’" + "${period.period}".takeLast(2)
-        Text(label, Modifier.height(18.dp).wide(), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+        Text(paper.words.month(period.period, RecapWords.MonthWidth.Letter), Modifier.height(18.dp).wide(), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
       }
     }
   }
@@ -428,18 +420,6 @@ private fun Hours(paper: Paper) = Words {
 }
 
 @Composable
-private fun Records(paper: Paper) = Words {
-  val records = paper.words.records(paper.recap)
-  Big(tr(S.recap_records), Modifier.padding(bottom = 32.dp), lines = 1)
-  Rows(records.size, 84.dp, 16.dp) { k ->
-    Column(Modifier.heightIn(min = 84.dp).arrives(k * 120)) {
-      Big(records[k].title, size = 36, lines = 1)
-      Note(records[k].text)
-    }
-  }
-}
-
-@Composable
 private fun Cameras(paper: Paper) = Words {
   val cameras = paper.recap.cameras.take(MOST_ROWS)
   val most = max(1, cameras.maxOfOrNull { it.count } ?: 1)
@@ -495,17 +475,17 @@ private fun Ends(paper: Paper) = Words {
 /** A photo of every month, or of every year. */
 @Composable
 private fun Periods(paper: Paper) = Words {
-  Heading(tr(if (paper.isYear) S.recap_periods_year else S.recap_periods_all_time), Modifier.padding(bottom = 24.dp))
-  val all = paper.recap.periods.takeLast(28)
+  Heading(tr(S.recap_periods_year), Modifier.padding(bottom = 24.dp))
+  val all = paper.recap.periods
   BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-    val across = if (maxHeight < 320.dp) 7 else if (all.size > 12) 4 else 3
+    val across = if (maxHeight < 320.dp) 7 else 3
     Column(Modifier.fillMaxSize(), Arrangement.spacedBy(8.dp)) {
       for ((line, some) in all.chunked(across).withIndex()) Row(Modifier.weight(1f), Arrangement.spacedBy(8.dp)) {
         for ((k, period) in some.withIndex()) {
           Box(Modifier.weight(1f).fillMaxHeight().arrives((line * across + k) * 40).clip(MaterialTheme.shapes.small).background(Color.White.copy(.1f))) {
             period.photo?.let { RecapPicture(it, paper.pictures, Modifier.fillMaxSize()) }
             Text(
-              paper.words.period(period.period, RecapWords.MonthWidth.Short), Modifier.align(Alignment.BottomStart).padding(6.dp),
+              paper.words.month(period.period, RecapWords.MonthWidth.Short), Modifier.align(Alignment.BottomStart).padding(6.dp),
               style = MaterialTheme.typography.labelMedium.copy(shadow = Shadow(Color.Black.copy(.7f), Offset.Zero, 6f)), fontWeight = FontWeight.Bold, maxLines = 1,
             )
           }

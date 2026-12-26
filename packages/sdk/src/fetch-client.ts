@@ -3323,19 +3323,6 @@ export type RecapAssetDto = {
     thumbhash: string | null;
     "type": AssetTypeEnum;
 };
-export type RecapSummaryDto = {
-    asset: RecapAssetDto | null;
-    count: number;
-    year: number;
-};
-export type RecapListResponseDto = {
-    /** Photos in the all-time recap, 0 when there is none */
-    allTimeCount: number;
-    /** Date of the first photo, YYYY-MM-DD */
-    since: string | null;
-    /** Years with enough photos for a recap, newest first */
-    years: RecapSummaryDto[];
-};
 export type RecapGroupDto = {
     asset: RecapAssetDto;
     people: number;
@@ -3359,14 +3346,12 @@ export type RecapPlaceDto = {
     country: string | null;
     /** Days with a photo there */
     days: number;
-    /** Distance from that year’s home, if known */
+    /** Distance from the year’s home, if known */
     distanceKm: number | null;
     /** Local date, YYYY-MM-DD */
     firstDate: string;
     latitude: number;
     longitude: number;
-    /** Years with a photo there, oldest first */
-    years: number[];
 };
 export type RecapSpanDto = {
     days: number;
@@ -3398,7 +3383,7 @@ export type RecapPairDto = {
 export type RecapPeriodDto = {
     asset: RecapAssetDto | null;
     count: number;
-    /** Month (1-12) in a year recap, year in the all-time recap */
+    /** Month (1-12) */
     period: number;
 };
 export type RecapResponseDto = {
@@ -3414,7 +3399,7 @@ export type RecapResponseDto = {
     countries: string[];
     /** Days with a photo */
     dayCount: number;
-    /** The days with a photo. Empty in the all-time recap */
+    /** The days with a photo */
     days: string[];
     /** Straight-line distance between the places, in order */
     distanceKm: number;
@@ -3424,7 +3409,6 @@ export type RecapResponseDto = {
     /** Photos per hour of the day, 24 numbers */
     hours: number[];
     lastAsset: RecapAssetDto | null;
-    longestBreak: RecapSpanDto | null;
     longestStreak: RecapSpanDto | null;
     milestones: RecapMilestoneDto[];
     /** People and pets first photographed this year */
@@ -3439,7 +3423,7 @@ export type RecapResponseDto = {
     /** Named people, the most photographed first */
     people: RecapPersonDto[];
     peopleCount: number;
-    /** Every month, or every year with a photo */
+    /** Every month */
     periods: RecapPeriodDto[];
     /** Named pets, the most photographed first */
     pets: RecapPersonDto[];
@@ -3447,13 +3431,8 @@ export type RecapResponseDto = {
     places: RecapPlaceDto[];
     /** Count of the year before, or null when it has none */
     previousCount: number | null;
-    /** Places photographed in several years. All-time recap only */
-    returnedPlaces: RecapPlaceDto[];
     tripCount: number;
-    videoCount: number;
-    videoSeconds: number;
-    /** Null for the all-time recap */
-    year: number | null;
+    year: number;
 };
 export type SearchExploreItem = {
     data: AssetResponseDto;
@@ -10195,28 +10174,6 @@ export function getQueueJobs({ name, status }: {
     }>(`/queues/${encodeURIComponent(name)}/jobs${QS.query(QS.explode({
         status
     }))}`, {
-        ...opts
-    }));
-}
-/**
- * List recaps
- */
-export function getRecaps(opts?: Oazapfts.RequestOpts) {
-    return oazapfts.ok(oazapfts.fetchJson<{
-        status: 200;
-        data: RecapListResponseDto;
-    }>("/recaps", {
-        ...opts
-    }));
-}
-/**
- * Get the all-time recap
- */
-export function getAllTimeRecap(opts?: Oazapfts.RequestOpts) {
-    return oazapfts.ok(oazapfts.fetchJson<{
-        status: 200;
-        data: RecapResponseDto;
-    }>("/recaps/all-time", {
         ...opts
     }));
 }

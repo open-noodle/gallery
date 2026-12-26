@@ -11,11 +11,11 @@ enum RecapInk {
 
   static func paper(_ page: RecapPage) -> Color {
     switch page {
-    case .cover, .poster, .records: red
+    case .cover, .poster: red
     case .count: yellow
     case .days, .cameras: Color(rgb: 0xF3EEE3)
     case .map: night
-    case .newPlaces, .returnedPlaces: Color(rgb: 0x2F7F69)
+    case .newPlaces: Color(rgb: 0x2F7F69)
     case .people, .pets: Color(rgb: 0x274B92)
     case .newPeople: Color(rgb: 0x8A3F6D)
     case .hours: Color(rgb: 0x3D2A66)
@@ -32,7 +32,6 @@ enum RecapInk {
 struct RecapPageView: View {
   let recap: Recap, page: RecapPage, words: RecapWords, pictures: MemoryPictures, face: RecapPorts.Face
   private var tr: Strings { words.strings }
-  private var isYear: Bool { recap.year != nil }
 
   var body: some View {
     ZStack {
@@ -50,7 +49,6 @@ struct RecapPageView: View {
     switch page {
     case .cover: cover
     case .count: count
-    case .first: if let first = recap.firstPhoto { full(first, tr(S.recap_first), words.day(first.day)) }
     case .days: days
     case .busiestDay:
       if let busiest = recap.busiestDay, let photo = busiest.photo {
@@ -67,9 +65,7 @@ struct RecapPageView: View {
       places(recap.newPlaces, tr(S.recap_new_places), tr(S.recap_new_places_count, ["count": .number(recap.newPlaceCount)])) {
         $0.firstDay.map { words.month($0.month) } ?? ""
       }
-    case .returnedPlaces:
-      places(recap.returnedPlaces, tr(S.recap_returned_places), "") { tr(S.recap_years, ["count": .number($0.years.count)]) }
-    case .people: people(recap.people, tr(S.recap_people), "", isOne: isYear) { words.photos($0.count) }
+    case .people: people(recap.people, tr(S.recap_people), "", isOne: true) { words.photos($0.count) }
     case .pets: people(recap.pets, tr(S.recap_pets), "") { words.photos($0.count) }
     case .newPeople:
       people(recap.newPeople, tr(S.recap_new_people), tr(S.recap_new_people_count, ["count": .number(recap.newPeopleCount)])) {
@@ -86,7 +82,6 @@ struct RecapPageView: View {
         full(group.photo, tr(S.recap_group), tr(S.recap_people_count, ["count": .number(group.people)]), words.day(group.photo.day))
       }
     case .hours: hours
-    case .records: records
     case .cameras: cameras
     case .milestones: milestones
     case .ends: ends
@@ -151,7 +146,6 @@ struct RecapPageView: View {
       text {
         Spacer()
         big(words.title(recap.year), 60)
-        if !isYear, let first = recap.firstPhoto { note(tr(S.recap_since, ["date": .text(words.day(first.day))])).padding(.top, 12) }
       }
     }
   }
@@ -162,13 +156,13 @@ struct RecapPageView: View {
       VStack(alignment: .leading, spacing: 2) {
         Text(tr(S.recap_count, ["count": .number(recap.count)]))
         if let busiest = recap.busiestPeriod {
-          Text(tr(S.recap_busiest_period, ["period": .text(words.period(recap.periods[busiest].period))]))
+          Text(tr(S.recap_busiest_period, ["period": .text(words.month(recap.periods[busiest].period))]))
         }
         if let change = words.change(recap) { Text(change) }
       }
       .font(.title3.weight(.bold))
       Spacer(minLength: 24)
-      let most = Double(recap.periods.map(\.count).max() ?? 1), every = isYear ? 1 : max(1, (recap.periods.count + 5) / 6)
+      let most = Double(recap.periods.map(\.count).max() ?? 1)
       GeometryReader { box in
         HStack(alignment: .bottom, spacing: 4) {
           ForEach(Array(recap.periods.enumerated()), id: \.offset) { k, period in
@@ -176,7 +170,7 @@ struct RecapPageView: View {
               UnevenRoundedRectangle(topLeadingRadius: 6, topTrailingRadius: 6).fill(k == recap.busiestPeriod ? RecapInk.red : RecapInk.ink(.count))
                 .frame(height: max(0, (box.size.height - 22) * Double(period.count) / max(most, 1)))
                 .modifier(Grows(anchor: .bottom, after: Double(k) * 0.04))
-              Text(k % every == 0 ? isYear ? words.period(period.period, .narrow) : "’" + String("\(period.period)".suffix(2)) : " ")
+              Text(words.month(period.period, .narrow))
                 .font(.caption2.weight(.bold)).fixedSize().frame(height: 18)
             }
             .frame(maxWidth: .infinity)
@@ -294,21 +288,6 @@ struct RecapPageView: View {
     }
   }
 
-  private var records: some View {
-    text {
-      big(tr(S.recap_records)).padding(.bottom, 40)
-      VStack(alignment: .leading, spacing: 28) {
-        ForEach(Array(words.records(recap).enumerated()), id: \.offset) { k, record in
-          VStack(alignment: .leading, spacing: 4) {
-            big(record.value, 36).lineLimit(1)
-            note(record.label)
-          }
-          .modifier(Arrives(after: Double(k) * 0.12))
-        }
-      }
-    }
-  }
-
   private var cameras: some View {
     text {
       heading(tr(S.recap_cameras)).padding(.bottom, 40)
@@ -374,8 +353,8 @@ struct RecapPageView: View {
 
   private var periods: some View {
     text {
-      heading(tr(isYear ? S.recap_periods_year : S.recap_periods_all_time)).padding(.bottom, 24)
-      let all = Array(recap.periods.suffix(28)), across = all.count > 12 ? 4 : 3
+      heading(tr(S.recap_periods_year)).padding(.bottom, 24)
+      let all = recap.periods, across = 3
       Grid(horizontalSpacing: 8, verticalSpacing: 8) {
         ForEach(Array(stride(from: 0, to: all.count, by: across)), id: \.self) { start in
           GridRow {
@@ -384,7 +363,7 @@ struct RecapPageView: View {
                 Color.white.opacity(0.1)
                   .overlay { if let photo = all[k].photo { RecapPicture(photo: photo, size: .card, pictures: pictures) } }
                   .overlay(alignment: .bottomLeading) {
-                    Text(words.period(all[k].period, .abbreviated)).font(.caption.weight(.bold)).foregroundStyle(.white)
+                    Text(words.month(all[k].period, .abbreviated)).font(.caption.weight(.bold)).foregroundStyle(.white)
                       .shadow(color: .black.opacity(0.7), radius: 3).padding(6)
                   }
                   .clipShape(.rect(cornerRadius: 12, style: .continuous))
@@ -447,7 +426,7 @@ struct RecapPoster<Picture: View>: View {
       }
       .aspectRatio(1, contentMode: .fit)
       HStack(alignment: .lastTextBaseline) {
-        Text(recap.year.map { "\($0)" } ?? words.title(nil)).font(.system(size: 30, weight: .heavy)).kerning(-0.8)
+        Text("\(recap.year)").font(.system(size: 30, weight: .heavy)).kerning(-0.8)
         Spacer(minLength: 12)
         VStack(alignment: .trailing, spacing: 0) {
           Text(words.photos(recap.count))

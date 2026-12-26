@@ -22,8 +22,7 @@ const RecapPlaceSchema = z
     count: z.int().describe('Photos taken there'),
     days: z.int().describe('Days with a photo there'),
     firstDate: day,
-    years: z.array(z.int()).describe('Years with a photo there, oldest first'),
-    distanceKm: z.int().nullable().describe('Distance from that year’s home, if known'),
+    distanceKm: z.int().nullable().describe('Distance from the year’s home, if known'),
     asset: RecapAssetSchema.nullable(),
   })
   .meta({ id: 'RecapPlaceDto' });
@@ -42,7 +41,7 @@ const RecapPersonSchema = z
 const RecapSpanSchema = z.object({ start: day, end: day, days: z.int() }).meta({ id: 'RecapSpanDto' });
 const RecapPeriodSchema = z
   .object({
-    period: z.int().describe('Month (1-12) in a year recap, year in the all-time recap'),
+    period: z.int().describe('Month (1-12)'),
     count: z.int(),
     asset: RecapAssetSchema.nullable(),
   })
@@ -50,19 +49,16 @@ const RecapPeriodSchema = z
 
 const RecapResponseSchema = z
   .object({
-    year: z.int().nullable().describe('Null for the all-time recap'),
+    year: z.int(),
     pages: z
       .array(z.string())
       .describe('The pages worth showing, in order. Skip a name you do not know: later versions add pages'),
     count: z.int().describe('Photos and videos'),
     previousCount: z.int().nullable().describe('Count of the year before, or null when it has none'),
-    videoCount: z.int(),
-    videoSeconds: double,
-    periods: z.array(RecapPeriodSchema).describe('Every month, or every year with a photo'),
+    periods: z.array(RecapPeriodSchema).describe('Every month'),
     dayCount: z.int().describe('Days with a photo'),
-    days: z.array(day).describe('The days with a photo. Empty in the all-time recap'),
+    days: z.array(day).describe('The days with a photo'),
     longestStreak: RecapSpanSchema.nullable(),
-    longestBreak: RecapSpanSchema.nullable(),
     busiestDay: z
       .object({ date: day, count: z.int(), city: z.string().nullable(), asset: RecapAssetSchema.nullable() })
       .meta({ id: 'RecapBusiestDayDto' })
@@ -77,7 +73,6 @@ const RecapResponseSchema = z
     furthest: RecapPlaceSchema.nullable(),
     newPlaces: z.array(RecapPlaceSchema).describe('Places never photographed before this year'),
     newPlaceCount: z.int(),
-    returnedPlaces: z.array(RecapPlaceSchema).describe('Places photographed in several years. All-time recap only'),
     people: z.array(RecapPersonSchema).describe('Named people, the most photographed first'),
     peopleCount: z.int(),
     pets: z.array(RecapPersonSchema).describe('Named pets, the most photographed first'),
@@ -96,18 +91,6 @@ const RecapResponseSchema = z
   })
   .meta({ id: 'RecapResponseDto' });
 
-const RecapSummarySchema = z
-  .object({ year: z.int(), count: z.int(), asset: RecapAssetSchema.nullable() })
-  .meta({ id: 'RecapSummaryDto' });
-const RecapListResponseSchema = z
-  .object({
-    years: z.array(RecapSummarySchema).describe('Years with enough photos for a recap, newest first'),
-    allTimeCount: z.int().describe('Photos in the all-time recap, 0 when there is none'),
-    since: day.nullable().describe('Date of the first photo, YYYY-MM-DD'),
-  })
-  .meta({ id: 'RecapListResponseDto' });
-
 export class RecapResponseDto extends createZodDto(RecapResponseSchema) {}
-export class RecapListResponseDto extends createZodDto(RecapListResponseSchema) {}
 export type RecapAssetDto = z.infer<typeof RecapAssetSchema>;
 export type RecapPlaceDto = z.infer<typeof RecapPlaceSchema>;

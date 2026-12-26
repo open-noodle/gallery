@@ -16830,98 +16830,6 @@
         "x-immich-state": "Alpha"
       }
     },
-    "/recaps": {
-      "get": {
-        "description": "Return every year of the caller’s own timeline that has enough photos for a recap.",
-        "operationId": "getRecaps",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RecapListResponseDto"
-                }
-              }
-            },
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          },
-          {
-            "cookie": []
-          },
-          {
-            "api_key": []
-          }
-        ],
-        "summary": "List recaps",
-        "tags": [
-          "Memories"
-        ],
-        "x-immich-history": [
-          {
-            "state": "Added",
-            "version": "v6.0.0"
-          },
-          {
-            "state": "Alpha",
-            "version": "v6.0.0"
-          }
-        ],
-        "x-immich-permission": "memory.read",
-        "x-immich-state": "Alpha"
-      }
-    },
-    "/recaps/all-time": {
-      "get": {
-        "description": "Return the numbers and photos of the recap of the caller’s whole timeline, counted on request.",
-        "operationId": "getAllTimeRecap",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RecapResponseDto"
-                }
-              }
-            },
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          },
-          {
-            "cookie": []
-          },
-          {
-            "api_key": []
-          }
-        ],
-        "summary": "Get the all-time recap",
-        "tags": [
-          "Memories"
-        ],
-        "x-immich-history": [
-          {
-            "state": "Added",
-            "version": "v6.0.0"
-          },
-          {
-            "state": "Alpha",
-            "version": "v6.0.0"
-          }
-        ],
-        "x-immich-permission": "memory.read",
-        "x-immich-state": "Alpha"
-      }
-    },
     "/recaps/{year}": {
       "get": {
         "description": "Return the numbers and photos of one year of the caller’s timeline, counted on request.",
@@ -44743,36 +44651,6 @@
         ],
         "type": "object"
       },
-      "RecapListResponseDto": {
-        "properties": {
-          "allTimeCount": {
-            "description": "Photos in the all-time recap, 0 when there is none",
-            "maximum": 9007199254740991,
-            "minimum": -9007199254740991,
-            "type": "integer"
-          },
-          "since": {
-            "description": "Date of the first photo, YYYY-MM-DD",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "years": {
-            "description": "Years with enough photos for a recap, newest first",
-            "items": {
-              "$ref": "#/components/schemas/RecapSummaryDto"
-            },
-            "type": "array"
-          }
-        },
-        "required": [
-          "allTimeCount",
-          "since",
-          "years"
-        ],
-        "type": "object"
-      },
       "RecapMilestoneDto": {
         "properties": {
           "asset": {
@@ -44839,7 +44717,7 @@
             "type": "integer"
           },
           "period": {
-            "description": "Month (1-12) in a year recap, year in the all-time recap",
+            "description": "Month (1-12)",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -44929,7 +44807,7 @@
             "type": "integer"
           },
           "distanceKm": {
-            "description": "Distance from that year’s home, if known",
+            "description": "Distance from the year’s home, if known",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": [
@@ -44948,15 +44826,6 @@
           "longitude": {
             "format": "double",
             "type": "number"
-          },
-          "years": {
-            "description": "Years with a photo there, oldest first",
-            "items": {
-              "maximum": 9007199254740991,
-              "minimum": -9007199254740991,
-              "type": "integer"
-            },
-            "type": "array"
           }
         },
         "required": [
@@ -44968,8 +44837,7 @@
           "distanceKm",
           "firstDate",
           "latitude",
-          "longitude",
-          "years"
+          "longitude"
         ],
         "type": "object"
       },
@@ -45033,7 +44901,7 @@
             "type": "integer"
           },
           "days": {
-            "description": "The days with a photo. Empty in the all-time recap",
+            "description": "The days with a photo",
             "items": {
               "description": "Local date, YYYY-MM-DD",
               "type": "string"
@@ -45089,16 +44957,6 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/RecapAssetDto"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "longestBreak": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/RecapSpanDto"
               },
               {
                 "type": "null"
@@ -45175,7 +45033,7 @@
             "type": "integer"
           },
           "periods": {
-            "description": "Every month, or every year with a photo",
+            "description": "Every month",
             "items": {
               "$ref": "#/components/schemas/RecapPeriodDto"
             },
@@ -45204,35 +45062,15 @@
               "null"
             ]
           },
-          "returnedPlaces": {
-            "description": "Places photographed in several years. All-time recap only",
-            "items": {
-              "$ref": "#/components/schemas/RecapPlaceDto"
-            },
-            "type": "array"
-          },
           "tripCount": {
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
           },
-          "videoCount": {
+          "year": {
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
-          },
-          "videoSeconds": {
-            "format": "double",
-            "type": "number"
-          },
-          "year": {
-            "description": "Null for the all-time recap",
-            "maximum": 9007199254740991,
-            "minimum": -9007199254740991,
-            "type": [
-              "integer",
-              "null"
-            ]
           }
         },
         "required": [
@@ -45251,7 +45089,6 @@
           "home",
           "hours",
           "lastAsset",
-          "longestBreak",
           "longestStreak",
           "milestones",
           "newPeople",
@@ -45266,10 +45103,7 @@
           "pets",
           "places",
           "previousCount",
-          "returnedPlaces",
           "tripCount",
-          "videoCount",
-          "videoSeconds",
           "year"
         ],
         "type": "object"
@@ -45294,36 +45128,6 @@
           "days",
           "end",
           "start"
-        ],
-        "type": "object"
-      },
-      "RecapSummaryDto": {
-        "properties": {
-          "asset": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/RecapAssetDto"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "count": {
-            "maximum": 9007199254740991,
-            "minimum": -9007199254740991,
-            "type": "integer"
-          },
-          "year": {
-            "maximum": 9007199254740991,
-            "minimum": -9007199254740991,
-            "type": "integer"
-          }
-        },
-        "required": [
-          "asset",
-          "count",
-          "year"
         ],
         "type": "object"
       },

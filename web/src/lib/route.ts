@@ -115,7 +115,7 @@ export const Route = {
     `/memories/${id}/photos/${assetId}` + asQueryString({ assetId, ...params }),
 
   // recaps
-  viewRecap: ({ year }: { year: number | null }) => `/recaps/${year ?? 'all-time'}`,
+  viewRecap: ({ id }: { id: string }) => `/recaps/${id}`,
 
   // partners
   viewPartner: ({ id }: { id: string }) => `/partners/${id}`,

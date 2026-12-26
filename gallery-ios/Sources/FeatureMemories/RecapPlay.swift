@@ -7,7 +7,7 @@ import GalleryStrings
 import Observation
 import UIMotion
 
-/// What the recaps need of the app.
+/// What a year recap needs of the app.
 @MainActor
 public struct RecapPorts {
   /// The shorter side in pixels. Throws what `ImageLoader.load` does.
@@ -26,20 +26,6 @@ public struct RecapPorts {
   }
 }
 
-/// The recaps there are, above the memories. What was read stays when it cannot be read again.
-@MainActor @Observable
-public final class RecapShelfModel {
-  public private(set) var list = RecapList(years: [], allTimeCount: 0)
-  @ObservationIgnored private let recaps: any Recaps
-
-  public init(_ recaps: any Recaps) { self.recaps = recaps }
-
-  /// Nothing says that it failed: the memories below are what the page is for.
-  public func load() async {
-    if let found = try? await recaps.list(), found != list { list = found }
-  }
-}
-
 /// One recap on its way to the screen.
 @MainActor @Observable
 public final class RecapModel {
@@ -49,11 +35,11 @@ public final class RecapModel {
     case failed
   }
 
-  public let year: Int?
+  public let year: Int
   public private(set) var content = Content.loading
   @ObservationIgnored private let recaps: any Recaps
 
-  public init(_ recaps: any Recaps, year: Int?) {
+  public init(_ recaps: any Recaps, year: Int) {
     self.recaps = recaps
     self.year = year
   }

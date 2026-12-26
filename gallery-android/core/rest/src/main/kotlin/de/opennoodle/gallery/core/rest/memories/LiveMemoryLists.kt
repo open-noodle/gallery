@@ -9,12 +9,16 @@ import de.opennoodle.gallery.core.api.ServerLists
 import de.opennoodle.gallery.core.api.ServerMemories
 import de.opennoodle.gallery.core.api.ServerMemory
 import de.opennoodle.gallery.core.api.ServerMemoryPhoto
+import de.opennoodle.gallery.core.api.SessionPort
 import de.opennoodle.gallery.core.http.HttpTransport
+import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.AppException
 import de.opennoodle.gallery.core.model.Capabilities
 import de.opennoodle.gallery.core.model.Capability
+import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.ServerText
 import de.opennoodle.gallery.core.model.Session
+import de.opennoodle.gallery.core.model.SessionState
 import de.opennoodle.gallery.core.rest.bool
 import de.opennoodle.gallery.core.rest.id
 import de.opennoodle.gallery.core.rest.int
@@ -23,11 +27,16 @@ import de.opennoodle.gallery.core.rest.rows
 import de.opennoodle.gallery.core.rest.text
 import de.opennoodle.gallery.core.rest.time
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import java.time.Instant
 import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 
 /** `GET /memories`, read by hand, as everything that older servers answer too: a row without its id is left out, and so is one without photos. */
 class LiveMemoryLists(
   private val lists: ServerLists,
+  private val sessions: SessionPort,
   private val capabilities: () -> Capabilities,
   private val today: () -> LocalDate = LocalDate::now,
   private val transport: (Session) -> HttpTransport,
@@ -42,6 +51,20 @@ class LiveMemoryLists(
     if (saved) "memories:saved" else "memories:all", setOf(MemoryLists.TOPIC), ServerMemories.serializer(), ::isSupported, eachVisit = true,
     more = { session, before -> page(session, saved, before) },
   ) { session -> page(session, saved, ServerMemories(emptyList(), 0, total(session, saved))) }
+
+  override suspend fun change(id: RemoteId, isSaved: Boolean?, seenAt: Instant?): AppError? {
+    val session = (sessions.state.value as? SessionState.Active)?.session ?: return AppError.Unauthorized
+    val body = buildJsonObject {
+      isSaved?.let { put("isSaved", it) }
+      seenAt?.let { put("seenAt", "${it.truncatedTo(ChronoUnit.MILLIS)}") }
+    }
+    return try {
+      transport(session).json("PATCH", PATH + "$id", body)
+      null
+    } catch (e: AppException) {
+      e.error
+    }
+  }
 
   /** The next page that brings anything. Those the viewer does not want, or sees no photo of, are missing from it, so a short page is not the last. */
   private suspend fun page(session: Session, saved: Boolean, before: ServerMemories): Page<ServerMemories> {
@@ -85,6 +108,7 @@ class LiveMemoryLists(
       return ServerMemory(
         json.id("id") ?: return null, json.id("ownerId") ?: return null, MemoryFacts.of(json.text("type"), json["data"] as? JsonObject ?: JsonObject(emptyMap())),
         json.bool("isSaved") ?: false, json.time("memoryAt") ?: 0, json.time("showAt"), json.time("hideAt"), photos,
+        json.time("seenAt"),
       )
     }
 

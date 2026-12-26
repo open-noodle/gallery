@@ -4,7 +4,7 @@ import SwiftUI
 import UIDesign
 
 /// Today's memories as a shelf of the Library: the lane of the Photos tab, and the way to all of them. On a day without
-/// any only the title is there: it still leads to the other memories and the recaps.
+/// any only the title is there: it still leads to the other memories.
 public struct MemoriesShelf: View {
   private let model: MemoriesModel
   private let all: () -> Void

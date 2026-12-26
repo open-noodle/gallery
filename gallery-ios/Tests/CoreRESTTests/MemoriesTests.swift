@@ -21,11 +21,16 @@ private func memory(_ n: UInt64, _ assets: String..., saved: Bool = false, more:
 private final class MemoryServer: HTTPTransport {
   let answer = Shared<@Sendable (ApiRequest) throws -> String>({ _ in "[]" })
   let sent = Shared<[String]>([])
+  let changes = Shared<[String]>([])
   /// Holds answers back while it is closed.
   let gate = Shared<Latch?>(nil)
 
   func execute(_ request: ApiRequest) async throws -> Data {
     let query = request.query.map { "\($0.0)=\($0.1.joined(separator: ","))" }.joined(separator: "&")
+    if request.method != "GET" {
+      changes.change { $0.append("\(request.method) \(request.path.joined(separator: "/")) \(String(decoding: request.body ?? Data(), as: UTF8.self))") }
+      return Data(try answer.value(request).utf8)
+    }
     sent.change { $0.append(request.path.joined(separator: "/") + (query.isEmpty ? "" : "?" + query)) }
     let answer = answer.value
     await gate.value?.wait()
@@ -286,6 +291,36 @@ struct LiveMemoriesTests {
     await eventually("lane") { ids(memories) == [3, 1] }
     #expect(server.sent.value == ["memories?for=2026-05-10"])
     #expect(local.days.value.isEmpty, "what was synced is not asked")
+  }
+
+  private func recap(_ n: UInt64, seen: Bool = false) -> String {
+    #"""
+    {"id":"\#(RemoteId.number(n))","type":"rule","data":{"ruleId":"year_recap","context":{"year":2025}},"showAt":"2026-05-09T00:00:00.000Z",
+    \#(seen ? #""seenAt":"2026-05-10T08:00:00.000Z","# : "")"assets":[\#(asset(100 + n))]}
+    """#
+  }
+
+  /// Whatever order they come in, also of a start without the server.
+  @Test func aNewYearRecapIsFirstUntilItIsOpened() async {
+    let new = "[\(memory(3, asset(103))),\(recap(1))]", seen = "[\(memory(3, asset(103))),\(recap(1, seen: true))]"
+    server.answer.value = { _ in new }
+    let memories = make()
+    await eventually("the recap first") { ids(memories) == [1, 3] }
+    #expect(memories.lane.value?.first?.recapYear == 2025)
+    server.answer.value = { _ in seen }
+    await memories.markSeen(.number(1))
+    await eventually("the recap in its place") { ids(memories) == [3, 1] }
+    #expect(server.changes.value == ["PATCH memories/\(RemoteId.number(1)) {\"seenAt\":\"2026-05-10T10:00:00Z\"}"])
+  }
+
+  @Test func aMemoryIsSavedByTheServerOrNotAtAll() async {
+    says(3)
+    let memories = make()
+    await eventually("lane") { ids(memories) == [3] }
+    #expect(await memories.setSaved(.number(3), true))
+    #expect(server.changes.value == ["PATCH memories/\(RemoteId.number(3)) {\"isSaved\":true}"])
+    refuses()
+    #expect(await !memories.setSaved(.number(3), false))
   }
 
   @Test func noMemoriesOfTheServersIsAnAnswer() async {

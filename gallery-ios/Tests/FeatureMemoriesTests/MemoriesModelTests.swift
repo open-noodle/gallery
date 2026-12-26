@@ -18,6 +18,8 @@ private final class Source: Memories {
   let space = Mutex<RemoteId?>(nil)
   let gate = Mutex<CheckedContinuation<Void, Never>?>(nil)
   let holds = Mutex(false)
+  let changed = Mutex<[String]>([])
+  let takesChanges = Mutex(true)
 
   func refresh() { refreshed.withLock { $0 += 1 } }
 
@@ -31,6 +33,15 @@ private final class Source: Memories {
   func synced(saved: Bool) async -> [Memory] { here.withLock { $0.filter { !saved || $0.isSaved } } }
   func one(_ id: RemoteId) async -> Memory? { here.withLock { $0.first { $0.id == id } } }
   func space(of _: MemoryPhoto) async -> RemoteId? { space.withLock { $0 } }
+  func markSeen(_ id: RemoteId) async { changed.withLock { $0.append("\(id.low) seen") } }
+  func setSaved(_ id: RemoteId, _ on: Bool) async -> Bool {
+    changed.withLock { $0.append("\(id.low) saved \(on)") }
+    return takesChanges.withLock { $0 }
+  }
+}
+
+private struct NoRecaps: Recaps {
+  func recap(_: Int) async throws -> Recap { throw AppError.unreachable }
 }
 
 @MainActor private final class Places: MemoryPlaces {
@@ -45,11 +56,12 @@ private final class Source: Memories {
 struct MemoriesModelTests {
   private let source = Source()
 
-  private func make() -> (MemoriesModel, said: () -> [String]) {
+  private func make(recaps: Bool = false) -> (MemoriesModel, said: () -> [String]) {
     final class Said { var all: [String] = [] }
     let said = Said()
     var ports = MemoryPorts(source, MemoryPictures { _, _, _ in throw ImageError.missing }, strings: StringCatalog.shared.strings(.english))
     ports.say = { said.all.append($0) }
+    if recaps { ports.recaps = RecapPorts(NoRecaps()) { _, _ in throw ImageError.missing } }
     return (MemoriesModel(ports), { said.all })
   }
 
@@ -101,6 +113,62 @@ struct MemoriesModelTests {
     await until { model.lane.count == 2 }
     await model.follow(nil)
     #expect(model.open?.play.memories.count == 2)
+  }
+
+  @Test func aYearRecapOpensItsPagesAndIsNotPlayed() async {
+    let (model, _) = make(recaps: true), all = [yearRecap(1), memory(2), memory(3)]
+    model.open(all, at: 0)
+    #expect(model.recap?.id == all[0].id && model.open == nil)
+    model.open(all, at: 1)
+    #expect(model.open == nil, "one thing is open at a time")
+    model.closeRecap()
+    model.open(all, at: 2, photo: 1)
+    #expect(model.open?.play.memories.map(\.id.low) == [2, 3] && model.open?.play.memory == 1 && model.open?.play.photo == 1)
+  }
+
+  @Test func withoutPagesAYearRecapPlaysItsPhotos() {
+    let (model, _) = make()
+    model.open([yearRecap(1), memory(2)], at: 0)
+    #expect(model.recap == nil && model.open?.play.memories.count == 2)
+  }
+
+  @Test func aLinkToTodaysMemoriesPassesOverTheRecapAndOneToItOpensIt() async {
+    let (model, _) = make(recaps: true)
+    source.here.withLock { $0 = [yearRecap(1)] }
+    await model.follow(yearRecap(1).id)
+    #expect(model.recap != nil)
+    model.closeRecap()
+    source.lane.set([yearRecap(1), memory(2)])
+    let run = Task { await model.run() }
+    defer { run.cancel() }
+    await until { model.lane.count == 2 }
+    await model.follow(nil)
+    #expect(model.recap == nil && model.open?.play.current?.id == memory(2).id)
+  }
+
+  @Test func aRecapIsSaidToBeSeenOnceAndIsSaved() async {
+    let (model, said) = make(recaps: true)
+    model.open([yearRecap(1)], at: 0)
+    await model.sawRecap()
+    #expect(await model.saveRecap(true))
+    model.closeRecap()
+    model.open([yearRecap(2, seen: true)], at: 0)
+    await model.sawRecap()
+    #expect(source.changed.withLock { $0 } == ["1 seen", "1 saved true"] && said().isEmpty)
+    source.takesChanges.withLock { $0 = false }
+    #expect(await !model.saveRecap(true))
+    #expect(said().count == 1)
+  }
+
+  /// The same cases as the web's and the server's.
+  @Test func aNewRecapIsFirstForAWeekOrUntilItIsOpened() {
+    func order(_ recap: Memory, _ month: Int, _ day: Int, year: Int = 2026) -> [UInt64] {
+      [memory(5), recap, memory(6)].newRecapFirst(on: CalendarDay(year: year, month: month, day: day)).map(\.id.low)
+    }
+    #expect(order(yearRecap(1), 1, 1) == [1, 5, 6] && order(yearRecap(1), 1, 7) == [1, 5, 6])
+    #expect(order(yearRecap(1), 1, 8) == [5, 1, 6] && order(yearRecap(1), 12, 31, year: 2025) == [5, 1, 6])
+    #expect(order(yearRecap(1, seen: true), 1, 1) == [5, 1, 6])
+    #expect(order(memory(1), 1, 1) == [5, 1, 6])
   }
 
   /// #1047: `view_in_timeline_destination.dart`.
