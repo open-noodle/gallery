@@ -24,6 +24,7 @@ fork_surface:
       - server/test/gallery/**
     web:
       - web/src/lib/gallery/**
+      - web/src/routes/(user)/create/**
       # FUTO Backups is hidden: its pages redirect (web/src/lib/gallery/futo-backups.ts)
       - web/src/routes/admin/backups/+layout.ts
       - web/src/**/*.gallery.spec.ts
@@ -41,6 +42,7 @@ fork_surface:
       - machine-learning/test_metrics.py
       - machine-learning/test_depth_estimation.py
       - machine-learning/test_letterbox.py
+      - machine-learning/test_face_landmarks.py
     database:
       - server/src/schema/migrations-gallery/**
     ci:
@@ -439,6 +441,7 @@ features:
       - machine-learning/test_metrics.py
       - machine-learning/test_depth_estimation.py
       - machine-learning/test_letterbox.py
+      - machine-learning/test_face_landmarks.py
       - server/src/services/pet-detection.service.ts
       - server/src/services/classification.service.ts
       - server/src/services/duplicate.service.ts

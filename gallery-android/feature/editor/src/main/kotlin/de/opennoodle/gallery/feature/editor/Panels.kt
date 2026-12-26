@@ -7,20 +7,31 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -28,13 +39,34 @@ import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
 import de.opennoodle.gallery.core.rest.editor.Adjust
+import de.opennoodle.gallery.core.rest.editor.AdjustSupport
+import de.opennoodle.gallery.core.rest.editor.Amount
+import de.opennoodle.gallery.core.rest.editor.AppliedLook
+import de.opennoodle.gallery.core.rest.editor.CropGuide
+import de.opennoodle.gallery.core.rest.editor.CropGuideChoice
 import de.opennoodle.gallery.core.rest.editor.CropRatio
+import de.opennoodle.gallery.core.rest.editor.EditDraft
+import de.opennoodle.gallery.core.rest.editor.Look
+import de.opennoodle.gallery.core.rest.editor.Portrait
+import de.opennoodle.gallery.core.rest.editor.PortraitAim
+import de.opennoodle.gallery.core.rest.editor.PortraitLight
 import de.opennoodle.gallery.ui.design.components.ActionRow
+import de.opennoodle.gallery.ui.design.components.ChoiceSheet
+import de.opennoodle.gallery.ui.design.components.Icons
 import de.opennoodle.gallery.ui.design.components.RoundButton
+import de.opennoodle.gallery.ui.design.components.SecondButton
+import de.opennoodle.gallery.ui.design.strings.LocalStrings
 import de.opennoodle.gallery.ui.design.strings.S
-import de.opennoodle.gallery.ui.design.theme.OnPhoto
 import de.opennoodle.gallery.ui.design.strings.StringKey
 import de.opennoodle.gallery.ui.design.strings.tr
+import de.opennoodle.gallery.ui.design.theme.OnPhoto
+import de.opennoodle.gallery.ui.editing.LabelledSlider
+import de.opennoodle.gallery.ui.editing.LocalDrawing
+import de.opennoodle.gallery.ui.editing.LookPicker
+import de.opennoodle.gallery.ui.editing.PictureTile
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import java.text.NumberFormat
 import kotlin.math.roundToInt
 
 /** Turns, mirrors and shapes (`_TransformControls`, `_AspectRatioSelector`). */
@@ -92,16 +124,232 @@ private fun ToolButton(
   RoundButton(icon, tr(label), tag, if (turned) Modifier.rotate(90f) else Modifier, OnPhoto.content, enabled, onClick)
 }
 
+/** Straightening, drawing the crop and the lines over it. [degrees] is null where the server cannot straighten. */
+@Composable
+internal fun LevelPanel(
+  degrees: Double?,
+  said: Straightened?,
+  drawing: Boolean,
+  guide: CropGuideChoice,
+  enabled: Boolean,
+  onMove: (Double) -> Unit,
+  onSettle: () -> Unit,
+  onStraighten: () -> Unit,
+  onDraw: () -> Unit,
+  onGuide: (CropGuideChoice) -> Unit,
+) {
+  var choosing by remember { mutableStateOf(false) }
+  Column(Modifier.fillMaxWidth().padding(top = 8.dp), Arrangement.spacedBy(4.dp)) {
+    if (degrees != null) {
+      val shown = decimal(degrees) + "°"
+      LabelledSlider(
+        tr(S.editor_adjust_straighten), shown, degrees, Adjust.STRAIGHTEN, enabled, "straighten", onMove, onSettle, { onMove(0.0); onSettle() },
+        Modifier.padding(horizontal = 20.dp),
+      )
+    }
+    Row(
+      Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically,
+    ) {
+      if (degrees != null) {
+        SecondButton(
+          tr(S.editor_straighten_auto), onStraighten, Modifier.testTag("straighten-auto"), enabled, icon = EditorIcons.Straighten, fill = false, small = true,
+        )
+      }
+      FilterChip(
+        selected = drawing, onClick = onDraw, enabled = enabled, label = { Text(tr(S.editor_draw_box)) },
+        leadingIcon = { Icon(EditorIcons.DrawBox, null, Modifier.size(18.dp)) }, modifier = Modifier.heightIn(min = 48.dp).testTag("draw-box"),
+      )
+      val name = guideName(guide.guide)
+      SecondButton(
+        tr(S.editor_guides), { choosing = true }, Modifier.testTag("guides").semantics { stateDescription = name }, enabled, icon = EditorIcons.Guides,
+        fill = false, small = true,
+      )
+      if (guide.guide.canTurn) RoundButton(EditorIcons.Flip, tr(S.editor_guide_turn), "guide-turn", Modifier, OnPhoto.content, enabled) { onGuide(guide.turned()) }
+    }
+    val hint = when {
+      drawing -> S.editor_draw_box_hint
+      said == Straightened.Already -> S.editor_straighten_already
+      said == Straightened.Unclear -> S.editor_straighten_unclear
+      else -> null
+    }
+    if (hint != null) {
+      Text(
+        tr(hint), Modifier.padding(horizontal = 20.dp, vertical = 4.dp).testTag("crop-hint").semantics { liveRegion = LiveRegionMode.Polite },
+        style = MaterialTheme.typography.bodyMedium, color = OnPhoto.content.copy(alpha = .7f),
+      )
+    }
+  }
+  if (choosing) {
+    val names = CropGuide.entries.associateWith { guideName(it) }
+    ChoiceSheet(
+      tr(S.editor_guides), CropGuide.entries, { names.getValue(it) },
+      onPick = {
+        if (it != guide.guide) onGuide(CropGuideChoice(it))
+        choosing = false
+      },
+      onDismiss = { choosing = false }, selected = guide.guide, tag = { it.wire },
+    )
+  }
+}
+
+@Composable
+private fun guideName(guide: CropGuide): String = tr(
+  when (guide) {
+    CropGuide.Thirds -> S.editor_guide_thirds
+    CropGuide.Golden -> S.editor_guide_golden
+    CropGuide.Squares -> S.editor_guide_squares
+    CropGuide.Center -> S.editor_guide_center
+    CropGuide.Diagonal -> S.editor_guide_diagonal
+    CropGuide.Triangle -> S.editor_guide_triangle
+    CropGuide.Spiral -> S.editor_guide_spiral
+    CropGuide.None -> S.editor_guide_none
+  },
+)
+
+/** Auto and the one-tap looks, each shown on the photo itself. A strength under a finger is one step of undo once it is let go. */
+@Composable
+internal fun LooksPanel(draft: EditDraft, samples: Samples?, enabled: Boolean, onMove: (AppliedLook) -> Unit, onSettle: () -> Unit, onPick: (Look?) -> Unit, onAuto: () -> Unit) {
+  val invert = draft.adjust.invert
+  val drawing = LocalDrawing.current
+  val pictures by produceState(emptyMap<Look?, ImageBitmap>(), samples, invert) {
+    val small = samples?.small ?: return@produceState
+    value = withContext(drawing) { small.looks(invert) }
+  }
+  val chosen = draft.look
+  Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(4.dp)) {
+    LookPicker(
+      pictures, chosen?.look, isOriginal = draft.isOriginal, chosen?.strength ?: 100.0, enabled, onMove = { to -> chosen?.let { onMove(it.copy(strength = to)) } },
+      onSettle, onPick,
+    )
+    AutoButton(enabled && samples != null, Modifier.padding(horizontal = 20.dp), onAuto)
+  }
+}
+
 /**
- * Exposure, contrast and saturation from -100 to 100, and invert (`AdjustPanel.svelte`). A slider under a finger is one step of
- * undo once it is let go.
+ * Blur and light by how near things are (the web's Portrait). It opens once the server has the photo's depth map, which it makes the
+ * first time.
  */
 @Composable
-internal fun AdjustPanel(adjust: Adjust, enabled: Boolean, onMove: (Adjust) -> Unit, onSettle: () -> Unit, onChange: (Adjust) -> Unit) {
+internal fun PortraitPanel(
+  portrait: Portrait, depth: Depth, samples: Samples?, showsDepth: Boolean, enabled: Boolean, onRetry: () -> Unit, onMove: ((Portrait) -> Portrait) -> Unit,
+  onSettle: () -> Unit, onLight: (PortraitLight) -> Unit, onShowDepth: () -> Unit,
+) {
+  if (depth !is Depth.Ready) {
+    val failed = depth == Depth.Failed
+    Column(
+      Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp).semantics { liveRegion = LiveRegionMode.Polite }, Arrangement.spacedBy(12.dp),
+    ) {
+      Text(tr(if (failed) S.editor_depth_failed else S.editor_depth_loading), Modifier.testTag("depth-state"), style = MaterialTheme.typography.bodyLarge)
+      if (failed) SecondButton(tr(S.retry), onRetry, Modifier.testTag("depth-retry"), enabled, fill = false, small = true)
+      else LinearProgressIndicator(Modifier.fillMaxWidth())
+    }
+    return
+  }
+  val drawing = LocalDrawing.current
+  // Only what is lit decides what the pictures show.
+  val aim = if (portrait.isActive) PortraitAim(portrait.focus, portrait.lightX, portrait.lightY, portrait.lightSize) else depth.aim
+  val pictures by produceState(emptyMap<PortraitLight, ImageBitmap>(), samples, depth, aim) {
+    val small = samples?.small ?: return@produceState
+    // A moving Focus draws them once it rests.
+    if (value.isNotEmpty()) delay(150)
+    value = withContext(drawing) { small.lights(depth.map, aim) }
+  }
+  Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(2.dp)) {
+    Text(
+      tr(S.editor_portrait_hint), Modifier.padding(horizontal = 20.dp), style = MaterialTheme.typography.bodyMedium, color = OnPhoto.content.copy(alpha = .7f),
+    )
+    Row(
+      Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp).selectableGroup(),
+      Arrangement.spacedBy(8.dp),
+    ) {
+      for (light in PortraitLight.entries) {
+        PictureTile(lightName(light), pictures[light], portrait.light == light, enabled, "light-${light.name}") { onLight(light) }
+      }
+    }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp), Arrangement.spacedBy(2.dp)) {
+      if (portrait.hasLight) {
+        val percent = NumberFormat.getPercentInstance(LocalStrings.current.locale.locale).format(portrait.lightStrength / 100)
+        LabelledSlider(
+          tr(S.editor_strength), percent, portrait.lightStrength, 10.0..100.0, enabled, "light-strength",
+          { to -> onMove { it.copy(lightStrength = to.roundToInt().toDouble()) } }, onSettle, null,
+        )
+      }
+      LabelledSlider(
+        tr(S.editor_adjust_blur), if (portrait.blur == 0.0) "0" else Portrait.aperture(portrait.blur), portrait.blur, Portrait.PERCENT, enabled, "blur",
+        { to -> onMove { it.copy(blur = to.roundToInt().toDouble()) } }, onSettle, { onMove { it.copy(blur = 0.0) }; onSettle() },
+      )
+      LabelledSlider(
+        tr(S.editor_adjust_backdrop), portrait.backdrop.roundToInt().let { if (it > 0) "+$it" else "$it" }, portrait.backdrop, Portrait.EITHER_WAY, enabled,
+        "backdrop", { to -> onMove { it.copy(backdrop = to.roundToInt().toDouble()) } }, onSettle, { onMove { it.copy(backdrop = 0.0) }; onSettle() },
+      )
+      LabelledSlider(
+        tr(S.editor_adjust_focus), "${aim.focus.roundToInt()}", aim.focus, Portrait.PERCENT, enabled && portrait.isActive, "focus",
+        { to -> onMove { it.copy(focus = to.roundToInt().toDouble()) } }, onSettle, null,
+      )
+      FilterChip(
+        selected = showsDepth, onClick = onShowDepth, enabled = enabled, label = { Text(tr(S.editor_depth_show)) },
+        leadingIcon = { Icon(EditorIcons.Depth, null, Modifier.size(18.dp)) }, modifier = Modifier.heightIn(min = 48.dp).testTag("show-depth"),
+      )
+    }
+  }
+}
+
+@Composable
+internal fun lightName(light: PortraitLight): String = tr(
+  when (light) {
+    PortraitLight.Natural -> S.editor_portrait_natural
+    PortraitLight.Studio -> S.editor_portrait_studio
+    PortraitLight.Contour -> S.editor_portrait_contour
+    PortraitLight.Stage -> S.editor_portrait_stage
+    PortraitLight.StageMono -> S.editor_portrait_stageMono
+    PortraitLight.HighKey -> S.editor_portrait_highKey
+  },
+)
+
+@Composable
+private fun AutoButton(enabled: Boolean, modifier: Modifier, onAuto: () -> Unit) =
+  SecondButton(tr(S.editor_auto), onAuto, modifier.testTag("auto"), enabled, icon = EditorIcons.Auto, fill = false, small = true)
+
+/**
+ * The colour sliders and invert (the web's Everything panel). An older server knows only the first three, and has no Auto. A slider
+ * under a finger is one step of undo once it is let go.
+ */
+@Composable
+internal fun AdjustPanel(
+  adjust: Adjust, support: AdjustSupport, enabled: Boolean, hasSamples: Boolean, showsTones: Boolean, onMove: (Adjust) -> Unit, onSettle: () -> Unit,
+  onChange: (Adjust) -> Unit, onAuto: () -> Unit, onTones: () -> Unit,
+) {
+  @Composable
+  fun slider(amount: Amount) {
+    val value = adjust[amount]
+    val shown = value.roundToInt().let { if (it > 0) "+$it" else "$it" }
+    LabelledSlider(
+      tr(amountName(amount)), shown, value, amount.range, enabled, amount.wire, { onMove(adjust.with(amount, it.roundToInt().toDouble())) }, onSettle,
+      { onChange(adjust.with(amount, 0.0)) },
+    )
+  }
+
+  @Composable
+  fun group(title: StringKey, vararg amounts: Amount) {
+    Text(tr(title), Modifier.padding(top = 10.dp).semantics { heading() }, style = MaterialTheme.typography.titleSmall)
+    for (amount in amounts) slider(amount)
+  }
+
   Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-    Amount(S.editor_adjust_exposure, adjust.exposure, enabled, "exposure", { onMove(adjust.copy(exposure = it)) }, onSettle)
-    Amount(S.editor_adjust_contrast, adjust.contrast, enabled, "contrast", { onMove(adjust.copy(contrast = it)) }, onSettle)
-    Amount(S.editor_adjust_saturation, adjust.saturation, enabled, "saturation", { onMove(adjust.copy(saturation = it)) }, onSettle)
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+      if (support.looks) AutoButton(enabled && hasSamples, Modifier, onAuto)
+      FilterChip(
+        selected = showsTones, onClick = onTones, enabled = enabled, label = { Text(tr(S.editor_histogram)) },
+        leadingIcon = { Icon(EditorIcons.Histogram, null, Modifier.size(18.dp)) }, modifier = Modifier.heightIn(min = 48.dp).testTag("tones"),
+      )
+    }
+    if (support.looks) {
+      group(S.editor_light, Amount.Exposure, Amount.Contrast, Amount.Highlights, Amount.Shadows)
+      group(S.color, Amount.Saturation, Amount.Vibrance, Amount.Warmth, Amount.Tint)
+      group(S.editor_effects, Amount.Fade, Amount.Vignette)
+    } else {
+      for (amount in Amount.entries) if (amount.isFirst) slider(amount)
+    }
     val label = tr(S.editor_adjust_invert)
     Row(
       Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics(mergeDescendants = true) {
@@ -117,31 +365,34 @@ internal fun AdjustPanel(adjust: Adjust, enabled: Boolean, onMove: (Adjust) -> U
   }
 }
 
+internal fun amountName(amount: Amount): StringKey = when (amount) {
+  Amount.Exposure -> S.editor_adjust_exposure
+  Amount.Contrast -> S.editor_adjust_contrast
+  Amount.Saturation -> S.editor_adjust_saturation
+  Amount.Highlights -> S.editor_adjust_highlights
+  Amount.Shadows -> S.editor_adjust_shadows
+  Amount.Warmth -> S.editor_adjust_warmth
+  Amount.Tint -> S.editor_adjust_tint
+  Amount.Vibrance -> S.editor_adjust_vibrance
+  Amount.Fade -> S.editor_adjust_fade
+  Amount.Vignette -> S.editor_adjust_vignette
+}
+
+/** One digit after the point, as the language writes it. */
 @Composable
-private fun Amount(name: StringKey, value: Double, enabled: Boolean, tag: String, onMove: (Double) -> Unit, onSettle: () -> Unit) {
-  val label = tr(name)
-  val shown = value.roundToInt().let { if (it > 0) "+$it" else "$it" }
-  Column(Modifier.fillMaxWidth()) {
-    Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
-      Text(label, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
-      Text(shown, style = MaterialTheme.typography.labelLarge)
-    }
-    Slider(
-      value = value.toFloat(),
-      onValueChange = { onMove(it.roundToInt().toDouble()) },
-      onValueChangeFinished = onSettle,
-      valueRange = -100f..100f,
-      enabled = enabled,
-      modifier = Modifier.fillMaxWidth().testTag(tag).semantics {
-        contentDescription = label
-        stateDescription = shown
-      },
-    )
-  }
+internal fun decimal(value: Double): String = NumberFormat.getNumberInstance(LocalStrings.current.locale.locale).apply {
+  minimumFractionDigits = 1
+  maximumFractionDigits = 1
+}.format(value)
+
+/** Below every tool: the list of what was done. */
+@Composable
+internal fun HistoryRow(enabled: Boolean, onOpen: () -> Unit) {
+  ActionRow(Icons.History, tr(S.editor_history), "history", Modifier.padding(top = 4.dp), enabled = enabled, onClick = onOpen)
 }
 
 /** Below every tool: back to the photo as it was taken. It removes the edits: red. */
 @Composable
 internal fun ResetRow(enabled: Boolean, onReset: () -> Unit) {
-  ActionRow(EditorIcons.Reset, tr(S.editor_reset_all_changes), "reset", Modifier.padding(top = 4.dp), enabled = enabled, danger = true, onClick = onReset)
+  ActionRow(EditorIcons.Reset, tr(S.editor_reset_all_changes), "reset", enabled = enabled, danger = true, onClick = onReset)
 }

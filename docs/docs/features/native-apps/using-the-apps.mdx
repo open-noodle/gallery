@@ -110,9 +110,36 @@ the viewer.
 
 ### Editing
 
-**Edit** opens the editor: crop (free, original or square), rotate, flip, adjust exposure, contrast and saturation, and
-invert a film negative. For a video, the editor trims it. Edits are saved on your server, which keeps the original, so they
-need a connection.
+**Edit** opens the editor. For a photo it has these parts:
+
+- **Looks**: one-tap styles shown on your own photo, with a strength, and **Auto**, which works out the values for you.
+- **Adjust**: sliders for light, color and effects, and inverting a film negative.
+- **Portrait**: blurs what is behind someone and changes the light on them. It appears when your server has
+  [Spatial Scene](/features/spatial-scene) turned on.
+- **Lenses**: cat ears, sunglasses, big eyes and more, put on every face in the photo.
+- **Markup**: draw with a pen, highlighter or pencil, and add text, arrows, shapes, stickers, a magnifier or your signature.
+  The sticker list starts with **Your stickers**, where you can upload your own pictures.
+- **Crop**: shapes, rotate and flip, **Straighten** by hand or automatically, **Draw a box** around the part to keep, and a
+  choice of guide lines.
+
+For a video, the editor trims it. Edits are saved on your server, which keeps the original, so they need a connection.
+[Photo and video editing](/features/editing) explains each tool. Looks, the newer sliders, Lenses, Markup and straightening
+appear when your server is recent enough to have them.
+
+To keep the photo as it is and get the edited version as a second one, open the **⋮** or **⋯** menu beside **Save** and choose
+**Save a copy**. It appears when your server supports it; [Save or Save a Copy](/features/editing#save-or-save-a-copy) compares
+the two.
+
+#### Photos that are only on your phone
+
+You can also edit a photo that is not on your server, or one that is on your phone while the server cannot be reached.
+Saving then adds a **new photo** to your phone and leaves the original as it is. The new photo keeps the date, the camera
+details and, if the app may read it, the place. It is backed up like any other photo if its album or folder is selected
+for backup; on Android it is in the same folder as downloads.
+
+**Portrait** and trimming videos need the server. So does finding faces for **Lenses**: here you drag a lens onto the eyes
+yourself. A Live Photo or motion photo is edited as a still, so the new photo has no
+motion. If you already edited a photo on the server, wait until the server is back to edit it again.
 
 ## Albums
 
@@ -155,7 +182,7 @@ timeline, leave it, or delete it.
   album, a Space, a person or an album on this device. Touch and hold a pin to move it or unpin it.
 - **Favorites**, **Videos** and **Recently added**.
 - **People**, **Places** (with the **Map**) and **Memories**.
-- A list: **Recently taken**, **Archive**, **Locked Folder**, **Trash**, **Shared links**, **Partners**, **Folders**,
+- A list: **Create**, **Recently taken**, **Archive**, **Locked Folder**, **Trash**, **Shared links**, **Partners**, **Folders**,
   **On this device** (the albums on your phone), **Cleanup** (where the server offers it) and, on iPhone, **Backup**.
 
 A page you put in the tab bar is left out of Collections. If you take Collections out of the tab bar, it opens from your
@@ -189,6 +216,28 @@ the map turned on.
 Memories appear at the top of the Library and in Collections: photos from this day in earlier years, recent trips, people
 and more, as your server makes them. Tap one to play it. **Show memories** in
 the display options or the Photo grid settings hides them.
+
+## Create
+
+**Create** in Collections turns photos into a collage, as [on the web](/features/create). Describe the photos in a short
+sentence, start with one of today's memories, or select photos on the Library and choose **Create collage** in the
+selection's menu.
+
+In the collage, drag a photo to move it in its frame. Tap it to zoom, replace or remove it. In a grid, pull a line
+between two photos to change their size. Type a title, then drag it to where you want it, or tap it to change the words. The
+layouts, title fonts and colors are the same as on the web.
+
+Under **Looks**, a look changes every photo. Tap a photo first to change only that one. Under **Markup**, draw over the
+collage and add shapes, text, stickers or your signature, with the same tools as in the photo editor.
+
+**Save** uploads the collage to your photos. If your server cannot be reached, the app keeps the collage and uploads it
+later. It is not saved to your phone's own photos.
+
+Describing photos needs your server. In the read-only mode, Create is left out.
+
+On an iPhone with Apple Intelligence turned on, Apple's model on the phone can help with long sentences: it picks out the
+words that can be seen in a photo, such as "snowed" in "it snowed the whole time". This happens on the phone. The sentence
+goes to your own server and nowhere else.
 
 ## Locked folder
 
@@ -236,7 +285,9 @@ looked at, and their thumbnails, are kept on the phone up to a limit you can set
 thumbnails of your whole library in the background while you are on Wi-Fi, so the grid shows pictures even without a
 server.
 
-Changes that need the server (editing, the locked folder, sharing a link) tell you that the server cannot be reached, and
+You can edit photos whose file is on your phone; see [Photos that are only on your phone](#photos-that-are-only-on-your-phone).
+
+Changes that need the server (editing any other photo, the locked folder, sharing a link) tell you that the server cannot be reached, and
 nothing is changed until you are back online. Backup waits and goes on by itself.
 
 ## Read-only mode

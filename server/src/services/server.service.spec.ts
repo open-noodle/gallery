@@ -166,6 +166,7 @@ describe(ServerService.name, () => {
         spatialScene: false,
         dataSaverVideo: false,
         rawUpload: true,
+        editCopy: true,
       });
       expect(mocks.systemMetadata.get).toHaveBeenCalled();
     });

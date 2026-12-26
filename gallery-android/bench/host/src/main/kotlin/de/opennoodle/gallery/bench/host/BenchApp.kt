@@ -30,6 +30,9 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.opennoodle.gallery.core.api.ActionContext
+import de.opennoodle.gallery.core.rest.editor.CropBox
+import de.opennoodle.gallery.core.rest.editor.DepthMap
+import de.opennoodle.gallery.core.rest.editor.StickerMemory
 import de.opennoodle.gallery.feature.actions.ActionTransfers
 import de.opennoodle.gallery.core.api.AppSettings
 import de.opennoodle.gallery.core.api.AppSettingsPort
@@ -41,11 +44,11 @@ import de.opennoodle.gallery.core.api.DeviceAlbumId
 import de.opennoodle.gallery.core.api.AlbumSelection
 import de.opennoodle.gallery.core.api.GridPlace
 import de.opennoodle.gallery.core.api.IndexSnapshot
-import de.opennoodle.gallery.core.api.LibraryView
 import de.opennoodle.gallery.core.api.Mutation
 import de.opennoodle.gallery.core.api.MutationResult
 import de.opennoodle.gallery.core.api.PageTimelines
 import de.opennoodle.gallery.core.api.PeopleQuery
+import de.opennoodle.gallery.ui.editing.MarkupKept
 import de.opennoodle.gallery.ui.timeline.PhotoPlaces
 import de.opennoodle.gallery.core.api.RowChange
 import de.opennoodle.gallery.core.api.Selection
@@ -81,12 +84,19 @@ import de.opennoodle.gallery.core.rest.cleanup.ServerKind
 import de.opennoodle.gallery.core.rest.cleanup.Support
 import de.opennoodle.gallery.core.rest.cleanup.monthDayOf
 import de.opennoodle.gallery.core.rest.editor.Adjust
+import de.opennoodle.gallery.core.rest.editor.AdjustRead
+import de.opennoodle.gallery.core.rest.editor.AdjustSupport
+import de.opennoodle.gallery.core.rest.editor.CropGuideChoice
 import de.opennoodle.gallery.core.rest.editor.EditAction
 import de.opennoodle.gallery.core.rest.editor.EditCalls
+import de.opennoodle.gallery.core.rest.editor.EditCopy
 import de.opennoodle.gallery.core.rest.editor.EditSession
 import de.opennoodle.gallery.core.rest.editor.EditTools
 import de.opennoodle.gallery.core.rest.editor.EditedPhoto
+import de.opennoodle.gallery.core.rest.editor.MarkupRead
+import de.opennoodle.gallery.core.rest.editor.MarkupUpload
 import de.opennoodle.gallery.core.rest.editor.PhotoSize
+import de.opennoodle.gallery.core.rest.editor.Signature
 import de.opennoodle.gallery.core.rest.editor.Trim
 import de.opennoodle.gallery.core.rest.search.ListSearch
 import de.opennoodle.gallery.core.rest.search.PersonFace
@@ -314,7 +324,7 @@ class BenchApp(private val activity: ComponentActivity, val core: FakeCore, val 
   )
   private val people = PeopleModel(work, collections, settings, collectionContext, fixed = PeopleQuery())
 
-  /** Library's rows in the order of `Registry.library`. */
+  /** Library's rows in the order of `Registry.library`, but for Create, which needs a server to describe to. */
   private val rows = listOf(
     listRows(library, PhotoList.RecentlyTaken, PhotoList.Archive),
     lockedRows(flowOf(capabilities)),
@@ -585,7 +595,17 @@ class BenchApp(private val activity: ComponentActivity, val core: FakeCore, val 
     override val online = this@BenchApp.online
     override fun session(photo: RemoteId, tools: EditTools, kept: EditSession.Kept?, scope: CoroutineScope) = EditSession(photo, tools, EditServer, emptyFlow(), scope, kept)
     override suspend fun picture(photo: RemoteId, longest: Int): Bitmap = editorPicture(PREVIEWS.jpeg(photo.low), longest)
+    override val makesDepth = true
+
+    /** Something near in the middle of something far. */
+    override suspend fun depth(photo: RemoteId) =
+      DepthMap(ByteArray(120 * 90) { if (it % 120 in 40..80 && it / 120 > 20) 200.toByte() else 30 }, 120, 90)
     override fun clip(photo: RemoteId): EditorClip? = null
+    override var cropGuide = CropGuideChoice()
+    override val markup = object : MarkupKept {
+      override var signature: Signature? = null
+      override var stickers = StickerMemory()
+    }
     override fun saved(photo: RemoteId) = Unit
   }
 
@@ -593,8 +613,16 @@ class BenchApp(private val activity: ComponentActivity, val core: FakeCore, val 
     override suspend fun photo(id: RemoteId) = EditedPhoto(PhotoSize(4032, 3024), false, null)
     override suspend fun edits(id: RemoteId) = emptyList<EditAction>()
     override suspend fun saveEdits(id: RemoteId, actions: List<EditAction>) = Unit
-    override suspend fun adjust(id: RemoteId) = Adjust.Neutral
-    override suspend fun saveAdjust(id: RemoteId, adjust: Adjust) = Unit
+    override suspend fun adjust(id: RemoteId) = AdjustRead(support = AdjustSupport(looks = true, straighten = true, portrait = true))
+    override suspend fun saveAdjust(id: RemoteId, adjust: Adjust, support: AdjustSupport) = Unit
+    override suspend fun removeAdjust(id: RemoteId) = Unit
+    override suspend fun saveCopy(id: RemoteId, actions: List<EditAction>, adjust: Adjust?, support: AdjustSupport, markup: MarkupUpload?) = EditCopy(id, true)
+    override suspend fun markup(id: RemoteId) = MarkupRead()
+    override suspend fun saveMarkup(id: RemoteId, markup: MarkupUpload) = Unit
+    override suspend fun removeMarkup(id: RemoteId) = Unit
+    override suspend fun faces(id: RemoteId) = emptyList<CropBox>()
+    override suspend fun hasLenses() = true
+    override suspend fun eyes(id: RemoteId) = emptyList<List<Double>>()
     override suspend fun trim(id: RemoteId): Trim? = null
     override suspend fun saveTrim(id: RemoteId, trim: Trim) = Unit
   }

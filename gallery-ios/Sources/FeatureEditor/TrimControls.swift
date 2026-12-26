@@ -28,8 +28,8 @@ struct TrimPreview: View {
     .task(id: model.focus) {
       // Only where the finger rests: a frame is a seek into the video.
       try? await Task.sleep(for: .milliseconds(150))
-      guard !Task.isCancelled, let frames = model.services.frames else { return }
-      let shown = try? await frames.frames(model.id, at: [model.focus], height: 720).first ?? nil
+      guard !Task.isCancelled, let frames = model.services.frames, let id = model.id else { return }
+      let shown = try? await frames.frames(id, at: [model.focus], height: 720).first ?? nil
       if Task.isCancelled { return }
       if let shown { frame = shown } else { missing = frame == nil }
     }
@@ -100,8 +100,10 @@ struct TrimControls: View {
       .gesture(
         DragGesture(minimumDistance: 0, coordinateSpace: .named("strip")).onChanged { g in
           let t = min(max(g.location.x / max(width, 1), 0), 1) * trim.duration
+          model.hold(true)
           if start { model.trim?.setStart(t) } else { model.trim?.setEnd(t) }
         }
+        .onEnded { _ in model.hold(false) }
       )
       .accessibilityElement()
       .accessibilityLabel(tr(start ? S.editor_trim_handle_start : S.editor_trim_handle_end))
@@ -129,11 +131,11 @@ struct TrimControls: View {
   }
 
   private func load(_ duration: Double) async {
-    guard let source = model.services.frames, duration > 0 else { return }
+    guard let source = model.services.frames, let id = model.id, duration > 0 else { return }
     let count = 10
     let times = (0..<count).map { (Double($0) + 0.5) * duration / Double(count) }
     frames = Array(repeating: nil, count: count)
-    if let read = try? await source.frames(model.id, at: times, height: Int(Self.height * scale)) { frames = read }
+    if let read = try? await source.frames(id, at: times, height: Int(Self.height * scale)) { frames = read }
   }
 }
 #endif

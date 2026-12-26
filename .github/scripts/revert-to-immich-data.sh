@@ -195,6 +195,13 @@ seed() {
   [ "$(psql_q "SELECT \"isEdited\" FROM asset WHERE id = '$photo_a'")" = t ] || fail "seed: the adjustment did not mark the photo edited"
   [ "$(psql_q "SELECT count(*) FROM asset_edit WHERE \"assetId\" = '$photo_a'")" = 0 ] || fail "seed: the adjustment wrote asset_edit"
 
+  # A drawing, kept in asset_markup: the same, with a picture of 4 by 3 pixels that covers the photo.
+  local ink='iVBORw0KGgoAAAANSUhEUgAAAAQAAAADCAYAAAC09K7GAAAAEklEQVR4nGN4amH9HxkzEBQAAMppHBVu2+bFAAAAAElFTkSuQmCC'
+  api PUT "/assets/$photo_b/markup" "$owner" "$(jq -nc --arg ink "$ink" \
+    '{marks: [{kind: "pen", color: "#e5383b", width: 6, opacity: 100, points: [0.1, 0.5, 0.9, 0.5]}], ink: $ink}')" >/dev/null
+  poll 180 "SELECT count(*) FROM asset_file WHERE \"assetId\" = '$photo_b' AND \"isEdited\"" '^[1-9]' >/dev/null
+  [ "$(psql_q "SELECT \"isEdited\" FROM asset WHERE id = '$photo_b'")" = t ] || fail "seed: the drawing did not mark the photo edited"
+
   # A space with the member as editor, holding both owners' photos.
   local space
   space=$(api POST /shared-spaces "$owner" '{"name":"Revert test"}' | jq -r .id)
@@ -476,6 +483,7 @@ gallery_assert() {
   check gallery 'favorite set on stock arrives' "$(api GET "/assets/$VIDEO" "$owner" | jq -r .isFavorite)" true
   check gallery 'trim kept' "$(api GET "/assets/$VIDEO/trim" "$owner" | jq -c '[.startTime, .endTime]')" '[1,3]'
   check gallery 'adjustment kept' "$(api GET "/assets/$PHOTO_A/adjust" "$owner" | jq -c '[.exposure, .invert]')" '[20,true]'
+  check gallery 'drawing kept' "$(api GET "/assets/$PHOTO_B/markup" "$owner" | jq -c '[.marks[].kind]')" '["pen"]'
   check gallery 'trimmed duration served again' \
     "$([ "$(api GET "/assets/$VIDEO" "$owner" | jq -r .duration)" -lt "$ORIGINAL_DURATION" ] && echo yes)" yes
   check gallery 'pet kept' "$(psql_q "SELECT count(*) FROM person WHERE name = 'Revert Pet'")" 1
@@ -577,6 +585,8 @@ assert() {
   check assert 'trimmed thumbhash cleared' "$(psql_q "SELECT thumbhash IS NULL FROM asset WHERE id = '$VIDEO'")" t
   check assert 'adjusted photo no longer edited' "$(psql_q "SELECT \"isEdited\" FROM asset WHERE id = '$PHOTO_A'")" f
   check assert 'adjusted files unreferenced' "$(psql_q "SELECT count(*) FROM asset_file WHERE \"assetId\" = '$PHOTO_A' AND \"isEdited\"")" 0
+  check assert 'drawn on photo no longer edited' "$(psql_q "SELECT \"isEdited\" FROM asset WHERE id = '$PHOTO_B'")" f
+  check assert 'files with a drawing unreferenced' "$(psql_q "SELECT count(*) FROM asset_file WHERE \"assetId\" = '$PHOTO_B' AND \"isEdited\"")" 0
   check assert 'adjusted thumbhash cleared' "$(psql_q "SELECT thumbhash IS NULL FROM asset WHERE id = '$PHOTO_A'")" t
   check assert 'depth maps removed' "$(psql_q "SELECT to_regclass('public.asset_spatial_scene') IS NULL")" t
   check assert 'video face frames removed' "$(psql_q "SELECT to_regclass('public.asset_face_video_frame') IS NULL")" t

@@ -16,7 +16,12 @@ struct ChromeState {
   var offline = false
   var isOn = Set<ViewerItemID>()
   var titles: [ViewerItemID: StringKey] = [:]
+  /// What this photo allows without a server.
+  var worksOffline: Set<ViewerItemID> = []
   var readOnly = false
+
+  /// Disabled, because the server is away.
+  @MainActor func isOff(_ item: ViewerItem) -> Bool { offline && item.needsServer && !worksOffline.contains(item.id) }
 
   @MainActor func title(_ item: ViewerItem) -> StringKey {
     isOn.contains(item.id) ? item.onTitle ?? item.title : titles[item.id] ?? item.title
@@ -118,7 +123,7 @@ final class Chrome: UIView {
         let text = strings(s.title(item))
         v.accessibilityLabel = text
         v.largeContentTitle = text
-        let off = s.offline && item.needsServer
+        let off = s.isOff(item)
         v.isEnabled = !off
         v.accessibilityValue = off ? strings(S.offline) : nil
       }
@@ -145,7 +150,7 @@ final class Chrome: UIView {
       return UIAction(title: strings(S.details), image: UIImage(systemName: "info.circle")) { [weak self] _ in self?.info() }
     }
     guard let item = items[id], let s = state else { return nil }
-    let off = s.offline && item.needsServer
+    let off = s.isOff(item)
     var attributes: UIMenuElement.Attributes = []
     if off { attributes.insert(.disabled) }
     if item.isDestructive { attributes.insert(.destructive) }
