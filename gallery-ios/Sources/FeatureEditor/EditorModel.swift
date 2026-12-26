@@ -20,6 +20,17 @@ import UIMotion
     case ready
   }
 
+  public enum Depth: Equatable, Sendable { case none, loading, ready(DepthMap), failed }
+
+  /// Where the photo was tapped, on it as it is seen, 0 to 1. Each tap is another one.
+  public struct Tapped: Equatable, Sendable {
+    public let place: UnitPoint2
+    public let count: Int
+  }
+
+  /// What Auto-straighten has to say when it moves nothing.
+  public enum Straightened: Equatable, Sendable { case already, unclear }
+
   @ObservationIgnored public let services: EditorServices
   public let id: RemoteId
   public private(set) var phase = Phase.loading
@@ -35,6 +46,31 @@ import UIMotion
   public private(set) var hasUnknownEdits = false
   public private(set) var adjustBase = ImageAdjust.neutral
   public var adjust = ImageAdjust.neutral
+  /// Which of its values the server knows; the controls of the others are hidden.
+  public private(set) var support = AdjustSupport()
+  /// The look the colours are, until one of them is moved by hand.
+  public private(set) var look: Look?
+  public private(set) var lookStrength = 100.0
+  public private(set) var depth = Depth.none
+  /// What stays sharp and is lit until someone chooses.
+  public private(set) var aim: PortraitAim?
+  public private(set) var tapped: Tapped?
+  public var showsDepth = false
+  /// A smaller copy, which a blur is drawn on while a slider moves.
+  @ObservationIgnored private(set) var draft: CGImage?
+  /// Faces are found on the edited photo, so they are only where the original has them without a crop, turn or straightening.
+  private var facesFit = false
+  /// Reset takes away what the server holds, also values this app does not know.
+  private var wasReset = false
+  /// Small copies of the untouched photo, for Auto, the looks' pictures and finding a horizon.
+  @ObservationIgnored private var sample: PixelSample?
+  @ObservationIgnored private var levelSample: PixelSample?
+  /// The next drag over the photo draws the crop.
+  public var isDrawing = false
+  /// The straighten slider is held, which is when lines to compare with help most.
+  public var isStraightening = false
+  public private(set) var straightened: Straightened?
+  public var guide: CropGuideChoice { didSet { if guide != oldValue { services.keepCropGuide(guide) } } }
   public private(set) var trimBase: TrimRange?
   public var trim: TrimRange? {
     didSet {
@@ -55,6 +91,7 @@ import UIMotion
   public init(_ services: EditorServices, id: RemoteId) {
     self.services = services
     self.id = id
+    guide = services.cropGuide()
   }
 
   var strings: Strings { services.strings }
@@ -88,8 +125,22 @@ import UIMotion
           hasUnknownEdits = list.hasUnknown
           if list.hasUnknown { offered[.transform] = .hidden } else { transformBase = TransformDraft(size: a.size, edits: list.edits) }
         }
-        adjustBase = try await colours ?? .neutral
-        picture = try await image
+        let read = try await colours ?? AdjustRead()
+        adjustBase = read.adjust
+        self.support = read.support
+        if read.support.looks { offered[.looks] = offered[.adjust] }
+        // A photo that has a portrait keeps its tab, also where no new depth maps are made.
+        if read.support.portrait, services.makesDepth() || read.adjust.portrait.isActive { offered[.portrait] = offered[.adjust] }
+        facesFit = transformBase?.isNeutral ?? false && read.adjust.straighten == 0
+        let loaded = try await image
+        picture = loaded
+        let wantsDraft = offered[.portrait, default: .hidden] != .hidden
+        (sample, levelSample, draft) = await Task.detached {
+          (
+            PixelSample(loaded, longest: 200), PixelSample(loaded, longest: 320),
+            wantsDraft ? PixelSample(loaded, longest: 640)?.picture : nil
+          )
+        }.value
       }
       if offered[.trim] != .hidden {
         let whole = trimmed?.originalDuration ?? a.durationSeconds ?? 0
@@ -98,13 +149,21 @@ import UIMotion
       transform = transformBase
       adjust = adjustBase
       trim = trimBase
+      look = nil
+      lookStrength = 100
+      wasReset = false
+      straightened = nil
+      isDrawing = false
+      (depth, aim, tapped, showsDepth) = (.none, nil, nil, false)
       tools = offered
-      guard let first = [EditorTool.transform, .adjust, .trim].first(where: { offered[$0] != .hidden }) else {
+      guard let first = [EditorTool.looks, .transform, .adjust, .trim].first(where: { offered[$0] != .hidden }) else {
         phase = .unsupported(hasUnknownEdits ? S.editor_unknown_edits : S.editor_unsupported)
         return
       }
       tool = first
       phase = .ready
+      // A saved blur shows at once, before anyone looks at its tab.
+      if adjust.portrait.isActive { Task { await loadDepth() } }
     } catch {
       phase = .failed
     }
@@ -117,7 +176,9 @@ import UIMotion
     return !now.isSame(as: was)
   }
 
-  var adjustChanged: Bool { tools[.adjust, default: .hidden] != .hidden && adjust != adjustBase }
+  var adjustChanged: Bool {
+    tools[.adjust, default: .hidden] != .hidden && (adjust != adjustBase || wasReset && support.hasMore)
+  }
 
   var trimChanged: Bool {
     guard let now = trim, let was = trimBase else { return false }
@@ -139,9 +200,160 @@ import UIMotion
   public func reset() {
     transform?.reset()
     adjust = .neutral
+    look = nil
+    straightened = nil
+    isDrawing = false
+    showsDepth = false
+    wasReset = true
     trim?.reset()
     services.feel(.toggle)
   }
+
+  // MARK: Colours
+
+  /// One slider moved by hand: the colours are no look any more.
+  public func set(_ amount: ImageAdjust.Amount, _ value: Double) {
+    guard adjust[amount] != value.rounded() else { return }
+    adjust[amount] = value.rounded()
+    look = nil
+  }
+
+  /// A look takes the place of the other colours; nil is the photo's own. A negative stays inverted.
+  public func choose(_ look: Look?, strength: Double = 100) {
+    let strength = strength.rounded()
+    self.look = look
+    lookStrength = strength
+    adjust = adjust.colours(of: look?.adjust(strength: strength, invert: adjust.invert) ?? ImageAdjust(invert: adjust.invert))
+  }
+
+  /// The photo in its own colours, turned from a negative or not.
+  public var isOriginal: Bool { adjust.colours(of: ImageAdjust(invert: adjust.invert)) == adjust }
+
+  /// Values for the sliders worked out from the photo.
+  public func applyAuto() {
+    guard let sample else { return }
+    look = nil
+    adjust = adjust.colours(of: autoAdjust(rgba: sample.rgba, invert: adjust.invert))
+    services.feel(.tick)
+  }
+
+  /// Small pictures of the photo with each look, nil as it was taken.
+  public func lookPictures() async -> [Look?: CGImage] {
+    guard let sample else { return [:] }
+    let invert = adjust.invert
+    return await Task.detached {
+      var out: [Look?: CGImage] = [:]
+      out[Look?.none] = sample.image(ImageAdjust(invert: invert))
+      for look in Look.allCases { out[look] = sample.image(look.adjust(strength: 100, invert: invert)) }
+      return out
+    }.value
+  }
+
+  // MARK: Portrait
+
+  /// Asks for the depth map, which the server makes the first time.
+  public func loadDepth() async {
+    guard tools[.portrait, default: .hidden] != .hidden, depth == .none || depth == .failed else { return }
+    depth = .loading
+    let services = services, id = id, looksForFaces = facesFit
+    async let picture = services.pictures.depth(id)
+    // Without the faces the nearest thing is the subject.
+    async let faces = looksForFaces ? (try? services.server.faces(id)) ?? [] : []
+    let map = try? await picture, found = await faces
+    guard let made = await Task.detached(operation: { map.flatMap { DepthMap($0) }.map { ($0, PortraitAim($0, faces: found)) } }).value else {
+      depth = .failed
+      return
+    }
+    (depth, aim) = (.ready(made.0), made.1)
+  }
+
+  public var depthMap: DepthMap? { if case let .ready(map) = depth { map } else { nil } }
+
+  /// The portrait to change: the first change needs something to stay sharp.
+  private func begun() -> Portrait {
+    showsDepth = false
+    guard !adjust.portrait.isActive, let aim else { return adjust.portrait }
+    return adjust.portrait.aimed(aim)
+  }
+
+  /// What the Focus slider stands at, also before there is a portrait.
+  public var focusShown: Double { adjust.portrait.isActive ? adjust.portrait.focus : aim?.focus ?? 0 }
+
+  public func set(_ value: WritableKeyPath<Portrait, Double>, to number: Double) {
+    var p = begun()
+    p[keyPath: value] = number.rounded()
+    adjust.portrait = p
+  }
+
+  public func choose(_ light: PortraitLight) {
+    var p = begun()
+    p.light = light
+    p.lightStrength = light == .natural ? 0 : p.lightStrength == 0 ? 100 : p.lightStrength
+    adjust.portrait = p
+    services.feel(.tick)
+  }
+
+  /// What a first tap on the photo blurs with: enough to see, and short of the most.
+  static let firstBlur = 50.0
+
+  /// What was tapped, on the photo as it is seen, stays sharp and gets the light.
+  public func tap(_ seen: UnitPoint2) {
+    guard let depthMap, let picture else { return }
+    let place = transform?.turn.undo(seen) ?? seen
+    let taken = Straighten.undo(
+      x: place.x, y: place.y, width: Double(picture.width), height: Double(picture.height), degrees: adjust.straighten)
+    var p = begun()
+    if !p.isActive { p.blur = Self.firstBlur }
+    (p.lightX, p.lightY) = (taken.x, taken.y)
+    p.focus = depthMap.near(p.lightX, p.lightY)
+    adjust.portrait = p
+    tapped = Tapped(place: seen, count: (tapped?.count ?? 0) + 1)
+    services.feel(.tick)
+  }
+
+  /// What the pictures of the lights are lit on.
+  public var lightAim: Portrait? {
+    guard let aim else { return nil }
+    return adjust.portrait.isActive ? adjust.portrait : Portrait.none.aimed(aim)
+  }
+
+  /// Small pictures of the photo in each light.
+  public func lightPictures() async -> [PortraitLight: CGImage] {
+    guard let sample, let depthMap, let lightAim else { return [:] }
+    let work = Task.detached { sample.lights(depthMap, lightAim) }
+    return await withTaskCancellationHandler { await work.value } onCancel: { work.cancel() }
+  }
+
+  // MARK: Straightening
+
+  /// A mirrored photo turns the other way on screen than the original that is stored turned.
+  private var sign: Double { transform?.turn.mirrored ?? false ? -1 : 1 }
+
+  /// As the photo is seen: a higher number turns it clockwise.
+  public var shownDegrees: Double {
+    get { adjust.straighten * sign + 0 }
+    set {
+      straightened = nil
+      adjust.straighten = (newValue * 10).rounded() / 10 * sign + 0
+    }
+  }
+
+  public func straightenAutomatically() async {
+    guard let sample = levelSample else { return }
+    let found = await Task.detached { Straighten.find(rgba: sample.rgba, width: sample.width, height: sample.height) }.value
+    guard let found else {
+      straightened = .unclear
+      return
+    }
+    // Less than this is not worth softening the photo for.
+    let isStraight = abs(found) < 0.4
+    straightened = isStraight ? .already : nil
+    adjust.straighten = isStraight ? 0 : found
+    services.feel(.tick)
+  }
+
+  /// The crop on the photo before it is turned and mirrored, which is where the vignette lies.
+  public var crop: UnitRect { transform?.crop ?? transformBase?.crop ?? .whole }
 
   /// Leaving asks first when something is unsaved.
   public func close() {
@@ -155,6 +367,8 @@ import UIMotion
   }
 
   private enum Step {
+    /// Everything the server holds of the adjustment, before new values are sent.
+    case clear
     case adjust(ImageAdjust), transform(TransformDraft), trim(TrimRange)
   }
 
@@ -168,7 +382,10 @@ import UIMotion
       return false
     }
     var steps: [Step] = []
-    if adjustChanged { steps.append(.adjust(adjust)) }
+    if adjustChanged {
+      if wasReset, support.hasMore, !adjust.isNeutral { steps.append(.clear) }
+      steps.append(.adjust(adjust))
+    }
     if transformChanged, let transform { steps.append(.transform(transform)) }
     if trimChanged, let trim { steps.append(.trim(trim)) }
     isSaving = true
@@ -183,7 +400,12 @@ import UIMotion
         return false
       }
       switch step {
-      case let .adjust(value): adjustBase = value
+      case .clear:
+        adjustBase = .neutral
+        wasReset = false
+      case let .adjust(value):
+        adjustBase = value
+        wasReset = false
       case let .transform(value): transformBase = value
       case let .trim(value): trimBase = value
       }
@@ -198,8 +420,14 @@ import UIMotion
   private func send(_ step: Step) async throws {
     let server = services.server, id = id
     switch step {
+    case .clear: try await server.removeAdjust(id)
     case let .adjust(value):
-      if value.isNeutral { try await server.removeAdjust(id) } else { try await server.setAdjust(id, value) }
+      // Zeros are sent like any other value, so that what this app does not know stays; only a reset takes that away too.
+      if value.isNeutral, wasReset || !support.looks {
+        try await server.removeAdjust(id)
+      } else {
+        try await server.setAdjust(id, value, support)
+      }
     case let .transform(value):
       let edits = value.edits
       if edits.isEmpty { try await server.removeEdits(id) } else { try await server.setEdits(id, edits) }

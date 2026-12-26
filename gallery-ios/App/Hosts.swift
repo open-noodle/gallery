@@ -51,6 +51,13 @@ struct EditorServerPictures: EditorPictures {
     guard let image = PictureFile(data).decode(long: longest) else { throw ImageError.undecodable }
     return image
   }
+
+  func depth(_ id: RemoteId) async throws -> CGImage {
+    // The server may have to make it first.
+    let answer = try await connection.media(session, ["assets", id.description, "adjust", "depth"], headers: [("Accept", "image/*")], deadline: 60)
+    guard answer.code == 200, let image = PictureFile(answer.body).decode(long: 4096) else { throw ImageError.undecodable }
+    return image
+  }
 }
 
 /// The editor waits for the sync's word that a photo's edited files are there.

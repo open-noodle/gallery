@@ -65,6 +65,8 @@ data class AppSettings(
   val freeUp: FreeUpSettings = FreeUpSettings(),
   /** Device trash mirroring (Flutter's `manageLocalMediaAndroid`): off until the user turns it on. */
   val mirrorServerTrash: Boolean = false,
+  /** The lines over a crop in the editor and how they lie, as `CropGuideChoice` writes them. Null: thirds. */
+  val cropGuide: String? = null,
 )
 
 /**

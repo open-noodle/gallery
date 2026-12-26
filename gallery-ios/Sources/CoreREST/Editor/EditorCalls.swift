@@ -29,21 +29,27 @@ public struct EditorCalls: EditorServer {
     try await caller.send(ApiRequest(method: "DELETE", path: ["assets", id.description, "edits"]))
   }
 
-  public func adjust(_ id: RemoteId) async throws -> ImageAdjust {
-    let a: WireAdjust = try await caller.fetch(ApiRequest(method: "GET", path: ["assets", id.description, "adjust"]))
-    return ImageAdjust(exposure: a.exposure ?? 0, contrast: a.contrast ?? 0, saturation: a.saturation ?? 0, invert: a.invert ?? false)
+  public func adjust(_ id: RemoteId) async throws -> AdjustRead {
+    let answer: [String: JSONValue] = try await caller.fetch(ApiRequest(method: "GET", path: ["assets", id.description, "adjust"]))
+    return adjustRead(answer)
   }
 
-  public func setAdjust(_ id: RemoteId, _ adjust: ImageAdjust) async throws {
-    let body = try caller.encode(JSONValue.object([
-      "exposure": .double(adjust.exposure), "contrast": .double(adjust.contrast), "saturation": .double(adjust.saturation),
-      "invert": .bool(adjust.invert),
-    ]))
+  public func setAdjust(_ id: RemoteId, _ adjust: ImageAdjust, _ support: AdjustSupport) async throws {
+    var values: [String: JSONValue] = ["invert": .bool(adjust.invert)]
+    for amount in ImageAdjust.Amount.allCases where amount.isFirst || support.looks { values[amount.rawValue] = .double(adjust[amount]) }
+    if support.straighten { values["straighten"] = .double(adjust.straighten) }
+    if support.portrait { values.merge(Self.wire(adjust.portrait)) { $1 } }
+    let body = try caller.encode(JSONValue.object(values))
     try await caller.send(ApiRequest(method: "PUT", path: ["assets", id.description, "adjust"], body: body))
   }
 
   public func removeAdjust(_ id: RemoteId) async throws {
     try await caller.send(ApiRequest(method: "DELETE", path: ["assets", id.description, "adjust"]))
+  }
+
+  public func faces(_ id: RemoteId) async throws -> [UnitRect] {
+    let all: [Tolerant<WireFaceBox>] = try await caller.fetch(ApiRequest(method: "GET", path: ["faces"], query: [("id", [id.description])]))
+    return all.compactMap { $0.value?.box }
   }
 
   /// The server answers 404 for a video that is not trimmed.
@@ -72,6 +78,13 @@ public struct EditorCalls: EditorServer {
     let read: WireEditable = try await caller.fetch(ApiRequest(method: "POST", path: ["assets", "editable"], body: body))
     // Only what was asked about: an answer naming another photo grants nothing.
     return Set(read.editableAssetIds.compactMap(RemoteId.init)).intersection(ids)
+  }
+
+  private static func wire(_ p: Portrait) -> [String: JSONValue] {
+    [
+      "blur": .double(p.blur), "backdrop": .double(p.backdrop), "focus": .double(p.focus), "light": .string(p.light.rawValue),
+      "lightStrength": .double(p.lightStrength), "lightX": .double(p.lightX), "lightY": .double(p.lightY), "lightSize": .double(p.lightSize),
+    ]
   }
 
   static func wire(_ edit: AssetEdit) -> JSONValue {
@@ -198,11 +211,48 @@ struct WireEdit: Decodable {
   }
 }
 
-struct WireAdjust: Decodable {
-  var exposure: Double?
-  var contrast: Double?
-  var saturation: Double?
-  var invert: Bool?
+/// The answer names every value its server knows, so what is missing is what it cannot do.
+func adjustRead(_ answer: [String: JSONValue]) -> AdjustRead {
+  func number(_ name: String) -> Double {
+    switch answer[name] {
+    case let .int(n): Double(n)
+    case let .double(n): n
+    default: 0
+    }
+  }
+  var adjust = ImageAdjust(straighten: number("straighten"))
+  if case .bool(true) = answer["invert"] { adjust.invert = true }
+  for amount in ImageAdjust.Amount.allCases { adjust[amount] = number(amount.rawValue) }
+  var known = Set(ImageAdjust.Amount.allCases.map(\.rawValue) + ["invert", "straighten"])
+  // A light this app does not know cannot be drawn or sent back: the portrait stays the server's.
+  var light: PortraitLight?
+  if case let .string(name) = answer["light"] { light = PortraitLight(rawValue: name) }
+  if let light {
+    adjust.portrait = Portrait(
+      blur: number("blur"), backdrop: number("backdrop"), focus: number("focus"), light: light, lightStrength: number("lightStrength"),
+      lightX: number("lightX"), lightY: number("lightY"), lightSize: number("lightSize"))
+    known.formUnion(["blur", "backdrop", "focus", "light", "lightStrength", "lightX", "lightY", "lightSize"])
+  }
+  return AdjustRead(adjust, support: AdjustSupport(
+    looks: answer["highlights"] != nil, straighten: answer["straighten"] != nil, portrait: light != nil,
+    hasMore: !known.isSuperset(of: answer.keys)))
+}
+
+/// A face as `GET /faces` answers: its corners in pixels of the picture it was found in.
+struct WireFaceBox: Decodable {
+  var imageWidth: Double
+  var imageHeight: Double
+  var boundingBoxX1: Double
+  var boundingBoxY1: Double
+  var boundingBoxX2: Double
+  var boundingBoxY2: Double
+
+  var box: UnitRect? {
+    guard imageWidth > 0, imageHeight > 0, boundingBoxX2 > boundingBoxX1, boundingBoxY2 > boundingBoxY1 else { return nil }
+    return UnitRect(
+      x: boundingBoxX1 / imageWidth, y: boundingBoxY1 / imageHeight, width: (boundingBoxX2 - boundingBoxX1) / imageWidth,
+      height: (boundingBoxY2 - boundingBoxY1) / imageHeight)
+  }
 }
 
 struct WireTrim: Decodable {

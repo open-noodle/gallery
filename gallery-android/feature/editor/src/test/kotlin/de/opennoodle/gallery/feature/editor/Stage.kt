@@ -24,6 +24,11 @@ import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.AppException
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.rest.editor.Adjust
+import de.opennoodle.gallery.core.rest.editor.AdjustRead
+import de.opennoodle.gallery.core.rest.editor.AdjustSupport
+import de.opennoodle.gallery.core.rest.editor.CropBox
+import de.opennoodle.gallery.core.rest.editor.CropGuideChoice
+import de.opennoodle.gallery.core.rest.editor.DepthMap
 import de.opennoodle.gallery.core.rest.editor.EditAction
 import de.opennoodle.gallery.core.rest.editor.EditCalls
 import de.opennoodle.gallery.core.rest.editor.EditSession
@@ -39,6 +44,7 @@ import de.opennoodle.gallery.ui.motion.LocalHaptics
 import de.opennoodle.gallery.ui.motion.LocalMotionPolicy
 import de.opennoodle.gallery.ui.motion.MotionPolicy
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 
@@ -53,7 +59,7 @@ fun Window(size: DpSize = Phone, dark: Boolean = false, fontScale: Float = 1f, l
       DeviceConfigurationOverride.LayoutDirection(if (language == "ar") LayoutDirection.Rtl else LayoutDirection.Ltr),
   ) {
     ProvideStrings(rememberStringsLoader()) {
-      CompositionLocalProvider(LocalMotionPolicy provides MotionPolicy.Reduced, LocalHaptics provides Haptics(LocalView.current)) {
+      CompositionLocalProvider(LocalMotionPolicy provides MotionPolicy.Reduced, LocalHaptics provides Haptics(LocalView.current), LocalDrawing provides Dispatchers.Unconfined) {
         GalleryTheme { Box(Modifier.testTag("window")) { content() } }
       }
     }
@@ -69,6 +75,8 @@ class FakeCalls(
   var adjust: Adjust = Adjust.Neutral,
   var trim: Trim? = null,
   var lengthMs: Long = 4_000,
+  /** None of the newer colours, as an older server. */
+  var support: AdjustSupport = AdjustSupport(),
 ) : EditCalls {
   val calls = mutableListOf<String>()
   var failing: AppError? = null
@@ -94,12 +102,20 @@ class FakeCalls(
     edits = actions
   }
 
-  override suspend fun adjust(id: RemoteId) = adjust.also { check() }
+  override suspend fun adjust(id: RemoteId) = AdjustRead(adjust, support).also { check() }
 
-  override suspend fun saveAdjust(id: RemoteId, adjust: Adjust) {
+  override suspend fun saveAdjust(id: RemoteId, adjust: Adjust, support: AdjustSupport) {
     saving("adjust $adjust")
     this.adjust = adjust
   }
+
+  override suspend fun removeAdjust(id: RemoteId) {
+    saving("no adjust")
+    adjust = Adjust.Neutral
+  }
+
+  var faces = emptyList<CropBox>()
+  override suspend fun faces(id: RemoteId) = faces.also { check() }
 
   override suspend fun trim(id: RemoteId) = trim.also { check() }
 
@@ -134,6 +150,7 @@ class FakePorts(val calls: FakeCalls = FakeCalls()) : EditorPorts {
   val saved = mutableListOf<RemoteId>()
   val clip = FakeClip()
   var pictureAsked = 0
+  override var cropGuide = CropGuideChoice()
 
   override fun session(photo: RemoteId, tools: EditTools, kept: EditSession.Kept?, scope: CoroutineScope) =
     EditSession(photo, tools, calls, edited, scope, kept, patienceMs = 50)
@@ -141,6 +158,24 @@ class FakePorts(val calls: FakeCalls = FakeCalls()) : EditorPorts {
   override suspend fun picture(photo: RemoteId, longest: Int): Bitmap {
     pictureAsked++
     return picture()
+  }
+
+  override var makesDepth = false
+  var depthAsked = 0
+  var depthFailing: AppError? = null
+
+  /** Someone near in the middle, before something far. */
+  override suspend fun depth(photo: RemoteId): DepthMap {
+    depthAsked++
+    depthFailing?.let { throw AppException(it) }
+    return DepthMap(
+      ByteArray(80 * 60) {
+        val x = (it % 80 - 40) / 16.0
+        val y = (it / 80 - 32) / 26.0
+        if (x * x + y * y < 1) 204.toByte() else 26
+      },
+      80, 60,
+    )
   }
 
   override fun clip(photo: RemoteId): EditorClip = clip

@@ -39,10 +39,15 @@ sealed interface EditorState {
     val error: AppError? = null,
     /** The server's crop, mirror or turn are of a kind this app cannot keep: they are shown as they are and not offered. */
     val transformsLocked: Boolean = false,
+    /** Which colours the server knows, and whether it straightens. */
+    val support: AdjustSupport = AdjustSupport(),
   ) : EditorState {
     val draft: EditDraft get() = history.present
-    val hasChanges: Boolean get() = draft.differsFrom(original, size)
-    val canReset: Boolean get() = draft != draft.reset()
+    val adjustDiffers: Boolean get() = draft.adjust != original.adjust || draft.cleared && support.hasMore
+    val hasChanges: Boolean get() = adjustDiffers || draft.differsFrom(original, size)
+    /** The server found its faces on the photo with its edits, so they are only where this photo has them without any. */
+    val facesFit: Boolean get() = original.transform.isNone && original.adjust.straighten == 0.0
+    val canReset: Boolean get() = draft.copy(cleared = true) != draft.reset()
   }
 
   /** Everything was saved, and the server has made the new pictures or was given ten seconds to. */
@@ -98,14 +103,14 @@ class EditSession(
     val facts = server.photo(photo)
     val actions = if (tools.transforms) server.edits(photo) else emptyList()
     val transform = TransformEdits.of(actions, facts.size)
-    val adjust = if (tools.adjust) server.adjust(photo) else Adjust.Neutral
+    val (adjust, support) = if (tools.adjust) server.adjust(photo) else AdjustRead()
     val trim = if (tools.trim) server.trim(photo) ?: Trim.whole(facts.durationMs ?: 0) else null
     val original = EditDraft(transform ?: TransformEdits(), adjust = adjust, trim = trim)
     // A crop needs the photo's size, which an old photo may lack: then crop, mirror and turn are not offered.
     val locked = transform == null || facts.size == null
     val history = kept?.takeIf { !locked } ?: EditHistory(original)
     kept = null
-    return EditorState.Ready(tools, facts.size, original, history, transformsLocked = locked)
+    return EditorState.Ready(tools, facts.size, original, history, transformsLocked = locked, support = support)
   }
 
   /** A step of its own. */
@@ -115,6 +120,15 @@ class EditSession(
   fun move(to: EditDraft) = ready { it.copy(history = it.history.moving(to)) }
 
   fun settle() = ready { it.copy(history = it.history.settled()) }
+
+  /** What a portrait may be of. None where the server cannot say: the nearest thing is the subject then. */
+  suspend fun faces(): List<CropBox> = try {
+    if ((state.value as? EditorState.Ready)?.facesFit == true) server.faces(photo) else emptyList()
+  } catch (e: CancellationException) {
+    throw e
+  } catch (_: Exception) {
+    emptyList()
+  }
 
   fun undo() = ready { it.copy(history = it.history.undo()) }
 
@@ -137,9 +151,16 @@ class EditSession(
     var original = start.original
     _state.value = start.copy(history = start.history.settled(), saving = true, error = null)
     return try {
-      if (draft.adjust != original.adjust) {
+      if (start.adjustDiffers) {
+        if (draft.cleared && start.support.hasMore && !draft.adjust.isNeutral) {
+          val cleared = readiness()
+          server.removeAdjust(photo)
+          original = original.copy(adjust = Adjust.Neutral)
+          cleared.await()
+        }
         val ready = readiness()
-        server.saveAdjust(photo, draft.adjust)
+        // Zeros are sent like any other value, so that what this app does not know stays; only a reset takes that away too.
+        if (draft.adjust.isNeutral && (draft.cleared || !start.support.looks)) server.removeAdjust(photo) else server.saveAdjust(photo, draft.adjust, start.support)
         original = original.copy(adjust = draft.adjust)
         // The turn's job would otherwise draw the photo while the colours' job does.
         if (draft.transformDiffers(original, start.size)) ready.await() else ready.cancel()

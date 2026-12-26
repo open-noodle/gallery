@@ -20,8 +20,11 @@ import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import de.opennoodle.gallery.core.api.AssetDetails
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.AppException
+import de.opennoodle.gallery.core.model.Capability
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.SessionState
+import de.opennoodle.gallery.core.rest.editor.CropGuideChoice
+import de.opennoodle.gallery.core.rest.editor.DepthMap
 import de.opennoodle.gallery.core.rest.editor.EditServer
 import de.opennoodle.gallery.core.rest.editor.EditSession
 import de.opennoodle.gallery.core.rest.editor.EditTools
@@ -29,6 +32,7 @@ import de.opennoodle.gallery.core.rest.editor.EditorServer
 import de.opennoodle.gallery.feature.editor.EditorClip
 import de.opennoodle.gallery.feature.editor.EditorPorts
 import de.opennoodle.gallery.feature.editor.EditorStage
+import de.opennoodle.gallery.feature.editor.editorDepth
 import de.opennoodle.gallery.feature.editor.editorPicture
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.SharingStarted
@@ -36,6 +40,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import okhttp3.Call
+import java.time.Duration
 
 /** The editor of this session, over the viewer; it comes back after the process was ended, with what it showed. */
 @Composable
@@ -70,6 +75,13 @@ private class AppEditorPorts(private val core: AppCore, private val context: Con
     return editorPicture(bytes, longest)
   }
 
+  override val makesDepth: Boolean get() = Capability.SpatialScene in core.facts.state.value.capabilities()
+
+  override suspend fun depth(photo: RemoteId): DepthMap {
+    val bytes = core.connection.picture(session, listOf("assets", "$photo", "adjust", "depth"), emptyList(), PICTURE_LIMIT, Duration.ofSeconds(60))
+    return editorDepth(bytes)
+  }
+
   @OptIn(UnstableApi::class)
   override fun clip(photo: RemoteId): EditorClip? {
     val active = (core.sessions.state.value as? SessionState.Active)?.session ?: return null
@@ -80,6 +92,10 @@ private class AppEditorPorts(private val core: AppCore, private val context: Con
     val source = ProgressiveMediaSource.Factory(OkHttpDataSource.Factory(calls)).createMediaSource(MediaItem.fromUri("$address".toUri()))
     return ExoEditorClip(context, source)
   }
+
+  override var cropGuide: CropGuideChoice
+    get() = CropGuideChoice.of(core.appSettings.state.value.cropGuide)
+    set(value) = core.appSettings.change { it.copy(cropGuide = value.text) }
 
   override fun saved(photo: RemoteId) {
     // The new pictures came with the edit's event, which the sync stored: the viewer and the grids follow on their own.

@@ -1,10 +1,13 @@
 import { Injectable } from '@nestjs/common';
-import { Kysely } from 'kysely';
+import { Kysely, sql } from 'kysely';
 import { InjectKysely } from 'nestjs-kysely';
 import { DummyValue, GenerateSql } from 'src/decorators.js';
-import type { ImageAdjust } from 'src/gallery/dtos/image-adjust.dto.js';
+import { AssetFileType } from 'src/enum.js';
+import { NEUTRAL_IMAGE_ADJUST, hasPortrait, type ImageAdjust } from 'src/gallery/dtos/image-adjust.dto.js';
 import { DB } from 'src/schema/index.js';
 import { asUuid } from 'src/utils/database.js';
+
+const COLUMNS = Object.keys(NEUTRAL_IMAGE_ADJUST) as (keyof ImageAdjust)[];
 
 @Injectable()
 export class ImageAdjustRepository {
@@ -14,13 +17,13 @@ export class ImageAdjustRepository {
   get(assetId: string): Promise<ImageAdjust | undefined> {
     return this.db
       .selectFrom('asset_image_adjust')
-      .select(['exposure', 'contrast', 'saturation', 'invert'])
+      .select(COLUMNS)
       .where('assetId', '=', asUuid(assetId))
       .executeTakeFirst();
   }
 
   /** Stores the adjustment and marks the asset edited: its adjusted thumbnails are the edited ones. */
-  @GenerateSql({ params: [DummyValue.UUID, { exposure: 10, contrast: 0, saturation: 0, invert: false }] })
+  @GenerateSql({ params: [DummyValue.UUID, { ...NEUTRAL_IMAGE_ADJUST, exposure: 10 }] })
   async upsert(assetId: string, adjust: ImageAdjust): Promise<void> {
     await this.db.transaction().execute(async (tx) => {
       await tx
@@ -39,14 +42,49 @@ export class ImageAdjustRepository {
 
   /**
   The adjustment the edit job renders into an image's edited outputs, keeping the image marked edited while it has
-  one (see `markEdited`).
+  one (see `markEdited`). A portrait blur or light comes with the depth map it is drawn by.
   */
-  async getForRender(assetId: string): Promise<ImageAdjust | undefined> {
+  async getForRender(assetId: string): Promise<(ImageAdjust & { depthMap?: Buffer }) | undefined> {
     const adjust = await this.get(assetId);
-    if (adjust) {
-      await this.markEdited(assetId);
+    if (!adjust) {
+      return;
     }
-    return adjust;
+    await this.markEdited(assetId);
+    return hasPortrait(adjust) ? { ...adjust, depthMap: await this.getDepthMap(assetId) } : adjust;
+  }
+
+  /** The depth map of the photo as it was taken, a PNG. The Spatial Scene map is of the edited photo instead. */
+  @GenerateSql({ params: [DummyValue.UUID] })
+  async getDepthMap(assetId: string): Promise<Buffer | undefined> {
+    const row = await this.db
+      .selectFrom('asset_image_depth')
+      .select('depth')
+      .where('assetId', '=', asUuid(assetId))
+      .executeTakeFirst();
+    return row?.depth;
+  }
+
+  /** Keeps the first map: a saved blur must not change when the model does. */
+  @GenerateSql({ params: [DummyValue.UUID, DummyValue.BUFFER] })
+  async addDepthMap(assetId: string, depth: Buffer): Promise<void> {
+    await this.db
+      .insertInto('asset_image_depth')
+      .values({ assetId, depth })
+      .onConflict((oc) => oc.column('assetId').doNothing())
+      .execute();
+  }
+
+  /** The preview of the photo without its edits. */
+  @GenerateSql({ params: [DummyValue.UUID] })
+  async getOriginalPreview(assetId: string): Promise<string | undefined> {
+    const row = await this.db
+      .selectFrom('asset_file')
+      .select('path')
+      .where('assetId', '=', asUuid(assetId))
+      .where('type', '=', sql.lit(AssetFileType.Preview))
+      .where('isEdited', '=', false)
+      .executeTakeFirst();
+    return row?.path;
   }
 
   /**

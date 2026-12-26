@@ -1,9 +1,13 @@
 /// The editor's tools.
 public enum EditorTool: String, CaseIterable, Hashable, Sendable {
+  /// One-tap looks and Auto: Gallery's, and offered once the server's answer has shown that it knows their values.
+  case looks
   /// Crop, rotate and mirror: Immich's edits.
   case transform
-  /// Exposure, contrast, saturation and invert: Gallery's.
+  /// The colour sliders and invert: Gallery's.
   case adjust
+  /// Blur and light by depth: Gallery's, and offered once the server's answer has shown that it knows them.
+  case portrait
   /// Gallery's.
   case trim
 }
@@ -95,6 +99,7 @@ public func editorTools(_ facts: EditorFacts, _ support: EditorSupport) -> [Edit
     tools[tool] = .hidden
     guard facts.isOnServer, !facts.isReadOnly, !facts.isTrashed, !facts.isLocked, facts.mayEdit else { continue }
     let offered = switch tool {
+    case .looks, .portrait: false
     case .transform: facts.kind == .image && support.edits
     case .adjust: facts.kind == .image && support.adjust
     case .trim: facts.kind == .video && support.trim && TrimRange.canTrim(durationSeconds: facts.durationSeconds ?? 0)
