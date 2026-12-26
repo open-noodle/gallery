@@ -4,6 +4,7 @@ import { Endpoint, HistoryBuilder } from 'src/decorators.js';
 import type { AuthDto } from 'src/dtos/auth.dto.js';
 import { SmartSearchFacetsDto } from 'src/dtos/search.dto.js';
 import { ApiTag, Permission } from 'src/enum.js';
+import { DescribeRequestDto, DescribeResponseDto } from 'src/gallery/dtos/describe.dto.js';
 import {
   FilterSuggestionsRequestDto,
   FilterSuggestionsResponseDto,
@@ -13,6 +14,7 @@ import {
   TagSuggestionRequestDto,
   TagSuggestionResponseDto,
 } from 'src/gallery/dtos/search.dto.js';
+import { DescribeService } from 'src/gallery/services/describe.service.js';
 import { GallerySearchService } from 'src/gallery/services/gallery-search.service.js';
 import { Auth, Authenticated } from 'src/middleware/auth.guard.js';
 import { SearchService } from 'src/services/search.service.js';
@@ -25,6 +27,7 @@ export class GallerySearchController {
   constructor(
     private service: SearchService,
     private gallerySearchService: GallerySearchService,
+    private describeService: DescribeService,
   ) {}
 
   @Post('options')
@@ -38,6 +41,19 @@ export class GallerySearchController {
   })
   getSearchOptions(@Auth() auth: AuthDto, @Body() dto: SearchOptionsRequestDto): Promise<SearchOptionsResponseDto> {
     return this.gallerySearchService.getSearchOptions(auth, dto);
+  }
+
+  @Post('describe')
+  @Authenticated({ permission: Permission.AssetRead })
+  @HttpCode(HttpStatus.OK)
+  @Endpoint({
+    summary: 'Find photos for a sentence',
+    description:
+      'Reads the names of people and places, dates and favorites out of a sentence, searches for the rest, and returns photos that fit together in a collage. The text stays on this server.',
+    history: new HistoryBuilder().added('v4').beta('v4'),
+  })
+  describePhotos(@Auth() auth: AuthDto, @Body() dto: DescribeRequestDto): Promise<DescribeResponseDto> {
+    return this.describeService.describe(auth, dto);
   }
 
   @Post('smart/facets')

@@ -107,6 +107,12 @@ class ServerFactsTest {
   }
 
   @Test
+  fun `films have videos where the server says so, and absent is no`() {
+    fun has(told: Boolean?) = Capability.FilmVideos in ServerFacts(ServerVersion(9, 0, 0), ServerFeatures(filmVideos = told)).capabilities()
+    assertEquals(listOf(true, false, false), listOf(true, false, null).map(::has))
+  }
+
+  @Test
   fun `a smaller copy of videos is there where the server says so, and absent is no`() {
     fun has(value: Boolean?) = Capability.DataSaverVideo in ServerFacts(ServerVersion(5, 11, 1), ServerFeatures(dataSaverVideo = value)).capabilities()
     assertTrue(has(true))

@@ -98,21 +98,21 @@ struct MemoryStageTests {
     var s = stage()
     s.shot.snap(to: 1)
     #expect(touch(&s, CGSize(width: -200, height: 0), open()) == .next)
-    #expect(s.offset(photo: 1) == -0.5 && s.offset(photo: 2) == 0.5)
-    s.show(photo: 2)
-    #expect(s.offset(photo: 2) == 0.5, "nothing jumps")
+    #expect(s.offset(page: 1) == -0.5 && s.offset(page: 2) == 0.5)
+    s.show(page: 2)
+    #expect(s.offset(page: 2) == 0.5, "nothing jumps")
     _ = settle(&s)
-    #expect(s.offset(photo: 2) == 0 && s.axis == .none)
+    #expect(s.offset(page: 2) == 0 && s.axis == .none)
   }
 
   @Test func tapsMayComeFasterThanPhotosSlide() {
     var s = stage()
-    s.show(photo: 1)
+    s.show(page: 1)
     for _ in 0..<4 { _ = s.step(1 / 120, reduced: false) }
     let place = s.shot.value, speed = s.shot.speed
     #expect(place > 0 && place < 1)
     #expect(touch(&s, at: 300, open()) == .next)
-    s.show(photo: 2)
+    s.show(page: 2)
     #expect(s.shot.value == place && s.shot.speed == speed, "its place and speed are kept")
     _ = settle(&s)
     #expect(s.shot.value == 2)
@@ -282,7 +282,7 @@ struct MemoryStageTests {
     _ = s.step(1 / 120, reduced: true)
     #expect(s.pullX.value == -0.5, "a finger is followed")
     #expect(s.up(CGSize(width: -200, height: 0), speed: .zero, at: 0, isTap: false, open()) == .next)
-    s.show(photo: 2)
+    s.show(page: 2)
     _ = s.step(1 / 120, reduced: true)
     #expect(s.pullX.value == 0 && s.shot.value == 2)
     s.turn(from: 1, to: 2)

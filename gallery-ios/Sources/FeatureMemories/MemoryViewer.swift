@@ -7,6 +7,7 @@ import SwiftUI
 import UIDesign
 import UIKit
 import UIMotion
+import UIMusic
 import UITimeline
 
 /// The memory that is open, over everything. Nothing when none is.
@@ -78,6 +79,22 @@ private struct MemoryButton: View {
       .accessibilityIdentifier(identifier)
       .tint(.white)
       .environment(\.colorScheme, .dark)
+  }
+}
+
+/// Which music plays, and what plays it.
+private struct MemoryMusicButton: View {
+  let music: RecapMusic, tr: Strings
+  let choosing: (Bool) -> Void
+  @State private var isOpen = false
+
+  var body: some View {
+    MemoryButton(symbol: music.chosen == nil ? "speaker.slash.fill" : "music.note", size: 44, label: tr(S.recap_music), identifier: "memory-music") {
+      isOpen = true
+    }
+    .task(id: music.chosen) { await music.play() }
+    .onChange(of: isOpen) { choosing(isOpen) }
+    .sheet(isPresented: $isOpen) { RecapMusicSheet(music: music).environment(\.strings, tr) }
   }
 }
 
@@ -177,6 +194,9 @@ public final class MemoryViewController: UIViewController, UIGestureRecognizerDe
   private var timelineHost: UIHostingController<MemoryButton>?
   private var shareHost: UIHostingController<MemoryButton>?
   private var heartHost: UIHostingController<MemoryButton>?
+  private var musicHost: UIHostingController<MemoryMusicButton>?
+  private let music = RecapMusic(key: "memory.music", picks: true)
+  private var isChoosing = false
   /// The heart of the photo on screen: nil while unknown or not to be had, and then no heart is shown.
   private var heart: (photo: MemoryPhoto, isOn: Bool?)?
   private let finger = MemoryFinger()
@@ -191,9 +211,14 @@ public final class MemoryViewController: UIViewController, UIGestureRecognizerDe
   public var isInFront = true {
     didSet {
       guard isInFront != oldValue else { return }
-      play.isCovered = !isInFront
-      updateVideo()
+      cover()
     }
+  }
+
+  /// It stands still while something lies over it, and while one chooses the music.
+  private func cover() {
+    play.isCovered = !isInFront || isChoosing
+    updateVideo()
   }
 
   init(_ model: MemoriesModel, _ open: OpenMemories, tint: UIColor, isRightToLeft: Bool) {
@@ -214,7 +239,11 @@ public final class MemoryViewController: UIViewController, UIGestureRecognizerDe
   public static var motion: MotionPolicy?
   private var policy: MotionPolicy { Self.motion ?? .system }
   private var opened: MemoryStage.Open {
-    MemoryStage.Open(memory: play.memory, count: play.memories.count, photo: play.photo, photos: play.current?.photos.count ?? 0)
+    let joined = play.isJoined
+    return MemoryStage.Open(
+      memory: play.memory, count: play.memories.count, photo: play.photo, photos: play.current?.photos.count ?? 0, joinsNext: joined.next,
+      joinsPrevious: joined.previous
+    )
   }
 
   // MARK: What there is
@@ -244,6 +273,13 @@ public final class MemoryViewController: UIViewController, UIGestureRecognizerDe
     pauseMark.alpha = 0
     chrome.addSubview(pauseMark)
     closeHost = host(MemoryButton(symbol: "xmark", size: 44, label: strings(S.close), identifier: "memory-close") { [weak self] in self?.leave() })
+    musicHost = host(
+      MemoryMusicButton(music: music, tr: strings) { [weak self] in
+        self?.isChoosing = $0
+        self?.cover()
+      })
+    play.stay = { [music] in music.stay($0) }
+    suggest()
     let text = host(MemoryCaption(text: caption))
     text.view.isUserInteractionEnabled = false
     captionHost = text
@@ -301,7 +337,7 @@ public final class MemoryViewController: UIViewController, UIGestureRecognizerDe
   public func gestureRecognizer(_: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
     guard let hit = touch.view else { return true }
     if hit is UIControl { return false }
-    return [closeHost?.view, timelineHost?.view, shareHost?.view, heartHost?.view].allSatisfy { host in host.map { !hit.isDescendant(of: $0) } ?? true }
+    return [closeHost?.view, musicHost?.view, timelineHost?.view, shareHost?.view, heartHost?.view].allSatisfy { host in host.map { !hit.isDescendant(of: $0) } ?? true }
   }
 
   public override var prefersStatusBarHidden: Bool { true }
@@ -337,6 +373,7 @@ public final class MemoryViewController: UIViewController, UIGestureRecognizerDe
     super.viewDidDisappear(animated)
     KeepAwake.set(false, by: self)
     stop()
+    music.close()
     if !isLeaving { places?.hide(nil) }
     shots.forEach { $0.set(up: false, reduced: true) }
   }
@@ -369,7 +406,8 @@ public final class MemoryViewController: UIViewController, UIGestureRecognizerDe
     ticks.frame = CGRect(x: left, y: top, width: size.width - left - right, height: 3)
     let line = top + 3 + 12
     closeHost?.view.frame = mirrored(CGRect(x: (isRightToLeft ? right : left), y: line, width: 44, height: 44))
-    pauseMark.frame = mirrored(CGRect(x: size.width - (isRightToLeft ? left : right) - 24, y: line, width: 24, height: 44))
+    pauseMark.frame = mirrored(CGRect(x: size.width - (isRightToLeft ? left : right) - 44 - 12 - 24, y: line, width: 24, height: 44))
+    musicHost?.view.frame = mirrored(CGRect(x: size.width - (isRightToLeft ? left : right) - 44, y: line, width: 44, height: 44))
     let bottom = size.height - max(safe.bottom, 16) - 4, edge = 20.0
     let start = (isRightToLeft ? safe.right : safe.left) + edge, end = (isRightToLeft ? safe.left : safe.right) + edge
     // From the trailing edge: in the timeline, the heart, share; the caption takes what is left.
@@ -390,7 +428,7 @@ public final class MemoryViewController: UIViewController, UIGestureRecognizerDe
     card = play.current.flatMap { places?.rect($0.id) }.map { view.convert($0, from: nil) }
       ?? CGRect(x: size.width * (1 - share) / 2, y: size.height * (1 - share) / 2, width: size.width * share, height: size.height * share)
     if let memory = play.current { places?.hide(memory.id) }
-    stage.shot.snap(to: Double(play.photo))
+    stage.shot.snap(to: Double(play.page(of: play.photo, in: play.memory)))
     stage.open()
     updateCaption(animated: false)
     if policy.reduced {
@@ -422,6 +460,7 @@ public final class MemoryViewController: UIViewController, UIGestureRecognizerDe
     isLeaving = true
     after = then
     play.isReady = false
+    updateMusic()
     let memory = play.memories.indices.contains(play.card) ? play.memories[play.card].id : nil
     places?.hide(memory)
     if let rect = memory.flatMap({ places?.rect($0) }) {
@@ -544,7 +583,7 @@ public final class MemoryViewController: UIViewController, UIGestureRecognizerDe
     case let .photo(photo):
       if !byItself { Haptics.shared.play(.fastTick) }
       if policy.reduced { dissolve() }
-      stage.show(photo: photo)
+      stage.show(page: play.page(of: photo, in: play.memory))
       updateCaption(animated: true)
       render()
     case .done:
@@ -559,6 +598,7 @@ public final class MemoryViewController: UIViewController, UIGestureRecognizerDe
     if policy.reduced { dissolve() }
     stage.turn(from: play.memory, to: memory)
     play.turn(to: memory)
+    suggest()
     updateCaption(animated: false)
     render()
     if play.hasEnded { (pages[memory] as? MemoryEpilogue)?.bounce() }
@@ -630,10 +670,11 @@ public final class MemoryViewController: UIViewController, UIGestureRecognizerDe
       page.transform = CGAffineTransform(scaleX: smaller, y: smaller)
       page.layer.cornerRadius = away > 0.001 ? MemoryShape.awayCorner : 0
       guard let page = page as? MemoryPageView else { continue }
-      let isOpen = memory == play.memory, photo = play.photo(of: memory)
+      let isOpen = memory == play.memory, photo = play.photo(of: memory), at = play.page(of: photo, in: memory)
       page.place(
-        photo: photo, offset: { isOpen ? stage.offset(photo: $0) : Double($0 - photo) }, screen: size,
-        titleAlpha: grown * (isOpen ? 1 - min(abs(stage.shot.value), 1) : photo == 0 ? 1 : 0), titleShift: isOpen ? stage.pullX.value : 0
+        photo: photo, offset: { isOpen ? stage.offset(page: $0) : Double($0 - at) }, screen: size,
+        titleAlpha: grown * (isOpen ? 1 - min(abs(stage.shot.value), 1) : photo == 0 ? 1 : 0), titleShift: isOpen ? stage.pullX.value : 0,
+        reduced: policy.reduced
       )
       for shot in page.all {
         shot.set(up: isOpen && !isLeaving && shot === page.shot(photo), reduced: policy.reduced)
@@ -650,7 +691,7 @@ public final class MemoryViewController: UIViewController, UIGestureRecognizerDe
     let page: UIView
     if memory < play.memories.count {
       let shown = play.memories[memory]
-      page = MemoryPageView(shown, title: words.title(shown), isRightToLeft: isRightToLeft) { [weak self, pictures, model, isRightToLeft] photo, k in
+      page = MemoryPageView(shown, play.pages(memory), title: words.title(shown), isRightToLeft: isRightToLeft) { [weak self, pictures, model, isRightToLeft] photo, k in
         let shot = MemoryShot(photo, isOdd: k % 2 == 1, isRightToLeft: isRightToLeft, pictures, video: model.ports.video)
         shot.onChange = { self?.settled() }
         return shot
@@ -680,7 +721,15 @@ public final class MemoryViewController: UIViewController, UIGestureRecognizerDe
     }
   }
 
-  private func updateVideo() { upShot?.play(play.isReady && !play.isHeld && !play.isCovered && !isLeaving) }
+  private func updateVideo() {
+    upShot?.play(play.isReady && !play.isHeld && !play.isCovered && !isLeaving)
+    updateMusic()
+  }
+
+  /// It goes on over the closing page, and while one chooses it is what one listens to.
+  private func updateMusic() { music.pause(isLeaving || !isInFront || !isChoosing && (!play.isReady || play.isHeld)) }
+
+  private func suggest() { if let memory = play.current { music.suggest(MusicFacts(memory).track) } }
 
   private func showTicks() {
     ticks.isHidden = play.hasEnded
@@ -747,7 +796,7 @@ public final class MemoryViewController: UIViewController, UIGestureRecognizerDe
         action(S.next_memory) { [weak self] in if let self { turn(to: play.memory + 1) } },
         action(S.previous_memory) { [weak self] in if let self { turn(to: play.memory - 1) } },
       ]
-      let elements: [NSObject?] = [closeHost?.view, element, shareHost?.view, heartHost?.view, timelineHost?.view]
+      let elements: [NSObject?] = [closeHost?.view, musicHost?.view, element, shareHost?.view, heartHost?.view, timelineHost?.view]
       view.accessibilityElements = elements.compactMap(\.self)
     } else {
       view.accessibilityElements = [closeHost?.view, pages[play.memory]].compactMap(\.self)

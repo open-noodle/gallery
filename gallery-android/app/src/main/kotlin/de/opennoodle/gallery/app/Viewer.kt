@@ -199,10 +199,15 @@ class SessionClips(private val context: Context, private val core: AppCore) {
 
   fun sourceOf(photo: AssetDetails, original: Boolean): MediaSource? {
     if (photo.kind == AssetKind.Video) onDevice(photo)?.let { return source(DefaultDataSource.Factory(context), it) }
-    val id = (if (photo.kind == AssetKind.Video) photo.ref.remote else photo.motionVideo) ?: return null
+    val isVideo = photo.kind == AssetKind.Video
+    return onServer((if (isVideo) photo.ref.remote else photo.motionVideo) ?: return null, isVideo, original)
+  }
+
+  /** Null while the server cannot be had. What is not a video of its own is a photo's moving part. */
+  fun onServer(id: RemoteId, isVideo: Boolean = true, original: Boolean = false): MediaSource? {
     val session = (core.sessions.state.value as? SessionState.Active)?.session
     if (session == null || core.connection.link.value?.isAvailable != true) return null
-    val path = if (photo.kind != AssetKind.Video) VideoPath.Playback.of(id) else videoPath(
+    val path = if (!isVideo) VideoPath.Playback.of(id) else videoPath(
       Capability.DataSaverVideo in core.facts.state.value.capabilities(), core.appSettings.state.value.viewer.dataSaver, original,
     ) { unmetered(context) }.of(id)
     val address = core.connection.media(session, path).build().url

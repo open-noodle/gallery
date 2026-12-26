@@ -112,6 +112,15 @@ class MemoryPlayTest {
   }
 
   @Test
+  fun `photos share pages, and with the collage off each is on its own`() {
+    val photos = (1..4).map { photo("p$it") }.toTypedArray()
+    fun pages(isCollage: Boolean) = MemoryPlay(listOf(memory("m", *photos)), 0, 0, null, pictures, isCollage).now!!.shots.map { it.sheet.page }
+    assertTrue(pages(true).any { it.count > 1 })
+    assertEquals(List(4) { CollagePage(CollagePage.Kind.Single, it, 1) }, pages(false))
+    assertTrue(pages(false).all { it.stay(it.start) == 1f })
+  }
+
+  @Test
   fun `the shape of a photo nobody measured is its picture's`() {
     val play = MemoryPlay(listOf(memory("m", photo("x", width = null, height = null))), 0, 0, null, pictures)
     val shot = play.now!!.shot

@@ -8,6 +8,7 @@ import FeatureActions
 import FeatureAlbums
 import FeatureBackup
 import FeatureCleanup
+import FeatureCreate
 import FeatureDetails
 import FeatureEditor
 import FeatureFolders
@@ -69,6 +70,8 @@ import UITimeline
   /// Slideshow and cast: the receiver is the account's, and ends with it.
   let cast: CastModel
   let slides: SlideshowServices
+  /// The films the server makes, and whether it does.
+  let films: FilmShelf
   weak var slideshowOpen: SlideshowController?
   /// What the open viewer pages through, for a slideshow started from it.
   weak var openSurface: (any ViewerSurface)?
@@ -250,6 +253,8 @@ import UITimeline
       case let .space(space, key): main?.openSpace(space, at: key)
       }
     }
+    remembering.isCollage = { settings.value.memoryCollages }
+    remembering.recaps = RecapPorts(RecapCalls(caller, user: user), core.library.loader)
     memories = MemoriesModel(remembering)
 
     // People, the details' edits and places.
@@ -394,6 +399,11 @@ import UITimeline
       strings: strings
     )
     let rows = viewer.rows
+    films = FilmShelf(FilmCalls(ApiCaller(core.connection.transport(session)))) {
+      core.sync.request()
+    } videos: { [state = core.facts.state] in
+      state.value.features?.filmVideos == true
+    }
     slides = SlideshowServices(
       rows: { await rows.load($0) }, pictures: viewer.pictures, videos: viewer.videos, settings: settings, strings: strings,
       words: DateText(locale: strings.locale.locale)
@@ -467,6 +477,7 @@ import UITimeline
     connectEditor()
     connectCleanup()
     connectSlideshow()
+    connectCreate()
     connectLocked()
     connectFolders()
     connectScenes()

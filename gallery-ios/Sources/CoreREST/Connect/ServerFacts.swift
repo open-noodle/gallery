@@ -52,6 +52,8 @@ public struct ServerFeatures: Hashable, Codable, Sendable {
   public var localTakenRange: Bool?
   public var searchOptions: Bool?
   public var spatialScene: Bool?
+  /// A film may have videos in it. Absent on a Gallery whose films are of photos only.
+  public var filmVideos: Bool?
   public var dataSaverVideo: Bool?
   /// `POST /assets/raw`, which the upload extension needs. Absent on older Gallery servers and stock Immich: 9b uploads.
   public var rawUpload: Bool?
@@ -74,6 +76,7 @@ public struct ServerFeatures: Hashable, Codable, Sendable {
     localTakenRange = box.lenient(Bool.self, .localTakenRange)
     searchOptions = box.lenient(Bool.self, .searchOptions)
     spatialScene = box.lenient(Bool.self, .spatialScene)
+    filmVideos = box.lenient(Bool.self, .filmVideos)
     dataSaverVideo = box.lenient(Bool.self, .dataSaverVideo)
     rawUpload = box.lenient(Bool.self, .rawUpload)
   }

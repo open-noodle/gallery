@@ -1138,6 +1138,9 @@ export enum JobName {
 
   // Video trim encode, poster and thumbnails (or their removal), queued by trim writes
   AssetVideoTrimGenerate = 'AssetVideoTrimGenerate',
+
+  // Films, queued when somebody asks for one
+  FilmGenerate = 'FilmGenerate',
 }
 
 export const JobNameSchema = z.enum(JobName).describe('Job name').meta({ id: 'JobName' });
