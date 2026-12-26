@@ -1371,7 +1371,7 @@ describe(AuthService.name, () => {
         );
       });
 
-      it('should queue deletion of local temp file after S3 upload for OAuth picture', async () => {
+      it('should remove the local temp file after S3 upload for OAuth picture', async () => {
         const fileId = newUuid();
         const user = UserFactory.create({ oauthId: 'oauth-id' });
         const profile = OAuthProfileFactory.create({ picture: 'https://auth.immich.cloud/profiles/1.jpg' });
@@ -1390,10 +1390,8 @@ describe(AuthService.name, () => {
           loginDetails,
         );
 
-        expect(mocks.job.queue).toHaveBeenCalledWith({
-          name: JobName.FileDelete,
-          data: { files: [`/data/profile/${user.id}/${fileId}.webp`] },
-        });
+        expect(mocks.storage.unlink).toHaveBeenCalledWith(`/data/profile/${user.id}/${fileId}.webp`);
+        expect(mocks.job.queue).not.toHaveBeenCalledWith(expect.objectContaining({ name: JobName.FileDelete }));
       });
 
       it('should catch and log S3 upload failure without crashing', async () => {

@@ -94,8 +94,10 @@ export class StorageMigrationService extends BaseService {
       throw new BadRequestException('No files to migrate');
     }
 
-    const isActive = await this.jobRepository.isActive(QueueName.StorageBackendMigration);
-    if (isActive) {
+    // A batch is in progress while any of its jobs is active, waiting or delayed. Between two jobs, behind a busy
+    // worker or on a paused queue (whose jobs count as waiting) none is active.
+    const { active, waiting, delayed } = await this.jobRepository.getJobCounts(QueueName.StorageBackendMigration);
+    if (active > 0 || waiting > 0 || delayed > 0) {
       throw new BadRequestException('A storage migration is already in progress');
     }
 
@@ -294,9 +296,24 @@ export class StorageMigrationService extends BaseService {
     const { entityType, entityId, fileType, sourcePath, batchId, direction, deleteSource } = job;
 
     try {
+      // An original waits for the asset's lock, which a resumable upload holds while it moves the file to S3 at the key
+      // computed here and then deletes the local file, the target a migration to disk computes. Other files take none.
+      const isOriginal = entityType === 'asset' && fileType === 'original';
+      await using _lock = isOriginal ? await this.lockRepository.lock(entityId) : undefined;
       const sourceBackend = this.resolveSourceBackend(direction);
       const targetBackend = this.resolveTargetBackend(direction);
       const targetPath = this.computeTargetPath(sourcePath, direction);
+
+      // A file outside the media location may belong to an external library, which stays on disk: a job queued
+      // before external files were left out of the queue must not copy it, re-point its row or delete the source
+      if (
+        direction === 'toS3' &&
+        toS3Key(sourcePath, StorageCore.getMediaLocation()) === null &&
+        (await this.storageMigrationRepository.isExternalAssetFile(entityType, entityId))
+      ) {
+        this.logger.log(`Skipping a file of an external library: ${sourcePath}`);
+        return JobStatus.Skipped;
+      }
 
       // Check source exists
       const sourceExists = await sourceBackend.exists(sourcePath);
@@ -432,8 +449,8 @@ export class StorageMigrationService extends BaseService {
   private computeTargetPath(sourcePath: string, direction: StorageMigrationDirection): string {
     const mediaLocation = StorageCore.getMediaLocation();
     if (direction === 'toS3') {
-      // e.g. /usr/src/app/upload/library/user/file.jpg -> library/user/file.jpg. A path outside the media location (an
-      // external library) has no key of its own: it keeps the whole path without its leading slash, as it always has
+      // e.g. /usr/src/app/upload/library/user/file.jpg -> library/user/file.jpg. A path outside the media location has
+      // no key of its own: it keeps the whole path without its leading slash, as it always has
       return toS3Key(sourcePath, mediaLocation) ?? sourcePath.slice(1);
     }
 

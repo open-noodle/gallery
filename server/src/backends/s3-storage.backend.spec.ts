@@ -1,7 +1,9 @@
 import { GetObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { existsSync } from 'node:fs';
-import { readFile } from 'node:fs/promises';
+import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { basename, join } from 'node:path';
 import { PassThrough, Readable, Writable } from 'node:stream';
 import { Mock, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { S3StorageBackend, S3_STREAM_IDLE_TIMEOUT_MS } from 'src/backends/s3-storage.backend.js';
@@ -1357,5 +1359,88 @@ describe('S3StorageBackend', () => {
 
       await expect(backend.getPrefixUsage('thumbs/user-a/', (filename) => filename !== 'skip.webp')).resolves.toBe(10);
     });
+  });
+});
+
+describe('S3StorageBackend.downloadToTemp when the download fails', () => {
+  let backend: S3StorageBackend;
+  let mockSend: Mock<(command: any) => Promise<any>>;
+  let stagingFolder: string;
+  let previousTmpdir: string | undefined;
+
+  beforeEach(async () => {
+    // os.tmpdir() reads TMPDIR on every call, so the backend stages into a folder that only this test uses
+    stagingFolder = await mkdtemp(join(tmpdir(), 'download-to-temp-'));
+    previousTmpdir = process.env.TMPDIR;
+    process.env.TMPDIR = stagingFolder;
+
+    backend = new S3StorageBackend({
+      bucket: 'test-bucket',
+      region: 'us-east-1',
+      presignedUrlExpiry: 3600,
+      serveMode: 'redirect' as const,
+    });
+    mockSend = (S3Client as unknown as ReturnType<typeof vi.fn>).mock.results.at(-1)?.value.send;
+  });
+
+  afterEach(async () => {
+    if (previousTmpdir === undefined) {
+      delete process.env.TMPDIR;
+    } else {
+      process.env.TMPDIR = previousTmpdir;
+    }
+    await rm(stagingFolder, { recursive: true, force: true });
+    mockSend.mockReset();
+    vi.clearAllMocks();
+  });
+
+  it('stages a download in the temp folder until its cleanup runs (control)', async () => {
+    mockSend.mockResolvedValueOnce({ Body: Readable.from([Buffer.from('content')]) });
+
+    const { tempPath, cleanup } = await backend.downloadToTemp('key.jpg');
+
+    expect(await readdir(stagingFolder)).toEqual([basename(tempPath)]);
+    await cleanup();
+    expect(await readdir(stagingFolder)).toEqual([]);
+  });
+
+  it('leaves no temp file when the body errors part-way', async () => {
+    let sent = false;
+    const body: Readable = new Readable({
+      read() {
+        if (sent) {
+          body.destroy(new Error('connection reset'));
+          return;
+        }
+        sent = true;
+        body.push(Buffer.from('some bytes'));
+      },
+    });
+    mockSend.mockResolvedValueOnce({ Body: body });
+
+    await expect(backend.downloadToTemp('key.jpg')).rejects.toThrow('connection reset');
+
+    expect(await readdir(stagingFolder)).toEqual([]);
+  });
+
+  it('leaves no temp file when the body errors before the first byte', async () => {
+    const body: Readable = new Readable({
+      read() {
+        body.destroy(new Error('aborted'));
+      },
+    });
+    mockSend.mockResolvedValueOnce({ Body: body });
+
+    await expect(backend.downloadToTemp('key.jpg')).rejects.toThrow('aborted');
+
+    expect(await readdir(stagingFolder)).toEqual([]);
+  });
+
+  it('creates no temp file when the object cannot be fetched', async () => {
+    mockSend.mockRejectedValueOnce(new Error('missing'));
+
+    await expect(backend.downloadToTemp('key.jpg')).rejects.toThrow('missing');
+
+    expect(await readdir(stagingFolder)).toEqual([]);
   });
 });

@@ -3,6 +3,7 @@ import { Kysely, sql, type Transaction } from 'kysely';
 import { InjectKysely } from 'nestjs-kysely';
 import { DummyValue, GenerateSql } from 'src/decorators.js';
 import { AssetFileType, AssetOrder, AssetOrderBy, AssetStatus, TimeBucketSize } from 'src/enum.js';
+import { isStaleAssetForeignKeyConstraint } from 'src/gallery/utils/database.js';
 import { addBucketInterval, withTimeBucketAssetFilters } from 'src/gallery/utils/time-bucket-filter.js';
 import type { TimeBucketOptions } from 'src/repositories/asset.repository.js';
 import { DB } from 'src/schema/index.js';
@@ -205,6 +206,64 @@ export class GalleryAssetRepository {
       .executeTakeFirst();
   }
 
+  /**
+  The sidecar check's save: points the asset's sidecar row at `foundPath` (none when null) only while the row is still
+  the one the check read (`readPath`, or no row when null). Another job may have saved a newer sidecar path since the
+  check read the asset (an upload moved to S3, a storage-template move); that save is kept. Returns whether a row
+  changed.
+  */
+  // No @GenerateSql: undecorated repository methods are not documented; several already are.
+  async saveSidecarCheck({
+    assetId,
+    readPath,
+    foundPath,
+  }: {
+    assetId: string;
+    readPath: string | null;
+    foundPath: string | null;
+  }): Promise<boolean> {
+    if (readPath === foundPath) {
+      return false;
+    }
+
+    if (readPath === null) {
+      try {
+        const result = await this.db
+          .insertInto('asset_file')
+          .values({ assetId, type: AssetFileType.Sidecar, path: foundPath!, isEdited: false })
+          .onConflict((oc) => oc.columns(['assetId', 'type', 'isEdited']).doNothing())
+          .executeTakeFirst();
+        return Number(result.numInsertedOrUpdatedRows ?? 0) > 0;
+      } catch (error) {
+        // the asset was deleted since the check read it
+        if (isStaleAssetForeignKeyConstraint(error)) {
+          return false;
+        }
+        throw error;
+      }
+    }
+
+    const result = await (foundPath === null
+      ? this.db
+          .deleteFrom('asset_file')
+          .where('assetId', '=', asUuid(assetId))
+          .where('type', '=', AssetFileType.Sidecar)
+          .where('isEdited', '=', false)
+          .where('path', '=', readPath)
+          .executeTakeFirst()
+          .then(({ numDeletedRows }) => numDeletedRows)
+      : this.db
+          .updateTable('asset_file')
+          .set({ path: foundPath })
+          .where('assetId', '=', asUuid(assetId))
+          .where('type', '=', AssetFileType.Sidecar)
+          .where('isEdited', '=', false)
+          .where('path', '=', readPath)
+          .executeTakeFirst()
+          .then(({ numUpdatedRows }) => numUpdatedRows));
+    return Number(result) > 0;
+  }
+
   // Gallery-fork: derivative files are stored by ownerId with no library dimension, so the
   // physical-usage walk needs the owner's external asset ids to exclude their thumbnails and
   // transcodes — upstream excludes external assets from quota entirely.
@@ -219,4 +278,64 @@ export class GalleryAssetRepository {
 
     return new Set(rows.map((row) => row.id));
   }
+
+  /**
+  The upload move's save, in one transaction: points the asset's `originalPath` at `asset.to` while it is still
+  `asset.from`, then, with a sidecar, the asset's sidecar row (not an edited one) at `sidecar.to` while it is still
+  `sidecar.from`, inserting the row when the asset has none. Saves nothing and returns false when the asset is gone,
+  its path has changed, or its sidecar row names another path; every other error is thrown.
+  */
+  // No @GenerateSql: undecorated repository methods are not documented; several already are.
+  async saveUploadMove(
+    asset: { id: string; from: string; to: string },
+    sidecar?: { from: string; to: string },
+  ): Promise<boolean> {
+    try {
+      await this.db.transaction().execute(async (tx) => {
+        const moved = await tx
+          .updateTable('asset')
+          .set({ originalPath: asset.to })
+          .where('id', '=', asUuid(asset.id))
+          .where('originalPath', '=', asset.from)
+          .executeTakeFirst();
+        if (Number(moved.numUpdatedRows) === 0) {
+          throw new UploadMoveNotSaved();
+        }
+        if (!sidecar) {
+          return;
+        }
+
+        const updated = await tx
+          .updateTable('asset_file')
+          .set({ path: sidecar.to })
+          .where('assetId', '=', asUuid(asset.id))
+          .where('type', '=', AssetFileType.Sidecar)
+          .where('isEdited', '=', false)
+          .where('path', '=', sidecar.from)
+          .executeTakeFirst();
+        if (Number(updated.numUpdatedRows) > 0) {
+          return;
+        }
+
+        // the asset row is locked by the update above, so it cannot be deleted before this insert
+        const inserted = await tx
+          .insertInto('asset_file')
+          .values({ assetId: asset.id, type: AssetFileType.Sidecar, path: sidecar.to, isEdited: false })
+          .onConflict((oc) => oc.columns(['assetId', 'type', 'isEdited']).doNothing())
+          .executeTakeFirst();
+        if (Number(inserted.numInsertedOrUpdatedRows ?? 0) === 0) {
+          throw new UploadMoveNotSaved();
+        }
+      });
+      return true;
+    } catch (error) {
+      if (error instanceof UploadMoveNotSaved) {
+        return false;
+      }
+      throw error;
+    }
+  }
 }
+
+/** Rolls back `saveUploadMove`'s transaction when a statement changes no row. */
+class UploadMoveNotSaved extends Error {}

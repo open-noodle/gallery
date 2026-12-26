@@ -19,6 +19,7 @@ import { StorageUsageRepository } from 'src/gallery/repositories/storage-usage.r
 import { VideoFaceRepository } from 'src/gallery/repositories/video-face.repository.js';
 import { VideoTrimRepository } from 'src/gallery/repositories/video-trim.repository.js';
 import { AssetFavoriteRepository } from 'src/repositories/asset-favorite.repository.js';
+import { AssetRepository } from 'src/repositories/asset.repository.js';
 import { ClassificationRepository } from 'src/repositories/classification.repository.js';
 import { FaceIdentityRepository } from 'src/repositories/face-identity.repository.js';
 import { FacePersonVerdictRepository } from 'src/repositories/face-person-verdict.repository.js';
@@ -26,6 +27,7 @@ import { FaceRepairDeclineRepository } from 'src/repositories/face-repair-declin
 import { FaceRepairScanRepository } from 'src/repositories/face-repair-scan.repository.js';
 import { FaceRepairRepository } from 'src/repositories/face-repair.repository.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
+import { PersonRepository } from 'src/repositories/person.repository.js';
 import { SharedSpaceRepository } from 'src/repositories/shared-space.repository.js';
 import { DB } from 'src/schema/index.js';
 import { BASE_SERVICE_DEPENDENCIES } from 'src/services/base.service.js';
@@ -36,6 +38,23 @@ import { automock } from 'test/utils.js';
 // the GalleryRepositories slot of BaseService's constructor is built from whatever they resolved to.
 
 export type Dep = (typeof BASE_SERVICE_DEPENDENCIES)[number] | (typeof GALLERY_REPOSITORY_DEPENDENCIES)[number];
+
+// A fork repository that holds methods a service calls beside an upstream repository's follows that repository into
+// `real` or `mock`, so a spec that lists only the upstream one (upstream's own specs do) still gets a working service.
+const FOLLOWERS: [Dep, Dep][] = [
+  // the fork methods moved out of PersonRepository
+  [PersonRepository, GalleryPersonRepository],
+  // MetadataService.handleSidecarCheck saves through GalleryAssetRepository.saveSidecarCheck
+  [AssetRepository, GalleryAssetRepository],
+];
+
+export const withGalleryFollowers = <T extends { real: Dep[]; mock: Dep[] }>(options: T): T => {
+  const follow = (list: Dep[]) => [
+    ...list,
+    ...FOLLOWERS.filter(([leader]) => list.includes(leader)).map(([, follower]) => follower),
+  ];
+  return { ...options, real: follow(options.real), mock: follow(options.mock) };
+};
 
 // `instances[i]` belongs to `deps[i]`; a repository listed in both dependency lists resolves to one instance.
 export const withGalleryRepositories = (deps: Dep[], instances: unknown[]) => {
