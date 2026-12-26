@@ -11,8 +11,64 @@ use rs_vips::enums::BandFormat;
 fn adjusted(pixel: &[u8], adjust: Adjust) -> Vec<u8> {
     let mut pixel = pixel.to_vec();
     let bands = pixel.len();
-    adjust.apply(&mut pixel, bands);
+    adjust.apply(&mut pixel, bands, 1);
     pixel
+}
+
+/// `web/src/lib/gallery/edit/image-adjust.gallery.spec.ts` reads the same file, so the web preview and the saved
+/// photo cannot drift apart. Each row is an adjustment, then a picture and the pixels it becomes.
+#[test]
+fn renders_the_cases_shared_with_the_web_preview() {
+    let cases = include_str!("fixtures/image_adjust.csv");
+    let mut count = 0;
+    for line in cases.lines().filter(|line| !line.starts_with('#')) {
+        let cells: Vec<&str> = line.split(',').collect();
+        let number = |index: usize| cells[index].parse::<f64>().unwrap();
+        let bytes = |index: usize| -> Vec<u8> {
+            cells[index]
+                .split(' ')
+                .map(|value| value.parse().unwrap())
+                .collect()
+        };
+        let adjust = Adjust {
+            exposure: number(1),
+            contrast: number(2),
+            saturation: number(3),
+            invert: number(4) != 0.0,
+            highlights: number(5),
+            shadows: number(6),
+            warmth: number(7),
+            tint: number(8),
+            vibrance: number(9),
+            fade: number(10),
+            vignette: number(11),
+        };
+        let mut pixels = bytes(13);
+        adjust.apply(&mut pixels, 3, number(12) as usize);
+        assert_eq!(pixels, bytes(14), "{}", cells[0]);
+        count += 1;
+    }
+    assert!(count > 20, "{count} cases");
+}
+
+/// Dragging one slider must never swap two tones, or a smooth sky gets rings.
+#[test]
+fn keeps_the_order_of_tones_at_both_ends_of_every_curve() {
+    for shadows in [-100.0, 0.0, 100.0] {
+        for highlights in [-100.0, 0.0, 100.0] {
+            for fade in [0.0, 100.0] {
+                let adjust = Adjust {
+                    shadows,
+                    highlights,
+                    fade,
+                    ..Adjust::default()
+                };
+                let mut ramp: Vec<u8> = (0..=255u8).flat_map(|v| [v; 3]).collect();
+                adjust.apply(&mut ramp, 3, 256);
+                assert!(ramp.windows(4).all(|v| v[0] <= v[3]), "{adjust:?}");
+            }
+        }
+    }
 }
 
 #[test]
@@ -52,6 +108,7 @@ fn matches_the_browser_preview_for_a_combined_edit() {
         invert: true,
         exposure: 20.0,
         contrast: 30.0,
+        ..Adjust::default()
     };
     assert_eq!(adjusted(&[199, 80, 40], adjust), [124, 217, 248]);
     assert_eq!(adjusted(&[128, 128, 128], adjust), [160, 160, 160]);

@@ -13,8 +13,8 @@ The editor shows the controls inside the Transform tool: a toggle below Orientat
 ## Roadmap
 
 - **v1 (web)**: exposure, contrast, saturation, invert.
-- **v2 (web)**: highlights/shadows curve, sharpness, masking, each only if it works out. None has a CSS filter
-  equivalent, so v2 needs its own preview design.
+- **v2 (web)**: looks, Auto, highlights, shadows, warmth, tint, vibrance, fade, vignette, a histogram and the list of
+  steps. See `2026-12-24-editor-looks-design.md`. Sharpness and masking are still open.
 - **v3 (mobile)**: not scoped. Until then the mobile app shows adjusted photos (its thumbnails are the server's edited
   ones) and keeps the adjustment when it crops, rotates, mirrors or reverts a photo, but cannot change it.
 

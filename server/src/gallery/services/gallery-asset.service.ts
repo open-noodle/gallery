@@ -10,6 +10,7 @@ import {
   AssetImageAdjustResponseDto,
   NEUTRAL_IMAGE_ADJUST,
   isNeutralImageAdjust,
+  mergeImageAdjust,
 } from 'src/gallery/dtos/image-adjust.dto.js';
 import { AssetVideoTrimDto, AssetVideoTrimResponseDto } from 'src/gallery/dtos/video-trim.dto.js';
 import { checkAssetEditAccess } from 'src/gallery/utils/access-grants.js';
@@ -193,8 +194,10 @@ export class GalleryAssetService extends BaseService {
   async setAdjust(auth: AuthDto, id: string, dto: AssetImageAdjustDto): Promise<AssetImageAdjustResponseDto> {
     await this.requireAccess({ auth, permission: Permission.AssetEditCreate, ids: [id] });
 
+    const adjust = mergeImageAdjust(await this.imageAdjustRepository.get(id), dto);
+
     // Web sends all-neutral values when the sliders are back at zero: that removes the adjustment.
-    if (isNeutralImageAdjust(dto)) {
+    if (isNeutralImageAdjust(adjust)) {
       await this.removeAdjust(auth, id);
       return { ...NEUTRAL_IMAGE_ADJUST };
     }
@@ -222,15 +225,14 @@ export class GalleryAssetService extends BaseService {
       throw new BadRequestException('Adjusting GIF or SVG images is not supported');
     }
 
-    const { exposure, contrast, saturation, invert } = dto;
-    await this.imageAdjustRepository.upsert(id, { exposure, contrast, saturation, invert });
+    await this.imageAdjustRepository.upsert(id, adjust);
     await this.jobRepository.queue({
       name: JobName.AssetEditThumbnailGeneration,
       data: await this.assetEditJobData(auth, id),
     });
     await logCrossOwnerEdit(this.accessRepository, this.sharedSpaceRepository, this.logger, auth, [id]);
 
-    return { exposure, contrast, saturation, invert };
+    return adjust;
   }
 
   async removeAdjust(auth: AuthDto, id: string): Promise<void> {

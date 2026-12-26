@@ -1,5 +1,5 @@
 import { ImageAdjustManager, withImageAdjust } from '#lib/gallery/edit/image-adjust-manager.svelte.ts';
-import { imageAdjustFilter } from '#lib/gallery/edit/image-adjust.ts';
+import { NEUTRAL_IMAGE_ADJUST, imageAdjustFilter } from '#lib/gallery/edit/image-adjust.ts';
 import type { EditToolManager } from '#lib/managers/edit/edit-manager.svelte.ts';
 import { waitForWebsocketEvent } from '#lib/stores/websocket.ts';
 import { factory } from '#test/unit/factories.ts';
@@ -23,7 +23,7 @@ vi.mock('#lib/stores/websocket.js', async (importOriginal) => ({
 
 const waitForEditReady = vi.mocked(waitForWebsocketEvent);
 
-const stored = { exposure: 15, contrast: -5, saturation: 40, invert: true };
+const stored = { ...NEUTRAL_IMAGE_ADJUST, exposure: 15, contrast: -5, saturation: 40, invert: true };
 
 const transformTool = (overrides: Partial<EditToolManager> = {}): EditToolManager => ({
   onActivate: vi.fn(),
@@ -37,13 +37,13 @@ const transformTool = (overrides: Partial<EditToolManager> = {}): EditToolManage
 
 describe('imageAdjustFilter', () => {
   it('is empty for a neutral adjustment', () => {
-    expect(imageAdjustFilter({ exposure: 0, contrast: 0, saturation: 0, invert: false })).toBe('');
+    expect(imageAdjustFilter(NEUTRAL_IMAGE_ADJUST)).toBe('');
   });
 
   it('orders the functions as the server renders them: saturate, invert, brightness, contrast', () => {
-    expect(imageAdjustFilter({ exposure: 20, contrast: 30, saturation: -50, invert: true })).toBe(
-      'saturate(0.5) invert(1) brightness(1.2) contrast(1.3)',
-    );
+    expect(
+      imageAdjustFilter({ ...NEUTRAL_IMAGE_ADJUST, exposure: 20, contrast: 30, saturation: -50, invert: true }),
+    ).toBe('saturate(0.5) invert(1) brightness(1.2) contrast(1.3)');
   });
 });
 
@@ -69,10 +69,10 @@ describe(ImageAdjustManager.name, () => {
     vi.mocked(getAssetAdjust).mockResolvedValue(stored);
     await manager.load('asset-1');
 
-    manager.exposure = 30;
+    manager.current.exposure = 30;
     expect(manager.hasChanges).toBe(true);
 
-    manager.exposure = 15;
+    manager.current.exposure = 15;
     expect(manager.hasChanges).toBe(false);
   });
 
@@ -82,7 +82,7 @@ describe(ImageAdjustManager.name, () => {
 
     await manager.load('asset-1');
 
-    expect(manager.current).toEqual({ exposure: 0, contrast: 0, saturation: 0, invert: false });
+    expect(manager.current).toEqual(NEUTRAL_IMAGE_ADJUST);
   });
 
   it('saves nothing when nothing changed', async () => {
@@ -92,13 +92,13 @@ describe(ImageAdjustManager.name, () => {
   });
 
   it('puts a changed adjustment', async () => {
-    manager.invert = true;
+    manager.current.invert = true;
 
     await expect(manager.save('asset-1')).resolves.toBe(true);
 
     expect(updateAssetAdjust).toHaveBeenCalledWith({
       id: 'asset-1',
-      assetImageAdjustDto: { exposure: 0, contrast: 0, saturation: 0, invert: true },
+      assetImageAdjustDto: { ...NEUTRAL_IMAGE_ADJUST, invert: true },
     });
     expect(manager.hasChanges).toBe(false);
   });
@@ -115,13 +115,82 @@ describe(ImageAdjustManager.name, () => {
   });
 
   it('previews the current values', () => {
-    manager.saturation = -100;
+    manager.current.saturation = -100;
     expect(manager.filter).toBe('saturate(0)');
+  });
+
+  it('reads a value an older server does not send as zero', async () => {
+    vi.mocked(getAssetAdjust).mockResolvedValue({ exposure: 15, contrast: 0, saturation: 0, invert: false });
+
+    await manager.load('asset-1');
+
+    expect(manager.current).toEqual({ ...NEUTRAL_IMAGE_ADJUST, exposure: 15 });
+    expect(manager.hasChanges).toBe(false);
+  });
+
+  it('keeps the steps in order, one for each control', () => {
+    manager.applyLook('film');
+    manager.applyLook('film', 60);
+    manager.current.exposure = 5;
+    manager.commit('exposure');
+    manager.current.exposure = 12;
+    manager.commit('exposure');
+    manager.current.invert = true;
+    manager.commit('invert');
+
+    expect(manager.steps.map(({ control }) => control)).toEqual(['opened', 'look', 'exposure', 'invert']);
+    expect(manager.steps[1]).toMatchObject({ look: 'film', strength: 60 });
+    expect(manager.steps[2].state.exposure).toBe(12);
+  });
+
+  it('goes back to any step, and drops the undone ones on a new change', () => {
+    manager.applyLook('mono');
+    manager.current.fade = 20;
+    manager.commit('fade');
+
+    manager.undo();
+    expect(manager.current).toMatchObject({ saturation: -100, fade: 0 });
+    expect(manager.canRedo).toBe(true);
+    manager.redo();
+    expect(manager.current.fade).toBe(20);
+    manager.jumpTo(0);
+    expect(manager.canReset).toBe(false);
+    expect(manager.canUndo).toBe(false);
+
+    manager.applyLook('warm');
+    expect(manager.steps.map(({ look }) => look)).toEqual([undefined, 'warm']);
+    expect(manager.canRedo).toBe(false);
+  });
+
+  it('changes nothing in the history when a step is read after a later change', () => {
+    manager.applyLook('vivid');
+    const { vibrance } = manager.steps[1].state;
+    manager.current.vibrance = -40;
+    expect(manager.steps[1].state.vibrance).toBe(vibrance);
+  });
+
+  it('takes the filter away while comparing, and hides the photo under the drawn preview', () => {
+    manager.current.saturation = -100;
+    manager.isComparing = true;
+    expect(manager.filter).toBe('');
+
+    manager.isComparing = false;
+    manager.current.fade = 30;
+    expect(manager.filter).toBe('saturate(0)');
+    manager.hasPixels = true;
+    expect(manager.isDrawn).toBe(true);
+    expect(manager.filter).toBe('opacity(0)');
+  });
+
+  it('does not count a hidden color as a change', () => {
+    manager.channels.red = false;
+    expect(manager.needsPixels).toBe(true);
+    expect(manager.hasChanges).toBe(false);
   });
 
   it('returns to the sliders and neutral values on reset', () => {
     manager.mode = 'crop';
-    manager.contrast = 10;
+    manager.current.contrast = 10;
 
     manager.reset();
 
@@ -138,7 +207,7 @@ describe('withImageAdjust', () => {
   beforeEach(() => {
     vi.resetAllMocks();
     adjust = new ImageAdjustManager();
-    vi.mocked(getAssetAdjust).mockResolvedValue({ exposure: 0, contrast: 0, saturation: 0, invert: false });
+    vi.mocked(getAssetAdjust).mockResolvedValue(NEUTRAL_IMAGE_ADJUST);
     waitForEditReady.mockResolvedValue(undefined as never);
   });
 
@@ -156,7 +225,7 @@ describe('withImageAdjust', () => {
     const tool = withImageAdjust(transformTool(), adjust);
     expect(tool.hasChanges).toBe(false);
 
-    adjust.exposure = 5;
+    adjust.current.exposure = 5;
 
     expect(tool.hasChanges).toBe(true);
     expect(tool.canReset).toBe(true);
@@ -164,7 +233,7 @@ describe('withImageAdjust', () => {
 
   it('resets both on reset all', async () => {
     const transform = transformTool();
-    adjust.invert = true;
+    adjust.current.invert = true;
 
     await withImageAdjust(transform, adjust).resetAllChanges();
 
@@ -190,7 +259,7 @@ describe('withImageAdjust', () => {
   });
 
   it('saves only the adjustment when only the sliders moved', async () => {
-    adjust.exposure = 10;
+    adjust.current.exposure = 10;
 
     await withImageAdjust(transformTool(), adjust).save!(asset.id);
 
@@ -214,7 +283,7 @@ describe('withImageAdjust', () => {
       return Promise.resolve(undefined as never);
     });
     const edits = [{ action: 'rotate', parameters: { angle: 90 } }] as EditToolManager['edits'];
-    adjust.invert = true;
+    adjust.current.invert = true;
 
     await withImageAdjust(transformTool({ hasChanges: true, edits }), adjust).save!(asset.id);
 
@@ -243,7 +312,7 @@ describe('withImageAdjust', () => {
     const tool = withImageAdjust(transformTool({ edits: rotate }), adjust);
     await tool.onActivate(asset, [{ id: 'edit-1', action: 'rotate', parameters: { angle: 90 } }] as never);
 
-    adjust.exposure = 10;
+    adjust.current.exposure = 10;
     await tool.save!(asset.id);
 
     expect(updateAssetAdjust).toHaveBeenCalled();
@@ -252,7 +321,7 @@ describe('withImageAdjust', () => {
 
   it('does not save crop/rotate/mirror when the adjustment job never finishes', async () => {
     waitForEditReady.mockRejectedValue(new Error('Timeout waiting for event: AssetEditReadyV2'));
-    adjust.invert = true;
+    adjust.current.invert = true;
 
     await expect(withImageAdjust(transformTool({ hasChanges: true }), adjust).save!(asset.id)).rejects.toThrow(
       'Timeout',
