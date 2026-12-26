@@ -101,7 +101,11 @@ enum Registry {
     let device = LibraryRow(
       "device", "iphone", S.on_this_device, .deviceAlbums, detail: { library.deviceAlbumCount?.formatted() }
     )
-    return partners + albums + spaces + [list(.recentlyTaken, "recently-taken"), list(.archive, "archive")] + locked + trash + [
+    // A page with a stack of its own. Nothing is made while the app only shows photos.
+    let create = main.shell.readOnly ? [] : [
+      LibraryRow("create", "wand.and.stars", S.create, .create, open: { f.showCreate() })
+    ]
+    return partners + albums + spaces + create + [list(.recentlyTaken, "recently-taken"), list(.archive, "archive")] + locked + trash + [
       LibraryRow("shared-links", "link", S.shared_links, .sharedLinks),
       LibraryRow("partners", "person.2.circle", S.partners, .partners),
       // Every server has it, as Flutter's Library always shows it.

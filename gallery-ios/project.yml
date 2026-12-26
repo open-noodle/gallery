@@ -46,6 +46,7 @@ targets:
       - { package: GalleryKit, product: FeatureBackup }
       - { package: GalleryKit, product: FeatureEditor }
       - { package: GalleryKit, product: FeatureCleanup }
+      - { package: GalleryKit, product: FeatureCreate }
       - { package: GalleryKit, product: FeatureSlideshow }
       - { package: GalleryKit, product: FeatureLocked }
       - { package: GalleryKit, product: FeatureFolders }

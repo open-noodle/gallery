@@ -5,10 +5,13 @@ import GalleryStrings
 import UITimeline
 
 /// The viewer's Edit, for its registry: first in the menu, hidden in trash and the locked folder by the bars, disabled
-/// with "Offline" without a server. `open` shows the editor for the photo.
+/// with "Offline" without a server, unless the photo is edited on this device. `open` shows the editor for the photo.
 @MainActor public enum EditorItems {
   public static func edit(_ entry: EditorEntry, open: @escaping @MainActor (ViewerRow) -> Void) -> ViewerItem {
-    ViewerItem(.edit, S.edit, symbol: "slider.horizontal.3", shows: { s in (s.shown ?? s.row).map(entry.offers) ?? false }) { s, _ in
+    ViewerItem(
+      .edit, S.edit, symbol: "slider.horizontal.3", worksOffline: { s in (s.shown ?? s.row).map { entry.onDevice($0) != nil } ?? false },
+      shows: { s in (s.shown ?? s.row).map(entry.offers) ?? false }
+    ) { s, _ in
       if let row = s.shown ?? s.row, entry.offers(row) { open(row) }
     }
   }

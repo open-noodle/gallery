@@ -5,7 +5,23 @@ select
   "exposure",
   "contrast",
   "saturation",
-  "invert"
+  "invert",
+  "highlights",
+  "shadows",
+  "warmth",
+  "tint",
+  "vibrance",
+  "fade",
+  "vignette",
+  "straighten",
+  "blur",
+  "backdrop",
+  "focus",
+  "light",
+  "lightStrength",
+  "lightX",
+  "lightY",
+  "lightSize"
 from
   "asset_image_adjust"
 where
@@ -19,17 +35,136 @@ insert into
     "exposure",
     "contrast",
     "saturation",
-    "invert"
+    "invert",
+    "highlights",
+    "shadows",
+    "warmth",
+    "tint",
+    "vibrance",
+    "fade",
+    "vignette",
+    "straighten",
+    "blur",
+    "backdrop",
+    "focus",
+    "light",
+    "lightStrength",
+    "lightX",
+    "lightY",
+    "lightSize"
   )
 values
-  ($1, $2, $3, $4, $5)
+  (
+    $1,
+    $2,
+    $3,
+    $4,
+    $5,
+    $6,
+    $7,
+    $8,
+    $9,
+    $10,
+    $11,
+    $12,
+    $13,
+    $14,
+    $15,
+    $16,
+    $17,
+    $18,
+    $19,
+    $20,
+    $21
+  )
 on conflict ("assetId") do update
 set
-  "exposure" = $6,
-  "contrast" = $7,
-  "saturation" = $8,
-  "invert" = $9
+  "exposure" = $22,
+  "contrast" = $23,
+  "saturation" = $24,
+  "invert" = $25,
+  "highlights" = $26,
+  "shadows" = $27,
+  "warmth" = $28,
+  "tint" = $29,
+  "vibrance" = $30,
+  "fade" = $31,
+  "vignette" = $32,
+  "straighten" = $33,
+  "blur" = $34,
+  "backdrop" = $35,
+  "focus" = $36,
+  "light" = $37,
+  "lightStrength" = $38,
+  "lightX" = $39,
+  "lightY" = $40,
+  "lightSize" = $41
 rollback
+
+-- ImageAdjustRepository.getMarkup
+select
+  "marks",
+  "highlight",
+  "ink"
+from
+  "asset_markup"
+where
+  "assetId" = $1::uuid
+
+-- ImageAdjustRepository.getMarks
+select
+  "marks"
+from
+  "asset_markup"
+where
+  "assetId" = $1::uuid
+
+-- ImageAdjustRepository.upsertMarkup
+begin
+insert into
+  "asset_markup" ("assetId", "marks", "highlight", "ink")
+values
+  ($1, $2::text::jsonb, $3, $4)
+on conflict ("assetId") do update
+set
+  "marks" = $5::text::jsonb,
+  "highlight" = $6,
+  "ink" = $7
+rollback
+
+-- ImageAdjustRepository.deleteMarkup
+begin
+delete from "asset_markup"
+where
+  "assetId" = $1::uuid
+returning
+  "assetId"
+commit
+
+-- ImageAdjustRepository.getDepthMap
+select
+  "depth"
+from
+  "asset_image_depth"
+where
+  "assetId" = $1::uuid
+
+-- ImageAdjustRepository.addDepthMap
+insert into
+  "asset_image_depth" ("assetId", "depth")
+values
+  ($1, $2)
+on conflict ("assetId") do nothing
+
+-- ImageAdjustRepository.getOriginalPreview
+select
+  "path"
+from
+  "asset_file"
+where
+  "assetId" = $1::uuid
+  and "type" = 'preview'
+  and "isEdited" = $2
 
 -- ImageAdjustRepository.markEdited
 update "asset"

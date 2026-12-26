@@ -65,7 +65,17 @@ data class AppSettings(
   val freeUp: FreeUpSettings = FreeUpSettings(),
   /** Device trash mirroring (Flutter's `manageLocalMediaAndroid`): off until the user turns it on. */
   val mirrorServerTrash: Boolean = false,
-)
+  /** The lines over a crop in the editor and how they lie, as `CropGuideChoice` writes them. Null: thirds. */
+  val cropGuide: String? = null,
+  /** The signature for Markup, as `Signature` in `core:rest` writes it: kept on this device only. */
+  val signature: String? = null,
+  /** Whose it is: nobody else who signs in here gets it. */
+  val signatureOf: String? = null,
+  /** The stickers used last and their skin tone, as `StickerMemory` in `core:rest` writes them. Null: none yet. */
+  val stickers: String? = null,
+) {
+  fun signatureFor(user: String): String? = signature.takeIf { signatureOf == user }
+}
 
 /**
  * What Free up space keeps: favorites (on), a type (none), albums, and the cutoff in days before today (none: not chosen

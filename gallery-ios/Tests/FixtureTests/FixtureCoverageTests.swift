@@ -19,6 +19,25 @@ struct FixtureCoverageTests {
         "filterAndSortSpaceAlbums", "filterAndSortSpaces", "spaceAlbumSortMode", "spaceSortMode", "spaceAlbumSortModes",
       ], tags: []
     ),
+    Runner(
+      file: "editor/editor.json", test: "EditorFixtureTests",
+      functions: ["adjustPixels", "look", "autoAdjust", "straightenZoom", "findStraighten", "guide"], tags: ["fork"]
+    ),
+    Runner(
+      file: "portrait/portrait.json", test: "PortraitFixtureTests",
+      functions: ["drawPortrait", "findAim", "depthAt", "unstraightened", "aperture"], tags: ["fork"]
+    ),
+    Runner(
+      file: "markup/markup.json", test: "MarkupFixtureTests",
+      functions: ["toFrame", "toPhoto", "photoMatrix", "unitOf", "cornersFor", "boxOf", "markAt", "neaten", "loupeOf", "magnify"],
+      tags: ["fork"]
+    ),
+    Runner(file: "stickers/stickers.json", test: "StickersFixtureTests", functions: ["isSticker", "withTone"], tags: ["fork"]),
+    Runner(file: "edit_place/edit_place.json", test: "EditPlaceFixtureTests", functions: ["editPlace"], tags: ["fork"]),
+    Runner(
+      file: "collage/collage.json", test: "CollageFixtureTests",
+      functions: ["getFrames", "getLines", "titleBox", "cropFor", "dragView", "arrange", "suggestLayout"], tags: ["fork"]
+    ),
     Runner(file: "album_sort/album_sort.json", test: "AlbumSortFixtureTests", functions: ["sortAlbums"], tags: ["native-differs"]),
     Runner(file: "actions/appendix-b.json", test: "SelectionActionFixtureTests", functions: [], tags: []),
     Runner(file: "actions/viewer-eligibility.json", test: "ViewerActionFixtureTests", functions: [], tags: []),

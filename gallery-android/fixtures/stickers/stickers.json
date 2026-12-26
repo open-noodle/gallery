@@ -1,0 +1,81 @@
+{
+  "format": 1,
+  "suite": "stickers",
+  "source": "web/src/lib/gallery/edit/emoji.ts",
+  "notes": "Written by web/src/lib/gallery/edit/export-stickers.ts. A tone is 0 for the yellow an emoji has, or 1 to 5 from light to dark.",
+  "datasets": {},
+  "cases": [
+    {
+      "id": "one emoji is a sticker",
+      "tags": ["fork"],
+      "steps": [
+        {"fn":"isSticker","input":{"text":"🐶"},"expected":true},
+        {"fn":"isSticker","input":{"text":"❤️"},"expected":true},
+        {"fn":"isSticker","input":{"text":"❤"},"expected":true},
+        {"fn":"isSticker","input":{"text":"👍🏽"},"expected":true},
+        {"fn":"isSticker","input":{"text":"👩‍❤️‍💋‍👨"},"expected":true},
+        {"fn":"isSticker","input":{"text":"👩🏽‍🚀"},"expected":true},
+        {"fn":"isSticker","input":{"text":"🏴󠁧󠁢󠁳󠁣󠁴󠁿"},"expected":true},
+        {"fn":"isSticker","input":{"text":"🇵🇱"},"expected":true},
+        {"fn":"isSticker","input":{"text":"1️⃣"},"expected":true},
+        {"fn":"isSticker","input":{"text":"#⃣"},"expected":true},
+        {"fn":"isSticker","input":{"text":"🕵🏿‍♂️"},"expected":true},
+        {"fn":"isSticker","input":{"text":"🐻‍❄️"},"expected":true},
+        {"fn":"isSticker","input":{"text":"©️"},"expected":true},
+        {"fn":"isSticker","input":{"text":"🫪"},"expected":true}
+      ]
+    },
+    {
+      "id": "any other text is none",
+      "tags": ["fork"],
+      "steps": [
+        {"fn":"isSticker","input":{"text":""},"expected":false},
+        {"fn":"isSticker","input":{"text":" "},"expected":false},
+        {"fn":"isSticker","input":{"text":"Hi"},"expected":false},
+        {"fn":"isSticker","input":{"text":"Hi 🐶"},"expected":false},
+        {"fn":"isSticker","input":{"text":"🐶🐶"},"expected":false},
+        {"fn":"isSticker","input":{"text":"🐶 "},"expected":false},
+        {"fn":"isSticker","input":{"text":"1"},"expected":false},
+        {"fn":"isSticker","input":{"text":"#"},"expected":false},
+        {"fn":"isSticker","input":{"text":"🇵"},"expected":false},
+        {"fn":"isSticker","input":{"text":"🇵🇱🇵🇱"},"expected":false},
+        {"fn":"isSticker","input":{"text":"🏽"},"expected":false},
+        {"fn":"isSticker","input":{"text":"‍"},"expected":false},
+        {"fn":"isSticker","input":{"text":"🐶‍"},"expected":false},
+        {"fn":"isSticker","input":{"text":"️"},"expected":false},
+        {"fn":"isSticker","input":{"text":"🐶\n"},"expected":false}
+      ]
+    },
+    {
+      "id": "a skin tone goes to everyone who can have one",
+      "tags": ["fork"],
+      "steps": [
+        {"fn":"withTone","input":{"emoji":"👍","hasTone":true,"tone":0},"expected":"👍"},
+        {"fn":"withTone","input":{"emoji":"👍","hasTone":true,"tone":1},"expected":"👍🏻"},
+        {"fn":"withTone","input":{"emoji":"👍","hasTone":true,"tone":5},"expected":"👍🏿"},
+        {"fn":"withTone","input":{"emoji":"🕵️‍♂️","hasTone":true,"tone":0},"expected":"🕵️‍♂️"},
+        {"fn":"withTone","input":{"emoji":"🕵️‍♂️","hasTone":true,"tone":1},"expected":"🕵🏻‍♂️"},
+        {"fn":"withTone","input":{"emoji":"🕵️‍♂️","hasTone":true,"tone":5},"expected":"🕵🏿‍♂️"},
+        {"fn":"withTone","input":{"emoji":"👩‍🚀","hasTone":true,"tone":0},"expected":"👩‍🚀"},
+        {"fn":"withTone","input":{"emoji":"👩‍🚀","hasTone":true,"tone":1},"expected":"👩🏻‍🚀"},
+        {"fn":"withTone","input":{"emoji":"👩‍🚀","hasTone":true,"tone":5},"expected":"👩🏿‍🚀"},
+        {"fn":"withTone","input":{"emoji":"🧑‍🤝‍🧑","hasTone":true,"tone":0},"expected":"🧑‍🤝‍🧑"},
+        {"fn":"withTone","input":{"emoji":"🧑‍🤝‍🧑","hasTone":true,"tone":1},"expected":"🧑🏻‍🤝‍🧑🏻"},
+        {"fn":"withTone","input":{"emoji":"🧑‍🤝‍🧑","hasTone":true,"tone":5},"expected":"🧑🏿‍🤝‍🧑🏿"},
+        {"fn":"withTone","input":{"emoji":"✌️","hasTone":true,"tone":0},"expected":"✌️"},
+        {"fn":"withTone","input":{"emoji":"✌️","hasTone":true,"tone":1},"expected":"✌🏻"},
+        {"fn":"withTone","input":{"emoji":"✌️","hasTone":true,"tone":5},"expected":"✌🏿"},
+        {"fn":"withTone","input":{"emoji":"👨‍👩‍👧","hasTone":true,"tone":0},"expected":"👨‍👩‍👧"},
+        {"fn":"withTone","input":{"emoji":"👨‍👩‍👧","hasTone":true,"tone":1},"expected":"👨🏻‍👩🏻‍👧🏻"},
+        {"fn":"withTone","input":{"emoji":"👨‍👩‍👧","hasTone":true,"tone":5},"expected":"👨🏿‍👩🏿‍👧🏿"}
+      ]
+    },
+    {
+      "id": "an emoji without tones stays as it is",
+      "tags": ["fork"],
+      "steps": [
+        {"fn":"withTone","input":{"emoji":"👪","hasTone":false,"tone":3},"expected":"👪"}
+      ]
+    }
+  ]
+}

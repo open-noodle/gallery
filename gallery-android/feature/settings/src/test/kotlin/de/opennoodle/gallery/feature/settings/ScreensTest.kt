@@ -57,6 +57,7 @@ import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.Route
 import de.opennoodle.gallery.ui.design.strings.ProvideStrings
 import de.opennoodle.gallery.ui.design.strings.rememberStringsLoader
+import de.opennoodle.gallery.ui.design.strings.tr
 import de.opennoodle.gallery.ui.design.theme.ColorPreset
 import de.opennoodle.gallery.ui.design.theme.GalleryTheme
 import de.opennoodle.gallery.ui.design.theme.ThemeMode
@@ -560,9 +561,15 @@ class ScreensTest {
   @Test
   fun `what is new is shown and dismissed`() {
     var shown by mutableStateOf(true)
-    compose.setContent { Host { if (shown) WhatsNewDialog(WhatsNew.highlights) { shown = false } } }
+    var title = ""
+    compose.setContent {
+      Host {
+        title = tr(WhatsNew.highlights.first().title)
+        if (shown) WhatsNewDialog(WhatsNew.highlights.take(1)) { shown = false }
+      }
+    }
     compose.onNodeWithText("Version ${WhatsNew.RELEASE}").assertIsDisplayed()
-    compose.onNodeWithText("Spaces in your navigation bar").assertIsDisplayed()
+    compose.onNodeWithText(title).assertIsDisplayed()
     assertGone("skip")
     compose.onNodeWithTag("next").performClick()
     assertGone("whats-new")
@@ -571,7 +578,7 @@ class ScreensTest {
   @Test
   fun `several are gone through, or skipped`() {
     var shown by mutableStateOf(true)
-    compose.setContent { Host { if (shown) WhatsNewDialog(List(3) { Highlight.SpacesInNav }) { shown = false } } }
+    compose.setContent { Host { if (shown) WhatsNewDialog(List(3) { WhatsNew.highlights.first() }) { shown = false } } }
     repeat(2) {
       compose.onNodeWithTag("skip").assertIsDisplayed()
       compose.onNodeWithTag("next").assert(hasText("Next")).performClick()

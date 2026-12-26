@@ -4,7 +4,7 @@ import java.io.File
 
 /** Every suite the Kotlin side runs, and the ones whose runner a later slice adds. */
 object Suites {
-  val runners: List<SuiteRunner> = listOf(CollectionSortRunner, ScrollDrainRunner)
+  val runners: List<SuiteRunner> = listOf(CollageRunner, CollectionSortRunner, ScrollDrainRunner)
 
   /** Suite to the slice that adds its runner. An entry goes when its runner lands: Coverage fails on a stale one. */
   val pending = emptyMap<String, String>()
@@ -21,6 +21,11 @@ object Suites {
     "search_fuzzy" to "core:rest, SearchFuzzyFixtureTest",
     "search_typing" to "core:rest, SearchTypingFixtureTest",
     "search_scope" to "core:rest, SearchScopeFixtureTest",
+    "editor" to "core:rest, EditorFixtureTest",
+    "portrait" to "core:rest, PortraitFixtureTest",
+    "markup" to "core:rest, MarkupFixtureTest",
+    "stickers" to "core:rest, StickersFixtureTest",
+    "edit_place" to "core:rest, EditPlaceFixtureTest",
   )
 
   val fixturesDir: File = File(requireNotNull(System.getProperty("gallery.fixtures.dir")) { "gallery.fixtures.dir is not set" })

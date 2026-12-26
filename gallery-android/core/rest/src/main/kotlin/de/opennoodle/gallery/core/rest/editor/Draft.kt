@@ -10,6 +10,12 @@ data class EditDraft(
   val adjust: Adjust = Adjust.Neutral,
   /** Of a video; null for a photo. */
   val trim: Trim? = null,
+  /** The look the colours are, until one of them is moved by hand. */
+  val look: AppliedLook? = null,
+  /** Reset: what the server holds goes, also values this app does not know. */
+  val cleared: Boolean = false,
+  /** What is drawn on the photo, the lowest first. */
+  val marks: List<MarkupMark> = emptyList(),
 ) {
   fun turned(quarters: Int) = copy(
     transform = transform.copy(orientation = transform.orientation.turned(quarters)),
@@ -22,8 +28,62 @@ data class EditDraft(
 
   fun cropped(crop: CropBox) = copy(transform = transform.copy(crop = crop))
 
+  /** A box drawn over the photo is held to no shape. */
+  fun boxed(crop: CropBox) = cropped(crop).copy(ratio = CropRatio.Free)
+
+  /** Colours moved by hand, straightened as before: they are no look any more. */
+  fun coloured(to: Adjust) = copy(adjust = adjust.coloursOf(to), look = null)
+
+  /** A look takes the place of the other colours; null is the photo's own. A negative stays inverted. */
+  fun looking(to: AppliedLook?) =
+    copy(adjust = adjust.coloursOf(to?.look?.adjust(to.strength, adjust.invert) ?: Adjust(invert = adjust.invert)), look = to)
+
+  /** A portrait changed; the first change needs something to stay sharp, which [aim] finds. */
+  fun portrayed(aim: PortraitAim?, change: (Portrait) -> Portrait): EditDraft {
+    val now = adjust.portrait
+    return copy(adjust = adjust.portrayed(change(if (now.isActive || aim == null) now else now.aimed(aim))))
+  }
+
+  /** What is seen at ([x], [y]) of the whole photo, from 0 to 1 each, stays sharp and gets the light. The photo is [size]. */
+  fun focused(x: Double, y: Double, size: PhotoSize, depth: DepthMap, aim: PortraitAim?): EditDraft {
+    val (turnedX, turnedY) = transform.orientation.unedited(x, y)
+    val (takenX, takenY) = Straighten.undo(turnedX, turnedY, size.width.toDouble(), size.height.toDouble(), adjust.straighten)
+    val lightX = takenX.coerceIn(0.0, 1.0)
+    val lightY = takenY.coerceIn(0.0, 1.0)
+    return portrayed(aim) {
+      it.copy(blur = if (it.isActive) it.blur else Portrait.FIRST_BLUR, focus = depth.near(lightX, lightY), lightX = lightX, lightY = lightY)
+    }
+  }
+
+  /** The photo in its own colours, turned from a negative or not. */
+  val isOriginal: Boolean get() = adjust.colours() == Adjust(invert = adjust.invert)
+
+  /** Straightened by [degrees] as the photo is seen, clockwise: a mirrored one turns the other way than the original that is stored turned. */
+  fun straightened(degrees: Double) = copy(adjust = adjust.copy(straighten = webRound(degrees * 10) / 10 * sign + 0.0))
+
+  val shownDegrees: Double get() = adjust.straighten * sign + 0.0
+
+  private val sign: Int get() = if (transform.orientation.mirrored) -1 else 1
+
   /** As the photo was before any edit, the trim's length kept. */
-  fun reset() = EditDraft(trim = trim?.whole())
+  fun reset() = EditDraft(trim = trim?.whole(), cleared = true)
+
+  /** Without a text that is still being typed and has no word. */
+  val seenMarks: List<MarkupMark> get() = marks.filter { it.isSeen }
+
+  /** Writing stands upright on the turned and straightened photo, so a turn draws it anew. */
+  fun drawsAnew(other: EditDraft): Boolean =
+    seenMarks != other.marks || marks.isNotEmpty() && (transform.orientation != other.transform.orientation || adjust.straighten != other.adjust.straighten)
+
+  /** The frame a drawing is made in, with the photo [width] units wide. */
+  fun markupView(width: Double, height: Double) = MarkupView(width, height, adjust.straighten, transform.orientation)
+
+  /** What the crop keeps of that frame, which is mirrored already. */
+  fun keptOf(view: MarkupView): MarkupBox {
+    val crop = transform.crop
+    val left = if (view.mirrorsAcross) 1 - crop.right else crop.left
+    return MarkupBox(left * view.width, crop.top * view.height, crop.width * view.width, crop.height * view.height)
+  }
 
   /** Whether saving this over [other] would change anything on the server, in [size]. */
   fun differsFrom(other: EditDraft, size: PhotoSize?): Boolean =
@@ -57,6 +117,9 @@ data class EditHistory(
   fun changed(to: EditDraft): EditHistory = settled().let { if (to == it.present) it else EditHistory(to, (it.past + it.present).takeLast(LIMIT)) }
 
   fun moving(to: EditDraft): EditHistory = copy(present = to, before = before ?: present, future = if (to == present) future else emptyList())
+
+  /** Something was drawn: shown, and one step once nothing of it [isOpen] any more. */
+  fun drawn(marks: List<MarkupMark>, isOpen: Boolean): EditHistory = moving(present.copy(marks = marks)).let { if (isOpen) it else it.settled() }
 
   fun settled(): EditHistory {
     val start = before ?: return this
