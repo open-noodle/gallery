@@ -219,14 +219,18 @@ describe(GalleryAssetController.name, () => {
       expect(status).toBe(400);
     });
 
-    it.each([{ exposure: 101 }, { contrast: -101 }, { saturation: 'more' }, { invert: 'yes' }])(
-      'should reject %o',
-      async (dto) => {
-        const { status } = await request(ctx.getHttpServer()).put(`/assets/${factory.uuid()}/adjust`).send(dto);
-        expect(status).toBe(400);
-        expect(service.setAdjust).not.toHaveBeenCalled();
-      },
-    );
+    it.each([
+      { exposure: 101 },
+      { contrast: -101 },
+      { saturation: 'more' },
+      { invert: 'yes' },
+      { warmth: 101 },
+      { fade: -1 },
+    ])('should reject %o', async (dto) => {
+      const { status } = await request(ctx.getHttpServer()).put(`/assets/${factory.uuid()}/adjust`).send(dto);
+      expect(status).toBe(400);
+      expect(service.setAdjust).not.toHaveBeenCalled();
+    });
 
     it('should default the values it is not given to neutral', async () => {
       const id = factory.uuid();
