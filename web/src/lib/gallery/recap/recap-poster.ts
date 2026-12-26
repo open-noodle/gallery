@@ -19,6 +19,8 @@ const CELLS = [
 
 const loadImage = async (url: string) => {
   const image = new Image();
+  // S3 in redirect mode serves the photo from the bucket's origin; without CORS it would taint the canvas
+  image.crossOrigin = 'anonymous';
   image.src = url;
   await image.decode();
   return image;
