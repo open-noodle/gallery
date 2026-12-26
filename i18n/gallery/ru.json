@@ -1511,6 +1511,7 @@
   "filter_show_sections_hint": "Используйте шестерёнку выше, чтобы показать фильтры",
   "filter_sort_newest_first": "Сортировка: сначала новые",
   "filter_sort_oldest_first": "Сортировка: сначала старые",
+  "filter_tags_inside": "{count} внутри",
   "filter_text": "Текст",
   "filter_to": "По",
   "folder_subfolders_count": "{count, plural, one {# папка} few {# папки} many {# папок} other {# папки}}",

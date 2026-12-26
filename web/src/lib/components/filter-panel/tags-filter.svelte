@@ -2,9 +2,18 @@
   import { Icon } from '@immich/ui';
   import { mdiMagnify } from '@mdi/js';
   import { t } from 'svelte-i18n';
-  import { SvelteMap } from 'svelte/reactivity';
+  import { SvelteMap, SvelteSet } from 'svelte/reactivity';
   import type { TagOption } from './filter-panel';
   import TagFilterRow from './tag-filter-row.svelte';
+  import {
+    buildTagTree,
+    hasLevels,
+    pathsAbove,
+    tagLevelName,
+    tagParentPath,
+    visibleTagRows,
+    type TagTreeNode,
+  } from './tag-tree';
 
   interface Props {
     tags: TagOption[];
@@ -47,8 +56,38 @@
       .map((id) => ({ id, name: selectedNames?.get(id) ?? tagNameCache.get(id) ?? id })),
   );
 
+  /**
+  Tags with levels show as a tree (#891, specs/2026-12-26-parent-tags-in-filters-design.md): top levels first, a
+  chevron opens a level in place, a closed level says how many tags it holds. A library without levels keeps the flat
+  list, unchanged. In the tree, typing searches each tag's own name at every level and shows its path under it; the
+  flat list still matches whole paths.
+  */
+  let roots = $derived(buildTagTree(tags));
+  let isTree = $derived(hasLevels(roots));
+  let searching = $derived(searchQuery.trim() !== '');
+
+  // A branch holding a selected tag opens by itself, until the reader closes it.
+  const openedPaths = new SvelteSet<string>();
+  const closedPaths = new SvelteSet<string>();
+  let selectedBranches = $derived(pathsAbove(tags, selectedIds));
+  const isOpen = (node: TagTreeNode) =>
+    openedPaths.has(node.path) || (selectedBranches.has(node.path) && !closedPaths.has(node.path));
+  function toggleBranch(node: TagTreeNode) {
+    if (isOpen(node)) {
+      openedPaths.delete(node.path);
+      closedPaths.add(node.path);
+    } else {
+      closedPaths.delete(node.path);
+      openedPaths.add(node.path);
+    }
+  }
+
   let filteredTags = $derived(
-    searchQuery.trim() ? tags.filter((t) => t.name.toLowerCase().includes(searchQuery.trim().toLowerCase())) : tags,
+    searching
+      ? tags.filter((t) =>
+          (isTree ? tagLevelName(t.name) : t.name).toLowerCase().includes(searchQuery.trim().toLowerCase()),
+        )
+      : tags,
   );
 
   /**
@@ -80,7 +119,30 @@
     return [...selected, ...rest].slice(0, Math.max(visibleLimit, selected.length));
   });
 
-  let remainingCount = $derived(Math.max(0, filteredTags.length - visibleTags.length));
+  // The tree pages its open rows the same way. A selected tag beyond the page is pinned above the tree with its full
+  // path: moving it to the head, as the flat list does, would take it out of its branch.
+  let treeRows = $derived(isTree && !searching ? visibleTagRows(roots, isOpen) : []);
+  let visibleTreeRows = $derived(
+    treeRows.slice(0, visibleLimit).map((row) => ({
+      ...row,
+      branch: (row.first && row.node.children.length > 0 ? (isOpen(row.node) ? 'open' : 'closed') : 'none') as
+        'open' | 'closed' | 'none',
+    })),
+  );
+  let pinnedTags = $derived.by(() => {
+    if (treeRows.length <= visibleLimit) {
+      return [];
+    }
+    const shown = new Set(visibleTreeRows.map((row) => row.id));
+    return tags.filter((tag) => selectedIds.includes(tag.id) && !shown.has(tag.id));
+  });
+
+  let remainingCount = $derived(
+    Math.max(
+      0,
+      isTree && !searching ? treeRows.length - visibleTreeRows.length : filteredTags.length - visibleTags.length,
+    ),
+  );
   let nextPageCount = $derived(Math.min(PAGE_SIZE, remainingCount));
 
   function toggleTag(id: string) {
@@ -126,10 +188,37 @@
       </p>
     {/if}
 
-    <!-- Tags list -->
-    {#each visibleTags as tag (tag.id)}
-      <TagFilterRow id={tag.id} name={tag.name} checked={selectedIds.includes(tag.id)} onToggle={toggleTag} />
-    {/each}
+    {#if isTree && !searching}
+      <!-- Selected tags the page leaves out, with their full path -->
+      {#each pinnedTags as tag (tag.id)}
+        <TagFilterRow id={tag.id} name={tag.name} checked onToggle={toggleTag} />
+      {/each}
+
+      <!-- Tag tree -->
+      {#each visibleTreeRows as row (row.key)}
+        <TagFilterRow
+          id={row.id}
+          name={row.node.name}
+          checked={selectedIds.includes(row.id)}
+          onToggle={toggleTag}
+          chevron={row.branch}
+          onChevron={() => toggleBranch(row.node)}
+          depth={row.node.depth}
+          inside={row.branch === 'closed' ? row.node.inside : undefined}
+        />
+      {/each}
+    {:else}
+      <!-- Tags list -->
+      {#each visibleTags as tag (tag.id)}
+        <TagFilterRow
+          id={tag.id}
+          name={isTree ? tagLevelName(tag.name) : tag.name}
+          checked={selectedIds.includes(tag.id)}
+          onToggle={toggleTag}
+          detail={isTree ? tagParentPath(tag.name) || undefined : undefined}
+        />
+      {/each}
+    {/if}
 
     <!-- Show more link -->
     {#if remainingCount > 0}

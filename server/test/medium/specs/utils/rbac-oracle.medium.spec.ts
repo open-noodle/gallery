@@ -67,6 +67,7 @@ import { StackService } from 'src/services/stack.service.js';
 import { TagService } from 'src/services/tag.service.js';
 import { TimelineService } from 'src/services/timeline.service.js';
 import { ViewService } from 'src/services/view.service.js';
+import { upsertTags } from 'src/utils/tag.js';
 import { newMediumService } from 'test/medium.factory.js';
 import { factory, newUuid } from 'test/small.factory.js';
 import { getKyselyDB } from 'test/utils.js';
@@ -285,6 +286,12 @@ const seed = async () => {
   const tagOwn = await newTag('tagOwn', owner.id, [ownAsset]);
   const tagSpace = await newTag('tagSpace', owner.id, [spaceAsset, spaceLocked, libraryAsset]);
   await newTag('tagEditor', spaceEditor.id, [editorAsset]);
+  // A tag one level down on a space photo (#891): the filter lists name its parent to whoever sees the photo, and the
+  // parent, which tags no photo itself, reaches no one else.
+  const [tagNested] = await upsertTags(ctx.get(TagRepository), { userId: owner.id, tags: ['tagParent/tagNested'] });
+  label('tagNested', tagNested.id);
+  label('tagParent', (await ctx.get(TagRepository).getByValue(owner.id, 'tagParent'))!.id);
+  await ctx.newTagAsset({ tagIds: [tagNested.id], assetIds: [spaceAsset] });
 
   const newMemory = async (name: string, ownerId: string, assetIds: string[], rule = false) => {
     const { memory } = await ctx.newMemory(

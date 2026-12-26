@@ -1513,6 +1513,7 @@
   "filter_show_sections_hint": "Użyj koła zębatego powyżej, aby pokazać filtry",
   "filter_sort_newest_first": "Sortowanie: od najnowszych",
   "filter_sort_oldest_first": "Sortowanie: od najstarszych",
+  "filter_tags_inside": "{count} wewnątrz",
   "filter_text": "Tekst",
   "filter_to": "Do",
   "folder_subfolders_count": "{count, plural, one {# folder} few {# foldery} other {# folderów}}",

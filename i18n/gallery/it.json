@@ -1511,6 +1511,7 @@
   "filter_show_sections_hint": "Usa l'ingranaggio qui sopra per mostrare i filtri",
   "filter_sort_newest_first": "Ordina: prima i più recenti",
   "filter_sort_oldest_first": "Ordina: prima i più vecchi",
+  "filter_tags_inside": "{count} all'interno",
   "filter_text": "Testo",
   "filter_to": "A",
   "folder_subfolders_count": "{count, plural, one {# cartella} other {# cartelle}}",

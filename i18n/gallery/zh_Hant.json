@@ -1524,6 +1524,7 @@
   "filter_show_sections_hint": "使用上方的齒輪圖示顯示篩選條件",
   "filter_sort_newest_first": "排序：最新優先",
   "filter_sort_oldest_first": "排序：最舊優先",
+  "filter_tags_inside": "內含 {count} 個",
   "filter_text": "文字",
   "filter_to": "到",
   "folder_subfolders_count": "{count, plural, one {# 個資料夾} other {# 個資料夾}}",
