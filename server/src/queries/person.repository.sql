@@ -484,14 +484,31 @@ select
     from
       (
         select
-          "asset_edit"."action",
-          "asset_edit"."parameters"
+          "edit"."action",
+          "edit"."parameters"
         from
-          "asset_edit"
-        where
-          "asset_edit"."assetId" = "asset"."id"
+          (
+            select
+              "asset_edit"."sequence",
+              "asset_edit"."parameters",
+              asset_edit.action::text as "action"
+            from
+              "asset_edit"
+            where
+              "asset_edit"."assetId" = "asset"."id"
+            union all
+            select
+              -1 as "sequence",
+              jsonb_build_object('degrees', asset_image_adjust.straighten) as "parameters",
+              'straighten' as "action"
+            from
+              "asset_image_adjust"
+            where
+              "asset_image_adjust"."assetId" = "asset"."id"
+              and "asset_image_adjust"."straighten" <> $1
+          ) as "edit"
         order by
-          "asset_edit"."sequence" asc
+          "edit"."sequence" asc
       ) as agg
   ) as "edits"
 from
@@ -500,8 +517,8 @@ from
   inner join "asset" on "asset_face"."assetId" = "asset"."id"
   left join "asset_exif" on "asset_exif"."assetId" = "asset"."id"
 where
-  "person"."ownerId" = $1
-  and "person"."personGroupId" = $2
+  "person"."ownerId" = $2
+  and "person"."personGroupId" = $3
   and "asset_face"."deletedAt" is null
 
 -- PersonRepository.reassignFace

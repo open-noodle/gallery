@@ -6570,6 +6570,64 @@
         "x-immich-state": "Beta"
       }
     },
+    "/assets/{id}/adjust/depth": {
+      "get": {
+        "description": "Returns a depth map of the photo without its edits, which a portrait blur or light is drawn by: an 8-bit greyscale PNG, normalised per photo, brighter is nearer. Made on the first request, which may take some seconds. Needs edit access to the photo. Responds 400 when it has none yet and Spatial Scene is disabled.",
+        "operationId": "getAssetAdjustDepth",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Retrieve the depth map for portrait adjustments",
+        "tags": [
+          "Assets"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v1"
+          },
+          {
+            "state": "Beta",
+            "version": "v1"
+          }
+        ],
+        "x-immich-permission": "asset.edit.create",
+        "x-immich-state": "Beta"
+      }
+    },
     "/assets/{id}/depth": {
       "get": {
         "description": "Returns the Spatial Scene depth map of a photo: an 8-bit greyscale PNG, normalised per photo, brighter is nearer. Responds 404 when the photo has none.",
@@ -6856,6 +6914,243 @@
           {
             "state": "Beta",
             "version": "v2.5.0"
+          }
+        ],
+        "x-immich-permission": "asset.edit.create",
+        "x-immich-state": "Beta"
+      }
+    },
+    "/assets/{id}/edits/copy": {
+      "post": {
+        "description": "Renders the image with the given edits into a new photo of the requesting user, with the date, place and description of the original, and stacks it under the original when both belong to them. The original and its own edits do not change. Needs edit access to the image and permission to upload.",
+        "operationId": "createAssetEditCopy",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssetEditCopyDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetEditCopyResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Save an edited copy of an image",
+        "tags": [
+          "Assets"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v1"
+          },
+          {
+            "state": "Beta",
+            "version": "v1"
+          }
+        ],
+        "x-immich-permission": "asset.edit.create",
+        "x-immich-state": "Beta"
+      }
+    },
+    "/assets/{id}/markup": {
+      "delete": {
+        "description": "Removes the drawing; any crop, rotate, mirror or colour adjustment stays.",
+        "operationId": "removeAssetMarkup",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Remove what is drawn on an image",
+        "tags": [
+          "Assets"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v1"
+          },
+          {
+            "state": "Beta",
+            "version": "v1"
+          }
+        ],
+        "x-immich-permission": "asset.edit.delete",
+        "x-immich-state": "Beta"
+      },
+      "get": {
+        "description": "Returns the lines, shapes, texts and magnifiers drawn on the image; none when there are none.",
+        "operationId": "getAssetMarkup",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetMarkupResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Retrieve what is drawn on an image",
+        "tags": [
+          "Assets"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v1"
+          },
+          {
+            "state": "Beta",
+            "version": "v1"
+          }
+        ],
+        "x-immich-permission": "asset.edit.get",
+        "x-immich-state": "Beta"
+      },
+      "put": {
+        "description": "Sets what is drawn on the image, over its crop, turns and colours, replacing an earlier drawing. The client sends the marks, to change them later, and pictures of them, which the server puts on the image. No marks remove the drawing. The original file is not changed.",
+        "operationId": "updateAssetMarkup",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssetMarkupDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetMarkupResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Draw on an image",
+        "tags": [
+          "Assets"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v1"
+          },
+          {
+            "state": "Beta",
+            "version": "v1"
           }
         ],
         "x-immich-permission": "asset.edit.create",
@@ -16881,6 +17176,62 @@
         ],
         "x-immich-permission": "asset.read",
         "x-immich-state": "Stable"
+      }
+    },
+    "/search/describe": {
+      "post": {
+        "description": "Reads the names of people and places, dates and favorites out of a sentence, searches for the rest, and returns photos that fit together in a collage. The text stays on this server.",
+        "operationId": "describePhotos",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DescribeRequestDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DescribeResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Find photos for a sentence",
+        "tags": [
+          "Search"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v4"
+          },
+          {
+            "state": "Beta",
+            "version": "v4"
+          }
+        ],
+        "x-immich-permission": "asset.read",
+        "x-immich-state": "Beta"
       }
     },
     "/search/explore": {
@@ -34340,6 +34691,51 @@
         ],
         "type": "object"
       },
+      "AssetEditCopyDto": {
+        "properties": {
+          "adjust": {
+            "$ref": "#/components/schemas/AssetImageAdjustDto",
+            "description": "The colour, straighten and portrait values to apply; none when left out"
+          },
+          "edits": {
+            "description": "List of edit actions to apply (crop, rotate, or mirror); none when left out",
+            "items": {
+              "$ref": "#/components/schemas/AssetEditActionItemDto"
+            },
+            "minItems": 1,
+            "type": "array"
+          },
+          "markup": {
+            "$ref": "#/components/schemas/AssetMarkupDto",
+            "description": "What to draw on the copy; nothing when left out"
+          }
+        },
+        "type": "object"
+      },
+      "AssetEditCopyResponseDto": {
+        "properties": {
+          "id": {
+            "description": "Asset ID of the copy",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+            "type": "string"
+          },
+          "stackId": {
+            "description": "The stack that holds the original and the copy, if there is one",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "stackId"
+        ],
+        "type": "object"
+      },
       "AssetEditableDto": {
         "properties": {
           "assetIds": {
@@ -34742,6 +35138,20 @@
       },
       "AssetImageAdjustDto": {
         "properties": {
+          "backdrop": {
+            "description": "Portrait: darkens (-100) or lightens (100) what is behind the focus, 0 = unchanged",
+            "format": "double",
+            "maximum": 100,
+            "minimum": -100,
+            "type": "number"
+          },
+          "blur": {
+            "description": "Portrait: how much is blurred by its distance from the focus, 0 to 100",
+            "format": "double",
+            "maximum": 100,
+            "minimum": 0,
+            "type": "number"
+          },
           "contrast": {
             "default": 0,
             "description": "Contrast, -100 to 100 (CSS contrast, 0 = unchanged)",
@@ -34753,6 +35163,27 @@
           "exposure": {
             "default": 0,
             "description": "Exposure, -100 to 100 (CSS brightness, 0 = unchanged)",
+            "format": "double",
+            "maximum": 100,
+            "minimum": -100,
+            "type": "number"
+          },
+          "fade": {
+            "description": "Fade, 0 to 100: lifts black and dims white (0 = unchanged)",
+            "format": "double",
+            "maximum": 100,
+            "minimum": 0,
+            "type": "number"
+          },
+          "focus": {
+            "description": "Portrait: the depth that stays sharp, 0 (far) to 100 (near)",
+            "format": "double",
+            "maximum": 100,
+            "minimum": 0,
+            "type": "number"
+          },
+          "highlights": {
+            "description": "Highlights, -100 to 100 (0 = unchanged)",
             "format": "double",
             "maximum": 100,
             "minimum": -100,
@@ -34763,9 +35194,82 @@
             "description": "Invert the colours, for scanned film negatives",
             "type": "boolean"
           },
+          "light": {
+            "$ref": "#/components/schemas/PortraitLight"
+          },
+          "lightSize": {
+            "description": "Portrait: how tall the lit face is, as part of the height of the original photo, 0 to 1",
+            "format": "double",
+            "maximum": 1,
+            "minimum": 0,
+            "type": "number"
+          },
+          "lightStrength": {
+            "description": "Portrait: how strong the light is, 0 to 100",
+            "format": "double",
+            "maximum": 100,
+            "minimum": 0,
+            "type": "number"
+          },
+          "lightX": {
+            "description": "Portrait: where the lit face is, from the left of the original photo, 0 to 1",
+            "format": "double",
+            "maximum": 1,
+            "minimum": 0,
+            "type": "number"
+          },
+          "lightY": {
+            "description": "Portrait: where the lit face is, from the top of the original photo, 0 to 1",
+            "format": "double",
+            "maximum": 1,
+            "minimum": 0,
+            "type": "number"
+          },
           "saturation": {
             "default": 0,
             "description": "Saturation, -100 to 100 (CSS saturate, 0 = unchanged)",
+            "format": "double",
+            "maximum": 100,
+            "minimum": -100,
+            "type": "number"
+          },
+          "shadows": {
+            "description": "Shadows, -100 to 100 (0 = unchanged)",
+            "format": "double",
+            "maximum": 100,
+            "minimum": -100,
+            "type": "number"
+          },
+          "straighten": {
+            "description": "Degrees the photo is turned clockwise before its crop, enlarged to still fill its frame (0 = unchanged)",
+            "format": "double",
+            "maximum": 45,
+            "minimum": -45,
+            "type": "number"
+          },
+          "tint": {
+            "description": "Tint, -100 (green) to 100 (magenta), 0 = unchanged",
+            "format": "double",
+            "maximum": 100,
+            "minimum": -100,
+            "type": "number"
+          },
+          "vibrance": {
+            "description": "Vibrance, -100 to 100: saturation that spares strong colours (0 = unchanged)",
+            "format": "double",
+            "maximum": 100,
+            "minimum": -100,
+            "type": "number"
+          },
+          "vignette": {
+            "description": "Vignette, -100 (light corners) to 100 (dark corners), 0 = unchanged",
+            "format": "double",
+            "maximum": 100,
+            "minimum": -100,
+            "type": "number"
+          },
+          "warmth": {
+            "description": "Warmth, -100 (blue) to 100 (yellow), 0 = unchanged",
             "format": "double",
             "maximum": 100,
             "minimum": -100,
@@ -34776,6 +35280,20 @@
       },
       "AssetImageAdjustResponseDto": {
         "properties": {
+          "backdrop": {
+            "description": "Portrait: darkens (-100) or lightens (100) what is behind the focus, 0 = unchanged",
+            "format": "double",
+            "maximum": 100,
+            "minimum": -100,
+            "type": "number"
+          },
+          "blur": {
+            "description": "Portrait: how much is blurred by its distance from the focus, 0 to 100",
+            "format": "double",
+            "maximum": 100,
+            "minimum": 0,
+            "type": "number"
+          },
           "contrast": {
             "description": "Contrast, -100 to 100 (CSS contrast, 0 = unchanged)",
             "format": "double",
@@ -34790,12 +35308,106 @@
             "minimum": -100,
             "type": "number"
           },
+          "fade": {
+            "description": "Fade, 0 to 100: lifts black and dims white (0 = unchanged)",
+            "format": "double",
+            "maximum": 100,
+            "minimum": 0,
+            "type": "number"
+          },
+          "focus": {
+            "description": "Portrait: the depth that stays sharp, 0 (far) to 100 (near)",
+            "format": "double",
+            "maximum": 100,
+            "minimum": 0,
+            "type": "number"
+          },
+          "highlights": {
+            "description": "Highlights, -100 to 100 (0 = unchanged)",
+            "format": "double",
+            "maximum": 100,
+            "minimum": -100,
+            "type": "number"
+          },
           "invert": {
             "description": "Invert the colours, for scanned film negatives",
             "type": "boolean"
           },
+          "light": {
+            "$ref": "#/components/schemas/PortraitLight"
+          },
+          "lightSize": {
+            "description": "Portrait: how tall the lit face is, as part of the height of the original photo, 0 to 1",
+            "format": "double",
+            "maximum": 1,
+            "minimum": 0,
+            "type": "number"
+          },
+          "lightStrength": {
+            "description": "Portrait: how strong the light is, 0 to 100",
+            "format": "double",
+            "maximum": 100,
+            "minimum": 0,
+            "type": "number"
+          },
+          "lightX": {
+            "description": "Portrait: where the lit face is, from the left of the original photo, 0 to 1",
+            "format": "double",
+            "maximum": 1,
+            "minimum": 0,
+            "type": "number"
+          },
+          "lightY": {
+            "description": "Portrait: where the lit face is, from the top of the original photo, 0 to 1",
+            "format": "double",
+            "maximum": 1,
+            "minimum": 0,
+            "type": "number"
+          },
           "saturation": {
             "description": "Saturation, -100 to 100 (CSS saturate, 0 = unchanged)",
+            "format": "double",
+            "maximum": 100,
+            "minimum": -100,
+            "type": "number"
+          },
+          "shadows": {
+            "description": "Shadows, -100 to 100 (0 = unchanged)",
+            "format": "double",
+            "maximum": 100,
+            "minimum": -100,
+            "type": "number"
+          },
+          "straighten": {
+            "description": "Degrees the photo is turned clockwise before its crop, enlarged to still fill its frame (0 = unchanged)",
+            "format": "double",
+            "maximum": 45,
+            "minimum": -45,
+            "type": "number"
+          },
+          "tint": {
+            "description": "Tint, -100 (green) to 100 (magenta), 0 = unchanged",
+            "format": "double",
+            "maximum": 100,
+            "minimum": -100,
+            "type": "number"
+          },
+          "vibrance": {
+            "description": "Vibrance, -100 to 100: saturation that spares strong colours (0 = unchanged)",
+            "format": "double",
+            "maximum": 100,
+            "minimum": -100,
+            "type": "number"
+          },
+          "vignette": {
+            "description": "Vignette, -100 (light corners) to 100 (dark corners), 0 = unchanged",
+            "format": "double",
+            "maximum": 100,
+            "minimum": -100,
+            "type": "number"
+          },
+          "warmth": {
+            "description": "Warmth, -100 (blue) to 100 (yellow), 0 = unchanged",
             "format": "double",
             "maximum": 100,
             "minimum": -100,
@@ -34838,6 +35450,53 @@
         "required": [
           "assetIds",
           "name"
+        ],
+        "type": "object"
+      },
+      "AssetMarkupDto": {
+        "properties": {
+          "highlight": {
+            "contentEncoding": "base64",
+            "description": "What the highlighter drew, which darkens the photo: a PNG with transparency that covers the whole photo before all its edits, at most 4096 pixels long",
+            "format": "base64",
+            "maxLength": 4500000,
+            "pattern": "^$|^(?:[0-9a-zA-Z+/]{4})*(?:(?:[0-9a-zA-Z+/]{2}==)|(?:[0-9a-zA-Z+/]{3}=))?$",
+            "type": "string"
+          },
+          "ink": {
+            "contentEncoding": "base64",
+            "description": "Everything else that was drawn, without what a magnifier shows: a PNG like `highlight`",
+            "format": "base64",
+            "maxLength": 4500000,
+            "pattern": "^$|^(?:[0-9a-zA-Z+/]{4})*(?:(?:[0-9a-zA-Z+/]{2}==)|(?:[0-9a-zA-Z+/]{3}=))?$",
+            "type": "string"
+          },
+          "marks": {
+            "description": "Everything drawn on the photo, the lowest first, so that it can be changed later. None removes it",
+            "items": {
+              "$ref": "#/components/schemas/MarkupMark"
+            },
+            "maxItems": 1000,
+            "type": "array"
+          }
+        },
+        "required": [
+          "marks"
+        ],
+        "type": "object"
+      },
+      "AssetMarkupResponseDto": {
+        "properties": {
+          "marks": {
+            "description": "Everything drawn on the photo, the lowest first",
+            "items": {
+              "$ref": "#/components/schemas/MarkupMark"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "marks"
         ],
         "type": "object"
       },
@@ -36835,6 +37494,104 @@
             ]
           }
         },
+        "type": "object"
+      },
+      "DescribePartDto": {
+        "properties": {
+          "isUsed": {
+            "description": "Whether the photos were chosen by it",
+            "type": "boolean"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/DescribePartKind"
+          },
+          "label": {
+            "description": "What they were taken for",
+            "type": "string"
+          },
+          "options": {
+            "description": "The people it could be, when there is more than one",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "text": {
+            "description": "The words it was found in",
+            "type": "string"
+          }
+        },
+        "required": [
+          "isUsed",
+          "kind",
+          "label",
+          "text"
+        ],
+        "type": "object"
+      },
+      "DescribePartKind": {
+        "description": "What was found",
+        "enum": [
+          "person",
+          "place",
+          "time",
+          "favorite",
+          "search"
+        ],
+        "type": "string"
+      },
+      "DescribeRequestDto": {
+        "properties": {
+          "language": {
+            "description": "Language the text is written in; English is always understood too",
+            "maxLength": 35,
+            "type": "string"
+          },
+          "size": {
+            "default": 24,
+            "description": "Number of photos to return at most",
+            "maximum": 60,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "text": {
+            "description": "What the photos should show: people, places, dates and anything else",
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "type": "object"
+      },
+      "DescribeResponseDto": {
+        "properties": {
+          "assets": {
+            "description": "Photos that fit, the best first: any number of them from the start is spread over the whole time",
+            "items": {
+              "$ref": "#/components/schemas/AssetResponseDto"
+            },
+            "type": "array"
+          },
+          "parts": {
+            "description": "What was understood, in the order of the text",
+            "items": {
+              "$ref": "#/components/schemas/DescribePartDto"
+            },
+            "type": "array"
+          },
+          "title": {
+            "description": "A name for what is made of the photos. Empty when nothing was understood",
+            "type": "string"
+          }
+        },
+        "required": [
+          "assets",
+          "parts",
+          "title"
+        ],
         "type": "object"
       },
       "DetachScopedPersonDto": {
@@ -39747,6 +40504,110 @@
           "city",
           "country",
           "state"
+        ],
+        "type": "object"
+      },
+      "MarkupFont": {
+        "description": "The style of a text",
+        "enum": [
+          "plain",
+          "round",
+          "serif",
+          "hand",
+          "typed"
+        ],
+        "type": "string"
+      },
+      "MarkupKind": {
+        "description": "What was drawn",
+        "enum": [
+          "pen",
+          "highlighter",
+          "pencil",
+          "line",
+          "arrow",
+          "box",
+          "oval",
+          "star",
+          "bubble",
+          "text",
+          "signature",
+          "magnifier"
+        ],
+        "type": "string"
+      },
+      "MarkupMark": {
+        "properties": {
+          "color": {
+            "description": "The color, as #rrggbb in lower case",
+            "pattern": "^#[\\da-f]{6}$",
+            "type": "string"
+          },
+          "filled": {
+            "description": "Whether a shape is filled, or a text has a background",
+            "type": "boolean"
+          },
+          "font": {
+            "$ref": "#/components/schemas/MarkupFont"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/MarkupKind"
+          },
+          "opacity": {
+            "description": "How opaque it is, 1 to 100",
+            "format": "double",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "number"
+          },
+          "points": {
+            "description": "Places as parts of the width and height of the photo before all its edits: x, y, x, y and so on. All points of a line drawn by hand; the two ends of a line or an arrow; two opposite corners of a box, an oval, a star, a bubble or a signature; the middle of a text; the middle of a magnifier and a point on its edge",
+            "items": {
+              "format": "double",
+              "maximum": 5,
+              "minimum": -4,
+              "type": "number"
+            },
+            "maxItems": 4000,
+            "minItems": 2,
+            "type": "array"
+          },
+          "strokes": {
+            "description": "The lines of a signature",
+            "items": {
+              "description": "A line of the signature, as parts of its box: x, y, x, y and so on",
+              "items": {
+                "format": "double",
+                "maximum": 5,
+                "minimum": -4,
+                "type": "number"
+              },
+              "maxItems": 4000,
+              "minItems": 2,
+              "type": "array"
+            },
+            "maxItems": 200,
+            "type": "array"
+          },
+          "text": {
+            "description": "What a text says",
+            "maxLength": 500,
+            "type": "string"
+          },
+          "width": {
+            "description": "How thick the lines are, or how large a text is, in thousandths of the long edge of the photo",
+            "format": "double",
+            "maximum": 1000,
+            "minimum": 0.1,
+            "type": "number"
+          }
+        },
+        "required": [
+          "color",
+          "kind",
+          "opacity",
+          "points",
+          "width"
         ],
         "type": "object"
       },
@@ -43179,6 +44040,18 @@
           "method"
         ],
         "type": "object"
+      },
+      "PortraitLight": {
+        "description": "Portrait: the light on the subject",
+        "enum": [
+          "natural",
+          "studio",
+          "contour",
+          "stage",
+          "stageMono",
+          "highKey"
+        ],
+        "type": "string"
       },
       "PublicConfigDto": {
         "description": "Configuration properties that are visible to everyone",

@@ -30,6 +30,27 @@ describe('image adjust', () => {
     expect(bitmap.save).toHaveBeenCalledTimes(2);
   });
 
+  it('should pass a portrait with its depth map, and draw the rest when the map is gone', async () => {
+    const portrait = { ...NEUTRAL_IMAGE_ADJUST, blur: 50, focus: 90, straighten: 3 };
+    const options = { ...transform, steps: [] };
+    const depthMap = Buffer.from('map');
+    const drawing = { portrait: { ...portrait, depthMap }, depth: depthMap, straighten: 3 };
+
+    await saveBitmap(image, 'out.jpeg', encode, options, { ...portrait, depthMap });
+    expect(bitmap.saveAdjusted).toHaveBeenLastCalledWith(
+      'out.jpeg',
+      encode,
+      options,
+      { ...portrait, depthMap },
+      drawing,
+    );
+    await bitmapPixels(image, options, { ...portrait, depthMap });
+    expect(bitmap.pixelsAdjusted).toHaveBeenLastCalledWith(options, { ...portrait, depthMap }, drawing);
+
+    await saveBitmap(image, 'out.jpeg', encode, options, portrait);
+    expect(bitmap.saveAdjusted).toHaveBeenLastCalledWith('out.jpeg', encode, options, portrait);
+  });
+
   it('should read pixels through the adjustment only when there is one', async () => {
     const options = { ...transform, steps: [] };
     await bitmapPixels(image, options, NEUTRAL_IMAGE_ADJUST);

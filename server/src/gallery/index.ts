@@ -42,6 +42,8 @@ import { VideoTrimRepository } from 'src/gallery/repositories/video-trim.reposit
 import { AssetVisibilityTransitionService } from 'src/gallery/services/asset-visibility-transition.service.js';
 import { CleanupService } from 'src/gallery/services/cleanup.service.js';
 import { DataSaverVideoService } from 'src/gallery/services/data-saver-video.service.js';
+import { DescribeService } from 'src/gallery/services/describe.service.js';
+import { EditCopyService } from 'src/gallery/services/edit-copy.service.js';
 import { FaceIdentityMaintenanceService } from 'src/gallery/services/face-identity-maintenance.service.js';
 import { GalleryAlbumService } from 'src/gallery/services/gallery-album.service.js';
 import { GalleryAssetService } from 'src/gallery/services/gallery-asset.service.js';
@@ -151,6 +153,7 @@ export const galleryServices = [
   AssetVisibilityTransitionService,
   ClassificationService,
   CleanupService,
+  EditCopyService,
   FaceIdentityMaintenanceService,
   FaceRepairService,
   FaceSuggestionService,
@@ -165,6 +168,7 @@ export const galleryServices = [
   PetDetectionService,
   SpatialSceneService,
   DataSaverVideoService,
+  DescribeService,
   PetRecognitionService,
   SharedSpaceService,
   StorageMigrationService,
