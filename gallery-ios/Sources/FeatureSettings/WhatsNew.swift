@@ -16,10 +16,10 @@ struct Highlight: Hashable, Identifiable, Sendable {
 public enum WhatsNew {
   /// The release the batch was written for. Bump it only with a new batch, never downward: a lower one is never shown to
   /// whoever saw a higher one.
-  public static let release = "5.6.0"
+  public static let release = "6.1.0"
 
   static let highlights = [
-    Highlight(id: "spaces-in-nav", title: S.spaces_in_nav_title, body: S.spaces_in_nav_body, symbol: "rectangle.3.group")
+    Highlight(id: "create-collages", title: S.create_collages_title, body: S.create_collages_body, symbol: "square.grid.2x2")
   ]
 
   /// Whether the dialog shows now; marks the batch seen either way. A fresh sign-in has nothing to catch up on, so it only

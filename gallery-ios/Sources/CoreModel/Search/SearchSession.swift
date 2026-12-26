@@ -95,7 +95,7 @@ public enum PageSearch: Hashable, Sendable {
     // settings have nothing to narrow, nor has the Library's first page.
     case .connect, .settings, .preferenceSettings, .gridSettings, .pictureCacheSettings, .languageSettings, .advancedSettings,
       .headerSettings, .networkingSettings, .logs, .viewerSettings, .notificationSettings, .syncStatus, .whatsNew, .asset, .memory,
-      .albumActivity, .library, .sharedLink, .backup, .cleanup:
+      .albumActivity, .library, .sharedLink, .backup, .cleanup, .create:
       self = .none
     // Photos the server's search has no scope for: a partner's, a device album's and the locked ones.
     case .partner, .deviceAlbum, .lockedFolder: self = .none
