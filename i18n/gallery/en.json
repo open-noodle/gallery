@@ -363,6 +363,8 @@
     "machine_learning_clip_max_distance_description": "Maximum cosine distance for smart search results. Lower values return fewer but more relevant results. The ideal value depends on your library and CLIP model. 0.75 is a reasonable starting point; if searches return nothing, raise the threshold in small steps until relevant photos reappear. Set to 0 to disable (default).",
     "machine_learning_face_suggestions_setting": "Enable face suggestions",
     "machine_learning_face_suggestions_setting_description": "Show likely matches on a named person's page for quick review. Turning this on starts a scan of your library.",
+    "machine_learning_max_person_distance": "Maximum distance from the whole person",
+    "machine_learning_max_person_distance_description": "A face joins a person only if it is also this close to the average of all that person's faces, not just to one of them. This keeps strangers from joining a person one after another. Try 0.6; lower values are stricter and split more people in two. Faces left without a person are suggested on the person's page if the person has a name. 0 turns the check off.",
     "machine_learning_person_covers_setting": "Choose person thumbnails automatically",
     "machine_learning_person_covers_setting_description": "Pick a sharp, well-lit, recent face for each new person, and keep it up to date as photos arrive. A thumbnail chosen by hand is never replaced. People from before this setting keep their thumbnail unless you run the Person thumbnails job with All.",
     "machine_learning_pet_detection": "Pet Detection",

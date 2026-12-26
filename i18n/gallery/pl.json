@@ -363,6 +363,8 @@
     "machine_learning_clip_max_distance_description": "Maksymalny dystans cosinusowy dla wyników inteligentnego wyszukiwania. Niższe wartości zwracają mniej wyników, ale bardziej trafnych. Idealna wartość zależy od Twojej biblioteki i modelu CLIP. 0,75 to rozsądny punkt wyjścia; jeśli wyszukiwanie nic nie zwraca, podnoś próg małymi krokami, aż trafne zdjęcia znów się pojawią. Ustaw 0, aby wyłączyć (domyślnie).",
     "machine_learning_face_suggestions_setting": "Włącz sugestie twarzy",
     "machine_learning_face_suggestions_setting_description": "Pokazuje prawdopodobne dopasowania na stronie nazwanej osoby do szybkiej weryfikacji. Włączenie rozpoczyna skanowanie biblioteki.",
+    "machine_learning_max_person_distance": "Maksymalna odległość od całej osoby",
+    "machine_learning_max_person_distance_description": "Twarz zostaje przypisana do osoby tylko wtedy, gdy jest równie blisko średniej wszystkich twarzy tej osoby, a nie tylko jednej z nich. Dzięki temu obce twarze nie dołączają do osoby jedna po drugiej. Wypróbuj 0,6; niższe wartości są bardziej rygorystyczne i częściej dzielą jedną osobę na dwie. Twarze, które pozostały bez osoby, pojawiają się jako sugestie na stronie osoby, jeśli ma ona nazwę. 0 wyłącza to sprawdzanie.",
     "machine_learning_person_covers_setting": "Wybieraj miniatury osób automatycznie",
     "machine_learning_person_covers_setting_description": "Wybiera ostrą, dobrze naświetloną i aktualną twarz dla każdej nowej osoby i aktualizuje ją, gdy przybywa zdjęć. Miniatura wybrana ręcznie nigdy nie jest zastępowana. Osoby sprzed tego ustawienia zachowują swoją miniaturę, chyba że uruchomisz zadanie „Miniatury osób” z opcją „Wszystkie”.",
     "machine_learning_pet_detection": "Wykrywanie zwierząt",

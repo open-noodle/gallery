@@ -4,6 +4,7 @@ import { OnJob } from 'src/decorators.js';
 import { AuthDto } from 'src/dtos/auth.dto.js';
 import { PersonFaceSuggestionPageQueryDto, PersonFaceSuggestionPageResponseDto } from 'src/dtos/person.dto.js';
 import { JobName, JobStatus, Permission, QueueName, SystemMetadataKey } from 'src/enum.js';
+import { suggestionMinDistance } from 'src/gallery/utils/person-fit.js';
 import { frameTimeForPlayer } from 'src/gallery/utils/video-faces.js';
 import { PersonId } from 'src/repositories/person.repository.js';
 import { BaseService } from 'src/services/base.service.js';
@@ -77,7 +78,8 @@ export class FaceSuggestionService extends BaseService {
       return { total: 0, items: [] };
     }
 
-    const { maxDistance, suggestions } = machineLearning.facialRecognition;
+    const { suggestions } = machineLearning.facialRecognition;
+    const maxDistance = suggestionMinDistance(machineLearning);
     const { total, items } = await this.facePersonVerdictRepository.getPendingForPerson(id, {
       maxDistance,
       suggestionMaxDistance: suggestions.maxDistance,
@@ -119,7 +121,8 @@ export class FaceSuggestionService extends BaseService {
     if (!isFaceSuggestionEnabled(machineLearning)) {
       return false;
     }
-    const { maxDistance, suggestions } = machineLearning.facialRecognition;
+    const { suggestions } = machineLearning.facialRecognition;
+    const maxDistance = suggestionMinDistance(machineLearning);
 
     await this.requireAccess({ auth, permission: Permission.PersonUpdate, ids: [personId] });
     await this.requireAccess({ auth, permission: Permission.PersonCreate, ids: [assetFaceId] });
@@ -226,7 +229,8 @@ export class FaceSuggestionService extends BaseService {
     if (!isFaceSuggestionEnabled(machineLearning)) {
       return JobStatus.Skipped;
     }
-    const { maxDistance, suggestions } = machineLearning.facialRecognition;
+    const { suggestions } = machineLearning.facialRecognition;
+    const maxDistance = suggestionMinDistance(machineLearning);
     const suggestionMaxDistance = suggestions.maxDistance;
 
     const person = await this.personRepository.getByGroupIdOnly(id);
@@ -330,7 +334,8 @@ export class FaceSuggestionService extends BaseService {
     if (!isFaceSuggestionEnabled(machineLearning)) {
       return JobStatus.Skipped;
     }
-    const { maxDistance, suggestions } = machineLearning.facialRecognition;
+    const { suggestions } = machineLearning.facialRecognition;
+    const maxDistance = suggestionMinDistance(machineLearning);
     const suggestionMaxDistance = suggestions.maxDistance;
 
     const person = await this.sharedSpaceRepository.getPersonById(id);

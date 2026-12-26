@@ -3194,26 +3194,57 @@ export class FaceIdentityRepository {
     return rows.map((row) => row.id);
   }
 
-  // Engine-agnostic cluster centroid. Averages each embedding dimension via array decomposition
-  // (unnest -> per-dimension avg -> recompose into a vector) instead of avg(vector), which the
-  // pgvecto.rs `vector` type does not implement (Hagen's production engine; VectorChord does, which
-  // is why the vchord-based test harness never surfaced it). `faces` is a sub-select exposing
-  // "group_key" and "embedding" columns; this returns one ("group_key", centroid) row per non-empty
-  // group. A group with no embedded faces yields no row — callers treat "cannot assess" as consistent.
-  // The centroid is a `vector` on every engine. face_search.embedding is a halfvec on pgvector since immich-33836,
-  // and pgvector has no operator between the two, so a comparison with the column reads it as `::real[]::vector`.
+  // The average embedding of each group of faces. `faces` is a sub-select exposing "group_key" and "embedding"
+  // columns; this returns one ("group_key", centroid) row per non-empty group. A group with no embedded faces yields
+  // no row — callers treat "cannot assess" as consistent.
+  // The centroid is a `vector` on every engine. face_search.embedding is a halfvec since immich-33836, and pgvector has
+  // no operator between the two, so a comparison with the column reads it as `::vector`. Averaging as `vector` also
+  // keeps the full precision that `avg(halfvec)` rounds off.
   private faceSetCentroidsByGroup(faces: RawBuilder<unknown>): RawBuilder<unknown> {
     return sql`
-      SELECT grouped."group_key" AS "group_key",
-             array_agg(grouped.v ORDER BY grouped.idx)::real[]::vector AS centroid
-      FROM (
-        SELECT sampled."group_key" AS "group_key", dims.idx AS idx, avg(dims.val) AS v
-        FROM (${faces}) AS sampled,
-             LATERAL unnest(sampled.embedding::real[]) WITH ORDINALITY AS dims(val, idx)
-        GROUP BY sampled."group_key", dims.idx
-      ) AS grouped
-      GROUP BY grouped."group_key"
+      SELECT sampled."group_key" AS "group_key", avg(sampled.embedding::vector) AS centroid
+      FROM (${faces}) AS sampled
+      GROUP BY sampled."group_key"
     `;
+  }
+
+  /**
+  Which of the persons a face is near: within `maxDistance` of the average of their faces. For the `maxPersonDistance`
+  recognition setting (src/gallery/utils/person-fit.ts). A person is included when either side has no embedding to
+  compare.
+  */
+  async getPersonsNearFace(assetFaceId: string, personGroupIds: string[], maxDistance: number): Promise<Set<string>> {
+    if (personGroupIds.length === 0) {
+      return new Set();
+    }
+
+    const persons = sql`unnest(${`{${personGroupIds}}`}::uuid[]) AS person(id)`;
+    const personFaces = sql`
+      SELECT person.id AS "group_key", person_face.embedding AS embedding
+      FROM ${persons}
+      CROSS JOIN LATERAL (
+        SELECT face_search.embedding
+        FROM asset_face
+        INNER JOIN face_search ON face_search."faceId" = asset_face.id
+        WHERE asset_face."personGroupId" = person.id
+          AND asset_face."deletedAt" IS NULL
+          AND asset_face."isVisible" = true
+        LIMIT ${sql.lit(MERGE_IDENTITY_CENTROID_SAMPLE_SIZE)}
+      ) AS person_face
+    `;
+
+    const result = await sql<{ id: string }>`
+      WITH person_centroid AS (${this.faceSetCentroidsByGroup(personFaces)})
+      SELECT person.id AS id
+      FROM ${persons}
+      LEFT JOIN person_centroid ON person_centroid."group_key" = person.id
+      LEFT JOIN face_search AS face ON face."faceId" = ${assetFaceId}
+      WHERE face.embedding IS NULL
+        OR person_centroid.centroid IS NULL
+        OR (person_centroid.centroid <=> face.embedding::vector) <= ${maxDistance}
+    `.execute(this.db);
+
+    return new Set(result.rows.map((row) => row.id));
   }
 
   // Returns the subset of candidate faces whose embedding is within REPAIR_FACE_MAX_PERSON_DISTANCE of the
@@ -3226,15 +3257,12 @@ export class FaceIdentityRepository {
 
     const targetFaces = sql`
       SELECT 'target' AS "group_key", target_search.embedding AS embedding
-      FROM (
-        SELECT asset_face.id
-        FROM asset_face
-        WHERE asset_face."personGroupId" = ${targetPersonId}
-          AND asset_face."deletedAt" IS NULL
-          AND asset_face."isVisible" = true
-        LIMIT ${sql.lit(MERGE_IDENTITY_CENTROID_SAMPLE_SIZE)}
-      ) AS target_face
-      INNER JOIN face_search AS target_search ON target_search."faceId" = target_face.id
+      FROM asset_face
+      INNER JOIN face_search AS target_search ON target_search."faceId" = asset_face.id
+      WHERE asset_face."personGroupId" = ${targetPersonId}
+        AND asset_face."deletedAt" IS NULL
+        AND asset_face."isVisible" = true
+      LIMIT ${sql.lit(MERGE_IDENTITY_CENTROID_SAMPLE_SIZE)}
     `;
 
     const result = await sql<{ id: string }>`
@@ -3247,7 +3275,7 @@ export class FaceIdentityRepository {
         AND (
           candidate_search.embedding IS NULL
           OR target_centroid.centroid IS NULL
-          OR (target_centroid.centroid <=> candidate_search.embedding::real[]::vector) <= ${sql.lit(REPAIR_FACE_MAX_PERSON_DISTANCE)}
+          OR (target_centroid.centroid <=> candidate_search.embedding::vector) <= ${sql.lit(REPAIR_FACE_MAX_PERSON_DISTANCE)}
         )
     `.execute(this.db);
 
@@ -3906,13 +3934,10 @@ export class FaceIdentityRepository {
 
     const targetFaces = sql`
       SELECT 'target' AS "group_key", target_search.embedding AS embedding
-      FROM (
-        SELECT face_identity_face."assetFaceId"
-        FROM face_identity_face
-        WHERE face_identity_face."identityId" = ${targetIdentityId}
-        LIMIT ${sql.lit(MERGE_IDENTITY_CENTROID_SAMPLE_SIZE)}
-      ) AS target_face
-      INNER JOIN face_search AS target_search ON target_search."faceId" = target_face."assetFaceId"
+      FROM face_identity_face
+      INNER JOIN face_search AS target_search ON target_search."faceId" = face_identity_face."assetFaceId"
+      WHERE face_identity_face."identityId" = ${targetIdentityId}
+      LIMIT ${sql.lit(MERGE_IDENTITY_CENTROID_SAMPLE_SIZE)}
     `;
 
     const sourceFaces = sql`
@@ -3926,6 +3951,7 @@ export class FaceIdentityRepository {
             ORDER BY face_identity_face."assetFaceId"
           ) AS rn
         FROM face_identity_face
+        INNER JOIN face_search ON face_search."faceId" = face_identity_face."assetFaceId"
         WHERE face_identity_face."identityId" IN (${sql.join(sourceIdentityIds)})
       ) AS sampled
       INNER JOIN face_search AS source_search ON source_search."faceId" = sampled."assetFaceId"

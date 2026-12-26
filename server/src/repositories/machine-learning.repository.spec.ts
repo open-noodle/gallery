@@ -49,6 +49,7 @@ describe(MachineLearningRepository.name, () => {
         minRecognitionScore: 0.75,
       },
       covers: { enabled: true },
+      maxPersonDistance: 0,
     },
     ocr: {
       enabled: false,
