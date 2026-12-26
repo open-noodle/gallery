@@ -9,6 +9,8 @@ public protocol PeopleServer: Sendable {
   /// The people of one space.
   func people(of space: RemoteId, _ filter: PeopleFilter) async throws -> [Person]
   func person(_ ref: PersonRef) async throws -> Person
+  /// The photos of `space` somebody of it is on, for where their faces were not synced.
+  func photos(of person: RemoteId, in space: RemoteId) async throws -> [RemoteId]
   /// Who is on a photo, as the server resolves them: a space's people where it reached the viewer through a space.
   func people(on asset: RemoteId, ownedByViewer: Bool) async throws -> [Person]
   /// To the endpoint `ref.write` names. Returns the person as the server now has them.

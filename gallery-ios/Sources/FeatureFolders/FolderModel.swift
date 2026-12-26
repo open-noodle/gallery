@@ -138,12 +138,16 @@ public final class FolderPageModel {
     case failed(isAway: Bool)
     case notFound
     case empty
+    /// Nothing of this folder is called what is typed.
+    case noMatch
     case ready(folders: [FolderEntry], photos: Photos)
   }
 
   public let path: String
   public let browser: FolderBrowser
   public private(set) var photos = Photos.loading
+  /// What is typed in the page's search: the folders and photos of this folder, by name.
+  public var search = ""
   @ObservationIgnored private var generation = 0
 
   public init(_ browser: FolderBrowser, path: String) {
@@ -172,7 +176,10 @@ public final class FolderPageModel {
         default: break
         }
       }
-      return .ready(folders: folders, photos: shown)
+      let kept = ListMatch.kept(folders, search) { [$0.name] }
+      guard case let .ready(list) = shown else { return .ready(folders: kept, photos: shown) }
+      let named = ListMatch.kept(list, search) { [$0.name] }
+      return kept.isEmpty && named.isEmpty ? .noMatch : .ready(folders: kept, photos: .ready(named))
     }
   }
 

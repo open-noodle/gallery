@@ -48,6 +48,12 @@ class ViewerStage(
   internal val extras: ViewerExtras = ViewerExtras.None,
   /** The text the server read in photos, for the overlay that shows it. */
   internal val texts: PhotoTexts = PhotoTexts.None,
+  /** Has the video while the window is made again; without one it ends with its window. */
+  internal val kept: KeptClip? = null,
+  /** The window goes only to be made again: the phone turned, or the theme or the language changed. */
+  internal val isMadeAgain: () -> Boolean = { false },
+  /** Has the open photo's picture while the window is made again. */
+  internal val keptPicture: KeptPicture? = null,
 ) {
   /** The open photo; null when the viewer is closed. */
   var opened by mutableStateOf<OpenPhoto?>(null)
@@ -69,10 +75,18 @@ class ViewerStage(
   internal var visit by mutableStateOf(0)
     private set
 
+  /**
+   * The opening is one [restore] made, after the window was made again or the process restarted: it shows its own photo or
+   * nothing, never another in its place. Not saved: it belongs to this opening.
+   */
+  internal var isRestored = false
+    private set
+
   /** [person]: opened from somebody's page; a video then shows their moments in it at once. */
   fun open(scope: TimelineScope, row: RowKey, places: () -> PhotoPlaces? = { null }, origin: ViewerOrigin = originOf(scope), person: RemoteId? = null) {
     this.places = places
     fromTile = places() != null
+    isRestored = false
     visit++
     opened = OpenPhoto(scope, row, origin, person)
   }
@@ -81,6 +95,7 @@ class ViewerStage(
   fun restore(saved: OpenPhoto?) {
     if (saved == null || opened != null) return
     fromTile = false
+    isRestored = true
     visit++
     opened = saved
   }
@@ -95,6 +110,8 @@ class ViewerStage(
     opened = null
     places = { null }
     ready.clear()
+    kept?.release()
+    keptPicture?.release()
   }
 
   internal fun closed(visit: Int) {

@@ -14,6 +14,7 @@ import MapLibre
   fileprivate var fit: ((MapBounds, Bool) -> Void)?
   fileprivate var center: ((Coordinate, Double?, Bool) -> Void)?
   fileprivate var zoom: ((Double, Bool) -> Void)?
+  fileprivate var place: (() -> (Coordinate, Double)?)?
   fileprivate var userDot: ((Bool) -> Void)?
   public var isReady: Bool { fit != nil }
   public init() {}
@@ -21,6 +22,9 @@ import MapLibre
   public func show(_ bounds: MapBounds, animated: Bool = true) { fit?(bounds, animated) }
   public func move(to place: Coordinate, zoom: Double? = nil, animated: Bool = true) { center?(place, zoom, animated) }
   public func zoom(by steps: Double, animated: Bool = true) { zoom?(steps, animated) }
+  /// The middle of what is seen, and the zoom. To come back to a place, this and not its bounds: shown again, bounds get a margin
+  /// each time, and around the date line they are the whole earth.
+  var position: (Coordinate, Double)? { place?() }
   /// The phone's own dot, once the user allowed it: MapLibre would ask by itself otherwise.
   public func showUser(_ on: Bool) { userDot?(on) }
 }
@@ -161,6 +165,10 @@ private struct MapLibreCanvas: UIViewRepresentable {
       control.zoom = { [weak self, weak map] steps, animated in
         guard let self, let map else { return }
         map.setZoomLevel(min(max(map.zoomLevel + steps, map.minimumZoomLevel), map.maximumZoomLevel), animated: animated && !reduced)
+      }
+      control.place = { [weak map] in
+        guard let map else { return nil }
+        return (Coordinate(latitude: map.centerCoordinate.latitude, longitude: map.centerCoordinate.longitude), map.zoomLevel)
       }
       control.userDot = { [weak map] on in map?.showsUserLocation = on }
     }

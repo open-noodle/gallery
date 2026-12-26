@@ -99,7 +99,7 @@ enum Registry {
     let spaces = hasSpaces && f.spaces.list.shown.isEmpty
       ? [LibraryRow("spaces", "person.2", S.spaces, .spaces, place: .spaces)] : []
     let device = LibraryRow(
-      "device", "iphone", S.on_this_device, .deviceAlbums, detail: { library.deviceAlbums.map { $0.count.formatted() } }
+      "device", "iphone", S.on_this_device, .deviceAlbums, detail: { library.deviceAlbumCount?.formatted() }
     )
     return partners + albums + spaces + [list(.recentlyTaken, "recently-taken"), list(.archive, "archive")] + locked + trash + [
       LibraryRow("shared-links", "link", S.shared_links, .sharedLinks),
@@ -174,11 +174,11 @@ enum Registry {
           })
         case .map, .mapAt:
           AnyView(MapPage(f.map, whereabouts: f.whereabouts, at: route.coordinate) { bounds in
-            let options = f.map.options
+            let options = f.map.options, places = f.map.places
             return AnyView(
               // One grid while the map moves: each rest reads the photos in sight into it, never a new grid (and a flash).
-              list(main, .library, opening: ViewerOpening(ActionPlace(.map)), key: bounds, made: { f.mapPhotos = $0 }) { viewer in
-                MapTimeline(viewer: viewer, options: options, bounds: bounds, now: Int64(Date().timeIntervalSince1970 * 1000))
+              list(main, .library, opening: ViewerOpening(ActionPlace(.map)), key: MapList(bounds: bounds, places: places), made: { f.mapPhotos = $0 }) { viewer in
+                MapTimeline(viewer: viewer, options: options, bounds: bounds, places: places, now: Int64(Date().timeIntervalSince1970 * 1000))
               }
             )
           })
@@ -207,14 +207,19 @@ enum Registry {
   }
 
   /// A person's page. One of the viewer's own people: their photos from the faces synced with them. A space's person has no
-  /// faces here: those are the server's search, which waits for 21.
+  /// faces here, so the page lists no photos; its search asks the server for them.
   private static func person(_ main: MainModel, _ f: Features, _ ref: PersonRef) -> AnyView {
     AnyView(Kept { PersonModel(f.people, ref) } content: { model in
       PersonPage(model) {
-        if ref.space == nil {
-          list(main, .library, opening: ViewerOpening(ActionPlace(.person))) { _ in PersonTimeline(person: ref.id) }
+        let opening = ViewerOpening(ActionPlace(.person))
+        if let space = ref.space {
+          let timelines = main.core.library.timelines, server = f.people.services.server
+          ListPhotosGrid(
+            { timelines.spacePerson(ref.id, in: space) { try await server.photos(of: ref.id, in: space) } }, main.pictures,
+            place: ShellPlace.library.rawValue
+          ) { key, rect, _, grid in f.show(key, rect, over: grid, opening: opening) }
         } else {
-          EmptyMessage("person.crop.rectangle.stack", "", "")
+          list(main, .library, opening: opening) { _ in PersonTimeline(person: ref.id) }
         }
       }
     })
@@ -299,6 +304,12 @@ enum Registry {
     documentation: "https://docs.opennoodle.de", source: "https://github.com/open-noodle/gallery",
     releases: "https://github.com/open-noodle/gallery/releases"
   )
+}
+
+/// Which photos the map lists: those in sight, of the places searched.
+private struct MapList: Hashable {
+  let bounds: MapBounds
+  let places: Set<String>?
 }
 
 /// The Library's first page. Its rows are read in its own body, so the cleanup row comes once the probe found cleanup.

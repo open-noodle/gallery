@@ -2,6 +2,7 @@ package de.opennoodle.gallery.feature.places
 
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -21,6 +22,8 @@ import de.opennoodle.gallery.core.api.TimelineScope
 import de.opennoodle.gallery.core.model.AssetRef
 import de.opennoodle.gallery.core.model.GeoPoint
 import de.opennoodle.gallery.core.model.RowKey
+import de.opennoodle.gallery.ui.design.shell.LocalPageDock
+import de.opennoodle.gallery.ui.design.shell.PageDock
 import de.opennoodle.gallery.ui.map.MapPosition
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -48,6 +51,14 @@ class PlacesScreenTest {
 
   /** What the list's search holds, as App lends it while open; null: not searching. */
   private var searched by mutableStateOf<String?>(null)
+
+  @Test
+  fun `it stands over the dock, whose Search searches it`() {
+    val dock = PageDock()
+    compose.setContent { CompositionLocalProvider(LocalPageDock provides dock) { Places() } }
+    compose.waitForIdle()
+    assertTrue(dock.wanted)
+  }
 
   @Test
   fun `each place with how many photos it has, below the map of home`() {

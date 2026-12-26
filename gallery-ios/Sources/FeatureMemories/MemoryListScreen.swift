@@ -55,27 +55,35 @@ public struct MemoryListScreen: View {
     }
   }
 
+  private var typed: String { shell?.typed(on: Route.memories) ?? "" }
+
+  /// Those whose title matches what is typed, in the list's order.
+  private var shown: [Memory] { ListMatch.kept(list.memories, typed) { [model.words.listTitle($0)] } }
+
   private var grid: some View {
-    ScrollView {
+    let shown = shown
+    return ScrollView {
       if list.isLocal {
         Text(tr(S.memories_offline_own)).font(.subheadline).foregroundStyle(.secondary)
           .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16).padding(.top, 8)
           .accessibilityIdentifier("memories-local")
       }
       LazyVGrid(columns: MemoryCardView.columns, spacing: 12) {
-        ForEach(Array(list.memories.enumerated()), id: \.element.id) { index, memory in
-          MemoryCardView(model, memory, cards) { model.open(list.memories, at: index, from: cards) }
-            .onAppear { if index >= list.memories.count - 12 { Task { await list.more() } } }
+        ForEach(Array(shown.enumerated()), id: \.element.id) { index, memory in
+          MemoryCardView(model, memory, cards) { model.open(shown, at: index, from: cards) }
+            .onAppear { if index >= shown.count - 12 { Task { await list.more() } } }
         }
       }
       .scrollTargetLayout()
       .padding(16)
-      if list.isLoadingMore { ProgressView().padding() }
+      if list.isLoadingMore { ProgressView().padding() } else if shown.isEmpty { EmptyMessage("magnifyingglass", tr(S.no_results), "") }
       if list.moreFailed {
         Button(tr(S.retry)) { Task { await list.more() } }.button(.secondary).padding().accessibilityIdentifier("memories-more")
       }
     }
     .scrollPosition($scroll)
+    // A search looks through every memory, so the pages not read yet are read.
+    .task(id: typed.isEmpty) { if !typed.isEmpty { await list.all() } }
     .refreshable { await list.load() }
     .onAppear { cards.scroll = { scroll.scrollTo(id: $0) } }
   }

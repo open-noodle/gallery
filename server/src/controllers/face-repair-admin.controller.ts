@@ -93,8 +93,11 @@ export class FaceRepairAdminController {
   @ApiResponse({ status: 200, description: 'The latest face-repair scan', type: FaceRepairScanStatusDto })
   @ApiResponse({ status: 204, description: 'This instance has never run a face-repair scan' })
   @Endpoint({ summary: 'Get the latest face-repair scan', history: new HistoryBuilder().added('v1') })
-  async getLatestScan(@Res({ passthrough: true }) res: Response): Promise<FaceRepairScanStatusDto | undefined> {
-    const scan = (await this.service.getLatestScanStatus()) as FaceRepairScanStatusDto | null;
+  async getLatestScan(
+    @Auth() auth: AuthDto,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<FaceRepairScanStatusDto | undefined> {
+    const scan = (await this.service.getLatestScanStatus(auth.user.id)) as FaceRepairScanStatusDto | null;
     if (!scan) {
       // A fresh instance has never scanned. Returning `null` made Nest emit a 200 with an empty body and
       // no content-type, which immich-31006's `jsonOnly` fetch guard now rejects as a malformed response —
@@ -150,9 +153,10 @@ export class FaceRepairAdminController {
   @Authenticated({ admin: true })
   @Endpoint({ summary: 'Get a person for manual review', history: new HistoryBuilder().added('v1') })
   getFaceRepairPersonMetadata(
+    @Auth() auth: AuthDto,
     @Param('personId', new ParseUUIDPipe({ version: '4' })) personId: string,
   ): Promise<FaceRepairPersonMetadataResponseDto> {
-    return this.service.getPersonMetadata(personId) as Promise<FaceRepairPersonMetadataResponseDto>;
+    return this.service.getPersonMetadata(personId, auth.user.id) as Promise<FaceRepairPersonMetadataResponseDto>;
   }
 
   @Post('resolve')
@@ -175,8 +179,8 @@ export class FaceRepairAdminController {
   @Get('decline')
   @Authenticated({ admin: true })
   @Endpoint({ summary: 'List face-repair declines', history: new HistoryBuilder().added('v1') })
-  getFaceRepairDeclines(): Promise<FaceRepairDeclineListDto> {
-    return this.service.listDeclines() as unknown as Promise<FaceRepairDeclineListDto>;
+  getFaceRepairDeclines(@Auth() auth: AuthDto): Promise<FaceRepairDeclineListDto> {
+    return this.service.listDeclines(auth.user.id) as unknown as Promise<FaceRepairDeclineListDto>;
   }
 
   @Delete('decline')
@@ -197,8 +201,11 @@ export class FaceRepairAdminController {
     summary: 'List face-repair resolutions (negative verdicts from both engines)',
     history: new HistoryBuilder().added('v1'),
   })
-  getFaceRepairResolutions(@Query() dto: FaceRepairResolutionsQueryDto): Promise<FaceRepairResolutionsListDto> {
-    return this.service.listResolutions(dto);
+  getFaceRepairResolutions(
+    @Auth() auth: AuthDto,
+    @Query() dto: FaceRepairResolutionsQueryDto,
+  ): Promise<FaceRepairResolutionsListDto> {
+    return this.service.listResolutions(dto, auth.user.id);
   }
 
   @Post('resolutions/remove')
@@ -227,10 +234,11 @@ export class FaceRepairAdminController {
     history: new HistoryBuilder().added('v1'),
   })
   getFaceRepairOwnerPeople(
+    @Auth() auth: AuthDto,
     @Param('ownerId', new ParseUUIDPipe({ version: '4' })) ownerId: string,
     @Query() dto: FaceRepairOwnerPeopleQueryDto,
   ): Promise<FaceRepairOwnerPeopleResponseDto> {
-    return this.service.searchOwnerPeople(ownerId, dto) as Promise<FaceRepairOwnerPeopleResponseDto>;
+    return this.service.searchOwnerPeople(ownerId, dto, auth.user.id) as Promise<FaceRepairOwnerPeopleResponseDto>;
   }
 
   @Post('owner/:ownerId/people')

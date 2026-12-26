@@ -89,8 +89,16 @@ public enum PageSearch: Hashable, Sendable {
       case .recentlyTaken: self = .scope(.recentlyTaken(owner: user))
       case .trash: self = .none
       }
-    case .albums, .spaces, .people, .places: self = .list
-    default: self = .none
+    case .albums, .spaces, .people, .places, .map, .mapAt, .memories, .spaceAlbums, .sharedLinks, .partners, .folder, .deviceAlbums:
+      self = .list
+    // Every page is named, so that a new one has to say what Search does on it. One photo or one memory, forms and the
+    // settings have nothing to narrow, nor has the Library's first page.
+    case .connect, .settings, .preferenceSettings, .gridSettings, .pictureCacheSettings, .languageSettings, .advancedSettings,
+      .headerSettings, .networkingSettings, .logs, .viewerSettings, .notificationSettings, .syncStatus, .whatsNew, .asset, .memory,
+      .albumActivity, .library, .sharedLink, .backup, .cleanup:
+      self = .none
+    // Photos the server's search has no scope for: a partner's, a device album's and the locked ones.
+    case .partner, .deviceAlbum, .lockedFolder: self = .none
     }
   }
 }

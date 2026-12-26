@@ -79,6 +79,14 @@ final class Page {
       height: cell * scale)
   }
 
+  /// The whole pixels of a cell. Where photos touch, one ends where the next one starts, and the last row goes on to the
+  /// page's own end, which is less than a pixel further: what is behind would show there as a line.
+  func pixels(_ n: Int) -> (x: Int, y: Int, width: Int, height: Int) {
+    let r = rect(n), isLast = pitch == cell && (n + skip) / cols == rows - 1
+    let x = Int(r.minX.rounded()), y = Int(r.minY.rounded())
+    return (x, y, min(Int(r.maxX.rounded()), width) - x, (isLast ? height : min(Int(r.maxY.rounded()), height)) - y)
+  }
+
   /// The very same pictures in the same cells.
   func shows(_ index: TimelineIndex, _ span: GridLayout.PageSpan) -> Bool {
     guard span.until - span.first == keys.count, span.skip == skip else { return false }
@@ -256,13 +264,13 @@ final class Pages: @unchecked Sendable {
         c.fill(CGRect(x: 0, y: 0, width: p.width, height: p.height))
         for n in p.keys.indices {
           if let s = smalls.get(p.keys[n]) {
-            blit(s, c, p.rect(n), p)
+            blit(s, c, p.pixels(n))
             known += 1
             continue
           }
           c.setFillColor(Pages.color(p.colors[n]))
-          let r = p.rect(n)
-          c.fill(CGRect(x: r.minX, y: CGFloat(p.height) - r.maxY, width: r.width, height: r.height))
+          let r = p.pixels(n)
+          c.fill(CGRect(x: r.x, y: p.height - r.y - r.height, width: r.width, height: r.height))
         }
       }
       locked {
@@ -290,7 +298,7 @@ final class Pages: @unchecked Sendable {
       // Cells never overlap, so different cells of one page need no lock.
       if case .image(let img) = answer {
         smalls.keep(key, img)
-        if let c { blit(img, c, p.rect(n), p) }
+        if let c { blit(img, c, p.pixels(n)) }
       }
       var isMissing = false
       if case .unavailable = answer { isMissing = true }
@@ -332,9 +340,8 @@ final class Pages: @unchecked Sendable {
   }
 
   /// Copies pixels straight into the page: CGContext state is shared, its memory is not.
-  private func blit(_ img: CGImage, _ c: CGContext, _ r: CGRect, _ p: Page) {
-    let x0 = Int(r.minX.rounded()), y0 = Int(r.minY.rounded())
-    let w = min(Int(r.maxX.rounded()), p.width) - x0, h = min(Int(r.maxY.rounded()), p.height) - y0
+  private func blit(_ img: CGImage, _ c: CGContext, _ r: (x: Int, y: Int, width: Int, height: Int)) {
+    let x0 = r.x, y0 = r.y, w = r.width, h = r.height
     guard w > 0, h > 0, let tmp = Bitmap.context(w, h), let dst = c.data else { return }
     tmp.interpolationQuality = .medium
     tmp.draw(img, in: CGRect(x: 0, y: 0, width: w, height: h))

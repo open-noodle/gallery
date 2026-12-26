@@ -67,6 +67,14 @@ decisions and lose them.
      flagged cluster (badged `also flagged`). Nothing here is touched until you open it. Open each row, decide
      each face (see [the six actions](#the-six-actions)), then press **Apply**.
 
+A cluster counts as **named** when the person has a name of their own _or_ a name on a shared-space profile of the
+same face identity that the signed-in admin can see. Local `person.name` always wins; a shared-space name is used
+only when the admin is a member of that space with **Show photos in timeline** enabled, the profile is not hidden,
+its type matches the cluster's person/pet type, and its face is on a visible Timeline asset the admin can reach.
+Names from spaces the admin is not a member of, or has hidden from their timeline, are never resolved. Viewer
+aliases are not used. The **Move to person…** picker searches the resolved name too. Nothing is copied — a name
+set in a shared space stays on that profile.
+
 The two lanes are independent: approving the auto-fix batch does not touch anything in the review lane, and vice
 versa.
 
@@ -126,7 +134,8 @@ Two extra actions sit on that section:
 
 Moving an entire **unnamed** cluster into its owner empties it, and the empty cluster is then deleted so no orphan
 placeholder is left behind. The result reads like a clean merge into the owner. A **named** person emptied this way
-is kept, because its name is deliberate state, and simply drops off the console.
+(including one named through a shared-space profile the signed-in admin can see) is kept, because its name is
+deliberate state, and simply drops off the console.
 
 The destination is always the one owner shown on the screen. There is no per-face destination picker. If the scan
 snapshot no longer knows a primary owner for the cluster, the add-faces and move-entire-cluster actions are
@@ -215,9 +224,9 @@ these under **Cannot be undone** before you confirm. A full **Detect faces (All)
 ones included, so after one a dissolve has nothing left to restore.
 
 :::warning
-Restore any faces you want back **before** you roll back to a Gallery release without this feature, or switch back to
-Immich. The hidden faces stay hidden there, and the list of what each dissolve hid is removed, so they can no longer be
-restored, not even after upgrading again.
+Restore any faces you want back **before** you roll back to a release without this feature, or
+[switch away from Gallery](/guides/switch-back-to-immich.md). The hidden faces stay hidden there, and the list of what
+each dissolve hid is removed, so they can no longer be restored, not even after upgrading again.
 :::
 
 ## Advanced scan

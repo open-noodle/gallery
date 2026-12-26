@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import de.opennoodle.gallery.ui.design.strings.S
@@ -297,12 +298,16 @@ private fun SignedIn(
   }
 }
 
-/** The form gives way to what follows: once, after a sign-in, and not when the app starts. */
+/** The form gives way to what follows: once, and not again in a window that is made again, which would go blank with every turn. */
 @Composable
-private fun Arrival(modifier: Modifier, content: @Composable () -> Unit) {
+internal fun Arrival(modifier: Modifier, content: @Composable () -> Unit) {
   val policy = LocalMotionPolicy.current
-  val shown = remember { Animatable(0f) }
-  LaunchedEffect(Unit) { policy.fading { shown.animateTo(1f, policy.fade(Duration.Slow)) } }
+  var hasArrived by rememberSaveable { mutableStateOf(false) }
+  val shown = remember { Animatable(if (hasArrived) 1f else 0f) }
+  LaunchedEffect(Unit) {
+    hasArrived = true
+    policy.fading { shown.animateTo(1f, policy.fade(Duration.Slow)) }
+  }
   Box(modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).graphicsLayer { alpha = shown.value }) { content() }
 }
 
@@ -602,7 +607,8 @@ private fun Section(
     Route.ViewerSettings -> {
       val facts by core.facts.state.collectAsStateWithLifecycle()
       ViewerSettingsScreen(
-        settings.viewer, Capability.DataSaverVideo in facts.capabilities(), { edit -> core.appSettings.change { it.copy(viewer = edit(it.viewer)) } }, onBack,
+        settings.viewer, Capability.DataSaverVideo in facts.capabilities(), showsHdr(LocalConfiguration.current),
+        { edit -> core.appSettings.change { it.copy(viewer = edit(it.viewer)) } }, onBack,
       ) {
         SlideshowOptions(settings.viewer.slideshow, { edit -> core.appSettings.change { it.copy(viewer = it.viewer.copy(slideshow = edit(it.viewer.slideshow))) } })
       }

@@ -334,6 +334,13 @@ export class QueueMaintenanceRepository {
       case JobName.FacialRecognitionQueueAll: {
         return { jobId: JobName.FacialRecognitionQueueAll, removeOnComplete: true };
       }
+      case JobName.StorageTemplateMigrationSingle: {
+        // Upstream uses the asset id for every source, so a job queued by a metadata save right after the upload
+        // made BullMQ ignore the upload's own. Only these two sources go on to the thumbnails, faces and search
+        // (JobService.onDone), and the asset never got them.
+        const { id, source } = item.data;
+        return source === 'upload' || source === 'copy' ? { jobId: `${id}/${source}` } : null;
+      }
       case JobName.FaceIdentityBackfill: {
         const data = item.data as { stage?: string; cursor?: string; continuationId?: string };
         if (data.cursor) {
@@ -459,8 +466,10 @@ export class QueueMaintenanceRepository {
         };
       }
       case JobName.SharedSpacePersonMetadataBackfill: {
-        const data = item.data as { identityId?: string; cursor?: string };
-        const scope = data.identityId ? `identity/${data.identityId}` : 'all';
+        const data = item.data as { identityId?: string; cursor?: string; restore?: boolean };
+        // The restore run has its own ids (#1472): under a shared one, BullMQ would drop the full run the cross-owner
+        // repair queues while the restore is still active.
+        const scope = data.identityId ? `identity/${data.identityId}` : data.restore ? 'restore' : 'all';
         if (data.cursor) {
           return { jobId: `shared-space-person-metadata-backfill/${scope}/${data.cursor}`, removeOnFail: true };
         }

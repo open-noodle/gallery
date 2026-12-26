@@ -1,6 +1,10 @@
 package de.opennoodle.gallery.core.image
 
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Gainmap
+import android.graphics.Paint
 import android.os.Build
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -8,6 +12,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.ByteArrayOutputStream
@@ -55,6 +60,29 @@ class FormatsTest {
   @Test fun heic() = check("quad.heic")
   @Test fun theFirstFrameOfAGif() = check("animated.gif")
   @Test fun theFirstFrameOfAnAnimatedWebp() = check("animated.webp")
+
+  /** An Ultra HDR JPEG as Android writes it, brighter in its right half. */
+  private fun ultraHdr(): ByteArray {
+    val picture = Bitmap.createBitmap(1200, 800, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.GRAY) }
+    val gains = Bitmap.createBitmap(300, 200, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.BLACK) }
+    Canvas(gains).drawRect(150f, 0f, 300f, 200f, Paint().apply { color = Color.WHITE })
+    picture.gainmap = Gainmap(gains).apply { setRatioMax(4f, 4f, 4f) }
+    return ByteArrayOutputStream().also { picture.compress(Bitmap.CompressFormat.JPEG, 95, it) }.toByteArray()
+  }
+
+  @Test
+  fun whatMakesAPhotoHdrIsKeptAtEverySize() {
+    assumeTrue("gain maps are read from Android 14 on", Build.VERSION.SDK_INT >= 34)
+    val bytes = ultraHdr()
+    for ((side, isSquare) in listOf(4_000 to false, 400 to false, 400 to true)) {
+      val gains = AndroidDecode.decode(bytes, side, isSquare).gainmap?.gainmapContents
+      assertTrue("$side, square $isSquare: no gain map", gains != null)
+      val soft = gains!!.copy(Bitmap.Config.ARGB_8888, false)
+      val (dark, bright) = listOf(soft.width / 8, soft.width * 7 / 8).map { soft.getPixel(it, soft.height / 2) shr 8 and 255 }
+      assertTrue("$side, square $isSquare: $dark on the left, $bright on the right", bright - dark > 150)
+    }
+    assertTrue("an SDR photo has none", !AndroidDecode.decode(fixture("quad.jpg"), 40, false).hasGainmap())
+  }
 
   @Test
   fun avifFromAndroid12() = if (Build.VERSION.SDK_INT >= 31) check("quad.avif") else undecodable("quad.avif", "image/avif")
@@ -133,8 +161,8 @@ class BitmapGraphicsTest {
   @Test
   fun aPageIsItsCells() {
     val canvas = graphics.canvas(64, 32)
-    canvas.photo(0f, 0f, 30f, color(0xffff0000.toInt(), 40, 20))
-    canvas.fill(32f, 0f, 30f, 0xff00ff00.toInt())
+    canvas.photo(0f, 0f, 30f, 30f, color(0xffff0000.toInt(), 40, 20))
+    canvas.fill(32f, 0f, 30f, 30f, 0xff00ff00.toInt())
     val page = canvas.snapshot()!!
     assertEquals(Bitmap.Config.HARDWARE, page.config)
     val seen = pixels(page)
@@ -148,7 +176,7 @@ class BitmapGraphicsTest {
     val canvas = graphics.canvas(640, 640)
     val picture = color(0xff123456.toInt())
     List(8) { worker ->
-      Thread { for (i in 0 until 400 step 8) canvas.photo((i + worker) % 20 * 32f, (i + worker) / 20 * 32f, 32f, picture) }.apply { start() }
+      Thread { for (i in 0 until 400 step 8) canvas.photo((i + worker) % 20 * 32f, (i + worker) / 20 * 32f, 32f, 32f, picture) }.apply { start() }
     }.forEach { it.join() }
     val seen = pixels(canvas.snapshot()!!)
     for (i in 0 until 400) assertEquals("cell $i", 0xff123456.toInt(), seen.getPixel(i % 20 * 32 + 16, i / 20 * 32 + 16))

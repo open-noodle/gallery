@@ -25,8 +25,17 @@ class MainTimeline(private val account: AccountKey?, private val view: LibraryVi
 
   override val isPatchable get() = true
 
-  // A trashed cover still hides its stack, and a server row its device copies, whatever its visibility.
+  // A trashed cover still hides its stack, and a server row of the viewer or a partner its device copies, whatever its visibility.
   override val showsTimelineOnly get() = true
+
+  // Anyone else's row stands for a device file only while it shows.
+  override fun uncovers(sql: Sql, before: IndexSnapshot, left: Set<Long>): Boolean {
+    val viewer = account?.userId ?: return false
+    val gone = RowSet().also { left.forEach(it::add) }
+    return (0 until before.size).any { i ->
+      before.flags[i] and COPIED == COPIED && before.keyLow(i) in gone && sql.single(STANDS_ALWAYS, viewer, before.keyLow(i)) { it.long(0) } != 1L
+    }
+  }
 
   override val readsShapes get() = true
 
@@ -35,7 +44,7 @@ class MainTimeline(private val account: AccountKey?, private val view: LibraryVi
     val viewer = (account?.userId ?: NOBODY).toBytes()
     val paths = SpacePaths(sql, viewer, view)
     coroutineContext.ensureActive()
-    val device = DeviceFiles(sql, viewer, account, view)
+    val device = DeviceFiles(sql, viewer, account, view, paths)
     val out = IndexBuilder(version, sql.long("SELECT count(*) FROM remote_asset").toInt() + device.size)
     var next = 0
     sql.use(REMOTE, arrayOf(viewer)) {
@@ -64,6 +73,8 @@ class MainTimeline(private val account: AccountKey?, private val view: LibraryVi
     private const val OWNER_MASK = 3L
     internal const val MINE = 0L
     internal const val PARTNERS = 1L
+    internal const val OTHERS = 2L
+    private const val COPIED = TileFlags.ON_SERVER or TileFlags.ON_DEVICE
 
     /** No user has the zero id. */
     internal val NOBODY = RemoteId(0, 0)
@@ -72,21 +83,21 @@ class MainTimeline(private val account: AccountKey?, private val view: LibraryVi
     internal const val OWNERS = "(SELECT shared_by_id FROM partner WHERE shared_with_id = ?1 AND in_timeline = 1)"
 
     /**
-     * The key and whose it is come as one number: a column costs a call into native code per row. Nothing but the timeline is
-     * displayed: not locked, archived, hidden or trashed assets, on whatever path.
+     * Nothing but the timeline is displayed: not locked, archived, hidden or trashed assets, on whatever path. A stack shows through
+     * its cover, and flat while the cover is not here.
      */
+    private const val DISPLAYED = """r.deleted_at IS NULL AND r.visibility = 'timeline' AND (
+        r.stack_id IS NULL OR r.id = s.primary_asset_id
+        OR NOT EXISTS (SELECT 1 FROM remote_asset cover WHERE cover.id = s.primary_asset_id)
+      )"""
+
+    /** The key and whose it is come as one number: a column costs a call into native code per row. */
     internal val REMOTE = """
       SELECT (r.row_key << 2) | CASE WHEN r.owner_id = ?1 THEN 0 WHEN r.owner_id IN $OWNERS THEN 1 ELSE 2 END, r.tile, r.created_at,
         r.shape
       FROM remote_asset r
       LEFT JOIN stack s ON s.id = r.stack_id
-      WHERE r.deleted_at IS NULL AND r.visibility = 'timeline'
-      AND (
-        r.stack_id IS NULL
-        OR r.id = s.primary_asset_id
-        -- a cover that is not here shows its stack flat instead of hiding it
-        OR NOT EXISTS (SELECT 1 FROM remote_asset cover WHERE cover.id = s.primary_asset_id)
-      )
+      WHERE $DISPLAYED
       ORDER BY r.group_day DESC, r.created_at DESC, r.row_key DESC
     """.trimIndent()
 
@@ -138,9 +149,10 @@ class MainTimeline(private val account: AccountKey?, private val view: LibraryVi
 
     /**
      * Device files with the bytes of a server row, with that row, and the second of two files with the same bytes, in the
-     * order of the checksum. The last column is the row that stands for the file, doubled, plus one when it is the viewer's
-     * server row; null when the file itself shows. A server row of the viewer or a partner stands for it whatever its
-     * visibility, or the device copy of a locked photo would show; of two files the first stored one shows.
+     * order of the checksum. The third column is the row that stands for the file, doubled, plus one when it is the viewer's
+     * server row; null when none does. A server row of the viewer or a partner stands for it whatever its visibility, or the
+     * device copy of a locked photo would show; of two files the first stored one shows. The last column is the server row of
+     * anyone else that could show: it stands for the file only where one of the viewer's spaces shows it (#1455).
      */
     internal val COPIES = """
       SELECT d.row_key, r.row_key, CASE
@@ -151,11 +163,16 @@ class MainTimeline(private val account: AccountKey?, private val view: LibraryVi
           WHERE e.checksum = d.checksum AND e.row_key < d.row_key AND e.album_key IN $SHOWN_ALBUMS
           ORDER BY e.row_key LIMIT 1
         )
-      END
+      END,
+      CASE WHEN r.owner_id <> ?1 AND r.owner_id NOT IN $OWNERS AND $DISPLAYED THEN r.row_key END
       FROM device_asset d INDEXED BY device_asset_checksum
       LEFT JOIN remote_asset r ON r.checksum = d.checksum
+      LEFT JOIN stack s ON s.id = r.stack_id
       WHERE d.checksum IS NOT NULL
     """.trimIndent()
+
+    /** Whether a server row stands for its device copies whatever its visibility. */
+    internal val STANDS_ALWAYS = "SELECT r.owner_id = ?1 OR r.owner_id IN $OWNERS FROM remote_asset r WHERE r.row_key = ?2"
 
     internal val DEVICE = """
       SELECT d.row_key, d.tile, d.created_at, d.shape FROM device_asset d
@@ -190,7 +207,7 @@ class MainTimeline(private val account: AccountKey?, private val view: LibraryVi
   }
 
   /** The device files that show, in order, and the server rows that some file is a copy of. */
-  private class DeviceFiles(sql: Sql, viewer: ByteArray, account: AccountKey?, view: LibraryView) {
+  private class DeviceFiles(sql: Sql, viewer: ByteArray, account: AccountKey?, view: LibraryView, paths: SpacePaths) {
     val copied = RowSet()
     private val mine = RowPairs()
     private val others = RowPairs()
@@ -211,9 +228,10 @@ class MainTimeline(private val account: AccountKey?, private val view: LibraryVi
       sql.use(COPIES, arrayOf(viewer, id)) {
         while (step()) {
           if (!isNull(1)) copied.add(getLong(1))
-          if (isNull(2)) continue
+          val isInSpace = !isNull(3) && paths.shows(getLong(3), OTHERS)
+          if (isNull(2) && !isInSpace) continue
           val file = getLong(0)
-          val standsFor = getLong(2)
+          val standsFor = if (isInSpace) getLong(3) shl 1 else getLong(2)
           covered.add(file)
           // A file that shares its key with the server row is that row.
           if (standsFor shr 1 != file) (if (standsFor and 1 != 0L) mine else others).add(file, standsFor shr 1)

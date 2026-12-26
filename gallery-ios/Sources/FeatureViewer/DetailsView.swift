@@ -94,6 +94,8 @@ struct DetailsView: View {
       shown?(row)
       for section in more { section.shown?(row) }
     }
+    // A pull down puts the keyboard of a field away, which saves what was written.
+    .scrollDismissesKeyboard(.interactively)
     .scrollContentBackground(.hidden)
     .contentMargins(.top, 22)
     // The user's page colour over the opaque page, so the photo does not show through.

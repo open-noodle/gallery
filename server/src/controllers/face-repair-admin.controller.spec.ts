@@ -22,10 +22,13 @@ describe(FaceRepairAdminController.name, () => {
     return () => ctx.close();
   });
 
+  const adminUserId = '00000000-0000-4000-a000-000000000099';
+
   beforeEach(() => {
     service.resetAllMocks();
     dissolveService.resetAllMocks();
     ctx.reset();
+    ctx.authenticate.mockResolvedValue({ user: { id: adminUserId } });
   });
 
   describe('POST /admin/face-repair', () => {
@@ -268,7 +271,7 @@ describe(FaceRepairAdminController.name, () => {
         .get('/admin/face-repair/decline')
         .set('Authorization', 'Bearer token');
       expect(status).toBe(200);
-      expect(service.listDeclines).toHaveBeenCalled();
+      expect(service.listDeclines).toHaveBeenCalledWith(adminUserId);
       expect(body).toMatchObject({ declines: [] });
     });
   });
@@ -365,7 +368,7 @@ describe(FaceRepairAdminController.name, () => {
         .set('Authorization', 'Bearer token');
       expect(status).toBe(204);
       expect(text).toBe('');
-      expect(service.getLatestScanStatus).toHaveBeenCalled();
+      expect(service.getLatestScanStatus).toHaveBeenCalledWith(adminUserId);
     });
 
     it('answers 200 with a JSON body once a scan exists', async () => {
@@ -376,7 +379,7 @@ describe(FaceRepairAdminController.name, () => {
       expect(status).toBe(200);
       expect(headers['content-type']).toContain('json');
       expect(body).toMatchObject({ id: 'scan-1', status: 'completed' });
-      expect(service.getLatestScanStatus).toHaveBeenCalled();
+      expect(service.getLatestScanStatus).toHaveBeenCalledWith(adminUserId);
     });
   });
 
@@ -455,7 +458,7 @@ describe(FaceRepairAdminController.name, () => {
         .get(`/admin/face-repair/person/${personId}`)
         .set('Authorization', 'Bearer token');
       expect(status).toBe(200);
-      expect(service.getPersonMetadata).toHaveBeenCalledWith(personId);
+      expect(service.getPersonMetadata).toHaveBeenCalledWith(personId, adminUserId);
       expect(body).toEqual(metadata);
     });
   });
@@ -690,6 +693,7 @@ describe(FaceRepairAdminController.name, () => {
       expect(service.searchOwnerPeople).toHaveBeenCalledWith(
         ownerId,
         expect.objectContaining({ query: 'al', page: 1 }),
+        adminUserId,
       );
       expect(body).toEqual({ people: [], total: 0, hasMore: false });
     });
@@ -699,7 +703,11 @@ describe(FaceRepairAdminController.name, () => {
       await request(ctx.getHttpServer())
         .get(`/admin/face-repair/owner/${ownerId}/people`)
         .set('Authorization', 'Bearer token');
-      expect(service.searchOwnerPeople).toHaveBeenCalledWith(ownerId, expect.objectContaining({ page: 0 }));
+      expect(service.searchOwnerPeople).toHaveBeenCalledWith(
+        ownerId,
+        expect.objectContaining({ page: 0 }),
+        adminUserId,
+      );
     });
 
     it('rejects a non-uuid ownerId with 400', async () => {
@@ -788,7 +796,7 @@ describe(FaceRepairAdminController.name, () => {
         .get('/admin/face-repair/resolutions')
         .set('Authorization', 'Bearer token');
       expect(status).toBe(200);
-      expect(service.listResolutions).toHaveBeenCalled();
+      expect(service.listResolutions).toHaveBeenCalledWith(expect.objectContaining({ page: 1, size: 50 }), adminUserId);
       expect(body).toMatchObject({ total: 0, resolutions: [] });
     });
 
@@ -801,7 +809,7 @@ describe(FaceRepairAdminController.name, () => {
         .query({ page: 2, size: 10 })
         .set('Authorization', 'Bearer token');
       expect(status).toBe(200);
-      expect(service.listResolutions).toHaveBeenCalledWith(expect.objectContaining({ page: 2, size: 10 }));
+      expect(service.listResolutions).toHaveBeenCalledWith(expect.objectContaining({ page: 2, size: 10 }), adminUserId);
     });
 
     it('S11: defaults page/size when omitted', async () => {
@@ -810,7 +818,7 @@ describe(FaceRepairAdminController.name, () => {
         .get('/admin/face-repair/resolutions')
         .set('Authorization', 'Bearer token');
       expect(status).toBe(200);
-      expect(service.listResolutions).toHaveBeenCalledWith(expect.objectContaining({ page: 1, size: 50 }));
+      expect(service.listResolutions).toHaveBeenCalledWith(expect.objectContaining({ page: 1, size: 50 }), adminUserId);
     });
 
     it('S11: rejects a size above the 200 ceiling', async () => {

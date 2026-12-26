@@ -14,6 +14,9 @@ interface IndexQuery {
   /** Whether everything it shows is in the timeline, so that a row which leaves that leaves this, and nothing comes for it. */
   val showsTimelineOnly: Boolean get() = false
 
+  /** Whether something shows again now that [left] are gone from [before], so that they cannot just be taken out of it. */
+  fun uncovers(sql: Sql, before: IndexSnapshot, left: Set<Long>): Boolean = false
+
   /** Whether its snapshots keep each photo's shape ([IndexSnapshot.shapes]), which a patch then reads again too. */
   val readsShapes: Boolean get() = false
 
