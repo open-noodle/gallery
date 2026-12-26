@@ -163,6 +163,7 @@ describe('revert-to-immich.sql', () => {
       `'originalDuration'`,
       `DELETE FROM "asset_edit" WHERE "action" = 'trim'`,
       'FROM "asset_image_adjust"',
+      'FROM "asset_markup"',
       `DELETE FROM "asset_edit" WHERE "action" = 'adjust'`,
       'DELETE FROM "shared_link_asset"',
       'DELETE FROM "shared_link" sl',
