@@ -154,7 +154,14 @@ struct Preparing: Sendable {
         context.board.show(item, kind, .fetching((done + fraction) / all))
       } take: { try writer.write($0) }
       try Task.checkCancellation()
-      return try writer.finish()
+      let file = try writer.finish()
+      // A reading that ended well and gave nothing. The server refuses such a file, so it is not sent: an empty video is no
+      // video, as a missing one, and an empty photo could not be read.
+      if file.size == 0 {
+        file.delete()
+        throw part == .pairedVideo ? OriginalError.gone : OriginalError.unreadable
+      }
+      return file
     } catch {
       writer.cancel()
       throw error
