@@ -2073,24 +2073,86 @@ export type UpdateAssetDto = {
     visibility?: AssetVisibility;
 };
 export type AssetImageAdjustResponseDto = {
+    /** Portrait: darkens (-100) or lightens (100) what is behind the focus, 0 = unchanged */
+    backdrop?: number;
+    /** Portrait: how much is blurred by its distance from the focus, 0 to 100 */
+    blur?: number;
     /** Contrast, -100 to 100 (CSS contrast, 0 = unchanged) */
     contrast: number;
     /** Exposure, -100 to 100 (CSS brightness, 0 = unchanged) */
     exposure: number;
+    /** Fade, 0 to 100: lifts black and dims white (0 = unchanged) */
+    fade?: number;
+    /** Portrait: the depth that stays sharp, 0 (far) to 100 (near) */
+    focus?: number;
+    /** Highlights, -100 to 100 (0 = unchanged) */
+    highlights?: number;
     /** Invert the colours, for scanned film negatives */
     invert: boolean;
+    light?: PortraitLight;
+    /** Portrait: how tall the lit face is, as part of the height of the original photo, 0 to 1 */
+    lightSize?: number;
+    /** Portrait: how strong the light is, 0 to 100 */
+    lightStrength?: number;
+    /** Portrait: where the lit face is, from the left of the original photo, 0 to 1 */
+    lightX?: number;
+    /** Portrait: where the lit face is, from the top of the original photo, 0 to 1 */
+    lightY?: number;
     /** Saturation, -100 to 100 (CSS saturate, 0 = unchanged) */
     saturation: number;
+    /** Shadows, -100 to 100 (0 = unchanged) */
+    shadows?: number;
+    /** Degrees the photo is turned clockwise before its crop, enlarged to still fill its frame (0 = unchanged) */
+    straighten?: number;
+    /** Tint, -100 (green) to 100 (magenta), 0 = unchanged */
+    tint?: number;
+    /** Vibrance, -100 to 100: saturation that spares strong colours (0 = unchanged) */
+    vibrance?: number;
+    /** Vignette, -100 (light corners) to 100 (dark corners), 0 = unchanged */
+    vignette?: number;
+    /** Warmth, -100 (blue) to 100 (yellow), 0 = unchanged */
+    warmth?: number;
 };
 export type AssetImageAdjustDto = {
+    /** Portrait: darkens (-100) or lightens (100) what is behind the focus, 0 = unchanged */
+    backdrop?: number;
+    /** Portrait: how much is blurred by its distance from the focus, 0 to 100 */
+    blur?: number;
     /** Contrast, -100 to 100 (CSS contrast, 0 = unchanged) */
     contrast?: number;
     /** Exposure, -100 to 100 (CSS brightness, 0 = unchanged) */
     exposure?: number;
+    /** Fade, 0 to 100: lifts black and dims white (0 = unchanged) */
+    fade?: number;
+    /** Portrait: the depth that stays sharp, 0 (far) to 100 (near) */
+    focus?: number;
+    /** Highlights, -100 to 100 (0 = unchanged) */
+    highlights?: number;
     /** Invert the colours, for scanned film negatives */
     invert?: boolean;
+    light?: PortraitLight;
+    /** Portrait: how tall the lit face is, as part of the height of the original photo, 0 to 1 */
+    lightSize?: number;
+    /** Portrait: how strong the light is, 0 to 100 */
+    lightStrength?: number;
+    /** Portrait: where the lit face is, from the left of the original photo, 0 to 1 */
+    lightX?: number;
+    /** Portrait: where the lit face is, from the top of the original photo, 0 to 1 */
+    lightY?: number;
     /** Saturation, -100 to 100 (CSS saturate, 0 = unchanged) */
     saturation?: number;
+    /** Shadows, -100 to 100 (0 = unchanged) */
+    shadows?: number;
+    /** Degrees the photo is turned clockwise before its crop, enlarged to still fill its frame (0 = unchanged) */
+    straighten?: number;
+    /** Tint, -100 (green) to 100 (magenta), 0 = unchanged */
+    tint?: number;
+    /** Vibrance, -100 to 100: saturation that spares strong colours (0 = unchanged) */
+    vibrance?: number;
+    /** Vignette, -100 (light corners) to 100 (dark corners), 0 = unchanged */
+    vignette?: number;
+    /** Warmth, -100 (blue) to 100 (yellow), 0 = unchanged */
+    warmth?: number;
 };
 export type CropParameters = {
     /** Height of the crop */
@@ -2130,6 +2192,18 @@ export type AssetEditActionItemDto = {
 export type AssetEditsCreateDto = {
     /** List of edit actions to apply (crop, rotate, or mirror) */
     edits: AssetEditActionItemDto[];
+};
+export type AssetEditCopyDto = {
+    /** The colour, straighten and portrait values to apply; none when left out */
+    adjust?: AssetImageAdjustDto;
+    /** List of edit actions to apply (crop, rotate, or mirror); none when left out */
+    edits?: AssetEditActionItemDto[];
+};
+export type AssetEditCopyResponseDto = {
+    /** Asset ID of the copy */
+    id: string;
+    /** The stack that holds the original and the copy, if there is one */
+    stackId: string | null;
 };
 export type AssetMetadataResponseDto = {
     /** Metadata key */
@@ -7667,6 +7741,19 @@ export function updateAssetAdjust({ id, assetImageAdjustDto }: {
     })));
 }
 /**
+ * Retrieve the depth map for portrait adjustments
+ */
+export function getAssetAdjustDepth({ id }: {
+    id: string;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchBlob<{
+        status: 200;
+        data: Blob;
+    }>(`/assets/${encodeURIComponent(id)}/adjust/depth`, {
+        ...opts
+    }));
+}
+/**
  * View the depth map of a photo
  */
 export function viewAssetDepth({ id, key, slug }: {
@@ -7733,6 +7820,22 @@ export function editAsset({ id, assetEditsCreateDto }: {
         ...opts,
         method: "PUT",
         body: assetEditsCreateDto
+    })));
+}
+/**
+ * Save an edited copy of an image
+ */
+export function createAssetEditCopy({ id, assetEditCopyDto }: {
+    id: string;
+    assetEditCopyDto: AssetEditCopyDto;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 201;
+        data: AssetEditCopyResponseDto;
+    }>(`/assets/${encodeURIComponent(id)}/edits/copy`, oazapfts.json({
+        ...opts,
+        method: "POST",
+        body: assetEditCopyDto
     })));
 }
 /**
@@ -13542,6 +13645,14 @@ export enum AssetJobName {
     RefreshMetadata = "refresh-metadata",
     RegenerateThumbnail = "regenerate-thumbnail",
     TranscodeVideo = "transcode-video"
+}
+export enum PortraitLight {
+    Natural = "natural",
+    Studio = "studio",
+    Contour = "contour",
+    Stage = "stage",
+    StageMono = "stageMono",
+    HighKey = "highKey"
 }
 export enum AssetEditAction {
     Crop = "crop",

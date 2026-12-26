@@ -6,10 +6,12 @@ import { AssetEditableDto, AssetEditableResponseDto, AssetFavoriteUpdateDto } fr
 import type { AuthDto } from 'src/dtos/auth.dto.js';
 import { ApiTag, Permission, RouteKey } from 'src/enum.js';
 import { AssetSpacesDto, AssetSpacesResponseDto } from 'src/gallery/dtos/asset-spaces.dto.js';
+import { AssetEditCopyDto, AssetEditCopyResponseDto } from 'src/gallery/dtos/edit-copy.dto.js';
 import { AssetImageAdjustDto, AssetImageAdjustResponseDto } from 'src/gallery/dtos/image-adjust.dto.js';
 import { SpatialSceneOfferDto } from 'src/gallery/dtos/spatial-scene.dto.js';
 import { AssetVideoTrimDto, AssetVideoTrimResponseDto } from 'src/gallery/dtos/video-trim.dto.js';
 import { DataSaverVideoService } from 'src/gallery/services/data-saver-video.service.js';
+import { EditCopyService } from 'src/gallery/services/edit-copy.service.js';
 import { GalleryAssetService } from 'src/gallery/services/gallery-asset.service.js';
 import { SpatialSceneService } from 'src/gallery/services/spatial-scene.service.js';
 import { Auth, Authenticated, FileResponse } from 'src/middleware/auth.guard.js';
@@ -26,6 +28,7 @@ export class GalleryAssetController {
     private service: GalleryAssetService,
     private spatialScene: SpatialSceneService,
     private dataSaverVideo: DataSaverVideoService,
+    private editCopy: EditCopyService,
     private logger: LoggingRepository,
   ) {}
 
@@ -184,6 +187,22 @@ export class GalleryAssetController {
     return this.service.removeTrim(auth, id);
   }
 
+  @Post(':id/edits/copy')
+  @Authenticated({ permission: Permission.AssetEditCreate })
+  @Endpoint({
+    summary: 'Save an edited copy of an image',
+    description:
+      'Renders the image with the given edits into a new photo of the requesting user, with the date, place and description of the original, and stacks it under the original when both belong to them. The original and its own edits do not change. Needs edit access to the image and permission to upload.',
+    history: new HistoryBuilder().added('v1').beta('v1'),
+  })
+  createAssetEditCopy(
+    @Auth() auth: AuthDto,
+    @Param() { id }: UUIDParamDto,
+    @Body() dto: AssetEditCopyDto,
+  ): Promise<AssetEditCopyResponseDto> {
+    return this.editCopy.create(auth, id, dto);
+  }
+
   @Get(':id/adjust')
   @Authenticated({ permission: Permission.AssetEditGet })
   @Endpoint({
@@ -209,6 +228,24 @@ export class GalleryAssetController {
     @Body() dto: AssetImageAdjustDto,
   ): Promise<AssetImageAdjustResponseDto> {
     return this.service.setAdjust(auth, id, dto);
+  }
+
+  @Get(':id/adjust/depth')
+  @FileResponse()
+  @Authenticated({ permission: Permission.AssetEditCreate })
+  @Endpoint({
+    summary: 'Retrieve the depth map for portrait adjustments',
+    description:
+      'Returns a depth map of the photo without its edits, which a portrait blur or light is drawn by: an 8-bit greyscale PNG, normalised per photo, brighter is nearer. Made on the first request, which may take some seconds. Needs edit access to the photo. Responds 400 when it has none yet and Spatial Scene is disabled.',
+    history: new HistoryBuilder().added('v1').beta('v1'),
+  })
+  async getAssetAdjustDepth(
+    @Auth() auth: AuthDto,
+    @Param() { id }: UUIDParamDto,
+    @Res() res: Response,
+    @Next() next: NextFunction,
+  ) {
+    await sendFile(res, next, () => this.service.getAdjustDepth(auth, id), this.logger);
   }
 
   @Delete(':id/adjust')
