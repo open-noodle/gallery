@@ -548,3 +548,50 @@ order by
   "person"."personGroupId" asc
 limit
   $10
+
+-- GalleryPersonRepository.getPeopleAcrossYears
+select
+  "person"."personGroupId" as "id",
+  "person"."name"
+from
+  "person"
+  inner join "asset_face" on "asset_face"."personGroupId" = "person"."personGroupId"
+  inner join "asset" on "asset"."id" = "asset_face"."assetId"
+where
+  "person"."ownerId" = $1
+  and "person"."name" != $2
+  and "person"."isHidden" = $3
+  and "asset_face"."deletedAt" is null
+  and "asset_face"."isVisible" = $4
+  and "asset"."ownerId" = $5
+  and "asset"."visibility" = $6
+  and "asset"."deletedAt" is null
+  and "asset"."localDateTime" <= $7
+  and exists (
+    select
+      "asset_file"."assetId"
+    from
+      "asset_file"
+    where
+      "asset_file"."assetId" = "asset"."id"
+      and "asset_file"."type" = $8
+  )
+group by
+  "person"."personGroupId",
+  "person"."name"
+having
+  count(
+    distinct (
+      extract(
+        year
+        from
+          (asset."localDateTime" at time zone 'UTC')
+      )::int
+    )
+  ) >= $9
+  and count(distinct ("asset"."id")) >= $10
+order by
+  count(distinct ("asset"."id")) desc,
+  "person"."personGroupId" asc
+limit
+  $11

@@ -123,6 +123,18 @@ void main() {
       );
     });
 
+    test('titles the memories that look over the years', () {
+      expect(_titleOf('person_over_years', {'personName': 'Anna', 'count': 30}), 'Anna over the years');
+      expect(_titleOf('place_over_years', {'city': 'Lisbon', 'count': 30}), 'Lisbon over the years');
+    });
+
+    test('titles the memories picked at random', () {
+      expect(_titleOf('back_in_the_day', {'year': 2014, 'month': 3}), 'Back in the day: March 2014');
+      expect(_titleOf('random_day', {'year': 2019, 'month': 10, 'day': 3}), 'Remember October 3, 2019?');
+      expect(_titleOf('random_day', {'year': 2019, 'month': 10}), 'Memory');
+      expect(_titleOf('random_place', {'city': 'Porto'}), 'Remember Porto?');
+    });
+
     test('falls back to the generic memory label for a rule it has no title for', () {
       expect(_titleOf('some_future_rule', const {}), 'Memory');
     });

@@ -144,6 +144,11 @@ describe('MemoriesSettings', () => {
     'trip_anniversary',
     'themed',
     'person_throwback',
+    'person_over_years',
+    'place_over_years',
+    'back_in_the_day',
+    'random_day',
+    'random_place',
   ];
 
   it('renders a switch for every server-registered memory type', async () => {
@@ -203,6 +208,11 @@ describe('MemoriesSettings', () => {
           trip_anniversary: true,
           themed: true,
           person_throwback: true,
+          person_over_years: true,
+          place_over_years: true,
+          back_in_the_day: true,
+          random_day: true,
+          random_place: true,
         },
       },
     });

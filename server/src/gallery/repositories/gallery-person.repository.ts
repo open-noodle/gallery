@@ -825,6 +825,55 @@ export class GalleryPersonRepository {
       .execute();
   }
 
+  /**
+  Named, non-hidden people and pets photographed in at least `minYears` calendar years, most photographed first. Pets
+  count here, unlike in `getDormantPeople`: watching a dog grow up is a memory, "times with" one that is gone may not be.
+  */
+  @GenerateSql({
+    params: [DummyValue.UUID, { takenBefore: DummyValue.DATE, minYears: 3, minAssets: 12, limit: 30 }],
+  })
+  getPeopleAcrossYears(
+    ownerId: string,
+    {
+      takenBefore,
+      minYears,
+      minAssets,
+      limit,
+    }: { takenBefore: Date; minYears: number; minAssets: number; limit: number },
+  ): Promise<DormantPerson[]> {
+    const year = sql<number>`extract(year from (asset."localDateTime" at time zone 'UTC'))::int`;
+    return this.db
+      .selectFrom('person')
+      .select(['person.personGroupId as id', 'person.name'])
+      .innerJoin('asset_face', 'asset_face.personGroupId', 'person.personGroupId')
+      .innerJoin('asset', 'asset.id', 'asset_face.assetId')
+      .where('person.ownerId', '=', ownerId)
+      .where('person.name', '!=', '')
+      .where('person.isHidden', '=', false)
+      .where('asset_face.deletedAt', 'is', null)
+      .where('asset_face.isVisible', '=', true)
+      .where('asset.ownerId', '=', ownerId)
+      .where('asset.visibility', '=', AssetVisibility.Timeline)
+      .where('asset.deletedAt', 'is', null)
+      .where('asset.localDateTime', '<=', takenBefore)
+      .where((eb) =>
+        eb.exists(
+          eb
+            .selectFrom('asset_file')
+            .select('asset_file.assetId')
+            .whereRef('asset_file.assetId', '=', 'asset.id')
+            .where('asset_file.type', '=', AssetFileType.Preview),
+        ),
+      )
+      .groupBy(['person.personGroupId', 'person.name'])
+      .having((eb) => eb.fn.count(eb.fn('distinct', [year])), '>=', minYears)
+      .having((eb) => eb.fn.count(eb.fn('distinct', ['asset.id'])), '>=', minAssets)
+      .orderBy((eb) => eb.fn.count(eb.fn('distinct', ['asset.id'])), 'desc')
+      .orderBy('person.personGroupId', 'asc')
+      .limit(limit)
+      .execute();
+  }
+
   /** The identities among `identityIds` that the user has favorited, through their own person or the fallback row. */
   async getFavoriteIdentityIds(userId: string, identityIds: string[]): Promise<Set<string>> {
     if (identityIds.length === 0) {
