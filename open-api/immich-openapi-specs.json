@@ -16883,6 +16883,62 @@
         "x-immich-state": "Stable"
       }
     },
+    "/search/describe": {
+      "post": {
+        "description": "Reads the names of people and places, dates and favorites out of a sentence, searches for the rest, and returns photos that fit together in a collage. The text stays on this server.",
+        "operationId": "describePhotos",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DescribeRequestDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DescribeResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Find photos for a sentence",
+        "tags": [
+          "Search"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v4"
+          },
+          {
+            "state": "Beta",
+            "version": "v4"
+          }
+        ],
+        "x-immich-permission": "asset.read",
+        "x-immich-state": "Beta"
+      }
+    },
     "/search/explore": {
       "get": {
         "description": "Retrieve data for the explore section, such as popular people and places.",
@@ -36835,6 +36891,104 @@
             ]
           }
         },
+        "type": "object"
+      },
+      "DescribePartDto": {
+        "properties": {
+          "isUsed": {
+            "description": "Whether the photos were chosen by it",
+            "type": "boolean"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/DescribePartKind"
+          },
+          "label": {
+            "description": "What they were taken for",
+            "type": "string"
+          },
+          "options": {
+            "description": "The people it could be, when there is more than one",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "text": {
+            "description": "The words it was found in",
+            "type": "string"
+          }
+        },
+        "required": [
+          "isUsed",
+          "kind",
+          "label",
+          "text"
+        ],
+        "type": "object"
+      },
+      "DescribePartKind": {
+        "description": "What was found",
+        "enum": [
+          "person",
+          "place",
+          "time",
+          "favorite",
+          "search"
+        ],
+        "type": "string"
+      },
+      "DescribeRequestDto": {
+        "properties": {
+          "language": {
+            "description": "Language the text is written in; English is always understood too",
+            "maxLength": 35,
+            "type": "string"
+          },
+          "size": {
+            "default": 24,
+            "description": "Number of photos to return at most",
+            "maximum": 60,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "text": {
+            "description": "What the photos should show: people, places, dates and anything else",
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "type": "object"
+      },
+      "DescribeResponseDto": {
+        "properties": {
+          "assets": {
+            "description": "Photos that fit, the best first: any number of them from the start is spread over the whole time",
+            "items": {
+              "$ref": "#/components/schemas/AssetResponseDto"
+            },
+            "type": "array"
+          },
+          "parts": {
+            "description": "What was understood, in the order of the text",
+            "items": {
+              "$ref": "#/components/schemas/DescribePartDto"
+            },
+            "type": "array"
+          },
+          "title": {
+            "description": "A name for what is made of the photos. Empty when nothing was understood",
+            "type": "string"
+          }
+        },
+        "required": [
+          "assets",
+          "parts",
+          "title"
+        ],
         "type": "object"
       },
       "DetachScopedPersonDto": {

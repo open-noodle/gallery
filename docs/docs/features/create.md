@@ -1,0 +1,52 @@
+# Create
+
+Create turns your photos into a collage. Open **Create** in the sidebar of the web app. There are three ways to start.
+
+## Describe it
+
+Type a short sentence and choose **Find photos**, for example:
+
+- Ben at the beach last summer
+- Anna and Biscuit in Iceland 2024
+- My favorites from December
+
+Gallery looks for:
+
+- **People and pets** you have named
+- **Places**: cities, states and countries where your photos were taken
+- **Dates**: years, months, seasons, and words like "yesterday", "last week", "three years ago", "the last five years" or "since 2015"
+- **Favorites**
+- **Anything else**, such as "beach", with [smart search](/features/searching)
+
+Under the box you see what Gallery understood. If a name fits more than one person, it asks which one you mean. If something was not used, it says so. Words other than names, dates and favorites need smart search, so they are not used on a server where machine learning is turned off.
+
+Dates are understood in English, Dutch, French, German, Italian, Polish, Russian, Simplified and Traditional Chinese, and Spanish.
+
+The sentence is read on your own server. It is not sent to any other service.
+
+You only get photos you can already find with search: your own, and those of shared spaces that show in your timeline.
+
+## Start with a moment
+
+Your memories of today are listed under the box. Choose one to make a collage of its photos.
+
+## Pick the photos yourself
+
+On the **Photos** page, select two or more photos, open the menu (⋮) and choose **Create collage**. You can choose from the first 24 photos you selected.
+
+## Make the collage
+
+A collage has two to six photos. Gallery starts with the layout that cuts the least off your photos.
+
+- **Move a photo** in its frame by dragging it.
+- **Zoom, replace or remove a photo** by tapping it first. To replace it, choose another photo from the row under the collage. If that photo is already in the collage, the two swap places.
+- **Add a photo** by choosing it from the row while nothing is selected.
+- **Change the look** with the layout, shape, background, spacing, rounded corners and title.
+
+With a keyboard, select a photo with Enter and move it with the arrow keys.
+
+**Save** adds the collage to your photos as a new photo with today's date. The photos in it are not changed. The download button next to it saves the collage to your device instead.
+
+:::note
+A saved collage is an ordinary photo. You cannot open it again to change its layout.
+:::
