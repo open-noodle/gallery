@@ -17,6 +17,7 @@ gallery-android/fixtures/
   search_fuzzy/search_fuzzy.json         fuzzy matching and list search, from the iOS build's tests (below)
   search_typing/search_typing.json       the typing panel's list, Return and the widgets' suggestions, from the iOS build's tests
   search_scope/search_scope.json         the people translation and the scope stack (move, back, Library), from the iOS build's tests
+  memory_collage/memory_collage.json     how a memory's photos share pages and which music suits it, for the web too (below)
 mobile/test/gallery/native_fixtures/     the Dart exporters (they are tests)
 ```
 
@@ -247,6 +248,19 @@ way back. `set` edits the filters (`addPerson`, `minRating`, `date`) and answers
 `stop` answers the last stop of the way back (`place`, `depth`, `scope`, `anchor`, `dropped`). `roundTrip` saves the session and reads
 it back: `{same, trail}`.
 
+## Memories (`memory_collage`, shared with iOS and the web)
+
+Written by hand, with no exporter: the Flutter app shows one photo after another. The web runs it in `memory-collage.spec.ts`, iOS in
+`MemoryCollageTests.swift`. A photo is `{width, height, isVideo, at}`, `at` being its wall clock in milliseconds as if it were UTC.
+
+| `fn` | input | expected |
+| --- | --- | --- |
+| `pages` | `photos` | `[{kind, start, count}]`, `kind` being `single`, `collage` or `pile` |
+| `places` | `kind`, `photos`, `shape` (width by height of the page) | `[{x, y, width, height, turn}]`, shares of the page and degrees, to 0.001 |
+| `stay` | `photos`, `photo` (its index) | the share of a photo's time it is up |
+| `music` | `type`, `rule`, `theme`, `now`, `photos` (`{isVideo, at, thumbhash}`) | the id of a loop |
+| `look` | `thumbhash` | `{light, colour}` from 0 to 1, to 0.001, or null |
+
 ## Kotlin runner
 
 `gallery-android/testing/fixtures` (`:testing:fixtures`, test support, plain JVM, seen by other modules only through `testImplementation`):
@@ -269,6 +283,8 @@ it back: `{same, trail}`.
 - `search_layout`, `search_fuzzy`, `search_typing` and `search_scope` run in `core:rest` (`SearchLayoutFixtureTest`,
   `SearchFuzzyFixtureTest`, `SearchTypingFixtureTest`, `SearchScopeFixtureTest`, one JUnit test per case), beside the search code they
   exercise.
+
+- `memory_collage` runs in `feature:memories` (`MemoryCollageFixtureTest`, one JUnit test per case).
 
 - `album_sort` runs in `core:api` (`AlbumSortFixtureTest`, one JUnit test per case), beside `sortAlbums`.
 
