@@ -12,6 +12,7 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.intOrNull
 import java.time.DateTimeException
 import java.time.Instant
@@ -33,6 +34,7 @@ private fun JsonObject.primitive(name: String) = (get(name) as? JsonPrimitive)?.
 internal fun JsonObject.text(name: String) = primitive(name)?.content
 internal fun JsonObject.bool(name: String) = primitive(name)?.booleanOrNull
 internal fun JsonObject.int(name: String) = primitive(name)?.intOrNull
+internal fun JsonObject.double(name: String) = primitive(name)?.doubleOrNull?.takeIf { it.isFinite() }
 internal fun JsonObject.id(name: String) = get(name)?.let(::id)
 internal fun JsonObject.rows(name: String) = (get(name) as? JsonArray).orEmpty().filterIsInstance<JsonObject>()
 internal fun id(json: JsonElement): RemoteId? = (json as? JsonPrimitive)?.content?.let(RemoteId::parse)

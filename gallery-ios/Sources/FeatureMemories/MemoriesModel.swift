@@ -45,6 +45,8 @@ public struct MemoryPorts {
   public var isFavorite: (@MainActor (MemoryPhoto) async -> Bool?)?
   /// Makes it a favourite or not, as the viewer's heart does; false when that did not happen.
   public var setFavorite: (@MainActor (MemoryPhoto, Bool) async -> Bool)?
+  /// Nil: no recaps above the memories.
+  public var recaps: RecapPorts?
 
   public init(_ memories: any Memories, _ pictures: MemoryPictures, strings: Strings) {
     self.memories = memories

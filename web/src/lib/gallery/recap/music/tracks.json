@@ -1,0 +1,7 @@
+[
+  { "bpm": 104, "id": "daylight", "samples": 814208 },
+  { "bpm": 112, "id": "neon", "samples": 755968 },
+  { "bpm": 76, "id": "sunday", "samples": 1114112 },
+  { "bpm": 88, "id": "stars", "samples": 962176 },
+  { "bpm": 126, "id": "finish", "samples": 672000 }
+]
