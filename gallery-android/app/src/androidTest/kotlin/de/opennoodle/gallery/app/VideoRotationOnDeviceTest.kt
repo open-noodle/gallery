@@ -6,10 +6,13 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Rect
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.view.InputDevice
 import android.view.MotionEvent
-import android.view.TextureView
+import android.view.PixelCopy
+import android.view.SurfaceView
 import android.view.View
 import android.view.ViewGroup
 import android.view.accessibility.AccessibilityNodeInfo
@@ -37,6 +40,8 @@ import org.junit.Test
 import java.io.ByteArrayOutputStream
 import java.util.Base64
 import java.util.UUID
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
@@ -185,17 +190,19 @@ class VideoRotationOnDeviceTest {
     }
   }
 
-  private fun textures(of: View): List<TextureView> =
-    if (of is TextureView) listOf(of) else if (of is ViewGroup) (0 until of.childCount).flatMap { textures(of.getChildAt(it)) } else emptyList()
+  private fun surfaces(of: View): List<SurfaceView> =
+    if (of is SurfaceView) listOf(of) else if (of is ViewGroup) (0 until of.childCount).flatMap { surfaces(of.getChildAt(it)) } else emptyList()
 
   /** Whether the video's own view has a picture in it: its test card is bright, and an empty view is not. */
   private fun hasPicture(): Boolean {
-    var bright = false
+    val picture = createBitmap(16, 12)
+    val copied = CompletableFuture<Int>()
     instrumentation.runOnMainSync {
-      val picture = textures(activity!!.window.decorView).singleOrNull()?.takeIf { it.isAvailable }?.getBitmap(16, 12)
-      if (picture != null) bright = (0 until 16).any { x -> (0 until 12).any { y -> Color.luminance(picture.getPixel(x, y)) > .3f } }
+      val from = surfaces(activity!!.window.decorView).singleOrNull()?.takeIf { it.holder.surface.isValid }
+      if (from == null) copied.complete(PixelCopy.ERROR_SOURCE_NO_DATA) else PixelCopy.request(from, picture, copied::complete, Handler(Looper.getMainLooper()))
     }
-    return bright
+    if (copied.get(5, TimeUnit.SECONDS) != PixelCopy.SUCCESS) return false
+    return (0 until 16).any { x -> (0 until 12).any { y -> Color.luminance(picture.getPixel(x, y)) > .3f } }
   }
 
   private fun assertPictured() {

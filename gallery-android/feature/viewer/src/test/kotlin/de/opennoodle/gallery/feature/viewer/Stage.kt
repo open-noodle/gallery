@@ -209,7 +209,7 @@ class MomentClip(private val asked: MutableList<String>) : Clip {
   override var position = 0L
   override var duration = 61_000L
 
-  override fun start(into: android.view.TextureView, listener: Clip.Listener) {
+  override fun start(into: android.view.View, listener: Clip.Listener) {
     this.listener = listener
     asked += "start"
     listener.onFrame()

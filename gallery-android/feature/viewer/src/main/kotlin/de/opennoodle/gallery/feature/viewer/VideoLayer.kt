@@ -1,7 +1,11 @@
 package de.opennoodle.gallery.feature.viewer
 
+import android.content.Context
 import android.graphics.RectF
+import android.os.Build
+import android.view.SurfaceView
 import android.view.TextureView
+import android.view.View
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -155,7 +159,7 @@ internal fun VideoLayer(
   }
   if (clip == null) return
   var frame by remember(clip) { mutableStateOf(false) }
-  val view = remember(clip) { mutableStateOf<TextureView?>(null) }
+  val view = remember(clip) { mutableStateOf<View?>(null) }
   val policy = LocalMotionPolicy.current
   val seen = remember(clip) { Animatable(0f) }
   // It played when the app was left.
@@ -297,13 +301,10 @@ internal fun VideoLayer(
   }
   Box(Modifier.offset { IntOffset(fit.left.roundToInt(), fit.top.roundToInt()) }) {
     AndroidView(
-      { TextureView(it).also { made -> view.value = made } },
-      Modifier.requiredSize(with(density) { fit.width().toDp() }, with(density) { fit.height().toDp() })
-        .graphicsLayer {
-          follow()
-          alpha = if (m.drag.value != Offset.Zero) 0f else seen.value
-        }
-        .testTag("viewer-clip"),
+      { videoView(it).also { made -> view.value = made } },
+      Modifier.requiredSize(with(density) { fit.width().toDp() }, with(density) { fit.height().toDp() }).graphicsLayer { follow() }.testTag("viewer-clip"),
+      // Its own alpha: a SurfaceView lies behind the window and is seen through a hole in it. A layer's alpha leaves that hole wide open.
+      update = { it.alpha = if (m.drag.value != Offset.Zero) 0f else seen.value },
     )
   }
   // Beside the video, not in its box: a box coming or going must leave the video's view as it is.
@@ -311,6 +312,18 @@ internal fun VideoLayer(
     FaceBoxLayer(faceBox, Modifier.requiredSize(with(density) { fit.width().toDp() }, with(density) { fit.height().toDp() }).graphicsLayer { follow() })
   }
 }
+
+/**
+ * What a video is drawn into. A SurfaceView shows HDR, and a TextureView makes it SDR (#1475). Below Android 14 a SurfaceView cannot fade over
+ * what lies under it, so the TextureView stays there.
+ */
+internal fun videoView(context: Context): View =
+  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+    // Its surface stays while the app is away, so that coming back shows no gap.
+    SurfaceView(context).apply { setSurfaceLifecycle(SurfaceView.SURFACE_LIFECYCLE_FOLLOWS_ATTACHMENT) }
+  } else {
+    TextureView(context)
+  }
 
 /** Play or pause, where it is, a bar to seek on, and the sound (`video_controls.dart`). */
 @Composable

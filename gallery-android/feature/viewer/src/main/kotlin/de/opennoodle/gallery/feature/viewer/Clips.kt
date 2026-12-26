@@ -1,7 +1,9 @@
 package de.opennoodle.gallery.feature.viewer
 
 import android.content.Context
+import android.view.SurfaceView
 import android.view.TextureView
+import android.view.View
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -39,8 +41,8 @@ interface Clip {
     fun onInterrupted()
   }
 
-  /** Into [into] from now on. Only the first time does it start from its beginning; a view made anew finds it where it is. */
-  fun start(into: TextureView, listener: Listener)
+  /** Into [into], a `SurfaceView` or a `TextureView`, from now on. Only the first time does it start from its beginning; a view made anew finds it where it is. */
+  fun start(into: View, listener: Listener)
 
   /**
    * Its view and listener go, and it goes on as it is: nothing of a window that is made again stays with it. What happens
@@ -102,9 +104,13 @@ private class ExoClip(context: Context, private val source: MediaSource) : Clip 
     focus()
   }
 
-  override fun start(into: TextureView, listener: Clip.Listener) {
+  override fun start(into: View, listener: Clip.Listener) {
     this.listener = listener
-    player.setVideoTextureView(into)
+    when (into) {
+      is SurfaceView -> player.setVideoSurfaceView(into)
+      is TextureView -> player.setVideoTextureView(into)
+      else -> throw IllegalArgumentException("a video cannot play into $into")
+    }
     if (!isPrepared) {
       isPrepared = true
       player.addListener(events)
