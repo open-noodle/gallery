@@ -663,12 +663,14 @@ class AppCore(
       }
     },
     log = { text, error -> log.write(LogLevel.Warning, "background", text, error) },
-  ).also { it.start() }
+  )
 
   val screens = BackupScreens(scope, sessions, backup, background, device, sync, connection.link)
   private val notices: BackupNotices = BackupNotices(app, strings, backup, screens, appSettings.state, foreground.state)
 
   init {
+    // Not before [notices] is made: an expired session is told of at once, from another thread.
+    background.start()
     scope.launch(Dispatchers.IO) { notices.follow(this@AppCore.scope, tasks, background) }
     val taskNotices = TaskNotices(app, strings, tasks).also { it.follow(scope) }
     // What was under way, what was told of it, and the files shared into the app are the account's that ends.
