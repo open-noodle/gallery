@@ -103,6 +103,8 @@ public struct AppSettings: Hashable, Sendable {
   public var signInAddress: String?
   /// Free up space's choices, as `FreeUpModel` writes them. Nil: never chosen.
   public var freeUp: String?
+  /// The editor's guide lines, as `CropGuideChoice` writes them. Nil: never chosen.
+  public var cropGuide: String?
 
   public init() {}
 
@@ -119,7 +121,7 @@ extension AppSettings: Codable {
     case loadOriginal, tapToNavigate, autoplay, loopVideos, originalVideo, dataSaver, videosStartMuted, liveText, viewsHDR
     case slideshowRepeat, slideshowSeconds, slideshowLook, slideshowDirection
     case troubleshooting, whatsNewSeen, libraryPins, libraryPinsOf, searchLayout, searchPeopleSort, searchPlacesSort, searchPeopleType
-    case signInAddress, freeUp
+    case signInAddress, freeUp, cropGuide
   }
 
   public init(from decoder: any Decoder) throws {
@@ -175,6 +177,7 @@ extension AppSettings: Codable {
     searchPeopleType = read(.searchPeopleType, standard.searchPeopleType)
     signInAddress = read(.signInAddress, standard.signInAddress)
     freeUp = read(.freeUp, standard.freeUp)
+    cropGuide = read(.cropGuide, standard.cropGuide)
   }
 
   public func encode(to encoder: any Encoder) throws {
@@ -227,6 +230,7 @@ extension AppSettings: Codable {
     try box.encodeIfPresent(searchPeopleType, forKey: .searchPeopleType)
     try box.encodeIfPresent(signInAddress, forKey: .signInAddress)
     try box.encodeIfPresent(freeUp, forKey: .freeUp)
+    try box.encodeIfPresent(cropGuide, forKey: .cropGuide)
   }
 }
 

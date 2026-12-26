@@ -50,10 +50,13 @@ public protocol EditorServer: Sendable {
   /// Replaces them all; never called with none.
   func setEdits(_ id: RemoteId, _ edits: [AssetEdit]) async throws
   func removeEdits(_ id: RemoteId) async throws
-  /// Neutral when there is none.
-  func adjust(_ id: RemoteId) async throws -> ImageAdjust
-  func setAdjust(_ id: RemoteId, _ adjust: ImageAdjust) async throws
+  /// Neutral when there is none, and which values this server knows.
+  func adjust(_ id: RemoteId) async throws -> AdjustRead
+  /// Sends only what the server knows; it keeps what it is not told of.
+  func setAdjust(_ id: RemoteId, _ adjust: ImageAdjust, _ support: AdjustSupport) async throws
   func removeAdjust(_ id: RemoteId) async throws
+  /// Where the faces are, on the photo with its edits.
+  func faces(_ id: RemoteId) async throws -> [UnitRect]
   /// Nil when the video is not trimmed.
   func trim(_ id: RemoteId) async throws -> TrimRead?
   func setTrim(_ id: RemoteId, start: Double, end: Double) async throws

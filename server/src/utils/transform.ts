@@ -1,6 +1,7 @@
 import { Matrix, applyToPoint, compose, flipX, flipY, identity, rotate, translate } from 'transformation-matrix';
 import { AssetEditAction, AssetEditActionItem } from 'src/dtos/editing.dto.js';
 import { AssetOcrResponseDto } from 'src/dtos/ocr.dto.js';
+import { straightenPoints, unstraightenPoints } from 'src/gallery/utils/straighten.js';
 import type { ImageDimensions } from 'src/types.js';
 
 export const getOutputDimensions = (
@@ -49,7 +50,8 @@ export const transformPoints = (
 ): TransformState => {
   let currentWidth = startingDimensions.width;
   let currentHeight = startingDimensions.height;
-  let transformedPoints = [...points];
+  // Gallery: inverting needs the size of the original, so its callers undo the straightening themselves
+  let transformedPoints = inverse ? [...points] : straightenPoints(points, edits, startingDimensions);
 
   // Handle crop first if not inverting
   if (!inverse) {
@@ -171,7 +173,8 @@ export const inverseTransformFaceBoundingBox = (
     { x: box.boundingBoxX2 * scale, y: box.boundingBoxY2 * scale },
   ];
 
-  const [p1, p2] = transformPoints(points, edits, editedDimensions, { inverse: true }).points;
+  const edited = transformPoints(points, edits, editedDimensions, { inverse: true }).points;
+  const [p1, p2] = unstraightenPoints(edited, edits, originalDimensions);
   return {
     boundingBoxX1: Math.round(Math.min(p1.x, p2.x)),
     boundingBoxY1: Math.round(Math.min(p1.y, p2.y)),

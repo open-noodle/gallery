@@ -1,9 +1,13 @@
 /// The editor's tools.
 public enum EditorTool: String, CaseIterable, Hashable, Sendable {
+  /// One-tap looks and Auto: Gallery's, and offered once the server's answer has shown that it knows their values.
+  case looks
   /// Crop, rotate and mirror: Immich's edits.
   case transform
-  /// Exposure, contrast, saturation and invert: Gallery's.
+  /// The colour sliders and invert: Gallery's.
   case adjust
+  /// Blur and light by depth: Gallery's, and offered once the server's answer has shown that it knows them.
+  case portrait
   /// Gallery's.
   case trim
 }
@@ -67,6 +71,10 @@ public struct EditorFacts: Hashable, Sendable {
   public var isLocked = false
   public var isOffline = false
   public var isReadOnly = false
+  /// The file is in this device's photo library, too.
+  public var isOnDevice = false
+  /// Edited on the server, which the file on this device does not show.
+  public var isEditedOnServer = false
 
   public init(kind: Kind, isOnServer: Bool = true, isOwner: Bool, serverSaysEditable: Bool? = nil, durationSeconds: Double? = nil) {
     self.kind = kind
@@ -81,6 +89,24 @@ public struct EditorFacts: Hashable, Sendable {
   public var mayEdit: Bool { serverSaysEditable ?? isOwner }
 }
 
+/// Where a photo is edited.
+public enum EditPlace: String, Hashable, Sendable {
+  /// Beside the original, which stays: the server draws the edited photo.
+  case server
+  /// On the file of this device, for a photo the server does not have or while it cannot be reached. What comes out is another
+  /// photo of the library; the one it was made of stays as it is.
+  case device
+}
+
+/// Nil for a photo that is not edited at all. Who may edit on the server is `editorTools`' to say.
+public func editPlace(_ facts: EditorFacts) -> EditPlace? {
+  guard !facts.isReadOnly, !facts.isTrashed, !facts.isLocked else { return nil }
+  // A Live Photo is edited as the still photo in it.
+  let hasFile = facts.isOnDevice && (facts.kind == .image || facts.kind == .motion)
+  guard facts.isOnServer else { return hasFile ? .device : nil }
+  return facts.isOffline && hasFile && !facts.isEditedOnServer ? .device : .server
+}
+
 public enum ToolState: Hashable, Sendable {
   case hidden
   /// Shown, disabled, and says it needs the server.
@@ -91,10 +117,17 @@ public enum ToolState: Hashable, Sendable {
 /// Which tool a photo offers. Trash and the locked folder offer none, as the viewer's bars (appendix B).
 public func editorTools(_ facts: EditorFacts, _ support: EditorSupport) -> [EditorTool: ToolState] {
   var tools: [EditorTool: ToolState] = [:]
+  let place = editPlace(facts)
   for tool in EditorTool.allCases {
     tools[tool] = .hidden
-    guard facts.isOnServer, !facts.isReadOnly, !facts.isTrashed, !facts.isLocked, facts.mayEdit else { continue }
+    if place == .device {
+      // Drawn by the app itself, so no server has a say. Portrait's depth is the server's, and videos are not made here.
+      if [.looks, .transform, .adjust].contains(tool) { tools[tool] = .available }
+      continue
+    }
+    guard place == .server, facts.mayEdit else { continue }
     let offered = switch tool {
+    case .looks, .portrait: false
     case .transform: facts.kind == .image && support.edits
     case .adjust: facts.kind == .image && support.adjust
     case .trim: facts.kind == .video && support.trim && TrimRange.canTrim(durationSeconds: facts.durationSeconds ?? 0)

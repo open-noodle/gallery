@@ -1,7 +1,7 @@
 # Shared fixtures
 
 Language-neutral JSON that Dart **exports**, Dart **checks**, and both native apps **replay**. Every `expected` value is what the Dart code returned when its
-exporter ran, except in the search files, which were written from the iOS app's tests (below).
+exporter ran, except in the search files, which were written from the iOS app's tests, and the editor's two, which the web exports (all below).
 
 ```
 gallery-android/fixtures/
@@ -17,6 +17,9 @@ gallery-android/fixtures/
   search_fuzzy/search_fuzzy.json         fuzzy matching and list search, from the iOS build's tests (below)
   search_typing/search_typing.json       the typing panel's list, Return and the widgets' suggestions, from the iOS build's tests
   search_scope/search_scope.json         the people translation and the scope stack (move, back, Library), from the iOS build's tests
+  editor/editor.json                     the editor's colours, looks, Auto, straightening and guide lines, exported by the web (below)
+  portrait/portrait.json                 the editor's blur and lights by depth, exported by the web (below)
+  edit_place/edit_place.json             whether a photo is edited on the server or on the phone, written by hand (below)
 mobile/test/gallery/native_fixtures/     the Dart exporters (they are tests)
 ```
 
@@ -278,3 +281,46 @@ it back: `{same, trail}`.
 Marking a ledger row `fixture` (`gallery-android/parity/files.csv`, `cases.csv`) happens when its case passes in both apps, with
 `kotlin_test: ClassName` in the note; then run `node gallery-android/parity/ledger.mjs check --slice N`. The Dart exporters
 (`mobile/test/gallery/native_fixtures/`) run as part of `mise //mobile:test`; the Gradle `check` runs the Kotlin side in `gallery-android.yml`, which also triggers on `mobile/test/**`.
+
+## Editor (`editor`, exported by the web)
+
+What `web/src/lib/gallery/edit/` computes, so that a photo is edited the same wherever it is done. The web replays the file too
+(`editor-fixture.spec.ts`); after a change there, write it again and review the diff:
+
+```bash
+cd web && node src/lib/gallery/edit/export-editor-fixture.ts
+```
+
+| `fn` | input | expected |
+| --- | --- | --- |
+| `adjustPixels` | `adjust` (only what is not neutral), `width`, `pixels` (red, green, blue), optional `region` (`x y width height` of the crop, 0 to 1) | the pixels. Its colours are those of `native/crates/native_core/tests/fixtures/image_adjust.csv`, which the server's renderer runs |
+| `look` | `look`, `strength`, `invert` | the values that are not neutral |
+| `autoAdjust` | `runs` (`red green blue count`), `invert` | the same |
+| `straightenZoom` | `width`, `height`, `degrees` | millionths |
+| `findStraighten` | `picture`: `kind`, `width`, `height`, `lean`; drawn by the formula in `editor-fixture.ts` | degrees, or null |
+| `guide` | `guide`, `width`, `height` | `[M\|L\|A\|Z, x, y]` in thousandths; an arc names its end |
+
+## Portrait (`portrait`, exported by the web)
+
+The editor's blur and lights by depth. The web replays the file too (`portrait-fixture.spec.ts`); its pictures are those of
+`native/crates/native_core/tests/fixtures/portrait.csv`, which the server's renderer is held to. Write it again with:
+
+```bash
+cd web && node src/lib/gallery/edit/export-portrait-fixture.ts
+```
+
+| `fn` | input | expected |
+| --- | --- | --- |
+| `drawPortrait` | `photo` (`width`, `height`, `runs` of `red green blue count`), `depth` (`width`, `height`, `values`, 255 nearest), `portrait`, `degrees` the photo is straightened by | every 23rd pixel; a value may be one off |
+| `findAim` | `depth`, `faces` (`left top right bottom` in hundredths) | `[focus, lightX, lightY, lightSize]`, the places in millionths |
+| `depthAt` | `depth`, `x`, `y` | 0 to 100 |
+| `unstraightened` | `x`, `y`, `width`, `height`, `degrees` | `[x, y]` in millionths, on the photo as it was taken |
+| `aperture` | `blur` | its name, as on a lens |
+
+## Where a photo is edited (`edit_place`, written by hand)
+
+The table of `specs/2026-12-24-edit-on-the-phone-design.md`, for the two apps: the web edits on the server alone.
+
+| `fn` | input | expected |
+| --- | --- | --- |
+| `editPlace` | `kind` (`image`, `video`, `motion`, `animated`, `unsupported`), `onServer`, `onDevice`, `offline`, `edited` (on the server), `trashed`, `locked`, `readOnly` | `server`, `device`, or null for nowhere |

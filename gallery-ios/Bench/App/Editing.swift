@@ -39,6 +39,7 @@ import UITimeline
       default: EditorSupport(version: (5, 10, 0, nil), declaredSyncTypes: ["AssetEditsV1"])
       }
     }
+    s.makesDepth = { support == "5.10" }
     s.isOffline = { o.offline }
     s.isReadOnly = { o.readOnly }
     s.feel = { Haptics.shared.play($0) }
@@ -123,19 +124,36 @@ final class BenchEditorServer: EditorServer, EditReadiness, EditorPictures, @unc
 
   func removeEdits(_ id: RemoteId) async throws { try await setEdits(id, []) }
 
-  func adjust(_ id: RemoteId) async throws -> ImageAdjust {
+  func adjust(_ id: RemoteId) async throws -> AdjustRead {
     try await wait()
-    return state.withLock { $0.adjust[id] ?? .neutral }
+    return AdjustRead(state.withLock { $0.adjust[id] ?? .neutral }, support: AdjustSupport(looks: true, straighten: true, portrait: true))
   }
 
-  func setAdjust(_ id: RemoteId, _ adjust: ImageAdjust) async throws {
+  func faces(_ id: RemoteId) async throws -> [UnitRect] { [] }
+
+  /// Nearer towards the bottom, with something round in the middle.
+  func depth(_ id: RemoteId) async throws -> CGImage {
+    try await wait()
+    let width = 160, height = 120
+    let near = (0..<width * height).map { i -> UInt8 in
+      let x = Double(i % width) / Double(width) - 0.5, y = Double(i / width) / Double(height) - 0.5
+      return x * x + y * y < 0.06 ? 220 : UInt8(60 + 80 * (y + 0.5))
+    }
+    guard let provider = CGDataProvider(data: Data(near) as CFData), let image = CGImage(
+      width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 8, bytesPerRow: width, space: CGColorSpaceCreateDeviceGray(),
+      bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.none.rawValue), provider: provider, decode: nil, shouldInterpolate: true,
+      intent: .defaultIntent) else { throw AppError.gone }
+    return image
+  }
+
+  func setAdjust(_ id: RemoteId, _ adjust: ImageAdjust, _ support: AdjustSupport) async throws {
     try await wait()
     try refuse()
     state.withLock { $0.adjust[id] = adjust }
     done(id)
   }
 
-  func removeAdjust(_ id: RemoteId) async throws { try await setAdjust(id, .neutral) }
+  func removeAdjust(_ id: RemoteId) async throws { try await setAdjust(id, .neutral, AdjustSupport()) }
 
   func trim(_ id: RemoteId) async throws -> TrimRead? {
     try await wait()

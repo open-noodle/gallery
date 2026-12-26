@@ -16,6 +16,10 @@ final class EditorServerFake: EditorServer, EditReadiness, EditorPictures, Video
     var asset: EditableAsset
     var edits = EditList([])
     var adjust = ImageAdjust.neutral
+    var support = AdjustSupport()
+    /// Near where the photo is on the left half, or none.
+    var depth: CGImage? = EditorFixtures.depth()
+    var faces: [UnitRect] = []
     var trim: TrimRead?
     var editable: Set<RemoteId> = []
     var editsOf: [RemoteId: EditList] = [:]
@@ -68,12 +72,12 @@ final class EditorServerFake: EditorServer, EditReadiness, EditorPictures, Video
     changed(id)
   }
 
-  func adjust(_ id: RemoteId) async throws -> ImageAdjust {
+  func adjust(_ id: RemoteId) async throws -> AdjustRead {
     try call("adjust")
-    return state.withLock { $0.adjust }
+    return state.withLock { AdjustRead($0.adjust, support: $0.support) }
   }
 
-  func setAdjust(_ id: RemoteId, _ adjust: ImageAdjust) async throws {
+  func setAdjust(_ id: RemoteId, _ adjust: ImageAdjust, _ support: AdjustSupport) async throws {
     try call("setAdjust \(Int(adjust.exposure))")
     state.withLock { $0.adjust = adjust }
     changed(id)
@@ -83,6 +87,17 @@ final class EditorServerFake: EditorServer, EditReadiness, EditorPictures, Video
     try call("removeAdjust")
     state.withLock { $0.adjust = .neutral }
     changed(id)
+  }
+
+  func faces(_ id: RemoteId) async throws -> [UnitRect] {
+    try call("faces")
+    return state.withLock { $0.faces }
+  }
+
+  func depth(_ id: RemoteId) async throws -> CGImage {
+    try call("depth")
+    guard let map = state.withLock({ $0.depth }) else { throw AppError.unreachable }
+    return map
   }
 
   func trim(_ id: RemoteId) async throws -> TrimRead? {
@@ -142,12 +157,23 @@ enum EditorFixtures {
     return ctx.makeImage()!
   }
 
+  /// 200 on the left half, 50 on the right.
+  static func depth() -> CGImage { grey((0..<32).map { $0 % 8 < 4 ? 200 : 50 }, 8, 4) }
+
+  static func grey(_ values: [UInt8], _ w: Int, _ h: Int) -> CGImage {
+    CGImage(
+      width: w, height: h, bitsPerComponent: 8, bitsPerPixel: 8, bytesPerRow: w, space: CGColorSpaceCreateDeviceGray(),
+      bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.none.rawValue), provider: CGDataProvider(data: Data(values) as CFData)!,
+      decode: nil, shouldInterpolate: false, intent: .defaultIntent)!
+  }
+
   static func asset(_ kind: EditorFacts.Kind = .image, owner: RemoteId? = me, canEdit: Bool? = nil, seconds: Double? = nil) -> EditableAsset {
     EditableAsset(id: photo, kind: kind, owner: owner, canEdit: canEdit, size: PixelSize(width: 400, height: 300), durationSeconds: seconds)
   }
 
   final class Flags: @unchecked Sendable {
     var offline = false
+    var makesDepth = true
     var support = EditorSupport(edits: true, trim: true, adjust: true, asksWhoMayEdit: true)
     var felt: [Haptic] = []
   }
@@ -158,6 +184,7 @@ enum EditorFixtures {
       server: server, readiness: server, pictures: server, frames: server, strings: StringCatalog.shared.strings(.english), toasts: toasts)
     s.user = { me }
     s.support = { flags.support }
+    s.makesDepth = { flags.makesDepth }
     s.isOffline = { flags.offline }
     s.feel = { flags.felt.append($0) }
     s.readyWait = wait
@@ -188,7 +215,7 @@ enum EditorFixtures {
     #expect(m.transform?.edits == [.crop(PixelRect(x: 10, y: 20, width: 100, height: 50)), .rotate(90)])
     #expect(m.adjust == ImageAdjust(exposure: 30))
     #expect(!m.hasChanges, "opening is no change")
-    #expect(m.tools == [.transform: .available, .adjust: .available, .trim: .hidden])
+    #expect(m.tools == [.looks: .hidden, .transform: .available, .adjust: .available, .portrait: .hidden, .trim: .hidden], "an older server knows no looks")
   }
 
   @Test func anEditThisAppCannotSendBackTurnsCropOff() async {
@@ -306,6 +333,95 @@ enum EditorFixtures {
     #expect(!p.canReset && p.hasChanges)
     #expect(await p.save())
     #expect(Array(photo.calls.suffix(2)) == ["removeAdjust", "removeEdits"])
+  }
+
+  // MARK: A server that knows looks and straightening
+
+  private func modern(_ change: (inout EditorServerFake.State) -> Void = { _ in }) -> EditorServerFake {
+    let server = EditorServerFake(F.asset())
+    server.set {
+      $0.support = AdjustSupport(looks: true, straighten: true)
+      change(&$0)
+    }
+    return server
+  }
+
+  @Test func looksComeFirstWhereTheServerKnowsThem() async {
+    let (m, _) = await opened(modern())
+    #expect(m.tool == .looks && m.tools[.looks] == .available && m.support.straighten)
+    #expect(m.look == nil && m.isOriginal && !m.hasChanges)
+    #expect(await m.lookPictures().count == Look.allCases.count + 1)
+  }
+
+  @Test func aLookReplacesTheColoursAndASliderEndsIt() async {
+    let (m, _) = await opened(modern { $0.adjust = ImageAdjust(exposure: 30, invert: true, straighten: 2) })
+    m.choose(.film)
+    #expect(m.look == .film && m.adjust == ImageAdjust(straighten: 2).colours(of: Look.film.adjust(strength: 100, invert: true)))
+    m.choose(.film, strength: 50.4)
+    #expect(m.lookStrength == 50 && m.adjust[.fade] == 17)
+    m.set(.fade, 17)
+    #expect(m.look == .film, "nothing moved")
+    m.set(.fade, 40.2)
+    #expect(m.look == nil && m.adjust[.fade] == 40)
+    m.choose(nil)
+    #expect(m.adjust == ImageAdjust(invert: true, straighten: 2) && m.isOriginal)
+  }
+
+  @Test func autoWorksOutValuesAndKeepsThePhotoStraight() async {
+    let (m, _) = await opened(modern { $0.adjust = ImageAdjust(straighten: -4) })
+    m.applyAuto()
+    #expect(!m.isOriginal && m.look == nil && m.adjust.straighten == -4)
+    #expect(m.adjust[.exposure] > 0, "the photo is a dark brown")
+  }
+
+  @Test func straighteningFollowsWhatIsSeen() async {
+    let (m, _) = await opened(modern())
+    m.shownDegrees = 3.14
+    #expect(m.adjust.straighten == 3.1 && m.shownDegrees == 3.1)
+    m.transform?.flip(.horizontal)
+    #expect(m.shownDegrees == -3.1, "mirrored it leans the other way")
+    m.shownDegrees = 5
+    #expect(m.adjust.straighten == -5)
+    await m.straightenAutomatically()
+    #expect(m.straightened == .unclear && m.adjust.straighten == -5, "one colour has no horizon")
+    m.shownDegrees = 0
+    #expect(m.straightened == nil && m.adjust.isNeutral)
+  }
+
+  /// The photo has a portrait blur or whatever a later web editor set: putting this app's sliders back leaves it alone.
+  @Test func zerosAreSentAndOnlyAResetRemoves() async {
+    let server = modern { $0.adjust = ImageAdjust(exposure: 30) }
+    let (m, _) = await opened(server, wait: .milliseconds(10))
+    m.set(.exposure, 0)
+    #expect(await m.save())
+    #expect(server.calls.last == "setAdjust 0")
+    let (n, _) = await opened(modern { $0.adjust = ImageAdjust(exposure: 30) }, wait: .milliseconds(10))
+    n.reset()
+    #expect(await n.save())
+    #expect((n.services.server as? EditorServerFake)?.calls.last == "removeAdjust")
+  }
+
+  @Test func newValuesAfterAResetDoNotKeepWhatThisAppDoesNotKnow() async {
+    let server = modern {
+      $0.support.hasMore = true
+      $0.edits = EditList([.rotate(90)])
+    }
+    let (m, _) = await opened(server, wait: .milliseconds(10))
+    m.reset()
+    m.set(.contrast, 12)
+    #expect(await m.save())
+    #expect(server.calls.suffix(3) == ["removeAdjust", "setAdjust 0", "removeEdits"])
+  }
+
+  @Test func theGuideIsKeptWhenItChanges() async {
+    var kept: [String] = []
+    var (services, _) = F.services(modern())
+    services.cropGuide = { CropGuideChoice(.golden) }
+    services.keepCropGuide = { kept.append($0.text) }
+    let m = EditorModel(services, id: F.photo)
+    #expect(m.guide.guide == .golden && kept.isEmpty)
+    m.guide.guide = .spiral
+    #expect(kept == ["spiral 0"])
   }
 
   @Test func leavingWithChangesAsks() async {
