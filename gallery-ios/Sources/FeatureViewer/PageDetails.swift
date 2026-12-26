@@ -80,6 +80,8 @@ final class PageDetails: UIView {
     }
   }
 
+  /// As long as a turn takes.
+  private static let turn = 0.4
   /// Above the first line, where the handle is.
   private static let head = 22.0
   /// The ground goes no further up than this, so that its corners are gone.
@@ -145,6 +147,8 @@ final class PageDetails: UIView {
     super.layoutSubviews()
     if host.view.frame != bounds {
       settle()
+      // Turned, its rows get their heights one after the other, and on a slow device that takes longer.
+      if host.view.frame.size != .zero { settle(after: Self.turn) }
       host.view.frame = bounds
     }
     // High enough for the device turned as well: while it turns, both heights are seen.
@@ -155,13 +159,15 @@ final class PageDetails: UIView {
     find()
   }
 
-  private func settle() {
+  private func settle(after seconds: Double = 0) {
     settling += 1
     Task { [weak self] in
+      if seconds > 0 { try? await Task.sleep(for: .seconds(seconds)) }
       guard let self else { return }
-      update()
+      // A window that is resized has many of these waiting: of the late ones the last is enough.
+      if seconds == 0 || settling == 1 { update() }
       settling -= 1
-      if settling == 0, !isBusy { place(wanted ?? at) }
+      if !isBusy { place(wanted ?? at) }
     }
   }
 

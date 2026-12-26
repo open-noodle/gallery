@@ -841,6 +841,23 @@ import XCTest
     }
   }
 
+  /// Its rows may get their heights a while after a turn. A list that is too short until then stands elsewhere, which nobody scrolled to.
+  func testWhatTheListDoesByItselfAfterATurnIsNoScrolling() async throws {
+    let details = try await openedDetails(try photo), stop = viewer.info.at
+    await until("long enough") { details.most > stop + 120 }
+    await settled(details)
+    let list = try XCTUnwrap(details.list)
+    list.contentOffset.y += 120
+    viewer.view.frame = CGRect(x: 0, y: 0, width: 900, height: 500)
+    viewer.view.layoutIfNeeded()
+    await wait(0.15)
+    list.contentOffset.y -= 100
+    XCTAssertEqual(viewer.info.at, viewer.info.shape.stop + 120, accuracy: 1)
+    await settled(details)
+    XCTAssertEqual(viewer.info.at, viewer.info.shape.stop + 120, accuracy: 1)
+    XCTAssertEqual(try scrolled(details), viewer.info.at, accuracy: 1, "and is put back")
+  }
+
   /// The room below short details depends on their height, and a new room has the list measure them again: that ends.
   func testShortDetailsComeToRest() async throws {
     viewing.services.details = []
