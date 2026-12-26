@@ -48,7 +48,7 @@ class PageSearchTest {
 
   @Test
   fun `pages without a scope, the lists and Trash have none`() {
-    for (route in listOf(Route.Photos(PhotoList.Trash), Route.Settings, Route.Map(), Route.Memories, Route.People, Route.Places, Route.Collections, Route.LockedFolder, Route.SpaceMembers(a))) {
+    for (route in listOf(Route.Photos(PhotoList.Trash), Route.Settings, Route.Map(), Route.Memories, Route.People, Route.Places, Route.Collections, Route.LockedFolder, Route.SpaceMembers(a), Route.Create)) {
       assertNull("$route", scope(route))
     }
     for (tab in listOf(Tab.Albums, Tab.Spaces, Tab.Library, Tab.People, Tab.Places, Tab.Map, Tab.Trash, Tab.Folders)) assertNull("$tab", scope(null, tab))
@@ -63,7 +63,7 @@ class PageSearchTest {
     assertEquals(SearchedList.Places, PageSearch.listOf(Route.Places, Tab.Library))
     assertEquals("a page put in the bar is the same page", SearchedList.People(), PageSearch.listOf(null, Tab.People))
     assertEquals(SearchedList.Places, PageSearch.listOf(null, Tab.Places))
-    for (route in listOf(Route.Collections, Route.SpaceMembers(a), Route.Album(a), Route.Memory(a), Route.Partner(a), Route.Photos(PhotoList.Trash))) {
+    for (route in listOf(Route.Collections, Route.SpaceMembers(a), Route.Album(a), Route.Memory(a), Route.Partner(a), Route.Photos(PhotoList.Trash), Route.Create, Route.Collage(emptyList()), Route.Film(emptyList()))) {
       assertNull("$route", PageSearch.listOf(route, Tab.Library))
     }
     for (tab in listOf(Tab.Photos, Tab.Library, Tab.Favorites, Tab.Trash, Tab.Cleanup)) assertNull("$tab", PageSearch.listOf(null, tab))

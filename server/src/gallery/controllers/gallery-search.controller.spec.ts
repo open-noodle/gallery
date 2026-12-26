@@ -3,6 +3,7 @@ import { controllers } from 'src/controllers/index.js';
 import { SearchController } from 'src/controllers/search.controller.js';
 import { AssetType } from 'src/enum.js';
 import { GallerySearchController } from 'src/gallery/controllers/gallery-search.controller.js';
+import { DescribeService } from 'src/gallery/services/describe.service.js';
 import { GallerySearchService } from 'src/gallery/services/gallery-search.service.js';
 import { SearchService } from 'src/services/search.service.js';
 import { errorDto } from 'test/medium/responses.js';
@@ -12,11 +13,13 @@ describe(GallerySearchController.name, () => {
   let ctx: ControllerContext;
   const service = mockBaseService(SearchService);
   const galleryService = mockBaseService(GallerySearchService);
+  const describeService = mockBaseService(DescribeService);
 
   beforeAll(async () => {
     ctx = await controllerSetup(GallerySearchController, [
       { provide: SearchService, useValue: service },
       { provide: GallerySearchService, useValue: galleryService },
+      { provide: DescribeService, useValue: describeService },
     ]);
     return () => ctx.close();
   });
@@ -24,12 +27,35 @@ describe(GallerySearchController.name, () => {
   beforeEach(() => {
     service.resetAllMocks();
     galleryService.resetAllMocks();
+    describeService.resetAllMocks();
     ctx.reset();
   });
 
   it('is registered with the fork controllers, ahead of SearchController', () => {
     expect(controllers).toContain(GallerySearchController);
     expect(controllers.indexOf(GallerySearchController)).toBeLessThan(controllers.indexOf(SearchController));
+  });
+
+  describe('POST /search/describe', () => {
+    it('should be an authenticated route', async () => {
+      await request(ctx.getHttpServer()).post('/search/describe').send({ text: 'Anna' });
+      expect(ctx.authenticate).toHaveBeenCalled();
+    });
+
+    it('passes a trimmed text on, with the usual number of photos', async () => {
+      const { status } = await request(ctx.getHttpServer()).post('/search/describe').send({ text: ' Anna ' });
+      expect(status).toBe(200);
+      expect(describeService.describe).toHaveBeenCalledWith(undefined, { text: 'Anna', size: 24 });
+    });
+
+    it.each([{}, { text: ' ' }, { text: 'a'.repeat(301) }, { text: 'Anna', size: 0 }, { text: 'Anna', size: 61 }])(
+      'refuses %j',
+      async (body) => {
+        const { status } = await request(ctx.getHttpServer()).post('/search/describe').send(body);
+        expect(status).toBe(400);
+        expect(describeService.describe).not.toHaveBeenCalled();
+      },
+    );
   });
 
   describe('POST /search/options', () => {
