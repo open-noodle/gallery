@@ -4,6 +4,7 @@
   import MemoryCard from '#lib/components/memories/MemoryCard.svelte';
   import InfiniteScrollSentinel from '#lib/components/shared-components/infinite-scroll-sentinel.svelte';
   import { createMemoryPagesQuery } from '#lib/gallery/queries/memory-pages.query.ts';
+  import RecapShelf from '#lib/gallery/recap/RecapShelf.svelte';
   import { memoryManager } from '#lib/managers/memory-manager.svelte.ts';
   import { userPreferencesManager } from '#lib/managers/user-preferences-manager.svelte.ts';
   import MemoriesSettingsModal from '#lib/modals/MemoriesSettingsModal.svelte';
@@ -67,6 +68,7 @@
       />
     </div>
   {/snippet}
+  <RecapShelf />
   {#if memories.length > 0}
     <div class="grid w-full grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
       {#if hasUpcoming}

@@ -13,7 +13,8 @@ enum FeatureHighlight {
   uploadToAlbum(),
   // gallery-fork (#931): the Spaces-in-nav card. Upstream's members above are kept as the
   // catalogue/type; the BATCH that actually renders is galleryFeatureMessageHighlights.
-  spacesInNav(image: 'assets/feature_message/spaces_in_nav.webp');
+  spacesInNav(image: 'assets/feature_message/spaces_in_nav.webp'),
+  yearRecaps(image: 'assets/feature_message/year_recaps.webp');
 
   /// Asset path of the feature screenshot, or null to show a placeholder.
   final String? image;
@@ -31,6 +32,7 @@ enum FeatureHighlight {
     FeatureHighlight.openInImmich => t.open_in_immich_title,
     FeatureHighlight.uploadToAlbum => t.upload_to_album_title,
     FeatureHighlight.spacesInNav => t.spaces_in_nav_title,
+    FeatureHighlight.yearRecaps => t.year_recaps_title,
   };
 
   String body(Translations t) => switch (this) {
@@ -41,6 +43,7 @@ enum FeatureHighlight {
     FeatureHighlight.openInImmich => t.open_in_immich_body,
     FeatureHighlight.uploadToAlbum => t.upload_to_album_body,
     FeatureHighlight.spacesInNav => t.spaces_in_nav_body,
+    FeatureHighlight.yearRecaps => t.year_recaps_body,
   };
 }
 

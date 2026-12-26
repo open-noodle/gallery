@@ -22,6 +22,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -75,7 +76,10 @@ class MemoryPlayerTest {
   private val cards = OneCard()
   private var setUp: World.() -> Unit = {}
 
-  private val one = memory("one", photo("a", city = "Lisbon"), photo("b"), photo("c"))
+  /** One whose size is not known has a page of its own. */
+  private fun alone(name: String, city: String? = null) = photo(name, width = null, height = null, city = city)
+
+  private val one = memory("one", alone("a", city = "Lisbon"), alone("b"), alone("c"))
   private val two = memory("two", photo("d"), photo("e"), year = LocalDate.now().year - 5)
 
   private fun show(list: List<Memory> = listOf(one, two), at: Int = 0, from: MemoryCards? = cards, policy: MotionPolicy = MotionPolicy.Full, language: String = "en", settle: Boolean = true) {
@@ -236,11 +240,160 @@ class MemoryPlayerTest {
 
   @Test
   fun `two ahead and the one before are loaded, and the others let go of`() {
-    show(listOf(memory("long", *(0 until 9).map { photo("p$it") }.toTypedArray())))
+    show(listOf(memory("long", *(0 until 9).map { alone("p$it") }.toTypedArray())))
     repeat(4) { tap(); pass(400) }
     val reel = play!!.now!!
     assertEquals(4, reel.at)
     assertEquals(listOf(3, 4, 5, 6), reel.shots.filter { it.sharp != null }.map { it.k })
+  }
+
+  // Photos that share a page
+
+  /** The first is alone, the other three were taken at once and lie in a pile. */
+  private val pile = memory("pile", photo("a"), photo("b"), photo("c"), photo("d"))
+  private val reel get() = play!!.now!!
+
+  @Test
+  fun `photos of a page come one after another, each quick but the last`() {
+    show(listOf(pile, two))
+    pass(4_500)
+    assertEquals(0 to 1, place)
+    assertTrue(reel.shot.sheet.isShared)
+    pass(2_500)
+    assertEquals(0 to 2, place)
+    pass(2_500)
+    assertEquals(0 to 3, place)
+    pass(2_500)
+    assertEquals("the last has all its time", 0 to 3, place)
+    pass(2_600)
+    assertEquals(1 to 0, place)
+  }
+
+  @Test
+  fun `one comes to the others on its page, and a step back takes it away again`() {
+    show(listOf(pile))
+    tap()
+    pass(600)
+    assertEquals("a page begins with its first", 1f, reel.seen, 0f)
+    tap()
+    assertTrue("on its way: ${reel.seen}", reel.seen > 1f && reel.seen < 2f)
+    pass(1_500)
+    assertEquals(2f, reel.seen, 0f)
+    tap(.1f)
+    assertEquals(0 to 1, place)
+    pass(1_500)
+    assertEquals(1f, reel.seen, 0f)
+  }
+
+  @Test
+  fun `back from the next page the whole page is there`() {
+    show(listOf(pile, two))
+    repeat(4) { tap(); pass(700) }
+    assertEquals(1 to 0, place)
+    tap(.1f)
+    pass(900)
+    assertEquals(0 to 3, place)
+    assertEquals(3f, reel.seen, 0f)
+    assertEquals(listOf(1, 2, 3), reel.shots.drop(1).filter { it.sharp != null }.map { it.k })
+  }
+
+  @Test
+  fun `with reduced motion one fades in at its place`() {
+    show(listOf(pile), policy = MotionPolicy.Reduced)
+    repeat(2) { tap(); pass(400) }
+    assertEquals(0 to 2, place)
+    assertEquals(2f, reel.seen, 0f)
+  }
+
+  @Test
+  fun `the pictures of the whole page are held`() {
+    show(listOf(memory("long", *(0 until 9).map { photo("p$it") }.toTypedArray())))
+    repeat(3) { tap(); pass(400) }
+    assertEquals(3, reel.at)
+    assertEquals(listOf(1, 2, 3, 4, 5), reel.shots.filter { it.sharp != null }.map { it.k })
+  }
+
+  @Test
+  fun `the moving part of a photo does not lie over the others on its page`() {
+    show(listOf(memory("m", photo("a"), photo("b", motion = true), photo("c"))))
+    tap()
+    pass(600)
+    assertTrue(reel.shot.sheet.isShared)
+    assertEquals(0, world.clips.opened.size)
+  }
+
+  // Music
+
+  private val loops = listOf("daylight", "finish").map { RecapTrack(it, 100, 755_968) }
+  private val trip = memory("trip", alone("a"), alone("b"), facts = MemoryFacts(MemoryKind.Rule, rule = "recent_trip"))
+  private val birthday = memory("birthday", alone("c"), facts = MemoryFacts(MemoryKind.Birthday, 1990, "Alice"))
+  private val music get() = world.recaps.memorySound
+
+  @Test
+  fun `each memory has the loop that suits it, until another is chosen`() {
+    setUp = { recaps.memorySound.run { tracks = loops; isPicked = true } }
+    show(listOf(trip, birthday))
+    assertEquals(listOf("daylight"), music.suggested)
+    assertEquals("daylight", music.chosen?.id)
+    assertFalse(music.isSilent)
+    custom("Next memory")
+    assertEquals("finish", music.chosen?.id)
+    compose.onNodeWithTag("memory-music").performClick()
+    pass(1_000)
+    compose.onNodeWithTag("recap-music:picked").assertTextContains("Big Finish")
+    compose.onNodeWithTag("recap-music:none").performClick()
+    pass(100)
+    assertNull(music.chosen)
+    compose.onNodeWithTag("recap-music:picked").performClick()
+    pass(100)
+    assertEquals("finish", music.chosen?.id)
+  }
+
+  @Test
+  fun `the photos wait while one chooses, and the music is heard`() {
+    setUp = { recaps.memorySound.tracks = loops }
+    show()
+    compose.onNodeWithTag("memory-pause").performClick()
+    pass(100)
+    assertTrue("it stands still with the photos", music.isSilent)
+    compose.onNodeWithTag("memory-pause").performClick()
+    compose.onNodeWithTag("memory-music").performClick()
+    pass(9_000)
+    assertEquals(0 to 0, place)
+    assertFalse(music.isSilent)
+  }
+
+  @Test
+  fun `under music a film is silent, and the music waits for one that is heard`() {
+    setUp = { recaps.memorySound.run { tracks = loops; isPicked = true } }
+    show(listOf(memory("film", photo("v", film = true), photo("w"), facts = MemoryFacts(MemoryKind.Birthday, 1990, "Alice"))))
+    assertEquals(true, clip.isMuted)
+    assertFalse(music.isSilent)
+    compose.onNodeWithTag("memory-sound").assertContentDescriptionEquals("Unmute").performClick()
+    pass(50)
+    assertEquals(false, clip.isMuted)
+    assertTrue(music.isSilent)
+    compose.runOnIdle { clip.listener!!.onEnd() }
+    pass(700)
+    assertEquals(0 to 1, place)
+    assertFalse(music.isSilent)
+  }
+
+  @Test
+  fun `a photo ends on the beat, and the music goes with the memories`() {
+    setUp = { recaps.memorySound.run { tracks = loops; stays = 2_000f } }
+    show()
+    pass(1_500)
+    assertEquals(0 to 1, place)
+    compose.onNodeWithTag("memory-close").performClick()
+    pass(2_000)
+    assertEquals(1, music.closings)
+  }
+
+  @Test
+  fun `a phone without music has no button for it`() {
+    show()
+    compose.onAllNodesWithTag("memory-music").assertCountIs(0)
   }
 
   // Taps
