@@ -1802,6 +1802,8 @@
     "one": "{count} Foto",
     "other": "{count} Fotos"
   },
+  "person_picture_body": "Tippe auf der Seite einer Person im Menü auf „Anzeigebild auswählen“, um das Bild festzulegen, das für sie angezeigt wird. Oder öffne dort eines ihrer Fotos und tippe im Menü auf „Als Anzeigebild setzen“.",
+  "person_picture_title": "Bild einer Person auswählen",
   "person_type_changed": "Personentyp geändert.",
   "person_unavailable_description": "Sie wurde möglicherweise ausgeblendet, oder du hast keinen Zugriff mehr auf sie.",
   "person_unavailable_title": "Diese Person ist nicht verfügbar",

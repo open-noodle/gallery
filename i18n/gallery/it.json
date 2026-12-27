@@ -1799,6 +1799,8 @@
     "one": "{count} foto",
     "other": "{count} foto"
   },
+  "person_picture_body": "Nella pagina di una persona, apri il menu e tocca \"Seleziona foto in evidenza\" per scegliere la foto che la rappresenta. Oppure apri da lì una delle sue foto e tocca \"Imposta come immagine in primo piano\" nel menu.",
+  "person_picture_title": "Scegli la foto di una persona",
   "person_type_changed": "Tipo di persona cambiato.",
   "person_unavailable_description": "Potrebbe essere stata nascosta, oppure non hai più accesso.",
   "person_unavailable_title": "Questa persona non è disponibile",

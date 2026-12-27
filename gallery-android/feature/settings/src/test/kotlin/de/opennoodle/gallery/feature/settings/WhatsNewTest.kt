@@ -49,7 +49,7 @@ class WhatsNewTest {
   fun `once, of a later release than was seen`() {
     assertTrue(WhatsNew.isDue("", gallery))
     assertTrue(WhatsNew.isDue("3.0.0", gallery))
-    assertTrue(WhatsNew.isDue("5.5.9", gallery))
+    assertTrue(WhatsNew.isDue("6.0.1", gallery))
     assertFalse(WhatsNew.isDue(WhatsNew.RELEASE, gallery))
     assertFalse("an older app after a newer one", WhatsNew.isDue("99.0.0", gallery))
     for ((one, other, newer) in listOf(Triple("5.10.0", "5.9.0", true), Triple("5.6", "5.6.0", false), Triple("5.6.0.1", "5.6.0", true), Triple("5.6.0", "nonsense", true))) {

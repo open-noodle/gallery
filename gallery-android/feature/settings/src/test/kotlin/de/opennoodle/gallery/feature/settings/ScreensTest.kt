@@ -562,7 +562,7 @@ class ScreensTest {
     var shown by mutableStateOf(true)
     compose.setContent { Host { if (shown) WhatsNewDialog(WhatsNew.highlights) { shown = false } } }
     compose.onNodeWithText("Version ${WhatsNew.RELEASE}").assertIsDisplayed()
-    compose.onNodeWithText("Spaces in your navigation bar").assertIsDisplayed()
+    compose.onNodeWithText("Choose a person's picture").assertIsDisplayed()
     assertGone("skip")
     compose.onNodeWithTag("next").performClick()
     assertGone("whats-new")
