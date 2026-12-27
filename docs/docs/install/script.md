@@ -14,8 +14,8 @@ Follow the [requirements page](/install/requirements) to get started.
 
 The install script only supports Linux operating systems and requires Docker to be already installed on the system.
 
-It stops without changing anything if Gallery is already set up in that directory, or if an Immich stack exists on the machine.
-To move from Immich, follow [Switching from Immich](/guides/switch-to-gallery) instead.
+It stops without changing anything if Gallery is already set up in that directory, or if an `immich_server`
+container already exists. To move an existing server over, follow the [switching guide](/guides/switch-to-gallery) instead.
 
 ## Steps
 

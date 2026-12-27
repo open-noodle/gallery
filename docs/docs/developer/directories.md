@@ -19,6 +19,6 @@ Our [GitHub Repository](https://github.com/open-noodle/gallery) is a [monorepo](
 | `gallery-android/`  | Source code for the native Android app (Kotlin)                                      |
 | `gallery-ios/`      | Source code for the native iPhone and iPad app (Swift)                               |
 | `mobile/`           | Source code for the previous Flutter app, deprecated                                 |
-| `native/`           | Immich's Rust core, used by the server and the Flutter app                           |
+| `native/`           | Rust image processing, used by the server and the Flutter app                        |
 | `server/`           | Source code for the `gallery-server` docker image                                    |
 | `web/`              | Source code for the `web`                                                            |
