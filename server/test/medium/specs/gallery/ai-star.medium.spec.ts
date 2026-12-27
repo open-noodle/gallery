@@ -31,12 +31,14 @@ import { SearchRepository } from 'src/repositories/search.repository.js';
 import { SessionRepository } from 'src/repositories/session.repository.js';
 import { SharedLinkRepository } from 'src/repositories/shared-link.repository.js';
 import { SharedSpaceRepository } from 'src/repositories/shared-space.repository.js';
+import { StackRepository } from 'src/repositories/stack.repository.js';
 import { SystemMetadataRepository } from 'src/repositories/system-metadata.repository.js';
 import { TagRepository } from 'src/repositories/tag.repository.js';
 import { UserRepository } from 'src/repositories/user.repository.js';
 import { DB } from 'src/schema/index.js';
 import { AuthService } from 'src/services/auth.service.js';
 import { SearchService } from 'src/services/search.service.js';
+import { StackService } from 'src/services/stack.service.js';
 import { TimelineService } from 'src/services/timeline.service.js';
 import { newMediumService } from 'test/medium.factory.js';
 import { factory } from 'test/small.factory.js';
@@ -71,6 +73,7 @@ const setup = async () => {
       SharedLinkRepository,
       SharedSpaceRepository,
       SmartFacetRepository,
+      StackRepository,
       SystemMetadataRepository,
       TagRepository,
       UserRepository,
@@ -228,5 +231,39 @@ describe('AI stars', () => {
     const visitor = { ...factory.auth({ user: { id: owner.id } }), sharedLink } as unknown as AuthDto;
     await expect(bucket(visitor, { albumId: album.id })).resolves.toEqual({ [star]: false, [plain]: false });
     await expect(bucket(visitor, { albumId: album.id, isAiStarred: true })).rejects.toThrow('AI star');
+  });
+
+  // A model often picks another photo of a burst than its top one: the filter lists it by itself, as it does a favorite.
+  it('finds a star below the top photo of a stack, on Photos and in a space, and tells the stack of it', async () => {
+    const { ctx, owner, photo, enter } = await setup();
+    const [top, star, rest] = [await photo(), await photo(), await photo()];
+    const { stack } = await ctx.newStack({ ownerId: owner.id }, [top, star, rest]);
+    const { space } = await ctx.newSharedSpace({ createdById: owner.id });
+    await ctx.newSharedSpaceMember({ spaceId: space.id, userId: owner.id, role: SharedSpaceRole.Owner });
+    for (const assetId of [top, star, rest]) {
+      await ctx.newSharedSpaceAsset({ spaceId: space.id, assetId });
+    }
+    await ctx.get(AiStarRepository).addAll([star]);
+    const auth = await enter(owner.id, Permission.AssetRead);
+    const timeline = ctx.getService(TimelineService);
+
+    for (const scope of [{ visibility: AssetVisibility.Timeline }, { spaceId: space.id }]) {
+      const ask = async (dto: object) => {
+        const options = { bucketSize: TimeBucketSize.Month, withStacked: true, ...scope, ...dto };
+        const buckets = await timeline.getTimeBuckets(auth, options);
+        const text = await timeline.getTimeBucket(auth, { timeBucket: '2024-03-01', ...options });
+        return { counts: buckets.map(({ count }) => count), ids: JSON.parse(text as unknown as string).id };
+      };
+      await expect(ask({})).resolves.toEqual({ counts: [1], ids: [top] });
+      await expect(ask({ isAiStarred: true })).resolves.toEqual({ counts: [1], ids: [star] });
+      await expect(ask({ isAiStarred: false })).resolves.toEqual({ counts: [1], ids: [top] });
+    }
+
+    const { assets } = await ctx.getService(StackService).get(auth, stack.id);
+    expect(Object.fromEntries(assets.map(({ id, isAiStarred }) => [id, isAiStarred]))).toEqual({
+      [top]: false,
+      [star]: true,
+      [rest]: false,
+    });
   });
 });
