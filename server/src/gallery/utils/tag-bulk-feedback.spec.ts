@@ -116,7 +116,7 @@ describe('galleryTagBulkFeedback through TagService.bulkTagAssets', () => {
     });
   });
 
-  it('keeps the exif update and the AssetTag event per newly linked asset, in that order', async () => {
+  it('emits one AssetTag event per newly linked asset', async () => {
     mocks.access.tag.checkOwnerAccess.mockResolvedValue(new Set(['tag-1']));
     mocks.access.asset.checkOwnerAccess.mockResolvedValue(new Set(['asset-1', 'asset-2']));
     mocks.tag.upsertAssetIds.mockResolvedValue([
@@ -124,10 +124,6 @@ describe('galleryTagBulkFeedback through TagService.bulkTagAssets', () => {
       { tagId: 'tag-1', assetId: 'asset-2' },
     ]);
     const order: string[] = [];
-    mocks.asset.upsertExif.mockImplementation(({ exif }) => {
-      order.push(`exif:${exif.assetId}`);
-      return Promise.resolve();
-    });
     // `emit` is generic over every event, so a typed implementation for one event does not fit its signature.
     mocks.event.emit.mockImplementation(((name: string, payload: { assetId: string }) => {
       order.push(`${name}:${payload.assetId}`);
@@ -136,7 +132,7 @@ describe('galleryTagBulkFeedback through TagService.bulkTagAssets', () => {
 
     await sut.bulkTagAssets(authStub.admin, { tagIds: ['tag-1'], assetIds: ['asset-1', 'asset-2'] });
 
-    expect(order).toEqual(['exif:asset-1', 'AssetTag:asset-1', 'exif:asset-2', 'AssetTag:asset-2']);
+    expect(order).toEqual(['AssetTag:asset-1', 'AssetTag:asset-2']);
     expect(mocks.event.emit).toHaveBeenNthCalledWith(1, 'AssetTag', {
       assetId: 'asset-1',
       userId: authStub.admin.user.id,

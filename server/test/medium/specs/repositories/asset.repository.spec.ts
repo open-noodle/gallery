@@ -2165,7 +2165,7 @@ describe(AssetRepository.name, () => {
           .executeTakeFirstOrThrow(),
       ).resolves.toEqual({ lockedProperties: ['dateTimeOriginal', 'description'] });
 
-      await sut.unlockProperties(asset.id, ['dateTimeOriginal']);
+      await sut.unlockProperties(asset.id, { dateTimeOriginal: '2023-11-19T18:11:00' });
 
       await expect(
         ctx.database
@@ -2194,7 +2194,7 @@ describe(AssetRepository.name, () => {
           .executeTakeFirstOrThrow(),
       ).resolves.toEqual({ lockedProperties: ['dateTimeOriginal', 'description'] });
 
-      await sut.unlockProperties(asset.id, ['description', 'dateTimeOriginal']);
+      await sut.unlockProperties(asset.id, { description: '', dateTimeOriginal: '2023-11-19T18:11:00' });
 
       await expect(
         ctx.database

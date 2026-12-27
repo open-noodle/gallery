@@ -81,16 +81,4 @@ describe('tag owner metadata', () => {
     expect(mocks.asset.upsertExif).not.toHaveBeenCalled();
     expect(mocks.job.queueAll).toHaveBeenCalledWith([{ name: JobName.SidecarWrite, data: { id: 'member-asset' } }]);
   });
-
-  it("keeps the owner's own tag change exactly as upstream: exif written with tags locked", async () => {
-    mocks.access.asset.checkOwnerAccess.mockResolvedValue(new Set(['asset-1']));
-    mocks.tag.upsertAssetIds.mockResolvedValue([{ tagId: 'tag-1', assetId: 'asset-1' }]);
-
-    await sut.bulkTagAssets(editor, { tagIds: ['tag-1'], assetIds: ['asset-1'] });
-
-    expect(mocks.asset.upsertExif).toHaveBeenCalledWith({
-      exif: { assetId: 'asset-1', lockedProperties: ['tags'], tags: ['owner-tag'] },
-      lockedPropertiesBehavior: 'append',
-    });
-  });
 });

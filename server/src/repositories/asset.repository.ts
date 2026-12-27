@@ -29,6 +29,7 @@ import {
   TimeBucketSize,
 } from 'src/enum.js';
 import { albumStackBadge } from 'src/gallery/utils/album-stack-collapse.js';
+import { tagsChangedSince, type TagSnapshot } from 'src/gallery/utils/asset-tags.js';
 import type { TimelineScopeOptions } from 'src/gallery/utils/library-view.js';
 import { projectedDuration } from 'src/gallery/utils/projected-duration.js';
 import { stackHasSeveralLiveAssets } from 'src/gallery/utils/stack-badge.js';
@@ -224,6 +225,8 @@ type UpsertExifOptions = {
   video?: Insertable<AssetVideoTable>;
   keyframes?: Insertable<AssetKeyframeTable>;
   lockedPropertiesBehavior: 'override' | 'append' | 'skip';
+  /** Gallery: with 'skip', keeps tags that changed since this snapshot (#1552) */
+  tagSnapshot?: TagSnapshot;
 };
 
 const distinctLocked = <T extends LockableProperty[] | null>(eb: ExpressionBuilder<DB, 'asset_exif'>, columns: T) =>
@@ -271,7 +274,14 @@ export class AssetRepository {
       },
     ],
   })
-  async upsertExif({ exif, audio, video, keyframes, lockedPropertiesBehavior }: UpsertExifOptions): Promise<void> {
+  async upsertExif({
+    exif,
+    audio,
+    video,
+    keyframes,
+    lockedPropertiesBehavior,
+    tagSnapshot,
+  }: UpsertExifOptions): Promise<void> {
     let query = this.db;
     if (audio) {
       (query as any) = this.db.with('audio', (qb) =>
@@ -382,7 +392,14 @@ export class AssetRepository {
                 bitsPerSample: ref('bitsPerSample'),
                 rating: ref('rating'),
                 fps: ref('fps'),
-                tags: ref('tags'),
+                tags: tagSnapshot
+                  ? eb
+                      .case()
+                      .when(tagsChangedSince(tagSnapshot))
+                      .then(eb.ref('asset_exif.tags'))
+                      .else(ref('tags'))
+                      .end()
+                  : ref('tags'),
                 lockedProperties:
                   lockedPropertiesBehavior === 'append'
                     ? distinctLocked(eb, exif.lockedProperties ?? null)
@@ -429,13 +446,24 @@ export class AssetRepository {
       .execute();
   }
 
-  @GenerateSql({ params: [DummyValue.UUID, ['description']] })
-  unlockProperties(assetId: string, properties: LockableProperty[]) {
-    return this.db
+  @GenerateSql({ params: [DummyValue.UUID, { description: DummyValue.STRING }] })
+  async unlockProperties(
+    assetId: string,
+    values: Partial<ShallowDehydrateObject<Pick<Selectable<AssetExifTable>, LockableProperty>>>,
+  ) {
+    const unchanged = Object.entries(values).map(
+      ([property, value]) =>
+        sql`(property = ${property} and ${sql.ref(`asset_exif.${property}`)} is not distinct from ${value})`,
+    );
+    if (unchanged.length === 0) {
+      return;
+    }
+
+    await this.db
       .updateTable('asset_exif')
       .where('assetId', '=', assetId)
       .set((eb) => ({
-        lockedProperties: sql`nullif(array(select distinct property from unnest(${eb.ref('asset_exif.lockedProperties')}) property where not property = any(${properties})), '{}')`,
+        lockedProperties: sql`nullif(array(select distinct property from unnest(${eb.ref('asset_exif.lockedProperties')}) property where not (${sql.join(unchanged, sql` or `)})), '{}')`,
       }))
       .execute();
   }

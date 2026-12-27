@@ -219,18 +219,75 @@ where
   "id" = $1
 
 -- TagRepository.addAssetIds
+begin
+select
+  "asset"."id"
+from
+  "asset"
+where
+  "asset"."id" = any ($1::uuid[])
+  and "asset"."ownerId" in (
+    select
+      "tag"."userId"
+    from
+      "tag"
+    where
+      "tag"."id" = any ($2::uuid[])
+  )
+order by
+  "asset"."id"
 insert into
   "tag_asset" ("tagId", "assetId")
 values
   ($1, $2)
+returning
+  "assetId"
+rollback
 
 -- TagRepository.removeAssetIds
+begin
+select
+  "asset"."id"
+from
+  "asset"
+where
+  "asset"."id" = any ($1::uuid[])
+  and "asset"."ownerId" in (
+    select
+      "tag"."userId"
+    from
+      "tag"
+    where
+      "tag"."id" = any ($2::uuid[])
+  )
+order by
+  "asset"."id"
 delete from "tag_asset"
 where
   "tagId" = $1
   and "assetId" in ($2)
+returning
+  "assetId"
+commit
 
 -- TagRepository.upsertAssetIds
+begin
+select
+  "asset"."id"
+from
+  "asset"
+where
+  "asset"."id" = any ($1::uuid[])
+  and "asset"."ownerId" in (
+    select
+      "tag"."userId"
+    from
+      "tag"
+    where
+      "tag"."id" = any ($2::uuid[])
+  )
+order by
+  "asset"."id"
 insert into
   "tag_asset" ("assetId", "tagId")
 values
@@ -238,14 +295,33 @@ values
 on conflict do nothing
 returning
   *
+rollback
 
 -- TagRepository.deleteAssetIds
+begin
+select
+  "asset"."id"
+from
+  "asset"
+where
+  "asset"."id" = any ($1::uuid[])
+  and "asset"."ownerId" in (
+    select
+      "tag"."userId"
+    from
+      "tag"
+    where
+      "tag"."id" = any ($2::uuid[])
+  )
+order by
+  "asset"."id"
 delete from "tag_asset"
 where
   "tagId" = any ($1::uuid[])
   and "assetId" = any ($2::uuid[])
 returning
   *
+commit
 
 -- TagRepository.replaceAssetTags
 begin

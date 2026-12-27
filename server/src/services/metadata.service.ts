@@ -256,9 +256,10 @@ export class MetadataService extends BaseService {
 
   @OnJob({ name: JobName.AssetExtractMetadata, queue: QueueName.MetadataExtraction })
   async handleMetadataExtraction(data: JobOf<JobName.AssetExtractMetadata>) {
-    const [{ metadata, reverseGeocoding }, asset] = await Promise.all([
+    const [{ metadata, reverseGeocoding }, asset, tagSnapshot] = await Promise.all([
       this.getConfig({ withCache: true }),
       this.assetJobRepository.getForMetadataExtraction(data.id),
+      this.tagRepository.getSnapshot(data.id),
     ]);
 
     if (!asset) {
@@ -427,6 +428,7 @@ export class MetadataService extends BaseService {
           video: videoData,
           keyframes: keyframeData,
           lockedPropertiesBehavior: 'skip',
+          tagSnapshot,
         });
         await this.applyTagList(asset);
       },
@@ -566,7 +568,7 @@ export class MetadataService extends BaseService {
       await this.assetRepository.upsertFile({ assetId: id, type: AssetFileType.Sidecar, path: sidecarPath });
     }
 
-    await this.assetRepository.unlockProperties(asset.id, lockedProperties);
+    await this.assetRepository.unlockProperties(asset.id, pick(asset.exifInfo, lockedProperties));
 
     return JobStatus.Success;
   }
@@ -689,6 +691,7 @@ export class MetadataService extends BaseService {
     await this.tagRepository.replaceAssetTags(
       id,
       results.map((tag) => tag.id),
+      asset?.tags,
     );
   }
 

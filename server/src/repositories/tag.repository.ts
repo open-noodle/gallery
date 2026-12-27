@@ -19,6 +19,7 @@ import {
   GenerateSql,
 } from 'src/decorators.js';
 import { assetOwnerTagIds } from 'src/gallery/utils/asset-owner-tags.js';
+import { changeAssetTags, getTagSnapshot, holdUnchangedTags } from 'src/gallery/utils/asset-tags.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
 import { DB } from 'src/schema/index.js';
 import { TagAssetTable } from 'src/schema/tables/tag-asset.table.js';
@@ -209,10 +210,13 @@ export class TagRepository {
       return;
     }
 
-    await this.db
-      .insertInto('tag_asset')
-      .values(assetIds.map((assetId) => ({ tagId, assetId })))
-      .execute();
+    await changeAssetTags(this.db, { tagIds: [tagId], assetIds }, (tx) =>
+      tx
+        .insertInto('tag_asset')
+        .values(assetIds.map((assetId) => ({ tagId, assetId })))
+        .returning('assetId')
+        .execute(),
+    );
   }
 
   @GenerateSql({ params: [DummyValue.UUID, [DummyValue.UUID]] })
@@ -222,7 +226,14 @@ export class TagRepository {
       return;
     }
 
-    await this.db.deleteFrom('tag_asset').where('tagId', '=', tagId).where('assetId', 'in', assetIds).execute();
+    await changeAssetTags(this.db, { tagIds: [tagId], assetIds }, (tx) =>
+      tx
+        .deleteFrom('tag_asset')
+        .where('tagId', '=', tagId)
+        .where('assetId', 'in', assetIds)
+        .returning('assetId')
+        .execute(),
+    );
   }
 
   @GenerateSql({ params: [[{ assetId: DummyValue.UUID, tagId: DummyValue.UUID }]] })
@@ -232,12 +243,16 @@ export class TagRepository {
       return Promise.resolve([]);
     }
 
-    return this.db
-      .insertInto('tag_asset')
-      .values(items)
-      .onConflict((oc) => oc.doNothing())
-      .returningAll()
-      .execute();
+    const tagIds = items.map(({ tagId }) => tagId);
+    const assetIds = items.map(({ assetId }) => assetId);
+    return changeAssetTags(this.db, { tagIds, assetIds }, (tx) =>
+      tx
+        .insertInto('tag_asset')
+        .values(items)
+        .onConflict((oc) => oc.doNothing())
+        .returningAll()
+        .execute(),
+    );
   }
 
   @GenerateSql({ params: [[DummyValue.UUID], [DummyValue.UUID]] })
@@ -246,18 +261,25 @@ export class TagRepository {
       return Promise.resolve([]);
     }
 
-    return this.db
-      .deleteFrom('tag_asset')
-      .where('tagId', '=', anyUuid(tagIds))
-      .where('assetId', '=', anyUuid(assetIds))
-      .returningAll()
-      .execute();
+    return changeAssetTags(this.db, { tagIds, assetIds }, (tx) =>
+      tx
+        .deleteFrom('tag_asset')
+        .where('tagId', '=', anyUuid(tagIds))
+        .where('assetId', '=', anyUuid(assetIds))
+        .returningAll()
+        .execute(),
+    );
   }
 
   @GenerateSql({ params: [DummyValue.UUID, [DummyValue.UUID]] })
   @Chunked({ paramIndex: 1 })
-  replaceAssetTags(assetId: string, tagIds: string[]) {
+  replaceAssetTags(assetId: string, tagIds: string[], readTags?: string[] | null) {
     return this.db.transaction().execute(async (tx) => {
+      // Gallery (#1552): the tags changed after the caller read them, and that change has written its own rows
+      if (readTags !== undefined && !(await holdUnchangedTags(tx, assetId, readTags))) {
+        return;
+      }
+
       // gallery-fork (#992): replace only the owner's tags; a space editor's tag on the asset stays
       await tx
         .deleteFrom('tag_asset')
@@ -276,6 +298,11 @@ export class TagRepository {
         .returningAll()
         .execute();
     });
+  }
+
+  /** Gallery (#1552): see TagSnapshot */
+  getSnapshot(assetId: string) {
+    return getTagSnapshot(this.db, assetId);
   }
 
   async deleteEmptyTags() {

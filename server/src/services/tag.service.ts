@@ -115,10 +115,8 @@ export class TagService extends BaseService {
     ]);
 
     const results = await this.tagRepository.upsertAssetIds(toTagAssets(tagIds, assetIds));
-    const ownAssets = await ownAssetIds(this.accessRepository, auth, assetIds);
     const changedAssetIds = new Set(results.map((item) => item.assetId));
     for (const assetId of changedAssetIds) {
-      await this.updateTags(assetId, ownAssets);
       await this.eventRepository.emit('AssetTag', { assetId, userId: auth.user.id });
     }
 
@@ -136,10 +134,8 @@ export class TagService extends BaseService {
     ]);
 
     const results = await this.tagRepository.deleteAssetIds([...tagIds], [...assetIds]);
-    const ownAssets = await ownAssetIds(this.accessRepository, auth, assetIds);
     const changedAssetIds = new Set(results.map((item) => item.assetId));
     for (const assetId of changedAssetIds) {
-      await this.updateTags(assetId, ownAssets);
       await this.eventRepository.emit('AssetUntag', { assetId });
     }
 
@@ -159,13 +155,11 @@ export class TagService extends BaseService {
       { parentId: id, assetIds: dto.ids, permission: Permission.AssetUpdate },
     );
 
-    const ownAssets = await ownAssetIds(this.accessRepository, auth, dto.ids);
     for (const { id: assetId, success } of results) {
       if (!success) {
         continue;
       }
 
-      await this.updateTags(assetId, ownAssets);
       await this.eventRepository.emit('AssetTag', { assetId, userId: auth.user.id });
     }
 
@@ -185,13 +179,11 @@ export class TagService extends BaseService {
       { parentId: id, assetIds: dto.ids, canAlwaysRemove: Permission.TagDelete },
     );
 
-    const ownAssets = await ownAssetIds(this.accessRepository, auth, dto.ids);
     for (const { id: assetId, success } of results) {
       if (!success) {
         continue;
       }
 
-      await this.updateTags(assetId, ownAssets);
       await this.eventRepository.emit('AssetUntag', { assetId });
     }
 

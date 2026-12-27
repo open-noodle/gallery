@@ -319,24 +319,6 @@ describe(TagService.name, () => {
       ).resolves.toMatchObject({
         count: 3,
       });
-      expect(mocks.asset.upsertExif).toHaveBeenCalledWith(
-        expect.objectContaining({
-          exif: { assetId: 'asset-1', lockedProperties: ['tags'], tags: ['tag-1', 'tag-2'] },
-          lockedPropertiesBehavior: 'append',
-        }),
-      );
-      expect(mocks.asset.upsertExif).toHaveBeenCalledWith(
-        expect.objectContaining({
-          exif: { assetId: 'asset-2', lockedProperties: ['tags'], tags: ['tag-1', 'tag-2'] },
-          lockedPropertiesBehavior: 'append',
-        }),
-      );
-      expect(mocks.asset.upsertExif).toHaveBeenCalledWith(
-        expect.objectContaining({
-          exif: { assetId: 'asset-3', lockedProperties: ['tags'], tags: ['tag-1', 'tag-2'] },
-          lockedPropertiesBehavior: 'append',
-        }),
-      );
       expect(mocks.tag.upsertAssetIds).toHaveBeenCalledWith([
         { tagId: 'tag-1', assetId: 'asset-1' },
         { tagId: 'tag-1', assetId: 'asset-2' },
@@ -396,12 +378,6 @@ describe(TagService.name, () => {
 
       expect(mocks.tag.deleteAssetIds).toHaveBeenCalledWith(['tag-1', 'tag-2'], ['asset-1', 'asset-2', 'asset-3']);
       for (const assetId of ['asset-1', 'asset-2', 'asset-3']) {
-        expect(mocks.asset.upsertExif).toHaveBeenCalledWith(
-          expect.objectContaining({
-            exif: { assetId, lockedProperties: ['tags'], tags: [] },
-            lockedPropertiesBehavior: 'append',
-          }),
-        );
         expect(mocks.event.emit).toHaveBeenCalledWith('AssetUntag', { assetId });
       }
       expect(mocks.event.emit).toHaveBeenCalledTimes(3);
@@ -469,18 +445,6 @@ describe(TagService.name, () => {
         { id: 'asset-2', success: true },
       ]);
 
-      expect(mocks.asset.upsertExif).not.toHaveBeenCalledWith(
-        expect.objectContaining({
-          exif: { assetId: 'asset-1', lockedProperties: ['tags'], tags: ['tag-1'] },
-          lockedPropertiesBehavior: 'append',
-        }),
-      );
-      expect(mocks.asset.upsertExif).toHaveBeenCalledWith(
-        expect.objectContaining({
-          exif: { assetId: 'asset-2', lockedProperties: ['tags'], tags: ['tag-1'] },
-          lockedPropertiesBehavior: 'append',
-        }),
-      );
       expect(mocks.tag.getAssetIds).toHaveBeenCalledWith('tag-1', ['asset-1', 'asset-2']);
       expect(mocks.tag.addAssetIds).toHaveBeenCalledWith('tag-1', ['asset-2']);
     });
