@@ -387,10 +387,10 @@
             </Button>
           </div>
         {/if}
-        <div class="mx-auto flex flex-wrap justify-center gap-x-1">
+        <div class="mx-auto flex flex-wrap justify-center sm:gap-x-1">
           {#if match}
             <Button
-              class="px-3"
+              class="px-2 text-sm sm:px-3 sm:text-base"
               variant="ghost"
               shape="round"
               color="secondary"
@@ -403,7 +403,7 @@
             </Button>
           {/if}
           <Button
-            class="px-3"
+            class="px-2 text-sm sm:px-3 sm:text-base"
             variant="ghost"
             shape="round"
             color="secondary"
@@ -415,7 +415,7 @@
             <ShortcutKeycap key="h" class="ms-1" />
           </Button>
           <Button
-            class="px-3"
+            class="px-2 text-sm sm:px-3 sm:text-base"
             variant="ghost"
             shape="round"
             color="secondary"
