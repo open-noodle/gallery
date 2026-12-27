@@ -326,6 +326,37 @@ BEGIN
 END $$;
 
 -- -----------------------------------------------------------------------------
+-- 0c. Private photos: to the Locked Folder, or ordinary photos.
+--
+-- Immich has no private mode: once asset_private is dropped, a private photo shows in the timeline, albums and links
+-- like any other. Unless the session sets  SET gallery.private_photos = 'ordinary';  (immich-admin switch-to-immich
+-- asks, or takes --private-as-ordinary), each private photo moves to its owner's Locked Folder, as Immich's own move
+-- does: the still becomes Locked (the hidden video half of a Live Photo stays hidden), and it leaves every album and
+-- individual shared link. An archived private photo is no longer archived: a visibility is one value.
+-- -----------------------------------------------------------------------------
+DO $$
+DECLARE
+  n_locked integer := 0;
+  n_private integer := 0;
+BEGIN
+  IF to_regclass('public.asset_private') IS NULL THEN
+    RETURN;
+  END IF;
+  SELECT count(*) INTO n_private FROM "asset_private";
+  IF current_setting('gallery.private_photos', true) IS DISTINCT FROM 'ordinary' THEN
+    CREATE TEMP TABLE conv_private ON COMMIT DROP AS
+    SELECT a."id" FROM "asset" a JOIN "asset_private" p ON p."assetId" = a."id" WHERE a."visibility" <> 'hidden';
+    UPDATE "asset" SET "visibility" = 'locked' WHERE "id" IN (SELECT "id" FROM conv_private);
+    GET DIAGNOSTICS n_locked = ROW_COUNT;
+    DELETE FROM "album_asset" WHERE "assetId" IN (SELECT "id" FROM conv_private);
+    DELETE FROM "shared_link_asset" WHERE "assetId" IN (SELECT "id" FROM conv_private);
+    RAISE NOTICE 'private-photos: % private photo(s) moved to the Locked Folder', n_locked;
+  ELSE
+    RAISE NOTICE 'private-photos: % private photo(s) left as ordinary photos', n_private;
+  END IF;
+END $$;
+
+-- -----------------------------------------------------------------------------
 -- 0b. Remove Gallery data that stock Immich would misread.
 --
 -- These rows sit in upstream tables, so dropping the fork tables and columns
@@ -634,6 +665,8 @@ DROP TRIGGER IF EXISTS "album_soft_delete_shared_space_album" ON "album";
 -- track as a dependency: section 2's DROP TABLE asset_favorite CASCADE leaves it in place, and every
 -- asset write on stock Immich would then fail with "relation asset_favorite does not exist".
 DROP TRIGGER IF EXISTS "asset_is_favorite_after_write" ON "asset";
+DROP TRIGGER IF EXISTS "user_pin_code_private_lock" ON "user";
+DROP TRIGGER IF EXISTS "asset_live_photo_private" ON "asset";
 
 -- -----------------------------------------------------------------------------
 -- 1b. Restore upstream columns Gallery removed.
@@ -707,6 +740,10 @@ DROP TABLE IF EXISTS "shared_space_album" CASCADE;
 DROP TABLE IF EXISTS "shared_space_album_folder_audit" CASCADE;
 DROP TABLE IF EXISTS "shared_space_album_folder" CASCADE;
 DROP TABLE IF EXISTS "shared_space_withheld_names" CASCADE;
+DROP TABLE IF EXISTS "asset_private" CASCADE;
+DROP TABLE IF EXISTS "asset_private_audit" CASCADE;
+DROP TABLE IF EXISTS "session_private_unlock" CASCADE;
+DROP TABLE IF EXISTS "user_private_mode" CASCADE;
 DROP TABLE IF EXISTS "shared_space_member" CASCADE;
 DROP TABLE IF EXISTS "shared_space" CASCADE;
 
@@ -813,6 +850,9 @@ DROP FUNCTION IF EXISTS asset_favorite_delete_audit() CASCADE;
 DROP FUNCTION IF EXISTS asset_favorite_after_insert() CASCADE;
 DROP FUNCTION IF EXISTS asset_favorite_after_delete() CASCADE;
 DROP FUNCTION IF EXISTS asset_is_favorite_after_write() CASCADE;
+DROP FUNCTION IF EXISTS asset_private_delete_audit() CASCADE;
+DROP FUNCTION IF EXISTS user_pin_code_private_lock() CASCADE;
+DROP FUNCTION IF EXISTS asset_live_photo_private() CASCADE;
 DROP FUNCTION IF EXISTS gallery_bump_update_id() CASCADE;
 DROP FUNCTION IF EXISTS shared_space_person_delete_audit() CASCADE;
 DROP FUNCTION IF EXISTS shared_space_person_face_delete_audit() CASCADE;
@@ -900,6 +940,7 @@ UPDATE "system_metadata"
      #- '{server,mergePeopleAcrossOwners}'
      #- '{server,spaceEditorsCanAddMembers}'
      #- '{server,spaceEditorsCanChangeRoles}'
+     #- '{server,privateModeMaxUnlockMinutes}'
  WHERE "key" = 'system-config';
 
 -- Gallery's per-type memory switches (memories.types), which Immich's
@@ -919,6 +960,12 @@ UPDATE "user_metadata"
 -- -----------------------------------------------------------------------------
 DELETE FROM "migration_overrides"
  WHERE "name" IN (
+   'function_asset_private_delete_audit',
+   'function_user_pin_code_private_lock',
+   'function_asset_live_photo_private',
+   'trigger_asset_private_delete_audit',
+   'trigger_user_pin_code_private_lock',
+   'trigger_asset_live_photo_private',
    'function_gallery_bump_update_id',
    'function_shared_space_person_delete_audit',
    'function_shared_space_person_face_delete_audit',
@@ -1317,6 +1364,7 @@ DELETE FROM "kysely_migrations"
   '1801650000000-RestoreSpacePersonMetadataAuthors',
   '1802000000000-RaiseAspectClassPanoramaThreshold',
   '1802300000000-AddSharedSpaceWithheldNames',
+  '1802400000000-AddPrivateMode',
   -- Pre-rename name, recorded by builds from before the ledger split: this migration was
   -- renumbered off 1793000000000 when fork PR #1060 took that timestamp, but rolling RC instances
   -- had already recorded the pre-rename name. Drop that row too, or upstream's migrator aborts
@@ -1410,6 +1458,8 @@ BEGIN
        'shared_space_asset_audit', 'shared_space_member_audit',
        'shared_space_audit', 'shared_space_asset', 'shared_space_member',
        'shared_space_withheld_names',
+       'asset_private', 'asset_private_audit',
+       'session_private_unlock', 'user_private_mode',
        'shared_space_album', 'shared_space_album_audit',
        'shared_space_album_user', 'shared_space_album_user_audit',
        'shared_space_album_hidden', 'shared_space_album_hidden_audit',
@@ -1447,7 +1497,8 @@ BEGIN
   SELECT count(*) INTO fork_triggers_left
     FROM pg_trigger
    WHERE tgname IN (
-       'asset_library_delete_audit', 'asset_is_favorite_after_write',
+       'asset_library_delete_audit', 'asset_is_favorite_after_write', 'user_pin_code_private_lock',
+       'asset_live_photo_private',
        'library_after_insert', 'album_soft_delete_shared_space_album'
      );
   IF fork_triggers_left > 0 THEN

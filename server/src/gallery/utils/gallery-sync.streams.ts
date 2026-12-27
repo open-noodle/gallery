@@ -1505,6 +1505,7 @@ const cleanupAuditTables = async (repository: GallerySyncRepository, daysAgo: nu
   await repository.sharedSpacePersonAlias.cleanupAuditTable(daysAgo);
   await repository.faceIdentityFavorite.cleanupAuditTable(daysAgo);
   await repository.personIdentity.cleanupAuditTable(daysAgo);
+  await repository.assetPrivate.cleanupAuditTable(daysAgo);
 };
 
 /** Gallery's sync streams, hooked into SyncService at one spread, one order call and one cleanup call. */

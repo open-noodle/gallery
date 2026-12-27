@@ -9,6 +9,7 @@ import { SystemConfig } from 'src/dtos/config.dto.js';
 import { SystemMetadataKey } from 'src/enum.js';
 import { GalleryRepositories } from 'src/gallery/repositories/index.js';
 import { GalleryBaseService } from 'src/gallery/services/gallery-base.service.js';
+import { isPrivateForOthers } from 'src/gallery/utils/private-outbound.js';
 import { AccessRepository } from 'src/repositories/access.repository.js';
 import { ActivityRepository } from 'src/repositories/activity.repository.js';
 import { AlbumUserRepository } from 'src/repositories/album-user.repository.js';
@@ -432,6 +433,9 @@ export class BaseService extends GalleryBaseService {
   }
 
   protected async addToSharedLink(sharedLink: AuthSharedLink, assetId: string) {
+    if (await isPrivateForOthers(this.accessRepository, assetId)) {
+      return;
+    }
     if (!sharedLink.albumId) {
       await this.sharedLinkRepository.addAssets(sharedLink.id, [assetId]);
       return;

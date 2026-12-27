@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { serverVersion } from 'src/constants.js';
-import { JobStatus } from 'src/enum.js';
+import { AssetVisibility, JobStatus } from 'src/enum.js';
 import { SwitchToImmichRepository } from 'src/gallery/repositories/switch-to-immich.repository.js';
 import { findDatabaseBlock, getShippedMigrations } from 'src/gallery/utils/database-compatibility.js';
 import { AccessRepository } from 'src/repositories/access.repository.js';
@@ -555,13 +555,13 @@ const postTagUpstreamNames = (upstreamNames: string[]) => {
   return upstreamNames.filter((name) => script.includes(`'${name}'`));
 };
 
-const runRevertScript = async (db: Kysely<any>, expectedMigrations: string[] = []) => {
+const runRevertScript = async (db: Kysely<any>, expectedMigrations: string[] = [], extraSettings = '') => {
   const script = readFileSync(join(repoRoot, 'scripts', 'revert-to-immich.sql'), 'utf8')
     .split('\n')
     .filter((line) => !line.startsWith('\\'))
     .join('\n');
   const settings = `SET gallery.revert_token = 'i_accept_data_loss';
-    SET gallery.expected_migrations = '${expectedMigrations.join(',')}';`;
+    SET gallery.expected_migrations = '${expectedMigrations.join(',')}';${extraSettings}`;
   // One connection: the settings belong to the session, and a failed script leaves it in an aborted transaction.
   await db.connection().execute(async (connection) => {
     try {
@@ -607,6 +607,7 @@ describe('revert-to-immich.sql with the expected migrations', { timeout: 60_000 
           pets: 0,
           videoTrims: 0,
           imageAdjustments: 0,
+          privatePhotos: 0,
         });
         const cluster = await db.insertInto('cluster_group').defaultValues().returning('id').executeTakeFirstOrThrow();
         await db
@@ -634,6 +635,118 @@ describe('revert-to-immich.sql with the expected migrations', { timeout: 60_000 
         SELECT to_regclass('shared_space') IS NOT NULL AS "exists"
       `.execute(db);
       expect(rows[0].exists).toBe(true);
+    }));
+});
+
+// Private mode's way back (specs/2026-12-27-private-mode-design.md, "Switching back to Immich" and "Downgrading"):
+// the revert moves private photos to their owners' Locked Folders unless told to leave them ordinary, and the
+// migration's down() refuses while any photo is private. Here because these tests build databases from scratch.
+const newPrivateOwner = async (db: Kysely<any>) => {
+  const cluster = await db.insertInto('cluster_group').defaultValues().returning('id').executeTakeFirstOrThrow();
+  return db
+    .insertInto('user')
+    .values(mediumFactory.userInsert({ clusterGroupId: cluster.id }))
+    .returning('id')
+    .executeTakeFirstOrThrow();
+};
+
+const seedPrivatePhotos = async (db: Kysely<any>) => {
+  const owner = await newPrivateOwner(db);
+  const asset = (visibility: AssetVisibility, extra: Record<string, unknown> = {}) =>
+    mediumFactory.assetInsert({ ownerId: owner.id, visibility, ...extra });
+  const video = asset(AssetVisibility.Hidden);
+  const still = asset(AssetVisibility.Timeline, { livePhotoVideoId: video.id });
+  const archived = asset(AssetVisibility.Archive);
+  const ordinary = asset(AssetVisibility.Timeline);
+  await db.insertInto('asset').values([video, still, archived, ordinary]).execute();
+  const album = await db
+    .insertInto('album')
+    .values(mediumFactory.albumInsert({}))
+    .returning('id')
+    .executeTakeFirstOrThrow();
+  await db.insertInto('album_user').values({ albumId: album.id, userId: owner.id, role: 'owner' }).execute();
+  await db
+    .insertInto('album_asset')
+    .values([still, archived, ordinary].map(({ id }) => ({ albumId: album.id, assetId: id })))
+    .execute();
+  await db
+    .insertInto('asset_private')
+    .values([video, still, archived].map(({ id }) => ({ assetId: id })))
+    .execute();
+  const ids = { video: video.id, still: still.id, archived: archived.id, ordinary: ordinary.id };
+  const read = async () => {
+    const rows = await db.selectFrom('asset').select(['id', 'visibility']).where('ownerId', '=', owner.id).execute();
+    const inAlbum = await db.selectFrom('album_asset').select('assetId').where('albumId', '=', album.id).execute();
+    const label = (id: string) => Object.entries(ids).find(([, value]) => value === id)![0];
+    return {
+      visibility: Object.fromEntries(rows.map(({ id, visibility }) => [label(id), visibility])),
+      album: inAlbum.map(({ assetId }) => label(assetId)).toSorted(),
+    };
+  };
+  return { ids, read };
+};
+
+describe('private photos on the way back', { timeout: 60_000 }, () => {
+  it('moves them to the Locked Folder when switching to Immich', () =>
+    withDatabase('migration_test_revert_private_locked', async (db) => {
+      await bootGallery(db);
+      const { read } = await seedPrivatePhotos(db);
+      await runRevertScript(db, await expectedNames());
+      expect(await read()).toEqual({
+        visibility: { video: 'hidden', still: 'locked', archived: 'locked', ordinary: 'timeline' },
+        album: ['ordinary'],
+      });
+      await bootStockImmich(db);
+    }));
+
+  it('leaves them as ordinary photos when asked to', () =>
+    withDatabase('migration_test_revert_private_ordinary', async (db) => {
+      await bootGallery(db);
+      const { read } = await seedPrivatePhotos(db);
+      await runRevertScript(db, await expectedNames(), "\n    SET gallery.private_photos = 'ordinary';");
+      expect(await read()).toEqual({
+        visibility: { video: 'hidden', still: 'timeline', archived: 'archive', ordinary: 'timeline' },
+        album: ['archived', 'ordinary', 'still'],
+      });
+    }));
+
+  it('refuses to undo the migration while a photo is private, changing nothing', () =>
+    withDatabase('migration_test_private_down', async (db) => {
+      const repo = createRepo(db);
+      await repo.runMigrations();
+      const { read } = await seedPrivatePhotos(db);
+      const before = await read();
+      const galleryBefore = await ledgerNames(db, 'gallery_migrations');
+      expect(galleryBefore.at(-1)).toBe('1802400000000-AddPrivateMode');
+
+      await expect(repo.revertLastMigration()).rejects.toThrow('immich-admin private-photos --to-locked');
+
+      expect(await ledgerNames(db, 'gallery_migrations')).toEqual(galleryBefore);
+      expect(await db.selectFrom('asset_private').select('assetId').execute()).toHaveLength(3);
+      expect(await read()).toEqual(before);
+    }));
+
+  it('makes a video half private when it is linked to a private still', () =>
+    withDatabase('migration_test_private_live_photo', async (db) => {
+      await bootGallery(db);
+      const owner = await newPrivateOwner(db);
+      const [video, privateStill, otherVideo, plainStill] = [
+        mediumFactory.assetInsert({ ownerId: owner.id, visibility: AssetVisibility.Hidden }),
+        mediumFactory.assetInsert({ ownerId: owner.id }),
+        mediumFactory.assetInsert({ ownerId: owner.id, visibility: AssetVisibility.Hidden }),
+        mediumFactory.assetInsert({ ownerId: owner.id }),
+      ];
+      await db.insertInto('asset').values([video, privateStill, otherVideo, plainStill]).execute();
+      await db.insertInto('asset_private').values({ assetId: privateStill.id }).execute();
+
+      await db.updateTable('asset').set({ livePhotoVideoId: video.id }).where('id', '=', privateStill.id).execute();
+      await db.updateTable('asset').set({ livePhotoVideoId: otherVideo.id }).where('id', '=', plainStill.id).execute();
+      // Linking again, and unlinking, change nothing more.
+      await db.updateTable('asset').set({ livePhotoVideoId: video.id }).where('id', '=', privateStill.id).execute();
+      await db.updateTable('asset').set({ livePhotoVideoId: null }).where('id', '=', privateStill.id).execute();
+
+      const rows = await db.selectFrom('asset_private').select('assetId').execute();
+      expect(rows.map(({ assetId }) => assetId).toSorted()).toEqual([video.id, privateStill.id].toSorted());
     }));
 });
 

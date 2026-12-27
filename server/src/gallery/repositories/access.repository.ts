@@ -1,8 +1,10 @@
-import { type ExpressionBuilder, type Kysely, type ReferenceExpression } from 'kysely';
+import { sql, type ExpressionBuilder, type Kysely, type ReferenceExpression } from 'kysely';
 import { ChunkedSet, DummyValue, GenerateSql } from 'src/decorators.js';
 import { AssetVisibility, SharedSpaceRole } from 'src/enum.js';
+import { isPrivate, notPrivateFor, privateUnlocked, type PrivateViewer } from 'src/gallery/utils/asset-private.js';
 import { DB } from 'src/schema/index.js';
 import { withDefaultVisibility } from 'src/utils/database.js';
+import { asBaseEb } from 'src/utils/shared-link-space-tether.js';
 import {
   sharedWithViewer,
   spaceAlbumAssetExists,
@@ -537,5 +539,111 @@ export class SharedSpaceAccess {
       .where((eb) => sharedWithViewer(eb, { scope: { memberUserId: userId }, albumTimelineGate: 'none' }))
       .execute()
       .then((rows) => new Set(rows.map((row) => row.tagId)));
+  }
+}
+
+/** What the ids of a permission name: the photo itself, one of its files, or one of its faces. */
+export type PrivateIdKind = 'asset' | 'assetFile' | 'face';
+
+/** Private mode (specs/2026-12-27-private-mode-design.md, "By-id access narrows in `checkAccess`"). */
+export class AssetPrivateAccess {
+  constructor(private db: Kysely<DB>) {}
+
+  /** Whether the photo is marked private, for the owner's `isPrivate` field on the asset response. */
+  @GenerateSql({ params: [DummyValue.UUID] })
+  async isMarked(assetId: string): Promise<boolean> {
+    const row = await this.db
+      .selectFrom('asset')
+      .select((eb) => isPrivate(eb, 'asset.id').as('isPrivate'))
+      .where('asset.id', '=', assetId)
+      .executeTakeFirst();
+    return !!row?.isPrivate;
+  }
+
+  /**
+  The ids whose photo the viewer may not see: a private photo that is not the viewer's own while their session is
+  unlocked (no viewer: every private photo), or a Live Photo video half whose still is such a photo. checkAccess drops
+  them from what it grants. Ids of rows that do not exist are not returned; nothing grants those anyway.
+  */
+  @GenerateSql({ params: [{ userId: DummyValue.UUID, sessionId: DummyValue.UUID }, 'asset', DummyValue.UUID_SET] })
+  @ChunkedSet({ paramIndex: 2 })
+  async getDeniedIds(viewer: PrivateViewer | undefined, kind: PrivateIdKind, ids: Set<string>) {
+    if (ids.size === 0) {
+      return new Set<string>();
+    }
+
+    const denied = (eb: ExpressionBuilder<DB, 'asset'>) =>
+      eb.or([
+        eb.not(notPrivateFor(eb, viewer)),
+        eb.exists(
+          eb
+            .selectFrom('asset as still')
+            .select(eb.lit(1).as('denied'))
+            .whereRef('still.livePhotoVideoId', '=', 'asset.id')
+            .where((still) => still.not(notPrivateFor(asBaseEb(still), viewer, 'still.id', 'still.ownerId'))),
+        ),
+      ]);
+
+    const rows = await (kind === 'asset'
+      ? this.db
+          .selectFrom('asset')
+          .select('asset.id')
+          .where('asset.id', 'in', [...ids])
+          .where(denied)
+          .execute()
+      : kind === 'assetFile'
+        ? this.db
+            .selectFrom('asset_file')
+            .innerJoin('asset', 'asset.id', 'asset_file.assetId')
+            .select('asset_file.id')
+            .where('asset_file.id', 'in', [...ids])
+            .where(denied)
+            .execute()
+        : this.db
+            .selectFrom('asset_face')
+            .innerJoin('asset', 'asset.id', 'asset_face.assetId')
+            .select('asset_face.id')
+            .where('asset_face.id', 'in', [...ids])
+            .where(denied)
+            .execute());
+    return new Set(rows.map((row) => row.id));
+  }
+
+  /**
+  Who may get a websocket push carrying these photos, sent to `userId`: `privateIds` are the private ones (a Live
+  Photo video half through its still), and `sessionIds` the user's sessions unlocked for the private ones they own.
+  A private photo of someone else is pushed to nobody. With no private photo among `assetIds` it costs one query.
+  */
+  @GenerateSql({ params: [DummyValue.UUID, DummyValue.UUID_SET] })
+  async getPrivatePushRecipients(userId: string, assetIds: Set<string>) {
+    const privateIds = await this.getDeniedIds(undefined, 'asset', assetIds);
+    if (privateIds.size === 0) {
+      return { privateIds, ownedIds: new Set<string>(), sessionIds: [] as string[] };
+    }
+
+    const [owned, sessions] = await Promise.all([
+      this.db
+        .selectFrom('asset')
+        .select('asset.id')
+        .where('asset.id', 'in', [...privateIds])
+        .where('asset.ownerId', '=', userId)
+        .execute(),
+      this.db.selectFrom('session').select('session.id').where('session.userId', '=', userId).execute(),
+    ]);
+    const ownedIds = new Set(owned.map((row) => row.id));
+    if (ownedIds.size === 0 || sessions.length === 0) {
+      return { privateIds, ownedIds, sessionIds: [] as string[] };
+    }
+
+    const unlocked = (await this.db
+      .selectNoFrom((eb) =>
+        sessions.map(({ id }, index) => sql<boolean>`${privateUnlocked(asBaseEb(eb), id)}`.as(`s${index}`)),
+      )
+      .executeTakeFirstOrThrow()) as Record<string, boolean>;
+    return {
+      privateIds,
+      ownedIds,
+      sessionIds: sessions.filter((_, index) => unlocked[`s${index}`]).map(({ id }) => id),
+    };
   }
 }

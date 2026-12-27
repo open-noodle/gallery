@@ -19,10 +19,22 @@ select
   "asset_favorite"."updateId"
 from
   "asset_favorite" as "asset_favorite"
+  inner join "asset" on "asset"."id" = "asset_favorite"."assetId"
 where
   "asset_favorite"."updateId" < $1
   and "asset_favorite"."updateId" > $2
   and "asset_favorite"."userId" = $3
+  and (
+    "asset"."ownerId" = $4::uuid
+    or not exists (
+      select
+        1 as "private"
+      from
+        "asset_private"
+      where
+        "asset_private"."assetId" = "asset_favorite"."assetId"
+    )
+  )
 order by
   "asset_favorite"."updateId" asc
 
@@ -59,33 +71,144 @@ select
   "shared_space"."description",
   "shared_space"."color",
   "shared_space"."createdById",
-  "shared_space"."thumbnailAssetId",
-  "shared_space"."thumbnailCropY",
   "shared_space"."faceRecognitionEnabled",
   "shared_space"."petsEnabled",
   "shared_space"."lastActivityAt",
   "shared_space"."createdAt",
   "shared_space"."updatedAt",
-  "shared_space"."updateId"
+  "shared_space"."updateId",
+  case
+    when exists (
+      select
+        1 as "hidden"
+      from
+        "asset" as "cover"
+      where
+        "cover"."id" = "shared_space"."thumbnailAssetId"
+        and not not exists (
+          select
+            1 as "private"
+          from
+            "asset_private"
+          where
+            "asset_private"."assetId" = "cover"."id"
+        )
+    ) then (
+      (
+        select
+          "asset"."id"
+        from
+          "asset"
+        where
+          (
+            exists (
+              select
+                1 as "exists"
+              from
+                "shared_space_asset"
+              where
+                "shared_space_asset"."assetId" = "asset"."id"
+                and "shared_space_asset"."spaceId" = "shared_space"."id"
+            )
+            or exists (
+              select
+                1 as "exists"
+              from
+                "shared_space_library"
+              where
+                "shared_space_library"."libraryId" = "asset"."libraryId"
+                and "shared_space_library"."spaceId" = "shared_space"."id"
+            )
+            or (
+              exists (
+                select
+                  1 as "exists"
+                from
+                  "shared_space_album"
+                  inner join "album_asset" on "album_asset"."albumId" = "shared_space_album"."albumId"
+                  inner join "album" as "linked_album" on "linked_album"."id" = "shared_space_album"."albumId"
+                  and "linked_album"."deletedAt" is null
+                where
+                  "album_asset"."assetId" = "asset"."id"
+                  and "shared_space_album"."spaceId" = "shared_space"."id"
+                  and "shared_space_album"."showInTimeline" = $1
+              )
+              or exists (
+                select
+                  1 as "exists"
+                from
+                  "shared_space_album"
+                  inner join "album_space_asset" on "album_space_asset"."albumId" = "shared_space_album"."albumId"
+                  and "album_space_asset"."spaceId" = "shared_space_album"."spaceId"
+                  inner join "album" as "linked_album" on "linked_album"."id" = "shared_space_album"."albumId"
+                  and "linked_album"."deletedAt" is null
+                where
+                  "album_space_asset"."assetId" = "asset"."id"
+                  and "shared_space_album"."spaceId" = "shared_space"."id"
+                  and "shared_space_album"."showInTimeline" = $2
+              )
+            )
+          )
+          and "asset"."deletedAt" is null
+          and "asset"."isOffline" = $3
+          and "asset"."visibility" in ($4, $5)
+          and "asset"."type" = $6
+          and "asset"."thumbhash" is not null
+          and not exists (
+            select
+              1 as "private"
+            from
+              "asset_private"
+            where
+              "asset_private"."assetId" = "asset"."id"
+          )
+        order by
+          "asset"."fileCreatedAt" desc,
+          "asset"."id" asc
+        limit
+          $7
+      )
+    )
+    else "shared_space"."thumbnailAssetId"
+  end as "thumbnailAssetId",
+  case
+    when exists (
+      select
+        1 as "hidden"
+      from
+        "asset" as "cover"
+      where
+        "cover"."id" = "shared_space"."thumbnailAssetId"
+        and not not exists (
+          select
+            1 as "private"
+          from
+            "asset_private"
+          where
+            "asset_private"."assetId" = "cover"."id"
+        )
+    ) then null
+    else "shared_space"."thumbnailCropY"
+  end as "thumbnailCropY"
 from
   "shared_space" as "shared_space"
 where
-  "shared_space"."updateId" < $1
-  and "shared_space"."updateId" > $2
+  "shared_space"."updateId" < $8
+  and "shared_space"."updateId" > $9
   and "shared_space"."id" in (
     select
       "shared_space"."id"
     from
       "shared_space"
     where
-      "shared_space"."createdById" = $3
+      "shared_space"."createdById" = $10
     union
     select
       "shared_space_member"."spaceId" as "id"
     from
       "shared_space_member"
     where
-      "shared_space_member"."userId" = $4
+      "shared_space_member"."userId" = $11
   )
 order by
   "shared_space"."updateId" asc
@@ -193,7 +316,51 @@ select
     "asset"."duration"
   ) as "duration",
   "asset"."livePhotoVideoId",
-  "asset"."stackId",
+  case
+    when (
+      exists (
+        (
+          select
+            1 as "one"
+          from
+            "asset" as "member"
+          where
+            "member"."stackId" = "asset"."stackId"
+            and "member"."deletedAt" is null
+            and "member"."visibility" in ('timeline', 'archive')
+            and not not exists (
+              select
+                1 as "private"
+              from
+                "asset_private"
+              where
+                "asset_private"."assetId" = "member"."id"
+            )
+        )
+      )
+      and (
+        (
+          select
+            count(*) as "count"
+          from
+            "asset" as "member"
+          where
+            "member"."stackId" = "asset"."stackId"
+            and "member"."deletedAt" is null
+            and "member"."visibility" in ('timeline', 'archive')
+            and not exists (
+              select
+                1 as "private"
+              from
+                "asset_private"
+              where
+                "asset_private"."assetId" = "member"."id"
+            )
+        )
+      ) < 2
+    ) then null
+    else "asset"."stackId"
+  end as "stackId",
   "asset"."libraryId",
   "asset"."width",
   "asset"."height",
@@ -216,7 +383,17 @@ where
   and "shared_space_asset"."updateId" <= $3
   and "shared_space_asset"."updateId" > $4
   and "shared_space_asset"."spaceId" = $5
-  and "asset"."visibility" in ($6, $7)
+  and (
+    "asset"."visibility" in ($6, $7)
+    and not exists (
+      select
+        1 as "private"
+      from
+        "asset_private"
+      where
+        "asset_private"."assetId" = "asset"."id"
+    )
+  )
   and "asset"."deletedAt" is null
 order by
   "shared_space_asset"."updateId" asc
@@ -247,7 +424,51 @@ select
     "asset"."duration"
   ) as "duration",
   "asset"."livePhotoVideoId",
-  "asset"."stackId",
+  case
+    when (
+      exists (
+        (
+          select
+            1 as "one"
+          from
+            "asset" as "member"
+          where
+            "member"."stackId" = "asset"."stackId"
+            and "member"."deletedAt" is null
+            and "member"."visibility" in ('timeline', 'archive')
+            and not not exists (
+              select
+                1 as "private"
+              from
+                "asset_private"
+              where
+                "asset_private"."assetId" = "member"."id"
+            )
+        )
+      )
+      and (
+        (
+          select
+            count(*) as "count"
+          from
+            "asset" as "member"
+          where
+            "member"."stackId" = "asset"."stackId"
+            and "member"."deletedAt" is null
+            and "member"."visibility" in ('timeline', 'archive')
+            and not exists (
+              select
+                1 as "private"
+              from
+                "asset_private"
+              where
+                "asset_private"."assetId" = "member"."id"
+            )
+        )
+      ) < 2
+    ) then null
+    else "asset"."stackId"
+  end as "stackId",
   "asset"."libraryId",
   "asset"."width",
   "asset"."height",
@@ -283,7 +504,17 @@ where
     where
       "shared_space_member"."userId" = $5
   )
-  and "asset"."visibility" in ($6, $7)
+  and (
+    "asset"."visibility" in ($6, $7)
+    and not exists (
+      select
+        1 as "private"
+      from
+        "asset_private"
+      where
+        "asset_private"."assetId" = "asset"."id"
+    )
+  )
   and "asset"."deletedAt" is null
 order by
   "shared_space_asset"."updateId" asc
@@ -314,7 +545,51 @@ select
     "asset"."duration"
   ) as "duration",
   "asset"."livePhotoVideoId",
-  "asset"."stackId",
+  case
+    when (
+      exists (
+        (
+          select
+            1 as "one"
+          from
+            "asset" as "member"
+          where
+            "member"."stackId" = "asset"."stackId"
+            and "member"."deletedAt" is null
+            and "member"."visibility" in ('timeline', 'archive')
+            and not not exists (
+              select
+                1 as "private"
+              from
+                "asset_private"
+              where
+                "asset_private"."assetId" = "member"."id"
+            )
+        )
+      )
+      and (
+        (
+          select
+            count(*) as "count"
+          from
+            "asset" as "member"
+          where
+            "member"."stackId" = "asset"."stackId"
+            and "member"."deletedAt" is null
+            and "member"."visibility" in ('timeline', 'archive')
+            and not exists (
+              select
+                1 as "private"
+              from
+                "asset_private"
+              where
+                "asset_private"."assetId" = "member"."id"
+            )
+        )
+      ) < 2
+    ) then null
+    else "asset"."stackId"
+  end as "stackId",
   "asset"."libraryId",
   "asset"."width",
   "asset"."height",
@@ -351,7 +626,17 @@ where
     where
       "shared_space_member"."userId" = $6
   )
-  and "asset"."visibility" in ($7, $8)
+  and (
+    "asset"."visibility" in ($7, $8)
+    and not exists (
+      select
+        1 as "private"
+      from
+        "asset_private"
+      where
+        "asset_private"."assetId" = "asset"."id"
+    )
+  )
 order by
   "asset"."updateId" asc
 
@@ -392,7 +677,17 @@ where
   and "shared_space_asset"."updateId" <= $2
   and "shared_space_asset"."updateId" > $3
   and "shared_space_asset"."spaceId" = $4
-  and "asset"."visibility" in ($5, $6)
+  and (
+    "asset"."visibility" in ($5, $6)
+    and not exists (
+      select
+        1 as "private"
+      from
+        "asset_private"
+      where
+        "asset_private"."assetId" = "asset"."id"
+    )
+  )
   and "asset"."deletedAt" is null
 order by
   "shared_space_asset"."updateId" asc
@@ -447,7 +742,17 @@ where
     where
       "shared_space_member"."userId" = $4
   )
-  and "asset"."visibility" in ($5, $6)
+  and (
+    "asset"."visibility" in ($5, $6)
+    and not exists (
+      select
+        1 as "private"
+      from
+        "asset_private"
+      where
+        "asset_private"."assetId" = "asset"."id"
+    )
+  )
   and "asset"."deletedAt" is null
 order by
   "shared_space_asset"."updateId" asc
@@ -503,7 +808,17 @@ where
     where
       "shared_space_member"."userId" = $5
   )
-  and "asset"."visibility" in ($6, $7)
+  and (
+    "asset"."visibility" in ($6, $7)
+    and not exists (
+      select
+        1 as "private"
+      from
+        "asset_private"
+      where
+        "asset_private"."assetId" = "asset"."id"
+    )
+  )
 order by
   "asset_exif"."updateId" asc
 
@@ -520,7 +835,17 @@ where
   and "shared_space_asset"."updateId" <= $2
   and "shared_space_asset"."updateId" > $3
   and "shared_space_asset"."spaceId" = $4
-  and "asset"."visibility" in ($5, $6)
+  and (
+    "asset"."visibility" in ($5, $6)
+    and not exists (
+      select
+        1 as "private"
+      from
+        "asset_private"
+      where
+        "asset_private"."assetId" = "asset"."id"
+    )
+  )
   and "asset"."deletedAt" is null
 order by
   "shared_space_asset"."updateId" asc
@@ -579,7 +904,17 @@ where
     where
       "shared_space_member"."userId" = $4
   )
-  and "asset"."visibility" in ($5, $6)
+  and (
+    "asset"."visibility" in ($5, $6)
+    and not exists (
+      select
+        1 as "private"
+      from
+        "asset_private"
+      where
+        "asset_private"."assetId" = "asset"."id"
+    )
+  )
 order by
   "shared_space_asset"."updateId" asc
 
@@ -623,17 +958,106 @@ select
   "stack"."id",
   "stack"."createdAt",
   "stack"."updatedAt",
-  "stack"."primaryAssetId",
+  "asset"."id" as "primaryAssetId",
   "stack"."ownerId",
   "stack"."updateId"
 from
   "stack"
-  inner join "asset" on "asset"."id" = "stack"."primaryAssetId"
+  inner join "asset" on "asset"."stackId" = "stack"."id"
 where
-  "stack"."updateId" < $1
-  and "stack"."updateId" > $2
-  and "stack"."ownerId" != $3
-  and "asset"."visibility" in ($4, $5)
+  (
+    "asset"."id" = case
+      when not exists (
+        select
+          1 as "private"
+        from
+          "asset_private"
+        where
+          "asset_private"."assetId" = "stack"."primaryAssetId"
+      ) then "stack"."primaryAssetId"
+      else (
+        (
+          select
+            "member"."id"
+          from
+            "asset" as "member"
+          where
+            "member"."stackId" = "stack"."id"
+            and "member"."deletedAt" is null
+            and "member"."visibility" in ('timeline', 'archive')
+            and not exists (
+              select
+                1 as "private"
+              from
+                "asset_private"
+              where
+                "asset_private"."assetId" = "member"."id"
+            )
+          order by
+            "member"."fileCreatedAt" asc,
+            "member"."id" asc
+          limit
+            $1
+        )
+      )
+    end
+    and not (
+      exists (
+        (
+          select
+            1 as "one"
+          from
+            "asset" as "member"
+          where
+            "member"."stackId" = "stack"."id"
+            and "member"."deletedAt" is null
+            and "member"."visibility" in ('timeline', 'archive')
+            and not not exists (
+              select
+                1 as "private"
+              from
+                "asset_private"
+              where
+                "asset_private"."assetId" = "member"."id"
+            )
+        )
+      )
+      and (
+        (
+          select
+            count(*) as "count"
+          from
+            "asset" as "member"
+          where
+            "member"."stackId" = "stack"."id"
+            and "member"."deletedAt" is null
+            and "member"."visibility" in ('timeline', 'archive')
+            and not exists (
+              select
+                1 as "private"
+              from
+                "asset_private"
+              where
+                "asset_private"."assetId" = "member"."id"
+            )
+        )
+      ) < 2
+    )
+  )
+  and "stack"."updateId" < $2
+  and "stack"."updateId" > $3
+  and "stack"."ownerId" != $4
+  and (
+    "asset"."visibility" in ($5, $6)
+    and not exists (
+      select
+        1 as "private"
+      from
+        "asset_private"
+      where
+        "asset_private"."assetId" = "asset"."id"
+    )
+  )
   and (
     exists (
       select
@@ -642,7 +1066,7 @@ where
         "shared_space_asset"
         inner join "shared_space_member" on "shared_space_member"."spaceId" = "shared_space_asset"."spaceId"
       where
-        "shared_space_member"."userId" = $6::uuid
+        "shared_space_member"."userId" = $7::uuid
         and "shared_space_asset"."assetId" = "asset"."id"
     )
     or exists (
@@ -652,7 +1076,7 @@ where
         "shared_space_library"
         inner join "shared_space_member" on "shared_space_member"."spaceId" = "shared_space_library"."spaceId"
       where
-        "shared_space_member"."userId" = $7::uuid
+        "shared_space_member"."userId" = $8::uuid
         and "shared_space_library"."libraryId" = "asset"."libraryId"
     )
     or (
@@ -666,7 +1090,7 @@ where
           and "linked_album"."deletedAt" is null
           inner join "shared_space_member" on "shared_space_member"."spaceId" = "shared_space_album"."spaceId"
         where
-          "shared_space_member"."userId" = $8::uuid
+          "shared_space_member"."userId" = $9::uuid
           and "album_asset"."assetId" = "asset"."id"
       )
       or exists (
@@ -680,7 +1104,7 @@ where
           and "linked_album"."deletedAt" is null
           inner join "shared_space_member" on "shared_space_member"."spaceId" = "shared_space_album"."spaceId"
         where
-          "shared_space_member"."userId" = $9::uuid
+          "shared_space_member"."userId" = $10::uuid
           and "album_space_asset"."assetId" = "asset"."id"
       )
     )
@@ -690,50 +1114,218 @@ select
   "stack"."id",
   "stack"."createdAt",
   "stack"."updatedAt",
-  "stack"."primaryAssetId",
+  "asset"."id" as "primaryAssetId",
   "stack"."ownerId",
   "shared_space_asset"."updateId"
 from
   "shared_space_asset"
-  inner join "stack" on "stack"."primaryAssetId" = "shared_space_asset"."assetId"
-  inner join "asset" on "asset"."id" = "stack"."primaryAssetId"
+  inner join "asset" on "asset"."id" = "shared_space_asset"."assetId"
+  inner join "stack" on "stack"."id" = "asset"."stackId"
 where
-  "shared_space_asset"."updateId" < $10
-  and "shared_space_asset"."updateId" > $11
+  (
+    "asset"."id" = case
+      when not exists (
+        select
+          1 as "private"
+        from
+          "asset_private"
+        where
+          "asset_private"."assetId" = "stack"."primaryAssetId"
+      ) then "stack"."primaryAssetId"
+      else (
+        (
+          select
+            "member"."id"
+          from
+            "asset" as "member"
+          where
+            "member"."stackId" = "stack"."id"
+            and "member"."deletedAt" is null
+            and "member"."visibility" in ('timeline', 'archive')
+            and not exists (
+              select
+                1 as "private"
+              from
+                "asset_private"
+              where
+                "asset_private"."assetId" = "member"."id"
+            )
+          order by
+            "member"."fileCreatedAt" asc,
+            "member"."id" asc
+          limit
+            $11
+        )
+      )
+    end
+    and not (
+      exists (
+        (
+          select
+            1 as "one"
+          from
+            "asset" as "member"
+          where
+            "member"."stackId" = "stack"."id"
+            and "member"."deletedAt" is null
+            and "member"."visibility" in ('timeline', 'archive')
+            and not not exists (
+              select
+                1 as "private"
+              from
+                "asset_private"
+              where
+                "asset_private"."assetId" = "member"."id"
+            )
+        )
+      )
+      and (
+        (
+          select
+            count(*) as "count"
+          from
+            "asset" as "member"
+          where
+            "member"."stackId" = "stack"."id"
+            and "member"."deletedAt" is null
+            and "member"."visibility" in ('timeline', 'archive')
+            and not exists (
+              select
+                1 as "private"
+              from
+                "asset_private"
+              where
+                "asset_private"."assetId" = "member"."id"
+            )
+        )
+      ) < 2
+    )
+  )
+  and "shared_space_asset"."updateId" < $12
+  and "shared_space_asset"."updateId" > $13
   and "shared_space_asset"."spaceId" in (
     select
       "shared_space"."id"
     from
       "shared_space"
     where
-      "shared_space"."createdById" = $12
+      "shared_space"."createdById" = $14
     union
     select
       "shared_space_member"."spaceId" as "id"
     from
       "shared_space_member"
     where
-      "shared_space_member"."userId" = $13
+      "shared_space_member"."userId" = $15
   )
-  and "stack"."ownerId" != $14
-  and "asset"."visibility" in ($15, $16)
+  and "stack"."ownerId" != $16
+  and (
+    "asset"."visibility" in ($17, $18)
+    and not exists (
+      select
+        1 as "private"
+      from
+        "asset_private"
+      where
+        "asset_private"."assetId" = "asset"."id"
+    )
+  )
 union
 select
   "stack"."id",
   "stack"."createdAt",
   "stack"."updatedAt",
-  "stack"."primaryAssetId",
+  "asset"."id" as "primaryAssetId",
   "stack"."ownerId",
   "album_asset"."updateId"
 from
   "album_asset"
   inner join "shared_space_album_user" on "shared_space_album_user"."albumId" = "album_asset"."albumId"
-  inner join "stack" on "stack"."primaryAssetId" = "album_asset"."assetId"
-  inner join "asset" on "asset"."id" = "stack"."primaryAssetId"
+  inner join "asset" on "asset"."id" = "album_asset"."assetId"
+  inner join "stack" on "stack"."id" = "asset"."stackId"
 where
-  "album_asset"."updateId" < $17
-  and "album_asset"."updateId" > $18
-  and "shared_space_album_user"."userId" = $19
+  (
+    "asset"."id" = case
+      when not exists (
+        select
+          1 as "private"
+        from
+          "asset_private"
+        where
+          "asset_private"."assetId" = "stack"."primaryAssetId"
+      ) then "stack"."primaryAssetId"
+      else (
+        (
+          select
+            "member"."id"
+          from
+            "asset" as "member"
+          where
+            "member"."stackId" = "stack"."id"
+            and "member"."deletedAt" is null
+            and "member"."visibility" in ('timeline', 'archive')
+            and not exists (
+              select
+                1 as "private"
+              from
+                "asset_private"
+              where
+                "asset_private"."assetId" = "member"."id"
+            )
+          order by
+            "member"."fileCreatedAt" asc,
+            "member"."id" asc
+          limit
+            $19
+        )
+      )
+    end
+    and not (
+      exists (
+        (
+          select
+            1 as "one"
+          from
+            "asset" as "member"
+          where
+            "member"."stackId" = "stack"."id"
+            and "member"."deletedAt" is null
+            and "member"."visibility" in ('timeline', 'archive')
+            and not not exists (
+              select
+                1 as "private"
+              from
+                "asset_private"
+              where
+                "asset_private"."assetId" = "member"."id"
+            )
+        )
+      )
+      and (
+        (
+          select
+            count(*) as "count"
+          from
+            "asset" as "member"
+          where
+            "member"."stackId" = "stack"."id"
+            and "member"."deletedAt" is null
+            and "member"."visibility" in ('timeline', 'archive')
+            and not exists (
+              select
+                1 as "private"
+              from
+                "asset_private"
+              where
+                "asset_private"."assetId" = "member"."id"
+            )
+        )
+      ) < 2
+    )
+  )
+  and "album_asset"."updateId" < $20
+  and "album_asset"."updateId" > $21
+  and "shared_space_album_user"."userId" = $22
   and "album_asset"."albumId" in (
     select
       "shared_space_album"."albumId" as "id"
@@ -748,35 +1340,124 @@ where
         from
           "shared_space"
         where
-          "shared_space"."createdById" = $20
+          "shared_space"."createdById" = $23
         union
         select
           "shared_space_member"."spaceId" as "id"
         from
           "shared_space_member"
         where
-          "shared_space_member"."userId" = $21
+          "shared_space_member"."userId" = $24
       )
   )
-  and "stack"."ownerId" != $22
-  and "asset"."visibility" in ($23, $24)
+  and "stack"."ownerId" != $25
+  and (
+    "asset"."visibility" in ($26, $27)
+    and not exists (
+      select
+        1 as "private"
+      from
+        "asset_private"
+      where
+        "asset_private"."assetId" = "asset"."id"
+    )
+  )
 union
 select
   "stack"."id",
   "stack"."createdAt",
   "stack"."updatedAt",
-  "stack"."primaryAssetId",
+  "asset"."id" as "primaryAssetId",
   "stack"."ownerId",
   "album_space_asset"."updateId"
 from
   "album_space_asset"
   inner join "shared_space_album_user" on "shared_space_album_user"."albumId" = "album_space_asset"."albumId"
-  inner join "stack" on "stack"."primaryAssetId" = "album_space_asset"."assetId"
-  inner join "asset" on "asset"."id" = "stack"."primaryAssetId"
+  inner join "asset" on "asset"."id" = "album_space_asset"."assetId"
+  inner join "stack" on "stack"."id" = "asset"."stackId"
 where
-  "album_space_asset"."updateId" < $25
-  and "album_space_asset"."updateId" > $26
-  and "shared_space_album_user"."userId" = $27
+  (
+    "asset"."id" = case
+      when not exists (
+        select
+          1 as "private"
+        from
+          "asset_private"
+        where
+          "asset_private"."assetId" = "stack"."primaryAssetId"
+      ) then "stack"."primaryAssetId"
+      else (
+        (
+          select
+            "member"."id"
+          from
+            "asset" as "member"
+          where
+            "member"."stackId" = "stack"."id"
+            and "member"."deletedAt" is null
+            and "member"."visibility" in ('timeline', 'archive')
+            and not exists (
+              select
+                1 as "private"
+              from
+                "asset_private"
+              where
+                "asset_private"."assetId" = "member"."id"
+            )
+          order by
+            "member"."fileCreatedAt" asc,
+            "member"."id" asc
+          limit
+            $28
+        )
+      )
+    end
+    and not (
+      exists (
+        (
+          select
+            1 as "one"
+          from
+            "asset" as "member"
+          where
+            "member"."stackId" = "stack"."id"
+            and "member"."deletedAt" is null
+            and "member"."visibility" in ('timeline', 'archive')
+            and not not exists (
+              select
+                1 as "private"
+              from
+                "asset_private"
+              where
+                "asset_private"."assetId" = "member"."id"
+            )
+        )
+      )
+      and (
+        (
+          select
+            count(*) as "count"
+          from
+            "asset" as "member"
+          where
+            "member"."stackId" = "stack"."id"
+            and "member"."deletedAt" is null
+            and "member"."visibility" in ('timeline', 'archive')
+            and not exists (
+              select
+                1 as "private"
+              from
+                "asset_private"
+              where
+                "asset_private"."assetId" = "member"."id"
+            )
+        )
+      ) < 2
+    )
+  )
+  and "album_space_asset"."updateId" < $29
+  and "album_space_asset"."updateId" > $30
+  and "shared_space_album_user"."userId" = $31
   and "album_space_asset"."albumId" in (
     select
       "shared_space_album"."albumId" as "id"
@@ -791,25 +1472,35 @@ where
         from
           "shared_space"
         where
-          "shared_space"."createdById" = $28
+          "shared_space"."createdById" = $32
         union
         select
           "shared_space_member"."spaceId" as "id"
         from
           "shared_space_member"
         where
-          "shared_space_member"."userId" = $29
+          "shared_space_member"."userId" = $33
       )
   )
-  and "stack"."ownerId" != $30
-  and "asset"."visibility" in ($31, $32)
+  and "stack"."ownerId" != $34
+  and (
+    "asset"."visibility" in ($35, $36)
+    and not exists (
+      select
+        1 as "private"
+      from
+        "asset_private"
+      where
+        "asset_private"."assetId" = "asset"."id"
+    )
+  )
   and exists (
     select
       1 as "one"
     from
       "shared_space_album"
       inner join "shared_space_member" on "shared_space_member"."spaceId" = "shared_space_album"."spaceId"
-      and "shared_space_member"."userId" = $33::uuid
+      and "shared_space_member"."userId" = $37::uuid
     where
       "shared_space_album"."albumId" = "album_space_asset"."albumId"
       and "shared_space_album"."spaceId" = "album_space_asset"."spaceId"
@@ -819,22 +1510,101 @@ select
   "stack"."id",
   "stack"."createdAt",
   "stack"."updatedAt",
-  "stack"."primaryAssetId",
+  "asset"."id" as "primaryAssetId",
   "stack"."ownerId",
   "asset"."updateId"
 from
   "asset"
-  inner join "stack" on "stack"."primaryAssetId" = "asset"."id"
+  inner join "stack" on "stack"."id" = "asset"."stackId"
 where
-  "asset"."updateId" < $34
-  and "asset"."updateId" > $35
+  (
+    "asset"."id" = case
+      when not exists (
+        select
+          1 as "private"
+        from
+          "asset_private"
+        where
+          "asset_private"."assetId" = "stack"."primaryAssetId"
+      ) then "stack"."primaryAssetId"
+      else (
+        (
+          select
+            "member"."id"
+          from
+            "asset" as "member"
+          where
+            "member"."stackId" = "stack"."id"
+            and "member"."deletedAt" is null
+            and "member"."visibility" in ('timeline', 'archive')
+            and not exists (
+              select
+                1 as "private"
+              from
+                "asset_private"
+              where
+                "asset_private"."assetId" = "member"."id"
+            )
+          order by
+            "member"."fileCreatedAt" asc,
+            "member"."id" asc
+          limit
+            $38
+        )
+      )
+    end
+    and not (
+      exists (
+        (
+          select
+            1 as "one"
+          from
+            "asset" as "member"
+          where
+            "member"."stackId" = "stack"."id"
+            and "member"."deletedAt" is null
+            and "member"."visibility" in ('timeline', 'archive')
+            and not not exists (
+              select
+                1 as "private"
+              from
+                "asset_private"
+              where
+                "asset_private"."assetId" = "member"."id"
+            )
+        )
+      )
+      and (
+        (
+          select
+            count(*) as "count"
+          from
+            "asset" as "member"
+          where
+            "member"."stackId" = "stack"."id"
+            and "member"."deletedAt" is null
+            and "member"."visibility" in ('timeline', 'archive')
+            and not exists (
+              select
+                1 as "private"
+              from
+                "asset_private"
+              where
+                "asset_private"."assetId" = "member"."id"
+            )
+        )
+      ) < 2
+    )
+  )
+  and "asset"."updateId" < $39
+  and "asset"."updateId" > $40
   and "asset"."libraryId" in (
     select
       "library"."id"
     from
       "library"
     where
-      "library"."ownerId" = $36
+      "library"."ownerId" = $41
       and "library"."deletedAt" is null
     union
     select
@@ -848,18 +1618,28 @@ where
         from
           "shared_space"
         where
-          "shared_space"."createdById" = $37
+          "shared_space"."createdById" = $42
         union
         select
           "shared_space_member"."spaceId" as "id"
         from
           "shared_space_member"
         where
-          "shared_space_member"."userId" = $38
+          "shared_space_member"."userId" = $43
       )
   )
-  and "stack"."ownerId" != $39
-  and "asset"."visibility" in ($40, $41)
+  and "stack"."ownerId" != $44
+  and (
+    "asset"."visibility" in ($45, $46)
+    and not exists (
+      select
+        1 as "private"
+      from
+        "asset_private"
+      where
+        "asset_private"."assetId" = "asset"."id"
+    )
+  )
 order by
   "updateId" asc
 
@@ -868,20 +1648,109 @@ select
   "stack"."id",
   "stack"."createdAt",
   "stack"."updatedAt",
-  "stack"."primaryAssetId",
+  "asset"."id" as "primaryAssetId",
   "stack"."ownerId",
   "shared_space_asset"."updateId"
 from
   "shared_space_asset" as "shared_space_asset"
-  inner join "stack" on "stack"."primaryAssetId" = "shared_space_asset"."assetId"
-  inner join "asset" on "asset"."id" = "stack"."primaryAssetId"
+  inner join "asset" on "asset"."id" = "shared_space_asset"."assetId"
+  inner join "stack" on "stack"."id" = "asset"."stackId"
 where
   "shared_space_asset"."updateId" < $1
   and "shared_space_asset"."updateId" <= $2
   and "shared_space_asset"."updateId" > $3
-  and "shared_space_asset"."spaceId" = $4
-  and "stack"."ownerId" != $5
-  and "asset"."visibility" in ($6, $7)
+  and (
+    "asset"."id" = case
+      when not exists (
+        select
+          1 as "private"
+        from
+          "asset_private"
+        where
+          "asset_private"."assetId" = "stack"."primaryAssetId"
+      ) then "stack"."primaryAssetId"
+      else (
+        (
+          select
+            "member"."id"
+          from
+            "asset" as "member"
+          where
+            "member"."stackId" = "stack"."id"
+            and "member"."deletedAt" is null
+            and "member"."visibility" in ('timeline', 'archive')
+            and not exists (
+              select
+                1 as "private"
+              from
+                "asset_private"
+              where
+                "asset_private"."assetId" = "member"."id"
+            )
+          order by
+            "member"."fileCreatedAt" asc,
+            "member"."id" asc
+          limit
+            $4
+        )
+      )
+    end
+    and not (
+      exists (
+        (
+          select
+            1 as "one"
+          from
+            "asset" as "member"
+          where
+            "member"."stackId" = "stack"."id"
+            and "member"."deletedAt" is null
+            and "member"."visibility" in ('timeline', 'archive')
+            and not not exists (
+              select
+                1 as "private"
+              from
+                "asset_private"
+              where
+                "asset_private"."assetId" = "member"."id"
+            )
+        )
+      )
+      and (
+        (
+          select
+            count(*) as "count"
+          from
+            "asset" as "member"
+          where
+            "member"."stackId" = "stack"."id"
+            and "member"."deletedAt" is null
+            and "member"."visibility" in ('timeline', 'archive')
+            and not exists (
+              select
+                1 as "private"
+              from
+                "asset_private"
+              where
+                "asset_private"."assetId" = "member"."id"
+            )
+        )
+      ) < 2
+    )
+  )
+  and "shared_space_asset"."spaceId" = $5
+  and "stack"."ownerId" != $6
+  and (
+    "asset"."visibility" in ($7, $8)
+    and not exists (
+      select
+        1 as "private"
+      from
+        "asset_private"
+      where
+        "asset_private"."assetId" = "asset"."id"
+    )
+  )
 order by
   "shared_space_asset"."updateId" asc
 
@@ -890,50 +1759,228 @@ select
   "stack"."id",
   "stack"."createdAt",
   "stack"."updatedAt",
-  "stack"."primaryAssetId",
+  "asset"."id" as "primaryAssetId",
   "stack"."ownerId",
   "album_asset"."updateId"
 from
   "album_asset"
   inner join "album" on "album"."id" = "album_asset"."albumId"
-  inner join "stack" on "stack"."primaryAssetId" = "album_asset"."assetId"
-  inner join "asset" on "asset"."id" = "stack"."primaryAssetId"
+  inner join "asset" on "asset"."id" = "album_asset"."assetId"
+  inner join "stack" on "stack"."id" = "asset"."stackId"
 where
-  "album_asset"."albumId" = $1
+  (
+    "asset"."id" = case
+      when not exists (
+        select
+          1 as "private"
+        from
+          "asset_private"
+        where
+          "asset_private"."assetId" = "stack"."primaryAssetId"
+      ) then "stack"."primaryAssetId"
+      else (
+        (
+          select
+            "member"."id"
+          from
+            "asset" as "member"
+          where
+            "member"."stackId" = "stack"."id"
+            and "member"."deletedAt" is null
+            and "member"."visibility" in ('timeline', 'archive')
+            and not exists (
+              select
+                1 as "private"
+              from
+                "asset_private"
+              where
+                "asset_private"."assetId" = "member"."id"
+            )
+          order by
+            "member"."fileCreatedAt" asc,
+            "member"."id" asc
+          limit
+            $1
+        )
+      )
+    end
+    and not (
+      exists (
+        (
+          select
+            1 as "one"
+          from
+            "asset" as "member"
+          where
+            "member"."stackId" = "stack"."id"
+            and "member"."deletedAt" is null
+            and "member"."visibility" in ('timeline', 'archive')
+            and not not exists (
+              select
+                1 as "private"
+              from
+                "asset_private"
+              where
+                "asset_private"."assetId" = "member"."id"
+            )
+        )
+      )
+      and (
+        (
+          select
+            count(*) as "count"
+          from
+            "asset" as "member"
+          where
+            "member"."stackId" = "stack"."id"
+            and "member"."deletedAt" is null
+            and "member"."visibility" in ('timeline', 'archive')
+            and not exists (
+              select
+                1 as "private"
+              from
+                "asset_private"
+              where
+                "asset_private"."assetId" = "member"."id"
+            )
+        )
+      ) < 2
+    )
+  )
+  and "album_asset"."albumId" = $2
   and "album"."deletedAt" is null
-  and "album_asset"."updateId" < $2
-  and "album_asset"."updateId" <= $3
-  and "album_asset"."updateId" > $4
-  and "stack"."ownerId" != $5
-  and "asset"."visibility" in ($6, $7)
+  and "album_asset"."updateId" < $3
+  and "album_asset"."updateId" <= $4
+  and "album_asset"."updateId" > $5
+  and "stack"."ownerId" != $6
+  and (
+    "asset"."visibility" in ($7, $8)
+    and not exists (
+      select
+        1 as "private"
+      from
+        "asset_private"
+      where
+        "asset_private"."assetId" = "asset"."id"
+    )
+  )
 union
 select
   "stack"."id",
   "stack"."createdAt",
   "stack"."updatedAt",
-  "stack"."primaryAssetId",
+  "asset"."id" as "primaryAssetId",
   "stack"."ownerId",
   "album_space_asset"."updateId"
 from
   "album_space_asset"
   inner join "album" on "album"."id" = "album_space_asset"."albumId"
-  inner join "stack" on "stack"."primaryAssetId" = "album_space_asset"."assetId"
-  inner join "asset" on "asset"."id" = "stack"."primaryAssetId"
+  inner join "asset" on "asset"."id" = "album_space_asset"."assetId"
+  inner join "stack" on "stack"."id" = "asset"."stackId"
 where
-  "album_space_asset"."albumId" = $8
+  (
+    "asset"."id" = case
+      when not exists (
+        select
+          1 as "private"
+        from
+          "asset_private"
+        where
+          "asset_private"."assetId" = "stack"."primaryAssetId"
+      ) then "stack"."primaryAssetId"
+      else (
+        (
+          select
+            "member"."id"
+          from
+            "asset" as "member"
+          where
+            "member"."stackId" = "stack"."id"
+            and "member"."deletedAt" is null
+            and "member"."visibility" in ('timeline', 'archive')
+            and not exists (
+              select
+                1 as "private"
+              from
+                "asset_private"
+              where
+                "asset_private"."assetId" = "member"."id"
+            )
+          order by
+            "member"."fileCreatedAt" asc,
+            "member"."id" asc
+          limit
+            $9
+        )
+      )
+    end
+    and not (
+      exists (
+        (
+          select
+            1 as "one"
+          from
+            "asset" as "member"
+          where
+            "member"."stackId" = "stack"."id"
+            and "member"."deletedAt" is null
+            and "member"."visibility" in ('timeline', 'archive')
+            and not not exists (
+              select
+                1 as "private"
+              from
+                "asset_private"
+              where
+                "asset_private"."assetId" = "member"."id"
+            )
+        )
+      )
+      and (
+        (
+          select
+            count(*) as "count"
+          from
+            "asset" as "member"
+          where
+            "member"."stackId" = "stack"."id"
+            and "member"."deletedAt" is null
+            and "member"."visibility" in ('timeline', 'archive')
+            and not exists (
+              select
+                1 as "private"
+              from
+                "asset_private"
+              where
+                "asset_private"."assetId" = "member"."id"
+            )
+        )
+      ) < 2
+    )
+  )
+  and "album_space_asset"."albumId" = $10
   and "album"."deletedAt" is null
-  and "album_space_asset"."updateId" < $9
-  and "album_space_asset"."updateId" <= $10
-  and "album_space_asset"."updateId" > $11
-  and "stack"."ownerId" != $12
-  and "asset"."visibility" in ($13, $14)
+  and "album_space_asset"."updateId" < $11
+  and "album_space_asset"."updateId" <= $12
+  and "album_space_asset"."updateId" > $13
+  and "stack"."ownerId" != $14
+  and (
+    "asset"."visibility" in ($15, $16)
+    and not exists (
+      select
+        1 as "private"
+      from
+        "asset_private"
+      where
+        "asset_private"."assetId" = "asset"."id"
+    )
+  )
   and exists (
     select
       1 as "one"
     from
       "shared_space_album"
       inner join "shared_space_member" on "shared_space_member"."spaceId" = "shared_space_album"."spaceId"
-      and "shared_space_member"."userId" = $15::uuid
+      and "shared_space_member"."userId" = $17::uuid
     where
       "shared_space_album"."albumId" = "album_space_asset"."albumId"
       and "shared_space_album"."spaceId" = "album_space_asset"."spaceId"
@@ -946,19 +1993,108 @@ select
   "stack"."id",
   "stack"."createdAt",
   "stack"."updatedAt",
-  "stack"."primaryAssetId",
+  "asset"."id" as "primaryAssetId",
   "stack"."ownerId",
   "asset"."updateId"
 from
   "asset" as "asset"
-  inner join "stack" on "stack"."primaryAssetId" = "asset"."id"
+  inner join "stack" on "stack"."id" = "asset"."stackId"
 where
   "asset"."updateId" < $1
   and "asset"."updateId" <= $2
   and "asset"."updateId" > $3
-  and "asset"."libraryId" = $4
-  and "stack"."ownerId" != $5
-  and "asset"."visibility" in ($6, $7)
+  and (
+    "asset"."id" = case
+      when not exists (
+        select
+          1 as "private"
+        from
+          "asset_private"
+        where
+          "asset_private"."assetId" = "stack"."primaryAssetId"
+      ) then "stack"."primaryAssetId"
+      else (
+        (
+          select
+            "member"."id"
+          from
+            "asset" as "member"
+          where
+            "member"."stackId" = "stack"."id"
+            and "member"."deletedAt" is null
+            and "member"."visibility" in ('timeline', 'archive')
+            and not exists (
+              select
+                1 as "private"
+              from
+                "asset_private"
+              where
+                "asset_private"."assetId" = "member"."id"
+            )
+          order by
+            "member"."fileCreatedAt" asc,
+            "member"."id" asc
+          limit
+            $4
+        )
+      )
+    end
+    and not (
+      exists (
+        (
+          select
+            1 as "one"
+          from
+            "asset" as "member"
+          where
+            "member"."stackId" = "stack"."id"
+            and "member"."deletedAt" is null
+            and "member"."visibility" in ('timeline', 'archive')
+            and not not exists (
+              select
+                1 as "private"
+              from
+                "asset_private"
+              where
+                "asset_private"."assetId" = "member"."id"
+            )
+        )
+      )
+      and (
+        (
+          select
+            count(*) as "count"
+          from
+            "asset" as "member"
+          where
+            "member"."stackId" = "stack"."id"
+            and "member"."deletedAt" is null
+            and "member"."visibility" in ('timeline', 'archive')
+            and not exists (
+              select
+                1 as "private"
+              from
+                "asset_private"
+              where
+                "asset_private"."assetId" = "member"."id"
+            )
+        )
+      ) < 2
+    )
+  )
+  and "asset"."libraryId" = $5
+  and "stack"."ownerId" != $6
+  and (
+    "asset"."visibility" in ($7, $8)
+    and not exists (
+      select
+        1 as "private"
+      from
+        "asset_private"
+      where
+        "asset_private"."assetId" = "asset"."id"
+    )
+  )
 order by
   "asset"."updateId" asc
 
@@ -1090,7 +2226,51 @@ select
     "asset"."duration"
   ) as "duration",
   "asset"."livePhotoVideoId",
-  "asset"."stackId",
+  case
+    when (
+      exists (
+        (
+          select
+            1 as "one"
+          from
+            "asset" as "member"
+          where
+            "member"."stackId" = "asset"."stackId"
+            and "member"."deletedAt" is null
+            and "member"."visibility" in ('timeline', 'archive')
+            and not not exists (
+              select
+                1 as "private"
+              from
+                "asset_private"
+              where
+                "asset_private"."assetId" = "member"."id"
+            )
+        )
+      )
+      and (
+        (
+          select
+            count(*) as "count"
+          from
+            "asset" as "member"
+          where
+            "member"."stackId" = "asset"."stackId"
+            and "member"."deletedAt" is null
+            and "member"."visibility" in ('timeline', 'archive')
+            and not exists (
+              select
+                1 as "private"
+              from
+                "asset_private"
+              where
+                "asset_private"."assetId" = "member"."id"
+            )
+        )
+      ) < 2
+    ) then null
+    else "asset"."stackId"
+  end as "stackId",
   "asset"."libraryId",
   "asset"."width",
   "asset"."height",
@@ -1115,9 +2295,27 @@ where
   and (
     "asset"."ownerId" = $6
     or (
-      "asset"."visibility" in ($7, $8)
+      (
+        "asset"."visibility" in ($7, $8)
+        and not exists (
+          select
+            1 as "private"
+          from
+            "asset_private"
+          where
+            "asset_private"."assetId" = "asset"."id"
+        )
+      )
       and "asset"."deletedAt" is null
     )
+  )
+  and not exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "asset"."id"
   )
 order by
   "asset"."updateId" asc
@@ -1148,7 +2346,51 @@ select
     "asset"."duration"
   ) as "duration",
   "asset"."livePhotoVideoId",
-  "asset"."stackId",
+  case
+    when (
+      exists (
+        (
+          select
+            1 as "one"
+          from
+            "asset" as "member"
+          where
+            "member"."stackId" = "asset"."stackId"
+            and "member"."deletedAt" is null
+            and "member"."visibility" in ('timeline', 'archive')
+            and not not exists (
+              select
+                1 as "private"
+              from
+                "asset_private"
+              where
+                "asset_private"."assetId" = "member"."id"
+            )
+        )
+      )
+      and (
+        (
+          select
+            count(*) as "count"
+          from
+            "asset" as "member"
+          where
+            "member"."stackId" = "asset"."stackId"
+            and "member"."deletedAt" is null
+            and "member"."visibility" in ('timeline', 'archive')
+            and not exists (
+              select
+                1 as "private"
+              from
+                "asset_private"
+              where
+                "asset_private"."assetId" = "member"."id"
+            )
+        )
+      ) < 2
+    ) then null
+    else "asset"."stackId"
+  end as "stackId",
   "asset"."libraryId",
   "asset"."width",
   "asset"."height",
@@ -1201,7 +2443,25 @@ where
   )
   and (
     "asset"."ownerId" = $7
-    or "asset"."visibility" in ($8, $9)
+    or (
+      "asset"."visibility" in ($8, $9)
+      and not exists (
+        select
+          1 as "private"
+        from
+          "asset_private"
+        where
+          "asset_private"."assetId" = "asset"."id"
+      )
+    )
+  )
+  and not exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "asset"."id"
   )
 order by
   "asset"."updateId" asc
@@ -1337,9 +2597,27 @@ where
   and (
     "asset"."ownerId" = $5
     or (
-      "asset"."visibility" in ($6, $7)
+      (
+        "asset"."visibility" in ($6, $7)
+        and not exists (
+          select
+            1 as "private"
+          from
+            "asset_private"
+          where
+            "asset_private"."assetId" = "asset"."id"
+        )
+      )
       and "asset"."deletedAt" is null
     )
+  )
+  and not exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "asset"."id"
   )
 order by
   "asset"."updateId" asc
@@ -1411,7 +2689,25 @@ where
   )
   and (
     "asset"."ownerId" = $6
-    or "asset"."visibility" in ($7, $8)
+    or (
+      "asset"."visibility" in ($7, $8)
+      and not exists (
+        select
+          1 as "private"
+        from
+          "asset_private"
+        where
+          "asset_private"."assetId" = "asset"."id"
+      )
+    )
+  )
+  and not exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "asset_exif"."assetId"
   )
 order by
   "asset_exif"."updateId" asc
@@ -1550,15 +2846,57 @@ select distinct
   "album"."description",
   "album"."createdAt",
   "album"."updatedAt",
-  "album"."albumThumbnailAssetId" as "thumbnailAssetId",
+  case
+    when exists (
+      select
+        1 as "hidden"
+      from
+        "asset" as "cover"
+      where
+        "cover"."id" = "album"."albumThumbnailAssetId"
+        and not not exists (
+          select
+            1 as "private"
+          from
+            "asset_private"
+          where
+            "asset_private"."assetId" = "cover"."id"
+        )
+    ) then (
+      (
+        select
+          "asset"."id"
+        from
+          "album_asset"
+          inner join "asset" on "asset"."id" = "album_asset"."assetId"
+        where
+          "album_asset"."albumId" = "album"."id"
+          and "asset"."deletedAt" is null
+          and not exists (
+            select
+              1 as "private"
+            from
+              "asset_private"
+            where
+              "asset_private"."assetId" = "asset"."id"
+          )
+        order by
+          "asset"."fileCreatedAt" desc,
+          "asset"."id" asc
+        limit
+          $1
+      )
+    )
+    else "album"."albumThumbnailAssetId"
+  end as "thumbnailAssetId",
   "album"."isActivityEnabled",
   "album"."order",
   "album"."updateId"
 from
   "album" as "album"
 where
-  "album"."updateId" < $1
-  and "album"."updateId" > $2
+  "album"."updateId" < $2
+  and "album"."updateId" > $3
   and "album"."id" in (
     select
       "shared_space_album"."albumId" as "id"
@@ -1573,14 +2911,14 @@ where
         from
           "shared_space"
         where
-          "shared_space"."createdById" = $3
+          "shared_space"."createdById" = $4
         union
         select
           "shared_space_member"."spaceId" as "id"
         from
           "shared_space_member"
         where
-          "shared_space_member"."userId" = $4
+          "shared_space_member"."userId" = $5
       )
   )
 order by
@@ -1814,7 +3152,17 @@ where
   and "album_asset"."updateId" < $2
   and "album_asset"."updateId" <= $3
   and "album_asset"."updateId" > $4
-  and "asset"."visibility" in ($5, $6)
+  and (
+    "asset"."visibility" in ($5, $6)
+    and not exists (
+      select
+        1 as "private"
+      from
+        "asset_private"
+      where
+        "asset_private"."assetId" = "asset"."id"
+    )
+  )
   and "asset"."deletedAt" is null
 union
 select
@@ -1829,7 +3177,17 @@ where
   and "album_space_asset"."updateId" < $8
   and "album_space_asset"."updateId" <= $9
   and "album_space_asset"."updateId" > $10
-  and "asset"."visibility" in ($11, $12)
+  and (
+    "asset"."visibility" in ($11, $12)
+    and not exists (
+      select
+        1 as "private"
+      from
+        "asset_private"
+      where
+        "asset_private"."assetId" = "asset"."id"
+    )
+  )
   and exists (
     select
       1 as "one"
@@ -1989,7 +3347,17 @@ where
   )
   and "album_asset"."updateId" < $4
   and "album_asset"."updateId" > $5
-  and "asset"."visibility" in ($6, $7)
+  and (
+    "asset"."visibility" in ($6, $7)
+    and not exists (
+      select
+        1 as "private"
+      from
+        "asset_private"
+      where
+        "asset_private"."assetId" = "asset"."id"
+    )
+  )
 union
 select
   "album_space_asset"."assetId" as "assetId",
@@ -2027,7 +3395,17 @@ where
   )
   and "album_space_asset"."updateId" < $11
   and "album_space_asset"."updateId" > $12
-  and "asset"."visibility" in ($13, $14)
+  and (
+    "asset"."visibility" in ($13, $14)
+    and not exists (
+      select
+        1 as "private"
+      from
+        "asset_private"
+      where
+        "asset_private"."assetId" = "asset"."id"
+    )
+  )
   and exists (
     select
       1 as "one"
@@ -2068,7 +3446,51 @@ select
     "asset"."duration"
   ) as "duration",
   "asset"."livePhotoVideoId",
-  "asset"."stackId",
+  case
+    when (
+      exists (
+        (
+          select
+            1 as "one"
+          from
+            "asset" as "member"
+          where
+            "member"."stackId" = "asset"."stackId"
+            and "member"."deletedAt" is null
+            and "member"."visibility" in ('timeline', 'archive')
+            and not not exists (
+              select
+                1 as "private"
+              from
+                "asset_private"
+              where
+                "asset_private"."assetId" = "member"."id"
+            )
+        )
+      )
+      and (
+        (
+          select
+            count(*) as "count"
+          from
+            "asset" as "member"
+          where
+            "member"."stackId" = "asset"."stackId"
+            and "member"."deletedAt" is null
+            and "member"."visibility" in ('timeline', 'archive')
+            and not exists (
+              select
+                1 as "private"
+              from
+                "asset_private"
+              where
+                "asset_private"."assetId" = "member"."id"
+            )
+        )
+      ) < 2
+    ) then null
+    else "asset"."stackId"
+  end as "stackId",
   "asset"."libraryId",
   "asset"."width",
   "asset"."height",
@@ -2093,7 +3515,17 @@ where
   and "album_asset"."updateId" < $3
   and "album_asset"."updateId" <= $4
   and "album_asset"."updateId" > $5
-  and "asset"."visibility" in ($6, $7)
+  and (
+    "asset"."visibility" in ($6, $7)
+    and not exists (
+      select
+        1 as "private"
+      from
+        "asset_private"
+      where
+        "asset_private"."assetId" = "asset"."id"
+    )
+  )
   and "asset"."deletedAt" is null
 union
 select
@@ -2121,7 +3553,51 @@ select
     "asset"."duration"
   ) as "duration",
   "asset"."livePhotoVideoId",
-  "asset"."stackId",
+  case
+    when (
+      exists (
+        (
+          select
+            1 as "one"
+          from
+            "asset" as "member"
+          where
+            "member"."stackId" = "asset"."stackId"
+            and "member"."deletedAt" is null
+            and "member"."visibility" in ('timeline', 'archive')
+            and not not exists (
+              select
+                1 as "private"
+              from
+                "asset_private"
+              where
+                "asset_private"."assetId" = "member"."id"
+            )
+        )
+      )
+      and (
+        (
+          select
+            count(*) as "count"
+          from
+            "asset" as "member"
+          where
+            "member"."stackId" = "asset"."stackId"
+            and "member"."deletedAt" is null
+            and "member"."visibility" in ('timeline', 'archive')
+            and not exists (
+              select
+                1 as "private"
+              from
+                "asset_private"
+              where
+                "asset_private"."assetId" = "member"."id"
+            )
+        )
+      ) < 2
+    ) then null
+    else "asset"."stackId"
+  end as "stackId",
   "asset"."libraryId",
   "asset"."width",
   "asset"."height",
@@ -2146,7 +3622,17 @@ where
   and "album_space_asset"."updateId" < $10
   and "album_space_asset"."updateId" <= $11
   and "album_space_asset"."updateId" > $12
-  and "asset"."visibility" in ($13, $14)
+  and (
+    "asset"."visibility" in ($13, $14)
+    and not exists (
+      select
+        1 as "private"
+      from
+        "asset_private"
+      where
+        "asset_private"."assetId" = "asset"."id"
+    )
+  )
   and exists (
     select
       1 as "one"
@@ -2188,7 +3674,51 @@ select
     "asset"."duration"
   ) as "duration",
   "asset"."livePhotoVideoId",
-  "asset"."stackId",
+  case
+    when (
+      exists (
+        (
+          select
+            1 as "one"
+          from
+            "asset" as "member"
+          where
+            "member"."stackId" = "asset"."stackId"
+            and "member"."deletedAt" is null
+            and "member"."visibility" in ('timeline', 'archive')
+            and not not exists (
+              select
+                1 as "private"
+              from
+                "asset_private"
+              where
+                "asset_private"."assetId" = "member"."id"
+            )
+        )
+      )
+      and (
+        (
+          select
+            count(*) as "count"
+          from
+            "asset" as "member"
+          where
+            "member"."stackId" = "asset"."stackId"
+            and "member"."deletedAt" is null
+            and "member"."visibility" in ('timeline', 'archive')
+            and not exists (
+              select
+                1 as "private"
+              from
+                "asset_private"
+              where
+                "asset_private"."assetId" = "member"."id"
+            )
+        )
+      ) < 2
+    ) then null
+    else "asset"."stackId"
+  end as "stackId",
   "asset"."libraryId",
   "asset"."width",
   "asset"."height",
@@ -2236,7 +3766,17 @@ where
           "shared_space_member"."userId" = $7
       )
   )
-  and "asset"."visibility" in ($8, $9)
+  and (
+    "asset"."visibility" in ($8, $9)
+    and not exists (
+      select
+        1 as "private"
+      from
+        "asset_private"
+      where
+        "asset_private"."assetId" = "asset"."id"
+    )
+  )
 union
 select
   "asset"."id",
@@ -2263,7 +3803,51 @@ select
     "asset"."duration"
   ) as "duration",
   "asset"."livePhotoVideoId",
-  "asset"."stackId",
+  case
+    when (
+      exists (
+        (
+          select
+            1 as "one"
+          from
+            "asset" as "member"
+          where
+            "member"."stackId" = "asset"."stackId"
+            and "member"."deletedAt" is null
+            and "member"."visibility" in ('timeline', 'archive')
+            and not not exists (
+              select
+                1 as "private"
+              from
+                "asset_private"
+              where
+                "asset_private"."assetId" = "member"."id"
+            )
+        )
+      )
+      and (
+        (
+          select
+            count(*) as "count"
+          from
+            "asset" as "member"
+          where
+            "member"."stackId" = "asset"."stackId"
+            and "member"."deletedAt" is null
+            and "member"."visibility" in ('timeline', 'archive')
+            and not exists (
+              select
+                1 as "private"
+              from
+                "asset_private"
+              where
+                "asset_private"."assetId" = "member"."id"
+            )
+        )
+      ) < 2
+    ) then null
+    else "asset"."stackId"
+  end as "stackId",
   "asset"."libraryId",
   "asset"."width",
   "asset"."height",
@@ -2311,7 +3895,17 @@ where
           "shared_space_member"."userId" = $16
       )
   )
-  and "asset"."visibility" in ($17, $18)
+  and (
+    "asset"."visibility" in ($17, $18)
+    and not exists (
+      select
+        1 as "private"
+      from
+        "asset_private"
+      where
+        "asset_private"."assetId" = "asset"."id"
+    )
+  )
   and exists (
     select
       1 as "one"
@@ -2352,7 +3946,51 @@ select
     "asset"."duration"
   ) as "duration",
   "asset"."livePhotoVideoId",
-  "asset"."stackId",
+  case
+    when (
+      exists (
+        (
+          select
+            1 as "one"
+          from
+            "asset" as "member"
+          where
+            "member"."stackId" = "asset"."stackId"
+            and "member"."deletedAt" is null
+            and "member"."visibility" in ('timeline', 'archive')
+            and not not exists (
+              select
+                1 as "private"
+              from
+                "asset_private"
+              where
+                "asset_private"."assetId" = "member"."id"
+            )
+        )
+      )
+      and (
+        (
+          select
+            count(*) as "count"
+          from
+            "asset" as "member"
+          where
+            "member"."stackId" = "asset"."stackId"
+            and "member"."deletedAt" is null
+            and "member"."visibility" in ('timeline', 'archive')
+            and not exists (
+              select
+                1 as "private"
+              from
+                "asset_private"
+              where
+                "asset_private"."assetId" = "member"."id"
+            )
+        )
+      ) < 2
+    ) then null
+    else "asset"."stackId"
+  end as "stackId",
   "asset"."libraryId",
   "asset"."width",
   "asset"."height",
@@ -2399,7 +4037,17 @@ where
   )
   and "album_asset"."updateId" < $5
   and "album_asset"."updateId" > $6
-  and "asset"."visibility" in ($7, $8)
+  and (
+    "asset"."visibility" in ($7, $8)
+    and not exists (
+      select
+        1 as "private"
+      from
+        "asset_private"
+      where
+        "asset_private"."assetId" = "asset"."id"
+    )
+  )
   and "asset"."deletedAt" is null
 union
 select
@@ -2427,7 +4075,51 @@ select
     "asset"."duration"
   ) as "duration",
   "asset"."livePhotoVideoId",
-  "asset"."stackId",
+  case
+    when (
+      exists (
+        (
+          select
+            1 as "one"
+          from
+            "asset" as "member"
+          where
+            "member"."stackId" = "asset"."stackId"
+            and "member"."deletedAt" is null
+            and "member"."visibility" in ('timeline', 'archive')
+            and not not exists (
+              select
+                1 as "private"
+              from
+                "asset_private"
+              where
+                "asset_private"."assetId" = "member"."id"
+            )
+        )
+      )
+      and (
+        (
+          select
+            count(*) as "count"
+          from
+            "asset" as "member"
+          where
+            "member"."stackId" = "asset"."stackId"
+            and "member"."deletedAt" is null
+            and "member"."visibility" in ('timeline', 'archive')
+            and not exists (
+              select
+                1 as "private"
+              from
+                "asset_private"
+              where
+                "asset_private"."assetId" = "member"."id"
+            )
+        )
+      ) < 2
+    ) then null
+    else "asset"."stackId"
+  end as "stackId",
   "asset"."libraryId",
   "asset"."width",
   "asset"."height",
@@ -2474,7 +4166,17 @@ where
   )
   and "album_space_asset"."updateId" < $13
   and "album_space_asset"."updateId" > $14
-  and "asset"."visibility" in ($15, $16)
+  and (
+    "asset"."visibility" in ($15, $16)
+    and not exists (
+      select
+        1 as "private"
+      from
+        "asset_private"
+      where
+        "asset_private"."assetId" = "asset"."id"
+    )
+  )
   and exists (
     select
       1 as "one"
@@ -2529,7 +4231,17 @@ where
   and "album_asset"."updateId" < $2
   and "album_asset"."updateId" <= $3
   and "album_asset"."updateId" > $4
-  and "asset"."visibility" in ($5, $6)
+  and (
+    "asset"."visibility" in ($5, $6)
+    and not exists (
+      select
+        1 as "private"
+      from
+        "asset_private"
+      where
+        "asset_private"."assetId" = "asset"."id"
+    )
+  )
   and "asset"."deletedAt" is null
 union
 select
@@ -2570,7 +4282,17 @@ where
   and "album_space_asset"."updateId" < $8
   and "album_space_asset"."updateId" <= $9
   and "album_space_asset"."updateId" > $10
-  and "asset"."visibility" in ($11, $12)
+  and (
+    "asset"."visibility" in ($11, $12)
+    and not exists (
+      select
+        1 as "private"
+      from
+        "asset_private"
+      where
+        "asset_private"."assetId" = "asset"."id"
+    )
+  )
   and exists (
     select
       1 as "one"
@@ -2648,7 +4370,17 @@ where
           "shared_space_member"."userId" = $6
       )
   )
-  and "asset"."visibility" in ($7, $8)
+  and (
+    "asset"."visibility" in ($7, $8)
+    and not exists (
+      select
+        1 as "private"
+      from
+        "asset_private"
+      where
+        "asset_private"."assetId" = "asset"."id"
+    )
+  )
 union
 select
   "asset_exif"."assetId",
@@ -2711,7 +4443,17 @@ where
           "shared_space_member"."userId" = $14
       )
   )
-  and "asset"."visibility" in ($15, $16)
+  and (
+    "asset"."visibility" in ($15, $16)
+    and not exists (
+      select
+        1 as "private"
+      from
+        "asset_private"
+      where
+        "asset_private"."assetId" = "asset"."id"
+    )
+  )
   and exists (
     select
       1 as "one"
@@ -2787,7 +4529,17 @@ where
   )
   and "album_asset"."updateId" < $4
   and "album_asset"."updateId" > $5
-  and "asset"."visibility" in ($6, $7)
+  and (
+    "asset"."visibility" in ($6, $7)
+    and not exists (
+      select
+        1 as "private"
+      from
+        "asset_private"
+      where
+        "asset_private"."assetId" = "asset"."id"
+    )
+  )
   and "asset"."deletedAt" is null
 union
 select
@@ -2850,7 +4602,17 @@ where
   )
   and "album_space_asset"."updateId" < $11
   and "album_space_asset"."updateId" > $12
-  and "asset"."visibility" in ($13, $14)
+  and (
+    "asset"."visibility" in ($13, $14)
+    and not exists (
+      select
+        1 as "private"
+      from
+        "asset_private"
+      where
+        "asset_private"."assetId" = "asset"."id"
+    )
+  )
   and exists (
     select
       1 as "one"
@@ -2875,19 +4637,103 @@ select
   "shared_space_person"."isHidden",
   "shared_space_person"."type",
   "shared_space_person"."identityId",
-  "shared_space_person"."representativeFaceId",
   "shared_space_person"."faceCount",
   "shared_space_person"."assetCount",
   "shared_space_person"."createdAt",
   "shared_space_person"."updatedAt",
-  "shared_space_person"."updateId"
+  "shared_space_person"."updateId",
+  case
+    when exists (
+      select
+        "asset_face"."id"
+      from
+        "asset_face"
+      where
+        "asset_face"."id" = "shared_space_person"."representativeFaceId"
+        and not not exists (
+          select
+            1 as "private"
+          from
+            "asset_private"
+          where
+            "asset_private"."assetId" = "asset_face"."assetId"
+        )
+    ) then (
+      select
+        "asset_face"."id"
+      from
+        "shared_space_person_face"
+        inner join "asset_face" on "asset_face"."id" = "shared_space_person_face"."assetFaceId"
+        inner join "asset" on "asset"."id" = "asset_face"."assetId"
+      where
+        "shared_space_person_face"."personId" = "shared_space_person"."id"
+        and "asset_face"."deletedAt" is null
+        and "asset_face"."isVisible" = $1
+        and "asset"."deletedAt" is null
+        and not exists (
+          select
+            1 as "private"
+          from
+            "asset_private"
+          where
+            "asset_private"."assetId" = "asset_face"."assetId"
+        )
+      order by
+        (
+          "asset_face"."boundingBoxX2" - "asset_face"."boundingBoxX1"
+        ) * (
+          "asset_face"."boundingBoxY2" - "asset_face"."boundingBoxY1"
+        ) desc,
+        "asset"."fileCreatedAt" desc,
+        "asset_face"."id"
+      limit
+        $2
+    )
+    else "shared_space_person"."representativeFaceId"
+  end as "representativeFaceId"
 from
   "shared_space_person" as "shared_space_person"
 where
-  "shared_space_person"."updateId" < $1
-  and "shared_space_person"."updateId" <= $2
-  and "shared_space_person"."updateId" > $3
-  and "shared_space_person"."spaceId" = $4
+  "shared_space_person"."updateId" < $3
+  and "shared_space_person"."updateId" <= $4
+  and "shared_space_person"."updateId" > $5
+  and "shared_space_person"."spaceId" = $6
+  and (
+    not exists (
+      select
+        "asset_face"."id"
+      from
+        "shared_space_person_face"
+        inner join "asset_face" on "asset_face"."id" = "shared_space_person_face"."assetFaceId"
+        inner join "asset" on "asset"."id" = "asset_face"."assetId"
+      where
+        "shared_space_person_face"."personId" = "shared_space_person"."id"
+        and "asset_face"."deletedAt" is null
+        and "asset_face"."isVisible" = $7
+        and "asset"."deletedAt" is null
+    )
+    or exists (
+      select
+        "asset_face"."id"
+      from
+        "shared_space_person_face"
+        inner join "asset_face" on "asset_face"."id" = "shared_space_person_face"."assetFaceId"
+        inner join "asset" on "asset"."id" = "asset_face"."assetId"
+      where
+        "shared_space_person_face"."personId" = "shared_space_person"."id"
+        and "asset_face"."deletedAt" is null
+        and "asset_face"."isVisible" = $8
+        and "asset"."deletedAt" is null
+        and not exists (
+          select
+            1 as "private"
+          from
+            "asset_private"
+          where
+            "asset_private"."assetId" = "asset_face"."assetId"
+        )
+    )
+  )
 order by
   "shared_space_person"."updateId" asc
 
@@ -2928,31 +4774,115 @@ select
   "shared_space_person"."isHidden",
   "shared_space_person"."type",
   "shared_space_person"."identityId",
-  "shared_space_person"."representativeFaceId",
   "shared_space_person"."faceCount",
   "shared_space_person"."assetCount",
   "shared_space_person"."createdAt",
   "shared_space_person"."updatedAt",
-  "shared_space_person"."updateId"
+  "shared_space_person"."updateId",
+  case
+    when exists (
+      select
+        "asset_face"."id"
+      from
+        "asset_face"
+      where
+        "asset_face"."id" = "shared_space_person"."representativeFaceId"
+        and not not exists (
+          select
+            1 as "private"
+          from
+            "asset_private"
+          where
+            "asset_private"."assetId" = "asset_face"."assetId"
+        )
+    ) then (
+      select
+        "asset_face"."id"
+      from
+        "shared_space_person_face"
+        inner join "asset_face" on "asset_face"."id" = "shared_space_person_face"."assetFaceId"
+        inner join "asset" on "asset"."id" = "asset_face"."assetId"
+      where
+        "shared_space_person_face"."personId" = "shared_space_person"."id"
+        and "asset_face"."deletedAt" is null
+        and "asset_face"."isVisible" = $1
+        and "asset"."deletedAt" is null
+        and not exists (
+          select
+            1 as "private"
+          from
+            "asset_private"
+          where
+            "asset_private"."assetId" = "asset_face"."assetId"
+        )
+      order by
+        (
+          "asset_face"."boundingBoxX2" - "asset_face"."boundingBoxX1"
+        ) * (
+          "asset_face"."boundingBoxY2" - "asset_face"."boundingBoxY1"
+        ) desc,
+        "asset"."fileCreatedAt" desc,
+        "asset_face"."id"
+      limit
+        $2
+    )
+    else "shared_space_person"."representativeFaceId"
+  end as "representativeFaceId"
 from
   "shared_space_person" as "shared_space_person"
 where
-  "shared_space_person"."updateId" < $1
-  and "shared_space_person"."updateId" > $2
+  "shared_space_person"."updateId" < $3
+  and "shared_space_person"."updateId" > $4
   and "shared_space_person"."spaceId" in (
     select
       "shared_space"."id"
     from
       "shared_space"
     where
-      "shared_space"."createdById" = $3
+      "shared_space"."createdById" = $5
     union
     select
       "shared_space_member"."spaceId" as "id"
     from
       "shared_space_member"
     where
-      "shared_space_member"."userId" = $4
+      "shared_space_member"."userId" = $6
+  )
+  and (
+    not exists (
+      select
+        "asset_face"."id"
+      from
+        "shared_space_person_face"
+        inner join "asset_face" on "asset_face"."id" = "shared_space_person_face"."assetFaceId"
+        inner join "asset" on "asset"."id" = "asset_face"."assetId"
+      where
+        "shared_space_person_face"."personId" = "shared_space_person"."id"
+        and "asset_face"."deletedAt" is null
+        and "asset_face"."isVisible" = $7
+        and "asset"."deletedAt" is null
+    )
+    or exists (
+      select
+        "asset_face"."id"
+      from
+        "shared_space_person_face"
+        inner join "asset_face" on "asset_face"."id" = "shared_space_person_face"."assetFaceId"
+        inner join "asset" on "asset"."id" = "asset_face"."assetId"
+      where
+        "shared_space_person_face"."personId" = "shared_space_person"."id"
+        and "asset_face"."deletedAt" is null
+        and "asset_face"."isVisible" = $8
+        and "asset"."deletedAt" is null
+        and not exists (
+          select
+            1 as "private"
+          from
+            "asset_private"
+          where
+            "asset_private"."assetId" = "asset_face"."assetId"
+        )
+    )
   )
 order by
   "shared_space_person"."updateId" asc
@@ -2982,7 +4912,17 @@ where
   and "shared_space_person_face"."updateId" <= $2
   and "shared_space_person_face"."updateId" > $3
   and "shared_space_person"."spaceId" = $4
-  and "asset"."visibility" in ($5, $6)
+  and (
+    "asset"."visibility" in ($5, $6)
+    and not exists (
+      select
+        1 as "private"
+      from
+        "asset_private"
+      where
+        "asset_private"."assetId" = "asset"."id"
+    )
+  )
   and "asset"."deletedAt" is null
 order by
   "shared_space_person_face"."updateId" asc
@@ -3025,7 +4965,17 @@ where
     where
       "shared_space_member"."userId" = $4
   )
-  and "asset"."visibility" in ($5, $6)
+  and (
+    "asset"."visibility" in ($5, $6)
+    and not exists (
+      select
+        1 as "private"
+      from
+        "asset_private"
+      where
+        "asset_private"."assetId" = "asset"."id"
+    )
+  )
   and "asset"."deletedAt" is null
 order by
   "shared_space_person_face"."updateId" asc
@@ -3073,7 +5023,17 @@ from
         where
           "shared_space_member"."userId" = $5
       )
-      and "asset"."visibility" in ($6, $7)
+      and (
+        "asset"."visibility" in ($6, $7)
+        and not exists (
+          select
+            1 as "private"
+          from
+            "asset_private"
+          where
+            "asset_private"."assetId" = "asset"."id"
+        )
+      )
       and "asset_face"."updateId" > $8
     union
     select
@@ -3114,7 +5074,17 @@ from
         where
           "shared_space_member"."userId" = $13
       )
-      and "asset"."visibility" in ($14, $15)
+      and (
+        "asset"."visibility" in ($14, $15)
+        and not exists (
+          select
+            1 as "private"
+          from
+            "asset_private"
+          where
+            "asset_private"."assetId" = "asset"."id"
+        )
+      )
       and "asset"."updateId" > $16
   ) as "changed"
 order by

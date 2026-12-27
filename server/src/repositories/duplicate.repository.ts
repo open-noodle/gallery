@@ -1,11 +1,19 @@
 import { Injectable } from '@nestjs/common';
-import { sql, type Kysely, type NotNull, type Selectable, type ShallowDehydrateObject } from 'kysely';
+import {
+  sql,
+  type ExpressionBuilder,
+  type Kysely,
+  type NotNull,
+  type Selectable,
+  type ShallowDehydrateObject,
+} from 'kysely';
 import { jsonArrayFrom } from 'kysely/helpers/postgres';
 import { InjectKysely } from 'nestjs-kysely';
 import { columns } from 'src/database.js';
 import { Chunked, DummyValue, GenerateSql } from 'src/decorators.js';
 import { MapAsset } from 'src/dtos/asset-response.dto.js';
 import { AssetType, VectorIndex } from 'src/enum.js';
+import { notPrivateFor, type PrivateViewer } from 'src/gallery/utils/asset-private.js';
 import { projectedDuration } from 'src/gallery/utils/projected-duration.js';
 import { probes } from 'src/repositories/database.repository.js';
 import { DB } from 'src/schema/index.js';
@@ -35,7 +43,7 @@ export class DuplicateRepository {
   constructor(@InjectKysely() private db: Kysely<DB>) {}
 
   @GenerateSql({ params: [DummyValue.UUID] })
-  getAll(userId: string) {
+  getAll(userId: string, privateViewer?: PrivateViewer) {
     return (
       this.db
         .with('duplicates', (qb) =>
@@ -82,6 +90,7 @@ export class DuplicateRepository {
             .$narrowType<{ duplicateId: NotNull }>()
             .where('asset.deletedAt', 'is', null)
             .where('asset.stackId', 'is', null)
+            .where((eb) => notPrivateFor(eb as unknown as ExpressionBuilder<DB, keyof DB>, privateViewer))
             .groupBy('asset.duplicateId'),
         )
         .selectFrom('duplicates')
@@ -116,7 +125,11 @@ export class DuplicateRepository {
   }
 
   @GenerateSql({ params: [DummyValue.UUID, DummyValue.UUID] })
-  async get(userId: string, duplicateId: string): Promise<{ duplicateId: string; assets: MapAsset[] } | undefined> {
+  async get(
+    userId: string,
+    duplicateId: string,
+    privateViewer?: PrivateViewer,
+  ): Promise<{ duplicateId: string; assets: MapAsset[] } | undefined> {
     const result = await this.db
       .selectFrom('asset')
       .$call(withDefaultVisibility)
@@ -150,6 +163,7 @@ export class DuplicateRepository {
       .where('asset.duplicateId', '=', asUuid(duplicateId))
       .where('asset.deletedAt', 'is', null)
       .where('asset.stackId', 'is', null)
+      .where((eb) => notPrivateFor(eb as unknown as ExpressionBuilder<DB, keyof DB>, privateViewer))
       .groupBy('asset.duplicateId')
       .executeTakeFirst();
 

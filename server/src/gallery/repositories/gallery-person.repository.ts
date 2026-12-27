@@ -4,7 +4,9 @@ import { jsonObjectFrom } from 'kysely/helpers/postgres';
 import { InjectKysely } from 'nestjs-kysely';
 import { DummyValue, GenerateSql } from 'src/decorators.js';
 import { AssetFileType, AssetVisibility, SourceType } from 'src/enum.js';
+import { notPrivateFor, type PrivateViewer } from 'src/gallery/utils/asset-private.js';
 import { identityFavorite, reconcileIdentityFavorites } from 'src/gallery/utils/identity-favorite.js';
+import { notPrivateSql, type PrivateViewerOption } from 'src/gallery/utils/person-private.js';
 import {
   clearOrphanPersonIdentity,
   personIdentityId,
@@ -14,6 +16,7 @@ import {
   setPersonIdentity,
   writePersonSidecars,
 } from 'src/gallery/utils/person-sidecar.js';
+import { notPrivateWhere } from 'src/gallery/utils/private-where.js';
 import { type PeopleFaceStatisticsOptions } from 'src/repositories/person.repository.js';
 import { DB } from 'src/schema/index.js';
 import { PersonTable } from 'src/schema/tables/person.table.js';
@@ -46,6 +49,9 @@ export interface PeopleFaceStatistics {
   unassignedFaceCount: number;
 }
 
+/** A face's box in pixels of the image it was detected on: the biggest is the clearest stand-in picture. */
+const faceArea = sql<number>`("asset_face"."boundingBoxX2" - "asset_face"."boundingBoxX1") * ("asset_face"."boundingBoxY2" - "asset_face"."boundingBoxY1")`;
+
 export interface RepresentativeFaceListOptions {
   personId: string;
   take: number;
@@ -65,6 +71,13 @@ export interface RepresentativeFaceListOptions {
   hasElevatedPermission?: boolean;
   /** The caller. A face reached only through the person's identity is listed only if the caller can read its asset (#1317). */
   viewerId: string;
+  /** Private mode: faces on photos this viewer may see; the unlocked owner's private photos included. */
+  privateViewer?: PrivateViewer;
+  /**
+  `largest` puts the biggest face first, then the newest photo: the stand-in picture of a person whose chosen face the
+  caller can't see (specs/2026-12-27-private-mode-design.md, "Counts and covers"). Default: newest photo first.
+  */
+  order?: 'newest' | 'largest';
 }
 
 export interface RepresentativeFaceUpdateOptions {
@@ -72,6 +85,8 @@ export interface RepresentativeFaceUpdateOptions {
   assetFaceId: string;
   /** See RepresentativeFaceListOptions.viewerId. */
   viewerId: string;
+  /** See RepresentativeFaceListOptions.privateViewer. */
+  privateViewer?: PrivateViewer;
 }
 
 /**
@@ -132,7 +147,11 @@ export class GalleryPersonRepository {
   person. People with no such asset are absent from the map.
   */
   @GenerateSql({ params: [DummyValue.UUID, [DummyValue.UUID]] })
-  async getOwnedPersonAssetCounts(ownerId: string, personGroupIds: string[]): Promise<Map<string, number>> {
+  async getOwnedPersonAssetCounts(
+    ownerId: string,
+    personGroupIds: string[],
+    { privateViewer }: PrivateViewerOption = {},
+  ): Promise<Map<string, number>> {
     if (personGroupIds.length === 0) {
       return new Map();
     }
@@ -148,6 +167,7 @@ export class GalleryPersonRepository {
       .where('asset.deletedAt', 'is', null)
       .where('asset.isOffline', 'is', false)
       .where('asset.visibility', '=', AssetVisibility.Timeline)
+      .where((eb) => notPrivateFor(eb, privateViewer))
       .groupBy('asset_face.personGroupId')
       .execute();
 
@@ -432,6 +452,7 @@ export class GalleryPersonRepository {
       .executeTakeFirstOrThrow();
   }
 
+  /** Private mode: faces on photos `privateViewer` may see, so the unlocked owner may choose a private one. */
   @GenerateSql({ params: [{ personId: DummyValue.UUID, take: 50, skip: 0, viewerId: DummyValue.UUID }] })
   getRepresentativeFaces(options: RepresentativeFaceListOptions) {
     return this.db
@@ -470,6 +491,7 @@ export class GalleryPersonRepository {
         ),
       )
       .where((eb) => identityFaceReadableBy(eb, options.viewerId))
+      .where(notPrivateWhere(options.privateViewer, 'asset_face.assetId'))
       .$if(!options.hasElevatedPermission, (qb) => qb.where('asset.visibility', '!=', AssetVisibility.Locked))
       .$if(!!options.scope, (qb) =>
         qb.where((eb) =>
@@ -490,6 +512,7 @@ export class GalleryPersonRepository {
           ]),
         ),
       )
+      .$if(options.order === 'largest', (qb) => qb.orderBy(faceArea, 'desc'))
       .orderBy('asset.fileCreatedAt', 'desc')
       .orderBy('asset_face.id')
       .offset(options.skip)
@@ -502,7 +525,13 @@ export class GalleryPersonRepository {
   first. A hidden space person publishes nothing. When several spaces hold the person, a named profile wins.
   */
   @GenerateSql({ params: [{ viewerId: DummyValue.UUID, personIds: [DummyValue.UUID], spaceId: DummyValue.UUID }] })
-  async getSpaceMetadataForViewer(input: { viewerId: string; personIds: string[]; spaceId?: string }) {
+  async getSpaceMetadataForViewer(input: {
+    viewerId: string;
+    personIds: string[];
+    spaceId?: string;
+    /** Private mode: the space shows the person only through a face on a photo this viewer may see. */
+    privateViewer?: PrivateViewer;
+  }) {
     const metadata = new Map<
       string,
       { name: string; birthDate: string | null; spacePersonId: string; spaceId: string }
@@ -531,8 +560,10 @@ export class GalleryPersonRepository {
       .select(
         sql<string>`COALESCE(NULLIF(shared_space_person_alias.alias, ''), shared_space_person.name, '')`.as('name'),
       )
+      .innerJoin('asset', 'asset.id', 'asset_face.assetId')
       .where('asset_face.personGroupId', 'in', input.personIds)
       .where('asset_face.deletedAt', 'is', null)
+      .where(notPrivateWhere(input.privateViewer, 'asset_face.assetId'))
       .where('shared_space_person.isHidden', '=', false)
       .$if(!!input.spaceId, (qb) => qb.where('shared_space_person.spaceId', '=', input.spaceId!))
       .orderBy('asset_face.personGroupId')
@@ -550,6 +581,7 @@ export class GalleryPersonRepository {
     return metadata;
   }
 
+  /** Private mode: as getRepresentativeFaces, a face on a photo `privateViewer` may see. */
   @GenerateSql({ params: [{ personId: DummyValue.UUID, assetFaceId: DummyValue.UUID, viewerId: DummyValue.UUID }] })
   getRepresentativeFaceForUpdate(options: RepresentativeFaceUpdateOptions) {
     return this.db
@@ -573,6 +605,7 @@ export class GalleryPersonRepository {
       .where('person.personGroupId', '=', options.personId)
       .where('asset_face.id', '=', options.assetFaceId)
       .where((eb) => identityFaceReadableBy(eb, options.viewerId))
+      .where(notPrivateWhere(options.privateViewer, 'asset_face.assetId'))
       .where('asset_face.deletedAt', 'is', null)
       .where('asset_face.isVisible', '=', true)
       .where('asset.deletedAt', 'is', null)
@@ -610,6 +643,7 @@ export class GalleryPersonRepository {
           AND "asset"."visibility" IN (${sql.join(peopleAssetVisibilities)})
           AND "asset_face"."deletedAt" IS NULL
           AND "asset_face"."isVisible" = true
+          AND ${notPrivateSql(options.privateViewer)}
       ),
       "eligible_people" AS (
         SELECT
@@ -660,6 +694,7 @@ export class GalleryPersonRepository {
           AND "asset"."visibility" IN (${sql.join(peopleAssetVisibilities)})
           AND "asset_face"."deletedAt" IS NULL
           AND "asset_face"."isVisible" = true
+          AND ${notPrivateSql(options.privateViewer)}
       ),
       "person_face_counts" AS (
         SELECT

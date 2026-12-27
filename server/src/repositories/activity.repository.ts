@@ -5,6 +5,8 @@ import { InjectKysely } from 'nestjs-kysely';
 import { columns } from 'src/database.js';
 import { DummyValue, GenerateSql } from 'src/decorators.js';
 import { AssetVisibility } from 'src/enum.js';
+import type { PrivateViewer } from 'src/gallery/utils/asset-private.js';
+import { notPrivateWhere } from 'src/gallery/utils/private-where.js';
 import { DB } from 'src/schema/index.js';
 import { ActivityTable } from 'src/schema/tables/activity.table.js';
 import { asUuid, dummy } from 'src/utils/database.js';
@@ -17,6 +19,7 @@ export interface ActivitySearch {
   assetId?: string | null;
   userId?: string;
   isLiked?: boolean;
+  privateViewer?: PrivateViewer;
 }
 
 @Injectable()
@@ -50,6 +53,7 @@ export class ActivityRepository {
           eb('asset.id', 'is', null),
         ]),
       )
+      .where(notPrivateWhere(options.privateViewer, 'activity.assetId'))
       .orderBy('activity.createdAt', 'asc')
       .execute();
   }
@@ -82,12 +86,14 @@ export class ActivityRepository {
     albumId,
     assetId,
     excludeAlbumLevel,
+    privateViewer,
   }: {
     albumId: string;
     assetId?: string;
     /** I2: when true, drop album-level (assetId IS NULL) rows from the counts — for space-only
     readers, who must not learn album-level comment/like totals. */
     excludeAlbumLevel?: boolean;
+    privateViewer?: PrivateViewer;
   }): Promise<{ comments: number; likes: number }> {
     const result = await this.db
       .selectFrom('activity')
@@ -105,6 +111,7 @@ export class ActivityRepository {
           ...(excludeAlbumLevel ? [] : [eb('asset.id', 'is', null)]),
         ]),
       )
+      .where(notPrivateWhere(privateViewer, 'activity.assetId'))
       .executeTakeFirstOrThrow();
 
     return result;

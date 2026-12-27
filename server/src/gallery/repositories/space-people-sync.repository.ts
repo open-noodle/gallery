@@ -1,9 +1,11 @@
 import { sql } from 'kysely';
 import { columns } from 'src/database.js';
 import { DummyValue, GenerateSql } from 'src/decorators.js';
+import { spacePersonNotOnlyPrivate, spacePersonSyncFaceId } from 'src/gallery/utils/person-private.js';
+import { spaceSyncGate } from 'src/gallery/utils/private-sync.js';
 import { BaseSync, type SyncBackfillOptions, type SyncQueryOptions } from 'src/repositories/sync.repository.js';
 import type { SyncAck } from 'src/types.js';
-import { accessibleSpaces, spaceVisibilityGate } from 'src/utils/shared-space-album-scope.js';
+import { accessibleSpaces } from 'src/utils/shared-space-album-scope.js';
 
 // Space people for the native apps (specs/2026-12-04-space-people-sync-design.md). Each class copies the stream named
 // beside it; GallerySyncRepository mounts them.
@@ -33,7 +35,6 @@ const SHARED_SPACE_PERSON_SYNC_COLUMNS = [
   'shared_space_person.isHidden',
   'shared_space_person.type',
   'shared_space_person.identityId',
-  'shared_space_person.representativeFaceId',
   'shared_space_person.faceCount',
   'shared_space_person.assetCount',
   'shared_space_person.createdAt',
@@ -47,7 +48,9 @@ export class SharedSpacePersonSync extends BaseSync {
   getBackfill(options: SyncBackfillOptions, spaceId: string) {
     return this.backfillQuery('shared_space_person', options)
       .select(SHARED_SPACE_PERSON_SYNC_COLUMNS)
+      .select((eb) => spacePersonSyncFaceId(eb))
       .where('shared_space_person.spaceId', '=', spaceId)
+      .where((eb) => spacePersonNotOnlyPrivate(eb, undefined))
       .stream();
   }
 
@@ -65,10 +68,17 @@ export class SharedSpacePersonSync extends BaseSync {
 
   @GenerateSql({ params: [dummyQueryOptions], stream: true })
   getUpserts(options: SyncQueryOptions) {
-    return this.upsertQuery('shared_space_person', options)
-      .select(SHARED_SPACE_PERSON_SYNC_COLUMNS)
-      .where('shared_space_person.spaceId', 'in', (eb) => accessibleSpaces(eb, options.userId))
-      .stream();
+    return (
+      this.upsertQuery('shared_space_person', options)
+        .select(SHARED_SPACE_PERSON_SYNC_COLUMNS)
+        .select((eb) => spacePersonSyncFaceId(eb))
+        .where('shared_space_person.spaceId', 'in', (eb) => accessibleSpaces(eb, options.userId))
+        // Private mode (specs/2026-12-27-private-mode-design.md, "Counts and covers"): a person seen only in private
+        // photos is not sent, and marking deletes it from the phones (PrivateModeRepository.markPrivate); its chosen
+        // face, when private, is replaced by a stand-in the phone holds.
+        .where((eb) => spacePersonNotOnlyPrivate(eb, undefined))
+        .stream()
+    );
   }
 }
 
@@ -88,7 +98,7 @@ export class SharedSpaceAssetFaceSync extends BaseSync {
         .select(columns.syncAssetFace)
         .select('shared_space_person_face.updateId')
         .where('shared_space_person.spaceId', '=', spaceId)
-        .where((eb) => spaceVisibilityGate(eb))
+        .where((eb) => spaceSyncGate(eb))
         // As space photos (M-2): never introduce a face on a trashed photo; getUpdates delivers it on restore.
         .where('asset.deletedAt', 'is', null)
         .stream()
@@ -104,7 +114,7 @@ export class SharedSpaceAssetFaceSync extends BaseSync {
       .select(columns.syncAssetFace)
       .select('shared_space_person_face.updateId')
       .where('shared_space_person.spaceId', 'in', (eb) => accessibleSpaces(eb, options.userId))
-      .where((eb) => spaceVisibilityGate(eb))
+      .where((eb) => spaceSyncGate(eb))
       .where('asset.deletedAt', 'is', null)
       .stream();
   }
@@ -133,7 +143,7 @@ export class SharedSpaceAssetFaceSync extends BaseSync {
         .where('asset.updateId', '<', nowId)
         .where('shared_space_person_face.updateId', '<=', createAck.updateId)
         .where('shared_space_person.spaceId', 'in', (eb) => accessibleSpaces(eb, userId))
-        .where((eb) => spaceVisibilityGate(eb));
+        .where((eb) => spaceSyncGate(eb));
 
     const changed = ack
       ? scoped()

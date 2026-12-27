@@ -4,6 +4,7 @@ import {
   MemoryThemeSearchAdapter,
   SEARCH_WINDOW_MARGIN_DAYS,
 } from 'src/gallery/services/memory-rules/theme-search.adapter.js';
+import { PROCESSING } from 'src/gallery/utils/asset-private.js';
 
 const buildConfig = (
   overrides: {
@@ -148,6 +149,7 @@ describe(MemoryThemeSearchAdapter.name, () => {
           maxDistance: 0.75,
           takenAfter: new Date('2022-12-30T00:00:00.000Z'),
           takenBefore: new Date('2024-01-02T23:59:59.999Z'),
+          privateViewer: PROCESSING,
         },
       );
     });

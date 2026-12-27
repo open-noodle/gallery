@@ -116,6 +116,9 @@ describe('never-throws invariant', () => {
 });
 
 const ASSET = '00000000-0000-4000-8000-0000000000aa';
+// What a workflow step runs as: its owner, carrying the photo it processes, the one private photo private mode lets
+// it act on (src/gallery/utils/workflow-private.ts).
+const workflowAuth = { user: { id: 'user-1' }, workflowAssetIds: [ASSET] } as AuthDto;
 const SPACE_A = '00000000-0000-4000-8000-00000000000a';
 const SPACE_B = '00000000-0000-4000-8000-00000000000b';
 const SPACE_C = '00000000-0000-4000-8000-00000000000c';
@@ -426,7 +429,7 @@ describe('runStep', () => {
     await expect(
       sut.runStep(step(GALLERY_PLUGIN_ID, 'addToSpace', { spaceIds: [SPACE_A] }), 'user-1', data),
     ).resolves.toBe(true);
-    expect(dispatch).toHaveBeenCalledWith(auth, 'addToSpace', { spaceIds: [SPACE_A], assetId: ASSET });
+    expect(dispatch).toHaveBeenCalledWith(workflowAuth, 'addToSpace', { spaceIds: [SPACE_A], assetId: ASSET });
   });
 
   it('leaves a same-named method of another plugin to the WASM runtime', async () => {
@@ -493,7 +496,7 @@ describe('WorkflowExecutionService with a gallery-core step', () => {
 
     await sut.handleAssetTrigger({ workflowId: 'workflow-1', assetId: ASSET, trigger: 'AssetCreate' } as never);
 
-    expect(dispatch).toHaveBeenCalledWith(auth, 'addToSpace', { spaceIds: [SPACE_A], assetId: ASSET });
+    expect(dispatch).toHaveBeenCalledWith(workflowAuth, 'addToSpace', { spaceIds: [SPACE_A], assetId: ASSET });
     expect(mocks.plugin.callMethod).not.toHaveBeenCalled();
     dispatch.mockRestore();
   });

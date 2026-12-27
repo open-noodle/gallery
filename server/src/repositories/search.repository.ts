@@ -17,6 +17,7 @@ import { MapAsset } from 'src/dtos/asset-response.dto.js';
 import { DEFAULT_SEARCH_ORDER, SearchFilter, SearchOrder } from 'src/dtos/search.dto.js';
 import { AssetOrder, AssetStatus, AssetType, AssetVisibility, SearchOrderField, VectorIndex } from 'src/enum.js';
 import type { LibraryViewOptions } from 'src/gallery/utils/library-view.js';
+import { notPrivateWhere, type PrivateViewer, type PrivateViewerOptions } from 'src/gallery/utils/private-where.js';
 import { buildSearchSmartQueries } from 'src/gallery/utils/smart-search.js';
 import { notOtherFaceOfSameVideo } from 'src/gallery/utils/video-face-search.js';
 import { probes } from 'src/repositories/database.repository.js';
@@ -166,7 +167,7 @@ export interface SearchAlbumOptions {
   albumAccessIsBoundary?: boolean;
 }
 
-export interface SearchSpaceOptions extends LibraryViewOptions {
+export interface SearchSpaceOptions extends LibraryViewOptions, PrivateViewerOptions {
   spaceId?: string;
   spacePersonIds?: string[];
   timelineSpaceIds?: string[];
@@ -579,7 +580,7 @@ export class SearchRepository {
     { params: [[DummyValue.UUID], [DummyValue.UUID]] },
     { name: 'with authUserId', params: [[DummyValue.UUID], [DummyValue.UUID], DummyValue.UUID] },
   )
-  getAssetsByCity(userIds: string[], timelineSpaceIds?: string[], authUserId?: string) {
+  getAssetsByCity(userIds: string[], timelineSpaceIds?: string[], authUserId?: string, privateViewer?: PrivateViewer) {
     // #867: the places page is the "view all" of the Explore strip, so it carries the same scope —
     // own (and partner) assets, plus anything reachable through a space the viewer kept on their
     // timeline. Built from a detached expression builder because the recursive `cte` widens the
@@ -603,6 +604,7 @@ export class SearchRepository {
           .select(['city', 'assetId'])
           .innerJoin('asset', 'asset.id', 'asset_exif.assetId')
           .where(viewerScope())
+          .where(notPrivateWhere(privateViewer))
           .where('asset.visibility', '=', AssetVisibility.Timeline)
           .where('asset.type', '=', AssetType.Image)
           .where('asset.deletedAt', 'is', null)
@@ -619,6 +621,7 @@ export class SearchRepository {
                 .select(['city', 'assetId'])
                 .innerJoin('asset', 'asset.id', 'asset_exif.assetId')
                 .where(viewerScope())
+                .where(notPrivateWhere(privateViewer))
                 .where('asset.visibility', '=', AssetVisibility.Timeline)
                 .where('asset.type', '=', AssetType.Image)
                 .where('asset.deletedAt', 'is', null)

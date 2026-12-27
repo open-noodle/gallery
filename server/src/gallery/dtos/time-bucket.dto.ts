@@ -13,6 +13,16 @@ const ScopedPersonTokenSchema = z
   .regex(new RegExp(`^(?:${UUID_PATTERN}|person:${UUID_PATTERN}|space-person:${UUID_PATTERN})$`))
   .describe('Legacy person ID or scoped identity filter token');
 
+/** TimeBucketAssetResponseDto: private mode's badge, true only in the unlocked owner's buckets. */
+export const GalleryTimeBucketAssetResponseExtension = {
+  isPrivate: z
+    .array(z.boolean())
+    .optional()
+    .describe(
+      'Array indicating whether each asset is marked private (private mode); only the owner gets private assets',
+    ),
+};
+
 /** TimeBucketQueryBaseSchema */
 export const GalleryTimeBucketQueryExtension = {
   bucketSize: TimeBucketSizeSchema.optional()

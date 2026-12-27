@@ -1,14 +1,35 @@
 import { Injectable } from '@nestjs/common';
-import { Kysely, sql } from 'kysely';
+import { ExpressionBuilder, Kysely, sql } from 'kysely';
 import { InjectKysely } from 'nestjs-kysely';
 import { Chunked, ChunkedSet, DummyValue, GenerateSql } from 'src/decorators.js';
 import { AlbumUserRole } from 'src/enum.js';
+import { notPrivateFor, type PrivateViewer } from 'src/gallery/utils/asset-private.js';
+import { albumCoverFor, albumStandIn, coverHidden } from 'src/gallery/utils/cover-stand-in.js';
 import { DB } from 'src/schema/index.js';
+import { anyUuid } from 'src/utils/database.js';
 import { albumMembership } from 'src/utils/shared-space-album-scope.js';
 
 @Injectable()
 export class SpaceAlbumRepository {
   constructor(@InjectKysely() private db: Kysely<DB>) {}
+
+  /**
+  Private mode: for each of `albumIds` whose stored cover the viewer cannot see, its stand-in (the album's newest photo
+  they can see, or null). Albums whose cover they see are not returned (src/gallery/utils/cover-stand-in.ts).
+  */
+  @GenerateSql({ params: [[DummyValue.UUID]] })
+  async getCoverStandIns(albumIds: string[], privateViewer?: PrivateViewer): Promise<Map<string, string | null>> {
+    if (albumIds.length === 0) {
+      return new Map();
+    }
+    const rows = await this.db
+      .selectFrom('album')
+      .select((eb) => ['album.id', albumStandIn(eb, 'album.id', privateViewer).as('standIn')])
+      .where('album.id', '=', anyUuid(albumIds))
+      .where((eb) => coverHidden(eb, 'album.albumThumbnailAssetId', privateViewer))
+      .execute();
+    return new Map(rows.map(({ id, standIn = null }) => [id, standIn]));
+  }
 
   /**
   Lightweight projection for the command palette: returns only the fields
@@ -19,9 +40,10 @@ export class SpaceAlbumRepository {
   subquery produces count + date range in a single plan, rather than three
   correlated subqueries per row. Empty albums still appear with
   `assetCount = 0` and null date range via COALESCE on the count.
+  Private mode: the count, the dates and the cover are the viewer's (`privateViewer`; left out, the strict form).
   */
   @GenerateSql({ params: [DummyValue.UUID] })
-  async getOwnedNames(ownerId: string) {
+  async getOwnedNames(ownerId: string, privateViewer?: PrivateViewer) {
     return this.db
       .selectFrom('album')
       .leftJoin(
@@ -30,6 +52,7 @@ export class SpaceAlbumRepository {
             .selectFrom('album_asset')
             .innerJoin('asset', 'asset.id', 'album_asset.assetId')
             .where('asset.deletedAt', 'is', null)
+            .where((w) => notPrivateFor(w as ExpressionBuilder<DB, keyof DB>, privateViewer))
             .select('album_asset.albumId as albumId')
             .select((eb) => sql<number>`${eb.fn.count('album_asset.assetId')}::int`.as('assetCount'))
             .select((eb) =>
@@ -42,7 +65,8 @@ export class SpaceAlbumRepository {
             .as('metadata'),
         (join) => join.onRef('metadata.albumId', '=', 'album.id'),
       )
-      .select(['album.id', 'album.albumName', 'album.albumThumbnailAssetId'])
+      .select(['album.id', 'album.albumName'])
+      .select((eb) => albumCoverFor(eb, privateViewer).as('albumThumbnailAssetId'))
       .select((eb) => sql<number>`coalesce(${eb.ref('metadata.assetCount')}, 0)::int`.as('assetCount'))
       .select('metadata.startDate as startDate')
       .select('metadata.endDate as endDate')
@@ -95,7 +119,7 @@ export class SpaceAlbumRepository {
   `getOwnedNames` is a downstream responsibility.
   */
   @GenerateSql({ params: [DummyValue.UUID] })
-  async getSharedNames(userId: string) {
+  async getSharedNames(userId: string, privateViewer?: PrivateViewer) {
     return this.db
       .selectFrom('album')
       .leftJoin(
@@ -104,6 +128,7 @@ export class SpaceAlbumRepository {
             .selectFrom('album_asset')
             .innerJoin('asset', 'asset.id', 'album_asset.assetId')
             .where('asset.deletedAt', 'is', null)
+            .where((w) => notPrivateFor(w as ExpressionBuilder<DB, keyof DB>, privateViewer))
             .select('album_asset.albumId as albumId')
             .select((eb) => sql<number>`${eb.fn.count('album_asset.assetId')}::int`.as('assetCount'))
             .select((eb) =>
@@ -116,7 +141,8 @@ export class SpaceAlbumRepository {
             .as('metadata'),
         (join) => join.onRef('metadata.albumId', '=', 'album.id'),
       )
-      .select(['album.id', 'album.albumName', 'album.albumThumbnailAssetId'])
+      .select(['album.id', 'album.albumName'])
+      .select((eb) => albumCoverFor(eb, privateViewer).as('albumThumbnailAssetId'))
       .select((eb) => sql<number>`coalesce(${eb.ref('metadata.assetCount')}, 0)::int`.as('assetCount'))
       .select('metadata.startDate as startDate')
       .select('metadata.endDate as endDate')

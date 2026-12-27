@@ -2,6 +2,7 @@ import type { Kysely } from 'kysely';
 import { InjectKysely } from 'nestjs-kysely';
 import { DummyValue, GenerateSql } from 'src/decorators.js';
 import { AssetStatus } from 'src/enum.js';
+import { withNotPrivate, type PrivateViewer } from 'src/gallery/utils/asset-private.js';
 import { DB } from 'src/schema/index.js';
 
 export class TrashRepository {
@@ -24,11 +25,13 @@ export class TrashRepository {
   }
 
   @GenerateSql({ params: [DummyValue.UUID] })
-  async empty(userId: string): Promise<number> {
+  async empty(userId: string, privateViewer?: PrivateViewer): Promise<number> {
     const { numUpdatedRows } = await this.db
       .updateTable('asset')
       .where('ownerId', '=', userId)
       .where('status', '=', AssetStatus.Trashed)
+      // Private mode: emptying the trash deletes only what the trash shows; a locked owner's private photos stay.
+      .where(withNotPrivate(privateViewer))
       .set({ status: AssetStatus.Deleted })
       .executeTakeFirst();
 

@@ -15,6 +15,14 @@ where
   and "asset"."deletedAt" is null
   and "asset"."isOffline" is false
   and "asset"."visibility" = $3
+  and not exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "asset"."id"
+  )
 group by
   "asset_face"."personGroupId"
 
@@ -228,6 +236,14 @@ where
       )
     )
   )
+  and not exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "asset_face"."assetId"
+  )
   and "asset"."visibility" != $11
 order by
   "asset"."fileCreatedAt" desc,
@@ -256,9 +272,18 @@ from
   and "shared_space_member"."userId" = $1
   left join "shared_space_person_alias" on "shared_space_person_alias"."personId" = "shared_space_person"."id"
   and "shared_space_person_alias"."userId" = $2
+  inner join "asset" on "asset"."id" = "asset_face"."assetId"
 where
   "asset_face"."personGroupId" in ($3)
   and "asset_face"."deletedAt" is null
+  and not exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "asset_face"."assetId"
+  )
   and "shared_space_person"."isHidden" = $4
   and "shared_space_person"."spaceId" = $5
 order by
@@ -352,6 +377,14 @@ where
       )
     )
   )
+  and not exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "asset_face"."assetId"
+  )
   and "asset_face"."deletedAt" is null
   and "asset_face"."isVisible" = $10
   and "asset"."deletedAt" is null
@@ -389,6 +422,14 @@ WITH
       AND "asset"."visibility" IN ($2, $3)
       AND "asset_face"."deletedAt" IS NULL
       AND "asset_face"."isVisible" = true
+      AND not exists (
+        select
+          1 as "private"
+        from
+          "asset_private"
+        where
+          "asset_private"."assetId" = "asset"."id"
+      )
   ),
   "eligible_people" AS (
     SELECT
@@ -436,6 +477,14 @@ WITH
       AND "asset"."visibility" IN ($2, $3)
       AND "asset_face"."deletedAt" IS NULL
       AND "asset_face"."isVisible" = true
+      AND not exists (
+        select
+          1 as "private"
+        from
+          "asset_private"
+        where
+          "asset_private"."assetId" = "asset"."id"
+      )
   ),
   "person_face_counts" AS (
     SELECT

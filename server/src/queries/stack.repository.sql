@@ -61,11 +61,69 @@ select
         where
           "asset"."deletedAt" is null
           and "asset"."stackId" = "stack"."id"
+          and not exists (
+            select
+              1 as "private"
+            from
+              "asset_private"
+            where
+              "asset_private"."assetId" = "asset"."id"
+          )
           and "asset"."visibility" in ('archive', 'timeline')
         order by
           "asset"."fileCreatedAt" asc
       ) as agg
-  ) as "assets"
+  ) as "assets",
+  not exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "stack"."primaryAssetId"
+  ) as "primaryShown",
+  (
+    exists (
+      (
+        select
+          1 as "one"
+        from
+          "asset" as "member"
+        where
+          "member"."stackId" = "stack"."id"
+          and "member"."deletedAt" is null
+          and "member"."visibility" in ('timeline', 'archive')
+          and not not exists (
+            select
+              1 as "private"
+            from
+              "asset_private"
+            where
+              "asset_private"."assetId" = "member"."id"
+          )
+      )
+    )
+    and (
+      (
+        select
+          count(*) as "count"
+        from
+          "asset" as "member"
+        where
+          "member"."stackId" = "stack"."id"
+          and "member"."deletedAt" is null
+          and "member"."visibility" in ('timeline', 'archive')
+          and not exists (
+            select
+              1 as "private"
+            from
+              "asset_private"
+            where
+              "asset_private"."assetId" = "member"."id"
+          )
+      )
+    ) < 2
+  ) as "folded"
 from
   "stack"
 where
@@ -141,11 +199,69 @@ select
         where
           "asset"."deletedAt" is null
           and "asset"."stackId" = "stack"."id"
+          and not exists (
+            select
+              1 as "private"
+            from
+              "asset_private"
+            where
+              "asset_private"."assetId" = "asset"."id"
+          )
           and "asset"."visibility" in ('archive', 'timeline')
         order by
           "asset"."fileCreatedAt" asc
       ) as agg
-  ) as "assets"
+  ) as "assets",
+  not exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "stack"."primaryAssetId"
+  ) as "primaryShown",
+  (
+    exists (
+      (
+        select
+          1 as "one"
+        from
+          "asset" as "member"
+        where
+          "member"."stackId" = "stack"."id"
+          and "member"."deletedAt" is null
+          and "member"."visibility" in ('timeline', 'archive')
+          and not not exists (
+            select
+              1 as "private"
+            from
+              "asset_private"
+            where
+              "asset_private"."assetId" = "member"."id"
+          )
+      )
+    )
+    and (
+      (
+        select
+          count(*) as "count"
+        from
+          "asset" as "member"
+        where
+          "member"."stackId" = "stack"."id"
+          and "member"."deletedAt" is null
+          and "member"."visibility" in ('timeline', 'archive')
+          and not exists (
+            select
+              1 as "private"
+            from
+              "asset_private"
+            where
+              "asset_private"."assetId" = "member"."id"
+          )
+      )
+    ) < 2
+  ) as "folded"
 from
   "stack"
 where
@@ -236,11 +352,69 @@ select
         where
           "asset"."deletedAt" is null
           and "asset"."stackId" = "stack"."id"
+          and not exists (
+            select
+              1 as "private"
+            from
+              "asset_private"
+            where
+              "asset_private"."assetId" = "asset"."id"
+          )
           and "asset"."visibility" in ('archive', 'timeline')
         order by
           "asset"."fileCreatedAt" asc
       ) as agg
-  ) as "assets"
+  ) as "assets",
+  not exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "stack"."primaryAssetId"
+  ) as "primaryShown",
+  (
+    exists (
+      (
+        select
+          1 as "one"
+        from
+          "asset" as "member"
+        where
+          "member"."stackId" = "stack"."id"
+          and "member"."deletedAt" is null
+          and "member"."visibility" in ('timeline', 'archive')
+          and not not exists (
+            select
+              1 as "private"
+            from
+              "asset_private"
+            where
+              "asset_private"."assetId" = "member"."id"
+          )
+      )
+    )
+    and (
+      (
+        select
+          count(*) as "count"
+        from
+          "asset" as "member"
+        where
+          "member"."stackId" = "stack"."id"
+          and "member"."deletedAt" is null
+          and "member"."visibility" in ('timeline', 'archive')
+          and not exists (
+            select
+              1 as "private"
+            from
+              "asset_private"
+            where
+              "asset_private"."assetId" = "member"."id"
+          )
+      )
+    ) < 2
+  ) as "folded"
 from
   "stack"
 where
@@ -335,11 +509,69 @@ select
         where
           "asset"."deletedAt" is null
           and "asset"."stackId" = "stack"."id"
+          and not exists (
+            select
+              1 as "private"
+            from
+              "asset_private"
+            where
+              "asset_private"."assetId" = "asset"."id"
+          )
           and "asset"."visibility" in ('archive', 'timeline')
         order by
           "asset"."fileCreatedAt" asc
       ) as agg
-  ) as "assets"
+  ) as "assets",
+  not exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "stack"."primaryAssetId"
+  ) as "primaryShown",
+  (
+    exists (
+      (
+        select
+          1 as "one"
+        from
+          "asset" as "member"
+        where
+          "member"."stackId" = "stack"."id"
+          and "member"."deletedAt" is null
+          and "member"."visibility" in ('timeline', 'archive')
+          and not not exists (
+            select
+              1 as "private"
+            from
+              "asset_private"
+            where
+              "asset_private"."assetId" = "member"."id"
+          )
+      )
+    )
+    and (
+      (
+        select
+          count(*) as "count"
+        from
+          "asset" as "member"
+        where
+          "member"."stackId" = "stack"."id"
+          and "member"."deletedAt" is null
+          and "member"."visibility" in ('timeline', 'archive')
+          and not exists (
+            select
+              1 as "private"
+            from
+              "asset_private"
+            where
+              "asset_private"."assetId" = "member"."id"
+          )
+      )
+    ) < 2
+  ) as "folded"
 from
   "stack"
 where

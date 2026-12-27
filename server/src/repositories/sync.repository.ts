@@ -4,7 +4,16 @@ import { InjectKysely } from 'nestjs-kysely';
 import { TransactionHandle, columns } from 'src/database.js';
 import { DummyValue, GenerateSql } from 'src/decorators.js';
 import { MemoryType } from 'src/enum.js';
+import { albumCoverFor } from 'src/gallery/utils/cover-stand-in.js';
 import { personIsPet } from 'src/gallery/utils/person-sidecar.js';
+import {
+  albumPrivateDeleteArm,
+  partnerPrivateDeleteArm,
+  privateOwnerSyncAsset,
+  syncNotPrivate,
+  syncNotPrivateUnlessOwn,
+} from 'src/gallery/utils/private-sync.js';
+import { syncPartnerAssetColumns, syncStackColumns, syncStackShown } from 'src/gallery/utils/stack-stand-in.js';
 import { DB } from 'src/schema/index.js';
 import type { SyncAck } from 'src/types.js';
 import { petFacePredicate } from 'src/utils/database.js';
@@ -202,7 +211,7 @@ class AlbumSync extends BaseSync {
         'album.description',
         'album.createdAt',
         'album.updatedAt',
-        'album.albumThumbnailAssetId as thumbnailAssetId',
+        (eb) => albumCoverFor(eb, undefined).as('thumbnailAssetId'),
         'album.isActivityEnabled',
         'album.isPinned',
         'album.order',
@@ -221,6 +230,7 @@ class AlbumAssetSync extends BaseSync {
       .select((eb) => syncFavoriteFor(eb, userId, options.forkAwareClient).as('isFavorite'))
       .select('album_asset.updateId')
       .where('album_asset.albumId', '=', albumId)
+      .where(syncNotPrivate('album_asset.assetId'))
       .stream();
   }
 
@@ -229,6 +239,7 @@ class AlbumAssetSync extends BaseSync {
     const userId = options.userId;
     return this.upsertQuery('asset', options)
       .innerJoin('album_asset', 'album_asset.assetId', 'asset.id')
+      .where(syncNotPrivate('asset.id'))
       .select(columns.syncAlbumAsset)
       .select((eb) => syncFavoriteFor(eb, userId, options.forkAwareClient).as('isFavorite'))
       .select('asset.updateId')
@@ -244,6 +255,7 @@ class AlbumAssetSync extends BaseSync {
     return this.upsertQuery('album_asset', options)
       .select('album_asset.updateId')
       .innerJoin('asset', 'asset.id', 'album_asset.assetId')
+      .where(syncNotPrivate('album_asset.assetId'))
       .select(columns.syncAlbumAsset)
       .select((eb) => syncFavoriteFor(eb, userId, options.forkAwareClient).as('isFavorite'))
       .innerJoin('album_user', 'album_user.albumId', 'album_asset.albumId')
@@ -260,6 +272,7 @@ class AlbumAssetExifSync extends BaseSync {
       .select(columns.syncAssetExif)
       .select('album_asset.updateId')
       .where('album_asset.albumId', '=', albumId)
+      .where(syncNotPrivate('album_asset.assetId'))
       .stream();
   }
 
@@ -268,6 +281,7 @@ class AlbumAssetExifSync extends BaseSync {
     const userId = options.userId;
     return this.upsertQuery('asset_exif', options)
       .innerJoin('album_asset', 'album_asset.assetId', 'asset_exif.assetId')
+      .where(syncNotPrivate('asset_exif.assetId'))
       .select(columns.syncAssetExif)
       .select('asset_exif.updateId')
       .where('album_asset.updateId', '<=', albumToAssetAck.updateId) // Ensure we only send exif updates for assets that the client already knows about
@@ -282,6 +296,7 @@ class AlbumAssetExifSync extends BaseSync {
     return this.upsertQuery('album_asset', options)
       .select('album_asset.updateId')
       .innerJoin('asset_exif', 'asset_exif.assetId', 'album_asset.assetId')
+      .where(syncNotPrivate('album_asset.assetId'))
       .select(columns.syncAssetExif)
       .innerJoin('album', 'album.id', 'album_asset.albumId')
       .leftJoin('album_user', 'album_user.albumId', 'album_asset.albumId')
@@ -296,6 +311,7 @@ class AlbumToAssetSync extends BaseSync {
     return this.backfillQuery('album_asset', options)
       .select(['album_asset.assetId as assetId', 'album_asset.albumId as albumId', 'album_asset.updateId'])
       .where('album_asset.albumId', '=', albumId)
+      .where(syncNotPrivate('album_asset.assetId'))
       .stream();
   }
 
@@ -303,6 +319,7 @@ class AlbumToAssetSync extends BaseSync {
   getDeletes(options: SyncQueryOptions) {
     const userId = options.userId;
     return this.auditQuery('album_asset_audit', options)
+      .clearOrderBy()
       .select(['id', 'assetId', 'albumId'])
       .where((eb) =>
         eb(
@@ -311,6 +328,8 @@ class AlbumToAssetSync extends BaseSync {
           eb.selectFrom('album_user').select(['album_user.albumId as id']).where('album_user.userId', '=', userId),
         ),
       )
+      .union(albumPrivateDeleteArm(options))
+      .orderBy('id', 'asc')
       .stream();
   }
 
@@ -325,6 +344,7 @@ class AlbumToAssetSync extends BaseSync {
       .select(['album_asset.assetId as assetId', 'album_asset.albumId as albumId', 'album_asset.updateId'])
       .innerJoin('album_user', 'album_user.albumId', 'album_asset.albumId')
       .where('album_user.userId', '=', userId)
+      .where(syncNotPrivate('album_asset.assetId'))
       .stream();
   }
 }
@@ -394,7 +414,7 @@ class AssetSync extends BaseSync {
   @GenerateSql({ params: [dummyQueryOptions], stream: true })
   getUpserts(options: SyncQueryOptions) {
     return this.upsertQuery('asset', options)
-      .select(columns.syncAsset)
+      .select(privateOwnerSyncAsset)
       .select('asset.updateId')
       .where('ownerId', '=', options.userId)
       .stream();
@@ -502,6 +522,7 @@ class AssetFaceSync extends BaseSync {
       .where('owner.clusterGroupId', '=', ({ selectFrom }) =>
         selectFrom('user').select('user.clusterGroupId').where('user.id', '=', options.userId),
       )
+      .where(syncNotPrivateUnlessOwn(options.userId, 'asset_face.assetId', 'asset.ownerId'))
       .$if(options.forkAwareClient === false, (qb) => qb.where((eb) => eb.not(petFacePredicate(eb))))
       .stream();
   }
@@ -680,20 +701,24 @@ class PartnerAssetsSync extends BaseSync {
   @GenerateSql({ params: [dummyBackfillOptions, DummyValue.UUID, DummyValue.UUID], stream: true })
   getBackfill(options: SyncBackfillOptions, partnerId: string, userId: string) {
     return this.backfillQuery('asset', options)
-      .select(columns.syncPartnerAsset)
+      .select(syncPartnerAssetColumns)
       .select((eb) => syncFavoriteFor(eb, userId, options.forkAwareClient).as('isFavorite'))
       .select('asset.updateId')
       .where('ownerId', '=', partnerId)
+      .where(syncNotPrivate('asset.id'))
       .stream();
   }
 
   @GenerateSql({ params: [dummyQueryOptions], stream: true })
   getDeletes(options: SyncQueryOptions) {
     return this.auditQuery('asset_audit', options)
+      .clearOrderBy()
       .select(['id', 'assetId'])
       .where('ownerId', 'in', (eb) =>
         eb.selectFrom('partner').select(['sharedById']).where('sharedWithId', '=', options.userId),
       )
+      .union(partnerPrivateDeleteArm(options))
+      .orderBy('id', 'asc')
       .stream();
   }
 
@@ -702,12 +727,13 @@ class PartnerAssetsSync extends BaseSync {
   getUpserts(options: SyncQueryOptions) {
     const userId = options.userId;
     return this.upsertQuery('asset', options)
-      .select(columns.syncPartnerAsset)
+      .select(syncPartnerAssetColumns)
       .select((eb) => syncFavoriteFor(eb, userId, options.forkAwareClient).as('isFavorite'))
       .select('asset.updateId')
       .where('ownerId', 'in', (eb) =>
         eb.selectFrom('partner').select(['sharedById']).where('sharedWithId', '=', userId),
       )
+      .where(syncNotPrivate('asset.id'))
       .stream();
   }
 }
@@ -720,6 +746,7 @@ class PartnerAssetExifsSync extends BaseSync {
       .select('asset_exif.updateId')
       .innerJoin('asset', 'asset.id', 'asset_exif.assetId')
       .where('asset.ownerId', '=', partnerId)
+      .where(syncNotPrivate('asset_exif.assetId'))
       .stream();
   }
 
@@ -736,6 +763,7 @@ class PartnerAssetExifsSync extends BaseSync {
             eb.selectFrom('partner').select(['sharedById']).where('sharedWithId', '=', options.userId),
           ),
       )
+      .where(syncNotPrivate('asset_exif.assetId'))
       .stream();
   }
 }
@@ -756,9 +784,10 @@ class StackSync extends BaseSync {
   @GenerateSql({ params: [dummyQueryOptions], stream: true })
   getUpserts(options: SyncQueryOptions) {
     return this.upsertQuery('stack', options)
-      .select(columns.syncStack)
+      .select(syncStackColumns)
       .select('updateId')
       .where('ownerId', '=', options.userId)
+      .where(syncStackShown)
       .stream();
   }
 }
@@ -777,20 +806,22 @@ class PartnerStackSync extends BaseSync {
   @GenerateSql({ params: [dummyBackfillOptions, DummyValue.UUID], stream: true })
   getBackfill(options: SyncBackfillOptions, partnerId: string) {
     return this.backfillQuery('stack', options)
-      .select(columns.syncStack)
+      .select(syncStackColumns)
       .select('updateId')
       .where('ownerId', '=', partnerId)
+      .where(syncStackShown)
       .stream();
   }
 
   @GenerateSql({ params: [dummyQueryOptions], stream: true })
   getUpserts(options: SyncQueryOptions) {
     return this.upsertQuery('stack', options)
-      .select(columns.syncStack)
+      .select(syncStackColumns)
       .select('updateId')
       .where('ownerId', 'in', (eb) =>
         eb.selectFrom('partner').select(['sharedById']).where('sharedWithId', '=', options.userId),
       )
+      .where(syncStackShown)
       .stream();
   }
 }

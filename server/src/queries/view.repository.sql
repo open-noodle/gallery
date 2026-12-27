@@ -84,6 +84,14 @@ where
       )
     )
   )
+  and not exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "asset"."id"
+  )
   and "visibility" = $11
   and "deletedAt" is null
   and "fileCreatedAt" is not null
@@ -197,6 +205,14 @@ where
         )
       )
     )
+  )
+  and not exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "asset"."id"
   )
   and "visibility" = $11
   and "deletedAt" is null

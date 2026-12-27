@@ -6,6 +6,7 @@
   import SmartSearchResults from '#lib/components/search/smart-search-results.svelte';
   import LibraryViewFilter from '#lib/gallery/library-view/LibraryViewFilter.svelte';
   import { libraryViewChips } from '#lib/gallery/library-view/library-view.svelte.ts';
+  import { privateMode } from '#lib/gallery/private-mode/private-mode.svelte.ts';
   import { assetMultiSelectManager } from '#lib/managers/asset-multi-select-manager.svelte.ts';
   import { globalSearchManager } from '#lib/managers/global-search-manager.svelte.ts';
   import { lang } from '#lib/stores/preferences.store.ts';
@@ -65,6 +66,10 @@
   const selecting = $derived(assetMultiSelectManager.selectionActive);
   const pickerOpen = $derived(!!picker && picking);
   const pinnedChips = $derived(controller.libraryViewActive ? libraryViewChips() : []);
+
+  // Private mode: a lock, an unlock or the countdown running out changes what the search may return. The timeline
+  // reloads itself (TimelineManager's hook).
+  $effect(() => privateMode.onViewChange(() => controller.searchReloadToken++));
 </script>
 
 {#snippet libraryViewSection()}

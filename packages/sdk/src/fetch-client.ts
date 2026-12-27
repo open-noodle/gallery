@@ -546,6 +546,8 @@ export type AdminConfigServerDto = {
     loginPageMessage: string;
     /** Allow a people merge to combine two of another user's people, or two people in a shared space the actor cannot edit, into one (a destructive collapse). Re-points that only move a single person to another identity are always allowed. When off, such combining merges are blocked; when on, each still requires an explicit confirmation. */
     mergePeopleAcrossOwners: boolean;
+    /** The longest a user may unlock private mode for, in minutes (5, 15 or 60). Null allows every choice, "until I lock" included. */
+    privateModeMaxUnlockMinutes: number | null;
     /** Public users */
     publicUsers: boolean;
     /** Let editors of a shared space add members (as viewers). A space owner can override this per space. */
@@ -1770,6 +1772,8 @@ export type AssetResponseDto = {
     isFavorite: boolean;
     /** Is offline */
     isOffline: boolean;
+    /** Whether the owner marked this photo private (private mode). Sent only to the owner */
+    isPrivate?: boolean;
     /** Is trashed */
     isTrashed: boolean;
     /** Library ID */
@@ -2041,6 +2045,12 @@ export type AssetMetadataBulkResponseDto = {
         [key: string]: any;
     };
 };
+export type AssetPrivateUpdateDto = {
+    /** Asset IDs; the caller must own every one */
+    ids: string[];
+    /** Mark (true) or unmark (false) */
+    isPrivate: boolean;
+};
 export type AssetSpacesDto = {
     /** Asset IDs */
     assetIds: string[];
@@ -2284,6 +2294,10 @@ export type AuthStatusResponseDto = {
     pinCode: boolean;
     /** PIN expiration date */
     pinExpiresAt?: string;
+    /** Whether this session shows private photos (private mode). Absent or false means locked */
+    privateUnlocked?: boolean;
+    /** When this session hides private photos again (ISO 8601); absent while locked or when unlocked until locked */
+    privateUnlockedUntil?: string;
 };
 export type ValidateAccessTokenResponseDto = {
     /** Authentication status */
@@ -3234,6 +3248,35 @@ export type PluginTemplateResponseDto = {
     trigger: WorkflowTrigger;
     /** Ui hints, for example "smart-album" */
     uiHints: string[];
+};
+export type PrivateModeResponseDto = {
+    /** Whether private mode is on for this user */
+    enabled: boolean;
+    /** Whether the user has a PIN, which turning private mode on and unlocking need */
+    hasPinCode: boolean;
+    /** The longest unlock the server allows, in minutes; null allows every choice, "until I lock" included */
+    maxUnlockMinutes: number | null;
+    /** Number of the user's photos marked private */
+    privateCount: number;
+    /** How long an unlock lasts, in minutes (5, 15 or 60); null means until locked */
+    unlockMinutes: number | null;
+    /** Whether this session currently shows private photos */
+    unlocked: boolean;
+    /** When this session locks again (ISO 8601); null while locked or when unlocked until locked */
+    unlockedUntil: string | null;
+};
+export type PrivateModeUpdateDto = {
+    /** Turn private mode on or off; off is refused while photos are private */
+    enabled?: boolean;
+    /** How long an unlock lasts, in minutes (5, 15 or 60); null means until locked */
+    unlockMinutes?: number | null;
+};
+export type PrivateModeReleaseDto = {
+    to: PrivateModeReleaseTarget;
+};
+export type PrivateModeUnlockDto = {
+    /** The Locked Folder PIN (6 digits) */
+    pinCode: string;
 };
 export type PublicConfigFFmpegRealtimeDto = {
     /** Enable real-time HLS transcoding (alpha) */
@@ -5054,6 +5097,8 @@ export type TimeBucketAssetResponseDto = {
     isFavorite: boolean[];
     /** Array indicating whether each asset is an image (false for videos) */
     isImage: boolean[];
+    /** Array indicating whether each asset is marked private (private mode); only the owner gets private assets */
+    isPrivate?: boolean[];
     /** Array indicating whether each asset is in the trash */
     isTrashed: boolean[];
     /** Array of latitude coordinates extracted from EXIF GPS data */
@@ -7514,6 +7559,18 @@ export function updateBulkAssetMetadata({ assetMetadataBulkUpsertDto }: {
     })));
 }
 /**
+ * Mark photos private or not private
+ */
+export function updatePrivate({ assetPrivateUpdateDto }: {
+    assetPrivateUpdateDto: AssetPrivateUpdateDto;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchText("/assets/private", oazapfts.json({
+        ...opts,
+        method: "PUT",
+        body: assetPrivateUpdateDto
+    })));
+}
+/**
  * Upload an asset as the request body
  */
 export function uploadRawAsset({ duration, fileCreatedAt, fileModifiedAt, filename, isFavorite, key, livePhotoVideoId, metadata, slug, visibility, xImmichChecksum, body }: {
@@ -9967,6 +10024,74 @@ export function getPlugin({ id }: {
     }>(`/plugins/${encodeURIComponent(id)}`, {
         ...opts
     }));
+}
+/**
+ * Get private mode
+ */
+export function getPrivateMode(opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: PrivateModeResponseDto;
+    }>("/private-mode", {
+        ...opts
+    }));
+}
+/**
+ * Update private mode
+ */
+export function updatePrivateMode({ privateModeUpdateDto }: {
+    privateModeUpdateDto: PrivateModeUpdateDto;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: PrivateModeResponseDto;
+    }>("/private-mode", oazapfts.json({
+        ...opts,
+        method: "PUT",
+        body: privateModeUpdateDto
+    })));
+}
+/**
+ * Hide private photos
+ */
+export function lockPrivateMode(opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 201;
+        data: PrivateModeResponseDto;
+    }>("/private-mode/lock", {
+        ...opts,
+        method: "POST"
+    }));
+}
+/**
+ * Release every private photo
+ */
+export function releasePrivatePhotos({ privateModeReleaseDto }: {
+    privateModeReleaseDto: PrivateModeReleaseDto;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 201;
+        data: PrivateModeResponseDto;
+    }>("/private-mode/release", oazapfts.json({
+        ...opts,
+        method: "POST",
+        body: privateModeReleaseDto
+    })));
+}
+/**
+ * Show private photos
+ */
+export function unlockPrivateMode({ privateModeUnlockDto }: {
+    privateModeUnlockDto: PrivateModeUnlockDto;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 201;
+        data: PrivateModeResponseDto;
+    }>("/private-mode/unlock", oazapfts.json({
+        ...opts,
+        method: "POST",
+        body: privateModeUnlockDto
+    })));
 }
 /**
  * Get the public configuration
@@ -13715,6 +13840,10 @@ export enum WorkflowTrigger {
     AssetMetadataExtraction = "AssetMetadataExtraction",
     AssetOcrExtraction = "AssetOcrExtraction",
     AssetTagged = "AssetTagged"
+}
+export enum PrivateModeReleaseTarget {
+    Ordinary = "ordinary",
+    Locked = "locked"
 }
 export enum JobName {
     AssetDelete = "AssetDelete",

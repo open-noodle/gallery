@@ -11,6 +11,7 @@ export type GalleryDataCounts = {
   pets: number;
   videoTrims: number;
   imageAdjustments: number;
+  privatePhotos: number;
 };
 
 @Injectable()
@@ -55,7 +56,9 @@ export class SwitchToImmichRepository {
              (SELECT count(*) FROM "user_group")::int AS "userGroups",
              (SELECT count(*) FROM "person_pet")::int AS "pets",
              (SELECT count(*) FROM "asset_video_trim")::int AS "videoTrims",
-             (SELECT count(*) FROM "asset_image_adjust")::int AS "imageAdjustments"
+             (SELECT count(*) FROM "asset_image_adjust")::int AS "imageAdjustments",
+             (SELECT count(*) FROM "asset_private" JOIN "asset" ON "asset"."id" = "asset_private"."assetId"
+               WHERE "asset"."visibility" <> 'hidden')::int AS "privatePhotos"
     `.execute(this.db);
     return rows[0];
   }

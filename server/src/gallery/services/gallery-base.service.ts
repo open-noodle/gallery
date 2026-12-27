@@ -49,6 +49,24 @@ export abstract class GalleryBaseService {
   protected abstract galleryRepositories: GalleryRepositories;
   abstract getConfig(options: { withCache: boolean }): Promise<SystemConfig>;
 
+  /** The auth status fields of private mode (src/gallery/dtos/auth-status.dto.ts); only a login session unlocks. */
+  protected async getPrivateUnlockStatus(
+    auth: AuthDto,
+  ): Promise<{ privateUnlocked?: boolean; privateUnlockedUntil?: string }> {
+    if (!auth.session || auth.sharedLink || auth.apiKey) {
+      return {};
+    }
+    const unlock = await this.galleryRepositories.privateModeRepository.getUnlock(auth.session.id);
+    // Absent while locked, as from a server without private mode (rule 6), so a locked status reads as upstream's.
+    if (!unlock) {
+      return {};
+    }
+    return {
+      privateUnlocked: true,
+      ...(unlock.expiresAt && { privateUnlockedUntil: new Date(unlock.expiresAt).toISOString() }),
+    };
+  }
+
   protected assetEditJobData(auth: AuthDto, id: string): Promise<IAssetEditJob> {
     return assetEditJobData(this.accessRepository, auth, id);
   }
@@ -97,6 +115,7 @@ export abstract class GalleryBaseService {
   declare protected dataSaverVideoRepository: GalleryRepositories['dataSaverVideoRepository'];
   declare protected videoFaceRepository: GalleryRepositories['videoFaceRepository'];
   declare protected personCoverRepository: GalleryRepositories['personCoverRepository'];
+  declare protected privateModeRepository: GalleryRepositories['privateModeRepository'];
 
   declare protected identityMergePropagationService: IdentityMergePropagationService;
   declare protected faceAssignmentService: FaceAssignmentService;

@@ -13,6 +13,7 @@ import {
   mapPerson,
 } from 'src/dtos/person.dto.js';
 import { JobName, Permission } from 'src/enum.js';
+import { privateViewer } from 'src/gallery/utils/asset-private.js';
 import { crossOwnerMergeAuthorizer, resolveMinimumFaceCount } from 'src/gallery/utils/people-config.js';
 import { AccessRepository } from 'src/repositories/access.repository.js';
 import { BaseService } from 'src/services/base.service.js';
@@ -70,11 +71,13 @@ export class GalleryPeopleService extends BaseService {
     if (dto.withSharedSpaces) {
       return this.faceIdentityRepository.getAccessiblePeopleStatistics(auth.user.id, {
         minimumFaceCount,
+        privateViewer: privateViewer(auth),
       });
     }
 
     return this.galleryPersonRepository.getPeopleOverviewStatistics(auth.user.id, {
       minimumFaceCount,
+      privateViewer: privateViewer(auth),
     });
   }
 
@@ -88,11 +91,13 @@ export class GalleryPeopleService extends BaseService {
     if (dto.withSharedSpaces) {
       return this.faceIdentityRepository.getAccessiblePeopleFaceStatistics(auth.user.id, {
         minimumFaceCount,
+        privateViewer: privateViewer(auth),
       });
     }
 
     return this.galleryPersonRepository.getPeopleFaceStatistics(auth.user.id, {
       minimumFaceCount,
+      privateViewer: privateViewer(auth),
     });
   }
 
@@ -143,6 +148,7 @@ export class GalleryPeopleService extends BaseService {
       scope,
       hasElevatedPermission: auth.session?.hasElevatedPermission,
       viewerId: auth.user.id,
+      privateViewer: privateViewer(auth),
     });
     const faces = rows.slice(0, take);
 
@@ -172,6 +178,7 @@ export class GalleryPeopleService extends BaseService {
       personId,
       assetFaceId: faceId,
       viewerId: auth.user.id,
+      privateViewer: privateViewer(auth),
     });
     if (!face) {
       throw new NotFoundException();
@@ -215,6 +222,7 @@ export class GalleryPeopleService extends BaseService {
       personId: id,
       assetFaceId: dto.assetFaceId,
       viewerId: auth.user.id,
+      privateViewer: privateViewer(auth),
     });
     if (!face) {
       throw new BadRequestException('Representative face must belong to the person');

@@ -19,6 +19,7 @@
     lensFilter,
     ownerFilter,
   } from '#lib/gallery/asset-viewer/detail-panel-filters.ts';
+  import PrivateDetailRow from '#lib/gallery/private-mode/PrivateDetailRow.svelte';
   import { assetViewerManager } from '#lib/managers/asset-viewer-manager.svelte.ts';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import { getAlbumsByAssetQuery } from '#lib/queries/album.query.ts';
@@ -134,6 +135,7 @@
       />
       <p class="text-lg text-immich-fg dark:text-immich-dark-fg">{$t('info')}</p>
     </div>
+    <PrivateDetailRow {asset} />
 
     {#if asset.isOffline}
       <section class="p-4">

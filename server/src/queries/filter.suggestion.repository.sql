@@ -13,6 +13,14 @@ where
       "asset"
     where
       "asset"."deletedAt" is null
+      and not exists (
+        select
+          1 as "private"
+        from
+          "asset_private"
+        where
+          "asset_private"."assetId" = "asset"."id"
+      )
       and "asset"."ownerId" = any ($1::uuid[])
   )
   and "state" is not null
@@ -33,6 +41,14 @@ where
       "asset"
     where
       "asset"."deletedAt" is null
+      and not exists (
+        select
+          1 as "private"
+        from
+          "asset_private"
+        where
+          "asset_private"."assetId" = "asset"."id"
+      )
       and "asset"."ownerId" = any ($1::uuid[])
   )
   and "city" is not null
@@ -53,6 +69,14 @@ where
       "asset"
     where
       "asset"."deletedAt" is null
+      and not exists (
+        select
+          1 as "private"
+        from
+          "asset_private"
+        where
+          "asset_private"."assetId" = "asset"."id"
+      )
       and "asset"."ownerId" = any ($1::uuid[])
   )
   and "make" is not null
@@ -73,6 +97,14 @@ where
       "asset"
     where
       "asset"."deletedAt" is null
+      and not exists (
+        select
+          1 as "private"
+        from
+          "asset_private"
+        where
+          "asset_private"."assetId" = "asset"."id"
+      )
       and "asset"."ownerId" = any ($1::uuid[])
   )
   and "model" is not null
@@ -93,6 +125,14 @@ where
       "asset"
     where
       "asset"."deletedAt" is null
+      and not exists (
+        select
+          1 as "private"
+        from
+          "asset_private"
+        where
+          "asset_private"."assetId" = "asset"."id"
+      )
       and "asset"."ownerId" = any ($1::uuid[])
   )
   and "lensModel" is not null
@@ -110,6 +150,14 @@ from
   inner join "asset" on "tag_asset"."assetId" = "asset"."id"
 where
   "asset"."deletedAt" is null
+  and not exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "asset"."id"
+  )
   and "asset"."ownerId" = any ($1::uuid[])
 order by
   "tag"."value",
@@ -128,6 +176,14 @@ where
       "asset"
     where
       "asset"."deletedAt" is null
+      and not exists (
+        select
+          1 as "private"
+        from
+          "asset_private"
+        where
+          "asset_private"."assetId" = "asset"."id"
+      )
       and (
         "asset"."ownerId" = any ($1::uuid[])
         or (
@@ -212,6 +268,14 @@ where
       "asset"
     where
       "asset"."deletedAt" is null
+      and not exists (
+        select
+          1 as "private"
+        from
+          "asset_private"
+        where
+          "asset_private"."assetId" = "asset"."id"
+      )
       and (
         "asset"."ownerId" = any ($1::uuid[])
         or (
@@ -304,6 +368,14 @@ where
           "asset"
         where
           "asset"."deletedAt" is null
+          and not exists (
+            select
+              1 as "private"
+            from
+              "asset_private"
+            where
+              "asset_private"."assetId" = "asset"."id"
+          )
           and (
             "asset"."ownerId" = any ($1::uuid[])
             or (
@@ -385,6 +457,14 @@ WITH
         "asset"
       where
         "asset"."deletedAt" is null
+        and not exists (
+          select
+            1 as "private"
+          from
+            "asset_private"
+          where
+            "asset_private"."assetId" = "asset"."id"
+        )
         and (
           "asset"."ownerId" = any ($1::uuid[])
           or (
@@ -626,6 +706,14 @@ where
       "asset"
     where
       "asset"."deletedAt" is null
+      and not exists (
+        select
+          1 as "private"
+        from
+          "asset_private"
+        where
+          "asset_private"."assetId" = "asset"."id"
+      )
       and (
         "asset"."ownerId" = any ($1::uuid[])
         or (
@@ -710,6 +798,14 @@ where
       "asset"
     where
       "asset"."deletedAt" is null
+      and not exists (
+        select
+          1 as "private"
+        from
+          "asset_private"
+        where
+          "asset_private"."assetId" = "asset"."id"
+      )
       and (
         "asset"."ownerId" = any ($1::uuid[])
         or (
@@ -792,6 +888,14 @@ where
       "asset"
     where
       "asset"."deletedAt" is null
+      and not exists (
+        select
+          1 as "private"
+        from
+          "asset_private"
+        where
+          "asset_private"."assetId" = "asset"."id"
+      )
       and (
         "asset"."ownerId" = any ($1::uuid[])
         or (
@@ -917,6 +1021,14 @@ where
       "asset"
     where
       "asset"."deletedAt" is null
+      and not exists (
+        select
+          1 as "private"
+        from
+          "asset_private"
+        where
+          "asset_private"."assetId" = "asset"."id"
+      )
       and (
         "asset"."ownerId" = any ($1::uuid[])
         or (
@@ -1038,6 +1150,14 @@ select
       "asset"
     where
       "asset"."deletedAt" is null
+      and not exists (
+        select
+          1 as "private"
+        from
+          "asset_private"
+        where
+          "asset_private"."assetId" = "asset"."id"
+      )
       and (
         "asset"."ownerId" = any ($1::uuid[])
         or (
@@ -1128,6 +1248,14 @@ select
       "asset"
     where
       "asset"."deletedAt" is null
+      and not exists (
+        select
+          1 as "private"
+        from
+          "asset_private"
+        where
+          "asset_private"."assetId" = "asset"."id"
+      )
       and (
         "asset"."ownerId" = any ($11::uuid[])
         or (
@@ -1218,6 +1346,14 @@ select
       "asset"
     where
       "asset"."deletedAt" is null
+      and not exists (
+        select
+          1 as "private"
+        from
+          "asset_private"
+        where
+          "asset_private"."assetId" = "asset"."id"
+      )
       and (
         "asset"."ownerId" = any ($21::uuid[])
         or (
@@ -1308,6 +1444,14 @@ select
       "asset"
     where
       "asset"."deletedAt" is null
+      and not exists (
+        select
+          1 as "private"
+        from
+          "asset_private"
+        where
+          "asset_private"."assetId" = "asset"."id"
+      )
       and (
         "asset"."ownerId" = any ($31::uuid[])
         or (
@@ -1398,6 +1542,14 @@ select
       "asset"
     where
       "asset"."deletedAt" is null
+      and not exists (
+        select
+          1 as "private"
+        from
+          "asset_private"
+        where
+          "asset_private"."assetId" = "asset"."id"
+      )
       and (
         "asset"."ownerId" = any ($41::uuid[])
         or (
@@ -1493,6 +1645,14 @@ where
       "asset"
     where
       "asset"."deletedAt" is null
+      and not exists (
+        select
+          1 as "private"
+        from
+          "asset_private"
+        where
+          "asset_private"."assetId" = "asset"."id"
+      )
       and (
         "asset"."ownerId" = any ($1::uuid[])
         or (

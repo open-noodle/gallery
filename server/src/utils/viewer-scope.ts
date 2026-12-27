@@ -4,10 +4,11 @@
 // per-surface difference is a row in `surfaceRule` below, not a comment at a call site. Sits above
 // `shared-space-album-scope.ts`, which turns these ids into SQL.
 import { BadRequestException } from '@nestjs/common';
-import { Kysely, SqlBool, Transaction, sql } from 'kysely';
+import { ExpressionBuilder, Kysely, SqlBool, Transaction, sql } from 'kysely';
 import { AuthDto } from 'src/dtos/auth.dto.js';
 import { SearchFilter } from 'src/dtos/search.dto.js';
 import { AssetAspectClass, AssetVisibility } from 'src/enum.js';
+import { notPrivateFor, privateViewer, type PrivateViewer } from 'src/gallery/utils/asset-private.js';
 import { checkLibraryView, type LibraryViewOptions } from 'src/gallery/utils/library-view.js';
 import { FaceIdentityRepository } from 'src/repositories/face-identity.repository.js';
 import type { AssetSearchScope } from 'src/repositories/search.repository.js';
@@ -78,6 +79,12 @@ export type ViewerScope = {
   forceEmptyResult?: boolean;
   /** Search only: a stock client's taken range keeps upstream's meaning (searchAssetBuilderWithLocalTaken). */
   upstreamTakenRange?: boolean;
+  /**
+  Private mode: the viewer for the private check (`notPrivateFor`), on every surface. Absent for a shared link, an
+  API key or a request without a session, and wherever a caller did not thread it: the check then shows no private
+  photo at all, so a missing viewer fails closed.
+  */
+  privateViewer?: PrivateViewer;
 };
 
 type SurfaceRule = {
@@ -234,6 +241,11 @@ export const resolveViewerScope = async <S extends ViewerSurface>(
     spacePersonIds: request.spacePersonIds,
   };
 
+  const viewerForPrivate = privateViewer(auth);
+  if (viewerForPrivate) {
+    scope.privateViewer = viewerForPrivate;
+  }
+
   if (surface === 'search' && request.withFavoriteSpaces && request.withSharedSpaces) {
     const ids = await getMemberSpaceIds();
     scope.favoriteSpaceIds = ids.length > 0 ? ids : undefined;
@@ -330,14 +342,19 @@ export const searchScopeV3 = (
   }
 
   const spaceIds = viewer.timelineSpaceIds;
+  // Private mode: every branch of the V3 builder carries one of these two, so the check is on every result.
+  const notPrivate = (eb: ExpressionBuilder<DB, keyof DB>) => notPrivateFor(eb, viewer.privateViewer);
   return {
     ownershipPredicate: (eb) =>
-      ownedOrSharedWithViewer(
-        eb,
-        eb('asset.ownerId', '=', anyUuid(userIds)),
-        dto.withSharedSpaces && spaceIds ? { scope: { spaceIds }, albumTimelineGate: 'space-tab' } : undefined,
-      ),
-    albumConfinedPredicate: (eb) => albumConfinedToViewer(eb, spaceIds),
+      eb.and([
+        ownedOrSharedWithViewer(
+          eb,
+          eb('asset.ownerId', '=', anyUuid(userIds)),
+          dto.withSharedSpaces && spaceIds ? { scope: { spaceIds }, albumTimelineGate: 'space-tab' } : undefined,
+        ),
+        notPrivate(eb),
+      ]),
+    albumConfinedPredicate: (eb) => eb.and([albumConfinedToViewer(eb, spaceIds), notPrivate(eb)]),
     albumSpaceIds: spaceIds,
     favoriteUserId,
   };

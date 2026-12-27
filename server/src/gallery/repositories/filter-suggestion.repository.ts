@@ -4,6 +4,7 @@ import { InjectKysely } from 'nestjs-kysely';
 import { DummyValue, GenerateSql } from 'src/decorators.js';
 import { AssetAspectClass, AssetType, AssetVisibility } from 'src/enum.js';
 import { ASPECT_CLASSES } from 'src/gallery/utils/aspect-class-sql.js';
+import { withNotPrivate, type PrivateViewer } from 'src/gallery/utils/asset-private.js';
 import { hasAnyTagOrChild } from 'src/gallery/utils/database.js';
 import { personIdentityId, personIsPet } from 'src/gallery/utils/person-sidecar.js';
 import { inViewerAlbum } from 'src/gallery/utils/viewer-albums.js';
@@ -49,6 +50,11 @@ export interface SuggestionScopeOptions {
   'not-locked')` — so suggestions cover the same asset set search would return (LOW #7).
   */
   visibility?: AssetVisibility | 'not-locked';
+  /**
+  Private mode: the caller, from `resolveViewerScope`. An unlocked owner's private photos feed their own suggestions
+  (in their albums and Spaces too); nobody else's, and without it none at all.
+  */
+  privateViewer?: PrivateViewer;
 }
 
 interface ExifSuggestionScopeOptions extends SuggestionScopeOptions {
@@ -108,7 +114,7 @@ export type FilterSuggestionPerson = {
 
 type AccessibleTagScopeOptions = Pick<
   SuggestionScopeOptions,
-  'spaceId' | 'timelineSpaceIds' | 'takenAfter' | 'takenBefore' | 'visibility'
+  'spaceId' | 'timelineSpaceIds' | 'takenAfter' | 'takenBefore' | 'visibility' | 'privateViewer'
 >;
 
 export interface FilterSuggestionsResult {
@@ -461,6 +467,7 @@ export class FilterSuggestionRepository {
           : qb.where('asset.visibility', '=', visibility!),
       )
       .where('asset.deletedAt', 'is', null)
+      .where(withNotPrivate(options?.privateViewer))
       .$if(!options?.spaceId && !options?.timelineSpaceIds, (qb) => qb.where('asset.ownerId', '=', anyUuid(userIds)))
       .$if(!!options?.spaceId && !options?.timelineSpaceIds, (qb) =>
         qb.where((eb) =>
@@ -722,7 +729,8 @@ export class FilterSuggestionRepository {
               ? qb.where('asset.visibility', '!=', sql.lit(AssetVisibility.Locked))
               : qb.where('asset.visibility', '=', visibility!),
           )
-          .where('asset.deletedAt', 'is', null),
+          .where('asset.deletedAt', 'is', null)
+          .where(withNotPrivate(options.privateViewer)),
         userIds,
         options,
         stopsEarly,

@@ -5,6 +5,7 @@ import { BulkIdsDto } from 'src/dtos/asset-ids.response.dto.js';
 import { AuthDto } from 'src/dtos/auth.dto.js';
 import { TrashResponseDto } from 'src/dtos/trash.dto.js';
 import { JobName, JobStatus, Permission, QueueName } from 'src/enum.js';
+import { privateViewerArgs } from 'src/gallery/utils/private-where.js';
 import { Resource } from 'src/resource-paths.js';
 import { BaseService } from 'src/services/base.service.js';
 import { batched } from 'src/utils/misc.js';
@@ -48,7 +49,7 @@ export class TrashService extends BaseService {
   }
 
   async empty(auth: AuthDto): Promise<TrashResponseDto> {
-    const count = await this.trashRepository.empty(auth.user.id);
+    const count = await this.trashRepository.empty(auth.user.id, ...privateViewerArgs(auth));
     if (count > 0) {
       this.resourceRepository.send({ userIds: [auth.user.id], changed: [Resource.assets()] });
       await this.jobRepository.queue({ name: JobName.AssetEmptyTrash, data: {} });

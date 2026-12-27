@@ -6,6 +6,7 @@ import type { AuthDto } from 'src/dtos/auth.dto.js';
 import type { SystemConfig } from 'src/dtos/config.dto.js';
 import type { SpatialSceneRepository } from 'src/gallery/repositories/spatial-scene.repository.js';
 import { checkAssetEditAccess } from 'src/gallery/utils/access-grants.js';
+import { privateViewerArgs } from 'src/gallery/utils/private-where.js';
 import { isSpatialSceneEnabled, isSpatialSceneOffered } from 'src/gallery/utils/spatial-scene.js';
 import {
   fillFromUploader,
@@ -56,6 +57,11 @@ export const applyAssetResponseOverlay = async (
 
   if (auth.sharedLink) {
     return;
+  }
+
+  // Private mode: the owner's own fact about the photo; nobody else is served a private photo to describe.
+  if (data.ownerId === auth.user.id) {
+    data.isPrivate = await deps.access.assetPrivate.isMarked(id);
   }
 
   if (spaceId) {
@@ -148,7 +154,8 @@ const applyResolvedPersonMetadata = async (
   await applyResolvedIdentityMetadata({
     people,
     identityByPersonId,
-    resolve: (identityId) => deps.faceIdentity.getResolvedPersonByIdentityId(auth.user.id, identityId),
+    resolve: (identityId) =>
+      deps.faceIdentity.getResolvedPersonByIdentityId(auth.user.id, identityId, ...privateViewerArgs(auth)),
   });
 };
 

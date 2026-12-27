@@ -12,7 +12,9 @@ describe(withOwnedPersonAssetCounts.name, () => {
 
     const people = await withOwnedPersonAssetCounts(repository, auth(), [person('a'), person('b')]);
 
-    expect(repository.getOwnedPersonAssetCounts).toHaveBeenCalledWith('owner', ['a', 'b']);
+    expect(repository.getOwnedPersonAssetCounts).toHaveBeenCalledWith('owner', ['a', 'b'], {
+      privateViewer: undefined,
+    });
     expect(people).toEqual([
       { id: 'a', name: 'a', numberOfAssets: 5 },
       { id: 'b', name: 'b' },

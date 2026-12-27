@@ -66,6 +66,14 @@ with
       and "asset"."duplicateId" is not null
       and "asset"."deletedAt" is null
       and "asset"."stackId" is null
+      and not exists (
+        select
+          1 as "private"
+        from
+          "asset_private"
+        where
+          "asset_private"."assetId" = "asset"."id"
+      )
     group by
       "asset"."duplicateId"
   )
@@ -156,6 +164,14 @@ where
   and "asset"."duplicateId" = $2::uuid
   and "asset"."deletedAt" is null
   and "asset"."stackId" is null
+  and not exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "asset"."id"
+  )
 group by
   "asset"."duplicateId"
 

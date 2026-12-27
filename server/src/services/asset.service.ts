@@ -43,6 +43,8 @@ import { requireAssetEditAccess } from 'src/gallery/utils/access-grants.js';
 import { applyAssetResponseOverlay } from 'src/gallery/utils/asset-response-overlay.js';
 import { afterAssetUpdate, beforeAssetUpdate, beforeAssetUpdateAll } from 'src/gallery/utils/asset-update-hooks.js';
 import { logCrossOwnerEdit } from 'src/gallery/utils/cross-owner-edit.js';
+import { clientSendAsset, clientSendAssets } from 'src/gallery/utils/private-outbound.js';
+import { privateViewerArgs } from 'src/gallery/utils/private-where.js';
 import { Resource } from 'src/resource-paths.js';
 import { BaseService } from 'src/services/base.service.js';
 import type { JobItem, JobOf } from 'src/types.js';
@@ -68,7 +70,7 @@ export class AssetService extends BaseService {
       requireElevatedPermission(auth);
     }
 
-    const stats = await this.assetRepository.getStatistics(auth.user.id, dto);
+    const stats = await this.assetRepository.getStatistics(auth.user.id, dto, ...privateViewerArgs(auth));
     return mapStats(stats);
   }
 
@@ -89,6 +91,7 @@ export class AssetService extends BaseService {
         tags: true,
       },
       favoriteViewerId(auth),
+      ...privateViewerArgs(auth),
     );
 
     if (!asset) {
@@ -183,7 +186,13 @@ export class AssetService extends BaseService {
     }
 
     if (!wroteMetadata) {
-      this.websocketRepository.clientSend('on_asset_update', auth.user.id, mapAsset(asset, { auth }));
+      await clientSendAsset(
+        { access: this.accessRepository, websocket: this.websocketRepository },
+        'on_asset_update',
+        auth.user.id,
+        id,
+        mapAsset(asset, { auth }),
+      );
     }
 
     return this.get(auth, id) as Promise<AssetResponseDto>;
@@ -285,9 +294,12 @@ export class AssetService extends BaseService {
       await this.jobRepository.queueAll(ids.map((id) => ({ name: JobName.SidecarWrite, data: { id } })));
     } else {
       const assets = await this.assetRepository.getByIds(ids, auth.user.id);
-      for (const asset of assets) {
-        this.websocketRepository.clientSend('on_asset_update', auth.user.id, mapAsset(asset, { auth }));
-      }
+      await clientSendAssets(
+        { access: this.accessRepository, websocket: this.websocketRepository },
+        'on_asset_update',
+        auth.user.id,
+        assets.map((asset) => ({ assetId: asset.id, data: [mapAsset(asset, { auth })] })),
+      );
     }
   }
 

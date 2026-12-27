@@ -26,6 +26,7 @@ import {
   CleanupTrashResponseDto,
 } from 'src/gallery/dtos/cleanup.dto.js';
 import { CleanupAssetRow } from 'src/gallery/repositories/cleanup.repository.js';
+import { privateViewer, type PrivateViewer } from 'src/gallery/utils/asset-private.js';
 import {
   ALL_MONTH_DAYS,
   BurstGroup,
@@ -102,28 +103,34 @@ const decodeSizeIdCursor = (raw: string): CleanupCursor => {
 export class CleanupService extends BaseService {
   async getQueueCount(auth: AuthDto, queue: CleanupCountQueue, query: CleanupCountOptions) {
     const userId = auth.user.id;
+    const viewer = privateViewer(auth);
 
     switch (queue) {
       case 'duplicates': {
-        return this.cleanupRepository.countDuplicates(userId);
+        return this.cleanupRepository.countDuplicates(userId, viewer);
       }
 
       case 'bursts': {
-        return this.cleanupRepository.countBursts(userId);
+        return this.cleanupRepository.countBursts(userId, viewer);
       }
 
       case 'space_hogs': {
-        return this.cleanupRepository.countQueue(userId, 'space_hogs', {
-          minSize: query.minSize ?? CLEANUP_SPACE_HOG_DEFAULT_MIN_SIZE,
-          type: query.type ?? 'all',
-        });
+        return this.cleanupRepository.countQueue(
+          userId,
+          'space_hogs',
+          {
+            minSize: query.minSize ?? CLEANUP_SPACE_HOG_DEFAULT_MIN_SIZE,
+            type: query.type ?? 'all',
+          },
+          viewer,
+        );
       }
 
       case 'blurry':
       case 'screenshots': {
         const [totals, analysedPercent] = await Promise.all([
-          this.cleanupRepository.countQueue(userId, queue, query),
-          this.cleanupRepository.getAnalysedPercent(userId, queue === 'blurry' ? 'image' : 'all'),
+          this.cleanupRepository.countQueue(userId, queue, query, viewer),
+          this.cleanupRepository.getAnalysedPercent(userId, queue === 'blurry' ? 'image' : 'all', viewer),
         ]);
         return { ...totals, analysedPercent };
       }
@@ -137,7 +144,7 @@ export class CleanupService extends BaseService {
   async getCalendar(auth: AuthDto, tz: string): Promise<CleanupCalendarResponseDto> {
     const userId = auth.user.id;
     const [counts, reviews] = await Promise.all([
-      this.cleanupRepository.getCalendarCounts(userId),
+      this.cleanupRepository.getCalendarCounts(userId, privateViewer(auth)),
       this.cleanupRepository.getDayReviews(userId),
     ]);
 
@@ -161,50 +168,59 @@ export class CleanupService extends BaseService {
   }
 
   async getRewindYears(auth: AuthDto, monthDay: number): Promise<CleanupRewindYearsResponseDto> {
-    const years = await this.cleanupRepository.getRewindYears(auth.user.id, monthDay);
+    const years = await this.cleanupRepository.getRewindYears(auth.user.id, monthDay, privateViewer(auth));
     return { years };
   }
 
   async getRewindAssets(auth: AuthDto, monthDay: number, year: number): Promise<CleanupRewindAssetsResponseDto> {
-    const rows = await this.cleanupRepository.getRewindAssets(auth.user.id, monthDay, year);
+    const rows = await this.cleanupRepository.getRewindAssets(auth.user.id, monthDay, year, privateViewer(auth));
     return { assets: rows.map((row) => mapAsset(row)) };
   }
 
   async getQueue(auth: AuthDto, queue: CleanupListQueue, query: CleanupQueueQueryDto): Promise<CleanupQueuePageDto> {
     const userId = auth.user.id;
+    const viewer = privateViewer(auth);
     const limit = query.limit ?? CLEANUP_PAGE_LIMIT.default;
 
     if (queue === 'bursts') {
       const cursor = query.cursor ? decodeDateIdCursor(query.cursor) : undefined;
-      return this.getBurstQueue(userId, cursor, limit);
+      return this.getBurstQueue(userId, cursor, limit, viewer);
     }
 
     let page: { items: CleanupAssetRow[]; next: CleanupCursor | null };
     switch (queue) {
       case 'space_hogs': {
         const cursor = query.cursor ? decodeSizeIdCursor(query.cursor) : undefined;
-        page = await this.cleanupRepository.getSpaceHogs(userId, {
-          cursor,
-          limit,
-          type: query.type ?? 'all',
-          minSize: query.minSize ?? CLEANUP_SPACE_HOG_DEFAULT_MIN_SIZE,
-        });
+        page = await this.cleanupRepository.getSpaceHogs(
+          userId,
+          {
+            cursor,
+            limit,
+            type: query.type ?? 'all',
+            minSize: query.minSize ?? CLEANUP_SPACE_HOG_DEFAULT_MIN_SIZE,
+          },
+          viewer,
+        );
         break;
       }
       case 'screenshots': {
         const cursor = query.cursor ? decodeDateIdCursor(query.cursor) : undefined;
-        page = await this.cleanupRepository.getScreenshots(userId, { cursor, limit });
+        page = await this.cleanupRepository.getScreenshots(userId, { cursor, limit }, viewer);
         break;
       }
       case 'blurry': {
         const cursor = query.cursor ? decodeDateIdCursor(query.cursor) : undefined;
-        page = await this.cleanupRepository.getBlurry(userId, {
-          cursor,
-          limit,
-          strictness: query.strictness ?? CLEANUP_BLURRY_DEFAULTS.strictness,
-          reason: query.reason ?? CLEANUP_BLURRY_DEFAULTS.reason,
-          hideFaces: query.hideFaces ?? CLEANUP_BLURRY_DEFAULTS.hideFaces,
-        });
+        page = await this.cleanupRepository.getBlurry(
+          userId,
+          {
+            cursor,
+            limit,
+            strictness: query.strictness ?? CLEANUP_BLURRY_DEFAULTS.strictness,
+            reason: query.reason ?? CLEANUP_BLURRY_DEFAULTS.reason,
+            hideFaces: query.hideFaces ?? CLEANUP_BLURRY_DEFAULTS.hideFaces,
+          },
+          viewer,
+        );
         break;
       }
     }
@@ -237,14 +253,15 @@ export class CleanupService extends BaseService {
     after: { cursorT?: string; id?: string },
     lookahead: BurstRow[] | undefined,
     stats: { queries: number },
+    viewer: PrivateViewer | undefined,
   ): Promise<{ rows: BurstRow[]; reachedEnd: boolean; lookahead?: BurstRow[] }> {
     const query = (options: { cursorT?: string; id?: string }) => {
       stats.queries++;
-      return this.cleanupRepository.getBurstWindow(userId, {
-        afterLocalDateTime: options.cursorT,
-        afterId: options.id,
-        limit: CLEANUP_BURST_WINDOW,
-      });
+      return this.cleanupRepository.getBurstWindow(
+        userId,
+        { afterLocalDateTime: options.cursorT, afterId: options.id, limit: CLEANUP_BURST_WINDOW },
+        viewer,
+      );
     };
 
     let window = lookahead ?? (await query(after));
@@ -280,6 +297,7 @@ export class CleanupService extends BaseService {
     userId: string,
     cursor: CleanupCursor | undefined,
     limit: number,
+    viewer: PrivateViewer | undefined,
   ): Promise<CleanupQueuePageDto> {
     let after: { cursorT?: string; id?: string } = cursor
       ? { cursorT: String(cursor.v[0]), id: String(cursor.v[1]) }
@@ -300,7 +318,7 @@ export class CleanupService extends BaseService {
         break;
       }
 
-      const fetched = await this.fetchBurstWindow(userId, after, lookahead, stats);
+      const fetched = await this.fetchBurstWindow(userId, after, lookahead, stats, viewer);
       const { rows: window, reachedEnd: windowReachedEnd } = fetched;
       lookahead = fetched.lookahead;
       if (window.length === 0) {
@@ -351,7 +369,7 @@ export class CleanupService extends BaseService {
     }
 
     const ids = groups.flatMap((group) => group.assets.map((asset) => asset.id));
-    const hydrated = ids.length > 0 ? await this.cleanupRepository.getCleanupAssets(userId, ids) : [];
+    const hydrated = ids.length > 0 ? await this.cleanupRepository.getCleanupAssets(userId, ids, viewer) : [];
     const byId = new Map(hydrated.map((row) => [row.id, row]));
 
     // A member can vanish between grouping and hydration (trashed, restored out of scope, etc. by a
@@ -388,8 +406,12 @@ export class CleanupService extends BaseService {
     const favoriteIds = [...new Set(dto.favoriteIds).difference(trashSet)];
     const keepIds = [...new Set(dto.keepIds).difference(trashSet)];
     const all = [...new Set([...trashIds, ...favoriteIds, ...keepIds])];
-    const candidates = await this.cleanupRepository.getCommitCandidates(all);
-    const rows = new Map(candidates.map((r) => [r.id, r]));
+    const [candidates, hidden] = await Promise.all([
+      this.cleanupRepository.getCommitCandidates(all),
+      // Private mode: a photo the caller can't see (locked, or an API key) is not found, as everywhere else.
+      this.accessRepository.assetPrivate.getDeniedIds(privateViewer(auth), 'asset', new Set(all)),
+    ]);
+    const rows = new Map(candidates.filter((r) => !hidden.has(r.id)).map((r) => [r.id, r]));
 
     const skipped: Array<{ id: string; reason: 'not_found' | 'out_of_scope' | 'already_trashed' }> = [];
     const eligible = (id: string): true | 'not_found' | 'out_of_scope' | 'already_trashed' => {

@@ -63,67 +63,77 @@ select
           "shared_link"."id" = "shared_link_asset"."sharedLinkId"
           and "asset"."deletedAt" is null
           and (
-            "asset"."ownerId" = "shared_link"."userId"
-            or (
-              "shared_link_space"."spaceId" is not null
-              and exists (
-                select
-                  1 as "exists"
-                from
-                  "shared_space_member"
-                where
-                  "shared_space_member"."spaceId" = "shared_link_space"."spaceId"
-                  and "shared_space_member"."userId" = "shared_link"."userId"
-                  and "shared_space_member"."role" in ($1, $2)
-              )
-              and "asset"."visibility" in ($3, $4)
-              and (
-                exists (
+            (
+              "asset"."ownerId" = "shared_link"."userId"
+              or (
+                "shared_link_space"."spaceId" is not null
+                and exists (
                   select
                     1 as "exists"
                   from
-                    "shared_space_asset"
+                    "shared_space_member"
                   where
-                    "shared_space_asset"."assetId" = "asset"."id"
-                    and "shared_space_asset"."spaceId" = "shared_link_space"."spaceId"
+                    "shared_space_member"."spaceId" = "shared_link_space"."spaceId"
+                    and "shared_space_member"."userId" = "shared_link"."userId"
+                    and "shared_space_member"."role" in ($1, $2)
                 )
-                or exists (
-                  select
-                    1 as "exists"
-                  from
-                    "shared_space_library"
-                  where
-                    "shared_space_library"."libraryId" = "asset"."libraryId"
-                    and "shared_space_library"."spaceId" = "shared_link_space"."spaceId"
-                )
-                or (
+                and "asset"."visibility" in ($3, $4)
+                and (
                   exists (
                     select
                       1 as "exists"
                     from
-                      "shared_space_album"
-                      inner join "album_asset" on "album_asset"."albumId" = "shared_space_album"."albumId"
-                      inner join "album" as "linked_album" on "linked_album"."id" = "shared_space_album"."albumId"
-                      and "linked_album"."deletedAt" is null
+                      "shared_space_asset"
                     where
-                      "album_asset"."assetId" = "asset"."id"
-                      and "shared_space_album"."spaceId" = "shared_link_space"."spaceId"
+                      "shared_space_asset"."assetId" = "asset"."id"
+                      and "shared_space_asset"."spaceId" = "shared_link_space"."spaceId"
                   )
                   or exists (
                     select
                       1 as "exists"
                     from
-                      "shared_space_album"
-                      inner join "album_space_asset" on "album_space_asset"."albumId" = "shared_space_album"."albumId"
-                      and "album_space_asset"."spaceId" = "shared_space_album"."spaceId"
-                      inner join "album" as "linked_album" on "linked_album"."id" = "shared_space_album"."albumId"
-                      and "linked_album"."deletedAt" is null
+                      "shared_space_library"
                     where
-                      "album_space_asset"."assetId" = "asset"."id"
-                      and "shared_space_album"."spaceId" = "shared_link_space"."spaceId"
+                      "shared_space_library"."libraryId" = "asset"."libraryId"
+                      and "shared_space_library"."spaceId" = "shared_link_space"."spaceId"
+                  )
+                  or (
+                    exists (
+                      select
+                        1 as "exists"
+                      from
+                        "shared_space_album"
+                        inner join "album_asset" on "album_asset"."albumId" = "shared_space_album"."albumId"
+                        inner join "album" as "linked_album" on "linked_album"."id" = "shared_space_album"."albumId"
+                        and "linked_album"."deletedAt" is null
+                      where
+                        "album_asset"."assetId" = "asset"."id"
+                        and "shared_space_album"."spaceId" = "shared_link_space"."spaceId"
+                    )
+                    or exists (
+                      select
+                        1 as "exists"
+                      from
+                        "shared_space_album"
+                        inner join "album_space_asset" on "album_space_asset"."albumId" = "shared_space_album"."albumId"
+                        and "album_space_asset"."spaceId" = "shared_space_album"."spaceId"
+                        inner join "album" as "linked_album" on "linked_album"."id" = "shared_space_album"."albumId"
+                        and "linked_album"."deletedAt" is null
+                      where
+                        "album_space_asset"."assetId" = "asset"."id"
+                        and "shared_space_album"."spaceId" = "shared_link_space"."spaceId"
+                    )
                   )
                 )
               )
+            )
+            and not exists (
+              select
+                1 as "private"
+              from
+                "asset_private"
+              where
+                "asset_private"."assetId" = "asset"."id"
             )
           )
         order by
@@ -223,67 +233,77 @@ select
           and "asset"."fileCreatedAt" = "cover"."fileCreatedAt"
           and "asset"."deletedAt" is null
           and (
-            "asset"."ownerId" = "shared_link"."userId"
-            or (
-              "shared_link_space"."spaceId" is not null
-              and exists (
-                select
-                  1 as "exists"
-                from
-                  "shared_space_member"
-                where
-                  "shared_space_member"."spaceId" = "shared_link_space"."spaceId"
-                  and "shared_space_member"."userId" = "shared_link"."userId"
-                  and "shared_space_member"."role" in ($1, $2)
-              )
-              and "asset"."visibility" in ($3, $4)
-              and (
-                exists (
+            (
+              "asset"."ownerId" = "shared_link"."userId"
+              or (
+                "shared_link_space"."spaceId" is not null
+                and exists (
                   select
                     1 as "exists"
                   from
-                    "shared_space_asset"
+                    "shared_space_member"
                   where
-                    "shared_space_asset"."assetId" = "asset"."id"
-                    and "shared_space_asset"."spaceId" = "shared_link_space"."spaceId"
+                    "shared_space_member"."spaceId" = "shared_link_space"."spaceId"
+                    and "shared_space_member"."userId" = "shared_link"."userId"
+                    and "shared_space_member"."role" in ($1, $2)
                 )
-                or exists (
-                  select
-                    1 as "exists"
-                  from
-                    "shared_space_library"
-                  where
-                    "shared_space_library"."libraryId" = "asset"."libraryId"
-                    and "shared_space_library"."spaceId" = "shared_link_space"."spaceId"
-                )
-                or (
+                and "asset"."visibility" in ($3, $4)
+                and (
                   exists (
                     select
                       1 as "exists"
                     from
-                      "shared_space_album"
-                      inner join "album_asset" on "album_asset"."albumId" = "shared_space_album"."albumId"
-                      inner join "album" as "linked_album" on "linked_album"."id" = "shared_space_album"."albumId"
-                      and "linked_album"."deletedAt" is null
+                      "shared_space_asset"
                     where
-                      "album_asset"."assetId" = "asset"."id"
-                      and "shared_space_album"."spaceId" = "shared_link_space"."spaceId"
+                      "shared_space_asset"."assetId" = "asset"."id"
+                      and "shared_space_asset"."spaceId" = "shared_link_space"."spaceId"
                   )
                   or exists (
                     select
                       1 as "exists"
                     from
-                      "shared_space_album"
-                      inner join "album_space_asset" on "album_space_asset"."albumId" = "shared_space_album"."albumId"
-                      and "album_space_asset"."spaceId" = "shared_space_album"."spaceId"
-                      inner join "album" as "linked_album" on "linked_album"."id" = "shared_space_album"."albumId"
-                      and "linked_album"."deletedAt" is null
+                      "shared_space_library"
                     where
-                      "album_space_asset"."assetId" = "asset"."id"
-                      and "shared_space_album"."spaceId" = "shared_link_space"."spaceId"
+                      "shared_space_library"."libraryId" = "asset"."libraryId"
+                      and "shared_space_library"."spaceId" = "shared_link_space"."spaceId"
+                  )
+                  or (
+                    exists (
+                      select
+                        1 as "exists"
+                      from
+                        "shared_space_album"
+                        inner join "album_asset" on "album_asset"."albumId" = "shared_space_album"."albumId"
+                        inner join "album" as "linked_album" on "linked_album"."id" = "shared_space_album"."albumId"
+                        and "linked_album"."deletedAt" is null
+                      where
+                        "album_asset"."assetId" = "asset"."id"
+                        and "shared_space_album"."spaceId" = "shared_link_space"."spaceId"
+                    )
+                    or exists (
+                      select
+                        1 as "exists"
+                      from
+                        "shared_space_album"
+                        inner join "album_space_asset" on "album_space_asset"."albumId" = "shared_space_album"."albumId"
+                        and "album_space_asset"."spaceId" = "shared_space_album"."spaceId"
+                        inner join "album" as "linked_album" on "linked_album"."id" = "shared_space_album"."albumId"
+                        and "linked_album"."deletedAt" is null
+                      where
+                        "album_space_asset"."assetId" = "asset"."id"
+                        and "shared_space_album"."spaceId" = "shared_link_space"."spaceId"
+                    )
                   )
                 )
               )
+            )
+            and not exists (
+              select
+                1 as "private"
+              from
+                "asset_private"
+              where
+                "asset_private"."assetId" = "asset"."id"
             )
           )
         limit
@@ -307,67 +327,77 @@ from
       "shared_link_asset"."sharedLinkId" = any ($5::uuid[])
       and "asset"."deletedAt" is null
       and (
-        "asset"."ownerId" = "shared_link"."userId"
-        or (
-          "shared_link_space"."spaceId" is not null
-          and exists (
-            select
-              1 as "exists"
-            from
-              "shared_space_member"
-            where
-              "shared_space_member"."spaceId" = "shared_link_space"."spaceId"
-              and "shared_space_member"."userId" = "shared_link"."userId"
-              and "shared_space_member"."role" in ($6, $7)
-          )
-          and "asset"."visibility" in ($8, $9)
-          and (
-            exists (
+        (
+          "asset"."ownerId" = "shared_link"."userId"
+          or (
+            "shared_link_space"."spaceId" is not null
+            and exists (
               select
                 1 as "exists"
               from
-                "shared_space_asset"
+                "shared_space_member"
               where
-                "shared_space_asset"."assetId" = "asset"."id"
-                and "shared_space_asset"."spaceId" = "shared_link_space"."spaceId"
+                "shared_space_member"."spaceId" = "shared_link_space"."spaceId"
+                and "shared_space_member"."userId" = "shared_link"."userId"
+                and "shared_space_member"."role" in ($6, $7)
             )
-            or exists (
-              select
-                1 as "exists"
-              from
-                "shared_space_library"
-              where
-                "shared_space_library"."libraryId" = "asset"."libraryId"
-                and "shared_space_library"."spaceId" = "shared_link_space"."spaceId"
-            )
-            or (
+            and "asset"."visibility" in ($8, $9)
+            and (
               exists (
                 select
                   1 as "exists"
                 from
-                  "shared_space_album"
-                  inner join "album_asset" on "album_asset"."albumId" = "shared_space_album"."albumId"
-                  inner join "album" as "linked_album" on "linked_album"."id" = "shared_space_album"."albumId"
-                  and "linked_album"."deletedAt" is null
+                  "shared_space_asset"
                 where
-                  "album_asset"."assetId" = "asset"."id"
-                  and "shared_space_album"."spaceId" = "shared_link_space"."spaceId"
+                  "shared_space_asset"."assetId" = "asset"."id"
+                  and "shared_space_asset"."spaceId" = "shared_link_space"."spaceId"
               )
               or exists (
                 select
                   1 as "exists"
                 from
-                  "shared_space_album"
-                  inner join "album_space_asset" on "album_space_asset"."albumId" = "shared_space_album"."albumId"
-                  and "album_space_asset"."spaceId" = "shared_space_album"."spaceId"
-                  inner join "album" as "linked_album" on "linked_album"."id" = "shared_space_album"."albumId"
-                  and "linked_album"."deletedAt" is null
+                  "shared_space_library"
                 where
-                  "album_space_asset"."assetId" = "asset"."id"
-                  and "shared_space_album"."spaceId" = "shared_link_space"."spaceId"
+                  "shared_space_library"."libraryId" = "asset"."libraryId"
+                  and "shared_space_library"."spaceId" = "shared_link_space"."spaceId"
+              )
+              or (
+                exists (
+                  select
+                    1 as "exists"
+                  from
+                    "shared_space_album"
+                    inner join "album_asset" on "album_asset"."albumId" = "shared_space_album"."albumId"
+                    inner join "album" as "linked_album" on "linked_album"."id" = "shared_space_album"."albumId"
+                    and "linked_album"."deletedAt" is null
+                  where
+                    "album_asset"."assetId" = "asset"."id"
+                    and "shared_space_album"."spaceId" = "shared_link_space"."spaceId"
+                )
+                or exists (
+                  select
+                    1 as "exists"
+                  from
+                    "shared_space_album"
+                    inner join "album_space_asset" on "album_space_asset"."albumId" = "shared_space_album"."albumId"
+                    and "album_space_asset"."spaceId" = "shared_space_album"."spaceId"
+                    inner join "album" as "linked_album" on "linked_album"."id" = "shared_space_album"."albumId"
+                    and "linked_album"."deletedAt" is null
+                  where
+                    "album_space_asset"."assetId" = "asset"."id"
+                    and "shared_space_album"."spaceId" = "shared_link_space"."spaceId"
+                )
               )
             )
           )
+        )
+        and not exists (
+          select
+            1 as "private"
+          from
+            "asset_private"
+          where
+            "asset_private"."assetId" = "asset"."id"
         )
       )
     group by

@@ -246,6 +246,14 @@ from
 where
   "asset"."visibility" in ('archive', 'timeline')
   and "asset"."deletedAt" is null
+  and not exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "asset"."id"
+  )
 group by
   "album_members"."albumId"
 
@@ -290,6 +298,14 @@ from
 where
   "asset"."visibility" in ('archive', 'timeline')
   and "asset"."deletedAt" is null
+  and not exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "asset"."id"
+  )
 group by
   "album_members"."albumId"
 
@@ -523,6 +539,14 @@ from
 where
   "asset"."deletedAt" is null
   and "album_asset"."albumId" = $1
+  and not exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "asset"."id"
+  )
   and "asset"."visibility" in ('archive', 'timeline')
 group by
   "asset"."ownerId"

@@ -146,7 +146,7 @@ describe(TrashService.name, () => {
       mocks.trash.getDeletedIds.mockResolvedValue(makeAssetIdStream(1));
       mocks.trash.empty.mockResolvedValue(1);
       await expect(sut.empty(authStub.user1)).resolves.toEqual({ count: 1 });
-      expect(mocks.trash.empty).toHaveBeenCalledWith('user-id');
+      expect(mocks.trash.empty).toHaveBeenCalledWith('user-id', { userId: 'user-id', sessionId: 'token-id' });
       expect(mocks.job.queue).toHaveBeenCalledWith({ name: JobName.AssetEmptyTrash, data: {} });
     });
   });

@@ -18,6 +18,7 @@ import {
   mapUserAdmin,
 } from 'src/dtos/user.dto.js';
 import { JobName, UserMetadataKey, UserStatus } from 'src/enum.js';
+import { PROCESSING } from 'src/gallery/utils/asset-private.js';
 import { UserFindOptions } from 'src/repositories/user.repository.js';
 import { Resource } from 'src/resource-paths.js';
 import { BaseService } from 'src/services/base.service.js';
@@ -189,7 +190,8 @@ export class UserAdminService extends BaseService {
   }
 
   async getStatistics(auth: AuthDto, id: string, dto: AssetStatsDto): Promise<AssetStatsResponseDto> {
-    const stats = await this.assetRepository.getStatistics(id, dto);
+    // Private photos count as Locked Folder photos do (never stricter than the Locked Folder).
+    const stats = await this.assetRepository.getStatistics(id, dto, PROCESSING);
     return mapStats(stats);
   }
 

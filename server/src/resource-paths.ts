@@ -55,6 +55,9 @@ export const Resource = {
 
   partners: () => '/partners',
 
+  // gallery-fork: private mode's state (src/gallery/controllers/private-mode.controller.ts)
+  privateMode: () => '/private-mode',
+
   passkeys: () => '/passkeys',
   passkey: ({ id }: IdParams) => `/passkeys/${id}`,
 

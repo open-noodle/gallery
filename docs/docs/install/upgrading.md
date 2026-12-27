@@ -84,6 +84,15 @@ Three older Gallery migrations do not move their data back, so going back to a r
 
    The earlier release works with the split people. To run `revert-to-immich.sql` later, upgrade to this release again first: the earlier release's copy of the script does not put shared people back together.
 
+   `1802400000000-AddPrivateMode` refuses while any photo is private, because an earlier release would show private photos to everyone they are shared with. Release them first, with the current image, then undo it:
+
+   ```bash
+   docker compose run --rm immich-server "immich-admin private-photos"
+   docker compose run --rm immich-server "immich-admin private-photos --to-locked"
+   ```
+
+   The first command lists how many photos each user has marked private. `--to-locked` moves them to their owners' Locked Folders, out of every album; `--make-ordinary` makes them ordinary photos again, which everyone they are shared with sees.
+
 6. Releases before the separate `gallery_migrations` table (all of 5.7 and the 5.8 release candidates) look for their migration records in `kysely_migrations`. For those, copy the records back:
 
    ```bash

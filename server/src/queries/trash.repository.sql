@@ -16,6 +16,14 @@ set
 where
   "ownerId" = $2
   and "status" = $3
+  and not exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "asset"."id"
+  )
 
 -- TrashRepository.restoreAll
 update "asset"

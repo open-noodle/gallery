@@ -1,6 +1,7 @@
 import { Expression, Kysely, SelectQueryBuilder, SqlBool, expressionBuilder, sql } from 'kysely';
 import type { AssetAspectClass } from 'src/enum.js';
 import { ASPECT_CLASS_QUALIFIED_SQL } from 'src/gallery/utils/aspect-class-sql.js';
+import { withNotPrivate } from 'src/gallery/utils/asset-private.js';
 import { withLibraryView } from 'src/gallery/utils/library-view.js';
 import type { AssetSearchBuilderOptions } from 'src/repositories/search.repository.js';
 import { DB } from 'src/schema/index.js';
@@ -115,23 +116,29 @@ export function withAssetFilter<T extends SelectQueryBuilder<DB, any, any>>(
 /**
 Upstream search (`searchAssetBuilderLegacy`) with its taken range swapped for this module's, so
 search results agree with the timeline, suggestions and facets, and narrowed to the timeline's
-library view (#1038). Everything else stays upstream.
+library view (#1038) and to the private check (private mode; `privateViewer` comes from resolveViewerScope, and
+without it no private photo is returned). Everything else stays upstream.
 A stock or third-party client (`upstreamTakenRange`, set by resolveViewerScope) builds its range from
 device-local instants for upstream's inclusive `fileCreatedAt` bounds, so it gets upstream's builder unchanged.
 */
 export function searchAssetBuilderWithLocalTaken(
   kysely: Kysely<DB>,
-  options: AssetSearchBuilderOptions & Pick<ViewerScope, 'upstreamTakenRange'> & Pick<AssetFilter, 'aspectClasses'>,
+  options: AssetSearchBuilderOptions &
+    Pick<ViewerScope, 'upstreamTakenRange' | 'privateViewer'> &
+    Pick<AssetFilter, 'aspectClasses'>,
 ) {
   const libraryView = { ...options, callerId: options.authUserId };
   const { aspectClasses } = options;
   if (options.upstreamTakenRange) {
-    return withLibraryView(withAssetFilter(searchAssetBuilderLegacy(kysely, options), { aspectClasses }), libraryView);
+    return withLibraryView(
+      withAssetFilter(searchAssetBuilderLegacy(kysely, options), { aspectClasses }),
+      libraryView,
+    ).where(withNotPrivate(options.privateViewer));
   }
   const query = withAssetFilter(searchAssetBuilderLegacy(kysely, without(options, 'takenAfter', 'takenBefore')), {
     takenAfter: options.takenAfter,
     takenBefore: options.takenBefore,
     aspectClasses,
   });
-  return withLibraryView(query, libraryView);
+  return withLibraryView(query, libraryView).where(withNotPrivate(options.privateViewer));
 }

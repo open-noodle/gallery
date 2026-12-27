@@ -3,6 +3,7 @@ import { beforeEach, vitest } from 'vitest';
 import { mapAsset } from 'src/dtos/asset-response.dto.js';
 import { SearchSuggestionType } from 'src/dtos/search.dto.js';
 import { AssetOrder, AssetType, AssetVisibility, SearchOrderField } from 'src/enum.js';
+import { privateViewer } from 'src/gallery/utils/asset-private.js';
 import { isActiveDistanceThreshold } from 'src/gallery/utils/smart-search.js';
 import { SearchService } from 'src/services/search.service.js';
 import { clearConfigCache } from 'src/utils/config.js';
@@ -1851,6 +1852,7 @@ describe(SearchService.name, () => {
         [authStub.user1.user.id],
         undefined,
         authStub.user1.user.id,
+        privateViewer(authStub.user1),
       );
       expect(result).toHaveLength(1);
     });
@@ -2214,13 +2216,13 @@ describe(SearchService.name, () => {
       await sut.getAssetsByCity(auth);
 
       expect(sut.resolveViewerScope).toHaveBeenCalledWith(auth, 'search', { withSharedSpaces: true });
-      expect(mocks.asset.getAssetIdByCity).toHaveBeenCalledWith(auth.user.id, {
-        maxFields: 12,
-        minAssetsPerField: 5,
-        timelineSpaceIds: [spaceId],
-      });
+      expect(mocks.asset.getAssetIdByCity).toHaveBeenCalledWith(
+        auth.user.id,
+        { maxFields: 12, minAssetsPerField: 5, timelineSpaceIds: [spaceId] },
+        privateViewer(auth),
+      );
       // #763 threads the caller as a third argument so the row can project isFavoriteForUser.
-      expect(mocks.search.getAssetsByCity).toHaveBeenCalledWith(userIds, [spaceId], auth.user.id);
+      expect(mocks.search.getAssetsByCity).toHaveBeenCalledWith(userIds, [spaceId], auth.user.id, privateViewer(auth));
     });
 
     // #763: a favourite-filtered search spans every space the caller belongs to; the call sites opt in.

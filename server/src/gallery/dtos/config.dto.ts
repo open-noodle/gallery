@@ -300,6 +300,13 @@ export const GalleryServerExtension = {
   spaceEditorsCanChangeRoles: galleryConfigBool.describe(
     'Let editors of a shared space switch members between viewer and editor. A space owner can override this per space.',
   ),
+  privateModeMaxUnlockMinutes: z
+    .int()
+    .refine((value) => [5, 15, 60].includes(value), 'Must be 5, 15 or 60')
+    .nullable()
+    .describe(
+      'The longest a user may unlock private mode for, in minutes (5, 15 or 60). Null allows every choice, "until I lock" included.',
+    ),
 };
 
 export const galleryJobDefaults = {
@@ -373,6 +380,7 @@ export const galleryServerDefaults = {
   mergePeopleAcrossOwners: false,
   spaceEditorsCanAddMembers: false,
   spaceEditorsCanChangeRoles: false,
+  privateModeMaxUnlockMinutes: null as number | null,
 };
 
 export const galleryTopLevelDefaults = {

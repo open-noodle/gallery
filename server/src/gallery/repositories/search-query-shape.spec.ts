@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { AssetOrder, AssetVisibility } from 'src/enum.js';
 import { FilterSuggestionRepository } from 'src/gallery/repositories/filter-suggestion.repository.js';
 import { SmartFacetRepository } from 'src/gallery/repositories/smart-facet.repository.js';
+import { withNotPrivate } from 'src/gallery/utils/asset-private.js';
 import { buildSearchSmartQueries } from 'src/gallery/utils/smart-search.js';
 import { SearchRepository } from 'src/repositories/search.repository.js';
 import type { DB } from 'src/schema/index.js';
@@ -491,7 +492,9 @@ describe(SearchRepository.name, () => {
 
       expect(sql).toContain('"album_asset"');
       expect(sql).toContain('exists');
-      expect(sql).not.toContain('not exists');
+      // The one negated EXISTS is private mode's check (src/gallery/utils/asset-private.ts), never the album membership.
+      expect(sql.match(/not exists/g)).toHaveLength(1);
+      expect(sql).toContain('not exists (select 1 as "private" from');
       expect(sql).toContain('"album_asset"."assetId" = "asset"."id"');
     });
 
@@ -929,7 +932,13 @@ describe('searchAssetBuilderWithLocalTaken', () => {
 
   it('keeps the upstream fileCreatedAt range for a stock client', () => {
     const sql = compileLocalTaken({ ...range, upstreamTakenRange: true });
-    expect(sql).toBe(buildAssetSearchSql(range));
+    // upstream's builder unchanged, plus the private-mode check every search carries
+    expect(sql).toBe(
+      searchAssetBuilderLegacy(offlineKysely(), range as any)
+        .where(withNotPrivate(undefined))
+        .selectAll('asset')
+        .compile().sql,
+    );
     expect(sql).not.toContain('"localDateTime" <');
   });
 });

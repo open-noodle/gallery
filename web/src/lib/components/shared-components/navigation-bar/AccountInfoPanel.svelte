@@ -1,5 +1,6 @@
 <script lang="ts">
   import { focusTrap } from '#lib/actions/focus-trap.ts';
+  import PrivateModeAccountButton from '#lib/gallery/private-mode/PrivateModeAccountButton.svelte';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import AvatarEditModal from '#lib/modals/AvatarEditModal.svelte';
   import HelpAndFeedbackModal from '#lib/modals/HelpAndFeedbackModal.svelte';
@@ -71,6 +72,7 @@
           {$t('account_settings')}
         </div>
       </Button>
+      <PrivateModeAccountButton {onClose} />
       {#if authManager.user.isAdmin}
         <Button
           href={Route.systemSettings()}

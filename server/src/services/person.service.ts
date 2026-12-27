@@ -42,9 +42,11 @@ import {
 import { FaceIdentityMaintenanceService } from 'src/gallery/services/face-identity-maintenance.service.js';
 import { requireThumbnailAccess } from 'src/gallery/services/gallery-people.service.js';
 import { requireAssetEditAccess } from 'src/gallery/utils/access-grants.js';
+import { privateViewer } from 'src/gallery/utils/asset-private.js';
 import { withOwnedPersonAssetCounts } from 'src/gallery/utils/owned-person-asset-counts.js';
 import { crossOwnerMergeAuthorizer, resolveMinimumFaceCount } from 'src/gallery/utils/people-config.js';
 import { updatePersonWithType } from 'src/gallery/utils/person-type.js';
+import { privateViewerArgs, privateViewerOptionArgs } from 'src/gallery/utils/private-where.js';
 import { PersonId } from 'src/repositories/person.repository.js';
 import { Resource } from 'src/resource-paths.js';
 import { DB } from 'src/schema/index.js';
@@ -127,6 +129,7 @@ export class PersonService extends BaseService {
         minimumFaceCount,
         type,
         sortBy: dto.sortBy,
+        privateViewer: privateViewer(auth),
       });
     }
 
@@ -153,10 +156,12 @@ export class PersonService extends BaseService {
       isFavorite,
       isHidden,
       name,
+      privateViewer: privateViewer(auth),
     });
     const { total, hidden } = await this.personRepository.getNumberOfPeople(auth.user.id, {
       minimumFaceCount,
       type,
+      privateViewer: privateViewer(auth),
     });
 
     return {
@@ -280,7 +285,8 @@ export class PersonService extends BaseService {
     await applyResolvedIdentityMetadata({
       people: response.map((face) => face.person).filter((person) => person !== null),
       identityByPersonId,
-      resolve: (identityId) => this.faceIdentityRepository.getResolvedPersonByIdentityId(auth.user.id, identityId),
+      resolve: (identityId) =>
+        this.faceIdentityRepository.getResolvedPersonByIdentityId(auth.user.id, identityId, ...privateViewerArgs(auth)),
     });
 
     return response;
@@ -321,6 +327,7 @@ export class PersonService extends BaseService {
         const resolved = await this.faceIdentityRepository.getResolvedPersonByIdentityId(
           auth.user.id,
           person.identityId,
+          ...privateViewerArgs(auth),
         );
         if (resolved) {
           response.name = resolved.name;
@@ -330,7 +337,11 @@ export class PersonService extends BaseService {
       return response;
     }
 
-    const accessiblePerson = await this.faceIdentityRepository.getAccessiblePersonByProfileId(auth.user.id, id);
+    const accessiblePerson = await this.faceIdentityRepository.getAccessiblePersonByProfileId(
+      auth.user.id,
+      id,
+      ...privateViewerOptionArgs(auth),
+    );
     if (accessiblePerson) {
       return accessiblePerson;
     }
@@ -344,7 +355,11 @@ export class PersonService extends BaseService {
       const person = await this.findOrFail(auth, id);
       await this.personViewerReads.requireShown(auth, person);
       if (person.identityId) {
-        return this.faceIdentityRepository.getAccessiblePersonStatistics(auth.user.id, person.identityId);
+        return this.faceIdentityRepository.getAccessiblePersonStatistics(
+          auth.user.id,
+          person.identityId,
+          ...privateViewerOptionArgs(auth),
+        );
       }
 
       // L3: a legacy (null-identityId) person's statistics are otherwise unscoped — fine for the
@@ -352,10 +367,13 @@ export class PersonService extends BaseService {
       // checkSharedSpaceAccess, never checkOwnerAccess) must only see the count reachable through
       // the space(s) they're a member of, not the owner's whole library.
       if (auth.user.id !== person.ownerId) {
-        return this.personRepository.getStatistics(id, auth.user.id, { memberUserId: auth.user.id });
+        return this.personRepository.getStatistics(id, auth.user.id, {
+          memberUserId: auth.user.id,
+          privateViewer: privateViewer(auth),
+        });
       }
 
-      return this.personRepository.getStatistics(id, auth.user.id);
+      return this.personRepository.getStatistics(id, auth.user.id, ...privateViewerOptionArgs(auth));
     }
 
     const identityId = await this.faceIdentityRepository.getAccessibleProfileIdentityId(auth.user.id, id);
@@ -363,7 +381,11 @@ export class PersonService extends BaseService {
       throw new BadRequestException(`Not found or no ${Permission.PersonRead} access`);
     }
 
-    return this.faceIdentityRepository.getAccessiblePersonStatistics(auth.user.id, identityId);
+    return this.faceIdentityRepository.getAccessiblePersonStatistics(
+      auth.user.id,
+      identityId,
+      ...privateViewerOptionArgs(auth),
+    );
   }
 
   async getThumbnail(auth: AuthDto, personGroupId: string): Promise<ImmichMediaResponse> {

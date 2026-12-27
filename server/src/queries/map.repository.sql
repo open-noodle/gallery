@@ -16,6 +16,14 @@ from
   inner join "album_asset" on "asset"."id" = "album_asset"."assetId"
 where
   "asset"."deletedAt" is null
+  and not exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "asset"."id"
+  )
   and "album_asset"."albumId" = $1
   and "asset"."visibility" in ($2, $3)
 order by
@@ -36,6 +44,14 @@ from
   and "asset_exif"."longitude" is not null
 where
   "asset"."deletedAt" is null
+  and not exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "asset"."id"
+  )
   and "asset"."visibility" = $1
   and (
     "ownerId" in ($2)

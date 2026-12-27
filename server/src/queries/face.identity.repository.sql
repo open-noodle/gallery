@@ -276,6 +276,14 @@ WITH
           AND asset."isOffline" = false
           AND asset.visibility = $10
           AND (asset."ownerId" = $11)
+          AND not exists (
+            select
+              1 as "private"
+            from
+              "asset_private"
+            where
+              "asset_private"."assetId" = "asset"."id"
+          )
       )
     ORDER BY
       "isFavorite" DESC,
@@ -303,6 +311,14 @@ SELECT
       AND asset."isOffline" = false
       AND asset.visibility = $14
       AND (asset."ownerId" = $15)
+      AND not exists (
+        select
+          1 as "private"
+        from
+          "asset_private"
+        where
+          "asset_private"."assetId" = "asset"."id"
+      )
   ) AS "visibleAssetCount"
 FROM
   page_rows
@@ -346,6 +362,14 @@ WITH
       AND asset."isOffline" = false
       AND asset.visibility = $2
       AND (asset."ownerId" = $3)
+      AND not exists (
+        select
+          1 as "private"
+        from
+          "asset_private"
+        where
+          "asset_private"."assetId" = "asset"."id"
+      )
   ),
   embedded_pet_identities AS (
     SELECT DISTINCT
@@ -696,6 +720,14 @@ WITH
       AND asset."isOffline" = false
       AND asset.visibility IN ($2, $3)
       AND (asset."ownerId" = $4)
+      AND not exists (
+        select
+          1 as "private"
+        from
+          "asset_private"
+        where
+          "asset_private"."assetId" = "asset"."id"
+      )
   ),
   accessible_faces AS (
     SELECT
@@ -880,6 +912,14 @@ WITH
       AND asset."isOffline" = false
       AND asset.visibility IN ($2, $3)
       AND (asset."ownerId" = $4)
+      AND not exists (
+        select
+          1 as "private"
+        from
+          "asset_private"
+        where
+          "asset_private"."assetId" = "asset"."id"
+      )
   ),
   accessible_faces AS (
     SELECT DISTINCT
@@ -1095,6 +1135,14 @@ WITH
       AND asset."isOffline" = false
       AND asset.visibility = $3
       AND (asset."ownerId" = $4)
+      AND not exists (
+        select
+          1 as "private"
+        from
+          "asset_private"
+        where
+          "asset_private"."assetId" = "asset"."id"
+      )
   )
 SELECT
   COUNT(DISTINCT "assetId")::int AS assets,
@@ -1566,6 +1614,14 @@ WITH
           )
         )
       )
+      AND not exists (
+        select
+          1 as "private"
+        from
+          "asset_private"
+        where
+          "asset_private"."assetId" = "asset"."id"
+      )
   ),
   embedded_pet_identities AS (
     SELECT DISTINCT
@@ -1956,6 +2012,14 @@ WITH
               AND "shared_space_album"."showInTimeline" = true
           )
         )
+      )
+      AND not exists (
+        select
+          1 as "private"
+        from
+          "asset_private"
+        where
+          "asset_private"."assetId" = "asset"."id"
       )
   ),
   embedded_pet_identities AS (
@@ -2395,6 +2459,14 @@ WITH
               AND "shared_space_album"."showInTimeline" = true
           )
         )
+      )
+      AND not exists (
+        select
+          1 as "private"
+        from
+          "asset_private"
+        where
+          "asset_private"."assetId" = "asset"."id"
       )
   ),
   asset_counts AS (

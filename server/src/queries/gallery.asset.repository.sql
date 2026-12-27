@@ -103,6 +103,14 @@ from
   "asset"
 where
   "asset"."deletedAt" is null
+  and not exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "asset"."id"
+  )
   and "asset"."visibility" in ('archive', 'timeline')
 
 -- GalleryAssetRepository.getExternalAssetIds

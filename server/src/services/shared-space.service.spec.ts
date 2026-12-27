@@ -24,6 +24,7 @@ import {
   SystemMetadataKey,
   UserAvatarColor,
 } from 'src/enum.js';
+import { PROCESSING } from 'src/gallery/utils/asset-private.js';
 import {
   SHARED_SPACE_ALBUM_FOLDER_CAP_MESSAGE,
   SHARED_SPACE_ALBUM_FOLDER_MAX_PER_SPACE,
@@ -7230,6 +7231,11 @@ describe(SharedSpaceService.name, () => {
   });
 
   describe('getSpacePerson', () => {
+    beforeEach(() => {
+      // Private mode: a person seen on photos the viewer may see (private-mode-person-stand-ins.medium.spec.ts).
+      mocks.sharedSpace.isSpacePersonHiddenFor.mockResolvedValue(false);
+    });
+
     it('should require membership', async () => {
       mocks.sharedSpace.getMember.mockResolvedValue(void 0);
 
@@ -7351,6 +7357,11 @@ describe(SharedSpaceService.name, () => {
   });
 
   describe('getSpacePersonThumbnail', () => {
+    beforeEach(() => {
+      // Private mode: the chosen face's photo is not private (private-mode-person-stand-ins.medium.spec.ts).
+      mocks.access.assetPrivate.getDeniedIds.mockResolvedValue(new Set());
+    });
+
     it('should require membership', async () => {
       mocks.sharedSpace.getMember.mockResolvedValue(void 0);
 
@@ -7441,6 +7452,7 @@ describe(SharedSpaceService.name, () => {
         spaceId,
         personId,
         assetFaceId: faceId,
+        privateViewer: PROCESSING,
       });
       expect(mocks.sharedSpace.getPersonalThumbnailForSpacePerson).not.toHaveBeenCalled();
       expect(mocks.person.getFaceById).not.toHaveBeenCalled();
@@ -10543,7 +10555,7 @@ describe(SharedSpaceService.name, () => {
       const result = await sut.get(auth, space.id);
 
       expect(result.assetCount).toBe(117_000);
-      expect(mocks.sharedSpace.getAssetSummary).toHaveBeenCalledWith(space.id);
+      expect(mocks.sharedSpace.getAssetSummary).toHaveBeenCalledWith(space.id, undefined, undefined);
     });
   });
 

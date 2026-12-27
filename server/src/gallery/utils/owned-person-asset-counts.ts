@@ -1,6 +1,7 @@
 import { AuthDto } from 'src/dtos/auth.dto.js';
 import { PersonResponseDto } from 'src/dtos/person.dto.js';
 import { GalleryPersonRepository } from 'src/gallery/repositories/gallery-person.repository.js';
+import { privateViewer } from 'src/gallery/utils/asset-private.js';
 
 /**
 Adds `numberOfAssets` to the owner-only `GET /people` list (#1232), so "Show & hide people" can sort by
@@ -20,6 +21,7 @@ export const withOwnedPersonAssetCounts = async (
   const counts = await repository.getOwnedPersonAssetCounts(
     auth.user.id,
     people.map(({ id }) => id),
+    { privateViewer: privateViewer(auth) },
   );
   return people.map((person) => {
     const numberOfAssets = counts.get(person.id);

@@ -4,6 +4,7 @@ import { AuthDto } from 'src/dtos/auth.dto.js';
 import { PersonUserRole } from 'src/dtos/person.dto.js';
 import { AlbumUserRole, Permission } from 'src/enum.js';
 import { withGalleryGrants } from 'src/gallery/utils/access-grants.js';
+import { withPrivateNarrowing } from 'src/gallery/utils/access-private.js';
 import { AccessRepository } from 'src/repositories/access.repository.js';
 import { PersonId } from 'src/repositories/person.repository.js';
 
@@ -126,13 +127,15 @@ export const checkAccess = async (
     return new Set<string>();
   }
 
-  return auth.sharedLink
-    ? checkSharedLinkAccess(access, { sharedLink: auth.sharedLink, permission, ids: idSet })
-    : withGalleryGrants(
-        access,
-        { auth, permission, ids: idSet },
-        await checkOtherAccess(access, { auth, permission, ids: idSet }),
-      );
+  return withPrivateNarrowing(access, { auth, permission, ids: idSet }, async () =>
+    auth.sharedLink
+      ? checkSharedLinkAccess(access, { sharedLink: auth.sharedLink, permission, ids: idSet })
+      : withGalleryGrants(
+          access,
+          { auth, permission, ids: idSet },
+          await checkOtherAccess(access, { auth, permission, ids: idSet }),
+        ),
+  );
 };
 
 const checkSharedLinkAccess = async (

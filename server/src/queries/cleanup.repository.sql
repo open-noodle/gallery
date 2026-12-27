@@ -79,6 +79,7 @@ where
     "asset_quality"."version" < $1
     or "asset_quality"."screenshotVersion" < $2
   )
+  and true
   and "asset"."deletedAt" is null
   and "asset"."visibility" in ('timeline', 'archive')
   and "asset"."isOffline" = false
@@ -111,7 +112,15 @@ select
 from
   "asset"
 where
-  "asset"."deletedAt" is null
+  not exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "asset"."id"
+  )
+  and "asset"."deletedAt" is null
   and "asset"."visibility" in ('timeline', 'archive')
   and "asset"."isOffline" = false
   and "asset"."ownerId" = $1
@@ -160,6 +169,14 @@ where
       )
     )::smallint
   ) = 50
+  and not exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "asset"."id"
+  )
   and "asset"."deletedAt" is null
   and "asset"."visibility" in ('timeline', 'archive')
   and "asset"."isOffline" = false
@@ -251,6 +268,14 @@ where
     from
       ("asset"."localDateTime" at time zone 'UTC')
   ) = $6
+  and not exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "asset"."id"
+  )
   and "asset"."deletedAt" is null
   and "asset"."visibility" in ('timeline', 'archive')
   and "asset"."isOffline" = false
@@ -378,7 +403,15 @@ from
   left join "asset_job_status_gallery" on "asset_job_status_gallery"."assetId" = "asset"."id"
   left join "asset_quality" on "asset_quality"."assetId" = "asset"."id"
 where
-  "asset"."deletedAt" is null
+  not exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "asset"."id"
+  )
+  and "asset"."deletedAt" is null
   and "asset"."visibility" in ('timeline', 'archive')
   and "asset"."isOffline" = false
   and "asset"."ownerId" = $3
@@ -424,6 +457,14 @@ from
 where
   "asset_exif"."fileSizeInByte" is not null
   and "asset_exif"."fileSizeInByte" >= $1
+  and not exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "asset"."id"
+  )
   and "asset"."deletedAt" is null
   and "asset"."visibility" in ('timeline', 'archive')
   and "asset"."isOffline" = false
@@ -500,6 +541,14 @@ from
   left join "asset_exif" on "asset_exif"."assetId" = "asset"."id"
 where
   "asset_quality"."isScreenshot" = true
+  and not exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "asset"."id"
+  )
   and "asset"."deletedAt" is null
   and "asset"."visibility" in ('timeline', 'archive')
   and "asset"."isOffline" = false
@@ -608,6 +657,14 @@ where
       and asset_quality."clippedBright" > $8
     )
   )
+  and not exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "asset"."id"
+  )
   and "asset"."deletedAt" is null
   and "asset"."visibility" in ('timeline', 'archive')
   and "asset"."isOffline" = false
@@ -675,6 +732,14 @@ from
 where
   "asset_exif"."fileSizeInByte" is not null
   and "asset_exif"."fileSizeInByte" >= $1
+  and not exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "asset"."id"
+  )
   and "asset"."deletedAt" is null
   and "asset"."visibility" in ('timeline', 'archive')
   and "asset"."isOffline" = false
@@ -713,6 +778,14 @@ with
       left join "asset_exif" on "asset_exif"."assetId" = "asset"."id"
     where
       "asset"."ownerId" = $1
+      and not exists (
+        select
+          1 as "private"
+        from
+          "asset_private"
+        where
+          "asset_private"."assetId" = "asset"."id"
+      )
       and "asset"."duplicateId" is not null
       and "asset"."deletedAt" is null
       and "asset"."visibility" in ('archive', 'timeline')
@@ -746,6 +819,14 @@ from
 where
   "asset"."type" = 'IMAGE'
   and "asset"."stackId" is null
+  and not exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "asset"."id"
+  )
   and "asset"."deletedAt" is null
   and "asset"."visibility" in ('timeline', 'archive')
   and "asset"."isOffline" = false
@@ -818,6 +899,14 @@ with
           "cleanup_decision"."assetId" = "asset"."id"
           and "cleanup_decision"."userId" = $1
           and "cleanup_decision"."queue" = 'bursts'
+      )
+      and not exists (
+        select
+          1 as "private"
+        from
+          "asset_private"
+        where
+          "asset_private"."assetId" = "asset"."id"
       )
       and "asset"."deletedAt" is null
       and "asset"."visibility" in ('timeline', 'archive')
@@ -928,6 +1017,14 @@ from
   left join "asset_exif" on "asset_exif"."assetId" = "asset"."id"
 where
   "asset"."id" in ($2)
+  and not exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "asset"."id"
+  )
   and "asset"."deletedAt" is null
   and "asset"."visibility" in ('timeline', 'archive')
   and "asset"."isOffline" = false

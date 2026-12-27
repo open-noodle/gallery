@@ -7,10 +7,12 @@ import type { AuthDto } from 'src/dtos/auth.dto.js';
 import { ApiTag, Permission, RouteKey } from 'src/enum.js';
 import { AssetSpacesDto, AssetSpacesResponseDto } from 'src/gallery/dtos/asset-spaces.dto.js';
 import { AssetImageAdjustDto, AssetImageAdjustResponseDto } from 'src/gallery/dtos/image-adjust.dto.js';
+import { AssetPrivateUpdateDto } from 'src/gallery/dtos/private-mode.dto.js';
 import { SpatialSceneOfferDto } from 'src/gallery/dtos/spatial-scene.dto.js';
 import { AssetVideoTrimDto, AssetVideoTrimResponseDto } from 'src/gallery/dtos/video-trim.dto.js';
 import { DataSaverVideoService } from 'src/gallery/services/data-saver-video.service.js';
 import { GalleryAssetService } from 'src/gallery/services/gallery-asset.service.js';
+import { PrivateModeService } from 'src/gallery/services/private-mode.service.js';
 import { SpatialSceneService } from 'src/gallery/services/spatial-scene.service.js';
 import { Auth, Authenticated, FileResponse } from 'src/middleware/auth.guard.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
@@ -26,6 +28,7 @@ export class GalleryAssetController {
     private service: GalleryAssetService,
     private spatialScene: SpatialSceneService,
     private dataSaverVideo: DataSaverVideoService,
+    private privateMode: PrivateModeService,
     private logger: LoggingRepository,
   ) {}
 
@@ -128,6 +131,19 @@ export class GalleryAssetController {
   })
   getAssetSpaces(@Auth() auth: AuthDto, @Body() dto: AssetSpacesDto): Promise<AssetSpacesResponseDto> {
     return this.service.getSpaces(auth, dto);
+  }
+
+  @Put('private')
+  @Authenticated({ permission: Permission.AssetUpdate })
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @Endpoint({
+    summary: 'Mark photos private or not private',
+    description:
+      "Private photos are shown only to their owner, and only while the owner's session is unlocked. Only the owner may mark or unmark, and only with private mode on; a Live Photo's video half follows its photo.",
+    history: new HistoryBuilder().added('v1').beta('v1'),
+  })
+  updatePrivate(@Auth() auth: AuthDto, @Body() dto: AssetPrivateUpdateDto): Promise<void> {
+    return this.privateMode.setPrivate(auth, dto);
   }
 
   @Put('favorites')

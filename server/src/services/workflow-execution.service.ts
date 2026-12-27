@@ -25,6 +25,11 @@ import {
   WorkflowResult,
   WorkflowType,
 } from 'src/enum.js';
+import {
+  workflowPrivateClaim,
+  workflowPrivateScope,
+  type WorkflowPrivateClaim,
+} from 'src/gallery/utils/workflow-private.js';
 import type { ArgOf } from 'src/repositories/event.repository.js';
 import { AlbumService } from 'src/services/album.service.js';
 import { AssetService } from 'src/services/asset.service.js';
@@ -282,7 +287,7 @@ export class WorkflowExecutionService extends BaseService {
 
   private validate(authToken: string): AuthDto {
     try {
-      const jwt = this.cryptoRepository.verifyJwt<{ userId: string }>(authToken, this.jwtSecret);
+      const jwt = this.cryptoRepository.verifyJwt<{ userId: string } & WorkflowPrivateClaim>(authToken, this.jwtSecret);
       if (!jwt.userId) {
         throw new UnauthorizedException('Invalid token: missing userId');
       }
@@ -291,6 +296,7 @@ export class WorkflowExecutionService extends BaseService {
         user: {
           id: jwt.userId,
         },
+        ...workflowPrivateClaim(jwt),
       } as AuthDto;
     } catch (error) {
       this.logger.error('Token validation failed:', error);
@@ -298,8 +304,8 @@ export class WorkflowExecutionService extends BaseService {
     }
   }
 
-  private sign(userId: string) {
-    return this.cryptoRepository.signJwt({ userId }, this.jwtSecret);
+  private sign(userId: string, claim: WorkflowPrivateClaim = {}) {
+    return this.cryptoRepository.signJwt({ userId, ...claim }, this.jwtSecret);
   }
 
   @OnEvent({ name: 'AssetCreate' })
@@ -439,7 +445,7 @@ export class WorkflowExecutionService extends BaseService {
           config: step.config ?? {},
           workflow: {
             id: workflowId,
-            authToken: this.sign(readResult.authUserId),
+            authToken: this.sign(readResult.authUserId, workflowPrivateScope(type, readResult.entityId)),
             stepId: step.id,
           },
           data,
@@ -476,6 +482,7 @@ export class WorkflowExecutionService extends BaseService {
                 id: DummyValue.UUID,
                 hasElevatedPermission: true,
               },
+              ...workflowPrivateScope(type, readResult.entityId),
             } as AuthDto,
             result.changes,
           );

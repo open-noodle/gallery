@@ -12,6 +12,7 @@ import {
   getFilteredIdentityPeopleWithCounts,
 } from 'src/gallery/repositories/filter-suggestion.repository.js';
 import { ASPECT_CLASSES } from 'src/gallery/utils/aspect-class-sql.js';
+import { privateUnlocked, withNotPrivate, type PrivateViewer } from 'src/gallery/utils/asset-private.js';
 import { personIdentityId, personIsPet } from 'src/gallery/utils/person-sidecar.js';
 import { SEARCH_OPTIONS_PROBE, isSearchOptionsProbeTimeout } from 'src/gallery/utils/search-options-probe.js';
 import { isActiveDistanceThreshold } from 'src/gallery/utils/smart-search.js';
@@ -32,7 +33,8 @@ import { favoriteExistsFor } from 'src/utils/favorite.js';
 import { without } from 'src/utils/filter-suggestions.js';
 import { hasSpacePeople } from 'src/utils/people-filter.js';
 
-export type SmartSearchFacetsOptions = Omit<SmartSearchOptions, 'orderDirection'>;
+/** Private mode: `privateViewer` comes from `resolveViewerScope`, spread into the options by resolveSmartSearch. */
+export type SmartSearchFacetsOptions = Omit<SmartSearchOptions, 'orderDirection'> & { privateViewer?: PrivateViewer };
 
 type SmartFacetExclude =
   | 'time'
@@ -935,6 +937,7 @@ export class SmartFacetRepository {
   private buildSmartFacetCandidateQuery(kysely: Kysely<DB>, options: SmartSearchFacetsOptions) {
     const hasDistanceThreshold = isActiveDistanceThreshold(options.maxDistance);
 
+    // Private mode: every facet reads these candidates, so the check here covers them all.
     return searchAssetBuilderLegacy(kysely, {
       ...without(
         options,
@@ -960,6 +963,7 @@ export class SmartFacetRepository {
       ratingIsMinimum: true,
     })
       .select('asset.id')
+      .where(withNotPrivate(options.privateViewer))
       .innerJoin('smart_search', 'asset.id', 'smart_search.assetId')
       .$if(!!options.forceEmptyResult, (qb) => qb.where(sql<SqlBool>`false`))
       .$if(hasDistanceThreshold, (qb) =>
@@ -1332,5 +1336,23 @@ export class SmartFacetRepository {
 
     const [filed, unfiled] = await Promise.all([probe(true), probe(false)]);
     return { hasAssetsInAlbum: !!filed, hasAssetsNotInAlbum: !!unfiled };
+  }
+
+  /**
+  Private mode: whether the viewer's session is unlocked, so `/search/options` caches a locked and an unlocked answer
+  apart (an unlock or a lock moves no watermark). No viewer: never unlocked.
+  */
+  @GenerateSql({ params: [{ userId: DummyValue.UUID, sessionId: DummyValue.UUID }] })
+  async isPrivateUnlocked(viewer?: PrivateViewer): Promise<boolean> {
+    if (!viewer) {
+      return false;
+    }
+    if (!('sessionId' in viewer)) {
+      return false;
+    }
+    const row = await this.db
+      .selectNoFrom((eb) => sql<boolean>`${privateUnlocked(eb, viewer.sessionId)}`.as('unlocked'))
+      .executeTakeFirst();
+    return !!row?.unlocked;
   }
 }

@@ -1,6 +1,7 @@
 import type { AuthDto } from 'src/dtos/auth.dto.js';
 import { Permission } from 'src/enum.js';
 import type { IAssetEditJob } from 'src/gallery/types.js';
+import { clientSendAsset } from 'src/gallery/utils/private-outbound.js';
 import type { AccessRepository } from 'src/repositories/access.repository.js';
 import type { AssetRepository } from 'src/repositories/asset.repository.js';
 import type { UserRepository } from 'src/repositories/user.repository.js';
@@ -32,7 +33,8 @@ export const sendAssetEditReady = async (
   job: IAssetEditJob,
   data: ClientEventMap['AssetEditReadyV2'][0],
 ): Promise<void> => {
-  deps.websocket.clientSend('AssetEditReadyV2', data.asset.ownerId, data);
+  // Private mode: a private photo's edit reaches only the owner's unlocked sessions.
+  await clientSendAsset(deps, 'AssetEditReadyV2', data.asset.ownerId, data.asset.id, data);
   if (!job.initiatorId || job.initiatorId === data.asset.ownerId) {
     return;
   }

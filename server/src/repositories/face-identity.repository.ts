@@ -6,7 +6,9 @@ import { PeopleResponseDto, PersonResponseDto, ScopedPersonProfileRefDto } from 
 import { AssetVisibility, SharedSpaceRole, SourceType } from 'src/enum.js';
 import type { PeopleListSortBy } from 'src/gallery/dtos/person.dto.js';
 import type { PeopleFaceStatistics } from 'src/gallery/repositories/gallery-person.repository.js';
+import type { PrivateViewer } from 'src/gallery/utils/asset-private.js';
 import { identityFavorite, moveIdentityFavorites } from 'src/gallery/utils/identity-favorite.js';
+import { notPrivateSql, type PrivateViewerOption } from 'src/gallery/utils/person-private.js';
 import {
   clearOrphanPersonIdentities,
   personIdentityId,
@@ -137,7 +139,7 @@ const MERGE_IDENTITY_CENTROID_SAMPLE_SIZE = 200;
 // link already corrupt in the database. See specs/2026-05-30-hagen-face-cluster-corruption-diagnosis.md.
 const REPAIR_FACE_MAX_PERSON_DISTANCE = 0.5;
 
-type AccessiblePeopleOptions = {
+type AccessiblePeopleOptions = PrivateViewerOption & {
   withHidden: boolean;
   page: number;
   size: number;
@@ -148,7 +150,7 @@ type AccessiblePeopleOptions = {
   sortBy?: PeopleListSortBy;
 };
 
-type AccessiblePeopleSearchOptions = {
+type AccessiblePeopleSearchOptions = PrivateViewerOption & {
   name: string;
   withHidden?: boolean;
   limit?: number;
@@ -858,6 +860,7 @@ export class FaceIdentityRepository {
       offset: 0,
       searchName: options.name,
       minimumFaceCount: options.minimumFaceCount ?? 1,
+      privateViewer: options.privateViewer,
     });
 
     return this.hydrateAccessiblePeople({
@@ -865,19 +868,21 @@ export class FaceIdentityRepository {
       identityIds: rows.map((row) => row.identityId),
       withHidden: options.withHidden ?? false,
       assetCounts: toAssetCounts(rows),
+      privateViewer: options.privateViewer,
     });
   }
 
   @GenerateSql({ params: [DummyValue.UUID, { limit: 100 }] })
   async getAccessiblePersonFilterSuggestions(
     userId: string,
-    options: { limit?: number; minimumFaceCount?: number } = {},
+    options: { limit?: number; minimumFaceCount?: number } & PrivateViewerOption = {},
   ): Promise<{ people: Array<{ id: string; name: string }>; hasUnnamedPeople: boolean }> {
     const people = await this.searchAccessiblePeople(userId, {
       name: '',
       withHidden: false,
       limit: options.limit ?? 100,
       minimumFaceCount: options.minimumFaceCount,
+      privateViewer: options.privateViewer,
     });
 
     return {
@@ -923,6 +928,7 @@ export class FaceIdentityRepository {
       hasTimelineSpaces,
       type: options.type,
       sortBy: options.sortBy,
+      privateViewer: options.privateViewer,
     });
 
     const pageRows = rows.slice(0, size);
@@ -932,6 +938,7 @@ export class FaceIdentityRepository {
       withHidden: options.withHidden,
       assetCounts: toAssetCounts(pageRows),
       hasTimelineSpaces,
+      privateViewer: options.privateViewer,
     });
 
     return {
@@ -945,7 +952,7 @@ export class FaceIdentityRepository {
   @GenerateSql({ params: [DummyValue.UUID, { minimumFaceCount: 3 }] })
   async getAccessiblePeopleStatistics(
     userId: string,
-    options: { minimumFaceCount?: number },
+    options: { minimumFaceCount?: number } & PrivateViewerOption,
   ): Promise<{ total: number; hidden: number; detectedFaceCount: number }> {
     const minimumFaceCount = options.minimumFaceCount ?? 1;
     const hasTimelineSpaces = await this.hasTimelineSpaces(userId);
@@ -970,6 +977,7 @@ export class FaceIdentityRepository {
           AND (
             ${accessibleTimelineAssetPredicate({ userId, hasTimelineSpaces })}
           )
+          AND ${notPrivateSql(options.privateViewer)}
       ),
       accessible_faces AS (
         SELECT
@@ -1051,7 +1059,7 @@ export class FaceIdentityRepository {
   @GenerateSql({ params: [DummyValue.UUID, { minimumFaceCount: 3 }] })
   async getAccessiblePeopleFaceStatistics(
     userId: string,
-    options: { minimumFaceCount?: number },
+    options: { minimumFaceCount?: number } & PrivateViewerOption,
   ): Promise<PeopleFaceStatistics> {
     const minimumFaceCount = options.minimumFaceCount ?? 1;
     const hasTimelineSpaces = await this.hasTimelineSpaces(userId);
@@ -1076,6 +1084,7 @@ export class FaceIdentityRepository {
           AND (
             ${accessibleTimelineAssetPredicate({ userId, hasTimelineSpaces })}
           )
+          AND ${notPrivateSql(options.privateViewer)}
       ),
       accessible_faces AS (
         SELECT DISTINCT
@@ -1179,7 +1188,11 @@ export class FaceIdentityRepository {
   }
 
   @GenerateSql({ params: [DummyValue.UUID, DummyValue.UUID] })
-  async getAccessiblePersonStatistics(userId: string, identityId: string): Promise<PersonStatistics> {
+  async getAccessiblePersonStatistics(
+    userId: string,
+    identityId: string,
+    { privateViewer }: PrivateViewerOption = {},
+  ): Promise<PersonStatistics> {
     const hasTimelineSpaces = await this.hasTimelineSpaces(userId);
     const result = await sql<PersonStatistics>`
       WITH timeline_spaces AS (
@@ -1204,6 +1217,7 @@ export class FaceIdentityRepository {
           AND (
             ${accessibleTimelineAssetPredicate({ userId, hasTimelineSpaces })}
           )
+          AND ${notPrivateSql(privateViewer)}
       )
       SELECT
         COUNT(DISTINCT "assetId")::int AS assets,
@@ -1246,7 +1260,11 @@ export class FaceIdentityRepository {
   }
 
   @GenerateSql({ params: [DummyValue.UUID, DummyValue.UUID] })
-  async getAccessiblePersonByProfileId(userId: string, profileId: string): Promise<PersonResponseDto | undefined> {
+  async getAccessiblePersonByProfileId(
+    userId: string,
+    profileId: string,
+    { privateViewer }: PrivateViewerOption = {},
+  ): Promise<PersonResponseDto | undefined> {
     const result = await sql<{ identityId: string }>`
       SELECT shared_space_person."identityId"
       FROM shared_space_person
@@ -1274,7 +1292,12 @@ export class FaceIdentityRepository {
       return;
     }
 
-    const people = await this.hydrateAccessiblePeople({ userId, identityIds: [identityId], withHidden: false });
+    const people = await this.hydrateAccessiblePeople({
+      userId,
+      identityIds: [identityId],
+      withHidden: false,
+      privateViewer,
+    });
     return people[0];
   }
 
@@ -1286,8 +1309,17 @@ export class FaceIdentityRepository {
   than the raw (often empty) `person.birthDate`. Not decorated with `@GenerateSql`: it issues the
   exact `hydrateAccessiblePeople` query already documented under that method.
   */
-  async getResolvedPersonByIdentityId(userId: string, identityId: string): Promise<PersonResponseDto | undefined> {
-    const people = await this.hydrateAccessiblePeople({ userId, identityIds: [identityId], withHidden: false });
+  async getResolvedPersonByIdentityId(
+    userId: string,
+    identityId: string,
+    privateViewer?: PrivateViewer,
+  ): Promise<PersonResponseDto | undefined> {
+    const people = await this.hydrateAccessiblePeople({
+      userId,
+      identityIds: [identityId],
+      withHidden: false,
+      privateViewer,
+    });
     return people[0];
   }
 
@@ -1794,6 +1826,8 @@ export class FaceIdentityRepository {
     minimumFaceCount: number;
     searchName?: string;
     hasTimelineSpaces?: boolean;
+    /** Private mode: who reads, for the private check. Absent: no private photo counts. */
+    privateViewer?: PrivateViewer;
   }): Promise<AccessiblePeopleIdentityPageRow[]> {
     if (isNameFirstSearchTerm(input.searchName)) {
       return this.queryAccessiblePeopleByName({ ...input, searchName: input.searchName });
@@ -1822,6 +1856,8 @@ export class FaceIdentityRepository {
     searchName?: string;
     hasTimelineSpaces?: boolean;
     sortBy?: PeopleListSortBy;
+    /** Private mode: who reads, for the private check. Absent: no private photo counts. */
+    privateViewer?: PrivateViewer;
   }): Promise<{ rows: AccessiblePeopleIdentityPageRow[]; total: number; hidden: number }> {
     const raw = await this.queryAccessiblePeoplePage({ ...input, withTotals: true });
     return {
@@ -1857,6 +1893,8 @@ export class FaceIdentityRepository {
     null and which carries only the totals.
     */
     withTotals?: boolean;
+    /** Private mode: who reads, for the private check. Absent: no private photo counts. */
+    privateViewer?: PrivateViewer;
   }): Promise<AccessiblePeoplePageRawRow[]> {
     const searchName = input.searchName ?? '';
     const typeFilter = input.type ?? '';
@@ -1939,6 +1977,7 @@ export class FaceIdentityRepository {
           AND (
             ${accessibleTimelineAssetPredicate({ userId: input.userId, hasTimelineSpaces })}
           )
+          AND ${notPrivateSql(input.privateViewer)}
       ),
       embedded_pet_identities AS (
         SELECT DISTINCT face_identity_face."identityId"
@@ -2092,6 +2131,8 @@ export class FaceIdentityRepository {
     offset: number;
     searchName: string;
     hasTimelineSpaces?: boolean;
+    /** Private mode: who reads, for the private check. Absent: no private photo counts. */
+    privateViewer?: PrivateViewer;
   }): Promise<AccessiblePeopleIdentityPageRow[]> {
     const hasTimelineSpaces = input.hasTimelineSpaces ?? (await this.hasTimelineSpaces(input.userId));
     const namePattern = `%${input.searchName}%`;
@@ -2108,7 +2149,8 @@ export class FaceIdentityRepository {
           AND asset.visibility = ${AssetVisibility.Timeline}
           AND (
             ${accessibleTimelineAssetPredicate({ userId: input.userId, hasTimelineSpaces })}
-          )`;
+          )
+          AND ${notPrivateSql(input.privateViewer)}`;
 
     // `ordered_identities` sorts before the EXISTS test and OFFSET 0 keeps the planner from pushing that test below
     // the sort, so the LIMIT stops the EXISTS probes once the page is full instead of probing every candidate.
@@ -2256,6 +2298,8 @@ export class FaceIdentityRepository {
     assetCounts?: ReadonlyMap<string, number>;
     /** Resolved by the caller when it runs several of these queries, to avoid repeating the lookup. */
     hasTimelineSpaces?: boolean;
+    /** Private mode: who reads, for the private check. Absent: no private photo counts. */
+    privateViewer?: PrivateViewer;
   }): Promise<PersonResponseDto[]> {
     const countedIdentities = input.assetCounts
       ? input.identityIds
@@ -2308,6 +2352,7 @@ export class FaceIdentityRepository {
           AND (
             ${accessibleTimelineAssetPredicate({ userId: input.userId, hasTimelineSpaces })}
           )
+          AND ${notPrivateSql(input.privateViewer)}
       ),
       asset_counts AS (
         SELECT

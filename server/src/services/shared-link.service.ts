@@ -14,6 +14,11 @@ import {
 } from 'src/dtos/shared-link.dto.js';
 import { Permission, SharedLinkType, SharedSpaceRole } from 'src/enum.js';
 import { AlbumMetadataScope, sharedLinkAlbumMetadataScope } from 'src/gallery/utils/album-metadata-scope.js';
+import {
+  mapSharedLinksWithCovers,
+  withAlbumCovers,
+  withSharedLinkAlbumCovers,
+} from 'src/gallery/utils/album-private.js';
 import { Resource } from 'src/resource-paths.js';
 import { BaseService } from 'src/services/base.service.js';
 import { asDateTimeString } from 'src/utils/date.js';
@@ -26,7 +31,7 @@ export class SharedLinkService extends BaseService {
     return this.sharedLinkRepository
       .getAll({ userId: auth.user.id, id, albumId })
 
-      .then((links) => links.map((link) => mapSharedLink(link, { auth })));
+      .then((links) => mapSharedLinksWithCovers(this.spaceAlbumRepository, auth, links));
   }
 
   async login(auth: AuthDto, dto: SharedLinkLoginDto) {
@@ -309,7 +314,8 @@ export class SharedLinkService extends BaseService {
 
     const config = await this.getConfig({ withCache: true });
     const sharedLink = await this.findOrFail(auth.sharedLink.userId, auth.sharedLink.id);
-    const assetId = sharedLink.album?.albumThumbnailAssetId || sharedLink.assets[0]?.id;
+    const [album] = sharedLink.album ? await withAlbumCovers(this.spaceAlbumRepository, auth, [sharedLink.album]) : [];
+    const assetId = album?.albumThumbnailAssetId || sharedLink.assets[0]?.id;
     const [albumMetadata] = sharedLink.album
       ? await this.albumRepository.getMetadataForIds(
           [sharedLink.album.id],
@@ -333,7 +339,9 @@ export class SharedLinkService extends BaseService {
     options: Parameters<typeof mapSharedLink>[1],
     scope: AlbumMetadataScope,
   ) {
-    const response = mapSharedLink(sharedLink, options);
+    const [response] = await withSharedLinkAlbumCovers(this.spaceAlbumRepository, options.auth, [
+      mapSharedLink(sharedLink, options),
+    ]);
     if (response.album) {
       const [metadata] = await this.albumRepository.getMetadataForIds([response.album.id], scope);
       response.album.startDate = asDateTimeString(metadata?.startDate ?? undefined);

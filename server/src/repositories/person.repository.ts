@@ -6,6 +6,7 @@ import { AssetFace } from 'src/database.js';
 import { Chunked, ChunkedArray, DummyValue, GenerateSql } from 'src/decorators.js';
 import { PersonUserRole } from 'src/dtos/person.dto.js';
 import { AssetFileType, AssetVisibility, SourceType, UserMetadataKey } from 'src/enum.js';
+import { notPrivateSql, personNotOnlyPrivate, type PrivateViewerOption } from 'src/gallery/utils/person-private.js';
 import {
   PersonSidecarFields,
   personIsListed,
@@ -33,7 +34,7 @@ import { isLeapDayObserved } from 'src/utils/date.js';
 import { paginationHelper, type PaginationOptions } from 'src/utils/pagination.js';
 import { spaceAssetPathBranches } from 'src/utils/shared-space-album-scope.js';
 
-export interface PersonSearchOptions {
+export interface PersonSearchOptions extends PrivateViewerOption {
   withHidden: boolean;
   closestFaceAssetId?: string;
   /** People-page type filter: 'person' or 'pet'. Undefined returns both. */
@@ -43,7 +44,7 @@ export interface PersonSearchOptions {
   name?: string;
 }
 
-export interface PersonNameSearchOptions {
+export interface PersonNameSearchOptions extends PrivateViewerOption {
   withHidden?: boolean;
   /**
   Fork (#869 follow-up): mirrors `AccessRepository.asset.checkOwnerAccess` — without an elevated
@@ -74,7 +75,7 @@ export interface PersonStatistics {
   faces: number;
 }
 
-export interface PeopleFaceStatisticsOptions {
+export interface PeopleFaceStatisticsOptions extends PrivateViewerOption {
   minimumFaceCount?: number;
   /** People-page type filter: 'person' or 'pet'. Undefined counts both. */
   type?: string;
@@ -402,6 +403,7 @@ export class PersonRepository {
       .where('person.ownerId', '=', userId)
       .where('asset_face.deletedAt', 'is', null)
       .where('asset_face.isVisible', 'is', true)
+      .where(() => notPrivateSql(options?.privateViewer))
       .orderBy('person.isHidden', 'asc')
       .orderBy('person.isFavorite', 'desc')
       .having((eb) =>
@@ -631,7 +633,11 @@ export class PersonRepository {
   }
 
   @GenerateSql({ params: [DummyValue.UUID, DummyValue.STRING, { withHidden: true }] })
-  getByName(userId: string, personName: string, { withHidden, hasElevatedPermission }: PersonNameSearchOptions) {
+  getByName(
+    userId: string,
+    personName: string,
+    { withHidden, hasElevatedPermission, privateViewer }: PersonNameSearchOptions,
+  ) {
     return (
       this.db
         .with('similarity_threshold', (db) =>
@@ -662,6 +668,7 @@ export class PersonRepository {
             ]),
           ),
         )
+        .where((eb) => personNotOnlyPrivate(eb, privateViewer))
         .execute()
     );
   }
@@ -690,7 +697,7 @@ export class PersonRepository {
   async getStatistics(
     personGroupId: string,
     userId: string,
-    options: { memberUserId?: string } = {},
+    options: { memberUserId?: string } & PrivateViewerOption = {},
   ): Promise<PersonStatistics> {
     const result = await this.db
       .selectFrom('asset_face')
@@ -720,6 +727,7 @@ export class PersonRepository {
       .where('asset_face.deletedAt', 'is', null)
       .where('asset_face.isVisible', 'is', true)
       .where('asset_face.personGroupId', '=', personGroupId)
+      .where(() => notPrivateSql(options.privateViewer))
       .executeTakeFirst();
 
     return {
@@ -745,6 +753,7 @@ export class PersonRepository {
           AND "asset"."deletedAt" IS NULL
           AND "asset_face"."deletedAt" IS NULL
           AND "asset_face"."isVisible" = true
+          AND ${notPrivateSql(options.privateViewer)}
           AND (${typeFilter} = '' OR ${personType()} = ${typeFilter})
           AND ${personIsListed()}
         -- see getPeopleOverviewStatistics: group by the composite PRIMARY KEY, not the unique index

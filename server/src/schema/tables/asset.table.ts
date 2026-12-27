@@ -23,6 +23,7 @@ import {
   asset_face_update_asset_state,
   asset_is_favorite_after_write,
   asset_library_delete_audit,
+  asset_live_photo_private,
 } from 'src/schema/functions.js';
 import { LibraryTable } from 'src/schema/tables/library.table.js';
 import { StackTable } from 'src/schema/tables/stack.table.js';
@@ -62,6 +63,15 @@ import { ASSET_CHECKSUM_CONSTRAINT } from 'src/utils/database.js';
   scope: 'row',
   function: asset_is_favorite_after_write,
   when: 'pg_trigger_depth() = 0',
+})
+// Gallery-fork: a video half linked to a private still becomes private too (specs/2026-12-27-private-mode-design.md).
+@TriggerFunction({
+  name: 'asset_live_photo_private',
+  timing: 'after',
+  actions: ['update'],
+  scope: 'row',
+  function: asset_live_photo_private,
+  when: 'NEW."livePhotoVideoId" IS NOT NULL AND OLD."livePhotoVideoId" IS DISTINCT FROM NEW."livePhotoVideoId"',
 })
 // Checksums must be unique per user and library
 @Index({

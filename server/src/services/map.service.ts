@@ -16,13 +16,14 @@ export class MapService extends BaseService {
 
     const albumIds = options.withSharedAlbums ? await this.albumRepository.getAllIds(auth.user.id) : [];
 
-    const { timelineSpaceIds } = await this.resolveViewerScope(auth, 'map', options);
+    const { timelineSpaceIds, privateViewer } = await this.resolveViewerScope(auth, 'map', options);
     const searchOptions: MapMarkerSearchOptions = {
       isArchived: options.isArchived,
       isFavorite: options.isFavorite,
       fileCreatedBefore: options.fileCreatedBefore,
       fileCreatedAfter: options.fileCreatedAfter,
       timelineSpaceIds,
+      privateViewer,
     };
 
     return this.mapRepository.getMapMarkers(auth.user.id, userIds, albumIds, searchOptions);

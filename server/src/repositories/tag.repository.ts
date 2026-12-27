@@ -19,6 +19,7 @@ import {
   GenerateSql,
 } from 'src/decorators.js';
 import { assetOwnerTagIds } from 'src/gallery/utils/asset-owner-tags.js';
+import { notPrivateWhere } from 'src/gallery/utils/private-where.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
 import { DB } from 'src/schema/index.js';
 import { TagAssetTable } from 'src/schema/tables/tag-asset.table.js';
@@ -95,7 +96,9 @@ export class TagRepository {
           .selectFrom('tag_asset')
           .innerJoin('asset', 'asset.id', 'tag_asset.assetId')
           .whereRef('tag_asset.tagId', '=', 'tag.id')
-          .where((eb) => sharedWithViewer(eb, { scope: { memberUserId: userId }, albumTimelineGate: 'none' })),
+          .where((eb) => sharedWithViewer(eb, { scope: { memberUserId: userId }, albumTimelineGate: 'none' }))
+          // Private mode: another member's tag is listed only through a photo that is not private.
+          .where(notPrivateWhere(undefined)),
       ),
     ]);
   }

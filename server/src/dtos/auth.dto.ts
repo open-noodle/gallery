@@ -4,6 +4,7 @@ import z from 'zod';
 import { AuthApiKey, AuthSession, AuthSharedLink, AuthUser, UserAdmin } from 'src/database.js';
 import { HistoryBuilder } from 'src/decorators.js';
 import { ImmichCookie, UserMetadataKey } from 'src/enum.js';
+import { GalleryAuthStatusExtension } from 'src/gallery/dtos/auth-status.dto.js';
 import type { UserMetadataItem } from 'src/types.js';
 import { HumanReadableSize } from 'src/utils/bytes.js';
 import { nullAsEmptyString, toEmail } from 'src/validation.js';
@@ -24,6 +25,8 @@ export type AuthDto = {
   stockClient?: true;
   /** Gallery: a Gallery app before 5.8.0, which cannot decode a `birthday` memory (src/gallery/utils/client-version.ts). */
   legacyGalleryApp?: true;
+  /** Gallery private mode: the photo a workflow run is processing (src/gallery/utils/workflow-private.ts). */
+  workflowAssetIds?: string[];
 };
 
 export const isMetadataHidden = (auth?: AuthDto) => !!auth?.sharedLink && !auth.sharedLink.showExif;
@@ -219,4 +222,5 @@ export class AuthStatusResponseDto extends createZodDto({
   isElevated: z.boolean().describe('Is elevated session'),
   expiresAt: z.string().optional().describe('Session expiration date'),
   pinExpiresAt: z.string().optional().describe('PIN expiration date'),
+  ...GalleryAuthStatusExtension,
 }) {}

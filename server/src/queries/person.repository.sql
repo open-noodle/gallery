@@ -185,6 +185,14 @@ where
   "person"."ownerId" = $1
   and "asset_face"."deletedAt" is null
   and "asset_face"."isVisible" is true
+  and not exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "asset"."id"
+  )
   and "person"."isHidden" = $2
   and (
     NOT EXISTS (
@@ -655,6 +663,36 @@ where
         and "asset"."visibility" != $5
     )
   )
+  and (
+    not exists (
+      select
+        "asset_face"."id"
+      from
+        "asset_face"
+      where
+        "asset_face"."personGroupId" = "person"."personGroupId"
+        and "asset_face"."deletedAt" is null
+        and "asset_face"."isVisible" is true
+    )
+    or exists (
+      select
+        "asset_face"."id"
+      from
+        "asset_face"
+      where
+        "asset_face"."personGroupId" = "person"."personGroupId"
+        and "asset_face"."deletedAt" is null
+        and "asset_face"."isVisible" is true
+        and not exists (
+          select
+            1 as "private"
+          from
+            "asset_private"
+          where
+            "asset_private"."assetId" = "asset_face"."assetId"
+        )
+    )
+  )
 order by
   f_unaccent ("person"."name") <->>> f_unaccent ($6)
 limit
@@ -701,6 +739,14 @@ where
   and "asset_face"."deletedAt" is null
   and "asset_face"."isVisible" is true
   and "asset_face"."personGroupId" = $4
+  and not exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "asset"."id"
+  )
 
 -- PersonRepository.getStatistics
 select
@@ -780,6 +826,14 @@ where
   and "asset_face"."deletedAt" is null
   and "asset_face"."isVisible" is true
   and "asset_face"."personGroupId" = $8
+  and not exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "asset"."id"
+  )
 
 -- PersonRepository.getNumberOfPeople
 WITH
@@ -797,6 +851,14 @@ WITH
       AND "asset"."deletedAt" IS NULL
       AND "asset_face"."deletedAt" IS NULL
       AND "asset_face"."isVisible" = true
+      AND not exists (
+        select
+          1 as "private"
+        from
+          "asset_private"
+        where
+          "asset_private"."assetId" = "asset"."id"
+      )
       AND (
         $3 = ''
         OR (

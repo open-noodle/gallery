@@ -20,6 +20,7 @@
 // Every caller must LEFT JOIN `shared_link_space` on `shared_link.id`; a missing join fails the query.
 import { Expression, ExpressionBuilder, SqlBool } from 'kysely';
 import { AlbumUserRole, SharedSpaceRole } from 'src/enum.js';
+import { notPrivateFor } from 'src/gallery/utils/asset-private.js';
 import { DB } from 'src/schema/index.js';
 import { spaceAssetPathBranches, spaceVisibilityGate } from 'src/utils/shared-space-album-scope.js';
 
@@ -72,7 +73,19 @@ An asset is servable through a link when the creator owns it (always theirs to s
 tether currently holds. Correlates on the outer `asset` row.
 */
 export const sharedLinkAssetIsServable = (eb: ExpressionBuilder<DB, keyof DB>): Expression<SqlBool> =>
-  eb.or([eb(eb.ref('asset.ownerId'), '=', eb.ref('shared_link.userId')), sharedLinkSpaceTether(eb)]);
+  eb.and([
+    eb.or([eb(eb.ref('asset.ownerId'), '=', eb.ref('shared_link.userId')), sharedLinkSpaceTether(eb)]),
+    sharedLinkAssetNotPrivate(eb),
+  ]);
+
+/**
+Private mode: a link visitor is never the owner, so a link serves no private photo, whoever made it and whatever
+arm (individual, album, Space, contribution) reaches it. Correlates on the outer `asset` row. The album arm of
+`AssetAccess.checkSharedLinkAccess` needs it on its own: an album keeps its private photos (a Locked photo leaves
+its albums, a private one does not).
+*/
+export const sharedLinkAssetNotPrivate = (eb: ExpressionBuilder<DB, keyof DB>): Expression<SqlBool> =>
+  notPrivateFor(eb, undefined);
 
 /**
 An ALBUM link made from a space authenticates only while it could still be made.

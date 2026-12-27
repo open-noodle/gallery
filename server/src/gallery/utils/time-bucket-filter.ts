@@ -1,8 +1,10 @@
 import { Expression, ExpressionBuilder, SelectQueryBuilder, SqlBool, sql } from 'kysely';
 import { AssetStatus, TimeBucketSize } from 'src/enum.js';
 import { withAlbumStackCollapse } from 'src/gallery/utils/album-stack-collapse.js';
+import { withNotPrivate } from 'src/gallery/utils/asset-private.js';
 import { withOwnArchiveOnly } from 'src/gallery/utils/favorites-scope.js';
 import { withLibraryView } from 'src/gallery/utils/library-view.js';
+import { shownStackPrimary } from 'src/gallery/utils/stack-stand-in.js';
 import type { PersonPageOptions } from 'src/gallery/utils/timeline-scope.js';
 import { inViewerAlbum } from 'src/gallery/utils/viewer-albums.js';
 import { getBoundingCircle, withBoundingBox, type TimeBucketOptions } from 'src/repositories/asset.repository.js';
@@ -108,6 +110,10 @@ export function withTimeBucketAssetFilters<O>(
       .$if(!!options.forceEmptyResult, (qb) => qb.where(sql<SqlBool>`false`))
       .$if(!!options.isTrashed, (qb) => qb.where('asset.status', '!=', AssetStatus.Deleted))
       .where('asset.deletedAt', options.isTrashed ? 'is not' : 'is', null)
+      // Private mode: every timeline, album, Space, person, tag and album-link grid, the trash and the covers. Viewer-
+      // aware, so an unlocked owner keeps their own private photos (in their albums and Spaces too); everyone else,
+      // and every request that did not thread `privateViewer`, gets none.
+      .where(withNotPrivate(options.privateViewer))
       .$if(!!options.bbox || !!options.description, (qb) => {
         let q = qb.innerJoin('asset_exif', 'asset.id', 'asset_exif.assetId');
 
@@ -209,8 +215,11 @@ export function withTimeBucketAssetFilters<O>(
       .$call((qb) => withAlbumStackCollapse(qb, options, viewerId))
       .$if(!!options.withStacked && !options.albumId, (qb) =>
         qb
+          // Private mode: the primary this viewer sees, a stand-in when the stored one is hidden from them.
           .leftJoin('stack', (join) =>
-            join.onRef('stack.id', '=', 'asset.stackId').onRef('stack.primaryAssetId', '=', 'asset.id'),
+            join
+              .onRef('stack.id', '=', 'asset.stackId')
+              .on((eb) => eb(shownStackPrimary(eb, options.privateViewer), '=', eb.ref('asset.id'))),
           )
           // #763 §5.4 (E31): favorites are per (user, asset). Under an isFavorite:true filter every
           // row is already one of the caller's favorites, and a favorited stack CHILD must surface

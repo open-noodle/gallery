@@ -8,6 +8,7 @@ import {
   SearchOptionsResponseDto,
 } from 'src/gallery/dtos/search.dto.js';
 import { SearchOptionsQuery, SearchOptionsResult } from 'src/gallery/repositories/smart-facet.repository.js';
+import { privateViewer } from 'src/gallery/utils/asset-private.js';
 import { isFavoritesAcrossScope } from 'src/gallery/utils/favorites-scope.js';
 import { TimeBucketOptions } from 'src/repositories/asset.repository.js';
 import { BaseService } from 'src/services/base.service.js';
@@ -132,11 +133,18 @@ export class GallerySearchService extends BaseService {
     dimensions: SearchOptionsDimension[],
     compute: (wanted: SearchOptionsDimension[]) => Promise<SearchOptionsResult>,
   ): Promise<SearchOptionsResult> {
-    const watermark = await this.smartFacetRepository.getSearchOptionsWatermark();
+    // Private mode: an unlocked owner's options include their private photos, a locked session's do not, so the two
+    // are cached apart; every locked session of a user gets the same answer, as does every unlocked one.
+    const [watermark, unlocked] = await Promise.all([
+      this.smartFacetRepository.getSearchOptionsWatermark(),
+      this.smartFacetRepository.isPrivateUnlocked(privateViewer(auth)),
+    ]);
     const scope = Object.fromEntries(
       unfilteredKeys.filter((key) => filters[key] !== undefined).map((key) => [key, filters[key]]),
     );
-    const key = (dimension: SearchOptionsDimension) => `${auth.user.id}|${JSON.stringify(scope)}|${dimension}`;
+    const privateState = unlocked ? 'unlocked' : 'locked';
+    const key = (dimension: SearchOptionsDimension) =>
+      `${auth.user.id}|${privateState}|${JSON.stringify(scope)}|${dimension}`;
     const now = Date.now();
 
     const parts = new Map<SearchOptionsDimension, Promise<SearchOptionsResult>>();

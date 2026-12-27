@@ -4,6 +4,7 @@ import { OnJob } from 'src/decorators.js';
 import { FaceRepairResolveRequest, FaceRepairResolveResponse, FaceRepairScanParams } from 'src/dtos/face-repair.dto.js';
 import { CacheControl, JobName, JobStatus, QueueName } from 'src/enum.js';
 import { trimPersonDisplayName } from 'src/gallery/utils/person-display-name.js';
+import { isPrivateForOthers } from 'src/gallery/utils/private-outbound.js';
 import { RepairScanPerson, RepairScanRow, ScanInProgressError } from 'src/repositories/face-repair-scan.repository.js';
 import { OwnerPersonRow, PersonMetadataRow } from 'src/repositories/face-repair.repository.js';
 import { BaseService } from 'src/services/base.service.js';
@@ -1312,6 +1313,10 @@ export class FaceRepairService extends BaseService {
     } catch {
       throw new NotFoundException();
     }
+    // Private mode: the admin has no exception, so a face in a private photo is not served (the strict form).
+    if (await isPrivateForOthers(this.accessRepository, face.assetId)) {
+      throw new NotFoundException();
+    }
 
     const sourcePath = await this.backendMedia.getFaceThumbnailSource(face);
     if (!sourcePath) {
@@ -1333,6 +1338,9 @@ export class FaceRepairService extends BaseService {
       // a face crop and not for a whole photo.
       face = await this.galleryPersonRepository.getFaceByIdOnLiveAsset(assetFaceId);
     } catch {
+      throw new NotFoundException();
+    }
+    if (await isPrivateForOthers(this.accessRepository, face.assetId)) {
       throw new NotFoundException();
     }
 

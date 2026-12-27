@@ -27,6 +27,7 @@
   import FavoriteAction from '#lib/gallery/actions/FavoriteAction.svelte';
   import FilteredTimeline from '#lib/gallery/filtered-timeline/FilteredTimeline.svelte';
   import { createAlbumPickerFilters, createAlbumTimeline } from '#lib/gallery/filtered-timeline/album-timeline.ts';
+  import PrivateMarkMenuItems from '#lib/gallery/private-mode/PrivateMarkMenuItems.svelte';
   import AlbumStackBulkActions from '#lib/gallery/stack/AlbumStackBulkActions.svelte';
   import AlbumStackEvents from '#lib/gallery/stack/AlbumStackEvents.svelte';
   import AlbumStackMenuOptions from '#lib/gallery/stack/AlbumStackMenuOptions.svelte';
@@ -501,6 +502,7 @@
             <ActionMenuItem action={Actions.ChangeDescription} />
             <ActionMenuItem action={Actions.ChangeLocation} />
             <ArchiveAction menuItem unarchive={assetMultiSelectManager.isAllArchived} onArchive={filtered.onArchive} />
+            <PrivateMarkMenuItems />
             <SetVisibilityAction menuItem onVisibilitySet={handleSetVisibility} />
             {#if !filtered.showSearchResults}<AlbumStackBulkActions />{/if}
           {/if}

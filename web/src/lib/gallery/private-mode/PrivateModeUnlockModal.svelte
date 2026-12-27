@@ -1,0 +1,81 @@
+<script lang="ts">
+  import PinCodeCreateForm from '#lib/components/user-settings-page/PinCodeCreateForm.svelte';
+  import { privateMode } from '#lib/gallery/private-mode/private-mode.svelte.ts';
+  import { getAuthStatusQuery } from '#lib/queries/auth.query.ts';
+  import { createQuery } from '#lib/queries/client.ts';
+  import { handleError } from '#lib/utils/handle-error.ts';
+  import { isHttpError } from '@immich/sdk';
+  import { Button, Icon, Modal, ModalBody, PinInput, Text } from '@immich/ui';
+  import { mdiLockOpenVariantOutline, mdiLockOutline } from '@mdi/js';
+  import { t } from 'svelte-i18n';
+
+  /**
+  The PIN for private mode in a dialog, so the page stays where it is. The Locked Folder's full-page prompt
+  (`routes/auth/pin-prompt`) stays as it is; this reuses its PIN input, and its PIN creation form for a user without
+  a PIN. Resolves true once unlocked.
+  */
+  type Props = {
+    onClose: (unlocked?: boolean) => void;
+  };
+
+  let { onClose }: Props = $props();
+
+  const authStatus = createQuery(getAuthStatusQuery);
+  const hasPinCode = $derived(authStatus.data?.pinCode ?? privateMode.state?.hasPinCode ?? true);
+  const minutes = $derived(privateMode.state?.unlockMinutes ?? null);
+
+  let pinCode = $state('');
+  let isBadPinCode = $state(false);
+  let isVerified = $state(false);
+  let isSubmitting = $state(false);
+
+  const handleUnlock = async (code: string) => {
+    if (isSubmitting || isVerified) {
+      return;
+    }
+    isSubmitting = true;
+    try {
+      await privateMode.unlock(code);
+    } catch (error) {
+      pinCode = '';
+      isSubmitting = false;
+      if (isHttpError(error) && error.status === 400) {
+        isBadPinCode = true;
+      } else {
+        handleError(error, $t('private_mode_error_update'));
+      }
+      return;
+    }
+    // The input stays disabled: re-enabling a full PIN input would submit it again.
+    isVerified = true;
+    onClose(true);
+  };
+</script>
+
+<Modal title={$t('private_mode_show_private_photos')} size="small" onClose={() => onClose()}>
+  <ModalBody>
+    <div class="flex flex-col items-center gap-5 pb-2 text-center" data-testid="private-mode-unlock">
+      {#if hasPinCode}
+        <div class={isBadPinCode ? 'text-danger' : 'text-primary'}>
+          <Icon icon={isVerified ? mdiLockOpenVariantOutline : mdiLockOutline} size="48" />
+        </div>
+        <Text size="small" class="text-pretty">
+          {#if minutes === null}
+            {$t('private_mode_unlock_prompt_until_locked')}
+          {:else}
+            {$t('private_mode_unlock_prompt', { values: { count: minutes } })}
+          {/if}
+        </Text>
+        <PinInput password autofocus bind:value={pinCode} onComplete={handleUnlock} disabled={isSubmitting} />
+        {#if isBadPinCode}
+          <Text size="small" color="danger" role="alert">{$t('wrong_pin_code')}</Text>
+        {/if}
+        <Button shape="round" color="secondary" variant="ghost" onclick={() => onClose()}>{$t('cancel')}</Button>
+        <Text size="tiny" color="muted">{$t('private_mode_same_pin')}</Text>
+      {:else}
+        <Text size="small" class="text-pretty">{$t('private_mode_create_pin')}</Text>
+        <PinCodeCreateForm showLabel={false} />
+      {/if}
+    </div>
+  </ModalBody>
+</Modal>

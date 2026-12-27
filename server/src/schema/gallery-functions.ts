@@ -1,5 +1,6 @@
 import { registerFunction } from '@immich/sql-tools';
 
+export * from 'src/schema/gallery-private-functions.js';
 export * from 'src/schema/gallery-space-people-functions.js';
 
 // --- gallery-fork: shared-space audit trigger functions ---

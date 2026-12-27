@@ -8,6 +8,8 @@ import { AssetFavoriteAuditTable } from 'src/schema/tables/asset-favorite-audit.
 import { AssetFavoriteTable } from 'src/schema/tables/asset-favorite.table.js';
 import { AssetImageAdjustTable } from 'src/schema/tables/asset-image-adjust.table.js';
 import { AssetJobStatusGalleryTable } from 'src/schema/tables/asset-job-status-gallery.table.js';
+import { AssetPrivateAuditTable } from 'src/schema/tables/asset-private-audit.table.js';
+import { AssetPrivateTable } from 'src/schema/tables/asset-private.table.js';
 import { AssetQualityTable } from 'src/schema/tables/asset-quality.table.js';
 import { AssetSpatialSceneOfferTable } from 'src/schema/tables/asset-spatial-scene-offer.table.js';
 import { AssetSpatialSceneTable } from 'src/schema/tables/asset-spatial-scene.table.js';
@@ -33,6 +35,7 @@ import { PersonIdentityAuditTable } from 'src/schema/tables/person-identity-audi
 import { PersonIdentityTable } from 'src/schema/tables/person-identity.table.js';
 import { PersonPetTable } from 'src/schema/tables/person-pet.table.js';
 import { PetSearchTable } from 'src/schema/tables/pet-search.table.js';
+import { SessionPrivateUnlockTable } from 'src/schema/tables/session-private-unlock.table.js';
 import { SharedLinkSpaceTable } from 'src/schema/tables/shared-link-space.table.js';
 import { SharedSpaceActivityTable } from 'src/schema/tables/shared-space-activity.table.js';
 import { SharedSpaceAlbumAssetAuditTable } from 'src/schema/tables/shared-space-album-asset-audit.table.js';
@@ -65,6 +68,7 @@ import { SharedSpaceTable } from 'src/schema/tables/shared-space.table.js';
 import { StorageMigrationLogTable } from 'src/schema/tables/storage-migration-log.table.js';
 import { UserGroupMemberTable } from 'src/schema/tables/user-group-member.table.js';
 import { UserGroupTable } from 'src/schema/tables/user-group.table.js';
+import { UserPrivateModeTable } from 'src/schema/tables/user-private-mode.table.js';
 
 // Gallery fork tables, spread into ImmichDatabase.tables and merged into DB by src/schema/index.ts.
 export const galleryTables = [
@@ -135,6 +139,10 @@ export const galleryTables = [
   UserGroupTable,
   UserGroupMemberTable,
   StorageMigrationLogTable,
+  AssetPrivateTable,
+  AssetPrivateAuditTable,
+  SessionPrivateUnlockTable,
+  UserPrivateModeTable,
 ];
 
 export interface GalleryDB {
@@ -179,6 +187,10 @@ export interface GalleryDB {
   shared_space_member: SharedSpaceMemberTable;
   shared_space_member_audit: SharedSpaceMemberAuditTable;
   shared_space_withheld_names: SharedSpaceWithheldNamesTable;
+  asset_private: AssetPrivateTable;
+  asset_private_audit: AssetPrivateAuditTable;
+  session_private_unlock: SessionPrivateUnlockTable;
+  user_private_mode: UserPrivateModeTable;
   shared_space_asset: SharedSpaceAssetTable;
   shared_space_asset_audit: SharedSpaceAssetAuditTable;
   shared_space_face_match_backfill_target: SharedSpaceFaceMatchBackfillTargetTable;

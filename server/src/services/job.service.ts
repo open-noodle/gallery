@@ -3,6 +3,7 @@ import { OnEvent } from 'src/decorators.js';
 import { mapAsset } from 'src/dtos/asset-response.dto.js';
 import { JobCreateDto } from 'src/dtos/job.dto.js';
 import { AssetType, AssetVisibility, IntegrityReport, JobName, JobStatus, ManualJobName } from 'src/enum.js';
+import { clientSendAsset } from 'src/gallery/utils/private-outbound.js';
 import { isSkippedOnS3 } from 'src/gallery/utils/s3-job-skip.js';
 import { ArgsOf } from 'src/repositories/event.repository.js';
 import { BaseService } from 'src/services/base.service.js';
@@ -212,14 +213,17 @@ export class JobService extends BaseService {
           (asset.visibility === AssetVisibility.Timeline || asset.visibility === AssetVisibility.Archive)
         ) {
           // Sent to the owner only, so the owner's projection is the recipient's favorite.
-          this.websocketRepository.clientSend(
+          const push = { access: this.accessRepository, websocket: this.websocketRepository };
+          await clientSendAsset(
+            push,
             'on_upload_success',
             asset.ownerId,
+            asset.id,
             mapAsset({ ...asset, isFavoriteForUser: asset.isFavorite }),
           );
           if (asset.exifInfo) {
             const exif = asset.exifInfo;
-            this.websocketRepository.clientSend('AssetUploadReadyV2', asset.ownerId, {
+            await clientSendAsset(push, 'AssetUploadReadyV2', asset.ownerId, asset.id, {
               // TODO remove `on_upload_success` and then modify the query to select only the required fields)
               asset: {
                 id: asset.id,

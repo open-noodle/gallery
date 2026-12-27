@@ -3,6 +3,7 @@ import { Kysely } from 'kysely';
 import { readFileSync } from 'node:fs';
 import { PluginManifestDto } from 'src/dtos/plugin-manifest.dto.js';
 import { AssetType, AssetVisibility, LogLevel } from 'src/enum.js';
+import { SpaceAlbumRepository } from 'src/gallery/repositories/space-album.repository.js';
 import { AccessRepository } from 'src/repositories/access.repository.js';
 import { AlbumRepository } from 'src/repositories/album.repository.js';
 import { AssetFavoriteRepository } from 'src/repositories/asset-favorite.repository.js';
@@ -52,6 +53,9 @@ class WorkflowTestContext extends MediumTestContext<typeof WorkflowExecutionServ
         // built via BaseService.create(AssetService, this), reading repos off this WorkflowExecutionService —
         // so the harness must wire SharedSpaceRepository (real: no-op for the non-space assets used here).
         SharedSpaceRepository,
+        // Private mode: the album the assetAddToAlbums action creates is returned with its cover stand-in
+        // (src/gallery/utils/cover-stand-in.ts), read through this repository.
+        SpaceAlbumRepository,
         StorageRepository,
         // Spatial Scene: AssetService.get() (which update() returns through) reads the system config to
         // decide the asset's spatialScene flag, so the plugin-host AssetService needs the metadata repo.

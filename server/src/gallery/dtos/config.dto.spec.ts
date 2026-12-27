@@ -32,8 +32,16 @@ describe('gallery config fragments', () => {
         spaceEditorsCanAddMembers: 'true',
         spaceEditorsCanChangeRoles: 'false',
         mergePeopleAcrossOwners: 'false',
+        privateModeMaxUnlockMinutes: null,
       }),
     ).toMatchObject({ spaceEditorsCanAddMembers: true, spaceEditorsCanChangeRoles: false });
+  });
+
+  it('allows every unlock by default, and only the unlock choices as a cap', () => {
+    expect(galleryServerDefaults.privateModeMaxUnlockMinutes).toBeNull();
+    const cap = GalleryServerExtension.privateModeMaxUnlockMinutes;
+    expect([5, 15, 60, null].map((value) => cap.safeParse(value).success)).toEqual([true, true, true, true]);
+    expect([0, 30, 61, 1.5].map((value) => cap.safeParse(value).success)).toEqual([false, false, false, false]);
   });
 
   it('rejects duplicate classification category names', () => {

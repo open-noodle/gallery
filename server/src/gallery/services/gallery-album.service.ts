@@ -3,6 +3,7 @@ import type { AuthDto } from 'src/dtos/auth.dto.js';
 import { StackResponseDto, mapStack } from 'src/dtos/stack.dto.js';
 import { Permission } from 'src/enum.js';
 import { AlbumAddTargetsDto, AlbumAddTargetsResponseDto } from 'src/gallery/dtos/album.dto.js';
+import { privateViewer } from 'src/gallery/utils/asset-private.js';
 import { BaseService } from 'src/services/base.service.js';
 import { findOrFail } from 'src/utils/misc.js';
 
@@ -17,7 +18,10 @@ export class GalleryAlbumService extends BaseService {
   async getStack(auth: AuthDto, albumId: string, stackId: string): Promise<StackResponseDto> {
     await this.requireAccess({ auth, permission: Permission.AlbumRead, ids: [albumId] });
     await this.requireAccess({ auth, permission: Permission.StackRead, ids: [stackId] });
-    const stack = await findOrFail(() => this.stackRepository.getById(stackId, auth.user.id), 'Asset stack');
+    const stack = await findOrFail(
+      () => this.stackRepository.getById(stackId, auth.user.id, privateViewer(auth)),
+      'Asset stack',
+    );
     const inAlbum = await this.spaceAlbumRepository.getAlbumAssetIdsForViewer(
       albumId,
       stack.assets.map(({ id }) => id),

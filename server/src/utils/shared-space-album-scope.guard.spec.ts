@@ -108,6 +108,7 @@ const NON_DECL = new Set([
   // misattributing the enclosing fn and defeating its allowlist entry (Slice 1 / security-1
   // regression).
   'spaceVisibilityGate',
+  'spaceSyncGate',
   // Same reason: `spaceAlbumAssetExists(eb, {` / `spaceContributedAssetExists(eb, {` as the first
   // token of a wrapped `.where((eb) => eb.not(...))` arm would otherwise be read as a declaration,
   // misattributing the enclosing membership/retention fn and defeating its VIS_ALLOWLIST entry.
@@ -288,7 +289,7 @@ describe('space-album scope guard: every library scoping arm has album coverage'
 //   - sharedWithViewer / ownedOrSharedWithViewer / albumConfinedToViewer / albumMembership: the viewer-scope
 //     helpers apply spaceVisibilityGate to their space arms themselves.
 const VIS_GATE_MARKER =
-  /sharedWithViewer|ownedOrSharedWithViewer|albumConfinedToViewer|albumMembership|spaceVisibilityGate|spaceVisibleAssetVisibilities|visibleSpaceAssetVisibilities|reviewableAssetVisibility|peopleAssetVisibilities|visibilityFilter|AssetVisibility\.(Timeline|Archive)|SHARED_SPACE_LIBRARY_SYNC_COLUMNS|SHARED_SPACE_ALBUM_SYNC_COLUMNS/;
+  /sharedWithViewer|ownedOrSharedWithViewer|albumConfinedToViewer|albumMembership|spaceVisibilityGate|spaceSyncGate|spaceVisibleAssetVisibilities|visibleSpaceAssetVisibilities|reviewableAssetVisibility|peopleAssetVisibilities|visibilityFilter|AssetVisibility\.(Timeline|Archive)|SHARED_SPACE_LIBRARY_SYNC_COLUMNS|SHARED_SPACE_ALBUM_SYNC_COLUMNS/;
 
 // Lines that reference a space marker but are NOT an asset-read scoping arm.
 const VIS_BENIGN_LINE = [
@@ -300,6 +301,12 @@ const VIS_BENIGN_LINE = [
 // Space reads that legitimately have no nearby visibility gate. Keyed by
 // `<file>::<function>`. Every entry states WHY (not "enforced downstream" waves).
 const VIS_ALLOWLIST: Record<string, string> = {
+  // Private mode's writes (specs/2026-12-27-private-mode-design.md, "Sync"): they name Space tables to tombstone or
+  // touch rows so phones converge, and serve no asset.
+  'private-mode.repository.ts::unmarkPrivate': 'names shared_space_asset to bump its updateId on unmark; a write',
+  'private-mode.repository.ts::purgeSpaceEdges': 'writes #757 purge tombstones for a photo marked private; no read',
+  'private-mode.repository.ts::touchCoveredBy':
+    'bumps updatedAt on the Spaces holding a photo marked or unmarked, so phones get the cover stand-in; a write',
   // — Membership / link-metadata lookups: return a spaceId, library id, album id, or
   //   metadata row — never asset rows. No asset content is served, so no gate applies.
   'shared-space.repository.ts::findSpaceForAssetAndUser':

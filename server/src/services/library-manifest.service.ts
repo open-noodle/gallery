@@ -2,6 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { MANIFEST_PAGE_SIZE, MANIFEST_SCHEMA_VERSION } from 'src/constants.js';
 import { AuthDto } from 'src/dtos/auth.dto.js';
 import { LibraryManifestAssetDto, LibraryManifestResponseDto } from 'src/dtos/library-manifest.dto.js';
+import { PROCESSING } from 'src/gallery/utils/asset-private.js';
 import { BaseService } from 'src/services/base.service.js';
 import { hexOrBufferToBase64 } from 'src/utils/bytes.js';
 
@@ -24,7 +25,8 @@ export class LibraryManifestService extends BaseService {
 
     const assetIds = pageRows.map((row) => row.id);
     const [ownedAlbums, albumMemberships] = await Promise.all([
-      this.spaceAlbumRepository.getOwnedNames(id),
+      // The owner's manifest, like their export, lists every album; it reads no cover.
+      this.spaceAlbumRepository.getOwnedNames(id, PROCESSING),
       this.spaceAlbumRepository.getOwnedAlbumIdsForAssets(id, assetIds),
     ]);
     const albumIdsByAsset = new Map(albumMemberships.map((m) => [m.assetId, m.albumIds]));
