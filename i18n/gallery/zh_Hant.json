@@ -1536,6 +1536,7 @@
   "filter_show_sections_hint": "使用上方的齒輪圖示顯示篩選條件",
   "filter_sort_newest_first": "排序：最新優先",
   "filter_sort_oldest_first": "排序：最舊優先",
+  "filter_tags_inside": "內含 {count} 個",
   "filter_text": "文字",
   "filter_to": "到",
   "folder_subfolders_count": "{count, plural, one {# 個資料夾} other {# 個資料夾}}",
@@ -1824,6 +1825,10 @@
     "one": "{count} 張相片",
     "other": "{count} 張相片"
   },
+  "person_picture_body": "在人物頁面開啟選單，點按「選取精選相片」，即可選擇代表此人物的相片。也可以在該頁面開啟其中一張相片，然後在選單中點按「設為精選相片」。",
+  "person_picture_title": "選擇人物的代表相片",
+  "person_search_body": "開啟人物頁面並點按底部的「搜尋」，即可只搜尋此人物的相片，例如依影片或日期尋找。無論從哪裡開啟該頁面都可以使用。",
+  "person_search_title": "搜尋人物的相片",
   "person_type_changed": "人物類型已變更。",
   "person_unavailable_description": "此人物可能已被隱藏，或你已無權存取。",
   "person_unavailable_title": "此人物無法使用",

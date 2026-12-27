@@ -122,6 +122,15 @@ class ImageLoader<B : Any>(
     }
   }
 
+  /** [face] is another now: it is asked for anew. */
+  suspend fun forget(face: ImageSubject.Face) {
+    for (location in locations(ImageRequest(face, ImagePurpose.Cell, 1), false).filterIsInstance<ImageLocation.Server>()) {
+      val key = location.cacheKey ?: continue
+      synchronized(flights) { flights.remove(key) }?.bytes?.cancelAndJoin()
+      withContext(io) { cacheOf(location)?.remove(key) }
+    }
+  }
+
   /** Everything kept, and everything under way that would be. Returns when nothing more can come. */
   suspend fun clear() {
     val running = synchronized(flights) { flights.values.toList().also { flights.clear() } }

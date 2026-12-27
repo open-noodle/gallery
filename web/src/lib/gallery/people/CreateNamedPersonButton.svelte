@@ -9,14 +9,15 @@
   */
   type Props = {
     name: string;
+    label?: string;
     onCreate: (name: string) => void | Promise<void>;
   };
 
-  let { name, onCreate }: Props = $props();
+  let { name, label = $t('create_person'), onCreate }: Props = $props();
 
   const trimmed = $derived(name.trim());
 </script>
 
 <Button size="small" disabled={!trimmed} onclick={() => void onCreate(trimmed)} data-testid="create-named-person">
-  {$t('create_person')}
+  {label}
 </Button>

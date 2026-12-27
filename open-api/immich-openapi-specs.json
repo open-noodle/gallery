@@ -34362,18 +34362,24 @@
             "type": "boolean"
           },
           "latitude": {
-            "description": "Latitude coordinate",
+            "description": "Latitude coordinate, or null to clear the location",
             "format": "double",
             "maximum": 90,
             "minimum": -90,
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "longitude": {
-            "description": "Longitude coordinate",
+            "description": "Longitude coordinate, or null to clear the location",
             "format": "double",
             "maximum": 180,
             "minimum": -180,
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "rating": {
             "description": "Rating in range [1-5] (starred), -1 (rejected), or null (unrated)",
@@ -54666,11 +54672,14 @@
             "type": "boolean"
           },
           "latitude": {
-            "description": "Latitude coordinate",
+            "description": "Latitude coordinate, or null to clear the location",
             "format": "double",
             "maximum": 90,
             "minimum": -90,
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "livePhotoVideoId": {
             "description": "Live photo video ID",
@@ -54682,11 +54691,14 @@
             ]
           },
           "longitude": {
-            "description": "Longitude coordinate",
+            "description": "Longitude coordinate, or null to clear the location",
             "format": "double",
             "maximum": 180,
             "minimum": -180,
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "rating": {
             "description": "Rating in range [1-5] (starred), -1 (rejected), or null (unrated)",

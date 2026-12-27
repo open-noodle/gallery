@@ -1,12 +1,25 @@
 # Releases
 
-Gallery uses **git tags as the single source of truth** for versioning. Mobile and server are released **independently** through two manual workflows. Versions are always supplied by hand. There is no automatic version bump and no push-to-`main` trigger.
+Gallery uses **git tags as the single source of truth** for versioning. Mobile apps and server are released **independently** through manual workflows. Versions are always supplied by hand. There is no automatic version bump and no push-to-`main` trigger.
 
-## The two release workflows
+## The release workflows
 
-Both are manual (`Actions → Run workflow`, or `gh workflow run`) and must be triggered from `main`.
+All are manual (`Actions → Run workflow`, or `gh workflow run`) and must be triggered from `main`.
 
-### Release Mobile
+### Release Gallery Native Mobile
+
+Workflow: `gallery-release-native-mobile.yml`. Inputs: a required `version` and a `platform` (`both`, `ios` or `android`).
+This releases the native apps, the ones in the stores. It runs from `main` or a `feat/native-*` branch.
+
+1. Uploads the iOS app to **TestFlight**.
+2. Uploads the Android app bundle to the Play Store **internal** track and keeps the signed APK as the
+   `gallery-native-apk` workflow artifact.
+3. Records the commit it built in the run summary.
+
+It does **not** create a GitHub Release or a git tag. Promote the builds in each store manually. The version must not be
+below the last one in the store.
+
+### Release Mobile (deprecated Flutter app)
 
 Workflow: `gallery-release-mobile.yml`. Input: a required `version` (e.g. `v5.0.0`).
 
@@ -36,7 +49,7 @@ The three git tags:
 
 The workflows are decoupled by design: a server bugfix can ship without waiting on app-store review, and vice versa. When you _do_ want them aligned (e.g. a coordinated version):
 
-1. Run **Release Mobile** with the target version. Note the commit SHA it records.
+1. Run **Release Gallery Native Mobile** with the target version. Note the commit SHA it records.
 2. Promote the store builds and wait for them to go live.
 3. Run **Release Gallery Server** with the same version and that commit SHA.
 
@@ -64,6 +77,9 @@ The upstream Immich version is recorded in `branding/config.json` under `upstrea
 
 ## Mobile version compatibility
 
-The mobile app checks that its major version matches the server's major version at login. Since branding stamps the same Gallery version into both the server `package.json` and the mobile `pubspec.yaml`, this check passes for production builds. In local dev, both report the upstream version, so the check also passes.
+The native apps do not refuse to sign in because of the server's version; they hide what the server cannot do. See
+[Which servers they work with](/features/native-apps#which-servers-they-work-with).
 
-The mobile `versionCode` (Play Store) / `CFBundleVersion` (iOS) is computed in `gallery-build-mobile.yml` as the commit count on the built ref plus a re-run offset (`git rev-list --count HEAD + GITHUB_RUN_ATTEMPT - 1`), so it increases monotonically across builds and retries.
+The deprecated Flutter app checks at login that its major version matches the server's.
+
+The native build number (`versionCode` / `CFBundleVersion`) is the minutes since the Unix epoch plus a re-run offset, so it always increases.

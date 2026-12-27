@@ -1538,6 +1538,7 @@
   "filter_show_sections_hint": "使用上方的齿轮图标显示筛选条件",
   "filter_sort_newest_first": "排序：最新优先",
   "filter_sort_oldest_first": "排序：最旧优先",
+  "filter_tags_inside": "内含 {count} 个",
   "filter_text": "文字",
   "filter_to": "到",
   "folder_subfolders_count": "{count, plural, one {# 个文件夹} other {# 个文件夹}}",
@@ -1829,6 +1830,10 @@
     "one": "{count} 张照片",
     "other": "{count} 张照片"
   },
+  "person_picture_body": "在人物页面打开菜单，点按“选择个性头像”，即可选择代表此人物的照片。也可以在该页面打开其中一张照片，然后在菜单中点按“设置为特色照片”。",
+  "person_picture_title": "选择人物的头像",
+  "person_search_body": "打开人物页面并点按底部的“搜索”，即可只搜索此人物的照片，例如按视频或日期查找。无论从哪里打开该页面都可以使用。",
+  "person_search_title": "搜索人物的照片",
   "person_type_changed": "人物类型已更改。",
   "person_unavailable_description": "该人物可能已被隐藏，或你已无权访问。",
   "person_unavailable_title": "此人物不可用",

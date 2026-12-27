@@ -1,5 +1,6 @@
 <script lang="ts">
   import ImageThumbnail from '#lib/components/assets/thumbnail/ImageThumbnail.svelte';
+  import { faceNaming } from '#lib/gallery/asset-viewer/face-naming.svelte.ts';
   import { videoPersonSightings } from '#lib/gallery/asset-viewer/video-person-sightings.svelte.ts';
   import { cropFacesFromAsset } from '#lib/gallery/stores/preferences.store.ts';
   import { assetViewerManager, type Faces } from '#lib/managers/asset-viewer-manager.svelte.ts';
@@ -31,12 +32,24 @@
     spaceId?: string;
     canFilter: boolean;
     previousRoute: string;
-    /** Many people: the age line shrinks with the denser grid. */
+    /** Many people: the age line and "Add a name" shrink with the denser grid. */
     compact: boolean;
+    /** May name the space's people on an asset of somebody else (see `canEditSpacePeople`). */
+    canEditSpacePeople?: boolean;
   };
 
-  const { asset, person, personFaces, isHighlighted, isOwner, spaceId, canFilter, previousRoute, compact }: Props =
-    $props();
+  const {
+    asset,
+    person,
+    personFaces,
+    isHighlighted,
+    isOwner,
+    spaceId,
+    canFilter,
+    previousRoute,
+    compact,
+    canEditSpacePeople = false,
+  }: Props = $props();
 
   // A non-owner has no access to the owner-scoped person page, so their name is rendered as plain
   // text rather than a link into a 404.
@@ -98,6 +111,10 @@
       isPet: person.type === 'pet',
     });
   const personPageHref = $derived(getPersonPageHref());
+  // A member names the space's person, so there has to be one.
+  const canAddName = $derived(
+    !person.name?.trim() && !person.isHidden && (isOwner || (canEditSpacePeople && !!person.spacePersonId)),
+  );
 </script>
 
 {#snippet avatar(url: string)}
@@ -153,13 +170,31 @@
         <Icon icon={mdiPaw} size="16" class="text-white" />
       </div>
     {/if}
-    <p class="mt-1 truncate font-medium" title={person.name}>{person.name}</p>
+    {#if !canAddName}
+      <p class="mt-1 truncate font-medium" title={person.name}>{person.name}</p>
+    {/if}
     {#if person.birthDate && person.formattedAge}
       <p class="font-light {compact ? 'text-xs' : ''}" title={person.formattedBirthDate!}>
         {person.formattedAge}
       </p>
     {/if}
   </a>
+  {#if canAddName}
+    <button
+      type="button"
+      class={[
+        'mt-1 block w-full rounded-sm text-start font-medium wrap-break-word text-primary outline-offset-2 outline-immich-primary hover:underline focus-visible:outline-2 dark:outline-immich-dark-primary',
+        compact && 'text-xs',
+      ]}
+      data-testid="add-person-name"
+      onclick={() => faceNaming.open({ kind: 'person', assetId: asset.id, person, face: personFaces[0] })}
+      onfocus={() => assetViewerManager.setHighlightedFaces(personFaces)}
+      onblur={() => assetViewerManager.clearHighlightedFaces()}
+      {@attach faceNaming.takeFocus(person.id)}
+    >
+      {$t('add_a_name')}
+    </button>
+  {/if}
   {#if filterHref && personPageHref}
     <div class="absolute top-1 right-1 rounded-full bg-light/80">
       <IconButton

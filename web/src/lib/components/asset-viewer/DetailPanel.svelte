@@ -8,6 +8,7 @@
   import { timeToLoadTheMap } from '#lib/constants.ts';
   import AddedByRow from '#lib/gallery/asset-viewer/AddedByRow.svelte';
   import AppearsInAlbum from '#lib/gallery/asset-viewer/AppearsInAlbum.svelte';
+  import FaceNamePanel from '#lib/gallery/asset-viewer/FaceNamePanel.svelte';
   import FilterValue from '#lib/gallery/asset-viewer/FilterValue.svelte';
   import MapProviderLinks from '#lib/gallery/asset-viewer/MapProviderLinks.svelte';
   import SpaceAlbumOwnerRow from '#lib/gallery/asset-viewer/SpaceAlbumOwnerRow.svelte';
@@ -20,6 +21,7 @@
     lensFilter,
     ownerFilter,
   } from '#lib/gallery/asset-viewer/detail-panel-filters.ts';
+  import { faceNaming } from '#lib/gallery/asset-viewer/face-naming.svelte.ts';
   import { assetViewerManager } from '#lib/managers/asset-viewer-manager.svelte.ts';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import { getAlbumsByAssetQuery } from '#lib/queries/album.query.ts';
@@ -377,7 +379,9 @@
 {/if}
 
 <!-- The owner and space panels call different endpoints, so they never both render (Slice 8). -->
-{#if assetViewerManager.isEditFacesPanelOpen && assetSpace.canEditSpacePeople && assetSpace.spaceId}
+{#if assetViewerManager.isEditFacesPanelOpen && faceNaming.target}
+  <FaceNamePanel {asset} target={faceNaming.target} />
+{:else if assetViewerManager.isEditFacesPanelOpen && assetSpace.canEditSpacePeople && assetSpace.spaceId}
   <SpacePeopleSidePanel {asset} spaceId={assetSpace.spaceId} />
 {:else if assetViewerManager.isEditFacesPanelOpen}
   <PersonSidePanel

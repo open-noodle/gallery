@@ -30,6 +30,8 @@ import de.opennoodle.gallery.core.api.MapMarkers
 import de.opennoodle.gallery.core.api.Place
 import de.opennoodle.gallery.core.api.PlacesCollection
 import de.opennoodle.gallery.core.api.Person
+import de.opennoodle.gallery.core.api.PersonRef
+import de.opennoodle.gallery.core.api.PersonFaces
 import de.opennoodle.gallery.core.api.PersonEdit
 import de.opennoodle.gallery.core.api.RemovableSpace
 import de.opennoodle.gallery.core.api.ServerLists
@@ -178,7 +180,7 @@ class Collections(
 
   override val partners: Flow<Partners> = ofAccount(Partners.None) { read.partners(it) }
 
-  override val people = People(scope, account, read, lists, registry, sync, ::peopleOn)
+  override val people = People(scope, account, read, lists, registry, sync, ::peopleOn, ::facesOf)
 
   override val places = object : PlacesCollection {
     override val list: Flow<List<Place>> = ofAccount(emptyList()) { read.places(it) }
@@ -196,6 +198,12 @@ class Collections(
     // Beside the photo, so it is left out rather than said to have failed.
     Changing(session).peopleOn(asset) { found = it }?.let { log(LogLevel.Info, "people on a photo: $it", null) }
     return found
+  }
+
+  private suspend fun facesOf(person: PersonRef, page: Int): PersonFaces {
+    val session = (sessions.state.value as? SessionState.Active)?.session ?: return PersonFaces(error = AppError.Unauthorized)
+    var found = PersonFaces()
+    return Changing(session).ask({ facesOf(person, page) }) { found = it }?.let { PersonFaces(error = it) } ?: found
   }
 
   override fun pendingUploads(target: CollectionTarget): Flow<List<PendingUpload>> = uploads.pending(target)
@@ -317,6 +325,7 @@ class Collections(
       }
       is CollectionChange.DeleteFolder -> done({ server.deleteFolder(change.space, change.folder) }) { patchFolderDeleted(change.space, change.folder, now()) }
       is CollectionChange.EditPerson -> editPerson(change)
+      is CollectionChange.SetPersonPicture -> setPicture(change)
       is CollectionChange.MoveSpaceAlbum -> done({ server.moveAlbum(change.space, change.album, change.folder) }) {
         patchAlbumMoved(change.space, change.album, change.folder, now())
       }
@@ -356,6 +365,17 @@ class Collections(
       }
       if (error == null) people.edited(change.person, PersonEdit(now(), name, change.birthDate))
       return CollectionResult(error)
+    }
+
+    /** Nothing is written here: the new picture comes with the person's next `updatedAt`, and until then whoever draws faces knows of it. */
+    private suspend fun setPicture(change: CollectionChange.SetPersonPicture): CollectionResult {
+      var face = change.face
+      val asset = change.asset
+      if (face == null && asset != null) ask({ faceOn(asset, change.person) }) { face = it }?.let { return CollectionResult(it) }
+      val chosen = face ?: return CollectionResult(AppError.Gone)
+      var version: Long? = null
+      val error = ask({ setPicture(change.person, chosen) }) { version = it }
+      return CollectionResult(error, chosen, version = version)
     }
 
     suspend fun peopleOn(asset: RemoteId, found: (List<Person>) -> Unit): AppError? = attempt({ server.peopleOn(asset) }) { found(it) }
@@ -599,6 +619,7 @@ class Collections(
       is CollectionChange.MoveFolder -> setOf(space)
       is CollectionChange.DeleteFolder -> setOf(space)
       is CollectionChange.EditPerson -> setOf(person.id)
+      is CollectionChange.SetPersonPicture -> setOf(person.id)
       is CollectionChange.MoveSpaceAlbum -> setOf(space, album)
       is CollectionChange.AddPartner -> setOf(user)
       is CollectionChange.RemovePartner -> setOf(user)

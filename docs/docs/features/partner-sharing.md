@@ -41,17 +41,13 @@ Partner shared photos can be displayed in the main timeline. This feature can be
 
 ### Web
 
-The option can be found at [`Account Settings > Partner Sharing > Show in timeline`](https://my.immich.app/user-settings?isOpen=partner-sharing)
+The option can be found at `Account Settings > Partner Sharing > Show in timeline`
 
 <img src={require('./img/partner-sharing-5.webp').default} width="70%" title='Partner Sharing for the web interface' />
 
 ### Mobile app
 
-From the partner’s view, toggle the button
-
-<img src={require('./img/partner-sharing-6.webp').default} width="30%" title='Partner Sharing for the mobile app' />
-
-<img src={require('./img/partner-sharing-8.webp').default} width="30%" title='Partner Sharing for the mobile app' />
+In the app, open **Partners** in **Collections** and turn on showing that partner's photos in your timeline.
 
 ## Removing access
 

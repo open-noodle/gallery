@@ -1525,6 +1525,7 @@
   "filter_show_sections_hint": "Nutze das Zahnrad oben, um Filter anzuzeigen",
   "filter_sort_newest_first": "Sortierung: Neueste zuerst",
   "filter_sort_oldest_first": "Sortierung: Älteste zuerst",
+  "filter_tags_inside": "{count} darin",
   "filter_text": "Text",
   "filter_to": "Bis",
   "folder_subfolders_count": "{count, plural, one {# Ordner} other {# Ordner}}",
@@ -1814,6 +1815,10 @@
     "one": "{count} Foto",
     "other": "{count} Fotos"
   },
+  "person_picture_body": "Tippe auf der Seite einer Person im Menü auf „Anzeigebild auswählen“, um das Bild festzulegen, das für sie angezeigt wird. Oder öffne dort eines ihrer Fotos und tippe im Menü auf „Als Anzeigebild setzen“.",
+  "person_picture_title": "Bild einer Person auswählen",
+  "person_search_body": "Öffne eine Person und tippe unten auf Suche, um nur ihre Fotos zu durchsuchen, zum Beispiel nach Videos oder einem Datum. Das klappt überall, von wo aus du ihre Seite öffnest.",
+  "person_search_title": "Fotos einer Person durchsuchen",
   "person_type_changed": "Personentyp geändert.",
   "person_unavailable_description": "Sie wurde möglicherweise ausgeblendet, oder du hast keinen Zugriff mehr auf sie.",
   "person_unavailable_title": "Diese Person ist nicht verfügbar",
