@@ -517,10 +517,11 @@ private fun PageContent(
           model.navigate { now -> searchLibrary(core, now, policy, start, spaces) ?: now }
         }
       }
+      val dock = de.opennoodle.gallery.ui.design.shell.LocalPageDock.current?.takeIf { it.isShown }
       if (settings.readOnly) LaunchedEffect(id) { leave() } else androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
         PersonPage(person, core.faces, remember(core) { PersonTimelineGrid(core.photoGrid) { scope, row -> core.viewer?.open(scope, row) } }, leave, onSearch = search, videos = rememberPersonVideos(core))
         de.opennoodle.gallery.ui.design.components.ToastHost(
-          toasts, Modifier.align(androidx.compose.ui.Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 24.dp).testTag("person-toasts"),
+          toasts, (if (dock == null) Modifier.navigationBarsPadding().padding(bottom = 24.dp) else Modifier.padding(bottom = dock.room)).align(androidx.compose.ui.Alignment.BottomCenter).testTag("person-toasts"),
         )
       }
     }

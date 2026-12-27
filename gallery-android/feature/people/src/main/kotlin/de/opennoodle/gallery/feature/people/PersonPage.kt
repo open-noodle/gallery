@@ -39,6 +39,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.opennoodle.gallery.core.api.Age
@@ -55,7 +56,9 @@ import de.opennoodle.gallery.core.model.RowKey
 import de.opennoodle.gallery.ui.design.components.Icons
 import de.opennoodle.gallery.ui.design.components.LargePage
 import de.opennoodle.gallery.ui.design.components.RoundButton
+import de.opennoodle.gallery.ui.design.components.dockedListRoom
 import de.opennoodle.gallery.ui.design.components.largePageTop
+import de.opennoodle.gallery.ui.design.shell.LocalTitleSlot
 import de.opennoodle.gallery.ui.design.strings.LocalStrings
 import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.tr
@@ -122,6 +125,7 @@ fun PersonScreen(
   var isHeaderGone by rememberSaveable { mutableStateOf(false) }
   val person = state.person
   val access = state.access(PersonOperation.EditName)
+  val dock = dockedListRoom(isSearched = false)
   // The header says the name while it is there; the title once it has gone.
   LargePage(
     if (person != null && isHeaderGone) nameOf(person) else "", actions::back, modifier,
@@ -132,7 +136,7 @@ fun PersonScreen(
     },
   ) {
     Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) {
-      Content(state, faces, grid, actions, today, videos, { isHeaderGone = it }) { open = it }
+      Content(state, faces, grid, actions, today, videos, dock, { isHeaderGone = it }) { open = it }
     }
   }
   // Nothing stays open for somebody who may not any more.
@@ -150,8 +154,8 @@ fun PersonScreen(
 
 @Composable
 private fun Content(
-  state: PersonState, faces: FacePictures, grid: PersonGrid, actions: PersonActions, today: LocalDate, videos: PersonVideos?, onHeader: (Boolean) -> Unit,
-  onOpen: (Open) -> Unit,
+  state: PersonState, faces: FacePictures, grid: PersonGrid, actions: PersonActions, today: LocalDate, videos: PersonVideos?, dock: Dp,
+  onHeader: (Boolean) -> Unit, onOpen: (Open) -> Unit,
 ) {
   val person = state.person
   if (person == null) {
@@ -166,9 +170,12 @@ private fun Content(
     }
     return
   }
+  // While the page is searched its title holds the search's count, and the results start under the bar, as an album's do.
+  val isSearched = LocalTitleSlot.current != null
   val header: @Composable () -> Unit = {
     Column {
       Spacer(Modifier.height(largePageTop()))
+      if (isSearched) return@Column
       Header(person, state, faces, today, onOpen)
       val photos = state.photos
       if (videos != null && photos is PhotosState.Photos) VideosShelf(person.ref, photos, videos, actions::details)
@@ -178,7 +185,7 @@ private fun Content(
   if (photos is PhotosState.Photos) {
     val shown = remember(photos.snapshot, photos.list, photos.source, actions) { PersonGridPhotos(photos.snapshot, photos.list, actions::details, photos.scope, photos.source) }
     val bottom = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom).asPaddingValues().calculateBottomPadding()
-    grid.Photos(shown, header, bottom + 24.dp, onHeader, Modifier)
+    grid.Photos(shown, header, bottom + if (dock > 0.dp) dock else 24.dp, onHeader, Modifier)
   } else Column {
     LaunchedEffect(Unit) { onHeader(false) }
     header()

@@ -4,6 +4,8 @@ import de.opennoodle.gallery.core.model.RemoteId
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.assertIsSelected
 import androidx.activity.ComponentActivity
+import androidx.compose.material3.Text
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -39,6 +41,9 @@ import de.opennoodle.gallery.core.image.ImageError
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.RowKey
 import de.opennoodle.gallery.core.model.SpaceRole
+import de.opennoodle.gallery.ui.design.shell.LocalPageDock
+import de.opennoodle.gallery.ui.design.shell.LocalTitleSlot
+import de.opennoodle.gallery.ui.design.shell.PageDock
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
 import org.junit.Assert.assertEquals
@@ -165,6 +170,32 @@ class PersonScreenTest {
     show(ann, online = false)
     compose.onNodeWithTag("person-more").performClick()
     compose.onNodeWithTag("option-picture").assertIsNotEnabled()
+  }
+
+  // The dock
+
+  @Test
+  fun `it stands over the dock, whatever it shows, and searched its results start under the bar`() {
+    val dock = PageDock()
+    var searched by mutableStateOf(false)
+    state = state(null)
+    compose.setContent {
+      CompositionLocalProvider(LocalPageDock provides dock, LocalTitleSlot provides if (searched) ({ Text("3 results") }) else null) {
+        Window { PersonScreen(state, DrawnFaces(), grid, actions, today = today) }
+      }
+    }
+    compose.waitForIdle()
+    assertTrue(dock.wanted)
+    change(state(ann))
+    assertTrue(dock.wanted)
+    compose.onNodeWithTag("person-header").assertIsDisplayed()
+    searched = true
+    compose.waitForIdle()
+    compose.onNodeWithText("3 results").assertIsDisplayed()
+    gone("person-header")
+    searched = false
+    compose.waitForIdle()
+    compose.onNodeWithTag("person-header").assertIsDisplayed()
   }
 
   // Who they are
