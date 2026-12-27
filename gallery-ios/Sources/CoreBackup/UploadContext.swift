@@ -227,7 +227,8 @@ final class UploadBoard: Sendable {
       return max(0, Double(sent - first.bytes) / Double(at - first.at) * 1000)
     }
     let now = RunningUpload(
-      device: key, row: item.row, name: item.name, kind: kind, step: step, sent: sent, total: total, speed: speed)
+      device: key, row: item.row, name: item.name, createdAt: item.version.createdAt, kind: kind, step: step, sent: sent,
+      total: total, speed: speed)
     running.update { list in
       if let i = list.firstIndex(where: { $0.device == key }) { list[i] = now } else { list.append(now) }
     }

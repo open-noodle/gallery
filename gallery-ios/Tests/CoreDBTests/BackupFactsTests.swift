@@ -34,6 +34,21 @@ struct BackupFactsTests {
     }
   }
 
+  /// Wherever its bytes are and whether they were read: in one order, page after page.
+  @Test func whatIsLeftIsAllTheServerLacksNewestFirst() async throws {
+    try await synced { w, facts async throws in
+      try await w.photo("cloud", in: "selected", at: "2024-01-01T00:00:00Z", checksum: .some(nil), inCloud: true)
+      try await w.photo("unread", in: "selected", at: "2024-02-01T00:00:00Z", checksum: .some(nil))
+      try await w.photo("read", in: "selected", at: "2024-03-01T00:00:00Z")
+      try await w.photo("there", in: "selected", at: "2024-04-01T00:00:00Z")
+      try await w.asset("there")
+      try await w.photo("elsewhere", at: "2024-05-01T00:00:00Z")
+      guard case let .page(first, next) = try await facts.left(w.session, after: nil, limit: 2) else { throw Silence() }
+      #expect(first.map(\.device.localIdentifier) == ["read", "unread"])
+      #expect(names(try await facts.left(w.session, after: next, limit: 2)) == ["cloud"])
+    }
+  }
+
   @Test func beforeACompleteSyncNothingIsKnown() async throws {
     try await world { w in
       let facts = DatabaseBackupFacts(w.db)
@@ -43,6 +58,7 @@ struct BackupFactsTests {
       for part in BackupPart.allCases {
         #expect(names(try await facts.work(w.session, part, after: nil, limit: 9)) == ["checking"])
       }
+      #expect(names(try await facts.left(w.session, after: nil, limit: 9)) == ["checking"])
       #expect(try await facts.counts(w.session, sha1s: [], keys: []) == nil)
       #expect(try await !facts.isWork(w.session, DeviceKey("a")))
       #expect(try await facts.copies(w.session, [sha1("bytes of a")]).map(\.copy) == [.none])

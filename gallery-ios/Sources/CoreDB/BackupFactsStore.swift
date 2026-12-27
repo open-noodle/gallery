@@ -28,6 +28,10 @@ public struct DatabaseBackupFacts: BackupFacts {
     }
   }
 
+  public func left(_ session: Session, after: BackupCursor?, limit: Int) async throws -> BackupWork {
+    try await db.read { try $0.backupWork(session, after: after, limit: limit, hashedOnly: false) }
+  }
+
   public func counts(
     _ session: Session, sha1s: [Data], keys: [DeviceKey]
   ) async throws -> (counts: BackupCounts, bySha1: [WaitingCounts], byKey: [Bool])? {

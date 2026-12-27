@@ -274,6 +274,29 @@ public func mark(_ said: Said) -> BackupMark? {
   }
 }
 
+/// Where the backup is, as the month of the newest photo that is left (`BackupStatus.newestLeft`). Never that all of that month
+/// or after it is backed up: photos that failed or wait for the user are in none of these.
+public enum Reach: Hashable, Sendable {
+  /// It is among those that go now.
+  case working(Int64)
+  /// It goes first when what is in the way is not any more.
+  case next(Int64)
+}
+
+/// Nil where nothing is left to send, where nothing would go by itself, and while it is not known.
+func reach(_ said: Said, _ status: BackupStatus?) -> Reach? {
+  // Of a photo without a date nothing is said.
+  guard let at = status?.newestLeft, at != 0 else { return nil }
+  switch said.kind {
+  case .uploading, .handed, .preparing: return .working(at)
+  case .deviceFull, .localNetwork, .newNetwork, .awayWaiting, .awaySince, .serverTrouble, .quotaFull, .wiFi, .partWiFi, .stale,
+    .queued, .inCloud: return .next(at)
+  case .loading, .signedOut, .sessionEnded, .notSetUp, .off, .noPhotoAccess, .nothingChosen, .away, .awayDone, .wrongServer,
+    .cannotRead, .checking, .looking, .indexFailed, .unread, .confirming, .failed, .trashed, .empty, .noMotion, .onlyPicked, .some,
+    .kept, .done: return nil
+  }
+}
+
 // What gets in the way, or will
 
 public enum NoticeAccess: CaseIterable, Sendable { case allowed, notAsked, denied }
