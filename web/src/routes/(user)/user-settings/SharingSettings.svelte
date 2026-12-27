@@ -41,7 +41,7 @@
       partners[user.id] = { user, sharedByMe: Object.hasOwn(partners, user.id), sharedWithMe: true };
     }
     // By name, so a card keeps its place when one direction changes.
-    return sortBy(Object.values(partners), ({ user }) => (user.name ?? user.email).toLowerCase());
+    return sortBy(Object.values(partners), ({ user }) => (user.name || user.email).toLowerCase());
   });
 
   // A card describes both directions, so neither may be guessed before its query has answered.
@@ -53,7 +53,7 @@
     executeMutation(removePartnerMutation, [{ id: partner.id }], {
       confirm: {
         title: $t('stop_photo_sharing'),
-        prompt: $t('stop_photo_sharing_description', { values: { partner: partner.name ?? partner.email } }),
+        prompt: $t('stop_photo_sharing_description', { values: { partner: partner.name || partner.email } }),
       },
     });
 

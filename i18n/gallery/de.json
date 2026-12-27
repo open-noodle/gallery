@@ -1789,6 +1789,8 @@
   "open_link_unsupported": "Dieser Link führt nirgendwohin in der App.",
   "opened_file_unreadable": "Diese Datei kann nicht angezeigt werden.",
   "organize_into_albums_done": "{count, plural, =0 {Nichts Neues hinzuzufügen} one {# Foto zu seinem Album hinzugefügt} other {# Fotos zu ihren Alben hinzugefügt}}",
+  "partner_can_access_assets": "Alle deine Fotos und Videos, außer archivierten und gelöschten",
+  "partner_can_access_location": "Den Ort, an dem deine Fotos aufgenommen wurden",
   "partner_card_share_back": "Auch teilen",
   "partner_card_stop_sharing": "Nicht mehr teilen",
   "partner_card_they_share": "Was {partner} mit dir teilt",

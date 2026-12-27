@@ -3,7 +3,8 @@ import { Route } from '#lib/route.ts';
 import { factory } from '#test/unit/factories.ts';
 import { test } from '#test/unit/fixtures.ts';
 import { PartnerDirection } from '@immich/sdk';
-import { expect } from 'vitest';
+import { addMessages } from 'svelte-i18n';
+import { beforeAll, expect } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import Page from '../../../routes/(user)/user-settings/+page.svelte';
 import { load } from '../../../routes/(user)/user-settings/+page.ts';
@@ -15,6 +16,11 @@ const stopSharing = (name: string) =>
 const timelineSwitch = (name: string) => card(name).getByRole('switch', { name: 'show_in_timeline', exact: true });
 
 const { SharedBy, SharedWith } = PartnerDirection;
+
+beforeAll(() => {
+  // Without a message, tests render the bare key, which would not show who is named.
+  addMessages('dev', { stop_photo_sharing_description: 'Stop sharing with {partner}' });
+});
 
 test('neither: says nothing is shared and shows no card', async ({ data, router, render, app }) => {
   data.addUsers(factory.user({ name: 'Alice' }));
@@ -89,7 +95,7 @@ test('both: stopping your side keeps the card and offers to share back', async (
   await expect.element(timelineSwitch('Alice')).toBeVisible();
 });
 
-test('"Add partner" offers only people without a card', async ({ data, router, render, app }) => {
+test('"Add partner" offers only people without a card', async ({ data, router, render, settle, api, app }) => {
   const [alice, bob] = [factory.user({ name: 'Alice' }), factory.user({ name: 'Bob' })];
   data.addUsers([alice, bob]).addPartners(SharedWith, factory.partner(alice));
   await router.goto(Route.userSettings({ isOpen: OpenQueryParam.SHARING }));
@@ -100,6 +106,11 @@ test('"Add partner" offers only people without a card', async ({ data, router, r
 
   await expect.element(app.userPicker.user('Bob')).toBeVisible();
   await expect.element(app.userPicker.user('Alice')).not.toBeInTheDocument();
+  // An open dialog would block clicks in the tests after this one.
+  await app.userPicker.user('Bob').click();
+  await app.userPicker.addButton.click();
+  await settle();
+  expect(api.createPartner).toHaveBeenCalledWith({ body: { sharedWithId: bob.id } });
 });
 
 test.for([SharedBy, SharedWith])(
@@ -121,12 +132,20 @@ test.for([SharedBy, SharedWith])(
   },
 );
 
-test('names an account without a name by its email', async ({ data, router, render }) => {
-  data.addPartners(SharedWith, factory.partner({ name: null, email: 'alice@example.com' }));
+test.for([
+  { kind: 'no', name: null },
+  { kind: 'an empty', name: '' },
+])('names an account with $kind name by its email', async ({ name }, { data, router, render, app }) => {
+  const alice = factory.partner({ name, email: 'alice@example.com' });
+  data.addPartners(SharedBy, alice);
   await router.goto(Route.userSettings({ isOpen: OpenQueryParam.SHARING }));
   await render(Page, load);
 
-  await expect.element(shareBack('alice@example.com')).toBeVisible();
+  await stopSharing('alice@example.com').click();
+
+  const dialog = page.getByRole('dialog');
+  await expect.element(dialog.getByText('Stop sharing with alice@example.com', { exact: true })).toBeVisible();
+  await app.cancelButton.click();
 });
 
 test('does not guess a direction that failed to load', async ({ data, router, render, api }) => {

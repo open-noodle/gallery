@@ -1788,6 +1788,7 @@
   "open_link_unsupported": "Ten link nie prowadzi do żadnego miejsca w aplikacji.",
   "opened_file_unreadable": "Nie można wyświetlić tego pliku.",
   "organize_into_albums_done": "{count, plural, =0 {Nic nowego do dodania} one {Dodano # zdjęcie do albumu} few {Dodano # zdjęcia do albumów} many {Dodano # zdjęć do albumów} other {Dodano # zdjęcia do albumów}}",
+  "partner_can_access_location": "Informacje o tym, gdzie zostały zrobione Twoje zdjęcia",
   "partner_card_share_back": "Też udostępnij",
   "partner_card_stop_sharing": "Przestań udostępniać",
   "partner_card_they_share": "Co {partner} udostępnia Tobie",
