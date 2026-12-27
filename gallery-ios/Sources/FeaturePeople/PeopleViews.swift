@@ -238,9 +238,6 @@ public struct PersonPage<Photos: View>: View {
 
   @ViewBuilder private var tools: some View {
     if let person = model.person {
-      if let search = model.book.hooks.search {
-        Button(strings(S.search), systemImage: "magnifyingglass") { search(person) }
-      }
       let name = model.access(.personName), birthday = model.access(.personBirthday), picture = model.access(.personPicture)
       if name.isOffered || birthday.isOffered || picture.isOffered {
         Menu {

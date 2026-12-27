@@ -133,7 +133,6 @@ struct PeopleStandIn: View {
     }
     .onAppear {
       book.hooks.open = { path.append($0) }
-      book.hooks.search = { _ in }
       if everybody == nil {
         everybody = PeopleModel(book)
         shelf = PeopleModel(book)
