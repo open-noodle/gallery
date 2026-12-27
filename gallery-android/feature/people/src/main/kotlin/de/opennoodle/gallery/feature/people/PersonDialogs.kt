@@ -43,6 +43,7 @@ import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.ui.design.components.ActionRow
 import de.opennoodle.gallery.ui.design.components.Group
+import de.opennoodle.gallery.ui.design.components.Icons
 import de.opennoodle.gallery.ui.design.components.MainButton
 import de.opennoodle.gallery.ui.design.components.Problem
 import de.opennoodle.gallery.ui.design.components.QuietButton
@@ -157,15 +158,16 @@ private val LOW_WINDOW = 560.dp
 /** What can be done with somebody. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun OptionsSheet(title: String, hasBirthday: Boolean, isOnline: Boolean, onName: () -> Unit, onBirthday: () -> Unit, onClose: () -> Unit) {
-  Sheet(title, onClose, state = rememberModalBottomSheetState(skipPartiallyExpanded = true)) { OptionsContent(hasBirthday, isOnline, onName, onBirthday) }
+internal fun OptionsSheet(title: String, hasBirthday: Boolean, isOnline: Boolean, onName: () -> Unit, onBirthday: () -> Unit, onClose: () -> Unit, onPicture: (() -> Unit)? = null) {
+  Sheet(title, onClose, state = rememberModalBottomSheetState(skipPartiallyExpanded = true)) { OptionsContent(hasBirthday, isOnline, onName, onBirthday, onPicture) }
 }
 
 @Composable
-internal fun OptionsContent(hasBirthday: Boolean, isOnline: Boolean, onName: () -> Unit, onBirthday: () -> Unit) {
+internal fun OptionsContent(hasBirthday: Boolean, isOnline: Boolean, onName: () -> Unit, onBirthday: () -> Unit, onPicture: (() -> Unit)? = null) {
   val offline = if (isOnline) null else tr(S.offline)
   Group(Modifier.verticalScroll(rememberScrollState()).testTag("person-options")) {
     ActionRow(PeopleIcons.Edit, tr(S.edit_name), "option-name", sub = offline, enabled = isOnline, onClick = onName)
     ActionRow(PeopleIcons.Cake, if (hasBirthday) tr(S.edit_birthday) else tr(S.add_birthday), "option-birthday", sub = offline, enabled = isOnline, onClick = onBirthday)
+    if (onPicture != null) ActionRow(Icons.Person, tr(S.select_featured_photo), "option-picture", sub = offline, enabled = isOnline, onClick = onPicture)
   }
 }
