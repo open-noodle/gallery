@@ -559,6 +559,7 @@
             size="small"
             variant="ghost"
             color="secondary"
+            class="whitespace-nowrap"
             data-testid="face-review-link"
           >
             {$t('face_review')}
@@ -570,8 +571,11 @@
           size="small"
           variant="ghost"
           color="secondary"
+          aria-label={$t('show_and_hide_people')}
+          title={$t('show_and_hide_people')}
         >
-          {$t('show_and_hide_people')}
+          <!-- a phone has room for the icon only -->
+          <span class="hidden sm:inline">{$t('show_and_hide_people')}</span>
         </Button>
       </div>
     {/if}

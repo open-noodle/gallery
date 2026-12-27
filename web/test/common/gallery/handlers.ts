@@ -10,6 +10,7 @@ export const galleryReadOperations: OperationId[] = [
   'getCleanupAssetsInSpaces',
   'getEditableAssets',
   'getFaceRepairClusterFaces',
+  'getFaceReviewQuestions',
   'getSearchOptions',
   'getSharedSpaceAssetLinkedAlbums',
   'searchSmartFacets',

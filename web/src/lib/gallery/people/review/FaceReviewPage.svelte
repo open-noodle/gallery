@@ -22,6 +22,7 @@
     mdiAccountRemoveOutline,
     mdiAccountSearchOutline,
     mdiArrowLeft,
+    mdiClose,
     mdiEyeOffOutline,
     mdiKeyboardOutline,
     mdiSkipNextOutline,
@@ -310,9 +311,6 @@
               {/each}
             </div>
           {/if}
-          <figcaption class="text-center text-xs text-gray-500 dark:text-gray-400">
-            {$t('face_review_tap_for_photo')}
-          </figcaption>
         </figure>
 
         {#if match}
@@ -329,7 +327,9 @@
         {/if}
       </div>
 
-      {#if others.length > 0}
+      <p class="mt-2 text-center text-xs text-gray-500 dark:text-gray-400">{$t('face_review_tap_for_photo')}</p>
+
+      {#if others.length > 0 && !naming}
         <div class="mt-4 flex flex-wrap items-center justify-center gap-2">
           <span class="text-sm text-gray-600 dark:text-gray-300">{$t('face_review_or_is_it')}</span>
           {#each others as person, index (person.id)}
@@ -362,7 +362,7 @@
             />
           </div>
         {/if}
-        {#if match}
+        {#if match && !naming}
           <div class="mx-auto grid w-full max-w-md grid-cols-2 gap-2">
             <Button
               shape="round"
@@ -388,20 +388,22 @@
           </div>
         {/if}
         <div class="mx-auto flex flex-wrap justify-center gap-x-1">
-          {#if match && !naming}
+          {#if match}
             <Button
+              class="px-3"
               variant="ghost"
               shape="round"
               color="secondary"
-              leadingIcon={mdiAccountSearchOutline}
-              data-testid="face-review-someone-else"
-              onclick={() => void someoneElse()}
+              leadingIcon={naming ? mdiClose : mdiAccountSearchOutline}
+              data-testid={naming ? 'face-review-cancel' : 'face-review-someone-else'}
+              onclick={() => void (naming ? focusQuestion() : someoneElse())}
             >
-              {$t('face_review_someone_else')}
-              <ShortcutKeycap key="e" class="ms-1" />
+              {naming ? $t('cancel') : $t('face_review_someone_else')}
+              <ShortcutKeycap key={naming ? 'Esc' : 'e'} class="ms-1" />
             </Button>
           {/if}
           <Button
+            class="px-3"
             variant="ghost"
             shape="round"
             color="secondary"
@@ -413,6 +415,7 @@
             <ShortcutKeycap key="h" class="ms-1" />
           </Button>
           <Button
+            class="px-3"
             variant="ghost"
             shape="round"
             color="secondary"
