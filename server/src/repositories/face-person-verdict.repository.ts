@@ -727,6 +727,57 @@ export class FacePersonVerdictRepository {
     return { total: Number(totalRow.total), items };
   }
 
+  /**
+  Every pending suggestion of all the owner's named people at once, closest first: the single faces of the face review
+  queue. Same gates as getPendingForPerson, per row instead of per person.
+  */
+  @GenerateSql({ params: [DummyValue.UUID, { maxDistance: 0.5, suggestionMaxDistance: 0.8 }] })
+  getPendingForOwner(ownerId: string, opts: { maxDistance: number; suggestionMaxDistance: number }) {
+    return (
+      this.excludeNegativeVerdict(
+        this.applyPendingEligibility(
+          this.db
+            .selectFrom('face_person_verdict as fpv')
+            .innerJoin('asset_face as af', 'af.id', 'fpv.assetFaceId')
+            .innerJoin('asset', 'asset.id', 'af.assetId')
+            .innerJoin('person', 'person.personGroupId', 'fpv.personGroupId')
+            .where('fpv.status', '=', 'pending')
+            .where('person.ownerId', '=', ownerId)
+            .where('asset.ownerId', '=', ownerId)
+            .where(sql`BTRIM("person"."name")`, '<>', '')
+            .where('person.isHidden', '=', false)
+            .where((eb) => eb.not(personIsPet())),
+          opts,
+        ),
+        (inner) =>
+          inner.or([
+            inner('neg.personGroupId', '=', inner.ref('person.personGroupId')),
+            inner('neg.identityId', '=', personIdentityId()),
+          ]),
+      )
+        .select(['fpv.assetFaceId as assetFaceId', 'fpv.distance as distance', 'person.personGroupId as personId'])
+        .orderBy('fpv.distance', 'asc')
+        .orderBy('fpv.id', 'asc')
+        // never NULL past the distance band above
+        .$narrowType<{ distance: number }>()
+        .execute()
+    );
+  }
+
+  /** The people a face is still suggested for. */
+  @GenerateSql({ params: [DummyValue.UUID, DummyValue.UUID] })
+  async getPendingPersonIds(ownerId: string, assetFaceId: string): Promise<string[]> {
+    const rows = await this.db
+      .selectFrom('face_person_verdict')
+      .innerJoin('person', 'person.personGroupId', 'face_person_verdict.personGroupId')
+      .select('person.personGroupId')
+      .where('person.ownerId', '=', ownerId)
+      .where('face_person_verdict.assetFaceId', '=', assetFaceId)
+      .where('face_person_verdict.status', '=', 'pending')
+      .execute();
+    return rows.map(({ personGroupId }) => personGroupId);
+  }
+
   @GenerateSql({
     params: [DummyValue.UUID, DummyValue.UUID, { maxDistance: 0.5, suggestionMaxDistance: 0.8, page: 1, size: 10 }],
   })

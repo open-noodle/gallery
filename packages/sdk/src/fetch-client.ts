@@ -2550,6 +2550,92 @@ export type DuplicateResolveDto = {
     /** List of duplicate groups to resolve */
     groups: DuplicateResolveGroupDto[];
 };
+export type FaceReviewAnswerDto = {
+    answer: FaceReviewAnswerType;
+    /** As in MergePersonDto */
+    confirmCrossOwner?: boolean;
+    /** Person ID of the group, or asset face ID */
+    id: string;
+    kind: FaceReviewKind;
+    /** The new name, for name */
+    name?: string;
+    /** The person, for same and different */
+    personId?: string;
+};
+export type FaceReviewAnswersDto = {
+    /** Answers, saved one after the other in this order */
+    answers: FaceReviewAnswerDto[];
+};
+export type FaceReviewAnswerResultDto = {
+    /** Whether the answer changed anything. False when it was already settled elsewhere */
+    acted: boolean;
+    /** Why the answer was not saved: a merge error code, not_found or failed. Absent when it was */
+    error?: string;
+    /** The id of the answer */
+    id: string;
+    /** The person the group or face now belongs to */
+    personId?: string;
+};
+export type FaceReviewAnswersResponseDto = {
+    /** One result per answer, in the same order */
+    results: FaceReviewAnswerResultDto[];
+};
+export type FaceReviewQueryDto = {
+    /** Number of questions to return */
+    size?: number;
+    /** Groups and faces to leave out: already on screen, skipped, or answered but not saved yet */
+    skipIds?: string[];
+};
+export type FaceReviewFaceDto = {
+    /** Asset face ID */
+    assetFaceId: string;
+    /** Asset ID containing the face */
+    assetId: string;
+    /** Bounding box X1 coordinate */
+    boundingBoxX1: number;
+    /** Bounding box X2 coordinate */
+    boundingBoxX2: number;
+    /** Bounding box Y1 coordinate */
+    boundingBoxY1: number;
+    /** Bounding box Y2 coordinate */
+    boundingBoxY2: number;
+    /** Asset creation date */
+    fileCreatedAt?: string;
+    /** Image height in pixels */
+    imageHeight: number;
+    /** Image width in pixels */
+    imageWidth: number;
+    /** As in PersonFaceSuggestionResponseDto */
+    videoFrameTime?: number | null;
+};
+export type FaceReviewPersonDto = {
+    /** Person ID */
+    id: string;
+    /** Person name */
+    name: string;
+    /** Last update date, to refresh the thumbnail */
+    updatedAt: string;
+};
+export type FaceReviewQuestionDto = {
+    /** A few faces of the group, or the one face */
+    faces: FaceReviewFaceDto[];
+    /** Whether the first of the people is close enough to suggest */
+    hasMatch: boolean;
+    /** Person ID of the group, or asset face ID */
+    id: string;
+    kind: FaceReviewKind;
+    /** The most similar named people, most similar first, at most three */
+    people: FaceReviewPersonDto[];
+    /** Photos the answer covers */
+    photoCount: number;
+};
+export type FaceReviewResponseDto = {
+    /** False when face suggestions are switched off; there are no questions then */
+    enabled: boolean;
+    questions: FaceReviewQuestionDto[];
+    /** Questions left, without the skipped ones */
+    total: number;
+};
 export type AssetFaceResponseDto = {
     /** Bounding box X1 coordinate */
     boundingBoxX1: number;
@@ -4264,6 +4350,8 @@ export type ServerFeaturesDto = {
     duplicateDetection: boolean;
     /** Whether email notifications are enabled */
     email: boolean;
+    /** Whether the face review queue exists and face suggestions are enabled. Absent on older servers. */
+    faceReview?: boolean;
     /** Whether facial recognition is enabled */
     facialRecognition: boolean;
     /** Whether face import is enabled */
@@ -8470,6 +8558,36 @@ export function deleteDuplicate({ id }: {
         ...opts,
         method: "DELETE"
     }));
+}
+/**
+ * Save face review answers
+ */
+export function saveFaceReviewAnswers({ faceReviewAnswersDto }: {
+    faceReviewAnswersDto: FaceReviewAnswersDto;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: FaceReviewAnswersResponseDto;
+    }>("/face-review/answers", oazapfts.json({
+        ...opts,
+        method: "POST",
+        body: faceReviewAnswersDto
+    })));
+}
+/**
+ * Get face review questions
+ */
+export function getFaceReviewQuestions({ faceReviewQueryDto }: {
+    faceReviewQueryDto: FaceReviewQueryDto;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: FaceReviewResponseDto;
+    }>("/face-review/questions", oazapfts.json({
+        ...opts,
+        method: "POST",
+        body: faceReviewQueryDto
+    })));
 }
 /**
  * Retrieve faces for asset
@@ -13601,6 +13719,16 @@ export enum CleanupCountQueue {
     Screenshots = "screenshots",
     Blurry = "blurry",
     Duplicates = "duplicates"
+}
+export enum FaceReviewAnswerType {
+    Same = "same",
+    Different = "different",
+    Name = "name",
+    Hide = "hide"
+}
+export enum FaceReviewKind {
+    Group = "group",
+    Face = "face"
 }
 export enum SourceType {
     MachineLearning = "machine-learning",

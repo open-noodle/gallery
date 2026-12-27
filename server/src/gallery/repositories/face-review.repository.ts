@@ -1,0 +1,318 @@
+import { Injectable } from '@nestjs/common';
+import { sql, type Kysely } from 'kysely';
+import { InjectKysely } from 'nestjs-kysely';
+import { DummyValue, GenerateSql } from 'src/decorators.js';
+import { AssetVisibility } from 'src/enum.js';
+import { personDisplayName } from 'src/gallery/utils/person-display-name.js';
+import { personIdentityId, personIsPet } from 'src/gallery/utils/person-sidecar.js';
+import { DB } from 'src/schema/index.js';
+import { anyUuid } from 'src/utils/database.js';
+
+export interface FaceReviewGroupRow {
+  id: string;
+  photoCount: number;
+  /** The most similar named people, most similar first, without the ones a person already said no to. */
+  personIds: string[];
+  /** Distance to the first of `personIds`; null when it is further than `maxDistance`. */
+  distance: number | null;
+}
+
+export interface FaceReviewPersonRow {
+  id: string;
+  name: string;
+  updatedAt: Date;
+}
+
+/** Faces per unnamed group averaged to find its closest people, and compared one by one for the distance. */
+const GROUP_SAMPLE = 10;
+const GROUP_COMPARED = 5;
+/** Known faces sampled per named person, and how many of the nearest count towards the distance. */
+const PERSON_SAMPLE = 40;
+const NEAREST_FACES = 5;
+const CLOSEST_PEOPLE = 3;
+
+/**
+A face review question may be built from: the owner's own, visible, on a photo that is not trashed, offline, hidden or in
+the locked folder (the same faces `reviewableAssetVisibility` admits). The asset state columns of
+asset_face are copies kept by triggers, except isOffline.
+*/
+const reviewable = (ownerId: string) => sql<boolean>`(
+  "asset_face"."ownerId" = ${ownerId}
+  AND "asset_face"."deletedAt" IS NULL
+  AND "asset_face"."isVisible" IS TRUE
+  AND "asset_face"."assetDeletedAt" IS NULL
+  AND "asset_face"."assetVisibility" IN (${sql.lit(AssetVisibility.Archive)}, ${sql.lit(AssetVisibility.Timeline)})
+  AND EXISTS (SELECT FROM "asset" WHERE "asset"."id" = "asset_face"."assetId" AND "asset"."isOffline" = false)
+)`;
+
+/** The people a suggestion may name: the owner's own, named, not hidden, not a pet (isSuggestionScanTarget). */
+const namedPeople = (ownerId: string) => sql`
+  SELECT "person"."personGroupId" AS "id", ${personIdentityId()} AS "identityId"
+  FROM "person"
+  WHERE "person"."ownerId" = ${ownerId}
+    AND BTRIM("person"."name") <> ''
+    AND "person"."isHidden" = false
+    AND NOT ${personIsPet()}`;
+
+const knownFaces = (ownerId: string) => sql`
+  SELECT "named"."id", "sample"."embedding"
+  FROM "named"
+  CROSS JOIN LATERAL (
+    SELECT "face_search"."embedding"
+    FROM "asset_face"
+    INNER JOIN "face_search" ON "face_search"."faceId" = "asset_face"."id"
+    WHERE "asset_face"."personGroupId" = "named"."id" AND ${reviewable(ownerId)}
+    ORDER BY "asset_face"."id"
+    LIMIT ${sql.lit(PERSON_SAMPLE)}
+  ) "sample"`;
+
+/** Queries of the face review queue (specs/2026-12-26-face-review-queue-design.md). */
+@Injectable()
+export class FaceReviewRepository {
+  constructor(@InjectKysely() private db: Kysely<DB>) {}
+
+  /**
+  Every unnamed group of the owner with its photo count and its closest named people. The averages of a group and of a
+  person decide who is closest; the distance is the mean over a few of the group's faces of how far each is from the
+  person's nearest known faces, which tells right from wrong better than the group's cover face does.
+  */
+  @GenerateSql({ params: [DummyValue.UUID, { minimumFaceCount: 3, maxDistance: 0.7 }] })
+  async getUnnamedGroups(
+    ownerId: string,
+    { minimumFaceCount, maxDistance }: { minimumFaceCount: number; maxDistance: number },
+  ): Promise<FaceReviewGroupRow[]> {
+    const { rows } = await sql<FaceReviewGroupRow>`
+      WITH "named" AS MATERIALIZED (${namedPeople(ownerId)}),
+      "unnamed" AS MATERIALIZED (
+        SELECT "candidate"."id", "faces"."photoCount"
+        FROM (
+          SELECT "person"."personGroupId" AS "id"
+          FROM "person"
+          WHERE "person"."ownerId" = ${ownerId}
+            AND "person"."isHidden" = false
+            AND NOT ${personIsPet()}
+            AND ${personDisplayName('person', ownerId)} IS NULL
+        ) "candidate"
+        CROSS JOIN LATERAL (
+          SELECT count(*) AS "faceCount", count(DISTINCT "asset_face"."assetId")::int AS "photoCount"
+          FROM "asset_face"
+          WHERE "asset_face"."personGroupId" = "candidate"."id" AND ${reviewable(ownerId)}
+        ) "faces"
+        WHERE "faces"."faceCount" >= ${Math.max(1, minimumFaceCount)}
+      ),
+      "group_face" AS MATERIALIZED (
+        SELECT "unnamed"."id", "sample"."embedding", "sample"."position"
+        FROM "unnamed"
+        CROSS JOIN LATERAL (
+          SELECT "face_search"."embedding", row_number() OVER (ORDER BY "asset_face"."id") AS "position"
+          FROM "asset_face"
+          INNER JOIN "face_search" ON "face_search"."faceId" = "asset_face"."id"
+          WHERE "asset_face"."personGroupId" = "unnamed"."id" AND ${reviewable(ownerId)}
+          ORDER BY "asset_face"."id"
+          LIMIT ${sql.lit(GROUP_SAMPLE)}
+        ) "sample"
+      ),
+      "known_face" AS MATERIALIZED (${knownFaces(ownerId)}),
+      "group_average" AS (SELECT "id", avg("embedding") AS "embedding" FROM "group_face" GROUP BY "id"),
+      "known_average" AS (SELECT "id", avg("embedding") AS "embedding" FROM "known_face" GROUP BY "id"),
+      "rejected" AS (
+        SELECT "asset_face"."personGroupId" AS "groupId", "named"."id" AS "personId"
+        FROM "face_person_verdict"
+        INNER JOIN "asset_face" ON "asset_face"."id" = "face_person_verdict"."assetFaceId"
+        INNER JOIN "named" ON "named"."id" = "face_person_verdict"."personGroupId"
+        WHERE "face_person_verdict"."status" = 'rejected' AND "asset_face"."ownerId" = ${ownerId}
+          AND "asset_face"."personGroupId" IS NOT NULL
+        UNION
+        SELECT "asset_face"."personGroupId", "named"."id"
+        FROM "face_person_verdict"
+        INNER JOIN "asset_face" ON "asset_face"."id" = "face_person_verdict"."assetFaceId"
+        INNER JOIN "named" ON "named"."identityId" = "face_person_verdict"."identityId"
+        WHERE "face_person_verdict"."status" = 'rejected' AND "asset_face"."ownerId" = ${ownerId}
+          AND "asset_face"."personGroupId" IS NOT NULL
+      ),
+      "pair" AS (
+        SELECT "group_average"."id" AS "groupId", "known_average"."id" AS "personId",
+          "group_average"."embedding" <=> "known_average"."embedding" AS "distance"
+        FROM "group_average"
+        CROSS JOIN "known_average"
+      ),
+      "closest" AS MATERIALIZED (
+        SELECT * FROM (
+          SELECT "pair".*, row_number() OVER (PARTITION BY "pair"."groupId" ORDER BY "pair"."distance", "pair"."personId") AS "rank"
+          FROM "pair"
+          LEFT JOIN "rejected" ON "rejected"."groupId" = "pair"."groupId" AND "rejected"."personId" = "pair"."personId"
+          WHERE "rejected"."groupId" IS NULL
+        ) "ranked"
+        WHERE "ranked"."rank" <= ${sql.lit(CLOSEST_PEOPLE)}
+      ),
+      "nearest" AS (
+        SELECT "closest"."groupId", "group_face"."embedding" <=> "known_face"."embedding" AS "distance",
+          row_number() OVER (
+            PARTITION BY "closest"."groupId", "group_face"."position"
+            ORDER BY "group_face"."embedding" <=> "known_face"."embedding"
+          ) AS "rank"
+        FROM "closest"
+        INNER JOIN "group_face" ON "group_face"."id" = "closest"."groupId"
+          AND "group_face"."position" <= ${sql.lit(GROUP_COMPARED)}
+        INNER JOIN "known_face" ON "known_face"."id" = "closest"."personId"
+        WHERE "closest"."rank" = 1 AND "closest"."distance" <= ${maxDistance}
+      ),
+      "measured" AS (
+        SELECT "groupId", avg("distance") AS "distance"
+        FROM "nearest"
+        WHERE "rank" <= ${sql.lit(NEAREST_FACES)}
+        GROUP BY "groupId"
+      ),
+      "people" AS (
+        SELECT "groupId", array_agg("personId" ORDER BY "rank") AS "personIds" FROM "closest" GROUP BY "groupId"
+      )
+      SELECT "unnamed"."id", "unnamed"."photoCount",
+        COALESCE("people"."personIds", '{}') AS "personIds",
+        CASE WHEN "measured"."distance" <= ${maxDistance} THEN "measured"."distance" END AS "distance"
+      FROM "unnamed"
+      LEFT JOIN "people" ON "people"."groupId" = "unnamed"."id"
+      LEFT JOIN "measured" ON "measured"."groupId" = "unnamed"."id"
+    `.execute(this.db);
+    return rows;
+  }
+
+  /** The named people closest to each ungrouped face, for the one-tap choices beside a suggestion. */
+  @GenerateSql({ params: [DummyValue.UUID, [DummyValue.UUID]] })
+  async getClosestPeople(ownerId: string, assetFaceIds: string[]): Promise<Map<string, string[]>> {
+    if (assetFaceIds.length === 0) {
+      return new Map();
+    }
+    const { rows } = await sql<{ assetFaceId: string; personIds: string[] }>`
+      WITH "named" AS MATERIALIZED (${namedPeople(ownerId)}),
+      "known_face" AS MATERIALIZED (${knownFaces(ownerId)}),
+      "known_average" AS MATERIALIZED (SELECT "id", avg("embedding") AS "embedding" FROM "known_face" GROUP BY "id")
+      SELECT "face_search"."faceId" AS "assetFaceId", "closest"."personIds"
+      FROM "face_search"
+      INNER JOIN "asset_face" ON "asset_face"."id" = "face_search"."faceId" AND ${reviewable(ownerId)}
+      CROSS JOIN LATERAL (
+        SELECT array_agg("nearest"."id" ORDER BY "nearest"."distance", "nearest"."id") AS "personIds"
+        FROM (
+          SELECT "known_average"."id", "known_average"."embedding" <=> "face_search"."embedding" AS "distance"
+          FROM "known_average"
+          INNER JOIN "named" ON "named"."id" = "known_average"."id"
+          WHERE NOT EXISTS (
+            SELECT FROM "face_person_verdict"
+            WHERE "face_person_verdict"."assetFaceId" = "face_search"."faceId"
+              AND "face_person_verdict"."status" IN ('rejected', 'ignored')
+              AND (
+                "face_person_verdict"."personGroupId" = "named"."id"
+                OR "face_person_verdict"."identityId" = "named"."identityId"
+              )
+          )
+          ORDER BY "distance", "known_average"."id"
+          LIMIT ${sql.lit(CLOSEST_PEOPLE)}
+        ) "nearest"
+      ) "closest"
+      WHERE "face_search"."faceId" = ${anyUuid(assetFaceIds)}
+    `.execute(this.db);
+    return new Map(rows.map(({ assetFaceId, personIds }) => [assetFaceId, personIds ?? []]));
+  }
+
+  @GenerateSql({ params: [DummyValue.UUID, [DummyValue.UUID]] })
+  getPeople(ownerId: string, personIds: string[]): Promise<FaceReviewPersonRow[]> {
+    if (personIds.length === 0) {
+      return Promise.resolve([]);
+    }
+    return this.db
+      .selectFrom('person')
+      .select(['person.personGroupId as id', 'person.name', 'person.updatedAt'])
+      .where('person.ownerId', '=', ownerId)
+      .where('person.personGroupId', '=', anyUuid(personIds))
+      .execute();
+  }
+
+  /** Up to `perGroup` faces of each group, the largest in their photo first and one per photo. */
+  @GenerateSql({ params: [DummyValue.UUID, [DummyValue.UUID], 6] })
+  async getGroupFaces(ownerId: string, groupIds: string[], perGroup: number) {
+    if (groupIds.length === 0) {
+      return [];
+    }
+    const faces = await this.db
+      .with('one_per_photo', (db) =>
+        db
+          .selectFrom('asset_face')
+          .distinctOn(['asset_face.personGroupId', 'asset_face.assetId'])
+          .select(['asset_face.id', 'asset_face.personGroupId'])
+          .select(
+            sql<number>`("boundingBoxX2" - "boundingBoxX1")::float * ("boundingBoxY2" - "boundingBoxY1")
+              / GREATEST("imageWidth"::float * "imageHeight", 1)`.as('area'),
+          )
+          .where('asset_face.personGroupId', '=', anyUuid(groupIds))
+          .where(reviewable(ownerId))
+          .orderBy('asset_face.personGroupId')
+          .orderBy('asset_face.assetId')
+          .orderBy('area', 'desc')
+          .orderBy('asset_face.id'),
+      )
+      .with('ranked', (db) =>
+        db
+          .selectFrom('one_per_photo')
+          .select(['one_per_photo.id', 'one_per_photo.personGroupId'])
+          .select(
+            sql<number>`row_number() OVER (PARTITION BY "personGroupId" ORDER BY "area" DESC, "id")`.as('position'),
+          ),
+      )
+      .selectFrom('ranked')
+      .select(['ranked.id', 'ranked.personGroupId'])
+      .where('ranked.position', '<=', perGroup)
+      .orderBy('ranked.personGroupId')
+      .orderBy('ranked.position')
+      .execute();
+    return faces.map(({ id, personGroupId }) => ({ assetFaceId: id, groupId: personGroupId! }));
+  }
+
+  @GenerateSql({ params: [DummyValue.UUID, [DummyValue.UUID]] })
+  getFaces(ownerId: string, assetFaceIds: string[]) {
+    return this.db
+      .selectFrom('asset_face')
+      .innerJoin('asset', 'asset.id', 'asset_face.assetId')
+      .leftJoin('asset_face_video_frame', 'asset_face_video_frame.faceId', 'asset_face.id')
+      .leftJoin('asset_video_trim', 'asset_video_trim.assetId', 'asset_face.assetId')
+      .select([
+        'asset_face.id as assetFaceId',
+        'asset_face.assetId',
+        'asset_face.imageWidth',
+        'asset_face.imageHeight',
+        'asset_face.boundingBoxX1',
+        'asset_face.boundingBoxX2',
+        'asset_face.boundingBoxY1',
+        'asset_face.boundingBoxY2',
+        'asset.fileCreatedAt',
+        'asset_face_video_frame.timeSeconds as frameTimeSeconds',
+        'asset_video_trim.startTime as trimStart',
+        'asset_video_trim.endTime as trimEnd',
+      ])
+      .where('asset_face.id', '=', anyUuid(assetFaceIds))
+      .where(reviewable(ownerId))
+      .execute();
+  }
+
+  /** Every live face of a group, on whatever photo: a decision about the group is one about all of them. */
+  @GenerateSql({ params: [DummyValue.UUID] })
+  async getFaceIds(groupId: string): Promise<string[]> {
+    const rows = await this.db
+      .selectFrom('asset_face')
+      .select('asset_face.id')
+      .where('asset_face.personGroupId', '=', groupId)
+      .where('asset_face.deletedAt', 'is', null)
+      .execute();
+    return rows.map(({ id }) => id);
+  }
+
+  /** An own face that belongs to nobody yet; undefined once it is on a person or gone. */
+  @GenerateSql({ params: [DummyValue.UUID] })
+  getUnassignedFace(assetFaceId: string) {
+    return this.db
+      .selectFrom('asset_face')
+      .select('asset_face.id')
+      .where('asset_face.id', '=', assetFaceId)
+      .where('asset_face.personGroupId', 'is', null)
+      .where('asset_face.deletedAt', 'is', null)
+      .executeTakeFirst();
+  }
+}

@@ -1,0 +1,239 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`face review owner matrix > mergePeopleAcrossOwners: false > admin non-member 1`] = `
+{
+  "own question, their person / face / different": "not_found",
+  "own question, their person / face / same": "not_found",
+  "own question, their person / group / different": "not_found",
+  "own question, their person / group / same": "not_found",
+  "their question / face / different": "not_found",
+  "their question / face / hide": "not_found",
+  "their question / face / name": "not_found",
+  "their question / face / same": "not_found",
+  "their question / group / different": "not_found",
+  "their question / group / hide": "not_found",
+  "their question / group / name": "not_found",
+  "their question / group / same": "not_found",
+}
+`;
+
+exports[`face review owner matrix > mergePeopleAcrossOwners: false > non-member 1`] = `
+{
+  "own question, their person / face / different": "not_found",
+  "own question, their person / face / same": "not_found",
+  "own question, their person / group / different": "not_found",
+  "own question, their person / group / same": "not_found",
+  "their question / face / different": "not_found",
+  "their question / face / hide": "not_found",
+  "their question / face / name": "not_found",
+  "their question / face / same": "not_found",
+  "their question / group / different": "not_found",
+  "their question / group / hide": "not_found",
+  "their question / group / name": "not_found",
+  "their question / group / same": "not_found",
+}
+`;
+
+exports[`face review owner matrix > mergePeopleAcrossOwners: false > owner 1`] = `
+{
+  "own question, their person / face / different": "saved",
+  "own question, their person / face / same": "saved",
+  "own question, their person / group / different": "saved",
+  "own question, their person / group / same": "saved",
+  "their question / face / different": "saved",
+  "their question / face / hide": "saved",
+  "their question / face / name": "saved",
+  "their question / face / same": "saved",
+  "their question / group / different": "saved",
+  "their question / group / hide": "saved",
+  "their question / group / name": "saved",
+  "their question / group / same": "saved",
+}
+`;
+
+exports[`face review owner matrix > mergePeopleAcrossOwners: false > partner 1`] = `
+{
+  "own question, their person / face / different": "not_found",
+  "own question, their person / face / same": "not_found",
+  "own question, their person / group / different": "not_found",
+  "own question, their person / group / same": "not_found",
+  "their question / face / different": "not_found",
+  "their question / face / hide": "not_found",
+  "their question / face / name": "not_found",
+  "their question / face / same": "not_found",
+  "their question / group / different": "not_found",
+  "their question / group / hide": "not_found",
+  "their question / group / name": "not_found",
+  "their question / group / same": "not_found",
+}
+`;
+
+exports[`face review owner matrix > mergePeopleAcrossOwners: false > space editor 1`] = `
+{
+  "own question, their person / face / different": "not_found",
+  "own question, their person / face / same": "not_found",
+  "own question, their person / group / different": "not_found",
+  "own question, their person / group / same": "not_found",
+  "their question / face / different": "not_found",
+  "their question / face / hide": "not_found",
+  "their question / face / name": "not_found",
+  "their question / face / same": "not_found",
+  "their question / group / different": "not_found",
+  "their question / group / hide": "not_found",
+  "their question / group / name": "not_found",
+  "their question / group / same": "not_found",
+}
+`;
+
+exports[`face review owner matrix > mergePeopleAcrossOwners: false > space owner 1`] = `
+{
+  "own question, their person / face / different": "not_found",
+  "own question, their person / face / same": "not_found",
+  "own question, their person / group / different": "not_found",
+  "own question, their person / group / same": "not_found",
+  "their question / face / different": "not_found",
+  "their question / face / hide": "not_found",
+  "their question / face / name": "not_found",
+  "their question / face / same": "not_found",
+  "their question / group / different": "not_found",
+  "their question / group / hide": "not_found",
+  "their question / group / name": "not_found",
+  "their question / group / same": "not_found",
+}
+`;
+
+exports[`face review owner matrix > mergePeopleAcrossOwners: false > space viewer 1`] = `
+{
+  "own question, their person / face / different": "not_found",
+  "own question, their person / face / same": "not_found",
+  "own question, their person / group / different": "not_found",
+  "own question, their person / group / same": "not_found",
+  "their question / face / different": "not_found",
+  "their question / face / hide": "not_found",
+  "their question / face / name": "not_found",
+  "their question / face / same": "not_found",
+  "their question / group / different": "not_found",
+  "their question / group / hide": "not_found",
+  "their question / group / name": "not_found",
+  "their question / group / same": "not_found",
+}
+`;
+
+exports[`face review owner matrix > mergePeopleAcrossOwners: true > admin non-member 1`] = `
+{
+  "own question, their person / face / different": "not_found",
+  "own question, their person / face / same": "not_found",
+  "own question, their person / group / different": "not_found",
+  "own question, their person / group / same": "not_found",
+  "their question / face / different": "not_found",
+  "their question / face / hide": "not_found",
+  "their question / face / name": "not_found",
+  "their question / face / same": "not_found",
+  "their question / group / different": "not_found",
+  "their question / group / hide": "not_found",
+  "their question / group / name": "not_found",
+  "their question / group / same": "not_found",
+}
+`;
+
+exports[`face review owner matrix > mergePeopleAcrossOwners: true > non-member 1`] = `
+{
+  "own question, their person / face / different": "not_found",
+  "own question, their person / face / same": "not_found",
+  "own question, their person / group / different": "not_found",
+  "own question, their person / group / same": "not_found",
+  "their question / face / different": "not_found",
+  "their question / face / hide": "not_found",
+  "their question / face / name": "not_found",
+  "their question / face / same": "not_found",
+  "their question / group / different": "not_found",
+  "their question / group / hide": "not_found",
+  "their question / group / name": "not_found",
+  "their question / group / same": "not_found",
+}
+`;
+
+exports[`face review owner matrix > mergePeopleAcrossOwners: true > owner 1`] = `
+{
+  "own question, their person / face / different": "saved",
+  "own question, their person / face / same": "saved",
+  "own question, their person / group / different": "saved",
+  "own question, their person / group / same": "saved",
+  "their question / face / different": "saved",
+  "their question / face / hide": "saved",
+  "their question / face / name": "saved",
+  "their question / face / same": "saved",
+  "their question / group / different": "saved",
+  "their question / group / hide": "saved",
+  "their question / group / name": "saved",
+  "their question / group / same": "saved",
+}
+`;
+
+exports[`face review owner matrix > mergePeopleAcrossOwners: true > partner 1`] = `
+{
+  "own question, their person / face / different": "not_found",
+  "own question, their person / face / same": "not_found",
+  "own question, their person / group / different": "not_found",
+  "own question, their person / group / same": "not_found",
+  "their question / face / different": "not_found",
+  "their question / face / hide": "not_found",
+  "their question / face / name": "not_found",
+  "their question / face / same": "not_found",
+  "their question / group / different": "not_found",
+  "their question / group / hide": "not_found",
+  "their question / group / name": "not_found",
+  "their question / group / same": "not_found",
+}
+`;
+
+exports[`face review owner matrix > mergePeopleAcrossOwners: true > space editor 1`] = `
+{
+  "own question, their person / face / different": "not_found",
+  "own question, their person / face / same": "not_found",
+  "own question, their person / group / different": "not_found",
+  "own question, their person / group / same": "not_found",
+  "their question / face / different": "not_found",
+  "their question / face / hide": "not_found",
+  "their question / face / name": "not_found",
+  "their question / face / same": "not_found",
+  "their question / group / different": "not_found",
+  "their question / group / hide": "not_found",
+  "their question / group / name": "not_found",
+  "their question / group / same": "not_found",
+}
+`;
+
+exports[`face review owner matrix > mergePeopleAcrossOwners: true > space owner 1`] = `
+{
+  "own question, their person / face / different": "not_found",
+  "own question, their person / face / same": "not_found",
+  "own question, their person / group / different": "not_found",
+  "own question, their person / group / same": "not_found",
+  "their question / face / different": "not_found",
+  "their question / face / hide": "not_found",
+  "their question / face / name": "not_found",
+  "their question / face / same": "not_found",
+  "their question / group / different": "not_found",
+  "their question / group / hide": "not_found",
+  "their question / group / name": "not_found",
+  "their question / group / same": "not_found",
+}
+`;
+
+exports[`face review owner matrix > mergePeopleAcrossOwners: true > space viewer 1`] = `
+{
+  "own question, their person / face / different": "not_found",
+  "own question, their person / face / same": "not_found",
+  "own question, their person / group / different": "not_found",
+  "own question, their person / group / same": "not_found",
+  "their question / face / different": "not_found",
+  "their question / face / hide": "not_found",
+  "their question / face / name": "not_found",
+  "their question / face / same": "not_found",
+  "their question / group / different": "not_found",
+  "their question / group / hide": "not_found",
+  "their question / group / name": "not_found",
+  "their question / group / same": "not_found",
+}
+`;

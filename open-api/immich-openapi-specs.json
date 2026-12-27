@@ -9967,6 +9967,118 @@
         "x-immich-state": "Stable"
       }
     },
+    "/face-review/answers": {
+      "post": {
+        "description": "Save answers in order. One that cannot be saved is reported in its result and does not stop the others.",
+        "operationId": "saveFaceReviewAnswers",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FaceReviewAnswersDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FaceReviewAnswersResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Save face review answers",
+        "tags": [
+          "People"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v4.0.1"
+          },
+          {
+            "state": "Alpha",
+            "version": "v4.0.1"
+          }
+        ],
+        "x-immich-permission": "person.merge",
+        "x-immich-state": "Alpha"
+      }
+    },
+    "/face-review/questions": {
+      "post": {
+        "description": "The caller's own unnamed people and ungrouped faces to identify, the answers that sort the most photos first.",
+        "operationId": "getFaceReviewQuestions",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FaceReviewQueryDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FaceReviewResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Get face review questions",
+        "tags": [
+          "People"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v4.0.1"
+          },
+          {
+            "state": "Alpha",
+            "version": "v4.0.1"
+          }
+        ],
+        "x-immich-permission": "person.update",
+        "x-immich-state": "Alpha"
+      }
+    },
     "/faces": {
       "get": {
         "description": "Retrieve all faces belonging to an asset.",
@@ -38648,6 +38760,319 @@
         ],
         "type": "object"
       },
+      "FaceReviewAnswerDto": {
+        "properties": {
+          "answer": {
+            "$ref": "#/components/schemas/FaceReviewAnswerType"
+          },
+          "confirmCrossOwner": {
+            "description": "As in MergePersonDto",
+            "type": "boolean"
+          },
+          "id": {
+            "description": "Person ID of the group, or asset face ID",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/FaceReviewKind"
+          },
+          "name": {
+            "description": "The new name, for name",
+            "minLength": 1,
+            "type": "string"
+          },
+          "personId": {
+            "description": "The person, for same and different",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "answer",
+          "id",
+          "kind"
+        ],
+        "type": "object"
+      },
+      "FaceReviewAnswerResultDto": {
+        "properties": {
+          "acted": {
+            "description": "Whether the answer changed anything. False when it was already settled elsewhere",
+            "type": "boolean"
+          },
+          "error": {
+            "description": "Why the answer was not saved: a merge error code, not_found or failed. Absent when it was",
+            "type": "string"
+          },
+          "id": {
+            "description": "The id of the answer",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+            "type": "string"
+          },
+          "personId": {
+            "description": "The person the group or face now belongs to",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "acted",
+          "id"
+        ],
+        "type": "object"
+      },
+      "FaceReviewAnswerType": {
+        "description": "same: it is the person in personId. different: it is not the person in personId. name: a new person called name. hide: hide the group, or stop suggesting the face",
+        "enum": [
+          "same",
+          "different",
+          "name",
+          "hide"
+        ],
+        "type": "string"
+      },
+      "FaceReviewAnswersDto": {
+        "properties": {
+          "answers": {
+            "description": "Answers, saved one after the other in this order",
+            "items": {
+              "$ref": "#/components/schemas/FaceReviewAnswerDto"
+            },
+            "maxItems": 20,
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "answers"
+        ],
+        "type": "object"
+      },
+      "FaceReviewAnswersResponseDto": {
+        "properties": {
+          "results": {
+            "description": "One result per answer, in the same order",
+            "items": {
+              "$ref": "#/components/schemas/FaceReviewAnswerResultDto"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "results"
+        ],
+        "type": "object"
+      },
+      "FaceReviewFaceDto": {
+        "properties": {
+          "assetFaceId": {
+            "description": "Asset face ID",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+            "type": "string"
+          },
+          "assetId": {
+            "description": "Asset ID containing the face",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+            "type": "string"
+          },
+          "boundingBoxX1": {
+            "description": "Bounding box X1 coordinate",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "boundingBoxX2": {
+            "description": "Bounding box X2 coordinate",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "boundingBoxY1": {
+            "description": "Bounding box Y1 coordinate",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "boundingBoxY2": {
+            "description": "Bounding box Y2 coordinate",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "fileCreatedAt": {
+            "description": "Asset creation date",
+            "format": "date-time",
+            "type": "string"
+          },
+          "imageHeight": {
+            "description": "Image height in pixels",
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "imageWidth": {
+            "description": "Image width in pixels",
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "videoFrameTime": {
+            "description": "As in PersonFaceSuggestionResponseDto",
+            "format": "double",
+            "minimum": 0,
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "assetFaceId",
+          "assetId",
+          "boundingBoxX1",
+          "boundingBoxX2",
+          "boundingBoxY1",
+          "boundingBoxY2",
+          "imageHeight",
+          "imageWidth"
+        ],
+        "type": "object"
+      },
+      "FaceReviewKind": {
+        "description": "A whole unnamed person, or one face that belongs to nobody",
+        "enum": [
+          "group",
+          "face"
+        ],
+        "type": "string"
+      },
+      "FaceReviewPersonDto": {
+        "properties": {
+          "id": {
+            "description": "Person ID",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+            "type": "string"
+          },
+          "name": {
+            "description": "Person name",
+            "type": "string"
+          },
+          "updatedAt": {
+            "description": "Last update date, to refresh the thumbnail",
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "updatedAt"
+        ],
+        "type": "object"
+      },
+      "FaceReviewQueryDto": {
+        "properties": {
+          "size": {
+            "default": 12,
+            "description": "Number of questions to return",
+            "maximum": 50,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "skipIds": {
+            "default": [],
+            "description": "Groups and faces to leave out: already on screen, skipped, or answered but not saved yet",
+            "items": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            },
+            "maxItems": 10000,
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "FaceReviewQuestionDto": {
+        "properties": {
+          "faces": {
+            "description": "A few faces of the group, or the one face",
+            "items": {
+              "$ref": "#/components/schemas/FaceReviewFaceDto"
+            },
+            "type": "array"
+          },
+          "hasMatch": {
+            "description": "Whether the first of the people is close enough to suggest",
+            "type": "boolean"
+          },
+          "id": {
+            "description": "Person ID of the group, or asset face ID",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/FaceReviewKind"
+          },
+          "people": {
+            "description": "The most similar named people, most similar first, at most three",
+            "items": {
+              "$ref": "#/components/schemas/FaceReviewPersonDto"
+            },
+            "type": "array"
+          },
+          "photoCount": {
+            "description": "Photos the answer covers",
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "faces",
+          "hasMatch",
+          "id",
+          "kind",
+          "people",
+          "photoCount"
+        ],
+        "type": "object"
+      },
+      "FaceReviewResponseDto": {
+        "properties": {
+          "enabled": {
+            "description": "False when face suggestions are switched off; there are no questions then",
+            "type": "boolean"
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/FaceReviewQuestionDto"
+            },
+            "type": "array"
+          },
+          "total": {
+            "description": "Questions left, without the skipped ones",
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "enabled",
+          "questions",
+          "total"
+        ],
+        "type": "object"
+      },
       "FaceSuggestionActionResponseDto": {
         "properties": {
           "acted": {
@@ -45927,6 +46352,10 @@
           },
           "email": {
             "description": "Whether email notifications are enabled",
+            "type": "boolean"
+          },
+          "faceReview": {
+            "description": "Whether the face review queue exists and face suggestions are enabled. Absent on older servers.",
             "type": "boolean"
           },
           "facialRecognition": {
