@@ -3,8 +3,8 @@ import XCTest
 /// Acting from the search field and search from elsewhere, in the bench's shell over
 /// the bundled library: photos selected in the Library flow into search through the selection bar's search button, its actions
 /// first; adding them to an album found by typing, by "+ N" on its row, or to a new album named by the text; what a viewer may
-/// not do is absent; with nothing selected the actions work on the results; and a photo's Similar photos, a tag chip and a
-/// person's Search each open the Library's search with what they name.
+/// not do is absent; with nothing selected the actions work on the results; and a photo's Similar photos and a tag chip
+/// each open the Library's search with what they name.
 final class SearchActionTests: XCTestCase {
   private var app: XCUIApplication!
 
@@ -210,23 +210,5 @@ final class SearchActionTests: XCTestCase {
     XCTAssertTrue(field.waitToExist(timeout: 10), "search opened")
     XCTAssertTrue(id("quick-tags").waitToExist(timeout: 10), "the Library's quick bar")
     XCTAssertEqual(id("quick-tags").value as? String, "#Family", "the tag is the filter")
-  }
-
-  /// Given a person's page, when its Search is tapped, then the Library is searched with that person, in the Photos tab.
-  func testAPersonsSearch() {
-    launch(["-bar", "photos,people,library,search"])
-    let people = app.tabBars.buttons["People"]
-    XCTAssertTrue(people.waitToExist(timeout: 15))
-    people.tap()
-    let ann = app.buttons["Ann"]
-    XCTAssertTrue(ann.waitToExist(timeout: 10), "People's list")
-    ann.tap()
-    let search = app.navigationBars.buttons["Search"]
-    XCTAssertTrue(search.waitToExist(timeout: 10), "the person page's Search")
-    search.tap()
-    XCTAssertTrue(field.waitToExist(timeout: 10), "search opened")
-    XCTAssertTrue(id("quick-people").waitToExist(timeout: 10), "the Library's quick bar")
-    XCTAssertEqual(id("quick-people").value as? String, "Ann", "Ann is the filter")
-    XCTAssertTrue(id("search-count").exists, "on the Library's page")
   }
 }

@@ -1803,6 +1803,8 @@
   },
   "person_picture_body": "En la página de una persona, abre el menú y toca «Seleccionar foto principal» para elegir la foto que la representa. O abre desde ahí una de sus fotos y toca «Establecer como foto destacada» en el menú.",
   "person_picture_title": "Elige la foto de una persona",
+  "person_search_body": "Abre una persona y toca Buscar en la parte inferior para buscar solo en sus fotos, por ejemplo vídeos o una fecha. Funciona desde cualquier sitio en el que abras su página.",
+  "person_search_title": "Busca en las fotos de una persona",
   "person_type_changed": "Tipo de persona cambiado.",
   "person_unavailable_description": "Puede que se haya ocultado o que ya no tengas acceso.",
   "person_unavailable_title": "Esta persona no está disponible",
