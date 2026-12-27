@@ -1,4 +1,5 @@
 import { getFilteredAlbumMapMarkersQuery } from '#lib/gallery/album/album-map.query.ts';
+import { getSpaceAssetFacesQuery } from '#lib/gallery/queries/face.query.ts';
 import { getAllSpacesQuery, getSpaceAlbumsQuery, getSpaceMapMarkersQuery } from '#lib/gallery/spaces/space.query.ts';
 import { getAlbumStackStripIdsQuery } from '#lib/gallery/stack/album-stack-strip.ts';
 
@@ -17,6 +18,7 @@ const queries: Record<string, { query: { queryKey: readonly unknown[] }; follows
     query: getFilteredAlbumMapMarkersQuery(id, {}),
     follows: `/albums/${id}/map-markers`,
   },
+  getSpaceAssetFacesQuery: { query: getSpaceAssetFacesQuery(id, 'asset-id'), follows: '/faces' },
   getAlbumStackStripIdsQuery: { query: getAlbumStackStripIdsQuery(id, 'album-id'), follows: `/stacks/${id}` },
 };
 

@@ -19,7 +19,7 @@ Naming a second person with an existing name is almost always a duplicate of the
 export const findSpacePersonNamed = async (
   spaceId: string,
   name: string,
-  excludeId: string,
+  excludeId?: string,
 ): Promise<SharedSpacePersonResponseDto | undefined> => {
   const normalizedName = normalizeSearchString(name);
   const people = await getSpacePeople({ id: spaceId, name, named: true, limit: 20 });
@@ -37,25 +37,13 @@ export const findSpacePersonNamed = async (
 */
 export type SpacePersonMergeOutcome = 'merged' | 'declined' | 'failed';
 
-/**
-Asks before merging `sourceId` into `targetId` within a space, then runs the space merge with the
-cross-owner confirmation. Request errors other than the known merge refusals propagate.
-*/
-export const confirmAndMergeSpacePerson = async ({
-  spaceId,
-  sourceId,
-  targetId,
-}: {
-  spaceId: string;
-  sourceId: string;
-  targetId: string;
-}): Promise<SpacePersonMergeOutcome> => {
-  const $t = get(t);
-  const isConfirm = await modalManager.showDialog({ prompt: $t('merge_people_prompt') });
-  if (!isConfirm) {
-    return 'declined';
-  }
+type SpacePersonMerge = { spaceId: string; sourceId: string; targetId: string };
 
+/**
+Merges `sourceId` into `targetId` within a space, with the cross-owner confirmation. False when nothing merged and the
+user has seen why; request errors other than the known merge refusals propagate.
+*/
+export const mergeSpacePersonInto = async ({ spaceId, sourceId, targetId }: SpacePersonMerge): Promise<boolean> => {
   const committed = await runMergeWithCrossOwnerConfirmation(
     (confirmCrossOwner) =>
       mergeSpacePeople({
@@ -67,11 +55,19 @@ export const confirmAndMergeSpacePerson = async ({
       }),
     createCrossOwnerMergeHandlers(),
   );
-  if (!committed) {
-    return 'failed';
+  if (committed) {
+    toastManager.success(get(t)('spaces_people_merged'));
   }
-  toastManager.success($t('spaces_people_merged'));
-  return 'merged';
+  return committed;
+};
+
+/** Asks before merging `sourceId` into `targetId` within a space, then merges. */
+export const confirmAndMergeSpacePerson = async (merge: SpacePersonMerge): Promise<SpacePersonMergeOutcome> => {
+  const isConfirm = await modalManager.showDialog({ prompt: get(t)('merge_people_prompt') });
+  if (!isConfirm) {
+    return 'declined';
+  }
+  return (await mergeSpacePersonInto(merge)) ? 'merged' : 'failed';
 };
 
 /**
