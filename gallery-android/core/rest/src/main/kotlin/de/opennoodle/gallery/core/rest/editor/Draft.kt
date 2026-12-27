@@ -28,9 +28,6 @@ data class EditDraft(
 
   fun cropped(crop: CropBox) = copy(transform = transform.copy(crop = crop))
 
-  /** A box drawn over the photo is held to no shape. */
-  fun boxed(crop: CropBox) = cropped(crop).copy(ratio = CropRatio.Free)
-
   /** Colours moved by hand, straightened as before: they are no look any more. */
   fun coloured(to: Adjust) = copy(adjust = adjust.coloursOf(to), look = null)
 

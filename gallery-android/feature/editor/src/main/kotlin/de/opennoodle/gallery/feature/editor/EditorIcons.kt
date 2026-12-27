@@ -46,10 +46,6 @@ internal object EditorIcons {
       "c.39-.39.39-1.02 0-1.41l-2.33-2.35zm-1.03 5.49l-2.12-2.12 2.44-2.44 2.12 2.12-2.44 2.44z",
   )
   val Straighten = icon("M21 6H3c-1.1 0-2 .9-2 2v8c0 1.1.9 2 2 2h18c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zm0 10H3V8h2v4h2V8h2v4h2V8h2v4h2V8h2v4h2V8h2v8z")
-  val DrawBox = icon(
-    "M3 5v3h2V5h3V3H5c-1.1 0-2 .9-2 2zM10 3h4v2h-4zM16 3v2h3v3h2V5c0-1.1-.9-2-2-2zM3 10h2v4H3zM19 10h2v4h-2zM3 16v3c0 1.1.9 2 2 2h3v-2H5v-3z" +
-      "M10 19h4v2h-4zM19 16v3h-3v2h3c1.1 0 2-.9 2-2v-3z",
-  )
   val Guides = icon(
     "M20 2H4c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zM8 20H4v-4h4v4zm0-6H4v-4h4v4zm0-6H4V4h4v4zm6 12h-4v-4h4v4z" +
       "m0-6h-4v-4h4v4zm0-6h-4V4h4v4zm6 12h-4v-4h4v4zm0-6h-4v-4h4v4zm0-6h-4V4h4v4z",
@@ -91,6 +87,10 @@ internal object EditorIcons {
   val Box = icon("M3 3v18h18V3H3zm16 16H5V5h14v14z")
   val Oval = icon("M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8z")
   val Bubble = icon("M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm0 14H6l-2 2V4h16v12z")
+  val Shapes = icon("M3 3h11v5h-2V5H5v7h3v2H3zM15 9a6 6 0 1 1 0 12a6 6 0 1 1 0-12zM15 11a4 4 0 1 0 0 8a4 4 0 1 0 0-8z", evenOdd = true)
+  val Stroke = icon("M3 5h18v1.5H3zM3 9.5h18v3H3zM3 15.5h18v5H3z")
+  val TextSize = icon("M9 4v3h5v12h3V7h5V4H9zm-6 8h3v7h3v-7h3V9H3v3z")
+  val Filled = icon("M3 3h18v18H3z")
   val Text = icon("M5 4v3h5.5v12h3V7H19V4z")
   val Signature = icon("M4 7l3.94 2.63C7.4 12.1 6 14.8 6 16.5 6 18 6.9 19 8.2 19c2.6 0 5.1-3.9 5.1-3.9s-.2 2.4 1.7 2.4c1.5 0 2.5-1.3 3-2v3h2v-6h-2s-1.4 3-2.8 3c-.9 0-.6-1.9-.6-1.9L13 13s-2.9 4-4.7 4C7.8 17 8 16 8.4 15c.8-2.2 2.6-6.2 2.6-9 0-1.7-.7-3-2-3C7 3 5 5 4 7z")
   val Play = icon("M8 5v14l11-7z")

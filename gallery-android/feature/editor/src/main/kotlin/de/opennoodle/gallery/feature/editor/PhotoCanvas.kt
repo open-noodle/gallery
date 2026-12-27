@@ -4,6 +4,9 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateCentroid
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
@@ -20,10 +23,12 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.center
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -33,7 +38,9 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -53,6 +60,7 @@ import de.opennoodle.gallery.core.rest.editor.Grip
 import de.opennoodle.gallery.core.rest.editor.GuideStep
 import de.opennoodle.gallery.core.rest.editor.MarkupMark
 import de.opennoodle.gallery.core.rest.editor.Orientation
+import de.opennoodle.gallery.core.rest.editor.StageZoom
 import de.opennoodle.gallery.core.rest.editor.Straighten
 import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.tr
@@ -74,6 +82,14 @@ internal fun placement(canvas: Size, frame: CropFrame, margin: Float): Placement
   val scale = min((canvas.width - 2 * margin).coerceAtLeast(1f) / w, (canvas.height - 2 * margin).coerceAtLeast(1f) / h)
   val size = Size(w * scale, h * scale)
   return Placement(Rect(Offset((canvas.width - size.width) / 2, (canvas.height - size.height) / 2), size), scale)
+}
+
+/** The same photo, zoomed on a [canvas]. It is larger itself, so what lies on it keeps its size under a finger. */
+internal fun Placement.zoomed(zoom: StageZoom, canvas: Size): Placement {
+  if (!zoom.isZoomed) return this
+  val at = zoom.kept(StageZoom.Sides(rect.width.toDouble(), rect.height.toDouble(), canvas.width.toDouble(), canvas.height.toDouble()))
+  val size = rect.size * at.scale.toFloat()
+  return Placement(Rect(rect.center + Offset(at.x.toFloat(), at.y.toFloat()) - Offset(size.width / 2, size.height / 2), size), scale * at.scale.toFloat())
 }
 
 /** Which grip is under [at], the corners first, then the sides, then the frame itself; null outside. */
@@ -101,8 +117,8 @@ internal fun gripAt(at: Offset, shown: Rect, reach: Float): Grip? {
 /**
  * The photo as it will be: [picture] (the unedited one, its colours already drawn) straightened by [degrees], turned and mirrored as
  * [frame] says, the part outside the crop dimmed. With [cropping] the frame has handles and guide lines: a finger moves it ([onMove])
- * until it lets go ([onSettle]), and a screen reader moves each side as a value of its own. While [drawing] the finger draws a new
- * box instead ([onDraw]). A turn or a mirror plays as one spring of the whole layer. With [onTap] a tap on the photo tells where it
+ * until it lets go ([onSettle]), and a screen reader moves each side as a value of its own. Two fingers zoom unless the crop [isWhole],
+ * and one moves the zoomed photo where there is no [pad] to take it. A turn or a mirror plays as one spring of the whole layer. With [onTap] a tap on the photo tells where it
  * was, in parts of the photo as seen, and [tapped] is marked for a moment; for a screen reader the Focus slider does the same. [marks]
  * are drawn on the photo, and [pad] lies over it, told where the photo is.
  */
@@ -112,11 +128,10 @@ internal fun PhotoCanvas(
   degrees: Double,
   frame: CropFrame,
   cropping: Boolean,
-  drawing: Boolean,
+  isWhole: Boolean,
   guide: CropGuideChoice,
   straightening: Boolean,
   onMove: (Frame, Grip, Double, Double) -> Unit,
-  onDraw: (Offset, Offset, Float) -> Unit,
   onSettle: () -> Unit,
   modifier: Modifier = Modifier,
   tapped: Tapped? = null,
@@ -132,10 +147,10 @@ internal fun PhotoCanvas(
   val current by rememberUpdatedState(frame)
   val move by rememberUpdatedState(onMove)
   val settle by rememberUpdatedState(onSettle)
-  val draws by rememberUpdatedState(drawing)
-  val draw by rememberUpdatedState(onDraw)
-  val pressed = remember { mutableStateOf(Offset.Zero) }
-  val leastBox = with(density) { 50.dp.toPx() }
+  val zooms by rememberUpdatedState(!isWhole)
+  val pans by rememberUpdatedState(pad == null)
+  var zoom by remember { mutableStateOf(StageZoom()) }
+  LaunchedEffect(isWhole) { if (isWhole) zoom = StageZoom() }
 
   val tap by rememberUpdatedState(onTap)
   val mark = remember { Animatable(0f) }
@@ -155,6 +170,7 @@ internal fun PhotoCanvas(
     val before = last
     last = frame.orientation
     if (before == frame.orientation) return@LaunchedEffect
+    zoom = StageZoom()
     when (val kind = change(before, frame.orientation)) {
       is Change.Turn -> {
         turn.snapTo(-90f * kind.quarters)
@@ -172,9 +188,37 @@ internal fun PhotoCanvas(
     }
   }
 
-  BoxWithConstraints(modifier.fillMaxSize().testTag("editor-canvas")) {
+  val fingers = Modifier.pointerInput(Unit) {
+    awaitEachGesture {
+      awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+      var isMoving = false
+      var way = Offset.Zero
+      do {
+        // Before what lies on the photo, which sees that they are two and lets go.
+        val event = awaitPointerEvent(PointerEventPass.Initial)
+        val stage = Size(size.width.toFloat(), size.height.toFloat())
+        val sides = placement(stage, current, margin).rect.let { StageZoom.Sides(it.width.toDouble(), it.height.toDouble(), stage.width.toDouble(), stage.height.toDouble()) }
+        val down = event.changes.count { it.pressed && it.previousPressed }
+        if (zooms && down > 1) {
+          isMoving = true
+          val by = event.calculatePan()
+          val at = event.calculateCentroid() - stage.center
+          zoom = zoom.kept(sides).moved(by.x.toDouble(), by.y.toDouble(), sides).pinched(event.calculateZoom().toDouble(), at.x.toDouble(), at.y.toDouble(), sides)
+        } else if (zooms && pans && down == 1 && zoom.isZoomed) {
+          val by = event.calculatePan()
+          way += by
+          if (!isMoving && way.getDistance() > viewConfiguration.touchSlop) isMoving = true
+          if (isMoving) zoom = zoom.kept(sides).moved(by.x.toDouble(), by.y.toDouble(), sides)
+        }
+        if (isMoving) event.changes.forEach { if (it.positionChanged()) it.consume() }
+      } while (event.changes.any { it.pressed })
+    }
+  }
+
+  BoxWithConstraints(modifier.fillMaxSize().clipToBounds().testTag("editor-canvas").then(fingers)) {
     val canvas = with(density) { Size(maxWidth.toPx(), maxHeight.toPx()) }
-    val place = placement(canvas, frame, margin)
+    val fitted = placement(canvas, frame, margin)
+    val place = fitted.zoomed(zoom, canvas)
     val shown = frame.frame.let { Rect(place.rect.left + it.left.toFloat() * place.scale, place.rect.top + it.top.toFloat() * place.scale, place.rect.left + it.right.toFloat() * place.scale, place.rect.top + it.bottom.toFloat() * place.scale) }
     val inFrame = FramePlace(place.rect, frame.orientation, degrees, density.density)
     var dragging by remember { mutableStateOf(false) }
@@ -185,7 +229,7 @@ internal fun PhotoCanvas(
           rotationZ = turn.value
           // While a quarter turn plays, the photo keeps the size it had before it.
           val sideways = abs(turn.value) % 180f
-          val other = placement(Size(canvas.width, canvas.height), frame.copy(orientation = frame.orientation.turned(1)), margin).scale / place.scale
+          val other = placement(Size(canvas.width, canvas.height), frame.copy(orientation = frame.orientation.turned(1)), margin).scale / fitted.scale
           val s = 1f + (other - 1f) * (min(sideways, 180f - sideways) / 90f)
           scaleX = s * flipX.value
           scaleY = s * flipY.value
@@ -193,54 +237,43 @@ internal fun PhotoCanvas(
         .then(
           if (onTap == null) Modifier else Modifier.pointerInput(Unit) {
             detectTapGestures { at ->
-              val r = placement(Size(size.width.toFloat(), size.height.toFloat()), current, margin).rect
+              val stage = Size(size.width.toFloat(), size.height.toFloat())
+              val r = placement(stage, current, margin).zoomed(zoom, stage).rect
               if (r.contains(at)) tap?.invoke((at.x - r.left) / r.width, (at.y - r.top) / r.height)
             }
           },
         )
         .then(
-          // A drag tells where it began to count as one; a box starts where the finger came down.
           if (!cropping) Modifier else Modifier.pointerInput(Unit) {
-            awaitEachGesture { pressed.value = awaitFirstDown(requireUnconsumed = false).position }
-          }.pointerInput(Unit) {
             var start: Frame? = null
             var grip: Grip? = null
             var total = Offset.Zero
-            var corner: Offset? = null
             detectDragGestures(
               onDragStart = { at ->
                 val p = placement(Size(size.width.toFloat(), size.height.toFloat()), current, margin)
                 val f = current.frame
                 val r = Rect(p.rect.left + f.left.toFloat() * p.scale, p.rect.top + f.top.toFloat() * p.scale, p.rect.left + f.right.toFloat() * p.scale, p.rect.top + f.bottom.toFloat() * p.scale)
-                corner = if (draws) (pressed.value - p.rect.topLeft) / p.scale else null
-                grip = if (draws) null else gripAt(at, r, reach)
+                grip = gripAt(at, r, reach)
                 start = f
                 total = Offset.Zero
-                if (grip != null || corner != null) {
+                if (grip != null) {
                   dragging = true
                   haptics.play(Haptic.DragStart)
                 }
               },
               onDragEnd = {
-                if (grip != null || corner != null) settle()
+                if (grip != null) settle()
                 grip = null
-                corner = null
                 dragging = false
               },
               onDragCancel = {
-                if (grip != null || corner != null) settle()
+                if (grip != null) settle()
                 grip = null
-                corner = null
                 dragging = false
               },
             ) { change, amount ->
               total += amount
               val p = placement(Size(size.width.toFloat(), size.height.toFloat()), current, margin)
-              corner?.let {
-                change.consume()
-                draw(it, (change.position - p.rect.topLeft) / p.scale, leastBox / p.scale)
-                return@detectDragGestures
-              }
               val g = grip ?: return@detectDragGestures
               change.consume()
               move(start!!, g, (total.x / p.scale).toDouble(), (total.y / p.scale).toDouble())

@@ -58,7 +58,7 @@ class MarkupFixtureTest(private val case: FixtureCase) {
 object MarkupRunner : SuiteRunner {
   override val suite = "markup"
   override val supportedTags = setOf("fork")
-  override val functions = setOf("toFrame", "toPhoto", "photoMatrix", "unitOf", "cornersFor", "boxOf", "markAt", "neaten", "loupeOf", "magnify")
+  override val functions = setOf("toFrame", "toPhoto", "photoMatrix", "unitOf", "cornersFor", "boxOf", "markAt", "freePlace", "neaten", "loupeOf", "magnify")
 
   override fun run(fn: String, input: JsonObject): JsonElement = when (fn) {
     "toFrame" -> JsonArray(points(input.getValue("places")).map(view(input)::toFrame).map { whole(1000.0, it.x, it.y) })
@@ -74,6 +74,10 @@ object MarkupRunner : SuiteRunner {
       val marks = input.getValue("marks").jsonArray.map(::mark)
       val slack = input.getValue("slack").jsonPrimitive.double
       JsonArray(points(input.getValue("places")).map { JsonPrimitive(canvas(input).indexOf(marks, it, slack) ?: -1) })
+    }
+    "freePlace" -> {
+      val (x, y, width, height) = numbers(input.getValue("box"))
+      view(input).freePlace(input.getValue("marks").jsonArray.map(::mark), MarkupBox(x, y, width, height)).let { whole(1000.0, it.x, it.y) }
     }
     "neaten" -> NeatShape.of(points(input.getValue("points")))?.let { shape ->
       buildJsonObject {

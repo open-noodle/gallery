@@ -10,7 +10,9 @@ import UIMotion
 public struct EditorScreen: View {
   @State private var model: EditorModel
   @Environment(\.strings) private var tr
-  @State private var panel: CGFloat = 300
+  @State private var panel: CGFloat = 272
+  @FocusState private var isTyping: Bool
+  @Environment(\.verticalSizeClass) private var height
 
   public init(_ model: EditorModel) { _model = State(initialValue: model) }
 
@@ -36,20 +38,32 @@ public struct EditorScreen: View {
   }
 
   @ToolbarContentBuilder private var bar: some ToolbarContent {
+    if model.phase == .ready {
+      ToolbarItem(placement: .principal) { StepButtons(model: model) }
+    }
     ToolbarItem(placement: .cancellationAction) {
       Button(tr(S.cancel), systemImage: "xmark", role: .cancel) { model.close() }
         .disabled(model.isSaving)
         .keyboardShortcut(.cancelAction)
         .accessibilityIdentifier("editor-cancel")
     }
-    if model.offersCopy, !model.isSaving, !model.needsServer {
+    if model.phase == .ready, !model.isSaving {
       ToolbarItem(placement: .topBarTrailing) {
-        Menu(tr(S.editor_save_more), systemImage: "ellipsis") {
-          Button(tr(S.editor_save_copy), systemImage: "plus.square.on.square") { Task { await model.saveCopy() } }
-            .disabled(!model.canSaveCopy)
-            .accessibilityIdentifier("editor-save-copy")
+        Menu(tr(S.more), systemImage: "ellipsis") {
+          if model.offersCopy, !model.needsServer {
+            Button(tr(S.editor_save_copy), systemImage: "plus.square.on.square") { Task { await model.saveCopy() } }
+              .disabled(!model.canSaveCopy)
+              .accessibilityIdentifier("editor-save-copy")
+          }
+          // Undo brings it all back.
+          Button(
+            tr(model.tool == .trim ? S.editor_trim_reset_to_full_duration : S.editor_reset_all_changes), systemImage: "arrow.counterclockwise",
+            role: .destructive
+          ) { model.reset() }
+            .disabled(!model.canReset)
+            .accessibilityIdentifier("editor-reset")
         }
-        .accessibilityIdentifier("editor-save-more")
+        .accessibilityIdentifier("editor-more")
       }
     }
     ToolbarItem(placement: .confirmationAction) {
@@ -85,29 +99,54 @@ public struct EditorScreen: View {
     }
   }
 
+  /// A phone on its side: the tools lie beside the photo, which would have no room above them.
+  private var isLow: Bool { height == .compact }
+
   private var ready: some View {
-    VStack(spacing: 0) {
+    let takesItsOwn = model.tool == .trim || isTyping
+    return (isLow ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))) {
       Group {
         if model.tool == .trim { TrimPreview(model: model) } else { CropStage(model: model) }
       }
       .frame(maxWidth: .infinity, maxHeight: .infinity)
       .background(Color.black)
       .disabled(model.isSaving)
+      tools
+        .frame(width: isLow ? 360 : nil, height: isLow || takesItsOwn ? nil : panel)
+        .fixedSize(horizontal: false, vertical: !isLow && takesItsOwn)
+        .frame(maxHeight: isLow ? .infinity : nil, alignment: .top)
+        .background(.bar)
+    }
+    // One height for every tool, so that the photo stays where it is; what does not fit scrolls.
+    .onGeometryChange(for: CGFloat.self) { [isLow] in isLow ? $0.size.height : min(max($0.size.height * 0.38, 200), 272) } action: { if !isTyping { panel = $0 } }
+  }
+
+  /// The tabs stay in sight above what scrolls. The keyboard, and a finger that signs, leave no room for them.
+  private var tools: some View {
+    VStack(spacing: 0) {
+      if imageTools.count > 1, !isTyping, !(model.tool == .markup && model.markup.isSigning) {
+        Group {
+          if imageTools.count > 4 {
+            tabs
+          } else {
+            Picker(tr(S.editor), selection: $model.tool) {
+              ForEach(imageTools, id: \.self) { tool in Text(tr(title(tool))).tag(tool) }
+            }
+            .pickerStyle(.segmented)
+            .accessibilityIdentifier("editor-tools")
+          }
+        }
+        .padding(.horizontal, 20)
+        .padding(.top, 12)
+        .frame(maxWidth: 640)
+        .frame(maxWidth: .infinity)
+      }
       ScrollView {
         VStack(spacing: 16) {
-          if model.hasUnknownEdits { Notice(tr(S.editor_unknown_edits), .note) }
-          if !model.notes.isEmpty {
-            Notice(model.notes.map { tr($0) }.joined(separator: " "), .note).accessibilityIdentifier("editor-device-note")
-          }
-          if imageTools.count > 1 {
-            if imageTools.count > 4 {
-              tabs
-            } else {
-              Picker(tr(S.editor), selection: $model.tool) {
-                ForEach(imageTools, id: \.self) { tool in Text(tr(title(tool))).tag(tool) }
-              }
-              .pickerStyle(.segmented)
-              .accessibilityIdentifier("editor-tools")
+          if !isTyping {
+            if model.hasUnknownEdits { Notice(tr(S.editor_unknown_edits), .note) }
+            if !model.notes.isEmpty {
+              Notice(model.notes.map { tr($0) }.joined(separator: " "), .note).accessibilityIdentifier("editor-device-note")
             }
           }
           switch model.tool {
@@ -115,34 +154,21 @@ public struct EditorScreen: View {
           case .transform: CropControls(model: model)
           case .adjust: AdjustControls(model: model)
           case .portrait: PortraitControls(model: model)
-          case .markup: MarkupControls(model: model)
+          case .markup: MarkupControls(model: model, isTyping: $isTyping, room: panel)
           case .trim: TrimControls(model: model)
-          }
-          HStack {
-            Spacer()
-            Button(model.tool == .trim ? tr(S.editor_trim_reset_to_full_duration) : tr(S.editor_reset_all_changes)) {
-              model.reset()
-            }
-            .button(.secondary)
-            .disabled(!model.canReset || model.isSaving)
-            .accessibilityIdentifier("editor-reset")
           }
         }
         .padding(.horizontal, 20)
-        .padding(.vertical, 16)
+        .padding(.vertical, 12)
         .frame(maxWidth: 640)
         .frame(maxWidth: .infinity)
-        .disabled(model.isSaving)
       }
       .scrollBounceBehavior(.basedOnSize)
       // A finger that signs does not scroll.
       .scrollDisabled(model.tool == .markup && model.markup.isSigning)
-      .frame(maxHeight: panel)
-      .fixedSize(horizontal: false, vertical: true)
-      .background(.bar)
     }
-    // Half of the screen at most: the crop tools fit without scrolling on a phone, and a phone on its side keeps its photo.
-    .onGeometryChange(for: CGFloat.self) { min(max($0.size.height / 2, 200), 400) } action: { panel = $0 }
+    .contentShape(Rectangle())
+    .disabled(model.isSaving)
   }
 
   private var imageTools: [EditorTool] {

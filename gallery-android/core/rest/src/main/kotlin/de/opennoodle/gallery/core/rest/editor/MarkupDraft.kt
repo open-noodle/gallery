@@ -70,12 +70,16 @@ data class MarkupDraft(
   private val move: Move? = null,
   /** The drawing when the finger went down. */
   private val before: List<MarkupMark>? = null,
+  private val selectedBefore: Int? = null,
 ) {
   data class Stroke(val start: MarkupPoint, val last: MarkupPoint, val path: List<MarkupPoint>, val isNeat: Boolean = false)
 
   data class Move(val start: MarkupPoint, val points: List<Double>, val handle: Int?)
 
   val selected: MarkupMark? get() = if (tool == MarkupTool.Select) selection?.let(marks::getOrNull) else null
+
+  /** Something selected is under a finger. */
+  val isMoving: Boolean get() = move != null
 
   /** How many places the line under the finger has; it changes whenever the line grew, and is null once it can be no shape. */
   val growing: Int? get() = stroke?.takeIf { !it.isNeat && !isRuler }?.path?.size
@@ -134,14 +138,16 @@ data class MarkupDraft(
 
   // Adding
 
-  /** Puts something in the middle of [region], which is what the crop keeps of the frame. A signature needs one that was made. */
+  /**
+   * Puts something in the middle of [region], which is what the crop keeps of the frame, or beside what was added there before. A
+   * signature needs one that was made.
+   */
   fun add(kind: MarkupKind, region: MarkupBox, canvas: MarkupCanvas, text: String = "", signature: Signature? = null): MarkupDraft {
     if (kind == MarkupKind.Signature && signature == null) return choose(MarkupTool.Select).copy(isSigning = true)
     if (marks.size >= MOST_MARKS) return this
     val view = canvas.view
     val size = min(region.width, region.height)
-    val x = region.x + region.width / 2
-    val y = region.y + region.height / 2
+    val (x, y) = view.freePlace(marks, region)
     fun place(dx: Double, dy: Double) = view.toPhoto(MarkupPoint(x + dx, y + dy)).let { listOf(it.x, it.y) }
     fun box(width: Double, height: Double): List<Double> {
       val across = if (view.isSideways) height else width
@@ -191,7 +197,7 @@ data class MarkupDraft(
   /** [reach] is how near a handle has to be touched, [slack] how near a drawing. */
   fun press(p: MarkupPoint, slack: Double, reach: Double, canvas: MarkupCanvas): MarkupDraft {
     val calm = cancel().finishText()
-    val held = calm.copy(before = calm.marks, isOpen = true)
+    val held = calm.copy(before = calm.marks, selectedBefore = calm.selection, isOpen = true)
     return when (tool) {
       MarkupTool.Eraser -> held.erased(p, slack, canvas)
       MarkupTool.Select -> {
@@ -219,7 +225,7 @@ data class MarkupDraft(
   fun release(): MarkupDraft = if (before == null) this else copy(isOpen = false, stroke = null, move = null, before = null)
 
   /** What is being drawn or moved goes back: a second finger came down. */
-  fun cancel(): MarkupDraft = if (before == null) this else copy(marks = before, isOpen = false, stroke = null, move = null, before = null)
+  fun cancel(): MarkupDraft = if (before == null) this else copy(marks = before, selection = selectedBefore, isOpen = false, stroke = null, move = null, before = null)
 
   /** Moves the selected mark by so much, as the screen shows it. */
   fun nudge(right: Double, down: Double, canvas: MarkupCanvas): MarkupDraft {

@@ -57,6 +57,8 @@ public struct MarkupDraft: Equatable, Sendable {
   private var step = 0
   /// A slider that is moved further is one step.
   private var group: String?
+  /// Another number for every step: the same one while a step goes on.
+  public private(set) var stepNumber = 0
 
   private struct Stroke: Equatable {
     var start: MarkupPoint
@@ -73,6 +75,7 @@ public struct MarkupDraft: Equatable, Sendable {
   private var move: Move?
   /// The drawing when the finger went down.
   private var before: [MarkupMark]?
+  private var selectedBefore: Int?
 
   public init(_ marks: [MarkupMark] = []) {
     self.marks = marks
@@ -85,6 +88,10 @@ public struct MarkupDraft: Equatable, Sendable {
   }
 
   public var isDrawing: Bool { stroke != nil }
+  /// A finger draws, erases or moves something.
+  public var isTouched: Bool { before != nil }
+  /// Something selected is under a finger.
+  public var isMoving: Bool { move != nil }
 
   // MARK: Tools
 
@@ -157,6 +164,17 @@ public struct MarkupDraft: Equatable, Sendable {
   public var canUndo: Bool { step > 0 && !isBusy }
   public var canRedo: Bool { step < steps.count - 1 && !isBusy }
   private var isBusy: Bool { stroke != nil || move != nil }
+  /// Nothing is under a finger or being typed: what is drawn is a step.
+  public var isSettled: Bool { before == nil && marks == steps[step] }
+
+  /// Another drawing takes the place of this one, with the same tools. It has no way back of its own.
+  public mutating func show(_ marks: [MarkupMark]) {
+    (before, stroke, move, group) = (nil, nil, nil, nil)
+    if marks != self.marks { selection = nil }
+    self.marks = marks
+    (steps, step) = ([marks], 0)
+    stepNumber += 1
+  }
 
   public mutating func undo() { go(step - 1) }
   public mutating func redo() { go(step + 1) }
@@ -167,6 +185,7 @@ public struct MarkupDraft: Equatable, Sendable {
     marks = steps[to]
     selection = nil
     group = nil
+    stepNumber += 1
   }
 
   private mutating func commit(_ group: String? = nil) {
@@ -178,6 +197,7 @@ public struct MarkupDraft: Equatable, Sendable {
       steps.removeSubrange((step + 1)...)
       steps.append(marks)
       step += 1
+      stepNumber += 1
     }
     self.group = group
   }
@@ -193,7 +213,8 @@ public struct MarkupDraft: Equatable, Sendable {
 
   // MARK: Adding
 
-  /// Puts something in the middle of `region`, which is what the crop keeps of the frame. A signature needs one that was made.
+  /// Puts something in the middle of `region`, which is what the crop keeps of the frame, or beside what was added there before. A
+  /// signature needs one that was made.
   public mutating func add(_ kind: MarkupKind, text: String = "", signature: Signature? = nil, in region: MarkupBox, _ canvas: MarkupCanvas) {
     if kind == .signature, signature == nil {
       choose(.select)
@@ -202,7 +223,7 @@ public struct MarkupDraft: Equatable, Sendable {
     }
     guard marks.count < Self.mostMarks else { return }
     let view = canvas.view, size = min(region.width, region.height)
-    let x = region.x + region.width / 2, y = region.y + region.height / 2
+    let free = view.freePlace(among: marks, in: region), x = free.x, y = free.y
     func place(_ dx: Double, _ dy: Double) -> [Double] {
       let p = view.toPhoto(MarkupPoint(x + dx, y + dy))
       return [p.x, p.y]
@@ -265,7 +286,7 @@ public struct MarkupDraft: Equatable, Sendable {
   public mutating func press(_ p: MarkupPoint, slack: Double, reach: Double, _ canvas: MarkupCanvas) {
     cancel()
     finishText()
-    before = marks
+    (before, selectedBefore) = (marks, selection)
     switch tool {
     case .eraser: erase(p, slack, canvas)
     case .select:
@@ -302,7 +323,7 @@ public struct MarkupDraft: Equatable, Sendable {
 
   /// What is being drawn or moved goes back: a second finger came down.
   public mutating func cancel() {
-    if let before { marks = before }
+    if let before { (marks, selection) = (before, selectedBefore) }
     (before, stroke, move) = (nil, nil, nil)
   }
 

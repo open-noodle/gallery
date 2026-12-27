@@ -299,3 +299,26 @@ public struct NeatShape: Hashable, Sendable {
     self.to = to
   }
 }
+
+extension MarkupView {
+  /// The middle of `region`, or a place near it, as the screen shows it, where nothing that was added lies yet (`freePlace` of the
+  /// web): one row further down, a little further to the right, then other columns.
+  public func freePlace(among marks: [MarkupMark], in region: MarkupBox) -> MarkupPoint {
+    let size = min(region.width, region.height), middle = MarkupPoint(region.x + region.width / 2, region.y + region.height / 2)
+    let taken: [MarkupPoint] = marks.compactMap { mark in
+      let places = MarkupMark.places(mark.points)
+      guard !mark.kind.isFreehand, let first = places.first else { return nil }
+      guard mark.kind != .magnifier, places.count > 1 else { return toFrame(first) }
+      return toFrame(MarkupPoint((first.x + places[1].x) / 2, (first.y + places[1].y) / 2))
+    }
+    let angle = -Double(rotation) * .pi / 180
+    for column in [0.0, 1, -1] {
+      for row in [0.0, 1, 2, -1, -2] {
+        let right = (column * 0.18 + row * 0.06) * size, down = row * 0.15 * size
+        let place = MarkupPoint(middle.x + cos(angle) * right - sin(angle) * down, middle.y + sin(angle) * right + cos(angle) * down)
+        if taken.allSatisfy({ $0.distance(to: place) >= size * 0.05 }) { return place }
+      }
+    }
+    return middle
+  }
+}

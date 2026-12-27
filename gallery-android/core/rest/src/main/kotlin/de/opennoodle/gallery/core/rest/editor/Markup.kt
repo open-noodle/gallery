@@ -5,6 +5,7 @@ import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.sin
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -304,4 +305,27 @@ class MarkupUpload(
 /** Makes the pictures of a drawing: only this device has the fonts. [longest] is the photo's long edge in pixels. */
 fun interface MarkupDrawer {
   suspend fun draw(marks: List<MarkupMark>, view: MarkupView, longest: Int): MarkupUpload
+}
+
+/**
+ * The middle of [region], or a place near it, as the screen shows it, where nothing that was added lies yet (`freePlace` of the
+ * web): one row further down, a little further to the right, then other columns.
+ */
+fun MarkupView.freePlace(marks: List<MarkupMark>, region: MarkupBox): MarkupPoint {
+  val size = min(region.width, region.height)
+  val middle = MarkupPoint(region.x + region.width / 2, region.y + region.height / 2)
+  val taken = marks.filter { !it.kind.isFreehand }.mapNotNull { mark ->
+    val places = MarkupMark.places(mark.points)
+    val first = places.firstOrNull() ?: return@mapNotNull null
+    val last = places.getOrNull(1)?.takeIf { mark.kind != MarkupKind.Magnifier } ?: first
+    toFrame(MarkupPoint((first.x + last.x) / 2, (first.y + last.y) / 2))
+  }
+  val angle = -rotation * PI / 180
+  for (column in listOf(0, 1, -1)) for (row in listOf(0, 1, 2, -1, -2)) {
+    val right = (column * 0.18 + row * 0.06) * size
+    val down = row * 0.15 * size
+    val place = MarkupPoint(middle.x + cos(angle) * right - sin(angle) * down, middle.y + sin(angle) * right + cos(angle) * down)
+    if (taken.all { it.distance(place) >= size * 0.05 }) return place
+  }
+  return middle
 }

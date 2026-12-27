@@ -35,23 +35,16 @@ struct CropControls: View {
       }
       if model.support.straighten { straighten }
       HStack {
-        Button(tr(S.editor_draw_box), systemImage: "rectangle.dashed") {
-          model.isDrawing.toggle()
-          model.services.feel(.tick)
-        }
-        .button(model.isDrawing ? .main : .secondary)
-        .accessibilityAddTraits(model.isDrawing ? .isSelected : [])
-        .accessibilityIdentifier("editor-draw-box")
+        if model.support.straighten { level }
         Spacer()
         guides
       }
-      if model.isDrawing { hint(S.editor_draw_box_hint) }
+      if let said = model.straightened { hint(said == .already ? S.editor_straighten_already : S.editor_straighten_unclear) }
     }
     .disabled(!on)
   }
 
-  @ViewBuilder private var straighten: some View {
-    @Bindable var model = model
+  private var straighten: some View {
     VStack(alignment: .leading, spacing: 2) {
       HStack {
         Text(tr(S.editor_adjust_straighten))
@@ -65,13 +58,12 @@ struct CropControls: View {
     }
     .contentShape(Rectangle())
     .onTapGesture(count: 2) { model.shownDegrees = 0 }
-    HStack {
-      Button(tr(S.editor_straighten_auto), systemImage: "level") { Task { await model.straightenAutomatically() } }
-        .button(.secondary)
-        .accessibilityIdentifier("editor-straighten-auto")
-      Spacer()
-    }
-    if let said = model.straightened { hint(said == .already ? S.editor_straighten_already : S.editor_straighten_unclear) }
+  }
+
+  private var level: some View {
+    Button(tr(S.editor_straighten_auto), systemImage: "level") { Task { await model.straightenAutomatically() } }
+      .button(.secondary)
+      .accessibilityIdentifier("editor-straighten-auto")
   }
 
   private var guides: some View {
@@ -159,19 +151,23 @@ struct LooksControls: View {
         }
         .padding(2)
       }
-      if let look = model.look {
-        VStack(alignment: .leading, spacing: 2) {
-          HStack {
-            Text(tr(S.editor_strength))
-            Spacer()
-            Text((model.lookStrength / 100).formatted(.percent.precision(.fractionLength(0)).locale(tr.locale.locale)))
-              .monospacedDigit().foregroundStyle(.secondary)
-          }
-          Slider(value: Binding { model.lookStrength } set: { model.choose(look, strength: $0) }, in: 10...100, step: 1)
-            .accessibilityLabel(tr(S.editor_strength))
-            .accessibilityIdentifier("look-strength")
+      // Always there, so that nothing moves when a look is chosen.
+      VStack(alignment: .leading, spacing: 2) {
+        HStack {
+          Text(tr(S.editor_strength))
+          Spacer()
+          Text((model.lookStrength / 100).formatted(.percent.precision(.fractionLength(0)).locale(tr.locale.locale)))
+            .monospacedDigit().foregroundStyle(.secondary)
         }
+        Slider(
+          value: Binding { model.lookStrength } set: { if let look = model.look { model.choose(look, strength: $0) } }, in: 10...100, step: 1,
+          onEditingChanged: model.hold
+        )
+        .accessibilityLabel(tr(S.editor_strength))
+        .accessibilityIdentifier("look-strength")
       }
+      .opacity(model.look == nil ? 0.4 : 1)
+      .disabled(model.look == nil)
       HStack {
         AutoButton(model: model)
         Spacer()
@@ -305,7 +301,7 @@ struct AdjustControls: View {
         Text(number.formatted(.number.sign(strategy: .always(includingZero: false)).locale(tr.locale.locale)))
           .monospacedDigit().foregroundStyle(.secondary)
       }
-      Slider(value: value, in: amount.range, step: 1)
+      Slider(value: value, in: amount.range, step: 1, onEditingChanged: model.hold)
         .accessibilityLabel(tr(title))
         .accessibilityIdentifier("adjust-\(amount.rawValue)")
     }

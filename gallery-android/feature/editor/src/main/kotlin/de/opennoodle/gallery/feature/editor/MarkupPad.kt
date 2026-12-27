@@ -51,6 +51,7 @@ import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import de.opennoodle.gallery.core.rest.editor.EditSession
 import de.opennoodle.gallery.core.rest.editor.EditorState
@@ -130,6 +131,22 @@ internal data class FramePlace(val rect: Rect, val orientation: Orientation, val
     return MarkupPoint(((from.x + width / 2) / density).toDouble(), ((from.y + height / 2) / density).toDouble())
   }
 
+  /** A place of the frame on the canvas, in pixels. */
+  fun toCanvas(at: MarkupPoint): Offset {
+    var from = Offset(at.x.toFloat() * density - width / 2, at.y.toFloat() * density - height / 2)
+    repeat(orientation.quarterTurns.mod(4)) { from = Offset(-from.y, from.x) }
+    return from + rect.center
+  }
+
+  /** What [mark] takes on the canvas with the frame around it, upright however the photo is turned. */
+  fun around(mark: MarkupMark): Rect {
+    val box = MarkupDrawing.canvas(view).box(mark)
+    val more = edge(mark, view)
+    val a = toCanvas(MarkupPoint(box.x - more, box.y - more))
+    val b = toCanvas(MarkupPoint(box.x + box.width + more, box.y + box.height + more))
+    return Rect(minOf(a.x, b.x), minOf(a.y, b.y), maxOf(a.x, b.x), maxOf(a.y, b.y))
+  }
+
   fun DrawScope.inFrame(draw: DrawScope.() -> Unit) = withTransform({
     translate(rect.center.x, rect.center.y)
     rotate(orientation.quarterTurns * 90f, Offset.Zero)
@@ -139,6 +156,9 @@ internal data class FramePlace(val rect: Rect, val orientation: Orientation, val
     scale(dp, dp, Offset.Zero)
   }, draw)
 }
+
+/** How far the frame of what is selected is from it. */
+private fun edge(mark: MarkupMark, view: MarkupView) = (if (mark.kind == MarkupKind.Text) 0.0 else mark.width * view.unit) / 2 + 6
 
 /** What is drawn on the photo, over it. */
 internal fun DrawScope.drawMarks(marks: List<MarkupMark>, place: FramePlace) {
@@ -170,6 +190,10 @@ internal fun MarkupPad(desk: MarkupDesk, draft: MarkupDraft, place: FramePlace, 
   val at by rememberUpdatedState(place)
   val on by rememberUpdatedState(canvas)
 
+  // The keys are for what was just added too, before anyone touches it. A text has a field of its own.
+  LaunchedEffect(draft.selection) {
+    if (enabled && draft.selected != null && draft.selected?.kind != MarkupKind.Text) focus.requestFocus()
+  }
   LaunchedEffect(draft.growing) {
     if (draft.growing == null) return@LaunchedEffect
     delay(HOLD_MS)
@@ -220,7 +244,7 @@ internal fun MarkupPad(desk: MarkupDesk, draft: MarkupDraft, place: FramePlace, 
     with(place) {
       inFrame {
         val box = canvas.box(mark)
-        val around = ((if (mark.kind == MarkupKind.Text) 0.0 else mark.width * canvas.view.unit) / 2 + 6).toFloat()
+        val around = edge(mark, canvas.view).toFloat()
         val corner = Offset(box.x.toFloat() - around, box.y.toFloat() - around)
         val size = Size(box.width.toFloat() + 2 * around, box.height.toFloat() + 2 * around)
         // Seen on a white sky too.
@@ -253,7 +277,7 @@ private fun moved(event: KeyEvent, desk: MarkupDesk, canvas: MarkupCanvas): Bool
 
 /** Where a signature is drawn. It is kept on this device only. */
 @Composable
-internal fun SignaturePad(enabled: Boolean, onCancel: () -> Unit, onUse: (Signature) -> Unit) {
+internal fun SignaturePad(height: Dp, enabled: Boolean, onCancel: () -> Unit, onUse: (Signature) -> Unit) {
   var lines by remember { mutableStateOf(emptyList<List<MarkupPoint>>()) }
   val signature = remember(lines) { Signature.drawn(lines) }
   val label = tr(S.editor_markup_signature)
@@ -267,7 +291,7 @@ internal fun SignaturePad(enabled: Boolean, onCancel: () -> Unit, onUse: (Signat
       MainButton(tr(S.editor_markup_signature_use), { signature?.let(onUse) }, Modifier.testTag("signature-use"), enabled && signature != null, fill = false, small = true)
     }
     Canvas(
-      Modifier.fillMaxWidth().height(150.dp).clip(MaterialTheme.shapes.medium).background(Color.White).testTag("signature-pad").semantics { contentDescription = label }
+      Modifier.fillMaxWidth().height(height).clip(MaterialTheme.shapes.medium).background(Color.White).testTag("signature-pad").semantics { contentDescription = label }
         .then(
           if (!enabled) Modifier else Modifier.pointerInput(Unit) {
             awaitEachGesture {

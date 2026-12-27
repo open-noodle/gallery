@@ -8,7 +8,7 @@ struct MarkupFixtureTests {
 
   @Test func theSuiteIsTheOneThisRunnerKnows() {
     #expect(Self.suite.format == 1)
-    #expect(Self.suite.cases.count == 16)
+    #expect(Self.suite.cases.count == 17)
     #expect(Self.suite.cases.allSatisfy { $0.tags == ["fork"] && !$0.steps.isEmpty })
   }
 
@@ -46,6 +46,10 @@ struct MarkupFixtureTests {
     case "markAt":
       let marks = try #require(i["marks"] as? [Any]).map(mark), canvas = try canvas(i), slack = try number(i["slack"])
       return try points(i["places"]).map { canvas.index(of: marks, at: $0, slack: slack) ?? -1 } as NSArray
+    case "freePlace":
+      let b = try numbers(i["box"]), marks = try #require(i["marks"] as? [Any]).map(mark)
+      let place = try canvas(i).view.freePlace(among: marks, in: MarkupBox(x: b[0], y: b[1], width: b[2], height: b[3]))
+      return [place.x, place.y].map { whole($0, 1000) } as NSArray
     case "neaten":
       guard let shape = NeatShape(try points(i["points"])) else { return nil }
       return ["kind": shape.kind.rawValue, "from": [shape.from.x, shape.from.y], "to": [shape.to.x, shape.to.y]] as NSDictionary

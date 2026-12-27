@@ -174,22 +174,8 @@ struct EditorTransformTests {
   }
 }
 
-/// A crop drawn by hand, and the lines that lie over one.
+/// The lines that lie over a crop.
 struct CropToolTests {
-  @Test func aDrawnBoxIsNeverTooSmallAndNeverOutside() {
-    var t = TransformDraft(size: PixelSize(width: 400, height: 300))
-    t.choose(.r1x1)
-    t.draw(from: (0.2, 0.3), to: (0.7, 0.9), least: (0.1, 0.1))
-    #expect(t.ratio == .free && t.cropPixels == PixelRect(x: 80, y: 90, width: 200, height: 180))
-    t.draw(from: (0.7, 0.9), to: (0.2, 0.3), least: (0.1, 0.1))
-    #expect(t.cropPixels == PixelRect(x: 80, y: 90, width: 200, height: 180), "whichever corner it began at")
-    t.draw(from: (0.98, 0.5), to: (1.4, 0.51), least: (0.25, 0.2))
-    #expect(t.cropPixels == PixelRect(x: 300, y: 150, width: 100, height: 60))
-    t.rotate(clockwise: true)
-    t.draw(from: (0, 0), to: (0.5, 0.25), least: (0.1, 0.1))
-    #expect(t.shownCrop == UnitRect(x: 0, y: 0, width: 0.5, height: 0.25), "drawn on the photo as it is seen")
-  }
-
   @Test func theChosenGuideIsKeptAsText() {
     let choice = CropGuideChoice(.spiral, turn: 5)
     #expect(choice.turn == 1 && CropGuideChoice(text: choice.text) == choice)

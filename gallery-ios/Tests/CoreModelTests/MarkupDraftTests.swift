@@ -95,18 +95,29 @@ struct MarkupDraftTests {
   }
 
   @Test func whatIsAddedLiesInTheMiddleOfTheCropAndIsSelected() {
-    var draft = MarkupDraft()
     let crop = MarkupBox(x: 300, y: 0, width: 300, height: 200)
     for kind in MarkupDraft.added where kind != .signature {
+      var draft = MarkupDraft()
       draft.add(kind, text: "Hello", in: crop, plain)
       let mark = draft.selected
       #expect(mark?.kind == kind)
       let box = plain.box(draft.marks.last!)
       #expect(abs(box.x + box.width / 2 - 450) < 0.1, "\(kind)")
       #expect(abs(box.y + box.height / 2 - 100) < 0.1, "\(kind)")
+      if kind == .text { #expect(mark?.width == 40) }
+      if kind == .magnifier { #expect(mark?.color == "#ffffff") }
     }
-    #expect(draft.marks.first?.width == 40)
-    #expect(draft.marks.first { $0.kind == .magnifier }?.color == "#ffffff")
+  }
+
+  @Test func whatIsAddedNextLiesBesideWhatIsThere() {
+    var draft = MarkupDraft()
+    let crop = MarkupBox(x: 300, y: 0, width: 300, height: 200)
+    for kind in MarkupDraft.added where kind != .signature { draft.add(kind, text: "Hello", in: crop, plain) }
+    let middles = draft.marks.map { plain.box($0) }.map { p($0.x + $0.width / 2, $0.y + $0.height / 2) }
+    #expect(abs(middles[1].x - 462) < 0.1 && abs(middles[1].y - 130) < 0.1)
+    for (i, one) in middles.enumerated() {
+      for other in middles.dropFirst(i + 1) { #expect(one.distance(to: other) > 9, "\(one) \(other)") }
+    }
   }
 
   @Test func whatIsAddedToATurnedPhotoIsUpright() {

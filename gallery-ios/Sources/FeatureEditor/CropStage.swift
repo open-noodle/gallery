@@ -14,6 +14,7 @@ struct CropStage: View {
   /// Quarter turns as they were turned, so a turn from 270 to 0 goes on clockwise instead of back.
   @State private var spin = 0
   @State private var dragging = false
+  @State private var zoom = StageZoom()
   @Environment(\.motionPolicy) private var policy
   @State private var preview = AdjustPreview()
   /// The same on a smaller copy: a blur takes too long to follow a finger at full size.
@@ -67,21 +68,43 @@ struct CropStage: View {
   var body: some View {
     GeometryReader { geo in
       if let draft = model.transform ?? model.transformBase ?? model.picture.map({ TransformDraft(size: PixelSize(width: $0.width, height: $0.height)) }) {
-        let box = fit(draft, in: geo.size)
+        let fitted = fit(draft, in: geo.size), box = zoomed(fitted)
         ZStack {
           picture(draft, box)
           CropOverlay(model: model, draft: draft, box: box, dragging: $dragging, editing: model.tool == .transform)
           if model.tool == .portrait { PortraitTap(model: model, box: box) }
+          if model.tool == .markup, let place = selected(draft, box) { MarkupBar(model: model, mark: place, stage: geo.size) }
         }
         .frame(width: geo.size.width, height: geo.size.height)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("editor-stage")
+        // The crop is always seen whole.
+        .gesture(
+          StagePinch(isOn: model.tool != .transform, down: { model.isPinching = $0 }) { factor, at in
+            zoom.pinch(
+              factor, atX: at.x - geo.size.width / 2, atY: at.y - geo.size.height / 2, photo: (fitted.width, fitted.height),
+              stage: (geo.size.width, geo.size.height))
+          })
+        // A finger draws in Markup; elsewhere it moves the photo that is zoomed.
+        .gesture(
+          StagePan(isOn: model.tool != .transform, fingers: zoom.isZoomed && model.tool != .markup ? 1 : 2) { by in
+            zoom.pan(by.x, by.y, photo: (fitted.width, fitted.height), stage: (geo.size.width, geo.size.height))
+          })
+        // The keyboard, or a phone that turns, leaves another stage.
+        .onChange(of: geo.size) {
+          zoom.pan(0, 0, photo: (fitted.width, fitted.height), stage: (geo.size.width, geo.size.height))
+        }
       }
     }
+    .clipped()
     .environment(\.layoutDirection, .leftToRight)
-    .padding(16)
+    .onChange(of: model.tool) { if model.tool == .transform { withAnimation(policy.move(Motion.photo)) { zoom = StageZoom() } } }
     .task(id: look) { await render(look) }
     .task(id: magnifiers) { await magnify(magnifiers) }
     .onAppear { spin = model.transform?.turn.quarterTurns ?? 0 }
     .onChange(of: model.transform?.turn) { old, new in
+      zoom = StageZoom()
       guard let old, let new else { return }
       // The shorter way round, so the photo turns the way the button says. A mirror changes how the same way is written
       // down, so it does not spin.
@@ -91,15 +114,36 @@ struct CropStage: View {
     }
   }
 
+  /// Room for the handles around the photo.
+  private static let margin = 16.0
+
   /// The turned photo's box, as large as fits.
-  private func fit(_ draft: TransformDraft, in size: CGSize) -> CGRect {
+  private func fit(_ draft: TransformDraft, in stage: CGSize) -> CGRect {
+    let size = CGSize(width: max(stage.width - 2 * Self.margin, 1), height: max(stage.height - 2 * Self.margin, 1))
     let aspect = draft.shownAspect
     var w = size.width, h = w / aspect
     if h > size.height {
       h = size.height
       w = h * aspect
     }
-    return CGRect(x: (size.width - w) / 2, y: (size.height - h) / 2, width: w, height: h)
+    return CGRect(x: (stage.width - w) / 2, y: (stage.height - h) / 2, width: w, height: h)
+  }
+
+  /// The box itself grows, so what lies on it keeps its size under a finger: handles, and how near something has to be touched.
+  private func zoomed(_ box: CGRect) -> CGRect {
+    let w = box.width * zoom.scale, h = box.height * zoom.scale
+    return CGRect(x: box.midX + zoom.x - w / 2, y: box.midY + zoom.y - h / 2, width: w, height: h)
+  }
+
+  /// Where the selected drawing is on the stage, upright however the photo is turned.
+  private func selected(_ draft: TransformDraft, _ box: CGRect) -> CGRect? {
+    let sideways = draft.turn.isSideways
+    let w = sideways ? box.height : box.width, h = sideways ? box.width : box.height
+    guard let mark = model.markup.selected else { return nil }
+    let canvas = model.markupCanvas(w, h), b = canvas.box(mark), line = mark.kind == .text ? 0 : mark.width * canvas.view.unit
+    let turn = CGAffineTransform(translationX: box.midX, y: box.midY).rotated(by: Double(draft.turn.quarterTurns) * .pi / 2)
+      .translatedBy(x: -w / 2, y: -h / 2)
+    return CGRect(x: b.x, y: b.y, width: b.width, height: b.height).insetBy(dx: -line / 2 - 6, dy: -line / 2 - 6).applying(turn)
   }
 
   @ViewBuilder private func picture(_ draft: TransformDraft, _ box: CGRect) -> some View {
@@ -120,7 +164,15 @@ struct CropStage: View {
     .clipped()
     .scaleEffect(x: draft.turn.mirrored ? -1 : 1, y: 1)
     .accessibilityHidden(true)
-    .overlay { if !model.markup.marks.isEmpty, !(model.showsDepth && model.depthMap != nil) { MarkupLayers(marks: model.markup.marks, canvas: model.markupCanvas(w, h)) } }
+    .overlay {
+      if !model.markup.marks.isEmpty, !(model.showsDepth && model.depthMap != nil) {
+        // Drawn sharp up to twice its size; more would take too much memory for a finger to be followed.
+        let more = max(zoom.scale / 2, 1)
+        MarkupLayers(marks: model.markup.marks, canvas: model.markupCanvas(w / more, h / more))
+          .frame(width: w / more, height: h / more)
+          .scaleEffect(more)
+      }
+    }
     // The highlighter darkens the photo, not what is behind it.
     .compositingGroup()
     .overlay { if model.tool == .markup { MarkupPad(model: model, canvas: model.markupCanvas(w, h)) } }
@@ -232,11 +284,6 @@ private struct CropOverlay: View {
           .gesture(drag { dx, dy in model.transform?.move(by: dx, dy) })
           .accessibilityHidden(true)
         ForEach(handles, id: \.self) { handle(_: $0) }
-        if model.isDrawing {
-          Color.clear.contentShape(Rectangle()).frame(width: box.width, height: box.height).position(x: box.midX, y: box.midY)
-            .gesture(draw)
-            .accessibilityHidden(true)
-        }
       }
     }
     .disabled(model.tools[.transform] != .available)
@@ -255,23 +302,6 @@ private struct CropOverlay: View {
       path.stroke(Color.white.opacity(0.7), lineWidth: 0.8)
     }
     .allowsHitTesting(false)
-  }
-
-  /// A box from where the finger went down to where it is. A tap is not a box.
-  private var draw: some Gesture {
-    DragGesture(minimumDistance: 8)
-      .onChanged { g in
-        if !dragging { model.services.feel(.dragStart) }
-        dragging = true
-        model.transform?.draw(
-          from: (g.startLocation.x / max(box.width, 1), g.startLocation.y / max(box.height, 1)),
-          to: (g.location.x / max(box.width, 1), g.location.y / max(box.height, 1)),
-          least: (50 / max(box.width, 1), 50 / max(box.height, 1)))
-      }
-      .onEnded { _ in
-        dragging = false
-        model.isDrawing = false
-      }
   }
 
   private func point(_ h: TransformDraft.Handle) -> CGPoint {
@@ -320,7 +350,10 @@ private struct CropOverlay: View {
   private func drag(_ moved: @escaping (Double, Double) -> Void) -> some Gesture {
     DragGesture(minimumDistance: 0)
       .onChanged { g in
-        if !dragging { model.services.feel(.dragStart) }
+        if !dragging {
+          model.services.feel(.dragStart)
+          model.hold(true)
+        }
         dragging = true
         let dx = (g.translation.width - last.width) / max(box.width, 1)
         let dy = (g.translation.height - last.height) / max(box.height, 1)
@@ -330,6 +363,7 @@ private struct CropOverlay: View {
       .onEnded { _ in
         last = .zero
         dragging = false
+        model.hold(false)
       }
   }
 }
@@ -364,6 +398,76 @@ func guidePath(_ guide: CropGuide, turn: Int, in rect: CGRect) -> Path {
       case .close: path.closeSubpath()
       }
     }
+  }
+}
+
+/// Pinching and moving go on together, and beside whatever one finger does.
+private final class Together: NSObject, UIGestureRecognizerDelegate {
+  /// How many it takes to move the photo the next time.
+  var fingers = 2
+
+  func gestureRecognizer(_: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith _: UIGestureRecognizer) -> Bool { true }
+}
+
+private struct StagePinch: UIGestureRecognizerRepresentable {
+  let isOn: Bool
+  let down: (Bool) -> Void
+  /// How much further apart the fingers are, and the middle between them.
+  let pinched: (Double, CGPoint) -> Void
+
+  func makeCoordinator(converter: CoordinateSpaceConverter) -> Together { Together() }
+
+  func makeUIGestureRecognizer(context: Context) -> UIPinchGestureRecognizer {
+    let made = UIPinchGestureRecognizer()
+    made.delegate = context.coordinator
+    made.cancelsTouchesInView = false
+    return made
+  }
+
+  func updateUIGestureRecognizer(_ recognizer: UIPinchGestureRecognizer, context: Context) { recognizer.isEnabled = isOn }
+
+  func handleUIGestureRecognizerAction(_ recognizer: UIPinchGestureRecognizer, context: Context) {
+    down([.began, .changed].contains(recognizer.state))
+    // The middle jumps when a finger leaves.
+    guard [.began, .changed].contains(recognizer.state), recognizer.numberOfTouches > 1 else { return }
+    let factor = recognizer.scale
+    recognizer.scale = 1
+    pinched(factor, context.converter.localLocation)
+  }
+}
+
+private struct StagePan: UIGestureRecognizerRepresentable {
+  let isOn: Bool
+  let fingers: Int
+  let moved: (CGPoint) -> Void
+
+  func makeCoordinator(converter: CoordinateSpaceConverter) -> Together { Together() }
+
+  func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
+    let made = UIPanGestureRecognizer()
+    made.delegate = context.coordinator
+    made.cancelsTouchesInView = false
+    made.minimumNumberOfTouches = fingers
+    made.maximumNumberOfTouches = 2
+    return made
+  }
+
+  func updateUIGestureRecognizer(_ recognizer: UIPanGestureRecognizer, context: Context) {
+    recognizer.isEnabled = isOn
+    context.coordinator.fingers = fingers
+    // Not under a finger: changing it would end what the finger does.
+    if recognizer.state == .possible { recognizer.minimumNumberOfTouches = fingers }
+  }
+
+  func handleUIGestureRecognizerAction(_ recognizer: UIPanGestureRecognizer, context: Context) {
+    guard [.began, .changed].contains(recognizer.state) else {
+      // The photo may have been zoomed meanwhile.
+      recognizer.minimumNumberOfTouches = context.coordinator.fingers
+      return
+    }
+    let by = recognizer.translation(in: recognizer.view)
+    recognizer.setTranslation(.zero, in: recognizer.view)
+    moved(by)
   }
 }
 #endif

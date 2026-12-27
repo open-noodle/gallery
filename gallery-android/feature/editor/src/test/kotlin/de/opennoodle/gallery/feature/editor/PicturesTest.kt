@@ -141,7 +141,7 @@ class PicturesTest {
     stage.sampled()
     press("tool-Markup")
     if (add != null) {
-      press("markup-add")
+      if (add != MarkupKind.Text && add != MarkupKind.Signature) press("markup-shapes")
       press("markup-add-${add.name}")
     }
     compose.mainClock.advanceTimeBy(1_000)
@@ -162,7 +162,7 @@ class PicturesTest {
       up()
     }
   }
-  @Test fun markupInAnyColor() = picture("markup-color", ports = drawn()) { drawing(it); press("markup-color-any") }
+  @Test fun markupInAnyColor() = picture("markup-color", ports = drawn()) { drawing(it); press("markup-color"); press("markup-color-any") }
   @Test fun markupUnderACrop() = picture("markup-crop", ports = drawn(edits = listOf(EditAction.Crop(40, 30, 300, 220)))) { it.sampled(); press("tool-Crop") }
 
   private val copying = EditTools(transforms = true, adjust = true, copies = true)

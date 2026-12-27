@@ -91,9 +91,6 @@ class OpenEdit internal constructor(
   /** Small copies of the untouched photo, for the looks, Auto and finding a horizon. Null until it is there. */
   internal var samples by mutableStateOf<Samples?>(null)
 
-  /** The next drag over the photo draws the crop. */
-  internal var drawing by mutableStateOf(false)
-
   /** The straighten slider is held, which is when lines to compare with help most. */
   internal var straightening by mutableStateOf(false)
   internal var straightened by mutableStateOf<Straightened?>(null)

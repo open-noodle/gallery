@@ -71,6 +71,7 @@ final class BenchEditorServer: EditorServer, EditReadiness, EditorPictures, @unc
   private struct State {
     var edits: [RemoteId: [AssetEdit]] = [:]
     var adjust: [RemoteId: ImageAdjust] = [:]
+    var markup: [RemoteId: [MarkupMark]] = [:]
     var trims: [RemoteId: TrimRead] = [:]
     var listeners: [AsyncStream<RemoteId>.Continuation] = []
   }
@@ -155,7 +156,27 @@ final class BenchEditorServer: EditorServer, EditReadiness, EditorPictures, @unc
 
   func removeAdjust(_ id: RemoteId) async throws { try await setAdjust(id, .neutral, AdjustSupport()) }
 
-  func saveCopy(_ id: RemoteId, _ edits: [AssetEdit], _ adjust: ImageAdjust?, _ support: AdjustSupport) async throws -> EditCopy {
+  func markup(_ id: RemoteId) async throws -> MarkupRead? {
+    try await wait()
+    return MarkupRead(state.withLock { $0.markup[id] ?? [] })
+  }
+
+  func setMarkup(_ id: RemoteId, _ markup: MarkupUpload) async throws {
+    try await wait()
+    try refuse()
+    state.withLock { $0.markup[id] = markup.marks }
+    done(id)
+  }
+
+  func removeMarkup(_ id: RemoteId) async throws {
+    try await wait()
+    try refuse()
+    state.withLock { $0.markup[id] = nil }
+    done(id)
+  }
+
+  func saveCopy(_ id: RemoteId, _ edits: [AssetEdit], _ adjust: ImageAdjust?, _ support: AdjustSupport, _ markup: MarkupUpload?) async throws
+    -> EditCopy {
     try await wait()
     try refuse()
     return EditCopy(id: RemoteId(high: id.high, low: id.low ^ 1), isStacked: !theirs)

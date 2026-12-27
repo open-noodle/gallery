@@ -129,17 +129,28 @@ class MarkupDraftTest {
 
   @Test
   fun `what is added lies in the middle of the crop and is selected`() {
-    val pad = Pad()
     val crop = MarkupBox(300.0, 0.0, 300.0, 200.0)
     for (kind in MarkupDraft.ADDED - MarkupKind.Signature) {
+      val pad = Pad()
       pad.go { add(kind, crop, plain, text = "Hello") }
       assertEquals(kind, pad.draft.selected?.kind)
       val box = plain.box(pad.marks.last())
       assertEquals("$kind", 450.0, box.x + box.width / 2, .1)
       assertEquals("$kind", 100.0, box.y + box.height / 2, .1)
+      if (kind == MarkupKind.Text) assertEquals(40.0, pad.marks.first().width, 0.0)
+      if (kind == MarkupKind.Magnifier) assertEquals("#ffffff", pad.marks.first().color)
     }
-    assertEquals(40.0, pad.marks.first().width, 0.0)
-    assertEquals("#ffffff", pad.marks.first { it.kind == MarkupKind.Magnifier }.color)
+  }
+
+  @Test
+  fun `what is added next lies beside what is there`() {
+    val pad = Pad()
+    val crop = MarkupBox(300.0, 0.0, 300.0, 200.0)
+    for (kind in MarkupDraft.ADDED - MarkupKind.Signature) pad.go { add(kind, crop, plain, text = "Hello") }
+    val middles = pad.marks.map { plain.box(it) }.map { MarkupPoint(it.x + it.width / 2, it.y + it.height / 2) }
+    assertEquals(462.0, middles[1].x, .1)
+    assertEquals(130.0, middles[1].y, .1)
+    for ((i, one) in middles.withIndex()) for (other in middles.drop(i + 1)) assertTrue("$one $other", one.distance(other) > 9)
   }
 
   @Test

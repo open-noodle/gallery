@@ -12,7 +12,9 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
@@ -27,6 +29,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
@@ -49,6 +52,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -210,6 +214,11 @@ internal fun EditorScreen(open: OpenEdit, stage: EditorStage, modifier: Modifier
               if (open.session.saveCopy(drawer) != null) haptics.play(Haptic.Reject)
             }
           },
+          onReset = {
+            open.straightened = null
+            open.showsDepth = false
+            ready?.draft?.trim?.let { open.session.change(ready.draft.copy(trim = it.whole())) } ?: open.session.reset()
+          },
         )
         when (val now = state) {
           EditorState.Loading, EditorState.Saved, is EditorState.Copied -> Box(Modifier.fillMaxSize())
@@ -217,8 +226,8 @@ internal fun EditorScreen(open: OpenEdit, stage: EditorStage, modifier: Modifier
             now.error, mayRetry = if (open.here == null) now.error.isServerAway || now.error == AppError.Unreachable else now.error != AppError.Unsupported,
             onRetry = open.session::load,
           )
-          // With a keyboard on the screen the photo still needs some of it.
-          is EditorState.Ready -> Ready(open, now, online, wide, minOf(420.dp, (this@BoxWithConstraints.maxHeight - 56.dp) * .55f), stage.ports)
+          // One height for every tool, so that the photo stays where it is; what does not fit scrolls.
+          is EditorState.Ready -> Ready(open, now, online, wide, minOf(300.dp, (this@BoxWithConstraints.maxHeight - 56.dp) * .5f), stage.ports)
         }
       }
     }
@@ -240,6 +249,7 @@ internal fun EditorScreen(open: OpenEdit, stage: EditorStage, modifier: Modifier
 @Composable
 private fun TopBar(
   ready: EditorState.Ready?, online: Boolean, onClose: () -> Unit, onUndo: () -> Unit, onRedo: () -> Unit, onSave: () -> Unit, onCopy: () -> Unit,
+  onReset: () -> Unit,
 ) {
   Row(
     Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = 6.dp, end = 10.dp, top = 4.dp, bottom = 4.dp),
@@ -255,7 +265,7 @@ private fun TopBar(
     val idle = ready != null && !ready.saving
     RoundButton(EditorIcons.Undo, tr(S.undo), "undo", tint = OnPhoto.content, enabled = idle && ready.history.canUndo, onClick = onUndo)
     RoundButton(EditorIcons.Redo, tr(S.redo), "redo", tint = OnPhoto.content, enabled = idle && ready.history.canRedo, onClick = onRedo)
-    if (ready?.offersCopy == true) SaveMenu(enabled = idle && online, canCopy = ready.canCopy, onCopy)
+    if (ready != null) MoreMenu(ready, idle, online, onCopy, onReset)
     // Saving says so on the button itself: no spinner over the photo.
     MainButton(
       tr(S.save), onSave, Modifier.padding(start = 4.dp).testTag("save"), enabled = idle && online && ready.hasChanges, busy = ready?.saving == true, fill = false,
@@ -263,14 +273,23 @@ private fun TopBar(
   }
 }
 
-/** Other ways to save. */
+/** Another way to save, and back to the photo as it was taken, which undo takes back. */
 @Composable
-private fun SaveMenu(enabled: Boolean, canCopy: Boolean, onCopy: () -> Unit) {
+private fun MoreMenu(ready: EditorState.Ready, enabled: Boolean, online: Boolean, onCopy: () -> Unit, onReset: () -> Unit) {
   var open by remember { mutableStateOf(false) }
+  val trim = ready.draft.trim
   Box {
-    RoundButton(EditorIcons.More, tr(S.editor_save_more), "save-more", tint = OnPhoto.content, enabled = enabled) { open = true }
+    RoundButton(EditorIcons.More, tr(S.more), "more", tint = OnPhoto.content, enabled = enabled) { open = true }
     DropdownMenu(open, { open = false }) {
-      DropdownMenuItem({ Text(tr(S.editor_save_copy)) }, { open = false; onCopy() }, Modifier.testTag("save-copy"), enabled = canCopy)
+      if (ready.offersCopy) {
+        DropdownMenuItem({ Text(tr(S.editor_save_copy)) }, { open = false; onCopy() }, Modifier.testTag("save-copy"), enabled = online && ready.canCopy)
+      }
+      val red = MaterialTheme.colorScheme.error
+      DropdownMenuItem(
+        { Text(tr(if (trim != null) S.editor_trim_reset_to_full_duration else S.editor_reset_all_changes)) }, { open = false; onReset() }, Modifier.testTag("reset"),
+        leadingIcon = { Icon(EditorIcons.Reset, null) }, enabled = if (trim != null) !trim.isWhole else ready.canReset,
+        colors = MenuDefaults.itemColors(textColor = red, leadingIconColor = red),
+      )
     }
   }
 }
@@ -331,7 +350,11 @@ private fun Ready(open: OpenEdit, ready: EditorState.Ready, online: Boolean, wid
     } else {
       PhotoPreview(
         open, ready, tool == EditorTool.Crop && !ready.transformsLocked && enabled, guide, ports, modifier, hasPortrait = EditorTool.Portrait in tools,
-        pad = if (tool != EditorTool.Markup) null else { place -> MarkupPad(open.desk, open.desk.draft, place, enabled) },
+        isWhole = tool == EditorTool.Crop,
+        pad = if (tool != EditorTool.Markup) null else { place ->
+          MarkupPad(open.desk, open.desk.draft, place, enabled)
+          MarkupBar(open.desk, open.desk.draft, place, enabled)
+        },
         onTap = open.depthReady?.takeIf { tool == EditorTool.Portrait && enabled }?.let { depth ->
           { x, y, size ->
             open.showsDepth = false
@@ -343,17 +366,22 @@ private fun Ready(open: OpenEdit, ready: EditorState.Ready, online: Boolean, wid
       )
     }
   }
-  val panel: @Composable () -> Unit = {
-    Column(Modifier.fillMaxWidth()) {
-      if (notice != null) {
-        val place = Modifier.padding(horizontal = 20.dp, vertical = 8.dp).testTag("editor-notice")
-        if (failed) Problem(notice, place) else Notice(notice, place, warning = false)
-      }
-      if (tools.size > 1) ToolTabs(tools, tool) {
+  val signing = tool == EditorTool.Markup && open.desk.draft.isSigning
+  // The keyboard leaves room for the words only.
+  val typing = tool == EditorTool.Markup && WindowInsets.ime.getBottom(LocalDensity.current) > 0
+  val tabs: @Composable () -> Unit = {
+    // A finger that signs needs the room too.
+    if (tools.size > 1 && !signing && !typing) ToolTabs(tools, tool) {
         if (tool == EditorTool.Markup && it != tool) open.desk.leave()
         open.tool = it
-        open.drawing = false
         open.showsDepth = false
+      }
+  }
+  val panel: @Composable () -> Unit = {
+    Column(Modifier.fillMaxWidth()) {
+      if (notice != null && !typing) {
+        val place = Modifier.padding(horizontal = 20.dp, vertical = 8.dp).testTag("editor-notice")
+        if (failed) Problem(notice, place) else Notice(notice, place, warning = false)
       }
       val draft = ready.draft
       val session = open.session
@@ -380,7 +408,7 @@ private fun Ready(open: OpenEdit, ready: EditorState.Ready, online: Boolean, wid
           },
         )
         LevelPanel(
-          draft.shownDegrees.takeIf { ready.support.straighten }, open.straightened, open.drawing, guide, crops,
+          draft.shownDegrees.takeIf { ready.support.straighten }, open.straightened, guide, crops,
           onMove = {
             open.straightened = null
             open.straightening = true
@@ -405,7 +433,6 @@ private fun Ready(open: OpenEdit, ready: EditorState.Ready, online: Boolean, wid
               }
             }
           },
-          onDraw = { open.drawing = !open.drawing },
           onGuide = {
             guide = it
             ports.cropGuide = it
@@ -432,7 +459,7 @@ private fun Ready(open: OpenEdit, ready: EditorState.Ready, online: Boolean, wid
           },
           onShowDepth = { open.showsDepth = !open.showsDepth },
         )
-        EditorTool.Markup -> MarkupPanel(open.desk, open.desk.draft, ports, enabled)
+        EditorTool.Markup -> MarkupPanel(open.desk, open.desk.draft, ports, enabled, typing, if (wide) 400.dp else panelHeight)
         EditorTool.Trim -> { val trim = draft.trim!!; TrimPanel(
           trim, position, playing, enabled,
           onMove = { session.move(draft.copy(trim = it)) },
@@ -444,28 +471,30 @@ private fun Ready(open: OpenEdit, ready: EditorState.Ready, online: Boolean, wid
             c.play(!c.isPlaying)
             playing = c.isPlaying
           },
-          onWhole = { session.change(draft.copy(trim = trim.whole())) },
         ) }
-      }
-      // A video's own reset is "Reset to full duration".
-      if (tool != EditorTool.Trim) ResetRow(enabled && ready.canReset) {
-        open.straightened = null
-        open.drawing = false
-        open.showsDepth = false
-        session.reset()
       }
     }
   }
 
+  val scroll = rememberScrollState()
+  // Something went wrong while it was scrolled away.
+  LaunchedEffect(notice) { if (notice != null) scroll.animateScrollTo(0) }
   if (wide) {
     Row(Modifier.fillMaxSize()) {
       preview(Modifier.weight(1f).fillMaxHeight())
-      Column(Modifier.width(380.dp).fillMaxHeight().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.Center) { panel() }
+      Column(Modifier.width(380.dp).fillMaxHeight()) {
+        tabs()
+        Column(Modifier.weight(1f).verticalScroll(scroll)) { panel() }
+      }
     }
   } else {
     Column(Modifier.fillMaxSize()) {
       preview(Modifier.weight(1f).fillMaxWidth())
-      Column(Modifier.fillMaxWidth().heightIn(max = panelHeight).verticalScroll(rememberScrollState()).padding(bottom = 8.dp)) { panel() }
+      // A video has one tool, and typing takes what it needs.
+      Column(Modifier.fillMaxWidth().then(if (tool == EditorTool.Trim || typing) Modifier.heightIn(max = panelHeight) else Modifier.height(panelHeight))) {
+        tabs()
+        Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(scroll).padding(bottom = 8.dp)) { panel() }
+      }
     }
   }
 }
@@ -530,7 +559,7 @@ private fun ToolTabs(tools: List<EditorTool>, shown: EditorTool, onPick: (Editor
 @Composable
 private fun PhotoPreview(
   open: OpenEdit, ready: EditorState.Ready, cropping: Boolean, guide: CropGuideChoice, ports: EditorPorts, modifier: Modifier, hasPortrait: Boolean,
-  pad: (@Composable (FramePlace) -> Unit)?, onTap: ((Float, Float, PhotoSize) -> Unit)?,
+  isWhole: Boolean, pad: (@Composable (FramePlace) -> Unit)?, onTap: ((Float, Float, PhotoSize) -> Unit)?,
 ) {
   val window = LocalWindowInfo.current.containerSize
   val longest = max(window.width, window.height).coerceIn(720, MAX_PICTURE)
@@ -599,13 +628,9 @@ private fun PhotoPreview(
   val draft: EditDraft = ready.draft
   val frame = CropFrame(size, draft.transform.orientation, draft.transform.crop, draft.ratio)
   PhotoCanvas(
-    shown, adjust.straighten, frame, cropping, open.drawing, guide, open.straightening,
-    onDraw = { from, to, least -> open.session.move(draft.boxed(frame.drawn(from.x.toDouble(), from.y.toDouble(), to.x.toDouble(), to.y.toDouble(), least.toDouble()))) },
+    shown, adjust.straighten, frame, cropping, isWhole, guide, open.straightening,
     onMove = { start, grip, dx, dy -> open.session.move(draft.cropped(frame.dragged(start, grip, dx, dy))) },
-    onSettle = {
-      open.drawing = false
-      open.session.settle()
-    },
+    onSettle = open.session::settle,
     modifier = modifier.graphicsLayer { alpha = appear.value },
     tapped = open.tapped,
     onTap = onTap?.let { tap -> { x, y -> tap(x, y, size) } },

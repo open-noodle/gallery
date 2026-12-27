@@ -63,8 +63,16 @@ Both apps have the same tools, and open and save the same marks. Their geometry 
   photo and get smaller when they would be more than the server takes.
 - **Undo and redo are the editor's**, not a second pair in the tab: a line, a move and all the typing in a text are one
   step each.
-- **A second finger takes back the line** the first one began. The tab does not zoom.
-- **Add puts things in the middle of what the crop keeps**, so they are on the screen.
+- **A second finger takes back the line** the first one began, and the two zoom and move the photo, up to four times. The
+  photo itself gets larger on the stage, not a picture of it, so handles and the reach of a finger keep their size. Crop
+  does not zoom: its frame has to be seen whole.
+- **What is added lies in the middle of what the crop keeps**, so it is on the screen, and beside what was added there
+  before (`freePlace`, the same on the web and in the shared cases).
+- **The panel is as high for every tool**, so the photo does not move. What is selected is therefore changed in a bar
+  that floats beside it on the photo, as in iOS. Text, Shapes and Signature are buttons with their names; iOS has them
+  behind a plus, which people did not find.
+- **Undo, redo and Reset are in the top bar** for every tool, Reset in its menu. Reset can be undone, so it does not ask.
+- **"Draw a box" for a crop is on the web only.** A finger pulls the corners as fast.
 - **The signature stays on the device**, with the account it belongs to: someone else who signs in there does not get it.
 - **Photos that are only on the phone** can be drawn on too. There the app also lays the drawing on the photo, in the
   server's order.

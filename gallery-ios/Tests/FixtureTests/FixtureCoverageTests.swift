@@ -29,7 +29,7 @@ struct FixtureCoverageTests {
     ),
     Runner(
       file: "markup/markup.json", test: "MarkupFixtureTests",
-      functions: ["toFrame", "toPhoto", "photoMatrix", "unitOf", "cornersFor", "boxOf", "markAt", "neaten", "loupeOf", "magnify"],
+      functions: ["toFrame", "toPhoto", "photoMatrix", "unitOf", "cornersFor", "boxOf", "markAt", "freePlace", "neaten", "loupeOf", "magnify"],
       tags: ["fork"]
     ),
     Runner(file: "edit_place/edit_place.json", test: "EditPlaceFixtureTests", functions: ["editPlace"], tags: ["fork"]),

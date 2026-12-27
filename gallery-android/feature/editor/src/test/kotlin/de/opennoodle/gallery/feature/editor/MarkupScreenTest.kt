@@ -7,6 +7,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.TouchInjectionScope
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.click
@@ -81,7 +82,7 @@ class MarkupScreenTest {
   }
 
   private fun add(kind: MarkupKind) {
-    press("markup-add")
+    if (kind != MarkupKind.Text && kind != MarkupKind.Signature) press("markup-shapes")
     press("markup-add-${kind.name}")
   }
 
@@ -123,7 +124,9 @@ class MarkupScreenTest {
     calls.drawing = MarkupRead(listOf(pen), hasUnknown = true)
     show(null)
     assertGone("tool-Markup")
-    assertGone("save-more")
+    press("more")
+    assertGone("save-copy")
+    press("more")
     press("tool-Crop")
     press("rotate-right")
     save()
@@ -184,6 +187,40 @@ class MarkupScreenTest {
     assertEquals(1, marks.size)
   }
 
+  /** Two fingers zoom and move the photo, and what is drawn then lies where it is seen. */
+  @Test
+  fun `two fingers zoom, and leave what is under them alone`() {
+    show()
+    add(MarkupKind.Star)
+    val made = marks
+    val bar = compose.onNodeWithTag("markup-bar").fetchSemanticsNode().boundsInRoot.top
+    finger {
+      down(0, center - Offset(40f, 0f))
+      down(1, center + Offset(40f, 0f))
+      for (i in 1..10) {
+        moveTo(0, center - Offset(40f + 4 * i, 0f))
+        moveTo(1, center + Offset(40f + 4 * i, 0f))
+      }
+      up(0)
+      up(1)
+    }
+    assertEquals("nothing moved", made, marks)
+    assertTrue("the star is larger, so its bar is higher", compose.onNodeWithTag("markup-bar").fetchSemanticsNode().boundsInRoot.top < bar - 20)
+    press("markup-Pen")
+    finger { line(.3f, .7f) }
+    val places = MarkupMark.places(marks.last().points)
+    // Four tenths of the pad's width are about half as much of a photo that is twice as large.
+    assertTrue("$places", abs(places.first().x - .5 + places.last().x - .5) < .03 && places.last().x - places.first().x in .15..<.3)
+  }
+
+  /** The second never hides the first. */
+  @Test
+  fun `the next thing lies beside the first`() {
+    show()
+    repeat(3) { add(MarkupKind.Box) }
+    assertEquals(3, marks.map { it.points }.toSet().size)
+  }
+
   /** A finger that rests turns what it drew into the shape it looks like. */
   @Test
   fun `a line that rests gets neat`() {
@@ -216,6 +253,7 @@ class MarkupScreenTest {
     assertEquals("a move is one step", made, marks.single())
     // Undo lets go of it.
     finger { click(center) }
+    press("markup-bar-color")
     press("markup-color-Blue")
     press("markup-filled")
     assertEquals(MarkupColor.Blue.hex to true, marks.single().let { it.color to it.filled })
@@ -230,7 +268,8 @@ class MarkupScreenTest {
     show()
     add(MarkupKind.Star)
     val made = marks.single().points
-    compose.onNodeWithTag("markup-pad").performSemanticsAction(SemanticsActions.RequestFocus)
+    // Without touching it first.
+    compose.onNodeWithTag("markup-pad").assertIsFocused()
     compose.onNodeWithTag("markup-pad").performKeyInput { pressKey(Key.DirectionRight) }
     compose.waitForIdle()
     assertTrue(marks.single().points[0] > made[0])
@@ -249,6 +288,7 @@ class MarkupScreenTest {
     compose.onNodeWithTag("markup-text").performTextInput(" and Ben")
     compose.onNodeWithTag("markup-text").assertTextContains("Anna and Ben")
     assertEquals("Anna and Ben", marks.single().text)
+    press("markup-font")
     press("markup-font-Serif")
     assertEquals(MarkupFont.Serif, marks.single().font)
     press("undo")
@@ -325,7 +365,7 @@ class MarkupScreenTest {
   fun `a copy has the drawing`() {
     calls.drawing = MarkupRead(listOf(pen))
     show()
-    press("save-more")
+    press("more")
     compose.onNodeWithTag("save-copy").assertIsEnabled().performClick()
     compose.waitUntil(10_000) { stage.opened == null }
     assertEquals(listOf("copy [] null with 1 marks"), calls.calls)

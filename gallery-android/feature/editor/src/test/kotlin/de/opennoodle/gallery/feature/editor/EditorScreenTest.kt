@@ -347,26 +347,20 @@ class EditorScreenTest {
     assertNull(stage.opened!!.straightened)
   }
 
+  /** A look or another tool moves nothing: not the panel, and so not the photo either. */
   @Test
-  fun `a box is drawn over the photo once, in any direction, and is free of a shape`() {
-    show()
-    tap("ratio-Square")
-    tap("draw-box")
-    compose.onNodeWithTag("crop-hint").assertTextContains("Drag over", substring = true)
-    // The whole photo lies in the middle of the canvas, 24 dp from its sides.
-    compose.onNodeWithTag("editor-canvas").performTouchInput {
-      val side = width - 48.dp.toPx()
-      val top = centerY - side * 3 / 8
-      down(androidx.compose.ui.geometry.Offset(centerX + side / 4, top + side * 9 / 16))
-      for (i in 1..10) moveBy(androidx.compose.ui.geometry.Offset(-side / 20, -side * 3 / 80))
-      up()
+  fun `every tool has the same panel, and Strength waits for a look`() {
+    showNewest()
+    fun height() = compose.onNodeWithTag("editor-canvas").fetchSemanticsNode().size.height
+    tap("tool-Looks")
+    val before = height()
+    compose.onNodeWithTag("look-strength").assertIsNotEnabled()
+    tap("look-Golden")
+    compose.onNodeWithTag("look-strength").assertIsEnabled()
+    for (tool in listOf("Adjust", "Crop", "Looks")) {
+      tap("tool-$tool")
+      assertEquals(tool, before, height())
     }
-    compose.waitForIdle()
-    assertTrue("only one box", !stage.opened!!.drawing)
-    val crop = draft.transform.crop
-    for ((expected, is_) in listOf(.25 to crop.left, .25 to crop.top, .75 to crop.right, .75 to crop.bottom)) assertEquals("$crop", expected, is_, .01)
-    tap("undo")
-    assertEquals("one step of undo", de.opennoodle.gallery.core.rest.editor.CropRatio.Square, draft.ratio)
   }
 
   @Test
@@ -394,9 +388,11 @@ class EditorScreenTest {
     calls.edits = listOf(EditAction.Crop(0, 0, 200, 300), EditAction.Rotate(180))
     calls.adjust = Adjust(contrast = 20.0)
     show()
+    tap("more")
     tap("reset")
     tap("undo")
     compose.onNodeWithTag("save").assertIsNotEnabled()
+    tap("more")
     tap("reset")
     tap("save")
     saved()
@@ -481,7 +477,8 @@ class EditorScreenTest {
   fun `a trimmed video can be made whole again, which removes the trim`() {
     calls.trim = de.opennoodle.gallery.core.rest.editor.Trim(500, 2_250, 4_000)
     show(EditTools(trim = true))
-    tap("trim-whole")
+    tap("more")
+    tap("reset")
     tap("save")
     saved()
     assertEquals(listOf("trim 0-4000"), calls.calls)
@@ -513,7 +510,7 @@ class EditorScreenTest {
     show(copying)
     tap("tool-Crop")
     tap("rotate-right")
-    tap("save-more")
+    tap("more")
     compose.onNodeWithTag("save-copy").assertIsEnabled().performClick()
     saved()
     assertEquals(listOf("copy ${listOf(EditAction.Rotate(90))} null"), calls.calls)
@@ -524,7 +521,7 @@ class EditorScreenTest {
   @Test
   fun `there is nothing to copy of an untouched photo`() {
     show(copying)
-    tap("save-more")
+    tap("more")
     compose.onNodeWithTag("save-copy").assertIsNotEnabled()
   }
 
@@ -534,7 +531,7 @@ class EditorScreenTest {
     calls.edits = listOf(EditAction.Rotate(90))
     show(copying)
     compose.onNodeWithTag("save").assertIsNotEnabled()
-    tap("save-more")
+    tap("more")
     compose.onNodeWithTag("save-copy").performClick()
     saved()
     compose.onNodeWithText("Copy saved to your photos").assertIsDisplayed()
@@ -546,7 +543,7 @@ class EditorScreenTest {
     show(copying)
     tap("tool-Crop")
     tap("rotate-right")
-    tap("save-more")
+    tap("more")
     compose.onNodeWithTag("save-copy").performClick()
     compose.waitUntil(10_000) { (stage.opened?.session?.state?.value as? EditorState.Ready)?.error != null }
     compose.onNodeWithText("Unable to save a copy").assertExists()
@@ -560,23 +557,27 @@ class EditorScreenTest {
   @Test
   fun `no copy where the server makes none, nor of edits this app cannot send`() {
     show()
-    assertGone("save-more")
+    tap("more")
+    compose.onNodeWithTag("reset").assertExists()
+    assertGone("save-copy")
     stage.close()
     calls.edits = listOf(EditAction.Unknown("perspective"))
     stage.open(PHOTO, copying)
     readyOrFailed()
     compose.waitForIdle()
-    assertGone("save-more")
+    tap("more")
+    assertGone("save-copy")
   }
 
   @Test
   fun `a copy waits for the server like saving does, and is still offered after the process ended`() {
     calls.edits = listOf(EditAction.Rotate(90))
     show(copying)
-    compose.onNodeWithTag("save-more").assertIsEnabled()
+    tap("more")
+    compose.onNodeWithTag("save-copy").assertIsEnabled()
     ports.online.value = false
     compose.waitForIdle()
-    compose.onNodeWithTag("save-more").assertIsNotEnabled()
+    compose.onNodeWithTag("save-copy").assertIsNotEnabled()
     val text = stage.save()
     stage.close()
     val again = EditorStage(scope, ports)

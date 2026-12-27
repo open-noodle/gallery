@@ -50,6 +50,8 @@ struct MarkupPad: View {
     .focusable()
     .focusEffectDisabled()
     .focused($isFocused)
+    // The keys are for what was just added too, before anyone touches it. A text has a field of its own.
+    .onChange(of: model.markup.selection) { if let kind = model.markup.selected?.kind, kind != .text { isFocused = true } }
     .onKeyPress(keys: [.leftArrow, .rightArrow, .upArrow, .downArrow, .delete], phases: [.down, .repeat], action: key)
     .accessibilityElement()
     .accessibilityLabel(tr(S.editor_markup_canvas))
@@ -112,6 +114,7 @@ struct MarkupPad: View {
 /// Where a signature is drawn. It is kept on this device only.
 struct SignaturePad: View {
   let model: EditorModel
+  let height: Double
   @State private var lines: [[MarkupPoint]] = []
   @State private var isDrawing = false
   @Environment(\.strings) private var tr
@@ -139,7 +142,7 @@ struct SignaturePad: View {
           context.stroke(path, with: .color(.black), style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
         }
       }
-      .frame(height: 150)
+      .frame(height: height)
       .background(Color.white, in: .rect(cornerRadius: 12))
       .contentShape(Rectangle())
       .gesture(

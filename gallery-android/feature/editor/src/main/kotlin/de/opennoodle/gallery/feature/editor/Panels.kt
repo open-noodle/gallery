@@ -33,6 +33,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.ImageBitmap
@@ -62,7 +63,6 @@ import de.opennoodle.gallery.core.rest.editor.Look
 import de.opennoodle.gallery.core.rest.editor.Portrait
 import de.opennoodle.gallery.core.rest.editor.PortraitAim
 import de.opennoodle.gallery.core.rest.editor.PortraitLight
-import de.opennoodle.gallery.ui.design.components.ActionRow
 import de.opennoodle.gallery.ui.design.components.ChoiceSheet
 import de.opennoodle.gallery.ui.design.components.RoundButton
 import de.opennoodle.gallery.ui.design.components.SecondButton
@@ -131,18 +131,16 @@ private fun ToolButton(
   RoundButton(icon, tr(label), tag, if (turned) Modifier.rotate(90f) else Modifier, OnPhoto.content, enabled, onClick)
 }
 
-/** Straightening, drawing the crop and the lines over it. [degrees] is null where the server cannot straighten. */
+/** Straightening, and the lines over the crop. [degrees] is null where the server cannot straighten. */
 @Composable
 internal fun LevelPanel(
   degrees: Double?,
   said: Straightened?,
-  drawing: Boolean,
   guide: CropGuideChoice,
   enabled: Boolean,
   onMove: (Double) -> Unit,
   onSettle: () -> Unit,
   onStraighten: () -> Unit,
-  onDraw: () -> Unit,
   onGuide: (CropGuideChoice) -> Unit,
 ) {
   var choosing by remember { mutableStateOf(false) }
@@ -162,10 +160,6 @@ internal fun LevelPanel(
           tr(S.editor_straighten_auto), onStraighten, Modifier.testTag("straighten-auto"), enabled, icon = EditorIcons.Straighten, fill = false, small = true,
         )
       }
-      FilterChip(
-        selected = drawing, onClick = onDraw, enabled = enabled, label = { Text(tr(S.editor_draw_box)) },
-        leadingIcon = { Icon(EditorIcons.DrawBox, null, Modifier.size(18.dp)) }, modifier = Modifier.heightIn(min = 48.dp).testTag("draw-box"),
-      )
       val name = guideName(guide.guide)
       SecondButton(
         tr(S.editor_guides), { choosing = true }, Modifier.testTag("guides").semantics { stateDescription = name }, enabled, icon = EditorIcons.Guides,
@@ -174,7 +168,6 @@ internal fun LevelPanel(
       if (guide.guide.canTurn) RoundButton(EditorIcons.Flip, tr(S.editor_guide_turn), "guide-turn", Modifier, OnPhoto.content, enabled) { onGuide(guide.turned()) }
     }
     val hint = when {
-      drawing -> S.editor_draw_box_hint
       said == Straightened.Already -> S.editor_straighten_already
       said == Straightened.Unclear -> S.editor_straighten_unclear
       else -> null
@@ -234,13 +227,13 @@ internal fun LooksPanel(draft: EditDraft, samples: Samples?, enabled: Boolean, o
         LookTile(lookName(look), pictures[look], if (look == null) chosen == null && draft.isOriginal else chosen?.look == look, enabled, "look-${look?.name ?: "Original"}") { onPick(look) }
       }
     }
-    if (chosen != null) {
-      val percent = NumberFormat.getPercentInstance(LocalStrings.current.locale.locale).format(chosen.strength / 100)
-      LabelledSlider(
-        tr(S.editor_strength), percent, chosen.strength, 10.0..100.0, enabled, "look-strength", { onMove(chosen.copy(strength = it.roundToInt().toDouble())) },
-        onSettle, null, Modifier.padding(horizontal = 20.dp),
-      )
-    }
+    // Always there, so that nothing moves when a look is chosen.
+    val strength = chosen?.strength ?: 100.0
+    LabelledSlider(
+      tr(S.editor_strength), NumberFormat.getPercentInstance(LocalStrings.current.locale.locale).format(strength / 100), strength, 10.0..100.0,
+      enabled && chosen != null, "look-strength", { to -> chosen?.let { onMove(it.copy(strength = to.roundToInt().toDouble())) } }, onSettle, null,
+      Modifier.padding(horizontal = 20.dp).alpha(if (chosen == null) .4f else 1f),
+    )
     AutoButton(enabled && samples != null, Modifier.padding(horizontal = 20.dp), onAuto)
   }
 }
@@ -458,10 +451,4 @@ internal fun LabelledSlider(
       },
     )
   }
-}
-
-/** Below every tool: back to the photo as it was taken. It removes the edits: red. */
-@Composable
-internal fun ResetRow(enabled: Boolean, onReset: () -> Unit) {
-  ActionRow(EditorIcons.Reset, tr(S.editor_reset_all_changes), "reset", Modifier.padding(top = 4.dp), enabled = enabled, danger = true, onClick = onReset)
 }
