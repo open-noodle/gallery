@@ -5,7 +5,7 @@
   import { boxOf, drawMarks, isHighlight, unitOf, type Layer } from '#lib/gallery/edit/markup.ts';
   import { transformManager } from '#lib/managers/edit/transform-manager.svelte.ts';
   import { MarkupKind } from '@immich/sdk';
-  import { onDestroy } from 'svelte';
+  import { onDestroy, untrack } from 'svelte';
   import { t } from 'svelte-i18n';
 
   /** Shows what is drawn over the photo in the editor, and takes the drawing in the Markup tab. */
@@ -64,6 +64,17 @@
       draw(highlight, 'highlight');
     }
     draw(ink, 'ink');
+  });
+
+  // The keys are for what was just added too, before anyone clicks it. A text has a field of its own.
+  $effect(() => {
+    if (
+      isActive &&
+      imageAdjustManager.selectedMark !== -1 &&
+      untrack(() => markupTools.selected?.kind) !== MarkupKind.Text
+    ) {
+      pad?.focus({ preventScroll: true });
+    }
   });
 
   let isPressed = false;

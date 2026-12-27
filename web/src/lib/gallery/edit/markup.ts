@@ -428,3 +428,34 @@ export const neaten = (points: Point[]): { kind: MarkupKind; from: Point; to: Po
   const hasHead = tip < points.length - 1 && distance(far, end) > size * 0.05;
   return { kind: hasHead ? MarkupKind.Arrow : MarkupKind.Line, from: start, to: far };
 };
+
+/** Where new things go, in parts of the shorter side: one row further down, a little further to the right, then other columns. */
+const FREE_ROWS = [0, 1, 2, -1, -2];
+const FREE_COLUMNS = [0, 1, -1];
+
+/** The middle of `region`, or a place near it, as the screen shows it, where nothing that was added lies yet. */
+export const freePlace = (
+  marks: MarkupMark[],
+  view: View,
+  region: { x: number; y: number; width: number; height: number },
+): Point => {
+  const size = Math.min(region.width, region.height);
+  const middle: Point = [region.x + region.width / 2, region.y + region.height / 2];
+  const taken = marks
+    .filter(({ kind }) => kind !== MarkupKind.Pen && kind !== MarkupKind.Highlighter && kind !== MarkupKind.Pencil)
+    .map(({ kind, points: [u, v, u2 = u, v2 = v] }) =>
+      kind === MarkupKind.Magnifier ? toFrame(view, u, v) : toFrame(view, (u + u2) / 2, (v + v2) / 2),
+    );
+  const angle = (-view.rotation * Math.PI) / 180;
+  const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+  for (const column of FREE_COLUMNS) {
+    for (const row of FREE_ROWS) {
+      const [right, down] = [(column * 0.18 + row * 0.06) * size, row * 0.15 * size];
+      const place: Point = [middle[0] + cos * right - sin * down, middle[1] + sin * right + cos * down];
+      if (taken.every(([x, y]) => Math.hypot(x - place[0], y - place[1]) >= size * 0.05)) {
+        return place;
+      }
+    }
+  }
+  return middle;
+};

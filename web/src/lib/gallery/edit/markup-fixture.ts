@@ -4,6 +4,7 @@ import { loupesOf, magnify } from '#lib/gallery/edit/magnify.ts';
 import {
   boxOf,
   cornersFor,
+  freePlace,
   markAt,
   neaten,
   photoMatrix,
@@ -81,6 +82,11 @@ export const run = (fn: string, input: unknown): unknown => {
     case 'markAt': {
       const marks = all.marks.map((mark) => toMark(mark));
       return all.places.map(([x, y]) => markAt(marks, x, y, view(), all.slack));
+    }
+    case 'freePlace': {
+      const [x, y, width, height] = all.box;
+      const marks = all.marks.map((mark) => toMark(mark));
+      return freePlace(marks, view(), { x, y, width, height }).map((value) => thousandths(value));
     }
     case 'neaten': {
       const shape = neaten(all.points);

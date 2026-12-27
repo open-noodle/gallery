@@ -4,6 +4,7 @@ import {
   boxOf,
   cornersFor,
   extend,
+  freePlace,
   markAt,
   neaten,
   pairs,
@@ -133,7 +134,7 @@ class MarkupTools {
     }
   }
 
-  /** Puts something in the middle of what the crop keeps. */
+  /** Puts something in the middle of what the crop keeps, or beside what was added there before. */
   add(kind: AddedKind, text = '') {
     const signature = get(editorSignature);
     if (kind === MarkupKind.Signature && !signature) {
@@ -144,7 +145,7 @@ class MarkupTools {
     const { view } = this;
     const { region } = transformManager;
     const size = Math.min(region.width, region.height);
-    const [x, y] = [region.x + region.width / 2, region.y + region.height / 2];
+    const [x, y] = freePlace(imageAdjustManager.marks, view, region);
     const isQuarter = view.rotation % 180 !== 0;
     const box = (width: number, height: number) => {
       const [across, down] = isQuarter ? [height, width] : [width, height];

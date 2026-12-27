@@ -82,6 +82,22 @@ const drawn: Record<string, number[][]> = {
   ],
 };
 
+const middle = { kind: 'text', points: [0.5, 0.5] };
+/** What was added before: nothing, lines by hand only, one in the middle, a magnifier whose edge is there, and a whole row. */
+const added = [
+  [],
+  [{ kind: 'pen', points: [0.3, 0.5, 0.35, 0.5] }],
+  [middle, { kind: 'box', points: [0.23, 0.35, 0.43, 0.65] }],
+  [{ kind: 'magnifier', points: [0.9, 0.9, 0.3333, 0.5] }],
+  [-2, -1, 0, 1, 2].map((row) => ({ kind: 'text', points: [(200 + row * 24) / 600, (200 + row * 60) / 400] })),
+];
+const everywhere = [-1, 0, 1].flatMap((column) =>
+  [-2, -1, 0, 1, 2].map((row) => ({
+    kind: 'text',
+    points: [(250 + column * 36 + row * 12) / 600, (150 + row * 30) / 400],
+  })),
+);
+
 const cases = [
   ...Object.entries(views).map(([name, view]) => ({
     id: `the frame: ${name}`,
@@ -121,6 +137,18 @@ const cases = [
         ],
       }),
     ),
+  },
+  {
+    id: 'where a new thing goes',
+    steps: [
+      ...['plain', 'turned a quarter', 'straightened, mirrored both ways and turned'].flatMap((name) =>
+        added.map((marks) =>
+          step('freePlace', { view: views[name], marks, box: [0, 0, views[name][0], views[name][1]] }),
+        ),
+      ),
+      // Every place is taken: the middle again.
+      step('freePlace', { view: views.plain, marks: everywhere, box: [100, 50, 300, 200] }),
+    ],
   },
   {
     id: 'what a line drawn by hand looks like',

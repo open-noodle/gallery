@@ -126,6 +126,28 @@
       ]
     },
     {
+      "id": "where a new thing goes",
+      "tags": ["fork"],
+      "steps": [
+        {"fn":"freePlace","input":{"view":[600,400,0,false,false,0],"marks":[],"box":[0,0,600,400]},"expected":[300000,200000]},
+        {"fn":"freePlace","input":{"view":[600,400,0,false,false,0],"marks":[{"kind":"pen","points":[0.3,0.5,0.35,0.5]}],"box":[0,0,600,400]},"expected":[300000,200000]},
+        {"fn":"freePlace","input":{"view":[600,400,0,false,false,0],"marks":[{"kind":"text","points":[0.5,0.5]},{"kind":"box","points":[0.23,0.35,0.43,0.65]}],"box":[0,0,600,400]},"expected":[324000,260000]},
+        {"fn":"freePlace","input":{"view":[600,400,0,false,false,0],"marks":[{"kind":"magnifier","points":[0.9,0.9,0.3333,0.5]}],"box":[0,0,600,400]},"expected":[300000,200000]},
+        {"fn":"freePlace","input":{"view":[600,400,0,false,false,0],"marks":[{"kind":"text","points":[0.25333333333333335,0.2]},{"kind":"text","points":[0.29333333333333333,0.35]},{"kind":"text","points":[0.3333333333333333,0.5]},{"kind":"text","points":[0.37333333333333335,0.65]},{"kind":"text","points":[0.41333333333333333,0.8]}],"box":[0,0,600,400]},"expected":[300000,200000]},
+        {"fn":"freePlace","input":{"view":[400,600,0,false,false,90],"marks":[],"box":[0,0,400,600]},"expected":[200000,300000]},
+        {"fn":"freePlace","input":{"view":[400,600,0,false,false,90],"marks":[{"kind":"pen","points":[0.3,0.5,0.35,0.5]}],"box":[0,0,400,600]},"expected":[200000,300000]},
+        {"fn":"freePlace","input":{"view":[400,600,0,false,false,90],"marks":[{"kind":"text","points":[0.5,0.5]},{"kind":"box","points":[0.23,0.35,0.43,0.65]}],"box":[0,0,400,600]},"expected":[260000,276000]},
+        {"fn":"freePlace","input":{"view":[400,600,0,false,false,90],"marks":[{"kind":"magnifier","points":[0.9,0.9,0.3333,0.5]}],"box":[0,0,400,600]},"expected":[200000,300000]},
+        {"fn":"freePlace","input":{"view":[400,600,0,false,false,90],"marks":[{"kind":"text","points":[0.25333333333333335,0.2]},{"kind":"text","points":[0.29333333333333333,0.35]},{"kind":"text","points":[0.3333333333333333,0.5]},{"kind":"text","points":[0.37333333333333335,0.65]},{"kind":"text","points":[0.41333333333333333,0.8]}],"box":[0,0,400,600]},"expected":[200000,300000]},
+        {"fn":"freePlace","input":{"view":[600,400,-11,true,true,90],"marks":[],"box":[0,0,600,400]},"expected":[300000,200000]},
+        {"fn":"freePlace","input":{"view":[600,400,-11,true,true,90],"marks":[{"kind":"pen","points":[0.3,0.5,0.35,0.5]}],"box":[0,0,600,400]},"expected":[300000,200000]},
+        {"fn":"freePlace","input":{"view":[600,400,-11,true,true,90],"marks":[{"kind":"text","points":[0.5,0.5]},{"kind":"box","points":[0.23,0.35,0.43,0.65]}],"box":[0,0,600,400]},"expected":[360000,176000]},
+        {"fn":"freePlace","input":{"view":[600,400,-11,true,true,90],"marks":[{"kind":"magnifier","points":[0.9,0.9,0.3333,0.5]}],"box":[0,0,600,400]},"expected":[300000,200000]},
+        {"fn":"freePlace","input":{"view":[600,400,-11,true,true,90],"marks":[{"kind":"text","points":[0.25333333333333335,0.2]},{"kind":"text","points":[0.29333333333333333,0.35]},{"kind":"text","points":[0.3333333333333333,0.5]},{"kind":"text","points":[0.37333333333333335,0.65]},{"kind":"text","points":[0.41333333333333333,0.8]}],"box":[0,0,600,400]},"expected":[300000,200000]},
+        {"fn":"freePlace","input":{"view":[600,400,0,false,false,0],"marks":[{"kind":"text","points":[0.31666666666666665,0.225]},{"kind":"text","points":[0.33666666666666667,0.3]},{"kind":"text","points":[0.3566666666666667,0.375]},{"kind":"text","points":[0.37666666666666665,0.45]},{"kind":"text","points":[0.39666666666666667,0.525]},{"kind":"text","points":[0.37666666666666665,0.225]},{"kind":"text","points":[0.39666666666666667,0.3]},{"kind":"text","points":[0.4166666666666667,0.375]},{"kind":"text","points":[0.43666666666666665,0.45]},{"kind":"text","points":[0.45666666666666667,0.525]},{"kind":"text","points":[0.43666666666666665,0.225]},{"kind":"text","points":[0.45666666666666667,0.3]},{"kind":"text","points":[0.4766666666666667,0.375]},{"kind":"text","points":[0.49666666666666665,0.45]},{"kind":"text","points":[0.5166666666666667,0.525]}],"box":[100,50,300,200]},"expected":[250000,150000]}
+      ]
+    },
+    {
       "id": "what a line drawn by hand looks like",
       "tags": ["fork"],
       "steps": [
