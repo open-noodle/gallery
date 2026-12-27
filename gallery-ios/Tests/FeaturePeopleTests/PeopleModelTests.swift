@@ -14,6 +14,7 @@ import Testing
       var space: Result<[Person], AppError> = .success([])
       var write: AppError?
       var person: Result<Person, AppError> = .failure(.gone)
+      var faceOn: RemoteId?
       var calls: [String] = []
     }
     let state = Mutex(State())
@@ -42,6 +43,20 @@ import Testing
         s.calls.append("birthday \(ref.write) \(day.wire)")
         if let e = s.write { throw e }
         return nil
+      }
+    }
+    func faces(of ref: PersonRef, page: Int) async throws -> PersonFaces { PersonFaces() }
+    func face(of ref: PersonRef, on asset: RemoteId) async throws -> RemoteId? {
+      state.withLock { s in
+        s.calls.append("face \(ref.write) \(asset)")
+        return s.faceOn
+      }
+    }
+    func setPicture(_ ref: PersonRef, to face: RemoteId) async throws -> Person? {
+      try state.withLock { s in
+        s.calls.append("picture \(ref.write) \(face)")
+        if let e = s.write { throw e }
+        return Person(ref, name: "Ann", updatedAt: "2026-02-02T00:00:00.000Z")
       }
     }
     var calls: [String] { state.withLock { $0.calls } }
@@ -144,6 +159,57 @@ import Testing
     _ = await book.setBirthday(Self.ann, BirthDay(year: 2001, month: 2, day: 3))
     #expect(server.calls == ["rename \(Self.spaced.ref.write)", "birthday \(Self.ann.ref.write) 2001-02-03"])
     #expect(Self.spaced.ref.write == .space(RemoteId(high: 3, low: 3), RemoteId(high: 2, low: 2)))
+  }
+
+  static let face = RemoteId(high: 6, low: 6)
+  static let photo = RemoteId(high: 9, low: 9)
+
+  @Test func aPictureGoesToTheEndpointOfTheProfileAndOnlyWhenTheServerCanBeAsked() async {
+    let server = Server(), flags = Flags()
+    let book = book(server, flags: flags)
+    #expect(Self.text(await book.setPicture(Self.spaced, Self.face)) == "none")
+    #expect(server.calls == ["picture \(Self.spaced.ref.write) \(Self.face)"])
+    server.state.withLock { $0.write = .forbidden }
+    #expect(Self.text(await book.setPicture(Self.ann, Self.face)) == "forbidden")
+    flags.offline = true
+    server.state.withLock { $0.calls = [] }
+    #expect(Self.text(await book.setPicture(Self.ann, Self.face)) == "offline")
+    #expect(Self.text(await book.setPicture(Self.ann, from: Self.photo)) == "offline")
+    #expect(server.calls.isEmpty)
+  }
+
+  /// "Set as featured photo": their face on the photo, and nothing where they are not on it.
+  @Test func aPhotosFaceOfThemBecomesTheirPicture() async {
+    let server = Server()
+    let book = book(server)
+    #expect(Self.text(await book.setPicture(Self.ann, from: Self.photo)) == "gone")
+    server.state.withLock { $0.faceOn = Self.face; $0.calls = [] }
+    #expect(Self.text(await book.setPicture(Self.ann, from: Self.photo)) == "none")
+    #expect(server.calls == ["face \(Self.ann.ref.write) \(Self.photo)", "picture \(Self.ann.ref.write) \(Self.face)"])
+  }
+
+  /// A name changed before is not laid over a list again because of a picture chosen after that list was read.
+  @Test func aPictureDoesNotRenewAnEarlierName() async {
+    let server = Server()
+    let book = book(server)
+    _ = await book.rename(Self.ann, "Anna")
+    let before = book.edited(Self.ann.ref)
+    _ = await book.setPicture(Self.ann, Self.face)
+    #expect(book.edited(Self.ann.ref) == before)
+  }
+
+  @Test func whoMayNameThemMayChooseTheirPictureOnAGalleryServer() {
+    var facts = EditFacts(person: Self.spaced, spaceRole: .viewer, hasSpaces: true)
+    #expect(editAccess(.personPicture, facts) == .hidden)
+    facts.spaceRole = .editor
+    #expect(editAccess(.personPicture, facts) == .allowed)
+    facts.isOnline = false
+    #expect(editAccess(.personPicture, facts) == .disabled(.offline))
+    facts = EditFacts(person: Self.ann, hasSpaces: true)
+    #expect(editAccess(.personPicture, facts) == .allowed)
+    facts.isReadOnly = true
+    #expect(editAccess(.personPicture, facts) == .hidden)
+    #expect(editAccess(.personPicture, EditFacts(person: Self.ann)) == .hidden, "stock Immich lists no faces of a person")
   }
 
   @Test func aSpacesViewerSeesItsPeopleReadOnly() async {

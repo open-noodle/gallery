@@ -1804,6 +1804,8 @@
     "one": "{count} zdjęcie",
     "other": "{count} zdjęć"
   },
+  "person_picture_body": "Na stronie osoby otwórz menu i dotknij „Zmień główne zdjęcie”, aby wybrać zdjęcie, które ją przedstawia. Możesz też otworzyć tam jedno z jej zdjęć i dotknąć w menu „Ustaw jako wyróżnione zdjęcie”.",
+  "person_picture_title": "Wybierz zdjęcie osoby",
   "person_type_changed": "Zmieniono typ osoby.",
   "person_unavailable_description": "Mogła zostać ukryta lub nie masz już do niej dostępu.",
   "person_unavailable_title": "Ta osoba jest niedostępna",

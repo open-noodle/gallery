@@ -45,10 +45,12 @@ import de.opennoodle.gallery.core.api.Age
 import de.opennoodle.gallery.core.api.AssetDetails
 import de.opennoodle.gallery.core.api.CollectionAccess
 import de.opennoodle.gallery.core.api.Person
+import de.opennoodle.gallery.core.api.PersonFaces
 import de.opennoodle.gallery.core.api.PersonOperation
 import de.opennoodle.gallery.core.api.PersonRef
 import de.opennoodle.gallery.core.api.ageAt
 import de.opennoodle.gallery.core.model.AppError
+import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.RowKey
 import de.opennoodle.gallery.ui.design.components.Icons
 import de.opennoodle.gallery.ui.design.components.LargePage
@@ -71,6 +73,8 @@ fun PersonPage(model: PersonModel, faces: FacePictures, grid: PersonGrid, onBack
       object : PersonActions {
         override suspend fun name(person: PersonRef, name: String) = model.edits.name(person, name)
         override suspend fun birthday(person: PersonRef, day: LocalDate) = model.edits.birthday(person, day)
+        override suspend fun faces(person: PersonRef, page: Int) = model.edits.faces(person, page)
+        override suspend fun picture(person: PersonRef, face: RemoteId) = model.edits.picture(person, face, faces)
         override suspend fun details(rows: List<RowKey>) = model.photoDetails(rows)
         override fun retry() = model.retry()
         override fun back() = onBack()
@@ -89,6 +93,10 @@ interface PersonActions {
   /** Null when it was done. */
   suspend fun name(person: PersonRef, name: String): AppError?
   suspend fun birthday(person: PersonRef, day: LocalDate): AppError?
+
+  /** Their faces, a page at a time from 1, and one of them made their picture. */
+  suspend fun faces(person: PersonRef, page: Int): PersonFaces = PersonFaces(error = AppError.Unsupported)
+  suspend fun picture(person: PersonRef, face: RemoteId): AppError? = AppError.Unsupported
   suspend fun details(rows: List<RowKey>): List<AssetDetails>
   fun retry()
   fun back()
@@ -98,7 +106,7 @@ interface PersonActions {
   val canSearch: Boolean get() = false
 }
 
-private enum class Open { Nothing, Options, Name, Birthday }
+private enum class Open { Nothing, Options, Name, Birthday, Picture }
 
 @Composable
 fun PersonScreen(
@@ -132,9 +140,11 @@ fun PersonScreen(
     Open.Nothing -> Unit
     Open.Options -> OptionsSheet(
       nameOf(person), person.birthDate != null, access == CollectionAccess.Allowed, { open = Open.Name }, { open = Open.Birthday }, { open = Open.Nothing },
+      onPicture = if (state.access(PersonOperation.EditPicture) == CollectionAccess.Hidden) null else ({ open = Open.Picture }),
     )
     Open.Name -> NameDialog(person.name, { actions.name(person.ref, it) }) { open = Open.Nothing }
     Open.Birthday -> BirthdayDialog(person.birthDate, { actions.birthday(person.ref, it) }, { open = Open.Nothing }, today)
+    Open.Picture -> PictureSheet(person.ref, faces, actions) { open = Open.Nothing }
   }
 }
 

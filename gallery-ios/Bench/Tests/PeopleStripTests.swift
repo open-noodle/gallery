@@ -42,6 +42,9 @@ import XCTest
     }
     func rename(_ ref: PersonRef, to name: String) async throws -> Person? { nil }
     func setBirthday(_ ref: PersonRef, to day: BirthDay) async throws -> Person? { nil }
+    func faces(of ref: PersonRef, page: Int) async throws -> PersonFaces { PersonFaces() }
+    func face(of ref: PersonRef, on asset: RemoteId) async throws -> RemoteId? { nil }
+    func setPicture(_ ref: PersonRef, to face: RemoteId) async throws -> Person? { nil }
     func picture(of ref: PersonRef, version: String?) async -> Data? { nil }
   }
 

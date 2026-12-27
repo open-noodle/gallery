@@ -1818,6 +1818,8 @@
     "one": "{count} 张照片",
     "other": "{count} 张照片"
   },
+  "person_picture_body": "在人物页面打开菜单，点按“选择个性头像”，即可选择代表此人物的照片。也可以在该页面打开其中一张照片，然后在菜单中点按“设置为特色照片”。",
+  "person_picture_title": "选择人物的头像",
   "person_type_changed": "人物类型已更改。",
   "person_unavailable_description": "该人物可能已被隐藏，或你已无权访问。",
   "person_unavailable_title": "此人物不可用",

@@ -10,6 +10,7 @@ import de.opennoodle.gallery.core.api.Person
 import de.opennoodle.gallery.core.api.PersonDetails
 import de.opennoodle.gallery.core.api.PersonEdit
 import de.opennoodle.gallery.core.api.PersonPhotos
+import de.opennoodle.gallery.core.api.PersonFaces
 import de.opennoodle.gallery.core.api.PersonRef
 import de.opennoodle.gallery.core.api.ServerListState
 import de.opennoodle.gallery.core.api.ServerLists
@@ -45,6 +46,7 @@ class People internal constructor(
   private val registry: ServerLists,
   sync: SyncStatusPort,
   private val peopleOn: suspend (RemoteId, RemoteId?) -> List<Person>,
+  private val facesOf: suspend (PersonRef, Int) -> PersonFaces,
 ) : PeopleCollection {
   private val edits = MutableStateFlow<Map<PersonRef, PersonEdit>>(emptyMap())
 
@@ -137,6 +139,8 @@ class People internal constructor(
       PersonPhotos(said.value?.let(TimelineScope::RemoteAssets), said.error.takeIf { said.value != null || !said.isRefreshing })
     }
   }
+
+  override suspend fun faces(ref: PersonRef, page: Int): PersonFaces = facesOf(ref, page)
 
   override suspend fun on(asset: RemoteId, owner: RemoteId?): List<Person> = peopleOn(asset, owner)
 }
