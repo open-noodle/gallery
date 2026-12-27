@@ -7,6 +7,7 @@ import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.ContentUris
 import android.content.Context
+import android.content.ContentValues
 import android.content.Intent
 import android.net.Uri
 import android.provider.MediaStore
@@ -29,6 +30,8 @@ import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import de.opennoodle.gallery.app.platform.shareIntent
+import de.opennoodle.gallery.app.platform.editIntent
+import de.opennoodle.gallery.app.platform.ExternalEditSessions
 import de.opennoodle.gallery.core.api.ActionContext
 import de.opennoodle.gallery.core.api.AlbumOperation
 import de.opennoodle.gallery.core.api.AssetAction
@@ -51,6 +54,7 @@ import de.opennoodle.gallery.core.api.DeviceDeletionSwitch
 import de.opennoodle.gallery.core.api.Mutation
 import de.opennoodle.gallery.core.api.MutationResult
 import de.opennoodle.gallery.core.api.ShareQuality
+import de.opennoodle.gallery.core.api.SharedFile
 import de.opennoodle.gallery.core.api.Surface
 import de.opennoodle.gallery.core.api.TimelineScope
 import de.opennoodle.gallery.core.api.ViewerAction
@@ -101,11 +105,16 @@ import de.opennoodle.gallery.ui.design.strings.LocalStrings
 import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.Strings
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.withContext
 import okhttp3.Call
+import java.io.File
 import kotlin.math.min
+import java.util.UUID
+import java.io.IOException
 
 /** The viewer of this session, over everything; it comes back after the process was ended. */
 @Composable
@@ -307,6 +316,7 @@ private class AppViewerActions(
           if (id != null && server != null) activity.view(webAddressOf(server, id, origin))
           ActOutcome.Done
         }
+          ViewerAction.EditIn -> editIn(photo)
         // Photos like this one, photos only, by relevance: the Library searched for them.
         ViewerAction.SimilarPhotos -> {
           val policy = Policy(readOnly = core.appSettings.state.value.readOnly)
@@ -403,6 +413,86 @@ private class AppViewerActions(
     }
   }
 
+  private suspend fun editIn(photo: AssetDetails): ActOutcome {
+    val prepared = try {
+      core.shares.prepare(listOf(photo), ShareQuality.Original).await()
+    } catch (e: CancellationException) {
+      throw e
+    } catch (_: Exception) {
+      return ActOutcome.Failed(AppError.Unreachable)
+    }
+    val staged = try {
+      stageForEdit(prepared.files.singleOrNull() ?: return ActOutcome.Done)
+    } catch (_: Exception) {
+      return ActOutcome.Failed(AppError.Unreachable)
+    }
+    ExternalEditSessions(activity).begin(staged.first, staged.third)
+    prepared.release()
+    val intent = editIntent(staged.first, staged.second)
+    return try {
+      if (activity is MainActivity) activity.edit(Intent.createChooser(intent, null)) {}
+      else activity.startActivity(Intent.createChooser(intent, null))
+      ActOutcome.Done
+    } catch (_: ActivityNotFoundException) {
+      prepared.release()
+      ActOutcome.Done
+    } catch (_: SecurityException) {
+      prepared.release()
+      ActOutcome.Done
+    }
+  }
+
+  private suspend fun stageForEdit(file: SharedFile): Triple<Uri, String, Boolean> = withContext(Dispatchers.IO) {
+    val isVideo = when (file) {
+      is SharedFile.OnDevice -> file.isVideo
+      is SharedFile.Copy -> file.type?.startsWith("video/") == true
+    }
+    val source = when (file) {
+      is SharedFile.Copy -> file.file.inputStream()
+      is SharedFile.OnDevice -> {
+        val uri = ContentUris.withAppendedId(
+          if (file.isVideo) MediaStore.Video.Media.getContentUri(file.key.volume) else MediaStore.Images.Media.getContentUri(file.key.volume),
+          file.key.id,
+        )
+        activity.contentResolver.openInputStream(uri) ?: throw IOException("the device photo could not be opened")
+      }
+    }
+    val type = when (file) {
+      is SharedFile.Copy -> file.type?.takeUnless { it == "*/*" } ?: if (isVideo) "video/*" else "image/*"
+      is SharedFile.OnDevice -> activity.contentResolver.getType(
+        ContentUris.withAppendedId(
+          if (file.isVideo) MediaStore.Video.Media.getContentUri(file.key.volume) else MediaStore.Images.Media.getContentUri(file.key.volume),
+          file.key.id,
+        ),
+      )?.takeUnless { it == "*/*" } ?: if (isVideo) "video/*" else "image/*"
+    }
+    val fallbackExtension = if (isVideo) "mp4" else "jpg"
+    val name = "${file.nameWithoutExtensionForEdit()}-${UUID.randomUUID()}.${file.extensionForEdit(fallbackExtension)}"
+    val values = ContentValues().apply {
+      put(MediaStore.MediaColumns.DISPLAY_NAME, name)
+      put(MediaStore.MediaColumns.MIME_TYPE, type)
+      put(MediaStore.MediaColumns.RELATIVE_PATH, if (isVideo) "Movies/Noodle Gallery/Edit" else "Pictures/Noodle Gallery/Edit")
+      put(MediaStore.MediaColumns.IS_PENDING, 1)
+    }
+    val collection = if (isVideo) MediaStore.Video.Media.EXTERNAL_CONTENT_URI else MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+    val uri = activity.contentResolver.insert(collection, values)
+      ?: throw IOException("the edit staging entry could not be created")
+    try {
+      source.use { input ->
+        activity.contentResolver.openOutputStream(uri)?.use { output -> input.copyTo(output) }
+          ?: throw IOException("the edit staging file could not be written")
+      }
+      activity.contentResolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
+    } catch (e: Exception) {
+      activity.contentResolver.delete(uri, null, null)
+      throw e
+    }
+    Triple(uri, type, isVideo)
+  }
+
+  private fun SharedFile.nameWithoutExtensionForEdit(): String = name.substringBeforeLast('.', name)
+  private fun SharedFile.extensionForEdit(fallback: String): String = name.substringAfterLast('.', fallback)
+
   private suspend fun download(photo: AssetDetails): ActOutcome {
     val result = core.downloads.start(listOf(photo)).await()
     return result.failed.values.firstOrNull()?.let { ActOutcome.Failed(it) } ?: ActOutcome.Done
@@ -410,7 +500,7 @@ private class AppViewerActions(
 
   private companion object {
     val HANDLED = setOf(
-      ViewerAction.OpenInfo, ViewerAction.Share, ViewerAction.ShareLink, ViewerAction.Download, ViewerAction.OpenInBrowser, ViewerAction.ViewInTimeline,
+      ViewerAction.OpenInfo, ViewerAction.Share, ViewerAction.ShareLink, ViewerAction.Download, ViewerAction.OpenInBrowser, ViewerAction.EditIn, ViewerAction.ViewInTimeline,
       ViewerAction.Archive, ViewerAction.Unarchive, ViewerAction.Unstack, ViewerAction.RestoreFromTrash, ViewerAction.Delete, ViewerAction.Troubleshoot,
       ViewerAction.RemoveDeviceCopy,
       ViewerAction.Slideshow, ViewerAction.SetAlbumCover, ViewerAction.SetSpaceCover, ViewerAction.SimilarPhotos,

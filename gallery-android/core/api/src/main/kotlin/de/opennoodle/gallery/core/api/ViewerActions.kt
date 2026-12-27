@@ -8,7 +8,7 @@ import de.opennoodle.gallery.core.model.RemoteId
  */
 enum class ViewerAction {
   OpenInfo, LikeActivity, Share, ShareLink, Cast, SetAlbumCover, SetSpaceCover, SimilarPhotos, SetProfilePicture, ViewInTimeline, Slideshow, Download,
-  Upload, OpenInBrowser, Unstack, Archive, Unarchive, MoveToLockedFolder, RemoveFromLockedFolder, RemoveFromAlbum, RestoreFromTrash,
+  Upload, OpenInBrowser, EditIn, Unstack, Archive, Unarchive, MoveToLockedFolder, RemoveFromLockedFolder, RemoveFromAlbum, RestoreFromTrash,
   RemoveDeviceCopy, Delete, Troubleshoot, AddTo;
 
   /** Some have a button of their own in the bar, or are under Add. */
@@ -57,6 +57,7 @@ fun isShown(action: ViewerAction, context: ViewerContext): Boolean {
     ViewerAction.Troubleshoot -> context.troubleshooting
     ViewerAction.LikeActivity -> open && context.album?.let { it.hasActivity && it.isShared } ?: false
     ViewerAction.ShareLink, ViewerAction.OpenInBrowser -> open && hasRemote
+    ViewerAction.EditIn -> open && asset.kind in setOf(AssetKind.Image, AssetKind.Video) && (hasRemote || asset.ref.device != null)
     ViewerAction.Cast -> context.isCasting || hasRemote
     ViewerAction.SetAlbumCover -> open && context.album?.isOwner == true && !context.isOfSelection
     ViewerAction.SetSpaceCover -> open && hasRemote && context.space?.mayCover == true && !context.isOfSelection

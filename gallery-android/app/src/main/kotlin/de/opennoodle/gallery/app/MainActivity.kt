@@ -6,6 +6,7 @@ import android.content.Intent
 import android.os.Bundle
 import android.view.ViewTreeObserver
 import androidx.activity.ComponentActivity
+import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import de.opennoodle.gallery.ui.design.shell.SystemBarLooks
@@ -44,10 +45,49 @@ import de.opennoodle.gallery.ui.motion.LocalHaptics
 import de.opennoodle.gallery.ui.motion.ProvideMotionPolicy
 import de.opennoodle.gallery.ui.motion.rememberHaptics
 import kotlinx.coroutines.async
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
+import de.opennoodle.gallery.app.platform.ExternalEditSessions
 
 class MainActivity : ComponentActivity() {
+  private lateinit var editLauncher: ActivityResultLauncher<Intent>
+  private var editResult: ((Intent?) -> Unit)? = null
+
+  private fun reconcileExternalEdits() {
+    lifecycleScope.launch(Dispatchers.IO) {
+      val sessions = ExternalEditSessions(applicationContext)
+      repeat(12) {
+        sessions.reconcile()
+        if (!sessions.pending()) return@launch
+        delay(5_000)
+      }
+    }
+  }
+
+  fun edit(intent: Intent, result: (Intent?) -> Unit): Boolean {
+    editResult = result
+    return try {
+      editLauncher.launch(intent)
+      true
+    } catch (_: SecurityException) {
+      if (intent.flags and Intent.FLAG_GRANT_WRITE_URI_PERMISSION != 0) {
+        intent.flags = intent.flags and Intent.FLAG_GRANT_WRITE_URI_PERMISSION.inv()
+        try {
+          editLauncher.launch(intent)
+          true
+        } catch (_: SecurityException) {
+          editResult = null
+          false
+        }
+      } else {
+        editResult = null
+        false
+      }
+    }
+  }
+
   private val graph by lazy { (application as GalleryApp).graph }
   private val model: MainViewModel by viewModels {
     viewModelFactory {
@@ -78,6 +118,12 @@ class MainActivity : ComponentActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)
+    editLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+      editResult?.invoke(it.data)
+      editResult = null
+      reconcileExternalEdits()
+    }
+    reconcileExternalEdits()
     browser = OAuthBrowser(this, this, ComponentName(this, OAuthCallbackActivity::class.java), ::answered)
     // Android's question before photos of this phone are deleted. Registered with every activity, so an answer that comes to a new
     // one after a rotation still arrives.

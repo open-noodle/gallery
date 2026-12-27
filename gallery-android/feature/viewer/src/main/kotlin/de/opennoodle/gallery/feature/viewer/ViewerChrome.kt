@@ -380,6 +380,7 @@ internal fun iconOf(action: ViewerAction): ImageVector = when (action) {
   ViewerAction.Download -> ViewerIcons.Download
   ViewerAction.Upload -> ViewerIcons.Upload
   ViewerAction.OpenInBrowser -> ViewerIcons.OpenInNew
+  ViewerAction.EditIn -> ViewerIcons.Edit
   ViewerAction.Unstack -> ViewerIcons.Unstack
   ViewerAction.Archive -> ViewerIcons.Archive
   ViewerAction.Unarchive -> ViewerIcons.Unarchive
@@ -522,6 +523,7 @@ internal fun labelOf(action: ViewerAction): StringKey = when (action) {
   ViewerAction.Download -> S.download
   ViewerAction.Upload -> S.upload
   ViewerAction.OpenInBrowser -> S.open_in_browser
+  ViewerAction.EditIn -> S.edit_in
   ViewerAction.Unstack -> S.unstack
   ViewerAction.Archive -> S.to_archive
   ViewerAction.Unarchive -> S.unarchive
