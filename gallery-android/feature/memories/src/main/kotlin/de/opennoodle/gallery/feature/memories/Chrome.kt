@@ -41,6 +41,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -65,6 +66,7 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
@@ -112,16 +114,21 @@ internal fun Chrome(m: PlayerState, reel: Reel, words: MemoryWords, here: Boolea
       parts++
     }
   }
+  // One that cannot be seen is not pressed.
+  val isOn by remember(m) { derivedStateOf { m.top.value > 0f } }
   Box(Modifier.fillMaxSize()) {
-    Box(Modifier.fillMaxWidth().height(170.dp).background(Brush.verticalGradient(listOf(OnPhoto.scrim, Color.Transparent))))
-    Column(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)).padding(top = 8.dp)) {
+    Box(Modifier.graphicsLayer { alpha = m.top.value }.fillMaxWidth().height(170.dp).background(Brush.verticalGradient(listOf(OnPhoto.scrim, Color.Transparent))))
+    Column(
+      Modifier.graphicsLayer { alpha = m.top.value }.onSizeChanged { m.topEnd = it.height.toFloat() }
+        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)).padding(top = 8.dp),
+    ) {
       Canvas(Modifier.padding(horizontal = 14.dp).fillMaxWidth().height(3.dp).testTag("memory-progress")) { progress(reel, rtl) }
       Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        RoundButton(Icons.Back, tr(S.back), "memory-close", tint = OnPhoto.content) { m.close() }
+        RoundButton(Icons.Back, tr(S.back), "memory-close", tint = OnPhoto.content, enabled = isOn) { m.close() }
         Spacer(Modifier.weight(1f))
         if (!online) OfflineMark()
-        if (shot.isFilm && !shot.noClip) RoundButton(if (muted) MemoryIcons.Muted else MemoryIcons.Sound, tr(if (muted) S.media_chrome_unmute else S.media_chrome_mute), "memory-sound", tint = OnPhoto.content, onClick = onMute)
-        RoundButton(if (m.paused) MemoryIcons.Play else MemoryIcons.Pause, tr(if (m.paused) S.play_memories else S.pause_memories), "memory-pause", tint = OnPhoto.content) { m.paused = !m.paused }
+        if (shot.isFilm && !shot.noClip) RoundButton(if (muted) MemoryIcons.Muted else MemoryIcons.Sound, tr(if (muted) S.media_chrome_unmute else S.media_chrome_mute), "memory-sound", tint = OnPhoto.content, enabled = isOn, onClick = onMute)
+        RoundButton(if (m.paused) MemoryIcons.Play else MemoryIcons.Pause, tr(if (m.paused) S.play_memories else S.pause_memories), "memory-pause", tint = OnPhoto.content, enabled = isOn) { m.paused = !m.paused }
       }
     }
     if (parts >= 1) Foot(m, reel, words, here, online, toasts, parts >= PARTS, Modifier.align(Alignment.BottomCenter)) {

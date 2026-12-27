@@ -42,6 +42,9 @@ internal fun restWidth(ratio: Float, w: Float, h: Float, isFilm: Boolean): Float
 }
 
 
+/** How much a blurred copy of a photo covers the color beneath it, around the photo. As on iOS. */
+private const val BLUR = .75f
+
 /** Between the photos of a collage, in dp. */
 private const val SEAM = 2f
 
@@ -93,26 +96,30 @@ private class StagePainter(private val m: PlayerState, private val density: Floa
     flat.color = night(s)
     flat.alpha = (255 * a).toInt()
     c.drawRect(on, flat)
-    s.hash?.let { put(c, it, on, a * .62f) }
+    s.hash?.let { put(c, it, on, a * BLUR) }
   }
 
-  /** Where the [k]th photo of a slide that several share goes in [on]: above its foot, half a seam from each neighbour. A card has no foot. */
+  /** So much of [on] the photos of a collage share: all but its foot. A card has no foot. */
+  private fun shared(on: RectF) = on.height() * (1 - m.foot / m.size.height * m.open.coerceIn(0f, 1f))
+
+  /** Where the [k]th photo of a slide that several share goes in [on]: above its foot, half a seam from each neighbour. */
   private fun cell(s: Slide, k: Int, on: RectF, out: RectF) {
     val p = s.places[k]
     val x = if (rtl) 1 - p.x - p.width else p.x
     val half = SEAM * density / 2
-    val height = on.height() * (1 - m.foot / m.size.height * m.open.coerceIn(0f, 1f))
+    val height = shared(on)
     out.set(
       on.left + (x * on.width()).toFloat() + if (x > .001) half else 0f, on.top + (p.y * height).toFloat() + if (p.y > .001) half else 0f,
       on.left + ((x + p.width) * on.width()).toFloat() - if (x + p.width < .999) half else 0f, on.top + ((p.y + p.height) * height).toFloat() - if (p.y + p.height < .999) half else 0f,
     )
   }
 
-  /** The photos that share a slide, at rest, on their own ground. */
+  /** The photos that share a slide, at rest. Below them is a blurred copy of the first. */
   private fun shared(c: NativeCanvas, s: Slide, on: RectF, a: Float) {
+    tint(c, s.shot, on, a)
     flat.color = Night.toArgb()
     flat.alpha = (255 * a).toInt()
-    c.drawRect(on, flat)
+    c.drawRect(on.left, on.top, on.right, on.top + shared(on), flat)
     for (k in s.shots.indices) {
       cell(s, k, on, part)
       photo(c, s.shots[k], part, a)

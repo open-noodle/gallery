@@ -27,6 +27,9 @@ photos share the screen as a collage:
   A phone held upright and a wide monitor can therefore show different collages of the same memory.
 - Videos, panoramas, photos of unknown size, and photos taken within 20 seconds of each other are not put together.
 
+In the iOS and Android apps, the progress bar and the buttons at the top fade away after about two seconds. Tap anywhere to bring
+them back. They stay while the memory is paused, and while VoiceOver or TalkBack is on.
+
 To use a button for one photo of a collage:
 
 - **On the web**, point at the photo. It shows its own heart, menu and **View in timeline**. On a touch screen they are always visible.

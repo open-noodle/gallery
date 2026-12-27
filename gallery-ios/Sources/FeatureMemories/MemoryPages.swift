@@ -10,18 +10,21 @@ final class MemoryPageView: UIView {
   let memory: Memory
   private let slides: () -> [CollagePage]
   private let make: (Int, CollagePage) -> MemoryShot
-  private var shown: [Int: (page: CollagePage, shots: [MemoryShot])] = [:]
+  private var shown: [Int: (page: CollagePage, shots: [MemoryShot], ground: MemoryGround?)] = [:]
+  private let ground: (Int) -> MemoryGround
   private let title = UILabel()
   private let isRightToLeft: Bool
   private var titleRoom = -1.0
 
-  /// `make`: the photo of this number, on its slide.
+  /// `make`: the photo of this number, on its slide. `ground`: what is beneath those that share one.
   init(
-    _ memory: Memory, title text: String, isRightToLeft: Bool, slides: @escaping () -> [CollagePage], make: @escaping (Int, CollagePage) -> MemoryShot
+    _ memory: Memory, title text: String, isRightToLeft: Bool, slides: @escaping () -> [CollagePage], ground: @escaping (Int) -> MemoryGround,
+    make: @escaping (Int, CollagePage) -> MemoryShot
   ) {
     self.memory = memory
     self.slides = slides
     self.make = make
+    self.ground = ground
     self.isRightToLeft = isRightToLeft
     super.init(frame: .zero)
     backgroundColor = .black
@@ -57,6 +60,7 @@ final class MemoryPageView: UIView {
         $0.set(up: false, reduced: true)
         $0.removeFromSuperview()
       }
+      old.ground?.removeFromSuperview()
       shown[k] = nil
     }
     guard first <= last else { return }
@@ -65,17 +69,25 @@ final class MemoryPageView: UIView {
       let page = slides[k]
       let shots = shown[k]?.shots ?? {
         let new = page.photos.map { make($0, page) }
-        shown[k] = (page, new)
+        let beneath = page.isShared ? ground(page.start) : nil
+        beneath.map { insertSubview($0, belowSubview: title) }
+        shown[k] = (page, new, beneath)
         new.forEach { insertSubview($0, belowSubview: title) }
         return new
       }()
       let x = offset(k) * MemoryStage.step(screen.width) * (isRightToLeft ? -1 : 1), whole = CGRect(origin: CGPoint(x: x, y: 0), size: bounds.size)
       let places = page.isShared
         ? CollagePlace.places(memory.photos[page.photos].map(CollagePhoto.init), shape: shape) : [.whole]
+      let isHidden = abs(x) >= max(bounds.width, screen.width) && k != slide
+      if let beneath = shown[k]?.ground {
+        beneath.layer.zPosition = k == slide ? 1 : 0
+        beneath.frame = whole
+        beneath.isHidden = isHidden
+      }
       for (shot, place) in zip(shots, places) {
         shot.layer.zPosition = k == slide ? 1 : 0
         shot.place(place.frame(in: page.isShared ? shared : whole.size, isRightToLeft: isRightToLeft).offsetBy(dx: x, dy: 0), on: whole, screen: screen)
-        shot.isHidden = abs(x) >= max(bounds.width, screen.width) && k != slide
+        shot.isHidden = isHidden
       }
     }
     title.alpha = titleAlpha

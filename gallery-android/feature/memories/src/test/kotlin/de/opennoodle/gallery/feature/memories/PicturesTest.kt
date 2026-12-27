@@ -131,7 +131,12 @@ class PicturesTest {
 
   @Test fun playerLargestFont() = player("player-font-200", fontScale = 2f, language = "de", at = 2)
 
-  @Test fun playerRightToLeft() = player("player-rtl", language = "ar", ms = 3_000)
+  @Test fun playerRightToLeft() = player("player-rtl", language = "ar")
+
+  /** On blurred copies of themselves, once nothing was touched for a while. */
+  @Test fun playerAlone() = player("player-alone", at = 1, set = { pictures.blurs = true }, ms = 3_000)
+
+  @Test fun playerCollageAlone() = player("player-collage-alone", list = listOf(collage()), set = { pictures.blurs = true }, ms = 800, act = toCollage(), after = 2_400)
 
   @Test fun playerLying() = player("player-lying", PhoneLying)
 
@@ -155,16 +160,16 @@ class PicturesTest {
 
   private fun toCollage(): () -> Unit = { world.stage.play!!.now!!.run { at = slides.indexOfFirst { it.isShared }.also { check(it > 0) } } }
 
-  @Test fun playerCollage() = player("player-collage", list = listOf(collage()), act = toCollage(), after = 600)
+  @Test fun playerCollage() = player("player-collage", list = listOf(collage()), ms = 800, act = toCollage(), after = 600)
 
-  @Test fun playerCollageLying() = player("player-collage-lying", PhoneLying, list = listOf(mixed), act = toCollage(), after = 600)
+  @Test fun playerCollageLying() = player("player-collage-lying", PhoneLying, list = listOf(mixed), ms = 800, act = toCollage(), after = 600)
 
-  @Test fun playerCollageRightToLeft() = player("player-collage-rtl", Tablet, language = "ar", list = listOf(mixed), act = toCollage(), after = 600)
+  @Test fun playerCollageRightToLeft() = player("player-collage-rtl", Tablet, language = "ar", list = listOf(mixed), ms = 800, act = toCollage(), after = 600)
 
-  @Test fun playerCollageTabletLying() = player("player-collage-tablet-lying", DpSize(Tablet.height, Tablet.width), list = listOf(mixed), act = toCollage(), after = 600)
+  @Test fun playerCollageTabletLying() = player("player-collage-tablet-lying", DpSize(Tablet.height, Tablet.width), list = listOf(mixed), ms = 800, act = toCollage(), after = 600)
 
   @Test fun playerCollageChoosing() {
-    player("player-collage", list = listOf(collage()), act = toCollage(), after = 600)
+    player("player-collage", list = listOf(collage()), ms = 800, act = toCollage(), after = 600)
     compose.onNodeWithTag("memory-favorite").performClick()
     pass(400)
     capture("player-collage-choosing")

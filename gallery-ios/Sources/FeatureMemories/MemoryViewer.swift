@@ -172,6 +172,9 @@ public final class MemoryViewController: UIViewController, UIGestureRecognizerDe
   private let pictures: MemoryPictures
   private let isRightToLeft: Bool
   private(set) var stage = MemoryStage()
+  private var top = MemoryTop()
+  /// The finger that is down brought the close button back.
+  private var hasWoken = false
   private var card = CGRect.zero
   private var isUnderWay = false, isLeaving = false
   private var after: () -> Void = {}
@@ -310,13 +313,17 @@ public final class MemoryViewController: UIViewController, UIGestureRecognizerDe
     finger.up = { [weak self] in self?.lifted($0, $1, $2, $3) }
     finger.lost = { [weak self] in
       self?.hold(false)
+      self?.hasWoken = false
       self?.stage.cancel()
     }
     view.addGestureRecognizer(finger)
   }
 
-  /// Not what a button answers.
+  /// Asked for every finger that lands. Not what a button answers.
   public func gestureRecognizer(_: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+    // Also one that a button answers keeps those above.
+    hasWoken = !top.isShown
+    showTop { $0.wake() }
     guard let hit = touch.view else { return true }
     if hit is UIControl { return false }
     return [closeHost?.view, timelineHost?.view, shareHost?.view, heartHost?.view, chooser?.host.view].allSatisfy { host in host.map { !hit.isDescendant(of: $0) } ?? true }
@@ -664,8 +671,21 @@ public final class MemoryViewController: UIViewController, UIGestureRecognizerDe
       updateVideo()
     }
     if let step = play.tick(seconds) { take(step, byItself: true) }
+    let isHelped = UIAccessibility.isVoiceOverRunning || UIAccessibility.isSwitchControlRunning
+    showTop { $0.step(seconds, isQuiet: play.isRunning && !moves && !isHelped) }
     if moves != isFast { setRate(fast: moves) }
     if moves || stage.grow.value != 1 { render() } else { showTicks() }
+  }
+
+  private func showTop(_ change: (inout MemoryTop) -> Void) {
+    let was = top.isShown
+    change(&top)
+    guard top.isShown != was else { return }
+    let alpha: CGFloat = top.isShown ? 1 : 0
+    LayerMotion.fade(over: top.isShown ? Motion.quick : Motion.slow) {
+      self.ticks.alpha = alpha
+      self.closeHost?.view.alpha = alpha
+    }
   }
 
   /// A change of photo or memory. What moves on by itself does not tick.
@@ -689,6 +709,7 @@ public final class MemoryViewController: UIViewController, UIGestureRecognizerDe
   private func turn(to memory: Int, byItself: Bool = false) {
     guard !isLeaving, memory != play.memory, (0...play.memories.count).contains(memory) else { return }
     if !byItself { Haptics.shared.play(.longPress) }
+    showTop { $0.wake() }
     if policy.reduced { dissolve() }
     stage.turn(from: play.memory, to: memory)
     play.turn(to: memory)
@@ -717,7 +738,10 @@ public final class MemoryViewController: UIViewController, UIGestureRecognizerDe
 
   private func lifted(_ translation: CGSize, _ speed: CGSize, _ at: CGPoint, _ seconds: Double) {
     hold(false)
-    let isTap = seconds < MemoryTimes.tap && !Fingers.several
+    // Where the close button was, somebody looks for it: a tap there only brings it back.
+    let isLooking = hasWoken && stage.axis == .none && at.y < (closeHost?.view.frame.maxY ?? 0)
+    hasWoken = false
+    let isTap = seconds < MemoryTimes.tap && !Fingers.several && !isLooking
     switch stage.up(translation, speed: speed, at: at.x, isTap: isTap, opened) {
     case .none: break
     case .next: take(play.next(), byItself: false)
@@ -786,7 +810,8 @@ public final class MemoryViewController: UIViewController, UIGestureRecognizerDe
     let page: UIView
     if memory < play.memories.count {
       let shown = play.memories[memory]
-      page = MemoryPageView(shown, title: words.title(shown), isRightToLeft: isRightToLeft, slides: { [play] in play.slides(of: memory) }) {
+      page = MemoryPageView(shown, title: words.title(shown), isRightToLeft: isRightToLeft, slides: { [play] in play.slides(of: memory) },
+        ground: { [pictures] in MemoryGround(shown.photos[$0], pictures) }) {
         [weak self, pictures, model, isRightToLeft] photo, slide in
         let shot = MemoryShot(
           shown.photos[photo], isOdd: photo % 2 == 1, isShared: slide.isShared, isRightToLeft: isRightToLeft, pictures, video: model.ports.video)
@@ -925,6 +950,7 @@ public final class MemoryViewController: UIViewController, UIGestureRecognizerDe
 
   @objc private func pressed(_ command: UIKeyCommand) {
     guard !isLeaving else { return }
+    showTop { $0.wake() }
     if chooser != nil { return closeChooser() }
     switch command.input {
     case UIKeyCommand.inputEscape: leave()

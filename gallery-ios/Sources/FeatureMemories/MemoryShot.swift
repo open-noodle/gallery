@@ -5,14 +5,14 @@ import CoreModel
 import UIKit
 import UIMotion
 
-/// One photo of a memory: on its own color, drifting while it is up. A video does not drift: it plays over its poster, which
+/// One photo of a memory: on a blurred copy of itself, drifting while it is up. A video does not drift: it plays over its poster, which
 /// stands still, and fades in where the poster is (issue 1422), as on Android. One that shares its slide fills its place there and
 /// stands still too.
 final class MemoryShot: UIView {
   let photo: MemoryPhoto
   private let pictures: MemoryPictures
   private let video: @Sendable (MemoryPhoto) async -> MemoryVideo?
-  private let tone = CAGradientLayer(), shade = CAGradientLayer()
+  private let ground: MemoryGround, shade = CAGradientLayer()
   /// Larger by the drift, about one corner; the picture in it is laid out.
   private let drifter = CALayer(), picture = CALayer()
   private let anchor: CGPoint
@@ -47,6 +47,7 @@ final class MemoryShot: UIView {
     self.isShared = isShared
     self.pictures = pictures
     self.video = video
+    ground = MemoryGround(photo, pictures)
     let width = Double(photo.facts.width ?? 0), height = Double(photo.facts.height ?? 0)
     ratio = width > 0 && height > 0 ? min(max(width / height, 0.2), 5) : 0
     // Towards the top and where reading ends, or the bottom and where it begins.
@@ -55,15 +56,14 @@ final class MemoryShot: UIView {
     super.init(frame: .zero)
     clipsToBounds = true
     isUserInteractionEnabled = false
-    let color = MemoryPictures.color(photo)
-    tone.colors = [UIColor.tone(of: color, 0.42).cgColor, UIColor.tone(of: color, 0.2).cgColor]
     shade.colors = [UIColor(white: 0, alpha: 0.45).cgColor, UIColor.clear.cgColor, UIColor.clear.cgColor, UIColor(white: 0, alpha: 0.6).cgColor]
     shade.locations = [0, 0.2, 0.66, 1]
     picture.contentsGravity = .resizeAspectFill
     picture.masksToBounds = true
     drifter.anchorPoint = anchor
     drifter.addSublayer(picture)
-    for part in [tone, drifter, shade] { layer.addSublayer(part) }
+    addSubview(ground)
+    for part in [drifter, shade] { layer.addSublayer(part) }
     show(pictures.peek(photo, .screen), softly: false)
   }
 
@@ -105,7 +105,7 @@ final class MemoryShot: UIView {
   }
 
   private func arrange() {
-    tone.frame = bounds
+    ground.frame = bounds
     // One shade for the whole slide, of which each photo has its part.
     shade.frame = slide
     drifter.bounds.size = bounds.size

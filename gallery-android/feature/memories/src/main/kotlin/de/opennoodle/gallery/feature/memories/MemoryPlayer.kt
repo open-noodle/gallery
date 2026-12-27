@@ -23,6 +23,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -44,10 +45,12 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -88,6 +91,8 @@ import kotlin.math.hypot
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -112,6 +117,15 @@ internal class PlayerState(val play: MemoryPlay, val stage: MemoryStage, val sco
 
   /** 1: held, nothing but the photo. */
   val quiet = Animatable(0f)
+
+  /** 0: the marks and the buttons above are gone, for nothing was touched for a while. */
+  val top = Animatable(1f)
+  var isTopShown by mutableStateOf(true)
+    private set
+
+  /** How far down they reach. */
+  var topEnd = 0f
+  private var touches by mutableIntStateOf(0)
 
   /** The new slide over the old one. */
   val fade = Animatable(1f)
@@ -264,6 +278,26 @@ internal class PlayerState(val play: MemoryPlay, val stage: MemoryStage, val sco
     play.rewind(0)
     restarting = !policy.reduced
     go(0, Offset(-size.width * direction, 0f))
+  }
+
+  /** Somebody is there. */
+  fun wake() {
+    touches++
+  }
+
+  /** The marks and the buttons above go once it has played for [stay] without a touch, and are back as soon as anything is touched or stands still. */
+  suspend fun tidy(stay: Long) = coroutineScope {
+    launch {
+      snapshotFlow { running to touches }.collectLatest { (isRunning, _) ->
+        isTopShown = true
+        if (!isRunning) return@collectLatest
+        delay(stay)
+        isTopShown = false
+      }
+    }
+    snapshotFlow { isTopShown }.collectLatest { shown ->
+      policy.fading { top.animateTo(if (shown) 1f else 0f, policy.fade(if (shown) Duration.Quick else Duration.Slow)) }
+    }
   }
 
   /** One photo after another, and it stands still whenever anything else is going on. */
@@ -434,6 +468,13 @@ private fun Player(stage: MemoryStage, play: MemoryPlay, covered: Boolean, modif
   Immersed(state)
   Loading(state, online)
   LaunchedEffect(state) { state.clock() }
+  val access = LocalAccessibilityManager.current
+  val context = LocalContext.current
+  LaunchedEffect(state) {
+    // Whoever finds the buttons by ear, or needs longer to reach them, keeps them.
+    val isHeard = context.getSystemService(AccessibilityManager::class.java)?.isTouchExplorationEnabled == true
+    state.tidy(if (isHeard) Long.MAX_VALUE else access?.calculateRecommendedTimeoutMillis(TOP_STAYS_MS, containsControls = true) ?: TOP_STAYS_MS)
+  }
 
   OnBackGesture(BackLayer.Viewer) { events ->
     // A second back while it is on its way home must not leave the app.
@@ -491,6 +532,7 @@ private fun Player(stage: MemoryStage, play: MemoryPlay, covered: Boolean, modif
       }
       .onPreviewKeyEvent { event ->
         if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+        state.wake()
         when (event.key) {
           Key.DirectionRight -> state.step(state.direction)
           Key.DirectionLeft -> state.step(-state.direction)
@@ -615,6 +657,9 @@ private fun Loading(state: PlayerState, online: Boolean) {
 /** What the photos of a collage leave free above the bar, in dp. */
 private const val FOOT = 92f
 
+/** The marks and the buttons above stay this long after the last touch: as in Google Photos, and on iOS. */
+private const val TOP_STAYS_MS = 2_000L
+
 private const val AHEAD = 2
 private const val SMALL = 4
 
@@ -623,7 +668,12 @@ private fun Modifier.playerGestures(m: PlayerState, rtl: Boolean, haptic: (Hapti
   val scope = m.scope
   val play = m.play
   awaitEachGesture {
-    val first = awaitFirstDown()
+    // Before the buttons see it: any touch keeps those above, and one where they were, when they are gone, is not theirs.
+    val early = awaitFirstDown(requireUnconsumed = false, PointerEventPass.Initial)
+    val hasWoken = !m.isTopShown && early.position.y < m.topEnd
+    m.wake()
+    if (hasWoken) early.consume()
+    val first = if (hasWoken) early else awaitPointerEvent().changes.firstOrNull { it.id == early.id && !it.isConsumed } ?: return@awaitEachGesture
     // Beside the choices: only they go.
     if (m.picking != null) {
       m.picking = null
@@ -696,6 +746,8 @@ private fun Modifier.playerGestures(m: PlayerState, rtl: Boolean, haptic: (Hapti
     val v = speed.calculateVelocity().let { if (it.x.isFinite() && it.y.isFinite()) Offset(it.x, it.y) else Offset.Zero }
     when (mode) {
       Mode.Unknown -> if (!held && !atEnd) {
+        // Where the buttons were, somebody looks for them: a tap there only brings them back.
+        if (hasWoken) return@awaitEachGesture
         haptic(Haptic.Tick)
         val isBack = if (rtl) first.position.x > w * 2 / 3 else first.position.x < w / 3
         m.step(if (isBack) -1 else 1)

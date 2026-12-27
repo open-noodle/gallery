@@ -21,6 +21,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -147,13 +148,13 @@ class MemoryPlayerTest {
   @Test
   fun `time that stood still has not passed`() {
     show()
-    pass(3_000)
+    pass(1_000)
     compose.onNodeWithTag("memory-pause").performClick()
     pass(20_000)
     assertEquals(0 to 0, place)
     compose.onNodeWithTag("memory-pause").assertContentDescriptionEquals("Play memories")
     compose.onNodeWithTag("memory-pause").performClick()
-    pass(500)
+    pass(2_500)
     assertEquals(0 to 0, place)
     pass(1_500)
     assertEquals(0 to 1, place)
@@ -171,6 +172,46 @@ class MemoryPlayerTest {
     assertEquals("not a tap", 0 to 0, place)
     pass(2_000)
     assertEquals(0 to 1, place)
+  }
+
+  @Test
+  fun `the buttons above go after two seconds, and a tap where they were only brings them back`() {
+    show()
+    tap()
+    pass(1_500)
+    compose.onNodeWithTag("memory-pause").assertIsEnabled()
+    pass(1_200)
+    compose.onNodeWithTag("memory-pause").assertIsNotEnabled()
+    compose.onNodeWithTag("memory-share").assertIsEnabled()
+    tap(.05f, .03f)
+    pass(300)
+    compose.onNodeWithTag("memory-close").assertIsEnabled()
+    assertEquals("it did not go back, nor close", 0 to 1, place)
+    tap(.05f, .5f)
+    assertEquals("anywhere else a tap is one", 0 to 0, place)
+    pass(2_600)
+    compose.onNodeWithTag("memory-close").assertIsNotEnabled()
+    tap(.8f, .5f)
+    assertEquals("also while they are gone", 0 to 1, place)
+    pass(300)
+    compose.onNodeWithTag("memory-close").assertIsEnabled()
+    pass(2_600)
+    drag(Offset(.5f, .02f), Offset(.5f, .6f))
+    pass(2_000)
+    assertNull("pulled down from where they were, it closes", play)
+  }
+
+  @Test
+  fun `the buttons above stay while it is paused, and come back for another memory`() {
+    show()
+    press("memory-pause")
+    pass(8_000)
+    compose.onNodeWithTag("memory-pause").assertIsEnabled()
+    press("memory-pause")
+    pass(2_600)
+    compose.onNodeWithTag("memory-pause").assertIsNotEnabled()
+    custom("Next memory")
+    compose.onNodeWithTag("memory-pause").assertIsEnabled()
   }
 
   @Test

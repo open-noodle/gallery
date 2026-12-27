@@ -112,6 +112,9 @@ class DrawnPictures : MemoryPictures {
   var missing: Set<RemoteId> = emptySet()
   var waits: CompletableDeferred<Unit>? = null
   var inMemory = true
+
+  /** There is a blurred copy of each. */
+  var blurs = false
   val full = ArrayList<RemoteId>()
   var closings = 0
   private val drawn = HashMap<RemoteId, Bitmap>()
@@ -143,7 +146,7 @@ class DrawnPictures : MemoryPictures {
   }
 
   override fun hash(photo: AssetDetails): Bitmap? = null
-  override suspend fun loadHash(photo: AssetDetails): Bitmap? = null
+  override suspend fun loadHash(photo: AssetDetails): Bitmap? = if (blurs) of(photo)?.let { Bitmap.createScaledBitmap(it, 24, 32, true) } else null
   override fun color(photo: AssetDetails): Int = Color.HSVToColor(floatArrayOf((photo.ref.remote!!.high and 0xff) * 1.4f, .45f, .6f))
   override fun playerClosed() {
     closings++

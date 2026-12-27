@@ -9,6 +9,8 @@ public enum MemoryTimes {
   public static let tap = 0.28
   public static let chromeAfter = 0.06
   public static let chromeOut = 0.09
+  /// The marks and the close button stay this long after the last touch: as in Google Photos.
+  public static let topStays = 2.0
   /// How long the clock waits for a picture or a video that does not come: as long as a photo is up.
   public static let patience = Approved.Memory.photo
 }
@@ -26,6 +28,8 @@ public enum MemoryShape {
   public static let press = 0.96
 
   // The viewer.
+  /// How much a blurred copy of a photo covers the color beneath it, around the photo. More, and a title on a white photo is hard to read.
+  public static let blur = 0.75
   public static let screenCorner = 50.0
   /// A photo drifts until it is this much larger.
   public static let drift = 1.09
@@ -85,9 +89,9 @@ extension LayerMotion {
   }
 
   /// A short fade, reduced or not.
-  @MainActor public static func fade(_ change: @escaping () -> Void, then done: @escaping () -> Void = {}) {
+  @MainActor public static func fade(over seconds: Double = Motion.quick, _ change: @escaping () -> Void, then done: @escaping () -> Void = {}) {
     UIView.animate(
-      withDuration: Motion.quick, delay: 0, options: [.curveEaseInOut, .beginFromCurrentState, .allowUserInteraction],
+      withDuration: seconds, delay: 0, options: [.curveEaseInOut, .beginFromCurrentState, .allowUserInteraction],
       animations: change, completion: { _ in done() }
     )
   }
