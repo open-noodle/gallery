@@ -272,10 +272,11 @@ public struct BackupStatus: Hashable, Sendable {
   public var checkedAt: Int64?
   /// Parts of the server's data this version cannot read.
   public var held: Set<String>
-  /// When the newest photo was taken that is not on the server and has nothing of its own in its way: what failed, does not
-  /// fit, waits for the user or may not go over this network is left out. The newest go first, but photos in iCloud and photos
-  /// on the device go side by side, so older ones may be there already: it says where the backup is, not that all before it is
-  /// done. Nil when none is left.
+  /// When the newest photo was taken that is not on the server and has nothing of its own in its way. Left out is what failed,
+  /// does not fit, waits for the user or may not go over this network, and during a run what is newer than all the run has begun
+  /// with: it comes to that after what it has in hand. The newest go first, but photos in iCloud and photos on the device go side
+  /// by side, so older ones may be there already: it says where the backup is, not that all before it is done. Nil when none is
+  /// left.
   public var newestLeft: Int64?
 
   public init(

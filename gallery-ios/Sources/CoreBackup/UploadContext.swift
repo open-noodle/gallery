@@ -206,6 +206,9 @@ final class UploadBoard: Sendable {
   private struct Sample { let at: Int64, bytes: Int64 }
   private let samples = Mutex<[DeviceKey: [Sample]]>([:])
   private let confirming = Mutex<[RowKey: Data]>([:])
+  private let newest = Mutex<Int64?>(nil)
+  /// When the newest photo was taken that this run has begun with by itself. Nil outside a run and before its first one.
+  var newestBegun: Int64? { newest.withLock { $0 } }
   private let now: @Sendable () -> Int64
   /// How long speed is an average of.
   private static let window: Int64 = 3_000
@@ -216,6 +219,7 @@ final class UploadBoard: Sendable {
 
   func show(_ item: BackupItem, _ kind: UploadKind, _ step: RunningUpload.Step, sent: Int64 = 0, total: Int64? = nil) {
     let key = item.device, at = now()
+    if kind == .automatic { newest.withLock { $0 = max($0 ?? .min, item.version.createdAt) } }
     let before = running.value.first { $0.device == key }
     if let before, before.step == step, before.total == total, sent < before.sent + Self.step, sent != total { return }
     let speed = samples.withLock { samples -> Double in
@@ -260,6 +264,7 @@ final class UploadBoard: Sendable {
 
   func clear() {
     samples.withLock { $0 = [:] }
+    newest.withLock { $0 = nil }
     running.set([])
   }
 }

@@ -564,7 +564,12 @@ public actor BackupEngine: Backup {
       if let totals, totals.waiting > totals.failing.values.reduce(0, +) {
         // Videos may wait for Wi-Fi while photos go. Where nothing goes, the first to go again is the newest of all.
         let waits = reason == nil ? [DeviceAssetType.image, .video].filter { gate.reason(.automatic, $0) != nil } : []
-        newestLeft = try await self.newestLeft(session, without: Set(waits))
+        // A run sends all it has asked the server about before it looks at what is new since: a photo newer than all it has begun
+        // with is not where it is yet.
+        if let begun = board.newestBegun {
+          newestLeft = try await self.newestLeft(session, without: Set(waits), from: BackupCursor(createdAt: begun, row: .max))
+        }
+        if newestLeft == nil { newestLeft = try await self.newestLeft(session, without: Set(waits), from: nil) }
       }
       hasSelection = try await parts.facts.hasSelection(session.account)
     }
@@ -582,11 +587,13 @@ public actor BackupEngine: Backup {
 
   /// See `BackupStatus.newestLeft`. What is left out is what `UploadRun.take` leaves out, except for what the system or the
   /// upload extension has: that is not on the server yet.
-  private func newestLeft(_ session: Session, without types: Set<DeviceAssetType>) async throws -> Int64? {
+  private func newestLeft(
+    _ session: Session, without types: Set<DeviceAssetType>, from start: BackupCursor?
+  ) async throws -> Int64? {
     let account = session.account, journal = parts.journal, now = parts.now()
     let keptOff = Set(try await journal.keptOff(account)), held = try await heldForAnswer(session, parts.facts, journal)
     let withoutMotion = try await journal.withoutMotion(account)
-    var after: BackupCursor?
+    var after = start
     // Nearly always the first page has one.
     var limit = parts.limits.top
     repeat {

@@ -46,6 +46,28 @@ struct NewestLeftTests {
     }
   }
 
+  /// A run sends what it has asked the server about before it looks at what is new. While it does, the page does not say that it is
+  /// at a photo it has not come to.
+  @Test func aNewPhotoIsNotWhereTheBackupIsBeforeTheRunComesToIt() async throws {
+    try await app(["1.HEIC", "2.HEIC", "3.HEIC"]) { app, cloud async throws in
+      let seen = Box<[String?]>([])
+      cloud.before.value = { request in
+        guard request.method == "POST", request.path == "/api/assets" else { return nil }
+        if seen.value.isEmpty {
+          app.phone.add("new.HEIC")
+          try? await app.scan()
+        }
+        let name = try? await newest(app)
+        seen.value.append(name)
+        return nil
+      }
+      try await app.run(RunBudget(), .background)
+      #expect(cloud.uploads == ["3.HEIC", "2.HEIC", "1.HEIC", "new.HEIC"])
+      #expect(seen.value == ["3.HEIC", "2.HEIC", "1.HEIC", "new.HEIC"])
+      #expect(try await newest(app) == nil)
+    }
+  }
+
   /// They go beside those on the device, one at a time: older ones may be there long before.
   @Test func photosOnlyInICloudCountAsMuchAsThoseOnTheDevice() async throws {
     try await app(["1.HEIC", "2.HEIC"], isOn: false) { app, cloud async throws in
