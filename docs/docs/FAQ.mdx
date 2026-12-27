@@ -1,6 +1,45 @@
 # FAQ
 
-import ComposeBuilder from '/docs/partials/_compose-builder.mdx';
+## Getting started
+
+### How do I update Gallery?
+
+Run `docker compose pull && docker compose up -d` in the folder with your `docker-compose.yml`, after reading the release
+notes. If `IMMICH_VERSION` in your `.env` names an exact version or an older major version, change it first. See
+[Upgrading](/install/upgrading).
+
+### How do I reach my server away from home?
+
+Use a VPN such as WireGuard or Tailscale, or put Gallery behind a reverse proxy with https. Do not expose port 2283 to the
+internet as it is. See [Remote access](/guides/remote-access) and [Reverse proxy](/administration/reverse-proxy).
+
+### How do I move my photos from Google Photos?
+
+Export them with Google Takeout and add the files to **Import** in the web app. Dates, locations, favorites and albums can
+come along. See [Google Photos Import](/features/google-photos-import).
+
+### How do I move my photos from iCloud Photos?
+
+Install the app on your iPhone and [back up](/features/native-apps/backup) the albums you want. Photos that are only in
+iCloud are fetched one at a time. If you have already exported your library to a computer, upload the folder with the
+[command line tool](/features/command-line-interface).
+
+### I use Immich. Can I switch, and can I go back?
+
+Yes to both. Gallery runs on your existing Immich database and photos: see
+[Switching from Immich](/guides/switch-to-gallery) and [Switching back](/guides/switch-back-to-immich).
+
+### What is the difference between Spaces, shared albums and partner sharing?
+
+- A [Space](/features/shared-spaces) is a shared library: members add the photos they choose, and each has a role.
+- A [shared album](/features/sharing) is one collection that you invite people to.
+- [Partner sharing](/features/partner-sharing) gives another person your whole library to look at.
+
+### How do I move Gallery to a new machine?
+
+Stop Gallery, take a [database backup](/administration/backup-and-restore) and copy your `UPLOAD_LOCATION` folders to the
+new machine. Install Gallery there and
+[restore from the first screen](/administration/backup-and-restore#restore-from-onboarding).
 
 ## User
 
@@ -105,26 +144,26 @@ See [Backup and Restore](/administration/backup-and-restore.md).
 
 ### Does Gallery support reading existing face tag metadata?
 
-Yes, it creates new faces and persons from the imported asset metadata. For details see the [feature request #4348](https://github.com/immich-app/immich/discussions/4348) and [PR #6455](https://github.com/immich-app/immich/pull/6455).
+Yes, it creates new faces and persons from the imported asset metadata.
 
 ### Does Gallery support the filtering of NSFW images?
 
-No, it currently does not. There is an [open feature request on GitHub](https://github.com/immich-app/immich/discussions/2451).
+No, it currently does not.
 
 ### Why are there so many thumbnail generation jobs?
 
 There are three thumbnail jobs for each asset:
 
 - Blurred (thumbhash)
-- Preview (WebP)
-- Thumbnail (JPEG)
+- Preview (JPEG)
+- Thumbnail (WebP)
 
 Also, there are additional jobs for person (face) thumbnails.
 
 ### Why do files from WhatsApp not appear with the correct date?
 
 Files sent on WhatsApp are saved without metadata on the file. Therefore, Gallery has no way of knowing the original date of the file when files are uploaded from WhatsApp,
-not the order of arrival on the device. [See #9116](https://github.com/immich-app/immich/discussions/9116).
+not the order of arrival on the device.
 
 ### What happens if an asset exists in more than one account?
 
@@ -206,7 +245,7 @@ Yes, by using the [Gallery CLI](/features/command-line-interface) along with the
 
 ### Is there a way to reorder photos within an album?
 
-No, not yet. For updates on this planned feature, follow the [GitHub discussion](https://github.com/immich-app/immich/discussions/1689).
+No, not yet.
 
 ---
 
@@ -214,7 +253,7 @@ No, not yet. For updates on this planned feature, follow the [GitHub discussion]
 
 ### Can I add an external library while keeping the existing album structure?
 
-We haven't implemented an official mechanism for creating albums from external libraries, but there are some [workarounds from the community](https://github.com/immich-app/immich/discussions/4279) to help you achieve that.
+We haven't implemented an official mechanism for creating albums from external libraries.
 
 ### What happens to duplicates in external libraries?
 
@@ -275,10 +314,9 @@ To scan the whole video, turn on **Detect faces across the whole video**. See [F
 
 ### Does Gallery have animal recognition?
 
-No.
-:::tip
-You can use [Smart Search](/features/searching.md) for this to some extent. For example, if you have a Golden Retriever and a Chihuahua, type these words in the smart search and watch the results.
-:::
+Yes, for cats and dogs. [Pet Detection](/features/pet-detection) finds them, and [Pet Recognition](/features/pet-recognition)
+tells your pets apart so that you can name them. Both are turned on by an administrator. For other animals, try
+[Smart Search](/features/searching).
 
 ### I'm getting a lot of "faces" that aren't faces, what can I do?
 
@@ -380,10 +418,6 @@ To decrease Redis logs, you can add the following line to the `redis:` section o
 ### How can I run Gallery as a non-root user?
 
 You can change the user in the container by setting the `user` argument in `docker-compose.yml` for each service.
-
-[Example docker-compose.rootless.yml file](https://github.com/immich-app/immich/blob/main/docker/docker-compose.rootless.yml)
-
-<ComposeBuilder query="rootless.enabled=true" />
 
 You may need to add mount points or Docker volumes for the following internal container paths:
 

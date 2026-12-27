@@ -281,7 +281,7 @@ The badges follow the changes you make, including a new space color. On the web,
 
 The badges are on by default. If you prefer thumbnails without them, turn off **Show space icons on photos**:
 
-- **Web:** [`Account Settings > App Settings`](https://my.immich.app/user-settings?isOpen=app-settings).
+- **Web:** `Account Settings > App Settings`.
 - **Mobile apps:** **Settings > Photo grid**.
 
 The setting is remembered on each device: turning it off in one browser or app leaves the badges on your other devices. It changes only what you see; your photos stay in their spaces.

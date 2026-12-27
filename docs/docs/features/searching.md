@@ -65,10 +65,10 @@ For more details, check the tables below to see how they compare in memory usage
 Once you've chosen a model, follow these steps:
 
 1. Copy the name of the model (e.g. `ViT-B-16-SigLIP__webli`)
-2. Go to the [Smart Search settings][smart-search-settings]
+2. Go to the Smart Search settings (**Administration > Settings > Machine Learning Settings**)
 3. Paste the model name into the Model Name section
 4. Save the settings
-5. Go to the [Job Status page][job-status-page]
+5. Go to **Administration > Jobs**
 6. Click "All" next to "Smart Search" to begin re-processing your assets with the new model
 7. (Optional) Confirm that the logs for the server and machine learning service don't have relevant errors
 
@@ -1236,5 +1236,3 @@ Set `machineLearning.clip.maxDistance` in **Administration > Machine Learning > 
 
 [huggingface-clip]: https://huggingface.co/collections/immich-app/clip-654eaefb077425890874cd07
 [huggingface-multilingual-clip]: https://huggingface.co/collections/immich-app/multilingual-clip-654eb08c2382f591eeb8c2a7
-[smart-search-settings]: https://my.immich.app/admin/system-settings?isOpen=machine-learning+smart-search
-[job-status-page]: https://my.immich.app/admin/queues

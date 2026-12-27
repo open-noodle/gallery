@@ -83,7 +83,7 @@ Once you have a new OAuth client application configured, Gallery can be configur
 
 :::note Claim Options [1]
 
-Claims are applied when a user is first registered. On subsequent logins, claims present in the OAuth profile are synchronized to the Immich user profile. Claims that are absent from the profile are left unchanged.
+Claims are applied when a user is first registered. On subsequent logins, claims present in the OAuth profile are synchronized to the Gallery user profile. Claims that are absent from the profile are left unchanged.
 
 The storage label is an exception: with the default claim (`preferred_username`), it is only set at registration and is not updated on later logins. To keep the storage label in sync with the IdP, configure a different Storage Label Claim (for example `uid`).
 
@@ -160,15 +160,15 @@ identity_providers:
 
     clients:
       - client_id: 'immich'
-        client_name: 'Immich'
+        client_name: 'Gallery'
         # https://www.authelia.com/integration/openid-connect/frequently-asked-questions/#how-do-i-generate-a-client-identifier-or-client-secret
         client_secret: '$pbkdf2-sha512$310000$c8p78n7pUMln0jzvd4aK4Q$JNRBzwAo0ek5qKn50cFzzvE9RXV88h1wJn5KGiHrD0YKtZaR/nCb2CJPOsKaPK0hjf.9yHxzQGZziziccp6Yng'
         public: false
         require_pkce: true
         pkce_challenge_method: 'S256'
         redirect_uris:
-          - 'https://example.immich.app/auth/login'
-          - 'https://example.immich.app/user-settings'
+          - 'https://photos.example.com/auth/login'
+          - 'https://photos.example.com/user-settings'
           - 'app.immich:///oauth-callback'
           - 'de.opennoodle.gallery:///oauth-callback'
         scopes:
@@ -267,7 +267,7 @@ Configuration of OAuth in Gallery System Settings
 | Auto Register                | Enabled (optional)                                                           |
 | Auto Launch                  | Enabled                                                                      |
 | Mobile Redirect URI Override | Enabled (required)                                                           |
-| Mobile Redirect URI          | `https://example.immich.app/api/oauth/mobile-redirect`                       |
+| Mobile Redirect URI          | `https://photos.example.com/api/oauth/mobile-redirect`                       |
 
 </details>
 
@@ -284,7 +284,7 @@ Create your `immich` client on your Keycloak Realm.
 <img src={require('./img/keycloak-access-settings.webp').default} width='100%' title="Keycloak Client Access Settings" />
 <img src={require('./img/keycloak-capability-config.webp').default} width='100%' title="Keycloak Client Capability Configuration" />
 
-Configuration of OAuth in Immich System Settings
+Configuration of OAuth in Gallery System Settings
 
 | Setting                      | Value                                                   |
 | ---------------------------- | ------------------------------------------------------- |
