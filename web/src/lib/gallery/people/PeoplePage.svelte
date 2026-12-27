@@ -50,6 +50,7 @@
     mdiAccountMultipleCheckOutline,
     mdiAccountMultipleOutline,
     mdiAccountOff,
+    mdiAccountQuestionOutline,
     mdiDotsVertical,
     mdiEyeOutline,
     mdiPaw,
@@ -551,6 +552,18 @@
           onSelect={(sortBy) => handlePromiseError(handleSortChange(sortBy))}
           render={(sortBy) => ({ title: peopleSortByNames[sortBy], icon: peopleSortIcons[sortBy] })}
         />
+        {#if featureFlagsManager.valueOrUndefined?.faceReview}
+          <Button
+            leadingIcon={mdiAccountQuestionOutline}
+            href={Route.faceReview()}
+            size="small"
+            variant="ghost"
+            color="secondary"
+            data-testid="face-review-link"
+          >
+            {$t('face_review')}
+          </Button>
+        {/if}
         <Button
           leadingIcon={mdiEyeOutline}
           onclick={() => goto('/people/manage')}
