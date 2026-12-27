@@ -5,15 +5,30 @@ import { trimmedPersonDisplayName } from 'src/gallery/utils/person-display-name.
 import { personIsPet } from 'src/gallery/utils/person-sidecar.js';
 import { anyUuid, asUuid } from 'src/utils/database.js';
 
-/** Whose view decides, and which spaces the query is about. Every surface's options already carry these. */
+/**
+Whose view decides, and which space, spaces or albums the query is about. Every surface's options already carry these;
+an album comes as `albumId` or `albumIds`, and its spaces are looked up here, so no caller has to resolve them.
+*/
 export type UnidentifiedPeopleViewer = {
   authUserId?: string;
   spaceId?: string;
   timelineSpaceIds?: string[];
-  albumSpaceIds?: string[];
+  albumId?: string;
+  albumIds?: string[];
 };
 
 const isBlank = (column: string) => sql<SqlBool>`NULLIF(${trimmedPersonDisplayName(column)}, '') IS NULL`;
+
+/** An album is browsed through every space it is linked to, on the viewer's timeline or not (see `getAlbumSpaceIds`). */
+function orLinksAnyAlbum(albumIds: string[]) {
+  return albumIds.length > 0
+    ? sql`OR EXISTS (
+        SELECT FROM "shared_space_album" AS "browsed_album"
+        WHERE "browsed_album"."spaceId" = "viewer_space"."spaceId"
+          AND "browsed_album"."albumId" = ${anyUuid(albumIds)}
+      )`
+    : sql``;
+}
 
 /**
 Whether the outer `asset` has at least one visible face `authUserId` has no name for
@@ -41,16 +56,15 @@ export const hasUnidentifiedPeople = (viewer: UnidentifiedPeopleViewer) => {
     return sql<SqlBool>`false`;
   }
   const viewerId = asUuid(viewer.authUserId);
-  const scopeSpaceIds = viewer.spaceId
-    ? [viewer.spaceId]
-    : [...(viewer.timelineSpaceIds ?? []), ...(viewer.albumSpaceIds ?? [])];
+  const scopeSpaceIds = viewer.spaceId ? [viewer.spaceId] : (viewer.timelineSpaceIds ?? []);
+  const albumIds = viewer.spaceId ? [] : [...(viewer.albumIds ?? []), ...(viewer.albumId ? [viewer.albumId] : [])];
 
   // The spaces whose names the viewer sees: those on their timeline, as on the People page, and those being browsed.
   const viewerSpaceIds = sql`
     SELECT "viewer_space"."spaceId"
     FROM "shared_space_member" AS "viewer_space"
     WHERE "viewer_space"."userId" = ${viewerId}
-      AND ("viewer_space"."showInTimeline" = true OR "viewer_space"."spaceId" = ${anyUuid(scopeSpaceIds)})`;
+      AND ("viewer_space"."showInTimeline" = true OR "viewer_space"."spaceId" = ${anyUuid(scopeSpaceIds)} ${orLinksAnyAlbum(albumIds)})`;
 
   const isNamedInSpace = (identityId: ReturnType<typeof sql>) => sql`EXISTS (
     SELECT FROM "shared_space_person" AS "named_space_person"

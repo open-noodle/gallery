@@ -23,7 +23,7 @@ scope (owner / space / visibility) is NOT part of it; each caller keeps its own.
 - rating: a minimum (`>=`); `null` means unrated.
 - aspectClasses: any of the classes; an empty list means "no filter". An asset without dimensions has no class.
 - hasUnidentifiedPeople: a face the viewer has no name for; only `true` filters. The one filter whose answer depends on
-  who asks, so the caller's `authUserId` and spaces come with it (`UnidentifiedPeopleViewer`).
+  who asks, so the caller's `authUserId`, spaces and albums come with it (`UnidentifiedPeopleViewer`).
 
 `searchAssetBuilderLegacy` itself is upstream and untouched (fileCreatedAt, inclusive bound, exact
 rating unless `ratingIsMinimum`); see specs/2026-07-23-search-v3-coexistence-design.md.
@@ -135,8 +135,8 @@ export function searchAssetBuilderWithLocalTaken(
     Pick<AssetFilter, 'aspectClasses' | 'hasUnidentifiedPeople'>,
 ) {
   const libraryView = { ...options, callerId: options.authUserId };
-  const { aspectClasses, hasUnidentifiedPeople, authUserId, spaceId, timelineSpaceIds } = options;
-  const galleryFilter = { aspectClasses, hasUnidentifiedPeople, authUserId, spaceId, timelineSpaceIds };
+  const { aspectClasses, hasUnidentifiedPeople, authUserId, spaceId, timelineSpaceIds, albumIds } = options;
+  const galleryFilter = { aspectClasses, hasUnidentifiedPeople, authUserId, spaceId, timelineSpaceIds, albumIds };
   if (options.upstreamTakenRange) {
     return withLibraryView(withAssetFilter(searchAssetBuilderLegacy(kysely, options), galleryFilter), libraryView);
   }

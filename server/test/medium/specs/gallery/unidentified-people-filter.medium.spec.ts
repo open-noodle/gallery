@@ -3,10 +3,11 @@
 videos with at least one visible face the viewer has no name for, on every surface with the filter panel.
 
 One world: an owner with one photo per case below, all in a space except `outside`, and viewers who reach them in
-different ways. PHOTOS is the truth table, written from the design's rules, not from the SQL. Every service runs for real.
+different ways, and a second owner with the same photos (minus `outside`) in an album linked to a space. PHOTOS is the truth table, written from the design's rules, not from the SQL. Every service runs for real.
 
 Mutation-checked: dropping any one of the predicate's conditions (hidden, pet, deleted, invisible, the names of a space,
-the nickname, the viewer's own person, the owner's hide, ungrouped faces of others, a space off the timeline) fails at least one row.
+the nickname, the viewer's own person, the owner's hide, ungrouped faces of others, a space off the timeline, the
+spaces of an album) fails at least one row.
 */
 import { BadRequestException } from '@nestjs/common';
 import { Kysely, sql } from 'kysely';
@@ -155,6 +156,11 @@ const seed = async () => {
     quietMember: await newUser(),
     partner: await newUser(),
     albumViewer: await newUser(),
+    /** Their album is linked to a space of its own; no photo is in that space any other way. */
+    albumOwner: await newUser(),
+    albumMember: await newUser(),
+    /** A member who took the album's space off their timeline. */
+    quietAlbumMember: await newUser(),
     admin: await newUser(true),
   };
   const { space } = await ctx.newSharedSpace({ createdById: users.owner });
@@ -167,13 +173,28 @@ const seed = async () => {
     role: 'viewer',
     showInTimeline: false,
   });
+  const { space: albumSpace } = await ctx.newSharedSpace({ createdById: users.albumOwner });
+  await ctx.newSharedSpaceMember({ spaceId: albumSpace.id, userId: users.albumOwner, role: 'owner' });
+  await ctx.newSharedSpaceMember({ spaceId: albumSpace.id, userId: users.albumMember, role: 'viewer' });
+  await ctx.newSharedSpaceMember({
+    spaceId: albumSpace.id,
+    userId: users.quietAlbumMember,
+    role: 'viewer',
+    showInTimeline: false,
+  });
   await ctx.newPartner({ sharedById: users.owner, sharedWithId: users.partner, inTimeline: true });
 
   const labels = new Map<string, string>();
   const people: Record<string, string> = {};
   const faceIdentity = ctx.get(FaceIdentityRepository);
 
-  const newPhoto = async (label: string, ownerId: string, index: number, photo: Pick<PhotoCase, 'faces' | 'type'>) => {
+  const newPhoto = async (
+    label: string,
+    ownerId: string,
+    index: number,
+    photo: Pick<PhotoCase, 'faces' | 'type'>,
+    spaceId = space.id,
+  ) => {
     // Two photos a month, so the timeline has several pages.
     const taken = new Date(Date.UTC(2024, Math.floor(index / 2), 10 + index));
     const { asset } = await ctx.newAsset({
@@ -193,7 +214,9 @@ const seed = async () => {
       if (face.person) {
         const { person } = await ctx.newPerson({ ownerId, name: '', ...face.person });
         personGroupId = person.personGroupId;
-        people[`${label}-${faceIndex}`] = personGroupId;
+        if (ownerId === users.owner) {
+          people[`${label}-${faceIndex}`] = personGroupId;
+        }
         const identity = await faceIdentity.ensurePersonIdentity(personGroupId);
         identityId = identity.id;
       }
@@ -213,7 +236,7 @@ const seed = async () => {
       if (face.space) {
         const spacePerson = await ctx.database
           .insertInto('shared_space_person')
-          .values({ spaceId: space.id, identityId, name: '', type: 'person', ...face.space })
+          .values({ spaceId, identityId, name: '', type: 'person', ...face.space })
           .returning('id')
           .executeTakeFirstOrThrow();
         await ctx.database
@@ -246,15 +269,38 @@ const seed = async () => {
   const own: Record<string, string> = {};
   const { owner: _, ...others } = users;
   for (const [index, [name, id]] of Object.entries(others).entries()) {
-    // The space names that person of `quietMember`, who does not see its names outside the space.
-    const space = name === 'quietMember' ? { name: 'Fay' } : undefined;
-    own[name] = await newPhoto(`${name}Own`, id, index, { faces: [{ person: {}, space }] });
+    // The space names that person of the quiet members, who do not see its names outside the space or its album.
+    const space = name.startsWith('quiet') ? { name: 'Fay' } : undefined;
+    const spaceId = name === 'quietAlbumMember' ? albumSpace.id : undefined;
+    own[name] = await newPhoto(`${name}Own`, id, index, { faces: [{ person: {}, space }] }, spaceId);
   }
   const { album } = await ctx.newAlbum({ ownerId: users.owner }, ownerPhotoIds);
   await ctx.newAlbumUser({ albumId: album.id, userId: users.albumViewer, role: AlbumUserRole.Viewer });
 
+  const spaceAlbumPhotoIds = [own.quietAlbumMember];
+  for (const [index, [label, photo]] of Object.entries(PHOTOS).entries()) {
+    if (!photo.outside) {
+      spaceAlbumPhotoIds.push(await newPhoto(label, users.albumOwner, index, photo, albumSpace.id));
+    }
+  }
+  const { album: spaceAlbum } = await ctx.newAlbum({ ownerId: users.albumOwner }, spaceAlbumPhotoIds);
+  await ctx.newSharedSpaceAlbum({ spaceId: albumSpace.id, albumId: spaceAlbum.id, addedById: users.albumOwner });
+  // These two are shared the album itself: `albumViewer` is in no space, `plainMember` only in the other one.
+  await ctx.newAlbumUser({ albumId: spaceAlbum.id, userId: users.albumViewer, role: AlbumUserRole.Viewer });
+  await ctx.newAlbumUser({ albumId: spaceAlbum.id, userId: users.plainMember, role: AlbumUserRole.Viewer });
+
   await sql`analyze`.execute(db);
-  return { ctx, users, own, people, labels, spaceId: space.id, albumId: album.id };
+  return {
+    ctx,
+    users,
+    own,
+    people,
+    labels,
+    spaceId: space.id,
+    albumId: album.id,
+    spaceAlbumId: spaceAlbum.id,
+    spaceAlbumSize: spaceAlbumPhotoIds.length,
+  };
 };
 
 let world: Awaited<ReturnType<typeof seed>>;
@@ -287,19 +333,22 @@ const timeline = async (auth: Auth, scope: Scope, filter: Filter) => {
   return toLabels(found);
 };
 
+/** The search endpoints take the album in a list. */
+const searchScope = ({ albumId, ...scope }: Scope) => ({ ...scope, ...(albumId && { albumIds: [albumId] }) });
+
 const surfaces = {
   timeline,
   searchMetadata: async (auth: Auth, scope: Scope, filter: Filter) => {
     const { assets } = await world.ctx
       .getService(SearchService)
-      .searchMetadata(auth, { size: 1000, ...scope, ...filter });
+      .searchMetadata(auth, { size: 1000, ...searchScope(scope), ...filter });
     return toLabels(assets.items.map(({ id }) => id));
   },
   searchSmart: async (auth: Auth, scope: Scope, filter: Filter) => {
     const queryAssetId = queryAsset(auth);
     const { assets } = await world.ctx
       .getService(SearchService)
-      .searchSmart(auth, { queryAssetId, size: 1000, ...scope, ...filter });
+      .searchSmart(auth, { queryAssetId, size: 1000, ...searchScope(scope), ...filter });
     return toLabels(assets.items.map(({ id }) => id));
   },
   suggestions: async (auth: Auth, scope: Scope, filter: Filter) => {
@@ -309,7 +358,7 @@ const surfaces = {
   smartFacets: async (auth: Auth, scope: Scope, filter: Filter) => {
     const result = await world.ctx
       .getService(SearchService)
-      .searchSmartFacets(auth, { queryAssetId: queryAsset(auth), ...scope, ...filter });
+      .searchSmartFacets(auth, { queryAssetId: queryAsset(auth), ...searchScope(scope), ...filter });
     expect(result.total).toBe(result.countries.length);
     return fromCountries(result.countries);
   },
@@ -365,6 +414,27 @@ describe.each(surfaceNames)('unidentified people: %s', (surface) => {
     );
   });
 
+  it('answers the same in an album linked to a space, on the viewer’s timeline or not', async () => {
+    const scope = { albumId: world.spaceAlbumId };
+    await expect(run('albumOwner', scope)).resolves.toEqual(listed('owner', { spaceOnly: true }));
+    await expect(run('albumMember', scope)).resolves.toEqual(listed('plainMember', { spaceOnly: true }));
+    await expect(run('quietAlbumMember', scope)).resolves.toEqual(listed('plainMember', { spaceOnly: true }));
+    await expect(run('quietAlbumMember', scope, {})).resolves.toHaveLength(world.spaceAlbumSize);
+  });
+
+  it('tells a viewer of that album who is not in its space nothing', async () => {
+    const scope = { albumId: world.spaceAlbumId };
+    await expect(run('albumViewer', scope)).resolves.toEqual([]);
+    await expect(run('plainMember', scope)).resolves.toEqual([]);
+  });
+
+  it('refuses a stranger to the album, a server admin and a member of another space included', async () => {
+    const scope = { albumId: world.spaceAlbumId };
+    for (const user of ['admin', 'member', 'partner'] as const) {
+      await expect(run(user, scope)).rejects.toBeInstanceOf(BadRequestException);
+    }
+  });
+
   it.each(['partner', 'albumViewer', 'admin'] as const)('tells a %s nothing about the owner’s faces', async (user) => {
     await expect(run(user, { withSharedSpaces: true })).resolves.toEqual([`${user}Own`]);
   });
@@ -416,7 +486,11 @@ const offered = async (user: User, scope: Scope, filter: Filter = {}) => {
   const search = world.ctx.getService(SearchService);
   const auth = authOf(user);
   const suggestions = await search.getFilterSuggestions(auth, { ...scope, ...filter });
-  const facets = await search.searchSmartFacets(auth, { queryAssetId: queryAsset(auth), ...scope, ...filter });
+  const facets = await search.searchSmartFacets(auth, {
+    queryAssetId: queryAsset(auth),
+    ...searchScope(scope),
+    ...filter,
+  });
   expect(facets.hasUnidentifiedPeople).toBe(suggestions.hasUnidentifiedPeople);
   return suggestions.hasUnidentifiedPeople;
 };
@@ -437,10 +511,27 @@ describe('unidentified people: whether the panel offers it', () => {
   });
 });
 
+describe('unidentified people: whether the panel offers it in an album linked to a space', () => {
+  it.each(['albumMember', 'quietAlbumMember'] as const)('%s', async (user) => {
+    const scope = { albumId: world.spaceAlbumId };
+    await expect(offered(user, scope)).resolves.toBe(true);
+    await expect(offered(user, scope, { country: 'country-unnamed' })).resolves.toBe(true);
+    await expect(offered(user, scope, { country: 'country-named' })).resolves.toBe(false);
+  });
+
+  it('not to a viewer who is not in its space', async () => {
+    await expect(offered('albumViewer', { albumId: world.spaceAlbumId })).resolves.toBe(false);
+  });
+});
+
 describe('unidentified people: the search branch of a stock client', () => {
   it.each(['searchMetadata', 'searchSmart'] as const)('%s', async (surface) => {
     const auth = { ...authOf('owner'), stockClient: true as const };
     await expect(surfaces[surface](auth, {}, unidentified)).resolves.toEqual(listed('owner'));
+    const quiet = { ...authOf('quietAlbumMember'), stockClient: true as const };
+    await expect(surfaces[surface](quiet, { albumId: world.spaceAlbumId }, unidentified)).resolves.toEqual(
+      listed('plainMember', { spaceOnly: true }),
+    );
   });
 });
 

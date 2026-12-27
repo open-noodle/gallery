@@ -35,7 +35,8 @@ A photo or video is listed for a viewer when it has at least one visible, not de
 A name belongs to an owner, so the same person can be named for one user and not for another. The filter follows what
 the viewer is shown elsewhere. A person has a name as soon as the viewer can see one: their own person's name, their
 nickname for a space person, or the name a space gives the same identity. Those spaces are the ones on the viewer's
-timeline, as on the People page, plus the space being browsed.
+timeline, as on the People page, plus the space being browsed, or every
+space of theirs that the album being browsed is linked to.
 
 On another member's photo the filter reads the space's people, never the owner's. When the owner named somebody and the
 space has no name for them, the photo is listed for the other members: to them that person is unidentified, and the
@@ -68,6 +69,9 @@ leave has such a photo. The choice is hidden when it is false, and stays while i
 the same answer. It collects the ids from the few unnamed people through the existing face indexes, and probes them per
 photo. It only narrows what the surface already allows and grants nothing.
 
+An album's spaces are looked up inside that definition, from the album the request names. They were once resolved by each
+caller, and the map and the searches did not, so the album's grid listed photos its search missed.
+
 ### Query cost
 
 Measured on PostgreSQL 19 on 60,000 generated photos: 52,000 of the viewer's own, 36,000 of them with faces, 72,000
@@ -99,6 +103,9 @@ happens when the plan is cached and the library has a single camera make, becaus
 
 ## Not done
 
+- What an album search covers without the filter. A photo that a member contributed to the album through a space off the
+  viewer's timeline, or that is also in such a space directly, is in the album's grid but not in its search
+  (`albumConfinedToViewer`, on purpose) nor, when contributed, on its map. The filter narrows those sets as they are.
 - The phone apps. They read the timeline from their own database and ask `POST /search/options` for the filter lists.
   They need the request field and the availability flag on that endpoint, the field on the results request, a choice in
   the People section, and to hide it when the server does not send the flag.
