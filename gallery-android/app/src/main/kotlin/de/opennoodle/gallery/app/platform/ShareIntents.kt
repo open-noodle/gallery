@@ -30,6 +30,10 @@ fun shareIntent(context: Context, files: List<SharedFile>, isLocked: Boolean = f
   return intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
 }
 
+/** Opens one file for editing and lets Android ask the user which app should handle it. */
+fun editIntent(uri: Uri, type: String): Intent =
+  Intent(Intent.ACTION_EDIT).setDataAndType(uri, type.takeUnless { it == "*/*" } ?: "image/*")
+    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
 private fun first(context: Context, files: List<SharedFile>, uri: Uri, isLocked: Boolean): ClipData =
   if (isLocked) ClipData.newRawUri(null, uri) else ClipData.newUri(context.contentResolver, files.firstOrNull()?.name.orEmpty(), uri)
 

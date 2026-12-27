@@ -334,6 +334,14 @@ class EligibilityTest {
   }
 
   @Test
+  fun `Edit in is offered for images and videos`() {
+    val image = photo("editable image")
+    val video = photo("editable video", kind = AssetKind.Video)
+    assertTrue(viewerMenu(ViewerContext(image, ME, ViewerOrigin.Other)).any { it.first == ViewerAction.EditIn })
+    assertTrue(viewerMenu(ViewerContext(video, ME, ViewerOrigin.Other)).any { it.first == ViewerAction.EditIn })
+  }
+
+  @Test
   fun `a cover is offered where the photo is seen in a space or an album whose cover the viewer may change`() {
     fun covers(context: ViewerContext) = viewerMenu(context).filter { it.first == ViewerAction.SetSpaceCover || it.first == ViewerAction.SetAlbumCover }
     // Given a photo seen in a space whose owners and editors may change its cover, when the menu is read, then it offers it.
