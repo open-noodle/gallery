@@ -231,7 +231,10 @@ export class AssetService extends BaseService {
     // stay in sync across all selected assets. See updateExif() for the rationale.
     let geo: { country: string | null; state: string | null; city: string | null } | undefined;
     if (latitude !== undefined && longitude !== undefined) {
-      geo = await this.mapRepository.reverseGeocode({ latitude, longitude });
+      geo =
+        latitude === null || longitude === null
+          ? { country: null, state: null, city: null }
+          : await this.mapRepository.reverseGeocode({ latitude, longitude });
     }
 
     const exifDto = omitBy(
@@ -654,8 +657,8 @@ export class AssetService extends BaseService {
     id: string;
     description?: string;
     dateTimeOriginal?: string;
-    latitude?: number;
-    longitude?: number;
+    latitude?: number | null;
+    longitude?: number | null;
     rating?: number | null;
   }) {
     const { id, description, dateTimeOriginal, latitude, longitude, rating } = dto;
@@ -665,7 +668,10 @@ export class AssetService extends BaseService {
     // missing from location-based filters and search (which scope by country/city).
     let geo: { country: string | null; state: string | null; city: string | null } | undefined;
     if (latitude !== undefined && longitude !== undefined) {
-      geo = await this.mapRepository.reverseGeocode({ latitude, longitude });
+      geo =
+        latitude === null || longitude === null
+          ? { country: null, state: null, city: null }
+          : await this.mapRepository.reverseGeocode({ latitude, longitude });
     }
 
     const writes = omitBy(

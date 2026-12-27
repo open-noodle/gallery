@@ -19,7 +19,8 @@ public enum WhatsNew {
   public static let release = "6.1.0"
 
   static let highlights = [
-    Highlight(id: "backup-pictures", title: S.backup_pictures_title, body: S.backup_pictures_body, symbol: "icloud.and.arrow.up")
+    Highlight(id: "person-picture", title: S.person_picture_title, body: S.person_picture_body, symbol: "person.crop.circle"),
+    Highlight(id: "backup-pictures", title: S.backup_pictures_title, body: S.backup_pictures_body, symbol: "icloud.and.arrow.up"),
   ]
 
   /// Whether the dialog shows now; marks the batch seen either way. A fresh sign-in has nothing to catch up on, so it only

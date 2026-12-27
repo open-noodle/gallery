@@ -22,9 +22,11 @@
     onClose: () => void;
     onCreatePerson: (featurePhoto: string | null, name?: string) => void;
     onReassign: (person: PersonResponseDto) => void;
+    /** Gallery: opened from "Add a name" in the info panel, for a face or for the whole unnamed person. */
+    naming?: 'face' | 'person';
   }
 
-  let { editedFace, assetId, assetType, onClose, onCreatePerson, onReassign }: Props = $props();
+  let { editedFace, assetId, assetType, onClose, onCreatePerson, onReassign, naming }: Props = $props();
 
   let allPeople: PersonResponseDto[] = $state([]);
 
@@ -166,6 +168,7 @@
 </script>
 
 <PersonPickerPanel
+  title={naming && $t('add_a_name')}
   candidates={showPeopleCandidates}
   isLoading={isShowLoadingPeople || isShowLoadingSearch}
   emptyLabel={$t('no_people_found')}
@@ -176,7 +179,9 @@
   onQueryChange={(query) => handlePromiseError(runSearch(query))}
 >
   {#snippet headerActions()}
-    {#if !isShowLoadingNewPerson}
+    {#if naming}
+      <!-- Naming always takes a name, so there is no "create without one". -->
+    {:else if !isShowLoadingNewPerson}
       <IconButton
         color="secondary"
         variant="ghost"
@@ -192,6 +197,10 @@
     {/if}
   {/snippet}
   {#snippet searchActions()}
-    <CreateNamedPersonButton name={searchName} onCreate={(name) => handleCreatePerson(name)} />
+    <CreateNamedPersonButton
+      name={searchName}
+      label={naming === 'person' ? $t('save') : undefined}
+      onCreate={(name) => handleCreatePerson(name)}
+    />
   {/snippet}
 </PersonPickerPanel>

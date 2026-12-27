@@ -1453,6 +1453,28 @@ BEGIN
   IF fork_triggers_left > 0 THEN
     RAISE EXCEPTION 'revert-to-immich: % Gallery trigger(s) still present on Immich tables after cleanup, aborting.', fork_triggers_left;
   END IF;
+END $$;
+
+-- -----------------------------------------------------------------------------
+-- 10. Optional: check that stock Immich will accept the migration records.
+--
+-- `immich-admin switch-to-immich` sets gallery.expected_migrations to the names the
+-- target Immich ships, in order and separated by commas. Immich refuses to start when
+-- the records, sorted by time, differ from that list. A difference here undoes
+-- everything above.
+-- -----------------------------------------------------------------------------
+DO $$
+DECLARE
+  expected text := NULLIF(current_setting('gallery.expected_migrations', true), '');
+  recorded text;
+BEGIN
+  IF expected IS NOT NULL THEN
+    SELECT string_agg("name", ',' ORDER BY "timestamp"::timestamptz, "name" COLLATE "C") INTO recorded
+      FROM "kysely_migrations";
+    IF recorded IS DISTINCT FROM expected THEN
+      RAISE EXCEPTION 'revert-to-immich: the migration records do not match what Immich expects, so it would not start. Nothing was changed. Start your Gallery version once, stop it and try again.';
+    END IF;
+  END IF;
   RAISE NOTICE 'revert-to-immich: cleanup finished. Switch your image to ghcr.io/immich-app/immich-server and start the stack.';
 END $$;
 

@@ -15,6 +15,7 @@ import de.opennoodle.gallery.core.api.PeopleQuery
 import de.opennoodle.gallery.core.api.PeopleSort
 import de.opennoodle.gallery.core.api.Person
 import de.opennoodle.gallery.core.api.PersonDetails
+import de.opennoodle.gallery.core.api.PersonFaces
 import de.opennoodle.gallery.core.api.PersonOperation
 import de.opennoodle.gallery.core.api.PersonPhotos
 import de.opennoodle.gallery.core.api.PersonRef
@@ -83,6 +84,15 @@ class PeopleState(
 class PeopleEdits(private val collections: CollectionsPort) {
   /** Null when the server did it. */
   suspend fun name(person: PersonRef, name: String): AppError? = collections.start(CollectionChange.EditPerson(person, name = name)).await().error
+  suspend fun faces(person: PersonRef, page: Int): PersonFaces = collections.people.faces(person, page)
+
+  /** One of their faces becomes their picture, drawn everywhere at once from [faces]. */
+  suspend fun picture(person: PersonRef, face: RemoteId, faces: FacePictures): AppError? {
+    val result = collections.start(CollectionChange.SetPersonPicture(person, face)).await()
+    if (result.error == null) faces.choose(person, face, result.version)
+    return result.error
+  }
+
   suspend fun birthday(person: PersonRef, day: LocalDate): AppError? = collections.start(CollectionChange.EditPerson(person, birthDate = day)).await().error
 }
 

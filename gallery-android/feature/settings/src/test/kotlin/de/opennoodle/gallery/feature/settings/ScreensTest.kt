@@ -562,6 +562,9 @@ class ScreensTest {
     var shown by mutableStateOf(true)
     compose.setContent { Host { if (shown) WhatsNewDialog(WhatsNew.highlights) { shown = false } } }
     compose.onNodeWithText("Version ${WhatsNew.RELEASE}").assertIsDisplayed()
+    compose.onNodeWithText("Choose a person's picture").assertIsDisplayed()
+    compose.onNodeWithTag("next").performClick()
+    compose.waitForIdle()
     compose.onNodeWithText("See which photos are being backed up").assertIsDisplayed()
     assertGone("skip")
     compose.onNodeWithTag("next").performClick()

@@ -1515,6 +1515,7 @@
   "filter_show_sections_hint": "Utilisez l'engrenage ci-dessus pour afficher les filtres",
   "filter_sort_newest_first": "Trier : du plus récent au plus ancien",
   "filter_sort_oldest_first": "Trier : du plus ancien au plus récent",
+  "filter_tags_inside": "{count} dedans",
   "filter_text": "Texte",
   "filter_to": "Au",
   "folder_subfolders_count": "{count, plural, one {# dossier} other {# dossiers}}",
@@ -1805,6 +1806,8 @@
     "one": "{count} photo",
     "other": "{count} photos"
   },
+  "person_picture_body": "Sur la page d'une personne, ouvrez le menu et touchez « Sélectionner la photo de profil de cette personne » pour choisir la photo qui la représente. Ou ouvrez l'une de ses photos depuis cette page et touchez « Définir comme photo mise en avant » dans le menu.",
+  "person_picture_title": "Choisir la photo d'une personne",
   "person_type_changed": "Type de personne modifié.",
   "person_unavailable_description": "Elle a peut-être été masquée, ou vous n'y avez plus accès.",
   "person_unavailable_title": "Cette personne n'est pas disponible",

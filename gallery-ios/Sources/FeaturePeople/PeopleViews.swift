@@ -187,7 +187,7 @@ public struct PersonPage<Photos: View>: View {
   @State private var open: Open?
 
   enum Open: String, Identifiable {
-    case name, birthday
+    case name, birthday, picture
     var id: String { rawValue }
   }
 
@@ -230,6 +230,7 @@ public struct PersonPage<Photos: View>: View {
         switch which {
         case .name: NameSheet(person: person, book: model.book) { open = nil }
         case .birthday: BirthdaySheet(person: person, book: model.book) { open = nil }
+        case .picture: PictureSheet(person: person, book: model.book) { open = nil }
         }
       }
     }
@@ -240,13 +241,14 @@ public struct PersonPage<Photos: View>: View {
       if let search = model.book.hooks.search {
         Button(strings(S.search), systemImage: "magnifyingglass") { search(person) }
       }
-      let name = model.access(.personName), birthday = model.access(.personBirthday)
-      if name.isOffered || birthday.isOffered {
+      let name = model.access(.personName), birthday = model.access(.personBirthday), picture = model.access(.personPicture)
+      if name.isOffered || birthday.isOffered || picture.isOffered {
         Menu {
           if name.isOffered { option(strings(S.edit_name), "pencil", name) { open = .name } }
           if birthday.isOffered {
             option(strings(person.birthDate == nil ? S.add_birthday : S.edit_birthday), "birthday.cake", birthday) { open = .birthday }
           }
+          if picture.isOffered { option(strings(S.select_featured_photo), "person.crop.circle", picture) { open = .picture } }
         } label: {
           Label(strings(S.show_person_options), systemImage: "ellipsis.circle")
         }
@@ -382,6 +384,119 @@ struct BirthdaySheet: View {
       let error = await book.setBirthday(person, chosen)
       busy = false
       if let error { failure = PeopleText(strings: strings).failure(error, S.errors_unable_to_save_date_of_birth) } else { close() }
+    }
+  }
+}
+
+/// Their faces, as the web's picker shows them: the one that is tapped becomes their picture. Stays open, with the reason, when
+/// the server refuses.
+struct PictureSheet: View {
+  let person: Person
+  let book: PeopleBook
+  let close: () -> Void
+  @State private var faces: [PersonFace] = []
+  @State private var next: Int? = 1
+  @State private var isReading = false
+  @State private var files: [RemoteId: Data] = [:]
+  @State private var busy: RemoteId?
+  @State private var failure: String?
+  @Environment(\.strings) private var strings
+  @ScaledMetric(relativeTo: .body) private var side: CGFloat = 88
+
+  var body: some View {
+    NavigationStack {
+      ScrollView {
+        VStack(spacing: 16) {
+          if let failure { Notice(failure, .problem).padding(.horizontal) }
+          LazyVGrid(columns: [GridItem(.adaptive(minimum: side), spacing: 12)], spacing: 12) { ForEach(faces, content: tile) }
+          if next != nil {
+            if failure == nil {
+              // Another page once its end is reached.
+              ProgressView().accessibilityLabel(strings(S.loading)).padding().task(id: faces.count) { await read() }
+            } else if !isReading {
+              Button(strings(S.retry)) { Task { await read() } }.button(.secondary)
+            }
+          } else if faces.isEmpty {
+            Text(strings(S.no_faces_found)).foregroundStyle(.secondary).padding(.vertical, 48)
+          }
+        }
+        .padding()
+      }
+      .pageColor()
+      .navigationTitle(strings(S.select_featured_photo))
+      .inlineTitle()
+      .toolbar { CancelButton(action: close) }
+    }
+    .presentationDetents([.medium, .large])
+  }
+
+  private func tile(_ face: PersonFace) -> some View {
+    Button { choose(face) } label: {
+      FaceCrop(faces: book.faces, person: person, face: face.id, side: side) { files[face.id] = $0 }
+        .overlay { if busy == face.id { Circle().fill(.black.opacity(0.4)).overlay { ProgressView().tint(.white) } } }
+        .overlay(alignment: .bottomTrailing) {
+          if face.isPicture {
+            Image(systemName: "checkmark.circle.fill").symbolRenderingMode(.palette).foregroundStyle(.white, .tint).font(.title3)
+          }
+        }
+        .contentShape(.circle)
+    }
+    .buttonStyle(.plain)
+    .disabled(busy != nil)
+    .accessibilityLabel(face.takenAt.flatMap { BirthDay(wire: $0) }.map(PeopleText(strings: strings).day) ?? strings(S.image))
+    .accessibilityAddTraits(face.isPicture ? .isSelected : [])
+    .accessibilityIdentifier("person-face")
+  }
+
+  private func read() async {
+    guard let page = next, !isReading else { return }
+    isReading = true
+    failure = nil
+    defer { isReading = false }
+    do {
+      let found = try await book.services.server.faces(of: person.ref, page: page)
+      let known = Set(faces.map(\.id))
+      let new = found.faces.filter { !known.contains($0.id) }
+      faces += new
+      next = found.hasMore && !new.isEmpty ? page + 1 : nil
+    } catch is CancellationError {
+    } catch {
+      failure = PeopleText(strings: strings).failure(error as? AppError ?? .bug(error), S.errors_unable_to_load_faces)
+    }
+  }
+
+  private func choose(_ face: PersonFace) {
+    if face.isPicture { return close() }
+    busy = face.id
+    failure = nil
+    Task {
+      let error = await book.setPicture(person, face.id, data: files[face.id])
+      busy = nil
+      if let error { failure = PeopleText(strings: strings).failure(error, S.errors_unable_to_set_feature_photo) } else { close() }
+    }
+  }
+}
+
+/// One face, in a circle. `loaded` is told its file.
+private struct FaceCrop: View {
+  let faces: Faces
+  let person: Person
+  let face: RemoteId
+  let side: CGFloat
+  let loaded: (Data) -> Void
+  @State private var picture: UIImage?
+
+  var body: some View {
+    ZStack {
+      Circle().fill(.quaternary)
+      if let picture { Image(uiImage: picture).resizable().scaledToFill() }
+    }
+    .frame(width: side, height: side)
+    .clipShape(.circle)
+    .task {
+      guard picture == nil, let data = await faces.face(face, of: person.ref) else { return }
+      picture = await UIImage(data: data)?.byPreparingForDisplay()
+      loaded(data)
     }
   }
 }

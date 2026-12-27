@@ -5,31 +5,16 @@ sidebar_position: 70
 # Unraid [Community]
 
 :::note
-This is a community contribution and not officially supported by the Immich team, but included here for convenience.
+This is a community contribution and not officially supported by the Gallery team, but included here for convenience.
 
-Community support can be found in the dedicated channel on the [Discord server](https://discord.immich.app/).
+Community support can be found on the [Discord server](https://discord.gg/cxBfbuxyG4).
 :::
 
-Gallery can be installed and updated on Unraid via:
+Gallery can be installed and updated on Unraid with the
+[Docker Compose Manager](https://forums.unraid.net/topic/114415-plugin-docker-compose-manager/) plugin from the Unraid
+Community Apps. The **Immich** templates in Community Apps install Immich, not Gallery.
 
-1. Community made template on the Unraid Community Apps
-2. [Docker Compose Manager](https://forums.unraid.net/topic/114415-plugin-docker-compose-manager/) plugin from the Unraid Community Apps
-
-## Community Applications template
-
-:::info
-
-- The Unraid template uses a community made image and is not officially supported by Gallery
-
-:::
-
-To install Gallery from the Unraid CA you need an existing Redis container and an existing PostgreSQL 14 container. If you do not have them yet, install them from the Unraid CA, and make sure you choose PostgreSQL **14**.
-
-Once you have Redis and PostgreSQL running, search for Gallery on the Unraid CA, choose either of the templates listed and fill out the example variables.
-
-For more information about setting up the community image see [here](https://github.com/imagegenius/docker-immich#application-setup)
-
-## Docker Compose method
+## Installation with Docker Compose
 
 :::info
 

@@ -38,5 +38,14 @@ public final class KeptFaces: FacePictures {
     return data
   }
 
+  /// Not kept: they are looked at once, to choose one.
+  public func picture(ofFace face: RemoteId, of ref: PersonRef) async -> Data? { await source.picture(ofFace: face, of: ref) }
+
+  public func keep(_ data: Data, of ref: PersonRef, version: String?) {
+    guard keeps() else { return }
+    // Search asks for a face without a version, and would have the old one for as long as it is on the disk.
+    for version in Set([version, nil]) { disk.put(Self.key(ref, version), data) }
+  }
+
   public func clear() { disk.clear() }
 }

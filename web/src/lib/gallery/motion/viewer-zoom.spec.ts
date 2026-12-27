@@ -55,6 +55,12 @@ describe('installViewerZoom', () => {
     document.body.replaceChildren();
   });
 
+  it('loads the copy with CORS, like the viewer, so both can share a cached response', () => {
+    thumbnail().querySelector('img')!.click();
+    const copies = [...document.querySelectorAll<HTMLImageElement>('[data-motion-flyer] img')];
+    expect(copies.map((image) => image.crossOrigin)).toEqual(['anonymous', 'anonymous']);
+  });
+
   it('puts the copy up when the photo itself is clicked', () => {
     thumbnail().querySelector('img')!.click();
     expect(flyers()).toBe(1);

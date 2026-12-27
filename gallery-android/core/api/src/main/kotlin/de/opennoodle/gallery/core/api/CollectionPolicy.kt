@@ -154,7 +154,7 @@ fun spaceCardActions(role: SpaceRole?, context: CollectionContext): List<SpaceOp
 /** Naming a person of a space. Where the space is not known the server decides (`space_editable_provider`). */
 fun mayEditSpacePerson(space: Space?): Boolean = space == null || space.role == SpaceRole.Editor || space.role == SpaceRole.Owner
 
-enum class PersonOperation { View, EditName, EditBirthday }
+enum class PersonOperation { View, EditName, EditBirthday, EditPicture }
 
 /**
  * The viewer's own person is theirs. One of a space belongs to it: its owners and editors name them, and others look. [space] is
@@ -162,6 +162,8 @@ enum class PersonOperation { View, EditName, EditBirthday }
  */
 fun personAccess(operation: PersonOperation, person: PersonRef, space: Space?, context: CollectionContext): CollectionAccess = when {
   operation == PersonOperation.View -> context.looking(true)
+  // Whoever names them chooses it, as on the web. Only a Gallery server lists their faces.
+  operation == PersonOperation.EditPicture && Capability.SharedSpaces !in context.capabilities -> CollectionAccess.Hidden
   person.space == null -> context.access(true)
   Capability.SharedSpaces !in context.capabilities -> CollectionAccess.Hidden
   else -> context.access(mayEditSpacePerson(space?.takeIf { it.id == person.space }))
