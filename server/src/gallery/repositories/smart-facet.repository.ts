@@ -122,7 +122,10 @@ const browseExcludes: Record<Exclude<Facet, 'favorites'>, (keyof SearchOptionsTi
 Query: the keys each list drops. Tags are ALL there, so they keep their filter and list what co-occurs with the
 selection; Untagged (`tagIds: null`) goes, since choosing a tag replaces it.
 */
-const queryExcludes: Record<Facet, (options: SearchOptionsSmartQuery) => (keyof AssetSearchBuilderOptions | 'isAiStarred')[]> = {
+const queryExcludes: Record<
+  Facet,
+  (options: SearchOptionsSmartQuery) => (keyof AssetSearchBuilderOptions | 'isAiStarred')[]
+> = {
   time: () => ['takenAfter', 'takenBefore'],
   places: () => ['country', 'state', 'city'],
   cameras: () => ['make', 'model'],

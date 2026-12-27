@@ -136,7 +136,10 @@ export function searchAssetBuilderWithLocalTaken(
   const libraryView = { ...options, callerId: options.authUserId };
   const { aspectClasses, isAiStarred } = options;
   if (options.upstreamTakenRange) {
-    return withLibraryView(withAssetFilter(searchAssetBuilderLegacy(kysely, options), { aspectClasses, isAiStarred }), libraryView);
+    return withLibraryView(
+      withAssetFilter(searchAssetBuilderLegacy(kysely, options), { aspectClasses, isAiStarred }),
+      libraryView,
+    );
   }
   const query = withAssetFilter(searchAssetBuilderLegacy(kysely, without(options, 'takenAfter', 'takenBefore')), {
     takenAfter: options.takenAfter,
