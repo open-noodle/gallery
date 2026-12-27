@@ -11,6 +11,7 @@
   import MenuOption from '#lib/components/shared-components/context-menu/MenuOption.svelte';
   import { PEOPLE_PAGE_SIZE, QueryParameter, SessionStorageKey } from '#lib/constants.ts';
   import Dropdown from '#lib/elements/Dropdown.svelte';
+  import { unidentifiedPeoplePhotosHref } from '#lib/gallery/filter-panel/unidentified-people.ts';
   import { isSpaceEditor, updatePersonName } from '#lib/gallery/people/person.service.ts';
   import { searchPeopleWithSharedSpaces } from '#lib/gallery/people/space-person-name-merge.ts';
   import { getAllSpacesQuery } from '#lib/gallery/spaces/space.query.ts';
@@ -50,6 +51,7 @@
     mdiAccountMultipleCheckOutline,
     mdiAccountMultipleOutline,
     mdiAccountOff,
+    mdiAccountQuestionOutline,
     mdiDotsVertical,
     mdiEyeOutline,
     mdiPaw,
@@ -551,6 +553,18 @@
           onSelect={(sortBy) => handlePromiseError(handleSortChange(sortBy))}
           render={(sortBy) => ({ title: peopleSortByNames[sortBy], icon: peopleSortIcons[sortBy] })}
         />
+        <Button
+          leadingIcon={mdiAccountQuestionOutline}
+          href={unidentifiedPeoplePhotosHref()}
+          title={$t('filter_unidentified_people_hint')}
+          aria-label={$t('filter_unidentified_people')}
+          size="small"
+          variant="ghost"
+          color="secondary"
+        >
+          <!-- The page title needs the room on a narrower window. -->
+          <span class="hidden 2xl:inline">{$t('filter_unidentified_people')}</span>
+        </Button>
         <Button
           leadingIcon={mdiEyeOutline}
           onclick={() => goto('/people/manage')}

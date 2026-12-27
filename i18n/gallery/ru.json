@@ -1513,6 +1513,8 @@
   "filter_sort_oldest_first": "Сортировка: сначала старые",
   "filter_text": "Текст",
   "filter_to": "По",
+  "filter_unidentified_people": "Неопознанные люди",
+  "filter_unidentified_people_hint": "Фото и видео, где есть хотя бы одно лицо без имени",
   "folder_subfolders_count": "{count, plural, one {# папка} few {# папки} many {# папок} other {# папки}}",
   "folders_count": "{count, plural, one {# папка} few {# папки} many {# папок} other {# папки}}",
   "folders_needs_server": "Папки известны только вашему серверу. Они появятся здесь, как только он станет доступен.",

@@ -1515,6 +1515,8 @@
   "filter_sort_oldest_first": "Sort: oldest first",
   "filter_text": "Text",
   "filter_to": "To",
+  "filter_unidentified_people": "Unidentified people",
+  "filter_unidentified_people_hint": "Photos and videos with at least one face you have not named",
   "folder_subfolders_count": "{count, plural, one {# folder} other {# folders}}",
   "folders_count": "{count, plural, one {# folder} other {# folders}}",
   "folders_needs_server": "Folders are known only to your server. They appear here once it can be reached.",

@@ -1,5 +1,6 @@
 <script lang="ts">
   import AspectFilter from '#lib/gallery/filter-panel/aspect-filter.svelte';
+  import UnidentifiedPeopleFilter from '#lib/gallery/filter-panel/unidentified-people-filter.svelte';
   import { Icon } from '@immich/ui';
   import { mdiClose, mdiTune } from '@mdi/js';
   import { untrack, type Snippet } from 'svelte';
@@ -138,6 +139,7 @@
       isNotInAlbum: filters.isNotInAlbum,
       isInAlbum: filters.isInAlbum,
       aspectClasses: filters.aspectClasses,
+      hasUnidentifiedPeople: filters.hasUnidentifiedPeople,
       sortOrder: filters.sortOrder,
       dateAfter: filters.dateAfter,
       dateBefore: filters.dateBefore,
@@ -663,7 +665,7 @@
   function hasActiveFilter(section: string): boolean {
     switch (section) {
       case 'people': {
-        return filters.personIds.length > 0;
+        return filters.personIds.length > 0 || filters.hasUnidentifiedPeople === true;
       }
       case 'location': {
         // `state` counts: it is part of the same one-filter group, and without it a state-only
@@ -848,6 +850,11 @@
                     onMonthSelect={handleMonthSelect}
                   />
                 {:else if section === 'people'}
+                  <UnidentifiedPeopleFilter
+                    selected={filters.hasUnidentifiedPeople === true}
+                    available={currentSuggestions?.hasUnidentifiedPeople}
+                    onChange={(value) => updateFilters({ ...filters, hasUnidentifiedPeople: value })}
+                  />
                   <PeopleFilter
                     {people}
                     selectedIds={filters.personIds}

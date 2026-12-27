@@ -3510,6 +3510,8 @@ export type MetadataSearchDto = {
     /** Filter by encoded video file path */
     encodedVideoPath?: string;
     filter?: SearchFilter;
+    /** Only assets with at least one visible face the viewer has no name for: a face of an unnamed person or of no person. People the viewer hid and pets do not count. False is the same as leaving it out */
+    hasUnidentifiedPeople?: boolean;
     /** Filter by asset ID */
     id?: string;
     /** Filter by encoded status */
@@ -3910,6 +3912,8 @@ export type SmartSearchDto = {
     /** Cursor for the next page of results */
     cursor?: string;
     filter?: SearchFilter;
+    /** Only assets with at least one visible face the viewer has no name for: a face of an unnamed person or of no person. People the viewer hid and pets do not count. False is the same as leaving it out */
+    hasUnidentifiedPeople?: boolean;
     /** Filter by encoded status */
     isEncoded?: boolean;
     /** Filter by favorite status */
@@ -3989,6 +3993,8 @@ export type SmartSearchFacetsDto = {
     city?: string | null;
     /** Filter by country name */
     country?: string | null;
+    /** Only assets with at least one visible face the viewer has no name for: a face of an unnamed person or of no person. People the viewer hid and pets do not count. False is the same as leaving it out */
+    hasUnidentifiedPeople?: boolean;
     /** Filter by favorite status */
     isFavorite?: boolean;
     /** Filter assets in at least one album */
@@ -4054,6 +4060,8 @@ export type SmartSearchFacetsResponseDto = {
     hasAssetsNotInAlbum: boolean;
     /** Whether any favourite exists in the filtered set, ignoring isFavorite */
     hasFavorites: boolean;
+    /** Whether any filtered asset has a face the viewer has no name for, ignoring hasUnidentifiedPeople */
+    hasUnidentifiedPeople?: boolean;
     /** Whether unnamed people exist in the filtered smart-search set */
     hasUnnamedPeople: boolean;
     /** Available media types */
@@ -4154,6 +4162,8 @@ export type FilterSuggestionsResponseDto = {
     hasAssetsNotInAlbum: boolean;
     /** Whether any favourite exists in the filtered set, ignoring isFavorite */
     hasFavorites: boolean;
+    /** Whether any filtered asset has a face the viewer has no name for, ignoring hasUnidentifiedPeople */
+    hasUnidentifiedPeople?: boolean;
     /** Whether unnamed people exist in the filtered set */
     hasUnnamedPeople: boolean;
     /** Available media types */
@@ -8670,12 +8680,13 @@ export function getAssetFaceThumbnail({ id }: {
 /**
  * Get filtered map markers
  */
-export function getFilteredMapMarkers({ albumId, aspectClasses, city, country, description, isFavorite, isInAlbum, isNotInAlbum, lensModel, make, model, ocr, originalFileName, ownerId, personIds, rating, spaceId, state, tagIds, takenAfter, takenBefore, $type, withSharedSpaces }: {
+export function getFilteredMapMarkers({ albumId, aspectClasses, city, country, description, hasUnidentifiedPeople, isFavorite, isInAlbum, isNotInAlbum, lensModel, make, model, ocr, originalFileName, ownerId, personIds, rating, spaceId, state, tagIds, takenAfter, takenBefore, $type, withSharedSpaces }: {
     albumId?: string;
     aspectClasses?: AssetAspectClass[];
     city?: string;
     country?: string;
     description?: string;
+    hasUnidentifiedPeople?: boolean;
     isFavorite?: boolean;
     isInAlbum?: boolean;
     isNotInAlbum?: boolean;
@@ -8704,6 +8715,7 @@ export function getFilteredMapMarkers({ albumId, aspectClasses, city, country, d
         city,
         country,
         description,
+        hasUnidentifiedPeople,
         isFavorite,
         isInAlbum,
         isNotInAlbum,
@@ -10301,11 +10313,12 @@ export function searchAssetStatistics({ statisticsSearchDto }: {
 /**
  * Retrieve search suggestions
  */
-export function getSearchSuggestions({ albumId, aspectClasses, city, country, includeNull, isFavorite, isInAlbum, isNotInAlbum, lensModel, make, mediaType, model, ownerId, personIds, rating, spaceId, state, tagIds, takenAfter, takenBefore, $type, withSharedSpaces }: {
+export function getSearchSuggestions({ albumId, aspectClasses, city, country, hasUnidentifiedPeople, includeNull, isFavorite, isInAlbum, isNotInAlbum, lensModel, make, mediaType, model, ownerId, personIds, rating, spaceId, state, tagIds, takenAfter, takenBefore, $type, withSharedSpaces }: {
     albumId?: string;
     aspectClasses?: AssetAspectClass[];
     city?: string;
     country?: string;
+    hasUnidentifiedPeople?: boolean;
     includeNull?: boolean;
     isFavorite?: boolean;
     isInAlbum?: boolean;
@@ -10333,6 +10346,7 @@ export function getSearchSuggestions({ albumId, aspectClasses, city, country, in
         aspectClasses,
         city,
         country,
+        hasUnidentifiedPeople,
         includeNull,
         isFavorite,
         isInAlbum,
@@ -10358,11 +10372,12 @@ export function getSearchSuggestions({ albumId, aspectClasses, city, country, in
 /**
  * Retrieve dynamic filter suggestions
  */
-export function getFilterSuggestions({ albumId, aspectClasses, city, country, isFavorite, isInAlbum, isNotInAlbum, lensModel, make, mediaType, model, ownerId, personIds, rating, spaceId, state, tagIds, takenAfter, takenBefore, withSharedSpaces }: {
+export function getFilterSuggestions({ albumId, aspectClasses, city, country, hasUnidentifiedPeople, isFavorite, isInAlbum, isNotInAlbum, lensModel, make, mediaType, model, ownerId, personIds, rating, spaceId, state, tagIds, takenAfter, takenBefore, withSharedSpaces }: {
     albumId?: string;
     aspectClasses?: AssetAspectClass[];
     city?: string;
     country?: string;
+    hasUnidentifiedPeople?: boolean;
     isFavorite?: boolean;
     isInAlbum?: boolean;
     isNotInAlbum?: boolean;
@@ -10388,6 +10403,7 @@ export function getFilterSuggestions({ albumId, aspectClasses, city, country, is
         aspectClasses,
         city,
         country,
+        hasUnidentifiedPeople,
         isFavorite,
         isInAlbum,
         isNotInAlbum,
@@ -12185,7 +12201,7 @@ export function tagAssets({ id, bulkIdsDto }: {
 /**
  * Get time bucket
  */
-export function getTimeBucket({ albumId, aspectClasses, bbox, bucketSize, city, country, description, hasCoordinates, isFavorite, isInAlbum, isNotInAlbum, isPersonPage, isTrashed, key, lensModel, libraryView, make, model, ocr, order, orderBy, originalFileName, ownerId, personId, personIds, rating, slug, spaceId, spacePersonId, spacePersonIds, stackCountInAlbum, state, tagId, tagIds, takenAfter, takenBefore, timeBucket, $type, userId, visibility, withCoordinates, withPartners, withSharedSpaces, withStacked }: {
+export function getTimeBucket({ albumId, aspectClasses, bbox, bucketSize, city, country, description, hasCoordinates, hasUnidentifiedPeople, isFavorite, isInAlbum, isNotInAlbum, isPersonPage, isTrashed, key, lensModel, libraryView, make, model, ocr, order, orderBy, originalFileName, ownerId, personId, personIds, rating, slug, spaceId, spacePersonId, spacePersonIds, stackCountInAlbum, state, tagId, tagIds, takenAfter, takenBefore, timeBucket, $type, userId, visibility, withCoordinates, withPartners, withSharedSpaces, withStacked }: {
     albumId?: string;
     aspectClasses?: AssetAspectClass[];
     bbox?: string;
@@ -12194,6 +12210,7 @@ export function getTimeBucket({ albumId, aspectClasses, bbox, bucketSize, city, 
     country?: string;
     description?: string;
     hasCoordinates?: boolean;
+    hasUnidentifiedPeople?: boolean;
     isFavorite?: boolean;
     isInAlbum?: boolean;
     isNotInAlbum?: boolean;
@@ -12243,6 +12260,7 @@ export function getTimeBucket({ albumId, aspectClasses, bbox, bucketSize, city, 
         country,
         description,
         hasCoordinates,
+        hasUnidentifiedPeople,
         isFavorite,
         isInAlbum,
         isNotInAlbum,
@@ -12286,7 +12304,7 @@ export function getTimeBucket({ albumId, aspectClasses, bbox, bucketSize, city, 
 /**
  * Get time bucket covers
  */
-export function getTimeBucketCovers({ albumId, aspectClasses, bbox, bucketSize, city, country, description, hasCoordinates, isFavorite, isInAlbum, isNotInAlbum, isPersonPage, isTrashed, key, lensModel, libraryView, make, model, ocr, order, orderBy, originalFileName, ownerId, personId, personIds, rating, slug, spaceId, spacePersonId, spacePersonIds, stackCountInAlbum, state, tagId, tagIds, takenAfter, takenBefore, timeBuckets, $type, userId, visibility, withCoordinates, withPartners, withSharedSpaces, withStacked }: {
+export function getTimeBucketCovers({ albumId, aspectClasses, bbox, bucketSize, city, country, description, hasCoordinates, hasUnidentifiedPeople, isFavorite, isInAlbum, isNotInAlbum, isPersonPage, isTrashed, key, lensModel, libraryView, make, model, ocr, order, orderBy, originalFileName, ownerId, personId, personIds, rating, slug, spaceId, spacePersonId, spacePersonIds, stackCountInAlbum, state, tagId, tagIds, takenAfter, takenBefore, timeBuckets, $type, userId, visibility, withCoordinates, withPartners, withSharedSpaces, withStacked }: {
     albumId?: string;
     aspectClasses?: AssetAspectClass[];
     bbox?: string;
@@ -12295,6 +12313,7 @@ export function getTimeBucketCovers({ albumId, aspectClasses, bbox, bucketSize, 
     country?: string;
     description?: string;
     hasCoordinates?: boolean;
+    hasUnidentifiedPeople?: boolean;
     isFavorite?: boolean;
     isInAlbum?: boolean;
     isNotInAlbum?: boolean;
@@ -12344,6 +12363,7 @@ export function getTimeBucketCovers({ albumId, aspectClasses, bbox, bucketSize, 
         country,
         description,
         hasCoordinates,
+        hasUnidentifiedPeople,
         isFavorite,
         isInAlbum,
         isNotInAlbum,
@@ -12387,7 +12407,7 @@ export function getTimeBucketCovers({ albumId, aspectClasses, bbox, bucketSize, 
 /**
  * Get time buckets
  */
-export function getTimeBuckets({ albumId, aspectClasses, bbox, bucketSize, city, country, description, hasCoordinates, isFavorite, isInAlbum, isNotInAlbum, isPersonPage, isTrashed, key, lensModel, libraryView, make, model, ocr, order, orderBy, originalFileName, ownerId, personId, personIds, rating, slug, spaceId, spacePersonId, spacePersonIds, stackCountInAlbum, state, tagId, tagIds, takenAfter, takenBefore, $type, userId, visibility, withCoordinates, withPartners, withSharedSpaces, withStacked }: {
+export function getTimeBuckets({ albumId, aspectClasses, bbox, bucketSize, city, country, description, hasCoordinates, hasUnidentifiedPeople, isFavorite, isInAlbum, isNotInAlbum, isPersonPage, isTrashed, key, lensModel, libraryView, make, model, ocr, order, orderBy, originalFileName, ownerId, personId, personIds, rating, slug, spaceId, spacePersonId, spacePersonIds, stackCountInAlbum, state, tagId, tagIds, takenAfter, takenBefore, $type, userId, visibility, withCoordinates, withPartners, withSharedSpaces, withStacked }: {
     albumId?: string;
     aspectClasses?: AssetAspectClass[];
     bbox?: string;
@@ -12396,6 +12416,7 @@ export function getTimeBuckets({ albumId, aspectClasses, bbox, bucketSize, city,
     country?: string;
     description?: string;
     hasCoordinates?: boolean;
+    hasUnidentifiedPeople?: boolean;
     isFavorite?: boolean;
     isInAlbum?: boolean;
     isNotInAlbum?: boolean;
@@ -12444,6 +12465,7 @@ export function getTimeBuckets({ albumId, aspectClasses, bbox, bucketSize, city,
         country,
         description,
         hasCoordinates,
+        hasUnidentifiedPeople,
         isFavorite,
         isInAlbum,
         isNotInAlbum,

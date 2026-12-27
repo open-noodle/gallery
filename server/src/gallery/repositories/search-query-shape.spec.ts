@@ -615,9 +615,9 @@ describe(SearchRepository.name, () => {
       await repository.getFilterSuggestions([userId], { ...allDimensions });
 
       // countries, cameraMakes, tags, people, ratings, mediaTypes, hasFavorites, then the two
-      // album-membership probes (filed / unfiled) and the aspect class probe, in construction order.
+      // album-membership probes (filed / unfiled), the aspect class and the unidentified people probes, in construction order.
       const [countries, ...rest] = options();
-      expect(rest).toHaveLength(9);
+      expect(rest).toHaveLength(10);
 
       expect(countries.state).toBeUndefined();
       expect(countries.lensModel).toBe('RF24-105mm F4 L IS USM');

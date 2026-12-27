@@ -1513,6 +1513,8 @@
   "filter_sort_oldest_first": "Ordina: prima i più vecchi",
   "filter_text": "Testo",
   "filter_to": "A",
+  "filter_unidentified_people": "Persone non identificate",
+  "filter_unidentified_people_hint": "Foto e video con almeno un volto a cui non hai dato un nome",
   "folder_subfolders_count": "{count, plural, one {# cartella} other {# cartelle}}",
   "folders_count": "{count, plural, one {# cartella} other {# cartelle}}",
   "folders_needs_server": "Le cartelle le conosce solo il tuo server. Appariranno qui appena sarà raggiungibile.",
