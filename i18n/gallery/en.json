@@ -1814,6 +1814,8 @@
   },
   "person_picture_body": "On a person's page, tap the menu and Select featured photo to choose the picture shown for them. Or open one of their photos there, tap the menu and Set as featured photo.",
   "person_picture_title": "Choose a person's picture",
+  "person_search_body": "Open a person and tap Search at the bottom to search only their photos, for example for videos or a date. It works wherever you opened their page from.",
+  "person_search_title": "Search a person's photos",
   "person_type_changed": "Person type changed.",
   "person_unavailable_description": "They may be hidden, or you may no longer have access to them.",
   "person_unavailable_title": "This person isn't available",

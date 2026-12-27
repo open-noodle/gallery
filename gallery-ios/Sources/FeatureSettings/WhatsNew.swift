@@ -20,6 +20,7 @@ public enum WhatsNew {
 
   static let highlights = [
     Highlight(id: "person-picture", title: S.person_picture_title, body: S.person_picture_body, symbol: "person.crop.circle"),
+    Highlight(id: "person-search", title: S.person_search_title, body: S.person_search_body, symbol: "magnifyingglass"),
     Highlight(id: "ai-stars", title: S.ai_stars_title, body: S.ai_stars_body, symbol: "sparkle"),
   ]
 

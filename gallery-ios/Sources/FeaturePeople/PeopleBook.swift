@@ -41,8 +41,6 @@ import UITimeline
 /// What other slices do from people. Without one, its control is not shown.
 @MainActor public struct PeopleHooks {
   public var open: ((PersonRef) -> Void)?
-  /// Search with this person chosen.
-  public var search: ((Person) -> Void)?
   public init() {}
 }
 

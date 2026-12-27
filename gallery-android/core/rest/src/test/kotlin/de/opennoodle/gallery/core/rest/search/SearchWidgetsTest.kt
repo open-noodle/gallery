@@ -291,11 +291,19 @@ class SearchWidgetsTest {
   }
 
   @Test
-  fun `AI stars show where the server has them and a photo of the scope has one, also inside an album`() {
+  fun `AI stars show where the server has them and a photo of the scope has one, on every page with a search`() {
     val stars = SearchWidgetId.AiStars.descriptor
     val none = availability { it.copy(hasAiStars = false) }
     val older = gallery.copy(features = emptySet())
-    for (scope in listOf(SearchScope.Photos(), SearchScope.Album("a"))) {
+    val pages = listOf(
+      SearchScope.Photos(), SearchScope.Album("a"), SearchScope.SpaceAlbum("a"), SearchScope.Space("s"), SearchScope.PersonalPerson("p"),
+      SearchScope.SpacePerson("s", "p"), SearchScope.Place("Kyoto"), SearchScope.Favorites, SearchScope.Archive("me"), SearchScope.Videos,
+      SearchScope.RecentlyAdded("me"), SearchScope.RecentlyTaken("me"),
+    )
+    for (scope in pages) {
+      val chosen = SearchState().aiStarsOnly(true)
+      assertEquals(true, paramsOf(scope, chosen, gallery, LocalDate.of(2026, 12, 27)).isAiStarred)
+      assertEquals(null, paramsOf(scope, chosen, older, LocalDate.of(2026, 12, 27)).isAiStarred)
       assertEquals(WidgetAvailability.Available, stars.availability(Filters(), scope, gallery, everything, null))
       assertEquals(WidgetAvailability.Hidden, stars.availability(Filters(), scope, gallery, none, null))
       assertEquals(WidgetAvailability.Greyed, stars.availability(Filters(), scope, gallery, everything, none))
