@@ -173,6 +173,20 @@ struct NewestLeftTests {
     }
   }
 
+  /// The server has no room for any of them: that is said of all, and the newest is still the next.
+  @Test func onAFullServerTheNewestIsStillNext() async throws {
+    try await app(["1.HEIC", "2.HEIC", "3.HEIC"]) { app, cloud async throws in
+      _ = await app.sync.sync()
+      cloud.change { $0.quotas["anna"] = 20 }
+      try await app.run()
+      // Which of them got the room is not always the same.
+      #expect(cloud.uploads.count == 1)
+      try await app.run()
+      #expect(try await app.status().reason == .quotaFull)
+      #expect(try await newest(app) == (cloud.uploads == ["3.HEIC"] ? "2.HEIC" : "3.HEIC"))
+    }
+  }
+
   /// Videos wait for Wi-Fi while photos go: where the photos are is said. Where nothing goes, the newest of all is next.
   @Test func aKindThatMayNotGoNowIsLeftOutWhileTheOtherGoes() async throws {
     try await app(["1.HEIC"], isOn: false) { app, _ async throws in
@@ -182,9 +196,19 @@ struct NewestLeftTests {
       app.install.network.set(DeviceNetwork(isCellular: true, isExpensive: true))
       _ = await app.sync.sync()
       #expect(try await newest(app) == "1.HEIC")
+      #expect(try await !app.status().newestLeftWaits)
       try await app.choose()
       #expect(try await app.status().reason == .noWiFi)
       #expect(try await newest(app) == "film.MOV")
+      try await app.choose(rules: NetworkRules(photosOnCellular: true))
+      try await app.run()
+      #expect(try await app.standings()["film.MOV"] == .waiting)
+      #expect(try await newest(app) == "film.MOV", "only videos are left, and the next is said")
+      #expect(try await app.status().newestLeftWaits)
+      app.phone.add("2.HEIC")
+      try await app.scan()
+      #expect(try await newest(app) == "2.HEIC", "a photo goes again")
+      #expect(try await !app.status().newestLeftWaits)
     }
   }
 

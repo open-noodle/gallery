@@ -288,7 +288,8 @@ func reach(_ said: Said, _ status: BackupStatus?) -> Reach? {
   // Of a photo without a date nothing is said.
   guard let at = status?.newestLeft, at != 0 else { return nil }
   switch said.kind {
-  case .uploading, .handed, .preparing: return .working(at)
+  // The last photo may still be on the page when only videos are left, and those do not go yet.
+  case .uploading, .handed, .preparing: return status?.newestLeftWaits == true ? .next(at) : .working(at)
   case .deviceFull, .localNetwork, .newNetwork, .awayWaiting, .awaySince, .serverTrouble, .quotaFull, .wiFi, .partWiFi, .stale,
     .queued, .inCloud: return .next(at)
   case .loading, .signedOut, .sessionEnded, .notSetUp, .off, .noPhotoAccess, .nothingChosen, .away, .awayDone, .wrongServer,

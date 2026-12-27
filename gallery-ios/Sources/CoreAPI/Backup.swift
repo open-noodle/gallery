@@ -278,12 +278,16 @@ public struct BackupStatus: Hashable, Sendable {
   /// by side, so older ones may be there already: it says where the backup is, not that all before it is done. Nil when none is
   /// left.
   public var newestLeft: Int64?
+  /// None is left of the kind that may go now: `newestLeft` is one that waits, as videos do for Wi-Fi while photos may use mobile
+  /// data.
+  public var newestLeftWaits: Bool
 
   public init(
     sentence: BackupSentence, reason: BackupReason?, photos: BackupReason?, videos: BackupReason?, totals: BackupTotals?,
-    onlyPicked: Bool, running: [RunningUpload], checkedAt: Int64?, held: Set<String>, newestLeft: Int64? = nil
+    onlyPicked: Bool, running: [RunningUpload], checkedAt: Int64?, held: Set<String>, newestLeft: Int64? = nil, newestLeftWaits: Bool = false
   ) {
     self.newestLeft = newestLeft
+    self.newestLeftWaits = newestLeftWaits
     self.sentence = sentence
     self.reason = reason
     self.photos = photos

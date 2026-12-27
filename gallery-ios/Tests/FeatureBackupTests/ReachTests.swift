@@ -27,6 +27,18 @@ struct ReachTests {
     #expect(line(s) == wanted, "\(name)")
   }
 
+  /// The page still holds the last photo, or the run is not over: a video that waits for Wi-Fi is not what it works through.
+  @Test func whereOnlyWhatWaitsIsLeftItIsNext() {
+    for totals in [SayTests.totals(backedUp: 8, waiting: 2), SayTests.totals(backedUp: 8, waiting: 2, hashing: 2)] {
+      for running in [[], [SayTests.sending]] {
+        var s = SayTests.situation(totals, running: running)
+        s.status?.videos = .noWiFi
+        s.status?.newestLeftWaits = true
+        #expect(line(s) == .next(Self.november))
+      }
+    }
+  }
+
   /// With nothing left, or left only what failed or waits for the user, the engine names no photo.
   @Test func withNothingLeftThereIsNoLine() {
     let s = SayTests.situation(SayTests.totals(backedUp: 8, waiting: 2), running: [SayTests.sending])
