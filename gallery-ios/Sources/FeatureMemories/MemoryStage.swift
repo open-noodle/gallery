@@ -60,7 +60,10 @@ struct MemoryStage {
     }
   }
 
-  /// Of a photo of the open memory, in widths.
+  /// From one slide to the next, in points.
+  static func step(_ width: Double) -> Double { width + MemoryShape.slideGap }
+
+  /// Of a slide of the open memory, in steps.
   func offset(photo: Int) -> Double { Double(photo) - shot.value + pullX.value }
 
   /// What is shifted while a pull closes, in points.
@@ -117,7 +120,10 @@ struct MemoryStage {
 
   mutating func open() { grow.target = 1 }
 
-  mutating func show(photo: Int) { shot.target = Double(photo) }
+  /// A slide follows the finger that asked for it. One that comes by itself is there at once, and whoever draws it fades it in.
+  mutating func show(photo: Int, byItself: Bool = false) {
+    if byItself { shot.snap(to: Double(photo)) } else { shot.target = Double(photo) }
+  }
 
   /// To another memory, from where the finger left it.
   mutating func turn(from memory: Int, to next: Int) {
@@ -160,7 +166,7 @@ struct MemoryStage {
     case .photos:
       let x = forwards(translation.width)
       let isPast = open.hasEnded || open.photo == 0 && x > 0
-      pullX.hold(at: base + x / size.width * (isPast ? MemoryShape.end : 1))
+      pullX.hold(at: base + x / Self.step(size.width) * (isPast ? MemoryShape.end : 1))
     case .memories:
       pullY.hold(at: base + translation.height / size.height)
       sideways.hold(at: closing(open) > 0 ? translation.width / size.width * MemoryShape.closeSideways : 0)

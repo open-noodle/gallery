@@ -674,8 +674,10 @@ public final class MemoryViewController: UIViewController, UIGestureRecognizerDe
     case .again: break
     case .photo:
       if !byItself { Haptics.shared.play(.fastTick) }
-      if policy.reduced { dissolve() }
-      stage.show(photo: play.index)
+      // By itself one fades into the next, as on Android; it slides only for a finger.
+      content.layer.removeAnimation(forKey: "in")
+      if policy.reduced { dissolve() } else if byItself { dissolve(Motion.slow) }
+      stage.show(photo: play.index, byItself: byItself)
       updateCaption(animated: true)
       render()
     case .done:
@@ -696,7 +698,7 @@ public final class MemoryViewController: UIViewController, UIGestureRecognizerDe
     UIAccessibility.post(notification: .screenChanged, argument: play.hasEnded ? pages[memory] : element)
   }
 
-  private func dissolve() { content.layer.add(LayerMotion.dissolve(Motion.quick), forKey: "in") }
+  private func dissolve(_ seconds: Double = Motion.quick) { content.layer.add(LayerMotion.dissolve(seconds), forKey: "in") }
 
   // MARK: Fingers
 

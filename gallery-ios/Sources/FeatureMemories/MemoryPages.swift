@@ -48,7 +48,7 @@ final class MemoryPageView: UIView {
   var all: [MemoryShot] { shown.values.flatMap { $0.shots } }
   func shots(on slide: Int) -> [MemoryShot] { shown[slide]?.shots ?? [] }
 
-  /// `offset`: of a slide, in widths, forwards. The title stays where the finger has it and fades as the first slide leaves.
+  /// `offset`: of a slide, in steps, forwards. The title stays where the finger has it and fades as the first slide leaves.
   func place(slide: Int, offset: (Int) -> Double, screen: CGSize, titleAlpha: Double, titleShift: Double) {
     let slides = slides(), first = max(0, slide - 1), last = min(slides.count - 1, slide + 1)
     // Those further away, and those the screen's new shape has put together differently.
@@ -68,7 +68,7 @@ final class MemoryPageView: UIView {
         new.forEach { insertSubview($0, belowSubview: title) }
         return new
       }()
-      let x = offset(k) * screen.width * (isRightToLeft ? -1 : 1), whole = CGRect(origin: CGPoint(x: x, y: 0), size: bounds.size)
+      let x = offset(k) * MemoryStage.step(screen.width) * (isRightToLeft ? -1 : 1), whole = CGRect(origin: CGPoint(x: x, y: 0), size: bounds.size)
       let places = page.isShared
         ? CollagePlace.places(memory.photos[page.photos].map(CollagePhoto.init), shape: screen.width / max(1, screen.height)) : [.whole]
       for (shot, place) in zip(shots, places) {
@@ -86,7 +86,7 @@ final class MemoryPageView: UIView {
       let height = title.sizeThatFits(CGSize(width: room, height: .greatestFiniteMagnitude)).height
       title.bounds.size = CGSize(width: room, height: min(height, bounds.height / 2))
     }
-    let x = 22 + titleShift * screen.width * (isRightToLeft ? -1 : 1)
+    let x = 22 + titleShift * MemoryStage.step(screen.width) * (isRightToLeft ? -1 : 1)
     title.center = CGPoint(x: x + room / 2, y: bounds.height - 128 - title.bounds.height / 2)
   }
 }

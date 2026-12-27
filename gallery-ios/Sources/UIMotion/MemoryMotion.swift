@@ -49,6 +49,8 @@ public enum MemoryShape {
   public static let fills = 0.25
   /// As high as this a photo fills its frame, and the whole of it shows when the frame is the screen.
   public static let cardHeight = 230.0
+  /// Between two slides, while a finger moves them: iOS 27's Photos.
+  public static let slideGap = 20.0
   /// Between the photos of a collage.
   public static let seam = 2.0
   /// The choices grow out of their button from this size.
