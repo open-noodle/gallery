@@ -1,6 +1,6 @@
 # Duplicates utility
 
-Immich comes with a duplicates utility to help you detect assets that look visually similar. The duplicate detection feature relies on machine learning and is enabled by default. For more information about when the duplicate detection job runs, see [Jobs and Workers](/administration/jobs-workers). Once an asset has been processed and added to a duplicate group, it becomes available to review in the "Review duplicates" utility, which can be found [here](https://my.immich.app/utilities/duplicates).
+Gallery comes with a duplicates utility to help you detect assets that look visually similar. The duplicate detection feature relies on machine learning and is enabled by default. For more information about when the duplicate detection job runs, see [Jobs and Workers](/administration/jobs-workers). Once an asset has been processed and added to a duplicate group, it becomes available to review in the "Review duplicates" utility, which can be found here.
 
 ## Reviewing duplicates
 
@@ -8,7 +8,7 @@ The review duplicates page allows the user to individually select which assets s
 
 ### Automatic preselection
 
-When using "Deduplicate All" or viewing suggestions, Immich automatically preselects which assets to keep based on:
+When using "Deduplicate All" or viewing suggestions, Gallery automatically preselects which assets to keep based on:
 
 1. **Image size in bytes** — larger files are preferred as they typically have higher quality.
 2. **Count of EXIF data** — assets with more metadata are preferred.

@@ -1,7 +1,5 @@
 # External libraries
 
-import ComposeBuilder from '/docs/partials/_compose-builder.mdx';
-
 :::info
 Currently an external library can only belong to a single user which is selected when the library is initially created.
 :::
@@ -103,8 +101,6 @@ First, we need to plan how we want to organize the libraries. The Christmas trip
 
 ### Mount Docker volumes
 
-<ComposeBuilder query="storage.externalLibraries.0.path=&storage.externalLibraries.0.readOnly=true" />
-
 The `immich-server` container will need access to the gallery. Modify your Docker Compose file as follows
 
 ```diff title="docker-compose.yml"
@@ -170,7 +166,7 @@ Within seconds, the assets from the old-pics and videos folders should show up i
 
 Folder view provides an additional view besides the timeline that is similar to a file explorer. It allows you to navigate through the folders and files in the library. This feature is handy for a highly curated and customized external library or a nicely configured storage template.
 
-You can enable this feature under [`Account Settings > Features > Folders`](https://my.immich.app/user-settings?isOpen=feature+folders)
+You can enable this feature under `Account Settings > Features > Folders`
 
 <img src={require('./img/folder-view-1.webp').default} width="100%" title='Folder-view' />
 
