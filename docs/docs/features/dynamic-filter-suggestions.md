@@ -31,7 +31,7 @@ The pattern is called **faceted search**. Amazon and eBay do the same thing.
 
 The People section starts with **Unidentified people**. It lists the photos and videos with at least one face you have no name for: a face of a person without a name, or a face that was not grouped with anybody. A photo that also shows people you have named is listed as long as one face on it is left. Once you name that last face, the photo leaves the list.
 
-People you have hidden and pets do not count. In a shared space, the names you see there count, and on photos of other members only the space's unnamed people do. The choice is hidden when no photo matches. You can also open the list from the People page.
+People you have hidden and pets do not count. In a shared space, the names you see there count, and on photos of other members only the space's unnamed people do. The choice is hidden when no photo matches. You can also open the list from the three-dot menu on the People page.
 
 ## Sections you do not see
 

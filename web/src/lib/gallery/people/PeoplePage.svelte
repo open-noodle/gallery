@@ -45,7 +45,7 @@
     type PeopleStatisticsResponseDto,
     type PersonResponseDto,
   } from '@immich/sdk';
-  import { Button, Icon, modalManager, toastManager } from '@immich/ui';
+  import { Icon, modalManager, toastManager } from '@immich/ui';
   import {
     mdiAccountGroupOutline,
     mdiAccountMultipleCheckOutline,
@@ -526,7 +526,7 @@
     {#if hasPeopleControls}
       <div class="flex items-center justify-center gap-2">
         <div class="hidden sm:block">
-          <div class="h-10 w-40 lg:w-80">
+          <div class="h-10 w-40 xl:w-80">
             <SearchPeople
               bind:this={searchPeopleElement}
               type="searchBar"
@@ -553,27 +553,14 @@
           onSelect={(sortBy) => handlePromiseError(handleSortChange(sortBy))}
           render={(sortBy) => ({ title: peopleSortByNames[sortBy], icon: peopleSortIcons[sortBy] })}
         />
-        <Button
-          leadingIcon={mdiAccountQuestionOutline}
-          href={unidentifiedPeoplePhotosHref()}
-          title={$t('filter_unidentified_people_hint')}
-          aria-label={$t('filter_unidentified_people')}
-          size="small"
-          variant="ghost"
-          color="secondary"
-        >
-          <!-- The page title needs the room on a narrower window. -->
-          <span class="hidden 2xl:inline">{$t('filter_unidentified_people')}</span>
-        </Button>
-        <Button
-          leadingIcon={mdiEyeOutline}
-          onclick={() => goto('/people/manage')}
-          size="small"
-          variant="ghost"
-          color="secondary"
-        >
-          {$t('show_and_hide_people')}
-        </Button>
+        <ButtonContextMenu icon={mdiDotsVertical} title={$t('menu')} align="top-right" direction="left" size="medium">
+          <MenuOption
+            href={unidentifiedPeoplePhotosHref()}
+            icon={mdiAccountQuestionOutline}
+            text={$t('filter_unidentified_people')}
+          />
+          <MenuOption href="/people/manage" icon={mdiEyeOutline} text={$t('show_and_hide_people')} />
+        </ButtonContextMenu>
       </div>
     {/if}
   {/snippet}
