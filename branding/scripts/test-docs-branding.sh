@@ -53,6 +53,7 @@ ALLOWED_BRAND_FILES=(
   "docs/docs/install/kubernetes.md"
   "docs/docs/install/unraid.md"
   "docs/docs/overview/release-notes.md"
+  "docs/docs/partials/_faq-switching.md"
 )
 
 # Upstream commercial funnels — never acceptable in Gallery's own docs.
