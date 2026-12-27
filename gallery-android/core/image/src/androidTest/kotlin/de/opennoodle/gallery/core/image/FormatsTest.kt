@@ -161,8 +161,8 @@ class BitmapGraphicsTest {
   @Test
   fun aPageIsItsCells() {
     val canvas = graphics.canvas(64, 32)
-    canvas.photo(0f, 0f, 30f, color(0xffff0000.toInt(), 40, 20))
-    canvas.fill(32f, 0f, 30f, 0xff00ff00.toInt())
+    canvas.photo(0f, 0f, 30f, 30f, color(0xffff0000.toInt(), 40, 20))
+    canvas.fill(32f, 0f, 30f, 30f, 0xff00ff00.toInt())
     val page = canvas.snapshot()!!
     assertEquals(Bitmap.Config.HARDWARE, page.config)
     val seen = pixels(page)
@@ -176,7 +176,7 @@ class BitmapGraphicsTest {
     val canvas = graphics.canvas(640, 640)
     val picture = color(0xff123456.toInt())
     List(8) { worker ->
-      Thread { for (i in 0 until 400 step 8) canvas.photo((i + worker) % 20 * 32f, (i + worker) / 20 * 32f, 32f, picture) }.apply { start() }
+      Thread { for (i in 0 until 400 step 8) canvas.photo((i + worker) % 20 * 32f, (i + worker) / 20 * 32f, 32f, 32f, picture) }.apply { start() }
     }.forEach { it.join() }
     val seen = pixels(canvas.snapshot()!!)
     for (i in 0 until 400) assertEquals("cell $i", 0xff123456.toInt(), seen.getPixel(i % 20 * 32 + 16, i / 20 * 32 + 16))

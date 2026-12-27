@@ -5,7 +5,7 @@ import kotlinx.serialization.json.Json
 import de.opennoodle.gallery.core.model.Page
 import de.opennoodle.gallery.core.model.SearchAt
 import de.opennoodle.gallery.core.model.SearchStopAt
-import android.view.TextureView
+import android.view.View
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModelStore
 import de.opennoodle.gallery.core.api.Outcome
@@ -64,7 +64,7 @@ class MainViewModelTest {
 
   private class FakeClip : Clip {
     var released = 0
-    override fun start(into: TextureView, listener: Clip.Listener) = Unit
+    override fun start(into: View, listener: Clip.Listener) = Unit
     override fun detach() = Unit
     override fun play(on: Boolean) = Unit
     override val isPlaying = true

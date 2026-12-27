@@ -5,8 +5,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.GraphicsLayerScope
-import androidx.compose.ui.platform.InspectableValue
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -67,13 +65,8 @@ class VideoZoomTest {
     return Rect(it.localToRoot(Offset.Zero), it.localToRoot(Offset(size.width, size.height)))
   }
 
-  private fun opacity(): Float {
-    val layer = compose.onNodeWithTag("viewer-clip").fetchSemanticsNode().layoutInfo.getModifierInfo().map { it.modifier }
-      .filterIsInstance<InspectableValue>().single { it.nameFallback == "graphicsLayer" }
-    @Suppress("UNCHECKED_CAST")
-    val block = layer.inspectableElements.single { it.name == "block" }.value as GraphicsLayerScope.() -> Unit
-    return compose.runOnIdle { GraphicsLayerScope().apply(block).alpha }
-  }
+  /** Its view's own, and not a layer's, which leaves a SurfaceView's hole as it is. */
+  private fun opacity(): Float = compose.runOnIdle { clips.made.last().into!!.alpha }
 
   private fun seenAndPlaying() {
     assertEquals("it is seen", 1f, opacity())

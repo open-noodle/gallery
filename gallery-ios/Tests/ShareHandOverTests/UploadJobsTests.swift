@@ -1,5 +1,6 @@
 import CoreAPI
 import CoreModel
+import CryptoKit
 import Foundation
 @testable import ShareHandOver
 import Testing
@@ -80,6 +81,10 @@ struct UploadRulesTests {
 }
 
 struct UploadJobsFolderTests {
+  @Test func theEmptyChecksumIsThatOfNoBytes() {
+    #expect(Insecure.SHA1.hash(data: Data()).map { String(format: "%02x", $0) }.joined() == JobPlan.emptyChecksum)
+  }
+
   @Test func aRecordWithoutOutcomeHoldsItsVersionForADay() throws {
     let place = Place(), mine = record(createdAt: 1_000)
     try place.folder.add(mine)

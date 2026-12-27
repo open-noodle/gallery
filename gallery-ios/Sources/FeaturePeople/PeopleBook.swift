@@ -205,15 +205,41 @@ import UITimeline
     }
   }
 
+  /// One of their faces becomes their picture, drawn everywhere at once from `data`, its file where that is at hand.
+  func setPicture(_ person: Person, _ face: RemoteId, data: Data? = nil) async -> AppError? {
+    var picture = data
+    if picture == nil, !services.isOffline() { picture = await faces.face(face, of: person.ref) }
+    var version = person.updatedAt
+    let error = await change(person) {
+      let answered = try await self.services.server.setPicture(person.ref, to: face)
+      version = answered?.updatedAt ?? version
+      return answered
+    }
+    if error == nil, let picture { faces.choose(person.ref, picture, version: version) }
+    return error
+  }
+
+  /// Their face on this photo becomes their picture.
+  func setPicture(_ person: Person, from asset: RemoteId) async -> AppError? {
+    if services.isOffline() { return .offline }
+    do {
+      guard let face = try await services.server.face(of: person.ref, on: asset) else { return .gone }
+      return await setPicture(person, face)
+    } catch let error as AppError {
+      return error
+    } catch {
+      return .bug(error)
+    }
+  }
+
   private func change(
-    _ person: Person, _ send: () async throws -> Person?, edit: (Int64) -> PersonEdit
+    _ person: Person, _ send: () async throws -> Person?, edit: ((Int64) -> PersonEdit)? = nil
   ) async -> AppError? {
     if services.isOffline() { return .offline }
     let at = services.now()
     do {
       let answered = try await send()
-      let made = edit(at)
-      edits[person.ref] = edits[person.ref].map { $0.then(made) } ?? made
+      if let made = edit?(at) { edits[person.ref] = edits[person.ref].map { $0.then(made) } ?? made }
       if let answered { known[person.ref] = answered }
       services.feel(.confirm)
       return nil

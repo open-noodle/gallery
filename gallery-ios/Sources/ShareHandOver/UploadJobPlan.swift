@@ -92,6 +92,9 @@ public struct JobCandidate: Hashable, Sendable {
 }
 
 public enum JobPlan {
+  /// SHA-1 of no bytes. A file the library reads as empty gets no job: the server refuses it, and the app says why.
+  public static let emptyChecksum = "da39a3ee5e6b4b0d3255bfef95601890afd80709"
+
   /// Whether the rules want this photo sent by the extension now. `pending` are versions that already have a job.
   public static func wants(_ candidate: JobCandidate, _ rules: UploadRules, pending: Set<String>) -> Bool {
     if !candidate.albums.isDisjoint(with: rules.excluded) { return false }

@@ -6,7 +6,7 @@ sidebar_position: 100
 
 A config file can be provided as an alternative to the UI configuration.
 
-The config file does not need to include all keys from the below example. Immich builds its configuration in layers, and each layer overrides the ones before it, one property at a time:
+The config file does not need to include all keys from the below example. Gallery builds its configuration in layers, and each layer overrides the ones before it, one property at a time:
 
 1. Default values
 2. Settings saved from the web UI (stored in the database)

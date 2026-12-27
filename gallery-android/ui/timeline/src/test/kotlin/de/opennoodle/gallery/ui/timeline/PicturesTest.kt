@@ -234,6 +234,15 @@ class PicturesTest {
     }
   }
 
+  /** The photos that came are all there; their frames are on the way to their shapes. */
+  @Test fun stretchingFaded() {
+    shaped()
+    show("stretch-06", 1) {
+      view.jumpTo(4_000)
+      stretched(.06f)
+    }
+  }
+
   @Test fun withoutPictures() {
     stage.fake.loads = false
     show("colors")

@@ -20,7 +20,7 @@ struct EditRightsTests {
 
   /// A: allowed. -: hidden. With the server and everything enabled. Offline turns every A into "disabled, offline"; read-only
   /// mode and a shared link hide everything; tags and ratings turned off hide theirs; a server without spaces hides the edits of
-  /// a space's people.
+  /// a space's people, and the picture of everybody.
   static let table: [FactEdit: [Actor: Bool]] = {
     func row(_ marks: String) -> [Actor: Bool] {
       Dictionary(uniqueKeysWithValues: zip(Actor.allCases, marks.split(separator: " ").map { $0 == "A" }))
@@ -36,6 +36,7 @@ struct EditRightsTests {
       .nameOnPhoto: row("A - - - - -"),
       .personName: row("A A A - - -"),
       .personBirthday: row("A A A - - -"),
+      .personPicture: row("A A A - - -"),
     ]
   }()
 
@@ -72,6 +73,7 @@ struct EditRightsTests {
     if edit == .rating && !ratings { return .hidden }
     let isSpacePerson = [.spaceOwner, .spaceEditor, .spaceViewer].contains(actor)
     if (edit == .personName || edit == .personBirthday) && isSpacePerson && !spaces { return .hidden }
+    if edit == .personPicture && !spaces { return .hidden }
     return online ? .allowed : .disabled(.offline)
   }
 
@@ -107,7 +109,7 @@ struct EditRightsTests {
     for actor in [Actor.spaceOwner, .spaceEditor, .spaceViewer] {
       let f = Self.facts(actor, online: true, readOnly: false, tags: true, ratings: true, spaces: true, roleKnown: false)
       for edit in FactEdit.allCases {
-        let want: EditAccess = edit == .personName || edit == .personBirthday ? .allowed : .hidden
+        let want: EditAccess = edit == .personName || edit == .personBirthday || edit == .personPicture ? .allowed : .hidden
         #expect(editAccess(edit, f) == want, "\(edit) by \(actor)")
       }
     }

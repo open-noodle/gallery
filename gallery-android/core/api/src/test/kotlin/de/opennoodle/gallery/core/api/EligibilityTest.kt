@@ -335,6 +335,16 @@ class EligibilityTest {
   }
 
   @Test
+  fun `a photo becomes the picture of the person whose page it is seen from, for whoever may choose it`() {
+    fun offered(context: ViewerContext) = viewerMenu(context).filter { it.first == ViewerAction.SetPersonPicture }.map { it.second }
+    fun seen(asset: AssetFacts, mayChoose: Boolean? = true, isOnline: Boolean = true, readOnly: Boolean = false) =
+      ViewerContext(asset, ME, ViewerOrigin.Other, isOnline = isOnline, readOnly = readOnly, person = mayChoose?.let(::ViewedPerson))
+    assertEquals(listOf(null), offered(seen(theirs)))
+    assertEquals(listOf(DisabledReason.Offline), offered(seen(theirs, isOnline = false)))
+    for (none in listOf(seen(theirs, false), seen(theirs, null), seen(local), seen(theirs, readOnly = true))) assertEquals(emptyList<Any?>(), offered(none))
+  }
+
+  @Test
   fun `a cover is offered where the photo is seen in a space or an album whose cover the viewer may change`() {
     fun covers(context: ViewerContext) = viewerMenu(context).filter { it.first == ViewerAction.SetSpaceCover || it.first == ViewerAction.SetAlbumCover }
     // Given a photo seen in a space whose owners and editors may change its cover, when the menu is read, then it offers it.
