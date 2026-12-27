@@ -16,6 +16,10 @@ import { GallerySearchController } from 'src/gallery/controllers/gallery-search.
 import { GalleryServerController } from 'src/gallery/controllers/gallery-server.controller.js';
 import { GallerySpacePersonController } from 'src/gallery/controllers/gallery-space-person.controller.js';
 import { GalleryTimelineController } from 'src/gallery/controllers/gallery-timeline.controller.js';
+import {
+  LibraryLoginAdminController,
+  LibraryPeopleController,
+} from 'src/gallery/controllers/library-login.controller.js';
 import { GalleryRawUploadController } from 'src/gallery/controllers/raw-upload.controller.js';
 import { SpatialSceneAdminController } from 'src/gallery/controllers/spatial-scene-admin.controller.js';
 import { CleanupRepository } from 'src/gallery/repositories/cleanup.repository.js';
@@ -29,6 +33,7 @@ import { GalleryPersonRepository } from 'src/gallery/repositories/gallery-person
 import { GallerySyncRepository } from 'src/gallery/repositories/gallery-sync.repository.js';
 import { ImageAdjustRepository } from 'src/gallery/repositories/image-adjust.repository.js';
 import { GalleryRepositories } from 'src/gallery/repositories/index.js';
+import { LibraryLoginRepository } from 'src/gallery/repositories/library-login.repository.js';
 import { MemoryRuleAssetRepository } from 'src/gallery/repositories/memory-rule-asset.repository.js';
 import { PersonCoverRepository } from 'src/gallery/repositories/person-cover.repository.js';
 import { PetFaceRepository } from 'src/gallery/repositories/pet-face.repository.js';
@@ -48,6 +53,7 @@ import { GalleryAssetService } from 'src/gallery/services/gallery-asset.service.
 import { GalleryPeopleService } from 'src/gallery/services/gallery-people.service.js';
 import { GallerySearchService } from 'src/gallery/services/gallery-search.service.js';
 import { GalleryStackService } from 'src/gallery/services/gallery-stack.service.js';
+import { LibraryLoginService } from 'src/gallery/services/library-login.service.js';
 import { PersonCoverService } from 'src/gallery/services/person-cover.service.js';
 import { GalleryRawUploadService } from 'src/gallery/services/raw-upload.service.js';
 import { RuleMemoryService } from 'src/gallery/services/rule-memory.service.js';
@@ -85,6 +91,8 @@ import { UserGroupService } from 'src/services/user-group.service.js';
 // segment wins over an upstream `:id` route on the same prefix. Services are spread first so fork event handlers
 // keep running before same-priority upstream ones, e.g. before SystemConfigService's ConfigUpdate clears the cache.
 export const galleryControllers = [
+  LibraryLoginAdminController,
+  LibraryPeopleController,
   ClassificationController,
   CleanupController,
   FaceRepairAdminController,
@@ -142,6 +150,7 @@ export const galleryRepositories = [
   DataSaverVideoRepository,
   VideoFaceRepository,
   PersonCoverRepository,
+  LibraryLoginRepository,
 ];
 
 export const galleryServices = [
@@ -162,6 +171,7 @@ export const galleryServices = [
   GalleryStackService,
   LibraryManifestService,
   PersonCoverService,
+  LibraryLoginService,
   PetDetectionService,
   SpatialSceneService,
   DataSaverVideoService,

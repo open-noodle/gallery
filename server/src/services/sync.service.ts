@@ -8,6 +8,7 @@ import { AuthDto } from 'src/dtos/auth.dto.js';
 import { SyncAckDeleteDto, SyncAckSetDto, SyncStreamDto, syncAlbumV3ToV2 } from 'src/dtos/sync.dto.js';
 import { JobName, MemoryType, QueueName, SyncEntityType, SyncRequestType } from 'src/enum.js';
 import { GallerySyncStreams } from 'src/gallery/utils/gallery-sync.streams.js';
+import { loginId, tailorSync } from 'src/gallery/utils/library-login.js';
 import { SyncQueryOptions } from 'src/repositories/sync.repository.js';
 import { SessionSyncCheckpointTable } from 'src/schema/tables/sync-checkpoint.table.js';
 import { BaseService } from 'src/services/base.service.js';
@@ -158,9 +159,12 @@ export class SyncService extends BaseService {
     const forkAwareClient = GallerySyncStreams.isForkAwareClient(dto);
     const options: SyncQueryOptions = { trx, nowId, userId: auth.user.id, forkAwareClient };
 
+    const ownOptions = { ...options, userId: loginId(auth) };
+    await tailorSync(this.libraryLoginRepository, auth, response, trx);
+
     const handlers: Record<SyncRequestType, () => Promise<void>> = {
-      [SyncRequestType.AuthUsersV1]: () => this.syncAuthUsersV1(options, response, checkpointMap),
-      [SyncRequestType.AuthUsersV2]: () => this.syncAuthUsersV2(options, response, checkpointMap),
+      [SyncRequestType.AuthUsersV1]: () => this.syncAuthUsersV1(ownOptions, response, checkpointMap),
+      [SyncRequestType.AuthUsersV2]: () => this.syncAuthUsersV2(ownOptions, response, checkpointMap),
       [SyncRequestType.UsersV1]: () => this.syncUsersV1(options, response, checkpointMap),
       [SyncRequestType.PartnersV1]: () => this.syncPartnersV1(options, response, checkpointMap),
       [SyncRequestType.AssetsV2]: () => this.syncAssetsV2(options, response, checkpointMap),
@@ -186,7 +190,7 @@ export class SyncService extends BaseService {
       [SyncRequestType.PeopleV1]: () => this.syncPeopleV1(options, response, checkpointMap),
       [SyncRequestType.AssetFacesV2]: () => this.syncAssetFacesV2(options, response, checkpointMap),
       [SyncRequestType.AssetFacesV3]: () => this.syncAssetFacesV3(options, response, checkpointMap),
-      [SyncRequestType.UserMetadataV1]: () => this.syncUserMetadataV1(options, response, checkpointMap),
+      [SyncRequestType.UserMetadataV1]: () => this.syncUserMetadataV1(ownOptions, response, checkpointMap),
       [SyncRequestType.AssetOcrV1]: () => this.syncAssetOcrV1(options, response, checkpointMap, auth),
       [SyncRequestType.PendingResetV1]: () => this.syncPendingResetV1(options, response, checkpointMap, dto, sessionId),
       ...GallerySyncStreams.handlers({

@@ -43,6 +43,7 @@ import { requireAssetEditAccess } from 'src/gallery/utils/access-grants.js';
 import { applyAssetResponseOverlay } from 'src/gallery/utils/asset-response-overlay.js';
 import { afterAssetUpdate, beforeAssetUpdate, beforeAssetUpdateAll } from 'src/gallery/utils/asset-update-hooks.js';
 import { logCrossOwnerEdit } from 'src/gallery/utils/cross-owner-edit.js';
+import { refuseLocking } from 'src/gallery/utils/library-login.js';
 import { Resource } from 'src/resource-paths.js';
 import { BaseService } from 'src/services/base.service.js';
 import type { JobItem, JobOf } from 'src/types.js';
@@ -104,6 +105,7 @@ export class AssetService extends BaseService {
     await applyAssetResponseOverlay(
       {
         access: this.accessRepository,
+        libraryLogin: this.libraryLoginRepository,
         faceIdentity: this.faceIdentityRepository,
         sharedSpace: this.sharedSpaceRepository,
         spatialScene: this.spatialSceneRepository,
@@ -126,6 +128,7 @@ export class AssetService extends BaseService {
     //
     // isFavorite is NOT owner-gated (#763): it writes only the caller's own asset_favorite row via
     // updateFavorites, never the owner's state.
+    refuseLocking(auth, dto.visibility);
     if (dto.visibility !== undefined || dto.livePhotoVideoId !== undefined) {
       const ownedIds = await this.checkAccess({ auth, permission: Permission.AssetDelete, ids: [id] });
       if (!ownedIds.has(id)) {
@@ -216,6 +219,7 @@ export class AssetService extends BaseService {
     // duplicateId takes the same guard: it is the owner's own duplicate clean-up, and an editor must not pull a
     // member's asset into or out of a duplicate group. isFavorite is NOT owner-gated (#763): it writes only the
     // caller's own asset_favorite row via updateFavorites, never the owner's state.
+    refuseLocking(auth, visibility);
     if (visibility !== undefined || duplicateId !== undefined) {
       const ownedIds = await this.checkAccess({ auth, permission: Permission.AssetDelete, ids });
       if (ownedIds.size !== new Set(ids).size) {

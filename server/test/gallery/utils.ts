@@ -10,6 +10,7 @@ import { GalleryPersonRepository } from 'src/gallery/repositories/gallery-person
 import { GallerySyncRepository } from 'src/gallery/repositories/gallery-sync.repository.js';
 import { ImageAdjustRepository } from 'src/gallery/repositories/image-adjust.repository.js';
 import { GalleryRepositories } from 'src/gallery/repositories/index.js';
+import { LibraryLoginRepository } from 'src/gallery/repositories/library-login.repository.js';
 import { MemoryRuleAssetRepository } from 'src/gallery/repositories/memory-rule-asset.repository.js';
 import { PersonCoverRepository } from 'src/gallery/repositories/person-cover.repository.js';
 import { PetFaceRepository } from 'src/gallery/repositories/pet-face.repository.js';
@@ -70,6 +71,7 @@ export type GalleryServiceOverrides = {
   dataSaverVideo: DataSaverVideoRepository;
   videoFace: VideoFaceRepository;
   personCover: PersonCoverRepository;
+  libraryLogin: LibraryLoginRepository;
 };
 
 export const getGalleryMocks = (loggerMock: { setContext: () => void }) => {
@@ -106,9 +108,11 @@ export const getGalleryMocks = (loggerMock: { setContext: () => void }) => {
     dataSaverVideo: automock(DataSaverVideoRepository, { strict: false }),
     videoFace: automock(VideoFaceRepository, { strict: false }),
     personCover: automock(PersonCoverRepository, { strict: false }),
+    libraryLogin: automock(LibraryLoginRepository, { strict: false }),
   };
 
   mocks.galleryAsset.getOwnedManifestAssets.mockResolvedValue([]);
+  mocks.libraryLogin.getPeople.mockResolvedValue([]);
   mocks.galleryAsset.getExternalAssetIds.mockResolvedValue(new Set<string>());
   // Every space person read looks up the viewer's favorites.
   mocks.galleryPerson.getFavoriteIdentityIds.mockResolvedValue(new Set<string>());
@@ -159,4 +163,5 @@ export const newGalleryRepositories = (
     overrides.dataSaverVideo || (mocks.dataSaverVideo as As<DataSaverVideoRepository>),
     overrides.videoFace || (mocks.videoFace as As<VideoFaceRepository>),
     overrides.personCover || (mocks.personCover as As<PersonCoverRepository>),
+    overrides.libraryLogin || (mocks.libraryLogin as As<LibraryLoginRepository>),
   );

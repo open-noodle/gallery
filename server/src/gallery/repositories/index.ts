@@ -9,6 +9,7 @@ import { GalleryMachineLearningRepository } from 'src/gallery/repositories/galle
 import { GalleryPersonRepository } from 'src/gallery/repositories/gallery-person.repository.js';
 import { GallerySyncRepository } from 'src/gallery/repositories/gallery-sync.repository.js';
 import { ImageAdjustRepository } from 'src/gallery/repositories/image-adjust.repository.js';
+import { LibraryLoginRepository } from 'src/gallery/repositories/library-login.repository.js';
 import { MemoryRuleAssetRepository } from 'src/gallery/repositories/memory-rule-asset.repository.js';
 import { PersonCoverRepository } from 'src/gallery/repositories/person-cover.repository.js';
 import { PetFaceRepository } from 'src/gallery/repositories/pet-face.repository.js';
@@ -64,6 +65,7 @@ export const GALLERY_REPOSITORY_DEPENDENCIES = [
   DataSaverVideoRepository,
   VideoFaceRepository,
   PersonCoverRepository,
+  LibraryLoginRepository,
 ] as const;
 
 // Every fork repository a service needs, injected into upstream's BaseService as one constructor parameter.
@@ -101,5 +103,6 @@ export class GalleryRepositories {
     public dataSaverVideoRepository: DataSaverVideoRepository,
     public videoFaceRepository: VideoFaceRepository,
     public personCoverRepository: PersonCoverRepository,
+    public libraryLoginRepository: LibraryLoginRepository,
   ) {}
 }

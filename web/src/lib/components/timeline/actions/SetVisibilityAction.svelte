@@ -1,5 +1,6 @@
 <script lang="ts">
   import MenuOption from '#lib/components/shared-components/context-menu/MenuOption.svelte';
+  import { libraryPeopleManager } from '#lib/gallery/library-logins/library-people-manager.svelte.ts';
   import { assetMultiSelectManager } from '#lib/managers/asset-multi-select-manager.svelte.ts';
   import { updateAssetsMutation } from '#lib/queries/asset.query.ts';
   import { executeMutation } from '#lib/queries/client.ts';
@@ -42,7 +43,9 @@
   };
 </script>
 
-{#if menuItem}
+{#if libraryPeopleManager.isLogin}
+  <!-- The locked folder is the library owner's alone. -->
+{:else if menuItem}
   <MenuOption
     onClick={setLockedVisibility}
     text={unlock ? $t('move_off_locked_folder') : $t('move_to_locked_folder')}

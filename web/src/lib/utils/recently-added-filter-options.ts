@@ -78,6 +78,7 @@ export function buildRecentlyAddedSuggestionRequest(filters: FilterState) {
     isNotInAlbum: filters.isNotInAlbum === true || undefined,
     isInAlbum: filters.isInAlbum === true || undefined,
     aspectClasses: aspectClassesParam(filters.aspectClasses),
+    addedById: filters.addedById,
     mediaType:
       filters.mediaType === 'all'
         ? undefined

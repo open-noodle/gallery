@@ -1,5 +1,6 @@
 import { Expression, Kysely, SelectQueryBuilder, SqlBool, expressionBuilder, sql } from 'kysely';
 import type { AssetAspectClass } from 'src/enum.js';
+import { addedByCondition } from 'src/gallery/utils/added-by.js';
 import { ASPECT_CLASS_QUALIFIED_SQL } from 'src/gallery/utils/aspect-class-sql.js';
 import { withLibraryView } from 'src/gallery/utils/library-view.js';
 import type { AssetSearchBuilderOptions } from 'src/repositories/search.repository.js';
@@ -21,6 +22,8 @@ scope (owner / space / visibility) is NOT part of it; each caller keeps its own.
 - place/camera: `null` means "has no value" (IS NULL), `undefined` and `''` mean "no filter".
 - rating: a minimum (`>=`); `null` means unrated.
 - aspectClasses: any of the classes; an empty list means "no filter". An asset without dimensions has no class.
+- addedById: the login that added it. Only in the caller's own library (`addedByOwnerId`, from resolveViewerScope): who
+  added what to another account's library is not the viewer's business, so without it the filter matches nothing.
 
 `searchAssetBuilderLegacy` itself is upstream and untouched (fileCreatedAt, inclusive bound, exact
 rating unless `ratingIsMinimum`); see specs/2026-07-23-search-v3-coexistence-design.md.
@@ -36,7 +39,10 @@ export interface AssetFilter {
   lensModel?: string | null;
   rating?: number | null;
   aspectClasses?: AssetAspectClass[];
+  addedById?: string;
 }
+
+type AddedByScope = Pick<ViewerScope, 'addedByOwnerId'>;
 
 export const assetFilterKeys = [
   'takenAfter',
@@ -49,6 +55,7 @@ export const assetFilterKeys = [
   'lensModel',
   'rating',
   'aspectClasses',
+  'addedById',
 ] as const satisfies (keyof AssetFilter)[];
 
 const exifColumns = ['country', 'state', 'city', 'make', 'model', 'lensModel'] as const;
@@ -62,7 +69,7 @@ export const aspectClassCondition = (classes: readonly AssetAspectClass[]) =>
 
 /** One condition per active filter, minus the `exclude`d keys (a facet listing its own values). */
 export function assetFilterConditions(
-  filter: AssetFilter,
+  filter: AssetFilter & AddedByScope,
   exclude: readonly (keyof AssetFilter)[] = [],
 ): Expression<SqlBool>[] {
   const f = without(filter, ...exclude);
@@ -96,13 +103,17 @@ export function assetFilterConditions(
     conditions.push(aspectClassCondition(f.aspectClasses));
   }
 
+  if (f.addedById) {
+    conditions.push(addedByCondition(f.addedById, filter.addedByOwnerId));
+  }
+
   return conditions;
 }
 
 /** Applies {@link assetFilterConditions} to a query that has `asset` in scope. */
 export function withAssetFilter<T extends SelectQueryBuilder<DB, any, any>>(
   qb: T,
-  filter: AssetFilter,
+  filter: AssetFilter & AddedByScope,
   exclude?: readonly (keyof AssetFilter)[],
 ): T {
   let query: SelectQueryBuilder<DB, any, any> = qb;
@@ -121,17 +132,20 @@ device-local instants for upstream's inclusive `fileCreatedAt` bounds, so it get
 */
 export function searchAssetBuilderWithLocalTaken(
   kysely: Kysely<DB>,
-  options: AssetSearchBuilderOptions & Pick<ViewerScope, 'upstreamTakenRange'> & Pick<AssetFilter, 'aspectClasses'>,
+  options: AssetSearchBuilderOptions &
+    Pick<ViewerScope, 'upstreamTakenRange' | 'addedByOwnerId'> &
+    Pick<AssetFilter, 'aspectClasses' | 'addedById'>,
 ) {
   const libraryView = { ...options, callerId: options.authUserId };
-  const { aspectClasses } = options;
+  const { aspectClasses, addedById, addedByOwnerId } = options;
+  const galleryFilter = { aspectClasses, addedById, addedByOwnerId };
   if (options.upstreamTakenRange) {
-    return withLibraryView(withAssetFilter(searchAssetBuilderLegacy(kysely, options), { aspectClasses }), libraryView);
+    return withLibraryView(withAssetFilter(searchAssetBuilderLegacy(kysely, options), galleryFilter), libraryView);
   }
   const query = withAssetFilter(searchAssetBuilderLegacy(kysely, without(options, 'takenAfter', 'takenBefore')), {
     takenAfter: options.takenAfter,
     takenBefore: options.takenBefore,
-    aspectClasses,
+    ...galleryFilter,
   });
   return withLibraryView(query, libraryView);
 }

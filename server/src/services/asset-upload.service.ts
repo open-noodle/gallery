@@ -12,6 +12,7 @@ import { ResumeUploadDto, StartUploadDto } from 'src/dtos/asset-upload.dto.js';
 import { AuthDto } from 'src/dtos/auth.dto.js';
 import { SystemConfig } from 'src/dtos/config.dto.js';
 import { AssetType, ImmichWorker, JobName, JobStatus, QueueName, StorageFolder } from 'src/enum.js';
+import { loginId, refuseLocking } from 'src/gallery/utils/library-login.js';
 import type { ArgOf } from 'src/repositories/event.repository.js';
 import { BaseService } from 'src/services/base.service.js';
 import type { JobOf } from 'src/types.js';
@@ -319,6 +320,7 @@ export class AssetUploadService extends BaseService {
       await requireLivePhotoAccess(this.accessRepository, auth, assetData.livePhotoVideoId);
     }
 
+    refuseLocking(auth, assetData.visibility);
     const upload = await this.assetUploadRepository.create({
       ...assetData,
       id: assetId,
@@ -360,6 +362,9 @@ export class AssetUploadService extends BaseService {
       return { id: duplicateId, status: AssetMediaStatus.DUPLICATE };
     }
 
+    if (!sharedLink) {
+      await this.libraryLoginRepository.setAddedBy(id, loginId(auth));
+    }
     await this.backendMedia.moveResumableUploadToBackend({ id, ownerId: auth.user.id }, path);
     await this.eventRepository.emit('AssetCreate', { asset: { id, ownerId: auth.user.id } });
     const promises = [this.jobRepository.queue({ name: JobName.AssetExtractMetadata, data: { id, source: 'upload' } })];

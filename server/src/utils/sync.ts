@@ -2,6 +2,7 @@ import { SqlBool } from 'kysely';
 import { Writable } from 'node:stream';
 import { SyncAssetV1, SyncAssetV2, SyncItem } from 'src/dtos/sync.dto.js';
 import { SyncEntityType } from 'src/enum.js';
+import { tailorSyncItem } from 'src/gallery/utils/library-login.js';
 import type { SyncAck } from 'src/types.js';
 import { hexOrBufferToBase64 } from 'src/utils/bytes.js';
 import { formatSecondsToDuration } from 'src/utils/duration.js';
@@ -83,8 +84,13 @@ export const send = async <T extends keyof SyncItem, D extends SyncItem[T]>(
     throw new ClientDisconnectedError();
   }
 
+  const tailored = tailorSyncItem(response, item);
+  if (!tailored) {
+    return;
+  }
+
   // indicates back pressure, so we wait for 'drain' event
-  if (!response.write(serialize(item))) {
+  if (!response.write(serialize(tailored))) {
     await waitForDrain(response);
   }
 };

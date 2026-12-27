@@ -30,6 +30,7 @@ import { GalleryPersonRepository } from 'src/gallery/repositories/gallery-person
 import { GallerySyncRepository } from 'src/gallery/repositories/gallery-sync.repository.js';
 import { ImageAdjustRepository } from 'src/gallery/repositories/image-adjust.repository.js';
 import { GALLERY_REPOSITORY_DEPENDENCIES } from 'src/gallery/repositories/index.js';
+import { LibraryLoginRepository } from 'src/gallery/repositories/library-login.repository.js';
 import { PersonSidecarFields, writePersonSidecars } from 'src/gallery/utils/person-sidecar.js';
 import { AccessRepository } from 'src/repositories/access.repository.js';
 import { ActivityRepository } from 'src/repositories/activity.repository.js';
@@ -178,7 +179,8 @@ export class MediumTestContext<S extends ClassConstructor<typeof BaseService> = 
       list.includes(PersonRepository) ? [...list, GalleryPersonRepository] : list;
     this.options = options = {
       ...options,
-      real: withGalleryPerson(options.real),
+      // Signing in and uploading always look up whose library an account works in.
+      real: withGalleryPerson([...options.real, LibraryLoginRepository]),
       mock: withGalleryPerson(options.mock),
     };
 

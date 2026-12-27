@@ -66,6 +66,7 @@ function toSuggestionRequest(filters: FilterState) {
     isNotInAlbum: filters.isNotInAlbum === true || undefined,
     isInAlbum: filters.isInAlbum === true || undefined,
     aspectClasses: aspectClassesParam(filters.aspectClasses),
+    addedById: filters.addedById,
     takenAfter: context?.takenAfter,
     takenBefore: context?.takenBefore,
   };

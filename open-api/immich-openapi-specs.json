@@ -2079,6 +2079,155 @@
         "x-immich-state": "Alpha"
       }
     },
+    "/admin/library-logins": {
+      "get": {
+        "description": "Returns every account that works in the library of another account.",
+        "operationId": "getLibraryLogins",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/LibraryLoginResponseDto"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "List library logins",
+        "tags": [
+          "Users (admin)"
+        ],
+        "x-immich-admin-only": true,
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v4"
+          },
+          {
+            "state": "Beta",
+            "version": "v4"
+          }
+        ],
+        "x-immich-permission": "adminUser.read",
+        "x-immich-state": "Beta"
+      },
+      "post": {
+        "description": "From its next sign-in the account works in the library of the owner: it sees, uploads, edits, deletes and shares as the owner would, without the administrator rights, credentials or settings of the owner. Signs the account out everywhere. Refused while the account has photos of its own.",
+        "operationId": "createLibraryLogin",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LibraryLoginCreateDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Let an account work in the library of another",
+        "tags": [
+          "Users (admin)"
+        ],
+        "x-immich-admin-only": true,
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v4"
+          },
+          {
+            "state": "Beta",
+            "version": "v4"
+          }
+        ],
+        "x-immich-permission": "adminUser.update",
+        "x-immich-state": "Beta"
+      }
+    },
+    "/admin/library-logins/{id}": {
+      "delete": {
+        "description": "The account works in its own, empty library from its next sign-in. What it added stays in the library of the owner. Signs the account out everywhere.",
+        "operationId": "deleteLibraryLogin",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Return an account to its own library",
+        "tags": [
+          "Users (admin)"
+        ],
+        "x-immich-admin-only": true,
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v4"
+          },
+          {
+            "state": "Beta",
+            "version": "v4"
+          }
+        ],
+        "x-immich-permission": "adminUser.update",
+        "x-immich-state": "Beta"
+      }
+    },
     "/admin/maintenance": {
       "post": {
         "description": "Put Immich into or take it out of maintenance mode",
@@ -3841,7 +3990,8 @@
             "state": "Added",
             "version": "v2"
           }
-        ]
+        ],
+        "x-immich-permission": "album.read"
       }
     },
     "/albums/statistics": {
@@ -10801,6 +10951,17 @@
         "operationId": "getFilteredMapMarkers",
         "parameters": [
           {
+            "description": "Filter by the account that added the asset, within the library the caller works in",
+            "in": "query",
+            "name": "addedById",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            }
+          },
+          {
             "description": "Filter by album",
             "in": "query",
             "name": "albumId",
@@ -11075,6 +11236,7 @@
             "version": "v1"
           }
         ],
+        "x-immich-permission": "map.read",
         "x-immich-state": "Beta"
       }
     },
@@ -11757,6 +11919,52 @@
           }
         ],
         "x-immich-state": "Stable"
+      }
+    },
+    "/library-people": {
+      "get": {
+        "description": "Returns the accounts that work in the library the caller works in, and who owns it.",
+        "operationId": "getLibraryPeople",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryPeopleResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Retrieve who works in the library",
+        "tags": [
+          "Users"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v4"
+          },
+          {
+            "state": "Beta",
+            "version": "v4"
+          }
+        ],
+        "x-immich-permission": "user.read",
+        "x-immich-state": "Beta"
       }
     },
     "/map/markers": {
@@ -18387,6 +18595,17 @@
         "operationId": "getSearchSuggestions",
         "parameters": [
           {
+            "description": "Filter by the account that added the asset, within the library the caller works in",
+            "in": "query",
+            "name": "addedById",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            }
+          },
+          {
             "description": "Scope suggestions to a specific album",
             "in": "query",
             "name": "albumId",
@@ -18675,6 +18894,17 @@
         "description": "Returns available filter values scoped by all other active filters. Each category excludes its own filter (faceted search).",
         "operationId": "getFilterSuggestions",
         "parameters": [
+          {
+            "description": "Filter by the account that added the asset, within the library the caller works in",
+            "in": "query",
+            "name": "addedById",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            }
+          },
           {
             "description": "Scope to a specific album",
             "in": "query",
@@ -26973,6 +27203,17 @@
         "operationId": "getTimeBucket",
         "parameters": [
           {
+            "description": "Filter by the account that added the asset, within the library the caller works in",
+            "in": "query",
+            "name": "addedById",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            }
+          },
+          {
             "description": "Filter assets belonging to a specific album",
             "in": "query",
             "name": "albumId",
@@ -27449,6 +27690,17 @@
         "description": "Resolve representative cover assets for the requested time buckets.",
         "operationId": "getTimeBucketCovers",
         "parameters": [
+          {
+            "description": "Filter by the account that added the asset, within the library the caller works in",
+            "in": "query",
+            "name": "addedById",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            }
+          },
           {
             "description": "Filter assets belonging to a specific album",
             "in": "query",
@@ -27931,6 +28183,17 @@
         "description": "Retrieve a list of all minimal time buckets.",
         "operationId": "getTimeBuckets",
         "parameters": [
+          {
+            "description": "Filter by the account that added the asset, within the library the caller works in",
+            "in": "query",
+            "name": "addedById",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            }
+          },
           {
             "description": "Filter assets belonging to a specific album",
             "in": "query",
@@ -34843,6 +35106,12 @@
       },
       "AssetMediaCreateDto": {
         "properties": {
+          "addedById": {
+            "description": "Record another account that works in the same library as the one that added the asset",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+            "type": "string"
+          },
           "assetData": {
             "description": "Asset file data",
             "format": "binary",
@@ -35228,6 +35497,10 @@
       },
       "AssetResponseDto": {
         "properties": {
+          "addedBy": {
+            "$ref": "#/components/schemas/UserResponseDto",
+            "description": "The account that added this asset. Present only on single-asset reads by an account that works in its library, and only when more than one does"
+          },
           "canEdit": {
             "description": "Whether the caller may edit this asset (owner, or Owner/Editor of a space whose member owns it). Present only on single-asset reads; absent from list responses, where resolving it per asset would be an N+1 access check.",
             "type": "boolean"
@@ -39107,6 +39380,54 @@
         ],
         "type": "string"
       },
+      "LibraryLoginCreateDto": {
+        "properties": {
+          "ownerId": {
+            "description": "The account that owns the library",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+            "type": "string"
+          },
+          "userId": {
+            "description": "The account that will work in the library. It must have no photos of its own",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ownerId",
+          "userId"
+        ],
+        "type": "object"
+      },
+      "LibraryLoginResponseDto": {
+        "properties": {
+          "createdAt": {
+            "description": "Since when",
+            "format": "date-time",
+            "type": "string"
+          },
+          "ownerId": {
+            "description": "The account whose library it works in",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+            "type": "string"
+          },
+          "userId": {
+            "description": "The account that signs in",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "createdAt",
+          "ownerId",
+          "userId"
+        ],
+        "type": "object"
+      },
       "LibraryManifestAlbumDto": {
         "properties": {
           "id": {
@@ -39271,6 +39592,35 @@
           "manifestSchemaVersion",
           "nextCursor",
           "owner"
+        ],
+        "type": "object"
+      },
+      "LibraryPeopleResponseDto": {
+        "properties": {
+          "loginId": {
+            "description": "The account the caller signed in with",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+            "type": "string"
+          },
+          "ownerId": {
+            "description": "The account that owns the library the caller works in",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+            "type": "string"
+          },
+          "people": {
+            "description": "Everyone who works in the library, its owner first. Empty when only the owner does",
+            "items": {
+              "$ref": "#/components/schemas/UserResponseDto"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "loginId",
+          "ownerId",
+          "people"
         ],
         "type": "object"
       },
@@ -40116,6 +40466,12 @@
       },
       "MetadataSearchDto": {
         "properties": {
+          "addedById": {
+            "description": "Filter by the account that added the asset, within the library the caller works in",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+            "type": "string"
+          },
           "albumIds": {
             "deprecated": true,
             "description": "Filter by album IDs",
@@ -47988,6 +48344,12 @@
       },
       "SmartSearchDto": {
         "properties": {
+          "addedById": {
+            "description": "Filter by the account that added the asset, within the library the caller works in",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+            "type": "string"
+          },
           "albumIds": {
             "deprecated": true,
             "description": "Filter by album IDs",
@@ -48741,6 +49103,12 @@
       },
       "SmartSearchFacetsDto": {
         "properties": {
+          "addedById": {
+            "description": "Filter by the account that added the asset, within the library the caller works in",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+            "type": "string"
+          },
           "albumIds": {
             "deprecated": true,
             "description": "Filter by album IDs",

@@ -1,0 +1,30 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`library logins > works in the library of the owner, and only while the owner exists 1`] = `
+{
+  "login (API key) | asset.read": "owner, admin: false, elevated: false",
+  "login (API key) | no permission": "login, admin: false, elevated: false",
+  "login (API key) | partner.create": "Only the owner of this library can do this",
+  "login (API key) | user.read": "login, admin: false, elevated: false",
+  "login (session) | asset.read": "owner, admin: false, elevated: false",
+  "login (session) | no permission": "login, admin: false, elevated: false",
+  "login (session) | partner.create": "Only the owner of this library can do this",
+  "login (session) | user.read": "login, admin: false, elevated: false",
+  "login of a deleted owner | asset.read": "orphan, admin: false, elevated: true",
+  "login of a deleted owner | no permission": "orphan, admin: false, elevated: true",
+  "login of a deleted owner | partner.create": "orphan, admin: false, elevated: true",
+  "login of a deleted owner | user.read": "orphan, admin: false, elevated: true",
+  "login that is an administrator | asset.read": "owner, admin: true, elevated: false",
+  "login that is an administrator | no permission": "adminLogin, admin: true, elevated: false",
+  "login that is an administrator | partner.create": "Only the owner of this library can do this",
+  "login that is an administrator | user.read": "adminLogin, admin: true, elevated: false",
+  "other account | asset.read": "other, admin: false, elevated: true",
+  "other account | no permission": "other, admin: false, elevated: true",
+  "other account | partner.create": "other, admin: false, elevated: true",
+  "other account | user.read": "other, admin: false, elevated: true",
+  "owner | asset.read": "owner, admin: true, elevated: true",
+  "owner | no permission": "owner, admin: true, elevated: true",
+  "owner | partner.create": "owner, admin: true, elevated: true",
+  "owner | user.read": "owner, admin: true, elevated: true",
+}
+`;

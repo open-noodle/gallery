@@ -10,6 +10,7 @@ import {
   AssetVisibilitySchema,
   LibraryViewSchema,
 } from 'src/enum.js';
+import { AddedByFilterExtension } from 'src/gallery/dtos/added-by.dto.js';
 import { aspectClassesBody, aspectClassesQuery } from 'src/gallery/dtos/aspect-class.dto.js';
 import { ScopedPrimaryProfileSchema } from 'src/gallery/dtos/person.dto.js';
 import { IsNotSiblingOf, boundedTextFilter, isoDatetimeToDate, stringToBool } from 'src/validation.js';
@@ -66,6 +67,7 @@ export const GallerySearchPeopleExtension = {
 export const GallerySearchSuggestionExtension = {
   albumId: z.uuidv4().optional().describe('Scope suggestions to a specific album'),
   aspectClasses: aspectClassesQuery,
+  ...AddedByFilterExtension,
   city: z.string().optional().describe('Filter by city'),
   personIds: z
     .preprocess((v) => (v === undefined ? undefined : Array.isArray(v) ? v : [v]), z.array(ScopedPersonTokenSchema))
@@ -102,6 +104,7 @@ const descriptionFilter = boundedTextFilter(z.string().trim())
 /** MetadataSearchSchema */
 export const GalleryMetadataSearchExtension = {
   aspectClasses: aspectClassesBody,
+  ...AddedByFilterExtension,
   description: descriptionFilter,
   originalFileName: boundedTextFilter(z.string().trim())
     .optional()
@@ -118,6 +121,7 @@ neither field has one (`order` here means relevance-vs-date on smart search).
 */
 export const GallerySmartSearchExtension = {
   aspectClasses: aspectClassesBody,
+  ...AddedByFilterExtension,
   order: AssetOrderSchema.optional().describe('Sort order (omit for relevance)'),
   // POST body, so a real boolean — stringToBool is for the query-string suggestion DTOs.
   withSharedSpaces: z.boolean().optional().describe('Include shared spaces the user is a member of'),
@@ -226,6 +230,7 @@ const SmartSearchFacetsResponseSchema = z
 
 const FilterSuggestionsRequestBaseSchema = z.object({
   aspectClasses: aspectClassesQuery,
+  ...AddedByFilterExtension,
   personIds: z
     .preprocess((v) => (v === undefined ? undefined : Array.isArray(v) ? v : [v]), z.array(ScopedPersonTokenSchema))
     .optional()

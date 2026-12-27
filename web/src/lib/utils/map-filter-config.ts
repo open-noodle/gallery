@@ -58,6 +58,7 @@ export function buildMapFilterConfig(spaceId?: string): FilterPanelConfig {
       isNotInAlbum: filters.isNotInAlbum === true || undefined,
       isInAlbum: filters.isInAlbum === true || undefined,
       aspectClasses: aspectClassesParam(filters.aspectClasses),
+      addedById: filters.addedById,
       takenAfter: context?.takenAfter,
       takenBefore: context?.takenBefore,
       ...(spaceId ? { spaceId } : { withSharedSpaces: true }),

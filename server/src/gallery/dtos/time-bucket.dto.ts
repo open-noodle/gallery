@@ -1,6 +1,7 @@
 import { createZodDto } from '@immich/nestjs-standard-schema/zod';
 import z from 'zod';
 import { AssetTypeSchema, LibraryViewSchema, TimeBucketSize, TimeBucketSizeSchema } from 'src/enum.js';
+import { AddedByFilterExtension } from 'src/gallery/dtos/added-by.dto.js';
 import { aspectClassesQuery } from 'src/gallery/dtos/aspect-class.dto.js';
 import { boundedTextFilter, stringToBool } from 'src/validation.js';
 
@@ -21,6 +22,7 @@ export const GalleryTimeBucketQueryExtension = {
   isNotInAlbum: stringToBool.optional().describe('Filter assets not in any album'),
   isInAlbum: stringToBool.optional().describe('Filter assets in at least one album'),
   aspectClasses: aspectClassesQuery,
+  ...AddedByFilterExtension,
   withSharedSpaces: stringToBool
     .optional()
     .describe('Include assets from shared spaces where the user has timeline enabled'),

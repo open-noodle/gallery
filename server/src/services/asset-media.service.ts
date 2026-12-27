@@ -27,6 +27,7 @@ import {
   Permission,
   StorageFolder,
 } from 'src/enum.js';
+import { refuseLocking, resolveAddedBy } from 'src/gallery/utils/library-login.js';
 import { videoPlaybackCacheControl } from 'src/gallery/utils/video-playback.js';
 import { AuthRequest } from 'src/middleware/auth.guard.js';
 import { BaseService } from 'src/services/base.service.js';
@@ -146,6 +147,8 @@ export class AssetMediaService extends BaseService {
       });
 
       requireQuota(auth, file.size);
+      refuseLocking(auth, dto.visibility);
+      const addedById = await resolveAddedBy(this.libraryLoginRepository, auth, dto.addedById);
 
       if (dto.livePhotoVideoId) {
         await requireLivePhotoAccess(this.accessRepository, auth, dto.livePhotoVideoId);
@@ -174,6 +177,10 @@ export class AssetMediaService extends BaseService {
         livePhotoVideoId: dto.livePhotoVideoId,
         originalFileName: dto.filename || file.originalName,
       });
+
+      if (addedById) {
+        await this.libraryLoginRepository.setAddedBy(asset.id, addedById);
+      }
 
       if (dto.metadata?.length) {
         await this.assetRepository.upsertMetadata(asset.id, dto.metadata);

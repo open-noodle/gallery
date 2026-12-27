@@ -13,6 +13,7 @@ import { NotificationDto } from 'src/dtos/notification.dto.js';
 import { ReleaseEventV1, ServerVersionResponseDto } from 'src/dtos/server.dto.js';
 import { SyncAssetEditV1, SyncAssetExifV1, SyncAssetV2 } from 'src/dtos/sync.dto.js';
 import { STOCK_CLIENT_ROOM, isGalleryClient, stockClientRoom } from 'src/gallery/utils/client-version.js';
+import { isOwnerOnlyEvent, libraryLoginRoom } from 'src/gallery/utils/library-login.js';
 import { EventRepository, type AppRestartEvent, type ArgsOf } from 'src/repositories/event.repository.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
 import { handlePromiseError } from 'src/utils/misc.js';
@@ -96,8 +97,12 @@ export class WebsocketRepository implements OnGatewayConnection, OnGatewayDiscon
       if (auth.session) {
         await client.join(auth.session.id);
       }
+      const owner = auth.libraryLogin?.owner;
+      if (owner) {
+        await client.join([owner.id, libraryLoginRoom(owner.id)]);
+      }
       if (!isGalleryClient(client.handshake.headers, client.handshake.auth)) {
-        const rooms = auth.session ? [auth.user.id, auth.session.id] : [auth.user.id];
+        const rooms = [auth.user.id, auth.session?.id, owner?.id].filter((room) => room !== undefined);
         await client.join([STOCK_CLIENT_ROOM, ...rooms.map((room) => stockClientRoom(room))]);
       }
       await this.eventRepository.emit('WebsocketConnect', { userId: auth.user.id });
@@ -114,7 +119,16 @@ export class WebsocketRepository implements OnGatewayConnection, OnGatewayDiscon
   }
 
   clientSend<T extends keyof ClientEventMap>(event: T, room: string | string[], ...data: ClientEventMap[T]) {
-    this.server?.to(room).emit(event, ...data);
+    const sockets = this.server?.to(room);
+    (isOwnerOnlyEvent(event, data) ? sockets?.except([room].flat().map((id) => libraryLoginRoom(id))) : sockets)?.emit(
+      event,
+      ...data,
+    );
+  }
+
+  /** Closes a user's connections: which rooms a socket is in is decided once, when it connects. */
+  disconnectUser(userId: string) {
+    this.server?.in(userId).disconnectSockets(true);
   }
 
   clientBroadcast<T extends keyof ClientEventMap>(event: T, ...data: ClientEventMap[T]) {

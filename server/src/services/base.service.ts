@@ -9,6 +9,7 @@ import { SystemConfig } from 'src/dtos/config.dto.js';
 import { SystemMetadataKey } from 'src/enum.js';
 import { GalleryRepositories } from 'src/gallery/repositories/index.js';
 import { GalleryBaseService } from 'src/gallery/services/gallery-base.service.js';
+import { asOwnAccount } from 'src/gallery/utils/library-login.js';
 import { AccessRepository } from 'src/repositories/access.repository.js';
 import { ActivityRepository } from 'src/repositories/activity.repository.js';
 import { AlbumUserRepository } from 'src/repositories/album-user.repository.js';
@@ -428,7 +429,7 @@ export class BaseService extends GalleryBaseService {
       })}`,
     );
 
-    return mapLoginResponse(user, token);
+    return mapLoginResponse(asOwnAccount(user, await this.libraryLoginRepository.getOwner(user.id)), token);
   }
 
   protected async addToSharedLink(sharedLink: AuthSharedLink, assetId: string) {

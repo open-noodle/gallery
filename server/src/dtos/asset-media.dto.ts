@@ -3,6 +3,7 @@ import z from 'zod';
 import { HistoryBuilder } from 'src/decorators.js';
 import { AssetMetadataUpsertItemSchema } from 'src/dtos/asset.dto.js';
 import { ApiCustomExtension, AssetVisibilitySchema } from 'src/enum.js';
+import { GalleryAssetMediaCreateExtension } from 'src/gallery/dtos/added-by.dto.js';
 import { JsonParsed, isoDatetimeToDate, stringToBool } from 'src/validation.js';
 
 export enum AssetMediaSize {
@@ -44,6 +45,7 @@ const AssetMediaCreateSchema = AssetMediaBaseSchema.extend({
   visibility: AssetVisibilitySchema.optional(),
   livePhotoVideoId: z.uuidv4().optional().describe('Live photo video ID'),
   metadata: JsonParsed.pipe(z.array(AssetMetadataUpsertItemSchema)).optional().describe('Asset metadata items'),
+  ...GalleryAssetMediaCreateExtension,
   [UploadFieldName.SIDECAR_DATA]: z
     .any()
     .optional()

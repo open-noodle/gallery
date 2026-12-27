@@ -7,6 +7,7 @@
   import UserAvatar from '#lib/components/shared-components/UserAvatar.svelte';
   import DeviceCard from '#lib/components/user-settings-page/DeviceCard.svelte';
   import Skeleton from '#lib/elements/Skeleton.svelte';
+  import LibraryLoginCard from '#lib/gallery/library-logins/LibraryLoginCard.svelte';
   import { createPreloadedQuery, createQuery } from '#lib/queries/client.ts';
   import {
     getUserAdminQuery,
@@ -200,6 +201,8 @@
             {/each}
           </Stack>
         </AdminCard>
+
+        <LibraryLoginCard {user} />
 
         <div class="col-span-full px-4 py-2">
           <div class="flex gap-2 text-primary">

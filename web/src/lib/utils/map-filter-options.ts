@@ -1,4 +1,5 @@
 import { applyTextFilters, buildFilterContext, type FilterState } from '#lib/components/filter-panel/filter-panel.ts';
+import { applyAddedBy } from '#lib/gallery/filter-panel/added-by.ts';
 import { applyAspectClasses } from '#lib/gallery/filter-panel/aspect-class.ts';
 import { AssetTypeEnum, AssetVisibility, MapMediaType } from '@immich/sdk';
 
@@ -28,6 +29,7 @@ function applyCommonMapFilters(base: Record<string, unknown>, filters: FilterSta
     base.isInAlbum = true;
   }
   applyAspectClasses(base, filters.aspectClasses);
+  applyAddedBy(base, filters.addedById);
   if (filters.city) {
     base.city = filters.city;
   }

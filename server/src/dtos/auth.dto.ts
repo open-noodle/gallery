@@ -4,6 +4,7 @@ import z from 'zod';
 import { AuthApiKey, AuthSession, AuthSharedLink, AuthUser, UserAdmin } from 'src/database.js';
 import { HistoryBuilder } from 'src/decorators.js';
 import { ImmichCookie, UserMetadataKey } from 'src/enum.js';
+import type { LibraryLoginAuth } from 'src/gallery/utils/library-login.js';
 import type { UserMetadataItem } from 'src/types.js';
 import { HumanReadableSize } from 'src/utils/bytes.js';
 import { nullAsEmptyString, toEmail } from 'src/validation.js';
@@ -24,6 +25,8 @@ export type AuthDto = {
   stockClient?: true;
   /** Gallery: a Gallery app before 5.8.0, which cannot decode a `birthday` memory (src/gallery/utils/client-version.ts). */
   legacyGalleryApp?: true;
+  /** Gallery: set when the account that signed in works in another account's library (src/gallery/utils/library-login.ts). */
+  libraryLogin?: LibraryLoginAuth;
 };
 
 export const isMetadataHidden = (auth?: AuthDto) => !!auth?.sharedLink && !auth.sharedLink.showExif;

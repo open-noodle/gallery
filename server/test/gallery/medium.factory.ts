@@ -8,6 +8,7 @@ import { GalleryDuplicateRepository } from 'src/gallery/repositories/gallery-dup
 import { GalleryPersonRepository } from 'src/gallery/repositories/gallery-person.repository.js';
 import { GallerySyncRepository } from 'src/gallery/repositories/gallery-sync.repository.js';
 import { GALLERY_REPOSITORY_DEPENDENCIES, GalleryRepositories } from 'src/gallery/repositories/index.js';
+import { LibraryLoginRepository } from 'src/gallery/repositories/library-login.repository.js';
 import { MemoryRuleAssetRepository } from 'src/gallery/repositories/memory-rule-asset.repository.js';
 import { PersonCoverRepository } from 'src/gallery/repositories/person-cover.repository.js';
 import { PetFaceRepository } from 'src/gallery/repositories/pet-face.repository.js';
@@ -71,7 +72,8 @@ export const newGalleryRealRepository = <T extends ClassConstructor<any>>(key: T
     case SpatialSceneRepository:
     case DataSaverVideoRepository:
     case VideoFaceRepository:
-    case PersonCoverRepository: {
+    case PersonCoverRepository:
+    case LibraryLoginRepository: {
       return new key(db) as InstanceType<T>;
     }
 
@@ -108,7 +110,8 @@ export const newGalleryMockRepository = <T>(key: ClassConstructor<T>) => {
     case SpatialSceneRepository:
     case DataSaverVideoRepository:
     case VideoFaceRepository:
-    case PersonCoverRepository: {
+    case PersonCoverRepository:
+    case LibraryLoginRepository: {
       return automock(key);
     }
 

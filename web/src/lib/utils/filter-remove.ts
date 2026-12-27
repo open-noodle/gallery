@@ -64,6 +64,9 @@ export function handleRemoveFilter(filters: FilterState, type: string, id?: stri
     case 'isInAlbum': {
       return { ...filters, isInAlbum: undefined };
     }
+    case 'addedBy': {
+      return { ...filters, addedById: undefined };
+    }
     case 'aspect': {
       // One chip per class: the id names the class, and no id clears the whole section.
       return { ...filters, aspectClasses: id ? (filters.aspectClasses ?? []).filter((c) => c !== id) : [] };

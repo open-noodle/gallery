@@ -11,6 +11,7 @@ import { UserPreferencesResponseDto, UserPreferencesUpdateDto, mapPreferences } 
 import { CreateProfileImageResponseDto } from 'src/dtos/user-profile.dto.js';
 import { UserAdminResponseDto, UserResponseDto, UserUpdateMeDto, mapUser, mapUserAdmin } from 'src/dtos/user.dto.js';
 import { CacheControl, JobName, JobStatus, QueueName, StorageFolder, UserMetadataKey } from 'src/enum.js';
+import { asOwnAccount, libraryOwnerId } from 'src/gallery/utils/library-login.js';
 import { getDeletableUserS3Prefixes } from 'src/gallery/utils/storage-usage.js';
 import { getPasswordUpdate } from 'src/gallery/utils/update-me-password.js';
 import type { ArgOf } from 'src/repositories/event.repository.js';
@@ -52,14 +53,14 @@ export class UserService extends BaseService {
       throw new BadRequestException('User not found');
     }
 
-    return mapUserAdmin(user);
+    return mapUserAdmin(asOwnAccount(user, auth.libraryLogin?.owner));
   }
 
   getCalendarHeatmap(auth: AuthDto, dto: CalendarHeatmapDto): Promise<CalendarHeatmapResponseDto> {
-    return getCalendarHeatmap(auth.user.id, dto, { asset: this.assetRepository });
+    return getCalendarHeatmap(libraryOwnerId(auth), dto, { asset: this.assetRepository });
   }
 
-  async updateMe({ user }: AuthDto, dto: UserUpdateMeDto): Promise<UserAdminResponseDto> {
+  async updateMe({ user, libraryLogin }: AuthDto, dto: UserUpdateMeDto): Promise<UserAdminResponseDto> {
     if (dto.email) {
       const duplicate = await this.userRepository.getByEmail(dto.email);
       if (duplicate && duplicate.id !== user.id) {
@@ -78,7 +79,7 @@ export class UserService extends BaseService {
     const updatedUser = await this.userRepository.update(user.id, update);
     this.sendProfileUpdate(user.id);
 
-    return mapUserAdmin(updatedUser);
+    return mapUserAdmin(asOwnAccount(updatedUser, libraryLogin?.owner));
   }
 
   async getMyPreferences(auth: AuthDto): Promise<UserPreferencesResponseDto> {

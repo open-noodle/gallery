@@ -1,4 +1,5 @@
 import type { FilterState } from '#lib/components/filter-panel/filter-panel.ts';
+import { decodeAddedByParam, encodeAddedByParam } from '#lib/gallery/filter-panel/added-by.ts';
 import { decodeAspectParam, encodeAspectParam } from '#lib/gallery/filter-panel/aspect-class.ts';
 
 /**
@@ -46,6 +47,7 @@ export const FILTER_URL_PARAMS = [
   'albumId',
   'owner',
   'aspect',
+  'addedBy',
   'rating',
   'from',
   'to',
@@ -74,6 +76,7 @@ export type DecodedFilterState = Partial<
     | 'isNotInAlbum'
     | 'isInAlbum'
     | 'aspectClasses'
+    | 'addedById'
     | 'rating'
     | 'dateAfter'
     | 'dateBefore'
@@ -133,6 +136,7 @@ export function encodeFilterParams(params: URLSearchParams, filters: FilterState
   }
 
   encodeAspectParam(params, filters.aspectClasses);
+  encodeAddedByParam(params, filters.addedById);
 
   if (filters.rating !== undefined) {
     params.set('rating', String(filters.rating));
@@ -205,6 +209,7 @@ export function decodeFilterParams(url: URL): DecodedFilterState {
   }
 
   result.aspectClasses = decodeAspectParam(url.searchParams.get('aspect'));
+  result.addedById = decodeAddedByParam(url);
 
   const rating = parseRating(url.searchParams.get('rating'));
   if (rating !== undefined) {

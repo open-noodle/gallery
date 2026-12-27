@@ -15,6 +15,8 @@ export interface ImportOptions {
   importFavorites: boolean;
   importArchived: boolean;
   importDescriptions: boolean;
+  /** Who the photos are recorded as added by, in a library several accounts work in. Unset: the one signed in. */
+  addedById?: string;
 }
 
 /** Where the journal keeps work cut short: `metadata` by asset id, `upload` by checksum, before there is an id. */

@@ -1,5 +1,6 @@
 import { AlbumSpaceAssetAuditTable } from 'src/schema/tables/album-space-asset-audit.table.js';
 import { AlbumSpaceAssetTable } from 'src/schema/tables/album-space-asset.table.js';
+import { AssetAddedByTable } from 'src/schema/tables/asset-added-by.table.js';
 import { AssetDataSaverVideoTable } from 'src/schema/tables/asset-data-saver-video.table.js';
 import { AssetDuplicateChecksumTable } from 'src/schema/tables/asset-duplicate-checksum.table.js';
 import { AssetFaceCreatorTable } from 'src/schema/tables/asset-face-creator.table.js';
@@ -24,6 +25,7 @@ import { FaceRepairScanFlaggedFaceTable } from 'src/schema/tables/face-repair-sc
 import { FaceRepairScanTable } from 'src/schema/tables/face-repair-scan.table.js';
 import { LibraryAssetAuditTable } from 'src/schema/tables/library-asset-audit.table.js';
 import { LibraryAuditTable } from 'src/schema/tables/library-audit.table.js';
+import { LibraryLoginTable } from 'src/schema/tables/library-login.table.js';
 import { LibraryUserTable } from 'src/schema/tables/library-user.table.js';
 import { PersonCoverTable } from 'src/schema/tables/person-cover.table.js';
 import { PersonGroupSplitPersonTable } from 'src/schema/tables/person-group-split-person.table.js';
@@ -75,6 +77,7 @@ export const galleryTables = [
   AlbumSpaceAssetAuditTable,
   AssetDataSaverVideoTable,
   AssetDuplicateChecksumTable,
+  AssetAddedByTable,
   AssetFaceCreatorTable,
   AssetFavoriteTable,
   AssetFavoriteAuditTable,
@@ -86,6 +89,7 @@ export const galleryTables = [
   AssetVideoTrimTable,
   FaceIdentityTable,
   FaceIdentityFaceTable,
+  LibraryLoginTable,
   FaceIdentityFavoriteTable,
   FaceIdentityFavoriteAuditTable,
   FaceRepairDeclineTable,
@@ -145,6 +149,7 @@ export interface GalleryDB {
   album_space_asset_audit: AlbumSpaceAssetAuditTable;
   asset_data_saver_video: AssetDataSaverVideoTable;
   asset_duplicate_checksum: AssetDuplicateChecksumTable;
+  asset_added_by: AssetAddedByTable;
   asset_face_creator: AssetFaceCreatorTable;
   asset_favorite: AssetFavoriteTable;
   asset_favorite_audit: AssetFavoriteAuditTable;
@@ -156,6 +161,7 @@ export interface GalleryDB {
   asset_video_trim: AssetVideoTrimTable;
   face_identity: FaceIdentityTable;
   face_identity_face: FaceIdentityFaceTable;
+  library_login: LibraryLoginTable;
   face_identity_favorite: FaceIdentityFavoriteTable;
   face_identity_favorite_audit: FaceIdentityFavoriteAuditTable;
   face_repair_decline: FaceRepairDeclineTable;

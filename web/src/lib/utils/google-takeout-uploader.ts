@@ -87,6 +87,9 @@ export async function uploadTakeoutItem(
     formData.append('fileCreatedAt', fileCreatedAt);
     formData.append('fileModifiedAt', fileCreatedAt);
     formData.append('isFavorite', String(options.importFavorites && item.metadata?.isFavorite === true));
+    if (options.addedById) {
+      formData.append('addedById', options.addedById);
+    }
     // Do not send `duration`: upstream #28003 changed the server DTO to a numeric (ms) field
     // (z.coerce.number().int()), which rejects the old "0:00:00.000000" string as NaN -> 400.
     // The canonical file-uploader omits duration entirely; the server probes it during processing.

@@ -46,6 +46,7 @@ export type ViewerScopeRequest = LibraryViewOptions & {
   visibility?: AssetVisibility;
   isFavorite?: boolean;
   isTrashed?: boolean;
+  addedById?: string;
   /**
   Search only (#763): resolve every space the viewer belongs to instead of their timeline spaces. A
   favourite-filtered query narrows to the viewer's own `asset_favorite` rows, so a favourite placed in a
@@ -78,6 +79,8 @@ export type ViewerScope = {
   forceEmptyResult?: boolean;
   /** Search only: a stock client's taken range keeps upstream's meaning (searchAssetBuilderWithLocalTaken). */
   upstreamTakenRange?: boolean;
+  /** The library an `addedById` filter looks in: the viewer's own. Unset for a shared link, where it finds nothing. */
+  addedByOwnerId?: string;
 };
 
 type SurfaceRule = {
@@ -232,6 +235,7 @@ export const resolveViewerScope = async <S extends ViewerSurface>(
     visibleSpaceIds,
     personIds: request.personIds,
     spacePersonIds: request.spacePersonIds,
+    addedByOwnerId: request.addedById && !auth.sharedLink ? userId : undefined,
   };
 
   if (surface === 'search' && request.withFavoriteSpaces && request.withSharedSpaces) {
@@ -275,6 +279,7 @@ export type StructuredSearchRequest = LibraryViewOptions & {
   ownerId?: string;
   isInAlbum?: boolean;
   aspectClasses?: AssetAspectClass[];
+  addedById?: string;
 };
 
 /**
@@ -289,10 +294,11 @@ export const structuredSearchViewerRequest = (dto: StructuredSearchRequest, albu
     dto.ownerId ||
     dto.isInAlbum !== undefined ||
     dto.libraryView ||
-    dto.aspectClasses?.length
+    dto.aspectClasses?.length ||
+    dto.addedById
   ) {
     throw new BadRequestException(
-      'spaceId, spacePersonIds, ownerId, isInAlbum, aspectClasses and libraryView need the flat search fields',
+      'spaceId, spacePersonIds, ownerId, isInAlbum, addedById, aspectClasses and libraryView need the flat search fields',
     );
   }
   const filter = dto.filter ?? {};

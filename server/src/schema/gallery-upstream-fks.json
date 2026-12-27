@@ -36,6 +36,7 @@
       ],
       "forkForeignKeys": [
         "album_space_asset_assetId_fkey",
+        "asset_added_by_assetId_fkey",
         "asset_data_saver_video_assetId_fkey",
         "asset_duplicate_checksum_assetId_fkey",
         "asset_favorite_assetId_fkey",
@@ -94,6 +95,7 @@
       ],
       "forkForeignKeys": [
         "album_space_asset_addedById_fkey",
+        "asset_added_by_userId_fkey",
         "asset_duplicate_checksum_ownerId_fkey",
         "asset_face_creator_userId_fkey",
         "asset_favorite_userId_fkey",
@@ -104,6 +106,8 @@
         "face_person_verdict_actorId_fkey",
         "face_repair_decline_declinedBy_fkey",
         "face_repair_scan_requestedBy_fkey",
+        "library_login_ownerId_fkey",
+        "library_login_userId_fkey",
         "library_user_userId_fkey",
         "person_group_split_ownerId_fkey",
         "person_group_split_person_ownerId_fkey",

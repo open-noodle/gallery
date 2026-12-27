@@ -81,6 +81,8 @@ interface FilterSuggestionFilterOptions {
   tagIds?: string[];
   rating?: number;
   aspectClasses?: AssetAspectClass[];
+  addedById?: string;
+  addedByOwnerId?: string;
   mediaType?: AssetType;
   isFavorite?: boolean;
   isNotInAlbum?: boolean;

@@ -7,6 +7,7 @@ import {
   type GalleryAssetBulkActionOptions,
 } from '#lib/gallery/asset-actions.ts';
 import { updateAssetFavoritesMutation } from '#lib/gallery/favorites/favorite.query.ts';
+import { libraryPeopleManager } from '#lib/gallery/library-logins/library-people-manager.svelte.ts';
 import { resetLibraryView } from '#lib/gallery/library-view/library-view.svelte.ts';
 import { animateRemoval } from '#lib/gallery/motion/index.ts';
 import { assetMultiSelectManager } from '#lib/managers/asset-multi-select-manager.svelte.ts';
@@ -487,7 +488,7 @@ export const getAssetActions = (
   const Lock: ActionItem = {
     title: $t('move_to_locked_folder'),
     icon: mdiLockOutline,
-    $if: () => !sharedLink && isOwner && !asset.isTrashed && !isLocked,
+    $if: () => !sharedLink && isOwner && !asset.isTrashed && !isLocked && !libraryPeopleManager.isLogin,
     onAction: () => handleToggleLocked(asset),
   };
 

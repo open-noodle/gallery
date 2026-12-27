@@ -1,4 +1,5 @@
 <script lang="ts">
+  import AddedByOption from '#lib/gallery/import/AddedByOption.svelte';
   import AlbumOption from '#lib/gallery/import/AlbumOption.svelte';
   import ImportNotice from '#lib/gallery/import/ImportNotice.svelte';
   import { countVideos, filterAlbums, type AlbumSort, type AlbumSummary } from '#lib/gallery/import/takeout-albums.ts';
@@ -191,6 +192,7 @@
 
   <section class="flex flex-col gap-3" aria-labelledby="import-options-title">
     <h2 id="import-options-title" class="text-lg font-semibold">{$t('import_options')}</h2>
+    <AddedByOption />
     {#each switches as { key, label } (key)}
       <label class="flex items-center justify-between gap-4 text-sm">
         {$t(label)}

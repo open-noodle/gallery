@@ -36,6 +36,7 @@ import { SystemConfig, defaults } from 'src/dtos/config.dto.js';
 import { UserAdminResponseDto, mapUserAdmin } from 'src/dtos/user.dto.js';
 import { AuthChallengeType, AuthType, ImmichCookie, ImmichHeader, ImmichQuery, JobName, Permission } from 'src/enum.js';
 import { classifyClient } from 'src/gallery/utils/client-version.js';
+import { asOwnAccount, enterLibrary, refuseLibraryLogin } from 'src/gallery/utils/library-login.js';
 import { OAuthConfig, OAuthRawProfile } from 'src/repositories/oauth.repository.js';
 import { Resource } from 'src/resource-paths.js';
 import { BaseService } from 'src/services/base.service.js';
@@ -196,7 +197,7 @@ export class AuthService extends BaseService {
     });
     this.resourceRepository.send({ userIds: [user.id], changed: [Resource.myUser(), Resource.sessions()] });
 
-    return mapUserAdmin(updatedUser);
+    return mapUserAdmin(asOwnAccount(updatedUser, auth.libraryLogin?.owner));
   }
 
   async setupPinCode(auth: AuthDto, { pinCode }: PinCodeSetupDto) {
@@ -287,7 +288,7 @@ export class AuthService extends BaseService {
       throw new ForbiddenException(`Missing required permission: ${requestedPermission}`);
     }
 
-    return classifyClient(headers, authDto);
+    return classifyClient(headers, await enterLibrary(this.libraryLoginRepository, authDto, metadata));
   }
 
   private async validate({
@@ -504,7 +505,7 @@ export class AuthService extends BaseService {
 
     const user = await this.userRepository.update(auth.user.id, { oauthId });
     this.resourceRepository.send({ userIds: [auth.user.id], changed: [Resource.myUser()] });
-    return mapUserAdmin(user);
+    return mapUserAdmin(asOwnAccount(user, auth.libraryLogin?.owner));
   }
 
   async unlink(auth: AuthDto): Promise<UserAdminResponseDto> {
@@ -514,7 +515,7 @@ export class AuthService extends BaseService {
 
     const user = await this.userRepository.update(auth.user.id, { oauthId: null });
     this.resourceRepository.send({ userIds: [auth.user.id], changed: [Resource.myUser()] });
-    return mapUserAdmin(user);
+    return mapUserAdmin(asOwnAccount(user, auth.libraryLogin?.owner));
   }
 
   private async getLogoutEndpoint(authType: AuthType, oauthBearerToken?: string | null): Promise<string> {
@@ -663,6 +664,7 @@ export class AuthService extends BaseService {
   }
 
   async unlockSession(auth: AuthDto, dto: SessionUnlockDto): Promise<void> {
+    refuseLibraryLogin(auth);
     if (!auth.session) {
       throw new BadRequestException('This endpoint can only be used with a session token');
     }

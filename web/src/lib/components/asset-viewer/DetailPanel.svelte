@@ -6,6 +6,7 @@
   import DetailPanelStarRating from '#lib/components/asset-viewer/DetailPanelStarRating.svelte';
   import DetailPanelTags from '#lib/components/asset-viewer/DetailPanelTags.svelte';
   import { timeToLoadTheMap } from '#lib/constants.ts';
+  import AddedByRow from '#lib/gallery/asset-viewer/AddedByRow.svelte';
   import AppearsInAlbum from '#lib/gallery/asset-viewer/AppearsInAlbum.svelte';
   import FilterValue from '#lib/gallery/asset-viewer/FilterValue.svelte';
   import MapProviderLinks from '#lib/gallery/asset-viewer/MapProviderLinks.svelte';
@@ -355,6 +356,7 @@
     </section>
   {/if}
   <SpaceAlbumOwnerRow {asset} {currentAlbum} />
+  <AddedByRow {asset} />
 
   {#if albums.length > 0}
     <section class="p-6 dark:text-immich-dark-fg">

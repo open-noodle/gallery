@@ -4,11 +4,13 @@
     ASPECT_CLASS_LABEL_KEYS,
     normalizeAspectClasses,
   } from '#lib/gallery/filter-panel/aspect-class.ts';
+  import { libraryPeopleManager } from '#lib/gallery/library-logins/library-people-manager.svelte.ts';
   import { localizeCountry } from '#lib/gallery/utils/country-names.ts';
   import { Icon } from '@immich/ui';
   import {
     mdiAccount,
     mdiAccountOutline,
+    mdiAccountPlusOutline,
     mdiCalendar,
     mdiCalendarRange,
     mdiCamera,
@@ -235,6 +237,11 @@
     if (filters.ownerId) {
       const name = ownerNames?.get(filters.ownerId) ?? filters.ownerId;
       result.push({ type: 'owner', id: filters.ownerId, icon: mdiAccountOutline, label: name });
+    }
+
+    if (filters.addedById) {
+      const name = libraryPeopleManager.getName(filters.addedById) ?? filters.addedById;
+      result.push({ type: 'addedBy', icon: mdiAccountPlusOutline, label: name });
     }
 
     return result;

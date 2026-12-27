@@ -969,6 +969,20 @@ export type IntegrityReportSummaryResponseDto = {
     missing_file: number;
     untracked_file: number;
 };
+export type LibraryLoginResponseDto = {
+    /** Since when */
+    createdAt: string;
+    /** The account whose library it works in */
+    ownerId: string;
+    /** The account that signs in */
+    userId: string;
+};
+export type LibraryLoginCreateDto = {
+    /** The account that owns the library */
+    ownerId: string;
+    /** The account that will work in the library. It must have no photos of its own */
+    userId: string;
+};
 export type SetMaintenanceModeDto = {
     action: MaintenanceAction;
     /** Restore backup filename */
@@ -1741,6 +1755,8 @@ export type TagResponseDto = {
     value: string;
 };
 export type AssetResponseDto = {
+    /** The account that added this asset. Present only on single-asset reads by an account that works in its library, and only when more than one does */
+    addedBy?: UserResponseDto;
     /** Whether the caller may edit this asset (owner, or Owner/Editor of a space whose member owns it). Present only on single-asset reads; absent from list responses, where resolving it per asset would be an N+1 access check. */
     canEdit?: boolean;
     /** Base64 encoded SHA1 hash */
@@ -1921,6 +1937,8 @@ export type AssetMetadataUpsertItemDto = {
     };
 };
 export type AssetMediaCreateDto = {
+    /** Record another account that works in the same library as the one that added the asset */
+    addedById?: string;
     /** Asset file data */
     assetData: Blob;
     /** Duration in milliseconds (for videos) */
@@ -2769,6 +2787,14 @@ export type ValidateLibraryResponseDto = {
     /** Validation results for import paths */
     importPaths?: ValidateLibraryImportPathResponseDto[];
 };
+export type LibraryPeopleResponseDto = {
+    /** The account the caller signed in with */
+    loginId: string;
+    /** The account that owns the library the caller works in */
+    ownerId: string;
+    /** Everyone who works in the library, its owner first. Empty when only the owner does */
+    people: UserResponseDto[];
+};
 export type MapReverseGeocodeResponseDto = {
     /** City name */
     city: string | null;
@@ -3489,6 +3515,8 @@ export type SearchOrder = {
     field?: SearchOrderField;
 };
 export type MetadataSearchDto = {
+    /** Filter by the account that added the asset, within the library the caller works in */
+    addedById?: string;
     /** Filter by album IDs */
     albumIds?: string[];
     /** Filter by aspect class: an asset matches when it is in any of them */
@@ -3895,6 +3923,8 @@ export type RandomSearchDto = {
     withStacked?: boolean;
 };
 export type SmartSearchDto = {
+    /** Filter by the account that added the asset, within the library the caller works in */
+    addedById?: string;
     /** Filter by album IDs */
     albumIds?: string[];
     /** Filter by aspect class: an asset matches when it is in any of them */
@@ -3981,6 +4011,8 @@ export type SmartSearchDto = {
     withSharedSpaces?: boolean;
 };
 export type SmartSearchFacetsDto = {
+    /** Filter by the account that added the asset, within the library the caller works in */
+    addedById?: string;
     /** Filter by album IDs */
     albumIds?: string[];
     /** Filter by aspect class: an asset matches when it is in any of them */
@@ -6633,6 +6665,40 @@ export function getIntegrityReportSummary(opts?: Oazapfts.RequestOpts) {
     }));
 }
 /**
+ * List library logins
+ */
+export function getLibraryLogins(opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: LibraryLoginResponseDto[];
+    }>("/admin/library-logins", {
+        ...opts
+    }));
+}
+/**
+ * Let an account work in the library of another
+ */
+export function createLibraryLogin({ libraryLoginCreateDto }: {
+    libraryLoginCreateDto: LibraryLoginCreateDto;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchText("/admin/library-logins", oazapfts.json({
+        ...opts,
+        method: "POST",
+        body: libraryLoginCreateDto
+    })));
+}
+/**
+ * Return an account to its own library
+ */
+export function deleteLibraryLogin({ id }: {
+    id: string;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchText(`/admin/library-logins/${encodeURIComponent(id)}`, {
+        ...opts,
+        method: "DELETE"
+    }));
+}
+/**
  * Set maintenance mode
  */
 export function setMaintenanceMode({ setMaintenanceModeDto }: {
@@ -8670,7 +8736,8 @@ export function getAssetFaceThumbnail({ id }: {
 /**
  * Get filtered map markers
  */
-export function getFilteredMapMarkers({ albumId, aspectClasses, city, country, description, isFavorite, isInAlbum, isNotInAlbum, lensModel, make, model, ocr, originalFileName, ownerId, personIds, rating, spaceId, state, tagIds, takenAfter, takenBefore, $type, withSharedSpaces }: {
+export function getFilteredMapMarkers({ addedById, albumId, aspectClasses, city, country, description, isFavorite, isInAlbum, isNotInAlbum, lensModel, make, model, ocr, originalFileName, ownerId, personIds, rating, spaceId, state, tagIds, takenAfter, takenBefore, $type, withSharedSpaces }: {
+    addedById?: string;
     albumId?: string;
     aspectClasses?: AssetAspectClass[];
     city?: string;
@@ -8699,6 +8766,7 @@ export function getFilteredMapMarkers({ albumId, aspectClasses, city, country, d
         status: 200;
         data: MapMarkerResponseDto[];
     }>(`/gallery/map/markers${QS.query(QS.explode({
+        addedById,
         albumId,
         aspectClasses,
         city,
@@ -8870,6 +8938,17 @@ export function validate({ id, validateLibraryDto }: {
         method: "POST",
         body: validateLibraryDto
     })));
+}
+/**
+ * Retrieve who works in the library
+ */
+export function getLibraryPeople(opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: LibraryPeopleResponseDto;
+    }>("/library-people", {
+        ...opts
+    }));
 }
 /**
  * Retrieve map markers
@@ -10301,7 +10380,8 @@ export function searchAssetStatistics({ statisticsSearchDto }: {
 /**
  * Retrieve search suggestions
  */
-export function getSearchSuggestions({ albumId, aspectClasses, city, country, includeNull, isFavorite, isInAlbum, isNotInAlbum, lensModel, make, mediaType, model, ownerId, personIds, rating, spaceId, state, tagIds, takenAfter, takenBefore, $type, withSharedSpaces }: {
+export function getSearchSuggestions({ addedById, albumId, aspectClasses, city, country, includeNull, isFavorite, isInAlbum, isNotInAlbum, lensModel, make, mediaType, model, ownerId, personIds, rating, spaceId, state, tagIds, takenAfter, takenBefore, $type, withSharedSpaces }: {
+    addedById?: string;
     albumId?: string;
     aspectClasses?: AssetAspectClass[];
     city?: string;
@@ -10329,6 +10409,7 @@ export function getSearchSuggestions({ albumId, aspectClasses, city, country, in
         status: 200;
         data: string[];
     }>(`/search/suggestions${QS.query(QS.explode({
+        addedById,
         albumId,
         aspectClasses,
         city,
@@ -10358,7 +10439,8 @@ export function getSearchSuggestions({ albumId, aspectClasses, city, country, in
 /**
  * Retrieve dynamic filter suggestions
  */
-export function getFilterSuggestions({ albumId, aspectClasses, city, country, isFavorite, isInAlbum, isNotInAlbum, lensModel, make, mediaType, model, ownerId, personIds, rating, spaceId, state, tagIds, takenAfter, takenBefore, withSharedSpaces }: {
+export function getFilterSuggestions({ addedById, albumId, aspectClasses, city, country, isFavorite, isInAlbum, isNotInAlbum, lensModel, make, mediaType, model, ownerId, personIds, rating, spaceId, state, tagIds, takenAfter, takenBefore, withSharedSpaces }: {
+    addedById?: string;
     albumId?: string;
     aspectClasses?: AssetAspectClass[];
     city?: string;
@@ -10384,6 +10466,7 @@ export function getFilterSuggestions({ albumId, aspectClasses, city, country, is
         status: 200;
         data: FilterSuggestionsResponseDto;
     }>(`/search/suggestions/filters${QS.query(QS.explode({
+        addedById,
         albumId,
         aspectClasses,
         city,
@@ -12185,7 +12268,8 @@ export function tagAssets({ id, bulkIdsDto }: {
 /**
  * Get time bucket
  */
-export function getTimeBucket({ albumId, aspectClasses, bbox, bucketSize, city, country, description, hasCoordinates, isFavorite, isInAlbum, isNotInAlbum, isPersonPage, isTrashed, key, lensModel, libraryView, make, model, ocr, order, orderBy, originalFileName, ownerId, personId, personIds, rating, slug, spaceId, spacePersonId, spacePersonIds, stackCountInAlbum, state, tagId, tagIds, takenAfter, takenBefore, timeBucket, $type, userId, visibility, withCoordinates, withPartners, withSharedSpaces, withStacked }: {
+export function getTimeBucket({ addedById, albumId, aspectClasses, bbox, bucketSize, city, country, description, hasCoordinates, isFavorite, isInAlbum, isNotInAlbum, isPersonPage, isTrashed, key, lensModel, libraryView, make, model, ocr, order, orderBy, originalFileName, ownerId, personId, personIds, rating, slug, spaceId, spacePersonId, spacePersonIds, stackCountInAlbum, state, tagId, tagIds, takenAfter, takenBefore, timeBucket, $type, userId, visibility, withCoordinates, withPartners, withSharedSpaces, withStacked }: {
+    addedById?: string;
     albumId?: string;
     aspectClasses?: AssetAspectClass[];
     bbox?: string;
@@ -12235,6 +12319,7 @@ export function getTimeBucket({ albumId, aspectClasses, bbox, bucketSize, city, 
         status: 200;
         data: TimeBucketAssetResponseDto;
     }>(`/timeline/bucket${QS.query(QS.explode({
+        addedById,
         albumId,
         aspectClasses,
         bbox,
@@ -12286,7 +12371,8 @@ export function getTimeBucket({ albumId, aspectClasses, bbox, bucketSize, city, 
 /**
  * Get time bucket covers
  */
-export function getTimeBucketCovers({ albumId, aspectClasses, bbox, bucketSize, city, country, description, hasCoordinates, isFavorite, isInAlbum, isNotInAlbum, isPersonPage, isTrashed, key, lensModel, libraryView, make, model, ocr, order, orderBy, originalFileName, ownerId, personId, personIds, rating, slug, spaceId, spacePersonId, spacePersonIds, stackCountInAlbum, state, tagId, tagIds, takenAfter, takenBefore, timeBuckets, $type, userId, visibility, withCoordinates, withPartners, withSharedSpaces, withStacked }: {
+export function getTimeBucketCovers({ addedById, albumId, aspectClasses, bbox, bucketSize, city, country, description, hasCoordinates, isFavorite, isInAlbum, isNotInAlbum, isPersonPage, isTrashed, key, lensModel, libraryView, make, model, ocr, order, orderBy, originalFileName, ownerId, personId, personIds, rating, slug, spaceId, spacePersonId, spacePersonIds, stackCountInAlbum, state, tagId, tagIds, takenAfter, takenBefore, timeBuckets, $type, userId, visibility, withCoordinates, withPartners, withSharedSpaces, withStacked }: {
+    addedById?: string;
     albumId?: string;
     aspectClasses?: AssetAspectClass[];
     bbox?: string;
@@ -12336,6 +12422,7 @@ export function getTimeBucketCovers({ albumId, aspectClasses, bbox, bucketSize, 
         status: 200;
         data: TimeBucketCoverResponseDto[];
     }>(`/timeline/bucket-covers${QS.query(QS.explode({
+        addedById,
         albumId,
         aspectClasses,
         bbox,
@@ -12387,7 +12474,8 @@ export function getTimeBucketCovers({ albumId, aspectClasses, bbox, bucketSize, 
 /**
  * Get time buckets
  */
-export function getTimeBuckets({ albumId, aspectClasses, bbox, bucketSize, city, country, description, hasCoordinates, isFavorite, isInAlbum, isNotInAlbum, isPersonPage, isTrashed, key, lensModel, libraryView, make, model, ocr, order, orderBy, originalFileName, ownerId, personId, personIds, rating, slug, spaceId, spacePersonId, spacePersonIds, stackCountInAlbum, state, tagId, tagIds, takenAfter, takenBefore, $type, userId, visibility, withCoordinates, withPartners, withSharedSpaces, withStacked }: {
+export function getTimeBuckets({ addedById, albumId, aspectClasses, bbox, bucketSize, city, country, description, hasCoordinates, isFavorite, isInAlbum, isNotInAlbum, isPersonPage, isTrashed, key, lensModel, libraryView, make, model, ocr, order, orderBy, originalFileName, ownerId, personId, personIds, rating, slug, spaceId, spacePersonId, spacePersonIds, stackCountInAlbum, state, tagId, tagIds, takenAfter, takenBefore, $type, userId, visibility, withCoordinates, withPartners, withSharedSpaces, withStacked }: {
+    addedById?: string;
     albumId?: string;
     aspectClasses?: AssetAspectClass[];
     bbox?: string;
@@ -12436,6 +12524,7 @@ export function getTimeBuckets({ albumId, aspectClasses, bbox, bucketSize, city,
         status: 200;
         data: TimeBucketsResponseDto[];
     }>(`/timeline/buckets${QS.query(QS.explode({
+        addedById,
         albumId,
         aspectClasses,
         bbox,

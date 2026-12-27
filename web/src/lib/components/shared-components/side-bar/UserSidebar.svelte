@@ -3,6 +3,7 @@
   import NavbarGroup from '#lib/components/sidebar/sidebar-nav-group.svelte';
   import NavbarItem from '#lib/components/sidebar/sidebar-nav-item.svelte';
   import Sidebar from '#lib/components/sidebar/sidebar-shell.svelte';
+  import { libraryPeopleManager } from '#lib/gallery/library-logins/library-people-manager.svelte.ts';
   import BottomInfo from '#lib/gallery/sidebar/SidebarBottomInfo.svelte';
   import SpacesNavItem from '#lib/gallery/sidebar/SpacesNavItem.svelte';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
@@ -120,7 +121,9 @@
     activeIcon={mdiArchiveArrowDown}
   />
 
-  <NavbarItem title={$t('locked_folder')} href={Route.locked()} icon={mdiLockOutline} activeIcon={mdiLock} />
+  {#if !libraryPeopleManager.isLogin}
+    <NavbarItem title={$t('locked_folder')} href={Route.locked()} icon={mdiLockOutline} activeIcon={mdiLock} />
+  {/if}
 
   {#if config.trash.enabled}
     <NavbarItem title={$t('trash')} href={Route.trash()} icon={mdiTrashCanOutline} activeIcon={mdiTrashCan} />

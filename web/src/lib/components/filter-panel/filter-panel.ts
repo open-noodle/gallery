@@ -185,6 +185,7 @@ export interface FilterState {
   isNotInAlbum?: boolean;
   isInAlbum?: boolean;
   aspectClasses?: AssetAspectClass[];
+  addedById?: string;
   sortOrder: 'asc' | 'desc' | 'relevance';
   dateAfter?: string;
   dateBefore?: string;
@@ -220,6 +221,7 @@ export function getActiveFilterCount(state: FilterState): number {
     (state.isNotInAlbum === true ? 1 : 0) +
     (state.isInAlbum === true ? 1 : 0) +
     ((state.aspectClasses?.length ?? 0) > 0 ? 1 : 0) + // aspect counts once, like tags
+    (state.addedById ? 1 : 0) +
     (state.description?.trim() ? 1 : 0) +
     (state.originalFileName?.trim() ? 1 : 0) +
     (state.ocr?.trim() ? 1 : 0) +
@@ -254,6 +256,7 @@ export type FilterContext = {
   isNotInAlbum?: boolean;
   isInAlbum?: boolean;
   aspectClasses?: AssetAspectClass[];
+  addedById?: string;
   country?: string;
   state?: string;
   city?: string;
@@ -367,6 +370,10 @@ export function buildFilterContext(
     context.aspectClasses = state.aspectClasses;
   }
 
+  if (includes('addedById') && state.addedById) {
+    context.addedById = state.addedById;
+  }
+
   if (includes('country') && state.country) {
     context.country = state.country;
   }
@@ -444,6 +451,7 @@ export function clearFilters(state: FilterState): FilterState {
     isNotInAlbum: undefined,
     isInAlbum: undefined,
     aspectClasses: [],
+    addedById: undefined,
     dateAfter: undefined,
     dateBefore: undefined,
     selectedYear: undefined,
