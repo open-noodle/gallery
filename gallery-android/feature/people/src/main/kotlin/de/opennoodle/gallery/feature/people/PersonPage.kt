@@ -68,7 +68,7 @@ import java.time.format.FormatStyle
 
 /** Somebody: who they are and their photos. */
 @Composable
-fun PersonPage(model: PersonModel, faces: FacePictures, grid: PersonGrid, onBack: () -> Unit, modifier: Modifier = Modifier, onSearch: ((Person) -> Unit)? = null, videos: PersonVideos? = null) {
+fun PersonPage(model: PersonModel, faces: FacePictures, grid: PersonGrid, onBack: () -> Unit, modifier: Modifier = Modifier, videos: PersonVideos? = null) {
   val state by model.state.collectAsStateWithLifecycle()
   PersonScreen(
     state, faces, grid,
@@ -81,10 +81,6 @@ fun PersonPage(model: PersonModel, faces: FacePictures, grid: PersonGrid, onBack
         override suspend fun details(rows: List<RowKey>) = model.photoDetails(rows)
         override fun retry() = model.retry()
         override fun back() = onBack()
-        override fun search(person: Person) {
-          onSearch?.invoke(person)
-        }
-        override val canSearch get() = onSearch != null
       }
     },
     modifier,
@@ -103,10 +99,6 @@ interface PersonActions {
   suspend fun details(rows: List<RowKey>): List<AssetDetails>
   fun retry()
   fun back()
-
-  /** Search among this person's photos, where [canSearch]. */
-  fun search(person: Person) = Unit
-  val canSearch: Boolean get() = false
 }
 
 private enum class Open { Nothing, Options, Name, Birthday, Picture }
@@ -131,7 +123,6 @@ fun PersonScreen(
     if (person != null && isHeaderGone) nameOf(person) else "", actions::back, modifier,
     actions = {
       if (!state.rules.isOnline || isAway(state.details.error)) OfflineMark()
-      if (person != null && actions.canSearch && state.rules.isOnline) RoundButton(Icons.Search, tr(S.search), "person-search") { actions.search(person) }
       if (person != null && access != CollectionAccess.Hidden) RoundButton(PeopleIcons.More, tr(S.show_person_options), "person-more") { open = Open.Options }
     },
   ) {
@@ -170,15 +161,16 @@ private fun Content(
     }
     return
   }
-  // While the page is searched its title holds the search's count, and the results start under the bar, as an album's do.
+  // It stays while the page is searched, as on iOS: nothing moves when Search opens. The title holds the search's count.
   val isSearched = LocalTitleSlot.current != null
+  // The grid leaves the system's bar free itself.
+  val system = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding()
   val header: @Composable () -> Unit = {
+    val photos = state.photos
     Column {
-      Spacer(Modifier.height(largePageTop()))
-      if (isSearched) return@Column
+      Spacer(Modifier.height(if (photos is PhotosState.Photos) largePageTop() - system else largePageTop()))
       Header(person, state, faces, today, onOpen)
-      val photos = state.photos
-      if (videos != null && photos is PhotosState.Photos) VideosShelf(person.ref, photos, videos, actions::details)
+      if (videos != null && photos is PhotosState.Photos) VideosShelf(person.ref, photos, videos, actions::details, isSearched)
     }
   }
   val photos = state.photos
@@ -205,7 +197,7 @@ private fun Header(person: Person, state: PersonState, faces: FacePictures, toda
   val birthday = state.access(PersonOperation.EditBirthday)
   val colors = MaterialTheme.colorScheme
   Row(
-    Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 20.dp).testTag("person-header"),
+    Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 20.dp).testTag("person-header"),
     Arrangement.spacedBy(16.dp), Alignment.CenterVertically,
   ) {
     Face(person, 96.dp, faces, isOnline = state.rules.isOnline)

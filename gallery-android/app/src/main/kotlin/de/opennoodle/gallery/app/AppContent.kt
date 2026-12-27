@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import de.opennoodle.gallery.ui.design.shell.LocalSelectionSearch
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.SnackbarHost
@@ -53,7 +52,6 @@ import de.opennoodle.gallery.core.model.Navigation
 import de.opennoodle.gallery.core.model.Policy
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.Route
-import de.opennoodle.gallery.core.rest.search.SearchScope
 import de.opennoodle.gallery.core.model.Session
 import de.opennoodle.gallery.core.model.SessionState
 import de.opennoodle.gallery.core.model.Tab
@@ -499,31 +497,8 @@ private fun PageContent(
       val scope = rememberCoroutineScope()
       val port = pagePort(core)
       val person = remember(core, route) { PersonModel(scope, core.collections, port, core.collectionContext, PersonRef(route.id, route.space)) }
-      // The person's Search: the Library with that person, not their own page, which the dock's Search searches. A space's
-      // person whose space isn't shown in the timeline can't be searched there: a toast says so and nothing opens.
-      val toasts = remember { androidx.compose.material3.SnackbarHostState() }
-      val strings = de.opennoodle.gallery.ui.design.strings.LocalStrings.current
-      val sessionSearch = LocalSearchSession.current
-      val search: (de.opennoodle.gallery.core.api.Person) -> Unit = { found ->
-        val ref = found.ref
-        val named = ref.space?.let { space -> SearchScope.SpacePerson("$space", "${ref.id}", found.name) } ?: SearchScope.PersonalPerson("${ref.id}", found.name)
-        val start = de.opennoodle.gallery.core.rest.search.SearchStart.person(named)
-        val spaces = sessionSearch?.spaces?.invoke() ?: de.opennoodle.gallery.core.rest.search.SearchSpaces()
-        val policy = Policy(readOnly = settings.readOnly)
-        if (start.into(SearchScope.Photos(), spaces) == null) {
-          val told = de.opennoodle.gallery.feature.search.droppedText(strings, de.opennoodle.gallery.feature.search.SearchDropped(listOf(found.name), SearchScope.Photos()))
-          scope.launch { toasts.showSnackbar(told) }
-        } else {
-          model.navigate { now -> searchLibrary(core, now, policy, start, spaces) ?: now }
-        }
-      }
-      val dock = de.opennoodle.gallery.ui.design.shell.LocalPageDock.current?.takeIf { it.isShown }
-      if (settings.readOnly) LaunchedEffect(id) { leave() } else androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
-        PersonPage(person, core.faces, remember(core) { PersonTimelineGrid(core.photoGrid) { scope, row -> core.viewer?.open(scope, row) } }, leave, onSearch = search, videos = rememberPersonVideos(core))
-        de.opennoodle.gallery.ui.design.components.ToastHost(
-          toasts, (if (dock == null) Modifier.navigationBarsPadding().padding(bottom = 24.dp) else Modifier.padding(bottom = dock.room)).align(androidx.compose.ui.Alignment.BottomCenter).testTag("person-toasts"),
-        )
-      }
+      if (settings.readOnly) LaunchedEffect(id) { leave() }
+      else PersonPage(person, core.faces, remember(core) { PersonTimelineGrid(core.photoGrid) { scope, row -> core.viewer?.open(scope, row) } }, leave, videos = rememberPersonVideos(core))
     }
     is Route.Search -> if (settings.readOnly) LaunchedEffect(id) { leave() } else SearchDestination(route, core, model, id)
     is Route.Photos, Route.DeviceAlbums, is Route.DeviceAlbum ->

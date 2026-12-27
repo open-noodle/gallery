@@ -47,6 +47,9 @@ import de.opennoodle.gallery.ui.design.shell.PageDock
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
 import org.junit.Assert.assertEquals
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.getBoundsInRoot
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -175,7 +178,7 @@ class PersonScreenTest {
   // The dock
 
   @Test
-  fun `it stands over the dock, whatever it shows, and searched its results start under the bar`() {
+  fun `it stands over the dock, whatever it shows, and searching moves nothing on it`() {
     val dock = PageDock()
     var searched by mutableStateOf(false)
     state = state(null)
@@ -188,14 +191,23 @@ class PersonScreenTest {
     assertTrue(dock.wanted)
     change(state(ann))
     assertTrue(dock.wanted)
-    compose.onNodeWithTag("person-header").assertIsDisplayed()
+    val before = compose.onNodeWithTag("person-header").assertIsDisplayed().getBoundsInRoot()
     searched = true
     compose.waitForIdle()
     compose.onNodeWithText("3 results").assertIsDisplayed()
-    gone("person-header")
+    assertEquals(before, compose.onNodeWithTag("person-header").assertIsDisplayed().getBoundsInRoot())
+    compose.onAllNodes(hasContentDescription("Search")).assertCountEquals(0)
     searched = false
     compose.waitForIdle()
-    compose.onNodeWithTag("person-header").assertIsDisplayed()
+    assertEquals(before, compose.onNodeWithTag("person-header").getBoundsInRoot())
+  }
+
+  @Test
+  fun `who they are stands right under the bar`() {
+    show(ann)
+    val bar = compose.onNodeWithTag("person-more").getBoundsInRoot()
+    val header = compose.onNodeWithTag("person-header").getBoundsInRoot()
+    assertTrue("$header under $bar", header.top >= bar.bottom && header.top - bar.bottom <= 32.dp)
   }
 
   // Who they are
@@ -430,6 +442,16 @@ class PersonScreenTest {
     compose.onAllNodesWithTag("person-video")[1].performClick()
     compose.waitForIdle()
     assertEquals(listOf(Triple(de.opennoodle.gallery.core.api.TimelineScope.Main() as de.opennoodle.gallery.core.api.TimelineScope, RowKey(0, 7), ann.ref)), opened)
+  }
+
+  @Test
+  fun `their videos stay apart while they are searched, but not above results that are those videos`() {
+    state = state(ann, withVideos())
+    compose.setContent { CompositionLocalProvider(LocalTitleSlot provides { Text("results") }) { Window { PersonScreen(state, DrawnFaces(), grid, actions, today = today, videos = videos()) } } }
+    compose.onNodeWithTag("person-videos").assertExists()
+    change(state(ann, withVideos((0..11).toSet())))
+    gone("person-videos")
+    compose.onNodeWithTag("person-header").assertIsDisplayed()
   }
 
   @Test
