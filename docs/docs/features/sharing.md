@@ -24,7 +24,8 @@ The **Add photos** picker has the same filters, so you can pick out a narrow set
 
 #### Mobile app
 
-<img src={require('./img/shared-album-mobile.webp').default} width='33%' title='Shared album option' />
+Open the album in the app and share it from there, inviting people as editors or viewers. See
+[Albums in the native apps](/features/native-apps/using-the-apps#albums).
 
 ### Partners
 

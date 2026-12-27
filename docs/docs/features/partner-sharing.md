@@ -47,11 +47,7 @@ The option can be found at [`Account Settings > Partner Sharing > Show in timeli
 
 ### Mobile app
 
-From the partner’s view, toggle the button
-
-<img src={require('./img/partner-sharing-6.webp').default} width="30%" title='Partner Sharing for the mobile app' />
-
-<img src={require('./img/partner-sharing-8.webp').default} width="30%" title='Partner Sharing for the mobile app' />
+In the app, open **Partners** in **Collections** and turn on showing that partner's photos in your timeline.
 
 ## Removing access
 

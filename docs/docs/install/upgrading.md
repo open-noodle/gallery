@@ -32,8 +32,8 @@ Gallery follows [semantic versioning][semver], which tags releases in the format
 We intend for breaking changes, including those to the API or deployment, to be limited to major version releases.
 You can configure your Docker image to point to the current major version by using a metatag, such as `:v4`. These metatags do not follow release candidates.
 
-The mobile app is typically compatible with the current and prior major version. However, the server is only compatible with the matching major version.
-Thus, we recommend upgrading all mobile clients before upgrading the server to ensure compatibility.
+The [native mobile apps](/features/native-apps#which-servers-they-work-with) work with older and newer Gallery servers: what a
+server cannot do stays hidden until it is updated. Keep the apps up to date from the store all the same.
 
 We do not backport patches to earlier versions. We encourage all users to run the most recent stable release of Gallery.
 Downgrading is not supported in general: an earlier release does not know the database changes a later one made. To go back to an earlier Gallery release anyway, follow [Rolling back to an earlier release](#rolling-back-to-an-earlier-release).

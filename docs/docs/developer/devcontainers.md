@@ -401,7 +401,7 @@ While the Dev Container focuses on server and web development, you can connect m
    - Ensure firewall allows port 2283
 
 3. **For full mobile development**, see the [mobile development guide](/developer/setup) which covers:
-   - Flutter setup
+   - Building the iOS and Android apps
    - Running on simulators/devices
    - Mobile-specific debugging
 

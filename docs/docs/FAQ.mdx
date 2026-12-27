@@ -20,60 +20,39 @@ View a single photo, press the three dots in the top-right to show context menu,
 
 ## Mobile app
 
-Questions about the native iPhone, iPad and Android apps are answered in the
-[native apps FAQ](/features/native-apps/faq). The answers below are about the previous mobile app.
+More questions about the native iPhone, iPad and Android apps are answered in the
+[native apps FAQ](/features/native-apps/faq).
 
-### What is the difference between the cloud icons on the mobile app?
+### What does the crossed-out cloud on a photo mean?
 
-| Icon                               | Description                                                                                                                                      |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| ![cloud](/img/cloud.svg)           | Asset is only available on the server and was uploaded from some other device (like the web client) or was deleted from this device after upload |
-| ![cloud-cross](/img/cloud-off.svg) | Asset is only available locally and has not yet been backed up                                                                                   |
-| ![cloud-done](/img/cloud-done.svg) | Asset was uploaded from this device and is now backed up to the server; the original file is still on the device                                 |
+The photo is only on your phone and has not been backed up yet. You can turn the mark off in the app's
+[Photo grid settings](/features/native-apps/settings#photo-grid).
 
-### I cannot log into the application after an update. What can I do?
+### I cannot sign in to the app. What can I do?
 
-Verify that the mobile app and server are both running the same version (major and minor).
+- Check that the same address and login work in the web app, opened in the phone's browser.
+- Check the server address in the app. If your server does not use https, include `http://` and the port, for example
+  `http://192.168.1.20:2283`.
+- If the app says the server is too old, update the server.
+- Look at **Logs** in the app's settings.
 
-:::note
-App store updates sometimes take longer because the stores (Google Play Store and Apple App Store)
-need to approve the update first, and it can take some time.
-:::
+### Why is background backup not running?
 
-If you still cannot log in to the app, try the following:
+The phone's operating system decides when an app may work in the background. See
+[When backup runs](/features/native-apps/backup#when-backup-runs) for what each platform does, and the
+[backup questions](/features/native-apps/faq#backup) in the native apps FAQ.
 
-- Check the mobile logs
-- Make sure login credentials are correct by logging in on the web app
+### Does the app work with a self-signed certificate, custom headers or mutual TLS?
 
-### Why does foreground backup stop when I navigate away from the app? Shouldn't it transfer the job to background backup?
-
-Foreground backup and background backup are two separate mechanisms. They don't communicate or interact with each other.
-
-Foreground backup is controlled by the user's action, while background backup is controlled by your device's operating system. When the app is put in the background, the invocation of background tasks is delegated to the device's operating system scheduler. It decides when the background task can run and how long it can run.
-
-The behaviors differ based on your device manufacturer and operating system, but most are related to battery-saving policies.
-
-### Why is background backup on iOS not working?
-
-On iOS (iPhone and iPad), the operating system determines if a particular app can invoke background tasks based on multiple factors, most of which the Gallery app has no control over. To increase the likelihood that the background backup task is run, follow the steps below:
-
-- Enable Background App Refresh for Gallery in the iOS settings at `Settings > General > Background App Refresh`.
-- Disable **Low Power Mode** when not needed, as this can prevent apps from running in the background.
-- Disable Background App Refresh for apps that don't need background tasks to run. This will reduce the competition for background task invocation for Gallery.
-- Use the Gallery app more often.
-
-### Why are features in the mobile app not working with a self-signed certificate, Basic Auth, custom headers, or mutual TLS?
-
-These network features are experimental. They often do not work with video playback, asset upload or download, and other features.
-Many of these limitations are tracked in [#15230](https://github.com/immich-app/immich/issues/15230).
-Instead of these experimental features, we recommend using the URL switching feature, a VPN, or a [free trusted SSL certificate](https://letsencrypt.org/) for your domain.
-
-We are not actively developing these features and will not be able to provide support, but welcome contributions to improve them.
-Please discuss any large PRs with our dev team to ensure your time is not wasted.
+- **Your own certificate authority:** install its certificate on the phone. On iPhone and iPad, also turn on full trust for
+  it under `Settings > General > About > Certificate Trust Settings`.
+- **Custom proxy headers and client certificates:** add them in the app under
+  [Advanced](/features/native-apps/settings#advanced). On iPhone and iPad, uploads that continue with the app closed do not
+  work with a client certificate.
 
 ### Why isn't the mobile app updated yet?
 
-The app stores can take a few days to approve new builds of the app. If you're impatient, Android APKs can be downloaded from the GitHub releases.
+The app stores can take a few days to approve new builds of the app.
 
 ---
 
@@ -151,9 +130,24 @@ not the order of arrival on the device. [See #9116](https://github.com/immich-ap
 
 There are no requirements for assets to be unique across users. If multiple users upload the same image, it is processed as if it were a distinct asset, and jobs run and thumbnails are generated accordingly.
 
-### Why do HDR videos appear pale in Gallery player but look normal after download?
+### Why do HDR videos look pale or flat?
 
-Gallery uses a player with known HDR color display issues. We are experimenting with a different player that provides better color profiles for HDR content for future improvements.
+Gallery keeps your original file, but what usually plays is a converted copy. By default the server converts HDR videos to
+standard range ([tone-mapping](/administration/system-settings)), and that copy can look flatter than the original. To watch
+a video in HDR, play the original on a screen that supports HDR:
+
+- **Web:** turn on **Play original video** under `Account Settings > App Settings`. Your browser has to be able to play the
+  video's format.
+- **iPhone and iPad:** turn on **Force original video** in the [Photo Viewer
+  settings](/features/native-apps/settings#photo-viewer). Videos on the phone always play from the phone's own file.
+- **Android:** the same setting, in **Asset Viewer**. HDR video playback needs Android 14 or later and an HDR screen, and an
+  app version newer than v6.0.1.
+
+If the converted copies look washed out, an administrator should check that **Tone-mapping** in the video transcoding
+settings is not set to disabled.
+
+For HDR **photos** in the apps, see **View Full HDR** in the
+[Photo Viewer settings](/features/native-apps/settings#photo-viewer).
 
 ### Why does Gallery transcode my videos to a lower quality?
 

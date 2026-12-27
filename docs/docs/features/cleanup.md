@@ -65,7 +65,7 @@ A keep applies to one queue only. Keeping a photo in Blurry & botched does not h
 
 ## On the mobile app
 
-The Gallery app has Library Cleanup too. Open the **Library** tab and tap **Cleanup**, under the Favorites, Archived, Shared links and Trash buttons. The button only appears when your server has Library Cleanup.
+The [mobile apps](/features/native-apps) have Library Cleanup too. Open **Collections** and tap **Cleanup**, or put Cleanup in the [tab bar](/features/native-apps/settings#arranging-the-tab-bar). It only appears when your server has Library Cleanup.
 
 The Cleanup screen starts with today's rewind and a **Start today's rewind** button. Under it are the queues (Space hogs, Bursts & series, Screenshots, Duplicates and Blurry & botched), the size of your trash, and this month's days; **See all** opens **Your year**.
 

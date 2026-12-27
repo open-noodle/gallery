@@ -266,10 +266,10 @@ Those stay with the Owner, and a server administrator who is not a member of the
 
 ## Seeing Which Photos Are in a Space
 
-A photo that is in at least one of your spaces carries a small badge in the top-left corner of its thumbnail, on the web and in the mobile app. Like the other marks on a thumbnail, it is an icon drawn on the photo:
+A photo that is in at least one of your spaces carries a small mark on its thumbnail, on the web and in the mobile apps. On the web it is an icon in the top-left corner; in the apps it sits at the bottom right:
 
-- **One space:** the Spaces icon in the space's color.
-- **Several spaces:** a white Spaces icon with the number of spaces. On small thumbnails in the mobile app, the icon without the number.
+- **One space:** the Spaces icon in the space's color (apps: a dot in that color).
+- **Several spaces:** a white Spaces icon with the number of spaces (apps: a mark with the number, which small Android thumbnails leave out).
 
 Every way into a space counts: added directly, in a linked album, or in a connected library. Spaces and albums you hid from your timeline count too, since the photo is still in them and their members can still see it. Only spaces you are a member of count, and an album linked to a space puts the badge on all of its photos.
 
@@ -282,7 +282,7 @@ The badges follow the changes you make, including a new space color. On the web,
 The badges are on by default. If you prefer thumbnails without them, turn off **Show space icons on photos**:
 
 - **Web:** [`Account Settings > App Settings`](https://my.immich.app/user-settings?isOpen=app-settings).
-- **Mobile app:** **Settings > Photo Grid**.
+- **Mobile apps:** **Settings > Photo grid**.
 
 The setting is remembered on each device: turning it off in one browser or app leaves the badges on your other devices. It changes only what you see; your photos stay in their spaces.
 

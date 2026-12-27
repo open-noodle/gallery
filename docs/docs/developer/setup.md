@@ -49,7 +49,7 @@ All the services are packaged to run with a single Docker Compose command.
 mise dev
 ```
 
-5. Access the dev instance in your browser at http://localhost:3000, or connect via the mobile app.
+5. Access the dev instance in your browser at http://localhost:3000, or connect via a mobile app.
 
 All the services will be started with hot-reloading enabled for a quick feedback loop.
 
@@ -93,63 +93,45 @@ To see local changes to `@immich/ui` in Gallery, do the following:
 6. Start up the stack via `mise dev`
 7. After making changes in `@immich/ui`, rebuild it (`pnpm run build`)
 
-### Mobile app
+### Mobile apps
 
-#### Setup
+The mobile apps are native: `gallery-ios/` (Swift and SwiftUI, iPhone and iPad) and `gallery-android/` (Kotlin and
+Compose). They share fixtures and strings, not code, so a change to one is made in the other in the same pull request.
+The Flutter app in `mobile/` is **deprecated**: mobile work goes into the native apps. `mobile/` changes only when an Immich rebase brings a change, or when something else would stop building
+without it.
 
-1. Run `mise //mobile:install` to install Flutter dependencies.
-2. Run `mise //mobile:translation` to generate the translation file.
-3. Run `mise //mobile:checkout` to update the dependencies and codegen artifacts.
-4. Change to the `mobile/` directory and run `flutter run` to start the app.
+#### iOS
 
-:::important Workflow
-Always run `mise //mobile:checkout` after switching branches.
-:::
-
-The app includes a small Rust core (`native/`) that is compiled from source during the build. With mise the Rust toolchain is installed for you; with your own Flutter install, install [rustup](https://rustup.rs) once and the build fetches the pinned toolchain itself. The first build takes a little longer because of this.
-
-##### iOS code signing
-
-The Immich Apple Team ID and bundle IDs are specified in `mobile/ios/Signing.xcconfig`. For local development, we provide an override mechanism.
-
-Create `mobile/ios/Signing.local.xcconfig` and populate it with the necessary values needed to build and sign Immich yourself. This local override file is gitignored.
-
-```
-IMMICH_TEAM_ID = ABCDE12345
-IMMICH_BUNDLE_ID_PROD = com.customuniqueid.immich
-IMMICH_BUNDLE_ID_DEV = com.customuniqueid.immichdev
-IMMICH_GROUP_ID = group.com.customuniqueid.immich
-```
-
-The environment values are used across Immich's targets and schemes to prevent redundant edits by contributors.
-
-#### Translation
-
-To add a new translation text, enter the key-value pair in the `i18n/en.json` in the root of the Gallery project. Then run:
+Needs a Mac with Xcode 27. Run from `gallery-ios/`:
 
 ```bash
-mise //mobile:translation
+node tools/openapi.mjs && node tools/strings.mjs && node tools/fetch-sqlite.mjs   # generated and fetched sources
+swift test --manifest-cache none --no-parallel                                    # core, fixtures, source rules
+tools/build.sh                                                                    # builds for the simulator
 ```
 
-The mobile app asks you what backend to connect to. You can utilize the demo backend (https://demo.opennoodle.de/) if you don't need to change server code or upload photos. Alternatively, you can run the server yourself per the instructions above.
+See [`gallery-ios/README.md`](https://github.com/open-noodle/gallery/blob/main/gallery-ios/README.md) for simulators,
+devices and signing.
 
-#### UI components and widget previews
+#### Android
 
-Shared design-system widgets (buttons, inputs, forms) live in the
-[`immich_ui` package](https://github.com/immich-app/immich/tree/main/mobile/packages/ui/)
-under `mobile/packages/ui/`. Components are defined in `lib/src/components/`
-and have matching previews in `lib/src/previews/`.
-
-To inspect a component in isolation with a light/dark toggle and hot reload,
-launch [Flutter's Widget Previewer](https://docs.flutter.dev/tools/widget-previewer):
+Needs JDK 21, Node, Python 3.11, `jq` and an Android SDK in `ANDROID_HOME`. Run from `gallery-android/`:
 
 ```bash
-cd mobile/packages/ui
-flutter widget-preview start
+./gradlew assembleDebug                                                            # debug app
+./gradlew check assembleDebug assembleRelease compileDebugAndroidTestKotlin        # what CI runs
 ```
 
-In VS Code or Android Studio with the Flutter plugin, the previewer
-auto-starts when you open the **Flutter Widget Preview** tab in the sidebar.
+See [`gallery-android/README.md`](https://github.com/open-noodle/gallery/blob/main/gallery-android/README.md) and
+`gallery-android/AGENTS.md` for devices, test servers and benchmarks.
+
+#### Strings
+
+Both apps read the shared strings. Add a new one to `i18n/gallery/en.json`, and to the other maintained locales there, under
+the same key on both platforms. Never edit `i18n/*.json`, which are Immich's files.
+
+You can point an app at the demo server (https://demo.opennoodle.de/) if you don't need to change server code or upload
+photos. Otherwise run the server yourself as above.
 
 ## IDE setup
 
@@ -157,15 +139,9 @@ auto-starts when you open the **Flutter Widget Preview** tab in the sidebar.
 
 Setting these in the IDE give a better developer experience, auto-formatting code on save, and providing instant feedback on lint issues.
 
-### Dart Code Metrics
-
-The mobile app uses DCM (Dart Code Metrics) for linting and metrics calculation. Please refer to the [Getting Started](https://dcm.dev/docs/) page for more information on setting up DCM
-
-Note: Activating the license is not required.
-
 ### VS Code
 
-Install `Flutter`, `DCM`, `Prettier`, `ESLint` and `Svelte` extensions. These extensions are listed in the `extensions.json` file under `.vscode/` and should appear as workspace recommendations.
+Install the `Prettier`, `ESLint` and `Svelte` extensions. These extensions are listed in the `extensions.json` file under `.vscode/` and should appear as workspace recommendations.
 
 Here are the settings we use, they should be active as workspace settings (`settings.json`):
 

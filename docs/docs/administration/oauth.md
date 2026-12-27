@@ -29,7 +29,7 @@ Before enabling OAuth in Gallery, a new client application needs to be configure
 2. Configure Redirect URIs/Origins
 
    The **Sign-in redirect URIs** should include:
-   - `app.immich:///oauth-callback` - for logging in with OAuth from the [Mobile App](/features/mobile-app.mdx)
+   - `app.immich:///oauth-callback` - for logging in with OAuth from the [mobile apps](/features/native-apps)
    - `de.opennoodle.gallery:///oauth-callback` - the branded mobile callback. Register it now as well: a future app release will switch to it, and that release will then work without you touching the provider again.
    - `http://DOMAIN:PORT/auth/login` - for logging in with OAuth from the Web Client
    - `http://DOMAIN:PORT/user-settings` - for manually linking OAuth in the Web Client
@@ -107,19 +107,19 @@ Auto Launch can also be enabled on a per-request basis by navigating to `/auth/l
 
 ## Mobile redirect URI
 
-The mobile app currently sends `app.immich:///oauth-callback` as its redirect URI, which is a [Custom Scheme](https://developer.apple.com/documentation/xcode/defining-a-custom-url-scheme-for-your-app). If this custom scheme is an invalid redirect URI for your OAuth Provider, you can work around this by doing the following:
+The mobile apps send `app.immich:///oauth-callback` as its redirect URI, which is a [Custom Scheme](https://developer.apple.com/documentation/xcode/defining-a-custom-url-scheme-for-your-app). If this custom scheme is an invalid redirect URI for your OAuth Provider, you can work around this by doing the following:
 
 1. Configure an http(s) endpoint to forwards requests to `app.immich:///oauth-callback`
 2. Whitelist the new endpoint as a valid redirect URI with your provider.
 3. Specify the new endpoint as the `Mobile Redirect URI Override`, in the OAuth settings.
 
-With these steps in place, you should be able to use OAuth from the [Mobile App](/features/mobile-app.mdx) without a custom scheme redirect URI.
+With these steps in place, you should be able to use OAuth from the [mobile apps](/features/native-apps) without a custom scheme redirect URI.
 
 :::info
 Gallery has a route (`/api/oauth/mobile-redirect`) that is already configured to forward requests to `app.immich:///oauth-callback`, and can be used for step 1.
 :::
 
-The Android app registers both `app.immich` and `de.opennoodle.gallery` as callback schemes, and the server accepts a callback on either, so both redirect URIs work. The app still sends `app.immich:///oauth-callback`. If you enable **Mobile Redirect URI Override**, the server bounces the browser back to that same URI.
+The server accepts a callback on both `app.immich` and `de.opennoodle.gallery`. The apps still send `app.immich:///oauth-callback`. If you enable **Mobile Redirect URI Override**, the server bounces the browser back to that same URI.
 
 ## Example Configuration
 
