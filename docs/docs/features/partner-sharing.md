@@ -16,7 +16,7 @@ Partner sharing does _not_ include:
 
 :::note
 
-- Partner sharing is one-way. To view your partner's assets, they must also share them with you.
+- Partner sharing is one-way. To view your partner's assets, they must also share them with you. The Sharing section of your settings shows both directions for each person, and a **Share back** button when only they share with you.
 - Partner sharing may result in displaying duplicate assets on the main timeline, as duplicates are only detected on a per-user basis.
 
 :::
@@ -55,6 +55,6 @@ From the partner’s view, toggle the button
 
 ## Removing access
 
-In order to remove a partner, you can go to `User > Account Settings > Sharing` and click on the X button.
+In order to remove a partner, you can go to `User > Account Settings > Sharing` and click **Stop sharing** on their card.
 
-<img src={require('./img/partner-sharing-7.webp').default} width="70%" title='Remove Partner' />
+<img src={require('./img/partner-sharing-7.webp').default} width="60%" title='Remove Partner' />
