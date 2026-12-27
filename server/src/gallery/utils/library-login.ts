@@ -350,6 +350,33 @@ export async function resolveAddedBy(
   return requested;
 }
 
+/**
+Nobody can share with a login: it only ever reads the library it works in, so what is shared with the account itself is
+out of its reach. Sharing with the owner of that library reaches everyone in it. `members` already have access; what
+was shared before the account became a login stays as it is.
+*/
+export async function refuseSharingWithLogins(
+  repository: Pick<LibraryLoginRepository, 'getLogins'>,
+  userIds: string[],
+  members: string[] = [],
+): Promise<void> {
+  const added = userIds.filter((id) => !members.includes(id));
+  const logins = new Set(await repository.getLogins(added));
+  if (logins.size > 0) {
+    // The web shows 75 characters of a server message.
+    throw new BadRequestException('This account works in another library: share with its owner instead');
+  }
+}
+
+/** The accounts to offer in a list of people to share with, for every client (`refuseSharingWithLogins`). */
+export async function withoutLogins<T extends { id: string }>(
+  repository: Pick<LibraryLoginRepository, 'getLogins'>,
+  users: T[],
+): Promise<T[]> {
+  const logins = new Set(await repository.getLogins(users.map(({ id }) => id)));
+  return users.filter(({ id }) => !logins.has(id));
+}
+
 type LoginStream = LibraryLoginAuth & { locked: Set<string> };
 const loginStreams = new WeakMap<Writable, LoginStream>();
 

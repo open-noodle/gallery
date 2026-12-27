@@ -21,6 +21,7 @@ import { AlbumUserRole, Permission } from 'src/enum.js';
 import { hasDirectAlbumReadAccess } from 'src/gallery/utils/access-grants.js';
 import { albumListMetadataScope, albumMetadataScope } from 'src/gallery/utils/album-metadata-scope.js';
 import { getAlbumResponseOverlay } from 'src/gallery/utils/album-response-overlay.js';
+import { refuseSharingWithLogins } from 'src/gallery/utils/library-login.js';
 import {
   addAlbumAssetContributions,
   emitAlbumAssetsAdd,
@@ -168,6 +169,11 @@ export class AlbumService extends BaseService {
         throw new BadRequestException('Invalid user');
       }
     }
+
+    await refuseSharingWithLogins(
+      this.libraryLoginRepository,
+      albumUsers.map(({ userId }) => userId),
+    );
 
     const allowedAssetIdsSet = await this.checkAccess({
       auth,
@@ -422,6 +428,11 @@ export class AlbumService extends BaseService {
 
     const album = await this.findOrFail(id, auth.user.id);
     const addedUserIds: string[] = [];
+    await refuseSharingWithLogins(
+      this.libraryLoginRepository,
+      albumUsers.map(({ userId }) => userId),
+      getUserIds(album),
+    );
 
     for (const { userId, role } of albumUsers) {
       if (role === AlbumUserRole.Owner) {

@@ -8,6 +8,7 @@
   import Logo from '#lib/components/shared-components/Logo.svelte';
   import NotificationPanel from '#lib/components/shared-components/navigation-bar/NotificationPanel.svelte';
   import SkipLink from '#lib/elements/SkipLink.svelte';
+  import { libraryPeopleManager } from '#lib/gallery/library-logins/library-people-manager.svelte.ts';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import { globalSearchManager } from '#lib/managers/global-search-manager.svelte.ts';
   import { createQuery } from '#lib/queries/client.ts';
@@ -246,8 +247,8 @@
             onclick={() => (shouldShowAccountInfoPanel = !shouldShowAccountInfoPanel)}
             title="{authManager.user.name} ({authManager.user.email})"
           >
-            {#key authManager.user}
-              <UserAvatar user={authManager.user} size="md" noTitle interactive />
+            {#key libraryPeopleManager.me}
+              <UserAvatar user={libraryPeopleManager.me} size="md" noTitle interactive />
             {/key}
           </button>
 

@@ -1,5 +1,6 @@
 <script lang="ts">
   import UserAvatar from '#lib/components/shared-components/UserAvatar.svelte';
+  import { libraryPeopleManager } from '#lib/gallery/library-logins/library-people-manager.svelte.ts';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import { executeMutation } from '#lib/queries/client.ts';
   import { deleteProfileImageMutation, updateMyUserMutation } from '#lib/queries/user.query.ts';
@@ -16,7 +17,7 @@
   const colors: UserAvatarColor[] = Object.values(UserAvatarColor);
 
   const onSave = (color: UserAvatarColor) => {
-    if (authManager.user.profileImagePath === '') {
+    if (libraryPeopleManager.me.profileImagePath === '') {
       return setAvatarColor(color);
     }
 

@@ -8,6 +8,7 @@
 <script lang="ts">
   import UserAvatar from '#lib/components/shared-components/UserAvatar.svelte';
   import SettingSwitch from '#lib/components/shared-components/settings/SettingSwitch.svelte';
+  import { libraryPeopleManager } from '#lib/gallery/library-logins/library-people-manager.svelte.ts';
   import PartnerSelectionModal from '#lib/modals/PartnerSelectionModal.svelte';
   import { createQuery, executeMutation } from '#lib/queries/client.ts';
   import {
@@ -82,7 +83,7 @@
             </div>
           </div>
 
-          {#if partner.sharedByMe}
+          {#if partner.sharedByMe && !libraryPeopleManager.isLogin}
             <IconButton
               shape="round"
               color="secondary"
@@ -128,6 +129,7 @@
               title={$t('show_in_timeline')}
               subtitle={$t('show_in_timeline_setting_description')}
               checked={partner.user.inTimeline ?? false}
+              disabled={libraryPeopleManager.isLogin}
               onToggle={(isChecked) => handleShowOnTimelineChanged(partner, isChecked)}
             />
           {/if}
@@ -136,7 +138,11 @@
     {/each}
   {/if}
 
-  <div class="mt-5 flex justify-end">
-    <Button shape="round" size="small" onclick={() => handleCreatePartners()}>{$t('add_partner')}</Button>
-  </div>
+  {#if libraryPeopleManager.isLogin}
+    <Text class="mt-5" size="small" color="muted">{$t('library_login_partners')}</Text>
+  {:else}
+    <div class="mt-5 flex justify-end">
+      <Button shape="round" size="small" onclick={() => handleCreatePartners()}>{$t('add_partner')}</Button>
+    </div>
+  {/if}
 </section>

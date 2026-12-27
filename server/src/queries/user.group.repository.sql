@@ -48,3 +48,9 @@ from
   and "user"."deletedAt" is null
 where
   "user_group_member"."groupId" = $1
+  and "user"."id" not in (
+    select
+      "library_login"."userId"
+    from
+      "library_login"
+  )

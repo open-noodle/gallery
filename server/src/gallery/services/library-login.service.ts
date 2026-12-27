@@ -10,6 +10,7 @@ import type { LibraryLoginProblem, LibraryLoginRow } from 'src/gallery/repositor
 import { libraryOwnerId, loginId } from 'src/gallery/utils/library-login.js';
 import { BaseService } from 'src/services/base.service.js';
 
+/** `reason` in the answer names the problem, for clients that translate it. */
 const problems: Record<LibraryLoginProblem, string> = {
   taken: 'This account already works in another library',
   'has-logins': 'Other accounts work in the library of this account',
@@ -52,7 +53,7 @@ export class LibraryLoginService extends BaseService {
 
     const problem = await this.libraryLoginRepository.create(userId, ownerId);
     if (problem) {
-      throw new BadRequestException(problems[problem]);
+      throw new BadRequestException({ message: problems[problem], reason: problem });
     }
     await this.signOut(userId);
   }

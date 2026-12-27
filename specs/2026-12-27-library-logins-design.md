@@ -32,7 +32,7 @@ It is off until an administrator sets it up for an account (user details → Lib
 
 A new upstream permission does not compile until it is classified, and `library-login.spec.ts` snapshots the scope of every route. `isAdmin` is never taken from the owner. A login that is an administrator itself keeps those rights, as itself.
 
-`GET /users/me`, the login response and the sync stream report the **owner's id** with the login's own name and email. The apps compare that id with `asset.ownerId` to decide what is theirs (backup matching, trash, free up space), so they work in the library without an update. The profile picture is not reported, because the app would ask for the owner's.
+`GET /users/me`, the login response and the sync stream report the **owner's id** with the login's own name and email. The apps compare that id with `asset.ownerId` to decide what is theirs (backup matching, trash, free up space), so they work in the library without an update. The profile picture is not reported, because the app would ask for the owner's. The web shows a login its own picture, which it takes from `GET /library-people`.
 
 ### Shared, and personal
 
@@ -52,9 +52,15 @@ A comment a login writes is the owner's.
 
 `GET /assets/{id}` returns `addedBy`, and the timeline, search, suggestions and map take `addedById`, only for people of that library. In anyone else's hands the filter matches nothing, so it does not disclose who uploads.
 
+### Sharing with a login
+
+An album, Space or partnership shared with the login's own account would never be seen, because the login reads the owner's. So nobody can share with a login: `refuseSharingWithLogins` runs where a person is added (a new album, an existing album, a Space, a partner), and `GET /users` and the members of user groups leave logins out, which empties them from the pickers of every client, older ones included. Sharing with the owner reaches everyone in the library. Redirecting the share to the owner was the alternative; it would show the sender a name they did not choose.
+
+What was shared with the account before it became a login stays, out of reach, and is there again when it returns to its own library. The confirmation says so.
+
 ### Setting up and ending
 
-Adding a login is refused when the account has any photos, including in the trash (they would become unreachable), when it is already in a library, when others work in its library, and when the owner itself works elsewhere. Adding or removing signs the account out everywhere, so a phone never mixes two libraries in one database. When the owner's account is deleted, a login falls back to its own library.
+Adding a login is refused when the account has any photos, including in the trash (they would become unreachable; the card says so instead of offering a library), when it is already in a library, when others work in its library, and when the owner itself works elsewhere. Adding or removing signs the account out everywhere, so a phone never mixes two libraries in one database. When the owner's account is deleted, a login falls back to its own library.
 
 ### The way out
 

@@ -20,17 +20,23 @@ The locked folder belongs to the library's owner. Others cannot open it or add t
 
 You need to be an administrator.
 
-1. Create an account for the other person, if they do not have one. It must have no photos of its own, including in the trash.
+1. Create an account for the other person, if they do not have one. It must have no photos of its own, including in the trash. Two people who both already have photos cannot be joined yet.
 2. Open **Administration → Users**, choose that account and find **Library**.
 3. Choose whose library the account will work in and select **Work in this library**.
 
 The account is signed out everywhere. From the next sign-in, on the web and in the mobile apps, it works in the shared library.
+
+Albums and Spaces of the account's own, and anything shared with it, are out of reach while it works in the shared library. They come back when it returns to its own.
 
 To undo this, choose **Return to its own library** on the same page. What the person added stays in the shared library.
 
 :::note
 Someone who works in your library can delete all of it. Only add people you trust with that.
 :::
+
+## Sharing with someone who works in a shared library
+
+Share with the owner of the library: everyone who works in it sees the album or Space. The others are not listed when you choose people to share with. Only the owner can add or remove [partners](docs/features/partner-sharing.md).
 
 ## Who added a photo
 

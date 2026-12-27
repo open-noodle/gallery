@@ -1,3 +1,4 @@
+import { libraryPeopleManager } from '#lib/gallery/library-logins/library-people-manager.svelte.ts';
 import { authManager } from '#lib/managers/auth-manager.svelte.ts';
 import { readPreloadedQuery } from '#lib/queries/client.ts';
 import { getUserConfigQuery } from '#lib/queries/config-user.query.ts';
@@ -167,7 +168,7 @@ export const getPagesProvider = ($t: MessageFormatter) => {
       title: $t('locked_folder'),
       icon: mdiLockOutline,
       href: Route.locked(),
-      $if: () => authManager.authenticated,
+      $if: () => authManager.authenticated && !libraryPeopleManager.isLogin,
     },
     {
       title: $t('trash'),

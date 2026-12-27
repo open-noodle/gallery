@@ -81,6 +81,7 @@ import { SyncRepository } from 'src/repositories/sync.repository.js';
 import { SystemMetadataRepository } from 'src/repositories/system-metadata.repository.js';
 import { TagRepository } from 'src/repositories/tag.repository.js';
 import { TelemetryRepository } from 'src/repositories/telemetry.repository.js';
+import { UserGroupRepository } from 'src/repositories/user-group.repository.js';
 import { UserRepository } from 'src/repositories/user.repository.js';
 import { VersionHistoryRepository } from 'src/repositories/version-history.repository.js';
 import { ViewRepository } from 'src/repositories/view-repository.js';
@@ -901,6 +902,7 @@ const newRealRepository = <T extends Dep>(key: T, db: Kysely<DB>): InstanceType<
     case ImageAdjustRepository:
     case SyncCheckpointRepository:
     case SystemMetadataRepository:
+    case UserGroupRepository:
     case UserRepository:
     case VersionHistoryRepository:
     case ViewRepository:

@@ -69,6 +69,7 @@ import {
   UserAvatarColor,
 } from 'src/enum.js';
 import { requireSpaceShareAccess } from 'src/gallery/utils/access-grants.js';
+import { refuseSharingWithLogins } from 'src/gallery/utils/library-login.js';
 import {
   resolveSpaceMemberManagement,
   type ServerMemberPermissionSettings,
@@ -614,6 +615,8 @@ export class SharedSpaceService extends BaseService {
     if (existing) {
       throw new BadRequestException('User is already a member of this space');
     }
+
+    await refuseSharingWithLogins(this.libraryLoginRepository, [dto.userId]);
 
     const role = dto.role ?? SharedSpaceRole.Viewer;
     await this.sharedSpaceRepository.addMember({ spaceId, userId: dto.userId, role });

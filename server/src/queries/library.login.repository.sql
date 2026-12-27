@@ -12,6 +12,14 @@ from
 where
   "library_login"."userId" = $1
 
+-- LibraryLoginRepository.getLogins
+select
+  "userId"
+from
+  "library_login"
+where
+  "userId" = any ($1::uuid[])
+
 -- LibraryLoginRepository.getPeople
 select
   "id",

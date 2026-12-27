@@ -38,6 +38,7 @@ export class UserGroupRepository {
     await this.db.deleteFrom('user_group').where('id', '=', id).execute();
   }
 
+  /** Without logins of another library: nobody can share with them (`refuseSharingWithLogins`). */
   @GenerateSql({ params: [DummyValue.UUID] })
   getMembers(groupId: string) {
     return this.db
@@ -46,6 +47,7 @@ export class UserGroupRepository {
         join.onRef('user.id', '=', 'user_group_member.userId').on('user.deletedAt', 'is', null),
       )
       .where('user_group_member.groupId', '=', groupId)
+      .where('user.id', 'not in', (eb) => eb.selectFrom('library_login').select('library_login.userId'))
       .select([
         'user_group_member.groupId',
         'user_group_member.userId',

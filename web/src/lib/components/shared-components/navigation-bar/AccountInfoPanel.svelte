@@ -1,5 +1,6 @@
 <script lang="ts">
   import { focusTrap } from '#lib/actions/focus-trap.ts';
+  import { libraryPeopleManager } from '#lib/gallery/library-logins/library-people-manager.svelte.ts';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import AvatarEditModal from '#lib/modals/AvatarEditModal.svelte';
   import HelpAndFeedbackModal from '#lib/modals/HelpAndFeedbackModal.svelte';
@@ -34,7 +35,7 @@
     class="mx-4 mt-4 flex flex-col items-center justify-center gap-4 rounded-t-3xl bg-white p-4 dark:bg-immich-dark-primary/10"
   >
     <div class="relative">
-      <UserAvatar user={authManager.user} size="xl" />
+      <UserAvatar user={libraryPeopleManager.me} size="xl" />
       <div class="absolute inset-e-0 bottom-0 size-6 rounded-full">
         <IconButton
           color="primary"

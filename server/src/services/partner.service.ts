@@ -4,6 +4,7 @@ import { AuthDto } from 'src/dtos/auth.dto.js';
 import { PartnerCreateDto, PartnerResponseDto, PartnerSearchDto, PartnerUpdateDto } from 'src/dtos/partner.dto.js';
 import { mapUser } from 'src/dtos/user.dto.js';
 import { Permission, SharingDirection } from 'src/enum.js';
+import { refuseSharingWithLogins } from 'src/gallery/utils/library-login.js';
 import { PartnerIds } from 'src/repositories/partner.repository.js';
 import { Resource } from 'src/resource-paths.js';
 import { BaseService } from 'src/services/base.service.js';
@@ -23,6 +24,7 @@ export class PartnerService extends BaseService {
       throw new BadRequestException('Invalid user');
     }
 
+    await refuseSharingWithLogins(this.libraryLoginRepository, [sharedWithId]);
     const partner = await this.partnerRepository.create(partnerId);
     this.resourceRepository.send({ userIds: [auth.user.id, sharedWithId], changed: [Resource.partners()] });
     this.resourceRepository.send({ userIds: [sharedWithId], changed: [Resource.mapMarkers()] });

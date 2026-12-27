@@ -14,7 +14,14 @@ import { hash } from 'bcrypt';
 import { Kysely, sql } from 'kysely';
 import { randomBytes } from 'node:crypto';
 import type { AuthDto } from 'src/dtos/auth.dto.js';
-import { AssetVisibility, NotificationType, Permission, SyncRequestType, UserMetadataKey } from 'src/enum.js';
+import {
+  AlbumUserRole,
+  AssetVisibility,
+  NotificationType,
+  Permission,
+  SyncRequestType,
+  UserMetadataKey,
+} from 'src/enum.js';
 import { LibraryLoginRepository } from 'src/gallery/repositories/library-login.repository.js';
 import { LibraryLoginService } from 'src/gallery/services/library-login.service.js';
 import { AccessRepository } from 'src/repositories/access.repository.js';
@@ -29,6 +36,7 @@ import { EventRepository } from 'src/repositories/event.repository.js';
 import { JobRepository } from 'src/repositories/job.repository.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
 import { NotificationRepository } from 'src/repositories/notification.repository.js';
+import { PartnerRepository } from 'src/repositories/partner.repository.js';
 import { PersonRepository } from 'src/repositories/person.repository.js';
 import { ResourceRepository } from 'src/repositories/resource.repository.js';
 import { SessionRepository } from 'src/repositories/session.repository.js';
@@ -36,6 +44,7 @@ import { SharedLinkRepository } from 'src/repositories/shared-link.repository.js
 import { SharedSpaceRepository } from 'src/repositories/shared-space.repository.js';
 import { StorageRepository } from 'src/repositories/storage.repository.js';
 import { SystemMetadataRepository } from 'src/repositories/system-metadata.repository.js';
+import { UserGroupRepository } from 'src/repositories/user-group.repository.js';
 import { UserRepository } from 'src/repositories/user.repository.js';
 import { WebsocketRepository } from 'src/repositories/websocket.repository.js';
 import { DB } from 'src/schema/index.js';
@@ -44,8 +53,11 @@ import { ApiKeyService } from 'src/services/api-key.service.js';
 import { AssetService } from 'src/services/asset.service.js';
 import { AuthService } from 'src/services/auth.service.js';
 import { NotificationService } from 'src/services/notification.service.js';
+import { PartnerService } from 'src/services/partner.service.js';
 import { SessionService } from 'src/services/session.service.js';
+import { SharedSpaceService } from 'src/services/shared-space.service.js';
 import { TimelineService } from 'src/services/timeline.service.js';
+import { UserGroupService } from 'src/services/user-group.service.js';
 import { UserService } from 'src/services/user.service.js';
 import { SyncTestContext, newMediumService } from 'test/medium.factory.js';
 import { getKyselyDB } from 'test/utils.js';
@@ -73,11 +85,13 @@ const setup = async () => {
       DatabaseRepository,
       LibraryLoginRepository,
       NotificationRepository,
+      PartnerRepository,
       PersonRepository,
       SessionRepository,
       SharedLinkRepository,
       SharedSpaceRepository,
       SystemMetadataRepository,
+      UserGroupRepository,
       UserRepository,
     ],
     mock: [
@@ -158,6 +172,15 @@ const accountOf = async (userId: string) => {
     'notifications', (select jsonb_agg(to_jsonb(n) order by n.id) from notification n where "userId" = ${userId})
   ) as account`.execute(database);
   return rows[0].account;
+};
+
+/** In how many albums, spaces and partnerships someone else put this account. */
+const sharesOf = async (userId: string) => {
+  const { rows } = await sql<{ count: number }>`select (
+    (select count(*) from album_user where "userId" = ${userId}) +
+    (select count(*) from shared_space_member where "userId" = ${userId}) +
+    (select count(*) from partner where "sharedWithId" = ${userId}))::int as count`.execute(database);
+  return rows[0].count;
 };
 
 const service = (world: World) => world.ctx.getService(LibraryLoginService);
@@ -432,6 +455,104 @@ describe('library logins', () => {
     });
   });
 
+  // Nobody reaches a login by sharing with it: every way to add a person refuses one, whoever asks. "login" is the target
+  // that must be refused; "stranger" is an ordinary account and must be added.
+  describe('sharing with someone who works in another library', () => {
+    const REFUSAL = 'share with its owner instead';
+    type Share = (world: World, actor: Actor, targetId: string) => Promise<unknown>;
+    const ways: Record<string, Share> = {
+      'a new album': async ({ ctx, enter }, actor, userId) =>
+        ctx.getService(AlbumService).create(await enter(actor, Permission.AlbumCreate), {
+          albumName: 'Party',
+          albumUsers: [{ userId, role: AlbumUserRole.Editor }],
+        }),
+      'an album': async ({ ctx, enter }, actor, userId) => {
+        const auth = await enter(actor, Permission.AlbumUserCreate);
+        const { album } = await ctx.newAlbum({ ownerId: auth.user.id });
+        return ctx
+          .getService(AlbumService)
+          .addUsers(auth, album.id, { albumUsers: [{ userId, role: AlbumUserRole.Viewer }] });
+      },
+      'a space': async ({ ctx, enter }, actor, userId) => {
+        const auth = await enter(actor, Permission.SharedSpaceMemberCreate);
+        const { id } = await ctx.getService(SharedSpaceService).create(auth, { name: 'Family' });
+        return ctx.getService(SharedSpaceService).addMember(auth, id, { userId });
+      },
+      partner: async ({ ctx, enter }, actor, sharedWithId) =>
+        ctx.getService(PartnerService).create(await enter(actor, Permission.PartnerCreate), { sharedWithId }),
+    };
+
+    it.each(Object.keys(ways))('refuses a login and adds anyone else: %s', async (way) => {
+      const world = await setup();
+      const { ctx, login, adminLogin } = world;
+      const { user: stranger } = await ctx.newUser();
+      for (const actor of ['other account', 'owner', 'login (session)'] as Actor[]) {
+        // A login may share as the owner would, except make a partner.
+        const mayShare = way !== 'partner' || actor !== 'login (session)';
+        for (const { id } of [login, adminLogin]) {
+          await expect(ways[way](world, actor, id), actor).rejects.toThrow(
+            mayShare ? REFUSAL : 'Only the owner of this library',
+          );
+          expect(await sharesOf(id), actor).toBe(0);
+        }
+      }
+      await ways[way](world, 'other account', stranger.id);
+      expect(await sharesOf(stranger.id)).toBe(1);
+      await ways[way](world, 'other account', world.owner.id);
+      const ownShares = await sharesOf(world.owner.id);
+      expect(ownShares).toBeGreaterThan(0);
+    });
+
+    it('adds nobody when one of several is a login', async () => {
+      const { ctx, enter, login, other } = await setup();
+      const { user: stranger } = await ctx.newUser();
+      const { album } = await ctx.newAlbum({ ownerId: other.id });
+      const albumUsers = [stranger, login].map(({ id }) => ({ userId: id, role: AlbumUserRole.Viewer }));
+      const auth = await enter('other account', Permission.AlbumUserCreate);
+      await expect(ctx.getService(AlbumService).addUsers(auth, album.id, { albumUsers })).rejects.toThrow(REFUSAL);
+      expect(await sharesOf(stranger.id)).toBe(0);
+    });
+
+    it('keeps what was shared before, and offers logins to nobody', async () => {
+      const world = await setup();
+      const { ctx, enter, owner, login, adminLogin, other } = world;
+      const { user: joining } = await ctx.newUser();
+      const { user: stranger } = await ctx.newUser();
+      const { album } = await ctx.newAlbum({ ownerId: other.id });
+      await ctx.newAlbumUser({ albumId: album.id, userId: joining.id });
+      const auth = await enter('other account', Permission.UserRead);
+      const groups = ctx.getService(UserGroupService);
+      const group = await groups.create(auth, { name: 'Family' });
+      await groups.setMembers(auth, group.id, { userIds: [joining.id, stranger.id] });
+      const listed = async () => {
+        const users = await ctx.getService(UserService).search(auth);
+        return users.map(({ id }) => id);
+      };
+      const members = async () => {
+        const { members } = await groups.get(auth, group.id);
+        return members.map(({ userId }) => userId);
+      };
+      expect(await listed()).toContain(joining.id);
+      expect(await members()).toHaveLength(2);
+
+      await service(world).create({ userId: joining.id, ownerId: owner.id });
+      const users = await listed();
+      expect(users).toEqual(expect.arrayContaining([owner.id, other.id, stranger.id]));
+      for (const { id } of [login, adminLogin, joining]) {
+        expect(users).not.toContain(id);
+      }
+      expect(await members()).toEqual([stranger.id]);
+      // An older client sends the whole list again, with the member it already had.
+      const albumUsers = [joining, stranger].map(({ id }) => ({ userId: id, role: AlbumUserRole.Viewer }));
+      await ctx.getService(AlbumService).addUsers(auth, album.id, { albumUsers });
+      expect(await sharesOf(joining.id)).toBe(1);
+
+      await service(world).delete(joining.id);
+      expect(await listed()).toContain(joining.id);
+      expect(await members()).toHaveLength(2);
+    });
+  });
+
   describe('setting up a login', () => {
     it('signs the account out, and records what the owner added until then', async () => {
       const world = await setup();
@@ -459,7 +580,10 @@ describe('library logins', () => {
       await expect(create(login.id, other.id)).rejects.toThrow('already works in another');
       await expect(create(owner.id, other.id)).rejects.toThrow('Other accounts work');
       await expect(create(other.id, login.id)).rejects.toThrow('The owner works in another');
-      await expect(create(withPhotos.id, owner.id)).rejects.toThrow('photos of its own');
+      await expect(create(withPhotos.id, owner.id)).rejects.toMatchObject({
+        message: expect.stringContaining('photos of its own'),
+        response: { reason: 'has-photos' },
+      });
       const rows = await ctx.get(LibraryLoginRepository).getPeople(owner.id);
       expect(rows).toHaveLength(3);
     });

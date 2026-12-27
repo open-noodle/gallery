@@ -11,7 +11,7 @@ import { UserPreferencesResponseDto, UserPreferencesUpdateDto, mapPreferences } 
 import { CreateProfileImageResponseDto } from 'src/dtos/user-profile.dto.js';
 import { UserAdminResponseDto, UserResponseDto, UserUpdateMeDto, mapUser, mapUserAdmin } from 'src/dtos/user.dto.js';
 import { CacheControl, JobName, JobStatus, QueueName, StorageFolder, UserMetadataKey } from 'src/enum.js';
-import { asOwnAccount, libraryOwnerId } from 'src/gallery/utils/library-login.js';
+import { asOwnAccount, libraryOwnerId, withoutLogins } from 'src/gallery/utils/library-login.js';
 import { getDeletableUserS3Prefixes } from 'src/gallery/utils/storage-usage.js';
 import { getPasswordUpdate } from 'src/gallery/utils/update-me-password.js';
 import type { ArgOf } from 'src/repositories/event.repository.js';
@@ -44,6 +44,7 @@ export class UserService extends BaseService {
       users = authUser ? [authUser] : [];
     }
 
+    users = await withoutLogins(this.libraryLoginRepository, users);
     return users.map((user) => mapUser(user));
   }
 

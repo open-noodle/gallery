@@ -5,6 +5,8 @@
     createLibraryLogin,
     deleteLibraryLogin,
     getLibraryLogins,
+    getUserStatisticsAdmin,
+    isHttpError,
     searchUsersAdmin,
     type LibraryLoginResponseDto,
     type UserAdminResponseDto,
@@ -26,10 +28,25 @@
   let users = $state.raw<UserAdminResponseDto[]>([]);
   let selected = $state('');
   let isSaving = $state(false);
+  // An account with photos cannot work elsewhere, because it could no longer reach them. The counts leave locked photos
+  // out; the server looks at everything and has the last word.
+  let hasPhotos = $state(false);
 
   const load = async () => {
+    const { id } = user;
     try {
-      [logins, users] = await Promise.all([getLibraryLogins(), searchUsersAdmin({})]);
+      const [allLogins, allUsers, active, trashed] = await Promise.all([
+        getLibraryLogins(),
+        searchUsersAdmin({}),
+        getUserStatisticsAdmin({ id }),
+        getUserStatisticsAdmin({ id, isTrashed: true }),
+      ]);
+      if (id !== user.id) {
+        return;
+      }
+      logins = allLogins;
+      users = allUsers;
+      hasPhotos = active.total + trashed.total > 0;
     } catch (error) {
       handleError(error, $t('errors.unable_to_load_library_logins'));
     }
@@ -46,6 +63,15 @@
   const others = $derived(logins.filter(({ ownerId }) => ownerId === user.id));
   const owners = $derived(users.filter(({ id }) => id !== user.id && logins.every(({ userId }) => userId !== id)));
 
+  // An answer without a body of its own is not parsed, so its error arrives as text (see getServerErrorMessage).
+  const isRefusedForPhotos = (error: unknown) => {
+    if (!isHttpError(error)) {
+      return false;
+    }
+    const data: unknown = error.data;
+    return (typeof data === 'string' ? data : JSON.stringify(data ?? '')).includes('"reason":"has-photos"');
+  };
+
   const save = async (change: () => Promise<unknown>) => {
     isSaving = true;
     try {
@@ -53,7 +79,11 @@
       await load();
       selected = '';
     } catch (error) {
-      handleError(error, $t('errors.unable_to_change_library_login'));
+      if (isRefusedForPhotos(error)) {
+        hasPhotos = true;
+      } else {
+        handleError(error, $t('errors.unable_to_change_library_login'));
+      }
     } finally {
       isSaving = false;
     }
@@ -98,6 +128,8 @@
           values: { users: others.map(({ userId }) => getName(userId)).join(', ') },
         })}
       </Text>
+    {:else if hasPhotos}
+      <Text>{$t('admin.library_login_has_photos')}</Text>
     {:else}
       <Text>{$t('admin.library_login_description')}</Text>
       {#if owners.length > 0}

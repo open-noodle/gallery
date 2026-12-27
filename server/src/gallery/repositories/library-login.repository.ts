@@ -2,10 +2,10 @@ import { Injectable } from '@nestjs/common';
 import { Kysely, sql } from 'kysely';
 import { InjectKysely } from 'nestjs-kysely';
 import { columns, type TransactionHandle } from 'src/database.js';
-import { DummyValue, GenerateSql } from 'src/decorators.js';
+import { ChunkedArray, DummyValue, GenerateSql } from 'src/decorators.js';
 import { AssetVisibility } from 'src/enum.js';
 import { DB } from 'src/schema/index.js';
-import { asUuid } from 'src/utils/database.js';
+import { anyUuid, asUuid } from 'src/utils/database.js';
 
 export type LibraryLoginRow = { userId: string; ownerId: string; createdAt: Date };
 export type LibraryLoginProblem = 'has-photos' | 'has-logins' | 'owner-is-login' | 'taken';
@@ -24,6 +24,18 @@ export class LibraryLoginRepository {
       .select(['user.id', 'user.quotaSizeInBytes', 'user.quotaUsageInBytes'])
       .where('library_login.userId', '=', userId)
       .executeTakeFirst();
+  }
+
+  /** Which of these accounts work in another account's library. */
+  @GenerateSql({ params: [[DummyValue.UUID]] })
+  @ChunkedArray()
+  async getLogins(userIds: string[]): Promise<string[]> {
+    const rows = await this.db
+      .selectFrom('library_login')
+      .select('userId')
+      .where('userId', '=', anyUuid(userIds))
+      .execute();
+    return rows.map(({ userId }) => userId);
   }
 
   /** The owner first, then the other logins of the library; empty when nobody but the owner works in it. */
