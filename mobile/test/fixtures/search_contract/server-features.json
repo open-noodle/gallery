@@ -11,6 +11,7 @@
   },
   "response": {
     "body": {
+      "aiStars": true,
       "configFile": false,
       "dataSaverVideo": false,
       "duplicateDetection": false,

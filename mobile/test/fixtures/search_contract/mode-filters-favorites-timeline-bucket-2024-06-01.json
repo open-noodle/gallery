@@ -39,6 +39,9 @@
       "id": [
         "6111e1c0-b929-459a-89b7-fd4c0fd72087"
       ],
+      "isAiStarred": [
+        false
+      ],
       "isFavorite": [
         true
       ],

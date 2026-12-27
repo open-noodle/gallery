@@ -50,6 +50,10 @@
         "be34ebd3-73f1-4df4-8583-bef4fe31ffa1",
         "6111e1c0-b929-459a-89b7-fd4c0fd72087"
       ],
+      "isAiStarred": [
+        false,
+        false
+      ],
       "isFavorite": [
         false,
         true
