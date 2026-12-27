@@ -12,6 +12,7 @@
   import { PEOPLE_PAGE_SIZE, QueryParameter, SessionStorageKey } from '#lib/constants.ts';
   import Dropdown from '#lib/elements/Dropdown.svelte';
   import { isSpaceEditor, updatePersonName } from '#lib/gallery/people/person.service.ts';
+  import FaceReviewButton from '#lib/gallery/people/review/FaceReviewButton.svelte';
   import { searchPeopleWithSharedSpaces } from '#lib/gallery/people/space-person-name-merge.ts';
   import { getAllSpacesQuery } from '#lib/gallery/spaces/space.query.ts';
   import { PeopleFilterBy, PeopleSortBy, peopleViewSettings } from '#lib/gallery/stores/preferences.store.ts';
@@ -22,6 +23,7 @@
   import { queryClient } from '#lib/queries/client.ts';
   import { Route } from '#lib/route.ts';
   import { getPersonActions } from '#lib/services/person.service.ts';
+  import { mediaQueryManager } from '#lib/stores/media-query-manager.svelte.ts';
   import { locale } from '#lib/stores/preferences.store.ts';
   import { websocketEvents } from '#lib/stores/websocket.ts';
   import { handlePromiseError } from '#lib/utils.ts';
@@ -44,15 +46,15 @@
     type PeopleStatisticsResponseDto,
     type PersonResponseDto,
   } from '@immich/sdk';
-  import { Button, Icon, modalManager, toastManager } from '@immich/ui';
+  import { Icon, modalManager, toastManager } from '@immich/ui';
   import {
     mdiAccountGroupOutline,
     mdiAccountMultipleCheckOutline,
     mdiAccountMultipleOutline,
     mdiAccountOff,
-    mdiAccountQuestionOutline,
     mdiDotsVertical,
     mdiEyeOutline,
+    mdiFaceRecognition,
     mdiPaw,
     mdiSortAlphabeticalAscending,
     mdiSortNumericDescending,
@@ -422,6 +424,10 @@
     canEditPersonalProfile: isPersonalPrimary(person),
   });
 
+  // On a narrower window the title needs the room, so Review faces goes into the menu.
+  const hasHeaderRoom = $derived(mediaQueryManager.isFullSidebar);
+  const canReviewFaces = $derived(!!featureFlagsManager.valueOrUndefined?.faceReview);
+
   const onNameChangeSubmit = async (name: string, targetPerson: PersonResponseDto) => {
     editingPerson = targetPerson;
     newName = name;
@@ -525,7 +531,7 @@
     {#if hasPeopleControls}
       <div class="flex items-center justify-center gap-2">
         <div class="hidden sm:block">
-          <div class="h-10 w-40 lg:w-80">
+          <div class="h-10 w-40 xl:w-80">
             <SearchPeople
               bind:this={searchPeopleElement}
               type="searchBar"
@@ -552,31 +558,15 @@
           onSelect={(sortBy) => handlePromiseError(handleSortChange(sortBy))}
           render={(sortBy) => ({ title: peopleSortByNames[sortBy], icon: peopleSortIcons[sortBy] })}
         />
-        {#if featureFlagsManager.valueOrUndefined?.faceReview}
-          <Button
-            leadingIcon={mdiAccountQuestionOutline}
-            href={Route.faceReview()}
-            size="small"
-            variant="ghost"
-            color="secondary"
-            class="whitespace-nowrap"
-            data-testid="face-review-link"
-          >
-            {$t('face_review')}
-          </Button>
+        {#if canReviewFaces && hasHeaderRoom}
+          <FaceReviewButton />
         {/if}
-        <Button
-          leadingIcon={mdiEyeOutline}
-          onclick={() => goto('/people/manage')}
-          size="small"
-          variant="ghost"
-          color="secondary"
-          aria-label={$t('show_and_hide_people')}
-          title={$t('show_and_hide_people')}
-        >
-          <!-- a phone has room for the icon only -->
-          <span class="hidden sm:inline">{$t('show_and_hide_people')}</span>
-        </Button>
+        <ButtonContextMenu icon={mdiDotsVertical} title={$t('menu')} align="top-right" direction="left" size="medium">
+          {#if canReviewFaces && !hasHeaderRoom}
+            <MenuOption href={Route.faceReview()} icon={mdiFaceRecognition} text={$t('face_review')} />
+          {/if}
+          <MenuOption href="/people/manage" icon={mdiEyeOutline} text={$t('show_and_hide_people')} />
+        </ButtonContextMenu>
       </div>
     {/if}
   {/snippet}

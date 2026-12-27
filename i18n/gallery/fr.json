@@ -1430,6 +1430,7 @@
   "face_review_photo_alt": "La photo entière, avec le visage encadré",
   "face_review_same": "La même",
   "face_review_save_error": "{count, plural, one {# réponse n'a pas pu être enregistrée. La question est de retour.} other {# réponses n'ont pas pu être enregistrées. Les questions sont de retour.}}",
+  "face_review_save_error_left": "{count, plural, one {# réponse n'a pas pu être enregistrée. La question vous sera reposée dans « Examiner les visages ».} other {# réponses n'ont pas pu être enregistrées. Les questions vous seront reposées dans « Examiner les visages ».}}",
   "face_review_save_now": "Enregistrer maintenant",
   "face_review_show_photo": "Afficher la photo entière",
   "face_review_show_skipped": "{count, plural, one {Afficher # question passée} other {Afficher # questions passées}}",

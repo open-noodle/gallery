@@ -45,6 +45,7 @@
   let naming = $state(false);
   /** A dialog is open on top, so the review's keys must not answer the question behind it. */
   let overlays = $state(0);
+  let leaving = false;
 
   const question = $derived(manager.current);
   const isGroup = $derived(question?.kind === FaceReviewKind.Group);
@@ -74,7 +75,6 @@
     }
   });
 
-  let leaving = false;
   beforeNavigate((navigation) => {
     const { to } = navigation;
     if (navigation.willUnload || leaving || manager.unsavedCount === 0 || !to) {
@@ -99,7 +99,9 @@
     }
     const count = errors.filter(({ error }) => error !== CrossOwnerMergeErrorCode.Blocked).length;
     if (count > 0) {
-      toastManager.danger($t('face_review_save_error', { values: { count } }));
+      // Once the page is left, nobody sees the question come back.
+      const message = leaving ? 'face_review_save_error_left' : 'face_review_save_error';
+      toastManager.danger($t(message, { values: { count } }));
     }
   }
 
@@ -240,7 +242,7 @@
     />
   {/snippet}
 
-  <section class="mx-auto flex min-h-full max-w-4xl flex-col px-4 pt-2 lg:pt-6">
+  <section class="review mx-auto flex min-h-full max-w-4xl flex-col px-4 pt-2 xl:pt-4">
     <!-- What happened last, and that it can still be taken back. It keeps its height, so nothing moves. -->
     <div class="flex h-11 items-center justify-between gap-2 text-sm text-gray-600 dark:text-gray-300">
       <span class="shrink-0 tabular-nums" data-testid="face-review-left">
@@ -283,7 +285,7 @@
       </div>
 
       <div class="mt-4 flex justify-center gap-3 sm:gap-8" data-testid="face-review-question" data-id={question.id}>
-        <figure class={['flex min-w-0 flex-col gap-2', match ? 'w-1/2 max-w-72' : 'w-2/3 max-w-72']}>
+        <figure class={['face flex min-w-0 flex-col gap-2', match ? 'w-1/2' : 'w-2/3']}>
           <button
             type="button"
             class="aspect-square w-full overflow-hidden rounded-2xl bg-gray-200 dark:bg-gray-800"
@@ -314,7 +316,7 @@
         </figure>
 
         {#if match}
-          <figure class="flex w-1/2 max-w-72 min-w-0 flex-col gap-2">
+          <figure class="face flex w-1/2 min-w-0 flex-col gap-2">
             <div class="aspect-square w-full overflow-hidden rounded-2xl bg-gray-200 dark:bg-gray-800">
               {#key match.id}
                 <img src={personThumbnail(match)} alt={match.name} class="size-full object-cover" draggable="false" />
@@ -327,28 +329,28 @@
         {/if}
       </div>
 
-      <p class="mt-2 text-center text-xs text-gray-500 dark:text-gray-400">{$t('face_review_tap_for_photo')}</p>
+      <p class="hint mt-2 text-center text-xs text-gray-500 dark:text-gray-400">{$t('face_review_tap_for_photo')}</p>
 
-      {#if others.length > 0 && !naming}
-        <div class="mt-4 flex flex-wrap items-center justify-center gap-2">
-          <span class="text-sm text-gray-600 dark:text-gray-300">{$t('face_review_or_is_it')}</span>
-          {#each others as person, index (person.id)}
-            <button
-              type="button"
-              class="flex min-h-11 max-w-44 items-center gap-2 rounded-full border border-gray-300 py-1 ps-1 pe-4 hover:bg-gray-100 dark:border-gray-600 dark:hover:bg-gray-800"
-              data-testid="face-review-other"
-              onclick={() => same(person)}
-            >
-              <img src={personThumbnail(person)} alt="" class="size-9 rounded-full object-cover" />
-              <span class="truncate text-sm">{person.name}</span>
-              <ShortcutKeycap key={String(index + 1)} />
-            </button>
-          {/each}
-        </div>
-      {/if}
-
-      <!-- Within reach of a thumb on a phone; under the faces where there is room. -->
-      <div class="sticky bottom-0 mt-auto flex flex-col gap-2 bg-light py-4 lg:mt-6" data-testid="face-review-actions">
+      <!-- Within reach of a thumb on a phone; under the faces where there is room. Everything that answers is in here,
+           so nothing to choose from can be hidden behind it. -->
+      <div class="actions bottom-0 mt-auto flex flex-col gap-2 bg-light py-4 lg:mt-4" data-testid="face-review-actions">
+        {#if others.length > 0 && !naming}
+          <div class="others mb-2 flex flex-wrap items-center justify-center gap-2">
+            <span class="shrink-0 text-sm text-gray-600 dark:text-gray-300">{$t('face_review_or_is_it')}</span>
+            {#each others as person, index (person.id)}
+              <button
+                type="button"
+                class="flex min-h-11 max-w-44 min-w-0 items-center gap-2 rounded-full border border-gray-300 py-1 ps-1 pe-4 hover:bg-gray-100 dark:border-gray-600 dark:hover:bg-gray-800"
+                data-testid="face-review-other"
+                onclick={() => same(person)}
+              >
+                <img src={personThumbnail(person)} alt="" class="size-9 shrink-0 rounded-full object-cover" />
+                <span class="truncate text-sm">{person.name}</span>
+                <ShortcutKeycap key={String(index + 1)} />
+              </button>
+            {/each}
+          </div>
+        {/if}
         {#if naming || !match}
           <div class="mx-auto w-full max-w-md">
             <FaceReviewNameBox
@@ -427,7 +429,7 @@
             <ShortcutKeycap key="→" class="ms-1" />
           </Button>
         </div>
-        <p class="min-h-4 text-center text-xs text-gray-500 dark:text-gray-400" data-testid="face-review-unsaved">
+        <p class="note min-h-4 text-center text-xs text-gray-500 dark:text-gray-400" data-testid="face-review-unsaved">
           {#if manager.unsavedCount > 0}
             {$t('face_review_unsaved', { values: { count: manager.unsavedCount } })}
           {/if}
@@ -478,3 +480,48 @@
     {/if}
   </section>
 </UserPageLayout>
+
+<style>
+  /* The faces take the height that is left, so the question and every answer fit in the window together. */
+  .face {
+    max-width: clamp(5.5rem, (100dvh - var(--rest, 36rem)) / 1.2, 18rem);
+  }
+
+  .actions {
+    position: sticky;
+  }
+
+  @media (max-height: 719px) {
+    .review {
+      padding-top: 0;
+    }
+
+    .face {
+      --rest: 30.5rem;
+    }
+
+    .actions {
+      gap: 0.25rem;
+      margin-top: auto;
+      padding-block: 0.5rem;
+    }
+
+    .others {
+      flex-wrap: nowrap;
+      margin-bottom: 0.25rem;
+    }
+
+    /* Said elsewhere too: the faces have a label, and Undo shows that an answer can be taken back. */
+    .hint,
+    .note {
+      display: none;
+    }
+  }
+
+  /* A phone on its side: the bar would cover the faces, so it scrolls with them. */
+  @media (max-height: 559px) {
+    .actions {
+      position: static;
+    }
+  }
+</style>

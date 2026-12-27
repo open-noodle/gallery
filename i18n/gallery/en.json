@@ -1432,6 +1432,7 @@
   "face_review_photo_alt": "The whole photo, with the face marked",
   "face_review_same": "Same",
   "face_review_save_error": "{count, plural, one {# answer could not be saved. The question is back.} other {# answers could not be saved. The questions are back.}}",
+  "face_review_save_error_left": "{count, plural, one {# answer could not be saved. You will be asked again in Review faces.} other {# answers could not be saved. You will be asked again in Review faces.}}",
   "face_review_save_now": "Save now",
   "face_review_show_photo": "Show the whole photo",
   "face_review_show_skipped": "{count, plural, one {Show # skipped question} other {Show # skipped questions}}",

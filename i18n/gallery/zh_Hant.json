@@ -1443,6 +1443,7 @@
   "face_review_photo_alt": "整張相片，已標出臉孔",
   "face_review_same": "同一人",
   "face_review_save_error": "{count, plural, other {有 # 個回答未能儲存，問題已放回清單。}}",
+  "face_review_save_error_left": "{count, plural, other {有 # 個回答未能儲存，相關問題會再次出現在「審查臉孔」中。}}",
   "face_review_save_now": "立即儲存",
   "face_review_show_photo": "顯示整張相片",
   "face_review_show_skipped": "{count, plural, other {顯示 # 個略過的問題}}",

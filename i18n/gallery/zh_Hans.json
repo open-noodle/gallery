@@ -1445,6 +1445,7 @@
   "face_review_photo_alt": "整张照片，已标出人脸",
   "face_review_same": "同一人",
   "face_review_save_error": "{count, plural, other {有 # 个回答未能保存，问题已放回列表。}}",
+  "face_review_save_error_left": "{count, plural, other {有 # 个回答未能保存，相关问题会再次出现在“审查人脸”中。}}",
   "face_review_save_now": "立即保存",
   "face_review_show_photo": "显示整张照片",
   "face_review_show_skipped": "{count, plural, other {显示 # 个跳过的问题}}",

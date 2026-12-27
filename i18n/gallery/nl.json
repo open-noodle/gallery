@@ -1431,6 +1431,7 @@
   "face_review_photo_alt": "De hele foto, met het gezicht gemarkeerd",
   "face_review_same": "Dezelfde",
   "face_review_save_error": "{count, plural, one {# antwoord kon niet worden opgeslagen. De vraag staat er weer.} other {# antwoorden konden niet worden opgeslagen. De vragen staan er weer.}}",
+  "face_review_save_error_left": "{count, plural, one {# antwoord kon niet worden opgeslagen. De vraag komt terug bij ‘Gezichten beoordelen’.} other {# antwoorden konden niet worden opgeslagen. De vragen komen terug bij ‘Gezichten beoordelen’.}}",
   "face_review_save_now": "Nu opslaan",
   "face_review_show_photo": "Hele foto tonen",
   "face_review_show_skipped": "{count, plural, one {# overgeslagen vraag tonen} other {# overgeslagen vragen tonen}}",

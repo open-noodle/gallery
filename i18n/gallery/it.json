@@ -1430,6 +1430,7 @@
   "face_review_photo_alt": "La foto intera, con il volto evidenziato",
   "face_review_same": "La stessa",
   "face_review_save_error": "{count, plural, one {Impossibile salvare # risposta. La domanda è di nuovo in elenco.} other {Impossibile salvare # risposte. Le domande sono di nuovo in elenco.}}",
+  "face_review_save_error_left": "{count, plural, one {Impossibile salvare # risposta. Ritroverai la domanda in \"Esamina i volti\".} other {Impossibile salvare # risposte. Ritroverai le domande in \"Esamina i volti\".}}",
   "face_review_save_now": "Salva ora",
   "face_review_show_photo": "Mostra la foto intera",
   "face_review_show_skipped": "{count, plural, one {Mostra # domanda saltata} other {Mostra # domande saltate}}",

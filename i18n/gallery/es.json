@@ -1430,6 +1430,7 @@
   "face_review_photo_alt": "La foto completa, con la cara marcada",
   "face_review_same": "La misma",
   "face_review_save_error": "{count, plural, one {No se pudo guardar # respuesta. La pregunta ha vuelto.} other {No se pudieron guardar # respuestas. Las preguntas han vuelto.}}",
+  "face_review_save_error_left": "{count, plural, one {No se pudo guardar # respuesta. La pregunta volverá a aparecer en «Revisar caras».} other {No se pudieron guardar # respuestas. Las preguntas volverán a aparecer en «Revisar caras».}}",
   "face_review_save_now": "Guardar ahora",
   "face_review_show_photo": "Mostrar la foto completa",
   "face_review_show_skipped": "{count, plural, one {Mostrar # pregunta omitida} other {Mostrar # preguntas omitidas}}",

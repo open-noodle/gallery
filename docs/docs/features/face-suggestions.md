@@ -52,7 +52,7 @@ Each action button shows its key. Press <kbd>?</kbd> during a review to list the
 
 ## Reviewing everyone in one place
 
-**People → Review faces** puts all open questions into one queue, so you do not have to visit people one by one. It covers two kinds:
+**People → Review faces** (in the three-dot menu on a narrow screen) puts all open questions into one queue, so you do not have to visit people one by one. It covers two kinds:
 
 - **Whole groups without a name.** One answer names the group, or merges all of its photos into the person it belongs to.
 - **Single faces**, the same suggestions as on a person's page.

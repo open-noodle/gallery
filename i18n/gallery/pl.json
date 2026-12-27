@@ -1430,6 +1430,7 @@
   "face_review_photo_alt": "Całe zdjęcie z zaznaczoną twarzą",
   "face_review_same": "Ta sama osoba",
   "face_review_save_error": "{count, plural, one {Nie udało się zapisać # odpowiedzi. Pytanie wróciło na listę.} other {Nie udało się zapisać # odpowiedzi. Pytania wróciły na listę.}}",
+  "face_review_save_error_left": "{count, plural, one {Nie udało się zapisać # odpowiedzi. Pytanie pojawi się ponownie w „Sprawdź twarze”.} other {Nie udało się zapisać # odpowiedzi. Pytania pojawią się ponownie w „Sprawdź twarze”.}}",
   "face_review_save_now": "Zapisz teraz",
   "face_review_show_photo": "Pokaż całe zdjęcie",
   "face_review_show_skipped": "{count, plural, one {Pokaż # pominięte pytanie} few {Pokaż # pominięte pytania} many {Pokaż # pominiętych pytań} other {Pokaż # pominiętego pytania}}",

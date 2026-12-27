@@ -1432,6 +1432,7 @@
   "face_review_photo_alt": "Das ganze Foto mit markiertem Gesicht",
   "face_review_same": "Gleiche Person",
   "face_review_save_error": "{count, plural, one {# Antwort konnte nicht gespeichert werden. Die Frage ist wieder da.} other {# Antworten konnten nicht gespeichert werden. Die Fragen sind wieder da.}}",
+  "face_review_save_error_left": "{count, plural, one {# Antwort konnte nicht gespeichert werden. Die Frage kommt unter „Gesichter überprüfen“ wieder.} other {# Antworten konnten nicht gespeichert werden. Die Fragen kommen unter „Gesichter überprüfen“ wieder.}}",
   "face_review_save_now": "Jetzt speichern",
   "face_review_show_photo": "Ganzes Foto anzeigen",
   "face_review_show_skipped": "{count, plural, one {# übersprungene Frage zeigen} other {# übersprungene Fragen zeigen}}",
