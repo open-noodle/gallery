@@ -53,5 +53,6 @@ const List<FeatureHighlight> galleryFeatureMessageHighlights = [
   // enum's title/body switch (`t.person_picture_title` / `_body`) instead of titleKey/bodyKey. The
   // seam this file exists for is unchanged: the BATCH and the VERSION stay fork-owned here.
   FeatureHighlight.personPicture,
+  FeatureHighlight.personSearch,
   FeatureHighlight.backupPictures,
 ];

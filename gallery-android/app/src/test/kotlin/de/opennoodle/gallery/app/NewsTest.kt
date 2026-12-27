@@ -34,7 +34,7 @@ class NewsTest {
     assertEquals("a link that was opened", NewsStep.Nothing, step(navigation = Navigation(pages = listOf(Page(0, Route.People)))))
     assertEquals(NewsStep.Nothing, step(settings = AppSettings(readOnly = true)))
     assertEquals("not known yet", NewsStep.Nothing, step(server = Capabilities.Unknown))
-    assertEquals("stock Immich: the backup page is the same there", NewsStep.Show, step(server = Capabilities(loaded = true)))
+    assertEquals("stock Immich, which this batch is for too", NewsStep.Show, step(server = Capabilities(loaded = true)))
   }
 
   @Test

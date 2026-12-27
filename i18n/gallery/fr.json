@@ -1808,6 +1808,8 @@
   },
   "person_picture_body": "Sur la page d'une personne, ouvrez le menu et touchez « Sélectionner la photo de profil de cette personne » pour choisir la photo qui la représente. Ou ouvrez l'une de ses photos depuis cette page et touchez « Définir comme photo mise en avant » dans le menu.",
   "person_picture_title": "Choisir la photo d'une personne",
+  "person_search_body": "Ouvrez une personne et touchez Recherche en bas pour ne chercher que parmi ses photos, par exemple des vidéos ou une date. Cela fonctionne d'où que vous ouvriez sa page.",
+  "person_search_title": "Rechercher parmi les photos d'une personne",
   "person_type_changed": "Type de personne modifié.",
   "person_unavailable_description": "Elle a peut-être été masquée, ou vous n'y avez plus accès.",
   "person_unavailable_title": "Cette personne n'est pas disponible",

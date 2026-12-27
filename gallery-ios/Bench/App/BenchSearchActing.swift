@@ -15,8 +15,7 @@ import UITimeline
 
 /// Acting from the search field in the bench's shell, wired as `App/SearchActionsWiring.swift` wires the app:
 /// the selection's actions and bar over the bundled library, the results actions, Go to, adding to a named album or space and
-/// creating an album through the bench's own albums and spaces, the viewer with Similar photos, a photo's tag chips and a
-/// person's page with Search.
+/// creating an album through the bench's own albums and spaces, the viewer with Similar photos and a photo's tag chips.
 @MainActor final class BenchSearchActing {
   let viewing: Viewing
   let acting: Acting
@@ -108,7 +107,6 @@ import UITimeline
       viewing?.open?.close()
       shell.searchLibrary(.tag(tag))
     }
-    peopling.book.hooks.search = { person in shell.searchLibrary(.person(person)) }
   }
 
   /// The selection bar's search button: search opens with the selection, its actions first.

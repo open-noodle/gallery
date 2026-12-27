@@ -1808,6 +1808,8 @@
   },
   "person_picture_body": "Tik op de pagina van een persoon in het menu op 'Selecteer uitgelichte foto' om de foto te kiezen die voor die persoon wordt getoond. Of open daar een van de foto's en tik in het menu op 'Instellen als uitgelichte foto'.",
   "person_picture_title": "Kies de foto van een persoon",
+  "person_search_body": "Open een persoon en tik onderaan op Zoeken om alleen in de foto's van die persoon te zoeken, bijvoorbeeld naar video's of een datum. Het werkt waarvandaan je de pagina ook opent.",
+  "person_search_title": "Zoeken in de foto's van een persoon",
   "person_type_changed": "Persoonstype gewijzigd.",
   "person_unavailable_description": "Deze persoon is mogelijk verborgen, of je hebt geen toegang meer.",
   "person_unavailable_title": "Deze persoon is niet beschikbaar",

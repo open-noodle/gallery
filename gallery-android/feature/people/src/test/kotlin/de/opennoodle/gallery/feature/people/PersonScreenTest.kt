@@ -4,6 +4,8 @@ import de.opennoodle.gallery.core.model.RemoteId
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.assertIsSelected
 import androidx.activity.ComponentActivity
+import androidx.compose.material3.Text
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -39,9 +41,15 @@ import de.opennoodle.gallery.core.image.ImageError
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.RowKey
 import de.opennoodle.gallery.core.model.SpaceRole
+import de.opennoodle.gallery.ui.design.shell.LocalPageDock
+import de.opennoodle.gallery.ui.design.shell.LocalTitleSlot
+import de.opennoodle.gallery.ui.design.shell.PageDock
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
 import org.junit.Assert.assertEquals
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.getBoundsInRoot
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -165,6 +173,41 @@ class PersonScreenTest {
     show(ann, online = false)
     compose.onNodeWithTag("person-more").performClick()
     compose.onNodeWithTag("option-picture").assertIsNotEnabled()
+  }
+
+  // The dock
+
+  @Test
+  fun `it stands over the dock, whatever it shows, and searching moves nothing on it`() {
+    val dock = PageDock()
+    var searched by mutableStateOf(false)
+    state = state(null)
+    compose.setContent {
+      CompositionLocalProvider(LocalPageDock provides dock, LocalTitleSlot provides if (searched) ({ Text("3 results") }) else null) {
+        Window { PersonScreen(state, DrawnFaces(), grid, actions, today = today) }
+      }
+    }
+    compose.waitForIdle()
+    assertTrue(dock.wanted)
+    change(state(ann))
+    assertTrue(dock.wanted)
+    val before = compose.onNodeWithTag("person-header").assertIsDisplayed().getBoundsInRoot()
+    searched = true
+    compose.waitForIdle()
+    compose.onNodeWithText("3 results").assertIsDisplayed()
+    assertEquals(before, compose.onNodeWithTag("person-header").assertIsDisplayed().getBoundsInRoot())
+    compose.onAllNodes(hasContentDescription("Search")).assertCountEquals(0)
+    searched = false
+    compose.waitForIdle()
+    assertEquals(before, compose.onNodeWithTag("person-header").getBoundsInRoot())
+  }
+
+  @Test
+  fun `who they are stands right under the bar`() {
+    show(ann)
+    val bar = compose.onNodeWithTag("person-more").getBoundsInRoot()
+    val header = compose.onNodeWithTag("person-header").getBoundsInRoot()
+    assertTrue("$header under $bar", header.top >= bar.bottom && header.top - bar.bottom <= 32.dp)
   }
 
   // Who they are
@@ -399,6 +442,16 @@ class PersonScreenTest {
     compose.onAllNodesWithTag("person-video")[1].performClick()
     compose.waitForIdle()
     assertEquals(listOf(Triple(de.opennoodle.gallery.core.api.TimelineScope.Main() as de.opennoodle.gallery.core.api.TimelineScope, RowKey(0, 7), ann.ref)), opened)
+  }
+
+  @Test
+  fun `their videos stay apart while they are searched, but not above results that are those videos`() {
+    state = state(ann, withVideos())
+    compose.setContent { CompositionLocalProvider(LocalTitleSlot provides { Text("results") }) { Window { PersonScreen(state, DrawnFaces(), grid, actions, today = today, videos = videos()) } } }
+    compose.onNodeWithTag("person-videos").assertExists()
+    change(state(ann, withVideos((0..11).toSet())))
+    gone("person-videos")
+    compose.onNodeWithTag("person-header").assertIsDisplayed()
   }
 
   @Test
