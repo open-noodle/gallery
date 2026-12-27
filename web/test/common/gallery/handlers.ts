@@ -31,6 +31,8 @@ export const galleryHandlers = (data: MockData): Handlers => ({
   getSpatialSceneChoices: () => ({ json: { count: 0 } }),
   // Every mounted thumbnail asks which spaces hold its asset (the space badge); none here.
   getAssetSpaces: () => ({ json: { assets: [] } }),
+  // Loaded after every sign-in; the library has no logins but its owner here.
+  getLibraryPeople: () => ({ json: { ownerId: data.user.id, loginId: data.user.id, people: [] } }),
   getFilterSuggestions: () => ({
     json: {
       cameraMakes: [],
