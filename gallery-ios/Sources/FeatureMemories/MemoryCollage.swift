@@ -122,7 +122,12 @@ struct CollagePage: Equatable {
   }
 }
 
-/// A photo's place on its slide, in shares of it, from where reading begins.
+extension CGSize {
+  /// Width by height.
+  var shape: Double { width / max(1, height) }
+}
+
+/// A photo's place in the part of the slide that is shared, in shares of it, from where reading begins.
 struct CollagePlace: Equatable {
   var x, y, width, height: Double
 

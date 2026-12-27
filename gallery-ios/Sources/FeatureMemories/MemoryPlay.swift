@@ -34,7 +34,7 @@ public final class MemoryPlay {
   public private(set) var isWaiting = false
   private var waited = 0.0
 
-  /// The screen's, width by height: it decides which photos share a slide. 0 until it is known, and then none do.
+  /// Of what a collage has of the screen, width by height: it decides which photos share a slide. 0 until it is known, and then none do.
   public var shape = 0.0 {
     didSet {
       guard shape != oldValue else { return }

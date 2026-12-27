@@ -365,7 +365,7 @@ public final class MemoryViewController: UIViewController, UIGestureRecognizerDe
     guard size.width > 0, size.height > 0 else { return }
     stage.size = size
     stage.isRightToLeft = isRightToLeft
-    let shape = size.width / size.height
+    let shape = MemoryStage.collage(size).shape
     if play.shape != shape {
       closeChooser()
       play.shape = shape

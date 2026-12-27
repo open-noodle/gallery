@@ -60,6 +60,7 @@ final class MemoryPageView: UIView {
       shown[k] = nil
     }
     guard first <= last else { return }
+    let shape = MemoryStage.collage(screen).shape, shared = MemoryStage.collage(in: bounds.size, screen: screen)
     for k in first...last {
       let page = slides[k]
       let shots = shown[k]?.shots ?? {
@@ -70,10 +71,10 @@ final class MemoryPageView: UIView {
       }()
       let x = offset(k) * MemoryStage.step(screen.width) * (isRightToLeft ? -1 : 1), whole = CGRect(origin: CGPoint(x: x, y: 0), size: bounds.size)
       let places = page.isShared
-        ? CollagePlace.places(memory.photos[page.photos].map(CollagePhoto.init), shape: screen.width / max(1, screen.height)) : [.whole]
+        ? CollagePlace.places(memory.photos[page.photos].map(CollagePhoto.init), shape: shape) : [.whole]
       for (shot, place) in zip(shots, places) {
         shot.layer.zPosition = k == slide ? 1 : 0
-        shot.place(place.frame(in: whole.size, isRightToLeft: isRightToLeft).offsetBy(dx: x, dy: 0), on: whole, screen: screen)
+        shot.place(place.frame(in: page.isShared ? shared : whole.size, isRightToLeft: isRightToLeft).offsetBy(dx: x, dy: 0), on: whole, screen: screen)
         shot.isHidden = abs(x) >= max(bounds.width, screen.width) && k != slide
       }
     }

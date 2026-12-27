@@ -22,6 +22,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -144,6 +145,10 @@ internal class PlayerState(val play: MemoryPlay, val stage: MemoryStage, val sco
   var covered by mutableStateOf(false)
   var clipBusy by mutableStateOf(false)
   var size by mutableStateOf(Size(1f, 1f))
+
+  /** Below the photos of a collage, for the buttons and the writing: those lie on none of them. */
+  var foot by mutableFloatStateOf(0f)
+    private set
   var origin = Offset.Zero
   var direction = 1
 
@@ -194,9 +199,10 @@ internal class PlayerState(val play: MemoryPlay, val stage: MemoryStage, val sco
   }
 
   /** The window has another shape, and other photos may share a slide. */
-  fun fit(to: Size) {
+  fun fit(to: Size, foot: Float) {
     size = to
-    if (to.height > 0 && play.fit(to.width.toDouble() / to.height)) {
+    this.foot = foot
+    if (to.height > foot && play.fit(to.width.toDouble() / (to.height - foot))) {
       out = null
       picking = null
     }
@@ -400,6 +406,8 @@ private fun Player(stage: MemoryStage, play: MemoryPlay, covered: Boolean, modif
   val view = LocalView.current
   val density = LocalDensity.current.density
   val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+  // The buttons are 48 high, 14 above the bar, and the title is higher.
+  val foot = WindowInsets.safeDrawing.getBottom(LocalDensity.current) + FOOT * density
   val words = rememberWords()
   val online by stage.online.collectAsStateWithLifecycle()
   val state = remember(policy) { PlayerState(play, stage, scope, policy) }
@@ -458,10 +466,12 @@ private fun Player(stage: MemoryStage, play: MemoryPlay, covered: Boolean, modif
     (listOf(words.title(reel.memory, reel.shot.details), place) + words.line(reel.slide)).joinToString(", ")
   }
   val pane = tr(S.memories)
+  // The bars may tell their size after the first frame.
+  LaunchedEffect(state, foot) { if (placed) state.fit(state.size, foot) }
   Box(
     modifier.fillMaxSize().graphicsLayer { alpha = state.appear.value }
       .onGloballyPositioned {
-        state.fit(Size(it.size.width.toFloat(), it.size.height.toFloat()))
+        state.fit(Size(it.size.width.toFloat(), it.size.height.toFloat()), foot)
         state.origin = it.positionInWindow()
         placed = true
       }
@@ -601,6 +611,9 @@ private fun Loading(state: PlayerState, online: Boolean) {
     play.loaded().forEach { if (it !in keep) it.drop() }
   }
 }
+
+/** What the photos of a collage leave free above the bar, in dp. */
+private const val FOOT = 92f
 
 private const val AHEAD = 2
 private const val SMALL = 4

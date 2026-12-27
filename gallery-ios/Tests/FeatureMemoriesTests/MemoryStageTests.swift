@@ -289,6 +289,20 @@ struct MemoryStageTests {
 
   // MARK: Reduced motion
 
+  @Test func noPhotoOfACollageReachesTheButtons() {
+    let screen = CGSize(width: 402, height: 874), whole = MemoryStage.collage(screen)
+    // The buttons are 48 high, 20 above the edge.
+    #expect(whole.height <= screen.height - 48 - 20 && MemoryStage.collage(in: screen, screen: screen) == whole)
+    let photos = [(3000, 4000), (4000, 3000), (3000, 4000)].enumerated().map { CollagePhoto(width: $1.0, height: $1.1, isVideo: false, at: Int64($0) * 60_000) }
+    let places = CollagePlace.places(photos, shape: whole.shape).map { $0.frame(in: whole, isRightToLeft: false) }
+    #expect(places.count == 3 && places.allSatisfy { $0.maxY <= whole.height } && places.contains { $0.maxY == whole.height })
+    // In its card it has no foot, and on the way less of one.
+    let card = CGSize(width: 154, height: 206), half = CGSize(width: 300, height: 552)
+    #expect(MemoryStage.collage(in: card, screen: screen) == card)
+    let foot = half.height - MemoryStage.collage(in: half, screen: screen).height
+    #expect(foot > 0 && foot < screen.height - whole.height)
+  }
+
   @Test func reducedNothingTravelsButTheFinger() {
     var s = stage()
     s.grow.snap(to: 0)

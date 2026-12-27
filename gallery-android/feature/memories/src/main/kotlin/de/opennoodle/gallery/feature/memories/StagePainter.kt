@@ -96,14 +96,15 @@ private class StagePainter(private val m: PlayerState, private val density: Floa
     s.hash?.let { put(c, it, on, a * .62f) }
   }
 
-  /** Where the [k]th photo of a slide that several share goes in [on]: half a seam from each neighbour. */
+  /** Where the [k]th photo of a slide that several share goes in [on]: above its foot, half a seam from each neighbour. A card has no foot. */
   private fun cell(s: Slide, k: Int, on: RectF, out: RectF) {
     val p = s.places[k]
     val x = if (rtl) 1 - p.x - p.width else p.x
     val half = SEAM * density / 2
+    val height = on.height() * (1 - m.foot / m.size.height * m.open.coerceIn(0f, 1f))
     out.set(
-      on.left + (x * on.width()).toFloat() + if (x > .001) half else 0f, on.top + (p.y * on.height()).toFloat() + if (p.y > .001) half else 0f,
-      on.left + ((x + p.width) * on.width()).toFloat() - if (x + p.width < .999) half else 0f, on.top + ((p.y + p.height) * on.height()).toFloat() - if (p.y + p.height < .999) half else 0f,
+      on.left + (x * on.width()).toFloat() + if (x > .001) half else 0f, on.top + (p.y * height).toFloat() + if (p.y > .001) half else 0f,
+      on.left + ((x + p.width) * on.width()).toFloat() - if (x + p.width < .999) half else 0f, on.top + ((p.y + p.height) * height).toFloat() - if (p.y + p.height < .999) half else 0f,
     )
   }
 

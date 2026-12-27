@@ -155,11 +155,9 @@ class PicturesTest {
 
   private fun toCollage(): () -> Unit = { world.stage.play!!.now!!.run { at = slides.indexOfFirst { it.isShared }.also { check(it > 0) } } }
 
-  private val standing = memory("standing", *(1..6).map { photo("standing $it", LocalDate.of(2021, 6, it)) }.toTypedArray())
-
   @Test fun playerCollage() = player("player-collage", list = listOf(collage()), act = toCollage(), after = 600)
 
-  @Test fun playerCollageLying() = player("player-collage-lying", PhoneLying, list = listOf(standing), act = toCollage(), after = 600)
+  @Test fun playerCollageLying() = player("player-collage-lying", PhoneLying, list = listOf(mixed), act = toCollage(), after = 600)
 
   @Test fun playerCollageRightToLeft() = player("player-collage-rtl", Tablet, language = "ar", list = listOf(mixed), act = toCollage(), after = 600)
 

@@ -22,6 +22,11 @@ Web, iOS and Android have the same rules and run the same cases (`gallery-androi
 A layout is a tree of rows and columns, sized by the photos' own ratios. Such a layout has one shape in which nothing is cropped.
 Stretched to the screen it crops the same share off every photo, so one number decides, and no photo pays for another.
 
+In the apps the photos share the screen without its foot, the strip with the buttons and the writing (80 points on iOS, 92 dp above the
+bar on Android). The buttons lay on the lower photos before. Layouts are measured against the shape above
+the strip. On a phone held sideways that shape is flatter, so three upright photos no longer fit there.
+The web has its buttons on each photo and uses the whole slide.
+
 The slides depend on the screen's shape. They are worked out again when a window is resized or a phone is turned, and the photo that
 was seen stays on screen. Slides that do not depend on it would either crop more or leave bars.
 

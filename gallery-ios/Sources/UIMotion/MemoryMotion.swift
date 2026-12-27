@@ -53,6 +53,8 @@ public enum MemoryShape {
   public static let slideGap = 20.0
   /// Between the photos of a collage.
   public static let seam = 2.0
+  /// Below them, for the buttons and the writing: those lie on no photo of a collage.
+  public static let collageFoot = 80.0
   /// The choices grow out of their button from this size.
   public static let chooserFrom = 0.3
   public static let overshoot = -0.15
