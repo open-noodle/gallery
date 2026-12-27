@@ -23,22 +23,30 @@ const none = { getOwner: () => Promise.resolve() } as never;
 const login = factory.auth({ user: { id: 'login', isAdmin: false }, session: { hasElevatedPermission: true } });
 
 const reflector = new Reflector();
-const getRoutes = () =>
-  controllers.flatMap((controller) => {
+const enter = (auth: AuthDto, permission?: Permission | false, adminRoute = false, repo = repository) =>
+  enterLibrary(repo, auth, { adminRoute, permission });
+
+const getRoutes = () => {
+  const routes = [];
+  for (const controller of controllers) {
     const prefix = reflector.get<string>(PATH_METADATA, controller) ?? '';
-    return Object.getOwnPropertyNames(controller.prototype).flatMap((name) => {
+    for (const name of Object.getOwnPropertyNames(controller.prototype)) {
       const handler = (controller.prototype as unknown as Record<string, () => void>)[name];
-      const method = typeof handler === 'function' && Reflect.getMetadata(METHOD_METADATA, handler);
-      const options = getAuthenticatedOptions(reflector, [handler, controller]);
-      if (method === undefined || method === false || !options || options.public) {
-        return [];
+      if (typeof handler !== 'function') {
+        continue;
       }
-      const path = [prefix, Reflect.getMetadata(PATH_METADATA, handler)]
-        .filter((part) => part && part !== '/')
-        .join('/');
-      return [{ route: `${RequestMethod[method]} ${path}`, options }];
-    });
-  });
+      const method = reflector.get<RequestMethod | undefined>(METHOD_METADATA, handler);
+      const options = getAuthenticatedOptions(reflector, [handler, controller]);
+      if (method === undefined || !options || options.public) {
+        continue;
+      }
+      const suffix = reflector.get<string | undefined>(PATH_METADATA, handler);
+      const path = [prefix, suffix].filter((part) => part && part !== '/').join('/');
+      routes.push({ route: `${RequestMethod[method]} ${path}`, options });
+    }
+  }
+  return routes;
+};
 
 describe('library logins', () => {
   // Every signed-in route and whose account a login uses on it. A new route shows up here as a snapshot diff: check that
@@ -76,9 +84,6 @@ describe('library logins', () => {
   });
 
   describe('enterLibrary', () => {
-    const enter = (auth: AuthDto, permission?: Permission | false, adminRoute = false, repo = repository) =>
-      enterLibrary(repo, auth, { adminRoute, permission });
-
     it('leaves an account that works in its own library alone', async () => {
       await expect(enter(login, Permission.AssetRead, false, none)).resolves.toBe(login);
     });

@@ -160,6 +160,8 @@ const accountOf = async (userId: string) => {
   return rows[0].account;
 };
 
+const service = (world: World) => world.ctx.getService(LibraryLoginService);
+
 describe('library logins', () => {
   // `admin`: which actors pass an administrator route. Their own rights decide, never the owner's.
   it('opens administrator routes by the rights of the login itself', async () => {
@@ -274,10 +276,9 @@ describe('library logins', () => {
         .upsertMetadata(world.owner.id, { key: UserMetadataKey.Onboarding, value: { isOnboarded: true } });
       const before = await accountOf(world.owner.id);
 
-      const result = await operations[name](world).then(
-        () => 'done',
-        () => 'refused',
-      );
+      const result = await operations[name](world)
+        .then(() => 'done')
+        .catch(() => 'refused');
 
       expect(result).toBe(refused.has(name) ? 'refused' : 'done');
       expect(await accountOf(world.owner.id)).toEqual(before);
@@ -318,18 +319,18 @@ describe('library logins', () => {
 
       const read = async (actor: Actor) => {
         const auth = await enter(actor, Permission.AssetRead);
-        const buckets = await timeline.getTimeBuckets(auth, { visibility: AssetVisibility.Locked }).then(
-          () => true,
-          () => false,
-        );
-        const detail = await assets.get(auth, asset.id).then(
-          () => true,
-          () => false,
-        );
-        const unlock = await assets.updateAll(auth, { ids: [asset.id], visibility: AssetVisibility.Timeline }).then(
-          () => true,
-          () => false,
-        );
+        const buckets = await timeline
+          .getTimeBuckets(auth, { visibility: AssetVisibility.Locked })
+          .then(() => true)
+          .catch(() => false);
+        const detail = await assets
+          .get(auth, asset.id)
+          .then(() => true)
+          .catch(() => false);
+        const unlock = await assets
+          .updateAll(auth, { ids: [asset.id], visibility: AssetVisibility.Timeline })
+          .then(() => true)
+          .catch(() => false);
         return { buckets, detail, unlock };
       };
 
@@ -432,8 +433,6 @@ describe('library logins', () => {
   });
 
   describe('setting up a login', () => {
-    const service = (world: World) => world.ctx.getService(LibraryLoginService);
-
     it('signs the account out, and records what the owner added until then', async () => {
       const world = await setup();
       const { ctx, other } = world;
