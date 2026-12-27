@@ -15,7 +15,8 @@ so its failure cannot fall through into another upload.
 
 Markers live in localStorage, scoped by API base URL, authenticated user id and
 asset id. They survive rescanning the export or reopening the importer. They
-contain only a pending flag, no sidecar descriptions, coordinates or file bytes.
+contain only a pending flag or, for an unanswered upload, a random upload id with the
+photo's checksum in the key, and no sidecar descriptions, coordinates or file bytes.
 `takeoutMetadataManager` owns the journal and its memory fallback. It is a
 singleton class in `web/src/lib/gallery/managers/*.svelte.ts`: the root layering
 rule requires new fork code under `gallery/`, so the manager mirrors the web's
@@ -37,8 +38,33 @@ edits. File bytes still count as skipped on a successful duplicate retry; failed
 metadata remains an error and is excluded from album creation until the next
 successful run. No new automatic retry loop or UI is introduced.
 
-This cannot recover a lost upload response before the client learns the asset id,
-or pending work from imports performed before this change. Markers are local to
+An upload's answer can also get lost after the server has kept the photo, before the
+client learns the asset id. So a second marker is recorded under the photo's checksum
+before it is sent. It holds a random upload id, which also goes with the upload as an
+asset metadata item (key `gallery-takeout-upload`, value `{ id }`), so the server keeps
+the two together. If the photo later turns out to be on the server, the importer reads
+the asset's metadata items. With the same id, the photo is this import's own: it gets
+its metadata and counts as imported. Without it, the photo came another way (phone
+backup, for example) and may have been edited since, so it stays an ordinary duplicate
+and the marker is dropped. The marker alone cannot tell the two apart, and comparing
+upload times would depend on the clocks of the browser and the server.
+
+The marker is removed when the upload is answered, or refused with a 4xx, which means
+the photo was not kept. A 5xx keeps it, because a proxy sends one when it loses the
+server's answer. Another attempt reuses the id, since the first may still arrive. If the
+server cannot say which items a photo has, the item fails and can be retried; if the
+user may not read them, the photo is left alone.
+
+The id stays with the photo: one small row per imported photo. Every app syncs these
+items and skips keys it does not know: the Flutter app, Immich's included, and both
+native apps store only `mobile-app`. Stock Immich accepts any key, so
+switching back needs no cleanup.
+
+One gap remains: when the user edits a photo of this import after its answer was lost
+and then imports the export again, Google's values replace those edits. The same holds
+for a photo whose metadata update failed.
+
+This cannot recover pending work from imports performed before this change. Markers are local to
 the browser profile. It changes no server API, authorization or mobile behavior;
 older Gallery servers and stock Immich use the existing asset update endpoint.
 Old app/new server behavior is unchanged; new web/old server uses the same
@@ -54,5 +80,6 @@ real SDK requests from the uploader; only XHR upload and worker hashing are
 mocked. They cover:
 success followed by metadata failure, retry through each duplicate path,
 repeated failure, marker cleanup, existing duplicates, changed import options,
-user/server isolation, browser storage recovery, and an upload failure before an
-asset id exists.
+user/server isolation, browser storage recovery, an upload failure before an
+asset id exists, lost answers, and photos that arrived another way. The end-to-end
+import spec covers the last two against a real server.
