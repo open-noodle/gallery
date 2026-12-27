@@ -169,7 +169,14 @@
           {canEditSpacePeople}
         />
       {/each}
-      <UngroupedFaces {asset} {assetFaces} {isOwner} {canEditSpacePeople} {spaceId} />
+      <UngroupedFaces
+        {asset}
+        {assetFaces}
+        {isOwner}
+        {canEditSpacePeople}
+        {spaceId}
+        compact={visiblePeople.length > 6}
+      />
     </div>
     <VideoPersonMoments {asset} canEdit={isOwner} />
   </section>

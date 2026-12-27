@@ -173,4 +173,26 @@ describe('"Add a name" in the People row', () => {
     await expect.element(ungrouped.nth(1)).toHaveFocus();
     expect(assetViewerManager.highlightedFaces).toEqual([]);
   });
+
+  it('moves the focus to the next face once one is named, without lighting it up in the photo', async () => {
+    const { assetViewerManager } = await import('#lib/managers/asset-viewer-manager.svelte.ts');
+    const view = await renderPeople([face('a', null, 20), face('b', null, 10)], { isOwner: true });
+    await userEvent.click(ungrouped.first());
+    await view.unmount();
+    faceNaming.close('saved');
+
+    await renderPeople([face('a', person('ann', 'Ann'), 20), face('b', null, 10)], { isOwner: true });
+    await expect.element(ungrouped).toHaveLength(1);
+    await expect.element(ungrouped).toHaveFocus();
+    expect(assetViewerManager.highlightedFaces).toEqual([]);
+  });
+
+  it('shrinks "Add a name" with the four-column grid of more than six people', async () => {
+    const people = Array.from({ length: 7 }, (_, index) => person(`person-${index}`));
+    const faces = [face('free'), ...people.map((of, index) => face(`face-${index}`, of))];
+    await renderPeople(faces, { isOwner: true });
+
+    await expect.element(ungrouped.getByText('add_a_name')).toHaveClass('text-xs');
+    await expect.element(addPersonName.first()).toHaveClass('text-xs');
+  });
 });

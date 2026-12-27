@@ -32,7 +32,7 @@
     spaceId?: string;
     canFilter: boolean;
     previousRoute: string;
-    /** Many people: the age line shrinks with the denser grid. */
+    /** Many people: the age line and "Add a name" shrink with the denser grid. */
     compact: boolean;
     /** May name the space's people on an asset of somebody else (see `canEditSpacePeople`). */
     canEditSpacePeople?: boolean;
@@ -182,7 +182,10 @@
   {#if canAddName}
     <button
       type="button"
-      class="mt-1 block rounded-sm text-start font-medium text-primary outline-offset-2 outline-immich-primary hover:underline focus-visible:outline-2 dark:outline-immich-dark-primary"
+      class={[
+        'mt-1 block w-full rounded-sm text-start font-medium wrap-break-word text-primary outline-offset-2 outline-immich-primary hover:underline focus-visible:outline-2 dark:outline-immich-dark-primary',
+        compact && 'text-xs',
+      ]}
       data-testid="add-person-name"
       onclick={() => faceNaming.open({ kind: 'person', assetId: asset.id, person, face: personFaces[0] })}
       onfocus={() => assetViewerManager.setHighlightedFaces(personFaces)}

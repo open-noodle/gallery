@@ -18,8 +18,12 @@ Both open the existing person picker right away, with the face lit up in the pho
 
 | Named                 | A typed name                                                        | Somebody from the list            |
 | --------------------- | ------------------------------------------------------------------- | --------------------------------- |
-| An ungrouped face     | Creates the person and gives them the face                          | Gives the face to that person     |
+| An ungrouped face     | Creates the person and gives them the face; asks first when the name already exists | Gives the face to that person     |
 | A person without name | Names the person; offers a merge first when the name already exists | Asks, then merges the two people  |
+
+**A typed name somebody already has** is asked about before anything is saved: "Are these the same person?", with both pictures. _Yes_ gives the face to that person, or merges the unnamed person into them. _No_ saves the name for a second person. Escape and the close button answer neither: nothing is saved and the picker stays. The merge dialogs elsewhere in the app cannot tell closing from _No_, hence the question's own `SamePersonModal.svelte`.
+
+**A save that fails leaves nothing behind.** For the owner, a new name takes two requests: create the person, then give them the face. When the second fails, the person is deleted again. When that fails too (the connection is gone), the next try uses that person, or deletes them if another name was typed. A space editor's create is one transaction on the server.
 
 A person is named as a whole, never by moving one face: the other photos of the same person would stay unnamed.
 

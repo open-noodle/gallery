@@ -1,4 +1,5 @@
 <script lang="ts">
+  import noThumbnailUrl from '#lib/assets/no-thumbnail.png';
   import AssignFaceSidePanel from '#lib/components/faces-page/AssignFaceSidePanel.svelte';
   import SpacePersonPicker from '#lib/gallery/asset-viewer/SpacePersonPicker.svelte';
   import { useAssetSpace } from '#lib/gallery/asset-viewer/asset-space.ts';
@@ -10,16 +11,20 @@
     mergeSpacePerson,
     namePerson,
     renameSpacePerson,
+    type AskSamePerson,
     type NameChoice,
   } from '#lib/gallery/asset-viewer/name-face.ts';
   import { offerVideoFaceCombine } from '#lib/gallery/asset-viewer/video-face-combine-offer.ts';
+  import SamePersonModal from '#lib/gallery/people/SamePersonModal.svelte';
   import { getSpaceAssetFacesQuery } from '#lib/gallery/queries/face.query.ts';
   import { assetViewerManager } from '#lib/managers/asset-viewer-manager.svelte.ts';
   import { queryClient } from '#lib/queries/client.ts';
+  import { getGlobalPersonThumbnailUrl } from '#lib/utils/global-person-route.ts';
   import { handleError } from '#lib/utils/handle-error.ts';
+  import { zoomImageToBase64 } from '#lib/utils/people-utils.ts';
   import { refreshAssetPeople } from '#lib/utils/refresh-asset-people.ts';
   import type { AssetFaceResponseDto, AssetResponseDto, PersonResponseDto } from '@immich/sdk';
-  import { shortcut } from '@immich/ui';
+  import { modalManager, shortcut } from '@immich/ui';
   import { onDestroy, onMount } from 'svelte';
   import { t } from 'svelte-i18n';
 
@@ -59,18 +64,37 @@
     }
   });
 
+  const askSamePerson: AskSamePerson = async ({ name, thumbnailUrl }) => {
+    const { face } = target;
+    const faceUrl = face && (await zoomImageToBase64(face, asset.id, asset.type, assetViewerManager.imgRef));
+    const personUrl =
+      target.kind === 'person'
+        ? getGlobalPersonThumbnailUrl(target.person, { spaceId: assetSpace.spaceId })
+        : noThumbnailUrl;
+    // Read as unknown: the modal's own type for the answer is lost through `modalManager`.
+    const answer: unknown = await modalManager.show(SamePersonModal, {
+      name,
+      thumbnailUrl: faceUrl ?? personUrl,
+      namesakeThumbnailUrl: thumbnailUrl,
+      isMerge: target.kind === 'person',
+    });
+    return answer as boolean | undefined;
+  };
+
   const write = (choice: NameChoice): Promise<string | undefined> => {
     if (target.kind === 'face') {
-      return spaceId ? assignSpaceFace(spaceId, target.face.id, choice) : assignFace(target.face.id, choice);
+      return spaceId
+        ? assignSpaceFace(spaceId, target.face.id, choice, askSamePerson)
+        : assignFace(target.face.id, choice, askSamePerson);
     }
     if (spaceId) {
       const spacePersonId = target.person.spacePersonId!;
       return 'name' in choice
-        ? renameSpacePerson(spaceId, spacePersonId, choice.name)
+        ? renameSpacePerson(spaceId, spacePersonId, choice.name, askSamePerson)
         : mergeSpacePerson(spaceId, spacePersonId, choice.person.id);
     }
     return 'name' in choice
-      ? namePerson(target.person, choice.name)
+      ? namePerson(target.person, choice.name, askSamePerson)
       : mergePerson(target.person, choice.person as PersonResponseDto);
   };
 
@@ -111,7 +135,7 @@
     if (faceNaming.target === target) {
       faceNaming.close('saved');
     }
-    if (isOwnFace && 'person' in choice) {
+    if (isOwnFace) {
       void offerVideoFaceCombine({ assetId, assetType: asset.type, personIds: [personId] });
     }
   };

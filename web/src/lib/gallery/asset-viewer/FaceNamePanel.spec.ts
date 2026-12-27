@@ -5,6 +5,7 @@ import { assetViewerManager } from '#lib/managers/asset-viewer-manager.svelte.ts
 import { factory } from '#test/unit/factories.ts';
 import { AssetTypeEnum, type AssetFaceResponseDto, type PersonResponseDto } from '@immich/sdk';
 import { modalManager } from '@immich/ui';
+import { tick } from 'svelte';
 import { page, userEvent } from 'vitest/browser';
 
 const { sdk, refreshAssetPeople, offerVideoFaceCombine, handleError } = vi.hoisted(() => ({
@@ -12,6 +13,8 @@ const { sdk, refreshAssetPeople, offerVideoFaceCombine, handleError } = vi.hoist
     getAllPeople: vi.fn(),
     searchPerson: vi.fn(),
     createPerson: vi.fn(),
+    deletePerson: vi.fn(),
+    mergePersonLegacy: vi.fn(),
     updatePerson: vi.fn(),
     reassignFacesById: vi.fn(),
     getSpacePeople: vi.fn(),
@@ -71,6 +74,24 @@ const typeName = async (name: string, button: 'create_person' | 'save') => {
 };
 const pickAnn = () => userEvent.click(page.getByTestId('person-picker-grid').getByText('Ann'));
 const saved = () => vi.waitFor(() => expect(faceNaming.target).toBeUndefined());
+const answerQuestion = (button: 'yes' | 'no') =>
+  userEvent.click(page.getByRole('button', { name: button, exact: true }));
+const question = page.getByText('are_these_the_same_person');
+/** Every write the panel can make, so a backed-out question is known to have saved nothing. */
+const expectNothingSaved = () => {
+  for (const name of [
+    'createPerson',
+    'updatePerson',
+    'reassignFacesById',
+    'mergePersonLegacy',
+    'createSpacePerson',
+    'updateSpacePerson',
+    'attachSpacePersonFace',
+    'mergeSpacePeople',
+  ] as const) {
+    expect(sdk[name], name).not.toHaveBeenCalled();
+  }
+};
 const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
 
 describe('FaceNamePanel', () => {
@@ -147,22 +168,109 @@ describe('FaceNamePanel', () => {
       expect(refreshAssetPeople).toHaveBeenCalledTimes(1);
     });
 
-    it.each([
-      { answer: 'yes', merged: [person('person-1'), person('ann', 'Ann')], renames: 0 },
-      { answer: 'no', merged: undefined, renames: 1 },
-    ])(
-      'offers a merge for a name somebody has, and on "$answer" renames $renames time(s)',
-      async ({ merged, renames }) => {
-        vi.spyOn(modalManager, 'show').mockResolvedValue(merged as never);
-        sdk.searchPerson.mockResolvedValue([person('ann', 'Ann')]);
-        await open('owner', personTarget);
-        await typeName('ann', 'save');
-        await saved();
+    it('gives the face to the person who already has the typed name, after asking', async () => {
+      sdk.searchPerson.mockResolvedValue([person('ann', 'Ann')]);
+      await open('owner', faceTarget);
+      await typeName('ann', 'create_person');
+      await expect.element(question).toBeInTheDocument();
+      expectNothingSaved();
+      await answerQuestion('yes');
+      await saved();
 
-        expect(modalManager.show).toHaveBeenCalledTimes(1);
-        expect(sdk.updatePerson).toHaveBeenCalledTimes(renames);
-      },
-    );
+      expect(sdk.createPerson).not.toHaveBeenCalled();
+      expect(sdk.reassignFacesById).toHaveBeenCalledExactlyOnceWith({ id: 'ann', faceDto: { id: 'face-1' } });
+    });
+
+    it('creates a second person with the same name only when told they are not the same', async () => {
+      sdk.searchPerson.mockResolvedValue([person('ann', 'Ann')]);
+      await open('owner', faceTarget);
+      await typeName('Ann', 'create_person');
+      await answerQuestion('no');
+      await saved();
+
+      expect(sdk.createPerson).toHaveBeenCalledExactlyOnceWith({ personCreateDto: { name: 'Ann' } });
+      expect(sdk.reassignFacesById).toHaveBeenCalledExactlyOnceWith({ id: 'new', faceDto: { id: 'face-1' } });
+    });
+
+    it('does not ask about somebody whose name only contains the typed one', async () => {
+      sdk.searchPerson.mockResolvedValue([person('anna', 'Anna')]);
+      await open('owner', faceTarget);
+      await typeName('Ann', 'create_person');
+      await saved();
+      expect(sdk.createPerson).toHaveBeenCalledTimes(1);
+    });
+
+    it('merges an unnamed person into the one who has the typed name, after asking', async () => {
+      sdk.searchPerson.mockResolvedValue([person('ann', 'Ann')]);
+      await open('owner', personTarget);
+      await typeName('ann', 'save');
+      await answerQuestion('yes');
+      await saved();
+
+      expect(sdk.mergePersonLegacy).toHaveBeenCalledExactlyOnceWith({
+        id: 'ann',
+        mergePersonDto: { ids: ['person-1'] },
+      });
+      expect(sdk.updatePerson).not.toHaveBeenCalled();
+    });
+
+    it('renames an unnamed person who is not the one with the typed name', async () => {
+      sdk.searchPerson.mockResolvedValue([person('ann', 'Ann')]);
+      await open('owner', personTarget);
+      await typeName('ann', 'save');
+      await answerQuestion('no');
+      await saved();
+
+      expect(sdk.mergePersonLegacy).not.toHaveBeenCalled();
+      expect(sdk.updatePerson).toHaveBeenCalledExactlyOnceWith({ id: 'person-1', personUpdateDto: { name: 'ann' } });
+    });
+
+    describe('when the face cannot be given to the person just created', () => {
+      const failOnce = async () => {
+        sdk.reassignFacesById.mockRejectedValueOnce(new Error('refused'));
+        await open('owner', faceTarget);
+        await typeName('Zoe', 'create_person');
+        await vi.waitFor(() => expect(handleError).toHaveBeenCalledTimes(1));
+        await expect.element(page.getByRole('button', { name: 'create_person' })).toBeEnabled();
+      };
+      const retry = async (name: string) => {
+        await typeName(name, 'create_person');
+        await saved();
+      };
+
+      it('deletes that person, and a retry creates one again', async () => {
+        await failOnce();
+        expect(sdk.deletePerson).toHaveBeenCalledExactlyOnceWith({ id: 'new', personDeleteDto: {} });
+        expect(faceNaming.target).toBeDefined();
+
+        sdk.createPerson.mockResolvedValue(person('new-2', 'Zoe'));
+        await retry('Zoe');
+        expect(sdk.deletePerson).toHaveBeenCalledTimes(1);
+        expect(sdk.reassignFacesById).toHaveBeenLastCalledWith({ id: 'new-2', faceDto: { id: 'face-1' } });
+      });
+
+      it('uses that person for the retry when they could not be deleted either', async () => {
+        sdk.deletePerson.mockRejectedValueOnce(new Error('offline'));
+        await failOnce();
+
+        await retry('Zoe');
+        expect(sdk.createPerson).toHaveBeenCalledTimes(1);
+        expect(sdk.reassignFacesById).toHaveBeenLastCalledWith({ id: 'new', faceDto: { id: 'face-1' } });
+      });
+
+      it('deletes them before a retry with another name', async () => {
+        sdk.deletePerson.mockRejectedValueOnce(new Error('offline'));
+        await failOnce();
+
+        sdk.createPerson.mockResolvedValue(person('new-2', 'Yan'));
+        await retry('Yan');
+        expect(sdk.deletePerson.mock.calls).toEqual([
+          [{ id: 'new', personDeleteDto: {} }],
+          [{ id: 'new', personDeleteDto: {} }],
+        ]);
+        expect(sdk.reassignFacesById).toHaveBeenLastCalledWith({ id: 'new-2', faceDto: { id: 'face-1' } });
+      });
+    });
 
     it('stays open and says so when saving fails', async () => {
       sdk.reassignFacesById.mockRejectedValue(new Error('refused'));
@@ -231,6 +339,74 @@ describe('FaceNamePanel', () => {
         sharedSpacePersonMergeDto: { ids: ['sp-1'] },
       });
     });
+
+    it.each([
+      { answer: 'yes', target: faceTarget, button: 'create_person', writes: 'attachSpacePersonFace' },
+      { answer: 'no', target: faceTarget, button: 'create_person', writes: 'createSpacePerson' },
+      { answer: 'yes', target: personTarget, button: 'save', writes: 'mergeSpacePeople' },
+      { answer: 'no', target: personTarget, button: 'save', writes: 'updateSpacePerson' },
+    ] as const)(
+      'asks when the space has the name typed for a $target.kind, and on "$answer" calls only $writes',
+      async ({ answer, target, button, writes }) => {
+        await open('editor', target);
+        await typeName('ann', button);
+        await expect.element(question).toBeInTheDocument();
+        expectNothingSaved();
+        await answerQuestion(answer);
+        await saved();
+
+        for (const name of [
+          'attachSpacePersonFace',
+          'createSpacePerson',
+          'mergeSpacePeople',
+          'updateSpacePerson',
+        ] as const) {
+          expect(sdk[name], name).toHaveBeenCalledTimes(name === writes ? 1 : 0);
+        }
+      },
+    );
+  });
+
+  describe.each([
+    { as: 'owner', target: faceTarget, button: 'create_person' },
+    { as: 'owner', target: personTarget, button: 'save' },
+    { as: 'editor', target: faceTarget, button: 'create_person' },
+    { as: 'editor', target: personTarget, button: 'save' },
+  ] as const)('a name somebody has, typed by the $as for a $target.kind', ({ as, target, button }) => {
+    it.each(['Escape', 'close button'])(
+      'saves nothing and keeps the picker when %s closes the question',
+      async (how) => {
+        sdk.searchPerson.mockResolvedValue([person('ann', 'Ann')]);
+        await open(as, target);
+        await typeName('Ann', button);
+        await expect.element(question).toBeInTheDocument();
+        await (how === 'Escape'
+          ? userEvent.keyboard('{Escape}')
+          : userEvent.click(page.getByRole('dialog').getByRole('button', { name: 'close', exact: false })));
+        await vi.waitFor(() => expect(question.query()).toBeNull());
+        await settle();
+
+        expectNothingSaved();
+        expect(faceNaming.target).toBeDefined();
+        expect(handleError).not.toHaveBeenCalled();
+        await expect.element(page.getByRole('button', { name: button })).toBeEnabled();
+      },
+    );
+  });
+
+  it('ignores Escape while a save is running', async () => {
+    const creating = Promise.withResolvers<PersonResponseDto>();
+    sdk.createPerson.mockReturnValue(creating.promise);
+    await open('owner', faceTarget);
+    await typeName('Zoe', 'create_person');
+    await vi.waitFor(() => expect(sdk.createPerson).toHaveBeenCalled());
+    await userEvent.keyboard('{Escape}');
+    await tick();
+    expect(faceNaming.target).toBeDefined();
+
+    creating.resolve(person('new', 'Zoe'));
+    await saved();
+    expect(refreshAssetPeople).toHaveBeenCalledTimes(1);
   });
 
   it('closes on Escape, inside the search field and outside it', async () => {

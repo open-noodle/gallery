@@ -20,9 +20,11 @@
     isOwner: boolean;
     canEditSpacePeople: boolean;
     spaceId?: string;
+    /** Many people: "Add a name" shrinks with the denser grid. */
+    compact: boolean;
   };
 
-  const { asset, assetFaces, isOwner, canEditSpacePeople, spaceId }: Props = $props();
+  const { asset, assetFaces, isOwner, canEditSpacePeople, spaceId, compact }: Props = $props();
 
   /** Two rows of the grid; the rest of a crowd waits behind "Show more". */
   const COLLAPSED_COUNT = 6;
@@ -85,7 +87,9 @@
     {:then data}
       {@render thumbnail(face, data ?? noThumbnailUrl)}
     {/await}
-    <span class="mt-1 block font-medium text-primary group-hover:underline">{$t('add_a_name')}</span>
+    <span class={['mt-1 block font-medium wrap-break-word text-primary group-hover:underline', compact && 'text-xs']}>
+      {$t('add_a_name')}
+    </span>
   </button>
 {/each}
 
