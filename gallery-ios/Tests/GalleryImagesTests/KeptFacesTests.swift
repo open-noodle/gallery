@@ -46,6 +46,16 @@ struct KeptFacesTests {
     #expect(newer != nil && space != nil)
   }
 
+  @Test func aChosenPictureTakesThePlaceOfTheOneWithoutAVersion() async {
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let source = Source(), faces = KeptFaces(folder, source), chosen = Data("chosen".utf8)
+    _ = await faces.picture(of: Self.ann, version: nil)
+    faces.keep(chosen, of: Self.ann, version: "b")
+    #expect(await KeptFaces(folder, source).picture(of: Self.ann, version: nil) == chosen)
+    #expect(await KeptFaces(folder, source).picture(of: Self.ann, version: "b") == chosen)
+    #expect(source.count == 1)
+  }
+
   @Test func noFaceIsNotKeptAndClearingForgetsAll() async {
     defer { try? FileManager.default.removeItem(at: folder) }
     let source = Source(), faces = KeptFaces(folder, source)
