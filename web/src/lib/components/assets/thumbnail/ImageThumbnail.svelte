@@ -78,6 +78,7 @@
       src={url}
       onLoad={setLoaded}
       onError={setErrored}
+      autoRetry
       class={['bg-gray-300 object-cover dark:bg-gray-700', sharedClasses, imageClass]}
       {style}
       alt={loaded || errored ? altText : ''}
