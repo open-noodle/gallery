@@ -20,7 +20,8 @@ public enum WhatsNew {
 
   static let highlights = [
     Highlight(id: "new-photo-editor", title: S.new_photo_editor_title, body: S.new_photo_editor_body, symbol: "slider.horizontal.3"),
-    Highlight(id: "person-picture", title: S.person_picture_title, body: S.person_picture_body, symbol: "person.crop.circle")
+    Highlight(id: "person-picture", title: S.person_picture_title, body: S.person_picture_body, symbol: "person.crop.circle"),
+    Highlight(id: "person-search", title: S.person_search_title, body: S.person_search_body, symbol: "magnifyingglass")
   ]
 
   /// Whether the dialog shows now; marks the batch seen either way. A fresh sign-in has nothing to catch up on, so it only

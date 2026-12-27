@@ -15,7 +15,8 @@ enum FeatureHighlight {
   // catalogue/type; the BATCH that actually renders is galleryFeatureMessageHighlights.
   spacesInNav(image: 'assets/feature_message/spaces_in_nav.webp'),
   newPhotoEditor(image: 'assets/feature_message/new_photo_editor.webp'),
-  personPicture(image: 'assets/feature_message/person_picture.webp');
+  personPicture(image: 'assets/feature_message/person_picture.webp'),
+  personSearch(image: 'assets/feature_message/person_search.webp');
 
   /// Asset path of the feature screenshot, or null to show a placeholder.
   final String? image;
@@ -35,6 +36,7 @@ enum FeatureHighlight {
     FeatureHighlight.spacesInNav => t.spaces_in_nav_title,
     FeatureHighlight.newPhotoEditor => t.new_photo_editor_title,
     FeatureHighlight.personPicture => t.person_picture_title,
+    FeatureHighlight.personSearch => t.person_search_title,
   };
 
   String body(Translations t) => switch (this) {
@@ -47,6 +49,7 @@ enum FeatureHighlight {
     FeatureHighlight.spacesInNav => t.spaces_in_nav_body,
     FeatureHighlight.newPhotoEditor => t.new_photo_editor_body,
     FeatureHighlight.personPicture => t.person_picture_body,
+    FeatureHighlight.personSearch => t.person_search_body,
   };
 }
 

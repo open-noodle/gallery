@@ -50,4 +50,5 @@ const List<FeatureHighlight> galleryFeatureMessageHighlights = [
   // version stay here. The native apps show the same batch: WhatsNew.swift and WhatsNew.kt.
   FeatureHighlight.newPhotoEditor,
   FeatureHighlight.personPicture,
+  FeatureHighlight.personSearch,
 ];

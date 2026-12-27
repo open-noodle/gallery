@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -17,7 +18,9 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import de.opennoodle.gallery.ui.design.shell.GroupingControl
 import de.opennoodle.gallery.ui.design.shell.LocalPageDock
+import de.opennoodle.gallery.ui.design.shell.LocalTabRoot
 import kotlinx.coroutines.flow.first
 
 // A list while its search is open (iOS `listSearching`): its last rows clear the field at the bottom, and
@@ -45,6 +48,32 @@ fun dockedListRoom(isSearched: Boolean): Dp {
     dock?.isShown == true -> (dock.room - system).coerceAtLeast(0.dp)
     else -> 0.dp
   }
+}
+
+/**
+ * The same of a page of photos, with its Years, Months and All in the dock ([grouping], null while it has none). It leaves for a bar
+ * of the page's own while [selecting]. What it covers at the bottom, the system's bar included; null: no dock here, and the page
+ * draws the row itself. [isWanted] false: the page has no dock. As the first page of a tab it stands over the shell's dock always.
+ */
+@Composable
+fun dockedPhotosRoom(grouping: GroupingControl?, isWanted: Boolean = true, selecting: Boolean = false): Dp? {
+  val root = LocalTabRoot.current
+  val dock = LocalPageDock.current?.takeIf { isWanted && root == null }
+  DisposableEffect(dock, root) {
+    dock?.wanted = true
+    onDispose {
+      dock?.wanted = false
+      dock?.grouping = null
+      dock?.selecting = false
+      root?.grouping = null
+    }
+  }
+  SideEffect {
+    dock?.grouping = grouping
+    dock?.selecting = selecting
+    root?.grouping = grouping
+  }
+  return root?.room?.bottom ?: dock?.takeIf { it.isShown }?.room
 }
 
 /** For what stands in the middle of such a page, as "No results" does: in the middle of what [room] and the keyboard leave of it. */
