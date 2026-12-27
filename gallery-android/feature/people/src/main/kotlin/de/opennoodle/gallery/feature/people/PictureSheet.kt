@@ -95,7 +95,8 @@ internal fun PictureSheet(person: PersonRef, pictures: FacePictures, actions: Pe
     ) {
       items(faces, { "${it.id}" }) { face -> FaceTile(person, face, pictures, busy) { choose(face) } }
       val page = next
-      if (page != null || faces.isEmpty()) item("end", { GridItemSpan(maxLineSpan) }) {
+      // Without a key: with one the grid stays at this row when the first faces come in above it.
+      if (page != null || faces.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
         Box(Modifier.fillMaxWidth().padding(vertical = 24.dp), Alignment.Center) {
           when {
             page == null -> Text(tr(S.no_faces_found), Modifier.testTag("person-faces-none"), color = MaterialTheme.colorScheme.onSurfaceVariant)

@@ -40,6 +40,7 @@ import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.RowKey
 import de.opennoodle.gallery.core.model.SpaceRole
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.delay
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -65,6 +66,8 @@ class PersonScreenTest {
   private var answer: AppError? = null
   private val pictures = ArrayList<Pair<PersonRef, RemoteId>>()
   private val pages = ArrayList<Int>()
+  private var facesAPage = 1
+  private var readsFor = 0L
   private val grid = PlainGrid { throw ImageError.Missing() }
 
   private val actions = object : PersonActions {
@@ -80,7 +83,9 @@ class PersonScreenTest {
 
     override suspend fun faces(person: PersonRef, page: Int): PersonFaces {
       pages += page
-      return PersonFaces(listOf(PersonFace(id("face $page"), LocalDate.of(2026, 1, page), isPicture = page == 1)), hasMore = page < 2)
+      if (readsFor > 0) delay(readsFor)
+      val faces = List(facesAPage) { (page - 1) * facesAPage + it }.map { PersonFace(id("face ${it + 1}"), LocalDate.of(2026, 1, 1).plusDays(it.toLong()), isPicture = it == 0) }
+      return PersonFaces(faces, hasMore = page < 2)
     }
 
     override suspend fun picture(person: PersonRef, face: RemoteId): AppError? {
@@ -134,6 +139,25 @@ class PersonScreenTest {
     compose.onNodeWithContentDescription("Jan 2, 2026").performClick()
     compose.waitForIdle()
     gone("person-faces")
+  }
+
+  @Test
+  fun `the faces open at the first, and the next page waits for the end`() {
+    facesAPage = 200
+    // The empty grid is drawn with its last row alone, which it must not stay at.
+    readsFor = 500
+    show(ann)
+    compose.onNodeWithTag("person-more").performClick()
+    compose.onNodeWithTag("option-picture").performClick()
+    compose.waitForIdle()
+    compose.mainClock.advanceTimeBy(2_000)
+    compose.waitForIdle()
+    compose.onNodeWithContentDescription("Jan 1, 2026").assertIsDisplayed()
+    assertEquals(listOf(1), pages)
+    compose.onNodeWithTag("person-faces").performScrollToIndex(200)
+    compose.mainClock.advanceTimeBy(2_000)
+    compose.waitForIdle()
+    assertEquals(listOf(1, 2), pages)
   }
 
   @Test
