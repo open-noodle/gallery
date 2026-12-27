@@ -569,3 +569,16 @@ jobs:
           fi
 
           echo "Pre-released $VERSION from $SHA"
+
+  refresh-docs:
+    name: Update the compatibility table in the docs
+    needs: tag-and-release
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Build the docs from main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: gh workflow run docs-build.yml --repo "$REPO" --ref main

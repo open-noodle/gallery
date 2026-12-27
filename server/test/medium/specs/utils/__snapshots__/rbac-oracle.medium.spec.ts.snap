@@ -8734,6 +8734,8 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
       ],
       "tags": [
         "tagOwn:1",
+        "tagParent:1",
+        "tagNested:1",
         "tagSpace:1",
       ],
       "total": 4,
@@ -8842,6 +8844,8 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "tagSpace:2",
         "tagEditor:1",
         "tagOwn:1",
+        "tagParent:1",
+        "tagNested:1",
       ],
       "total": 10,
     },
@@ -8895,6 +8899,8 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "tagSpace:2",
         "tagEditor:1",
         "tagOwn:1",
+        "tagParent:1",
+        "tagNested:1",
       ],
       "total": 12,
     },
@@ -8933,6 +8939,8 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
       "tags": [
         "tagEditor:1",
         "tagOwn:1",
+        "tagParent:1",
+        "tagNested:1",
         "tagSpace:1",
       ],
       "total": 5,
@@ -8974,6 +8982,8 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
       "tags": [
         "tagSpace:2",
         "tagEditor:1",
+        "tagParent:1",
+        "tagNested:1",
       ],
       "total": 7,
     },
@@ -9065,6 +9075,8 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
       ],
       "tags": [
         "tagOwn:1",
+        "tagParent:1",
+        "tagNested:1",
         "tagSpace:1",
       ],
       "total": 4,
@@ -9173,6 +9185,8 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "tagSpace:2",
         "tagEditor:1",
         "tagOwn:1",
+        "tagParent:1",
+        "tagNested:1",
       ],
       "total": 10,
     },
@@ -9226,6 +9240,8 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "tagSpace:2",
         "tagEditor:1",
         "tagOwn:1",
+        "tagParent:1",
+        "tagNested:1",
       ],
       "total": 12,
     },
@@ -9264,6 +9280,8 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
       "tags": [
         "tagEditor:1",
         "tagOwn:1",
+        "tagParent:1",
+        "tagNested:1",
         "tagSpace:1",
       ],
       "total": 5,
@@ -9305,6 +9323,8 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
       "tags": [
         "tagSpace:2",
         "tagEditor:1",
+        "tagParent:1",
+        "tagNested:1",
       ],
       "total": 7,
     },
@@ -9443,6 +9463,8 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
       "tags": [
         "tagSpace:2",
         "tagOwn:1",
+        "tagParent:1",
+        "tagNested:1",
       ],
       "total": 8,
     },
@@ -9608,6 +9630,8 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
       "tags": [
         "tagSpace:2",
         "tagEditor:1",
+        "tagParent:1",
+        "tagNested:1",
       ],
       "total": 4,
     },
@@ -9644,6 +9668,8 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
       "tags": [
         "tagSpace:2",
         "tagEditor:1",
+        "tagParent:1",
+        "tagNested:1",
       ],
       "total": 4,
     },
@@ -9675,6 +9701,8 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
       ],
       "tags": [
         "tagEditor:1",
+        "tagParent:1",
+        "tagNested:1",
         "tagSpace:1",
       ],
       "total": 2,
@@ -9716,6 +9744,8 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
       "tags": [
         "tagSpace:2",
         "tagEditor:1",
+        "tagParent:1",
+        "tagNested:1",
       ],
       "total": 7,
     },
@@ -9858,6 +9888,8 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
       "tags": [
         "tagSpace:2",
         "tagEditor:1",
+        "tagParent:1",
+        "tagNested:1",
       ],
       "total": 6,
     },
@@ -9896,6 +9928,8 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
       "tags": [
         "tagSpace:2",
         "tagEditor:1",
+        "tagParent:1",
+        "tagNested:1",
       ],
       "total": 6,
     },
@@ -9927,6 +9961,8 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
       "people": [],
       "tags": [
         "tagSpace:2",
+        "tagParent:1",
+        "tagNested:1",
       ],
       "total": 3,
     },
@@ -9967,6 +10003,8 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
       "tags": [
         "tagSpace:2",
         "tagEditor:1",
+        "tagParent:1",
+        "tagNested:1",
       ],
       "total": 7,
     },
@@ -10128,6 +10166,8 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
       ],
       "people": [],
       "tags": [
+        "tagParent:1",
+        "tagNested:1",
         "tagSpace:1",
       ],
       "total": 1,
@@ -10169,6 +10209,8 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
       "tags": [
         "tagSpace:2",
         "tagEditor:1",
+        "tagParent:1",
+        "tagNested:1",
       ],
       "total": 7,
     },
@@ -10260,6 +10302,8 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
       ],
       "tags": [
         "tagOwn:1",
+        "tagParent:1",
+        "tagNested:1",
         "tagSpace:1",
       ],
       "total": 4,
@@ -10368,6 +10412,8 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "tagSpace:2",
         "tagEditor:1",
         "tagOwn:1",
+        "tagParent:1",
+        "tagNested:1",
       ],
       "total": 10,
     },
@@ -10421,6 +10467,8 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
         "tagSpace:2",
         "tagEditor:1",
         "tagOwn:1",
+        "tagParent:1",
+        "tagNested:1",
       ],
       "total": 12,
     },
@@ -10459,6 +10507,8 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
       "tags": [
         "tagEditor:1",
         "tagOwn:1",
+        "tagParent:1",
+        "tagNested:1",
         "tagSpace:1",
       ],
       "total": 5,
@@ -10500,6 +10550,8 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
       "tags": [
         "tagSpace:2",
         "tagEditor:1",
+        "tagParent:1",
+        "tagNested:1",
       ],
       "total": 7,
     },
@@ -10865,6 +10917,14 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
             "value": "tagOwn",
           },
           {
+            "id": "tagParent",
+            "value": "tagParent",
+          },
+          {
+            "id": "tagNested",
+            "value": "tagParent/tagNested",
+          },
+          {
             "id": "tagSpace",
             "value": "tagSpace",
           },
@@ -10885,6 +10945,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
         "stackAsset",
       ],
       "tags": [
+        "tagNested",
         "tagOwn",
         "tagSpace",
       ],
@@ -10932,6 +10993,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
       ],
       "tags": [
         "tagEditor",
+        "tagNested",
         "tagOwn",
         "tagSpace",
       ],
@@ -11000,6 +11062,14 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
             "value": "tagOwn",
           },
           {
+            "id": "tagParent",
+            "value": "tagParent",
+          },
+          {
+            "id": "tagNested",
+            "value": "tagParent/tagNested",
+          },
+          {
             "id": "tagSpace",
             "value": "tagSpace",
           },
@@ -11023,6 +11093,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
       ],
       "tags": [
         "tagEditor",
+        "tagNested",
         "tagOwn",
         "tagSpace",
       ],
@@ -11075,6 +11146,14 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
             "value": "tagOwn",
           },
           {
+            "id": "tagParent",
+            "value": "tagParent",
+          },
+          {
+            "id": "tagNested",
+            "value": "tagParent/tagNested",
+          },
+          {
             "id": "tagSpace",
             "value": "tagSpace",
           },
@@ -11090,6 +11169,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
       ],
       "tags": [
         "tagEditor",
+        "tagNested",
         "tagOwn",
         "tagSpace",
       ],
@@ -11104,6 +11184,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
       "makes": "error:BadRequestException",
       "tags": [
         "tagEditor",
+        "tagNested",
         "tagOwn",
         "tagSpace",
       ],
@@ -11283,6 +11364,14 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
             "value": "tagOwn",
           },
           {
+            "id": "tagParent",
+            "value": "tagParent",
+          },
+          {
+            "id": "tagNested",
+            "value": "tagParent/tagNested",
+          },
+          {
             "id": "tagSpace",
             "value": "tagSpace",
           },
@@ -11303,6 +11392,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
         "stackAsset",
       ],
       "tags": [
+        "tagNested",
         "tagOwn",
         "tagSpace",
       ],
@@ -11312,6 +11402,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
       "makes": "error:BadRequestException",
       "tags": [
         "tagEditor",
+        "tagNested",
         "tagOwn",
         "tagSpace",
       ],
@@ -11380,6 +11471,14 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
             "value": "tagOwn",
           },
           {
+            "id": "tagParent",
+            "value": "tagParent",
+          },
+          {
+            "id": "tagNested",
+            "value": "tagParent/tagNested",
+          },
+          {
             "id": "tagSpace",
             "value": "tagSpace",
           },
@@ -11403,6 +11502,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
       ],
       "tags": [
         "tagEditor",
+        "tagNested",
         "tagOwn",
         "tagSpace",
       ],
@@ -11455,6 +11555,14 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
             "value": "tagOwn",
           },
           {
+            "id": "tagParent",
+            "value": "tagParent",
+          },
+          {
+            "id": "tagNested",
+            "value": "tagParent/tagNested",
+          },
+          {
             "id": "tagSpace",
             "value": "tagSpace",
           },
@@ -11470,6 +11578,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
       ],
       "tags": [
         "tagEditor",
+        "tagNested",
         "tagOwn",
         "tagSpace",
       ],
@@ -11484,6 +11593,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
       "makes": "error:BadRequestException",
       "tags": [
         "tagEditor",
+        "tagNested",
         "tagOwn",
         "tagSpace",
       ],
@@ -11554,6 +11664,14 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
             "value": "tagOwn",
           },
           {
+            "id": "tagParent",
+            "value": "tagParent",
+          },
+          {
+            "id": "tagNested",
+            "value": "tagParent/tagNested",
+          },
+          {
             "id": "tagSpace",
             "value": "tagSpace",
           },
@@ -11574,6 +11692,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
         "stackAsset",
       ],
       "tags": [
+        "tagNested",
         "tagOwn",
         "tagSpace",
       ],
@@ -11621,6 +11740,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
       ],
       "tags": [
         "tagEditor",
+        "tagNested",
         "tagOwn",
         "tagSpace",
       ],
@@ -11689,6 +11809,14 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
             "value": "tagOwn",
           },
           {
+            "id": "tagParent",
+            "value": "tagParent",
+          },
+          {
+            "id": "tagNested",
+            "value": "tagParent/tagNested",
+          },
+          {
             "id": "tagSpace",
             "value": "tagSpace",
           },
@@ -11712,6 +11840,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
       ],
       "tags": [
         "tagEditor",
+        "tagNested",
         "tagOwn",
         "tagSpace",
       ],
@@ -11764,6 +11893,14 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
             "value": "tagOwn",
           },
           {
+            "id": "tagParent",
+            "value": "tagParent",
+          },
+          {
+            "id": "tagNested",
+            "value": "tagParent/tagNested",
+          },
+          {
             "id": "tagSpace",
             "value": "tagSpace",
           },
@@ -11779,6 +11916,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
       ],
       "tags": [
         "tagEditor",
+        "tagNested",
         "tagOwn",
         "tagSpace",
       ],
@@ -11822,6 +11960,14 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
             "value": "tagEditor",
           },
           {
+            "id": "tagParent",
+            "value": "tagParent",
+          },
+          {
+            "id": "tagNested",
+            "value": "tagParent/tagNested",
+          },
+          {
             "id": "tagSpace",
             "value": "tagSpace",
           },
@@ -11839,6 +11985,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
       ],
       "tags": [
         "tagEditor",
+        "tagNested",
         "tagSpace",
       ],
     },
@@ -11871,6 +12018,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
       ],
       "tags": [
         "tagEditor",
+        "tagNested",
         "tagOwn",
         "tagSpace",
       ],
@@ -11945,6 +12093,14 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
             "value": "tagOwn",
           },
           {
+            "id": "tagParent",
+            "value": "tagParent",
+          },
+          {
+            "id": "tagNested",
+            "value": "tagParent/tagNested",
+          },
+          {
             "id": "tagSpace",
             "value": "tagSpace",
           },
@@ -11967,6 +12123,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
         "stackAsset",
       ],
       "tags": [
+        "tagNested",
         "tagOwn",
         "tagSpace",
       ],
@@ -12014,6 +12171,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
       ],
       "tags": [
         "tagEditor",
+        "tagNested",
         "tagOwn",
         "tagSpace",
       ],
@@ -12086,6 +12244,14 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
             "value": "tagOwn",
           },
           {
+            "id": "tagParent",
+            "value": "tagParent",
+          },
+          {
+            "id": "tagNested",
+            "value": "tagParent/tagNested",
+          },
+          {
             "id": "tagSpace",
             "value": "tagSpace",
           },
@@ -12111,6 +12277,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
       ],
       "tags": [
         "tagEditor",
+        "tagNested",
         "tagOwn",
         "tagSpace",
       ],
@@ -12163,6 +12330,14 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
             "value": "tagOwn",
           },
           {
+            "id": "tagParent",
+            "value": "tagParent",
+          },
+          {
+            "id": "tagNested",
+            "value": "tagParent/tagNested",
+          },
+          {
             "id": "tagSpace",
             "value": "tagSpace",
           },
@@ -12178,6 +12353,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
       ],
       "tags": [
         "tagEditor",
+        "tagNested",
         "tagOwn",
         "tagSpace",
       ],
@@ -12223,6 +12399,14 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
             "value": "tagEditor",
           },
           {
+            "id": "tagParent",
+            "value": "tagParent",
+          },
+          {
+            "id": "tagNested",
+            "value": "tagParent/tagNested",
+          },
+          {
             "id": "tagSpace",
             "value": "tagSpace",
           },
@@ -12241,6 +12425,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
       ],
       "tags": [
         "tagEditor",
+        "tagNested",
         "tagSpace",
       ],
     },
@@ -12273,6 +12458,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
       ],
       "tags": [
         "tagEditor",
+        "tagNested",
         "tagOwn",
         "tagSpace",
       ],
@@ -12343,6 +12529,14 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
             "value": "tagOwn",
           },
           {
+            "id": "tagParent",
+            "value": "tagParent",
+          },
+          {
+            "id": "tagNested",
+            "value": "tagParent/tagNested",
+          },
+          {
             "id": "tagSpace",
             "value": "tagSpace",
           },
@@ -12363,6 +12557,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
         "stackAsset",
       ],
       "tags": [
+        "tagNested",
         "tagOwn",
         "tagSpace",
       ],
@@ -12371,6 +12566,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
       "facets": "error:BadRequestException",
       "makes": "error:BadRequestException",
       "tags": [
+        "tagNested",
         "tagOwn",
         "tagSpace",
       ],
@@ -12439,6 +12635,14 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
             "value": "tagOwn",
           },
           {
+            "id": "tagParent",
+            "value": "tagParent",
+          },
+          {
+            "id": "tagNested",
+            "value": "tagParent/tagNested",
+          },
+          {
             "id": "tagSpace",
             "value": "tagSpace",
           },
@@ -12459,6 +12663,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
         "stackAsset",
       ],
       "tags": [
+        "tagNested",
         "tagOwn",
         "tagSpace",
       ],
@@ -12505,6 +12710,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
         "ownAsset",
       ],
       "tags": [
+        "tagNested",
         "tagOwn",
         "tagSpace",
       ],
@@ -12518,6 +12724,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
       "facets": "error:BadRequestException",
       "makes": "error:BadRequestException",
       "tags": [
+        "tagNested",
         "tagOwn",
         "tagSpace",
       ],
@@ -12588,6 +12795,14 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
             "value": "tagOwn",
           },
           {
+            "id": "tagParent",
+            "value": "tagParent",
+          },
+          {
+            "id": "tagNested",
+            "value": "tagParent/tagNested",
+          },
+          {
             "id": "tagSpace",
             "value": "tagSpace",
           },
@@ -12608,6 +12823,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
         "stackAsset",
       ],
       "tags": [
+        "tagNested",
         "tagOwn",
         "tagSpace",
       ],
@@ -12617,6 +12833,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
       "makes": "error:BadRequestException",
       "tags": [
         "tagEditor",
+        "tagNested",
         "tagOwn",
         "tagSpace",
       ],
@@ -12685,6 +12902,14 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
             "value": "tagOwn",
           },
           {
+            "id": "tagParent",
+            "value": "tagParent",
+          },
+          {
+            "id": "tagNested",
+            "value": "tagParent/tagNested",
+          },
+          {
             "id": "tagSpace",
             "value": "tagSpace",
           },
@@ -12708,6 +12933,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
       ],
       "tags": [
         "tagEditor",
+        "tagNested",
         "tagOwn",
         "tagSpace",
       ],
@@ -12760,6 +12986,14 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
             "value": "tagOwn",
           },
           {
+            "id": "tagParent",
+            "value": "tagParent",
+          },
+          {
+            "id": "tagNested",
+            "value": "tagParent/tagNested",
+          },
+          {
             "id": "tagSpace",
             "value": "tagSpace",
           },
@@ -12775,6 +13009,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
       ],
       "tags": [
         "tagEditor",
+        "tagNested",
         "tagOwn",
         "tagSpace",
       ],
@@ -12813,6 +13048,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
       ],
       "tags": [
         "tagEditor",
+        "tagNested",
         "tagOwn",
         "tagSpace",
       ],
@@ -12869,6 +13105,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
       "makes": "error:BadRequestException",
       "tags": [
         "tagEditor",
+        "tagNested",
         "tagSpace",
       ],
     },
@@ -12916,6 +13153,14 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
             "value": "tagEditor",
           },
           {
+            "id": "tagParent",
+            "value": "tagParent",
+          },
+          {
+            "id": "tagNested",
+            "value": "tagParent/tagNested",
+          },
+          {
             "id": "tagSpace",
             "value": "tagSpace",
           },
@@ -12931,6 +13176,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
       ],
       "tags": [
         "tagEditor",
+        "tagNested",
         "tagSpace",
       ],
     },
@@ -12970,6 +13216,14 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
             "value": "tagEditor",
           },
           {
+            "id": "tagParent",
+            "value": "tagParent",
+          },
+          {
+            "id": "tagNested",
+            "value": "tagParent/tagNested",
+          },
+          {
             "id": "tagSpace",
             "value": "tagSpace",
           },
@@ -12981,6 +13235,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
       ],
       "tags": [
         "tagEditor",
+        "tagNested",
         "tagSpace",
       ],
     },
@@ -13021,6 +13276,14 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
             "value": "tagEditor",
           },
           {
+            "id": "tagParent",
+            "value": "tagParent",
+          },
+          {
+            "id": "tagNested",
+            "value": "tagParent/tagNested",
+          },
+          {
             "id": "tagSpace",
             "value": "tagSpace",
           },
@@ -13037,6 +13300,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
       ],
       "tags": [
         "tagEditor",
+        "tagNested",
         "tagSpace",
       ],
     },
@@ -13069,6 +13333,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
       ],
       "tags": [
         "tagEditor",
+        "tagNested",
         "tagSpace",
       ],
     },
@@ -13138,6 +13403,14 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
             "value": "tagOwn",
           },
           {
+            "id": "tagParent",
+            "value": "tagParent",
+          },
+          {
+            "id": "tagNested",
+            "value": "tagParent/tagNested",
+          },
+          {
             "id": "tagSpace",
             "value": "tagSpace",
           },
@@ -13158,6 +13431,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
         "stackAsset",
       ],
       "tags": [
+        "tagNested",
         "tagOwn",
         "tagSpace",
       ],
@@ -13167,6 +13441,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
       "makes": "error:BadRequestException",
       "tags": [
         "tagEditor",
+        "tagNested",
         "tagOwn",
         "tagSpace",
       ],
@@ -13235,6 +13510,14 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
             "value": "tagOwn",
           },
           {
+            "id": "tagParent",
+            "value": "tagParent",
+          },
+          {
+            "id": "tagNested",
+            "value": "tagParent/tagNested",
+          },
+          {
             "id": "tagSpace",
             "value": "tagSpace",
           },
@@ -13258,6 +13541,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
       ],
       "tags": [
         "tagEditor",
+        "tagNested",
         "tagOwn",
         "tagSpace",
       ],
@@ -13310,6 +13594,14 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
             "value": "tagOwn",
           },
           {
+            "id": "tagParent",
+            "value": "tagParent",
+          },
+          {
+            "id": "tagNested",
+            "value": "tagParent/tagNested",
+          },
+          {
             "id": "tagSpace",
             "value": "tagSpace",
           },
@@ -13325,6 +13617,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
       ],
       "tags": [
         "tagEditor",
+        "tagNested",
         "tagOwn",
         "tagSpace",
       ],
@@ -13339,6 +13632,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
       "makes": "error:BadRequestException",
       "tags": [
         "tagEditor",
+        "tagNested",
         "tagOwn",
         "tagSpace",
       ],
@@ -13368,6 +13662,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
       "makes": "error:BadRequestException",
       "tags": [
         "tagEditor",
+        "tagNested",
         "tagSpace",
       ],
     },
@@ -13406,6 +13701,14 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
             "value": "tagEditor",
           },
           {
+            "id": "tagParent",
+            "value": "tagParent",
+          },
+          {
+            "id": "tagNested",
+            "value": "tagParent/tagNested",
+          },
+          {
             "id": "tagSpace",
             "value": "tagSpace",
           },
@@ -13421,6 +13724,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
       ],
       "tags": [
         "tagEditor",
+        "tagNested",
         "tagSpace",
       ],
     },
@@ -13449,6 +13753,14 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
         "ratings": [],
         "tags": [
           {
+            "id": "tagParent",
+            "value": "tagParent",
+          },
+          {
+            "id": "tagNested",
+            "value": "tagParent/tagNested",
+          },
+          {
             "id": "tagSpace",
             "value": "tagSpace",
           },
@@ -13461,6 +13773,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
       ],
       "tags": [
         "tagEditor",
+        "tagNested",
         "tagSpace",
       ],
     },
@@ -13501,6 +13814,14 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
             "value": "tagEditor",
           },
           {
+            "id": "tagParent",
+            "value": "tagParent",
+          },
+          {
+            "id": "tagNested",
+            "value": "tagParent/tagNested",
+          },
+          {
             "id": "tagSpace",
             "value": "tagSpace",
           },
@@ -13517,6 +13838,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
       ],
       "tags": [
         "tagEditor",
+        "tagNested",
         "tagSpace",
       ],
     },
@@ -13549,6 +13871,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
       ],
       "tags": [
         "tagEditor",
+        "tagNested",
         "tagSpace",
       ],
     },
@@ -13650,6 +13973,14 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
             "value": "tagEditor",
           },
           {
+            "id": "tagParent",
+            "value": "tagParent",
+          },
+          {
+            "id": "tagNested",
+            "value": "tagParent/tagNested",
+          },
+          {
             "id": "tagSpace",
             "value": "tagSpace",
           },
@@ -13666,6 +13997,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
       ],
       "tags": [
         "tagEditor",
+        "tagNested",
         "tagSpace",
       ],
     },
@@ -13764,6 +14096,14 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
             "value": "tagOwn",
           },
           {
+            "id": "tagParent",
+            "value": "tagParent",
+          },
+          {
+            "id": "tagNested",
+            "value": "tagParent/tagNested",
+          },
+          {
             "id": "tagSpace",
             "value": "tagSpace",
           },
@@ -13784,6 +14124,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
         "stackAsset",
       ],
       "tags": [
+        "tagNested",
         "tagOwn",
         "tagSpace",
       ],
@@ -13831,6 +14172,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
       ],
       "tags": [
         "tagEditor",
+        "tagNested",
         "tagOwn",
         "tagSpace",
       ],
@@ -13899,6 +14241,14 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
             "value": "tagOwn",
           },
           {
+            "id": "tagParent",
+            "value": "tagParent",
+          },
+          {
+            "id": "tagNested",
+            "value": "tagParent/tagNested",
+          },
+          {
             "id": "tagSpace",
             "value": "tagSpace",
           },
@@ -13922,6 +14272,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
       ],
       "tags": [
         "tagEditor",
+        "tagNested",
         "tagOwn",
         "tagSpace",
       ],
@@ -13974,6 +14325,14 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
             "value": "tagOwn",
           },
           {
+            "id": "tagParent",
+            "value": "tagParent",
+          },
+          {
+            "id": "tagNested",
+            "value": "tagParent/tagNested",
+          },
+          {
             "id": "tagSpace",
             "value": "tagSpace",
           },
@@ -13989,6 +14348,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
       ],
       "tags": [
         "tagEditor",
+        "tagNested",
         "tagOwn",
         "tagSpace",
       ],
@@ -14032,6 +14392,14 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
             "value": "tagEditor",
           },
           {
+            "id": "tagParent",
+            "value": "tagParent",
+          },
+          {
+            "id": "tagNested",
+            "value": "tagParent/tagNested",
+          },
+          {
             "id": "tagSpace",
             "value": "tagSpace",
           },
@@ -14049,6 +14417,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
       ],
       "tags": [
         "tagEditor",
+        "tagNested",
         "tagSpace",
       ],
     },
@@ -14081,6 +14450,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
       ],
       "tags": [
         "tagEditor",
+        "tagNested",
         "tagOwn",
         "tagSpace",
       ],
@@ -14657,7 +15027,9 @@ exports[`viewer-scope RBAC oracle > tags 1`] = `
   "albumLink": {
     "default": [
       "tagEditor",
+      "tagNested",
       "tagOwn",
+      "tagParent",
       "tagSpace",
     ],
   },
@@ -14667,21 +15039,27 @@ exports[`viewer-scope RBAC oracle > tags 1`] = `
   "individualLink": {
     "default": [
       "tagEditor",
+      "tagNested",
       "tagOwn",
+      "tagParent",
       "tagSpace",
     ],
   },
   "owner": {
     "default": [
       "tagEditor",
+      "tagNested",
       "tagOwn",
+      "tagParent",
       "tagSpace",
     ],
   },
   "ownerElevated": {
     "default": [
       "tagEditor",
+      "tagNested",
       "tagOwn",
+      "tagParent",
       "tagSpace",
     ],
   },
@@ -14691,39 +15069,48 @@ exports[`viewer-scope RBAC oracle > tags 1`] = `
   "spaceAlbumLink": {
     "default": [
       "tagEditor",
+      "tagNested",
       "tagOwn",
+      "tagParent",
       "tagSpace",
     ],
   },
   "spaceEditor": {
     "default": [
       "tagEditor",
+      "tagNested",
       "tagSpace",
     ],
   },
   "spaceLink": {
     "default": [
       "tagEditor",
+      "tagNested",
       "tagOwn",
+      "tagParent",
       "tagSpace",
     ],
   },
   "spaceViewer": {
     "default": [
       "tagEditor",
+      "tagNested",
       "tagSpace",
     ],
   },
   "spaceViewerOff": {
     "default": [
       "tagEditor",
+      "tagNested",
       "tagSpace",
     ],
   },
   "stockOwner": {
     "default": [
       "tagEditor",
+      "tagNested",
       "tagOwn",
+      "tagParent",
       "tagSpace",
     ],
   },

@@ -560,9 +560,9 @@ class ScreensTest {
   @Test
   fun `what is new is shown and dismissed`() {
     var shown by mutableStateOf(true)
-    compose.setContent { Host { if (shown) WhatsNewDialog(WhatsNew.highlights) { shown = false } } }
+    compose.setContent { Host { if (shown) WhatsNewDialog(WhatsNew.highlights.take(1)) { shown = false } } }
     compose.onNodeWithText("Version ${WhatsNew.RELEASE}").assertIsDisplayed()
-    compose.onNodeWithText("AI stars").assertIsDisplayed()
+    compose.onNodeWithText("Choose a person's picture").assertIsDisplayed()
     assertGone("skip")
     compose.onNodeWithTag("next").performClick()
     assertGone("whats-new")
@@ -571,7 +571,7 @@ class ScreensTest {
   @Test
   fun `several are gone through, or skipped`() {
     var shown by mutableStateOf(true)
-    compose.setContent { Host { if (shown) WhatsNewDialog(List(3) { Highlight.AiStars }) { shown = false } } }
+    compose.setContent { Host { if (shown) WhatsNewDialog(List(3) { Highlight.SpacesInNav }) { shown = false } } }
     repeat(2) {
       compose.onNodeWithTag("skip").assertIsDisplayed()
       compose.onNodeWithTag("next").assert(hasText("Next")).performClick()

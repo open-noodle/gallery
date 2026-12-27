@@ -19,7 +19,7 @@ import org.junit.Test
 /** `feature_message.service.dart`, `main_timeline.page.dart`, `login_form.dart`. */
 class NewsTest {
   private val session = Session(AccountKey(RemoteId(0, 1), "a"), 3)
-  private val server = Capabilities(setOf(Capability.AiStars), loaded = true)
+  private val server = Capabilities(setOf(Capability.SharedSpaces), loaded = true)
 
   private fun step(
     restored: Session? = session, navigation: Navigation = Navigation(), settings: AppSettings = AppSettings(), server: Capabilities = this.server,
@@ -34,7 +34,6 @@ class NewsTest {
     assertEquals("a link that was opened", NewsStep.Nothing, step(navigation = Navigation(pages = listOf(Page(0, Route.People)))))
     assertEquals(NewsStep.Nothing, step(settings = AppSettings(readOnly = true)))
     assertEquals("not known yet", NewsStep.Nothing, step(server = Capabilities.Unknown))
-    assertEquals("a server without the news", NewsStep.Nothing, step(server = Capabilities(setOf(Capability.SharedSpaces), loaded = true)))
     assertEquals("stock Immich", NewsStep.Nothing, step(server = Capabilities(loaded = true)))
   }
 

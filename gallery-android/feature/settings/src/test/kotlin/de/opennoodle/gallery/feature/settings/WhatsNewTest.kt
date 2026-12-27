@@ -11,7 +11,7 @@ import java.io.File
 /** `feature_message_gallery_test.dart`, `feature_message.service.dart`. */
 class WhatsNewTest {
   private val repository = File("../../..")
-  private val gallery = Capabilities(setOf(Capability.AiStars), loaded = true)
+  private val gallery = Capabilities(setOf(Capability.SharedSpaces), loaded = true)
 
   @Test
   fun `the batch is the Flutter app's, and so is its release`() {
@@ -49,7 +49,7 @@ class WhatsNewTest {
   fun `once, of a later release than was seen`() {
     assertTrue(WhatsNew.isDue("", gallery))
     assertTrue(WhatsNew.isDue("3.0.0", gallery))
-    assertTrue(WhatsNew.isDue("5.5.9", gallery))
+    assertTrue(WhatsNew.isDue("6.0.1", gallery))
     assertFalse(WhatsNew.isDue(WhatsNew.RELEASE, gallery))
     assertFalse("an older app after a newer one", WhatsNew.isDue("99.0.0", gallery))
     for ((one, other, newer) in listOf(Triple("5.10.0", "5.9.0", true), Triple("5.6", "5.6.0", false), Triple("5.6.0.1", "5.6.0", true), Triple("5.6.0", "nonsense", true))) {
@@ -60,7 +60,7 @@ class WhatsNewTest {
 
   @Test
   fun `not before it is known what the server can do, nor about what it cannot`() {
-    assertFalse(WhatsNew.isDue("", Capabilities(setOf(Capability.AiStars), loaded = false)))
+    assertFalse(WhatsNew.isDue("", Capabilities(setOf(Capability.SharedSpaces), loaded = false)))
     assertFalse(WhatsNew.isDue("", Capabilities(emptySet(), loaded = true)))
     assertEquals(emptyList<Highlight>(), WhatsNew.of(Capabilities.Unknown))
   }

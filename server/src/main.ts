@@ -5,6 +5,7 @@ import { dirname, join } from 'node:path';
 import { Worker } from 'node:worker_threads';
 import { PostgresError } from 'postgres';
 import { DatabaseLock, ExitCode, ImmichWorker, LogLevel, SystemMetadataKey } from 'src/enum.js';
+import { blockIncompatibleDatabase } from 'src/gallery/utils/blocked-server.js';
 import { ConfigRepository } from 'src/repositories/config.repository.js';
 import { SystemMetadataRepository } from 'src/repositories/system-metadata.repository.js';
 import { type DB } from 'src/schema/index.js';
@@ -27,6 +28,9 @@ class Workers {
       this.startWorker(ImmichWorker.Maintenance);
     } else {
       await this.waitForFreeLock();
+      if (await blockIncompatibleDatabase()) {
+        return;
+      }
 
       for (const worker of workers) {
         this.startWorker(worker);

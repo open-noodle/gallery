@@ -1,5 +1,8 @@
 package de.opennoodle.gallery.feature.people
 
+import de.opennoodle.gallery.core.model.RemoteId
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.assertIsSelected
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -29,12 +32,15 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.opennoodle.gallery.core.api.AssetDetails
 import de.opennoodle.gallery.core.api.Person
 import de.opennoodle.gallery.core.api.PersonDetails
+import de.opennoodle.gallery.core.api.PersonFace
+import de.opennoodle.gallery.core.api.PersonFaces
 import de.opennoodle.gallery.core.api.PersonRef
 import de.opennoodle.gallery.core.image.ImageError
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.RowKey
 import de.opennoodle.gallery.core.model.SpaceRole
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.delay
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -58,6 +64,10 @@ class PersonScreenTest {
   private val asked = ArrayList<List<RowKey>>()
   private var retries = 0
   private var answer: AppError? = null
+  private val pictures = ArrayList<Pair<PersonRef, RemoteId>>()
+  private val pages = ArrayList<Int>()
+  private var facesAPage = 1
+  private var readsFor = 0L
   private val grid = PlainGrid { throw ImageError.Missing() }
 
   private val actions = object : PersonActions {
@@ -68,6 +78,18 @@ class PersonScreenTest {
 
     override suspend fun birthday(person: PersonRef, day: LocalDate): AppError? {
       born += person to day
+      return answer
+    }
+
+    override suspend fun faces(person: PersonRef, page: Int): PersonFaces {
+      pages += page
+      if (readsFor > 0) delay(readsFor)
+      val faces = List(facesAPage) { (page - 1) * facesAPage + it }.map { PersonFace(id("face ${it + 1}"), LocalDate.of(2026, 1, 1).plusDays(it.toLong()), isPicture = it == 0) }
+      return PersonFaces(faces, hasMore = page < 2)
+    }
+
+    override suspend fun picture(person: PersonRef, face: RemoteId): AppError? {
+      pictures += person to face
       return answer
     }
 
@@ -97,6 +119,53 @@ class PersonScreenTest {
   }
 
   private fun gone(tag: String) = compose.onAllNodesWithTag(tag).assertCountEquals(0)
+
+  // Their picture
+
+  @Test
+  fun `one of their faces is chosen as their picture, and a refusal keeps the sheet`() {
+    answer = AppError.Forbidden
+    show(ann)
+    compose.onNodeWithTag("person-more").performClick()
+    compose.onNodeWithTag("option-picture").performClick()
+    compose.waitForIdle()
+    assertEquals("the next page when the end shows", listOf(1, 2), pages)
+    compose.onNodeWithContentDescription("Jan 1, 2026").assertIsSelected()
+    compose.onNodeWithContentDescription("Jan 2, 2026").performClick()
+    compose.waitForIdle()
+    assertEquals(listOf(ann.ref to id("face 2")), pictures)
+    compose.onNodeWithTag("person-faces").assertExists()
+    answer = null
+    compose.onNodeWithContentDescription("Jan 2, 2026").performClick()
+    compose.waitForIdle()
+    gone("person-faces")
+  }
+
+  @Test
+  fun `the faces open at the first, and the next page waits for the end`() {
+    facesAPage = 200
+    // The empty grid is drawn with its last row alone, which it must not stay at.
+    readsFor = 500
+    show(ann)
+    compose.onNodeWithTag("person-more").performClick()
+    compose.onNodeWithTag("option-picture").performClick()
+    compose.waitForIdle()
+    compose.mainClock.advanceTimeBy(2_000)
+    compose.waitForIdle()
+    compose.onNodeWithContentDescription("Jan 1, 2026").assertIsDisplayed()
+    assertEquals(listOf(1), pages)
+    compose.onNodeWithTag("person-faces").performScrollToIndex(200)
+    compose.mainClock.advanceTimeBy(2_000)
+    compose.waitForIdle()
+    assertEquals(listOf(1, 2), pages)
+  }
+
+  @Test
+  fun `their picture is offered without the server, and does nothing`() {
+    show(ann, online = false)
+    compose.onNodeWithTag("person-more").performClick()
+    compose.onNodeWithTag("option-picture").assertIsNotEnabled()
+  }
 
   // Who they are
 
@@ -163,7 +232,7 @@ class PersonScreenTest {
     compose.onNodeWithTag("person-more").performClick()
     compose.onNodeWithTag("option-name").assertIsNotEnabled()
     compose.onNodeWithTag("option-birthday").assertIsNotEnabled()
-    compose.onAllNodes(hasText("Offline") and hasAnyAncestor(hasTestTag("person-options"))).assertCountEquals(2)
+    compose.onAllNodes(hasText("Offline") and hasAnyAncestor(hasTestTag("person-options"))).assertCountEquals(3)
   }
 
   @Test

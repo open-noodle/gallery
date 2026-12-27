@@ -1142,12 +1142,18 @@ export class SmartFacetRepository {
     trx: Kysely<DB>,
     options: SmartSearchFacetsOptions,
   ): Promise<Array<{ id: string; value: string }>> {
+    // Every level above a tag on a found photo, as the browsing panel lists them (#891), looked up for the distinct tags.
     return trx
       .selectFrom('tag')
       .select(['tag.id', 'tag.value'])
       .distinct()
-      .innerJoin('tag_asset', 'tag.id', 'tag_asset.tagId')
-      .where('tag_asset.assetId', 'in', this.buildSmartFacetFilteredAssetIds(trx, options, 'tags'))
+      .innerJoin('tag_closure', 'tag_closure.id_ancestor', 'tag.id')
+      .where('tag_closure.id_descendant', 'in', (eb) =>
+        eb
+          .selectFrom('tag_asset')
+          .select('tag_asset.tagId')
+          .where('tag_asset.assetId', 'in', this.buildSmartFacetFilteredAssetIds(trx, options, 'tags')),
+      )
       .orderBy('tag.value')
       .execute();
   }

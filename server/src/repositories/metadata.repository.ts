@@ -9,6 +9,7 @@ import {
   Tags,
 } from 'exiftool-vendored';
 import geotz from 'geo-tz';
+import { locationTagsToWrite } from 'src/gallery/utils/cleared-location.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
 import { mimeTypes } from 'src/utils/mime-types.js';
 
@@ -111,6 +112,7 @@ export const IMMICH_TAGS = [
   'GPSDateTime',
   'GPSLatitude',
   'GPSLongitude',
+  'GPSStatus',
   'HierarchicalSubject',
   'ImageDescription',
   'ImageHeight',
@@ -219,7 +221,11 @@ export class MetadataRepository {
     // If exiftool assigns a field with ^= instead of =, empty values will be written too.
     // Since exiftool-vendored doesn't support an option for this, we append the ^ to the name of the tag instead.
     // https://exiftool.org/exiftool_pod.html#:~:text=is%20used%20to%20write%20an%20empty%20string
-    const tagsToWrite = Object.fromEntries(Object.entries(tags).map(([key, value]) => [`${key}^`, value]));
+    const { GPSLatitude, GPSLongitude, ...rest } = tags;
+    const tagsToWrite = {
+      ...Object.fromEntries(Object.entries(rest).map(([key, value]) => [`${key}^`, value])),
+      ...locationTagsToWrite({ GPSLatitude, GPSLongitude }),
+    };
     try {
       await this.exiftool.write(path, tagsToWrite);
     } catch (error) {

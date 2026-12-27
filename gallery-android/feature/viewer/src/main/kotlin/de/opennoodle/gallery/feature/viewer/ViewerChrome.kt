@@ -379,6 +379,7 @@ internal fun iconOf(action: ViewerAction): ImageVector = when (action) {
   ViewerAction.ShareLink -> ViewerIcons.Link
   ViewerAction.Cast -> ViewerIcons.Cast
   ViewerAction.SetAlbumCover, ViewerAction.SetSpaceCover -> ViewerIcons.Image
+  ViewerAction.SetPersonPicture -> de.opennoodle.gallery.ui.design.components.Icons.Person
   ViewerAction.SimilarPhotos -> ViewerIcons.ImageSearch
   ViewerAction.SetProfilePicture -> ViewerIcons.Account
   ViewerAction.ViewInTimeline -> ViewerIcons.Calendar
@@ -521,6 +522,7 @@ internal fun labelOf(action: ViewerAction): StringKey = when (action) {
   ViewerAction.Cast -> S.cast
   ViewerAction.SetAlbumCover -> S.set_as_album_cover
   ViewerAction.SetSpaceCover -> S.set_as_space_cover
+  ViewerAction.SetPersonPicture -> S.set_as_featured_photo
   ViewerAction.SimilarPhotos -> S.search_mode_similar_to
   ViewerAction.SetProfilePicture -> S.set_as_profile_picture
   ViewerAction.ViewInTimeline -> S.view_in_timeline
