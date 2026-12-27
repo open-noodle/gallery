@@ -16,6 +16,8 @@ The asset detail view will also show the faces that are recognized in the asset.
 
 <img src={require('./img/facial-recognition-3.webp').default} title='Facial Recognition 3' />
 
+In the web app, the info panel of your own photo or video also shows the faces that recognition did not assign to anyone. Click **Add a name** under a face, or under a person without a name, then pick someone or type a new name. It is saved right away. On a photo in a [shared space](./shared-spaces.md), the space's Owner and Editors can do the same for the space's people.
+
 ## Actions
 
 Additional actions you can do include:
