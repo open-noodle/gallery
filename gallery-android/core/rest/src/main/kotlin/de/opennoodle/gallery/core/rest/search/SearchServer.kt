@@ -114,7 +114,7 @@ class LiveSearchServer(private val transport: HttpTransport) : SearchServer {
         hasPlaces = strings(r["countries"]).isNotEmpty(), hasCameras = strings(r["cameraMakes"]).isNotEmpty(),
         hasRatings = (r["ratings"] as? JsonArray).orEmpty().isNotEmpty(), hasImages = "IMAGE" in types, hasVideos = "VIDEO" in types,
         hasFavorites = r.bool("hasFavorites") == true, hasAssetsInAlbum = r.bool("hasAssetsInAlbum") == true,
-        hasAssetsNotInAlbum = r.bool("hasAssetsNotInAlbum") == true,
+        hasAssetsNotInAlbum = r.bool("hasAssetsNotInAlbum") == true, hasAiStars = r.bool("hasAiStars") == true,
       ),
       people = r.rows("people").mapNotNull { person ->
         val id = person.text("id") ?: return@mapNotNull null
@@ -159,6 +159,7 @@ class LiveSearchServer(private val transport: HttpTransport) : SearchServer {
         thumbHash = column("thumbhash", i)?.content?.let(::base64), durationMs = column("duration", i)?.content?.let(::duration),
         livePhoto = column("livePhotoVideoId", i)?.content, visibility = column("visibility", i)?.content,
         ratio = column("ratio", i)?.content?.toFloatOrNull(), takenAt = taken, uploadedAt = column("createdAt", i)?.content?.let(::instant),
+        isAiStarred = column("isAiStarred", i)?.content == "true",
       )
     }
   }
@@ -256,6 +257,7 @@ class LiveSearchServer(private val transport: HttpTransport) : SearchServer {
       p.minRating?.let { put("rating", it) }
       p.type?.let { put("type", it.wire) }
       p.isFavorite?.let { put("isFavorite", it) }
+      p.isAiStarred?.let { put("isAiStarred", it) }
       p.isInAlbum?.let { put("isInAlbum", it) }
       p.isNotInAlbum?.let { put("isNotInAlbum", it) }
       p.visibility?.let { put("visibility", it.wire) }
@@ -279,6 +281,7 @@ class LiveSearchServer(private val transport: HttpTransport) : SearchServer {
     internal fun timelineQuery(p: SearchParams, order: SearchOrder, byUpload: Boolean): List<Pair<String, Any?>> = listOf(
       "albumId" to p.albumId, "city" to p.city, "country" to p.country, "description" to p.description, "isFavorite" to p.isFavorite,
       "isInAlbum" to p.isInAlbum, "isNotInAlbum" to p.isNotInAlbum, "make" to p.make, "model" to p.model, "ocr" to p.ocr,
+      "isAiStarred" to p.isAiStarred,
       // Newest first is the default and not sent.
       "order" to (if (order == SearchOrder.Oldest) "asc" else null), "orderBy" to (if (byUpload) "createdAt" else null),
       "originalFileName" to p.originalFileName, "ownerId" to p.ownerId, "personIds" to p.personIds.orEmpty(), "rating" to p.minRating,
@@ -293,7 +296,7 @@ class LiveSearchServer(private val transport: HttpTransport) : SearchServer {
       "albumId" to p.albumId, "city" to p.city, "country" to p.country, "isFavorite" to p.isFavorite, "isInAlbum" to p.isInAlbum,
       "isNotInAlbum" to p.isNotInAlbum, "make" to p.make, "mediaType" to p.type?.wire, "model" to p.model, "ownerId" to p.ownerId,
       "personIds" to (p.personIds ?: p.spacePersonIds).orEmpty(), "rating" to p.minRating, "spaceId" to p.spaceId, "state" to p.state,
-      "tagIds" to p.tagIds.orEmpty(), "takenAfter" to p.takenAfter?.let(SearchParams::instant),
+      "isAiStarred" to p.isAiStarred, "tagIds" to p.tagIds.orEmpty(), "takenAfter" to p.takenAfter?.let(SearchParams::instant),
       "takenBefore" to p.takenBefore?.let(SearchParams::instant), "withSharedSpaces" to p.withSharedSpaces,
     )
 
@@ -314,6 +317,7 @@ class LiveSearchServer(private val transport: HttpTransport) : SearchServer {
             it.bool("hasAssets") == true, it.bool("hasPeople") == true, it.bool("hasTags") == true, it.bool("hasPlaces") == true,
             it.bool("hasCameras") == true, it.bool("hasRatings") == true, it.bool("hasImages") == true, it.bool("hasVideos") == true,
             it.bool("hasFavorites") == true, it.bool("hasAssetsInAlbum") == true, it.bool("hasAssetsNotInAlbum") == true,
+            hasAiStars = it.bool("hasAiStars") == true,
           )
         },
         total = r.int("total"),
@@ -381,7 +385,7 @@ class LiveSearchServer(private val transport: HttpTransport) : SearchServer {
         thumbHash = a.text("thumbhash")?.let(::base64), durationMs = a.text("duration")?.let(::duration), livePhoto = a.text("livePhotoVideoId"),
         visibility = a.text("visibility"), ratio = if (width != null && height != null && height > 0) width.toFloat() / height else null,
         name = a.text("originalFileName")?.let(ServerText::line), takenAt = a.text("fileCreatedAt")?.let(::instant),
-        uploadedAt = a.text("createdAt")?.let(::instant),
+        uploadedAt = a.text("createdAt")?.let(::instant), isAiStarred = a.bool("isAiStarred") == true,
       )
     }
 

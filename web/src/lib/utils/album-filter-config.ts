@@ -4,6 +4,7 @@ import {
   type FilterPanelConfig,
   type FilterState,
 } from '#lib/components/filter-panel/filter-panel.ts';
+import { aiStarParam } from '#lib/gallery/filter-panel/ai-star.ts';
 import { aspectClassesParam } from '#lib/gallery/filter-panel/aspect-class.ts';
 import { getPhotosPersonFilterId, getPhotosPersonFilterThumbnailUrl } from '#lib/utils/photos-filter-options.ts';
 import { AssetTypeEnum, SearchSuggestionType, getFilterSuggestions, getSearchSuggestions } from '@immich/sdk';
@@ -40,6 +41,7 @@ function mapSuggestions(response: Awaited<ReturnType<typeof getFilterSuggestions
     hasAssetsInAlbum: response.hasAssetsInAlbum,
     hasAssetsNotInAlbum: response.hasAssetsNotInAlbum,
     aspectClasses: response.aspectClasses,
+    hasAiStars: response.hasAiStars,
   };
 }
 
@@ -66,6 +68,7 @@ function toSuggestionRequest(filters: FilterState) {
     isNotInAlbum: filters.isNotInAlbum === true || undefined,
     isInAlbum: filters.isInAlbum === true || undefined,
     aspectClasses: aspectClassesParam(filters.aspectClasses),
+    isAiStarred: aiStarParam(filters.isAiStarred),
     takenAfter: context?.takenAfter,
     takenBefore: context?.takenBefore,
   };

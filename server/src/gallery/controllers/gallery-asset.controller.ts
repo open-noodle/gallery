@@ -5,6 +5,7 @@ import { Endpoint, HistoryBuilder } from 'src/decorators.js';
 import { AssetEditableDto, AssetEditableResponseDto, AssetFavoriteUpdateDto } from 'src/dtos/asset.dto.js';
 import type { AuthDto } from 'src/dtos/auth.dto.js';
 import { ApiTag, Permission, RouteKey } from 'src/enum.js';
+import { AssetAiStarUpdateDto } from 'src/gallery/dtos/ai-star.dto.js';
 import { AssetSpacesDto, AssetSpacesResponseDto } from 'src/gallery/dtos/asset-spaces.dto.js';
 import { AssetImageAdjustDto, AssetImageAdjustResponseDto } from 'src/gallery/dtos/image-adjust.dto.js';
 import { SpatialSceneOfferDto } from 'src/gallery/dtos/spatial-scene.dto.js';
@@ -142,6 +143,19 @@ export class GalleryAssetController {
   })
   updateAssetFavorites(@Auth() auth: AuthDto, @Body() dto: AssetFavoriteUpdateDto): Promise<void> {
     return this.service.updateFavorites(auth, dto);
+  }
+
+  @Put('ai-stars')
+  @Authenticated({ permission: Permission.AssetUpdate })
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @Endpoint({
+    summary: 'Set or clear AI stars',
+    description:
+      'Marks assets as picked by a model, or clears the mark. One mark per asset, the same for everyone who sees it, and separate from favorites. Setting it twice changes nothing.',
+    history: new HistoryBuilder().added('v1').beta('v1'),
+  })
+  updateAssetAiStars(@Auth() auth: AuthDto, @Body() dto: AssetAiStarUpdateDto): Promise<void> {
+    return this.service.updateAiStars(auth, dto);
   }
 
   @Get(':id/trim')

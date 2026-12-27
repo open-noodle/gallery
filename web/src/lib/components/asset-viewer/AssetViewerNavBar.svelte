@@ -2,6 +2,7 @@
   import ActionMenuItem from '#lib/components/ActionMenuItem.svelte';
   import LoadingDots from '#lib/components/LoadingDots.svelte';
   import ButtonContextMenu from '#lib/components/shared-components/context-menu/ButtonContextMenu.svelte';
+  import AiStarBadge from '#lib/gallery/ai-star/AiStarBadge.svelte';
   import { getSpatialSceneActions } from '#lib/gallery/spatial/spatial-scene.svelte.ts';
   import { viewerAlbumId } from '#lib/gallery/stack/album-stack-strip.ts';
   import { getViewerSpace } from '#lib/gallery/viewer-space.ts';
@@ -97,6 +98,7 @@
     class="dark pointer-events-auto -m-1 flex items-center gap-2 overflow-x-auto p-1 *:shrink-0"
     data-testid="asset-viewer-navbar-actions"
   >
+    <AiStarBadge {asset} labelled />
     {#if asset.isEdited}
       <div class="flex items-center gap-1 rounded-full bg-white/20 px-2 py-0.5 text-xs text-white">
         <Icon icon={mdiPencilOutline} size="14" />

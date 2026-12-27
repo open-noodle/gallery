@@ -277,6 +277,7 @@ private func asset(_ p: Payload, _ durationMs: Int64?) throws -> Change {
   row.stackId = p.idOrNil("stackId")
   row.libraryId = p.idOrNil("libraryId")
   row.thumbHash = p.bytesOrNil("thumbhash")
+  row.isAiStarred = p.boolOrNil("isAiStarred")
   return .asset(row)
 }
 

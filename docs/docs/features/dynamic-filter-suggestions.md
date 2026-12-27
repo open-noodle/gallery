@@ -14,18 +14,19 @@ The pattern is called **faceted search**. Amazon and eBay do the same thing.
 
 ## What updates
 
-| Filter     | Options narrow with other filters? | Whole section hidden when it cannot filter?            |
-| ---------- | ---------------------------------- | ------------------------------------------------------ |
-| People     | Yes                                | Yes, unless unnamed faces exist                        |
-| Location   | Yes (countries)                    | Yes, when no photo has a location                      |
-| Camera     | Yes (makes)                        | Yes, when no photo has camera metadata                 |
-| Tags       | Yes                                | Yes, when nothing is tagged                            |
-| Rating     | No, all five stars always show     | Yes, when nothing is rated                             |
-| Media Type | No, all three buttons always show  | Yes, unless you have both photos and videos            |
-| Favorites  | n/a, a toggle rather than a list   | Yes, when nothing is favourited                        |
-| Albums     | n/a, a toggle rather than a list   | Yes, unless some photos are in albums and some are not |
-| Timeline   | Drives filtering                   | Never; it greys out instead                            |
-| Text       | No, free text                      | Never                                                  |
+| Filter     | Options narrow with other filters? | Whole section hidden when it cannot filter?             |
+| ---------- | ---------------------------------- | ------------------------------------------------------- |
+| People     | Yes                                | Yes, unless unnamed faces exist                         |
+| Location   | Yes (countries)                    | Yes, when no photo has a location                       |
+| Camera     | Yes (makes)                        | Yes, when no photo has camera metadata                  |
+| Tags       | Yes                                | Yes, when nothing is tagged                             |
+| Rating     | No, all five stars always show     | Yes, when nothing is rated                              |
+| Media Type | No, all three buttons always show  | Yes, unless you have both photos and videos             |
+| Favorites  | n/a, a toggle rather than a list   | Yes, when nothing is favourited                         |
+| AI stars   | n/a, a toggle rather than a list   | Yes, when no photo has an [AI star](/features/ai-stars) |
+| Albums     | n/a, a toggle rather than a list   | Yes, unless some photos are in albums and some are not  |
+| Timeline   | Drives filtering                   | Never; it greys out instead                             |
+| Text       | No, free text                      | Never                                                   |
 
 ## Sections you do not see
 

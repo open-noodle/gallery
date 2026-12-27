@@ -23,7 +23,7 @@ struct SearchListsTests {
   static let everything = SearchAvailability(
     hasAssets: true, hasPeople: true, hasTags: true, hasPlaces: true, hasCameras: true, hasRatings: true, hasImages: true,
     hasVideos: true,
-    hasFavorites: true, hasAssetsInAlbum: true, hasAssetsNotInAlbum: true
+    hasFavorites: true, hasAssetsInAlbum: true, hasAssetsNotInAlbum: true, hasAiStars: true
   )
   static func without(_ change: (inout SearchAvailability) -> Void) -> SearchAvailability {
     var a = everything
@@ -386,7 +386,7 @@ struct SearchListsTests {
     )
     #expect(sections(whole: none, now: none) == ["archived", "text"])
     #expect(
-      sections(now: none) == ["favorites-", "mediaType-", "archived", "rating-", "camera-", "text", "albums-", "untagged"])
+      sections(now: none) == ["favorites-", "mediaType-", "archived", "rating-", "camera-", "text", "albums-", "untagged", "aiStars-"])
     // Photos alone: in the whole scope there is nothing to tell apart, under filters videos stay a choice.
     let photos = Self.without { $0.hasVideos = false }
     #expect(!sections(whole: photos).contains("mediaType") && sections(now: photos).contains("mediaType"))

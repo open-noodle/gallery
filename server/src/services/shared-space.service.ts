@@ -1755,6 +1755,7 @@ export class SharedSpaceService extends BaseService {
       forceEmptyResult: scope.forceEmptyResult,
       tagIds: dto.tagIds,
       aspectClasses: dto.aspectClasses,
+      isAiStarred: dto.isAiStarred,
       make: dto.make,
       model: dto.model,
       rating: dto.rating,

@@ -37,6 +37,12 @@ extension UIColor {
   }
 }
 
+/// The mark of an AI star, as the web and Android have it: four points, amber.
+public enum AiStar {
+  public static let symbol = "sparkle"
+  public static let color = UIColor(rgb: 0xFFB900)
+}
+
 /// Small pictures drawn once: badges, checks.
 @MainActor enum Marks {
   private static var cache: [String: CGImage] = [:]
@@ -57,18 +63,18 @@ extension UIColor {
   }
 
   /// SF Symbol with an optional label to its left, white with a soft shadow.
-  static func badge(_ symbol: String, _ text: String, _ scale: CGFloat) -> (CGImage?, CGSize) {
+  static func badge(_ symbol: String, _ text: String, _ scale: CGFloat, _ tint: UIColor = .white) -> (CGImage?, CGSize) {
     let conf = UIImage.SymbolConfiguration(pointSize: 11.5, weight: .semibold)
     let img =
       symbol.isEmpty
       ? UIImage()
-      : UIImage(systemName: symbol, withConfiguration: conf)?.withTintColor(.white, renderingMode: .alwaysOriginal) ?? UIImage()
+      : UIImage(systemName: symbol, withConfiguration: conf)?.withTintColor(tint, renderingMode: .alwaysOriginal) ?? UIImage()
     let str = NSAttributedString(
       string: text, attributes: [.font: UIFont.systemFont(ofSize: 11.5, weight: .semibold), .foregroundColor: UIColor.white])
     let tw = text.isEmpty ? 0 : str.size().width + 3
     let size = CGSize(width: ceil(tw + img.size.width + 8), height: 24)
     return (
-      image("b\(symbol)|\(text)", size, scale) { c in
+      image("b\(symbol)|\(text)|\(tint)", size, scale) { c in
         shadow(c)
         if !text.isEmpty { str.draw(at: CGPoint(x: 4, y: 12 - str.size().height / 2)) }
         img.draw(at: CGPoint(x: 4 + tw, y: 12 - img.size.height / 2))
@@ -302,11 +308,11 @@ final class Tile: Still {
       ring = nil
     }
     guard size > 62 else { return }
-    func put(_ b: (CGImage?, CGSize), right: Bool, bottom: Bool) {
+    func put(_ b: (CGImage?, CGSize), right: Bool, bottom: Bool, past: CGFloat = 0) {
       let l = Still()
       l.contents = b.0
       l.frame = CGRect(
-        x: right ? size - b.1.width - 2 : 2, y: bottom ? tall - b.1.height - 1 : 1, width: b.1.width, height: b.1.height)
+        x: right ? size - b.1.width - 2 : 2 + past, y: bottom ? tall - b.1.height - 1 : 1, width: b.1.width, height: b.1.height)
       addSublayer(l)
       l.isHidden = selected
       marks.append(l)
@@ -322,7 +328,13 @@ final class Tile: Still {
     } else if f.contains(.gif) {
       put(Marks.badge("", "GIF", scale), right: true, bottom: false)
     }
-    if f.contains(.favorite) { put(Marks.badge("heart.fill", "", scale), right: false, bottom: true) }
+    var start: CGFloat = 0
+    if f.contains(.favorite) {
+      let heart = Marks.badge("heart.fill", "", scale)
+      put(heart, right: false, bottom: true)
+      start = heart.1.width - 4
+    }
+    if f.contains(.aiStar) { put(Marks.badge(AiStar.symbol, "", scale, AiStar.color), right: false, bottom: true, past: start) }
     var end: CGFloat = 0
     switch d?.upload ?? .none {
     case .running(let since, let seconds):

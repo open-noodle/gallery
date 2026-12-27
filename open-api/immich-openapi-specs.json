@@ -5544,6 +5544,55 @@
         "x-immich-state": "Stable"
       }
     },
+    "/assets/ai-stars": {
+      "put": {
+        "description": "Marks assets as picked by a model, or clears the mark. One mark per asset, the same for everyone who sees it, and separate from favorites. Setting it twice changes nothing.",
+        "operationId": "updateAssetAiStars",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssetAiStarUpdateDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Set or clear AI stars",
+        "tags": [
+          "Assets"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v1"
+          },
+          {
+            "state": "Beta",
+            "version": "v1"
+          }
+        ],
+        "x-immich-permission": "asset.update",
+        "x-immich-state": "Beta"
+      }
+    },
     "/assets/bulk-upload-check": {
       "post": {
         "description": "Determine which assets have already been uploaded to the server based on their SHA1 checksums.",
@@ -10848,6 +10897,15 @@
             "required": false,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "description": "Filter by AI star: true for the photos a model picked, false for the others",
+            "in": "query",
+            "name": "isAiStarred",
+            "required": false,
+            "schema": {
+              "type": "boolean"
             }
           },
           {
@@ -18448,6 +18506,15 @@
             "x-immich-state": "Stable"
           },
           {
+            "description": "Filter by AI star: true for the photos a model picked, false for the others",
+            "in": "query",
+            "name": "isAiStarred",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "description": "Filter by favorites",
             "in": "query",
             "name": "isFavorite",
@@ -18714,6 +18781,15 @@
             "required": false,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "description": "Filter by AI star: true for the photos a model picked, false for the others",
+            "in": "query",
+            "name": "isAiStarred",
+            "required": false,
+            "schema": {
+              "type": "boolean"
             }
           },
           {
@@ -27052,6 +27128,15 @@
             }
           },
           {
+            "description": "Filter by AI star: true for the photos a model picked, false for the others",
+            "in": "query",
+            "name": "isAiStarred",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "description": "Filter by favorite status (true for favorites only, false for non-favorites only)",
             "in": "query",
             "name": "isFavorite",
@@ -27523,6 +27608,15 @@
             "description": "Filter by GPS coordinates (true for assets with coordinates only, false for assets without)",
             "in": "query",
             "name": "hasCoordinates",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Filter by AI star: true for the photos a model picked, false for the others",
+            "in": "query",
+            "name": "isAiStarred",
             "required": false,
             "schema": {
               "type": "boolean"
@@ -28005,6 +28099,15 @@
             "description": "Filter by GPS coordinates (true for assets with coordinates only, false for assets without)",
             "in": "query",
             "name": "hasCoordinates",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Filter by AI star: true for the photos a model picked, false for the others",
+            "in": "query",
+            "name": "isAiStarred",
             "required": false,
             "schema": {
               "type": "boolean"
@@ -34020,6 +34123,28 @@
         ],
         "type": "object"
       },
+      "AssetAiStarUpdateDto": {
+        "properties": {
+          "ids": {
+            "description": "Asset IDs to update",
+            "items": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "isAiStarred": {
+            "description": "True sets the AI star, false clears it",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ids",
+          "isAiStarred"
+        ],
+        "type": "object"
+      },
       "AssetAspectClass": {
         "description": "Picture shape: landscape, square, portrait, panorama-wide or panorama-tall",
         "enum": [
@@ -35290,6 +35415,10 @@
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
             "type": "string"
+          },
+          "isAiStarred": {
+            "description": "Whether a model picked this asset (AI star). Not a favorite: the same for everyone who may see the asset. Present only on single-asset reads and search results, never for a shared link",
+            "type": "boolean"
           },
           "isArchived": {
             "description": "Is archived",
@@ -38704,6 +38833,10 @@
             },
             "type": "array"
           },
+          "hasAiStars": {
+            "description": "Whether any filtered asset has an AI star, ignoring isAiStarred",
+            "type": "boolean"
+          },
           "hasAssetsInAlbum": {
             "description": "Whether any filtered asset belongs to an album",
             "type": "boolean"
@@ -40341,6 +40474,10 @@
               }
             ],
             "x-immich-state": "Deprecated"
+          },
+          "isAiStarred": {
+            "description": "Filter by AI star: true for the photos a model picked, false for the others",
+            "type": "boolean"
           },
           "isEncoded": {
             "deprecated": true,
@@ -45086,6 +45223,10 @@
       },
       "SearchOptionsAvailabilityDto": {
         "properties": {
+          "hasAiStars": {
+            "description": "Whether any filtered asset has an AI star, ignoring isAiStarred",
+            "type": "boolean"
+          },
           "hasAssets": {
             "description": "Whether any asset matches every active filter",
             "type": "boolean"
@@ -45368,6 +45509,10 @@
               "$ref": "#/components/schemas/SearchOptionsDimension"
             },
             "type": "array"
+          },
+          "isAiStarred": {
+            "description": "Filter by AI star: true for the photos a model picked, false for the others",
+            "type": "boolean"
           },
           "isFavorite": {
             "description": "Filter by the caller's favorites",
@@ -45913,6 +46058,10 @@
       },
       "ServerFeaturesDto": {
         "properties": {
+          "aiStars": {
+            "description": "Whether photos can have AI stars. Absent on older servers.",
+            "type": "boolean"
+          },
           "configFile": {
             "description": "Whether config file is available",
             "type": "boolean"
@@ -48132,6 +48281,10 @@
               }
             ]
           },
+          "isAiStarred": {
+            "description": "Filter by AI star: true for the photos a model picked, false for the others",
+            "type": "boolean"
+          },
           "isEncoded": {
             "deprecated": true,
             "description": "Filter by encoded status",
@@ -48819,6 +48972,10 @@
             ],
             "x-immich-state": "Deprecated"
           },
+          "isAiStarred": {
+            "description": "Filter by AI star: true for the photos a model picked, false for the others",
+            "type": "boolean"
+          },
           "isFavorite": {
             "deprecated": true,
             "description": "Filter by favorite status",
@@ -49134,6 +49291,10 @@
               "type": "string"
             },
             "type": "array"
+          },
+          "hasAiStars": {
+            "description": "Whether any filtered asset has an AI star, ignoring isAiStarred",
+            "type": "boolean"
           },
           "hasAssetsInAlbum": {
             "description": "Whether any filtered asset belongs to an album",
@@ -51543,6 +51704,10 @@
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
             "type": "string"
           },
+          "isAiStarred": {
+            "description": "Whether the asset has an AI star. Absent on older servers.",
+            "type": "boolean"
+          },
           "isEdited": {
             "description": "Is edited",
             "type": "boolean"
@@ -51708,6 +51873,10 @@
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
             "type": "string"
+          },
+          "isAiStarred": {
+            "description": "Whether the asset has an AI star. Absent on older servers.",
+            "type": "boolean"
           },
           "isEdited": {
             "description": "Is edited",
@@ -53953,6 +54122,13 @@
             "description": "Array of asset IDs in the time bucket",
             "items": {
               "type": "string"
+            },
+            "type": "array"
+          },
+          "isAiStarred": {
+            "description": "Array indicating whether each asset has an AI star",
+            "items": {
+              "type": "boolean"
             },
             "type": "array"
           },

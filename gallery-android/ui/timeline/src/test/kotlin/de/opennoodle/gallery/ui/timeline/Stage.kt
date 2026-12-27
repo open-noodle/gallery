@@ -117,6 +117,7 @@ internal object PlainGridWords : GridWords, DateWords by PlainWords {
   override val motion = "Motion photo"
   override val animated = "Animated image"
   override val favorite = "Favorite"
+  override val aiStar = "AI star"
   override val notBackedUp = "Not backed up yet"
   override val uploading = "Uploading"
   override val waiting = "Waiting"

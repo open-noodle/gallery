@@ -107,6 +107,7 @@ public enum RemoteTable: String, CaseIterable, Sendable {
       .int("duration_ms", null: true), .bool("is_favorite"), .bool("is_edited"), .id("live_photo_video_id", null: true),
       .id("stack_id", null: true), .id("library_id", null: true), .bytes("thumb_hash", null: true),
       .day("group_day", canonical: "group_date"), .int("row_key", canonical: nil), .int("color", canonical: nil),
+      .bool("is_ai_starred", canonical: nil),
     ]),
     .remoteExif: Spec(key: ["asset_id"], [
       .id("asset_id"), .text("city", null: true), .text("state", null: true), .text("country", null: true),
@@ -220,6 +221,7 @@ extension Column {
   fileprivate static func int(_ name: String, canonical: String?) -> Column { make(.int, name, false, canonical) }
   fileprivate static func real(_ name: String, null: Bool = false) -> Column { make(.real, name, null, name) }
   fileprivate static func bool(_ name: String) -> Column { make(.bool, name, false, name) }
+  fileprivate static func bool(_ name: String, canonical: String?) -> Column { make(.bool, name, false, canonical) }
   fileprivate static func time(_ name: String, null: Bool = false) -> Column { make(.time, name, null, name) }
   fileprivate static func day(_ name: String, canonical: String) -> Column { make(.day, name, false, canonical) }
   fileprivate static func bytes(_ name: String, null: Bool = false) -> Column { make(.bytes, name, null, name) }

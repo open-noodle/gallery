@@ -26,6 +26,7 @@ const emptyOptions: SearchOptionsResult = {
     hasFavorites: false,
     hasAssetsInAlbum: false,
     hasAssetsNotInAlbum: false,
+    hasAiStars: false,
   },
 };
 

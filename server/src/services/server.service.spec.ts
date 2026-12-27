@@ -162,6 +162,7 @@ describe(ServerService.name, () => {
         syncRequestTypes: Object.values(SyncRequestType),
         localTakenRange: true,
         searchOptions: true,
+        aiStars: true,
         searchFavoritesAcrossSpaces: true,
         spatialScene: false,
         dataSaverVideo: false,

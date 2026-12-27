@@ -25,6 +25,8 @@ public struct TileFlags: OptionSet, Hashable, Sendable {
   public static let onDevice = TileFlags(rawValue: 64)
   /// An animated image. The server says GIF for all of them.
   public static let gif = TileFlags(rawValue: 128)
+  /// A model picked it.
+  public static let aiStar = TileFlags(rawValue: 256)
 
   /// The viewer's spaces that hold the photo: how many, 15 meaning "or more", and the color if it is exactly one.
   public init(spaces: Int, color: SpaceColor?) {

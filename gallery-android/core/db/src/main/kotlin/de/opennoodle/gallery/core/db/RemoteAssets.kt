@@ -29,6 +29,8 @@ data class RemoteAssetRow(
   val stackId: RemoteId? = null,
   val libraryId: RemoteId? = null,
   val thumbHash: ByteArray? = null,
+  /** Null keeps what is stored: an event, or a server from before AI stars, does not say. */
+  val isAiStarred: Boolean? = null,
 ) {
   // Identity is the id; arrays would compare by reference anyway.
   override fun equals(other: Any?) = other is RemoteAssetRow && other.id == id
@@ -74,7 +76,7 @@ fun Transaction.upsertAssets(assets: Collection<RemoteAssetRow>, viewer: RemoteI
       clampTime(asset.updatedAt ?: stored?.updatedAt ?: now), asset.uploadedAt?.let(::clampTime),
       asset.localDateTime?.let(::clampTime), deletedAt, asset.width, asset.height, asset.durationMs, asset.isFavorite,
       asset.isEdited, asset.livePhotoVideoId, asset.stackId, asset.libraryId, asset.thumbHash, day,
-      thumbhashColor(asset.thumbHash),
+      thumbhashColor(asset.thumbHash), asset.isAiStarred ?: stored?.isAiStarred ?: false,
     )
     val shownAsBefore = stored != null && stored.createdAt == createdAt && stored.day == day &&
       stored.visibility == visibility && stored.deletedAt == deletedAt && sameBytes && stored.stack == asset.stackId
@@ -100,10 +102,11 @@ private class Stored(row: Row) {
   val owner = row.id(7)
   val stack = row.idOrNull(8)
   val library = row.idOrNull(9)
+  val isAiStarred = row.boolean(10)
 }
 
 private const val STORED = "SELECT row_key, created_at, updated_at, group_day, visibility, deleted_at, checksum, owner_id, stack_id, " +
-  "library_id FROM remote_asset WHERE id = ?1"
+  "library_id, is_ai_starred FROM remote_asset WHERE id = ?1"
 
 /** The viewer's favorite. An asset that is not here yet brings its own flag when it comes. */
 /** Neither here nor, as far as this phone remembers, deleted for good: what an event may add without undoing a sync. */
@@ -138,8 +141,8 @@ private const val UPSERT = """
 INSERT OR REPLACE INTO remote_asset (
   row_key, id, owner_id, checksum, name, type, visibility, created_at, updated_at, uploaded_at, local_date_time, deleted_at,
   width, height, duration_ms, is_favorite, is_edited, live_photo_video_id, stack_id, library_id, thumb_hash, group_day, color,
-  mark
-) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, $MARK)
+  is_ai_starred, mark
+) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24, $MARK)
 ON CONFLICT (id) DO UPDATE SET
   owner_id = excluded.owner_id, checksum = excluded.checksum, name = excluded.name, type = excluded.type,
   visibility = excluded.visibility, created_at = excluded.created_at, updated_at = excluded.updated_at,
@@ -147,5 +150,5 @@ ON CONFLICT (id) DO UPDATE SET
   width = excluded.width, height = excluded.height, duration_ms = excluded.duration_ms, is_favorite = excluded.is_favorite,
   is_edited = excluded.is_edited, live_photo_video_id = excluded.live_photo_video_id, stack_id = excluded.stack_id,
   library_id = excluded.library_id, thumb_hash = excluded.thumb_hash, group_day = excluded.group_day, color = excluded.color,
-  mark = excluded.mark
+  is_ai_starred = excluded.is_ai_starred, mark = excluded.mark
 """

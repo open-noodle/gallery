@@ -12,7 +12,7 @@
 
 /// The names `searchLayout` stores. Its only exhaustive switch is `descriptor`; the order is the first-run layout.
 public enum SearchWidgetID: String, CaseIterable, Codable, Sendable {
-  case people, when, places, favorites, mediaType, archived, rating, tags, camera, text, albums, untagged
+  case people, when, places, favorites, mediaType, archived, rating, tags, camera, text, albums, untagged, aiStars
 
   public var descriptor: SearchWidget {
     switch self {
@@ -28,6 +28,7 @@ public enum SearchWidgetID: String, CaseIterable, Codable, Sendable {
     case .text: .text
     case .albums: .albums
     case .untagged: .untagged
+    case .aiStars: .aiStars
     }
   }
 }
@@ -630,11 +631,17 @@ extension SearchWidget {
     .untagged, name: "untagged", icon: "tag.slash", section: .untagged, binds: ["untagged"], isOn: \.untagged,
     set: { $0.setUntagged($1) }, has: { a, whole in !whole || a.hasTags })
 
+  /// The photos a model picked. Offered where a photo of the scope has a star, and never by a server without them.
+  static let aiStars = toggle(
+    .aiStars, name: "ai_stars", icon: "sparkle", section: .aiStars, binds: ["aiStarsOnly"], isOn: \.aiStarsOnly,
+    set: { $0.aiStarsOnly = $1 }, has: { a, _ in a.hasAiStars }, requires: { $0.hasAiStars })
+
   /// Toggles are alike: one option, a tile or a strip, their name as their token.
   private static func toggle(
     _ id: SearchWidgetID, name: String, icon: String, activeIcon: String? = nil, section: SearchSection, binds: Set<String>,
     isOn: KeyPath<SearchFilters, Bool> & Sendable, set: @escaping @Sendable (inout SearchFilters, Bool) -> Void,
-    has: @escaping @Sendable (SearchAvailability, Bool) -> Bool?
+    has: @escaping @Sendable (SearchAvailability, Bool) -> Bool?,
+    requires: @escaping @Sendable (SearchServer) -> Bool = { _ in true }
   ) -> SearchWidget {
     SearchWidget(
       id, name: name, icon: icon, kind: .toggle, section: section, binds: binds, sizes: [.tile, .strip], defaultSize: .tile,
@@ -644,7 +651,8 @@ extension SearchWidget {
       selected: { $0[keyPath: isOn] ? [on] : [] },
       select: { _, filters in set(&filters, !filters[keyPath: isOn]) },
       activeIcon: { _ in activeIcon },
-      has: has
+      has: has,
+      requires: requires
     )
   }
 

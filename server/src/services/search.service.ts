@@ -32,6 +32,7 @@ import {
   TagSuggestionRequestDto,
   TagSuggestionResponseDto,
 } from 'src/gallery/dtos/search.dto.js';
+import { withAiStars } from 'src/gallery/utils/ai-star.js';
 import { assertGallerySearchScope } from 'src/gallery/utils/search-scope.js';
 import { AssetSearchScope } from 'src/repositories/search.repository.js';
 import { BaseService } from 'src/services/base.service.js';
@@ -688,11 +689,11 @@ export class SearchService extends BaseService {
     return [auth.user.id, ...partnerIds];
   }
 
-  private mapResponse(
+  private async mapResponse(
     assets: MapAsset[],
     options: AssetMapOptions,
     page: { nextPage?: string | null; nextCursor?: string | null } = {},
-  ): SearchResponseDto {
+  ): Promise<SearchResponseDto> {
     return {
       // Gallery: `albums` and `facets` are kept for installed apps, see GallerySearchResponseExtension.
       albums: { total: 0, count: 0, items: [], facets: [] },
@@ -700,7 +701,10 @@ export class SearchService extends BaseService {
         // Gallery: kept for installed apps, see GallerySearchAssetResponseExtension.
         total: assets.length,
         count: assets.length,
-        items: assets.map((asset) => mapAsset(asset, options)),
+        items: await withAiStars(
+          this.aiStarRepository,
+          assets.map((asset) => mapAsset(asset, options)),
+        ),
         facets: [],
         nextPage: page.nextPage ?? null,
         nextCursor: page.nextCursor ?? null,

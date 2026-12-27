@@ -221,6 +221,10 @@
                 [
                   "untagged",
                   "tile"
+                ],
+                [
+                  "aiStars",
+                  "tile"
                 ]
               ]
             ]
@@ -422,6 +426,10 @@
                 [
                   "untagged",
                   "tile"
+                ],
+                [
+                  "aiStars",
+                  "tile"
                 ]
               ],
               [
@@ -430,7 +438,7 @@
                 "places"
               ],
               [],
-              "{\"hidden\":[],\"quick\":[\"people\",\"when\",\"places\"],\"v\":1,\"widgets\":[{\"id\":\"people\",\"size\":\"small\"},{\"id\":\"when\",\"size\":\"small\"},{\"id\":\"places\",\"size\":\"medium\"},{\"id\":\"favorites\",\"size\":\"tile\"},{\"id\":\"mediaType\",\"size\":\"strip\"},{\"id\":\"archived\",\"size\":\"tile\"},{\"id\":\"rating\",\"size\":\"row\"},{\"id\":\"tags\",\"size\":\"strip\"},{\"id\":\"camera\",\"size\":\"strip\"},{\"id\":\"text\",\"size\":\"row\"},{\"id\":\"albums\",\"size\":\"tile\"},{\"id\":\"untagged\",\"size\":\"tile\"}]}"
+              "{\"hidden\":[],\"quick\":[\"people\",\"when\",\"places\"],\"v\":1,\"widgets\":[{\"id\":\"people\",\"size\":\"small\"},{\"id\":\"when\",\"size\":\"small\"},{\"id\":\"places\",\"size\":\"medium\"},{\"id\":\"favorites\",\"size\":\"tile\"},{\"id\":\"mediaType\",\"size\":\"strip\"},{\"id\":\"archived\",\"size\":\"tile\"},{\"id\":\"rating\",\"size\":\"row\"},{\"id\":\"tags\",\"size\":\"strip\"},{\"id\":\"camera\",\"size\":\"strip\"},{\"id\":\"text\",\"size\":\"row\"},{\"id\":\"albums\",\"size\":\"tile\"},{\"id\":\"untagged\",\"size\":\"tile\"},{\"id\":\"aiStars\",\"size\":\"tile\"}]}"
             ]
           }
         },
@@ -499,6 +507,10 @@
                   ],
                   [
                     "untagged",
+                    "tile"
+                  ],
+                  [
+                    "aiStars",
                     "tile"
                   ]
                 ],
@@ -815,6 +827,10 @@
                 [
                   "untagged",
                   "tile"
+                ],
+                [
+                  "aiStars",
+                  "tile"
                 ]
               ]
             ]
@@ -957,6 +973,10 @@
                 [
                   "untagged",
                   "tile"
+                ],
+                [
+                  "aiStars",
+                  "tile"
                 ]
               ],
               [
@@ -966,7 +986,7 @@
               ],
               "{",
               null,
-              "{\"hidden\":[],\"quick\":[\"people\",\"when\",\"places\"],\"v\":1,\"widgets\":[{\"id\":\"people\",\"size\":\"small\"},{\"id\":\"when\",\"size\":\"small\"},{\"id\":\"places\",\"size\":\"medium\"},{\"id\":\"favorites\",\"size\":\"tile\"},{\"id\":\"mediaType\",\"size\":\"strip\"},{\"id\":\"archived\",\"size\":\"tile\"},{\"id\":\"rating\",\"size\":\"row\"},{\"id\":\"tags\",\"size\":\"strip\"},{\"id\":\"camera\",\"size\":\"strip\"},{\"id\":\"text\",\"size\":\"row\"},{\"id\":\"albums\",\"size\":\"tile\"},{\"id\":\"untagged\",\"size\":\"tile\"}]}"
+              "{\"hidden\":[],\"quick\":[\"people\",\"when\",\"places\"],\"v\":1,\"widgets\":[{\"id\":\"people\",\"size\":\"small\"},{\"id\":\"when\",\"size\":\"small\"},{\"id\":\"places\",\"size\":\"medium\"},{\"id\":\"favorites\",\"size\":\"tile\"},{\"id\":\"mediaType\",\"size\":\"strip\"},{\"id\":\"archived\",\"size\":\"tile\"},{\"id\":\"rating\",\"size\":\"row\"},{\"id\":\"tags\",\"size\":\"strip\"},{\"id\":\"camera\",\"size\":\"strip\"},{\"id\":\"text\",\"size\":\"row\"},{\"id\":\"albums\",\"size\":\"tile\"},{\"id\":\"untagged\",\"size\":\"tile\"},{\"id\":\"aiStars\",\"size\":\"tile\"}]}"
             ]
           }
         },
@@ -1046,6 +1066,10 @@
                 [
                   "untagged",
                   "tile"
+                ],
+                [
+                  "aiStars",
+                  "tile"
                 ]
               ],
               [
@@ -1055,7 +1079,7 @@
               ],
               "{\"v\":2,\"widgets\":[],\"hidden\":[],\"quick\":[]}",
               null,
-              "{\"hidden\":[],\"quick\":[\"people\",\"when\",\"places\"],\"v\":1,\"widgets\":[{\"id\":\"people\",\"size\":\"small\"},{\"id\":\"when\",\"size\":\"small\"},{\"id\":\"places\",\"size\":\"medium\"},{\"id\":\"favorites\",\"size\":\"tile\"},{\"id\":\"mediaType\",\"size\":\"strip\"},{\"id\":\"archived\",\"size\":\"tile\"},{\"id\":\"rating\",\"size\":\"row\"},{\"id\":\"tags\",\"size\":\"strip\"},{\"id\":\"camera\",\"size\":\"strip\"},{\"id\":\"text\",\"size\":\"row\"},{\"id\":\"albums\",\"size\":\"tile\"},{\"id\":\"untagged\",\"size\":\"tile\"}]}"
+              "{\"hidden\":[],\"quick\":[\"people\",\"when\",\"places\"],\"v\":1,\"widgets\":[{\"id\":\"people\",\"size\":\"small\"},{\"id\":\"when\",\"size\":\"small\"},{\"id\":\"places\",\"size\":\"medium\"},{\"id\":\"favorites\",\"size\":\"tile\"},{\"id\":\"mediaType\",\"size\":\"strip\"},{\"id\":\"archived\",\"size\":\"tile\"},{\"id\":\"rating\",\"size\":\"row\"},{\"id\":\"tags\",\"size\":\"strip\"},{\"id\":\"camera\",\"size\":\"strip\"},{\"id\":\"text\",\"size\":\"row\"},{\"id\":\"albums\",\"size\":\"tile\"},{\"id\":\"untagged\",\"size\":\"tile\"},{\"id\":\"aiStars\",\"size\":\"tile\"}]}"
             ]
           }
         },
@@ -1135,6 +1159,10 @@
                 [
                   "untagged",
                   "tile"
+                ],
+                [
+                  "aiStars",
+                  "tile"
                 ]
               ],
               [
@@ -1144,7 +1172,7 @@
               ],
               "{\"widgets\":[]}",
               null,
-              "{\"hidden\":[],\"quick\":[\"people\",\"when\",\"places\"],\"v\":1,\"widgets\":[{\"id\":\"people\",\"size\":\"small\"},{\"id\":\"when\",\"size\":\"small\"},{\"id\":\"places\",\"size\":\"medium\"},{\"id\":\"favorites\",\"size\":\"tile\"},{\"id\":\"mediaType\",\"size\":\"strip\"},{\"id\":\"archived\",\"size\":\"tile\"},{\"id\":\"rating\",\"size\":\"row\"},{\"id\":\"tags\",\"size\":\"strip\"},{\"id\":\"camera\",\"size\":\"strip\"},{\"id\":\"text\",\"size\":\"row\"},{\"id\":\"albums\",\"size\":\"tile\"},{\"id\":\"untagged\",\"size\":\"tile\"}]}"
+              "{\"hidden\":[],\"quick\":[\"people\",\"when\",\"places\"],\"v\":1,\"widgets\":[{\"id\":\"people\",\"size\":\"small\"},{\"id\":\"when\",\"size\":\"small\"},{\"id\":\"places\",\"size\":\"medium\"},{\"id\":\"favorites\",\"size\":\"tile\"},{\"id\":\"mediaType\",\"size\":\"strip\"},{\"id\":\"archived\",\"size\":\"tile\"},{\"id\":\"rating\",\"size\":\"row\"},{\"id\":\"tags\",\"size\":\"strip\"},{\"id\":\"camera\",\"size\":\"strip\"},{\"id\":\"text\",\"size\":\"row\"},{\"id\":\"albums\",\"size\":\"tile\"},{\"id\":\"untagged\",\"size\":\"tile\"},{\"id\":\"aiStars\",\"size\":\"tile\"}]}"
             ]
           }
         },
@@ -1224,6 +1252,10 @@
                 [
                   "untagged",
                   "tile"
+                ],
+                [
+                  "aiStars",
+                  "tile"
                 ]
               ],
               [
@@ -1233,7 +1265,7 @@
               ],
               "{\"v\":1,\"widgets\":[{\"id\":3}],\"hidden\":[],\"quick\":[]}",
               null,
-              "{\"hidden\":[],\"quick\":[\"people\",\"when\",\"places\"],\"v\":1,\"widgets\":[{\"id\":\"people\",\"size\":\"small\"},{\"id\":\"when\",\"size\":\"small\"},{\"id\":\"places\",\"size\":\"medium\"},{\"id\":\"favorites\",\"size\":\"tile\"},{\"id\":\"mediaType\",\"size\":\"strip\"},{\"id\":\"archived\",\"size\":\"tile\"},{\"id\":\"rating\",\"size\":\"row\"},{\"id\":\"tags\",\"size\":\"strip\"},{\"id\":\"camera\",\"size\":\"strip\"},{\"id\":\"text\",\"size\":\"row\"},{\"id\":\"albums\",\"size\":\"tile\"},{\"id\":\"untagged\",\"size\":\"tile\"}]}"
+              "{\"hidden\":[],\"quick\":[\"people\",\"when\",\"places\"],\"v\":1,\"widgets\":[{\"id\":\"people\",\"size\":\"small\"},{\"id\":\"when\",\"size\":\"small\"},{\"id\":\"places\",\"size\":\"medium\"},{\"id\":\"favorites\",\"size\":\"tile\"},{\"id\":\"mediaType\",\"size\":\"strip\"},{\"id\":\"archived\",\"size\":\"tile\"},{\"id\":\"rating\",\"size\":\"row\"},{\"id\":\"tags\",\"size\":\"strip\"},{\"id\":\"camera\",\"size\":\"strip\"},{\"id\":\"text\",\"size\":\"row\"},{\"id\":\"albums\",\"size\":\"tile\"},{\"id\":\"untagged\",\"size\":\"tile\"},{\"id\":\"aiStars\",\"size\":\"tile\"}]}"
             ]
           }
         },
@@ -1303,7 +1335,8 @@
                 "rating",
                 "text",
                 "albums",
-                "untagged"
+                "untagged",
+                "aiStars"
               ],
               [
                 "when 0,0 2x2",
@@ -1646,6 +1679,10 @@
                 [
                   "untagged",
                   "tile"
+                ],
+                [
+                  "aiStars",
+                  "tile"
                 ]
               ],
               [],
@@ -1702,6 +1739,10 @@
                   ],
                   [
                     "untagged",
+                    "tile"
+                  ],
+                  [
+                    "aiStars",
                     "tile"
                   ],
                   [
@@ -1841,7 +1882,7 @@
             "results": [
               [
                 4,
-                12
+                13
               ],
               true,
               [
@@ -1852,7 +1893,7 @@
               ],
               [
                 3,
-                12
+                13
               ]
             ]
           }
@@ -2652,7 +2693,8 @@
               "camera",
               "text",
               "albums",
-              "untagged"
+              "untagged",
+              "aiStars"
             ]
           }
         }
@@ -2775,6 +2817,13 @@
                   "strip"
                 ],
                 "default": "tile"
+              },
+              "aiStars": {
+                "offered": [
+                  "tile",
+                  "strip"
+                ],
+                "default": "tile"
               }
             }
           }
@@ -2843,6 +2892,10 @@
               ],
               [
                 "untagged",
+                "tile"
+              ],
+              [
+                "aiStars",
                 "tile"
               ]
             ],
@@ -2942,6 +2995,7 @@
               null,
               null,
               null,
+              null,
               null
             ]
           }
@@ -2951,6 +3005,7 @@
           "input": {},
           "expected": {
             "counts": [
+              null,
               null,
               null,
               null,

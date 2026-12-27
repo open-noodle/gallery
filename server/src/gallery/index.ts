@@ -18,6 +18,7 @@ import { GallerySpacePersonController } from 'src/gallery/controllers/gallery-sp
 import { GalleryTimelineController } from 'src/gallery/controllers/gallery-timeline.controller.js';
 import { GalleryRawUploadController } from 'src/gallery/controllers/raw-upload.controller.js';
 import { SpatialSceneAdminController } from 'src/gallery/controllers/spatial-scene-admin.controller.js';
+import { AiStarRepository } from 'src/gallery/repositories/ai-star.repository.js';
 import { CleanupRepository } from 'src/gallery/repositories/cleanup.repository.js';
 import { DataSaverVideoRepository } from 'src/gallery/repositories/data-saver-video.repository.js';
 import { FaceSearchRepository } from 'src/gallery/repositories/face-search.repository.js';
@@ -142,6 +143,7 @@ export const galleryRepositories = [
   DataSaverVideoRepository,
   VideoFaceRepository,
   PersonCoverRepository,
+  AiStarRepository,
 ];
 
 export const galleryServices = [

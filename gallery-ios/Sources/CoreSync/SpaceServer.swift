@@ -140,11 +140,3 @@ struct SpaceServer: Sendable {
     }
   }
 }
-
-extension Payload {
-  /// Nil where it is absent, null or not a truth value: the two settings tell null (the server's default) from false.
-  fileprivate func boolOrNil(_ name: String) -> Bool? {
-    let yes = bool(name, true), no = bool(name, false)
-    return yes == no ? yes : nil
-  }
-}

@@ -81,6 +81,7 @@ interface FilterSuggestionFilterOptions {
   tagIds?: string[];
   rating?: number;
   aspectClasses?: AssetAspectClass[];
+  isAiStarred?: boolean;
   mediaType?: AssetType;
   isFavorite?: boolean;
   isNotInAlbum?: boolean;
@@ -122,6 +123,7 @@ export interface FilterSuggestionsResult {
   hasAssetsInAlbum: boolean;
   hasAssetsNotInAlbum: boolean;
   aspectClasses?: AssetAspectClass[];
+  hasAiStars?: boolean;
 }
 
 type IdentityPersonRow = {
@@ -522,6 +524,7 @@ export class FilterSuggestionRepository {
       '  and (\n    exists (\n      select\n        1 as "exists"\n      from\n        "album_asset"',
       '  and not (\n    exists (\n      select\n        1 as "exists"\n      from\n        "album_asset"',
       'as "landscape"',
+      'as "hasAiStars"',
     ],
   })
   async getFilterSuggestions(userIds: string[], options: FilterSuggestionsOptions): Promise<FilterSuggestionsResult> {
@@ -535,6 +538,7 @@ export class FilterSuggestionRepository {
       hasFavorites,
       albumMembership,
       aspectClasses,
+      hasAiStars,
     ] = await Promise.all([
       // `state` joins `country` / `city` in the location group's self-exclusion: it implies its
       // country, so leaving it applied would collapse the country selector to a single row:
@@ -550,6 +554,7 @@ export class FilterSuggestionRepository {
       this.getFilteredHasFavorites(userIds, without(options, 'isFavorite')),
       this.getFilteredAlbumMembership(userIds, without(options, 'isInAlbum', 'isNotInAlbum')),
       this.getFilteredAspectClasses(userIds, without(options, 'aspectClasses')),
+      this.getFilteredHasAiStars(userIds, options),
     ]);
 
     return {
@@ -563,6 +568,7 @@ export class FilterSuggestionRepository {
       hasFavorites,
       ...albumMembership,
       aspectClasses,
+      hasAiStars,
     };
   }
 
@@ -945,6 +951,12 @@ export class FilterSuggestionRepository {
     return this.db.selectNoFrom((eb) =>
       ASPECT_CLASSES.map((value) => eb.exists(filteredIds.where(aspectClassCondition([value]))).as(value)),
     );
+  }
+
+  private async getFilteredHasAiStars(userIds: string[], options: FilterSuggestionsOptions): Promise<boolean> {
+    const filteredIds = this.buildFilteredAssetIds(userIds, { ...options, isAiStarred: true });
+    const row = await this.db.selectNoFrom((eb) => eb.exists(filteredIds).as('hasAiStars')).executeTakeFirst();
+    return !!row?.hasAiStars;
   }
 
   private async getFilteredMediaTypes(userIds: string[], options: FilterSuggestionsOptions): Promise<string[]> {

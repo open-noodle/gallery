@@ -79,6 +79,13 @@ select
   "asset"."width",
   "asset"."height",
   "asset"."isEdited",
+  exists (
+    select
+    from
+      "asset_ai_star"
+    where
+      "asset_ai_star"."assetId" = "asset"."id"
+  ) as "isAiStarred",
   case
     when "asset"."ownerId" = $1 then "asset"."isFavorite"
     else $2
@@ -126,6 +133,13 @@ select
   "asset"."width",
   "asset"."height",
   "asset"."isEdited",
+  exists (
+    select
+    from
+      "asset_ai_star"
+    where
+      "asset_ai_star"."assetId" = "asset"."id"
+  ) as "isAiStarred",
   case
     when "asset"."ownerId" = $1 then "asset"."isFavorite"
     else $2
@@ -175,6 +189,13 @@ select
   "asset"."width",
   "asset"."height",
   "asset"."isEdited",
+  exists (
+    select
+    from
+      "asset_ai_star"
+    where
+      "asset_ai_star"."assetId" = "asset"."id"
+  ) as "isAiStarred",
   case
     when "asset"."ownerId" = $1 then "asset"."isFavorite"
     else $2
@@ -464,6 +485,13 @@ select
   "asset"."width",
   "asset"."height",
   "asset"."isEdited",
+  exists (
+    select
+    from
+      "asset_ai_star"
+    where
+      "asset_ai_star"."assetId" = "asset"."id"
+  ) as "isAiStarred",
   "asset"."updateId"
 from
   "asset" as "asset"
@@ -944,6 +972,13 @@ select
   "asset"."width",
   "asset"."height",
   "asset"."isEdited",
+  exists (
+    select
+    from
+      "asset_ai_star"
+    where
+      "asset_ai_star"."assetId" = "asset"."id"
+  ) as "isAiStarred",
   case
     when "asset"."ownerId" = $1 then "asset"."isFavorite"
     else $2
@@ -1010,6 +1045,13 @@ select
   "asset"."width",
   "asset"."height",
   "asset"."isEdited",
+  exists (
+    select
+    from
+      "asset_ai_star"
+    where
+      "asset_ai_star"."assetId" = "asset"."id"
+  ) as "isAiStarred",
   case
     when "asset"."ownerId" = $1 then "asset"."isFavorite"
     else $2

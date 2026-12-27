@@ -5,12 +5,14 @@ import androidx.activity.ComponentActivity
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -357,6 +359,19 @@ class ViewerScreenTest {
     compose.onNodeWithTag("viewer-favorite").performClick()
     compose.waitForIdle()
     assertEquals(ViewerAct.Favorite(true), scene.actions.acts.single().first)
+  }
+
+  @Test
+  fun `an AI star shows on the photos that have one, and does nothing`() {
+    show(photo(1, aiStar = true))
+    compose.onNodeWithTag("viewer-ai-star").assertIsDisplayed().assertHasNoClickAction()
+    compose.onNodeWithContentDescription("AI star").assertExists()
+  }
+
+  @Test
+  fun `a photo without an AI star shows none`() {
+    show(photo(1, favorite = true))
+    compose.onNodeWithTag("viewer-ai-star").assertDoesNotExist()
   }
 
   @Test

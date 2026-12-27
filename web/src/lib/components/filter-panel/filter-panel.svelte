@@ -1,4 +1,5 @@
 <script lang="ts">
+  import AiStarFilter from '#lib/gallery/filter-panel/ai-star-filter.svelte';
   import AspectFilter from '#lib/gallery/filter-panel/aspect-filter.svelte';
   import { Icon } from '@immich/ui';
   import { mdiClose, mdiTune } from '@mdi/js';
@@ -138,6 +139,7 @@
       isNotInAlbum: filters.isNotInAlbum,
       isInAlbum: filters.isInAlbum,
       aspectClasses: filters.aspectClasses,
+      isAiStarred: filters.isAiStarred,
       sortOrder: filters.sortOrder,
       dateAfter: filters.dateAfter,
       dateBefore: filters.dateBefore,
@@ -804,6 +806,11 @@
 
         <div class="pt-4">
           {@render top?.()}
+          <AiStarFilter
+            selected={filters.isAiStarred === true}
+            available={currentSuggestions?.hasAiStars}
+            onChange={(isAiStarred) => updateFilters({ ...filters, isAiStarred })}
+          />
           {#each renderableSections as section (section)}
             {#if visibleSections.has(section)}
               <!-- The "(0)" / disable gate answers "has a CROSS-SECTION filter narrowed the panel?",

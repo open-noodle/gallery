@@ -27,6 +27,9 @@ enum class Capability {
   /** Photos with a depth map may be seen in depth (Spatial Scene); the administrator turns it on and off. */
   SpatialScene,
 
+  /** Photos a model picked have a star of their own, apart from favorites. */
+  AiStars,
+
   /** Crop, rotate and mirror on the server (`/assets/{id}/edits`), from Immich 2.6.0. */
   AssetEdits,
 

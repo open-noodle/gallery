@@ -1,5 +1,6 @@
 import { Expression, Kysely, SelectQueryBuilder, SqlBool, expressionBuilder, sql } from 'kysely';
 import type { AssetAspectClass } from 'src/enum.js';
+import { isAiStarredCondition } from 'src/gallery/utils/ai-star.js';
 import { ASPECT_CLASS_QUALIFIED_SQL } from 'src/gallery/utils/aspect-class-sql.js';
 import { withLibraryView } from 'src/gallery/utils/library-view.js';
 import type { AssetSearchBuilderOptions } from 'src/repositories/search.repository.js';
@@ -21,6 +22,7 @@ scope (owner / space / visibility) is NOT part of it; each caller keeps its own.
 - place/camera: `null` means "has no value" (IS NULL), `undefined` and `''` mean "no filter".
 - rating: a minimum (`>=`); `null` means unrated.
 - aspectClasses: any of the classes; an empty list means "no filter". An asset without dimensions has no class.
+- isAiStarred: true for the assets a model picked, false for the rest.
 
 `searchAssetBuilderLegacy` itself is upstream and untouched (fileCreatedAt, inclusive bound, exact
 rating unless `ratingIsMinimum`); see specs/2026-07-23-search-v3-coexistence-design.md.
@@ -36,6 +38,7 @@ export interface AssetFilter {
   lensModel?: string | null;
   rating?: number | null;
   aspectClasses?: AssetAspectClass[];
+  isAiStarred?: boolean;
 }
 
 export const assetFilterKeys = [
@@ -49,6 +52,7 @@ export const assetFilterKeys = [
   'lensModel',
   'rating',
   'aspectClasses',
+  'isAiStarred',
 ] as const satisfies (keyof AssetFilter)[];
 
 const exifColumns = ['country', 'state', 'city', 'make', 'model', 'lensModel'] as const;
@@ -96,6 +100,10 @@ export function assetFilterConditions(
     conditions.push(aspectClassCondition(f.aspectClasses));
   }
 
+  if (f.isAiStarred !== undefined) {
+    conditions.push(f.isAiStarred ? isAiStarredCondition() : eb.not(isAiStarredCondition()));
+  }
+
   return conditions;
 }
 
@@ -121,17 +129,20 @@ device-local instants for upstream's inclusive `fileCreatedAt` bounds, so it get
 */
 export function searchAssetBuilderWithLocalTaken(
   kysely: Kysely<DB>,
-  options: AssetSearchBuilderOptions & Pick<ViewerScope, 'upstreamTakenRange'> & Pick<AssetFilter, 'aspectClasses'>,
+  options: AssetSearchBuilderOptions &
+    Pick<ViewerScope, 'upstreamTakenRange'> &
+    Pick<AssetFilter, 'aspectClasses' | 'isAiStarred'>,
 ) {
   const libraryView = { ...options, callerId: options.authUserId };
-  const { aspectClasses } = options;
+  const { aspectClasses, isAiStarred } = options;
   if (options.upstreamTakenRange) {
-    return withLibraryView(withAssetFilter(searchAssetBuilderLegacy(kysely, options), { aspectClasses }), libraryView);
+    return withLibraryView(withAssetFilter(searchAssetBuilderLegacy(kysely, options), { aspectClasses, isAiStarred }), libraryView);
   }
   const query = withAssetFilter(searchAssetBuilderLegacy(kysely, without(options, 'takenAfter', 'takenBefore')), {
     takenAfter: options.takenAfter,
     takenBefore: options.takenBefore,
     aspectClasses,
+    isAiStarred,
   });
   return withLibraryView(query, libraryView);
 }

@@ -11,9 +11,9 @@ enum FeatureHighlight {
   ocr(image: 'assets/feature_message/ocr.webp'),
   openInImmich(image: 'assets/feature_message/open_in_immich.webp', platform: [.android]),
   uploadToAlbum(),
-  // gallery-fork (#931): the Spaces-in-nav card. Upstream's members above are kept as the
+  // gallery-fork: the AI stars card. Upstream's members above are kept as the
   // catalogue/type; the BATCH that actually renders is galleryFeatureMessageHighlights.
-  spacesInNav(image: 'assets/feature_message/spaces_in_nav.webp');
+  aiStars(image: 'assets/feature_message/ai_stars.webp');
 
   /// Asset path of the feature screenshot, or null to show a placeholder.
   final String? image;
@@ -30,7 +30,7 @@ enum FeatureHighlight {
     FeatureHighlight.ocr => t.ocr_title,
     FeatureHighlight.openInImmich => t.open_in_immich_title,
     FeatureHighlight.uploadToAlbum => t.upload_to_album_title,
-    FeatureHighlight.spacesInNav => t.spaces_in_nav_title,
+    FeatureHighlight.aiStars => t.ai_stars_title,
   };
 
   String body(Translations t) => switch (this) {
@@ -40,7 +40,7 @@ enum FeatureHighlight {
     FeatureHighlight.ocr => t.ocr_body,
     FeatureHighlight.openInImmich => t.open_in_immich_body,
     FeatureHighlight.uploadToAlbum => t.upload_to_album_body,
-    FeatureHighlight.spacesInNav => t.spaces_in_nav_body,
+    FeatureHighlight.aiStars => t.ai_stars_body,
   };
 }
 

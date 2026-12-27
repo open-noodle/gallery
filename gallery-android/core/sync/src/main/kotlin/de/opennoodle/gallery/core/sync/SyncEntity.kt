@@ -280,6 +280,7 @@ private fun asset(p: Payload, durationMs: Long?): Change {
       stackId = p.idOrNull("stackId"),
       libraryId = p.idOrNull("libraryId"),
       thumbHash = p.bytesOrNull("thumbhash"),
+      isAiStarred = p.boolOrNull("isAiStarred"),
     ),
   )
 }

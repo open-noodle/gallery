@@ -736,6 +736,13 @@ with
           "asset_favorite"."assetId" = "asset"."id"
           and "asset_favorite"."userId" = $2::uuid
       ) as "isFavorite",
+      exists (
+        select
+        from
+          "asset_ai_star"
+        where
+          "asset_ai_star"."assetId" = "asset"."id"
+      ) as "isAiStarred",
       asset.type = 'IMAGE' as "isImage",
       asset."deletedAt" is not null as "isTrashed",
       "asset"."livePhotoVideoId",
@@ -795,6 +802,7 @@ with
       coalesce(array_agg("id"), '{}') as "id",
       coalesce(array_agg("visibility"), '{}') as "visibility",
       coalesce(array_agg("isFavorite"), '{}') as "isFavorite",
+      coalesce(array_agg("isAiStarred"), '{}') as "isAiStarred",
       coalesce(array_agg("isImage"), '{}') as "isImage",
       coalesce(array_agg("isTrashed"), '{}') as "isTrashed",
       coalesce(array_agg("livePhotoVideoId"), '{}') as "livePhotoVideoId",
@@ -853,6 +861,13 @@ with
           "asset_favorite"."assetId" = "asset"."id"
           and "asset_favorite"."userId" = $2::uuid
       ) as "isFavorite",
+      exists (
+        select
+        from
+          "asset_ai_star"
+        where
+          "asset_ai_star"."assetId" = "asset"."id"
+      ) as "isAiStarred",
       asset.type = 'IMAGE' as "isImage",
       asset."deletedAt" is not null as "isTrashed",
       "asset"."livePhotoVideoId",
@@ -897,6 +912,7 @@ with
       coalesce(array_agg("id"), '{}') as "id",
       coalesce(array_agg("visibility"), '{}') as "visibility",
       coalesce(array_agg("isFavorite"), '{}') as "isFavorite",
+      coalesce(array_agg("isAiStarred"), '{}') as "isAiStarred",
       coalesce(array_agg("isImage"), '{}') as "isImage",
       coalesce(array_agg("isTrashed"), '{}') as "isTrashed",
       coalesce(array_agg("livePhotoVideoId"), '{}') as "livePhotoVideoId",
@@ -954,6 +970,13 @@ with
           "asset_favorite"."assetId" = "asset"."id"
           and "asset_favorite"."userId" = $2::uuid
       ) as "isFavorite",
+      exists (
+        select
+        from
+          "asset_ai_star"
+        where
+          "asset_ai_star"."assetId" = "asset"."id"
+      ) as "isAiStarred",
       asset.type = 'IMAGE' as "isImage",
       asset."deletedAt" is not null as "isTrashed",
       "asset"."livePhotoVideoId",
@@ -998,6 +1021,7 @@ with
       coalesce(array_agg("id"), '{}') as "id",
       coalesce(array_agg("visibility"), '{}') as "visibility",
       coalesce(array_agg("isFavorite"), '{}') as "isFavorite",
+      coalesce(array_agg("isAiStarred"), '{}') as "isAiStarred",
       coalesce(array_agg("isImage"), '{}') as "isImage",
       coalesce(array_agg("isTrashed"), '{}') as "isTrashed",
       coalesce(array_agg("livePhotoVideoId"), '{}') as "livePhotoVideoId",

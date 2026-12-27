@@ -1,4 +1,5 @@
 import { applyTextFilters, buildFilterContext, type FilterState } from '#lib/components/filter-panel/filter-panel.ts';
+import { applyAiStar } from '#lib/gallery/filter-panel/ai-star.ts';
 import { applyAspectClasses } from '#lib/gallery/filter-panel/aspect-class.ts';
 import { AssetTypeEnum, AssetVisibility, type AssetOrder } from '@immich/sdk';
 
@@ -36,6 +37,7 @@ function applyCommonFilterFields(base: Record<string, unknown>, filters: FilterS
     base.isInAlbum = true;
   }
   applyAspectClasses(base, filters.aspectClasses);
+  applyAiStar(base, filters.isAiStarred);
   applyTextFilters(base, filters);
   if (filters.mediaType !== 'all') {
     base.$type = filters.mediaType === 'image' ? AssetTypeEnum.Image : AssetTypeEnum.Video;

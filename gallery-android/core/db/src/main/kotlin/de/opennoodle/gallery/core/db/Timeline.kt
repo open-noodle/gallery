@@ -295,9 +295,9 @@ private class RowPairs {
     RowSuccessors(from.copyOf(size) + more.from.copyOf(more.size), to.copyOf(size) + more.to.copyOf(more.size))
 }
 
-private fun Long.day() = (this shr 32).toInt()
-internal fun Long.flags() = toInt() and 0x7f
-internal fun Long.color() = if (toInt() and 0x80 == 0) 0 else (toInt() ushr 8) or (0xff shl 24)
+private fun Long.day() = (this shr 40).toInt()
+internal fun Long.flags() = toInt() and 0x7fff
+internal fun Long.color() = if (toInt() and 0x8000 == 0) 0 else ((this ushr 16).toInt() and 0xffffff) or (0xff shl 24)
 
 internal class IndexBuilder(private val version: Long, expected: Int) {
   var size = 0

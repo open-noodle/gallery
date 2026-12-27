@@ -21,6 +21,7 @@ struct SearchWidgetsTests {
     full.favoritesOnly = true
     full.album = .notInAlbum
     full.archivedOnly = true
+    full.aiStarsOnly = true
     full.text = SearchText(ocr: "menu", fileName: "IMG", description: "dinner")
     full.date = .year(2024)
     var untagged = SearchFilters()
@@ -50,7 +51,7 @@ struct SearchWidgetsTests {
   /// Search's symbols.
   static let symbols: Set<String> = [
     "person.crop.circle", "pawprint", "calendar", "mappin.and.ellipse", "tag", "tag.slash", "camera", "star", "star.fill", "heart",
-    "heart.fill", "archivebox", "photo", "video", "rectangle.stack", "person.2", "text.viewfinder",
+    "heart.fill", "archivebox", "photo", "video", "rectangle.stack", "person.2", "text.viewfinder", "sparkle",
   ]
 
   static func children(_ filters: SearchFilters) -> [String: String] {
@@ -62,7 +63,7 @@ struct SearchWidgetsTests {
   @Test func idsAreUniqueAndStable() {
     // What `searchLayout` stores: renaming one loses its place in every saved layout.
     let stored = [
-      "people", "when", "places", "favorites", "mediaType", "archived", "rating", "tags", "camera", "text", "albums", "untagged",
+      "people", "when", "places", "favorites", "mediaType", "archived", "rating", "tags", "camera", "text", "albums", "untagged", "aiStars",
     ]
     #expect(SearchWidgetID.allCases.map(\.rawValue) == stored)
     #expect(Set(stored).count == stored.count)
@@ -154,7 +155,7 @@ struct SearchWidgetsTests {
     #expect(SearchWidget.defaultLayout.map(\.id) == SearchWidgetID.allCases)
     #expect(
       SearchWidget.defaultLayout.map(\.size) == [
-        .small, .small, .medium, .tile, .strip, .tile, .row, .strip, .strip, .row, .tile, .tile,
+        .small, .small, .medium, .tile, .strip, .tile, .row, .strip, .strip, .row, .tile, .tile, .tile
       ])
     #expect(SearchWidget.defaultQuick == [.people, .when, .places])
     #expect(SearchWidget.all.allSatisfy { $0.introduced == .shown })
@@ -204,7 +205,7 @@ struct SearchWidgetsTests {
       tokens.map(\.text) == [
         .verbatim("Anna"), .verbatim("Ben"), .date(.year(2024)), .verbatim("Kyoto"), .key("favorites"),
         .key("filter_sheet_media_videos"), .key("archived"), .stars(3), .verbatim("#beach"), .verbatim("#food"),
-        .verbatim("A7"), .verbatim("“menu”"), .verbatim("“IMG”"), .verbatim("“dinner”"), .key("filter_has_no_album"),
+        .verbatim("A7"), .verbatim("“menu”"), .verbatim("“IMG”"), .verbatim("“dinner”"), .key("filter_has_no_album"), .key("ai_stars"),
       ])
     #expect(tokens.first?.face?.id == "a" && SearchWidgetID.people.descriptor.activeFace(state.filters)?.id == "a")
     // A page's own value is no token: it cannot be removed.
@@ -232,7 +233,7 @@ struct SearchWidgetsTests {
   @Test func theCountWithoutIsOnlyWhatAListCanTell() {
     let counts = SearchWidget.all.map { $0.countWithout(Self.loaded) }
     // Every photo has a month and is a photo or a video; places, cameras, tags and the rest leave some out or count twice.
-    #expect(counts == [nil, 9, nil, nil, 9, nil, nil, nil, nil, nil, nil, nil])
+    #expect(counts == [nil, 9, nil, nil, 9, nil, nil, nil, nil, nil, nil, nil, nil])
     #expect(SearchWidget.all.allSatisfy { $0.countWithout(SearchOptions()) == nil })
   }
 
@@ -259,6 +260,24 @@ struct SearchWidgetsTests {
   }
 
   // MARK: Where a widget shows
+
+  @Test func aiStarsShowWhereTheServerHasThemAndAPhotoOfTheScopeHasOneAlsoInsideAnAlbum() {
+    let stars = SearchWidgetID.aiStars.descriptor, none = SearchListsTests.without { $0.hasAiStars = false }
+    for scope in [SearchScope.photos(), .album(SearchStateTests.id(1))] {
+      func state(_ server: SearchServer, whole: SearchAvailability?, current: SearchAvailability? = nil) -> SearchSectionState {
+        stars.availability(SearchFilters(), in: scope, on: server, wholeScope: whole, current: current)
+      }
+      #expect(state(Self.server, whole: SearchListsTests.everything) == .available)
+      #expect(state(Self.server, whole: none) == .hidden)
+      #expect(state(Self.server, whole: SearchListsTests.everything, current: none) == .greyed)
+      #expect(state(SearchStateTests.older, whole: nil) == .hidden && state(.stock, whole: nil) == .hidden)
+      var on = SearchState()
+      on.filters.aiStarsOnly = true
+      let clock = SearchClock(today: SearchStateTests.today, zone: .gmt)
+      #expect(SearchParams(scope, on, on: Self.server, clock: clock).isAiStarred == true)
+      #expect(SearchParams(scope, on, on: SearchStateTests.older, clock: clock).isAiStarred == nil, "it would show every photo")
+    }
+  }
 
   @Test func serverGatesFailClosed() {
     // A widget of a newer server: its gate is a feature, and an answer without its dimension hides it.

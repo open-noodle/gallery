@@ -24,7 +24,7 @@ struct SearchLayoutEditingTests {
     #expect(layout.toStore == nil)
     layout.move(.people, to: 3, all)
     #expect(ids(layout) == [
-      "when", "favorites", "archived", "mediaType", "places", "people", "tags", "camera", "rating", "text", "albums", "untagged",
+      "when", "favorites", "archived", "mediaType", "places", "people", "tags", "camera", "rating", "text", "albums", "untagged", "aiStars",
     ])
     #expect(places(layout.drawn(all)).prefix(6) == ["when 0,0", "favorites 0,2", "archived 0,3", "mediaType 1,2", "places 2,0", "people 4,0"])
     #expect(layout.isEdited)
@@ -117,7 +117,7 @@ struct SearchLayoutEditingTests {
   /// packed order; a move that can change nothing reports so. Move to start and to end, and the position read out.
   @Test func voiceOverMovesAlwaysChangeSomething() {
     var layout = SearchLayout.read(nil)
-    #expect(layout.position(of: .favorites, all) == SearchLayout.Position(index: 4, count: 12))
+    #expect(layout.position(of: .favorites, all) == SearchLayout.Position(index: 4, count: 13))
     #expect(did { layout.moveEarlier(.favorites, all) })
     #expect(Array(ids(layout).prefix(4)) == ["people", "when", "favorites", "mediaType"])
     #expect(layout.position(of: .favorites, all)?.index == 3)

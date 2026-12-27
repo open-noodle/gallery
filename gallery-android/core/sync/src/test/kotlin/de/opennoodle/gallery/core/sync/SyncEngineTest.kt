@@ -124,6 +124,24 @@ class SyncEngineTest {
     assertEquals(emptySet<String>(), changes.tables!! - "sync_ack" - "sync_state")
   }
 
+  // AI stars
+
+  @Test
+  fun `a star comes and goes with the asset, for every way it is shared, and a server that does not say leaves it`() = world {
+    suspend fun starred() = rig.db.read { query("SELECT name FROM remote_asset WHERE is_ai_starred = 1") { it.text(0).removeSuffix(".jpg") } }.sorted()
+    for (types in listOf("AssetV2" to "mine", "PartnerAssetV2" to "theirs", "SharedSpaceAssetCreateV1" to "shared")) {
+      val (type, name) = types
+      fun line(star: Boolean?) = line(type, if (star == null) asset(name) else asset(name, more = arrayOf("isAiStarred" to star)), "$type|1") + complete()
+      script(line(true), line(null), line(false))
+      rig.sync()
+      assertEquals(type, listOf(name), starred())
+      rig.sync()
+      assertEquals("$type, an older server", listOf(name), starred())
+      rig.sync()
+      assertEquals("$type, cleared", emptyList<String>(), starred())
+    }
+  }
+
   // Complete or not
 
   @Test

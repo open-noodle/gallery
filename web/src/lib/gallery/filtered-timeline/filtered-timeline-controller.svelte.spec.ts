@@ -61,6 +61,7 @@ const emptySuggestions = () => ({
   hasAssetsInAlbum: false,
   hasAssetsNotInAlbum: false,
   aspectClasses: [],
+  hasAiStars: false,
 });
 
 const facets = (total: number) =>

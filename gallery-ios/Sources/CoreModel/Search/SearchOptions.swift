@@ -19,10 +19,12 @@ public struct SearchAvailability: Hashable, Sendable {
   public var hasFavorites: Bool
   public var hasAssetsInAlbum: Bool
   public var hasAssetsNotInAlbum: Bool
+  public var hasAiStars: Bool
 
   public init(
     hasAssets: Bool, hasPeople: Bool, hasTags: Bool, hasPlaces: Bool, hasCameras: Bool, hasRatings: Bool, hasImages: Bool,
-    hasVideos: Bool, hasFavorites: Bool, hasAssetsInAlbum: Bool, hasAssetsNotInAlbum: Bool
+    hasVideos: Bool, hasFavorites: Bool, hasAssetsInAlbum: Bool, hasAssetsNotInAlbum: Bool,
+    hasAiStars: Bool = false
   ) {
     self.hasAssets = hasAssets
     self.hasPeople = hasPeople
@@ -35,6 +37,7 @@ public struct SearchAvailability: Hashable, Sendable {
     self.hasFavorites = hasFavorites
     self.hasAssetsInAlbum = hasAssetsInAlbum
     self.hasAssetsNotInAlbum = hasAssetsNotInAlbum
+    self.hasAiStars = hasAiStars
   }
 }
 

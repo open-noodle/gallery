@@ -14,6 +14,7 @@ struct ChromeState {
   /// Nil for a photo without a moving part.
   var motion: Bool?
   var offline = false
+  var isAiStarred = false
   var isOn = Set<ViewerItemID>()
   var titles: [ViewerItemID: StringKey] = [:]
   var readOnly = false
@@ -124,8 +125,19 @@ final class Chrome: UIView {
       }
     }
     title.text = s.title
+    if s.isAiStarred, let star = UIImage(systemName: AiStar.symbol, withConfiguration: UIImage.SymbolConfiguration(font: title.font)) {
+      // Drawn to a plain picture: a label tints a symbol in its own text color.
+      let mark = UIGraphicsImageRenderer(size: star.size).image { _ in
+        star.withTintColor(AiStar.color, renderingMode: .alwaysOriginal).draw(at: .zero)
+      }
+      let attachment = NSTextAttachment(image: mark.withRenderingMode(.alwaysOriginal))
+      attachment.bounds = CGRect(origin: CGPoint(x: 0, y: (title.font.capHeight - star.size.height) / 2), size: star.size)
+      let text = NSMutableAttributedString(attachment: attachment)
+      text.append(NSAttributedString(string: " " + s.title))
+      title.attributedText = text
+    }
     sub.text = s.subtitle
-    titleGlass.accessibilityLabel = [s.title, s.subtitle].filter { !$0.isEmpty }.joined(separator: ", ")
+    titleGlass.accessibilityLabel = [s.title, s.subtitle, s.isAiStarred ? strings(S.ai_star) : ""].filter { !$0.isEmpty }.joined(separator: ", ")
     titleGlass.isHidden = s.title.isEmpty && s.subtitle.isEmpty
     // Nothing to offer, no ⋯ (Details stands in the bar, not in the menu as well).
     menu.isHidden = s.readOnly || s.bars.menu.isEmpty

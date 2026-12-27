@@ -22,6 +22,8 @@ public struct ViewerRow: Hashable, Sendable {
   /// Nil for a photo that is on this device only.
   public var owner: RemoteId?
   public var isFavorite = false
+  /// A model picked it (AI stars), the same for everybody.
+  public var isAiStarred = false
   public var isEdited = false
   public var isTrashed = false
   public var visibility = Visibility.timeline

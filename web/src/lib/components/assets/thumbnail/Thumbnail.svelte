@@ -1,6 +1,7 @@
 <script lang="ts">
   import Thumbhash from '#lib/components/Thumbhash.svelte';
   import { ProjectionType } from '#lib/constants.ts';
+  import AiStarBadge from '#lib/gallery/ai-star/AiStarBadge.svelte';
   import SpaceBadge from '#lib/gallery/space-badge/SpaceBadge.svelte';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import type { TimelineAsset } from '#lib/managers/timeline-manager/types.ts';
@@ -326,6 +327,12 @@
             <Icon data-testid="favorite-icon" icon={mdiHeart} size="24" class="text-white" />
           </div>
         {/if}
+
+        <AiStarBadge
+          {asset}
+          shifted={!authManager.isSharedLink &&
+            (asset.isFavorite || (showArchiveIcon && asset.visibility === AssetVisibility.Archive))}
+        />
 
         {#if !!assetOwner}
           <div class="absolute inset-e-2 bottom-1 z-2 max-w-[50%]">

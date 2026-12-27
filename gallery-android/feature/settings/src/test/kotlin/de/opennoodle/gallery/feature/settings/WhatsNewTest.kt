@@ -11,7 +11,7 @@ import java.io.File
 /** `feature_message_gallery_test.dart`, `feature_message.service.dart`. */
 class WhatsNewTest {
   private val repository = File("../../..")
-  private val gallery = Capabilities(setOf(Capability.SharedSpaces), loaded = true)
+  private val gallery = Capabilities(setOf(Capability.AiStars), loaded = true)
 
   @Test
   fun `the batch is the Flutter app's, and so is its release`() {
@@ -60,7 +60,7 @@ class WhatsNewTest {
 
   @Test
   fun `not before it is known what the server can do, nor about what it cannot`() {
-    assertFalse(WhatsNew.isDue("", Capabilities(setOf(Capability.SharedSpaces), loaded = false)))
+    assertFalse(WhatsNew.isDue("", Capabilities(setOf(Capability.AiStars), loaded = false)))
     assertFalse(WhatsNew.isDue("", Capabilities(emptySet(), loaded = true)))
     assertEquals(emptyList<Highlight>(), WhatsNew.of(Capabilities.Unknown))
   }

@@ -1115,6 +1115,55 @@ select
         END
       ) in ('panorama-tall')
   ) as "panorama-tall"
+select
+  exists (
+    select
+      "asset"."id"
+    from
+      "asset"
+      inner join (
+        select
+          "assetId"
+        from
+          "tag_asset"
+          inner join "tag_closure" on "tag_asset"."tagId" = "tag_closure"."id_descendant"
+        where
+          "tag_closure"."id_ancestor" = any ($1::uuid[])
+        group by
+          "assetId"
+        having
+          count(distinct "tag_closure"."id_ancestor") >= $2
+      ) as "has_tags" on "has_tags"."assetId" = "asset"."id"
+    where
+      "asset"."id" in (
+        select
+          "candidates"."id"
+        from
+          smart_search_facet_candidates as "candidates"
+      )
+      and "asset"."localDateTime" >= $3
+      and "asset"."localDateTime" < $4
+      and exists (
+        select
+        from
+          "asset_exif"
+        where
+          "asset_exif"."assetId" = "asset"."id"
+          and (
+            "asset_exif"."country" = $5
+            and "asset_exif"."make" = $6
+            and "asset_exif"."rating" >= $7
+          )
+      )
+      and exists (
+        select
+        from
+          "asset_ai_star"
+        where
+          "asset_ai_star"."assetId" = "asset"."id"
+      )
+      and "asset"."type" = $8
+  ) as "hasAiStars"
 commit
 
 -- SmartFacetRepository.getSearchOptions
@@ -3109,6 +3158,133 @@ where
   )
 limit
   $20
+select
+  1 as "search_options_probe"
+from
+  "asset"
+  inner join (
+    select
+      "asset_face"."assetId"
+    from
+      "asset_face"
+      inner join "face_identity_face" on "face_identity_face"."assetFaceId" = "asset_face"."id"
+    where
+      "face_identity_face"."identityId" = any ($1::uuid[])
+      and "asset_face"."deletedAt" is null
+      and "asset_face"."isVisible" is true
+    group by
+      "asset_face"."assetId"
+    having
+      count(distinct "face_identity_face"."identityId") = $2
+  ) as "has_face_identities" on "has_face_identities"."assetId" = "asset"."id"
+  inner join "ocr_search" on "asset"."id" = "ocr_search"."assetId"
+where
+  "asset"."deletedAt" is null
+  and "asset"."visibility" = $3
+  and (
+    "asset"."ownerId" = any ($4::uuid[])
+    or (
+      "asset"."visibility" in ($5, $6)
+      and "asset"."deletedAt" is null
+      and (
+        exists (
+          select
+            1 as "exists"
+          from
+            "shared_space_asset"
+          where
+            "shared_space_asset"."assetId" = "asset"."id"
+            and "shared_space_asset"."spaceId" = any ($7::uuid[])
+        )
+        or exists (
+          select
+            1 as "exists"
+          from
+            "shared_space_library"
+          where
+            "shared_space_library"."libraryId" = "asset"."libraryId"
+            and "shared_space_library"."spaceId" = any ($8::uuid[])
+        )
+        or (
+          exists (
+            select
+              1 as "exists"
+            from
+              "shared_space_album"
+              inner join "album_asset" on "album_asset"."albumId" = "shared_space_album"."albumId"
+              inner join "album" as "linked_album" on "linked_album"."id" = "shared_space_album"."albumId"
+              and "linked_album"."deletedAt" is null
+            where
+              "album_asset"."assetId" = "asset"."id"
+              and "shared_space_album"."spaceId" = any ($9::uuid[])
+              and not exists (
+                select
+                  1 as "exists"
+                from
+                  "shared_space_album_hidden"
+                where
+                  "shared_space_album_hidden"."spaceId" = "shared_space_album"."spaceId"
+                  and "shared_space_album_hidden"."albumId" = "shared_space_album"."albumId"
+                  and "shared_space_album_hidden"."userId" = $10::uuid
+              )
+          )
+          or exists (
+            select
+              1 as "exists"
+            from
+              "shared_space_album"
+              inner join "album_space_asset" on "album_space_asset"."albumId" = "shared_space_album"."albumId"
+              and "album_space_asset"."spaceId" = "shared_space_album"."spaceId"
+              inner join "album" as "linked_album" on "linked_album"."id" = "shared_space_album"."albumId"
+              and "linked_album"."deletedAt" is null
+            where
+              "album_space_asset"."assetId" = "asset"."id"
+              and "shared_space_album"."spaceId" = any ($11::uuid[])
+              and not exists (
+                select
+                  1 as "exists"
+                from
+                  "shared_space_album_hidden"
+                where
+                  "shared_space_album_hidden"."spaceId" = "shared_space_album"."spaceId"
+                  and "shared_space_album_hidden"."albumId" = "shared_space_album"."albumId"
+                  and "shared_space_album_hidden"."userId" = $12::uuid
+              )
+          )
+        )
+      )
+    )
+  )
+  and exists (
+    select
+    from
+      "tag_closure"
+      inner join "tag_asset" on "tag_asset"."tagId" = "tag_closure"."id_descendant"
+    where
+      "tag_asset"."assetId" = "asset"."id"
+      and "tag_closure"."id_ancestor" = any ($13::uuid[])
+  )
+  and f_unaccent (ocr_search.text) %>> f_unaccent ($14)
+  and exists (
+    select
+    from
+      "asset_exif"
+    where
+      "asset_exif"."assetId" = "asset"."id"
+      and (
+        "asset_exif"."city" = $15
+        and "asset_exif"."rating" >= $16
+      )
+  )
+  and exists (
+    select
+    from
+      "asset_ai_star"
+    where
+      "asset_ai_star"."assetId" = "asset"."id"
+  )
+limit
+  $17
 select
   1 as "search_options_probe"
 from

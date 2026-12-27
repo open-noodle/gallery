@@ -1,4 +1,5 @@
 import { buildFilterContext, type FilterState } from '#lib/components/filter-panel/filter-panel.ts';
+import { applyAiStar } from '#lib/gallery/filter-panel/ai-star.ts';
 import { applyAspectClasses } from '#lib/gallery/filter-panel/aspect-class.ts';
 import { getPhotosPersonFilterId, getPhotosPersonFilterThumbnailUrl } from '#lib/utils/photos-filter-options.ts';
 import {
@@ -59,6 +60,7 @@ export const QUERY_MODE_FILTER_HANDLING = {
   isNotInAlbum: 'sent',
   isInAlbum: 'sent',
   aspectClasses: 'sent',
+  isAiStarred: 'sent',
   sortOrder: 'sent',
   // SmartSearchDto exposes neither field. Both are unindexed leading-wildcard `ilike` scans that
   // upstream only put on MetadataSearchDto; adding them to smart search is a perf decision, not
@@ -141,6 +143,7 @@ export function buildSmartSearchParams(args: SmartSearchParamsArgs): SmartSearch
     params.isInAlbum = true;
   }
   applyAspectClasses(params, filters.aspectClasses);
+  applyAiStar(params, filters.isAiStarred);
   const context = buildFilterContext(filters);
   if (context?.takenAfter) {
     params.takenAfter = context.takenAfter;
@@ -209,5 +212,6 @@ export function mapSmartSearchFacetsToFilterSuggestions(
     hasAssetsInAlbum: facets.hasAssetsInAlbum,
     hasAssetsNotInAlbum: facets.hasAssetsNotInAlbum,
     aspectClasses: facets.aspectClasses,
+    hasAiStars: facets.hasAiStars,
   };
 }

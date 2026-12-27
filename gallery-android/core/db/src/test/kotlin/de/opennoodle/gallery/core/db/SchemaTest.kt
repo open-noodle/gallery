@@ -103,6 +103,27 @@ class SchemaTest {
     sql.close()
   }
 
+  @Test
+  fun `version 11 keeps the photos on screen and asks for all of them once more, for their stars`() = file { path ->
+    val sql = sql(path)
+    Migrations.Core.run(sql, upTo = 10)
+    sql.execute("INSERT INTO account VALUES (1, x'00', 'here')")
+    sql.execute("UPDATE sync_state SET account = 1, mark = 3, resetting = 0, completed_at = 5, completed_mark = 3")
+    sql.execute("INSERT INTO sync_ack (type, ack, sent) VALUES ('AssetV2', 'AssetV2|1', 1)")
+    sql.execute(
+      "INSERT INTO remote_asset (row_key, id, owner_id, checksum, name, type, visibility, created_at, updated_at, is_favorite, " +
+        "is_edited, width, height, group_day, color, mark) VALUES (7, x'07', x'00', x'07', 'n', 'video', 'timeline', 9, 0, 1, 0, 4, 3, 19000, 0x123456, 3)",
+    )
+    Migrations.Core.run(sql)
+    val snapshot = MainTimeline(null).snapshot(sql, 1)
+    assertEquals(0, snapshot.size)
+    val tile = sql.long("SELECT tile FROM remote_asset")
+    assertEquals(Triple(19000L, 0xff123456.toInt(), 1 or 4 or 32), Triple(tile shr 40, tile.color(), tile.flags()))
+    assertEquals(4L to 1L, sql.long("SELECT mark FROM sync_state") to sql.long("SELECT resetting FROM sync_state"))
+    assertEquals(0L, sql.long("SELECT count(*) FROM sync_ack"))
+    sql.close()
+  }
+
   /** Builds version N from its frozen copy, not from the scripts, then migrates and compares. */
   private fun harness(migrations: Migrations, snapshot: (Int) -> String?) {
     val fresh = file { path -> sql(path).let { sql -> migrations.run(sql); sql.schema().also { sql.close() } } }

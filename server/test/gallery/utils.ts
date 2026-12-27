@@ -1,4 +1,5 @@
 import { Mocked } from 'vitest';
+import { AiStarRepository } from 'src/gallery/repositories/ai-star.repository.js';
 import { CleanupRepository } from 'src/gallery/repositories/cleanup.repository.js';
 import { DataSaverVideoRepository } from 'src/gallery/repositories/data-saver-video.repository.js';
 import { FaceSearchRepository } from 'src/gallery/repositories/face-search.repository.js';
@@ -70,6 +71,7 @@ export type GalleryServiceOverrides = {
   dataSaverVideo: DataSaverVideoRepository;
   videoFace: VideoFaceRepository;
   personCover: PersonCoverRepository;
+  aiStar: AiStarRepository;
 };
 
 export const getGalleryMocks = (loggerMock: { setContext: () => void }) => {
@@ -106,9 +108,11 @@ export const getGalleryMocks = (loggerMock: { setContext: () => void }) => {
     dataSaverVideo: automock(DataSaverVideoRepository, { strict: false }),
     videoFace: automock(VideoFaceRepository, { strict: false }),
     personCover: automock(PersonCoverRepository, { strict: false }),
+    aiStar: automock(AiStarRepository, { strict: false }),
   };
 
   mocks.galleryAsset.getOwnedManifestAssets.mockResolvedValue([]);
+  mocks.aiStar.getStarred.mockResolvedValue(new Set());
   mocks.galleryAsset.getExternalAssetIds.mockResolvedValue(new Set<string>());
   // Every space person read looks up the viewer's favorites.
   mocks.galleryPerson.getFavoriteIdentityIds.mockResolvedValue(new Set<string>());
@@ -159,4 +163,5 @@ export const newGalleryRepositories = (
     overrides.dataSaverVideo || (mocks.dataSaverVideo as As<DataSaverVideoRepository>),
     overrides.videoFace || (mocks.videoFace as As<VideoFaceRepository>),
     overrides.personCover || (mocks.personCover as As<PersonCoverRepository>),
+    overrides.aiStar || (mocks.aiStar as As<AiStarRepository>),
   );

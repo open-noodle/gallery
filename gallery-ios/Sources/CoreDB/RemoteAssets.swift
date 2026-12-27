@@ -26,6 +26,8 @@ public struct RemoteAssetRow: Sendable {
   public var stackId: RemoteId?
   public var libraryId: RemoteId?
   public var thumbHash: Data?
+  /// Nil keeps what is stored: an event, or a server from before AI stars, does not say.
+  public var isAiStarred: Bool?
 
   public init(
     id: RemoteId, ownerId: RemoteId, checksum: Data, name: String, type: String, visibility: String, createdAt: Int64?,
@@ -79,7 +81,8 @@ extension Transaction {
         upsertAsset, rowKey, asset.id, asset.ownerId, asset.checksum, asset.name, asset.type, visibility, createdAt,
         clampTime(asset.updatedAt ?? stored?.updatedAt ?? now), asset.uploadedAt.map(clampTime),
         asset.localDateTime.map(clampTime), deletedAt, asset.width, asset.height, asset.durationMs, asset.isFavorite,
-        asset.isEdited, asset.livePhotoVideoId, asset.stackId, asset.libraryId, asset.thumbHash, day, Int(thumbhashColor(asset.thumbHash))
+        asset.isEdited, asset.livePhotoVideoId, asset.stackId, asset.libraryId, asset.thumbHash, day, Int(thumbhashColor(asset.thumbHash)),
+        asset.isAiStarred ?? stored?.isAiStarred ?? false
       )
       let shownAsBefore = stored.map {
         $0.createdAt == createdAt && $0.day == day && $0.visibility == visibility && $0.deletedAt == deletedAt && sameBytes
@@ -124,6 +127,7 @@ private struct Stored {
   let owner: RemoteId
   let stack: RemoteId?
   let library: RemoteId?
+  let isAiStarred: Bool
 
   init(_ row: Row) {
     rowKey = row.long(0)
@@ -136,11 +140,13 @@ private struct Stored {
     owner = row.id(7)
     stack = row.idOrNil(8)
     library = row.idOrNil(9)
+    isAiStarred = row.bool(10)
   }
 }
 
 private let storedAsset = """
-  SELECT row_key, created_at, updated_at, group_day, visibility, deleted_at, checksum, owner_id, stack_id, library_id
+  SELECT row_key, created_at, updated_at, group_day, visibility, deleted_at, checksum, owner_id, stack_id, library_id,
+    is_ai_starred
   FROM remote_asset WHERE id = ?1
   """
 
@@ -157,8 +163,9 @@ private let upsertAsset = """
   INSERT OR REPLACE INTO remote_asset (
     row_key, id, owner_id, checksum, name, type, visibility, created_at, updated_at, uploaded_at, local_date_time, deleted_at,
     width, height, duration_ms, is_favorite, is_edited, live_photo_video_id, stack_id, library_id, thumb_hash, group_day, color,
-    mark
-  ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, \(mark))
+    is_ai_starred, mark
+  ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24,
+    \(mark))
   ON CONFLICT (id) DO UPDATE SET
     owner_id = excluded.owner_id, checksum = excluded.checksum, name = excluded.name, type = excluded.type,
     visibility = excluded.visibility, created_at = excluded.created_at, updated_at = excluded.updated_at,
@@ -166,5 +173,5 @@ private let upsertAsset = """
     width = excluded.width, height = excluded.height, duration_ms = excluded.duration_ms, is_favorite = excluded.is_favorite,
     is_edited = excluded.is_edited, live_photo_video_id = excluded.live_photo_video_id, stack_id = excluded.stack_id,
     library_id = excluded.library_id, thumb_hash = excluded.thumb_hash, group_day = excluded.group_day, color = excluded.color,
-    mark = excluded.mark
+    is_ai_starred = excluded.is_ai_starred, mark = excluded.mark
   """

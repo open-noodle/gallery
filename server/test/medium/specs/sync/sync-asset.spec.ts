@@ -68,6 +68,7 @@ describe(SyncEntityType.AssetV2, () => {
           width: asset.width,
           height: asset.height,
           isEdited: asset.isEdited,
+          isAiStarred: false,
         },
         type: 'AssetV2',
       },

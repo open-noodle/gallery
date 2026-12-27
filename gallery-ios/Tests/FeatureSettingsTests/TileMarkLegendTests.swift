@@ -12,13 +12,14 @@ struct TileMarkLegendTests {
     #expect(marks.contains(.symbol("icloud.slash")), "not backed up")
     #expect(marks.contains(.symbol("exclamationmark.icloud.fill")), "upload failed")
     #expect(marks.contains(.symbol("heart.fill")), "favorite")
+    #expect(marks.contains(.aiStar), "AI star")
     #expect(marks.contains(.dot), "in a space: the dot, which only VoiceOver said")
     #expect(marks.contains { if case .symbol("person.2.fill", _) = $0 { true } else { false } }, "in several spaces")
   }
 
   @Test func spacesMarksOnlyWhereThereAreSpaces() {
     let marks = TileMarkLegend.entries(hasSpaces: false).map(\.mark)
-    #expect(!marks.contains(.dot) && marks.count == 3)
+    #expect(!marks.contains(.dot) && marks.count == 4)
   }
 
   @Test func eachSaysItInEveryLanguage() {

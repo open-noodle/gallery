@@ -11,6 +11,7 @@ import {
   getFilteredIdentityPeople,
   getFilteredIdentityPeopleWithCounts,
 } from 'src/gallery/repositories/filter-suggestion.repository.js';
+import { isAiStarredCondition } from 'src/gallery/utils/ai-star.js';
 import { ASPECT_CLASSES } from 'src/gallery/utils/aspect-class-sql.js';
 import { personIdentityId, personIsPet } from 'src/gallery/utils/person-sidecar.js';
 import { SEARCH_OPTIONS_PROBE, isSearchOptionsProbeTimeout } from 'src/gallery/utils/search-options-probe.js';
@@ -32,7 +33,7 @@ import { favoriteExistsFor } from 'src/utils/favorite.js';
 import { without } from 'src/utils/filter-suggestions.js';
 import { hasSpacePeople } from 'src/utils/people-filter.js';
 
-export type SmartSearchFacetsOptions = Omit<SmartSearchOptions, 'orderDirection'>;
+export type SmartSearchFacetsOptions = Omit<SmartSearchOptions, 'orderDirection'> & Pick<AssetFilter, 'isAiStarred'>;
 
 type SmartFacetExclude =
   | 'time'
@@ -61,9 +62,13 @@ const smartFacetFilterExcludes: Partial<Record<SmartFacetExclude, (keyof AssetFi
 /** Query mode: what `/search/smart` hands `searchAssetBuilderLegacy` (scope included), plus the embedding it ranks by. */
 export type SearchOptionsSmartQuery = Omit<AssetSearchBuilderOptions, 'visibility'> & {
   visibility?: AssetVisibility | 'not-locked';
+  isAiStarred?: boolean;
   embedding: string;
   maxDistance?: number;
 };
+
+/** Browse mode: the options of `/timeline/buckets`. */
+export type SearchOptionsTimeline = TimeBucketOptions & Pick<AssetFilter, 'isAiStarred'>;
 
 /**
 What one request computes. `availability` is the chip row: whether each dimension has any option, the #910 flags
@@ -86,7 +91,7 @@ export type SearchOptionsQuery = {
 } & (
   | {
       mode: 'browse';
-      timeline: TimeBucketOptions;
+      timeline: SearchOptionsTimeline;
       favorites: TimeBucketOptions;
       /** `tagIds: null`: assets with no tag. `/timeline/buckets` has no way to ask for it. */
       untagged: boolean;
@@ -95,14 +100,14 @@ export type SearchOptionsQuery = {
 );
 
 /** The filter a list ignores, so the user can switch value (single choice) or widen a union (browse tags). */
-type Facet = 'time' | 'places' | 'cameras' | 'tags' | 'ratings' | 'mediaTypes' | 'favorites' | 'albums';
+type Facet = 'time' | 'places' | 'cameras' | 'tags' | 'ratings' | 'mediaTypes' | 'favorites' | 'albums' | 'aiStars';
 
 /**
 Browse: the keys each list drops. Tags are ANY there, a union the user widens one tag at a time, so like the
 single-choice lists they drop their own filter: a tag counts the photos it would match with everything else.
 The favourites probe runs on its own request (`favorites`) instead.
 */
-const browseExcludes: Record<Exclude<Facet, 'favorites'>, (keyof TimeBucketOptions)[]> = {
+const browseExcludes: Record<Exclude<Facet, 'favorites'>, (keyof SearchOptionsTimeline)[]> = {
   time: ['takenAfter', 'takenBefore'],
   places: ['country', 'state', 'city'],
   cameras: ['make', 'model'],
@@ -110,13 +115,14 @@ const browseExcludes: Record<Exclude<Facet, 'favorites'>, (keyof TimeBucketOptio
   ratings: ['rating'],
   mediaTypes: ['assetType'],
   albums: ['isInAlbum', 'isNotInAlbum'],
+  aiStars: ['isAiStarred'],
 };
 
 /**
 Query: the keys each list drops. Tags are ALL there, so they keep their filter and list what co-occurs with the
 selection; Untagged (`tagIds: null`) goes, since choosing a tag replaces it.
 */
-const queryExcludes: Record<Facet, (options: SearchOptionsSmartQuery) => (keyof AssetSearchBuilderOptions)[]> = {
+const queryExcludes: Record<Facet, (options: SearchOptionsSmartQuery) => (keyof AssetSearchBuilderOptions | 'isAiStarred')[]> = {
   time: () => ['takenAfter', 'takenBefore'],
   places: () => ['country', 'state', 'city'],
   cameras: () => ['make', 'model'],
@@ -125,6 +131,7 @@ const queryExcludes: Record<Facet, (options: SearchOptionsSmartQuery) => (keyof 
   mediaTypes: () => ['type'],
   favorites: () => ['isFavorite'],
   albums: () => ['isInAlbum', 'isNotInAlbum'],
+  aiStars: () => ['isAiStarred'],
 };
 
 export type SearchOptionsPerson = FilterSuggestionPerson & {
@@ -146,6 +153,7 @@ export interface SearchOptionsAvailability {
   hasFavorites: boolean;
   hasAssetsInAlbum: boolean;
   hasAssetsNotInAlbum: boolean;
+  hasAiStars: boolean;
 }
 
 /** Only the requested dimensions are present. */
@@ -319,6 +327,7 @@ export interface SmartSearchFacetsResult {
   hasAssetsInAlbum: boolean;
   hasAssetsNotInAlbum: boolean;
   aspectClasses?: AssetAspectClass[];
+  hasAiStars?: boolean;
 }
 
 @Injectable()
@@ -363,6 +372,7 @@ export class SmartFacetRepository {
       const hasFavorites = await this.getSmartFacetHasFavorites(trx, options);
       const albumMembership = await this.getSmartFacetAlbumMembership(trx, options);
       const aspectClasses = await this.getSmartFacetAspectClasses(trx, options);
+      const hasAiStars = await this.getSmartFacetHasAiStars(trx, options);
 
       return {
         total,
@@ -379,6 +389,7 @@ export class SmartFacetRepository {
         hasFavorites,
         ...albumMembership,
         aspectClasses,
+        hasAiStars,
       };
     });
   }
@@ -722,6 +733,10 @@ export class SmartFacetRepository {
       hasFavorites: favorite,
       hasAssetsInAlbum: album(true),
       hasAssetsNotInAlbum: album(false),
+      hasAiStars: {
+        scope: scope('aiStars'),
+        build: (scoped) => scoped.select(one).where(isAiStarredCondition()),
+      },
     };
     const names = Object.keys(probes) as AvailabilityFlag[];
     const answer = (results: boolean[]) =>
@@ -1253,6 +1268,12 @@ export class SmartFacetRepository {
       )
       .executeTakeFirst();
     return ASPECT_CLASSES.filter((value) => present?.[value]);
+  }
+
+  private async getSmartFacetHasAiStars(trx: Kysely<DB>, options: SmartSearchFacetsOptions): Promise<boolean> {
+    const filteredIds = this.buildSmartFacetFilteredAssetIds(trx, { ...options, isAiStarred: true });
+    const row = await trx.selectNoFrom((eb) => eb.exists(filteredIds).as('hasAiStars')).executeTakeFirst();
+    return !!row?.hasAiStars;
   }
 
   private async getSmartFacetMediaTypes(trx: Kysely<DB>, options: SmartSearchFacetsOptions): Promise<AssetType[]> {

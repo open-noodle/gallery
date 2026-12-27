@@ -1,3 +1,4 @@
+import { syncAiStar } from 'src/gallery/utils/ai-star.js';
 import { projectedDuration } from 'src/gallery/utils/projected-duration.js';
 
 // Fork row types and column sets, merged into upstream's src/database.ts with one re-export and one spread into
@@ -147,6 +148,7 @@ export const galleryColumns = {
     'asset.width',
     'asset.height',
     'asset.isEdited',
+    syncAiStar,
   ],
   // syncAsset minus isFavorite — LibraryAssetSync projects the favorite flag separately via
   // favoriteExistsFor(eb, userId) (#763), the per-user asset_favorite overlay: each syncing user
@@ -172,5 +174,6 @@ export const galleryColumns = {
     'asset.width',
     'asset.height',
     'asset.isEdited',
+    syncAiStar,
   ],
 } as const;

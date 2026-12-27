@@ -32,6 +32,8 @@ data class SearchParams(
   val minRating: Int? = null,
   val type: SearchKind? = null,
   val isFavorite: Boolean? = null,
+  /** Only a server with `aiStars` has them. */
+  val isAiStarred: Boolean? = null,
   val isInAlbum: Boolean? = null,
   val isNotInAlbum: Boolean? = null,
   val visibility: SearchVisibility? = null,

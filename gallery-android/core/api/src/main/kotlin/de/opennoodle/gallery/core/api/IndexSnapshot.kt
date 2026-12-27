@@ -27,6 +27,9 @@ object TileFlags {
   const val STACK = 16
   const val ON_SERVER = 32
   const val ON_DEVICE = 64
+
+  /** A model picked it. 128 is the iPhone app's: an animated image. */
+  const val AI_STAR = 256
 }
 
 /**

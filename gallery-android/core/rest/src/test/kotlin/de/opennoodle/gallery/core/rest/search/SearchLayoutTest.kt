@@ -62,7 +62,7 @@ class SearchLayoutTest {
     val first = SearchLayout.read(null)
     assertSame(first, first.move(SearchWidgetId.People, 0, isShown = all))
     assertSame(first, first.resize(SearchWidgetId.People, WidgetSize.Small, isShown = all))
-    assertSame(first, first.restore(SearchWidgetId.Untagged, isShown = all))
+    assertSame(first, first.restore(SearchWidgetId.AiStars, isShown = all))
     assertSame(first, first.reset())
     assertSame(first, first.removeQuick(SearchWidgetId.Tags))
     assertSame(first, first.moveQuick(SearchWidgetId.People, 0, all))
@@ -111,7 +111,7 @@ class SearchLayoutTest {
     val layout = SearchLayout.read(moved.searchLayout)
     assertEquals(listOf(SearchWidgetId.Tags, SearchWidgetId.Camera), layout.hiddenIds(all))
     assertEquals(SearchWidget.defaultQuick, layout.quickIds)
-    assertEquals(10, layout.drawn(all).size)
+    assertEquals(11, layout.drawn(all).size)
     assertSame(moved, moved.migrated())
   }
 

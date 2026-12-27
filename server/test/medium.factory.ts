@@ -25,6 +25,7 @@ import {
   SyncEntityType,
   SyncRequestType,
 } from 'src/enum.js';
+import { AiStarRepository } from 'src/gallery/repositories/ai-star.repository.js';
 import { GalleryMachineLearningRepository } from 'src/gallery/repositories/gallery-machine-learning.repository.js';
 import { GalleryPersonRepository } from 'src/gallery/repositories/gallery-person.repository.js';
 import { GallerySyncRepository } from 'src/gallery/repositories/gallery-sync.repository.js';
@@ -178,7 +179,7 @@ export class MediumTestContext<S extends ClassConstructor<typeof BaseService> = 
       list.includes(PersonRepository) ? [...list, GalleryPersonRepository] : list;
     this.options = options = {
       ...options,
-      real: withGalleryPerson(options.real),
+      real: withGalleryPerson([...options.real, AiStarRepository]),
       mock: withGalleryPerson(options.mock),
     };
 

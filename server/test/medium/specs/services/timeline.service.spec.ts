@@ -478,6 +478,7 @@ describe(TimelineService.name, () => {
         duration: [],
         id: [],
         visibility: [],
+        isAiStarred: [],
         isFavorite: [],
         isImage: [],
         isTrashed: [],
