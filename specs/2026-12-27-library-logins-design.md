@@ -60,7 +60,9 @@ What was shared with the account before it became a login stays, out of reach, a
 
 ### Setting up and ending
 
-Adding a login is refused when the account has any photos, including in the trash (they would become unreachable; the card says so instead of offering a library), when it is already in a library, when others work in its library, and when the owner itself works elsewhere. Adding or removing signs the account out everywhere, so a phone never mixes two libraries in one database. When the owner's account is deleted, a login falls back to its own library.
+Adding a login is refused when the account has any photos, including in the trash (they would become unreachable; the card says so instead of offering a library), when it is already in a library, when others work in its library, and when the owner itself works elsewhere. Adding or removing signs the account out everywhere, so a phone never mixes two libraries in one database.
+
+Deleting the owner's account, also when it can still be restored, does the same for each of its logins: the link is cleared and every session is signed out (`LibraryLoginService.onUserTrash`), and the next sign-in opens the login's own library. Restoring the owner connects nobody again; an administrator adds the login again, by the same rules, so one that has uploaded to its own library meanwhile is refused. What a login added before stays with the owner and keeps "Added by".
 
 ### The way out
 

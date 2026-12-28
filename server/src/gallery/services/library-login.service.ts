@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { OnEvent } from 'src/decorators.js';
 import type { AuthDto } from 'src/dtos/auth.dto.js';
 import { mapUser } from 'src/dtos/user.dto.js';
 import type {
@@ -8,6 +9,7 @@ import type {
 } from 'src/gallery/dtos/library-login.dto.js';
 import type { LibraryLoginProblem, LibraryLoginRow } from 'src/gallery/repositories/library-login.repository.js';
 import { libraryOwnerId, loginId } from 'src/gallery/utils/library-login.js';
+import type { ArgOf } from 'src/repositories/event.repository.js';
 import { BaseService } from 'src/services/base.service.js';
 
 /** `reason` in the answer names the problem, for clients that translate it. */
@@ -63,6 +65,16 @@ export class LibraryLoginService extends BaseService {
       throw new NotFoundException('This account works in its own library');
     }
     await this.signOut(userId);
+  }
+
+  /** Deleting an owner, also when it can still be restored, returns its logins to their own libraries. */
+  @OnEvent({ name: 'UserTrash' })
+  async onUserTrash({ id }: ArgOf<'UserTrash'>): Promise<void> {
+    for (const { userId, ownerId } of await this.libraryLoginRepository.getAll()) {
+      if (ownerId === id) {
+        await this.delete(userId);
+      }
+    }
   }
 
   /** The apps keep a copy of the library under the id they signed in with, so a login that changes library starts over. */

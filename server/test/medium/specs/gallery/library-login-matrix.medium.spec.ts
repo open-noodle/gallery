@@ -32,7 +32,7 @@ import { AssetRepository } from 'src/repositories/asset.repository.js';
 import { ConfigRepository } from 'src/repositories/config.repository.js';
 import { CryptoRepository } from 'src/repositories/crypto.repository.js';
 import { DatabaseRepository } from 'src/repositories/database.repository.js';
-import { EventRepository } from 'src/repositories/event.repository.js';
+import { EventRepository, type ArgOf } from 'src/repositories/event.repository.js';
 import { JobRepository } from 'src/repositories/job.repository.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
 import { NotificationRepository } from 'src/repositories/notification.repository.js';
@@ -57,6 +57,7 @@ import { PartnerService } from 'src/services/partner.service.js';
 import { SessionService } from 'src/services/session.service.js';
 import { SharedSpaceService } from 'src/services/shared-space.service.js';
 import { TimelineService } from 'src/services/timeline.service.js';
+import { UserAdminService } from 'src/services/user-admin.service.js';
 import { UserGroupService } from 'src/services/user-group.service.js';
 import { UserService } from 'src/services/user.service.js';
 import { SyncTestContext, newMediumService } from 'test/medium.factory.js';
@@ -184,6 +185,18 @@ const sharesOf = async (userId: string) => {
 };
 
 const service = (world: World) => world.ctx.getService(LibraryLoginService);
+
+const sessionsOf = (world: World, userId: string) => world.ctx.get(SessionRepository).getByUserId(userId);
+
+/** The events of UserAdminService reach the handler, as they do in the server. */
+const administer = (world: World) => {
+  world.ctx.getMock(EventRepository).emit.mockImplementation(async (event, ...args) => {
+    if (event === 'UserTrash') {
+      await service(world).onUserTrash(args[0] as ArgOf<'UserTrash'>);
+    }
+  });
+  return world.ctx.getService(UserAdminService);
+};
 
 describe('library logins', () => {
   // `admin`: which actors pass an administrator route. Their own rights decide, never the owner's.
@@ -586,6 +599,69 @@ describe('library logins', () => {
       });
       const rows = await ctx.get(LibraryLoginRepository).getPeople(owner.id);
       expect(rows).toHaveLength(3);
+    });
+  });
+
+  describe('deleting the owner', () => {
+    it.each([
+      ['the normal delete', {}],
+      ['a forced delete', { force: true }],
+    ])('returns its logins to their own libraries and signs them out: %s', async (_, dto) => {
+      const world = await setup();
+      const { ctx, enter, owner, login, adminLogin, other } = world;
+      const { user: otherOwner } = await ctx.newUser();
+      const { user: otherLogin } = await ctx.newUser();
+      await ctx.get(LibraryLoginRepository).create(otherLogin.id, otherOwner.id);
+      await ctx.newSession({ userId: otherLogin.id });
+      const sessions = [...(await sessionsOf(world, login.id)), ...(await sessionsOf(world, adminLogin.id))];
+      expect(sessions).toHaveLength(2);
+
+      await administer(world).delete(await enter('login that is an administrator'), owner.id, dto);
+
+      for (const actor of ['login (session)', 'login that is an administrator'] as Actor[]) {
+        await expect(enter(actor, Permission.AssetRead), actor).rejects.toThrow('Invalid user token');
+      }
+      for (const { id } of [login, adminLogin]) {
+        expect(await sessionsOf(world, id)).toEqual([]);
+      }
+      for (const { id } of sessions) {
+        expect(ctx.getMock(EventRepository).emit).toHaveBeenCalledWith('SessionDelete', { sessionId: id });
+      }
+      expect(await ctx.get(LibraryLoginRepository).getLogins([login.id, adminLogin.id])).toEqual([]);
+
+      // Nobody else is touched.
+      expect(await ctx.get(LibraryLoginRepository).getOwner(otherLogin.id)).toMatchObject({ id: otherOwner.id });
+      expect(await sessionsOf(world, otherLogin.id)).toHaveLength(1);
+      expect(await sessionsOf(world, other.id)).toHaveLength(1);
+    });
+
+    it('restoring the owner connects nobody; an administrator adds the login again, by the usual rules', async () => {
+      const world = await setup();
+      const { ctx, auth, enter, owner, login, adminLogin } = world;
+      const logins = ctx.get(LibraryLoginRepository);
+      const { asset } = await ctx.newAsset({ ownerId: owner.id });
+      await logins.setAddedBy(asset.id, login.id);
+      const details = { clientIp: '', deviceOS: '', deviceType: '', isSecure: false, appVersion: null };
+      const signIn = () => auth.login({ email: login.email, password: LOGIN_PASSWORD }, details);
+      const join = (userId: string) => service(world).create({ userId, ownerId: owner.id });
+
+      const admin = await enter('login that is an administrator');
+      await administer(world).delete(admin, owner.id, {});
+      expect(await signIn()).toMatchObject({ userId: login.id });
+      await expect(join(login.id)).rejects.toThrow('User not found');
+
+      await administer(world).restore(admin, owner.id);
+      expect(await signIn()).toMatchObject({ userId: login.id });
+      expect(await logins.getAddedBy(asset.id)).toMatchObject({ id: login.id });
+      expect(await ctx.get(AssetRepository).getById(asset.id)).toMatchObject({ ownerId: owner.id });
+
+      await join(login.id);
+      expect(await sessionsOf(world, login.id)).toEqual([]);
+      expect(await signIn()).toMatchObject({ userId: owner.id });
+
+      // It uploaded to its own library meanwhile.
+      await ctx.newAsset({ ownerId: adminLogin.id });
+      await expect(join(adminLogin.id)).rejects.toThrow('photos of its own');
     });
   });
 });

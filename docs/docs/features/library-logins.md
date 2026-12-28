@@ -30,6 +30,8 @@ Albums and Spaces of the account's own, and anything shared with it, are out of 
 
 To undo this, choose **Return to its own library** on the same page. What the person added stays in the shared library.
 
+Deleting the owner's account does the same for everyone who works in its library. If you restore the owner, add them again on the same page.
+
 :::note
 Someone who works in your library can delete all of it. Only add people you trust with that.
 :::
