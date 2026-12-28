@@ -20,6 +20,7 @@ import {
   newGroup,
   setupFaceReview,
   suggest,
+  verdictsOf,
   type FaceReviewContext,
 } from 'test/medium/specs/gallery/face-review.fixture.js';
 import { factory } from 'test/small.factory.js';
@@ -142,6 +143,53 @@ describe('face review owner matrix', () => {
       }
       expect(grid).toMatchSnapshot();
     });
+  });
+
+  // A space editor may put a person of their own on a face in another member's photo, so an own group can hold one.
+  it.each(ANSWERS)("%s about an own group leaves the verdicts on another member's photo alone", async (type) => {
+    for (const verdict of ['none', 'rejected'] as const) {
+      const { sut, ctx } = setupFaceReview(database);
+      const { auth, carol, own } = await buildWorld(ctx, 'space editor');
+      const { id: carolFace } = await newFace(ctx, {
+        ownerId: carol.id,
+        personId: own.group.id,
+        vector: embedding(1, 0.4),
+      });
+      const ownFace = own.group.faces[0].id;
+      if (verdict === 'rejected') {
+        await ctx.database
+          .insertInto('face_person_verdict')
+          .values(
+            [carolFace, ownFace].map((assetFaceId) => ({
+              personGroupId: own.person.id,
+              assetFaceId,
+              status: 'rejected' as const,
+              source: 'suggestion' as const,
+            })),
+          )
+          .execute();
+      }
+      const before = await verdictsOf(ctx, [carolFace]);
+
+      const { results } = await sut.saveAnswers(auth, {
+        answers: [
+          {
+            id: own.group.id,
+            kind: 'group',
+            answer: type,
+            personId: type === 'same' || type === 'different' ? own.person.id : undefined,
+            name: type === 'name' ? 'Edda' : undefined,
+          },
+        ],
+      });
+
+      expect(results[0].error).toBeUndefined();
+      await expect(verdictsOf(ctx, [carolFace])).resolves.toEqual(before);
+      // the caller's own faces still follow the answer
+      const expected = type === 'different' || (type !== 'same' && verdict === 'rejected') ? ['rejected'] : [];
+      const ownVerdicts = await verdictsOf(ctx, [ownFace]);
+      expect(ownVerdicts.map(({ status }) => status)).toEqual(expected);
+    }
   });
 
   it.each(ACTORS)('%s is only asked about their own faces, with their own people', async (actorLabel) => {

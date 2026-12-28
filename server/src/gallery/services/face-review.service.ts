@@ -183,7 +183,7 @@ export class FaceReviewService extends BaseService {
     switch (answer) {
       case 'same': {
         await this.requireAccess({ auth, permission: Permission.PersonMerge, ids: [id] });
-        const faceIds = await this.faceReviewRepository.getFaceIds(id);
+        const faceIds = await this.faceReviewRepository.getFaceIds(auth.user.id, id);
         const [result] = await this.personService.mergePerson(auth, personId!, { ids: [id], confirmCrossOwner });
         if (!result?.success) {
           return { acted: false, error: 'failed' };
@@ -201,7 +201,7 @@ export class FaceReviewService extends BaseService {
       // honour. It follows the faces if the group is merged, split or recognised again.
       case 'different': {
         const identity = await this.faceIdentityRepository.ensurePersonIdentity(personId!);
-        const faceIds = await this.faceReviewRepository.getFaceIds(id);
+        const faceIds = await this.faceReviewRepository.getFaceIds(auth.user.id, id);
         const written = await this.facePersonVerdictRepository.markRejectedMany(
           faceIds.map((assetFaceId) => ({ personGroupId: personId!, assetFaceId, identityId: identity.id })),
           { source: 'suggestion', actorId: auth.user.id },

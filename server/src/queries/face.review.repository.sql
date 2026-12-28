@@ -193,46 +193,6 @@ WITH
     WHERE
       "faces"."faceCount" >= $8
   ),
-  "group_face" AS MATERIALIZED (
-    SELECT
-      "unnamed"."id",
-      "sample"."embedding",
-      "sample"."position"
-    FROM
-      "unnamed"
-      CROSS JOIN LATERAL (
-        SELECT
-          "face_search"."embedding",
-          row_number() OVER (
-            ORDER BY
-              "asset_face"."id"
-          ) AS "position"
-        FROM
-          "asset_face"
-          INNER JOIN "face_search" ON "face_search"."faceId" = "asset_face"."id"
-        WHERE
-          "asset_face"."personGroupId" = "unnamed"."id"
-          AND (
-            "asset_face"."ownerId" = $9
-            AND "asset_face"."deletedAt" IS NULL
-            AND "asset_face"."isVisible" IS TRUE
-            AND "asset_face"."assetDeletedAt" IS NULL
-            AND "asset_face"."assetVisibility" IN ('archive', 'timeline')
-            AND EXISTS (
-              SELECT
-              FROM
-                "asset"
-              WHERE
-                "asset"."id" = "asset_face"."assetId"
-                AND "asset"."isOffline" = false
-            )
-          )
-        ORDER BY
-          "asset_face"."id"
-        LIMIT
-          10
-      ) "sample"
-  ),
   "known_face" AS MATERIALIZED (
     SELECT
       "named"."id",
@@ -248,7 +208,7 @@ WITH
         WHERE
           "asset_face"."personGroupId" = "named"."id"
           AND (
-            "asset_face"."ownerId" = $10
+            "asset_face"."ownerId" = $9
             AND "asset_face"."deletedAt" IS NULL
             AND "asset_face"."isVisible" IS TRUE
             AND "asset_face"."assetDeletedAt" IS NULL
@@ -268,19 +228,19 @@ WITH
           40
       ) "sample"
   ),
-  "group_average" AS (
+  "known_average" AS MATERIALIZED (
     SELECT
       "id",
       avg("embedding") AS "embedding"
     FROM
-      "group_face"
+      "known_face"
     GROUP BY
       "id"
   ),
-  "known_average" AS (
+  "known_sample" AS (
     SELECT
       "id",
-      avg("embedding") AS "embedding"
+      array_agg("embedding") AS "embeddings"
     FROM
       "known_face"
     GROUP BY
@@ -296,7 +256,7 @@ WITH
       INNER JOIN "named" ON "named"."id" = "face_person_verdict"."personGroupId"
     WHERE
       "face_person_verdict"."status" = 'rejected'
-      AND "asset_face"."ownerId" = $11
+      AND "asset_face"."ownerId" = $10
       AND "asset_face"."personGroupId" IS NOT NULL
     UNION
     SELECT
@@ -308,97 +268,136 @@ WITH
       INNER JOIN "named" ON "named"."identityId" = "face_person_verdict"."identityId"
     WHERE
       "face_person_verdict"."status" = 'rejected'
-      AND "asset_face"."ownerId" = $12
+      AND "asset_face"."ownerId" = $11
       AND "asset_face"."personGroupId" IS NOT NULL
   ),
-  "pair" AS (
+  "rejected_people" AS (
     SELECT
-      "group_average"."id" AS "groupId",
-      "known_average"."id" AS "personId",
-      "group_average"."embedding" <=> "known_average"."embedding" AS "distance"
+      "groupId",
+      array_agg("personId") AS "personIds"
     FROM
-      "group_average"
-      CROSS JOIN "known_average"
+      "rejected"
+    GROUP BY
+      "groupId"
+  ),
+  "group_sample" AS (
+    SELECT
+      "unnamed"."id",
+      "unnamed"."photoCount",
+      "rejected_people"."personIds" AS "rejectedIds",
+      "sample"."average",
+      "sample"."embeddings"
+    FROM
+      "unnamed"
+      LEFT JOIN "rejected_people" ON "rejected_people"."groupId" = "unnamed"."id"
+      CROSS JOIN LATERAL (
+        SELECT
+          avg("face"."embedding") AS "average",
+          (
+            array_agg(
+              "face"."embedding"
+              ORDER BY
+                "face"."id"
+            )
+          ) [1:5] AS "embeddings"
+        FROM
+          (
+            SELECT
+              "asset_face"."id",
+              "face_search"."embedding"
+            FROM
+              "asset_face"
+              INNER JOIN "face_search" ON "face_search"."faceId" = "asset_face"."id"
+            WHERE
+              "asset_face"."personGroupId" = "unnamed"."id"
+              AND (
+                "asset_face"."ownerId" = $12
+                AND "asset_face"."deletedAt" IS NULL
+                AND "asset_face"."isVisible" IS TRUE
+                AND "asset_face"."assetDeletedAt" IS NULL
+                AND "asset_face"."assetVisibility" IN ('archive', 'timeline')
+                AND EXISTS (
+                  SELECT
+                  FROM
+                    "asset"
+                  WHERE
+                    "asset"."id" = "asset_face"."assetId"
+                    AND "asset"."isOffline" = false
+                )
+              )
+            ORDER BY
+              "asset_face"."id"
+            LIMIT
+              10
+          ) "face"
+      ) "sample"
   ),
   "closest" AS MATERIALIZED (
     SELECT
-      *
+      "group_sample"."id",
+      "group_sample"."photoCount",
+      "group_sample"."embeddings",
+      "people"."personIds",
+      "people"."distance"
     FROM
-      (
+      "group_sample"
+      CROSS JOIN LATERAL (
         SELECT
-          "pair".*,
-          row_number() OVER (
-            PARTITION BY
-              "pair"."groupId"
+          array_agg(
+            "person"."id"
             ORDER BY
-              "pair"."distance",
-              "pair"."personId"
-          ) AS "rank"
+              "person"."distance",
+              "person"."id"
+          ) AS "personIds",
+          min("person"."distance") AS "distance"
         FROM
-          "pair"
-          LEFT JOIN "rejected" ON "rejected"."groupId" = "pair"."groupId"
-          AND "rejected"."personId" = "pair"."personId"
-        WHERE
-          "rejected"."groupId" IS NULL
-      ) "ranked"
-    WHERE
-      "ranked"."rank" <= 3
-  ),
-  "nearest" AS (
-    SELECT
-      "closest"."groupId",
-      "group_face"."embedding" <=> "known_face"."embedding" AS "distance",
-      row_number() OVER (
-        PARTITION BY
-          "closest"."groupId",
-          "group_face"."position"
-        ORDER BY
-          "group_face"."embedding" <=> "known_face"."embedding"
-      ) AS "rank"
-    FROM
-      "closest"
-      INNER JOIN "group_face" ON "group_face"."id" = "closest"."groupId"
-      AND "group_face"."position" <= 5
-      INNER JOIN "known_face" ON "known_face"."id" = "closest"."personId"
-    WHERE
-      "closest"."rank" = 1
-      AND "closest"."distance" <= $13
-  ),
-  "measured" AS (
-    SELECT
-      "groupId",
-      avg("distance") AS "distance"
-    FROM
-      "nearest"
-    WHERE
-      "rank" <= 5
-    GROUP BY
-      "groupId"
-  ),
-  "people" AS (
-    SELECT
-      "groupId",
-      array_agg(
-        "personId"
-        ORDER BY
-          "rank"
-      ) AS "personIds"
-    FROM
-      "closest"
-    GROUP BY
-      "groupId"
+          (
+            SELECT
+              "known_average"."id",
+              "group_sample"."average" <=> "known_average"."embedding" AS "distance"
+            FROM
+              "known_average"
+            WHERE
+              "group_sample"."average" IS NOT NULL
+              AND (
+                "group_sample"."rejectedIds" IS NULL
+                OR "known_average"."id" <> ALL ("group_sample"."rejectedIds")
+              )
+            ORDER BY
+              "distance",
+              "known_average"."id"
+            LIMIT
+              3
+          ) "person"
+      ) "people"
   )
 SELECT
-  "unnamed"."id",
-  "unnamed"."photoCount",
-  COALESCE("people"."personIds", '{}') AS "personIds",
+  "closest"."id",
+  "closest"."photoCount",
+  COALESCE("closest"."personIds", '{}') AS "personIds",
   CASE
-    WHEN "measured"."distance" <= $14 THEN "measured"."distance"
+    WHEN "measured"."distance" <= $13 THEN "measured"."distance"
   END AS "distance"
 FROM
-  "unnamed"
-  LEFT JOIN "people" ON "people"."groupId" = "unnamed"."id"
-  LEFT JOIN "measured" ON "measured"."groupId" = "unnamed"."id"
+  "closest"
+  LEFT JOIN "known_sample" ON "known_sample"."id" = "closest"."personIds" [1]
+  AND "closest"."distance" <= $14
+  CROSS JOIN LATERAL (
+    SELECT
+      avg("nearest"."distance") AS "distance"
+    FROM
+      unnest("closest"."embeddings") AS "group_face" ("embedding")
+      CROSS JOIN LATERAL (
+        SELECT
+          "group_face"."embedding" <=> "known"."embedding" AS "distance"
+        FROM
+          unnest("known_sample"."embeddings") AS "known" ("embedding")
+        ORDER BY
+          "distance"
+        LIMIT
+          5
+      ) "nearest"
+  ) "measured"
 
 -- FaceReviewRepository.getClosestPeople
 WITH
@@ -646,6 +645,7 @@ from
   "asset_face"
 where
   "asset_face"."personGroupId" = $1
+  and "asset_face"."ownerId" = $2
   and "asset_face"."deletedAt" is null
 
 -- FaceReviewRepository.getUnassignedFace

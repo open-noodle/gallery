@@ -75,6 +75,9 @@ export class FaceReviewRepository {
   Every unnamed group of the owner with its photo count and its closest named people. The averages of a group and of a
   person decide who is closest; the distance is the mean over a few of the group's faces of how far each is from the
   person's nearest known faces, which tells right from wrong better than the group's cover face does.
+
+  A group and a person each stay one row that carries its few faces. As rows of their own, those faces were read again
+  for every group, or sorted once per pair of group and person: Postgres cannot estimate how many groups there are.
   */
   @GenerateSql({ params: [DummyValue.UUID, { minimumFaceCount: 3, maxDistance: 0.7 }] })
   async getUnnamedGroups(
@@ -100,21 +103,9 @@ export class FaceReviewRepository {
         ) "faces"
         WHERE "faces"."faceCount" >= ${Math.max(1, minimumFaceCount)}
       ),
-      "group_face" AS MATERIALIZED (
-        SELECT "unnamed"."id", "sample"."embedding", "sample"."position"
-        FROM "unnamed"
-        CROSS JOIN LATERAL (
-          SELECT "face_search"."embedding", row_number() OVER (ORDER BY "asset_face"."id") AS "position"
-          FROM "asset_face"
-          INNER JOIN "face_search" ON "face_search"."faceId" = "asset_face"."id"
-          WHERE "asset_face"."personGroupId" = "unnamed"."id" AND ${reviewable(ownerId)}
-          ORDER BY "asset_face"."id"
-          LIMIT ${sql.lit(GROUP_SAMPLE)}
-        ) "sample"
-      ),
       "known_face" AS MATERIALIZED (${knownFaces(ownerId)}),
-      "group_average" AS (SELECT "id", avg("embedding") AS "embedding" FROM "group_face" GROUP BY "id"),
-      "known_average" AS (SELECT "id", avg("embedding") AS "embedding" FROM "known_face" GROUP BY "id"),
+      "known_average" AS MATERIALIZED (SELECT "id", avg("embedding") AS "embedding" FROM "known_face" GROUP BY "id"),
+      "known_sample" AS (SELECT "id", array_agg("embedding") AS "embeddings" FROM "known_face" GROUP BY "id"),
       "rejected" AS (
         SELECT "asset_face"."personGroupId" AS "groupId", "named"."id" AS "personId"
         FROM "face_person_verdict"
@@ -130,48 +121,60 @@ export class FaceReviewRepository {
         WHERE "face_person_verdict"."status" = 'rejected' AND "asset_face"."ownerId" = ${ownerId}
           AND "asset_face"."personGroupId" IS NOT NULL
       ),
-      "pair" AS (
-        SELECT "group_average"."id" AS "groupId", "known_average"."id" AS "personId",
-          "group_average"."embedding" <=> "known_average"."embedding" AS "distance"
-        FROM "group_average"
-        CROSS JOIN "known_average"
+      "rejected_people" AS (
+        SELECT "groupId", array_agg("personId") AS "personIds" FROM "rejected" GROUP BY "groupId"
+      ),
+      "group_sample" AS (
+        SELECT "unnamed"."id", "unnamed"."photoCount", "rejected_people"."personIds" AS "rejectedIds",
+          "sample"."average", "sample"."embeddings"
+        FROM "unnamed"
+        LEFT JOIN "rejected_people" ON "rejected_people"."groupId" = "unnamed"."id"
+        CROSS JOIN LATERAL (
+          SELECT avg("face"."embedding") AS "average",
+            (array_agg("face"."embedding" ORDER BY "face"."id"))[1:${sql.lit(GROUP_COMPARED)}] AS "embeddings"
+          FROM (
+            SELECT "asset_face"."id", "face_search"."embedding"
+            FROM "asset_face"
+            INNER JOIN "face_search" ON "face_search"."faceId" = "asset_face"."id"
+            WHERE "asset_face"."personGroupId" = "unnamed"."id" AND ${reviewable(ownerId)}
+            ORDER BY "asset_face"."id"
+            LIMIT ${sql.lit(GROUP_SAMPLE)}
+          ) "face"
+        ) "sample"
       ),
       "closest" AS MATERIALIZED (
-        SELECT * FROM (
-          SELECT "pair".*, row_number() OVER (PARTITION BY "pair"."groupId" ORDER BY "pair"."distance", "pair"."personId") AS "rank"
-          FROM "pair"
-          LEFT JOIN "rejected" ON "rejected"."groupId" = "pair"."groupId" AND "rejected"."personId" = "pair"."personId"
-          WHERE "rejected"."groupId" IS NULL
-        ) "ranked"
-        WHERE "ranked"."rank" <= ${sql.lit(CLOSEST_PEOPLE)}
-      ),
-      "nearest" AS (
-        SELECT "closest"."groupId", "group_face"."embedding" <=> "known_face"."embedding" AS "distance",
-          row_number() OVER (
-            PARTITION BY "closest"."groupId", "group_face"."position"
-            ORDER BY "group_face"."embedding" <=> "known_face"."embedding"
-          ) AS "rank"
-        FROM "closest"
-        INNER JOIN "group_face" ON "group_face"."id" = "closest"."groupId"
-          AND "group_face"."position" <= ${sql.lit(GROUP_COMPARED)}
-        INNER JOIN "known_face" ON "known_face"."id" = "closest"."personId"
-        WHERE "closest"."rank" = 1 AND "closest"."distance" <= ${maxDistance}
-      ),
-      "measured" AS (
-        SELECT "groupId", avg("distance") AS "distance"
-        FROM "nearest"
-        WHERE "rank" <= ${sql.lit(NEAREST_FACES)}
-        GROUP BY "groupId"
-      ),
-      "people" AS (
-        SELECT "groupId", array_agg("personId" ORDER BY "rank") AS "personIds" FROM "closest" GROUP BY "groupId"
+        SELECT "group_sample"."id", "group_sample"."photoCount", "group_sample"."embeddings",
+          "people"."personIds", "people"."distance"
+        FROM "group_sample"
+        CROSS JOIN LATERAL (
+          SELECT array_agg("person"."id" ORDER BY "person"."distance", "person"."id") AS "personIds",
+            min("person"."distance") AS "distance"
+          FROM (
+            SELECT "known_average"."id", "group_sample"."average" <=> "known_average"."embedding" AS "distance"
+            FROM "known_average"
+            WHERE "group_sample"."average" IS NOT NULL
+              AND ("group_sample"."rejectedIds" IS NULL OR "known_average"."id" <> ALL("group_sample"."rejectedIds"))
+            ORDER BY "distance", "known_average"."id"
+            LIMIT ${sql.lit(CLOSEST_PEOPLE)}
+          ) "person"
+        ) "people"
       )
-      SELECT "unnamed"."id", "unnamed"."photoCount",
-        COALESCE("people"."personIds", '{}') AS "personIds",
+      SELECT "closest"."id", "closest"."photoCount",
+        COALESCE("closest"."personIds", '{}') AS "personIds",
         CASE WHEN "measured"."distance" <= ${maxDistance} THEN "measured"."distance" END AS "distance"
-      FROM "unnamed"
-      LEFT JOIN "people" ON "people"."groupId" = "unnamed"."id"
-      LEFT JOIN "measured" ON "measured"."groupId" = "unnamed"."id"
+      FROM "closest"
+      LEFT JOIN "known_sample" ON "known_sample"."id" = "closest"."personIds"[1]
+        AND "closest"."distance" <= ${maxDistance}
+      CROSS JOIN LATERAL (
+        SELECT avg("nearest"."distance") AS "distance"
+        FROM unnest("closest"."embeddings") AS "group_face" ("embedding")
+        CROSS JOIN LATERAL (
+          SELECT "group_face"."embedding" <=> "known"."embedding" AS "distance"
+          FROM unnest("known_sample"."embeddings") AS "known" ("embedding")
+          ORDER BY "distance"
+          LIMIT ${sql.lit(NEAREST_FACES)}
+        ) "nearest"
+      ) "measured"
     `.execute(this.db);
     return rows;
   }
@@ -292,13 +295,18 @@ export class FaceReviewRepository {
       .execute();
   }
 
-  /** Every live face of a group, on whatever photo: a decision about the group is one about all of them. */
-  @GenerateSql({ params: [DummyValue.UUID] })
-  async getFaceIds(groupId: string): Promise<string[]> {
+  /**
+  Every live face of a group on the owner's own photos: a decision about the group is one about all of them. A space
+  editor's group may also hold faces on another member's photos, whose verdicts are not the caller's to write
+  (FaceSuggestionService.rejectFaceSuggestion).
+  */
+  @GenerateSql({ params: [DummyValue.UUID, DummyValue.UUID] })
+  async getFaceIds(ownerId: string, groupId: string): Promise<string[]> {
     const rows = await this.db
       .selectFrom('asset_face')
       .select('asset_face.id')
       .where('asset_face.personGroupId', '=', groupId)
+      .where('asset_face.ownerId', '=', ownerId)
       .where('asset_face.deletedAt', 'is', null)
       .execute();
     return rows.map(({ id }) => id);

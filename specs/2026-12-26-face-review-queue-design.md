@@ -21,8 +21,8 @@ The People page compares a group's cover face (`closestPersonId`). Measured on 2
 people (willalexm/synthetic-identity-faces, half of them made tiny, dark, blurred or covered, buffalo_l embeddings), the
 average of up to ten faces picks better:
 
-| Recognition distance | Right person first, cover face | Right person first, average | AUC cover | AUC average |
-| -------------------- | ------------------------------ | --------------------------- | --------- | ----------- |
+| Recognition distance | Right person first, cover face | Right person first, average | AUC cover  | AUC average |
+| -------------------- | ------------------------------ | --------------------------- | ---------- | ----------- |
 | 0.3 to 0.5           | 75 to 99 %                     | 99 to 100 %                 | .70 to .88 | .73 to .90  |
 
 So the averages of a group (10 faces) and a person (40 faces) choose the three closest people, and the distance shown to
@@ -38,13 +38,13 @@ is 0.1 for a group nobody resembles (`server/src/gallery/utils/face-review.ts`).
 
 ## Answers
 
-| Answer           | Group                                                  | Single face                               |
-| ---------------- | ------------------------------------------------------ | ----------------------------------------- |
-| same             | `PersonService.mergePerson`, then clears older noes     | confirm the suggestion, or reassign       |
-| different        | a `rejected` verdict on each of its faces              | `rejectFaceSuggestion`                    |
-| name             | `PersonService.update`                                 | create the person, reassign               |
-| hide             | `isHidden`                                             | `ignored` for everyone it is suggested for |
-| skip             | client only                                            | client only                               |
+| Answer    | Group                                               | Single face                                |
+| --------- | --------------------------------------------------- | ------------------------------------------ |
+| same      | `PersonService.mergePerson`, then clears older noes | confirm the suggestion, or reassign        |
+| different | a `rejected` verdict on each of its faces           | `rejectFaceSuggestion`                     |
+| name      | `PersonService.update`                              | create the person, reassign                |
+| hide      | `isHidden`                                          | `ignored` for everyone it is suggested for |
+| skip      | client only                                         | client only                                |
 
 **"Different" about a group needs no migration.** It is kept per face in `face_person_verdict`, stamped with the person's
 identity, which is what face suggestions and Face Cleanup already honour. It therefore survives a merge, a split and a
@@ -73,18 +73,31 @@ named person to be the caller's own. No space role, partnership or admin right w
 (`server/test/medium/specs/gallery/face-review-owner-matrix.medium.spec.ts`). A space person's suggestions stay on their
 page, where the space role decides.
 
-| Pairing                       | Result                                                                                   |
-| ----------------------------- | ---------------------------------------------------------------------------------------- |
+| Pairing                       | Result                                                                                      |
+| ----------------------------- | ------------------------------------------------------------------------------------------- |
 | new web, older server         | cannot happen (the server ships the web app); the entry needs the `faceReview` feature flag |
-| native app, any server        | nothing changes; the apps do not have the screen yet                                     |
-| stock Immich client           | nothing changes; it never calls the routes and ignores the added server feature          |
-| stock Immich on this database | nothing changes; no schema change                                                        |
+| native app, any server        | nothing changes; the apps do not have the screen yet                                        |
+| stock Immich client           | nothing changes; it never calls the routes and ignores the added server feature             |
+| stock Immich on this database | nothing changes; no schema change                                                           |
 
 ## Speed
 
-On 50,000 photos, 49,000 faces, 2,000 unnamed groups, 800 pending faces and 40 named people a page of questions takes
-about 0.45 s, nearly all of it the group query. With 380 named people it takes about 1.1 s. The client fetches ahead, so
-this is not felt between questions.
+Every page of questions computes the whole queue, nearly all of it in the group query. Measured through
+`FaceReviewService.getQuestions` for 12 questions, on a generated library: unnamed groups of 3 to 6 faces, 40 faces per
+named person, a quarter of the groups close to a named person, a tenth with an earlier "Different", and 800 suggested
+single faces. "No statistics" is the same library before Postgres has analyzed the tables.
+
+| Unnamed groups x named people | Postgres 14 | 14, no statistics | Postgres 19 | 19, no statistics |
+| ----------------------------- | ----------- | ----------------- | ----------- | ----------------- |
+| 2,000 x 40                    | 0.1 s       | 0.2 s             | 0.1 s       | 0.5 s             |
+| 2,000 x 380                   | 0.3 s       | 0.4 s             | 0.2 s       | 1.0 s             |
+| 5,000 x 300                   | 0.6 s       | 1.2 s             | 0.4 s       | 1.1 s             |
+
+The first version joined the faces of groups and people as rows of their own. Postgres cannot estimate how many groups
+there are, so it sorted 1.6 GB of pairs on disk or read all faces again for every group: up to 3.7 s with statistics and
+163 s without. Now each group and each person is one row that carries its few faces, and each group keeps its three
+closest people while it is compared. `face-review-query-cost.medium.spec.ts` counts the rows of the plan, so neither
+comes back. A larger page would save little now, so a page stays at 12.
 
 ## Not done
 
