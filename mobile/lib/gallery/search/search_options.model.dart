@@ -17,10 +17,6 @@ class SearchAvailability {
   final bool hasImages;
   final bool hasVideos;
   final bool hasFavorites;
-
-  /// Whether members share favourites with me that match (specs/2026-12-05-shared-favorites-design.md). False from a
-  /// server that does not say, so an older server never offers the Shared favorites filter.
-  final bool hasSharedFavorites;
   final bool hasAssetsInAlbum;
   final bool hasAssetsNotInAlbum;
 
@@ -34,7 +30,6 @@ class SearchAvailability {
     required this.hasImages,
     required this.hasVideos,
     required this.hasFavorites,
-    this.hasSharedFavorites = false,
     required this.hasAssetsInAlbum,
     required this.hasAssetsNotInAlbum,
   });
@@ -51,7 +46,6 @@ class SearchAvailability {
       other.hasImages == hasImages &&
       other.hasVideos == hasVideos &&
       other.hasFavorites == hasFavorites &&
-      other.hasSharedFavorites == hasSharedFavorites &&
       other.hasAssetsInAlbum == hasAssetsInAlbum &&
       other.hasAssetsNotInAlbum == hasAssetsNotInAlbum;
 
@@ -66,7 +60,6 @@ class SearchAvailability {
     hasImages,
     hasVideos,
     hasFavorites,
-    hasSharedFavorites,
     hasAssetsInAlbum,
     hasAssetsNotInAlbum,
   );

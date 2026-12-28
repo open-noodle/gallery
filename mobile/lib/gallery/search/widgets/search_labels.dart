@@ -91,8 +91,7 @@ String searchPlaceLabel(SearchPlace place) => place.city ?? place.state ?? place
 
 /// An extra filter's chip label.
 String searchExtraLabel(BuildContext context, SearchExtraFilter filter, SearchFilters filters) => switch (filter) {
-  SearchExtraFilter.favorites =>
-    filters.favorites == SearchFavorites.shared ? context.t.filter_shared_favorites : context.t.favorites,
+  SearchExtraFilter.favorites => context.t.favorites,
   SearchExtraFilter.mediaType =>
     filters.mediaType == SearchMediaType.video
         ? context.t.filter_sheet_media_videos
