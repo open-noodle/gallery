@@ -94,6 +94,8 @@ export interface IFaceRepairScanJob extends IBaseJob {
 }
 
 export interface ISharedSpacePersonMetadataBackfillJob extends IBaseJob {
+  /** The one full run after migration 1801650000000 (#1472), which records that it finished. */
+  restore?: boolean;
   cursor?: string;
   identityId?: string;
   limit?: number;
@@ -231,5 +233,6 @@ export interface GallerySystemMetadata extends Record<SystemMetadataKey, Record<
   [SystemMetadataKey.PetRecognitionState]: { lastRun?: string; modelName?: string; pendingReprocess?: boolean };
   [SystemMetadataKey.PersonSuggestionScanJobCleanupState]: { cleanedAt?: string };
   [SystemMetadataKey.SharedSpaceFaceJobCleanupState]: { cleanedAt?: string };
+  [SystemMetadataKey.SpacePersonMetadataRestoreState]: { finishedAt?: string };
   [SystemMetadataKey.StorageTemplateS3State]: { pending: boolean; decidedAt: string; clearedAt?: string };
 }

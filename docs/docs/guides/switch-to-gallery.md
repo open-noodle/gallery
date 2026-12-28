@@ -16,6 +16,8 @@ Find your Immich version in the Immich web app, or in the image tag of `immich-s
 - If only a pre-release does, you can wait for the stable release or use the pre-release. Pre-releases are for testing: back up first, and set its exact version.
 - If none does, stay on Immich for now. Your version will appear here once Gallery supports it.
 
+From v6.0.0 on, your database image also needs **VectorChord 0.4 or newer**. If its tag in your `docker-compose.yml` contains `vectorchord0.3`, follow the PostgreSQL steps in the [v6.0.0 release notes](https://github.com/open-noodle/gallery/releases/tag/v6.0.0) first, or Gallery does not start.
+
 ## If Gallery says it can't open this database yet
 
 You started a Gallery release that is older than your Immich. Gallery noticed before changing anything, and your photos and database are fine. Go back in two steps:
@@ -41,10 +43,10 @@ Use your own container name, user and database name if they differ. Keep the fil
 Set the Gallery version in your `.env` file. Use the exact version you picked from the [table above](#check-your-immich-version-first), for example:
 
 ```bash
-IMMICH_VERSION=v5.12.0
+IMMICH_VERSION=v6.0.1
 ```
 
-Once Gallery runs, you can change it to the major version, such as `v5`, to get updates within that version.
+Once Gallery runs, you can change it to the major version, such as `v6`, to get updates within that version.
 
 Change the two image names in your `docker-compose.yml`:
 

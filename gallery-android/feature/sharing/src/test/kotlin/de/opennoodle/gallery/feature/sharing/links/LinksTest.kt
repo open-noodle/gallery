@@ -37,6 +37,9 @@ import de.opennoodle.gallery.core.rest.links.LinkOptions
 import de.opennoodle.gallery.core.rest.links.LinkResult
 import de.opennoodle.gallery.core.rest.links.SharedLink
 import de.opennoodle.gallery.feature.sharing.DAY
+import de.opennoodle.gallery.core.rest.search.ListQuery
+import de.opennoodle.gallery.core.rest.search.ListSearch
+import de.opennoodle.gallery.core.rest.search.SearchedList
 import de.opennoodle.gallery.feature.sharing.FakeLinks
 import de.opennoodle.gallery.feature.sharing.FakeOutlet
 import de.opennoodle.gallery.feature.sharing.HOUR
@@ -47,6 +50,8 @@ import de.opennoodle.gallery.feature.sharing.Stage
 import de.opennoodle.gallery.feature.sharing.context
 import de.opennoodle.gallery.feature.sharing.id
 import de.opennoodle.gallery.feature.sharing.link
+import de.opennoodle.gallery.ui.design.shell.LocalPageDock
+import de.opennoodle.gallery.ui.design.shell.PageDock
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -64,6 +69,7 @@ class LinksTest {
 
   private val links = FakeLinks(link("summer", LinkOptions("Our summer", "secret", "summer", NOW + 2 * DAY), null), link("alps", LinkOptions(expiresAt = NOW - HOUR), "Alps"))
   private val outlet = FakeOutlet()
+  private val search = ListSearch()
   private var context by mutableStateOf(context())
   private val opened = ArrayList<String>()
   private var left = 0
@@ -75,10 +81,18 @@ class LinksTest {
   // The list
 
   @Composable
-  private fun List() = SharedLinksScreen(links, context, outlet, PaintedPictures, { opened += "$it" }, { left++ })
+  private fun List() = SharedLinksScreen(links, context, outlet, PaintedPictures, { opened += "$it" }, { left++ }, search = search)
 
   private fun list(rtl: Boolean = false) = compose.setContent {
     CompositionLocalProvider(LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr) { Stage { List() } }
+  }
+
+  @Test
+  fun `it stands over the dock, whose Search searches it`() {
+    val dock = PageDock()
+    compose.setContent { CompositionLocalProvider(LocalPageDock provides dock) { Stage { List() } } }
+    compose.waitForIdle()
+    assertTrue(dock.wanted)
   }
 
   @Test
@@ -92,6 +106,20 @@ class LinksTest {
     assertEquals(listOf("${id("summer")}"), opened)
     node("back").performClick()
     assertEquals(1, left)
+  }
+
+  @Test
+  fun `a search narrows them by title and description`() {
+    list()
+    search.follow(SearchedList.SharedLinks)
+    search.set(ListQuery("our sumer"))
+    node(linkTag("summer")).assertIsDisplayed()
+    gone(linkTag("alps"))
+    search.set(ListQuery("alps"))
+    node(linkTag("alps")).assertIsDisplayed()
+    gone(linkTag("summer"))
+    search.set(ListQuery("xyz"))
+    node("links-none").assertIsDisplayed()
   }
 
   @Test

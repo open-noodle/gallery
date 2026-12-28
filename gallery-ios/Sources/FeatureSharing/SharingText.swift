@@ -39,6 +39,16 @@ struct SharingText {
     return description.isEmpty ? strings(S.shared_link_individual_shared) : description
   }
 
+  /// The links' search: by the title a row shows and by the description, in the list's order.
+  func matching(_ links: [SharedLink], _ typed: String) -> [SharedLink] {
+    ListMatch.kept(links, typed) { [title($0), serverLine($0.options.description)] }
+  }
+
+  /// The partners' search: by name or address.
+  static func matching(_ partners: [Partner], _ typed: String) -> [Partner] {
+    ListMatch.kept(partners, typed) { [$0.user.name, $0.user.email] }
+  }
+
   func ago(_ at: Int64, now: Int64) -> String {
     let style = Date.RelativeFormatStyle(presentation: .named, unitsStyle: .wide, locale: strings.locale.locale)
     switch Ago.of(at, now: now) {

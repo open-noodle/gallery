@@ -156,6 +156,30 @@ struct PlaceQueriesTests {
     }
   }
 
+  /// The map's search: the list is of the places found and in sight, by city or country, whatever the names hold; no place
+  /// found is no photo, and no search is all of them.
+  @Test func theListBelowTheMapIsOfThePlacesSearched() async throws {
+    try await world { w in
+      for (name, lat, lon, city, country) in [
+        ("lisbon", 38.7, -9.1, "Lisbon", "Portugal"), ("coast", 38.9, -9.4, nil, "Portugal"), ("paris", 48.85, 2.35, "Paris", "France"),
+        ("quoted", 48.9, 2.4, "L'\"Île\"", "France"), ("nowhere", 40, 0, nil, nil),
+      ] as [(String, Double, Double, String?, String?)] {
+        try await w.asset(name)
+        try await exif(w, name, lat, lon, city: city, country: country)
+      }
+      let viewer = w.id(w.viewer)
+      func list(_ places: Set<String>?, _ bounds: MapBounds = .world) async throws -> Set<String> {
+        Set(try await w.photos(MapTimeline(viewer: viewer, options: MapOptions(), bounds: bounds, places: places, now: 0)))
+      }
+      #expect(try await list(nil).count == 5)
+      #expect(try await list(["Portugal"]) == ["lisbon", "coast"])
+      #expect(try await list(["Paris", "Lisbon"]) == ["paris", "lisbon"])
+      #expect(try await list(["L'\"Île\""]) == ["quoted"])
+      #expect(try await list([]).isEmpty)
+      #expect(try await list(["Portugal"], MapBounds(south: 40, west: -20, north: 60, east: 10)).isEmpty, "found, but out of sight")
+    }
+  }
+
   // MARK: places (`getPlaces`, `place()`)
 
   /// The viewer's own photos of the timeline, by city, each with its newest; by the bytes of the name, as Flutter orders them.

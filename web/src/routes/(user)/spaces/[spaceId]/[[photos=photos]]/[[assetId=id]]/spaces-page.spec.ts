@@ -401,7 +401,10 @@ describe('Spaces page search URL state', () => {
 
     await expect
       .element(page.getByTestId('filter-panel-stub'))
-      .toHaveAttribute('data-sections', 'timeline,people,location,camera,tags,rating,media,favorites,albums,text');
+      .toHaveAttribute(
+        'data-sections',
+        'timeline,people,location,camera,tags,rating,media,favorites,albums,aspect,text',
+      );
   });
 
   it('hydrates has-no-album from the space URL into search results', async () => {

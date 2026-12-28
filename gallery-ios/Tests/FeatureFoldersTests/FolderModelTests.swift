@@ -89,6 +89,25 @@ struct FolderModelTests {
     #expect(server.pathCalls == 1 && server.photoCalls.count == 1)
   }
 
+  /// The page's search: its folders and photos by name, a near miss too; nothing called so is said, and it is no empty folder.
+  @Test func aSearchFindsFoldersAndPhotosByName() async {
+    let server = Server()
+    server.state.withLock {
+      $0.paths = .success(["/mnt/holiday", "/mnt/work"])
+      $0.photos["mnt"] = [Self.photo(1, "holiday.jpg", at: 10), Self.photo(2, "scan.png", at: 20)]
+    }
+    let model = page(server, "/mnt")
+    await model.reload()
+    model.search = "holidy"
+    guard case let .ready(folders, .ready(photos)) = model.content else { Issue.record("\(model.content)"); return }
+    #expect(folders.map(\.name) == ["holiday"] && photos.map(\.name) == ["holiday.jpg"])
+    model.search = "zebra"
+    #expect(model.content == .noMatch)
+    model.search = ""
+    guard case let .ready(all, .ready(every)) = model.content else { Issue.record("\(model.content)"); return }
+    #expect(all.count == 2 && every.count == 2 && server.photoCalls.count == 1)
+  }
+
   @Test func theTopAsksForSlashAndHasNoName() async {
     let server = Server()
     server.state.withLock { $0.paths = .success(["/a"]) }

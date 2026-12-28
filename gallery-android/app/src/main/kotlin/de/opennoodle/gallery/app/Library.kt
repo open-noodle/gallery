@@ -78,7 +78,7 @@ internal fun LibraryDestination(route: Route, core: AppCore, readOnly: Boolean, 
       ListPage(route.list, model, { PagePictures.of(core.images, it) }, listContext(core, model, facts.isOnline, facts.trashDays, trash, readOnly, open), leave)
     }
     Route.DeviceAlbums ->
-      DeviceAlbumsPage(core.library, core.device.access, core.libraryPictures, open, askAccess = { open(Route.DeviceIndex) }, onBack = leave)
+      DeviceAlbumsPage(core.library, core.device.access, core.libraryPictures, open, askAccess = { open(Route.DeviceIndex) }, onBack = leave, search = core.listSearch)
     is Route.DeviceAlbum -> {
       val albums by core.library.deviceAlbums.collectAsStateWithLifecycle()
       val name = albums?.firstOrNull { it.id.volume == route.volume && it.id.bucketId == route.bucketId }?.name ?: tr(S.on_this_device)

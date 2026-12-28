@@ -97,6 +97,27 @@ fun pictures(isVideo: Boolean, drawnSide: Float, loadOriginal: Boolean): List<Im
   if (!isVideo && (loadOriginal || drawnSide > PREVIEW_SIDE)) add(ImagePurpose.Original)
 }
 
+/**
+ * The picture of the photo at rest. [isKnown]: its preview came or could not be had, so [hasGainmap] will not change by itself. A video has
+ * none, whatever its poster says.
+ */
+data class SettledPicture(val row: RowKey, val isKnown: Boolean, val hasGainmap: Boolean)
+
+/** How bright the window may be: as the rest of the system, as bright as an HDR photo asks for, or as it is now. */
+enum class WindowLight { Standard, Full, AsItIs }
+
+/**
+ * HDR only while an HDR photo is open, as Android asks for. Between two photos, until the next one's preview is there, and while the viewer
+ * opens, the window stays as it is: neither two HDR photos in a row nor one over a turn of the phone flicker.
+ */
+fun windowLight(on: Boolean, isLanded: Boolean, isClosing: Boolean, inSlideshow: Boolean, picture: SettledPicture?): WindowLight = when {
+  !on || isClosing || inSlideshow -> WindowLight.Standard
+  !isLanded || picture == null -> WindowLight.AsItIs
+  picture.hasGainmap -> WindowLight.Full
+  picture.isKnown -> WindowLight.Standard
+  else -> WindowLight.AsItIs
+}
+
 /** The server's preview is 1440 pixels on its shorter side. */
 const val PREVIEW_SIDE = 1440f
 

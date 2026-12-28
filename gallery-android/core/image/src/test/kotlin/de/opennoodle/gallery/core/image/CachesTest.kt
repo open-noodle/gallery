@@ -371,4 +371,64 @@ class ImageFormatTest {
     // A directory far outside the file.
     assertNull(tiffOrientation(bytes("II*\u0000") + byteArrayOf(-1, -1, -1, -1)))
   }
+
+  /** A file of [size] bytes of which only [parts] are not zero, and which is nowhere whole. It counts what is read of it. */
+  private class Sparse(private val size: Long, private val parts: Map<Long, ByteArray>, private val skips: Boolean = true) : java.io.InputStream() {
+    private var at = 0L
+    var read = 0L
+
+    override fun read(): Int {
+      if (at >= size) return -1
+      val part = parts.entries.firstOrNull { (start, bytes) -> at >= start && at < start + bytes.size }
+      read++
+      return (part?.let { it.value[(at - it.key).toInt()].toInt() and 255 } ?: 0).also { at++ }
+    }
+
+    override fun skip(n: Long) = if (skips) minOf(n, size - at).also { at += it } else 0
+  }
+
+  private fun directoryAt(offset: Long, size: Long, skips: Boolean = true): Sparse {
+    val whole = tiff(6)
+    val head = whole.copyOf(8)
+    for (i in 0 until 4) head[4 + i] = (offset shr (8 * i)).toByte()
+    return Sparse(size, mapOf(0L to head, offset to whole.copyOfRange(8, whole.size)), skips)
+  }
+
+  @Test
+  fun `a directory behind the pixels costs no more than one before them`() {
+    for (size in listOf(100_000L, 100_000_000L, 3_000_000_000L)) {
+      val file = directoryAt(size - 64, size)
+      assertEquals(6, rawOrientation(file))
+      assertTrue("read ${file.read} of $size", file.read < 1_000)
+    }
+    assertEquals("a stream that does not skip", 6, rawOrientation(directoryAt(200_000, 200_064, skips = false)))
+    assertNull("cut off before it", rawOrientation(directoryAt(200_000, 150_000)))
+    assertNull("one inside the head", rawOrientation(directoryAt(4, 100)))
+  }
+
+  private fun fuji(vararg segments: Pair<Int, ByteArray>): Sparse {
+    val jpeg = java.io.ByteArrayOutputStream()
+    jpeg.write(byteArrayOf(-1, 0xd8.toByte()))
+    for ((marker, body) in segments) {
+      val length = body.size + 2
+      jpeg.write(byteArrayOf(-1, marker.toByte(), (length shr 8).toByte(), length.toByte()))
+      jpeg.write(body)
+    }
+    // The preview is at 148.
+    return Sparse(50_000_000, mapOf(0L to bytes("FUJIFILMCCD-RAW "), 84L to byteArrayOf(0, 0, 0, 148.toByte()), 148L to jpeg.toByteArray()))
+  }
+
+  @Test
+  fun `one of Fuji's lies as its preview says`() {
+    val exif = bytes("Exif\u0000\u0000")
+    for (little in listOf(true, false)) assertEquals(8, rawOrientation(fuji(0xe1 to exif + tiff(8, little))))
+    assertEquals("behind others", 3, rawOrientation(fuji(0xe0 to ByteArray(14), 0xe1 to bytes("http://ns.adobe.com/xap/1.0/"), 0xe1 to exif + tiff(3))))
+    assertNull("not after the pixels start", rawOrientation(fuji(0xda to ByteArray(10), 0xe1 to exif + tiff(3))))
+    assertNull("no Exif", rawOrientation(fuji(0xe0 to ByteArray(14))))
+    val endless = fuji(*Array(10_000) { 0xe1 to ByteArray(0) }, 0xe1 to exif + tiff(3))
+    assertNull("too many", rawOrientation(endless))
+    assertTrue("read ${endless.read}", endless.read < 1_000)
+    assertNull("no preview", rawOrientation(Sparse(1_000, mapOf(0L to bytes("FUJIFILM")))))
+    assertNull("cut off", rawOrientation(java.io.ByteArrayInputStream(bytes("FUJIFILM"))))
+  }
 }

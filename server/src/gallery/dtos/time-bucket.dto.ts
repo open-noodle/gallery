@@ -33,6 +33,11 @@ export const GalleryTimeBucketQueryExtension = {
     .preprocess((v) => (v === undefined ? undefined : Array.isArray(v) ? v : [v]), z.array(ScopedPersonTokenSchema))
     .optional()
     .describe('Filter assets containing any of these persons (multi-select)'),
+  isPersonPage: stringToBool
+    .optional()
+    .describe(
+      "With personIds: list the photos the person is counted with, including those hidden from the caller's timeline",
+    ),
   spacePersonIds: z
     .preprocess((v) => (v === undefined ? undefined : Array.isArray(v) ? v : [v]), z.array(z.uuidv4()))
     .optional()

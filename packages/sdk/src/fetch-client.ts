@@ -1902,10 +1902,10 @@ export type AssetBulkUpdateDto = {
     ids: string[];
     /** Mark as favorite. Deprecated: use PUT /assets/favorites instead (favorites are per-user). */
     isFavorite?: boolean;
-    /** Latitude coordinate */
-    latitude?: number;
-    /** Longitude coordinate */
-    longitude?: number;
+    /** Latitude coordinate, or null to clear the location */
+    latitude?: number | null;
+    /** Longitude coordinate, or null to clear the location */
+    longitude?: number | null;
     /** Rating in range [1-5] (starred), -1 (rejected), or null (unrated) */
     rating?: number | null;
     /** Time zone (IANA timezone) */
@@ -2062,12 +2062,12 @@ export type UpdateAssetDto = {
     description?: string | null;
     /** Mark as favorite. Deprecated: use PUT /assets/favorites instead (favorites are per-user). */
     isFavorite?: boolean;
-    /** Latitude coordinate */
-    latitude?: number;
+    /** Latitude coordinate, or null to clear the location */
+    latitude?: number | null;
     /** Live photo video ID */
     livePhotoVideoId?: string | null;
-    /** Longitude coordinate */
-    longitude?: number;
+    /** Longitude coordinate, or null to clear the location */
+    longitude?: number | null;
     /** Rating in range [1-5] (starred), -1 (rejected), or null (unrated) */
     rating?: number | null;
     visibility?: AssetVisibility;
@@ -12185,7 +12185,7 @@ export function tagAssets({ id, bulkIdsDto }: {
 /**
  * Get time bucket
  */
-export function getTimeBucket({ albumId, aspectClasses, bbox, bucketSize, city, country, description, hasCoordinates, isFavorite, isInAlbum, isNotInAlbum, isTrashed, key, lensModel, libraryView, make, model, ocr, order, orderBy, originalFileName, ownerId, personId, personIds, rating, slug, spaceId, spacePersonId, spacePersonIds, stackCountInAlbum, state, tagId, tagIds, takenAfter, takenBefore, timeBucket, $type, userId, visibility, withCoordinates, withPartners, withSharedSpaces, withStacked }: {
+export function getTimeBucket({ albumId, aspectClasses, bbox, bucketSize, city, country, description, hasCoordinates, isFavorite, isInAlbum, isNotInAlbum, isPersonPage, isTrashed, key, lensModel, libraryView, make, model, ocr, order, orderBy, originalFileName, ownerId, personId, personIds, rating, slug, spaceId, spacePersonId, spacePersonIds, stackCountInAlbum, state, tagId, tagIds, takenAfter, takenBefore, timeBucket, $type, userId, visibility, withCoordinates, withPartners, withSharedSpaces, withStacked }: {
     albumId?: string;
     aspectClasses?: AssetAspectClass[];
     bbox?: string;
@@ -12197,6 +12197,7 @@ export function getTimeBucket({ albumId, aspectClasses, bbox, bucketSize, city, 
     isFavorite?: boolean;
     isInAlbum?: boolean;
     isNotInAlbum?: boolean;
+    isPersonPage?: boolean;
     isTrashed?: boolean;
     key?: string;
     lensModel?: string;
@@ -12245,6 +12246,7 @@ export function getTimeBucket({ albumId, aspectClasses, bbox, bucketSize, city, 
         isFavorite,
         isInAlbum,
         isNotInAlbum,
+        isPersonPage,
         isTrashed,
         key,
         lensModel,
@@ -12284,7 +12286,7 @@ export function getTimeBucket({ albumId, aspectClasses, bbox, bucketSize, city, 
 /**
  * Get time bucket covers
  */
-export function getTimeBucketCovers({ albumId, aspectClasses, bbox, bucketSize, city, country, description, hasCoordinates, isFavorite, isInAlbum, isNotInAlbum, isTrashed, key, lensModel, libraryView, make, model, ocr, order, orderBy, originalFileName, ownerId, personId, personIds, rating, slug, spaceId, spacePersonId, spacePersonIds, stackCountInAlbum, state, tagId, tagIds, takenAfter, takenBefore, timeBuckets, $type, userId, visibility, withCoordinates, withPartners, withSharedSpaces, withStacked }: {
+export function getTimeBucketCovers({ albumId, aspectClasses, bbox, bucketSize, city, country, description, hasCoordinates, isFavorite, isInAlbum, isNotInAlbum, isPersonPage, isTrashed, key, lensModel, libraryView, make, model, ocr, order, orderBy, originalFileName, ownerId, personId, personIds, rating, slug, spaceId, spacePersonId, spacePersonIds, stackCountInAlbum, state, tagId, tagIds, takenAfter, takenBefore, timeBuckets, $type, userId, visibility, withCoordinates, withPartners, withSharedSpaces, withStacked }: {
     albumId?: string;
     aspectClasses?: AssetAspectClass[];
     bbox?: string;
@@ -12296,6 +12298,7 @@ export function getTimeBucketCovers({ albumId, aspectClasses, bbox, bucketSize, 
     isFavorite?: boolean;
     isInAlbum?: boolean;
     isNotInAlbum?: boolean;
+    isPersonPage?: boolean;
     isTrashed?: boolean;
     key?: string;
     lensModel?: string;
@@ -12344,6 +12347,7 @@ export function getTimeBucketCovers({ albumId, aspectClasses, bbox, bucketSize, 
         isFavorite,
         isInAlbum,
         isNotInAlbum,
+        isPersonPage,
         isTrashed,
         key,
         lensModel,
@@ -12383,7 +12387,7 @@ export function getTimeBucketCovers({ albumId, aspectClasses, bbox, bucketSize, 
 /**
  * Get time buckets
  */
-export function getTimeBuckets({ albumId, aspectClasses, bbox, bucketSize, city, country, description, hasCoordinates, isFavorite, isInAlbum, isNotInAlbum, isTrashed, key, lensModel, libraryView, make, model, ocr, order, orderBy, originalFileName, ownerId, personId, personIds, rating, slug, spaceId, spacePersonId, spacePersonIds, stackCountInAlbum, state, tagId, tagIds, takenAfter, takenBefore, $type, userId, visibility, withCoordinates, withPartners, withSharedSpaces, withStacked }: {
+export function getTimeBuckets({ albumId, aspectClasses, bbox, bucketSize, city, country, description, hasCoordinates, isFavorite, isInAlbum, isNotInAlbum, isPersonPage, isTrashed, key, lensModel, libraryView, make, model, ocr, order, orderBy, originalFileName, ownerId, personId, personIds, rating, slug, spaceId, spacePersonId, spacePersonIds, stackCountInAlbum, state, tagId, tagIds, takenAfter, takenBefore, $type, userId, visibility, withCoordinates, withPartners, withSharedSpaces, withStacked }: {
     albumId?: string;
     aspectClasses?: AssetAspectClass[];
     bbox?: string;
@@ -12395,6 +12399,7 @@ export function getTimeBuckets({ albumId, aspectClasses, bbox, bucketSize, city,
     isFavorite?: boolean;
     isInAlbum?: boolean;
     isNotInAlbum?: boolean;
+    isPersonPage?: boolean;
     isTrashed?: boolean;
     key?: string;
     lensModel?: string;
@@ -12442,6 +12447,7 @@ export function getTimeBuckets({ albumId, aspectClasses, bbox, bucketSize, city,
         isFavorite,
         isInAlbum,
         isNotInAlbum,
+        isPersonPage,
         isTrashed,
         key,
         lensModel,

@@ -16,6 +16,7 @@
   import TimelineGroupingControl from '#lib/components/timeline/TimelineGroupingControl.svelte';
   import { addAssetsToAlbumWithOutcome } from '#lib/gallery/album/album-add.ts';
   import { createAlbumPickerFilters, createAlbumTimeline } from '#lib/gallery/filtered-timeline/album-timeline.ts';
+  import { HeldTimeBuckets } from '#lib/gallery/filtered-timeline/held-time-buckets.ts';
   import AlbumStackEvents from '#lib/gallery/stack/AlbumStackEvents.svelte';
   import AlbumStackMenuOptions from '#lib/gallery/stack/AlbumStackMenuOptions.svelte';
   import { AssetMultiSelectManager, assetMultiSelectManager } from '#lib/managers/asset-multi-select-manager.svelte.ts';
@@ -32,7 +33,6 @@
   import { buildAlbumAssetPickerOptions, buildSpaceAlbumAssetPickerOptions } from '#lib/utils/album-filter-options.ts';
   import { handleError } from '#lib/utils/handle-error.ts';
   import { isSpaceAlbumRoute } from '#lib/utils/navigation.ts';
-  import { getTimelineManagerTimeBuckets } from '#lib/utils/timeline-zoom-navigation.ts';
   import {
     AlbumUserRole,
     SharedSpaceRole,
@@ -134,7 +134,8 @@
   const showPickerFilteredEmpty = $derived(
     pickerTimelineManager?.isInitialized && !pickerHasMonths && pickerTotal === 0 && picker.activeCount > 0,
   );
-  const pickerTimeBuckets = $derived(getTimelineManagerTimeBuckets(pickerTimelineManager));
+  const heldPickerTimeBuckets = new HeldTimeBuckets();
+  const pickerTimeBuckets = $derived(heldPickerTimeBuckets.read(pickerTimelineManager, album.id));
 
   // 'mine' = the caller's own timeline (the long-standing behaviour). 'space' = the space pool,
   // which also surfaces other members' photos; adding those goes through the #764 contribution

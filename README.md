@@ -16,7 +16,7 @@
     </picture>
   </a>
 </p>
-<h3 align="center">High performance self-hosted photo and video management solution</h3>
+<h3 align="center">Your photos, on your own server, in an app you will enjoy using</h3>
 <h4 align="center">
   <a href="https://opennoodle.de/install">Install in 5 minutes</a>
   ·
@@ -26,86 +26,118 @@
 
 <p align="center">
   <a href="https://demo.opennoodle.de">
-    <img src="design/gallery-screenshot.webp" width="100%" alt="The Noodle Gallery photo timeline, with Shared Spaces in the sidebar, the filter panel open, and generated trip memories across the top">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="design/gallery-screenshot.webp">
+      <img src="design/gallery-screenshot-light.webp" width="100%" alt="The Noodle Gallery photo timeline in the browser, with trip and birthday memories across the top, next to the same library in the iPhone app">
+    </picture>
   </a>
 </p>
 
 > [!NOTE]
-> This is a community fork of [Immich](https://github.com/immich-app/immich) with extra features on top. It is currently based on Immich v4.0.1, and we rebase onto new upstream releases as they land. See [What's Different](#whats-different-from-upstream-immich) below.
+> This is a community fork of [Immich](https://github.com/immich-app/immich) with extra features on top. It is currently based on Immich v4.0.1, and we rebase onto new upstream releases as they land. Both share the same foundations, and [this comparison](https://opennoodle.de/noodle-gallery-vs-immich) shows what Gallery adds.
 
-> [!TIP]
-> **Already running Immich?** Switching to Gallery is a three-line config change: two image names in your `docker-compose.yml` and `IMMICH_VERSION=v5` in your `.env`. Your library and database are fully compatible. See the [install guide](https://opennoodle.de/install/#migrate-from-immich).
->
-> **Not for you?** A one-command [switch-back script](https://docs.opennoodle.de/guides/switch-back-to-immich) cleans up Gallery-specific tables and columns and puts you back on upstream Immich. Your photos and videos never move.
+## Want to host your own photos without giving up a great app?
 
-## What's Different from Upstream Immich
+Google Photos and iCloud are hard to leave because they are good. The app is fast, it knows who is in every picture, and your family already uses it. In return, your memories live on someone else's servers, on someone else's terms, for a monthly fee.
 
-Gallery rebases onto every upstream Immich release, so every fix, speed-up and new feature from the Immich team lands here automatically. On top of that, Gallery adds the features below, grouped the way the [Noodle Gallery vs Immich](https://opennoodle.de/noodle-gallery-vs-immich) comparison groups them. Every feature has a [feature page](https://opennoodle.de/features), and most have a [docs page](https://docs.opennoodle.de/) too.
+Hosting them yourself fixes that, but it often means a worse app, no easy way to share, and a disk that keeps filling up. **Noodle Gallery is for people who want to own their photos and still enjoy looking at them.**
 
-### People and identity
+### "I take photos on my phone. The app has to be good."
 
-Immich's face recognition is account-scoped. The same person shows up as a separate entry in your library, in your partner's, and in every shared album you both touch.
+So we built two: one in Swift for iPhone and iPad, one in Kotlin for Android. Pinch from whole years down to a single photo, relive a trip, and keep browsing your timeline when the signal drops. New photos back up in the background, and none is marked as done until your server has it.
 
-- [Global People](https://opennoodle.de/features/global-people) dedupes people, filters and search results across your library and every Shared Space you can reach, without crossing a permission boundary. Naming and merging stay scoped to where they were entered.
+<p align="center">
+  <a href="https://opennoodle.de/features/native-apps">
+    <img src="design/readme/apps.webp" width="100%" alt="Five phone screens from the iPhone and Android apps: the library, the Years view, a shared Family and Friends space, the Months view and a trip memory">
+  </a>
+</p>
 
-### Sharing and collaboration
+<p align="center">
+  <a href="https://apps.apple.com/us/app/noodle-gallery/id6761776289"><b>App Store</b></a>
+  ·
+  <a href="https://play.google.com/store/apps/details?id=de.opennoodle.gallery"><b>Google Play</b></a>
+  ·
+  <a href="https://opennoodle.de/features/native-apps">More about the apps</a>
+</p>
 
-Partner Sharing is all-or-nothing and albums belong to whoever made them. There is no combined family timeline, no activity log, and no way to bulk-share tens of thousands of photos by hand.
+### "I want to find people without tagging thousands of photos."
 
-- [Shared Spaces](https://opennoodle.de/features/shared-spaces) are collaborative timelines with several owners, Owner / Editor / Viewer roles, face recognition across contributors and a per-space activity log. Photos are linked by reference, so a Space costs no extra storage and every contributor keeps their own library. ([Docs](https://docs.opennoodle.de/features/shared-spaces))
-- [Spaces Filtering](https://opennoodle.de/features/spaces-filtering) scopes the full filter suite (date, people, location, camera, tags) to a single Space.
-- [User Groups](https://opennoodle.de/features/user-groups) are named, color-coded groups, so you can share with a whole circle at once. ([Docs](https://docs.opennoodle.de/features/user-groups))
-- [Bulk Add to Spaces](https://opennoodle.de/features/bulk-add) adds hundreds of thousands of photos to a Space in one click, in the background.
+Gallery groups the faces in your library, and your pets too if you switch that on. Name someone once and find every photo of them, or describe what you remember, like "sunset at the lake", and search for that. The recognition runs on your own hardware, so your photos are not sent to anyone to be analysed.
 
-### Search and discovery
+<p align="center">
+  <a href="https://opennoodle.de/features/global-people">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="design/readme/people-dark.webp">
+      <img src="design/readme/people-light.webp" width="100%" alt="The People page: a grid of recognised faces with names, including two dogs and a cat">
+    </picture>
+  </a>
+</p>
 
-Each page has its own search bar, and no global keyboard shortcut gets you into search. Smart-search results can't be sorted or threshold-tuned, filters work in isolation, and the map has no filter panel of its own.
+### "Half of our family photos are on everyone else's phones."
 
-- [Timeline Grouping](https://opennoodle.de/features/timeline-grouping) puts a Years / Months / All switcher on every timeline. Zoom into a period without restricting the query, and keep your scroll position when you switch back.
-- [Inline Search Filters](https://opennoodle.de/features/inline-search-filters) let you type structured filters (people, tags, dates, locations, ratings, cameras) straight into the search bar, with live suggestions and shareable URL state.
-- [Global Search](https://opennoodle.de/features/global-search) searches people, places, tags, albums, commands and settings in parallel, from <kbd>Cmd</kbd>/<kbd>Ctrl</kbd>+<kbd>K</kbd>. ([Docs](https://docs.opennoodle.de/features/search-palette))
-- [Search Palette](https://opennoodle.de/features/search-palette) is the command palette behind it, with [prefix shortcuts](https://opennoodle.de/features/search-scope-prefixes) (`@` people, `#` tags, `/` albums, `>` commands) and [page commands](https://opennoodle.de/features/page-commands) for rename / share / delete. ([Docs](https://docs.opennoodle.de/features/search-palette))
-- [Search Sorting & Relevance](https://opennoodle.de/features/search-sorting) sorts by relevance, newest or oldest, with a similarity threshold you can tune.
-- [Interdependent Filtering](https://opennoodle.de/features/dynamic-filters) makes every filter narrow every other filter, so no combination is a dead end. ([Docs](https://docs.opennoodle.de/features/dynamic-filter-suggestions))
-- [Smart Search & Contextual Filters](https://opennoodle.de/features/smart-search-filters) run full-text and CLIP search inside Spaces, with filter suggestions that follow your selection.
-- [Map Filtering](https://opennoodle.de/features/map-filtering) brings the full filter panel to the Map view, with markers updating as you go. ([Docs](https://docs.opennoodle.de/features/map-filtering))
+Put them together in a **Shared Space**: one timeline that everyone adds to, with its own people, map, albums and activity feed. You choose who can edit and who can only look. Photos are linked rather than copied, so sharing takes no extra storage and everyone keeps their own library.
 
-### AI and automation
+<p align="center">
+  <a href="https://opennoodle.de/features/shared-spaces">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="design/readme/spaces-dark.webp">
+      <img src="design/readme/spaces-light.webp" width="100%" alt="A shared space called Family and Friends, with tabs for photos, people, albums, map, members and activity above a shared timeline">
+    </picture>
+  </a>
+</p>
 
-Immich's AI covers faces and basic CLIP search. Pets go undetected, memories show only "On This Day", nothing clears out clutter on its own, and duplicate detection misses re-encoded videos.
+### "After twenty trips, our albums are one endless list."
 
-- [Auto-Classification](https://opennoodle.de/features/auto-classification) lets you say what clutter looks like (screenshots, memes, receipts). Gallery then tags it, and archives it too if you want, each category with its own threshold. ([Docs](https://docs.opennoodle.de/features/auto-classification))
-- [Memories Archive](https://opennoodle.de/features/memories-archive) is a Memories page of its own, with search, an All/Saved filter and retention controls. ([Docs](https://docs.opennoodle.de/features/memories))
-- [Smarter Memories](https://opennoodle.de/features/smarter-memories) adds recent-trip recaps found from location clusters, plus birthday memories that adapt to each person's photo history. ([Docs](https://docs.opennoodle.de/features/memories))
-- [Pet Detection](https://opennoodle.de/features/pet-detection) uses RF-DETR to find cats and dogs, and surfaces them alongside people. ([Docs](https://docs.opennoodle.de/features/pet-detection))
-- Spatial Scene makes photos look three-dimensional: the subject stands out and the background shifts behind it as you move the pointer or tilt your phone, like the option of the same name in Apple Photos. ([Docs](https://docs.opennoodle.de/features/spatial-scene))
-- [Video Duplicate Detection](https://opennoodle.de/features/video-duplicate-detection) averages CLIP embeddings across sampled frames, so it catches duplicate videos even after re-encoding or resizing. ([Docs](https://docs.opennoodle.de/features/video-duplicate-detection))
+Nest them. Inside a Space, folders hold albums and more folders: Europe, then Italy, then that week in Amalfi. Drag things where they belong, and everyone in the Space sees the same tidy structure. Deleting a folder never deletes the albums inside it.
 
-### Media management and migration
+<p align="center">
+  <a href="https://opennoodle.de/features/space-album-folders">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="design/readme/folders-dark.webp">
+      <img src="design/readme/folders-light.webp" width="100%" alt="Nested album folders in a shared space: inside Europe are folders for Italy, Hungary, Germany and Austria">
+    </picture>
+  </a>
+</p>
 
-Trimming a video means exporting it to another tool. Moving off Google Photos needs CLI scripts. Storage is local disk or external libraries, with no native S3 backend, and a large existing library can't be linked into a shared collection.
+### "My library is outgrowing my server."
 
-- [Image Editing](https://opennoodle.de/features/image-editing) adds batch rotation of a timeline selection to Immich's own non-destructive editor, which rotates, crops and mirrors in the asset viewer. ([Docs](https://docs.opennoodle.de/features/editing))
-- Stacks in Albums collapse each stack in an album to one photo with a count badge, as on the timeline, picking a photo the album actually holds. ([Docs](https://docs.opennoodle.de/features/album-stacks))
-- [Video Trimming](https://opennoodle.de/features/video-trimming) cuts clips in the browser. FFmpeg stream copy makes it instant and lossless, and you can restore the original at any time. ([Docs](https://docs.opennoodle.de/features/editing))
-- [Connected Libraries](https://opennoodle.de/features/connected-libraries) link external photo libraries into Shared Spaces, with no file duplication and originals left untouched. ([Docs](https://docs.opennoodle.de/features/libraries))
-- [Google Photos Import](https://opennoodle.de/features/google-photos-import) is a guided in-browser wizard for Takeout archives. It keeps dates, GPS, descriptions and album structure, and needs no CLI. ([Docs](https://docs.opennoodle.de/features/google-photos-import))
-- [S3-Compatible Storage](https://opennoodle.de/features/s3-storage) stores media on any S3-compatible backend (AWS S3, MinIO, Cloudflare R2, Backblaze B2, Wasabi), with a built-in [migration tool](https://docs.opennoodle.de/features/storage-migration) that resumes and rolls back. ([Docs](https://docs.opennoodle.de/features/s3-storage))
+Then let storage grow somewhere else. Gallery can keep your photos in any **S3-compatible bucket**, whether that is a cloud provider or MinIO in your own rack. What is already on disk keeps working, and a built-in tool moves it across, or back again, when you are ready.
 
-### Mobile
+Your [database backups](https://opennoodle.de/features/s3-database-backups) can go to the same bucket, so if the server dies, the record of your albums, people and Spaces does not die with it.
 
-Filtering the timeline in the Immich mobile app means switching to a separate tab and losing your scroll position, and the more advanced screens sit deeper in the app or aren't there at all.
+<p align="center">
+  <a href="https://opennoodle.de/features/s3-storage">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="design/readme/storage-dark.webp">
+      <img src="design/readme/storage-light.webp" width="100%" alt="Diagram: your server keeps existing files on local disk and writes new uploads to an S3 bucket on AWS S3, Cloudflare R2, Backblaze B2, Wasabi or MinIO">
+    </picture>
+  </a>
+</p>
 
-- [Photos Filtering on Mobile](https://opennoodle.de/features/mobile-photos-filtering) filters the timeline from a bottom sheet by people, places, tags, dates, rating and media type, without leaving the grid.
-- [iPhone](https://opennoodle.de/features/ios-app) and [Android](https://opennoodle.de/features/android-app) apps are on the [App Store](https://apps.apple.com/us/app/noodle-gallery/id6761776289) and [Google Play](https://play.google.com/store/apps/details?id=de.opennoodle.gallery), with background camera backup, on-device CLIP search, the map and Shared Spaces. They talk straight to your own server. ([Docs](https://docs.opennoodle.de/features/mobile-app))
+### And there is a lot more
+
+Import your Google Photos Takeout in the browser, trim videos, clear out screenshots automatically, find duplicate videos, and jump anywhere with <kbd>Cmd</kbd>/<kbd>Ctrl</kbd>+<kbd>K</kbd>. Underneath is everything [Immich](https://github.com/immich-app/immich) already does well.
+
+<h4 align="center">
+  <a href="https://opennoodle.de/features">See every feature</a>
+  ·
+  <a href="https://demo.opennoodle.de">Try the live demo</a>
+  ·
+  <a href="https://opennoodle.de/install">Install in 5 minutes</a>
+</h4>
 
 ---
 
 ## Switching to This Fork
 
+> [!TIP]
+> **Already running Immich?** Switching to Gallery is a three-line config change: two image names in your `docker-compose.yml` and `IMMICH_VERSION=v6` in your `.env`. Your library stays where it is. See the [install guide](https://opennoodle.de/install/#migrate-from-immich).
+>
+> **Not for you?** A one-command [switch-back script](https://docs.opennoodle.de/guides/switch-back-to-immich) cleans up Gallery-specific tables and columns and puts you back on upstream Immich. Your photos and videos never move.
+
 The switch is a small edit to your Docker Compose setup: the image names, and the version variable if you pin one. Your existing database, configuration and media files are fully compatible.
 
-Your Immich must be at v3.3.1 or older (Gallery's current upstream base); see the [switch guide](https://docs.opennoodle.de/guides/switch-to-gallery).
+Your Immich must be at v4.0.1 or older (Gallery's current upstream base), and your database image needs VectorChord 0.4 or newer; see the [switch guide](https://docs.opennoodle.de/guides/switch-to-gallery).
 
 ### Step 1: Back Up Your Database
 
@@ -121,7 +153,7 @@ docker exec -t immich_postgres pg_dumpall -c -U postgres | gzip > immich-db-back
 Set the version in your `.env` file:
 
 ```bash
-IMMICH_VERSION=v5
+IMMICH_VERSION=v6
 ```
 
 Change the image references in your `docker-compose.yml`:
@@ -191,53 +223,7 @@ That's it. To switch back to upstream Immich later, flip the two image names bac
 - [Installation](https://opennoodle.de/install)
 - [API Documentation](https://demo.opennoodle.de/doc), an interactive Swagger UI covering every endpoint, fork-specific ones included. Your own instance serves it at `/doc` too
 - [Roadmap](https://opennoodle.de/roadmap)
-- [Features](#features)
-
-## Features
-
-| Features                                     | Mobile | Web |
-| :------------------------------------------- | ------ | --- |
-| Upload and view videos and photos            | Yes    | Yes |
-| Auto backup when the app is opened           | Yes    | N/A |
-| Prevent duplication of assets                | Yes    | Yes |
-| Selective album(s) for backup                | Yes    | N/A |
-| Download photos and videos to local device   | Yes    | Yes |
-| Multi-user support                           | Yes    | Yes |
-| Album and Shared albums                      | Yes    | Yes |
-| Scrubbable/draggable scrollbar               | Yes    | Yes |
-| Support raw formats                          | Yes    | Yes |
-| Metadata view (EXIF, map)                    | Yes    | Yes |
-| Search by metadata, objects, faces, and CLIP | Yes    | Yes |
-| Administrative functions (user management)   | No     | Yes |
-| Background backup                            | Yes    | N/A |
-| Virtual scroll                               | Yes    | Yes |
-| OAuth support                                | Yes    | Yes |
-| API Keys                                     | N/A    | Yes |
-| LivePhoto/MotionPhoto backup and playback    | Yes    | Yes |
-| Support 360 degree image display             | No     | Yes |
-| User-defined storage structure               | Yes    | Yes |
-| Public Sharing                               | Yes    | Yes |
-| Archive and Favorites                        | Yes    | Yes |
-| Global Map                                   | Yes    | Yes |
-| Partner Sharing                              | Yes    | Yes |
-| Facial recognition and clustering            | Yes    | Yes |
-| Memories (x years ago, birthdays, trips)     | Yes    | Yes |
-| Offline support                              | Yes    | No  |
-| Read-only gallery                            | Yes    | Yes |
-| Stacked Photos                               | Yes    | Yes |
-| Tags                                         | No     | Yes |
-| Folder View                                  | Yes    | Yes |
-| **Shared Spaces**                            | Yes    | Yes |
-| **Smart Search & Filters**                   | No     | Yes |
-| **Search Palette (Cmd+K)**                   | No     | Yes |
-| **User Groups**                              | No     | Yes |
-| **Auto-Classification**                      | No     | Yes |
-| **Video Duplicate Detection**                | No     | Yes |
-| **Pet Detection**                            | Yes    | Yes |
-| **Spatial Scene**                            | No     | Yes |
-| **Google Photos Import**                     | No     | Yes |
-| Image Editing & **Video Trimming**           | No     | Yes |
-| **S3-Compatible Storage**                    | Yes    | Yes |
+- [Features](https://opennoodle.de/features)
 
 ## Translations
 
@@ -258,8 +244,8 @@ Pre-built Docker images are published to GitHub Container Registry (GHCR) under 
 ### Tags
 
 - `release` / `release-cuda`: the most recent published build, like upstream's `release` tag
-- `v5`: floats to the latest v5.x.x release. Set `IMMICH_VERSION=v5` to auto-update within the major version
-- `v5.0.0`: a pinned version, using [semantic versioning](https://semver.org/)
+- `v6`: floats to the latest v6.x.x release. Set `IMMICH_VERSION=v6` to auto-update within the major version
+- `v6.0.0`: a pinned version, using [semantic versioning](https://semver.org/)
 
 ### Publishing
 
@@ -271,7 +257,7 @@ Gallery is a community fork and contributions are welcome: bug fixes, features, 
 
 ### Setting Up a Dev Environment
 
-The repo is a `pnpm` workspace monorepo: server (NestJS), web (SvelteKit), mobile (Flutter), machine-learning (Python), and a few supporting packages. The dev stack runs in Docker Compose, with live reload for the server and the web app.
+The repo is a `pnpm` workspace monorepo: server (NestJS), web (SvelteKit), native apps (Swift and Kotlin), the earlier Flutter app, machine-learning (Python), and a few supporting packages. The dev stack runs in Docker Compose, with live reload for the server and the web app.
 
 **Prerequisites:** Docker, Docker Compose, Node.js 22+, and [pnpm](https://pnpm.io/installation).
 

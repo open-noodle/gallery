@@ -219,6 +219,8 @@ class PeopleTest {
     PersonOperation.View to "aaaaaa l",
     PersonOperation.EditName to "aaa--a s",
     PersonOperation.EditBirthday to "aaa--a s",
+    // Only a Gallery server takes a picture, also for the viewer's own person.
+    PersonOperation.EditPicture to "aaa--a s",
   )
 
   private val cases = listOf(Case(PersonRef(id("Ann")), null)) + roles.map { Case(PersonRef(id("Ann"), shared), space("space", it)) } + Case(PersonRef(id("Ann"), shared), null)
@@ -233,7 +235,7 @@ class PeopleTest {
         val want = when {
           readOnly || row[i] == '-' -> CollectionAccess.Hidden
           row[7] == 'l' -> CollectionAccess.Allowed
-          i > 0 && !hasSpaces -> CollectionAccess.Hidden
+          (i > 0 || operation == PersonOperation.EditPicture) && !hasSpaces -> CollectionAccess.Hidden
           online -> CollectionAccess.Allowed
           else -> CollectionAccess.Disabled(DisabledReason.Offline)
         }

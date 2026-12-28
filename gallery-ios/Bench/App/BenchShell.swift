@@ -188,7 +188,7 @@ struct BenchShell: View {
           return AnyView(spaces.albumPage(id, album: album))
         },
         { [acting] route in
-          // A person of the People page's own (`BenchPeople`): the app's person page, its Search button among its tools.
+          // A person of the People page's own (`BenchPeople`): the app's person page.
           guard case let .person(id) = route, id.high == 2, let book = acting?.peopling.book else { return nil }
           return AnyView(KeptPersonPage(book: book, ref: PersonRef(id)) { Color.clear })
         },
@@ -197,6 +197,15 @@ struct BenchShell: View {
           guard case let .place(city) = route, let placing = acting?.placing else { return nil }
           return AnyView(PlacePage(placing.places, city: city) {
             BenchPlacePhotos(markers: BenchPlaces.markers.filter { $0.city == city })
+          })
+        },
+        { [acting] route in
+          // The map, from the row above the places, as the app's page of it: the photos in sight, of the places searched.
+          guard route == .map, let placing = acting?.placing else { return nil }
+          return AnyView(MapPage(placing.map, whereabouts: placing.whereabouts, at: nil) { bounds in
+            AnyView(BenchPlacePhotos(markers: markersIn(BenchPlaces.markers, placing.map.places).filter {
+              bounds.contains(latitude: $0.latitude, longitude: $0.longitude)
+            }))
           })
         },
         { [model, t] route in
@@ -318,7 +327,7 @@ struct BenchShell: View {
 
   /// The lists' search, as `App/SearchWiring.swift` wires the app's: each list's own model holds what is typed.
   private func connectLists(_ albums: AlbumsModel, _ spaces: SpacesModel, _ acts: BenchSearchActing) {
-    let nav = model, book = acts.peopling.book, places = acts.placing?.places
+    let nav = model, shell = shell, book = acts.peopling.book, places = acts.placing?.places, map = acts.placing?.map
     listing.close = { nav.endListSearch() }
     listing.port = { route in
       switch route {
@@ -341,12 +350,25 @@ struct BenchShell: View {
             query: { ListQuery(text: places.search) }, set: { places.search = $0.text }, people: nil, counted: "",
             placeholder: S.search_places, start: { places.startSearch() }, end: { places.endSearch() })
         }
+      case .map:
+        map.map { map in
+          ListSearchPort(
+            query: { ListQuery(text: map.search) }, set: { map.search = $0.text }, people: nil, counted: "",
+            placeholder: S.search_places, start: { map.startSearch() }, end: { map.endSearch() })
+        }
+      case .spaceAlbums:
+        ListSearchPort(
+          query: { ListQuery(text: shell.typed(on: route)) }, set: { shell.typed = TypedOnPage(page: route, text: $0.text) }, people: nil,
+          counted: "", placeholder: S.space_albums_search_hint, start: { shell.typed = TypedOnPage(page: route, text: "") },
+          end: { shell.typed = nil })
       default: nil
       }
     }
     // A person or a city opens its page, as the app's lists do.
     book.hooks.open = { ref in nav.open(.person(ref.id)) }
     acts.placing?.places.hooks.openPlace = { city in nav.open(.place(city)) }
+    acts.placing?.places.hooks.openMap = { at in nav.open(.map(at)) }
+    acts.placing?.map.hooks.searchEverywhere = { typed in nav.searchLibrary(.words(typed)) }
     if UserDefaults.standard.bool(forKey: "peopleList") { everybody = PeopleModel(book) }
   }
 

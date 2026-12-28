@@ -239,6 +239,13 @@ describe('Person detail page', () => {
     expect(toastManager.primary).toHaveBeenCalledWith('person_type_changed');
   });
 
+  it('asks for the photos as the person page, which lists those hidden from the timeline too', async () => {
+    await renderPage();
+
+    const options = JSON.parse(page.getByTestId('timeline-options').element().textContent ?? '{}');
+    expect(options).toMatchObject({ personIds: ['person-1'], isPersonPage: true });
+  });
+
   it('does not offer type changes for a space-primary profile', async () => {
     await renderPage({
       person: makePerson({ primaryProfile: { type: Type.SpacePerson, id: 'space-person-1', spaceId: 'space-1' } }),

@@ -42,6 +42,7 @@ import de.opennoodle.gallery.feature.search.PageSearchChrome
 import de.opennoodle.gallery.feature.search.PageSearchCount
 import de.opennoodle.gallery.feature.search.SearchModel
 import de.opennoodle.gallery.feature.search.SearchSession
+import de.opennoodle.gallery.feature.search.rememberSessionSearch
 import de.opennoodle.gallery.feature.search.SearchMoving
 import de.opennoodle.gallery.feature.search.LocalSearchScopeName
 import de.opennoodle.gallery.core.rest.search.SearchSpaces
@@ -77,26 +78,13 @@ fun AsPage(core: AppCore, page: Int, content: @Composable () -> Unit) {
 
 /**
  * The search of the signed-in session: one at a time, on the page the navigation says, its answer in that page's grid.
- * What it asks is kept in the navigation, so it is there again after the process ended.
+ * What it asks is kept in the navigation, so it is there again after the process ended. It is the session's, kept by
+ * [AppCore.searches], not this window's: a window made again finds it as it was, its answer still on its page (#1474).
  */
 @Composable
 fun rememberSearchSession(core: AppCore, session: Session, model: MainViewModel): SearchSession {
   val coroutines = rememberCoroutineScope()
-  val search = remember(core, session) {
-    val online = core.connection.link.map { it?.isAvailable == true }.stateIn(coroutines, SharingStarted.Eagerly, core.connection.link.value?.isAvailable == true)
-    val server = LiveSearchServer(core.connection.transport(session))
-    val user = session.account.userId.toString()
-    SearchSession(
-      coroutines, core.pageTimelines,
-      open = { scope, state, warmed, inside ->
-        SearchModel(scope, server, inside, state, core.appSettings, session.account.userId.toString(), online, warmed = warmed)
-      },
-      warmed = { core.searchWarmUp()?.warmed(it) },
-      save = { state -> model.navigate { it.searched { at -> at.copy(state = state) } } },
-      typing = typingOf(core, user, coroutines),
-      clearSelection = { page -> core.pageSelections[page]?.selection?.clear() },
-    )
-  }
+  val search = rememberSessionSearch(core.searches, session, model::navigate)
   // Albums and spaces as where it looks: the search follows the pages, and typing's `/` rows move it.
   val moving = remember(core, session, search) {
     // The spaces the timeline shows, once their list is read: the people a moving search takes along.
@@ -116,9 +104,12 @@ fun rememberSearchSession(core: AppCore, session: Session, model: MainViewModel)
   }
   DisposableEffect(model, moving) {
     model.follows = moving::follow
-    onDispose { model.follows = { _, after -> after } }
+    onDispose {
+      model.follows = { _, after -> after }
+      // The session keeps the search and its typing; the window's navigation goes with the window.
+      moving.unwire(search.typing)
+    }
   }
-  DisposableEffect(search) { onDispose { search.follow(null) } }
   // An album or a space opened is one of "Recently opened".
   LaunchedEffect(search) {
     model.state.map { it?.navigation?.pages?.lastOrNull()?.route }.distinctUntilChanged().collect { route ->
@@ -132,6 +123,23 @@ fun rememberSearchSession(core: AppCore, session: Session, model: MainViewModel)
     }
   }
   return search
+}
+
+/** The search of [session], kept by [AppCore.searches] while the session lasts, on [work]; what it asks is saved through [save]. */
+internal fun searchSessionOf(core: AppCore, session: Session, work: kotlinx.coroutines.CoroutineScope, save: (String) -> Unit): SearchSession {
+  val online = core.connection.link.map { it?.isAvailable == true }.stateIn(work, SharingStarted.Eagerly, core.connection.link.value?.isAvailable == true)
+  val server = LiveSearchServer(core.connection.transport(session))
+  val user = session.account.userId.toString()
+  return SearchSession(
+    work, core.pageTimelines,
+    open = { scope, state, warmed, inside ->
+      SearchModel(scope, server, inside, state, core.appSettings, user, online, warmed = warmed)
+    },
+    warmed = { core.searchWarmUp()?.warmed(it) },
+    save = save,
+    typing = typingOf(core, user, work),
+    clearSelection = { page -> core.pageSelections[page]?.selection?.clear() },
+  )
 }
 
 /**

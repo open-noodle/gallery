@@ -41,6 +41,7 @@ describe('buildAlbumDetailFilterConfig', () => {
       'rating',
       'media',
       'favorites',
+      'aspect',
       'text',
     ]);
   });
@@ -213,6 +214,7 @@ describe('buildAlbumAssetPickerFilterConfig', () => {
       'media',
       'favorites',
       'albums',
+      'aspect',
       'text',
     ]);
   });

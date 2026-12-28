@@ -43,6 +43,10 @@ public final class LibraryPictures: ThumbnailSource {
   static let mostWaiting = 8_000
   static let mostArrived = 400
 
+  /// How large the picture of a cell is made. Its small square is kept for every level, so it never has less than that holds: the
+  /// furthest level's cells are 20 pixels, and the nearer ones would show those enlarged.
+  private static func made(_ side: Int) -> Int { max(side, SquareStore.side) }
+
   private let catalog: PhotoCatalog
   private let loader: ImageLoader
   private let squares: SquareStore
@@ -152,7 +156,7 @@ public final class LibraryPictures: ThumbnailSource {
   public func square(_ key: RowKey, side: Int) -> ThumbAnswer {
     guard let known = catalog.facts(key) else { return .pending }
     guard case let .facts(facts) = known else { return .unavailable }
-    let request = ImageRequest(facts, .cell, side: side)
+    let made = Self.made(side), request = ImageRequest(facts, .cell, side: made)
     guard case let .photo(photo) = request.subject else { return .unavailable }
     let slot = ThumbJob(key: key, side: side), id = SquareId(photo)
     if side <= Self.small, let id, let image = squares.get(id) { return .image(image) }
@@ -160,7 +164,7 @@ public final class LibraryPictures: ThumbnailSource {
       return .image(image)
     }
     if let first = loader.first(request), case let .server(picture) = first,
-      let image = loader.onDisk(picture, side: side, isSquare: true)
+      let image = loader.onDisk(picture, side: made, isSquare: true)
     {
       if let id { squares.put(id, image) }
       return .image(image)
@@ -269,7 +273,7 @@ public final class LibraryPictures: ThumbnailSource {
       let tried = Attempt(photo: PhotoPicture(facts), side: slot.side)
       attempt = tried
       do {
-        let loaded = try await loader.load(ImageRequest(facts, .cell, side: slot.side))
+        let loaded = try await loader.load(ImageRequest(facts, .cell, side: Self.made(slot.side)))
         answer = .success(loaded.image)
         if loaded.isExact, let id = SquareId(tried.photo) { squares.put(id, loaded.image) }
         // Another size because the server cannot be asked is shown, and asked for again when it can.

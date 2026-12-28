@@ -30,6 +30,7 @@ function mapSuggestions(response: Awaited<ReturnType<typeof getFilterSuggestions
     hasFavorites: response.hasFavorites,
     hasAssetsInAlbum: response.hasAssetsInAlbum,
     hasAssetsNotInAlbum: response.hasAssetsNotInAlbum,
+    aspectClasses: response.aspectClasses,
   };
 }
 

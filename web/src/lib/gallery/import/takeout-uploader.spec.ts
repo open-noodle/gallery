@@ -1,10 +1,9 @@
-import { createAlbum } from '#lib/gallery/album/album-add.ts';
+import type { ImportOptions } from '#lib/gallery/import/takeout-metadata.ts';
 import { authManager } from '#lib/managers/auth-manager.svelte.ts';
-import type { ImportOptions } from '#lib/managers/import-manager.svelte.ts';
 import { uploadRequest } from '#lib/utils.ts';
 import { hashFile } from '#lib/utils/file-uploader.ts';
 import type { TakeoutMediaItem } from '#lib/utils/google-takeout-parser.ts';
-import { createImportAlbums, uploadTakeoutItem } from '#lib/utils/google-takeout-uploader.ts';
+import { uploadTakeoutItem } from '#lib/utils/google-takeout-uploader.ts';
 import { factory } from '#test/unit/factories.ts';
 import { test } from '#test/unit/fixtures.ts';
 import type { Mock } from '#test/unit/mocks/mock.ts';
@@ -12,8 +11,6 @@ import { AssetRejectReason, AssetUploadAction } from '@immich/sdk';
 
 vi.mock('#lib/utils.ts', { spy: true });
 vi.mock('#lib/utils/file-uploader.ts', { spy: true });
-// Album grouping is unit-tested independently of the album helper's own mutation behavior.
-vi.mock('#lib/gallery/album/album-add.ts', { spy: true });
 
 function makeItem(overrides: Partial<TakeoutMediaItem> = {}): TakeoutMediaItem {
   const file = new File(['fake-image-data'], 'IMG_001.jpg', {
@@ -45,7 +42,6 @@ function defaultOptions(): ImportOptions {
     importFavorites: true,
     importArchived: true,
     importDescriptions: true,
-    skipDuplicates: true,
   };
 }
 
@@ -58,7 +54,7 @@ const defaultMetadata = {
 const expectMetadata = (api: Mock['api']) =>
   expect(api.updateAsset).toHaveBeenCalledWith({ params: { id: 'asset-1' }, body: defaultMetadata });
 const uploadedForm = () => vi.mocked(uploadRequest).mock.calls[0][0].data;
-const duplicatePreflight = (api: Mock['api']) =>
+const duplicatePreflight = (api: Mock['api'], isTrashed?: boolean) =>
   api.on({
     checkBulkUpload: () => ({
       json: {
@@ -68,6 +64,7 @@ const duplicatePreflight = (api: Mock['api']) =>
             assetId: 'existing-asset-1',
             action: AssetUploadAction.Reject,
             reason: AssetRejectReason.Duplicate,
+            isTrashed,
           },
         ],
       },
@@ -116,7 +113,7 @@ test.describe('uploadTakeoutItem', () => {
   test('loads the file through getFile once during upload', async ({ api }) => {
     const file = new File(['lazy-bytes'], 'IMG_001.jpg', { lastModified: 1_609_459_200_000 });
     const getFile = vi.fn(() => Promise.resolve(file));
-    await uploadTakeoutItem(makeItem({ getFile, size: file.size }), { ...defaultOptions(), skipDuplicates: false });
+    await uploadTakeoutItem(makeItem({ getFile, size: file.size }), defaultOptions());
     expect(getFile).toHaveBeenCalledOnce();
     const uploaded = uploadedForm().get('assetData') as File;
     expect(uploaded.name).toBe('IMG_001.jpg');
@@ -141,11 +138,19 @@ test.describe('uploadTakeoutItem', () => {
     expect(api.updateAsset).not.toHaveBeenCalled();
   });
 
+  test('says when the copy on the server is in the trash', async ({ api }) => {
+    duplicatePreflight(api, true);
+    const result = await uploadTakeoutItem(makeItem(), defaultOptions());
+    expect(result).toEqual({ assetId: 'existing-asset-1', status: 'duplicate', isTrashed: true });
+    expect(uploadRequest).not.toHaveBeenCalled();
+    expect(api.checkBulkUpload).toHaveBeenCalled();
+  });
+
   test('uses item name and lastModified metadata instead of file metadata', async ({ api }) => {
     const file = new File(['bytes'], 'WRONG_NAME.jpg', { lastModified: 946_684_800_000 });
     await uploadTakeoutItem(
       makeItem({ name: 'IMG_FROM_ITEM.jpg', getFile: () => Promise.resolve(file), metadata: undefined }),
-      { ...defaultOptions(), skipDuplicates: false },
+      defaultOptions(),
     );
     const form = uploadedForm();
     expect(form.get('fileCreatedAt')).toBe('2021-01-01T00:00:00.000Z');
@@ -181,7 +186,6 @@ test.describe('uploadTakeoutItem', () => {
       importFavorites: false,
       importArchived: false,
       importDescriptions: false,
-      skipDuplicates: false,
     });
     expect(api.updateAsset).toHaveBeenCalledWith({
       params: { id: 'asset-1' },
@@ -207,123 +211,18 @@ test.describe('uploadTakeoutItem', () => {
     vi.mocked(uploadRequest).mockRejectedValueOnce(new Error('Network error'));
     expect(await uploadTakeoutItem(makeItem(), defaultOptions())).toMatchObject({
       status: 'error',
-      error: 'Network error',
+      error: new Error('Network error'),
     });
     expect(api.updateAsset).not.toHaveBeenCalled();
   });
 
   test('returns an item error when lazy file loading fails', async ({ api }) => {
     const item = makeItem({ getFile: () => Promise.reject(new Error('Cannot extract zip entry')) });
-    expect(await uploadTakeoutItem(item, { ...defaultOptions(), skipDuplicates: false })).toMatchObject({
+    expect(await uploadTakeoutItem(item, defaultOptions())).toMatchObject({
       status: 'error',
-      error: 'Cannot extract zip entry',
+      error: new Error('Cannot extract zip entry'),
     });
     expect(uploadRequest).not.toHaveBeenCalled();
     expect(api.updateAsset).not.toHaveBeenCalled();
-  });
-});
-
-test.describe('createImportAlbums', () => {
-  const createAlbumMock = vi.mocked(createAlbum);
-  test.beforeEach(() => {
-    createAlbumMock.mockReset();
-  });
-
-  test('creates albums for selected album names', async () => {
-    createAlbumMock.mockResolvedValue(factory.album({ id: 'album-1', albumName: 'Trip' }));
-
-    const items: TakeoutMediaItem[] = [
-      makeItem({ path: 'Takeout/Google Photos/Trip/IMG_001.jpg', albumName: 'Trip' }),
-      makeItem({ path: 'Takeout/Google Photos/Trip/IMG_002.jpg', albumName: 'Trip' }),
-    ];
-    const assetIdMap = new Map([
-      ['Takeout/Google Photos/Trip/IMG_001.jpg', 'asset-1'],
-      ['Takeout/Google Photos/Trip/IMG_002.jpg', 'asset-2'],
-    ]);
-
-    const count = await createImportAlbums(items, assetIdMap, new Set(['Trip']));
-
-    expect(createAlbumMock).toHaveBeenCalledWith('Trip', ['asset-1', 'asset-2']);
-    expect(count).toBe(1);
-  });
-
-  test('adds correct assets to each album', async () => {
-    createAlbumMock.mockResolvedValue(factory.album({ id: 'album-1' }));
-
-    const items: TakeoutMediaItem[] = [
-      makeItem({ path: 'a/Trip/IMG_001.jpg', albumName: 'Trip' }),
-      makeItem({ path: 'a/Vacation/IMG_002.jpg', albumName: 'Vacation' }),
-      makeItem({ path: 'a/Trip/IMG_003.jpg', albumName: 'Trip' }),
-    ];
-    const assetIdMap = new Map([
-      ['a/Trip/IMG_001.jpg', 'asset-1'],
-      ['a/Vacation/IMG_002.jpg', 'asset-2'],
-      ['a/Trip/IMG_003.jpg', 'asset-3'],
-    ]);
-
-    await createImportAlbums(items, assetIdMap, new Set(['Trip', 'Vacation']));
-
-    expect(createAlbumMock).toHaveBeenCalledWith('Trip', ['asset-1', 'asset-3']);
-    expect(createAlbumMock).toHaveBeenCalledWith('Vacation', ['asset-2']);
-  });
-
-  test('skips unselected albums', async () => {
-    createAlbumMock.mockResolvedValue(factory.album({ id: 'album-1' }));
-
-    const items: TakeoutMediaItem[] = [
-      makeItem({ path: 'a/Trip/IMG_001.jpg', albumName: 'Trip' }),
-      makeItem({ path: 'a/Vacation/IMG_002.jpg', albumName: 'Vacation' }),
-    ];
-    const assetIdMap = new Map([
-      ['a/Trip/IMG_001.jpg', 'asset-1'],
-      ['a/Vacation/IMG_002.jpg', 'asset-2'],
-    ]);
-
-    await createImportAlbums(items, assetIdMap, new Set(['Trip']));
-
-    expect(createAlbumMock).toHaveBeenCalledOnce();
-    expect(createAlbumMock).toHaveBeenCalledWith('Trip', ['asset-1']);
-  });
-
-  test('returns count of albums created', async () => {
-    createAlbumMock.mockResolvedValue(factory.album({ id: 'album-1' }));
-
-    const items: TakeoutMediaItem[] = [
-      makeItem({ path: 'a/Trip/IMG_001.jpg', albumName: 'Trip' }),
-      makeItem({ path: 'a/Vacation/IMG_002.jpg', albumName: 'Vacation' }),
-      makeItem({ path: 'a/Family/IMG_003.jpg', albumName: 'Family' }),
-    ];
-    const assetIdMap = new Map([
-      ['a/Trip/IMG_001.jpg', 'asset-1'],
-      ['a/Vacation/IMG_002.jpg', 'asset-2'],
-      ['a/Family/IMG_003.jpg', 'asset-3'],
-    ]);
-
-    const count = await createImportAlbums(items, assetIdMap, new Set(['Trip', 'Vacation', 'Family']));
-    expect(count).toBe(3);
-  });
-
-  test('handles album creation failure gracefully', async ({ logger }) => {
-    createAlbumMock
-      .mockResolvedValueOnce(factory.album({ id: 'album-1' }))
-      .mockRejectedValueOnce(new Error('Failed'))
-      .mockResolvedValueOnce(factory.album({ id: 'album-3' }));
-
-    const items: TakeoutMediaItem[] = [
-      makeItem({ path: 'a/Trip/IMG_001.jpg', albumName: 'Trip' }),
-      makeItem({ path: 'a/Bad/IMG_002.jpg', albumName: 'Bad' }),
-      makeItem({ path: 'a/Good/IMG_003.jpg', albumName: 'Good' }),
-    ];
-    const assetIdMap = new Map([
-      ['a/Trip/IMG_001.jpg', 'asset-1'],
-      ['a/Bad/IMG_002.jpg', 'asset-2'],
-      ['a/Good/IMG_003.jpg', 'asset-3'],
-    ]);
-
-    // Should not throw
-    const count = await createImportAlbums(items, assetIdMap, new Set(['Trip', 'Bad', 'Good']));
-    // Only 2 succeeded
-    expect(count).toBe(2);
-    expect(logger.error).toHaveBeenCalledWith(/Failed to create album "Bad"/);
   });
 });

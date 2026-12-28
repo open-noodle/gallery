@@ -14,6 +14,7 @@ import { SearchRepository } from 'src/repositories/search.repository.js';
 import { SystemMetadataRepository } from 'src/repositories/system-metadata.repository.js';
 import { DB } from 'src/schema/index.js';
 import { FaceRepairService } from 'src/services/face-repair.service.js';
+import { seedSharedSpaceName } from 'test/gallery/person-name-fixture.js';
 import { insertPersonGroup, mediumFactory, newMediumService } from 'test/medium.factory.js';
 import { getKyselyDB } from 'test/utils.js';
 
@@ -26,6 +27,8 @@ const axisEmbedding = (axis: 'first' | 'second') => {
   });
   return '[' + values.join(',') + ']';
 };
+
+const VIEWER_ID = '00000000-0000-4000-a000-000000000001';
 
 const PARAMS: RepairScanParams = {
   maxDistance: 0.6,
@@ -66,7 +69,7 @@ afterEach(() => db.deleteFrom('face_repair_scan').execute());
 describe('FaceRepairService.handleFaceRepairScan', () => {
   it('getLatestScan returns null when no scan row exists', async () => {
     const { sut } = setup();
-    const result = await sut.getLatestScanStatus();
+    const result = await sut.getLatestScanStatus(VIEWER_ID);
     expect(result).toBeNull();
   });
 
@@ -84,7 +87,7 @@ describe('FaceRepairService.handleFaceRepairScan', () => {
       } as never)
       .execute();
 
-    const latest = await sut.getLatestScanStatus();
+    const latest = await sut.getLatestScanStatus(VIEWER_ID);
 
     expect(latest!.status).toBe('failed');
     expect(latest!.error).toMatch(/stopped reporting progress/);
@@ -102,7 +105,7 @@ describe('FaceRepairService.handleFaceRepairScan', () => {
       } as never)
       .execute();
 
-    const latest = await sut.getLatestScanStatus();
+    const latest = await sut.getLatestScanStatus(VIEWER_ID);
 
     expect(latest!.status).toBe('running');
   });
@@ -118,7 +121,7 @@ describe('FaceRepairService.handleFaceRepairScan', () => {
 
     await sut.handleFaceRepairScan({ scanId: scan.id });
 
-    const latest = await sut.getLatestScanStatus();
+    const latest = await sut.getLatestScanStatus(VIEWER_ID);
     expect(latest).not.toBeNull();
     expect(latest!.status).toBe('completed');
     expect(latest!.persons).toEqual([]);
@@ -176,7 +179,7 @@ describe('FaceRepairService.handleFaceRepairScan', () => {
     const scan = await scanRepo.createScan({ requestedBy: null, params: PARAMS });
     await sut.handleFaceRepairScan({ scanId: scan.id });
 
-    const latest = await sut.getLatestScanStatus();
+    const latest = await sut.getLatestScanStatus(VIEWER_ID);
     expect(latest).not.toBeNull();
     expect(latest!.status).toBe('completed');
     expect(latest!.totals).not.toBeNull();
@@ -250,7 +253,7 @@ describe('FaceRepairService.handleFaceRepairScan', () => {
     const scan = await scanRepo.createScan({ requestedBy: null, params: PARAMS });
     await sut.handleFaceRepairScan({ scanId: scan.id });
 
-    const before = await sut.getLatestScanStatus();
+    const before = await sut.getLatestScanStatus(VIEWER_ID);
     const alexiaBefore = before!.persons.find((p) => p.personGroupId === alexiaData.personGroupId);
     expect(alexiaBefore).toBeDefined();
     expect(alexiaBefore!.flagged).toBe(3);
@@ -270,7 +273,7 @@ describe('FaceRepairService.handleFaceRepairScan', () => {
       source: 'manual',
     });
 
-    const after = await sut.getLatestScanStatus();
+    const after = await sut.getLatestScanStatus(VIEWER_ID);
     const alexiaAfter = after!.persons.find((p) => p.personGroupId === alexiaData.personGroupId);
     expect(alexiaAfter).toBeDefined();
     expect(alexiaAfter!.flagged).toBe(2);
@@ -334,7 +337,7 @@ describe('FaceRepairService.handleFaceRepairScan', () => {
     // Default run (no overrides): 27% < DEFAULT_MAX_FLAGGED_FRACTION (0.5) cap → the leaked faces are repairable, none over-cap.
     const a = await sut.triggerScan(user.id);
     await sut.handleFaceRepairScan({ scanId: a.scanId });
-    const defaultRun = await sut.getLatestScanStatus();
+    const defaultRun = await sut.getLatestScanStatus(VIEWER_ID);
     expect(defaultRun!.status).toBe('completed');
     expect(defaultRun!.totals).not.toBeNull();
     expect(defaultRun!.totals!.toRepair).toBeGreaterThan(0);
@@ -346,11 +349,88 @@ describe('FaceRepairService.handleFaceRepairScan', () => {
     // Tuned run: 27% > 0.1 cap → the SAME faces go review-only (over-cap), none repaired.
     const b = await sut.triggerScan(user.id, { maxFlaggedFraction: 0.1 });
     await sut.handleFaceRepairScan({ scanId: b.scanId });
-    const tunedRun = await sut.getLatestScanStatus();
+    const tunedRun = await sut.getLatestScanStatus(VIEWER_ID);
     expect(tunedRun!.status).toBe('completed');
     expect(tunedRun!.totals).not.toBeNull();
     expect(tunedRun!.totals!.toRepair).toBe(0);
     expect(tunedRun!.totals!.reviewOnlyByReason.overCap).toBeGreaterThan(0);
+  });
+
+  it('resolves shared-space names in the latest scan status for the cluster and its destination', async () => {
+    const { sut, ctx } = setup();
+    const scanRepo = ctx.get(FaceRepairScanRepository);
+    const { user } = await ctx.newUser();
+    const { person: cluster } = await ctx.newPerson({ ownerId: user.id, name: '' });
+    const { person: owner } = await ctx.newPerson({ ownerId: user.id, name: '' });
+    const { asset: clusterAsset } = await ctx.newAsset({ ownerId: user.id });
+    const { assetFace: clusterFace } = await ctx.newAssetFace({
+      assetId: clusterAsset.id,
+      personGroupId: cluster.personGroupId,
+    });
+    const { asset: ownerAsset } = await ctx.newAsset({ ownerId: user.id });
+    const { assetFace: ownerFace } = await ctx.newAssetFace({
+      assetId: ownerAsset.id,
+      personGroupId: owner.personGroupId,
+    });
+    await db
+      .insertInto('face_search')
+      .values({ faceId: clusterFace.id, embedding: axisEmbedding('first') })
+      .execute();
+    await seedSharedSpaceName(db, {
+      personGroupId: cluster.personGroupId,
+      ownerId: user.id,
+      spacePersonName: 'Avery',
+      assetFaceId: clusterFace.id,
+    });
+    await seedSharedSpaceName(db, {
+      personGroupId: owner.personGroupId,
+      ownerId: user.id,
+      spacePersonName: 'Owner Avery',
+      assetFaceId: ownerFace.id,
+    });
+
+    const scan = await scanRepo.createScan({ requestedBy: null, params: PARAMS });
+    await scanRepo.replaceScanFlaggedFaces(scan.id, [
+      {
+        assetFaceId: clusterFace.id,
+        personGroupId: cluster.personGroupId,
+        suspectedOwnerId: owner.personGroupId,
+      },
+    ]);
+    await scanRepo.completeScan(scan.id, {
+      totals: {
+        eligibleFaces: 10,
+        flaggedFaces: 4,
+        toRepair: 4,
+        reviewOnlyFaces: 0,
+        reviewOnlyPersons: 0,
+        affectedPersons: 1,
+        reviewOnlyByReason: { overCap: 0, badTarget: 0, unAttributable: 0 },
+      },
+      persons: [
+        {
+          personGroupId: cluster.personGroupId,
+          ownerId: user.id,
+          personName: null,
+          faceCount: 10,
+          thumbnailFaceId: null,
+          eligible: 10,
+          flagged: 4,
+          flaggedFraction: 0.4,
+          suspectedOwners: [{ ownerPersonId: owner.personGroupId, ownerName: null, thumbnailFaceId: null, count: 4 }],
+          recommendation: 'confident',
+          reviewReasons: [],
+        },
+      ],
+    });
+
+    const latest = await sut.getLatestScanStatus(user.id);
+    const [person] = latest!.persons;
+
+    expect(person.personName).toBe('Avery');
+    expect(person.suspectedOwners[0].ownerName).toBe('Owner Avery');
+    expect(person.recommendation).toBe('review-first');
+    expect(person.reviewReasons).toContain('named');
   });
 
   it('carries the destination overlay through the live flagged-count recompute', async () => {
@@ -403,7 +483,7 @@ describe('FaceRepairService.handleFaceRepairScan', () => {
     const scan = await scanRepo.createScan({ requestedBy: null, params: PARAMS });
     await sut.handleFaceRepairScan({ scanId: scan.id });
 
-    const latest = await sut.getLatestScanStatus();
+    const latest = await sut.getLatestScanStatus(VIEWER_ID);
     const alexia = latest!.persons.find((p) => p.personGroupId === alexiaData.personGroupId)!;
     const destination = alexia.suspectedOwners.find((o) => o.ownerPersonId === karinaData.personGroupId)!;
 

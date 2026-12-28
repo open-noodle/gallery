@@ -1,4 +1,9 @@
 <script lang="ts">
+  import {
+    ASPECT_CLASS_ICONS,
+    ASPECT_CLASS_LABEL_KEYS,
+    normalizeAspectClasses,
+  } from '#lib/gallery/filter-panel/aspect-class.ts';
   import { localizeCountry } from '#lib/gallery/utils/country-names.ts';
   import { Icon } from '@immich/ui';
   import {
@@ -178,6 +183,17 @@
     }
     if (filters.isInAlbum === true) {
       result.push({ type: 'albums', icon: mdiImageMultipleOutline, labelKey: 'filter_has_album' });
+    }
+
+    // Aspect ratio chips (one per selected class; removing one removes that class)
+    for (const aspectClass of normalizeAspectClasses(filters.aspectClasses)) {
+      result.push({
+        type: 'aspect',
+        id: aspectClass,
+        icon: ASPECT_CLASS_ICONS[aspectClass],
+        labelKey: 'filter_chip_aspect_ratio',
+        labelValues: { value: $t(ASPECT_CLASS_LABEL_KEYS[aspectClass]) },
+      });
     }
 
     // Text filter chips

@@ -49,6 +49,9 @@ sealed interface ImageSubject {
    */
   data class Face(val person: RemoteId, val space: RemoteId? = null, val updatedAt: Long? = null) : ImageSubject
 
+  /** One of somebody's faces, cut out as their picture would be. It never changes. */
+  data class FaceCrop(val face: RemoteId, val person: RemoteId, val space: RemoteId? = null) : ImageSubject
+
   /** The depth map of a photo (Spatial Scene). [version] says when it was made; [thumbHash] is the photo's. */
   data class Depth(val asset: RemoteId, val version: String?, val thumbHash: String?) : ImageSubject
 
@@ -99,6 +102,7 @@ enum class ServerSize { Thumbnail, Preview, Original }
  */
 fun locations(request: ImageRequest, preferRemote: Boolean): List<ImageLocation> = when (val subject = request.subject) {
   is ImageSubject.Face -> listOf(faceLocation(subject))
+  is ImageSubject.FaceCrop -> listOf(cropLocation(subject))
   is ImageSubject.Depth -> listOf(depthLocation(subject))
   is ImageSubject.Moment -> listOf(momentLocation(subject))
   is ImageSubject.Photo -> {
@@ -155,9 +159,14 @@ private fun serverLocation(id: RemoteId, photo: ImageSubject.Photo, size: Server
   }
 }
 
+private fun pathOf(person: RemoteId, space: RemoteId?) =
+  if (space == null) listOf("people", "$person") else listOf("shared-spaces", "$space", "people", "$person")
+
+private fun cropLocation(crop: ImageSubject.FaceCrop) =
+  ImageLocation.Server(pathOf(crop.person, crop.space) + listOf("faces", "${crop.face}", "thumbnail"), emptyList(), ServerSize.Thumbnail, "crop ${crop.space ?: "mine"} ${crop.person} ${crop.face}")
+
 private fun faceLocation(face: ImageSubject.Face): ImageLocation.Server {
-  val path = if (face.space == null) listOf("people", "${face.person}", "thumbnail")
-  else listOf("shared-spaces", "${face.space}", "people", "${face.person}", "thumbnail")
+  val path = pathOf(face.person, face.space) + "thumbnail"
   val version = listOfNotNull(face.updatedAt?.let { "c" to "$it" })
   return ImageLocation.Server(path, version, ServerSize.Thumbnail, "face ${face.space ?: "mine"} ${face.person} ${face.updatedAt ?: ""}")
 }

@@ -105,6 +105,7 @@ private final class Fake: DevicePictures {
     var device: Result<Int, ImageError> = .failure(.missing)
     var holds = false
     var network: [Bool] = []
+    var sides: [Int] = []
     var deviceHolds = false
   }
 
@@ -128,6 +129,7 @@ private final class Fake: DevicePictures {
     let side = try state.withLock {
       $0.asked.append("device")
       $0.network.append(network)
+      $0.sides.append(side)
       return try $0.device.get()
     }
     while state.withLock({ $0.deviceHolds }) { try await Task.sleep(for: .milliseconds(1)) }
@@ -576,6 +578,27 @@ struct LibraryPicturesTests {
     let asked = rig.fake.asked.count
     #expect(width(next.square(key, side: 66)) == 64)
     #expect(rig.fake.asked.count == asked)
+  }
+
+  /// What the furthest level of the grid asks for is kept for the nearer ones (#1545).
+  @Test func aCellSmallerThanTheKeptSquareIsMadeAsLargeAsIt() async {
+    let rig = Rig(), server = rig.add(facts()), device = rig.add(facts(remote: nil, device: "x", row: 2))
+    rig.fake.set {
+      $0.standard = Result { try Fake.picture() }
+      $0.device = .success(64)
+    }
+    #expect(width(await rig.answer(server, side: 20)) == 64)
+    #expect(width(await rig.answer(device, side: 20)) == 64)
+    #expect(rig.fake.state.withLock { $0.sides } == [64])
+    _ = await rig.answer(device, side: 66)
+    #expect(rig.fake.state.withLock { $0.sides } == [64], "the kept one serves the nearer level")
+  }
+
+  @Test func aCellLargerThanTheKeptSquareIsMadeInItsOwnSize() async {
+    let rig = Rig(), key = rig.add(facts(remote: nil, device: "x"))
+    rig.fake.set { $0.device = .success(66) }
+    _ = await rig.answer(key, side: 66)
+    #expect(rig.fake.state.withLock { $0.sides } == [66])
   }
 
   @Test func aPhotoThatIsNotThereIsNotAskedForAnywhere() async {

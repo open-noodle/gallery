@@ -51,6 +51,24 @@ import UIMotion
   public init() {}
 }
 
+/// What stays of a text when Return ends its edit, or nil where the change is not a Return. A field of several lines takes Return
+/// for a new line and never submits, so its Done key is known by the line it adds (#1471). `new` may hold a word the keyboard
+/// corrected with the same key. Lines that were there, or are pasted among others, stay.
+func endedByReturn(_ old: String, _ new: String) -> String? {
+  let before = Array(old), after = Array(new)
+  func isLine(_ c: Character) -> Bool { c == "\n" }
+  guard after.count(where: isLine) == before.count(where: isLine) + 1 else { return nil }
+  var start = 0
+  while start < before.count, start < after.count, before[start] == after[start] { start += 1 }
+  var end = 0
+  while end < before.count - start, end < after.count - start, before[before.count - 1 - end] == after[after.count - 1 - end] { end += 1 }
+  let typed = after[start..<(after.count - end)]
+  guard typed.last == "\n" else { return nil }
+  // Return over a selection keeps what was selected, as a Done key does.
+  if typed.count == 1 { return old }
+  return String(after[..<(after.count - end - 1)] + after[(after.count - end)...])
+}
+
 /// Changes of a photo's facts. Each waits for the server: until it answers the control shows the change as asked and busy,
 /// after a refusal it is put back and says why, and offline it is disabled and says so. What the server confirmed is
 /// shown until the synced facts say it themselves.

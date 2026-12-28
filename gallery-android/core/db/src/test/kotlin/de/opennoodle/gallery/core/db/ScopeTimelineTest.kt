@@ -6,6 +6,7 @@ import de.opennoodle.gallery.core.api.TimelineOrder
 import de.opennoodle.gallery.core.api.TimelineScope
 import de.opennoodle.gallery.core.model.AccountKey
 import de.opennoodle.gallery.core.model.GeoBounds
+import de.opennoodle.gallery.core.model.GeoPoint
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -456,6 +457,25 @@ class ScopeTimelineTest {
     assertEquals(setOf("greenwich"), within(-20.0, -10.0, 0.0, 10.0))
     assertEquals(emptySet<String>(), within(0.0, -180.0, 10.0, 180.0))
     assertEquals(setOf("west", "fiji", "samoa", "greenwich", "east"), shows(TimelineScope.Map(GeoBounds.World)).toSet())
+  }
+
+  @Test
+  fun `a map searched shows what was taken in those cities and countries, within it, whatever they are called`() = world {
+    for ((name, city, country) in listOf(
+      Triple("lisbon", "Lisbon", "Portugal"), Triple("porto", "Porto", "Portugal"), Triple("kyoto", "Kyoto", "Japan"), Triple("quoted", "L\"A\\quila", "Italy"), Triple("no city", null, "Japan"),
+    )) {
+      asset(name)
+      city(name, city, GeoPoint(10.0, 10.0), country = country)
+    }
+    asset("no name")
+    taken("no name", 10.0, 10.0)
+    suspend fun of(vararg places: String, bounds: GeoBounds = GeoBounds.World) = shows(TimelineScope.Map(bounds, places = places.toSet())).toSet()
+    assertEquals(setOf("lisbon", "porto"), of("Portugal"))
+    assertEquals(setOf("lisbon", "kyoto", "no city"), of("Lisbon", "Japan"))
+    assertEquals(setOf("quoted"), of("L\"A\\quila"))
+    assertEquals("no place matched, which is not every place", emptySet<String>(), of())
+    assertEquals(emptySet<String>(), of("Portugal", bounds = GeoBounds(20.0, 20.0, 30.0, 30.0)))
+    assertEquals("not searched", 6, shows(TimelineScope.Map(GeoBounds.World)).size)
   }
 
   @Test

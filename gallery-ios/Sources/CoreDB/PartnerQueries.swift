@@ -68,8 +68,8 @@ public struct PartnerTimeline: DatabaseTimeline {
 }
 
 /// The photos one of the viewer's own people is in, from the faces synced with them (`asset_face`, the owner's only): as
-/// Flutter's person page reads them locally, in the timeline, once each however many faces they have in a photo. A space's
-/// people have no faces here; their page waits for the server's search.
+/// Flutter's person page reads them locally, in the timeline, once each however many faces they have in a photo. For a
+/// space's people see `SpacePersonTimeline`.
 public struct PersonTimeline: DatabaseTimeline {
   private let person: RemoteId
 

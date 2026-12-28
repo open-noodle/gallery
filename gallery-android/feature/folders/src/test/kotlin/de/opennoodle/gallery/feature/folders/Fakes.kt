@@ -78,8 +78,8 @@ fun snapshot(size: Int) = IndexSnapshot(
   IntArray((size + 2) / 3) { it * 3 },
 )
 
-fun details(row: RowKey, remote: RemoteId?) = AssetDetails(
-  AssetRef(row, remote), null, AssetKind.Image, "photo.jpg", NOW, null, 100, 100, null, false, false, null, false, false, null, null, null, null, null, null, null, 0,
+fun details(row: RowKey, remote: RemoteId?, name: String = "photo.jpg") = AssetDetails(
+  AssetRef(row, remote), null, AssetKind.Image, name, NOW, null, 100, 100, null, false, false, null, false, false, null, null, null, null, null, null, null, 0,
 )
 
 class FakeTimelines : TimelinePort {
@@ -90,13 +90,15 @@ class FakeTimelines : TimelinePort {
     var isClosed = false
 
     /** Each row is the photo of the server's id of the same number. */
-    override suspend fun details(rows: Collection<RowKey>): List<AssetDetails> = rows.map { details(it, RemoteId(0, it.low)) }
+    override suspend fun details(rows: Collection<RowKey>): List<AssetDetails> = rows.map { details(it, RemoteId(0, it.low), names[it.low] ?: "photo.jpg") }
     override fun refresh() = Unit
     override fun close() {
       isClosed = true
     }
   }
 
+  /** Of the photos by number. */
+  val names = HashMap<Long, String>()
   val opened = ArrayList<Source>()
   override fun open(scope: TimelineScope) = Source(scope).also { opened += it }
   override suspend fun rowOf(asset: RemoteId): RowKey? = null

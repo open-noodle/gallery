@@ -89,6 +89,26 @@ import UIDesign
     #expect(server.calls.count == 2)
   }
 
+  /// #1471: the Done key of the description adds a line, which is how it is known.
+  @Test func returnEndsTheDescriptionAndKeepsWhatWasWritten() {
+    #expect(endedByReturn("A day", "A day\n") == "A day")
+    #expect(endedByReturn("", "\n") == "")
+    #expect(endedByReturn("A day", "A\n day") == "A day", "in the middle")
+    #expect(endedByReturn("One\nTwo", "One\nTwo\n") == "One\nTwo", "lines that were there stay")
+    #expect(endedByReturn("One\n", "One\n\n") == "One\n")
+    #expect(endedByReturn("A long day", "A \nday") == "A long day", "over a selection")
+    #expect(endedByReturn("At teh", "At the\n") == "At the", "a word corrected by the same key")
+  }
+
+  @Test func anythingButReturnGoesOnWithTheDescription() {
+    #expect(endedByReturn("A da", "A day") == nil)
+    #expect(endedByReturn("One\nTwo", "OneTwo") == nil, "a line taken out")
+    #expect(endedByReturn("", "One\nTwo") == nil, "pasted lines")
+    #expect(endedByReturn("", "One\nTwo\n") == nil)
+    #expect(endedByReturn("One\n", "One\nTwo") == nil)
+    #expect(endedByReturn("Same\n", "Same\n") == nil)
+  }
+
   @Test func aRatingIsTheServersOrWhatWasThere() async {
     let server = Server()
     let (edits, toasts) = edits(server)

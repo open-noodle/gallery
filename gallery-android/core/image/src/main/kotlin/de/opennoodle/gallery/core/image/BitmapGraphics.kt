@@ -37,7 +37,7 @@ object BitmapGraphics : PageGraphics<Bitmap> {
   override fun square(picture: Bitmap, side: Int): Bitmap {
     val size = min(side, min(picture.width, picture.height))
     val out = Bitmap.createBitmap(size, size, Bitmap.Config.RGB_565)
-    draw(Canvas(out), picture, 0f, 0f, size.toFloat())
+    draw(Canvas(out), picture, 0f, 0f, size.toFloat(), size.toFloat())
     return out
   }
 
@@ -68,29 +68,29 @@ object BitmapGraphics : PageGraphics<Bitmap> {
   fun hash(pixels: HashPixels): Bitmap = Bitmap.createBitmap(pixels.argb, pixels.width, pixels.height, Bitmap.Config.ARGB_8888)
 
   /** The middle of [picture], as large as the cell. */
-  private fun draw(canvas: Canvas, picture: Bitmap, left: Float, top: Float, side: Float) {
+  private fun draw(canvas: Canvas, picture: Bitmap, left: Float, top: Float, side: Float, tall: Float) {
     val tools = tools.get()!!
     val shorter = min(picture.width, picture.height)
     val x = (picture.width - shorter) / 2
     val y = (picture.height - shorter) / 2
     tools.from.set(x, y, x + shorter, y + shorter)
-    tools.to.set(left, top, left + side, top + side)
+    tools.to.set(left, top, left + side, top + tall)
     canvas.drawBitmap(picture, tools.from, tools.to, tools.smooth)
   }
 
   private class BitmapCanvas(private val bitmap: Bitmap) : PageCanvas<Bitmap> {
     // A Canvas of its own per call: several threads draw different cells at once.
-    override fun photo(left: Float, top: Float, side: Float, picture: Bitmap) = draw(Canvas(bitmap), picture, left, top, side)
+    override fun photo(left: Float, top: Float, side: Float, tall: Float, picture: Bitmap) = draw(Canvas(bitmap), picture, left, top, side, tall)
 
-    override fun fill(left: Float, top: Float, side: Float, argb: Int) {
+    override fun fill(left: Float, top: Float, side: Float, tall: Float, argb: Int) {
       val flat = tools.get()!!.flat
       flat.color = argb
-      Canvas(bitmap).drawRect(left, top, left + side, top + side, flat)
+      Canvas(bitmap).drawRect(left, top, left + side, top + tall, flat)
     }
 
-    override fun hash(left: Float, top: Float, side: Float, pixels: HashPixels) {
+    override fun hash(left: Float, top: Float, side: Float, tall: Float, pixels: HashPixels) {
       val blur = BitmapGraphics.hash(pixels)
-      draw(Canvas(bitmap), blur, left, top, side)
+      draw(Canvas(bitmap), blur, left, top, side, tall)
       blur.recycle()
     }
 

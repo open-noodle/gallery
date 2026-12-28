@@ -1,11 +1,16 @@
-# Searching in the Mobile App
+---
+sidebar_position: 92
+sidebar_label: 'Previous app: search'
+---
+
+# Searching in the previous mobile app
 
 The Gallery mobile app searches your library without leaving the timeline. Results replace the photos on screen as you add filters, every filter option shows how many photos it would leave, and the same search works inside albums, Spaces and most other photo screens.
 
 This page covers the app. For the web app, see [Searching](/features/searching) and the [Search Palette](/features/search-palette).
 
-:::info Native apps in beta
-New native apps for iPhone, iPad and Android are in beta. This page describes the current mobile app. See [Searching in the native apps](/features/native-apps/search).
+:::info Previous mobile app
+This page describes the previous mobile app, which the native iPhone, iPad and Android apps replaced in v6.0.0. See [Searching in the native apps](/features/native-apps/search).
 :::
 
 :::note Server version

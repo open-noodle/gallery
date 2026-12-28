@@ -5,7 +5,6 @@ import android.graphics.ImageDecoder
 import android.graphics.Matrix
 import android.graphics.Rect
 import androidx.exifinterface.media.ExifInterface
-import java.io.BufferedInputStream
 import java.io.ByteArrayInputStream
 import java.io.IOException
 import java.io.InputStream
@@ -24,9 +23,6 @@ internal object AndroidDecode : ImageDecode<Bitmap> {
 
   /** Twice what the largest camera has. The time a picture takes goes with its pixels, and a small file may claim any number. */
   private const val MOST_PIXELS = 400_000_000L
-
-  /** Where the first directory of a raw file is. */
-  private const val HEAD = 64 * 1024
 
   override fun decode(bytes: ByteArray, side: Int, isSquare: Boolean): Bitmap = try {
     val bitmap = decode(ImageDecoder.createSource(ByteBuffer.wrap(bytes)), side, isSquare, MOST_PIXELS)
@@ -59,7 +55,7 @@ internal object AndroidDecode : ImageDecode<Bitmap> {
   /** The preview inside a raw file lies as the sensor had it, and its orientation is the raw file's. */
   fun upright(bitmap: Bitmap, open: () -> InputStream?): Bitmap {
     val orientation = try {
-      open()?.use { orientation(it) } ?: 1
+      open()?.use(::rawOrientation) ?: 1
     } catch (_: IOException) {
       1
     }
@@ -67,21 +63,6 @@ internal object AndroidDecode : ImageDecode<Bitmap> {
     val turned = Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
     if (turned !== bitmap) bitmap.recycle()
     return turned
-  }
-
-  private fun orientation(input: InputStream): Int {
-    val stream = BufferedInputStream(input, HEAD)
-    stream.mark(HEAD)
-    val head = ByteArray(HEAD)
-    var read = 0
-    while (read < HEAD) {
-      val more = stream.read(head, read, HEAD - read)
-      if (more < 0) break
-      read += more
-    }
-    tiffOrientation(head.copyOf(read))?.let { return it }
-    stream.reset()
-    return ExifInterface(stream).getAttributeInt(ExifInterface.TAG_ORIENTATION, 1)
   }
 
   private fun matrixOf(orientation: Int): Matrix? = when (orientation) {

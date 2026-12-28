@@ -266,10 +266,10 @@ Those stay with the Owner, and a server administrator who is not a member of the
 
 ## Seeing Which Photos Are in a Space
 
-A photo that is in at least one of your spaces carries a small badge in the top-left corner of its thumbnail, on the web and in the mobile app. Like the other marks on a thumbnail, it is an icon drawn on the photo:
+A photo that is in at least one of your spaces carries a small mark on its thumbnail, on the web and in the mobile apps. On the web it is an icon in the top-left corner; in the apps it sits at the bottom right:
 
-- **One space:** the Spaces icon in the space's color.
-- **Several spaces:** a white Spaces icon with the number of spaces. On small thumbnails in the mobile app, the icon without the number.
+- **One space:** the Spaces icon in the space's color (apps: a dot in that color).
+- **Several spaces:** a white Spaces icon with the number of spaces (apps: a mark with the number, which small Android thumbnails leave out).
 
 Every way into a space counts: added directly, in a linked album, or in a connected library. Spaces and albums you hid from your timeline count too, since the photo is still in them and their members can still see it. Only spaces you are a member of count, and an album linked to a space puts the badge on all of its photos.
 
@@ -281,8 +281,8 @@ The badges follow the changes you make, including a new space color. On the web,
 
 The badges are on by default. If you prefer thumbnails without them, turn off **Show space icons on photos**:
 
-- **Web:** [`Account Settings > App Settings`](https://my.immich.app/user-settings?isOpen=app-settings).
-- **Mobile app:** **Settings > Photo Grid**.
+- **Web:** `Account Settings > App Settings`.
+- **Mobile apps:** **Settings > Photo grid**.
 
 The setting is remembered on each device: turning it off in one browser or app leaves the badges on your other devices. It changes only what you see; your photos stay in their spaces.
 
@@ -414,7 +414,7 @@ If the same person appears only in your private photos, an owner or editor of th
 
 An automatic link lasts as long as a photo behind it is still in the space. When you remove the last such photo, or unlink the album that held it, Gallery undoes the link in the background and your person keeps their own name and photos. Leaving a space does not by itself undo a link: photos you added directly stay in the space after you leave.
 
-A name or birthday typed into one space carries into another only while the person who typed it is a member of that other space and has **Share person names** on there. Your personal alias for someone is never shared. Hiding a person only tidies your own People page: a name or birthday it already lends to a space stays there.
+A name or birthday typed into one space carries into another only while the person who typed it is a member of that other space and has **Share person names** on there. Your personal alias for someone is never shared. If you turn off **Share person names** in a space, the names and birthdays you gave stay out of its photos, even for a member you also share the photo with through an album or as a partner. This stays so after you leave the space or are removed from it, and if you join it again the setting is still off. If you were never in the space, or left it with the setting on, someone you share the photo with that way sees the names and birthdays you gave wherever the space has none. Hiding a person only tidies your own People page: a name or birthday it already lends to a space stays there.
 
 ### Merging People Across Owners
 

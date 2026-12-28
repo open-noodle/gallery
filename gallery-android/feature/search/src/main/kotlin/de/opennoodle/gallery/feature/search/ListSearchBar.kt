@@ -96,7 +96,13 @@ class ListSearchWords(val placeholder: StringKey, val counted: StringKey? = null
       SearchedList.Albums -> ListSearchWords(S.search_albums, S.albums_count)
       SearchedList.Spaces -> ListSearchWords(S.spaces_search_hint, S.spaces_result_count, S.search_with_member)
       is SearchedList.People -> ListSearchWords(S.search_people)
-      SearchedList.Places -> ListSearchWords(S.search_places)
+      SearchedList.Places, SearchedList.Map -> ListSearchWords(S.search_places)
+      is SearchedList.SpaceAlbums -> ListSearchWords(S.space_albums_search_hint)
+      SearchedList.Memories -> ListSearchWords(S.memories_search_placeholder)
+      SearchedList.SharedLinks -> ListSearchWords(S.search_shared_links)
+      SearchedList.Partners -> ListSearchWords(S.search_partners)
+      is SearchedList.Folder -> ListSearchWords(S.search_this_folder)
+      SearchedList.DeviceAlbums -> ListSearchWords(S.search_albums)
     }
   }
 }

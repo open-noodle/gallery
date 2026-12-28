@@ -133,7 +133,10 @@ class FaultMatrixTest {
       }
     },
     Fault("another app uploads the same") {
-      for (file in phone.files) if (cloud.of(me).none { it.sha1 == Cloud.hex(file.data) }) cloud.store(me, file.data, file.name)
+      // Looked for and stored at once: an upload of the app in between otherwise left two of it.
+      for (file in phone.files) synchronized(cloud) {
+        if (cloud.of(me).none { it.sha1 == Cloud.hex(file.data) }) cloud.store(me, file.data, file.name)
+      }
     },
     Fault("the quota is used up", ends = { me.quota = null }) { me.quota = cloud.used(me) },
     Fault("the process ends") { app.die("the matrix") },

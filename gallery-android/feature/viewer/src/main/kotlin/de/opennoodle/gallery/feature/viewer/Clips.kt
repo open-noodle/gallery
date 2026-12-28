@@ -1,7 +1,9 @@
 package de.opennoodle.gallery.feature.viewer
 
 import android.content.Context
+import android.view.SurfaceView
 import android.view.TextureView
+import android.view.View
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -39,7 +41,14 @@ interface Clip {
     fun onInterrupted()
   }
 
-  fun start(into: TextureView, listener: Listener)
+  /** Into [into], a `SurfaceView` or a `TextureView`, from now on. Only the first time does it start from its beginning; a view made anew finds it where it is. */
+  fun start(into: View, listener: Listener)
+
+  /**
+   * Its view and listener go, and it goes on as it is: nothing of a window that is made again stays with it. What happens
+   * until the next [start] is told then: its end, or that it failed. Whether it still plays is [isPlaying].
+   */
+  fun detach()
 
   fun play(on: Boolean)
   val isPlaying: Boolean
@@ -69,6 +78,8 @@ private class ExoClip(context: Context, private val source: MediaSource) : Clip 
   private val player = ExoPlayer.Builder(context).setHandleAudioBecomingNoisy(true).build()
   private var listener: Clip.Listener? = null
   private var muted = false
+  private var isPrepared = false
+  private var isDetached = false
 
   private val events = object : Player.Listener {
     override fun onRenderedFirstFrame() {
@@ -93,17 +104,35 @@ private class ExoClip(context: Context, private val source: MediaSource) : Clip 
     focus()
   }
 
-  override fun start(into: TextureView, listener: Clip.Listener) {
+  override fun start(into: View, listener: Clip.Listener) {
     this.listener = listener
-    player.addListener(events)
-    player.setVideoTextureView(into)
-    player.setMediaSource(source)
-    player.prepare()
+    when (into) {
+      is SurfaceView -> player.setVideoSurfaceView(into)
+      is TextureView -> player.setVideoTextureView(into)
+      else -> throw IllegalArgumentException("a video cannot play into $into")
+    }
+    if (!isPrepared) {
+      isPrepared = true
+      player.addListener(events)
+      player.setMediaSource(source)
+      player.prepare()
+    } else if (isDetached) {
+      // Nobody heard it.
+      if (player.playerError != null) listener.onFailed() else if (player.playbackState == Player.STATE_ENDED) listener.onEnd()
+    }
+    isDetached = false
+  }
+
+  override fun detach() {
+    listener = null
+    isDetached = true
+    player.clearVideoSurface()
   }
 
   override fun play(on: Boolean) {
     if (on && player.playbackState == Player.STATE_ENDED) player.seekTo(0)
-    player.playWhenReady = on
+    // Told again, the player would ask for the sound again, and take it from a call that has it for a while.
+    if (player.playWhenReady != on) player.playWhenReady = on
   }
 
   override val isPlaying get() = player.playWhenReady && player.playbackState != Player.STATE_ENDED
@@ -113,6 +142,8 @@ private class ExoClip(context: Context, private val source: MediaSource) : Clip 
   }
 
   override fun mute(on: Boolean) {
+    // The same again, it would ask for the sound again too.
+    if (on == muted) return
     muted = on
     focus()
   }

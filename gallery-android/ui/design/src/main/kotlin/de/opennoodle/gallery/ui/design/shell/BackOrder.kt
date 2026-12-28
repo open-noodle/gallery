@@ -16,7 +16,7 @@ import kotlinx.coroutines.flow.Flow
  * which goes before the selection and the search; [Filters] is search's Filters page and [Editing] its edit mode, between the two.
  * [Typing], the keyboard and its panel, goes before all of them.
  */
-enum class BackLayer { Tab, Page, Search, Selection, Filters, Editing, Sheet, Typing, Viewer, Details, Zoom }
+enum class BackLayer { Tab, Page, Search, Selection, Filters, Editing, Sheet, Typing, Viewer, Details }
 
 /** A back gesture on its way. [fromRight]: it started at the right edge of the screen. */
 data class BackGesture(val progress: Float, val fromRight: Boolean = false)

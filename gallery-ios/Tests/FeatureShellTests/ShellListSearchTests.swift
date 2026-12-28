@@ -42,7 +42,9 @@ struct ShellListSearchTests {
   }
 
   /// Given each list page, opened where the app opens it, then Search searches that list.
-  @Test(arguments: [(ShellPlace.albums, nil), (.spaces, nil), (.library, Route.people()), (.library, .places)] as [(ShellPlace, Route?)])
+  @Test(arguments: [(ShellPlace.albums, nil), (.spaces, nil), (.library, Route.people()), (.library, .places), (.library, .map), (.library, .memories),
+    (.library, .sharedLinks), (.library, .partners), (.library, .folder("/")), (.library, .deviceAlbums),
+    (.library, .spaceAlbums(RemoteId(high: 1, low: 3)))] as [(ShellPlace, Route?)])
   func everyListPageSearchesItself(place: ShellPlace, page: Route?) {
     let m = model()
     m.select(place)

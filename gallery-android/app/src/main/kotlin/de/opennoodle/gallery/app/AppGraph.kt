@@ -20,6 +20,7 @@ import de.opennoodle.gallery.core.rest.search.SearchWarmUp
 import de.opennoodle.gallery.core.rest.cleanup.LiveCleanupServer
 import de.opennoodle.gallery.core.rest.cleanup.MarksStore
 import de.opennoodle.gallery.core.rest.cleanup.ServerKind
+import de.opennoodle.gallery.feature.search.SearchSessions
 import de.opennoodle.gallery.feature.cleanup.CleanupPictures
 import de.opennoodle.gallery.core.model.Capability
 import android.app.Application
@@ -662,12 +663,14 @@ class AppCore(
       }
     },
     log = { text, error -> log.write(LogLevel.Warning, "background", text, error) },
-  ).also { it.start() }
+  )
 
   val screens = BackupScreens(scope, sessions, backup, background, device, sync, connection.link)
   private val notices: BackupNotices = BackupNotices(app, strings, backup, screens, appSettings.state, foreground.state)
 
   init {
+    // Not before [notices] is made: an expired session is told of at once, from another thread.
+    background.start()
     scope.launch(Dispatchers.IO) { notices.follow(this@AppCore.scope, tasks, background) }
     val taskNotices = TaskNotices(app, strings, tasks).also { it.follow(scope) }
     // What was under way, what was told of it, and the files shared into the app are the account's that ends.
@@ -697,6 +700,11 @@ class AppCore(
 
   /** The selection of each page with a selection bar, for the search on it. */
   val pageSelections = PageSelections()
+
+  /** The signed-in session's page search, kept while the session lasts, on the main thread: a window made again finds it as it was. */
+  val searches = SearchSessions(CoroutineScope(scope.coroutineContext + Dispatchers.Main.immediate), sessions.state) { session, work, save ->
+    searchSessionOf(this, session, work, save)
+  }
 
   /** The Photos tab's, kept while the app runs: a window that turns finds them as they were. Nothing is read while it is not shown. */
   val photos = PhotosModel(
