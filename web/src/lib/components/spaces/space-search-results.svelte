@@ -3,6 +3,7 @@
   import LoadingSpinner from '#lib/components/shared-components/LoadingSpinner.svelte';
   import GalleryViewer from '#lib/components/shared-components/gallery-viewer/GalleryViewer.svelte';
   import Portal from '#lib/elements/Portal.svelte';
+  import FilteredEmptyState from '#lib/gallery/filtered-timeline/FilteredEmptyState.svelte';
   import { setViewerSpace } from '#lib/gallery/viewer-space.ts';
   import { assetMultiSelectManager } from '#lib/managers/asset-multi-select-manager.svelte.ts';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
@@ -28,6 +29,8 @@
     total?: number;
     /** Re-runs the current search — used to restore results after an undone delete. */
     onReload?: () => void;
+    /** Clears the text and the filters, offered when nothing matches. */
+    onClear?: () => void;
     /**
     Reports the scroll offset of the results grid. This section is the only scrolling element on
     the surface, so a host that shrinks its chrome as the reader scrolls — the space shell
@@ -48,6 +51,7 @@
     sortMode,
     total,
     onReload,
+    onClear,
     onScroll,
   }: Props = $props();
   setViewerSpace(() => ({ spaceId, space }));
@@ -137,9 +141,14 @@
       <LoadingSpinner />
     </div>
   {:else if results.length === 0}
-    <p class="mt-8 text-center text-gray-500 dark:text-gray-400" data-testid="search-empty">
-      {$t('search_no_result')}
-    </p>
+    <div data-testid="search-empty">
+      <FilteredEmptyState
+        message={$t('space_album_no_photos_match_filters')}
+        description={onClear && $t('filtered_empty_clear_hint')}
+        clearLabel={$t('timeline_empty_clear_filters')}
+        {onClear}
+      />
+    </div>
   {:else}
     <div class="mb-4 flex items-center gap-2">
       <span class="text-sm text-gray-500 dark:text-gray-400" data-testid="result-count">

@@ -31,6 +31,8 @@
     undone delete, since undo hands back TimelineAssets rather than full AssetResponseDtos.
     */
     reloadToken?: number;
+    /** Clears the text and the filters, offered when nothing matches. */
+    onClear?: () => void;
     /** Reports the results grid's scroll offset — see `SpaceSearchResults` (#1028). */
     onScroll?: (scrollTop: number) => void;
   }
@@ -43,6 +45,7 @@
     space,
     withSharedSpaces,
     language,
+    onClear,
     isShared,
     isLoading = $bindable(false),
     total,
@@ -197,6 +200,7 @@
   totalLoaded={searchResults.length}
   onLoadMore={handleLoadMore}
   onReload={handleReload}
+  {onClear}
   {spaceId}
   {space}
   {isShared}

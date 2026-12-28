@@ -16,7 +16,9 @@ When the filters match nothing, each page said it differently, or not at all:
    already uses. No second component.
 2. The button removes every filter, like "Clear all", and the photos come back. It stays on the page or album.
 3. With no filter and no photo, each page keeps its own screen (upload invitation, empty album, and so on).
-4. No new string: the three of the similar photos page are reused.
+4. A text search that finds nothing shows the same screen, on Photos, in a space and in both album pages. There the
+   button also clears the text.
+5. No new string: the three of the similar photos page are reused.
 
 ## Cause of the blank centre
 
