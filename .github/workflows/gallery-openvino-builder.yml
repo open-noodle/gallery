@@ -23,7 +23,8 @@ on:
 
 concurrency:
   group: gallery-openvino-builder-${{ github.ref }}
-  cancel-in-progress: true
+  # The build takes up to an hour, and a later push skips it when its inputs already have an image.
+  cancel-in-progress: false
 
 permissions: {}
 

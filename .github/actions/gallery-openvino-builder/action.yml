@@ -26,5 +26,5 @@ runs:
           echo "Using ${image} (${digest})"
           echo "build-contexts=builder-openvino=docker-image://${image%:*}@${digest}" >> "$GITHUB_OUTPUT"
         else
-          echo "::notice::${image} not found: the build compiles onnxruntime"
+          echo "::warning::${image} not found: the build compiles onnxruntime"
         fi
