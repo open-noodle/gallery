@@ -248,6 +248,8 @@ describe('a section emptied by a filter that is then removed', () => {
     const props = { config, timeBuckets: [] };
     const screen = await render(FilterPanel, { ...props, filters: { ...createFilterState(), rating: 5 } });
     await expect.element(screen.getByText('People (0)')).toBeInTheDocument();
+    // Past the closing slide, so what is found later has been opened again.
+    await expect.element(screen.getByTestId('people-empty')).not.toBeInTheDocument();
 
     await screen.rerender({ ...props, filters: createFilterState() });
     await vi.waitFor(() => expect(config.suggestionsProvider).toHaveBeenCalledTimes(2));
