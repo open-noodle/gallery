@@ -5,6 +5,8 @@ on:
   pull_request:
   release:
     types: [published]
+  # gallery-fork: a published Gallery release starts this, so the compatibility table follows it
+  workflow_dispatch:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -64,6 +66,13 @@ jobs:
 
       - name: Run install
         run: pnpm install
+
+      # gallery-fork: the committed table is only older, never wrong, so a GitHub hiccup must not fail the docs
+      - name: Update the Immich compatibility table
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node ../.github/scripts/immich-compatibility.mjs || echo "::warning::Could not update the compatibility table"
 
       - name: Check formatting
         run: pnpm format

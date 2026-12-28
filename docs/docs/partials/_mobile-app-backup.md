@@ -1,13 +1,11 @@
-1. Navigate to the backup screen by clicking on the cloud icon in the top right corner of the screen.
+1. Tap your account picture at the top right, then **Backup**.
 
-<img src={require('./img/backup-header.webp').default} width='50%' title='Backup button' />
+2. Choose what to back up. On Android your camera folder is picked already; on iPhone and iPad you pick at least one album.
 
-2. You can select which album(s) you want to back up to the Gallery server from the backup screen.
+<img src={require('../features/native-apps/img/ios-backup-albums.webp').default} width='30%' title='Choosing albums on iPhone' />
 
-<img src={require('./img/album-selection.webp').default} width='50%' title='Backup button' />
-
-3. Scroll down to the bottom and press "**Enable Backup**" to start the backup process. This will upload all the assets in the selected albums.
+3. Turn on **Back up this phone** (Android) or **Back up this device** (iPhone and iPad).
 
 :::info
-You can read more about backup options [here](/features/mobile-backup.md).
+You can read more about backup options in [Backup in the native apps](/features/native-apps/backup).
 :::

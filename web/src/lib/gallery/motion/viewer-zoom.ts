@@ -63,6 +63,9 @@ const placeFlyer = (flyer: HTMLElement, rect: Box) =>
 
 const layer = (src: string): HTMLImageElement => {
   const image = document.createElement('img');
+  // Like the viewer's own image: in S3 redirect mode the browser caches a response fetched without CORS under the
+  // same signed address, then rejects it when the viewer asks for it with CORS, and the photo fails to load.
+  image.crossOrigin = 'anonymous';
   image.src = src;
   image.alt = '';
   Object.assign(image.style, {

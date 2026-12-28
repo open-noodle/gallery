@@ -3,7 +3,9 @@ package de.opennoodle.gallery.feature.viewer
 import android.content.Context
 import android.media.AudioManager
 import android.os.Looper
+import android.view.SurfaceView
 import android.view.TextureView
+import android.view.View
 import androidx.annotation.OptIn
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.source.SilenceMediaSource
@@ -13,6 +15,7 @@ import de.opennoodle.gallery.core.api.AssetKind
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -65,6 +68,18 @@ class ExoClipTest {
   }
 
   @Test
+  fun `another view of the other kind too, and no third kind`() {
+    clip.start(SurfaceView(context), Heard())
+    clip.seek(5_000)
+    clip.detach()
+    clip.start(SurfaceView(context), Heard())
+    assertEquals(5_000, clip.position)
+    clip.start(TextureView(context), Heard())
+    assertEquals(5_000, clip.position)
+    assertThrows(IllegalArgumentException::class.java) { clip.start(View(context), Heard()) }
+  }
+
+  @Test
   fun `what happened while nobody listened is told to the next listener, once`() {
     val first = Heard()
     val second = Heard()
@@ -113,8 +128,7 @@ class ExoClipTest {
   }
 
   /** On its own, so that nothing of it is left on the stack. */
-  private fun shown(): List<WeakReference<Any>> {
-    val into = TextureView(context)
+  private fun shown(into: View): List<WeakReference<Any>> {
     val heard = Heard()
     clip.start(into, heard)
     return listOf(WeakReference(into), WeakReference(heard))
@@ -122,11 +136,13 @@ class ExoClipTest {
 
   @Test
   fun `detached, it holds nothing of the window it was in`() {
-    val gone = shown()
-    clip.detach()
-    until("its view and its listener are let go") {
-      Runtime.getRuntime().gc()
-      gone.all { it.get() == null }
+    for (view in listOf<(Context) -> View>(::TextureView, ::SurfaceView)) {
+      val gone = shown(view(context))
+      clip.detach()
+      until("its view and its listener are let go") {
+        Runtime.getRuntime().gc()
+        gone.all { it.get() == null }
+      }
     }
   }
 

@@ -561,17 +561,20 @@ class ScreensTest {
   @Test
   fun `what is new is shown and dismissed`() {
     var shown by mutableStateOf(true)
-    var title = ""
+    var titles = emptyList<String>()
     compose.setContent {
       Host {
-        title = tr(WhatsNew.highlights.first().title)
-        if (shown) WhatsNewDialog(WhatsNew.highlights.take(1)) { shown = false }
+        titles = WhatsNew.highlights.map { tr(it.title) }
+        if (shown) WhatsNewDialog(WhatsNew.highlights) { shown = false }
       }
     }
     compose.onNodeWithText("Version ${WhatsNew.RELEASE}").assertIsDisplayed()
-    compose.onNodeWithText(title).assertIsDisplayed()
-    assertGone("skip")
-    compose.onNodeWithTag("next").performClick()
+    for (title in titles) {
+      compose.waitForIdle()
+      compose.onNodeWithText(title).assertIsDisplayed()
+      if (title == titles.last()) assertGone("skip")
+      compose.onNodeWithTag("next").performClick()
+    }
     assertGone("whats-new")
   }
 

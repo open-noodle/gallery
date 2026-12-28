@@ -61,7 +61,7 @@ final class PhotoFiles: Sendable {
     return photo.map { $0.version == job.version ? nil : .changing } ?? .gone
   }
 
-  /// A photo that calls itself a Live Photo and has no video, or one whose video is damaged, is hashed by its photo: the upload
+  /// A photo that calls itself a Live Photo and has no video, or one whose video is damaged or empty, is hashed by its photo: the upload
   /// reads the video again and asks the user when it still cannot. iCloud, the network, a full disk
   /// and a read that gives no bytes are in the way of the whole photo for now, as before.
   private func video(_ key: DeviceKey, _ network: Bool, _ progress: @escaping @Sendable (Double) -> Void) async throws -> Data? {
@@ -80,6 +80,7 @@ final class PhotoFiles: Sendable {
   ) async throws -> Data {
     let sha1 = Mutex(Insecure.SHA1())
     let beats = Mutex(0)
+    let bytes = Mutex(0)
     let (ends, end) = AsyncStream<Result<Void, any Error>>.makeStream()
     let state = Mutex(State.reading)
     // Not a child: one that hangs cannot be waited for, only left behind.
@@ -92,6 +93,7 @@ final class PhotoFiles: Sendable {
         } take: { data in
           beats.withLock { $0 += 1 }
           sha1.withLock { $0.update(data: data) }
+          bytes.withLock { $0 += data.count }
         }
         result = .success(())
       } catch {
@@ -127,6 +129,9 @@ final class PhotoFiles: Sendable {
         }
       }
       try result.get()
+      // PhotoKit can end a reading well and have given nothing. No photo is that: the server refuses such a file, and its
+      // checksum would be the same for every one of them.
+      if bytes.withLock({ $0 }) == 0 { throw PhotoReadError.unreadable("empty") }
       return sha1.withLock { Data($0.finalize()) }
     }
     throw CancellationError()

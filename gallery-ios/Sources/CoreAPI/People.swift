@@ -16,6 +16,37 @@ public protocol PeopleServer: Sendable {
   /// To the endpoint `ref.write` names. Returns the person as the server now has them.
   func rename(_ ref: PersonRef, to name: String) async throws -> Person?
   func setBirthday(_ ref: PersonRef, to day: BirthDay) async throws -> Person?
+  /// The faces found of them, a page at a time from 1, for choosing their picture: the web's list.
+  func faces(of ref: PersonRef, page: Int) async throws -> PersonFaces
+  /// Their face on one photo; nil where there is none.
+  func face(of ref: PersonRef, on asset: RemoteId) async throws -> RemoteId?
+  /// Makes one of their faces their picture.
+  func setPicture(_ ref: PersonRef, to face: RemoteId) async throws -> Person?
+}
+
+/// One face of somebody, on one photo.
+public struct PersonFace: Hashable, Sendable, Identifiable {
+  public let id: RemoteId
+  /// The day of the photo, as the server writes it.
+  public let takenAt: String?
+  /// It is their picture now.
+  public let isPicture: Bool
+
+  public init(_ id: RemoteId, takenAt: String? = nil, isPicture: Bool = false) {
+    self.id = id
+    self.takenAt = takenAt
+    self.isPicture = isPicture
+  }
+}
+
+public struct PersonFaces: Sendable {
+  public var faces: [PersonFace]
+  public var hasMore: Bool
+
+  public init(_ faces: [PersonFace] = [], hasMore: Bool = false) {
+    self.faces = faces
+    self.hasMore = hasMore
+  }
 }
 
 /// The viewer's own people, as they were synced: for when the server cannot be asked.
@@ -32,4 +63,13 @@ public protocol OwnPeople: Sendable {
 /// The picture of a face. Nil where there is none, or it cannot be had.
 public protocol FacePictures: Sendable {
   func picture(of ref: PersonRef, version: String?) async -> Data?
+  /// One of their faces, cut out as their picture would be.
+  func picture(ofFace face: RemoteId, of ref: PersonRef) async -> Data?
+  /// `data` is their picture now, in the version named; one without a version is out of date.
+  func keep(_ data: Data, of ref: PersonRef, version: String?)
+}
+
+extension FacePictures {
+  public func picture(ofFace face: RemoteId, of ref: PersonRef) async -> Data? { nil }
+  public func keep(_ data: Data, of ref: PersonRef, version: String?) {}
 }

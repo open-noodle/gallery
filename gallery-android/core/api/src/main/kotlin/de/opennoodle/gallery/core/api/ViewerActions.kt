@@ -3,11 +3,11 @@ package de.opennoodle.gallery.core.api
 import de.opennoodle.gallery.core.model.RemoteId
 
 /**
- * The menu of the viewer, in its order (`action_button.utils.dart`); [SetSpaceCover] is Gallery's own. [AddTo] is the picker of albums
+ * The menu of the viewer, in its order (`action_button.utils.dart`); [SetSpaceCover] and [SetPersonPicture] are Gallery's own. [AddTo] is the picker of albums
  * and spaces under Add (`add_action_button.widget.dart`), never in the menu.
  */
 enum class ViewerAction {
-  OpenInfo, LikeActivity, Share, ShareLink, Cast, SetAlbumCover, SetSpaceCover, SimilarPhotos, SetProfilePicture, ViewInTimeline, Slideshow, Download,
+  OpenInfo, LikeActivity, Share, ShareLink, Cast, SetAlbumCover, SetSpaceCover, SetPersonPicture, SimilarPhotos, SetProfilePicture, ViewInTimeline, Slideshow, Download,
   Upload, OpenInBrowser, Unstack, Archive, Unarchive, MoveToLockedFolder, RemoveFromLockedFolder, RemoveFromAlbum, RestoreFromTrash,
   RemoveDeviceCopy, Delete, Troubleshoot, AddTo;
 
@@ -28,6 +28,9 @@ class ViewedAlbum(val hasActivity: Boolean, val isShared: Boolean, val isOwner: 
 /** The space the photo is seen in. [mayCover]: the viewer is one of its owners or editors, on a server with spaces. */
 class ViewedSpace(val mayCover: Boolean)
 
+/** The person whose page the photo is seen from. [mayChoose]: their picture is the viewer's to choose. */
+class ViewedPerson(val mayChoose: Boolean)
+
 class ViewerContext(
   val asset: AssetFacts,
   val viewer: RemoteId?,
@@ -45,6 +48,7 @@ class ViewerContext(
   val isArchived: Boolean = asset.isArchived,
   val isStacked: Boolean = asset.stack != null,
   val isOwner: Boolean = asset.owner != null && asset.owner == viewer,
+  val person: ViewedPerson? = null,
 )
 
 fun isShown(action: ViewerAction, context: ViewerContext): Boolean {
@@ -60,6 +64,7 @@ fun isShown(action: ViewerAction, context: ViewerContext): Boolean {
     ViewerAction.Cast -> context.isCasting || hasRemote
     ViewerAction.SetAlbumCover -> open && context.album?.isOwner == true && !context.isOfSelection
     ViewerAction.SetSpaceCover -> open && hasRemote && context.space?.mayCover == true && !context.isOfSelection
+    ViewerAction.SetPersonPicture -> open && hasRemote && context.person?.mayChoose == true && !context.isOfSelection
     ViewerAction.SimilarPhotos -> open && asset.isServerPhoto
     ViewerAction.SetProfilePicture -> open && asset.isServerPhoto && context.isOwner
     ViewerAction.ViewInTimeline -> context.isOwner && context.origin !in NOT_IN_TIMELINE

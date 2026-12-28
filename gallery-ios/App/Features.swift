@@ -88,6 +88,8 @@ import UITimeline
   /// What the viewer is over, for its actions: the locked folder's photos are acted on as such.
   /// Where the open viewer was opened from: what its actions act in and what it offers.
   private var viewerOpening = ViewerOpening.main
+  /// Whose page the open viewer stands over, their photos or a search among them.
+  private var viewerPerson: PersonModel?
   /// The space album whose selection bar shows, for its Remove from album.
   private weak var spaceAlbumInSelection: SpaceAlbumScene?
   /// Photos of the locked folder whose details were read, forgotten when it closes.
@@ -592,7 +594,10 @@ import UITimeline
       self?.show(key, rect, over: places, opening: ViewerOpening(ActionPlace(.space, role: role)))
     }
     let toasts = toasts
-    viewer.items += [albums.coverItem { toasts.say($0) }, spaces.coverItem { toasts.say($0) }]
+    viewer.items += [
+      albums.coverItem { toasts.say($0) }, spaces.coverItem { toasts.say($0) },
+      PersonModel.pictureItem({ [weak self] in self?.viewerPerson }) { toasts.say($0) },
+    ]
     spaces.hooks.addTo = { photos, space, done in addTo.present(AddToRequest(photos, picker: .albumsOnly, inSpace: space, done: done)) }
     spaces.hooks.people = { nav.open(.people(space: $0)) }
     // The shelf of a space's page scrolls inside its grid, under no navigation stack: it opens its albums through these.
@@ -856,10 +861,13 @@ import UITimeline
     }
     // Before the controller, which asks for the context of its first photo.
     viewerOpening = from
+    viewerPerson = from.origin == .deepLink ? nil : main.nav.personOnTop.map { PersonModel(people, $0) }
+    viewerPerson?.readRole()
     let controller = ViewerController(viewer, over: surface, at: key, from: rect, kind: from.kind)
     openSurface = surface
     controller.onClosed = { [weak self] _ in
       self?.viewerOpening = .main
+      self?.viewerPerson = nil
       self?.albums.viewerClosed()
       self?.spaces.viewerClosed()
       self?.open = nil

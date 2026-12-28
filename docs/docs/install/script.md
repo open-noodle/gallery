@@ -14,6 +14,9 @@ Follow the [requirements page](/install/requirements) to get started.
 
 The install script only supports Linux operating systems and requires Docker to be already installed on the system.
 
+It stops without changing anything if Gallery is already set up in that directory, or if an `immich_server`
+container already exists. To move an existing server over, follow the [switching guide](/guides/switch-to-gallery) instead.
+
 ## Steps
 
 In the shell, from a directory of your choice, run the following command:
@@ -24,12 +27,12 @@ curl -o- https://raw.githubusercontent.com/open-noodle/gallery/main/install.sh |
 
 The script will perform the following actions:
 
-1. Download [docker-compose.yml](https://github.com/open-noodle/gallery/releases/latest/download/docker-compose.yml), and the [.env](https://github.com/open-noodle/gallery/releases/latest/download/example.env) file from the main branch of the [repository](https://github.com/open-noodle/gallery).
-2. Start the containers.
+1. Download [docker-compose.yml](https://github.com/open-noodle/gallery/releases/latest/download/docker-compose.yml), and the [.env](https://github.com/open-noodle/gallery/releases/latest/download/example.env) file of the latest release.
+2. Set a random database password and start the containers.
 
 The web application and mobile app will be available at `http://<machine-ip-address>:2283`
 
-The directory which is used to store the library files is `./immich-app` relative to the current directory.
+The directory which is used to store the library files is `./gallery-app` relative to the current directory.
 
 :::tip
 For common next steps, see [Post Install Steps](/install/post-install.mdx).
