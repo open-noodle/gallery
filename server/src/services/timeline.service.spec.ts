@@ -1368,6 +1368,44 @@ describe(TimelineService.name, () => {
     });
   });
 
+  describe('getTimeBucketHighlights', () => {
+    it('runs access checks and forwards resolved options, buckets and limit to the repository', async () => {
+      mocks.galleryAsset.getTimeBucketHighlights.mockResolvedValue([]);
+
+      await sut.getTimeBucketHighlights(authStub.user1, {
+        userId: 'user-id',
+        bucketSize: TimeBucketSize.Month,
+        timeBuckets: ['2024-01-01'],
+        limit: 60,
+      });
+
+      expect(mocks.galleryAsset.getTimeBucketHighlights).toHaveBeenCalledWith(
+        expect.objectContaining({ timeBuckets: ['2024-01-01'], userIds: ['user-id'] }),
+        { limit: 60, withPlaces: true, viewerId: authStub.user1.user.id },
+      );
+    });
+
+    it('leaves the places out for a shared link that hides metadata', async () => {
+      mocks.access.album.checkSharedLinkAccess.mockResolvedValue(new Set(['album-id']));
+      mocks.galleryAsset.getTimeBucketHighlights.mockResolvedValue([]);
+
+      await sut.getTimeBucketHighlights(
+        { ...authStub.adminSharedLink, sharedLink: { ...authStub.adminSharedLink.sharedLink, showExif: false } },
+        {
+          albumId: 'album-id',
+          bucketSize: TimeBucketSize.Month,
+          timeBuckets: ['2024-01-01'],
+          limit: 12,
+        },
+      );
+
+      expect(mocks.galleryAsset.getTimeBucketHighlights).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ withPlaces: false }),
+      );
+    });
+  });
+
   describe('takenAfter / takenBefore date range filtering', () => {
     it('should pass takenAfter to time bucket options for getTimeBuckets', async () => {
       mocks.asset.getTimeBuckets.mockResolvedValue([]);

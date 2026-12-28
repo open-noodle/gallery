@@ -5,6 +5,8 @@ import {
   TimeBucketCoverDto,
   TimeBucketCoverResponseDto,
   TimeBucketDto,
+  TimeBucketHighlightsDto,
+  TimeBucketHighlightsResponseDto,
   TimeBucketsResponseDto,
 } from 'src/dtos/time-bucket.dto.js';
 import { AssetVisibility, Permission } from 'src/enum.js';
@@ -28,6 +30,19 @@ export class TimelineService extends BaseService {
     await this.timeBucketChecks(auth, dto);
     const timeBucketOptions = await this.buildTimeBucketOptions(auth, dto);
     return this.galleryAssetRepository.getTimeBucketCovers({ ...timeBucketOptions, timeBuckets: dto.timeBuckets });
+  }
+
+  async getTimeBucketHighlights(
+    auth: AuthDto,
+    { limit, ...dto }: TimeBucketHighlightsDto,
+  ): Promise<TimeBucketHighlightsResponseDto[]> {
+    await this.timeBucketChecks(auth, dto);
+    const options = { ...(await this.buildTimeBucketOptions(auth, dto)), timeBuckets: dto.timeBuckets };
+    return this.galleryAssetRepository.getTimeBucketHighlights(options, {
+      limit,
+      withPlaces: !isMetadataHidden(auth),
+      viewerId: auth.user.id,
+    });
   }
 
   // pre-jsonified response

@@ -99,3 +99,34 @@ export const TimeBucketCoverResponseSchema = z
   .meta({ id: 'TimeBucketCoverResponseDto' });
 
 export class TimeBucketCoverResponseDto extends createZodDto(TimeBucketCoverResponseSchema) {}
+
+/** What `TimeBucketHighlightsDto` asks on top of the covers query. */
+export const TimeBucketHighlightsQueryExtension = {
+  limit: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(100)
+    .default(12)
+    .describe('How many photos each bucket needs. A bucket may return up to about twice as many'),
+};
+
+const TimeBucketHighlightAssetSchema = z
+  .object({
+    id: z.string().describe('Asset ID'),
+    date: z.string().describe('Local date the asset is grouped under').meta({ example: '2024-01-31' }),
+    ratio: z.number().meta({ format: 'double' }).describe('Asset width/height ratio'),
+    thumbhash: z.string().nullable().describe('Asset thumbhash, base64 encoded'),
+    isVideo: z.boolean().describe('Whether the asset is a video'),
+  })
+  .meta({ id: 'TimeBucketHighlightAssetDto' });
+
+const TimeBucketHighlightsResponseSchema = z
+  .object({
+    timeBucket: z.string().meta({ example: '2024-01-01' }),
+    places: z.array(z.string()).describe('The most common cities, at most two. Empty when metadata is hidden'),
+    assets: z.array(TimeBucketHighlightAssetSchema).describe('Photos spread evenly over the days, oldest first'),
+  })
+  .meta({ id: 'TimeBucketHighlightsResponseDto' });
+
+export class TimeBucketHighlightsResponseDto extends createZodDto(TimeBucketHighlightsResponseSchema) {}
