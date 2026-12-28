@@ -28065,6 +28065,15 @@
             }
           },
           {
+            "description": "Only assets with at least one visible face the viewer has no name for: a face of an unnamed person or of no person. People the viewer hid and pets do not count. False is the same as leaving it out",
+            "in": "query",
+            "name": "hasUnidentifiedPeople",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "description": "Filter by favorite status (true for favorites only, false for non-favorites only)",
             "in": "query",
             "name": "isFavorite",

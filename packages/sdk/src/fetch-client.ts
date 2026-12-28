@@ -12430,7 +12430,7 @@ export function getTimeBucketCovers({ albumId, aspectClasses, bbox, bucketSize, 
 /**
  * Get time bucket highlights
  */
-export function getTimeBucketHighlights({ albumId, aspectClasses, bbox, bucketSize, city, country, description, hasCoordinates, isFavorite, isInAlbum, isNotInAlbum, isPersonPage, isTrashed, key, lensModel, libraryView, limit, make, model, ocr, order, orderBy, originalFileName, ownerId, personId, personIds, rating, slug, spaceId, spacePersonId, spacePersonIds, stackCountInAlbum, state, tagId, tagIds, takenAfter, takenBefore, timeBuckets, $type, userId, visibility, withCoordinates, withPartners, withSharedSpaces, withStacked }: {
+export function getTimeBucketHighlights({ albumId, aspectClasses, bbox, bucketSize, city, country, description, hasCoordinates, hasUnidentifiedPeople, isFavorite, isInAlbum, isNotInAlbum, isPersonPage, isTrashed, key, lensModel, libraryView, limit, make, model, ocr, order, orderBy, originalFileName, ownerId, personId, personIds, rating, slug, spaceId, spacePersonId, spacePersonIds, stackCountInAlbum, state, tagId, tagIds, takenAfter, takenBefore, timeBuckets, $type, userId, visibility, withCoordinates, withPartners, withSharedSpaces, withStacked }: {
     albumId?: string;
     aspectClasses?: AssetAspectClass[];
     bbox?: string;
@@ -12439,6 +12439,7 @@ export function getTimeBucketHighlights({ albumId, aspectClasses, bbox, bucketSi
     country?: string;
     description?: string;
     hasCoordinates?: boolean;
+    hasUnidentifiedPeople?: boolean;
     isFavorite?: boolean;
     isInAlbum?: boolean;
     isNotInAlbum?: boolean;
@@ -12489,6 +12490,7 @@ export function getTimeBucketHighlights({ albumId, aspectClasses, bbox, bucketSi
         country,
         description,
         hasCoordinates,
+        hasUnidentifiedPeople,
         isFavorite,
         isInAlbum,
         isNotInAlbum,
