@@ -1,4 +1,9 @@
-# Searching in the Mobile App
+---
+sidebar_position: 92
+sidebar_label: 'Previous app: search'
+---
+
+# Searching in the previous mobile app
 
 The Gallery mobile app searches your library without leaving the timeline. Results replace the photos on screen as you add filters, every filter option shows how many photos it would leave, and the same search works inside albums, Spaces and most other photo screens.
 

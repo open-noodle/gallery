@@ -1,3 +1,4 @@
-Login to the mobile app with the server endpoint URL at `http://<machine-ip-address>:2283`
+Open the app, enter your server address (for example `http://<machine-ip-address>:2283`), then sign in with your email and
+password, or with OAuth if your server offers it. See [Signing in](/features/native-apps#signing-in).
 
-<img src={require('./img/sign-in-phone.webp').default} width='50%' title='Mobile App Sign In' />
+<img src={require('../features/native-apps/img/android-sign-in-password.webp').default} width='30%' title='Signing in on Android' />

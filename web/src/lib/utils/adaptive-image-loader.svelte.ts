@@ -1,4 +1,5 @@
 import type { LoadImageFunction } from '#lib/actions/image-loader.svelte.ts';
+import { ImageRetry } from '#lib/gallery/image-retry/image-retry.svelte.ts';
 import { cancelImageUrl } from '#lib/utils/sw-messaging.ts';
 
 export type ImageQuality = 'thumbnail' | 'preview' | 'original';
@@ -36,6 +37,7 @@ export class AdaptiveImageLoader {
   private qualityConfigs: Record<ImageQuality, QualityConfig>;
   private highestLoadedQualityIndex = -1;
   private destroyed = false;
+  private readonly retry = new ImageRetry();
 
   status = $state<ImageLoaderStatus>({
     started: false,
@@ -98,6 +100,8 @@ export class AdaptiveImageLoader {
 
     this.highestLoadedQualityIndex = index;
     this.status.quality[quality] = 'success';
+    // gallery-fork: an earlier size may have failed while this one was loading
+    this.status.hasError = false;
     this.callbacks?.onUrlChange?.(this.qualityConfigs[quality].url);
     this.callbacks?.onImageReady?.();
 
@@ -111,12 +115,26 @@ export class AdaptiveImageLoader {
 
     const config = this.qualityConfigs[quality];
 
-    this.status.hasError = true;
     this.status.quality[quality] = 'error';
     this.status.urls[quality] = undefined;
+    // gallery-fork: the original is the last fallback, so ask again before showing the error. A preloader does not.
+    if (quality === 'original' && !this.imageLoader && this.retry.schedule(() => this.restart())) {
+      this.status.hasError = false;
+      return;
+    }
+    this.status.hasError = true;
     this.callbacks?.onError?.();
 
     config.onAfterError?.(this);
+  }
+
+  private restart() {
+    for (const quality of ['preview', 'original'] as const) {
+      if (this.status.quality[quality] === 'error') {
+        this.status.quality[quality] = 'unloaded';
+      }
+    }
+    this.trigger(this.status.quality.preview === 'success' ? 'original' : 'preview');
   }
 
   trigger(quality: ImageQuality) {
@@ -152,6 +170,7 @@ export class AdaptiveImageLoader {
 
   destroy() {
     this.destroyed = true;
+    this.retry.reset();
     if (this.imageLoader) {
       for (const destroy of this.destroyFunctions) {
         destroy();

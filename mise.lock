@@ -730,6 +730,3 @@ specifiers = ["4.170.0"]
 
 [tools.wrangler.options]
 allow_builds = '["esbuild", "sharp", "workerd"]'
-
-[tools.wrangler.provenance]
-repository = "github.com/cloudflare/workers-sdk"

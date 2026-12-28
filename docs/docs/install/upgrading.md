@@ -22,6 +22,17 @@ To clean up disk space, the old version's obsolete container images can be delet
 docker image prune
 ```
 
+## Upgrading from v5 to v6
+
+Back up your database first. Then check the database image in your `docker-compose.yml`:
+
+- v6 needs **VectorChord 0.4 or newer**. With `vectorchord0.3` in the tag, the server does not start.
+- v6 uses PostgreSQL 19 by default. Postgres 14 to 18 still work for now. To upgrade, stop Gallery, change the image to
+  `ghcr.io/immich-app/postgres:19-vectorchord1.5.0-upgrade` and start again.
+
+The [v6.0.0 release notes](https://github.com/open-noodle/gallery/releases/tag/v6.0.0) list the other changes, including
+what a reverse proxy now has to forward.
+
 [watchtower]: https://containrrr.dev/watchtower/
 [breaking]: https://github.com/open-noodle/gallery/releases?q=label%3Abreaking&expanded=true
 [releases]: https://github.com/open-noodle/gallery/releases
@@ -30,10 +41,10 @@ docker image prune
 
 Gallery follows [semantic versioning][semver], which tags releases in the format `<major>.<minor>.<patch>`.
 We intend for breaking changes, including those to the API or deployment, to be limited to major version releases.
-You can configure your Docker image to point to the current major version by using a metatag, such as `:v4`. These metatags do not follow release candidates.
+You can configure your Docker image to point to the current major version by using a metatag, such as `:v6`. These metatags do not follow release candidates.
 
-The mobile app is typically compatible with the current and prior major version. However, the server is only compatible with the matching major version.
-Thus, we recommend upgrading all mobile clients before upgrading the server to ensure compatibility.
+The [native mobile apps](/features/native-apps#which-servers-they-work-with) work with older and newer Gallery servers: what a
+server cannot do stays hidden until it is updated. Keep the apps up to date from the store all the same.
 
 We do not backport patches to earlier versions. We encourage all users to run the most recent stable release of Gallery.
 Downgrading is not supported in general: an earlier release does not know the database changes a later one made. To go back to an earlier Gallery release anyway, follow [Rolling back to an earlier release](#rolling-back-to-an-earlier-release).
