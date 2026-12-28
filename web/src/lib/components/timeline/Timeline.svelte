@@ -19,6 +19,7 @@
     resolveTemporalAnchor,
     retryOnAnimationFrames,
   } from '#lib/gallery/timeline/timeline-anchor.ts';
+  import { ViewerReturn } from '#lib/gallery/timeline/viewer-return.ts';
   import type { AssetMultiSelectManager } from '#lib/managers/asset-multi-select-manager.svelte.ts';
   import { assetViewerManager } from '#lib/managers/asset-viewer-manager.svelte.ts';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
@@ -304,6 +305,9 @@
     return true;
   };
 
+  // Gallery: closing a photo leaves it at the height it was opened at.
+  const viewerReturn = new ViewerReturn();
+
   export const scrollAfterNavigate = async () => {
     if (timelineManager.viewportHeight === 0 || timelineManager.viewportWidth === 0) {
       // this can happen if you do the following navigation order
@@ -314,9 +318,10 @@
         timelineManager.viewportWidth = rect.width;
       }
     }
+    const isBack = !isAssetViewerRoute(page) && (await viewerReturn.restore(timelineManager));
     const scrollTarget = assetViewerManager.gridScrollTarget?.at;
     const scrolled = scrollTarget ? await scrollAndLoadAsset(scrollTarget) : false;
-    if (!scrolled && !temporalAnchor) {
+    if (!scrolled && !temporalAnchor && !isBack) {
       // Gallery (#625): a pending temporal anchor owns the scroll position; running this fallback while it is pending
       // lands the user at lastVisibleScrollTop (0 on a fresh mount) before the anchor resolves.
       timelineManager.scrollTo(scrollTarget ? lastVisibleScrollTop : 0);
@@ -354,6 +359,9 @@
     const isNavigatingToAssetViewer = isAssetViewerRoute(to);
     const isNavigatingFromAssetViewer = isAssetViewerRoute(from);
     hasNavigatedToOrFromAssetViewer = isNavigatingToAssetViewer !== isNavigatingFromAssetViewer;
+    if (hasNavigatedToOrFromAssetViewer && to?.params?.assetId) {
+      viewerReturn.remember(timelineManager, to.params.assetId);
+    }
   });
 
   // Tracks whether afterNavigate has fired for this Timeline instance. If the
