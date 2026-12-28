@@ -641,3 +641,44 @@ describe('FilteredTimelineController', () => {
     });
   });
 });
+
+describe('temporal picker buckets while the timeline reloads', () => {
+  const june = { timeBucket: '2024-06-01', count: 3 };
+  const july = { timeBucket: '2024-07-01', count: 1 };
+
+  /** What TimelineManager does on a filter change: empty its buckets, then fill them again. */
+  const reloadingTimeline = () => {
+    const state = $state({ isInitialized: true, timelineBuckets: [june], assetCount: 3, months: [] });
+    return state;
+  };
+
+  it('keeps the last loaded buckets until the reload finishes', () => {
+    const manager = reloadingTimeline();
+    const controller = createController({ getTimelineManager: () => manager as unknown as TimelineManager });
+    expect(controller.panelTimeBuckets).toEqual([june]);
+
+    manager.isInitialized = false;
+    manager.timelineBuckets = [];
+    expect(controller.panelTimeBuckets).toEqual([june]);
+
+    manager.timelineBuckets = [july];
+    manager.isInitialized = true;
+    expect(controller.panelTimeBuckets).toEqual([july]);
+  });
+
+  it('never carries buckets over to another entity', () => {
+    const manager = reloadingTimeline();
+    let entity = $state('album-1');
+    const controller = createController({
+      getTimelineManager: () => manager as unknown as TimelineManager,
+      entityKey: () => entity,
+    });
+    expect(controller.panelTimeBuckets).toEqual([june]);
+
+    manager.isInitialized = false;
+    manager.timelineBuckets = [];
+    entity = 'album-2';
+
+    expect(controller.panelTimeBuckets).toEqual([]);
+  });
+});

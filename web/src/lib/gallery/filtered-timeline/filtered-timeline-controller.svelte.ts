@@ -158,6 +158,7 @@ export class FilteredTimelineController {
 
   filters = $state<FilterState>(createFilterState());
   query = $state('');
+  #heldTimeBuckets?: { timeline: TimelineManager | undefined; entity: string; buckets: TimeBucket[] };
   isLoading = $state(false);
   /** Loaded smart-search results; the multi-select toolbar acts on these in query mode (#908). */
   searchResults = $state<AssetResponseDto[]>([]);
@@ -329,6 +330,7 @@ export class FilteredTimelineController {
   /** Re-seeds everything from the URL, for a route whose component persists across entities. */
   reset() {
     this.#abortFacets();
+    this.#heldTimeBuckets = undefined;
     // Person/tag names are kept: they are keyed by id, and the typed-search names for the new URL
     // may already have been consumed (destructively) by the URL effect.
     this.albumNames.clear();
@@ -455,7 +457,23 @@ export class FilteredTimelineController {
   }
 
   #browseTimeBuckets() {
-    return this.config.browseTimeBuckets?.() ?? getTimelineManagerTimeBuckets(this.#timeline());
+    return this.config.browseTimeBuckets?.() ?? this.loadedTimeBuckets();
+  }
+
+  /**
+  The timeline's buckets for a temporal picker. A reload empties the timeline before it refills it, which would
+  collapse the picker and move every section below it, so the last loaded buckets stand in until it is done.
+  */
+  loadedTimeBuckets(): TimeBucket[] {
+    const timeline = this.#timeline();
+    const entity = this.config.entityKey?.() ?? '';
+    const held = this.#heldTimeBuckets;
+    if (timeline?.isInitialized === false && held?.timeline === timeline && held.entity === entity) {
+      return held.buckets;
+    }
+    const buckets = getTimelineManagerTimeBuckets(timeline);
+    this.#heldTimeBuckets = { timeline, entity, buckets };
+    return buckets;
   }
 
   #urlToken(url = currentPageUrl()) {

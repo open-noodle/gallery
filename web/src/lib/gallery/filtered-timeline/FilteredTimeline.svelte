@@ -9,7 +9,6 @@
   import { assetMultiSelectManager } from '#lib/managers/asset-multi-select-manager.svelte.ts';
   import { globalSearchManager } from '#lib/managers/global-search-manager.svelte.ts';
   import { lang } from '#lib/stores/preferences.store.ts';
-  import { getTimelineManagerTimeBuckets } from '#lib/utils/timeline-zoom-navigation.ts';
   import type { ComponentProps, Snippet } from 'svelte';
   import type { AssetPickerFilters } from './asset-picker-filters.svelte';
   import type { FilteredTimelineController } from './filtered-timeline-controller.svelte';
@@ -77,7 +76,7 @@
       <FilterPanel
         config={picker.config}
         bind:filters={picker.filters}
-        timeBuckets={getTimelineManagerTimeBuckets(controller.config.getTimelineManager())}
+        timeBuckets={controller.loadedTimeBuckets()}
         storageKey={controller.storageKey}
         hidden={controller.isLoadedEmpty && picker.activeCount === 0}
       />
