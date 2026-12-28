@@ -31,6 +31,7 @@ The lists (Albums, Spaces, People, Places) already open the keyboard at once in 
    or Years, then the keyboard goes at once and the photos scroll on. The filters stay, and what is typed too: a tap on the field goes
    on from there. A tap, a pinch, a long press that selects and a scroll of the app's own (to the top for a new answer) leave the
    keyboard. The list of suggestions scrolls with the keyboard up, as before.
+   - Thrown, the photos go on while the keyboard goes, on every page: an album, a space, a person, a place.
    - The iOS lists use `scrollDismissesKeyboard(.interactively)`, where the finger has to reach the keyboard to push it down. The
      photos show only in the upper part of the screen while it is up, so here the start of the scroll is enough.
    - On iOS the button that hides the keyboard still takes the text with it, as before. Only scrolling keeps it.
@@ -59,10 +60,14 @@ On Android:
 - `SearchControls` remembers that typing was open when a filter was opened, and asks for the focus and the keyboard again when the last
   one has closed. Meanwhile the field keeps the keyboard's height as its own (`TypingUi.held`), for a second at most after the
   filter closed, so that it does not go down and up again.
+- A grid whose room changes is laid out anew and stops. A person's page counted the keyboard in the room below its photos
+  (`WindowInsets.safeDrawing` has it), so a keyboard that went stopped them after a row or two. Albums and spaces took the dock's
+  room, except where there is no dock (a tablet, a phone lying down), and so did places. All of them now leave the keyboard out.
 
 ## Tests
 
-- Android: `TimelineLayersTest` (which touches count as a scroll), `TypingPanelTest`, `SearchOpeningTest` (frame by frame), `PageSearchTest`, `SearchTypingFlowTest`, and the
+- Android: `TimelineLayersTest` (which touches count as a scroll), `TypingPanelTest`, `PersonScreenTest`, `CoverPagesTest` and
+  `PlacesScreenTest` (the room below the photos while the keyboard goes), `SearchOpeningTest` (frame by frame), `PageSearchTest`, `SearchTypingFlowTest`, and the
   `typing-empty*` pictures drawn again.
 - iOS: `ShellSearchTests` and `TypingModelTests` (run on pull requests); `SearchGridTests` of the bench; `TypingTests`, `SearchTests`, `ScrollTests`, `SearchScopeTests` and
   `KeyboardTests` of the screen tests (Mac only).
