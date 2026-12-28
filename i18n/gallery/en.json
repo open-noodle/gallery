@@ -1937,7 +1937,6 @@
   "search_here": "Search here",
   "search_hide_keyboard": "Hide keyboard",
   "search_in_it": "Search in it",
-  "search_in_photos": "Search in your photos",
   "search_in_scope": "Search in “{name}”",
   "search_keeping_filters": "Search in, keeping your filters",
   "search_kind_album": "Album · {count, plural, one {# photo} other {# photos}}",

@@ -12,12 +12,13 @@ That window is the general search: it never said it would search only the album,
 - The results keep the page's own side margins: the title and the photos do not move sideways when a search is run or cleared.
 - An album's title and description stay above the results of a text search. Years / Months / All is hidden until the text is cleared: the results are sorted by relevance, not by date, so there is nothing to group.
 - The magnifier grows in place, beside Years / Months / All, into a search field. Desktop only: below `md` the magnifier stays hidden, as in the official version. The phone gets its own change (filters left, magnifier right, in a bottom bar).
-- The placeholder names the scope: `Search in "Summer trip"` (album or space name); on Photos, `Search in your photos`. The same text is the field's accessible name.
+- On a computer Photos has no magnifier beside Years / Months / All any more: the page is the whole library, which the search bar at the top already searches.
+- The placeholder names the scope: `Search in "Summer trip"` (album or space name). The same text is the field's accessible name.
 - Typing shows suggestions right under the field, in a list box. Only what the page itself can narrow to is shown:
 
   | Suggestion | Source | Applying it |
   | --- | --- | --- |
-  | People (named) | `getFilterSuggestions` with the page's scope (`albumId`, `spaceId`, or none on Photos) | adds the person filter |
+  | People (named) | `getFilterSuggestions` with the page's scope (`albumId` or `spaceId`) | adds the person filter |
   | Places (countries) | same call | sets the country filter |
   | Tags | same call | adds the tag filter |
 
@@ -39,7 +40,7 @@ That window is the general search: it never said it would search only the album,
   `buildSearchablePageUrl`, and `applyScopedSuggestion` changes the filters the way the panel does.
 - `FilterToolbar` and the space album page use `ScopedSearch` instead of calling `globalSearchManager.open()`. The magnifier stays desktop-only
   (`hidden md:flex`), as before; this change does nothing on a phone.
-- New strings: `search_in_scope`, `search_in_photos`, `search_scope_suggestion_count`, in every language of `i18n/gallery`.
+- New strings: `search_in_scope`, `search_scope_suggestion_count`, in every language of `i18n/gallery`.
 
 ## Tests
 

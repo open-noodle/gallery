@@ -27,7 +27,7 @@
     resultCount?: boolean;
     /** The page-scoped "search here" button (#1051). */
     searchButton?: boolean;
-    /** Name of the album or space the in-place search is limited to; omit on Photos. */
+    /** Name of the album or space the in-place search is limited to; without one (Photos) there is no magnifier. */
     searchScope?: string;
     /** Remount the timeline when assets go to a space hidden from my timeline (#1041). */
     reloadOnHiddenSpaceAdd?: boolean;
@@ -67,13 +67,17 @@
 
   const selecting = $derived(assetMultiSelectManager.selectionActive);
   const pickerOpen = $derived(!!picker && picking);
-  const scopedSearch = $derived({
-    placeholder: searchScope ? $t('search_in_scope', { values: { name: searchScope } }) : $t('search_in_photos'),
-    query: controller.query,
-    loadSuggestions: controller.loadScopedSuggestions,
-    onSubmit: controller.submitSearch,
-    onPick: controller.applyScopedSuggestion,
-  });
+  const scopedSearch = $derived(
+    searchScope === undefined
+      ? undefined
+      : {
+          placeholder: $t('search_in_scope', { values: { name: searchScope } }),
+          query: controller.query,
+          loadSuggestions: controller.loadScopedSuggestions,
+          onSubmit: controller.submitSearch,
+          onPick: controller.applyScopedSuggestion,
+        },
+  );
   const pinnedChips = $derived(controller.libraryViewActive ? libraryViewChips() : []);
 </script>
 

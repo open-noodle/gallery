@@ -1935,7 +1935,6 @@
   "search_here": "Szukaj tutaj",
   "search_hide_keyboard": "Ukryj klawiaturę",
   "search_in_it": "Szukaj w nim",
-  "search_in_photos": "Szukaj w swoich zdjęciach",
   "search_in_scope": "Szukaj w „{name}”",
   "search_keeping_filters": "Szukaj w, z zachowaniem filtrów",
   "search_kind_album": "Album · {count, plural, one {# zdjęcie} few {# zdjęcia} many {# zdjęć} other {# zdjęć}}",
