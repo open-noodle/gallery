@@ -117,7 +117,6 @@
             config={map.filterConfig}
             timeBuckets={map.timeBuckets}
             storageKey="gallery-filter-visible-sections-map"
-            persistCollapsed={false}
             onFiltersChange={map.syncUrl}
           />
         </div>

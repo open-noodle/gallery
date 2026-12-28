@@ -2,7 +2,6 @@ import {
   clearFilters,
   createFilterState,
   getActiveFilterCount,
-  loadFilterCollapsed,
   type FilterPanelConfig,
   type FilterState,
   type FilterSuggestionsResponse,
@@ -167,7 +166,8 @@ export class FilteredTimelineController {
   timelineReloadToken = $state(0);
   grouping = $state<TimelineGrouping>('day');
   temporalAnchor = $state<TimelineTemporalAnchor | undefined>();
-  filterCollapsed = $state(loadFilterCollapsed());
+  /** Closed on arrival at every page, whatever was left open on another one. */
+  filterCollapsed = $state(true);
   smartFacets = $state<SmartSearchFacetsResponseDto>();
 
   readonly personNames = new SvelteMap<string, string>();
@@ -232,6 +232,15 @@ export class FilteredTimelineController {
       });
     }
     $effect(() => this.#onUrlChange());
+    // Another album, space or person in the same route component is a new arrival too.
+    let entity = config.entityKey?.();
+    $effect(() => {
+      const next = config.entityKey?.();
+      if (next !== entity) {
+        entity = next;
+        this.filterCollapsed = true;
+      }
+    });
   }
 
   /** Remount key for the panel: a mode or query switch swaps its whole suggestions provider. */

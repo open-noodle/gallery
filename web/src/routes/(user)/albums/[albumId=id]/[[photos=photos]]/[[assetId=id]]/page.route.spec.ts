@@ -79,7 +79,7 @@ vi.mock('#lib/managers/feature-flags-manager.svelte.js', () => ({
 // exact bug this suite regression-tests (album.e2e-spec.ts:150 — closing the add-photos picker
 // silently drops the album's own filter query).
 
-function renderPage(album = factory.album({ assetCount: 2 })) {
+async function renderPage(album = factory.album({ assetCount: 2 }), { openPanel = true } = {}) {
   const owner = album.albumUsers.find(({ role }) => role === AlbumUserRole.Owner)?.user ?? album.albumUsers[0]?.user;
   authManager.setUser(factory.user({ id: owner?.id ?? 'album-owner' }));
   authManager.setPreferences(factory.preferences());
@@ -136,10 +136,21 @@ function renderPage(album = factory.album({ assetCount: 2 })) {
 
   // The page reads its album from getAlbumInfoQuery (immich-32668), which +page.ts preloads.
   queryClient.setQueryData(getAlbumInfoQuery(album.id).queryKey, album);
-  return render(TestWrapper, {
+  const result = await render(TestWrapper, {
     component: AlbumPage,
     componentProps: { params: { albumId: album.id } },
   });
+  // The panel is closed on arrival; most tests here look inside it. An empty album has no button to open it.
+  if (openPanel) {
+    const button = page.getByTestId('filter-toggle-btn');
+    try {
+      await vi.waitFor(() => button.element(), { timeout: 1000 });
+      await button.click();
+    } catch {
+      // no button, nothing to open
+    }
+  }
+  return result;
 }
 
 describe('album detail filter panel route', () => {
@@ -175,6 +186,13 @@ describe('album detail filter panel route', () => {
     await expect.element(page.getByTestId('discovery-panel')).toBeInTheDocument();
     await userEvent.click(page.getByLabelText('add_photos'));
     await expect.element(page.getByTestId('discovery-panel')).toBeInTheDocument();
+  });
+
+  it('starts with the filter panel closed', async () => {
+    await renderPage(undefined, { openPanel: false });
+
+    await expect.element(page.getByTestId('filter-toggle-btn')).toBeInTheDocument();
+    await expect.element(page.getByTestId('discovery-panel')).toHaveAttribute('inert');
   });
 
   it('hides the filter panel when the active dataset is empty and no filters are active', async () => {
@@ -498,8 +516,10 @@ describe('album detail filter panel route', () => {
     await view.rerender({ component: AlbumPage, componentProps: { params: { albumId: secondAlbum.id } } });
 
     await expect.element(page.getByTestId('active-chip')).not.toBeInTheDocument();
-    await expect.element(page.getByTestId('active-chip')).not.toBeInTheDocument();
 
+    // The panel is closed again on the new album.
+    await expect.element(page.getByTestId('discovery-panel')).toHaveAttribute('inert');
+    await page.getByTestId('filter-toggle-btn').click();
     await expect.element(page.getByTestId('people-item-person-view')).toBeInTheDocument();
     await userEvent.click(page.getByTestId('people-item-person-view'));
     await expect.element(page.getByTestId('active-chip')).toMatchTextContent('Second Album Person');

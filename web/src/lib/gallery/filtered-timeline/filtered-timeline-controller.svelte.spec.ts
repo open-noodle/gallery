@@ -471,6 +471,21 @@ describe('FilteredTimelineController', () => {
   // 9: a persistent route switching entity must keep the typed-search names for the new URL,
   // whichever of its entity effect and the controller's URL effect runs first.
   describe('entity switch', () => {
+    it('starts with the panel closed, keeps it open on the page, and closes it for the next album', () => {
+      localStorage.setItem('gallery-filter-collapsed', 'false');
+      let entity = $state('album-1');
+      const sut = createController({ entityKey: () => entity });
+      expect(sut.filterCollapsed).toBe(true);
+
+      sut.filterCollapsed = false;
+      flushSync();
+      expect(sut.filterCollapsed).toBe(false);
+
+      entity = 'album-2';
+      flushSync();
+      expect(sut.filterCollapsed).toBe(true);
+    });
+
     // eslint-disable-next-line unicorn/no-unnecessary-parameters
     const switchTo = (url: string, setEntity: (id: string) => void, id: string) => {
       storeTypedSearchNames(url, { personNames: new Map([['p1', 'Ann']]), tagNames: new Map() });

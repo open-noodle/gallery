@@ -4,7 +4,7 @@ The map view has the same filter panel as the Photos and Spaces pages, and the s
 
 ## How it works
 
-Open the map from the sidebar, or from a Space's map button. The filter panel sits on the left, expanded by default.
+Open the map from the sidebar, or from a Space's map button. The filter panel sits on the left. It is closed when you arrive; the filter button opens it.
 
 - People: show only photos containing specific people
 - Location: narrow to a country or city by name, alongside panning the map itself

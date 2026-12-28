@@ -21,8 +21,4 @@ export const galleryInitScript = () => {
     }
     document.cookie = 'gallery_medium_test=1; path=/';
   }
-
-  // Gallery's /photos opens with the filter panel beside the timeline; collapsing it gives upstream's specs the
-  // full-width grid they were written against. A spec about the panel can expand it.
-  localStorage.setItem('gallery-filter-collapsed', 'true');
 };

@@ -250,97 +250,16 @@ describe('FilterPanel', () => {
     await expect.element(page.getByTestId('filter-section-rating')).toBeInTheDocument();
   });
 
-  describe('collapsed state persistence', () => {
-    const COLLAPSED_KEY = 'gallery-filter-collapsed';
-
-    beforeEach(() => {
-      localStorage.clear();
+  it('follows the page that holds it, and saves nothing', async () => {
+    localStorage.clear();
+    await render(FilterPanel, {
+      props: { config: { sections: ['rating'], providers: {} }, timeBuckets: [], collapsed: true },
     });
-
-    it('should start expanded when no localStorage entry exists (first visit)', async () => {
-      await render(FilterPanel, {
-        props: {
-          config: { sections: ['rating', 'media'], providers: {} },
-          timeBuckets: [],
-        },
-      });
-      await expect.element(page.getByTestId('discovery-panel')).toBeInTheDocument();
-      await expect.element(page.getByTestId('collapsed-icon-strip')).not.toBeInTheDocument();
-    });
-
-    it('should start collapsed when localStorage has true', async () => {
-      localStorage.setItem(COLLAPSED_KEY, JSON.stringify(true));
-      await render(FilterPanel, {
-        props: {
-          config: { sections: ['rating', 'media'], providers: {} },
-          timeBuckets: [],
-        },
-      });
-      await expect.element(page.getByTestId('collapsed-icon-strip')).toBeInTheDocument();
-      await expect.element(page.getByTestId('discovery-panel')).not.toBeInTheDocument();
-    });
-
-    it('should persist collapsed state to localStorage when user collapses', async () => {
-      await render(FilterPanel, {
-        props: {
-          config: { sections: ['rating'], providers: {} },
-          timeBuckets: [],
-        },
-      });
-      await page.getByTestId('collapse-panel-btn').click();
-      expect(JSON.parse(localStorage.getItem(COLLAPSED_KEY) ?? 'null')).toBe(true);
-    });
-
-    it('should persist expanded state to localStorage when user expands', async () => {
-      localStorage.setItem(COLLAPSED_KEY, JSON.stringify(true));
-      await render(FilterPanel, {
-        props: {
-          config: { sections: ['rating'], providers: {} },
-          timeBuckets: [],
-        },
-      });
-      await page.getByTestId('expand-panel-btn').click();
-      expect(JSON.parse(localStorage.getItem(COLLAPSED_KEY) ?? 'null')).toBe(false);
-    });
-
-    it('should not persist collapsed state when persistCollapsed is false', async () => {
-      await render(FilterPanel, {
-        props: {
-          config: { sections: ['rating'], providers: {} },
-          timeBuckets: [],
-          persistCollapsed: false,
-        },
-      });
-      await page.getByTestId('collapse-panel-btn').click();
-      expect(localStorage.getItem(COLLAPSED_KEY)).toBeNull();
-    });
-
-    it('should always start expanded when persistCollapsed is false regardless of localStorage', async () => {
-      localStorage.setItem(COLLAPSED_KEY, JSON.stringify(true));
-      await render(FilterPanel, {
-        props: {
-          config: { sections: ['rating'], providers: {} },
-          timeBuckets: [],
-          persistCollapsed: false,
-        },
-      });
-      await expect.element(page.getByTestId('discovery-panel')).toBeInTheDocument();
-    });
-
-    it('should still allow in-session collapse when persistCollapsed is false', async () => {
-      await render(FilterPanel, {
-        props: {
-          config: { sections: ['rating'], providers: {} },
-          timeBuckets: [],
-          persistCollapsed: false,
-        },
-      });
-      await page.getByTestId('collapse-panel-btn').click();
-      await expect.element(page.getByTestId('collapsed-icon-strip')).toBeInTheDocument();
-      await expect.element(page.getByTestId('discovery-panel')).not.toBeInTheDocument();
-      // But nothing written to localStorage
-      expect(localStorage.getItem(COLLAPSED_KEY)).toBeNull();
-    });
+    await page.getByTestId('expand-panel-btn').click();
+    await expect.element(page.getByTestId('discovery-panel')).toBeInTheDocument();
+    await page.getByTestId('collapse-panel-btn').click();
+    await expect.element(page.getByTestId('collapsed-icon-strip')).toBeInTheDocument();
+    expect(localStorage.getItem('gallery-filter-collapsed')).toBeNull();
   });
 
   it('animates the panel width via a persistent shell with a reduced-motion guard', async () => {
@@ -492,13 +411,13 @@ describe('hidden prop', () => {
     await expect.element(page.getByTestId('discovery-panel')).toBeInTheDocument();
   });
 
-  it('should render nothing when hidden and collapsed in localStorage', async () => {
-    localStorage.setItem('gallery-filter-collapsed', JSON.stringify(true));
+  it('should render nothing when hidden and collapsed', async () => {
     await render(FilterPanel, {
       props: {
         config: { sections: ['rating'], providers: {} },
         timeBuckets: [],
         hidden: true,
+        collapsed: true,
       },
     });
     await expect.element(page.getByTestId('discovery-panel')).not.toBeInTheDocument();

@@ -17,8 +17,6 @@
     buildFilterContext,
     createFilterState,
     getActiveFilterCount,
-    loadFilterCollapsed,
-    saveFilterCollapsed,
     type FilterPanelConfig,
     type FilterSection as FilterSectionType,
     type FilterState,
@@ -43,7 +41,6 @@
     personNames?: Map<string, string>;
     tagNames?: Map<string, string>;
     onFiltersChange?: (filters: FilterState) => void;
-    persistCollapsed?: boolean;
     storageKey?: string;
     hidden?: boolean;
     // Two-way collapsed state so a page can drive it from an external header filter button.
@@ -65,16 +62,10 @@
     onFiltersChange,
     storageKey = 'gallery-filter-visible-sections',
     hidden = false,
-    persistCollapsed = true,
-    collapsed = $bindable(),
+    collapsed = $bindable(false),
     externalToggle = false,
     top,
   }: Props = $props();
-
-  // Respect persistCollapsed for the initial value when the parent doesn't control `collapsed`.
-  if (collapsed === undefined) {
-    collapsed = persistCollapsed && loadFilterCollapsed();
-  }
 
   const providers = config.providers ?? {};
 
@@ -527,14 +518,6 @@
       } catch {
         /* localStorage unavailable */
       }
-    }
-  });
-
-  $effect(() => {
-    if (persistCollapsed) {
-      // `collapsed` is a bindable with no default (`boolean | undefined`) so the `=== undefined`
-      // init above can decide whether to seed from storage; it's always a boolean by here.
-      saveFilterCollapsed(collapsed ?? false);
     }
   });
 
