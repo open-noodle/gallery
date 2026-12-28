@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
+import de.opennoodle.gallery.core.model.create.CollageMaker
 import de.opennoodle.gallery.ui.design.strings.LocalStrings
 import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.tr
@@ -102,6 +103,14 @@ fun BoxScope.PhotoActions(
       AssetAction.ShareLink to ActionHandler { eligible, selected ->
         scope.launch {
           open(core.linkPhotos.routeOf(LinkDraft.of(eligible.targets, core.viewer())))
+          selected.clear()
+        }
+      },
+      AssetAction.CreateCollage to ActionHandler { eligible, selected ->
+        scope.launch {
+          val collage = collageOf(details(eligible.targets.take(CollageMaker.MAX_CANDIDATES).map { it.ref.row }))
+          if (collage == null) return@launch say(strings.get(S.collage_too_few))
+          open(collage)
           selected.clear()
         }
       },

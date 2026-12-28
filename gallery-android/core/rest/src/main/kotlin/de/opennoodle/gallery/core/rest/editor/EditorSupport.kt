@@ -13,7 +13,11 @@ import de.opennoodle.gallery.core.rest.connect.ServerVersion
  * decides), or wherever the server declares `AssetEditsV1`. Colours and trims are Gallery's from 5.11.1: an older Gallery stored a
  * trim as an action of `asset_edit`, which apps that cannot decode it fail their sync on, so it is never sent one. Unknown: none.
  */
-data class EditorServer(val transforms: Boolean = false, val adjust: Boolean = false, val trim: Boolean = false) {
+data class EditorServer(
+  val transforms: Boolean = false, val adjust: Boolean = false, val trim: Boolean = false,
+  /** It makes a new photo of another one's edits, and says so itself. */
+  val copies: Boolean = false,
+) {
   companion object {
     val None = EditorServer()
 
@@ -22,7 +26,7 @@ data class EditorServer(val transforms: Boolean = false, val adjust: Boolean = f
       val features = facts.features ?: return None
       val transforms = features.syncRequestTypes?.contains("AssetEditsV1") ?: (version >= ServerVersion(2, 6, 0))
       val gallery = !facts.isStockImmich && version >= SIDE_TABLES
-      return EditorServer(transforms, adjust = transforms && gallery, trim = gallery)
+      return EditorServer(transforms, adjust = transforms && gallery, trim = gallery, copies = transforms && gallery && features.editCopy == true)
     }
 
     /** The release that moved trims out of `asset_edit` (`asset_video_trim`) and brought colours (`asset_image_adjust`). */
@@ -31,7 +35,11 @@ data class EditorServer(val transforms: Boolean = false, val adjust: Boolean = f
 }
 
 /** What the editor offers for one photo. */
-data class EditTools(val transforms: Boolean = false, val adjust: Boolean = false, val trim: Boolean = false) {
+data class EditTools(
+  val transforms: Boolean = false, val adjust: Boolean = false, val trim: Boolean = false,
+  /** Beside saving, what is on the screen can become a photo of its own. */
+  val copies: Boolean = false,
+) {
   val any: Boolean get() = transforms || adjust || trim
   val isVideo: Boolean get() = trim
 
@@ -47,7 +55,7 @@ data class EditTools(val transforms: Boolean = false, val adjust: Boolean = fals
       val tools = when (photo.kind) {
         AssetKind.Image -> {
           val still = photo.isEditableStill
-          EditTools(transforms = still && server.transforms, adjust = still && server.adjust)
+          EditTools(transforms = still && server.transforms, adjust = still && server.adjust, copies = still && server.copies)
         }
         AssetKind.Video -> EditTools(trim = server.trim && (photo.durationMs ?: 0) >= Trim.MIN_LENGTH_MS && !photo.isMotion)
         AssetKind.Other -> EditTools()

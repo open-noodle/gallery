@@ -1,7 +1,7 @@
 # Shared fixtures
 
 Language-neutral JSON that Dart **exports**, Dart **checks**, and both native apps **replay**. Every `expected` value is what the Dart code returned when its
-exporter ran, except in the search files, which were written from the iOS app's tests (below).
+exporter ran, except in the search files, which were written from the iOS app's tests, and the editor's and the collage's, which the web exports (all below).
 
 ```
 gallery-android/fixtures/
@@ -17,6 +17,13 @@ gallery-android/fixtures/
   search_fuzzy/search_fuzzy.json         fuzzy matching and list search, from the iOS build's tests (below)
   search_typing/search_typing.json       the typing panel's list, Return and the widgets' suggestions, from the iOS build's tests
   search_scope/search_scope.json         the people translation and the scope stack (move, back, Library), from the iOS build's tests
+  editor/editor.json                     the editor's colours, looks, Auto, straightening, guide lines and histogram, exported by the web (below)
+  portrait/portrait.json                 the editor's blur and lights by depth, exported by the web (below)
+  markup/markup.json                     where a drawing lies on a photo, neat shapes and the magnifier, exported by the web (below)
+  stickers/stickers.json                 what is one emoji, and its skin tone, exported by the web (below)
+  edit_place/edit_place.json             whether a photo is edited on the server or on the phone, written by hand (below)
+  edit_steps/edit_steps.json             what the History list of the editor calls a step, written by hand (below)
+  collage/collage.json                   the geometry of a collage, exported by the web (below)
 mobile/test/gallery/native_fixtures/     the Dart exporters (they are tests)
 ```
 
@@ -135,6 +142,18 @@ combination whose mixed-radix digits over `inputs` (first input most significant
 - **collection_sort**: a fixture-only case runs every sort mode in both directions on one dataset whose fields rank differently, and the
   exporter checks that no two orders are equal, so a comparator reading the wrong field is caught.
 - **Actions**: see above. Fixture-only cases have ids starting `[fixture-only]`; they have no Dart test behind them.
+
+## Collage (`collage`, exported by the web)
+
+What `web/src/lib/gallery/create/collage.ts` computes, so that a collage looks the same wherever it is made. The web replays the file
+too (`collage-fixture.spec.ts`); after a change there, write it again and review the diff:
+
+```bash
+cd web && node src/lib/gallery/create/export-collage-fixture.ts
+```
+
+Lengths in `expected` are in thousandths of a page unit (a page is 1000 units wide) and views in millionths, rounded to whole numbers with
+halves up. `false`, no turn and no paper are left out of a frame. An unknown layout is drawn as `grid-1`.
 
 ## Search layout (`search_layout`, shared with iOS)
 
@@ -278,3 +297,96 @@ it back: `{same, trail}`.
 Marking a ledger row `fixture` (`gallery-android/parity/files.csv`, `cases.csv`) happens when its case passes in both apps, with
 `kotlin_test: ClassName` in the note; then run `node gallery-android/parity/ledger.mjs check --slice N`. The Dart exporters
 (`mobile/test/gallery/native_fixtures/`) run as part of `mise //mobile:test`; the Gradle `check` runs the Kotlin side in `gallery-android.yml`, which also triggers on `mobile/test/**`.
+
+## Editor (`editor`, exported by the web)
+
+What `web/src/lib/gallery/edit/` computes, so that a photo is edited the same wherever it is done. The web replays the file too
+(`editor-fixture.spec.ts`); after a change there, write it again and review the diff:
+
+```bash
+cd web && node src/lib/gallery/edit/export-editor-fixture.ts
+```
+
+| `fn` | input | expected |
+| --- | --- | --- |
+| `adjustPixels` | `adjust` (only what is not neutral), `width`, `pixels` (red, green, blue), optional `region` (`x y width height` of the crop, 0 to 1) | the pixels. Its colours are those of `native/crates/native_core/tests/fixtures/image_adjust.csv`, which the server's renderer runs |
+| `look` | `look`, `strength`, `invert` | the values that are not neutral |
+| `autoAdjust` | `runs` (`red green blue count`), `invert` | the same |
+| `straightenZoom` | `width`, `height`, `degrees` | millionths |
+| `findStraighten` | `picture`: `kind`, `width`, `height`, `lean`; drawn by the formula in `editor-fixture.ts` | degrees, or null |
+| `guide` | `guide`, `width`, `height` | `[M\|L\|A\|Z, x, y]` in thousandths; an arc names its end |
+| `tones` | `runs` (`red green blue count`) | per colour and in brightness: `tone count height` for each tone there is, the height in thousandths |
+
+## Portrait (`portrait`, exported by the web)
+
+The editor's blur and lights by depth. The web replays the file too (`portrait-fixture.spec.ts`); its pictures are those of
+`native/crates/native_core/tests/fixtures/portrait.csv`, which the server's renderer is held to. Write it again with:
+
+```bash
+cd web && node src/lib/gallery/edit/export-portrait-fixture.ts
+```
+
+| `fn` | input | expected |
+| --- | --- | --- |
+| `drawPortrait` | `photo` (`width`, `height`, `runs` of `red green blue count`), `depth` (`width`, `height`, `values`, 255 nearest), `portrait`, `degrees` the photo is straightened by | every 23rd pixel; a value may be one off |
+| `findAim` | `depth`, `faces` (`left top right bottom` in hundredths) | `[focus, lightX, lightY, lightSize]`, the places in millionths |
+| `depthAt` | `depth`, `x`, `y` | 0 to 100 |
+| `unstraightened` | `x`, `y`, `width`, `height`, `degrees` | `[x, y]` in millionths, on the photo as it was taken |
+| `aperture` | `blur` | its name, as on a lens |
+
+## Markup (`markup`, exported by the web)
+
+Where a drawing lies on a photo that is straightened, mirrored and turned, the shape a line looks like, and the magnifier.
+The web replays the file too (`markup-fixture.spec.ts`); its magnified pictures are those of
+`native/crates/native_core/tests/fixtures/magnify.csv`, which the server's renderer is held to. Write it again with:
+
+```bash
+cd web && node src/lib/gallery/edit/export-markup-fixture.ts
+```
+
+A `view` is `[width, height, degrees straightened, mirrored left to right, mirrored top to bottom, rotation]`. The frame is the
+photo as it is shown before its quarter turns. A mark's `width` is 10 when it has none.
+
+| `fn` | input | expected |
+| --- | --- | --- |
+| `toFrame` | `view`, `places` of the photo | places in the frame, in thousandths |
+| `toPhoto` | `view`, `places` in the frame | places of the photo, in hundred thousandths |
+| `photoMatrix` | `view`, `across`: how wide the picture of the photo is | `a b c d x y`, in millionths |
+| `unitOf` | `view` | a thousandth of the photo's long edge, in millionths |
+| `cornersFor` | `view`, `box` (`x y width height`) | two corners on the photo, in hundred thousandths |
+| `boxOf` | `view`, `mark` | `x y width height`, in thousandths |
+| `markAt` | `view`, `marks`, `places`, `slack` | which mark is there, the highest first; -1 for none |
+| `neaten` | `points` | `kind`, `from`, `to`, or null |
+| `loupeOf` | `mark`, `size` of the photo | `x y radius`, in millionths |
+| `magnify` | `photo` (`width`, `height`, `colors`), `loupes`, `degrees` | all pixels; a value may be one off |
+
+## Stickers (`stickers`, exported by the web)
+
+One emoji on a photo or a collage. The web replays the file too (`stickers-fixture.spec.ts`), and the same command writes the
+emoji to choose from into both apps, from the web's list (`EmojiList.swift`, `EmojiList.kt`):
+
+```bash
+cd web && node src/lib/gallery/edit/export-stickers.ts
+```
+
+| `fn` | input | expected |
+| --- | --- | --- |
+| `isSticker` | `text` | whether it is one emoji and nothing else |
+| `withTone` | `emoji`, `hasTone`, `tone` from 0 (yellow) to 5 (dark) | the emoji with that skin tone |
+
+## Where a photo is edited (`edit_place`, written by hand)
+
+The table of `specs/2026-12-24-edit-on-the-phone-design.md`, for the two apps: the web edits on the server alone.
+
+| `fn` | input | expected |
+| --- | --- | --- |
+| `editPlace` | `kind` (`image`, `video`, `motion`, `animated`, `unsupported`), `onServer`, `onDevice`, `offline`, `edited` (on the server), `trashed`, `locked`, `readOnly` | `server`, `device`, or null for nowhere |
+
+## Steps of the editor (`edit_steps`, written by hand)
+
+What was done between two drafts, as the History list of both apps names it. The web's list is made while editing and covers looks
+and colours alone, so it does not replay this.
+
+| `fn` | input | expected |
+| --- | --- | --- |
+| `editStep` | `before` and `after`, each with what is not as it was taken: `adjust` (amounts, `invert`, `straighten`), `look` (name, strength), `lookColours` (the colours of a look that is none any more), `portrait`, `turn` (`left`, `right`, `flipH`, `flipV`, one after the other), `crop` (`x y width height`, 0 to 1), `ratio`, `trim` (seconds of ten), `marks` (a kind, `sticker`, or `text:words`), `reset` | `step`, with `of` (which one) and `value` (how much) where it has them |

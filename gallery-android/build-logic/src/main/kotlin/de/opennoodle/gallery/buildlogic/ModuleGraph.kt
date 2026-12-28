@@ -5,7 +5,7 @@ package de.opennoodle.gallery.buildlogic
  * listed here, nothing else. A new module needs an entry before it can be built.
  */
 object ModuleGraph {
-  private val ui = setOf(":ui:design", ":ui:map", ":ui:motion", ":ui:timeline")
+  private val ui = setOf(":ui:design", ":ui:editing", ":ui:map", ":ui:motion", ":ui:timeline")
 
   private val allowed: Map<String, Set<String>> = mapOf(
     ":core:model" to emptySet(),
@@ -22,6 +22,8 @@ object ModuleGraph {
     ":ui:motion" to emptySet(),
     ":ui:design" to setOf(":ui:motion"),
     ":ui:timeline" to setOf(":core:api", ":core:image", ":ui:design", ":ui:motion"),
+    // The photo editor's drawing tools and looks, which the collage maker has too. core:rest has their arithmetic.
+    ":ui:editing" to setOf(":core:rest", ":ui:design", ":ui:motion"),
     // The only module that knows what draws maps.
     ":ui:map" to setOf(":core:api", ":ui:design", ":ui:motion"),
     ":bench" to setOf(":app"),

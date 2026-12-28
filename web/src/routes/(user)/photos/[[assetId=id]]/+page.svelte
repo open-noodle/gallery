@@ -13,6 +13,7 @@
   import SetVisibilityAction from '#lib/components/timeline/actions/SetVisibilityAction.svelte';
   import ArchiveAction from '#lib/gallery/actions/ArchiveAction.svelte';
   import FavoriteAction from '#lib/gallery/actions/FavoriteAction.svelte';
+  import CreateCollageAction from '#lib/gallery/create/CreateCollageAction.svelte';
   import FilteredTimelinePage from '#lib/gallery/filtered-timeline/FilteredTimelinePage.svelte';
   import { createPhotosTimeline } from '#lib/gallery/filtered-timeline/photos-timeline.ts';
   import RemoveFromSpaceButton from '#lib/gallery/space-remove/RemoveFromSpaceButton.svelte';
@@ -135,6 +136,7 @@
     {#if assetMultiSelectManager.isAllUserOwned}
       <ButtonContextMenu icon={mdiDotsVertical} title={$t('menu')}>
         <DownloadAction menuItem />
+        <CreateCollageAction />
         <ActionMenuItem action={StackActions.Stack} />
         <ActionMenuItem action={StackActions.Unstack} />
         {#if !filtered.showSearchResults && isLinkActionAvailable}

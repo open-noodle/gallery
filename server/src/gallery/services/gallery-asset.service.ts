@@ -1,25 +1,41 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { isAbsolute } from 'node:path';
+import { Readable } from 'node:stream';
 import { StorageCore } from 'src/cores/storage.core.js';
 import { AssetEditableDto, AssetEditableResponseDto, AssetFavoriteUpdateDto } from 'src/dtos/asset.dto.js';
 import type { AuthDto } from 'src/dtos/auth.dto.js';
-import { AssetType, JobName, Permission } from 'src/enum.js';
+import { AssetType, CacheControl, JobName, Permission } from 'src/enum.js';
 import { AssetSpacesDto, AssetSpacesResponseDto } from 'src/gallery/dtos/asset-spaces.dto.js';
 import {
   AssetImageAdjustDto,
   AssetImageAdjustResponseDto,
   NEUTRAL_IMAGE_ADJUST,
+  hasPortrait,
   isNeutralImageAdjust,
+  mergeImageAdjust,
 } from 'src/gallery/dtos/image-adjust.dto.js';
+import {
+  MAX_PICTURES,
+  type AssetMarkupDto,
+  type AssetMarkupFacesResponseDto,
+  type AssetMarkupResponseDto,
+  type MarkupMark,
+  type MarkupPictures,
+} from 'src/gallery/dtos/markup.dto.js';
 import { AssetVideoTrimDto, AssetVideoTrimResponseDto } from 'src/gallery/dtos/video-trim.dto.js';
 import { checkAssetEditAccess } from 'src/gallery/utils/access-grants.js';
 import { logCrossOwnerEdit } from 'src/gallery/utils/cross-owner-edit.js';
+import { requireEditableImage } from 'src/gallery/utils/editable-image.js';
+import { findEyes } from 'src/gallery/utils/lens-faces.js';
+import { pictureIdsOf, readMarkup } from 'src/gallery/utils/markup.js';
+import { isSpatialSceneEnabled } from 'src/gallery/utils/spatial-scene.js';
 import { AccessRepository } from 'src/repositories/access.repository.js';
 import { AssetFavoriteRepository } from 'src/repositories/asset-favorite.repository.js';
 import { Resource } from 'src/resource-paths.js';
 import { BaseService } from 'src/services/base.service.js';
 import { requireAccess } from 'src/utils/access.js';
-import { isPanorama } from 'src/utils/asset.util.js';
+import { ImmichStreamResponse, type ImmichMediaResponse } from 'src/utils/file.js';
+import { isFacialRecognitionEnabled } from 'src/utils/misc.js';
 
 /**
 #763 canonical write surface for per-user favorites (PUT /assets/favorites), also called by
@@ -193,44 +209,168 @@ export class GalleryAssetService extends BaseService {
   async setAdjust(auth: AuthDto, id: string, dto: AssetImageAdjustDto): Promise<AssetImageAdjustResponseDto> {
     await this.requireAccess({ auth, permission: Permission.AssetEditCreate, ids: [id] });
 
+    const adjust = mergeImageAdjust(await this.imageAdjustRepository.get(id), dto);
+
     // Web sends all-neutral values when the sliders are back at zero: that removes the adjustment.
-    if (isNeutralImageAdjust(dto)) {
+    if (isNeutralImageAdjust(adjust)) {
       await this.removeAdjust(auth, id);
       return { ...NEUTRAL_IMAGE_ADJUST };
     }
 
-    // The same images Immich lets you edit (AssetService.editAsset): the adjusted thumbnails are its edited ones.
-    const asset = await this.assetRepository.getForEdit(id);
-    if (!asset) {
-      throw new BadRequestException('Asset not found');
+    await this.requireAdjustable(id);
+    // The editor asks for the map before it can blur anything, so only another client gets here without one.
+    if (hasPortrait(adjust) && !(await this.imageAdjustRepository.getDepthMap(id))) {
+      throw new BadRequestException('A portrait blur or light needs the depth map of the photo');
     }
 
-    if (asset.type !== AssetType.Image) {
-      throw new BadRequestException('Only images can be adjusted');
-    }
-
-    if (asset.livePhotoVideoId) {
-      throw new BadRequestException('Adjusting live photos is not supported');
-    }
-
-    if (isPanorama(asset)) {
-      throw new BadRequestException('Adjusting panorama images is not supported');
-    }
-
-    const extension = asset.originalPath?.toLowerCase();
-    if (extension?.endsWith('.gif') || extension?.endsWith('.svg')) {
-      throw new BadRequestException('Adjusting GIF or SVG images is not supported');
-    }
-
-    const { exposure, contrast, saturation, invert } = dto;
-    await this.imageAdjustRepository.upsert(id, { exposure, contrast, saturation, invert });
+    await this.imageAdjustRepository.upsert(id, adjust);
     await this.jobRepository.queue({
       name: JobName.AssetEditThumbnailGeneration,
       data: await this.assetEditJobData(auth, id),
     });
     await logCrossOwnerEdit(this.accessRepository, this.sharedSpaceRepository, this.logger, auth, [id]);
 
-    return { exposure, contrast, saturation, invert };
+    return adjust;
+  }
+
+  /**
+  The depth map the Portrait tools draw by, of the photo as it was taken. Made when an editor first asks for it: a job
+  could wait behind a whole library's Spatial Scene maps while someone looks at a spinner.
+  */
+  async getAdjustDepth(auth: AuthDto, id: string): Promise<ImmichMediaResponse> {
+    await this.requireAccess({ auth, permission: Permission.AssetEditCreate, ids: [id] });
+
+    // Kept maps stay usable while Spatial Scene is off, so a saved blur can still be changed.
+    const depth = (await this.imageAdjustRepository.getDepthMap(id)) ?? (await this.createAdjustDepth(id));
+    // Not from storage, which may answer with a redirect to S3: the editor reads the pixels.
+    return new ImmichStreamResponse({
+      stream: Readable.from(depth),
+      length: depth.length,
+      contentType: 'image/png',
+      cacheControl: CacheControl.PrivateWithoutCache,
+    });
+  }
+
+  private async createAdjustDepth(id: string): Promise<Buffer> {
+    const { machineLearning } = await this.getConfig({ withCache: true });
+    if (!isSpatialSceneEnabled(machineLearning)) {
+      throw new BadRequestException('Spatial Scene is disabled');
+    }
+    await this.requireAdjustable(id);
+    const preview = await this.imageAdjustRepository.getOriginalPreview(id);
+    if (!preview) {
+      throw new NotFoundException('Asset has no preview');
+    }
+
+    const { modelName } = machineLearning.spatialScene;
+    try {
+      const { depth } = await this.galleryMachineLearningRepository.estimateDepth(preview, { modelName });
+      const map = Buffer.from(depth, 'base64');
+      await this.imageAdjustRepository.addDepthMap(id, map);
+      return map;
+    } catch (error) {
+      this.logger.error(`Could not make a depth map of asset ${id}: ${error instanceof Error ? error.message : error}`);
+      throw new ServiceUnavailableException('Could not make a depth map');
+    }
+  }
+
+  /** The same images Immich lets you edit (AssetService.editAsset): the adjusted thumbnails are its edited ones. */
+  private async requireAdjustable(id: string) {
+    const asset = await this.assetRepository.getForEdit(id);
+    requireEditableImage(asset);
+  }
+
+  async getMarkup(auth: AuthDto, id: string): Promise<AssetMarkupResponseDto> {
+    await this.requireAccess({ auth, permission: Permission.AssetRead, ids: [id] });
+    const { marks, pictures } = await this.imageAdjustRepository.getMarks(id);
+    return this.mapMarkup(marks, pictures);
+  }
+
+  async setMarkup(auth: AuthDto, id: string, dto: AssetMarkupDto): Promise<AssetMarkupResponseDto> {
+    await this.requireAccess({ auth, permission: Permission.AssetEditCreate, ids: [id] });
+
+    const markup = readMarkup(dto);
+    if (!markup) {
+      await this.removeMarkup(auth, id);
+      return { marks: [] };
+    }
+
+    await this.requireAdjustable(id);
+    const pictures = await this.getPictures(auth, id, markup.marks);
+    await this.imageAdjustRepository.upsertMarkup(id, markup, pictures);
+    await this.jobRepository.queue({
+      name: JobName.AssetEditThumbnailGeneration,
+      data: await this.assetEditJobData(auth, id),
+    });
+    await logCrossOwnerEdit(this.accessRepository, this.sharedSpaceRepository, this.logger, auth, [id]);
+
+    return this.mapMarkup(markup.marks, pictures);
+  }
+
+  private mapMarkup(marks: MarkupMark[], pictures: MarkupPictures): AssetMarkupResponseDto {
+    const entries = Object.entries(pictures);
+    return { marks, ...(entries.length > 0 && { pictures: entries.map(([id, data]) => ({ id, data })) }) };
+  }
+
+  /**
+  The stickers in the marks. The photo keeps its own copy: whoever may edit it can draw it again, also after the sticker
+  was deleted, and nobody else's stickers can be read by putting their id on a photo.
+  */
+  private async getPictures(auth: AuthDto, id: string, marks: MarkupMark[]): Promise<MarkupPictures> {
+    const ids = pictureIdsOf(marks);
+    if (ids.length === 0) {
+      return {};
+    }
+    if (ids.length > MAX_PICTURES) {
+      throw new BadRequestException(`A photo can have at most ${MAX_PICTURES} different stickers of your own`);
+    }
+    const { pictures: kept } = await this.imageAdjustRepository.getMarks(id);
+    const missing = ids.filter((id) => !kept[id]);
+    const own = missing.length > 0 ? await this.imageAdjustRepository.getStickerPictures(auth.user.id, missing) : [];
+    if (own.length !== missing.length) {
+      throw new BadRequestException('Sticker not found');
+    }
+    const added = Object.fromEntries(own.map(({ id, picture }) => [id, picture.toString('base64')]));
+    return Object.fromEntries(ids.map((id) => [id, kept[id] ?? added[id]]));
+  }
+
+  /**
+  Where the eyes are in the photo as it was taken, for a lens to sit on. Looked for each time an editor asks and not
+  kept. Finds nothing while facial recognition is off: the editor then lets people show it the eyes.
+  */
+  async getMarkupFaces(auth: AuthDto, id: string): Promise<AssetMarkupFacesResponseDto> {
+    await this.requireAccess({ auth, permission: Permission.AssetEditCreate, ids: [id] });
+
+    const { machineLearning } = await this.getConfig({ withCache: true });
+    if (!isFacialRecognitionEnabled(machineLearning)) {
+      return { faces: [] };
+    }
+    await this.requireAdjustable(id);
+    const preview = await this.imageAdjustRepository.getOriginalPreview(id);
+    if (!preview) {
+      return { faces: [] };
+    }
+    try {
+      return {
+        faces: findEyes(await this.machineLearningRepository.detectFaces(preview, machineLearning.facialRecognition)),
+      };
+    } catch (error) {
+      this.logger.warn(`Could not find the eyes in asset ${id}: ${error instanceof Error ? error.message : error}`);
+      throw new ServiceUnavailableException('Could not look for faces');
+    }
+  }
+
+  async removeMarkup(auth: AuthDto, id: string): Promise<void> {
+    await this.requireAccess({ auth, permission: Permission.AssetEditDelete, ids: [id] });
+
+    if (await this.imageAdjustRepository.deleteMarkup(id)) {
+      await logCrossOwnerEdit(this.accessRepository, this.sharedSpaceRepository, this.logger, auth, [id]);
+    }
+    // As in `removeAdjust`: clients wait for the edit job.
+    await this.jobRepository.queue({
+      name: JobName.AssetEditThumbnailGeneration,
+      data: await this.assetEditJobData(auth, id),
+    });
   }
 
   async removeAdjust(auth: AuthDto, id: string): Promise<void> {

@@ -49,6 +49,7 @@ import {
 } from 'src/gallery/utils/database.js';
 import { personSidecarColumns } from 'src/gallery/utils/person-sidecar.js';
 import { isExpectedSearchOptionsProbeTimeout } from 'src/gallery/utils/search-options-probe.js';
+import { editsWithStraighten } from 'src/gallery/utils/straighten.js';
 import { inViewerAlbum } from 'src/gallery/utils/viewer-albums.js';
 import {
   AssetSearchBuilderOptions,
@@ -496,13 +497,8 @@ export const tokenizeForSearch = (text: string): string[] => {
 // needed to properly type the return with the EditActionItem discriminated union type
 type AliasedEditActions = AliasedRawBuilder<AssetEditActionItem[], 'edits'>;
 export function withEdits(eb: ExpressionBuilder<DB, 'asset'>): AliasedEditActions {
-  return jsonArrayFrom(
-    eb
-      .selectFrom('asset_edit')
-      .select(['asset_edit.action', 'asset_edit.parameters'])
-      .whereRef('asset_edit.assetId', '=', 'asset.id')
-      .orderBy('asset_edit.sequence', 'asc'),
-  ).as('edits') as AliasedEditActions;
+  // Gallery: with the straightening, which asset_edit cannot hold
+  return editsWithStraighten(eb).as('edits') as AliasedEditActions;
 }
 
 const joinDeduplicationPlugin = new DeduplicateJoinsPlugin();

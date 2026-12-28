@@ -249,6 +249,10 @@ covers off the main thread; `rememberOverviewTitle` is the header, `libraryViewG
 layers (`RenderNode`) at places worked out beforehand: nothing is composed, measured or drawn anew while they move. What D6
 leaves open is `OverviewFlags`. `scrub.Scrubber` is the scrubber of all three: what scrolls is a `Scrubbed`.
 
+`ui:editing` is what the photo editor and the collage maker share: drawing (`MarkupDesk` holds the tools, `MarkupPad` takes the
+finger, `MarkupPanel` shows them), the sticker sheet and the one-tap looks. What is drawn on is a `MarkupPage`, a photo or a page of
+a collage; what this device remembers is behind `MarkupKept`. The rules are in `core:rest`'s `editor` package, without Android.
+
 | | |
 | --- | --- |
 | `./gradlew :ui:timeline:connectedDebugAndroidTest` | the grid with a GPU, a screen reader's tree, a sweep of every state |

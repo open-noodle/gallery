@@ -3,6 +3,7 @@ import CoreModel
 import GalleryStrings
 import SwiftUI
 import UIDesign
+import UIEditing
 import UIMotion
 
 /// Rotate and mirror, and the crop's shapes, as Flutter lays them out.
@@ -33,8 +34,80 @@ struct CropControls: View {
           ForEach(CropRatio.allCases, id: \.self) { ratio in chip(ratio) }
         }
       }
+      if model.support.straighten { straighten }
+      HStack {
+        Button(tr(S.editor_draw_box), systemImage: "rectangle.dashed") {
+          model.isDrawing.toggle()
+          model.services.feel(.tick)
+        }
+        .button(model.isDrawing ? .main : .secondary)
+        .accessibilityAddTraits(model.isDrawing ? .isSelected : [])
+        .accessibilityIdentifier("editor-draw-box")
+        Spacer()
+        guides
+      }
+      if model.isDrawing { hint(S.editor_draw_box_hint) }
     }
     .disabled(!on)
+  }
+
+  @ViewBuilder private var straighten: some View {
+    @Bindable var model = model
+    VStack(alignment: .leading, spacing: 2) {
+      HStack {
+        Text(tr(S.editor_adjust_straighten))
+        Spacer()
+        Text(model.shownDegrees.formatted(.number.precision(.fractionLength(1)).locale(tr.locale.locale)) + "°")
+          .monospacedDigit().foregroundStyle(.secondary)
+      }
+      Slider(value: $model.shownDegrees, in: ImageAdjust.straightenRange, step: 0.1) { model.isStraightening = $0 }
+        .accessibilityLabel(tr(S.editor_adjust_straighten))
+        .accessibilityIdentifier("adjust-straighten")
+    }
+    .contentShape(Rectangle())
+    .onTapGesture(count: 2) { model.shownDegrees = 0 }
+    HStack {
+      Button(tr(S.editor_straighten_auto), systemImage: "level") { Task { await model.straightenAutomatically() } }
+        .button(.secondary)
+        .accessibilityIdentifier("editor-straighten-auto")
+      Spacer()
+    }
+    if let said = model.straightened { hint(said == .already ? S.editor_straighten_already : S.editor_straighten_unclear) }
+  }
+
+  private var guides: some View {
+    Menu {
+      Picker(tr(S.editor_guides), selection: $model.guide.guide) {
+        ForEach(CropGuide.allCases, id: \.self) { guide in Text(tr(name(guide))).tag(guide) }
+      }
+      if model.guide.guide.canTurn {
+        Button(tr(S.editor_guide_turn), systemImage: "arrow.triangle.2.circlepath") {
+          model.guide = CropGuideChoice(model.guide.guide, turn: model.guide.turn + 1)
+        }
+      }
+    } label: {
+      Label(tr(S.editor_guides), systemImage: "grid")
+    }
+    .button(.secondary)
+    .accessibilityValue(tr(name(model.guide.guide)))
+    .accessibilityIdentifier("editor-guides")
+  }
+
+  private func hint(_ text: StringKey) -> some View {
+    Text(tr(text)).font(.footnote).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
+  }
+
+  private func name(_ guide: CropGuide) -> StringKey {
+    switch guide {
+    case .thirds: S.editor_guide_thirds
+    case .golden: S.editor_guide_golden
+    case .squares: S.editor_guide_squares
+    case .center: S.editor_guide_center
+    case .diagonal: S.editor_guide_diagonal
+    case .triangle: S.editor_guide_triangle
+    case .spiral: S.editor_guide_spiral
+    case .none: S.editor_guide_none
+    }
   }
 
   private func icon(_ title: StringKey, _ symbol: String, _ id: String, _ act: @escaping () -> Void) -> some View {
@@ -72,24 +145,75 @@ struct CropControls: View {
   }
 }
 
-/// Exposure, contrast, saturation and invert, previewed at once (the web's Adjust panel).
+/// Auto and the one-tap looks, each shown on the photo itself.
+struct LooksControls: View {
+  let model: EditorModel
+  @State private var pictures: [Look?: CGImage] = [:]
+
+  var body: some View {
+    VStack(spacing: 12) {
+      LookPicker(
+        pictures: pictures, look: model.look, isOriginal: model.look == nil && model.isOriginal, strength: model.lookStrength,
+        hold: model.hold
+      ) { look, strength in
+        if look != model.look { model.services.feel(.tick) }
+        model.choose(look, strength: strength)
+      }
+      HStack {
+        AutoButton(model: model)
+        Spacer()
+      }
+    }
+    .disabled(model.tools[.looks] != .available)
+    .task(id: model.adjust.invert) { pictures = await model.lookPictures() }
+  }
+}
+
+private struct AutoButton: View {
+  let model: EditorModel
+  @Environment(\.strings) private var tr
+
+  var body: some View {
+    Button(tr(S.editor_auto), systemImage: "wand.and.stars") { model.applyAuto() }
+      .button(.secondary)
+      .accessibilityIdentifier("editor-auto")
+  }
+}
+
+/// The colour sliders and invert, previewed at once (the web's Everything panel). An older server knows only the first three.
 struct AdjustControls: View {
   @Bindable var model: EditorModel
   @Environment(\.strings) private var tr
 
   var body: some View {
     VStack(spacing: 10) {
-      slider(S.editor_adjust_exposure, \.exposure, "exposure")
-      slider(S.editor_adjust_contrast, \.contrast, "contrast")
-      slider(S.editor_adjust_saturation, \.saturation, "saturation")
+      HStack {
+        if model.support.looks { AutoButton(model: model) }
+        TonesButton(model: model)
+        Spacer()
+      }
+      if model.support.looks {
+        group(S.editor_light, [.exposure, .contrast, .highlights, .shadows])
+        group(S.color, [.saturation, .vibrance, .warmth, .tint])
+        group(S.editor_effects, [.fade, .vignette])
+      } else {
+        ForEach([ImageAdjust.Amount.exposure, .contrast, .saturation], id: \.self) { slider($0) }
+      }
       Toggle(tr(S.editor_adjust_invert), isOn: $model.adjust.invert).accessibilityIdentifier("adjust-invert")
     }
     .disabled(model.tools[.adjust] != .available)
   }
 
-  private func slider(_ title: StringKey, _ key: WritableKeyPath<ImageAdjust, Double>, _ id: String) -> some View {
-    let value = Binding { model.adjust[keyPath: key] } set: { model.adjust[keyPath: key] = ($0).rounded() }
-    let number = Int(model.adjust[keyPath: key])
+  @ViewBuilder private func group(_ title: StringKey, _ amounts: [ImageAdjust.Amount]) -> some View {
+    Text(tr(title)).font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity, alignment: .leading).padding(.top, 6)
+      .accessibilityAddTraits(.isHeader)
+    ForEach(amounts, id: \.self) { slider($0) }
+  }
+
+  private func slider(_ amount: ImageAdjust.Amount) -> some View {
+    let title = amount.title
+    let value = Binding { model.adjust[amount] } set: { model.set(amount, $0) }
+    let number = Int(model.adjust[amount])
     return VStack(alignment: .leading, spacing: 2) {
       HStack {
         Text(tr(title))
@@ -97,13 +221,13 @@ struct AdjustControls: View {
         Text(number.formatted(.number.sign(strategy: .always(includingZero: false)).locale(tr.locale.locale)))
           .monospacedDigit().foregroundStyle(.secondary)
       }
-      Slider(value: value, in: ImageAdjust.range, step: 1)
+      Slider(value: value, in: amount.range, step: 1, onEditingChanged: model.hold)
         .accessibilityLabel(tr(title))
-        .accessibilityIdentifier("adjust-\(id)")
+        .accessibilityIdentifier("adjust-\(amount.rawValue)")
     }
     // A double tap on its name puts one back, as a double click does on the web.
     .contentShape(Rectangle())
-    .onTapGesture(count: 2) { model.adjust[keyPath: key] = 0 }
+    .onTapGesture(count: 2) { model.set(amount, 0) }
   }
 }
 #endif

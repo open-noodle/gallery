@@ -128,7 +128,7 @@ struct SearchSessionTests {
     // Nothing to search: the Library is searched instead.
     for none in [
       Route.photoList(.trash), .settings, .library, .lockedFolder, .partner(Self.id(9)), .deviceAlbum("x"), .backup, .cleanup,
-      .memory(), .sharedLink(Self.id(1)), .albumActivity(Self.id(1)),
+      .memory(), .sharedLink(Self.id(1)), .albumActivity(Self.id(1)), .create,
     ] {
       #expect(page(none) == .none, "\(none)")
     }

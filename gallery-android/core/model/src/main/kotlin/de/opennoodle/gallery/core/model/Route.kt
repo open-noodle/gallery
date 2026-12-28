@@ -1,5 +1,7 @@
 package de.opennoodle.gallery.core.model
 
+import de.opennoodle.gallery.core.model.create.CollageMaker
+import de.opennoodle.gallery.core.model.create.CreatePhoto
 import kotlinx.serialization.Serializable
 
 /** Destinations, saved as ids so a back stack survives process death. Later slices add theirs. */
@@ -215,6 +217,14 @@ sealed interface Route {
   /** Photos behind the PIN, or the question for it. No link leads here, and nobody is taken back to what was open. */
   @Serializable
   data object LockedFolder : Route
+
+  /** Something new of the viewer's photos: from a sentence, one of today's memories, or picked by hand. */
+  @Serializable
+  data object Create : Route
+
+  /** The collage maker. [count] of the [photos] start out on the page; the others are there to choose from. No link leads here. */
+  @Serializable
+  data class Collage(val photos: List<CreatePhoto>, val title: String = "", val count: Int = CollageMaker.START_COUNT) : Route
 
   companion object {
     /** Pages of the settings, which a wide window shows beside their list. */

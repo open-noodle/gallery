@@ -144,9 +144,11 @@ class ServerConnection(
   fun media(session: Session, path: List<String>, query: List<Pair<String, String>> = emptyList()): Request.Builder =
     request(session, path, query).tag(Media::class.java, Media)
 
-  /** A small picture that is kept outside the image pipeline. Larger ones than [limit] are refused. */
-  suspend fun picture(session: Session, path: List<String>, query: List<Pair<String, String>>, limit: Int): ByteArray = failing({ !network.isConnected() }) {
-    client.newCall(media(session, path, query).build()).read {
+  /** A small picture that is kept outside the image pipeline. Larger ones than [limit] are refused. [patience] is for one the server makes first. */
+  suspend fun picture(
+    session: Session, path: List<String>, query: List<Pair<String, String>>, limit: Int, patience: Duration? = null,
+  ): ByteArray = failing({ !network.isConnected() }) {
+    (if (patience == null) client else client.newBuilder().readTimeout(patience).build()).newCall(media(session, path, query).build()).read {
       when {
         code !in 200..299 -> throw ServerUnavailable(if (isElsewhere) AppError.Unreachable else HttpTransport.errorFor(code, ""), "no picture")
         isPage() -> throw ServerUnavailable(AppError.Unreachable, "not a picture")

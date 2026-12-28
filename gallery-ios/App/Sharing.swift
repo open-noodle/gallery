@@ -8,6 +8,7 @@ import GalleryPhotos
 import ImageIO
 import ShareHandOver
 import SwiftUI
+import Synchronization
 import UIKit
 import UniformTypeIdentifiers
 
@@ -19,6 +20,7 @@ struct SharingParts: Sendable {
   let opened: OpenedFiles
   /// The upload extension's rules, jobs and outcomes.
   let uploadJobs: UploadJobsFolder
+  let watched = WatchedShares()
 
   init() {
     let group = AppBase.info("AppGroup")
@@ -34,6 +36,16 @@ struct SharingParts: Sendable {
     opened = OpenedFiles(AppBase.folder.appendingPathComponent("opened"))
     uploadJobs = UploadJobsFolder(place.appendingPathComponent("Upload"))
   }
+}
+
+/// Hand-overs a page of its own says the end of, such as a collage's: the page for shared files leaves them out. Only while this
+/// process runs: later that page is the only one left to say it.
+final class WatchedShares: Sendable {
+  private let ids = Mutex(Set<String>())
+
+  func insert(_ id: String) { ids.withLock { _ = $0.insert(id) } }
+  func remove(_ id: String) { ids.withLock { _ = $0.remove(id) } }
+  func contains(_ id: String) -> Bool { ids.withLock { $0.contains(id) } }
 }
 
 /// Files opened in the app from elsewhere, kept in the app's own folder until somebody is signed in and uploads or
@@ -181,7 +193,8 @@ final class SharingWiring {
   }
 
   private func show(_ uploads: [SharedUpload]) {
-    let shown = uploads.filter { mine.contains($0.share) || { if case .failed = $0.state { true } else { false } }($0) }
+    let watched = core.sharingParts.watched
+    let shown = uploads.filter { !watched.contains($0.share) }.filter { mine.contains($0.share) || { if case .failed = $0.state { true } else { false } }($0) }
     guard !shown.isEmpty, page.phase != .choosing || !isShowing else { return }
     page.phase = shown.allSatisfy { $0.state == .uploaded || { if case .failed = $0.state { true } else { false } }($0) } ? .over : .sending
     page.notice = nil

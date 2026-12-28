@@ -111,6 +111,18 @@ public struct TransformDraft: Hashable, Sendable {
     shownCrop = r
   }
 
+  /// A box drawn by a finger from one place to another, as seen, at least `least` wide and high. It has no shape to keep.
+  public mutating func draw(from a: (x: Double, y: Double), to b: (x: Double, y: Double), least: (width: Double, height: Double)) {
+    func side(_ from: Double, _ to: Double, _ least: Double) -> (start: Double, size: Double) {
+      let from = min(max(from, 0), 1), to = min(max(to, 0), 1)
+      let size = min(max(abs(to - from), least, Self.smallest), 1)
+      return (min(max(to < from ? from - size : from, 0), 1 - size), size)
+    }
+    let across = side(a.x, b.x, least.width), down = side(a.y, b.y, least.height)
+    ratio = .free
+    shownCrop = UnitRect(x: across.start, y: down.start, width: across.size, height: down.size)
+  }
+
   /// Which sides a handle moves: -1 the left or top, 1 the right or bottom, 0 neither.
   public struct Handle: Hashable, Sendable {
     public let x: Int

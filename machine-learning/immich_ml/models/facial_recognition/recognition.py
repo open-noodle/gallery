@@ -67,6 +67,9 @@ class FaceRecognizer(InferenceModel[FaceRecognitionOptions]):
                 "boundingBox": {"x1": x1, "y1": y1, "x2": x2, "y2": y2},
                 "embedding": serialize_np_array(embedding),
                 "score": score,
+                "landmarks": landmarks.tolist(),
             }
-            for (x1, y1, x2, y2), embedding, score in zip(faces["boxes"], embeddings, faces["scores"])
+            for (x1, y1, x2, y2), embedding, score, landmarks in zip(
+                faces["boxes"], embeddings, faces["scores"], faces["landmarks"]
+            )
         ]

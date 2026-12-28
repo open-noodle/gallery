@@ -40,7 +40,9 @@
         "asset_duplicate_checksum_assetId_fkey",
         "asset_favorite_assetId_fkey",
         "asset_image_adjust_assetId_fkey",
+        "asset_image_depth_assetId_fkey",
         "asset_job_status_gallery_assetId_fkey",
+        "asset_markup_assetId_fkey",
         "asset_quality_assetId_fkey",
         "asset_spatial_scene_assetId_fkey",
         "asset_spatial_scene_offer_assetId_fkey",
@@ -124,7 +126,8 @@
         "shared_space_person_nameSetById_fkey",
         "shared_space_withheld_names_userId_fkey",
         "user_group_createdById_fkey",
-        "user_group_member_userId_fkey"
+        "user_group_member_userId_fkey",
+        "user_sticker_ownerId_fkey"
       ]
     }
   }

@@ -1,6 +1,8 @@
 #[cfg(feature = "codecs")]
 pub use codecs;
 #[cfg(feature = "server")]
+pub mod bend;
+#[cfg(feature = "server")]
 pub mod colour;
 #[cfg(feature = "convert")]
 pub mod convert;
@@ -14,6 +16,10 @@ pub mod ictcp;
 pub mod image;
 #[cfg(feature = "server")]
 pub mod io;
+#[cfg(feature = "server")]
+pub mod markup;
+#[cfg(feature = "server")]
+pub mod portrait;
 #[cfg(feature = "server")]
 pub mod raw;
 #[cfg(feature = "rotate")]

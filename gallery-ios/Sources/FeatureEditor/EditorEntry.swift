@@ -22,6 +22,11 @@ import UIMotion
     return editorTools(facts, services.support()).offersAny
   }
 
+  /// The photo to edit on this device; nil when the server edits it, or nobody does.
+  public func onDevice(_ row: ViewerRow) -> PhotoHere? {
+    editPlace(services.facts(row)) == .device ? PhotoHere(row) : nil
+  }
+
   /// The server's answer for somebody else's photo; asks for it the first time.
   private func answer(_ row: ViewerRow) -> Bool? {
     guard let id = row.ref.remote, row.owner != services.user() else { return nil }
