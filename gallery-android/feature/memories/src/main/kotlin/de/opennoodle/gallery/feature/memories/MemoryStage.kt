@@ -70,6 +70,9 @@ class MemoryStage(
   val clips: ClipSources,
   val actions: MemoryActions,
   val online: StateFlow<Boolean>,
+  val recaps: RecapPorts = RecapPorts.None,
+  /** Whether photos share pages in a memory that opens now. */
+  private val isCollage: () -> Boolean = { true },
 ) {
   /** What is open. Null: nothing is. */
   var play by mutableStateOf<MemoryPlay?>(null)
@@ -78,14 +81,32 @@ class MemoryStage(
   /** A link leads to one that is not here. */
   var isMissing by mutableStateOf(false)
 
+  /** The recap that is open. Never together with a memory. */
+  var recap by mutableStateOf<OpenRecap?>(null)
+    private set
+
   private var waiting: Saved? = null
+
+  /** The recap of a [year] or, with none, of all time. */
+  fun openRecap(year: Int?) {
+    if (play != null || recap != null) return
+    waiting = null
+    isMissing = false
+    recap = OpenRecap(year)
+  }
+
+  internal fun closed(one: OpenRecap) {
+    if (recap !== one) return
+    recap = null
+    pictures.playerClosed()
+  }
 
   /** Everything in the lane and in the list opens here. Says whether it did. */
   fun open(list: List<Memory>, k: Int, cards: MemoryCards?): Boolean {
-    if (play != null || k !in list.indices) return false
+    if (play != null || recap != null || k !in list.indices) return false
     waiting = null
     isMissing = false
-    play = MemoryPlay(list, k, 0, cards, pictures)
+    play = MemoryPlay(list, k, 0, cards, pictures, isCollage())
     return true
   }
 
@@ -107,6 +128,7 @@ class MemoryStage(
     if (found.isEmpty()) isMissing = true else {
       // Whatever else was open gives way to it.
       play = null
+      recap = null
       open(found, 0, null)
     }
   }
@@ -120,6 +142,7 @@ class MemoryStage(
   private data class Saved(val ids: List<RemoteId>, val at: Int, val photo: Int)
 
   internal fun save(): ArrayList<String>? {
+    recap?.let { return arrayListOf(RECAP, it.year?.toString().orEmpty(), "${it.page}") }
     val (ids, at, photo) = waiting ?: play?.let { Saved(it.memories.map { one -> one.id }, it.at, it.photo) } ?: return null
     // What the system keeps is small: those around the one that is seen.
     val from = (at - KEPT / 2).coerceAtLeast(0)
@@ -128,6 +151,10 @@ class MemoryStage(
   }
 
   internal fun restore(from: List<String>) {
+    if (from[0] == RECAP) {
+      if (play == null) recap = OpenRecap(from[1].toIntOrNull(), from[2].toIntOrNull() ?: 0)
+      return
+    }
     val ids = from.drop(2).mapNotNull(RemoteId::parse)
     if (play != null || ids.isEmpty()) return
     waiting = Saved(ids, from[0].toIntOrNull() ?: 0, from[1].toIntOrNull() ?: 0)
@@ -141,13 +168,14 @@ class MemoryStage(
     waiting = null
     val wanted = ids.getOrNull(at)
     val k = if (wanted == null) found.size else found.indexOfFirst { it.id == wanted }
-    if (found.isNotEmpty() && k >= 0 && play == null) play = MemoryPlay(found, k, photo, null, pictures)
+    if (found.isNotEmpty() && k >= 0 && play == null) play = MemoryPlay(found, k, photo, null, pictures, isCollage())
   }
 
   private companion object {
     const val LINK_MS = 6_000L
     const val PRELOAD = 1080
     const val KEPT = 100
+    const val RECAP = "recap"
   }
 }
 

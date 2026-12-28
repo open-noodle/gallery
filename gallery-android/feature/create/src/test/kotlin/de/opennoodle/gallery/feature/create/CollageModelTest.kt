@@ -1,0 +1,117 @@
+package de.opennoodle.gallery.feature.create
+
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import de.opennoodle.gallery.core.model.AppError
+import de.opennoodle.gallery.core.model.AppException
+import de.opennoodle.gallery.core.model.create.CollageMaker
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.time.Instant
+import java.time.ZoneId
+import java.util.Locale
+
+@RunWith(AndroidJUnit4::class)
+class CollageModelTest {
+  private lateinit var ports: FakePorts
+
+  private fun CoroutineScope.model(count: Int): CollageModel {
+    ports = FakePorts(this)
+    return CollageModel(ports, CollageMaker.of(photos(1..count))!!)
+  }
+
+  @Test
+  fun `saves it once until it changes`() = runBlocking {
+    val model = model(4)
+    ports.onSave = { if (ports.saved.size == 1) CollageOutcome.Uploaded else CollageOutcome.Waiting }
+    model.save()!!.join()
+    assertEquals(CollageModel.Saving.Done(CollageOutcome.Uploaded), model.saving)
+    val (jpeg, name) = ports.saved.single()
+    assertEquals(listOf(0xFF, 0xD8), jpeg.take(2).map { it.toInt() and 0xFF })
+    assertTrue(name, Regex("collage-\\d{4}-\\d\\d-\\d\\d-\\d{6}\\.jpg").matches(name))
+    model.change { it.select(0) }
+    assertEquals("selecting a frame changes nothing of it", CollageModel.Saving.Done(CollageOutcome.Uploaded), model.saving)
+    model.change { it.with(it.design.copy(title = "Iceland")) }
+    assertEquals(CollageModel.Saving.None, model.saving)
+    model.save()!!.join()
+    assertEquals(CollageModel.Saving.Done(CollageOutcome.Waiting), model.saving)
+  }
+
+  @Test
+  fun `what was changed while it is saved is not saved yet, and a second tap does nothing`() = runBlocking {
+    val model = model(2)
+    val gate = CompletableDeferred<Unit>()
+    ports.onSave = {
+      gate.await()
+      CollageOutcome.Uploaded
+    }
+    val saving = model.save()!!
+    assertNull(model.save())
+    model.change { it.with(it.design.copy(gap = 30.0)) }
+    assertEquals(CollageModel.Saving.Busy, model.saving)
+    gate.complete(Unit)
+    saving.join()
+    assertEquals(CollageModel.Saving.None, model.saving)
+  }
+
+  @Test
+  fun `a large picture that cannot be had is replaced, and no picture at all fails`() = runBlocking {
+    val model = model(2)
+    ports.onPicture = { _, size -> if (size is CreatePictureSize.Saved) throw AppException(AppError.Gone) else picture(40, 30, 0x808080) }
+    model.save()!!.join()
+    assertEquals(CollageModel.Saving.Done(CollageOutcome.Uploaded), model.saving)
+    assertEquals(2, ports.pictured.count { it.second == CreatePictureSize.Page })
+    ports.onPicture = { _, _ -> throw AppException(AppError.Offline) }
+    model.change { it.with(it.design.copy(gap = 30.0)) }
+    model.save()!!.join()
+    assertEquals(CollageModel.Saving.Failed, model.saving)
+  }
+
+  @Test
+  fun `one that cannot be kept fails`() = runBlocking {
+    val model = model(2)
+    ports.onSave = { throw AppException(AppError.Quota) }
+    model.save()!!.join()
+    assertEquals(CollageModel.Saving.Failed, model.saving)
+    ports.onPicture = { _, _ -> throw OutOfMemoryError() }
+    model.save()!!.join()
+    assertEquals("too large for this phone", CollageModel.Saving.Failed, model.saving)
+  }
+
+  @Test
+  fun `loads the pictures of the page, and asks again for one that failed`() = runBlocking {
+    val model = model(8)
+    ports.onPicture = { photo, _ -> if (photo.id == id(1)) throw AppException(AppError.Offline) else picture(40, 30, 0x808080) }
+    model.load()
+    assertEquals(model.maker.chosen.toSet() - id(1), model.pictures.keys.toSet())
+    ports.onPicture = { _, _ -> picture(40, 30, 0x808080) }
+    ports.pictured.clear()
+    model.load()
+    assertEquals("the others are here", listOf(id(1)), ports.pictured.map { it.first })
+  }
+
+  @Test
+  fun `the file's name is the same in every language`() {
+    val before = Locale.getDefault()
+    try {
+      Locale.setDefault(Locale.forLanguageTag("ar-SA-u-ca-islamic-nu-arab"))
+      assertEquals("collage-2025-12-24-120405.jpg", CollageModel.fileName(Instant.ofEpochSecond(1_766_577_845), ZoneId.of("UTC")))
+    } finally {
+      Locale.setDefault(before)
+    }
+  }
+
+  @Test
+  fun `the page outlives the process`() = runBlocking {
+    val model = model(8)
+    model.change { it.zoom(0, 3.0).with(it.design.copy(title = "Iceland")) }
+    val saver = CollageModel.saver(ports)
+    val kept = with(saver) { Savable.save(model) }!!
+    assertEquals(model.maker, saver.restore(kept)!!.maker)
+  }
+}

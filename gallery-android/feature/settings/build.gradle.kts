@@ -10,6 +10,10 @@ plugins {
 val featureMessage = tasks.register<CopyAssets>("featureMessage") {
   files.from(layout.settingsDirectory.file("../mobile/assets/feature_message/person_picture.webp"))
   files.from(layout.settingsDirectory.file("../mobile/assets/feature_message/person_search.webp"))
+  files.from(layout.settingsDirectory.file("../mobile/assets/feature_message/year_recaps.webp"))
+  files.from(layout.settingsDirectory.file("../mobile/assets/feature_message/create_collages.webp"))
+  files.from(layout.settingsDirectory.file("../mobile/assets/feature_message/made_for_you.webp"))
+  files.from(layout.settingsDirectory.file("../mobile/assets/feature_message/films_with_music.webp"))
   folder = "feature_message"
   output = layout.buildDirectory.dir("feature-message")
 }

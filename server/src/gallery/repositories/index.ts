@@ -1,7 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { CleanupRepository } from 'src/gallery/repositories/cleanup.repository.js';
+import { CreationRepository } from 'src/gallery/repositories/creation.repository.js';
 import { DataSaverVideoRepository } from 'src/gallery/repositories/data-saver-video.repository.js';
 import { FaceSearchRepository } from 'src/gallery/repositories/face-search.repository.js';
+import { FilmRepository } from 'src/gallery/repositories/film.repository.js';
 import { FilterSuggestionRepository } from 'src/gallery/repositories/filter-suggestion.repository.js';
 import { GalleryAssetRepository } from 'src/gallery/repositories/gallery-asset.repository.js';
 import { GalleryDuplicateRepository } from 'src/gallery/repositories/gallery-duplicate.repository.js';
@@ -13,6 +15,7 @@ import { MemoryRuleAssetRepository } from 'src/gallery/repositories/memory-rule-
 import { PersonCoverRepository } from 'src/gallery/repositories/person-cover.repository.js';
 import { PetFaceRepository } from 'src/gallery/repositories/pet-face.repository.js';
 import { QueueMaintenanceRepository } from 'src/gallery/repositories/queue-maintenance.repository.js';
+import { RecapRepository } from 'src/gallery/repositories/recap.repository.js';
 import { SmartFacetRepository } from 'src/gallery/repositories/smart-facet.repository.js';
 import { SpaceAlbumRepository } from 'src/gallery/repositories/space-album.repository.js';
 import { SpatialSceneRepository } from 'src/gallery/repositories/spatial-scene.repository.js';
@@ -64,6 +67,9 @@ export const GALLERY_REPOSITORY_DEPENDENCIES = [
   DataSaverVideoRepository,
   VideoFaceRepository,
   PersonCoverRepository,
+  CreationRepository,
+  RecapRepository,
+  FilmRepository,
 ] as const;
 
 // Every fork repository a service needs, injected into upstream's BaseService as one constructor parameter.
@@ -101,5 +107,8 @@ export class GalleryRepositories {
     public dataSaverVideoRepository: DataSaverVideoRepository,
     public videoFaceRepository: VideoFaceRepository,
     public personCoverRepository: PersonCoverRepository,
+    public creationRepository: CreationRepository,
+    public recapRepository: RecapRepository,
+    public filmRepository: FilmRepository,
   ) {}
 }

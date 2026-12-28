@@ -1,7 +1,20 @@
+import de.opennoodle.gallery.buildlogic.CopyAssets
+
 plugins {
   id("gallery.android-library")
   id("gallery.compose")
   id("gallery.ui-test")
+}
+
+// The coasts of a recap's map: Natural Earth, 1:110m, which is in the public domain. The web's own file.
+val coasts = tasks.register<CopyAssets>("recapCoasts") {
+  files.from(layout.settingsDirectory.file("../web/src/lib/gallery/recap/land.json"))
+  folder = "recap"
+  output = layout.buildDirectory.dir("recap-coasts")
+}
+
+androidComponents.onVariants { variant ->
+  variant.sources.assets?.addGeneratedSourceDirectory(coasts) { it.output }
 }
 
 dependencies {
@@ -10,11 +23,20 @@ dependencies {
   implementation(project(":core:rest"))
   implementation(project(":ui:design"))
   implementation(project(":ui:motion"))
+  implementation(project(":ui:music"))
   implementation(libs.activity.compose)
   implementation(libs.androidx.core)
   implementation(libs.compose.material3)
   implementation(libs.coroutines.android)
   implementation(libs.lifecycle.runtime.compose)
   implementation(libs.media3.exoplayer)
+  testImplementation(project(":testing:fixtures"))
   testImplementation(libs.coroutines.test)
+}
+
+// How photos share a page and which music suits, as the web and iOS replay it too.
+tasks.withType<Test>().configureEach {
+  val fixtures = layout.settingsDirectory.dir("fixtures")
+  systemProperty("gallery.fixtures.dir", fixtures.asFile.path)
+  inputs.dir(fixtures.dir("memory_collage")).withPropertyName("memoryCollageFixtures")
 }

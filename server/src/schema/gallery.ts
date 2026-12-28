@@ -14,6 +14,9 @@ import { AssetSpatialSceneTable } from 'src/schema/tables/asset-spatial-scene.ta
 import { AssetVideoTrimTable } from 'src/schema/tables/asset-video-trim.table.js';
 import { CleanupDayReviewTable } from 'src/schema/tables/cleanup-day-review.table.js';
 import { CleanupDecisionTable } from 'src/schema/tables/cleanup-decision.table.js';
+import { CreationAssetTable } from 'src/schema/tables/creation-asset.table.js';
+import { CreationRuleTable } from 'src/schema/tables/creation-rule.table.js';
+import { CreationTable } from 'src/schema/tables/creation.table.js';
 import { FaceIdentityFaceTable } from 'src/schema/tables/face-identity-face.table.js';
 import { FaceIdentityFavoriteAuditTable } from 'src/schema/tables/face-identity-favorite-audit.table.js';
 import { FaceIdentityFavoriteTable } from 'src/schema/tables/face-identity-favorite.table.js';
@@ -22,6 +25,7 @@ import { FacePersonVerdictTable } from 'src/schema/tables/face-person-verdict.ta
 import { FaceRepairDeclineTable } from 'src/schema/tables/face-repair-decline.table.js';
 import { FaceRepairScanFlaggedFaceTable } from 'src/schema/tables/face-repair-scan-flagged-face.table.js';
 import { FaceRepairScanTable } from 'src/schema/tables/face-repair-scan.table.js';
+import { FilmTable } from 'src/schema/tables/film.table.js';
 import { LibraryAssetAuditTable } from 'src/schema/tables/library-asset-audit.table.js';
 import { LibraryAuditTable } from 'src/schema/tables/library-audit.table.js';
 import { LibraryUserTable } from 'src/schema/tables/library-user.table.js';
@@ -135,6 +139,10 @@ export const galleryTables = [
   UserGroupTable,
   UserGroupMemberTable,
   StorageMigrationLogTable,
+  CreationRuleTable,
+  CreationTable,
+  CreationAssetTable,
+  FilmTable,
 ];
 
 export interface GalleryDB {
@@ -205,4 +213,8 @@ export interface GalleryDB {
   user_group: UserGroupTable;
   user_group_member: UserGroupMemberTable;
   storage_migration_log: StorageMigrationLogTable;
+  creation: CreationTable;
+  creation_asset: CreationAssetTable;
+  creation_rule: CreationRuleTable;
+  film: FilmTable;
 }

@@ -314,7 +314,7 @@ class BenchApp(private val activity: ComponentActivity, val core: FakeCore, val 
   )
   private val people = PeopleModel(work, collections, settings, collectionContext, fixed = PeopleQuery())
 
-  /** Library's rows in the order of `Registry.library`. */
+  /** Library's rows in the order of `Registry.library`, but for Create, which needs a server to describe to. */
   private val rows = listOf(
     listRows(library, PhotoList.RecentlyTaken, PhotoList.Archive),
     lockedRows(flowOf(capabilities)),

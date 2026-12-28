@@ -14,6 +14,9 @@ public final class MemoryLaneView: UIView, UIScrollViewDelegate, MemoryPlaces {
   private let words: MemoryWords
   private var cards: [Card] = []
   private(set) var list: [Memory] = []
+  private var extraCards: [ExtraCard] = []
+  private var extras: [MemoryExtra] = []
+  private var openExtra: (RemoteId) -> Void = { _ in }
   private let isRightToLeft: Bool
   private let open: ([Memory], Int, any MemoryPlaces) -> Void
   private var isPlaced = false
@@ -24,6 +27,7 @@ public final class MemoryLaneView: UIView, UIScrollViewDelegate, MemoryPlaces {
     self.init(
       model.ports.pictures, model.words, strings: model.ports.strings, isRightToLeft: isRightToLeft ?? model.ports.strings.locale.isRightToLeft
     ) { [weak model] list, index, places in model?.open(list, at: index, from: places) }
+    openExtra = { [weak model] in model?.openExtra($0) }
     follow(model)
   }
 
@@ -56,6 +60,7 @@ public final class MemoryLaneView: UIView, UIScrollViewDelegate, MemoryPlaces {
   private func follow(_ model: MemoriesModel) {
     withObservationTracking {
       set(model.lane)
+      set(extras: model.extras)
     } onChange: { [weak self, weak model] in
       DispatchQueue.main.async { MainActor.assumeIsolated { if let self, let model { self.follow(model) } } }
     }
@@ -80,6 +85,27 @@ public final class MemoryLaneView: UIView, UIScrollViewDelegate, MemoryPlaces {
     setNeedsLayout()
   }
 
+  /// After the memories.
+  func set(extras new: [MemoryExtra]) {
+    if new == extras { return }
+    let known = Dictionary(zip(extras.map(\.id), extraCards)) { first, _ in first }
+    extras = new
+    extraCards.forEach { $0.removeFromSuperview() }
+    extraCards = new.map { extra in
+      let card = known[extra.id] ?? ExtraCard()
+      card.set(extra)
+      card.act = { [weak self] in
+        if Fingers.several { return }
+        Haptics.shared.play(.tick)
+        self?.openExtra(extra.id)
+      }
+      scroll.addSubview(card)
+      return card
+    }
+    isPlaced = false
+    setNeedsLayout()
+  }
+
   private func tapped(_ index: Int) {
     // Two fingers rarely land together: the first would pass for a tap.
     if Fingers.several { return }
@@ -93,9 +119,10 @@ public final class MemoryLaneView: UIView, UIScrollViewDelegate, MemoryPlaces {
     scroll.frame = bounds
     let width = bounds.width > MemoryShape.wideLane ? MemoryShape.wideCard : MemoryShape.card, gap = MemoryShape.cardGap
     let height = bounds.height - MemoryShape.cardBelow
-    let total = Double(cards.count) * (width + gap) - gap + 2 * MemoryShape.edge
+    let all = cards as [PressedCard] + extraCards
+    let total = Double(all.count) * (width + gap) - gap + 2 * MemoryShape.edge
     scroll.contentSize = CGSize(width: max(bounds.width, total), height: bounds.height)
-    for (index, card) in cards.enumerated() {
+    for (index, card) in all.enumerated() {
       let x = MemoryShape.edge + Double(index) * (width + gap)
       let frame = CGRect(x: isRightToLeft ? scroll.contentSize.width - x - width : x, y: MemoryShape.cardTop, width: width, height: height)
       // Not its frame: it may be pressed in.
@@ -152,9 +179,94 @@ public final class MemoryLaneView: UIView, UIScrollViewDelegate, MemoryPlaces {
 
   // MARK: A card
 
-  final class Card: UIControl {
+  /// It gives way under a finger.
+  class PressedCard: UIControl {
     var act: () -> Void = {}
-    private let box = UIView(), image = UIImageView(), shade = CAGradientLayer(), title = UILabel(), cake = UIImageView()
+
+    init(_ identifier: String) {
+      super.init(frame: .zero)
+      isAccessibilityElement = true
+      accessibilityTraits = .button
+      accessibilityIdentifier = identifier
+      addAction(UIAction { [weak self] _ in self?.act() }, for: .touchUpInside)
+    }
+
+    required init?(coder: NSCoder) { nil }
+
+    static func box() -> UIView {
+      let box = UIView()
+      box.isUserInteractionEnabled = false
+      box.clipsToBounds = true
+      box.layer.cornerRadius = MemoryShape.cardCorner
+      box.layer.cornerCurve = .continuous
+      return box
+    }
+
+    static func title() -> UILabel {
+      let title = UILabel()
+      title.textColor = .white
+      title.numberOfLines = 2
+      title.adjustsFontForContentSizeCategory = true
+      // As large as two lines of it fit a card.
+      title.maximumContentSizeCategory = .accessibilityLarge
+      title.font = UIFontMetrics(forTextStyle: .body).scaledFont(for: .systemFont(ofSize: 17, weight: .bold))
+      return title
+    }
+
+    /// At the bottom, in at most two lines.
+    func place(_ title: UILabel) {
+      let room = CGSize(width: bounds.width - 28, height: bounds.height - 26), size = title.sizeThatFits(room)
+      title.frame = CGRect(x: 14, y: bounds.height - min(size.height, room.height) - 13, width: room.width, height: min(size.height, room.height))
+    }
+
+    override var isHighlighted: Bool {
+      didSet {
+        if isHighlighted == oldValue { return }
+        let scale = isHighlighted ? MemoryShape.press : 1
+        let was = layer.presentation()?.transform ?? layer.transform
+        layer.transform = CATransform3DMakeScale(scale, scale, 1)
+        if MotionPolicy.system.reduced { return }
+        layer.add((isHighlighted ? Motion.snappy : Motion.bouncy).layer("transform", from: was), forKey: "press")
+      }
+    }
+  }
+
+  /// All of its picture, over the same picture out of focus: it does not drift, as nothing of it is cut off.
+  final class ExtraCard: PressedCard {
+    private let box = box(), back = UIImageView(), blur = UIVisualEffectView(effect: UIBlurEffect(style: .systemThinMaterialDark))
+    private let image = UIImageView(), title = title(), mark = UIImageView(image: UIImage(systemName: "wand.and.stars"))
+
+    init() {
+      super.init("creation-card")
+      addSubview(box)
+      back.contentMode = .scaleAspectFill
+      image.contentMode = .scaleAspectFit
+      mark.tintColor = .white
+      for view in [back, blur, image, title, mark] { box.addSubview(view) }
+    }
+
+    required init?(coder: NSCoder) { nil }
+
+    func set(_ extra: MemoryExtra) {
+      let picture = UIImage(cgImage: extra.image)
+      (back.image, image.image, title.text, accessibilityLabel) = (picture, picture, extra.title, extra.label)
+      setNeedsLayout()
+    }
+
+    override func layoutSubviews() {
+      super.layoutSubviews()
+      box.frame = bounds
+      (back.frame, blur.frame) = (bounds, bounds)
+      place(title)
+      let side = mark.intrinsicContentSize, isRight = effectiveUserInterfaceLayoutDirection == .rightToLeft
+      mark.frame = CGRect(x: isRight ? bounds.width - 12 - side.width : 12, y: 12, width: side.width, height: side.height)
+      let top = mark.frame.maxY + 8
+      image.frame = CGRect(x: 12, y: top, width: bounds.width - 24, height: max(0, title.frame.minY - 10 - top))
+    }
+  }
+
+  final class Card: PressedCard {
+    private let box = box(), image = UIImageView(), shade = CAGradientLayer(), title = title(), cake = UIImageView()
     private var photo: MemoryPhoto?
     private var pictures: MemoryPictures?
     private var task: Task<Void, Never>?
@@ -163,30 +275,16 @@ public final class MemoryLaneView: UIView, UIScrollViewDelegate, MemoryPlaces {
     var drift = 0.0 { didSet { image.transform = CGAffineTransform(translationX: -drift * MemoryShape.cardDrift, y: 0) } }
 
     init() {
-      super.init(frame: .zero)
-      box.isUserInteractionEnabled = false
-      box.clipsToBounds = true
-      box.layer.cornerRadius = MemoryShape.cardCorner
-      box.layer.cornerCurve = .continuous
+      super.init("memory-card")
       addSubview(box)
       image.contentMode = .scaleAspectFill
       box.addSubview(image)
       shade.locations = [0.45, 1]
       box.layer.addSublayer(shade)
-      title.textColor = .white
-      title.numberOfLines = 2
-      title.adjustsFontForContentSizeCategory = true
-      // As large as two lines of it fit a card.
-      title.maximumContentSizeCategory = .accessibilityLarge
-      title.font = UIFontMetrics(forTextStyle: .body).scaledFont(for: .systemFont(ofSize: 17, weight: .bold))
       box.addSubview(title)
       cake.image = UIImage(systemName: "birthday.cake.fill")
       cake.tintColor = .white
       box.addSubview(cake)
-      isAccessibilityElement = true
-      accessibilityTraits = .button
-      accessibilityIdentifier = "memory-card"
-      addAction(UIAction { [weak self] _ in self?.act() }, for: .touchUpInside)
     }
 
     required init?(coder: NSCoder) { nil }
@@ -241,23 +339,10 @@ public final class MemoryLaneView: UIView, UIScrollViewDelegate, MemoryPlaces {
       CATransaction.setDisableActions(true)
       shade.frame = bounds
       CATransaction.commit()
-      let room = CGSize(width: bounds.width - 28, height: bounds.height - 26)
-      let size = title.sizeThatFits(CGSize(width: room.width, height: room.height))
-      title.frame = CGRect(x: 14, y: bounds.height - min(size.height, room.height) - 13, width: room.width, height: min(size.height, room.height))
+      place(title)
       let side = cake.intrinsicContentSize
       let isRight = effectiveUserInterfaceLayoutDirection == .rightToLeft
       cake.frame = CGRect(x: isRight ? bounds.width - 14 - side.width : 14, y: title.frame.minY - side.height - 4, width: side.width, height: side.height)
-    }
-
-    override var isHighlighted: Bool {
-      didSet {
-        if isHighlighted == oldValue { return }
-        let scale = isHighlighted ? MemoryShape.press : 1
-        let was = layer.presentation()?.transform ?? layer.transform
-        layer.transform = CATransform3DMakeScale(scale, scale, 1)
-        if MotionPolicy.system.reduced { return }
-        layer.add((isHighlighted ? Motion.snappy : Motion.bouncy).layer("transform", from: was), forKey: "press")
-      }
     }
   }
 }

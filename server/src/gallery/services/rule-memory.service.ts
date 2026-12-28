@@ -149,6 +149,8 @@ export class RuleMemoryService extends BaseService {
         }
       }
     });
+
+    await this.jobRepository.queue({ name: JobName.CreationGenerate });
   }
 
   /**

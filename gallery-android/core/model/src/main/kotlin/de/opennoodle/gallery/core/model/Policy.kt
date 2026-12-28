@@ -27,6 +27,9 @@ enum class Capability {
   /** Photos with a depth map may be seen in depth (Spatial Scene); the administrator turns it on and off. */
   SpatialScene,
 
+  /** A film may have videos in it. The first films of a Gallery server were of photos only. */
+  FilmVideos,
+
   /** Crop, rotate and mirror on the server (`/assets/{id}/edits`), from Immich 2.6.0. */
   AssetEdits,
 

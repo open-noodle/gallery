@@ -1,5 +1,6 @@
 import { SystemConfig } from 'src/dtos/config.dto.js';
-import { JobName, SystemMetadataKey } from 'src/enum.js';
+import { JobName, SystemMetadataKey, type FilmShape } from 'src/enum.js';
+import type { FilmClipDto } from 'src/gallery/dtos/film.dto.js';
 import type { IBaseJob, IDeferrableJob, IDelayedJob, IEntityJob, INightlyJob } from 'src/types.js';
 
 // Fork job payloads, memory data and system-metadata keys, merged into upstream's src/types.ts with one re-export,
@@ -13,6 +14,17 @@ export interface IAssetDetectFacesJob extends IEntityJob {
 export interface IAssetEditJob extends IEntityJob {
   /** Server-set recipient of a cross-owner edit; never supplied by a client DTO. */
   initiatorId?: string;
+}
+
+export interface IFilmJob extends IEntityJob {
+  assetIds: string[];
+  shape: FilmShape;
+  hold: number;
+  clips?: FilmClipDto[];
+  hasClipSound?: boolean;
+  loopSamples?: number;
+  hasMusic: boolean;
+  hasTitle: boolean;
 }
 
 export interface IFacialRecognitionJob extends IDeferrableJob {
@@ -214,9 +226,13 @@ export type GalleryJobItem =
 
   // Rule memories
   | { name: JobName.MemoryRuleGenerate; data?: IBaseJob }
+  | { name: JobName.CreationGenerate; data?: IBaseJob }
 
   // Video trim
-  | { name: JobName.AssetVideoTrimGenerate; data: IAssetEditJob };
+  | { name: JobName.AssetVideoTrimGenerate; data: IAssetEditJob }
+
+  // Films
+  | { name: JobName.FilmGenerate; data: IFilmJob };
 
 export type RuleMemoryData = {
   ruleId: string;

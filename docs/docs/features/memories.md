@@ -16,6 +16,34 @@ On this day and each rule memory type can be enabled or disabled both globally b
 
 Saved memories stay available after their normal display window. Hidden or deleted assets are excluded from generated memories.
 
+## Playing a memory
+
+On the web and in the native iOS and Android apps, a memory plays as a living collage:
+
+- It opens with the photo from its card. After that, up to three photos share a page and arrive one after another.
+- Photos taken within 20 seconds of each other, such as a burst, land in a pile of up to four.
+- Videos, panoramas and photos of unknown size have a page to themselves.
+
+The brightest photo is the current one. The caption, the heart, sharing and **View in timeline** always mean that one. With
+reduced motion turned on for your device, photos fade in and piles lie straight.
+
+To see photos one at a time instead, turn off **Living collage**. On the web it is in `Account Settings > App Settings`, in
+the iOS app under `Settings > Photo Viewer`, in the Android app under `Settings > Asset Viewer`. Each device has its own switch.
+
+### Music
+
+Each memory starts with a loop picked to suit it from what kind of memory it is, when the photos were taken and how bright
+and colorful they are. A birthday gets something festive, for example, and photos from many years ago something slower.
+This happens on your device.
+
+Some loops belong to a day or a season. They play by themselves on memories whose photos are all from that day (Christmas,
+New Year, Halloween and Valentine's Day), and on season recaps, beach memories and snow memories. The one for the Fourth of
+July plays only if your device is set to the United States and the photos were taken in a time zone used there.
+
+The note button changes it: keep **Picked for each memory**, choose one loop for all memories, use a song of your own, or
+choose **No music**. More loops are under **Holidays** and **Seasons**. The choice is remembered on that device, separately from the one for [recaps](#recaps). In the iOS and
+Android apps, memories stay silent if another app is already playing, unless you have chosen their music before.
+
 ## Birthday memories
 
 Birthday memories use the upstream memory type, so stock upstream apps show them too. They are generated for every named, visible person or pet in your own people with a birthday set, from the year after they were born.
@@ -52,6 +80,38 @@ Trip memories show a few representative photos instead of every near-duplicate b
 - Medium trips use 7 or 8 photos depending on day and photo count.
 - Long trips use up to 10 photos and preserve coverage across the trip window.
 
+## Recaps
+
+A recap plays the story of a year, page by page: how many photos you took, your busiest day and longest streak, where you
+went, who you were with, the cameras you used and more, with a poster to save at the end. **All time** does the same for
+your whole library.
+
+Find them at the top of the **Memories** page, on the web and in the native apps. Every year with at least 10 photos has one,
+including all past years, and there is nothing to generate first: a recap is counted when you open it, so it is always
+up to date.
+
+- Recaps count your own photos and videos on the timeline. Archived, locked and trashed items are left out, and so is
+  everything partners and Shared Spaces share with you.
+- Your own photos in a Space or album that you hide from your timeline are left out too. Photos of a person you have
+  hidden are counted but never shown.
+- A page appears only when there is something to show. The map needs photos with locations, and the pages about people
+  need [named people](/features/facial-recognition). A year with fewer than 150 photos gets a shorter recap.
+- **Home** is the city you photographed on the most days that year. Distances are straight lines between the places in
+  your photos, so the real ones are longer.
+- Photos dated 1 January 1970 or 1904, or in the future, are left out, because that is what a camera with a wrong clock
+  writes.
+- The poster is drawn on your device. Nothing is uploaded or shared until you do it.
+
+Tap the right side for the next page and the left side to go back; press and hold to pause.
+
+A recap starts with music, and the pages turn on the beat. The note button at the top changes it: there are 16 loops, all
+made for Gallery and some of them folded away under **Holidays** and **Seasons**, or choose **No music**. Your choice is remembered on that device. In the iOS and Android apps, a recap
+stays silent if another app is already playing, unless you have chosen its music before.
+
+You can also use a song of your own: choose **Your own song** and pick a music file from the device. It stays on that
+device and is not uploaded. With **No music**, whatever another app is playing, such as Spotify or Apple Music, keeps
+playing under the recap. Gallery cannot play songs from streaming services itself.
+
 ## Nightly generation
 
 The **Generate memories** nightly task creates both classic **On this day** memories and rule memories.
@@ -59,6 +119,8 @@ The **Generate memories** nightly task creates both classic **On this day** memo
 Rule memories run only through the current day and are capped at 6 rule-generated cards visible per user per day. If one rule fails for a user, Gallery logs the failure and continues evaluating the remaining users and rules where possible.
 
 You can enable, disable, or reschedule this task from **Administration → Settings → Nightly Tasks**. The same setting is exposed as `nightlyTasks.generateMemories` in the [config file](/install/config-file).
+
+Suggested collages and other [creations](/features/create#creations) are made at the end of the same task.
 
 ## Generated memory controls
 

@@ -105,7 +105,7 @@ class LoadedMemoryPictures(
   private companion object {
     const val CARD_BYTES = 24 shl 20
 
-    /** The one that is seen, the one it fades from, two ahead, one behind, and the first of both neighbours. */
+    /** Those of the page that is seen, up to four, the one it fades from, two ahead, one behind, and the first of both neighbours. */
     const val FULL_BYTES = 96 shl 20
     const val HASH_BYTES = 2 shl 20
     const val COLORS = 512
