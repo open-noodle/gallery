@@ -509,8 +509,8 @@ from
       "shared_space_member"."userId" = $1
       and "asset"."visibility" in ($2, $3)
       and (
-        "asset"."id" = any ($4::uuid[])
-        or "asset"."livePhotoVideoId" = any ($5::uuid[])
+        "asset"."id" in ($4)
+        or "asset"."livePhotoVideoId" in ($5)
       )
     union
     select
@@ -526,8 +526,8 @@ from
       "shared_space_member"."userId" = $7
       and "asset"."visibility" in ($8, $9)
       and (
-        "asset"."id" = any ($10::uuid[])
-        or "asset"."livePhotoVideoId" = any ($11::uuid[])
+        "asset"."id" in ($10)
+        or "asset"."livePhotoVideoId" in ($11)
       )
     union
     select
@@ -540,8 +540,8 @@ from
       and "asset"."isOffline" = $12
       and "asset"."visibility" in ($13, $14)
       and (
-        "asset"."id" = any ($15::uuid[])
-        or "asset"."livePhotoVideoId" = any ($16::uuid[])
+        "asset"."id" in ($15)
+        or "asset"."livePhotoVideoId" in ($16)
       )
       and (
         exists (
@@ -604,8 +604,8 @@ from
       and "shared_space_asset"."spaceId" = $2
       and "asset"."visibility" in ($3, $4)
       and (
-        "asset"."id" = any ($5::uuid[])
-        or "asset"."livePhotoVideoId" = any ($6::uuid[])
+        "asset"."id" in ($5)
+        or "asset"."livePhotoVideoId" in ($6)
       )
     union
     select
@@ -622,8 +622,8 @@ from
       and "shared_space_library"."spaceId" = $9
       and "asset"."visibility" in ($10, $11)
       and (
-        "asset"."id" = any ($12::uuid[])
-        or "asset"."livePhotoVideoId" = any ($13::uuid[])
+        "asset"."id" in ($12)
+        or "asset"."livePhotoVideoId" in ($13)
       )
     union
     select
@@ -636,8 +636,8 @@ from
       and "asset"."isOffline" = $14
       and "asset"."visibility" in ($15, $16)
       and (
-        "asset"."id" = any ($17::uuid[])
-        or "asset"."livePhotoVideoId" = any ($18::uuid[])
+        "asset"."id" in ($17)
+        or "asset"."livePhotoVideoId" in ($18)
       )
       and (
         exists (
@@ -690,8 +690,8 @@ from
       "shared_space_member"."userId" = $1
       and "asset"."visibility" in ($2, $3)
       and (
-        "asset"."id" = any ($4::uuid[])
-        or "asset"."livePhotoVideoId" = any ($5::uuid[])
+        "asset"."id" in ($4)
+        or "asset"."livePhotoVideoId" in ($5)
       )
       and "shared_space_member"."role" in ($6, $7)
       and exists (
@@ -717,8 +717,8 @@ from
       "shared_space_member"."userId" = $9
       and "asset"."visibility" in ($10, $11)
       and (
-        "asset"."id" = any ($12::uuid[])
-        or "asset"."livePhotoVideoId" = any ($13::uuid[])
+        "asset"."id" in ($12)
+        or "asset"."livePhotoVideoId" in ($13)
       )
       and "shared_space_member"."role" in ($14, $15)
       and exists (
@@ -743,8 +743,8 @@ from
       and "asset"."isOffline" = $19
       and "asset"."visibility" in ($20, $21)
       and (
-        "asset"."id" = any ($22::uuid[])
-        or "asset"."livePhotoVideoId" = any ($23::uuid[])
+        "asset"."id" in ($22)
+        or "asset"."livePhotoVideoId" in ($23)
       )
       and (
         exists (

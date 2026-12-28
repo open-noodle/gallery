@@ -1,8 +1,8 @@
 import { type ExpressionBuilder, type Kysely, type ReferenceExpression } from 'kysely';
-import { ChunkedSet, DummyValue, GenerateSql } from 'src/decorators.js';
+import { ChunkedSet, DATABASE_PARAMETER_CHUNK_SIZE, DummyValue, GenerateSql } from 'src/decorators.js';
 import { AssetVisibility, SharedSpaceRole } from 'src/enum.js';
 import { DB } from 'src/schema/index.js';
-import { anyUuid, withDefaultVisibility } from 'src/utils/database.js';
+import { withDefaultVisibility } from 'src/utils/database.js';
 import {
   sharedWithViewer,
   spaceAlbumAssetExists,
@@ -14,6 +14,10 @@ import {
 // Fork access checks, mounted on AccessRepository next to upstream's inner classes (spaceAlbum, spaceAsset,
 // galleryPerson, sharedSpace) so upstream's classes keep only upstream methods. The grants built on them live in
 // src/gallery/utils/access-grants.ts.
+
+// The space asset checks name each id up to six times in one statement. They stay `in` lists, not one array: Postgres
+// plans a reused statement with an array for ten ids, which is slow for long lists.
+const SPACE_ASSET_CHUNK_SIZE = Math.floor(DATABASE_PARAMETER_CHUNK_SIZE / 7);
 
 export class SpaceAlbumAccess {
   constructor(private db: Kysely<DB>) {}
@@ -64,13 +68,12 @@ export class SpaceAssetAccess {
   constructor(private db: Kysely<DB>) {}
 
   @GenerateSql({ params: [DummyValue.UUID, DummyValue.UUID_SET] })
-  @ChunkedSet({ paramIndex: 1 })
+  @ChunkedSet({ paramIndex: 1, chunkSize: SPACE_ASSET_CHUNK_SIZE })
   async checkSpaceAccess(userId: string, assetIds: Set<string>) {
     if (assetIds.size === 0) {
       return new Set<string>();
     }
 
-    const requested = anyUuid([...assetIds]);
     return this.db
       .selectFrom(
         this.db
@@ -82,7 +85,9 @@ export class SpaceAssetAccess {
           .select(['asset.id', 'asset.livePhotoVideoId'])
           .where('shared_space_member.userId', '=', userId)
           .where((eb) => spaceVisibilityGate(eb))
-          .where((eb) => eb.or([eb('asset.id', '=', requested), eb('asset.livePhotoVideoId', '=', requested)]))
+          .where((eb) =>
+            eb.or([eb('asset.id', 'in', [...assetIds]), eb('asset.livePhotoVideoId', 'in', [...assetIds])]),
+          )
           .union(
             this.db
               .selectFrom('shared_space_library')
@@ -96,7 +101,9 @@ export class SpaceAssetAccess {
               .select(['asset.id', 'asset.livePhotoVideoId'])
               .where('shared_space_member.userId', '=', userId)
               .where((eb) => spaceVisibilityGate(eb))
-              .where((eb) => eb.or([eb('asset.id', '=', requested), eb('asset.livePhotoVideoId', '=', requested)])),
+              .where((eb) =>
+                eb.or([eb('asset.id', 'in', [...assetIds]), eb('asset.livePhotoVideoId', 'in', [...assetIds])]),
+              ),
           )
           .union(
             this.db
@@ -105,7 +112,9 @@ export class SpaceAssetAccess {
               .where('asset.deletedAt', 'is', null)
               .where('asset.isOffline', '=', false)
               .where((eb) => spaceVisibilityGate(eb))
-              .where((eb) => eb.or([eb('asset.id', '=', requested), eb('asset.livePhotoVideoId', '=', requested)]))
+              .where((eb) =>
+                eb.or([eb('asset.id', 'in', [...assetIds]), eb('asset.livePhotoVideoId', 'in', [...assetIds])]),
+              )
               // A linked album's own rows, or a contribution made through that same space (#764).
               .where((eb) =>
                 spaceAlbumAssetExists(eb, {
@@ -164,13 +173,12 @@ export class SpaceAssetAccess {
   }
 
   @GenerateSql({ params: [DummyValue.UUID, DummyValue.UUID, DummyValue.UUID_SET] })
-  @ChunkedSet({ paramIndex: 2 })
+  @ChunkedSet({ paramIndex: 2, chunkSize: SPACE_ASSET_CHUNK_SIZE })
   async checkSpaceAccessForSpace(userId: string, spaceId: string, assetIds: Set<string>) {
     if (assetIds.size === 0) {
       return new Set<string>();
     }
 
-    const requested = anyUuid([...assetIds]);
     return this.db
       .selectFrom(
         this.db
@@ -183,7 +191,9 @@ export class SpaceAssetAccess {
           .where('shared_space_member.userId', '=', userId)
           .where('shared_space_asset.spaceId', '=', spaceId)
           .where((eb) => spaceVisibilityGate(eb))
-          .where((eb) => eb.or([eb('asset.id', '=', requested), eb('asset.livePhotoVideoId', '=', requested)]))
+          .where((eb) =>
+            eb.or([eb('asset.id', 'in', [...assetIds]), eb('asset.livePhotoVideoId', 'in', [...assetIds])]),
+          )
           .union(
             this.db
               .selectFrom('shared_space_library')
@@ -198,7 +208,9 @@ export class SpaceAssetAccess {
               .where('shared_space_member.userId', '=', userId)
               .where('shared_space_library.spaceId', '=', spaceId)
               .where((eb) => spaceVisibilityGate(eb))
-              .where((eb) => eb.or([eb('asset.id', '=', requested), eb('asset.livePhotoVideoId', '=', requested)])),
+              .where((eb) =>
+                eb.or([eb('asset.id', 'in', [...assetIds]), eb('asset.livePhotoVideoId', 'in', [...assetIds])]),
+              ),
           )
           .union(
             this.db
@@ -207,7 +219,9 @@ export class SpaceAssetAccess {
               .where('asset.deletedAt', 'is', null)
               .where('asset.isOffline', '=', false)
               .where((eb) => spaceVisibilityGate(eb))
-              .where((eb) => eb.or([eb('asset.id', '=', requested), eb('asset.livePhotoVideoId', '=', requested)]))
+              .where((eb) =>
+                eb.or([eb('asset.id', 'in', [...assetIds]), eb('asset.livePhotoVideoId', 'in', [...assetIds])]),
+              )
               // A linked album's own rows, or a contribution made through that same space (#764).
               .where((eb) =>
                 spaceAlbumAssetExists(eb, {
@@ -236,13 +250,12 @@ export class SpaceAssetAccess {
   }
 
   @GenerateSql({ params: [DummyValue.UUID, DummyValue.UUID_SET] })
-  @ChunkedSet({ paramIndex: 1 })
+  @ChunkedSet({ paramIndex: 1, chunkSize: SPACE_ASSET_CHUNK_SIZE })
   async checkSpaceEditAccess(userId: string, assetIds: Set<string>) {
     if (assetIds.size === 0) {
       return new Set<string>();
     }
 
-    const requested = anyUuid([...assetIds]);
     return this.db
       .selectFrom(
         this.db
@@ -254,7 +267,9 @@ export class SpaceAssetAccess {
           .select(['asset.id', 'asset.livePhotoVideoId'])
           .where('shared_space_member.userId', '=', userId)
           .where((eb) => spaceVisibilityGate(eb))
-          .where((eb) => eb.or([eb('asset.id', '=', requested), eb('asset.livePhotoVideoId', '=', requested)]))
+          .where((eb) =>
+            eb.or([eb('asset.id', 'in', [...assetIds]), eb('asset.livePhotoVideoId', 'in', [...assetIds])]),
+          )
           .where('shared_space_member.role', 'in', ['editor', 'owner'])
           .where((eb) =>
             eb.exists(
@@ -278,7 +293,9 @@ export class SpaceAssetAccess {
               .select(['asset.id', 'asset.livePhotoVideoId'])
               .where('shared_space_member.userId', '=', userId)
               .where((eb) => spaceVisibilityGate(eb))
-              .where((eb) => eb.or([eb('asset.id', '=', requested), eb('asset.livePhotoVideoId', '=', requested)]))
+              .where((eb) =>
+                eb.or([eb('asset.id', 'in', [...assetIds]), eb('asset.livePhotoVideoId', 'in', [...assetIds])]),
+              )
               .where('shared_space_member.role', 'in', ['editor', 'owner'])
               .where((eb) =>
                 eb.exists(
@@ -302,7 +319,9 @@ export class SpaceAssetAccess {
               .where('asset.deletedAt', 'is', null)
               .where('asset.isOffline', '=', false)
               .where((eb) => spaceVisibilityGate(eb))
-              .where((eb) => eb.or([eb('asset.id', '=', requested), eb('asset.livePhotoVideoId', '=', requested)]))
+              .where((eb) =>
+                eb.or([eb('asset.id', 'in', [...assetIds]), eb('asset.livePhotoVideoId', 'in', [...assetIds])]),
+              )
               // The album leg. `spaceIdRef` correlates the album's space to the actor's OWN membership
               // row, which is what makes the owner-is-member check below bind to the same space (spec
               // §2.4). Gate 'none' on purpose: editability must not follow a timeline display toggle.

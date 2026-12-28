@@ -8,6 +8,7 @@ import { LoggingRepository } from 'src/repositories/logging.repository.js';
 import { SharedSpaceRepository } from 'src/repositories/shared-space.repository.js';
 import { DB } from 'src/schema/index.js';
 import { BaseService } from 'src/services/base.service.js';
+import { getKyselyConfig } from 'src/utils/database.js';
 import { newMediumService } from 'test/medium.factory.js';
 import { getKyselyDB } from 'test/utils.js';
 
@@ -74,6 +75,31 @@ describe('lists longer than the parameter limit', { timeout: 60_000 }, () => {
       await spaceAsset.checkSpaceEditAccess(userId, requested),
     ]) {
       expect(allowed.has(assetIds[0])).toBe(true);
+    }
+  });
+
+  // An array is one parameter whatever its length, and Postgres plans a reused statement for ten ids: an edit check of
+  // 10,000 photos took several times as long from the sixth call on a connection.
+  it('names each photo of an access check, so the plan is made for that many', async () => {
+    const parameterCounts: number[] = [];
+    const { rows } = await sql<{ name: string }>`SELECT current_database() AS name`.execute(db);
+    const url = new URL(process.env.IMMICH_TEST_POSTGRES_URL!);
+    url.pathname = `/${rows[0].name}`;
+    const recorded = new Kysely<DB>({
+      ...getKyselyConfig({ connectionType: 'url', url: url.href }),
+      log: ({ query }) => void parameterCounts.push(query.parameters.length),
+    });
+    const { spaceAsset } = new AccessRepository(recorded);
+    const requested = new Set(assetIds.slice(0, 1000));
+
+    await spaceAsset.checkSpaceAccess(userId, requested);
+    await spaceAsset.checkSpaceAccessForSpace(userId, spaceId, requested);
+    await spaceAsset.checkSpaceEditAccess(userId, requested);
+    await recorded.destroy();
+
+    expect(parameterCounts).toHaveLength(3);
+    for (const count of parameterCounts) {
+      expect(count).toBeGreaterThanOrEqual(requested.size);
     }
   });
 
