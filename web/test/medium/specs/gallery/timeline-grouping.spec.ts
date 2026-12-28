@@ -225,9 +225,74 @@ test.describe('timeline grouping', () => {
       await page.setViewportSize({ width, height: 800 });
       await expect.poll(read).toEqual({ buttons, slider, fits: true });
     }
+  });
 
-    await page.getByTestId('timeline-grouping-day').click();
-    await expect(page.getByTestId('overview-size-control')).toHaveCount(0);
+  test('changes the size of the photos in All, and remembers it', async ({ page, data }) => {
+    data.addTimeline({ years: 2 });
+    await page.setViewportSize({ width: 1600, height: 900 });
+    await page.goto(Route.photos());
+    const photo = page.locator('#asset-grid [data-asset]').first();
+    const height = () => photo.evaluate((element) => element.getBoundingClientRect().height);
+    await photo.waitFor();
+    const before = await height();
+
+    await page.getByTestId('overview-size-smaller').click();
+    await expect.poll(height).toBeLessThan(before * 0.85);
+
+    await page.reload();
+    await photo.waitFor();
+    expect(await height()).toBeLessThan(before * 0.85);
+  });
+
+  test('keeps the photo in the middle in place when the size changes far down', async ({ page, data }) => {
+    // Long days: the photos on screen before and after have few in common.
+    data.addTimeline({
+      months: [6, 5, 4].map((month) => ({ year: 2024, month, distribution: 'very-dense', pattern: 'single-day' })),
+    });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(Route.photos());
+    const grid = page.locator('#asset-grid');
+    await expect(page.locator('[data-asset]').first()).toBeVisible();
+    const middles = () =>
+      grid.evaluate((element) => {
+        const { top, height } = element.getBoundingClientRect();
+        return Object.fromEntries(
+          [...element.querySelectorAll<HTMLElement>('[data-asset]')]
+            .map((photo) => ({ id: photo.dataset.asset!, rect: photo.getBoundingClientRect() }))
+            .filter(({ rect }) => rect.bottom > top && rect.top < top + height)
+            .map(({ id, rect }) => [id, rect.top + rect.height / 2 - top]),
+        );
+      });
+    /** How far the photo that moved least has moved; nothing in common when undefined. */
+    const moved = async (before: Record<string, number>) => {
+      const now = await middles();
+      const seen = new Set(Object.keys(before));
+      const shared = Object.keys(now).filter((id) => seen.has(id));
+      return shared.length > 0 ? Math.min(...shared.map((id) => Math.abs(now[id] - before[id]))) : undefined;
+    };
+
+    for (const top of [1200, 2000, 3000]) {
+      await grid.evaluate((element, top) => element.scrollTo({ top }), top);
+      for (const button of ['overview-size-larger', 'overview-size-smaller']) {
+        await expect.poll(async () => Object.keys(await middles()).length).toBeGreaterThan(0);
+        const before = await middles();
+        await page.getByTestId(button).click();
+        await expect(page.locator('.gallery-held-view')).toHaveCount(0);
+        expect(await moved(before), `${button} at ${top}`).toBeLessThan(3);
+      }
+    }
+  });
+
+  test('changes the size with the arrow keys', async ({ page, data }) => {
+    data.addTimeline({ years: 1 });
+    await page.setViewportSize({ width: 1600, height: 900 });
+    await page.goto(Route.photos());
+    const slider = page.getByTestId('overview-size-slider');
+    await expect(slider).toHaveValue('3');
+    await slider.focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(slider).toHaveValue('4');
+    await expect(slider).toBeFocused();
   });
 
   test('hides the card size control while filters are on, and keeps the size', async ({ page, data, api }) => {

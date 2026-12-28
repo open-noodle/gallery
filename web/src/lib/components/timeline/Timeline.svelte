@@ -14,6 +14,7 @@
   import OverviewSizeControl from '#lib/gallery/timeline/overview/OverviewSizeControl.svelte';
   import TimelineOverview from '#lib/gallery/timeline/overview/TimelineOverview.svelte';
   import TimelineZoom from '#lib/gallery/timeline/overview/TimelineZoom.svelte';
+  import { photoSize, sizePhotos } from '#lib/gallery/timeline/photo-size.svelte.ts';
   import { resolveTemporalAnchor, retryOnAnimationFrames } from '#lib/gallery/timeline/timeline-anchor.ts';
   import { ViewerReturn } from '#lib/gallery/timeline/viewer-return.ts';
   import type { AssetMultiSelectManager } from '#lib/managers/asset-multi-select-manager.svelte.ts';
@@ -186,7 +187,8 @@
           rowHeight: 235,
           headerHeight: 48,
         };
-    timelineManager.setLayoutOptions(layoutOptions);
+    // Gallery: photoSize sets the row height. Those above are Immich's lines, and have no effect.
+    timelineManager.setLayoutOptions({ ...layoutOptions, rowHeight: photoSize.rowHeight });
   });
 
   $effect(() => {
@@ -303,6 +305,7 @@
 
   // Gallery: closing a photo leaves it at the height it was opened at.
   const viewerReturn = new ViewerReturn();
+  sizePhotos();
 
   export const scrollAfterNavigate = async () => {
     if (timelineManager.viewportHeight === 0 || timelineManager.viewportWidth === 0) {
@@ -748,9 +751,9 @@
 {/if}
 
 <TimelineZoom
+  {timelineManager}
   grouping={activeGrouping}
   view={scrollableElement}
-  {timelineManager}
   opensAt={temporalAnchor}
   ready={timelineManager.isInitialized && timelineManager.grouping === activeGrouping && !temporalAnchor}
 />
@@ -907,9 +910,7 @@
       grouping={activeGrouping}
       onGroupingChange={(nextGrouping) => onGroupingChange?.(nextGrouping)}
     />
-    {#if activeGrouping !== 'day'}
-      <div class="pointer-events-auto"><OverviewSizeControl variant="floating" grouping={activeGrouping} /></div>
-    {/if}
+    <div class="pointer-events-auto"><OverviewSizeControl variant="floating" grouping={activeGrouping} /></div>
   </div>
 {/if}
 

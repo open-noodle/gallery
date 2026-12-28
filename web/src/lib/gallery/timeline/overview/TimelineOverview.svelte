@@ -4,6 +4,7 @@
   import { themeManager } from '@immich/ui';
   import { tick, untrack } from 'svelte';
   import { t } from 'svelte-i18n';
+  import { pinchSteps } from '../pinch-steps';
   import MonthCard from './MonthCard.svelte';
   import YearCard from './YearCard.svelte';
   import { HEADING_HEIGHT, type Box, type OverviewGrouping, type OverviewLayout } from './overview-layout';
@@ -42,8 +43,6 @@
   }: Props = $props();
 
   const OVERSCAN_PX = 900;
-  /** Pinch distance that adds or removes a card per row. */
-  const PINCH_STEP = 1.25;
 
   /** Dragging along the rail passes hundreds of cards. */
   const ASK_EVERY_MS = 150;
@@ -203,78 +202,7 @@
     });
   });
 
-  // --- pinch, and Ctrl + wheel, which is also what a trackpad pinch sends ---
-
-  const resizeByPinch = (element: HTMLElement) => {
-    let scale = 1;
-    let distance = 0;
-    let rest: ReturnType<typeof setTimeout> | undefined;
-
-    const pinch = (factor: number) => {
-      scale *= factor;
-      if (scale > PINCH_STEP || scale < 1 / PINCH_STEP) {
-        overviewSize.set(grouping, layout.columns + (scale > 1 ? -1 : 1));
-        scale = 1;
-      }
-    };
-    const onWheel = (event: WheelEvent) => {
-      if (!event.ctrlKey) {
-        return;
-      }
-      event.preventDefault();
-      pinch(Math.exp(-event.deltaY * 0.01));
-      clearTimeout(rest);
-      rest = setTimeout(() => (scale = 1), 180);
-    };
-    // Touch events exist wherever there is a touchscreen, which is all they are needed for.
-    /* eslint-disable tscompat/tscompat */
-    const onTouch = (event: TouchEvent) => {
-      if (event.touches.length !== 2) {
-        distance = 0;
-        scale = 1;
-        return;
-      }
-      event.preventDefault();
-      const [a, b] = event.touches;
-      const next = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
-      if (distance > 0) {
-        pinch(next / distance);
-      }
-      distance = next;
-    };
-    /* eslint-enable tscompat/tscompat */
-
-    // Safari on a Mac reports a trackpad pinch in its own way, and has no touch events that would count it twice.
-    let gestureScale = 1;
-    const onGesture = (event: Event) => {
-      if ('ontouchstart' in globalThis || !('scale' in event) || typeof event.scale !== 'number') {
-        return;
-      }
-      event.preventDefault();
-      if (event.type === 'gesturestart') {
-        scale = 1;
-      } else {
-        pinch(event.scale / gestureScale);
-      }
-      gestureScale = event.scale;
-    };
-
-    element.addEventListener('wheel', onWheel, { passive: false });
-    element.addEventListener('touchstart', onTouch, { passive: false });
-    element.addEventListener('touchmove', onTouch, { passive: false });
-    element.addEventListener('touchend', onTouch);
-    element.addEventListener('gesturestart', onGesture);
-    element.addEventListener('gesturechange', onGesture);
-    return () => {
-      clearTimeout(rest);
-      element.removeEventListener('wheel', onWheel);
-      element.removeEventListener('touchstart', onTouch);
-      element.removeEventListener('touchmove', onTouch);
-      element.removeEventListener('touchend', onTouch);
-      element.removeEventListener('gesturestart', onGesture);
-      element.removeEventListener('gesturechange', onGesture);
-    };
-  };
+  const resizeByPinch = pinchSteps((direction) => overviewSize.set(grouping, layout.columns - direction));
 </script>
 
 <svelte:window onresize={measureWindow} />
