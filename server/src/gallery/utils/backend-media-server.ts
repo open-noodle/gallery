@@ -224,6 +224,13 @@ export class BackendMediaServer {
   /**
   Writes `data` to `path` unless something is already there, on the disk (creating its folder) or the S3 backend.
   Returns whether it wrote.
+
+  A motion photo's video goes through here after its row is created and linked to the photo, as upstream orders it, so a
+  write that fails leaves the photo linked to a video that is not there. That is left as it is on purpose. The photo
+  itself is not affected, and extracting its metadata again finds the row, sees the file is missing and writes it.
+  Removing the row on failure is worse: two photos can share one video, and the job whose write failed could delete the
+  row and file the other job had just stored. Failing the photo's whole metadata job would lose its other metadata, as
+  jobs are not retried.
   */
   async writeFileIfMissing(path: string, data: Buffer, contentType: string): Promise<boolean> {
     const { storageRepository } = this.deps;
@@ -368,8 +375,10 @@ export class BackendMediaServer {
   object stays and is logged. Otherwise (a multipart upload, named by the upload's uuid) an object is deleted once a
   fresh read of the asset shows that no row names it.
 
-  A save that throws has an unknown outcome, since it may have committed: nothing is deleted, in the bucket or on
-  disk, both keys and both local paths are logged, and the error is rethrown.
+  A save that throws has an unknown outcome, since it may have committed: this method deletes nothing, in the bucket or
+  on disk, logs both keys and both local paths, and rethrows. What happens to the files is then up to the caller. A
+  resumable upload keeps them all. A multipart upload (`uploadAsset`) fails: it removes the asset row and queues the
+  local files for deletion, the client uploads again, and only the objects stay in the bucket.
   */
   async moveUploadToBackend(
     asset: { id: string; ownerId: string },
