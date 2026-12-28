@@ -288,6 +288,8 @@ class Collections(
       is CollectionChange.ShowSpaceInTimeline -> done({ server.showInTimeline(change.space, change.show) }) {
         patchShownInTimeline(change.space, viewer, change.show, now())
       }
+      // Not synced: the members are read again.
+      is CollectionChange.SetMemberPreference -> done({ server.setPreference(change.space, change.preference, change.on) }) { }
       is CollectionChange.SpaceViewed -> done({ server.viewed(change.space) }) { }
       is CollectionChange.AddSpaceMembers -> each(change.users, { server.addMember(change.space, it) }) { user, (role, joined) ->
         patchMemberAdded(change.space, user, role, joined ?: now(), now())
@@ -604,6 +606,7 @@ class Collections(
       is CollectionChange.DeleteSpace -> setOf(space)
       is CollectionChange.LeaveSpace -> setOf(space)
       is CollectionChange.ShowSpaceInTimeline -> setOf(space)
+      is CollectionChange.SetMemberPreference -> setOf(space)
       is CollectionChange.SpaceViewed -> setOf(space)
       is CollectionChange.AddSpaceMembers -> setOf(space)
       is CollectionChange.RemoveSpaceMember -> setOf(space)

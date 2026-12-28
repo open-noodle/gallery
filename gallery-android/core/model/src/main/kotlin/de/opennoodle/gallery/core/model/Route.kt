@@ -111,6 +111,10 @@ sealed interface Route {
   @Serializable
   data class SpaceMembers(val space: RemoteId) : Route
 
+  /** What the viewer chooses for themselves in it. */
+  @Serializable
+  data class SpacePreferences(val space: RemoteId) : Route
+
   /** Its albums and folders, at the top or in [folder]: a folder opens a page like this one. */
   @Serializable
   data class SpaceAlbums(val space: RemoteId, val folder: RemoteId? = null) : Route
