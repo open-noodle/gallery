@@ -63,7 +63,72 @@ describe('location cities across a refetch', () => {
   });
 });
 
+describe('an opened city list across a refetch', () => {
+  it('stays opened', async () => {
+    const cities = Array.from({ length: 14 }, (_, i) => `City ${10 + i}`);
+    const props = {
+      countries: ['Germany'],
+      selectedCountry: 'Germany',
+      selectedCity: 'City 10',
+      onCityFetch: vi.fn().mockResolvedValue(cities),
+      onSelectionChange: vi.fn(),
+    };
+    const screen = await render(LocationFilter, { props: { ...props, context: { takenAfter: 'a' } } });
+    await userEvent.click(screen.getByTestId('location-city-show-more-Germany'));
+
+    await screen.rerender({ ...props, context: { takenAfter: 'b' } });
+    await vi.waitFor(() => expect(props.onCityFetch).toHaveBeenCalledTimes(2));
+
+    await expect.element(screen.getByTestId('location-city-City 23')).toBeInTheDocument();
+  });
+});
+
 describe('camera models across a refetch', () => {
+  const rerenderWith = async (onModelFetch: (make: string) => Promise<string[]>) => {
+    const props = {
+      makes: ['Canon'],
+      selectedMake: 'Canon',
+      selectedModel: 'EOS R5',
+      onModelFetch,
+      onSelectionChange: vi.fn(),
+    };
+    const screen = await render(CameraFilter, { props: { ...props, context: { takenAfter: 'a' } } });
+    return { screen, rerender: (takenAfter: string) => screen.rerender({ ...props, context: { takenAfter } }) };
+  };
+
+  it('ignores an answer that a later filter change superseded', async () => {
+    const slow = deferred();
+    const onModelFetch = vi
+      .fn()
+      .mockResolvedValueOnce(['EOS R5'])
+      .mockReturnValueOnce(slow.promise)
+      .mockResolvedValue(['EOS R5', 'EOS R8']);
+    const { screen, rerender } = await rerenderWith(onModelFetch);
+    await expect.element(screen.getByTestId('camera-model-EOS R5')).toBeInTheDocument();
+
+    await rerender('b');
+    await vi.waitFor(() => expect(onModelFetch).toHaveBeenCalledTimes(2));
+    await rerender('c');
+    await expect.element(screen.getByTestId('camera-model-EOS R8')).toBeInTheDocument();
+    slow.resolve(['EOS R5', 'EOS R6']);
+    await slow.promise;
+
+    expect(screen.getByTestId('camera-model-EOS R6').query()).toBeNull();
+  });
+
+  it('drops the old models when the refetch fails', async () => {
+    const next = deferred();
+    const onModelFetch = vi.fn().mockResolvedValueOnce(['EOS R5', 'EOS R6']).mockReturnValue(next.promise);
+    const { screen, rerender } = await rerenderWith(onModelFetch);
+    await expect.element(screen.getByTestId('camera-model-EOS R6')).toBeInTheDocument();
+    await rerender('b');
+    await vi.waitFor(() => expect(onModelFetch).toHaveBeenCalledTimes(2));
+
+    next.reject(new Error('offline'));
+
+    await expect.element(screen.getByTestId('camera-model-EOS R6')).not.toBeInTheDocument();
+  });
+
   it('keeps the old models until the new ones arrive', async () => {
     const next = deferred();
     const onModelFetch = vi.fn().mockResolvedValueOnce(['EOS R5']).mockReturnValue(next.promise);
@@ -146,5 +211,9 @@ describe('dimming while refetching', () => {
     const content = screen.container.querySelector('.filter-section-content')!;
 
     expect(getComputedStyle(content).transitionDelay).toBe('0.5s');
+
+    await screen.rerender({ refetching: false });
+
+    expect(getComputedStyle(content).transitionDelay).toBe('0s');
   });
 });

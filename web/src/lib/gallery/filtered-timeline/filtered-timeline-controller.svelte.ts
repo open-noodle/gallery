@@ -45,11 +45,7 @@ import {
   mapSmartSearchFacetsToFilterSuggestions,
 } from '#lib/utils/space-search.ts';
 import { clearTimelineTemporalFilter } from '#lib/utils/timeline-temporal-filters.ts';
-import {
-  getTimelineBucketZoomTarget,
-  getTimelineManagerTimeBuckets,
-  type ActivatableTimelineBucket,
-} from '#lib/utils/timeline-zoom-navigation.ts';
+import { getTimelineBucketZoomTarget, type ActivatableTimelineBucket } from '#lib/utils/timeline-zoom-navigation.ts';
 import { consumeTypedSearchNamesInto } from '#lib/utils/typed-search/typed-search-name-cache.ts';
 import {
   searchSmartFacets,
@@ -64,6 +60,7 @@ import { SvelteMap } from 'svelte/reactivity';
 import { get } from 'svelte/store';
 import { goto } from '$app/navigation';
 import { page } from '$app/state';
+import { HeldTimeBuckets } from './held-time-buckets';
 
 // SvelteKit 3's page.url is read-only; the URL helpers take a URL. This is a throwaway copy, not reactive state.
 const currentPageUrl = () => new URL(page.url.href);
@@ -158,7 +155,7 @@ export class FilteredTimelineController {
 
   filters = $state<FilterState>(createFilterState());
   query = $state('');
-  #heldTimeBuckets?: { timeline: TimelineManager | undefined; entity: string; buckets: TimeBucket[] };
+  readonly #heldTimeBuckets = new HeldTimeBuckets();
   isLoading = $state(false);
   /** Loaded smart-search results; the multi-select toolbar acts on these in query mode (#908). */
   searchResults = $state<AssetResponseDto[]>([]);
@@ -330,7 +327,7 @@ export class FilteredTimelineController {
   /** Re-seeds everything from the URL, for a route whose component persists across entities. */
   reset() {
     this.#abortFacets();
-    this.#heldTimeBuckets = undefined;
+    this.#heldTimeBuckets.clear();
     // Person/tag names are kept: they are keyed by id, and the typed-search names for the new URL
     // may already have been consumed (destructively) by the URL effect.
     this.albumNames.clear();
@@ -460,20 +457,9 @@ export class FilteredTimelineController {
     return this.config.browseTimeBuckets?.() ?? this.loadedTimeBuckets();
   }
 
-  /**
-  The timeline's buckets for a temporal picker. A reload empties the timeline before it refills it, which would
-  collapse the picker and move every section below it, so the last loaded buckets stand in until it is done.
-  */
+  /** The browse or picker timeline's buckets, held over a reload. */
   loadedTimeBuckets(): TimeBucket[] {
-    const timeline = this.#timeline();
-    const entity = this.config.entityKey?.() ?? '';
-    const held = this.#heldTimeBuckets;
-    if (timeline?.isInitialized === false && held?.timeline === timeline && held.entity === entity) {
-      return held.buckets;
-    }
-    const buckets = getTimelineManagerTimeBuckets(timeline);
-    this.#heldTimeBuckets = { timeline, entity, buckets };
-    return buckets;
+    return this.#heldTimeBuckets.read(this.#timeline(), this.config.entityKey?.() ?? '');
   }
 
   #urlToken(url = currentPageUrl()) {

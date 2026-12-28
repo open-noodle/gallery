@@ -80,7 +80,6 @@
       loadingCitiesByCountry = {};
       cityFetchErrors = {};
       latestCityFetchIds = {};
-      expandedCityLists = {};
     }
     cityCacheKey = nextKey;
   });

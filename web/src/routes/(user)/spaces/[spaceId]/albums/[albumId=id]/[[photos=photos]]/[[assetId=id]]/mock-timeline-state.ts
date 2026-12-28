@@ -6,6 +6,7 @@ export interface MockTimelineState {
   scrollTop: number;
   grouping: string;
   months: unknown[];
+  timelineBuckets: Array<{ timeBucket: string; count: number }>;
   assetCount: number;
   removeAssets: (assetIds: string[]) => void;
   upsertAssets: (assets: unknown[]) => void;
@@ -16,16 +17,22 @@ export const mockTimelineState: MockTimelineState = {
   scrollTop: 0,
   grouping: 'day',
   months: [{}],
+  timelineBuckets: [],
   assetCount: 12,
   removeAssets: vi.fn(),
   upsertAssets: vi.fn(),
 };
+
+/** The managers handed to the page, newest last, so a test can drive a reload. */
+export const mountedTimelines: MockTimelineState[] = [];
 
 export function resetMockTimelineState(): void {
   mockTimelineState.isInitialized = true;
   mockTimelineState.scrollTop = 0;
   mockTimelineState.grouping = 'day';
   mockTimelineState.months = [{}];
+  mockTimelineState.timelineBuckets = [];
+  mountedTimelines.length = 0;
   mockTimelineState.assetCount = 12;
   mockTimelineState.removeAssets = vi.fn();
   mockTimelineState.upsertAssets = vi.fn();
