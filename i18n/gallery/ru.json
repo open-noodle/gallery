@@ -1924,7 +1924,6 @@
   "search_here": "Искать здесь",
   "search_hide_keyboard": "Скрыть клавиатуру",
   "search_in_it": "Искать в нём",
-  "search_in_photos": "Поиск в ваших фото",
   "search_in_scope": "Поиск в «{name}»",
   "search_keeping_filters": "Искать в, сохранив фильтры",
   "search_kind_album": "Альбом · {count, plural, one {# фото} few {# фото} many {# фото} other {# фото}}",

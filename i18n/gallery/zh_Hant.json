@@ -1935,7 +1935,6 @@
   "search_here": "在此搜尋",
   "search_hide_keyboard": "隱藏鍵盤",
   "search_in_it": "在其中搜尋",
-  "search_in_photos": "在你的相片中搜尋",
   "search_in_scope": "在「{name}」中搜尋",
   "search_keeping_filters": "在其中搜尋，保留篩選條件",
   "search_kind_album": "相簿 · {count, plural, one {# 張相片} other {# 張相片}}",

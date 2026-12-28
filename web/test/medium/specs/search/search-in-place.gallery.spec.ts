@@ -35,20 +35,6 @@ const pages = {
       return { url: Route.viewAlbum(album), scopeParam: `albumId=${album.id}` };
     },
   },
-  photos: {
-    scope: 'Search in your photos',
-    open: (data: MockData) => {
-      data.addAssets(
-        Array.from({ length: 6 }, (_, index) =>
-          factory.asset({
-            thumbhash: null,
-            fileCreatedAt: `2025-06-${String(20 - index).padStart(2, '0')}T12:00:00.000Z`,
-          }),
-        ),
-      );
-      return { url: Route.photos(), scopeParam: undefined };
-    },
-  },
 };
 
 const recordRequests = (page: Page) => {
@@ -105,10 +91,8 @@ for (const [name, config] of Object.entries(pages)) {
       await expect(page.getByTestId('scoped-search-suggestions')).not.toContainText(/everywhere/i);
       const suggestionRequests = requests.filter((url) => url.includes('/search/suggestions/filters'));
       expect(suggestionRequests.length).toBeGreaterThan(0);
-      if (scopeParam) {
-        for (const url of suggestionRequests) {
-          expect(url).toContain(scopeParam);
-        }
+      for (const url of suggestionRequests) {
+        expect(url).toContain(scopeParam);
       }
       expect(
         requests.filter((url) =>
@@ -201,3 +185,14 @@ for (const [name, config] of Object.entries(pages)) {
     });
   });
 }
+
+test('the photos page has no magnifier of its own: the bar at the top already searches the whole library', async ({
+  page,
+  data,
+}) => {
+  data.addAssets([factory.asset({ thumbhash: null })]);
+  await page.goto(Route.photos());
+  await expect(page.locator('[data-thumbnail-focus-container]').first()).toBeVisible();
+  await expect(page.getByTestId('timeline-desktop-grouping-control')).toBeVisible();
+  await expect(page.getByTestId('scoped-search-button')).toHaveCount(0);
+});
