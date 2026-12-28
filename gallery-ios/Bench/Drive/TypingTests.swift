@@ -131,6 +131,58 @@ final class TypingTests: XCTestCase {
     XCTAssertTrue(id("picker-people").waitToExist(timeout: 5), "the picker")
   }
 
+  /// Given the keyboard up, when a picker or the Filters page is opened from above it and closed, by its button or by a pull down, with
+  /// a filter picked or not, then the keyboard is up again and typing goes on; hidden before, it stays hidden.
+  func testTheKeyboardComesBackAfterAFilter() {
+    launch(["-searchQuick", "people,favorites,when"])
+    openSearch()
+    startTyping()
+    let keyboard = app.keyboards.firstMatch
+    let all = count.label
+    for (widget, pulls) in [("when", true), ("people", false)] {
+      id("quick-\(widget)").tap()
+      let picker = id("picker-\(widget)")
+      XCTAssertTrue(picker.waitToExist(timeout: 5), "\(widget)'s picker")
+      XCTAssertTrue(keyboard.waitToGo(timeout: 5), "the keyboard gives way to it")
+      settleScreen(1)
+      if pulls {
+        pullDown()
+      } else {
+        id("person-Anna").tap()
+        changes(from: all)
+        guard let done = app.buttons.matching(NSPredicate(format: "label == 'Done'")).allElementsBoundByIndex.last(where: { $0.isHittable })
+        else { return XCTFail("no ✓") }
+        done.tap()
+      }
+      XCTAssertTrue(picker.waitToGo(timeout: 5), "closed")
+      XCTAssertTrue(keyboard.waitToExist(timeout: 5), "the keyboard is back after \(widget)")
+      settleScreen(1)
+      XCTAssertLessThanOrEqual(field.frame.maxY, keyboard.frame.minY, "the field stands on it")
+    }
+    id("search-filters").tap()
+    XCTAssertTrue(id("filters-page").waitToExist(timeout: 10), "the Filters page")
+    id("filters-show").tap()
+    XCTAssertTrue(id("filters-page").waitToGo(timeout: 10), "closed")
+    XCTAssertTrue(keyboard.waitToExist(timeout: 5), "back after the Filters page")
+    app.typeText("kyo")
+    XCTAssertTrue(id("typing-smart").waitToExist(timeout: 5), "typing goes on")
+
+    id("search-hide-keyboard").tap()
+    XCTAssertTrue(keyboard.waitToGo(timeout: 5))
+    id("quick-when").tap()
+    XCTAssertTrue(id("picker-when").waitToExist(timeout: 5))
+    settleScreen(1)
+    pullDown()
+    XCTAssertTrue(id("picker-when").waitToGo(timeout: 5))
+    XCTAssertFalse(keyboard.waitToExist(timeout: 2), "hidden before, hidden after")
+  }
+
+  /// Pulls a half-height sheet away, by the top of it.
+  private func pullDown() {
+    let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.49))
+    from.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.99)))
+  }
+
   /// Given typing, when @ is typed, then only people are listed; tapping one adds them as a token, empties the text
   /// and narrows the results; Backspace in the empty text takes the token away again.
   func testAtListsPeopleAndBackspaceTakesTheTokenAway() {

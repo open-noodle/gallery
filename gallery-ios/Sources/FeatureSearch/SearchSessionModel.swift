@@ -55,7 +55,10 @@ public final class SearchSessionModel {
   /// The keyboard is up: the typing panel shows, on the quick filter bar until something is typed, then in its place.
   public var isTyping = false {
     didSet {
-      if isTyping, !oldValue { typing.opened() }
+      if isTyping, !oldValue {
+        typesOn = false
+        typing.opened()
+      }
       if !isTyping, oldValue {
         // What is typed into a picker goes with the picker.
         let keeps = keepsText && typing.panel == nil
@@ -65,6 +68,8 @@ public final class SearchSessionModel {
     }
   }
   @ObservationIgnored private var keepsText = false
+  /// The keyboard was up when a picker or the Filters page put it away: it comes back once they are closed.
+  @ObservationIgnored private var typesOn = false
   /// Albums' and spaces' covers, lent by App; without them a cover is its colour.
   @ObservationIgnored public var thumbs: Thumbs?
   /// The reader is offline or in read-only mode, for the actions typing offers.
@@ -126,6 +131,7 @@ public final class SearchSessionModel {
     if was != now { typing.follow(from: was, to: now) }
     guard let now else {
       isTyping = false
+      typesOn = false
       // ✕, back, another tab: the page's own photos, where they stood before.
       forget()
       options.stop()
@@ -139,6 +145,7 @@ public final class SearchSessionModel {
     let moved = was.map { $0.place != now.place || $0.depth != now.depth } ?? false
     if moved {
       isTyping = false
+      typesOn = false
       typing.text = ""
     }
     loadOptions(now)
@@ -323,6 +330,18 @@ public final class SearchSessionModel {
     keepsText = true
     isTyping = false
     keepsText = false
+  }
+
+  /// A picker or the Filters page opens: the keyboard makes way for it. One opened from another keeps what the first found.
+  func filtersOpened() {
+    typesOn = typesOn || isTyping
+    isTyping = false
+  }
+
+  /// The last of them closed, by its button or by a pull down: the keyboard comes back where it was up, to type on.
+  func filtersClosed() {
+    if typesOn, session != nil { isTyping = true }
+    typesOn = false
   }
 
   public func sort(_ sort: SearchSort) { change { $0.state.setSort(sort) } }

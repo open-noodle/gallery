@@ -22,6 +22,7 @@ The lists (Albums, Spaces, People, Places) already open the keyboard at once in 
    - A toggle (Favorites) flips and the keyboard stays. A picker or the Filters page puts the keyboard away while it is open.
    - The keyboard comes back once that filter is closed, whether something was picked or it was pulled down, and the field is where
      it was. With the keyboard down before, it stays down. A picker opened from the Filters page closes onto that page, without it.
+   - iOS: it stays away too where the search ended or moved to another page meanwhile.
    - With photos selected they stay away, as before.
    - Android: in a window too low for the bar, the field and the keyboard together (a phone lying down), the bar gives way.
 3. **An unused search is left in one tap.** Given the keyboard up and nothing asked, typed or selected, then the round button is ✕
@@ -51,6 +52,7 @@ room until the keyboard goes; Return, scrolling the photos or picking a filter g
 | ------------- | ---------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Keyboard      | `ShellModel.searchStarted`, called by `startSearch` only where it opens a session; the app sets `isTyping` | `PageSearch.typing` around the dock's start: `TypingModel.want()` only where a session opened. Asked for on a list's page it would stay set, and the next search of photos would take it |
 | Quick filters | `SearchLayer`, by `TypingModel.isUntouched`                                                                | `SearchControls`                                                                                                                                                                         |
+| After a filter | `SearchSessionModel.filtersOpened` and `filtersClosed`, from the sheet's and the page's `onDismiss` | not part of this change |
 | Scrolling     | `TimelineModel.onDrag`, told by the grid's `scrollViewWillBeginDragging`, by the scroll phase of Months and Years and by the scrubber; `SearchSessionModel.scrolled` | `LocalTimelineDrag`, told by `TimelineLayers`, which watches the finger and takes nothing; `TypingModel.scrolled` |
 | Round button  | `SearchSessionModel.leavesAtOnce`                                                                          | `SearchBar`                                                                                                                                                                              |
 | Entrance      | the transition moves to `SearchOverlay`, animated on the session being there                               | `Modifier.rising()`, shared with `ListSearchBar`                                                                                                                                         |
