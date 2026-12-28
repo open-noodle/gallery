@@ -11,6 +11,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
@@ -27,6 +28,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.unit.height
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.opennoodle.gallery.core.api.AppSettings
@@ -196,6 +198,98 @@ class TypingPanelTest {
     compose.onNodeWithTag("search-filters").performClick()
     compose.onNodeWithTag("filters-page").assertExists()
     compose.onNodeWithTag("search-typing").assertDoesNotExist()
+  }
+
+  private fun bar() = compose.onNodeWithTag("search-bar").getBoundsInRoot()
+
+  /** Back, as the sheet and the page close; a finger that throws the sheet down ends the same way. */
+  private fun closes(tag: String, close: () -> Unit) {
+    compose.onNodeWithTag(tag).assertExists()
+    close()
+    compose.waitUntil(5_000) { compose.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isEmpty() }
+    compose.waitForIdle()
+  }
+
+  private fun goBack() = compose.runOnIdle { runBlocking { back.go(flowOf(BackGesture(1f))) } }
+
+  private fun pullDown(tag: String) = compose.onNodeWithTag(tag).performTouchInput { swipe(Offset(centerX, 20f), Offset(centerX, height - 1f), 100) }
+
+  /** Given typing open, when a filter opened from above the keyboard closes, however it does, then typing is open again. */
+  @Test fun `a filter opened from the keyboard gives it back, whether something was picked or it was pulled down`() {
+    val model = model()
+    val typing = TypingModel(work)
+    model.prefs { it.copy(searchLayout = layout("people", "favorites", "when")) }
+    show(model, typing)
+    type()
+    for (close in listOf(::goBack, { pullDown("picker-when") })) {
+      compose.onNodeWithTag("quick-when").performClick()
+      compose.waitForIdle()
+      assertFalse("the picker has the screen", typing.isOpen.value)
+      closes("picker-when") { close() }
+      compose.onNodeWithTag("search-field").assertIsFocused()
+      assertTrue(typing.isOpen.value)
+    }
+    compose.onNodeWithTag("quick-when").performClick()
+    compose.onNodeWithTag("range-ThisYear").performClick()
+    compose.waitUntil(5_000) { model.state.value.filters.date != null }
+    closes("picker-when", ::goBack)
+    compose.onNodeWithTag("search-field").assertIsFocused()
+    // The Filters page too, but not while a picker over it closes.
+    compose.onNodeWithTag("search-filters").performClick()
+    compose.onNodeWithTag("widget-people").performClick()
+    closes("picker-people", ::goBack)
+    compose.onNodeWithTag("search-field").assertIsNotFocused()
+    closes("filters-page", ::goBack)
+    compose.onNodeWithTag("search-field").assertIsFocused()
+  }
+
+  @Test fun `a filter opened with the keyboard down leaves it down`() {
+    val model = model()
+    val typing = TypingModel(work)
+    model.prefs { it.copy(searchLayout = layout("people", "favorites", "when")) }
+    show(model, typing)
+    // Not even when typing was open before.
+    type()
+    compose.runOnIdle { typing.finish() }
+    compose.waitUntil(5_000) { !typing.isOpen.value }
+    compose.onNodeWithTag("quick-when").performClick()
+    closes("picker-when", ::goBack)
+    compose.onNodeWithTag("search-field").assertIsNotFocused()
+    compose.onNodeWithTag("search-filters").performClick()
+    closes("filters-page", ::goBack)
+    compose.onNodeWithTag("search-field").assertIsNotFocused()
+  }
+
+  @Test fun `the field waits for the keyboard where it was while a filter covers it, then goes with it`() {
+    val model = model()
+    model.prefs { it.copy(searchLayout = layout("when")) }
+    show(model, TypingModel(work))
+    val down = bar()
+    type()
+    keyboard(300)
+    val up = bar()
+    assertEquals(300f, (down.bottom - up.bottom).value, 1f)
+    compose.onNodeWithTag("quick-when").performClick()
+    for (height in listOf(200, 0)) {
+      keyboard(height)
+      assertEquals("keyboard $height", up, bar())
+    }
+    closes("picker-when", ::goBack)
+    for (height in listOf(100, 300)) {
+      keyboard(height)
+      assertEquals("coming back, $height", up, bar())
+    }
+    // Back and up: from here on the field goes where the keyboard goes.
+    keyboard(0)
+    assertEquals(down, bar())
+  }
+
+  private fun keyboard(height: Int) {
+    compose.runOnIdle {
+      val insets = android.view.WindowInsets.Builder().setInsets(android.view.WindowInsets.Type.ime(), android.graphics.Insets.of(0, 0, 0, height)).build()
+      compose.activity.window.decorView.dispatchApplyWindowInsets(insets)
+    }
+    compose.waitForIdle()
   }
 
   @Test fun `with photos selected the quick filters stay away and the round button hides the keyboard`() {

@@ -14,10 +14,10 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -43,6 +43,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
@@ -80,6 +81,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.IntOffset
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.roundToInt
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -104,6 +106,7 @@ import de.opennoodle.gallery.ui.motion.LocalHaptics
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.first
 import androidx.compose.material3.SnackbarHostState
 import de.opennoodle.gallery.ui.design.components.ToastHost
 
@@ -176,7 +179,8 @@ internal fun SearchBar(model: SearchModel, onClose: () -> Unit, ui: TypingUi, mo
     ui.model.opened()
   }
   Row(
-    modifier.navigationBarsPadding().imePadding().padding(horizontal = 16.dp, vertical = 8.dp).widthIn(max = 480.dp).fillMaxWidth().testTag("search-bar"),
+    modifier.navigationBarsPadding().windowInsetsPadding(WindowInsets.ime.union(WindowInsets(bottom = ui.held)))
+      .padding(horizontal = 16.dp, vertical = 8.dp).widthIn(max = 480.dp).fillMaxWidth().testTag("search-bar"),
     Arrangement.spacedBy(8.dp), Alignment.CenterVertically,
   ) {
     Surface(Modifier.weight(1f).height(56.dp), CircleShape, colors.surfaceContainerHigh, shadowElevation = 9.dp, border = ring()) {
@@ -245,6 +249,30 @@ fun SearchControls(
   val text by ui.model.text.collectAsStateWithLifecycle()
   val panel by ui.model.panel.collectAsStateWithLifecycle()
   val hasRoom = hasRoomForQuickBar()
+  // A filter opened from above the keyboard puts it away, and gives it back once it has closed; opened without it, it leaves it down.
+  val keys = LocalSoftwareKeyboardController.current
+  val ime = WindowInsets.ime
+  val density = LocalDensity.current
+  var resumes by remember(model) { mutableStateOf(false) }
+  fun cover() {
+    if (ui.isOpen) {
+      resumes = true
+      ui.held = ime.getBottom(density)
+    }
+    hide()
+  }
+  val covered = picker != null || filters
+  LaunchedEffect(model, covered) {
+    if (covered) return@LaunchedEffect
+    if (resumes) {
+      resumes = false
+      ui.focus.requestFocus()
+      keys?.show()
+      // It may come back lower, or not at all: the field does not wait for ever.
+      withTimeoutOrNull(KEYBOARD_BACK) { snapshotFlow { ime.getBottom(density) }.first { it >= ui.held } }
+    }
+    ui.held = 0
+  }
   Box(modifier.fillMaxSize()) {
     Column(
       // The panel stands at most up to the Header's foot (y 106).
@@ -268,9 +296,9 @@ fun SearchControls(
         enter = expandVertically(policy.movement(Spring.ChromeOut), Alignment.Top, clip = false) + fadeIn(policy.fade()),
         exit = shrinkVertically(policy.movement(Spring.ChromeOut), Alignment.Top, clip = false) + fadeOut(policy.fade()),
       ) {
-        // A toggle leaves the keyboard up; a picker and the Filters page put it away first.
+        // A toggle leaves the keyboard up; a picker and the Filters page put it away while they are open.
         QuickBar(
-          model, { hide(); editing = false; filters = true }, { hide(); picker = it }, onEdit = { hide(); editing = true; filters = true },
+          model, { cover(); editing = false; filters = true }, { cover(); picker = it }, onEdit = { cover(); editing = true; filters = true },
           onFiltersAt = { button = it },
         )
       }
@@ -319,6 +347,9 @@ private fun hasRoomForQuickBar(): Boolean {
   }
   return has
 }
+
+/** How long the field waits for the keyboard a closed filter gives back, in milliseconds. */
+private const val KEYBOARD_BACK = 1_000L
 
 /** The page's title and the status bar, the quick bar, the field. */
 private val WITH_QUICK_BAR = (74 + 24 + 64 + 72).dp

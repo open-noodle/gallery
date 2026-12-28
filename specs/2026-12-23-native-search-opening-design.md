@@ -19,7 +19,9 @@ The lists (Albums, Spaces, People, Places) already open the keyboard at once in 
    to show first: similar photos, a tag, a search that moves to another page, or one restored after the app ended.
 2. **The quick filters stay until something is typed.** Given the keyboard up and an empty field, then they stand between the
    panel and the field. Text typed, the suggestions take their place; the text deleted, they come back.
-   - A toggle (Favorites) flips and the keyboard stays. A picker or the Filters page puts the keyboard away first.
+   - A toggle (Favorites) flips and the keyboard stays. A picker or the Filters page puts the keyboard away while it is open.
+   - The keyboard comes back once that filter is closed, whether something was picked or it was pulled down, and the field is where
+     it was. With the keyboard down before, it stays down. A picker opened from the Filters page closes onto that page, without it.
    - With photos selected they stay away, as before.
    - Android: in a window too low for the bar, the field and the keyboard together (a phone lying down), the bar gives way.
 3. **An unused search is left in one tap.** Given the keyboard up and nothing asked, typed or selected, then the round button is ✕
@@ -51,6 +53,12 @@ room until the keyboard goes; Return, scrolling the photos or picking a filter g
 | Scrolling     | `TimelineModel.onDrag`, told by the grid's `scrollViewWillBeginDragging`, by the scroll phase of Months and Years and by the scrubber; `SearchSessionModel.scrolled` | `LocalTimelineDrag`, told by `TimelineLayers`, which watches the finger and takes nothing; `TypingModel.scrolled` |
 | Round button  | `SearchSessionModel.leavesAtOnce`                                                                          | `SearchBar`                                                                                                                                                                              |
 | Entrance      | the transition moves to `SearchOverlay`, animated on the session being there                               | `Modifier.rising()`, shared with `ListSearchBar`                                                                                                                                         |
+
+On Android:
+
+- `SearchControls` remembers that typing was open when a filter was opened, and asks for the focus and the keyboard again when the last
+  one has closed. Meanwhile the field keeps the keyboard's height as its own (`TypingUi.held`), for a second at most after the
+  filter closed, so that it does not go down and up again.
 
 ## Tests
 
