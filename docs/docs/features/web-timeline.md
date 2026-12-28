@@ -47,6 +47,8 @@ In **Years** and **Months** you choose how many cards share a row, in **All** ho
 
 Your browser remembers the size, separately for each view. While filters are on, the buttons are hidden in Years and Months, and in All they show only where the toolbar has room. The other two ways always work.
 
+<img src={require('./img/web-timeline-photo-sizes.webp').default} width="100%" title="Small and large photos in All" />
+
 :::note
 The largest photo sizes load a sharper version of each photo, which uses more data.
 :::
