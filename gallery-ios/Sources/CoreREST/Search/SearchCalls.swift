@@ -121,7 +121,7 @@ public struct SearchCalls: Sendable {
       originalFileName: p.originalFileName,
       ownerId: p.ownerId, personIds: p.personIds, rating: p.minRating, spaceId: p.spaceId, spacePersonIds: p.spacePersonIds,
       state: p.state, tagIds: p.tagIds, takenAfter: p.takenAfter, takenBefore: p.takenBefore, type: DTO.AssetTypeEnum(p.type),
-      visibility: DTO.AssetVisibility(p.visibility), withPartners: p.withPartners, withSharedSpaces: p.withSharedSpaces
+      visibility: DTO.AssetVisibility(p.visibility), withPartners: p.withPartners, withSharedFavorites: p.withSharedFavorites, withSharedSpaces: p.withSharedSpaces
     )
   }
 
@@ -136,7 +136,7 @@ public struct SearchCalls: Sendable {
       originalFileName: p.originalFileName, ownerId: p.ownerId, personIds: p.personIds, rating: p.minRating, spaceId: p.spaceId,
       spacePersonIds: p.spacePersonIds, state: p.state, tagIds: p.tagIds, takenAfter: p.takenAfter, takenBefore: p.takenBefore,
       type: DTO.AssetTypeEnum(p.type), visibility: DTO.AssetVisibility(p.visibility), withPartners: p.withPartners,
-      withSharedSpaces: p.withSharedSpaces
+      withSharedFavorites: p.withSharedFavorites, withSharedSpaces: p.withSharedSpaces
     )
   }
 
@@ -206,6 +206,7 @@ private protocol SearchBody {
   var takenBefore: String? { get set }
   var ownerId: String? { get set }
   var spaceId: String? { get set }
+  var withSharedFavorites: Bool? { get set }
   var withSharedSpaces: Bool? { get set }
 }
 
@@ -239,6 +240,7 @@ extension SearchBody {
     takenBefore = p.takenBefore
     ownerId = p.ownerId
     spaceId = p.spaceId
+    withSharedFavorites = p.withSharedFavorites
     withSharedSpaces = p.withSharedSpaces
   }
 }
