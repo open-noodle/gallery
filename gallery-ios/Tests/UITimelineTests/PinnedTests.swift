@@ -22,7 +22,7 @@ struct PinnedTests {
     Pin(file: "TimelineView", code: "if abs(lo - base) > #", value: 12000, approved: 12000),
     Pin(file: "TimelineView", code: "private(set) var settled = #", value: Double(Density.initial), approved: 2),
     Pin(file: "TimelineView", code: "private let last = #", value: Double(Density.last), approved: 6),
-    Pin(file: "TimelineView", code: "gap: l >= 4 ? # :", value: 1, approved: 1),
+    Pin(file: "TimelineView", code: "gap: l >= 4 ? # :", value: Density.gap(4), approved: 0),
     Pin(file: "TimelineView", code: "gaps(l) ? # : group == .day", value: 68, approved: 68),
     Pin(file: "TimelineView", code: "group == .day ? # : group == .month", value: 54, approved: 54),
     Pin(

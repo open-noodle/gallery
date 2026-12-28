@@ -26,7 +26,7 @@ This page names the major Gallery concepts, so a discussion can start in product
 | Term                     | Definition                                                                                           | Aliases to avoid              |
 | ------------------------ | ---------------------------------------------------------------------------------------------------- | ----------------------------- |
 | **Web client**           | The SvelteKit client for browsing, filtering, editing, sharing, and administering Gallery.           | Svelte app, web folder        |
-| **Mobile client**        | The Flutter client with local state and generated API access.                                        | App, phone app                |
+| **Mobile client**        | The native iOS (Swift) and Android (Kotlin) apps, each with a local database synced from the server. | App, phone app                |
 | **CLI client**           | The Node CLI used mainly for bulk upload and automation.                                             | Command tool                  |
 | **Gallery server**       | The NestJS application that handles HTTP, jobs, repositories, permissions, and storage coordination. | Backend, API server           |
 | **Microservices worker** | The server process mode that consumes background jobs rather than serving normal UI requests.        | Worker container              |

@@ -149,6 +149,7 @@ const ghost = (layer: HTMLElement, source: HTMLElement) => {
   });
   if (image?.currentSrc || image?.getAttribute('src')) {
     const copy = document.createElement('img');
+    copy.crossOrigin = 'anonymous'; // see `layer` in viewer-zoom.ts
     copy.src = image.currentSrc || image.getAttribute('src')!;
     copy.alt = '';
     Object.assign(copy.style, { width: '100%', height: '100%', objectFit: 'cover' });

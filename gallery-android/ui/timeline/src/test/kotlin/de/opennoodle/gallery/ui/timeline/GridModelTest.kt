@@ -216,7 +216,8 @@ class GridModelTest {
       val seen = pinch(case.ms, case.hold, case.pose)
       // Levels differ in how wide the gap is, next to a cell: no more than that, in proportion to the photos. The nearest levels have
       // a phone's columns on any width, so a tablet's photos there, and how far off they lie, are twice a phone's.
-      val gap = 2.5f * metrics.dp * max(1f, metrics.width / metrics.dp / 411f)
+      // Far out photos touch, so the whole gap of a nearer level is the difference, and between two levels that is drawn a little enlarged.
+      val gap = 1.1f * 2.5f * metrics.dp * max(1f, metrics.width / metrics.dp / 411f)
       assertTrue("${metrics.width} ${case.name}: row ${seen.row}", seen.row < gap)
       assertTrue("${case.name}: cells ${seen.slide}", seen.slide < gap)
     }
@@ -407,25 +408,67 @@ class GridModelTest {
         assertEquals("$name at $f: stretched", 1 + (shape - 1) * GridModel.smooth(1 - f), morph.scaleY / morph.scale, .02f * shape)
         assertEquals(photo, morph.anchor)
         assertTrue("$name at $f: whole pictures", morph.whole)
-        assertEquals("$name at $f: the others", min(1f, f / .3f), morph.around, .001f)
-        assertEquals("$name at $f: one a row lies under it in the last 30 %", f < .3f, grids().any { it.level == 0 })
-        assertEquals("$name at $f: it is on top", 1, grids().last().level)
+        assertEquals("$name at $f: nothing lies under it", 1, model.drawnCount)
         val (px, py) = point(morph)
         assertEquals("$name at $f: down", y, py, .1f)
         assertEquals("$name at $f: across", x, px, morph.layout.cell * morph.scale)
       }
-      // Near the end it is where one a row has the photo, and as large.
-      val near = grids().first { it.level == 0 }
-      val morph = grids().single { it.level == 1 }
-      assertEquals("$name: top", near.originY + near.layout.top(photo) * near.scaleY, morph.originY + far.top(photo) * morph.scaleY, 3.0)
-      assertEquals("$name: height", near.layout.cellHeight(photo) * near.scaleY, far.cell * morph.scaleY, 3f)
-      assertEquals("$name: left", near.originX + near.layout.left(photo) * near.scale, morph.originX + far.left(photo) * morph.scale, 3f)
       model.pinchTrack(x, y, spanAt(0f), 200)
       model.frame(FRAME)
       assertEquals("$name: at one a row nothing but it", listOf(0), grids().map { it.level })
       val (_, after) = settle()
       assertEquals(0, model.settled)
       assertTrue("$name: $after px after the lift", after < .5f)
+    }
+  }
+
+  @Test fun `from three a row each photo gives way to the next one inside its own frame, which only then takes that one's shape`() {
+    for (headings in listOf(false, true)) for (rtl in listOf(false, true)) for (place in listOf(0f, .5f, 1f)) for (column in listOf(0, 1)) {
+      model.resize(PHONE.copy(rtl = rtl))
+      model.restyle(GridStyle(dayHeadings = headings))
+      model.show(photos(6_000).shaped())
+      model.snapTo(1)
+      if (place > 0f) model.jumpTo((5_999 * place).toInt())
+      model.frame(FRAME)
+      val far = model.layout()
+      val x = column * far.pitch + far.cell / 2
+      val y = PHONE.height * .5f
+      val photo = far.at(x, model.scroll + y, false)
+      model.pinchBegin(x, y, 600f)
+      model.frame(FRAME)
+      val name = "column $column at $place${if (rtl) " rtl" else ""}${if (headings) " headings" else ""}"
+      for ((k, f) in listOf(.6f, .31f, .29f, .2f, .13f, .1f, .05f, .002f).withIndex()) {
+        model.pinchTrack(x, y, spanAt(f), (k + 1) * 16L)
+        model.frame(FRAME)
+        val morph = grids().single()
+        val rows = morph.rows!!
+        val shown = (0 until rows.count).sortedBy { rows.top[it] }
+        assertTrue("$name at $f: rows", shown.isNotEmpty())
+        for ((up, down) in shown.zipWithNext()) assertTrue("$name at $f: no frame reaches into the next", rows.top[up] + rows.tall[up] < rows.top[down])
+        val fade = ((.3f - f) / .18f).coerceIn(0f, 1f)
+        assertEquals("$name at $f: fade", fade, rows.fade, .002f)
+        val held = shown.single { rows.photo[it] == photo }
+        for (i in shown) {
+          val from = shown.indexOf(i) - shown.indexOf(held)
+          assertEquals("$name at $f: the photo that comes", photo + from, if (rows.photo[i] < 0) photo + from else rows.photo[i])
+          if (f >= .12f && rows.section[i] >= 0) {
+            val top = morph.originY + far.rowTop(rows.section[i], rows.row[i]) * morph.scaleY
+            assertEquals("$name at $f: the frame stays while photos fade", top, rows.top[i].toDouble(), .1)
+            assertEquals("$name at $f: its height too", far.cell * morph.scaleY, rows.tall[i], .1f)
+          }
+        }
+        if (f > .01f) continue
+        val before = shown.filter { rows.photo[it] >= 0 }.associate { rows.photo[it] to (rows.top[it] to rows.tall[it]) }
+        model.pinchTrack(x, y, spanAt(0f), 400)
+        model.frame(FRAME)
+        val near = grids().single()
+        assertEquals(0, near.level)
+        for ((p, frame) in before) {
+          assertEquals("$name: $p ends where one a row has it", near.originY + near.layout.top(p) * near.scaleY, frame.first.toDouble(), 12.0)
+          assertEquals("$name: $p as tall", near.layout.cellHeight(p) * near.scaleY, frame.second, 12f)
+        }
+      }
+      model.endZoom()
     }
   }
 

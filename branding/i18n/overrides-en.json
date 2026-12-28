@@ -37,7 +37,6 @@
   "ignore_icloud_photos_description": "Photos that are stored on iCloud will not be uploaded to the Noodle Gallery server",
   "immich_logo": "Noodle Gallery Logo",
   "immich_web_interface": "Noodle Gallery Web Interface",
-  "import_option_skip_duplicates": "Skip duplicates already in Noodle Gallery",
   "install_app_title": "Install Noodle Gallery",
   "intent_upload_to_app": "Upload to Noodle Gallery",
   "intent_view_in_app": "View in Noodle Gallery",

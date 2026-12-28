@@ -9,7 +9,7 @@ Dev Containers provide a consistent, reproducible development environment using 
 
 Get started fast!
 
-[![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/immich-app/immich/)
+[![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/open-noodle/gallery/)
 
 [Learn more about dev containers](https://docs.github.com/en/codespaces/setting-up-your-project-for-codespaces/adding-a-dev-container-configuration/introduction-to-dev-containers)
 
@@ -63,7 +63,7 @@ The dev container environment consists of the following services:
 ### Step 1: Clone the repository
 
 ```bash
-git clone https://github.com/immich-app/immich.git
+git clone https://github.com/open-noodle/gallery.git
 cd immich
 ```
 
@@ -364,7 +364,7 @@ You will need DevPod CLI (check [DevPod CLI installation guide](https://devpod.s
 
 ```sh
 # Step 1: Clone the Repository
-git clone https://github.com/immich-app/immich.git
+git clone https://github.com/open-noodle/gallery.git
 cd immich
 
 # Step 2: Prepare DevPod (if you haven't already)
@@ -401,7 +401,7 @@ While the Dev Container focuses on server and web development, you can connect m
    - Ensure firewall allows port 2283
 
 3. **For full mobile development**, see the [mobile development guide](/developer/setup) which covers:
-   - Flutter setup
+   - Building the iOS and Android apps
    - Running on simulators/devices
    - Mobile-specific debugging
 

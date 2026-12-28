@@ -49,6 +49,24 @@ const createGalleryMigrator = (db: Kysely<any>) =>
   });
 
 /**
+The recorded migrations this build has no file for, sorted: `upstream` ones came with a newer Immich, `gallery` ones
+with a newer Gallery. Names an earlier build recorded and this one renames or drops are known.
+*/
+export const findUnknownMigrations = (options: {
+  recorded: { upstream: string[]; gallery: string[] };
+  shipped: { upstream: string[]; gallery: string[] };
+}) => {
+  const { recorded, shipped } = options;
+  const galleryNames = new Set([...shipped.gallery, ...Object.keys(renamedGalleryMigrations)]);
+  // Builds before the ledger split recorded fork rows in `kysely_migrations` too.
+  const upstreamNames = new Set([...shipped.upstream, ...shipped.gallery, ...Object.keys(renamedMigrations)]);
+  return {
+    upstream: recorded.upstream.filter((name) => !upstreamNames.has(name)).toSorted(),
+    gallery: recorded.gallery.filter((name) => !galleryNames.has(name)).toSorted(),
+  };
+};
+
+/**
 Brings a database written by any earlier build to the split layout: fork rows in
 `gallery_migrations`, upstream rows in `kysely_migrations`, no row without a file. Idempotent.
 */
@@ -75,18 +93,7 @@ const bootstrapGalleryLedger = async (db: Kysely<any>, galleryNames: string[], u
       continue;
     }
     if (to && !recorded.has(to)) {
-      // A stock migrator requires executed rows sorted by (timestamp, name) to match file order, so the
-      // renamed row takes at least the newest timestamp of the upstream rows named before it (fork rows
-      // leave this ledger below).
-      await db
-        .updateTable('kysely_migrations')
-        .set({
-          name: to,
-          timestamp: sql`GREATEST("timestamp", (SELECT max("timestamp") FROM "kysely_migrations"
-            WHERE "name" < ${to} AND "name" NOT IN (${sql.join(galleryNames)})))`,
-        })
-        .where('name', '=', from)
-        .execute();
+      await db.updateTable('kysely_migrations').set({ name: to }).where('name', '=', from).execute();
       recorded.add(to);
       counts.renamed++;
     } else {
@@ -122,35 +129,52 @@ const bootstrapGalleryLedger = async (db: Kysely<any>, galleryNames: string[], u
     }
   }
 
-  // Kysely would refuse these too, but only with upstream's "migrated by a newer version" text.
-  const newerFork = [...forkRecorded].filter((name) => !galleryNames.includes(name));
-  if (newerFork.length > 0) {
+  // Kysely would refuse these too, but only with upstream's "migrated by a newer version" text. The server's own start
+  // already stopped on them (src/gallery/utils/database-compatibility.ts); restoring a backup gets here without it.
+  const unknown = findUnknownMigrations({
+    recorded: { upstream: recordedRows.map(({ name }) => name as string), gallery: [...forkRecorded] },
+    shipped: { upstream: upstreamNames, gallery: galleryNames },
+  });
+  if (unknown.gallery.length > 0) {
     throw new Error(
-      `Gallery migration "${newerFork.toSorted().at(-1)}" was recorded by a newer Gallery release than ${serverVersion}. ` +
+      `Gallery migration "${unknown.gallery.at(-1)}" was recorded by a newer Gallery release than ${serverVersion}. ` +
         `Undo it with that release first: https://docs.opennoodle.de/install/upgrading#rolling-back-to-an-earlier-release. ` +
         `Nothing was changed.`,
     );
   }
 
-  // Kysely would refuse these too, but only as "previously executed migration ... is missing". A fork row of a newer
-  // build copied back into kysely_migrations for a pre-ledger target also lands here.
-  const upstreamFiles = new Set(upstreamNames);
-  const unknown = recordedRows
-    .map(({ name }) => name as string)
-    .filter(
-      (name) => !upstreamFiles.has(name) && !galleryNames.includes(name) && !Object.hasOwn(renamedMigrations, name),
-    );
-  if (unknown.length > 0) {
+  // A fork row of a newer build copied back into kysely_migrations for a pre-ledger target also lands here.
+  if (unknown.upstream.length > 0) {
     throw new Error(
       `This database was migrated by a newer Immich release than Gallery ${serverVersion} is based on: ` +
-        `migration "${unknown.toSorted()[0]}" is not part of it (or was renamed since). ` +
+        `migration "${unknown.upstream[0]}" is not part of it (or was renamed since). ` +
         `Gallery ${serverVersion} supports Immich databases up to migration "${upstreamNames.at(-1)}" (Immich ${immichVersion}). ` +
-        `Restore the database backup taken before the newer Immich started, ` +
-        `or wait for a Gallery release based on that Immich version. Nothing was changed.`,
+        `Use that Immich release again, or wait for a Gallery release based on it. Nothing was changed.`,
     );
   }
 
   return counts;
+};
+
+/**
+A stock Immich migrator requires the recorded rows, sorted by time, to be in name order. Renamed migrations and
+rolling-branch builds recorded some out of order, so each such row takes the time of the row named before it.
+Returns how many rows changed.
+*/
+const restoreUpstreamOrder = async (db: Kysely<any>) => {
+  const rows = await db.selectFrom('kysely_migrations').select(['name', 'timestamp']).execute();
+  let latest = { time: 0, timestamp: '' };
+  let reordered = 0;
+  for (const { name, timestamp } of rows.toSorted((a, b) => a.name.localeCompare(b.name))) {
+    const time = new Date(timestamp).getTime();
+    if (time >= latest.time) {
+      latest = { time, timestamp };
+      continue;
+    }
+    await db.updateTable('kysely_migrations').set({ timestamp: latest.timestamp }).where('name', '=', name).execute();
+    reordered++;
+  }
+  return reordered;
 };
 
 const pendingNames = async (migrator: Migrator) => {
@@ -177,6 +201,7 @@ export const migrateGalleryToLatest = async (
 ): Promise<MigrationResultSet> => {
   const results: MigrationResult[] = [];
   let ledger = { renamed: 0, deleted: 0, moved: 0 };
+  let reordered = 0;
   const collect = async (resultSet: Promise<MigrationResultSet>) => {
     const { error, results: step = [] } = await resultSet;
     results.push(...step);
@@ -204,15 +229,16 @@ export const migrateGalleryToLatest = async (
       // Nothing is left to run; these keep kysely's check that every recorded migration still has a file.
       await collect(upstream.migrateToLatest());
       await collect(gallery.migrateToLatest());
+      reordered = await restoreUpstreamOrder(trx);
     });
   } catch (error) {
     return { error, results };
   }
 
   const { renamed, deleted, moved } = ledger;
-  const message = `Migration ledgers: ${renamed} renamed, ${deleted} deleted, ${moved} moved to gallery_migrations`;
-  // Non-zero only on the first boot of a database from before the ledger split.
-  if (renamed + deleted + moved > 0) {
+  const message = `Migration ledgers: ${renamed} renamed, ${deleted} deleted, ${moved} moved to gallery_migrations, ${reordered} reordered`;
+  // Non-zero only on the first boot of a database an earlier build recorded differently.
+  if (renamed + deleted + moved + reordered > 0) {
     logger.log(message);
   } else {
     logger.debug(message);

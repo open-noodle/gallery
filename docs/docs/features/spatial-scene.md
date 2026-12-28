@@ -33,8 +33,8 @@ desktop and mobile browser has it.
 ### In the mobile app
 
 1. Open a photo.
-2. Tap the round button with the cube icon, next to the text recognition (OCR) button. Like the
-   web button, it only appears on photos Spatial Scene is offered for.
+2. On Android, tap the round button with the cube icon on the photo. On iPhone and iPad, open the **⋯** menu and choose
+   **Show Spatial Scene**. Like the web button, it is only offered on suitable photos.
 3. Tilt your phone. The scene follows how far you lean it from the way you held it when the scene
    opened. The app reads the tilt from the phone's motion sensor and needs no extra permission.
 
