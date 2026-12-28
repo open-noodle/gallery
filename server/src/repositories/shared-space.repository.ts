@@ -2307,7 +2307,9 @@ export class SharedSpaceRepository {
   @GenerateSql({
     params: [{ userIds: [DummyValue.UUID], visibility: AssetVisibility.Timeline }],
   })
-  getFilteredMapMarkers(options: AssetSearchBuilderOptions & Pick<AssetFilter, 'aspectClasses'>) {
+  getFilteredMapMarkers(
+    options: AssetSearchBuilderOptions & Pick<AssetFilter, 'aspectClasses' | 'hasUnidentifiedPeople'>,
+  ) {
     // The map answers the filter panel like the timeline does, so the panel's taken, place, camera
     // and rating filters come from the shared asset filter; scope and the remaining filters (text,
     // type, favourites, tags, people, albums) stay with upstream search. The filter's asset_exif

@@ -1482,6 +1482,256 @@ select
       ) in ('panorama-tall')
   ) as "panorama-tall"
 select
+  exists (
+    select
+      "asset"."id"
+    from
+      "asset"
+    where
+      "asset"."deletedAt" is null
+      and (
+        "asset"."ownerId" = any ($1::uuid[])
+        or (
+          "asset"."visibility" = $2
+          and (
+            exists (
+              select
+                1 as "exists"
+              from
+                "shared_space_asset"
+              where
+                "shared_space_asset"."assetId" = "asset"."id"
+                and "shared_space_asset"."spaceId" = any ($3::uuid[])
+            )
+            or exists (
+              select
+                1 as "exists"
+              from
+                "shared_space_library"
+              where
+                "shared_space_library"."libraryId" = "asset"."libraryId"
+                and "shared_space_library"."spaceId" = any ($4::uuid[])
+            )
+            or (
+              exists (
+                select
+                  1 as "exists"
+                from
+                  "shared_space_album"
+                  inner join "album_asset" on "album_asset"."albumId" = "shared_space_album"."albumId"
+                  inner join "album" as "linked_album" on "linked_album"."id" = "shared_space_album"."albumId"
+                  and "linked_album"."deletedAt" is null
+                where
+                  "album_asset"."assetId" = "asset"."id"
+                  and "shared_space_album"."spaceId" = any ($5::uuid[])
+                  and "shared_space_album"."showInTimeline" = $6
+              )
+              or exists (
+                select
+                  1 as "exists"
+                from
+                  "shared_space_album"
+                  inner join "album_space_asset" on "album_space_asset"."albumId" = "shared_space_album"."albumId"
+                  and "album_space_asset"."spaceId" = "shared_space_album"."spaceId"
+                  inner join "album" as "linked_album" on "linked_album"."id" = "shared_space_album"."albumId"
+                  and "linked_album"."deletedAt" is null
+                where
+                  "album_space_asset"."assetId" = "asset"."id"
+                  and "shared_space_album"."spaceId" = any ($7::uuid[])
+                  and "shared_space_album"."showInTimeline" = $8
+              )
+            )
+          )
+        )
+      )
+      and "asset"."localDateTime" >= $9
+      and (
+        "asset"."id" IN (
+          SELECT
+            unnest(
+              ARRAY(
+                SELECT
+                  "asset_face"."assetId"
+                FROM
+                  "asset_face"
+                WHERE
+                  "asset_face"."personGroupId" IS NULL
+                  AND "asset_face"."ownerId" = $10::uuid
+                  AND "asset_face"."deletedAt" IS NULL
+                  AND "asset_face"."isVisible" IS TRUE
+                  AND NOT EXISTS (
+                    SELECT
+                    FROM
+                      "pet_search"
+                    WHERE
+                      "pet_search"."faceId" = "asset_face"."id"
+                  )
+                UNION ALL
+                SELECT
+                  "asset_face"."assetId"
+                FROM
+                  "person"
+                  INNER JOIN "asset_face" ON "asset_face"."personGroupId" = "person"."personGroupId"
+                WHERE
+                  "person"."ownerId" = $11::uuid
+                  AND NULLIF(BTRIM("person"."name", E' \t\n\r\f\v'), '') IS NULL
+                  AND "person"."isHidden" = false
+                  AND NOT EXISTS (
+                    SELECT
+                    FROM
+                      "person_pet"
+                    WHERE
+                      "person_pet"."personGroupId" = "person"."personGroupId"
+                  )
+                  AND NOT EXISTS (
+                    SELECT
+                    FROM
+                      "person_identity"
+                    WHERE
+                      "person_identity"."personGroupId" = "person"."personGroupId"
+                      AND EXISTS (
+                        SELECT
+                        FROM
+                          "shared_space_person" AS "named_space_person"
+                          LEFT JOIN "shared_space_person_alias" AS "named_alias" ON "named_alias"."personId" = "named_space_person"."id"
+                          AND "named_alias"."userId" = $12::uuid
+                        WHERE
+                          "named_space_person"."identityId" = "person_identity"."identityId"
+                          AND "named_space_person"."isHidden" = false
+                          AND NOT (
+                            NULLIF(
+                              BTRIM("named_space_person"."name", E' \t\n\r\f\v'),
+                              ''
+                            ) IS NULL
+                            AND NULLIF(BTRIM("named_alias"."alias", E' \t\n\r\f\v'), '') IS NULL
+                          )
+                          AND "named_space_person"."spaceId" IN (
+                            SELECT
+                              "viewer_space"."spaceId"
+                            FROM
+                              "shared_space_member" AS "viewer_space"
+                            WHERE
+                              "viewer_space"."userId" = $13::uuid
+                              AND (
+                                "viewer_space"."showInTimeline" = true
+                                OR "viewer_space"."spaceId" = any ($14::uuid[])
+                              )
+                          )
+                      )
+                  )
+                  AND "asset_face"."deletedAt" IS NULL
+                  AND "asset_face"."isVisible" IS TRUE
+                UNION ALL
+                SELECT
+                  "asset_face"."assetId"
+                FROM
+                  "shared_space_person"
+                  INNER JOIN "shared_space_person_face" ON "shared_space_person_face"."personId" = "shared_space_person"."id"
+                  INNER JOIN "asset_face" ON "asset_face"."id" = "shared_space_person_face"."assetFaceId"
+                WHERE
+                  "shared_space_person"."spaceId" IN (
+                    SELECT
+                      "viewer_space"."spaceId"
+                    FROM
+                      "shared_space_member" AS "viewer_space"
+                    WHERE
+                      "viewer_space"."userId" = $15::uuid
+                      AND (
+                        "viewer_space"."showInTimeline" = true
+                        OR "viewer_space"."spaceId" = any ($16::uuid[])
+                      )
+                  )
+                  AND NULLIF(
+                    BTRIM("shared_space_person"."name", E' \t\n\r\f\v'),
+                    ''
+                  ) IS NULL
+                  AND "shared_space_person"."isHidden" = false
+                  AND "shared_space_person"."type" <> 'pet'
+                  AND NOT EXISTS (
+                    SELECT
+                    FROM
+                      "shared_space_person_alias"
+                    WHERE
+                      "shared_space_person_alias"."personId" = "shared_space_person"."id"
+                      AND "shared_space_person_alias"."userId" = $17::uuid
+                      AND NOT NULLIF(
+                        BTRIM(
+                          "shared_space_person_alias"."alias",
+                          E' \t\n\r\f\v'
+                        ),
+                        ''
+                      ) IS NULL
+                  )
+                  AND NOT EXISTS (
+                    SELECT
+                    FROM
+                      "shared_space_person" AS "named_space_person"
+                      LEFT JOIN "shared_space_person_alias" AS "named_alias" ON "named_alias"."personId" = "named_space_person"."id"
+                      AND "named_alias"."userId" = $18::uuid
+                    WHERE
+                      "named_space_person"."identityId" = "shared_space_person"."identityId"
+                      AND "named_space_person"."isHidden" = false
+                      AND NOT (
+                        NULLIF(
+                          BTRIM("named_space_person"."name", E' \t\n\r\f\v'),
+                          ''
+                        ) IS NULL
+                        AND NULLIF(BTRIM("named_alias"."alias", E' \t\n\r\f\v'), '') IS NULL
+                      )
+                      AND "named_space_person"."spaceId" IN (
+                        SELECT
+                          "viewer_space"."spaceId"
+                        FROM
+                          "shared_space_member" AS "viewer_space"
+                        WHERE
+                          "viewer_space"."userId" = $19::uuid
+                          AND (
+                            "viewer_space"."showInTimeline" = true
+                            OR "viewer_space"."spaceId" = any ($20::uuid[])
+                          )
+                      )
+                  )
+                  AND NOT EXISTS (
+                    SELECT
+                    FROM
+                      "person_identity"
+                      INNER JOIN "person" ON "person"."personGroupId" = "person_identity"."personGroupId"
+                    WHERE
+                      "person_identity"."ownerId" = $21::uuid
+                      AND "person_identity"."identityId" = "shared_space_person"."identityId"
+                      AND (
+                        "person"."isHidden" = true
+                        OR NOT NULLIF(BTRIM("person"."name", E' \t\n\r\f\v'), '') IS NULL
+                      )
+                  )
+                  AND "asset_face"."ownerId" <> $22::uuid
+                  AND NOT EXISTS (
+                    SELECT
+                    FROM
+                      "person"
+                    WHERE
+                      "person"."personGroupId" = "asset_face"."personGroupId"
+                      AND "person"."isHidden" = true
+                  )
+                  AND "asset_face"."deletedAt" IS NULL
+                  AND "asset_face"."isVisible" IS TRUE
+              )
+            )
+        )
+      ) IS TRUE
+      and exists (
+        select
+        from
+          "asset_face"
+          inner join "face_identity_face" on "face_identity_face"."assetFaceId" = "asset_face"."id"
+        where
+          "asset_face"."assetId" = "asset"."id"
+          and "asset_face"."deletedAt" is null
+          and "asset_face"."isVisible" is true
+          and "face_identity_face"."identityId" = $23::uuid
+      )
+  ) as "hasUnidentifiedPeople"
+select
   "asset"."id"
 from
   "asset"

@@ -1515,6 +1515,8 @@
   "filter_tags_inside": "{count} erin",
   "filter_text": "Tekst",
   "filter_to": "Tot",
+  "filter_unidentified_people": "Onbekende mensen",
+  "filter_unidentified_people_hint": "Foto's en video's met minstens één gezicht dat je geen naam hebt gegeven",
   "folder_subfolders_count": "{count, plural, one {# map} other {# mappen}}",
   "folders_count": "{count, plural, one {# map} other {# mappen}}",
   "folders_needs_server": "Alleen je server kent de mappen. Ze verschijnen hier zodra hij bereikbaar is.",

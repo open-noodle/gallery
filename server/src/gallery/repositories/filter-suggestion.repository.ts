@@ -83,6 +83,7 @@ interface FilterSuggestionFilterOptions {
   tagIds?: string[];
   rating?: number;
   aspectClasses?: AssetAspectClass[];
+  hasUnidentifiedPeople?: boolean;
   mediaType?: AssetType;
   isFavorite?: boolean;
   isNotInAlbum?: boolean;
@@ -124,6 +125,7 @@ export interface FilterSuggestionsResult {
   hasAssetsInAlbum: boolean;
   hasAssetsNotInAlbum: boolean;
   aspectClasses?: AssetAspectClass[];
+  hasUnidentifiedPeople?: boolean;
 }
 
 type IdentityPersonRow = {
@@ -510,6 +512,7 @@ export class FilterSuggestionRepository {
       '  and (\n    exists (\n      select\n        1 as "exists"\n      from\n        "album_asset"',
       '  and not (\n    exists (\n      select\n        1 as "exists"\n      from\n        "album_asset"',
       'as "landscape"',
+      'as "hasUnidentifiedPeople"',
     ],
   })
   async getFilterSuggestions(userIds: string[], options: FilterSuggestionsOptions): Promise<FilterSuggestionsResult> {
@@ -523,6 +526,7 @@ export class FilterSuggestionRepository {
       hasFavorites,
       albumMembership,
       aspectClasses,
+      hasUnidentifiedPeople,
     ] = await Promise.all([
       // `state` joins `country` / `city` in the location group's self-exclusion: it implies its
       // country, so leaving it applied would collapse the country selector to a single row:
@@ -538,6 +542,7 @@ export class FilterSuggestionRepository {
       this.getFilteredHasFavorites(userIds, without(options, 'isFavorite')),
       this.getFilteredAlbumMembership(userIds, without(options, 'isInAlbum', 'isNotInAlbum')),
       this.getFilteredAspectClasses(userIds, without(options, 'aspectClasses')),
+      this.getFilteredHasUnidentifiedPeople(userIds, without(options, 'hasUnidentifiedPeople')),
     ]);
 
     return {
@@ -551,6 +556,7 @@ export class FilterSuggestionRepository {
       hasFavorites,
       ...albumMembership,
       aspectClasses,
+      hasUnidentifiedPeople,
     };
   }
 
@@ -701,7 +707,9 @@ export class FilterSuggestionRepository {
   "Not locked" is a literal, not a parameter: a cached plan cannot see a parameter's value, may expect the condition to
   leave one asset, and then compares every asset on the server with every other row it joins.
   */
-  private buildFilteredAssetIds(userIds: string[], options: FilterSuggestionsOptions, stopsEarly = false) {
+  private buildFilteredAssetIds(userIds: string[], filters: FilterSuggestionsOptions, stopsEarly = false) {
+    // userIds[0] is the caller, see isFavorite below.
+    const options = { ...filters, authUserId: userIds[0] };
     const visibility = options.visibility;
     const wholeScope = !stopsEarly && readsWholeScope(options);
     const inOneSpace = !!options.spaceId && !options.timelineSpaceIds && !options.albumId;
@@ -947,6 +955,18 @@ export class FilterSuggestionRepository {
     return this.db.selectNoFrom((eb) =>
       ASPECT_CLASSES.map((value) => eb.exists(filteredIds.where(aspectClassCondition([value]))).as(value)),
     );
+  }
+
+  /** One probe, driven by the unnamed people, so it stays cheap when every face has a name. */
+  private async getFilteredHasUnidentifiedPeople(
+    userIds: string[],
+    options: FilterSuggestionsOptions,
+  ): Promise<boolean> {
+    const filteredIds = this.buildFilteredAssetIds(userIds, { ...options, hasUnidentifiedPeople: true });
+    const row = await this.db
+      .selectNoFrom((eb) => eb.exists(filteredIds).as('hasUnidentifiedPeople'))
+      .executeTakeFirst();
+    return !!row?.hasUnidentifiedPeople;
   }
 
   private async getFilteredMediaTypes(userIds: string[], options: FilterSuggestionsOptions): Promise<string[]> {

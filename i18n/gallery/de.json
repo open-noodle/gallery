@@ -1516,6 +1516,8 @@
   "filter_tags_inside": "{count} darin",
   "filter_text": "Text",
   "filter_to": "Bis",
+  "filter_unidentified_people": "Unbekannte Personen",
+  "filter_unidentified_people_hint": "Fotos und Videos mit mindestens einem Gesicht, das du nicht benannt hast",
   "folder_subfolders_count": "{count, plural, one {# Ordner} other {# Ordner}}",
   "folders_count": "{count, plural, one {# Ordner} other {# Ordner}}",
   "folders_needs_server": "Ordner kennt nur dein Server. Sie erscheinen hier, sobald er erreichbar ist.",
