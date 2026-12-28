@@ -2,4 +2,12 @@
   <style name="Theme.Gallery" parent="android:Theme.Material.NoActionBar">
     <item name="android:windowBackground">@color/window</item>
   </style>
+  <!-- The camera bubble's picker: a sheet over whatever was in front, the camera's viewfinder. -->
+  <style name="Theme.Gallery.Sheet" parent="android:Theme.Material.NoActionBar">
+    <item name="android:windowIsTranslucent">true</item>
+    <item name="android:windowBackground">@android:color/transparent</item>
+    <item name="android:windowNoTitle">true</item>
+    <item name="android:backgroundDimEnabled">false</item>
+    <item name="android:windowAnimationStyle">@null</item>
+  </style>
 </resources>

@@ -7,7 +7,7 @@
   <!-- Backup without a screen. RUN_USER_INITIATED_JOBS is for "Back up now" on 14 and later, the service's permission for it before. -->
   <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
   <uses-permission android:name="android.permission.RUN_USER_INITIATED_JOBS" />
-  <uses-permission android:name="android.permission.FOREGROUND_SERVICE" android:maxSdkVersion="33" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
   <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
   <!--
     A server at home. To name it is to have to ask for it from Android 17 on, whatever we target (LocalNetwork.kt). Taking it out again
@@ -37,6 +37,13 @@
   <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
   <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
   <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
+  <!--
+    The camera bubble: drawn over camera apps, from a service that stays while it is on. Usage access is optional and granted by
+    the user in the system's settings: with it, only camera apps' use of a camera shows the bubble.
+  -->
+  <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+  <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions" />
   <!-- The map also asks for the location in front, on a tap (feature:places). -->
   <uses-feature android:name="android.hardware.location.gps" android:required="false" />
 
@@ -58,6 +65,10 @@
     <intent>
       <action android:name="android.intent.action.VIEW" />
       <data android:scheme="noodle-gallery" />
+    </intent>
+    <!-- Which apps take photos, for the camera bubble. -->
+    <intent>
+      <action android:name="android.media.action.STILL_IMAGE_CAMERA" />
     </intent>
   </queries>
 
@@ -172,6 +183,23 @@
       android:exported="false"
       android:foregroundServiceType="dataSync"
       tools:ignore="ForegroundServicePermission" />
+    <!-- The camera bubble: an overlay over camera apps while the user has it on, which no other type of service describes. -->
+    <service
+      android:name=".bubble.CameraBubbleService"
+      android:exported="false"
+      android:foregroundServiceType="specialUse">
+      <property
+        android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+        android:value="Shows a bubble over camera apps, turned on by the user, to choose the albums new photos are added to." />
+    </service>
+    <activity
+      android:name=".bubble.CameraBubblePickerActivity"
+      android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
+      android:excludeFromRecents="true"
+      android:exported="false"
+      android:launchMode="singleTask"
+      android:taskAffinity=""
+      android:theme="@style/Theme.Gallery.Sheet" />
     <receiver
       android:name=".background.BackupReceiver"
       android:exported="false">

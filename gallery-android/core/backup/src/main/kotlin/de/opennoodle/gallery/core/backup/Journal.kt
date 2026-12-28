@@ -4,6 +4,7 @@ import androidx.sqlite.SQLiteDriver
 import androidx.sqlite.SQLiteStatement
 import de.opennoodle.gallery.core.api.AccountData
 import de.opennoodle.gallery.core.api.Backoff
+import de.opennoodle.gallery.core.api.CollectionTarget
 import de.opennoodle.gallery.core.api.DeviceAlbumId
 import de.opennoodle.gallery.core.api.DeviceFileType
 import de.opennoodle.gallery.core.api.FileVersion
@@ -65,6 +66,9 @@ sealed interface Followup {
 
   data class Add(val to: Destination) : Followup
 }
+
+/** What the camera bubble put what was taken from [from] on, until [to], into. Null [to]: what is chosen now. */
+data class CameraWindow(val from: Long, val to: Long?, val targets: List<CollectionTarget>)
 
 /** A device album and the server album it goes into. Null [remote]: that one was deleted. */
 data class AlbumLink(val album: DeviceAlbumId, val remote: RemoteId?, val name: String)
@@ -276,11 +280,14 @@ class Journal private constructor(private val db: JournalDatabase, private val s
   }
 
   /**
-   * Tries of long ago, of files that are gone or have another id since. One that still waits begins anew. Not those of which nobody
+   * Tries of long ago, of files that are gone or have another id since, and camera bubble windows that ended long ago. One that still waits begins anew. Not those of which nobody
    * knows whether the server has the bytes: what is to be done after the upload hangs on them, and a withdrawn one has no time at all.
    */
   suspend fun prune(account: AccountKey, before: Long) = write("prune") {
-    execute("DELETE FROM attempt WHERE account = ?1 AND phase NOT IN ('sending', 'checking') AND ignored = 0 AND failed_at < ?2 AND next_at < ?2", known(account), before)
+    val id = known(account)
+    execute("DELETE FROM attempt WHERE account = ?1 AND phase NOT IN ('sending', 'checking') AND ignored = 0 AND failed_at < ?2 AND next_at < ?2", id, before)
+    // What was taken in them has long been uploaded, or is not going to be.
+    execute("DELETE FROM camera_window WHERE account = ?1 AND to_at < ?2", id, before)
   }
 
   /** Files no job sends any more ([CUTS]): only a run that may take long does. */
@@ -465,6 +472,53 @@ class Journal private constructor(private val db: JournalDatabase, private val s
   suspend fun followupFailed(row: Long, now: Long, nextAt: Long) =
     write("follow-up failed") { execute("UPDATE followup SET tries = tries + 1, failed_at = ?2, next_at = ?3 WHERE id = ?1", row, now, nextAt) }
 
+  // The camera bubble
+
+  /** What new photos go into now, besides the backup. Emits at once and after every change. */
+  fun cameraTargets(account: AccountKey): Flow<List<CollectionTarget>> = db.version.map { cameraTargetsNow(account) }.distinctUntilChanged()
+
+  suspend fun cameraTargetsNow(account: AccountKey): List<CollectionTarget> = db.read { openWindow(known(account))?.targets.orEmpty() }
+
+  /**
+   * From [at] on, what is taken goes into [targets]; none: only into the backup. What was taken before keeps going where it was to
+   * go, also when it is uploaded later.
+   */
+  suspend fun aimCamera(account: AccountKey, targets: List<CollectionTarget>, at: Long) = write("aim camera") {
+    val id = account(account)
+    val wanted = targets.distinct()
+    val open = openWindow(id)
+    if (open?.targets == wanted || (open == null && wanted.isEmpty())) return@write
+    // A clock set back would end a window before it began.
+    execute("UPDATE camera_window SET to_at = max(from_at, ?2) WHERE account = ?1 AND to_at IS NULL", id, at)
+    if (wanted.isNotEmpty()) {
+      execute("INSERT INTO camera_window (account, from_at, targets) VALUES (?1, ?2, ?3)", id, at, wanted.joinToString("\n") { it.text() })
+    }
+  }
+
+  /**
+   * From [at] on, nothing is chosen for any account but [keep]: the bubble is not there to show it. What was taken before keeps
+   * going where it was to go.
+   */
+  suspend fun endCamera(keep: AccountKey?, at: Long) {
+    val open = "to_at IS NULL AND account != ?1"
+    // Asked again and again, and hardly ever is there one: no write then, which everybody who follows the journal would hear of.
+    if (db.read { single("SELECT 1 FROM camera_window WHERE $open LIMIT 1", keep?.let { known(it) } ?: -1L) { true } } == null) return
+    write("end camera") { execute("UPDATE camera_window SET to_at = max(from_at, ?2) WHERE $open", keep?.let { known(it) } ?: -1L, at) }
+  }
+
+  /** The windows, the newest first. */
+  suspend fun cameraWindows(account: AccountKey): List<CameraWindow> = db.read {
+    query("$WINDOW WHERE account = ?1 ORDER BY from_at DESC, id DESC", known(account)) { window(it) }
+  }
+
+  /** Where a photo taken at [takenAt] goes, besides the backup. A space album is an album as far as adding goes. */
+  suspend fun cameraDestinations(account: AccountKey, takenAt: Long): List<Destination> = db.read {
+    query("$WINDOW WHERE account = ?1 AND from_at <= ?2 AND (to_at IS NULL OR ?2 < to_at) ORDER BY from_at DESC, id DESC", known(account), takenAt) { window(it) }
+  }.flatMap { it.targets }.map { it.destination }.distinct()
+
+  private fun JournalSql.openWindow(account: Long): CameraWindow? =
+    single("$WINDOW WHERE account = ?1 AND to_at IS NULL ORDER BY id DESC LIMIT 1", account) { window(it) }
+
   // What the user asked for
 
   /** In the order they were asked for. A file that is asked for again is one request, with the destinations of both. */
@@ -543,6 +597,8 @@ class Journal private constructor(private val db: JournalDatabase, private val s
     row.textOrNull(10)?.let { enumNamed<AttemptError>(it) }, row.textOrNull(11),
   )
 
+  private fun window(row: SQLiteStatement) = CameraWindow(row.getLong(0), row.longOrNull(1), row.getText(2).lines().mapNotNull(::target))
+
   companion object {
     suspend fun open(driver: SQLiteDriver, path: String, steps: Steps = Steps { }, context: CoroutineContext = Dispatchers.IO) =
       Journal(JournalDatabase.open(driver, path, context), steps)
@@ -555,6 +611,7 @@ class Journal private constructor(private val db: JournalDatabase, private val s
     private const val ATTEMPT = "SELECT volume, store_version, media_id, size, modified_at, sha1, request_id, phase, tries, changes, failed_at, " +
       "next_at, error, detail, ignored, kept_off, cuts FROM attempt"
     private const val ACCEPTED = "SELECT sha1, remote_id, relation, trashed, accepted_at, synced_at, absent_at FROM accepted"
+    private const val WINDOW = "SELECT from_at, to_at, targets FROM camera_window"
     private const val MANUAL = "SELECT id, volume, store_version, media_id, path, name, video, created_at, destinations, state, error, detail FROM manual"
 
     /** In an upsert: the stored version is the one of the new row. */
@@ -569,6 +626,23 @@ class Journal private constructor(private val db: JournalDatabase, private val s
       if (row.getText(at).isEmpty()) Source.Shared(row.getLong(at + 2)) else Source.Device(DeviceKey(row.getText(at), row.getText(at + 1), row.getLong(at + 2)))
 
     private fun Destination.text() = if (this is Destination.Album) "album $id" else "space $id"
+
+    private fun CollectionTarget.text() = when (this) {
+      is CollectionTarget.Album -> "album $album"
+      is CollectionTarget.Space -> "space $space"
+      is CollectionTarget.SpaceAlbum -> "space-album $space $album"
+    }
+
+    private fun target(text: String): CollectionTarget? {
+      val words = text.split(' ')
+      val ids = words.drop(1).map { RemoteId.parse(it) ?: return null }
+      return when {
+        words[0] == "album" && ids.size == 1 -> CollectionTarget.Album(ids[0])
+        words[0] == "space" && ids.size == 1 -> CollectionTarget.Space(ids[0])
+        words[0] == "space-album" && ids.size == 2 -> CollectionTarget.SpaceAlbum(ids[0], ids[1])
+        else -> null
+      }
+    }
 
     private fun destination(text: String): Destination? {
       val id = RemoteId.parse(text.substringAfter(' ')) ?: return null

@@ -76,6 +76,7 @@ mockwebserver = { module = "com.squareup.okhttp3:mockwebserver3", version.ref = 
 maplibre = { module = "org.maplibre.gl:android-sdk-opengl", version.ref = "maplibre" }
 sqlite = { module = "androidx.sqlite:sqlite", version.ref = "sqlite" }
 sqlite-bundled = { module = "androidx.sqlite:sqlite-bundled", version.ref = "sqlite" }
+sqlite-bundled-jvm = { module = "androidx.sqlite:sqlite-bundled-jvm", version.ref = "sqlite" }
 icu4j = { module = "com.ibm.icu:icu4j", version.ref = "icu4j" }
 
 junit = { module = "junit:junit", version.ref = "junit" }

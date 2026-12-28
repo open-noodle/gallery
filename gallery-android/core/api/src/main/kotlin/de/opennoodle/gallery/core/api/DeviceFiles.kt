@@ -148,6 +148,8 @@ data class MediaRow(
   val isFavorite: Boolean,
   /** Whether there is a file at [path]. */
   val exists: Boolean,
+  /** The package of the app that saved it. Null when the store does not know, and for apps this one may not see. */
+  val owner: String? = null,
 )
 
 /** Which rows, always by descending id: the newest photos come first. */

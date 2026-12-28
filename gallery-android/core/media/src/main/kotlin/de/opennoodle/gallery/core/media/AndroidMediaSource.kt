@@ -132,6 +132,7 @@ class AndroidMediaSource(private val context: Context, private val io: Coroutine
         dateModified = long(FileColumns.DATE_MODIFIED), generation = maxOf(long(FileColumns.GENERATION_MODIFIED) ?: 0, long(FileColumns.GENERATION_ADDED) ?: 0),
         width = int(FileColumns.WIDTH), height = int(FileColumns.HEIGHT), durationMs = long(FileColumns.DURATION),
         orientation = int(FileColumns.ORIENTATION), isFavorite = int(FileColumns.IS_FAVORITE) == 1, exists = path != null && File(path).exists(),
+        owner = text(FileColumns.OWNER_PACKAGE_NAME),
       )
     }
 
@@ -155,7 +156,7 @@ class AndroidMediaSource(private val context: Context, private val io: Coroutine
       FileColumns._ID, FileColumns.DATA, FileColumns.DISPLAY_NAME, FileColumns.RELATIVE_PATH, FileColumns.BUCKET_ID, FileColumns.BUCKET_DISPLAY_NAME,
       FileColumns.MEDIA_TYPE, FileColumns.MIME_TYPE, FileColumns.SIZE, FileColumns.DATE_TAKEN, FileColumns.DATE_ADDED, FileColumns.DATE_MODIFIED,
       FileColumns.GENERATION_ADDED, FileColumns.GENERATION_MODIFIED, FileColumns.WIDTH, FileColumns.HEIGHT, FileColumns.DURATION,
-      FileColumns.ORIENTATION, FileColumns.IS_FAVORITE, if (hasSpecialFormat) SPECIAL_FORMAT else FileColumns.XMP,
+      FileColumns.ORIENTATION, FileColumns.IS_FAVORITE, FileColumns.OWNER_PACKAGE_NAME, if (hasSpecialFormat) SPECIAL_FORMAT else FileColumns.XMP,
     ).toTypedArray()
   }
 }

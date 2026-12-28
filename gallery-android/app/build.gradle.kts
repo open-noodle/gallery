@@ -232,6 +232,8 @@ dependencies {
   testImplementation(libs.compose.ui.test.junit4)
   testImplementation(libs.androidx.junit)
   testImplementation(libs.robolectric)
+  // The bundled SQLite as built for the computer that runs the tests, in place of the phone's (below).
+  testRuntimeOnly(libs.sqlite.bundled.jvm)
   // The plain activity that device tests put a screen in.
   debugImplementation(platform(libs.compose.bom))
   debugImplementation(libs.compose.ui.test.manifest)
@@ -242,6 +244,8 @@ dependencies {
   androidTestImplementation(libs.test.runner)
   androidTestImplementation(libs.uiautomator)
 }
+
+configurations.matching { it.name.endsWith("UnitTestRuntimeClasspath") }.configureEach { exclude(group = "androidx.sqlite", module = "sqlite-bundled-android") }
 
 // Without a preview key the release borrows the debug key, which the debug signing check creates on a machine that has none yet
 // (a CI runner): without this order the release's check can run first and find no file.

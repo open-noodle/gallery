@@ -91,6 +91,8 @@ class BackupEngine(
   private val sync: SyncStatusPort,
   internal val journal: Journal,
   private val conditions: BackupConditions,
+  /** Whether a camera app took it: the camera bubble is about nothing else. */
+  private val isFromCamera: suspend (DeviceKey) -> Boolean,
   val tasks: TaskProgressStore = TaskProgressStore(),
   private val notifier: BackupNotifier = BackupNotifier.None,
   private val limits: UploadLimits = UploadLimits(),
@@ -100,11 +102,27 @@ class BackupEngine(
 ) {
   private val uploads = BackupServer.uploads(connection.client)
   private val linked = LinkedAlbums(sessions, facts, device, sync, journal, clock, steps, log)
-  private val settler = Settler(facts, device, sync, journal, clock, steps, log, linked::target)
+  private val settler = Settler(facts, device, sync, journal, clock, steps, log, ::destinations)
   internal val gates = Gates(sessions, connection, device, sync, journal, conditions, clock)
   private val factsVersion = AtomicLong()
   private val running = MutableStateFlow<Map<Source, UploadingFile>>(emptyMap())
   private val tileStates = MutableStateFlow<Map<RowKey, TileUpload>>(emptyMap())
+
+  /**
+   * Where an upload goes besides the backup: the server album of its device album, and what the camera bubble chose while it was
+   * taken. The bubble is about what is backed up by itself: what the user uploads by hand goes only where they said. And it is
+   * about photos taken with a camera app: one that a messenger saved meanwhile is backed up and no more.
+   */
+  private suspend fun destinations(account: AccountKey, job: UploadJob): List<Destination> {
+    val album = linked.target(account, job.album)?.let(Destination::Album)
+    return (listOfNotNull(album) + chosenForCamera(account, job)).distinct()
+  }
+
+  private suspend fun chosenForCamera(account: AccountKey, job: UploadJob): List<Destination> {
+    val key = (job.source as? Source.Device)?.key
+    if (key == null || job.kind != UploadKind.Automatic) return emptyList()
+    return journal.cameraDestinations(account, job.createdAt).takeIf { it.isNotEmpty() && isFromCamera(key) }.orEmpty()
+  }
 
   /** The files on their way. */
   val uploading: StateFlow<Map<Source, UploadingFile>> = running.asStateFlow()
@@ -261,7 +279,7 @@ class BackupEngine(
       factsVersion = factsVersion::get,
       onAnswered = ::answered,
       onManualFailed = ::manualFailed,
-      linkedAlbum = { linked.target(account, it) },
+      destinations = { destinations(account, it) },
       onlyJobs = { synchronized(lock) { holders.filter { it.loop === loop }.let { mine -> mine.isNotEmpty() && mine.all { it.reason == RunReason.Job } } } },
     )
 
@@ -675,7 +693,7 @@ class BackupEngine(
       // Not created: it may be another asset that the server keeps instead. Looked up with the next check of what is accepted.
       val relation = if (sent.created) Relation.Same else Relation.Unknown
       val accepted = Accepted(job.sha1, sent.id, relation, false, clock(), sync.status.value.completedAt, null)
-      val answered = journal.accept(account, accepted, listOf(job.source), UploadQueue.followups(job, accepted, linked.target(account, job.album)))
+      val answered = journal.accept(account, accepted, listOf(job.source), UploadQueue.followups(job, accepted, destinations(account, job)))
       answered(answered, accepted)
       job.row?.let { uploadedRows[it] = job.sha1 }
       tile(job, TileUpload.Uploaded)

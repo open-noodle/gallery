@@ -18,7 +18,6 @@ import de.opennoodle.gallery.core.api.ServerCopy
 import de.opennoodle.gallery.core.api.SessionPort
 import de.opennoodle.gallery.core.api.SyncStatusPort
 import de.opennoodle.gallery.core.model.DeviceKey
-import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.RowKey
 import de.opennoodle.gallery.core.model.Session
 import kotlinx.coroutines.Dispatchers
@@ -80,8 +79,8 @@ internal class UploadQueue(
   private val factsVersion: () -> Long,
   private val onAnswered: (List<ManualRequest>, Accepted) -> Unit,
   private val onManualFailed: (List<ManualRequest>) -> Unit,
-  /** The server album a device album goes into. */
-  private val linkedAlbum: suspend (DeviceAlbumId?) -> RemoteId? = { null },
+  /** Where an upload goes besides the backup. */
+  private val destinations: suspend (UploadJob) -> List<Destination> = { emptyList() },
   /** Only jobs run it now, which Android stops after about ten minutes. */
   private val onlyJobs: () -> Boolean = { false },
 ) {
@@ -243,7 +242,7 @@ internal class UploadQueue(
 
   /** The server has it already, by whatever way. What was to be done after an upload is to be done all the same. */
   private suspend fun had(job: UploadJob, accepted: Accepted) {
-    val answered = journal.accept(account, accepted, listOf(job.source), followups(job, accepted, linkedAlbum(job.album)))
+    val answered = journal.accept(account, accepted, listOf(job.source), followups(job, accepted, destinations(job)))
     if (answered.isNotEmpty()) onAnswered(answered, accepted)
   }
 
@@ -355,14 +354,14 @@ internal class UploadQueue(
 
     /**
      * What is left to do once the server has [accepted] for it. Stacking only where the server has these very bytes: what it keeps
-     * instead of them is no edit of anything. [album] is the server album of its device album.
+     * instead of them is no edit of anything. [into]: the albums and spaces it goes into besides the backup.
      */
-    fun followups(job: UploadJob, accepted: Accepted, album: RemoteId? = null): List<Followup> = buildList {
+    fun followups(job: UploadJob, accepted: Accepted, into: List<Destination> = emptyList()): List<Followup> = buildList {
       val key = (job.source as? Source.Device)?.key ?: return@buildList
       if (accepted.relation == Relation.Other) return@buildList
       if (job.previous != null && job.previous != job.sha1) add(Followup.Stack(job.previous))
       add(Followup.Remember(key))
-      if (album != null && !accepted.trashed) add(Followup.Add(Destination.Album(album)))
+      if (!accepted.trashed) into.distinct().forEach { add(Followup.Add(it)) }
     }
   }
 }

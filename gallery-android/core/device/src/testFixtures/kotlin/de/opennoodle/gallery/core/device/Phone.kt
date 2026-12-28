@@ -35,6 +35,9 @@ class Phone : MediaSource, DeviceOriginals {
     var pending = false
     var onDisk = true
     var picked = false
+
+    /** The app that saved it, as far as the store tells. */
+    var owner: String? = null
     var size: Long? = null
 
     /** Instead of [content], where the bytes have to be a real photo's. */
@@ -216,7 +219,7 @@ class Phone : MediaSource, DeviceOriginals {
       bucketName = file.folder.trimEnd('/').substringAfterLast('/').ifEmpty { null }, isVideo = file.name.endsWith(".mp4"),
       style = PlaybackStyle.Image, size = file.storeSize, dateTaken = null, dateAdded = file.second, dateModified = file.second,
       generation = file.generation, width = 4, height = 3, durationMs = null, orientation = 0, isFavorite = file.favorite,
-      exists = file.onDisk,
+      exists = file.onDisk, owner = file.owner,
     )
   }
 
