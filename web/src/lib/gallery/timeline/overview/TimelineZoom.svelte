@@ -1,30 +1,37 @@
 <script lang="ts">
   import { holdView } from '#lib/gallery/motion/held-view.ts';
   import { duration, ease, prefersReducedMotion } from '#lib/gallery/motion/tokens.ts';
-  import type { TimelineGrouping } from '#lib/managers/timeline-manager/types.ts';
+  import type { TimelineManager } from '#lib/managers/timeline-manager/timeline-manager.svelte.ts';
+  import type { TimelineGrouping, TimelineTemporalAnchor } from '#lib/managers/timeline-manager/types.ts';
   import { onDestroy, untrack } from 'svelte';
+  import { getTimelineTopVisibleAnchor } from '../timeline-anchor';
   import { colorBehind } from './surroundings';
   import { findAnchor, look, type Sighting } from './zoom-anchor';
   import { STILL, TOP_TRIM, zoomAround, zoomFrames, type Move } from './zoom-geometry';
 
   // One camera between Years, Months and All: the card or photo that was clicked grows into the next view, and going
   // back the view shrinks into its card. A still copy of the old view stays up, drifting slightly, until the new one
-  // is in place with its photos. Filter changes are TimelineHold's.
+  // is laid out. Its photos come in over their colors while it zooms: waiting for them makes the click feel slow.
+  // Filter changes are TimelineHold's.
   //
   // What moves is the scrolling element, not the page inside it: months above that finish loading change how far that
   // page is scrolled, and a zoom laid out on the page would nudge everything when they do.
 
   interface Props {
+    timelineManager: TimelineManager;
     grouping: TimelineGrouping;
     /** The scrolling element, which is what zooms. */
     view?: HTMLElement;
     /** The new view is loaded and scrolled to its place. */
     ready: boolean;
-    /** The period at the top of the view. */
-    topDate: () => Sighting['date'];
+    /** Where a view that is about to open goes to; the top when undefined. */
+    opensAt?: TimelineTemporalAnchor;
   }
 
-  let { grouping, view, ready, topDate }: Props = $props();
+  let { timelineManager, grouping, view, ready, opensAt }: Props = $props();
+
+  /** The period at the top of the view. */
+  const topDate = () => getTimelineTopVisibleAnchor(timelineManager);
 
   const DEPTH: Record<TimelineGrouping, number> = { year: 0, month: 1, day: 2 };
   const ZOOM_MS = 620;
@@ -35,8 +42,6 @@
   const REST_MS = 400;
   /** A load that never ends must not leave the old photos on screen. */
   const MAX_HOLD_MS = 4000;
-  /** How long the photos get to arrive once the view is there; they come in over their colors after that. */
-  const MAX_PHOTO_WAIT_MS = 700;
   const DRIFT_MS = 1400;
   /** The views leave slightly different gaps under the memories. */
   const SAME_TOP_PX = 48;
@@ -95,6 +100,9 @@
       }
       const inwards = DEPTH[next] > DEPTH[shown];
       shown = next;
+      if (next === 'day') {
+        timelineManager.bucketLayout.prepareDays(opensAt);
+      }
       drop();
       if (!view?.isConnected || view.clientHeight === 0) {
         return;
@@ -247,17 +255,14 @@
   };
 
   /** Nothing on screen is still a placeholder. */
-  const isFilled = (element: HTMLElement) => {
+  const isLaidOut = (element: HTMLElement) => {
     const { top, bottom } = element.getBoundingClientRect();
     const isSeen = (child: Element) => {
       const rect = child.getBoundingClientRect();
       return rect.height > 0 && rect.bottom > top && rect.top < bottom;
     };
     const skeletons = [...element.querySelectorAll('[data-testid="timeline-month-skeleton"]')];
-    return {
-      laidOut: skeletons.every((skeleton) => !isSeen(skeleton)),
-      photos: [...element.querySelectorAll('img')].every((image) => image.complete || !isSeen(image)),
-    };
+    return skeletons.every((skeleton) => !isSeen(skeleton));
   };
 
   /** Where the photos and cards are: the same twice in a row once the layout has come to rest. */
@@ -271,18 +276,14 @@
     if (!current || !ready) {
       return;
     }
-    let laidOutAt: number | undefined;
     let frames = 0;
     let frame = 0;
     let layout: string | undefined;
     const check = () => {
-      const { laidOut, photos } = view ? isFilled(view) : { laidOut: true, photos: true };
-      laidOutAt = laidOut ? (laidOutAt ?? performance.now()) : undefined;
       // The reload starts a tick after the change, so at first `ready` may still speak of the old view.
       const before = layout;
       layout = view && layoutOf(view);
-      const isSettled = ++frames > 2 && laidOutAt !== undefined && layout === before;
-      if (isSettled && (photos || performance.now() - laidOutAt! > MAX_PHOTO_WAIT_MS)) {
+      if (++frames > 2 && layout === before && (!view || isLaidOut(view))) {
         play(current);
       } else {
         frame = requestAnimationFrame(check);

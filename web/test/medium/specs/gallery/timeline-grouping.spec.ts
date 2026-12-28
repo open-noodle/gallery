@@ -97,6 +97,46 @@ test.describe('timeline grouping', () => {
     await expect(page.getByTestId('timeline-grouping-day')).toHaveAttribute('aria-pressed', 'true');
   });
 
+  test('opens a month without waiting for the list of days or for its photos', async ({ page, data }) => {
+    data.addTimeline({ years: 2 });
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.goto(Route.photos());
+    await page.getByTestId('timeline-grouping-month').click();
+    const photo = page.getByTestId('overview-photo').nth(1);
+    await expect(photo).toBeVisible();
+    await expect(page.locator('.gallery-held-view')).toHaveCount(0);
+
+    const month = page.waitForRequest(/\/timeline\/bucket\?/);
+    await page.route(/\/timeline\/buckets\?/, async (route) => {
+      await month;
+      await route.fallback();
+    });
+    await page.route(/\/thumbnail/, () => {});
+    // From the photos being laid out to the zoom.
+    const wait = page.evaluate(
+      () =>
+        new Promise<number>((resolve) => {
+          let laidOut: number | undefined;
+          const watch = () => {
+            const grid = document.querySelector('#asset-grid');
+            if (document.querySelector('.gallery-held-view') && grid?.querySelector('[data-asset]')) {
+              laidOut ??= performance.now();
+              if (grid.getAnimations().length > 0) {
+                resolve(performance.now() - laidOut);
+                return;
+              }
+            }
+            requestAnimationFrame(watch);
+          };
+          watch();
+        }),
+    );
+    await photo.click();
+
+    expect(await wait).toBeLessThan(500);
+    await expect(page.locator('.gallery-held-view')).toHaveCount(0);
+  });
+
   test('changes how many cards share a row, and remembers it', async ({ page, data }) => {
     data.addTimeline({ years: 2 });
     await page.goto(Route.photos());

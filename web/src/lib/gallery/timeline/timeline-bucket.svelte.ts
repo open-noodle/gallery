@@ -1,10 +1,12 @@
 import { getTimelineAlbumQueryOptions, mergeTimeBuckets } from '#lib/gallery/timeline/album-picker-support.ts';
+import { getOpeningMonths, requestEarly } from '#lib/gallery/timeline/early-months.ts';
 import { toTimeBucketsRequest } from '#lib/gallery/timeline/request-options.ts';
 import { authManager } from '#lib/managers/auth-manager.svelte.ts';
 import type {
   TimelineBucketDate,
   TimelineGrouping,
   TimelineManagerOptions,
+  TimelineTemporalAnchor,
 } from '#lib/managers/timeline-manager/types.ts';
 import {
   AssetOrder,
@@ -244,6 +246,13 @@ export class TimelineBucketLayout {
     this.#generation++;
     this.#pending = 0;
     this.#host.timelineBuckets = [];
+  }
+
+  /** The view is about to change from cards to All, opening at `anchor` or at the top. */
+  prepareDays(anchor?: TimelineTemporalAnchor) {
+    if (this.#host.grouping !== 'day') {
+      requestEarly(this.#options, getOpeningMonths(this.#host, anchor));
+    }
   }
 
   /** Loads what the cards of `periods` show and do not have yet. */

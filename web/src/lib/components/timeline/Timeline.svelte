@@ -14,11 +14,7 @@
   import OverviewSizeControl from '#lib/gallery/timeline/overview/OverviewSizeControl.svelte';
   import TimelineOverview from '#lib/gallery/timeline/overview/TimelineOverview.svelte';
   import TimelineZoom from '#lib/gallery/timeline/overview/TimelineZoom.svelte';
-  import {
-    getTimelineTopVisibleAnchor,
-    resolveTemporalAnchor,
-    retryOnAnimationFrames,
-  } from '#lib/gallery/timeline/timeline-anchor.ts';
+  import { resolveTemporalAnchor, retryOnAnimationFrames } from '#lib/gallery/timeline/timeline-anchor.ts';
   import { ViewerReturn } from '#lib/gallery/timeline/viewer-return.ts';
   import type { AssetMultiSelectManager } from '#lib/managers/asset-multi-select-manager.svelte.ts';
   import { assetViewerManager } from '#lib/managers/asset-viewer-manager.svelte.ts';
@@ -754,7 +750,8 @@
 <TimelineZoom
   grouping={activeGrouping}
   view={scrollableElement}
-  topDate={() => getTimelineTopVisibleAnchor(timelineManager)}
+  {timelineManager}
+  opensAt={temporalAnchor}
   ready={timelineManager.isInitialized &&
     timelineManager.grouping === activeGrouping &&
     !temporalAnchor &&
