@@ -1,9 +1,10 @@
 import { Expression, ExpressionBuilder, SelectQueryBuilder, SqlBool, sql } from 'kysely';
 import { AssetStatus, TimeBucketSize } from 'src/enum.js';
 import { withAlbumStackCollapse } from 'src/gallery/utils/album-stack-collapse.js';
-import { onlyOwnPrivateFor, withNotPrivate } from 'src/gallery/utils/asset-private.js';
+import { onlyOwnPrivateFor } from 'src/gallery/utils/asset-private.js';
 import { withOwnArchiveOnly } from 'src/gallery/utils/favorites-scope.js';
 import { withLibraryView } from 'src/gallery/utils/library-view.js';
+import { notPrivateWhere } from 'src/gallery/utils/private-where.js';
 import { shownStackPrimary } from 'src/gallery/utils/stack-stand-in.js';
 import type { PersonPageOptions } from 'src/gallery/utils/timeline-scope.js';
 import { inViewerAlbum } from 'src/gallery/utils/viewer-albums.js';
@@ -113,7 +114,7 @@ export function withTimeBucketAssetFilters<O>(
       // Private mode: every timeline, album, Space, person, tag and album-link grid, the trash and the covers. Viewer-
       // aware, so an unlocked owner keeps their own private photos (in their albums and Spaces too); everyone else,
       // and every request that did not thread `privateViewer`, gets none.
-      .where(withNotPrivate(options.privateViewer))
+      .where(notPrivateWhere(options.privateViewer))
       .$if(!!options.isPrivate, (qb) =>
         qb.where((eb) => onlyOwnPrivateFor(eb as unknown as ExpressionBuilder<DB, keyof DB>, options.privateViewer)),
       )

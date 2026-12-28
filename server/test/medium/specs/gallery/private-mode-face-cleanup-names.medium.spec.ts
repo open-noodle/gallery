@@ -20,6 +20,7 @@ import { Kysely } from 'kysely';
 import { FaceRepairRepository } from 'src/repositories/face-repair.repository.js';
 import { DB } from 'src/schema/index.js';
 import { seedSharedSpaceName } from 'test/gallery/person-name-fixture.js';
+import { insertPrivate } from 'test/gallery/private-mode.js';
 import { insertClusterGroup, insertPersonGroup, mediumFactory } from 'test/medium.factory.js';
 import { getKyselyDB } from 'test/utils.js';
 
@@ -66,7 +67,7 @@ describe("the admin's Face cleanup names", () => {
 
   it('do not come from a profile whose only face is on a private photo, and come back when it is unmarked', async () => {
     const { personGroupId, adminId, assetId } = await namedThroughSpace('Bea');
-    await db.insertInto('asset_private').values({ assetId }).execute();
+    await insertPrivate(db, assetId);
     await expect(shownName(personGroupId, adminId)).resolves.toBe('');
 
     await db.deleteFrom('asset_private').where('assetId', '=', assetId).execute();
@@ -88,7 +89,7 @@ describe("the admin's Face cleanup person search", () => {
 
   it('does not name one from a profile whose only face is on a private photo, until it is unmarked', async () => {
     const { personGroupId, adminId, ownerId, assetId } = await namedThroughSpace('Dora');
-    await db.insertInto('asset_private').values({ assetId }).execute();
+    await insertPrivate(db, assetId);
     await expect(searchedName(ownerId, personGroupId, adminId)).resolves.not.toBe('Dora');
 
     await db.deleteFrom('asset_private').where('assetId', '=', assetId).execute();

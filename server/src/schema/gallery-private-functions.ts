@@ -53,10 +53,13 @@ export const user_pin_code_private_lock = registerFunction({
 // stand-in cover, each chosen when read from the members' trash state, visibility, date and so on. Phones re-read a row
 // only when its updateId moves, so when one of those changes on a photo, or the photo is deleted, the rows it may stand
 // in for are touched: the stack and its other members (the stack may fold or unfold), the albums and Spaces holding it,
-// directly, through a linked library or through a Space album. Nothing is done on a server with no private photo, nor
-// for stacks, albums and Spaces with nothing private chosen in them: those are Immich's own. On delete (before it, while
-// the links are still there) other photos are not touched: a statement deleting several photos would then delete rows
-// its own trigger had changed, which Postgres refuses: asset_private_stand_in_deleted does that after the statement.
+// directly, through a linked library or through a Space album (the paths PrivateModeRepository.touchCoveredBy follows
+// when photos are marked or unmarked). Nothing is done on a server with no private photo, nor for stacks, albums and
+// Spaces with nothing private chosen in them: those are Immich's own. On delete (before it, while the links are still
+// there) only albums and Spaces are touched: a statement deleting several photos would otherwise delete rows its own
+// trigger had changed, which Postgres refuses; asset_private_stand_in_deleted touches the stacks after the statement.
+// Members another transaction is writing are skipped: its write moves their updateId anyway, and waiting for it would
+// deadlock with its own trigger, which waits for the stack this one has touched.
 export const asset_private_stand_in_touch = registerFunction({
   name: 'asset_private_stand_in_touch',
   returnType: 'TRIGGER',
@@ -64,22 +67,23 @@ export const asset_private_stand_in_touch = registerFunction({
   body: `
     DECLARE
       photo uuid := OLD."id";
-      stacks uuid[] := ARRAY[OLD."stackId"];
       libraries uuid[] := ARRAY[OLD."libraryId"];
     BEGIN
       IF EXISTS (SELECT 1 FROM "asset_private") THEN
         IF TG_OP = 'UPDATE' THEN
-          stacks := stacks || NEW."stackId";
           libraries := libraries || NEW."libraryId";
+          WITH touched AS (
+            UPDATE "stack" s SET "updatedAt" = clock_timestamp()
+            WHERE s."id" IN (OLD."stackId", NEW."stackId")
+              AND EXISTS (SELECT 1 FROM "asset" m INNER JOIN "asset_private" p ON p."assetId" = m."id" WHERE m."stackId" = s."id")
+            RETURNING s."id"
+          )
+          UPDATE "asset" SET "updatedAt" = clock_timestamp()
+          WHERE "id" IN (
+            SELECT m."id" FROM "asset" m WHERE m."stackId" IN (SELECT "id" FROM touched) AND m."id" <> photo
+            FOR NO KEY UPDATE SKIP LOCKED
+          );
         END IF;
-        WITH touched AS (
-          UPDATE "stack" s SET "updatedAt" = clock_timestamp()
-          WHERE s."id" = ANY(stacks)
-            AND EXISTS (SELECT 1 FROM "asset" m INNER JOIN "asset_private" p ON p."assetId" = m."id" WHERE m."stackId" = s."id")
-          RETURNING s."id"
-        )
-        UPDATE "asset" SET "updatedAt" = clock_timestamp()
-        WHERE TG_OP = 'UPDATE' AND "stackId" IN (SELECT "id" FROM touched) AND "id" <> photo;
         UPDATE "album" SET "updatedAt" = clock_timestamp()
         WHERE "albumThumbnailAssetId" IN (SELECT "assetId" FROM "asset_private")
           AND "id" IN (SELECT "albumId" FROM "album_asset" WHERE "assetId" = photo);
@@ -102,6 +106,7 @@ export const asset_private_stand_in_touch = registerFunction({
 
 // After a delete statement, the stacks that lost photos and still hold a private one, and their remaining photos: the
 // stand-in may have been deleted, or the stack folded to one photo (Immich keeps a stack while it has two photos).
+// Photos another transaction is writing are skipped, as in asset_private_stand_in_touch.
 export const asset_private_stand_in_deleted = registerFunction({
   name: 'asset_private_stand_in_deleted',
   returnType: 'TRIGGER',
@@ -115,7 +120,10 @@ export const asset_private_stand_in_deleted = registerFunction({
             AND EXISTS (SELECT 1 FROM "asset" m INNER JOIN "asset_private" p ON p."assetId" = m."id" WHERE m."stackId" = s."id")
           RETURNING s."id"
         )
-        UPDATE "asset" SET "updatedAt" = clock_timestamp() WHERE "stackId" IN (SELECT "id" FROM touched);
+        UPDATE "asset" SET "updatedAt" = clock_timestamp()
+        WHERE "id" IN (
+          SELECT m."id" FROM "asset" m WHERE m."stackId" IN (SELECT "id" FROM touched) FOR NO KEY UPDATE SKIP LOCKED
+        );
       END IF;
       RETURN NULL;
     END`,

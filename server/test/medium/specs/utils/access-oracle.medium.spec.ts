@@ -17,6 +17,7 @@ import { LoggingRepository } from 'src/repositories/logging.repository.js';
 import { DB } from 'src/schema/index.js';
 import { BaseService } from 'src/services/base.service.js';
 import { checkAccess } from 'src/utils/access.js';
+import { unlockSessions } from 'test/gallery/private-mode.js';
 import { newMediumService } from 'test/medium.factory.js';
 import { factory } from 'test/small.factory.js';
 import { getKyselyDB } from 'test/utils.js';
@@ -210,10 +211,8 @@ const seed = async () => {
     privateModeLiveStill.id,
   ]);
   const { session: unlockedSession } = await ctx.newSession({ userId: owner.id });
-  await ctx.database
-    .insertInto('session_private_unlock')
-    .values({ sessionId: unlockedSession.id, expiresAt: null })
-    .execute();
+  const { session: editorUnlockedSession } = await ctx.newSession({ userId: spaceEditor.id });
+  await unlockSessions(ctx.database, unlockedSession.id, editorUnlockedSession.id);
 
   const labels = new Map<string, string>(
     Object.entries({
@@ -294,7 +293,10 @@ const seed = async () => {
     individualLink: factory.auth({ user: { id: owner.id }, sharedLink: { id: individualLink.id } }),
   };
 
-  return { accessRepo: ctx.get(AccessRepository), labels, actors };
+  // Not in `actors`: only its own test asks about it.
+  const spaceEditorPrivateUnlocked = user(spaceEditor.id, editorUnlockedSession.id);
+
+  return { accessRepo: ctx.get(AccessRepository), labels, actors, spaceEditorPrivateUnlocked };
 };
 
 let world: Awaited<ReturnType<typeof seed>>;
@@ -358,6 +360,66 @@ describe('checkAccess oracle', () => {
       idsNamePhotos: permission !== Permission.AssetUpload,
     });
     expect(granted).toMatchSnapshot();
+  });
+
+  // The other half of the truth table: the unlocked owner is granted each of their private photos, the Live Photo's
+  // video half included, and not the space editor's.
+  it('grants the unlocked owner their own private photos', async () => {
+    const granted = await grantedBy((auth, ids) =>
+      checkAccess(world.accessRepo, { auth, permission: Permission.AssetRead, ids }),
+    );
+    expect(granted.ownerPrivateUnlocked.filter((name) => isPrivateLabel(name))).toEqual([
+      'privateModeAlbumAsset',
+      'privateModeArchived',
+      'privateModeAsset',
+      'privateModeLinkAsset',
+      'privateModeLiveStill',
+      'privateModeLiveVideo',
+      'privateModeSpaceAsset',
+      'privateModeStackMember',
+      'privateModeStackPrimary',
+    ]);
+  });
+
+  // Truth-table rows with no actor in the cast: the owner's API key is never unlocked, even beside the unlocked
+  // session, so it is granted what the locked owner is; a server admin who is no member is granted no private photo.
+  it('grants an API key of the owner what the locked owner is, and an admin who is no member no private photo', async () => {
+    const { accessRepo, labels, actors } = world;
+    const ids = labels.keys().toArray();
+    const apiKey = factory.auth({
+      user: { id: actors.owner.user.id },
+      apiKey: {},
+      session: { id: actors.ownerPrivateUnlocked.session!.id },
+    });
+    const admin = factory.auth({ user: { id: actors.stranger.user.id, isAdmin: true }, session: {} });
+    const grantedTo = async (auth: AuthDto, permission: Permission) => {
+      const granted = await checkAccess(accessRepo, { auth, permission, ids });
+      return [...granted].map((id) => labels.get(id) ?? id).toSorted();
+    };
+    for (const permission of Object.values(Permission)) {
+      expect({ permission, apiKey: await grantedTo(apiKey, permission) }).toEqual({
+        permission,
+        apiKey: await grantedTo(actors.owner, permission),
+      });
+      const adminGranted = await grantedTo(admin, permission);
+      expect({ permission, admin: adminGranted.filter((name) => isPrivateLabel(name)) }).toEqual({
+        permission,
+        admin: [],
+      });
+    }
+  });
+
+  // privateModeContribution is the space editor's photo in the owner's space album: unlocked, the editor is granted
+  // it, and no other private photo.
+  it('grants the unlocked space editor their own private contribution', async () => {
+    const { accessRepo, labels, spaceEditorPrivateUnlocked: auth } = world;
+    const granted = await checkAccess(accessRepo, {
+      auth,
+      permission: Permission.AssetRead,
+      ids: labels.keys().toArray(),
+    });
+    const names = granted.values().map((id) => labels.get(id) ?? id);
+    expect(names.filter((name) => isPrivateLabel(name)).toArray()).toEqual(['privateModeContribution']);
   });
 
   // The space editor's asset edits (owner, then space Owner/Editor), granted at the call sites that want them.

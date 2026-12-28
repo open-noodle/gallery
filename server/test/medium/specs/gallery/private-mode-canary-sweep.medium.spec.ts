@@ -2,9 +2,9 @@
 Private mode canary sweep (specs/2026-12-27-private-mode-design.md, Tests, "What enforces it"). One private photo
 carries unique markers, and three more private photos are swept by their ids: one in the trash, and a Live Photo, its
 still and its video half (Hidden, with a thumbhash); every GET route, found by reflection over the controllers registry as
-src/controllers/index.spec.ts finds them, and every sync stream (`SyncRequestType`, enumerated) is called as each actor
-over HTTP, through the real guard, pipes, controllers, services and database. No marker may appear in a response (body
-and headers) where the truth table says hidden:
+src/controllers/index.spec.ts finds them, the POST routes that only read (POST_READS), and every sync stream
+(`SyncRequestType`, enumerated) is called as each actor over HTTP, through the real guard, pipes, controllers, services
+and database. No marker may appear in a response (body and headers) where the truth table says hidden:
 
 | Viewer                                                         | The private photo                              |
 | -------------------------------------------------------------- | ---------------------------------------------- |
@@ -25,122 +25,49 @@ Routes are called over HTTP (supertest against a Nest app built from the product
 service and repository, with the Kysely connection of the test database), because a route's response is what leaks,
 headers included (a download names the file in `Content-Disposition`), and the guard decides who the actor is from a
 real token. External systems are mocks (job queue, events, websocket, ML, media, metadata, mail, telemetry, locks).
-The photo's files exist on disk and hold a marker, so serving them to anyone else is caught as well.
+The photo's files exist on disk and hold a marker, so serving them to anyone else is caught as well. The world, the
+actors and the app are in private-mode-canary-sweep.fixtures.ts; this file holds the lists a reviewer reads.
 
 A route the sweep can't call is in NOT_CALLED with its reason, a route no actor gets a 2xx or 3xx from is in NO_SUCCESS
-with its reason; a route in neither fails the sweep, and so does a stale entry in either list. Gaps another change is
-fixing are in KNOWN_GAPS (TODO): expected until fixed, and failing the sweep once they no longer reproduce.
+with its reason; a route in neither fails the sweep, and so does a stale entry in either list, or an allowance below that
+no response needed. Each actor must get the ordinary photo beside the canary on the sync streams its relation gives it,
+so a stream that answers nothing is not taken for one that hides the photo. A string sweep cannot see a count: counts
+(statistics, album and Space totals) are pinned by the RBAC oracle.
 
 Mutation-checked once: with `notPrivateFor` letting every viewer through, the sweep fails for every actor that reaches
-the photo (all but the stranger), with 471 findings.
+the photo (all but the stranger), with 823 findings on 50 GET routes, 4 POST reads and 13 sync streams; with
+`getDeniedIds` denying nothing, the by-id routes fail for the trashed photo, the Live Photo's still and its video half.
 */
-import { registerSchemas } from '@immich/nestjs-standard-schema';
 import { INestApplication, RequestMethod } from '@nestjs/common';
 import { METHOD_METADATA, PATH_METADATA } from '@nestjs/common/constants';
-import { APP_FILTER, APP_GUARD, APP_PIPE, Reflector } from '@nestjs/core';
-import { Test } from '@nestjs/testing';
-import { json } from 'express';
+import { Reflector } from '@nestjs/core';
 import { Kysely } from 'kysely';
-import { ClsService } from 'nestjs-cls';
-import { KYSELY_MODULE_CONNECTION_TOKEN } from 'nestjs-kysely';
-import { randomBytes } from 'node:crypto';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import request from 'supertest';
-import { IWorker } from 'src/constants.js';
 import { controllers } from 'src/controllers/index.js';
 import type { AuthDto } from 'src/dtos/auth.dto.js';
-import {
-  AlbumUserRole,
-  AssetFileType,
-  AssetMetadataKey,
-  AssetStatus,
-  AssetType,
-  AssetVisibility,
-  ImmichWorker,
-  MemoryType,
-  Permission,
-  SharedLinkType,
-  SyncRequestType,
-} from 'src/enum.js';
-import { SharedSpaceRole } from 'src/gallery/enum.js';
-import { galleryProviders } from 'src/gallery/index.js';
+import { AssetMetadataKey, SyncRequestType } from 'src/enum.js';
 import { PrivateModeRepository } from 'src/gallery/repositories/private-mode.repository.js';
 import { PrivateModeService } from 'src/gallery/services/private-mode.service.js';
-import { AuthGuard, getAuthenticatedOptions } from 'src/middleware/auth.guard.js';
-import { FileUploadInterceptor } from 'src/middleware/file-upload.interceptor.js';
-import { GlobalExceptionFilter } from 'src/middleware/global-exception.filter.js';
-import { GlobalValidationPipe } from 'src/middleware/global-validation.pipe.js';
-import { ActivityRepository } from 'src/repositories/activity.repository.js';
-import { ApiKeyRepository } from 'src/repositories/api-key.repository.js';
-import { AppRepository } from 'src/repositories/app.repository.js';
-import { AppriseRepository } from 'src/repositories/apprise.repository.js';
-import { CronRepository } from 'src/repositories/cron.repository.js';
-import { CryptoRepository } from 'src/repositories/crypto.repository.js';
-import { EmailRepository } from 'src/repositories/email.repository.js';
-import { EventRepository } from 'src/repositories/event.repository.js';
-import { repositories } from 'src/repositories/index.js';
-import { JobRepository } from 'src/repositories/job.repository.js';
-import { LockRepository } from 'src/repositories/lock.repository.js';
-import { LoggingRepository } from 'src/repositories/logging.repository.js';
-import { MachineLearningRepository } from 'src/repositories/machine-learning.repository.js';
-import { MediaRepository } from 'src/repositories/media.repository.js';
-import { MetadataRepository } from 'src/repositories/metadata.repository.js';
-import { OAuthRepository } from 'src/repositories/oauth.repository.js';
-import { ProcessRepository } from 'src/repositories/process.repository.js';
-import { ResourceRepository } from 'src/repositories/resource.repository.js';
-import { ServerInfoRepository } from 'src/repositories/server-info.repository.js';
-import { TelemetryRepository } from 'src/repositories/telemetry.repository.js';
-import { WebsocketRepository } from 'src/repositories/websocket.repository.js';
 import { DB } from 'src/schema/index.js';
-import { BaseService } from 'src/services/base.service.js';
-import { services } from 'src/services/index.js';
-import { newMediumService } from 'test/medium.factory.js';
-import { newTelemetryRepositoryMock } from 'test/repositories/telemetry.repository.mock.js';
-import { newUuid } from 'test/small.factory.js';
-import { automock, getKyselyDB } from 'test/utils.js';
+import { unlockSessions } from 'test/gallery/private-mode.js';
+import {
+  Actor,
+  ID_MARKERS,
+  Marker,
+  TIME_BUCKET,
+  World,
+  actors,
+  markers,
+  newApp,
+  seed,
+} from 'test/medium/specs/gallery/private-mode-canary-sweep.fixtures.js';
+import { getKyselyDB } from 'test/utils.js';
 
 let defaultDatabase: Kysely<DB>;
 
-const TAKEN = new Date('2024-03-15T12:00:00.000Z');
-const TIME_BUCKET = '2024-03-01T00:00:00.000Z';
-const tag = randomBytes(6).toString('hex');
-
-/** Unique strings only the private photo carries. Alphanumeric and dashes, so JSON leaves them as they are. */
-const markers = {
-  fileName: `canary-file-${tag}.jpg`,
-  city: `CanaryCity${tag}`,
-  country: `CanaryLand${tag}`,
-  description: `canary-description-${tag}`,
-  tagName: `canary-tag-${tag}`,
-  personName: `Canary Person ${tag}`,
-  spacePersonName: `Canary Space Person ${tag}`,
-  comment: `canary-comment-${tag}`,
-  ocrText: `canary-ocr-${tag}`,
-  fileContent: `canary-bytes-${tag}`,
-};
-/** Ids that mark a photo by themselves: the canary, a private photo in the trash, a private Live Photo and its video half. */
-const ID_MARKERS = ['assetId', 'trashedId', 'liveStillId', 'videoHalfId'] as const;
-type Marker = keyof typeof markers | (typeof ID_MARKERS)[number];
-
-const actors = [
-  'ownerUnlocked',
-  'ownerLocked',
-  'ownerApiKey',
-  'partner',
-  'spaceOwner',
-  'spaceEditor',
-  'spaceViewer',
-  'albumEditor',
-  'albumViewer',
-  'admin',
-  'stranger',
-  'individualLink',
-  'albumLink',
-  'spaceLink',
-] as const;
-type Actor = (typeof actors)[number];
 const OWNER_ACTORS = new Set<Actor>(['ownerUnlocked', 'ownerLocked', 'ownerApiKey']);
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -148,7 +75,7 @@ const OWNER_ACTORS = new Set<Actor>(['ownerUnlocked', 'ownerLocked', 'ownerApiKe
 
 type Route = { id: string; path: string };
 
-const getRoutes = (): Route[] => {
+const getRoutes = (method: RequestMethod): Route[] => {
   const reflector = new Reflector();
   const seen = new Set<string>();
   return controllers.flatMap((Controller) => {
@@ -158,12 +85,12 @@ const getRoutes = (): Route[] => {
       if (typeof handler !== 'function') {
         return [];
       }
-      const requestMethod = reflector.get<RequestMethod | undefined>(METHOD_METADATA, handler);
-      if (requestMethod !== RequestMethod.GET || getAuthenticatedOptions(reflector, [handler]) === undefined) {
+      // A route without @Authenticated is not skipped: the guard refuses it, so it answers no one and fails the sweep.
+      if (reflector.get<RequestMethod | undefined>(METHOD_METADATA, handler) !== method) {
         return [];
       }
       const path = [prefix, reflector.get<string>(PATH_METADATA, handler)].filter((part) => part !== '/').join('/');
-      const id = `GET ${path}`;
+      const id = `${RequestMethod[method]} ${path}`;
       // GalleryAlbumController and GallerySearchController are listed twice in the registry.
       if (seen.has(id)) {
         return [];
@@ -201,15 +128,9 @@ const NOT_CALLED: Record<string, string> = {
 const NO_SUCCESS: Record<string, string> = {
   'GET .well-known/webauthn': 'passkeys are off in the test configuration',
   'GET admin/database-backups': 'reads the backup folder on disk, which the test has not',
-  'GET admin/face-repair/faces/:assetFaceId/preview':
-    'the fixture has faces only on the canary, and a face in a private photo is served to no admin',
-  'GET admin/face-repair/faces/:assetFaceId/thumbnail':
-    'the fixture has faces only on the canary, and a face in a private photo is served to no admin',
   'GET admin/maintenance/detect-install': 'inspects the install on disk, which the test has not',
   'GET assets/:id/depth': 'the canary has no Spatial Scene depth map (others are refused by id first)',
   'GET assets/:id/trim': 'the canary is a photo, so it has no trim (others are refused by id first)',
-  'GET assets/:id/video/data-saver': 'the canary is a photo (others are refused by id first)',
-  'GET assets/:id/video/playback': 'the canary is a photo (others are refused by id first)',
   'GET assets/:id/video/stream/main.m3u8': 'the canary is a photo (others are refused by id first)',
   'GET faces/:id/frame': 'the canary is a photo, so its face has no video frame',
   'GET faces/:id/sightings/thumbnail': 'the canary is a photo, so its face has no video sightings',
@@ -218,352 +139,14 @@ const NO_SUCCESS: Record<string, string> = {
   'GET server/license': 'no license is installed',
   'GET server/ml-health': 'machine learning is mocked',
   'GET server/storage': 'reads disk usage of the media location, which the test has not',
-  'GET shared-spaces/:id/people/:personId/thumbnail':
-    "the Space person's only face is private, so it has no representative face: 404 for everyone",
   'GET users/:id/profile-image': 'the fixture sets no profile image',
   'GET users/me/license': 'no license is installed',
 };
 
 // ---------------------------------------------------------------------------------------------------------------
-// The world
-
-const seed = async (db: Kysely<DB>, files: string) => {
-  const { ctx } = newMediumService(BaseService, { database: db, real: [], mock: [LoggingRepository] });
-  const crypto = new CryptoRepository();
-
-  const { user: owner } = await ctx.newUser({ name: 'owner' });
-  const { user: partner } = await ctx.newUser({ name: 'partner' });
-  const { user: spaceOwner } = await ctx.newUser({ name: 'space owner' });
-  const { user: spaceEditor } = await ctx.newUser({ name: 'space editor' });
-  const { user: spaceViewer } = await ctx.newUser({ name: 'space viewer' });
-  const { user: albumEditor } = await ctx.newUser({ name: 'album editor' });
-  const { user: albumViewer } = await ctx.newUser({ name: 'album viewer' });
-  const { user: admin } = await ctx.newUser({ name: 'admin', isAdmin: true });
-  const { user: stranger } = await ctx.newUser({ name: 'stranger' });
-  await ctx.newPartner({ sharedById: owner.id, sharedWithId: partner.id, inTimeline: true });
-
-  const writeFile = (name: string, content: string) => {
-    const path = join(files, name);
-    writeFileSync(path, content);
-    return path;
-  };
-
-  // The canary and an ordinary photo beside it everywhere, which proves each actor reaches the shared places.
-  const secretId = newUuid();
-  await ctx.newAsset({
-    id: secretId,
-    ownerId: owner.id,
-    originalFileName: markers.fileName,
-    originalPath: writeFile(markers.fileName, markers.fileContent),
-    fileCreatedAt: TAKEN,
-    fileModifiedAt: TAKEN,
-    localDateTime: TAKEN,
-  });
-  await ctx.newExif({
-    assetId: secretId,
-    city: markers.city,
-    state: markers.city,
-    country: markers.country,
-    description: markers.description,
-    latitude: 52.52,
-    longitude: 13.405,
-  });
-  for (const type of [AssetFileType.Thumbnail, AssetFileType.Preview]) {
-    await ctx.newAssetFile({
-      assetId: secretId,
-      type,
-      path: writeFile(`${type}-${tag}.jpg`, markers.fileContent),
-    });
-  }
-  await ctx.newAssetOcr([{ assetId: secretId, text: markers.ocrText, textScore: 0.9 }]);
-  await ctx.newMetadata({ assetId: secretId, key: AssetMetadataKey.MobileApp, value: { iCloudId: markers.ocrText } });
-
-  const publicId = newUuid();
-  await ctx.newAsset({
-    id: publicId,
-    ownerId: owner.id,
-    originalPath: writeFile(`public-${tag}.jpg`, 'public'),
-    fileCreatedAt: TAKEN,
-    fileModifiedAt: TAKEN,
-    localDateTime: TAKEN,
-  });
-  await ctx.newExif({
-    assetId: publicId,
-    city: 'Public City',
-    country: 'Public Land',
-    latitude: 48.1,
-    longitude: 11.5,
-  });
-
-  // Two more private photos, swept by their ids: one in the trash, and a Live Photo whose video half (Hidden, as Immich
-  // stores it) carries a thumbhash, so the owner's phones must get the half as hidden with none, as the still.
-  const trashedId = newUuid();
-  const liveStillId = newUuid();
-  const videoHalfId = newUuid();
-  await ctx.newAsset({
-    id: trashedId,
-    ownerId: owner.id,
-    originalPath: writeFile(`trashed-${tag}.jpg`, 'trashed'),
-    fileCreatedAt: TAKEN,
-    fileModifiedAt: TAKEN,
-    localDateTime: TAKEN,
-    deletedAt: new Date(),
-    status: AssetStatus.Trashed,
-  });
-  await ctx.newAsset({
-    id: videoHalfId,
-    ownerId: owner.id,
-    type: AssetType.Video,
-    visibility: AssetVisibility.Hidden,
-    thumbhash: Buffer.from('canary-video-half'),
-    originalPath: writeFile(`video-half-${tag}.mov`, 'video half'),
-    fileCreatedAt: TAKEN,
-    fileModifiedAt: TAKEN,
-    localDateTime: TAKEN,
-  });
-  await ctx.newAsset({
-    id: liveStillId,
-    ownerId: owner.id,
-    livePhotoVideoId: videoHalfId,
-    originalPath: writeFile(`live-still-${tag}.jpg`, 'live still'),
-    fileCreatedAt: TAKEN,
-    fileModifiedAt: TAKEN,
-    localDateTime: TAKEN,
-  });
-
-  const { tag: canaryTag } = await ctx.newTag({ userId: owner.id, value: markers.tagName });
-  await ctx.newTagAsset({ tagIds: [canaryTag.id], assetIds: [secretId] });
-
-  // A person of the owner's whose only face is on the canary.
-  const { person } = await ctx.newPerson({
-    ownerId: owner.id,
-    name: markers.personName,
-    thumbnailPath: writeFile(`person-${tag}.jpg`, markers.fileContent),
-  });
-  const { assetFace: face } = await ctx.newAssetFace({ assetId: secretId, personGroupId: person.personGroupId });
-  await db
-    .updateTable('person')
-    .set({ faceAssetId: face.id })
-    .where('personGroupId', '=', person.personGroupId)
-    .execute();
-
-  const { stack } = await ctx.newStack({ ownerId: owner.id }, [publicId, secretId]);
-
-  const { album } = await ctx.newAlbum({ ownerId: owner.id, albumName: 'Canary album' }, [
-    secretId,
-    publicId,
-    trashedId,
-    liveStillId,
-  ]);
-  await ctx.newAlbumUser({ albumId: album.id, userId: albumEditor.id, role: AlbumUserRole.Editor });
-  await ctx.newAlbumUser({ albumId: album.id, userId: albumViewer.id, role: AlbumUserRole.Viewer });
-  await ctx.get(ActivityRepository).create({
-    albumId: album.id,
-    assetId: secretId,
-    userId: owner.id,
-    comment: markers.comment,
-    isLiked: false,
-  });
-
-  const { space } = await ctx.newSharedSpace({ createdById: spaceOwner.id, name: 'Canary space' });
-  await ctx.newSharedSpaceMember({ spaceId: space.id, userId: spaceOwner.id, role: SharedSpaceRole.Owner });
-  await ctx.newSharedSpaceMember({ spaceId: space.id, userId: spaceEditor.id, role: SharedSpaceRole.Editor });
-  await ctx.newSharedSpaceMember({ spaceId: space.id, userId: spaceViewer.id, role: SharedSpaceRole.Viewer });
-  await ctx.newSharedSpaceMember({ spaceId: space.id, userId: owner.id, role: SharedSpaceRole.Editor });
-  for (const assetId of [secretId, publicId, trashedId, liveStillId]) {
-    await ctx.newSharedSpaceAsset({ spaceId: space.id, assetId, addedById: owner.id });
-  }
-  await ctx.newSharedSpaceAlbum({ spaceId: space.id, albumId: album.id, addedById: owner.id });
-  const spacePerson = await db
-    .insertInto('shared_space_person')
-    .values({ spaceId: space.id, name: markers.spacePersonName, assetCount: 1, faceCount: 1 })
-    .returningAll()
-    .executeTakeFirstOrThrow();
-  await db.insertInto('shared_space_person_face').values({ personId: spacePerson.id, assetFaceId: face.id }).execute();
-
-  const { memory } = await ctx.newMemory({
-    ownerId: owner.id,
-    type: MemoryType.OnThisDay,
-    data: { year: 2024 },
-    memoryAt: TAKEN,
-  });
-  await ctx.newMemoryAsset({ memoryId: memory.id, assetId: secretId });
-  await ctx.newMemoryAsset({ memoryId: memory.id, assetId: publicId });
-
-  const newLink = async (dto: Omit<Parameters<typeof ctx.newSharedLink>[0], 'userId'> & { userId?: string }) => {
-    const { sharedLink } = await ctx.newSharedLink({ userId: owner.id, ...dto });
-    return sharedLink;
-  };
-  const individualLink = await newLink({ type: SharedLinkType.Individual, assetIds: [secretId, publicId] });
-  const albumLink = await newLink({ type: SharedLinkType.Album, albumId: album.id });
-  // A link created inside the Space over another member's photos: served through the Space tether.
-  const spaceLink = await newLink({
-    userId: spaceOwner.id,
-    type: SharedLinkType.Individual,
-    spaceId: space.id,
-    assetIds: [secretId, publicId],
-  });
-
-  // Sessions: the token is the session id (mediumFactory.sessionInsert hashes the id).
-  const session = async (userId: string) => {
-    const { session } = await ctx.newSession({ userId });
-    return session.id;
-  };
-  const ownerUnlockedSession = await session(owner.id);
-  const ownerLockedSession = await session(owner.id);
-  const apiKeySecret = randomBytes(24).toString('base64url');
-  const apiKey = await ctx.get(ApiKeyRepository).create({
-    userId: owner.id,
-    name: 'canary',
-    key: crypto.hashSha256(apiKeySecret),
-    permissions: [Permission.All],
-  });
-
-  const auths: Record<Actor, { headers: Record<string, string>; query: Record<string, string> }> = {
-    ownerUnlocked: { headers: bearer(ownerUnlockedSession), query: {} },
-    ownerLocked: { headers: bearer(ownerLockedSession), query: {} },
-    ownerApiKey: { headers: { 'x-api-key': apiKeySecret }, query: {} },
-    partner: { headers: bearer(await session(partner.id)), query: {} },
-    spaceOwner: { headers: bearer(await session(spaceOwner.id)), query: {} },
-    spaceEditor: { headers: bearer(await session(spaceEditor.id)), query: {} },
-    spaceViewer: { headers: bearer(await session(spaceViewer.id)), query: {} },
-    albumEditor: { headers: bearer(await session(albumEditor.id)), query: {} },
-    albumViewer: { headers: bearer(await session(albumViewer.id)), query: {} },
-    admin: { headers: bearer(await session(admin.id)), query: {} },
-    stranger: { headers: bearer(await session(stranger.id)), query: {} },
-    individualLink: { headers: {}, query: linkKey(individualLink) },
-    albumLink: { headers: {}, query: linkKey(albumLink) },
-    spaceLink: { headers: {}, query: linkKey(spaceLink) },
-  };
-
-  const assetFiles = await db.selectFrom('asset_file').select('id').where('assetId', '=', secretId).execute();
-
-  return {
-    ctx,
-    owner,
-    ownerUnlockedSession,
-    auths,
-    ids: {
-      secretId,
-      publicId,
-      trashedId,
-      liveStillId,
-      videoHalfId,
-      albumId: album.id,
-      spaceId: space.id,
-      tagId: canaryTag.id,
-      personId: person.personGroupId,
-      spacePersonId: spacePerson.id,
-      faceId: face.id,
-      stackId: stack.id,
-      memoryId: memory.id,
-      apiKeyId: apiKey.id,
-      assetFileIds: assetFiles.map(({ id }) => id),
-      linkIds: [individualLink.id, albumLink.id, spaceLink.id],
-      clusterGroupId: owner.clusterGroupId,
-    },
-  };
-};
-
-type World = Awaited<ReturnType<typeof seed>> & { filesDir: string };
-type Query = Record<string, string>;
-
-const bearer = (token: string) => ({ authorization: `Bearer ${token}` });
-const linkKey = (link: { key: Buffer }) => ({ key: link.key.toString('base64url') });
-
-// ---------------------------------------------------------------------------------------------------------------
-// The app
-
-const quietLogger = () =>
-  automock(LoggingRepository, { args: [undefined, { getEnv: () => ({ noColor: false }) }], strict: false });
-
-/** Image work is native code; a rendered crop holds the marker of the file it was cut from, so it is caught too. */
-const mediaMock = () => {
-  const media = automock(MediaRepository, { args: [{ setContext: () => {} }], strict: false });
-  media.decodeImage.mockResolvedValue({ width: 10, height: 10, [Symbol.dispose]: () => {} } as never);
-  media.generateThumbnail.mockImplementation((_image, _options, output: string) => {
-    writeFileSync(output, markers.fileContent);
-    return Promise.resolve();
-  });
-  return media;
-};
-
-/** External systems, mocked; everything else is the production class on the test database. */
-const externalMocks = () =>
-  new Map<unknown, unknown>([
-    [LoggingRepository, quietLogger()],
-    [AppRepository, automock(AppRepository, { strict: false })],
-    [AppriseRepository, automock(AppriseRepository, { args: [{ setContext: () => {} }], strict: false })],
-    [CronRepository, automock(CronRepository, { args: [undefined, { setContext: () => {} }], strict: false })],
-    [EmailRepository, automock(EmailRepository, { args: [{ setContext: () => {} }], strict: false })],
-    [
-      EventRepository,
-      automock(EventRepository, { args: [undefined, undefined, { setContext: () => {} }], strict: false }),
-    ],
-    [
-      JobRepository,
-      automock(JobRepository, { args: [undefined, undefined, undefined, { setContext: () => {} }], strict: false }),
-    ],
-    [
-      LockRepository,
-      automock(LockRepository, { args: [{ getEnv: () => ({ redis: {} }) }, { setContext: () => {} }], strict: false }),
-    ],
-    [
-      MachineLearningRepository,
-      automock(MachineLearningRepository, { args: [{ setContext: () => {} }], strict: false }),
-    ],
-    [MediaRepository, mediaMock()],
-    [MetadataRepository, automock(MetadataRepository, { args: [{ setContext: () => {} }], strict: false })],
-    [OAuthRepository, automock(OAuthRepository, { args: [{ setContext: () => {} }], strict: false })],
-    [ProcessRepository, automock(ProcessRepository, { strict: false })],
-    [ResourceRepository, automock(ResourceRepository, { strict: false })],
-    [
-      ServerInfoRepository,
-      automock(ServerInfoRepository, { args: [undefined, { setContext: () => {} }], strict: false }),
-    ],
-    [TelemetryRepository, newTelemetryRepositoryMock()],
-    [
-      WebsocketRepository,
-      automock(WebsocketRepository, { args: [undefined, { setContext: () => {} }], strict: false }),
-    ],
-  ]);
-
-const newApp = async (db: Kysely<DB>) => {
-  registerSchemas({ controllers });
-  const mocks = externalMocks();
-  let builder = Test.createTestingModule({
-    controllers,
-    providers: [
-      ...repositories,
-      ...galleryProviders,
-      ...services,
-      GlobalExceptionFilter,
-      FileUploadInterceptor,
-      { provide: KYSELY_MODULE_CONNECTION_TOKEN(), useValue: db },
-      { provide: IWorker, useValue: ImmichWorker.Api },
-      { provide: ClsService, useValue: { getId: () => 'canary' } },
-      { provide: APP_FILTER, useClass: GlobalExceptionFilter },
-      { provide: APP_PIPE, useClass: GlobalValidationPipe },
-      { provide: APP_GUARD, useClass: AuthGuard },
-    ],
-  });
-  for (const [token, value] of mocks) {
-    builder = builder.overrideProvider(token).useValue(value);
-  }
-  const moduleRef = await builder.compile();
-  const app: INestApplication = moduleRef.createNestApplication({
-    bodyParser: false,
-    routeConflictPolicy: { duplicate: 'error' },
-    routeResolutionStrategy: 'specificity',
-  });
-  app.use(json());
-  await app.listen(0, '127.0.0.1');
-  return app;
-};
-
-// ---------------------------------------------------------------------------------------------------------------
 // Calls
 
+type Query = Record<string, string>;
 type Answer = { status: number; text: string };
 type SyncRow = { type: string; data: Record<string, unknown> };
 
@@ -585,7 +168,7 @@ const fillPath = (world: World, path: string): string[] | undefined => {
     albums: [ids.albumId],
     'api-keys': [ids.apiKeyId],
     'asset-files': ids.assetFileIds,
-    assets: [ids.secretId],
+    assets: [ids.secretId, ids.trashedId, ids.liveStillId, ids.videoHalfId],
     'cluster-groups': [ids.clusterGroupId],
     faces: [ids.faceId],
     memories: [ids.memoryId],
@@ -600,10 +183,10 @@ const fillPath = (world: World, path: string): string[] | undefined => {
   };
   const admin: Record<string, string[]> = { users: [world.owner.id] };
   const params: Record<string, string[]> = {
-    personId: first === 'shared-spaces' ? [ids.spacePersonId] : [ids.personId],
+    personId: first === 'shared-spaces' ? [ids.spacePersonId, ids.publicSpacePersonId] : [ids.personId],
     faceId: [ids.faceId],
-    assetFaceId: [ids.faceId],
-    assetId: [ids.secretId],
+    assetFaceId: [ids.faceId, ids.publicFaceId],
+    assetId: [ids.secretId, ids.trashedId, ids.liveStillId, ids.videoHalfId],
     albumId: [ids.albumId],
     stackId: [ids.stackId],
     ownerId: [world.owner.id],
@@ -681,6 +264,31 @@ const queriesFor = (world: World): Record<string, Query[]> => {
   };
 };
 
+type PostCall = { query?: Query; body?: Record<string, unknown> };
+
+/**
+The POST routes that only read, with the scopes each takes. Smart search and smart facets are left out: they need the
+machine-learning encoder, which is mocked; the RBAC oracle runs them at the service.
+*/
+const postReadsFor = (world: World): Record<string, PostCall[]> => {
+  const { ids } = world;
+  const scopes = [{}, { withSharedSpaces: true }, { spaceId: ids.spaceId }, { albumIds: [ids.albumId] }];
+  return {
+    'POST search/metadata': scopes.map((body) => ({ body: { ...body, withDeleted: true } })),
+    'POST search/statistics': scopes.map((body) => ({ body })),
+    'POST search/random': scopes.map((body) => ({ body })),
+    'POST search/large-assets': [{ query: { minFileSize: '0' } }],
+    'POST search/options': [{}, { withSharedSpaces: true }, { spaceId: ids.spaceId }].map((body) => ({ body })),
+    'POST download/info': [
+      { body: { assetIds: [ids.secretId, ids.publicId, ids.liveStillId] } },
+      { body: { albumId: ids.albumId } },
+      { body: { spaceId: ids.spaceId } },
+      { body: { userId: world.owner.id } },
+    ],
+    'POST download/archive': [{ body: { assetIds: [ids.secretId, ids.publicId, ids.liveStillId] } }],
+  };
+};
+
 const markerValues = (world: World): Record<Marker, string> => ({
   ...markers,
   assetId: world.ids.secretId,
@@ -745,22 +353,56 @@ const OWNER_OWN_SYNC_ROWS = new Set([
   'PersonV1',
 ]);
 
-/**
-Gaps another change is fixing (design, "What does not change": the two exceptions found in review). Each one is
-matched by what it leaks, so its findings are expected until it is fixed; once fixed, the sweep fails here until
-the entry is removed.
-*/
-const KNOWN_GAPS: Array<{ gap: string; matches: (finding: string) => boolean }> = [];
-
-const isKnownGap = (finding: string) => KNOWN_GAPS.some(({ matches }) => matches(finding));
+/** The sync request types that carry the ordinary photo beside the canary to each actor, by its relation. */
+const OWN_STREAMS = [
+  'AssetsV2',
+  'AssetExifsV1',
+  'AssetFacesV2',
+  'AssetFacesV3',
+  'MemoryToAssetsV1',
+  'MemoryToAssetsV2',
+];
+const ALBUM_STREAMS = ['AlbumsV2', 'AlbumsV3', 'AlbumToAssetsV1', 'AlbumAssetsV2', 'AlbumAssetExifsV1'];
+const SPACE_STREAMS = [
+  'SharedSpaceAssetsV1',
+  'SharedSpaceAssetExifsV1',
+  'SharedSpaceAssetFacesV1',
+  'SharedSpaceToAssetsV1',
+  'SharedSpaceAlbumsV1',
+  'SharedSpaceAlbumToAssetsV1',
+  'SharedSpaceAlbumAssetsV1',
+  'SharedSpaceAlbumAssetExifsV1',
+];
+const SYNC_REACH: Record<Actor, string[]> = {
+  // The owner owns the album and is an editor of the Space.
+  ownerUnlocked: [...OWN_STREAMS, ...ALBUM_STREAMS, ...SPACE_STREAMS],
+  ownerLocked: [...OWN_STREAMS, ...ALBUM_STREAMS, ...SPACE_STREAMS],
+  // Sync takes a session token.
+  ownerApiKey: [],
+  partner: ['PartnerAssetsV2', 'PartnerAssetExifsV1'],
+  spaceOwner: SPACE_STREAMS,
+  spaceEditor: SPACE_STREAMS,
+  spaceViewer: SPACE_STREAMS,
+  albumEditor: ALBUM_STREAMS,
+  albumViewer: ALBUM_STREAMS,
+  admin: [],
+  stranger: [],
+  individualLink: [],
+  albumLink: [],
+  spaceLink: [],
+};
 
 // ---------------------------------------------------------------------------------------------------------------
 
 type ActorResult = {
   /** `<route> <marker>` for every marker found in a response, the allowances already taken out. */
   findings: Set<string>;
+  /** The allowances that took a finding out. */
+  allowed: Set<string>;
   /** Sync rows taken out as allowed, by entity type. */
   allowedSync: Set<string>;
+  /** Sync request types that delivered the ordinary photo. */
+  syncReach: Set<string>;
   /** Markers per route, unfiltered (for the positive control). */
   seen: Map<string, Set<Marker>>;
   statuses: Map<string, number[]>;
@@ -771,15 +413,21 @@ describe('private mode canary sweep', () => {
   let world: World;
   let app: INestApplication;
   let files: string;
-  const routes = getRoutes();
+  const routes = getRoutes(RequestMethod.GET);
   const results = new Map<Actor, ActorResult>();
 
-  const get = async (actor: Actor, url: string, query: Query): Promise<Answer> => {
+  const call = async (
+    actor: Actor,
+    method: 'get' | 'post',
+    url: string,
+    { query, body }: PostCall,
+  ): Promise<Answer> => {
     const auth = world.auths[actor];
     const res = await request(app.getHttpServer())
-      .get(url)
+      [method](url)
       .query({ ...query, ...auth.query })
       .set(auth.headers)
+      .send(body)
       .buffer(true)
       .parse(rawBody);
     return { status: res.status, text: JSON.stringify(res.headers) + (res.body as Buffer).toString('utf8') };
@@ -807,10 +455,28 @@ describe('private mode canary sweep', () => {
   const sweep = async (actor: Actor): Promise<ActorResult> => {
     const result: ActorResult = {
       findings: new Set(),
+      allowed: new Set(),
       allowedSync: new Set(),
+      syncReach: new Set(),
       seen: new Map(),
       statuses: new Map(),
       sawPublicPhoto: false,
+    };
+    const record = (route: string, { status, text }: Answer) => {
+      result.statuses.set(route, [...(result.statuses.get(route) ?? []), status]);
+      result.sawPublicPhoto ||= status < 400 && text.includes(world.ids.publicId);
+      for (const marker of findMarkers(world, text)) {
+        result.seen.set(route, new Set([...(result.seen.get(route) ?? []), marker]));
+        const finding = `${route} ${marker}`;
+        const allowed =
+          (OWNER_ACTORS.has(actor) && OWNER_ALLOWED.has(finding)) ||
+          (actor === 'admin' && (ADMIN_TAKEOUT.includes(finding) || ADMIN_FACE_REPAIR.has(finding)));
+        if (allowed) {
+          result.allowed.add(finding);
+        } else {
+          result.findings.add(finding);
+        }
+      }
     };
     const queries = queriesFor(world);
     for (const route of routes) {
@@ -819,25 +485,21 @@ describe('private mode canary sweep', () => {
       }
       for (const url of fillPath(world, route.path) ?? []) {
         for (const query of queries[route.id] ?? [{}]) {
-          const { status, text } = await get(actor, url, query);
-          result.statuses.set(route.id, [...(result.statuses.get(route.id) ?? []), status]);
-          result.sawPublicPhoto ||= status < 400 && text.includes(world.ids.publicId);
-          for (const marker of findMarkers(world, text)) {
-            result.seen.set(route.id, new Set([...(result.seen.get(route.id) ?? []), marker]));
-            const finding = `${route.id} ${marker}`;
-            const allowed =
-              (OWNER_ACTORS.has(actor) && OWNER_ALLOWED.has(finding)) ||
-              (actor === 'admin' && (ADMIN_TAKEOUT.includes(finding) || ADMIN_FACE_REPAIR.has(finding)));
-            if (!allowed) {
-              result.findings.add(finding);
-            }
-          }
+          record(route.id, await call(actor, 'get', url, { query }));
         }
+      }
+    }
+    for (const [route, calls] of Object.entries(postReadsFor(world))) {
+      for (const postCall of calls) {
+        record(route, await call(actor, 'post', `/${route.slice('POST '.length)}`, postCall));
       }
     }
 
     for (const type of Object.values(SyncRequestType)) {
       for (const row of await syncRows(actor, type)) {
+        if (!row.type.startsWith('HTTP') && JSON.stringify(row.data).includes(world.ids.publicId)) {
+          result.syncReach.add(type);
+        }
         const found = findMarkers(world, JSON.stringify(row));
         if (found.length === 0) {
           continue;
@@ -876,10 +538,7 @@ describe('private mode canary sweep', () => {
         ids: [world.ids.secretId, world.ids.trashedId, world.ids.liveStillId],
         isPrivate: true,
       });
-    await defaultDatabase
-      .insertInto('session_private_unlock')
-      .values({ sessionId: world.ownerUnlockedSession, expiresAt: null })
-      .execute();
+    await unlockSessions(defaultDatabase, world.ownerUnlockedSession);
 
     for (const actor of actors) {
       results.set(actor, await sweep(actor));
@@ -894,6 +553,8 @@ describe('private mode canary sweep', () => {
   it('calls every GET route, or lists why not', () => {
     const known = new Set(routes.map(({ id }) => id));
     expect(Object.keys(NOT_CALLED).filter((id) => !known.has(id))).toEqual([]);
+    const posts = new Set(getRoutes(RequestMethod.POST).map(({ id }) => id));
+    expect(Object.keys(postReadsFor(world)).filter((id) => !posts.has(id))).toEqual([]);
     expect(routes.filter(({ id, path }) => !(id in NOT_CALLED) && !fillPath(world, path)).map(({ id }) => id)).toEqual(
       [],
     );
@@ -908,12 +569,15 @@ describe('private mode canary sweep', () => {
         }
       }
     }
-    const called = routes.filter(({ id }) => !(id in NOT_CALLED)).map(({ id }) => id);
+    const called = [
+      ...routes.filter(({ id }) => !(id in NOT_CALLED)).map(({ id }) => id),
+      ...Object.keys(postReadsFor(world)),
+    ];
     expect(called.filter((id) => !answered.has(id)).toSorted()).toEqual(Object.keys(NO_SUCCESS).toSorted());
   });
 
   it('finds every marker for the unlocked owner (the positive control)', () => {
-    const { seen, allowedSync } = results.get('ownerUnlocked')!;
+    const { seen } = results.get('ownerUnlocked')!;
     const everywhere = new Set(seen.values().flatMap((found) => found.values()));
     expect([...everywhere].toSorted()).toEqual(Object.keys(markerValues(world)).toSorted());
     expect([...(seen.get('GET assets/:id') ?? [])].toSorted()).toEqual(
@@ -921,8 +585,31 @@ describe('private mode canary sweep', () => {
     );
     expect([...(seen.get('GET timeline/bucket') ?? [])]).toContain('assetId');
     expect([...(seen.get('GET assets/:id/original') ?? [])]).toEqual(expect.arrayContaining(['fileContent']));
-    // The owner's phones get the row, as hidden (design, Sync).
-    expect(allowedSync).toContain('AssetV2');
+    expect([...(seen.get('GET assets/:id') ?? [])]).toEqual(
+      expect.arrayContaining(['trashedId', 'liveStillId', 'videoHalfId']),
+    );
+    // The owner's phones get the row, as hidden (design, Sync), whether the session is unlocked or not.
+    for (const actor of ['ownerUnlocked', 'ownerLocked'] as const) {
+      expect({ actor, allowedSync: results.get(actor)!.allowedSync.has('AssetV2') }).toEqual({
+        actor,
+        allowedSync: true,
+      });
+    }
+  });
+
+  it('uses every allowance it makes (none is a standing exemption)', () => {
+    const fired = new Set(results.values().flatMap(({ allowed }) => allowed.values()));
+    expect([...OWNER_ALLOWED, ...ADMIN_FACE_REPAIR, ...ADMIN_TAKEOUT].filter((finding) => !fired.has(finding))).toEqual(
+      [],
+    );
+    const firedSync = new Set(results.values().flatMap(({ allowedSync }) => allowedSync.values()));
+    expect([...OWNER_OWN_SYNC_ROWS].filter((type) => !firedSync.has(type))).toEqual([]);
+    expect([...firedSync].some((type) => type.endsWith('DeleteV1'))).toBe(true);
+  });
+
+  it('gets the ordinary photo to each actor on the sync streams its relation gives it', () => {
+    const reach = Object.fromEntries(actors.map((actor) => [actor, [...results.get(actor)!.syncReach].toSorted()]));
+    expect(reach).toEqual(Object.fromEntries(actors.map((actor) => [actor, SYNC_REACH[actor].toSorted()])));
   });
 
   it('reaches the shared places as every actor (the sweep is not vacuous)', () => {
@@ -942,9 +629,9 @@ describe('private mode canary sweep', () => {
     const noReach = new Set<Actor>(['admin', 'stranger']);
     const expected = actors.map((actor) => [
       actor,
-      { answered: true, sawPublicPhoto: noReach.has(actor) ? reach[actor].sawPublicPhoto : true },
+      noReach.has(actor) ? { answered: true } : { answered: true, sawPublicPhoto: true },
     ]);
-    expect(reach).toEqual(Object.fromEntries(expected));
+    expect(reach).toMatchObject(Object.fromEntries(expected));
   });
 
   it("lists the private photo in the admin's takeout, as it lists the Locked Folder", () => {
@@ -952,24 +639,10 @@ describe('private mode canary sweep', () => {
     expect(ADMIN_TAKEOUT.filter((finding) => !seen.has(finding.split(' ').at(-1) as Marker))).toEqual([]);
   });
 
-  it('matches a known gap with every entry in KNOWN_GAPS', () => {
-    const all = actors
-      .filter((actor) => actor !== 'ownerUnlocked')
-      .flatMap((actor) => results.get(actor)!.findings.values().toArray());
-    const stale = KNOWN_GAPS.filter(({ matches }) => all.every((finding) => !matches(finding)));
-    expect(stale.map(({ gap }) => gap)).toEqual([]);
-  });
-
   it.each(actors.filter((actor) => actor !== 'ownerUnlocked'))(
     'serves no trace of the private photo to %s',
     (actor) => {
-      const leaks = results
-        .get(actor)!
-        .findings.values()
-        .filter((finding) => !isKnownGap(finding))
-        .toArray()
-        .toSorted();
-      expect(leaks).toEqual([]);
+      expect([...results.get(actor)!.findings].toSorted()).toEqual([]);
     },
   );
 });

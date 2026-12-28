@@ -9,11 +9,11 @@
 // - marking deletes it where it went: the partner and album delete arms below read the flag's own `createId`, the
 //   Space, Space album and library arms read the #757 tombstones `PrivateModeRepository.markPrivate` writes.
 //
-// With src/gallery/utils/asset-private.ts, the only files that read `asset_private` (the gate,
-// src/gallery/utils/asset-private-gate.spec.ts): the delete arms need the flag's createId.
-import { Expression, ExpressionBuilder, SqlBool, sql } from 'kysely';
+// One of the files src/gallery/utils/asset-private-gate.spec.ts lets name `asset_private`: the delete arms need the
+// flag's createId, and the owner's stream joins the flag once.
+import { Expression, ExpressionBuilder, SelectQueryBuilder, SqlBool, sql } from 'kysely';
 import { TransactionHandle, columns } from 'src/database.js';
-import { isPrivate, notPrivateFor } from 'src/gallery/utils/asset-private.js';
+import { notPrivateFor, notPrivateUnlessOwn } from 'src/gallery/utils/asset-private.js';
 import { stackFolded, syncFoldedStackIdColumns } from 'src/gallery/utils/stack-stand-in.js';
 import { DB } from 'src/schema/index.js';
 import { asUuid } from 'src/utils/database.js';
@@ -37,10 +37,8 @@ export const spaceSyncGate = (eb: AnyEb): Expression<SqlBool> =>
 /** A stream filter for rows that may be the receiver's own: their own private photos pass, nobody else's do. */
 export const syncNotPrivateUnlessOwn =
   (userId: string, assetIdRef: string, ownerIdRef: string) =>
-  <D, T extends keyof D>(eb: ExpressionBuilder<D, T>): Expression<SqlBool> => {
-    const e = eb as unknown as AnyEb;
-    return e.or([e(sql.ref(ownerIdRef), '=', asUuid(userId)), notPrivateFor(e, undefined, assetIdRef)]);
-  };
+  <D, T extends keyof D>(eb: ExpressionBuilder<D, T>): Expression<SqlBool> =>
+    notPrivateUnlessOwn(eb as unknown as AnyEb, userId, assetIdRef, ownerIdRef);
 
 /**
 `columns.syncAlbumAsset` for the album asset streams, with the folded-stack `stackId` the other streams send: the album
@@ -51,34 +49,37 @@ export const syncAlbumAssetColumns = syncFoldedStackIdColumns(columns.syncAlbumA
 
 /**
 The owner's projection of `columns.syncAsset` for AssetSync: a private photo goes as `hidden` (a Locked one stays
-`locked`), with no thumbhash and no stack, so every app leaves it out of every list it draws.
+`locked`), with no thumbhash and no stack, so every app leaves it out of every list it draws. The flag is joined once
+for the three columns.
 */
-export const privateOwnerSyncAsset = <D, T extends keyof D>(eb: ExpressionBuilder<D, T>) => {
-  const e = eb as unknown as AnyEb;
-  const marked = isPrivate(e, 'asset.id');
-  return columns.syncAsset.map((column) => {
-    switch (column) {
-      case 'asset.visibility': {
-        return sql<string>`case when ${marked} and "asset"."visibility" <> 'locked' then 'hidden'::asset_visibility_enum else "asset"."visibility" end`.as(
-          'visibility',
-        );
-      }
-      case 'asset.thumbhash': {
-        return sql<Buffer | null>`case when ${marked} then null else "asset"."thumbhash" end`.as('thumbhash');
-      }
-      case 'asset.stackId': {
-        // Nor a stack folded to this one photo on the phone (stack-stand-in.ts).
-        return sql<
-          string | null
-        >`case when ${marked} or ${stackFolded(e, undefined, 'asset.stackId')} then null else "asset"."stackId" end`.as(
-          'stackId',
-        );
-      }
-      default: {
-        return column;
-      }
-    }
-  }) as unknown as typeof columns.syncAsset;
+export const privateOwnerSyncAsset = <O>(qb: SelectQueryBuilder<DB, 'asset', O>) => {
+  const marked = sql<boolean>`"asset_private"."assetId" is not null`;
+  return qb.leftJoin('asset_private', 'asset_private.assetId', 'asset.id').select(
+    (eb) =>
+      columns.syncAsset.map((column) => {
+        switch (column) {
+          case 'asset.visibility': {
+            return sql<string>`case when ${marked} and "asset"."visibility" <> 'locked' then 'hidden'::asset_visibility_enum else "asset"."visibility" end`.as(
+              'visibility',
+            );
+          }
+          case 'asset.thumbhash': {
+            return sql<Buffer | null>`case when ${marked} then null else "asset"."thumbhash" end`.as('thumbhash');
+          }
+          case 'asset.stackId': {
+            // Nor a stack folded to this one photo on the phone (stack-stand-in.ts).
+            return sql<
+              string | null
+            >`case when ${marked} or ${stackFolded(eb, undefined, 'asset.stackId')} then null else "asset"."stackId" end`.as(
+              'stackId',
+            );
+          }
+          default: {
+            return column;
+          }
+        }
+      }) as unknown as typeof columns.syncAsset,
+  );
 };
 
 type DeleteArmOptions = {
@@ -102,22 +103,27 @@ link) existed before the photo was marked, and only if this session did: a sync 
 before the mark commits, and only through a path that is already there. Without these floors, a phone with no ack yet
 (a new login, a reset) would be sent a delete for every private photo the owner has, each with its asset id and when
 it was marked. The flag's `createId` is a v7 uuid, so it compares with one made from the path's `createdAt`. The
-session floor applies only without an ack: with one, the ack is the floor.
+session floor applies only without an ack: with one, the ack is the floor; with neither, nothing is sent.
 */
 const markedAfter = (eb: AnyEb, createdAtRef: string) =>
   eb(sql.ref('asset_private.createId'), '>', sql<string>`immich_uuid_v7(${sql.ref(createdAtRef)} - ${FLOOR_SLACK})`);
 
-const markedAfterSession = (eb: AnyEb, { ack, sessionId }: DeleteArmOptions) =>
-  ack || !sessionId
-    ? sql<boolean>`true`
-    : eb(
-        sql.ref('asset_private.createId'),
-        '>',
-        eb
-          .selectFrom('session')
-          .select(sql<string>`immich_uuid_v7("session"."createdAt" - ${FLOOR_SLACK})`.as('floor'))
-          .where('session.id', '=', asUuid(sessionId)),
-      );
+const markedAfterSession = (eb: AnyEb, { ack, sessionId }: DeleteArmOptions) => {
+  if (ack) {
+    return sql<boolean>`true`;
+  }
+  if (!sessionId) {
+    return sql<boolean>`false`;
+  }
+  return eb(
+    sql.ref('asset_private.createId'),
+    '>',
+    eb
+      .selectFrom('session')
+      .select(sql<string>`immich_uuid_v7("session"."createdAt" - ${FLOOR_SLACK})`.as('floor'))
+      .where('session.id', '=', asUuid(sessionId)),
+  );
+};
 
 /**
 `PartnerAssetsSync.getDeletes`' second arm: a photo marked private since the ack, for a partner of its owner, and for
@@ -166,6 +172,13 @@ export const partnerPrivateDeleteArm = (options: DeleteArmOptions) => {
 };
 
 /**
+The album arm's row id: the flag's `createId` with its last four bytes taken from the album. A photo in several albums
+gives a row per link, and a phone may ack any row: with one id for all of them, a sync cut after the first would ack
+past the rest. The mark's time and the flag's own random bits are kept, so the rows sort where the mark does.
+*/
+const linkMarkId = sql<string>`encode(overlay(uuid_send("asset_private"."createId") placing substring(uuid_send("album_asset"."albumId") from 13 for 4) from 13 for 4), 'hex')::uuid`;
+
+/**
 `AlbumToAssetSync.getDeletes`' second arm: every album link of a photo marked private since the ack, to every member,
 the owner included (album streams leave private photos out for everyone), when the member and the link were there
 before the mark. Not rows in `album_asset_audit`: after a switch back, a stock server would read them as real deletes
@@ -180,9 +193,9 @@ export const albumPrivateDeleteArm = (options: DeleteArmOptions) => {
     .innerJoin('album_user', (join) =>
       join.onRef('album_user.albumId', '=', 'album_asset.albumId').on('album_user.userId', '=', asUuid(userId)),
     )
-    .select(['asset_private.createId as id', 'album_asset.assetId as assetId', 'album_asset.albumId as albumId'])
-    .where('asset_private.createId', '<', nowId)
-    .$if(!!ack, (qb) => qb.where('asset_private.createId', '>', ack!.updateId))
+    .select([linkMarkId.as('id'), 'album_asset.assetId as assetId', 'album_asset.albumId as albumId'])
+    .where(linkMarkId, '<', nowId)
+    .$if(!!ack, (qb) => qb.where(linkMarkId, '>', ack!.updateId))
     .where((eb) => markedAfterSession(eb as unknown as AnyEb, options))
     .where((eb) => markedAfter(eb as unknown as AnyEb, 'album_asset.createdAt'))
     .where((eb) => markedAfter(eb as unknown as AnyEb, 'album_user.createdAt'));

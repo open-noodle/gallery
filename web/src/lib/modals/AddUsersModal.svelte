@@ -18,7 +18,7 @@
     onAddUsers: (users: UserResponseDto[]) => Promise<boolean | undefined>;
     usersQuery?: typeof searchUsersQuery;
     onClose: () => void;
-    /** Gallery private mode: the album being shared, for the notice of the private photos it leaves out. */
+    /** Gallery: the album being shared, for the notice of the private photos it leaves out. */
     albumId?: string;
   };
 

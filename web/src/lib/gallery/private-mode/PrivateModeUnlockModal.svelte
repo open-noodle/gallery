@@ -1,6 +1,6 @@
 <script lang="ts">
   import PinCodeCreateForm from '#lib/components/user-settings-page/PinCodeCreateForm.svelte';
-  import { privateMode } from '#lib/gallery/private-mode/private-mode.svelte.ts';
+  import { effectiveUnlockMinutes, privateMode } from '#lib/gallery/private-mode/private-mode.svelte.ts';
   import { getAuthStatusQuery } from '#lib/queries/auth.query.ts';
   import { createQuery } from '#lib/queries/client.ts';
   import { handleError } from '#lib/utils/handle-error.ts';
@@ -22,7 +22,9 @@
 
   const authStatus = createQuery(getAuthStatusQuery);
   const hasPinCode = $derived(authStatus.data?.pinCode ?? privateMode.state?.hasPinCode ?? true);
-  const minutes = $derived(privateMode.state?.unlockMinutes ?? null);
+  const minutes = $derived(
+    effectiveUnlockMinutes(privateMode.state?.unlockMinutes ?? null, privateMode.state?.maxUnlockMinutes ?? null),
+  );
 
   let pinCode = $state('');
   let isBadPinCode = $state(false);
@@ -41,12 +43,17 @@
       isSubmitting = false;
       if (isHttpError(error) && error.status === 400) {
         isBadPinCode = true;
+        // Also the answer when private mode was turned off or the PIN removed elsewhere: look again.
+        void authStatus.refetch();
+        await privateMode.refresh();
+        if (!privateMode.enabled) {
+          onClose();
+        }
       } else {
         handleError(error, $t('private_mode_error_update'));
       }
       return;
     }
-    // The input stays disabled: re-enabling a full PIN input would submit it again.
     isVerified = true;
     onClose(true);
   };
@@ -63,10 +70,10 @@
           {#if minutes === null}
             {$t('private_mode_unlock_prompt_until_locked')}
           {:else}
-            {$t('private_mode_unlock_prompt', { values: { count: minutes } })}
+            {$t('private_mode_unlock_prompt', { values: { minutes } })}
           {/if}
         </Text>
-        <PinInput password autofocus bind:value={pinCode} onComplete={handleUnlock} disabled={isSubmitting} />
+        <PinInput password autofocus bind:value={pinCode} onComplete={handleUnlock} />
         {#if isBadPinCode}
           <Text size="small" color="danger" role="alert">{$t('wrong_pin_code')}</Text>
         {/if}

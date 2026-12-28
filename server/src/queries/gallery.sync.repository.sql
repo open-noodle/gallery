@@ -24,16 +24,14 @@ where
   "asset_favorite"."updateId" < $1
   and "asset_favorite"."updateId" > $2
   and "asset_favorite"."userId" = $3
-  and (
-    "asset"."ownerId" = $4::uuid
-    or not exists (
-      select
-        1 as "private"
-      from
-        "asset_private"
-      where
-        "asset_private"."assetId" = "asset_favorite"."assetId"
-    )
+  and not exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "asset_favorite"."assetId"
+      and "asset"."ownerId" <> $4::uuid
   )
 order by
   "asset_favorite"."updateId" asc
@@ -318,24 +316,44 @@ select
   "asset"."livePhotoVideoId",
   case
     when (
-      exists (
-        (
-          select
-            1 as "one"
-          from
-            "asset" as "member"
-          where
-            "member"."stackId" = "asset"."stackId"
-            and "member"."deletedAt" is null
-            and "member"."visibility" in ('timeline', 'archive')
-            and not not exists (
-              select
-                1 as "private"
-              from
-                "asset_private"
-              where
-                "asset_private"."assetId" = "member"."id"
-            )
+      (
+        exists (
+          (
+            select
+              1 as "one"
+            from
+              "asset" as "member"
+            where
+              "member"."stackId" = "asset"."stackId"
+              and "member"."deletedAt" is null
+              and "member"."visibility" in ('timeline', 'archive')
+              and not not exists (
+                select
+                  1 as "private"
+                from
+                  "asset_private"
+                where
+                  "asset_private"."assetId" = "member"."id"
+              )
+          )
+        )
+        or exists (
+          (
+            select
+              1 as "one"
+            from
+              "stack" as "folded"
+            where
+              "folded"."id" = "asset"."stackId"
+              and not not exists (
+                select
+                  1 as "private"
+                from
+                  "asset_private"
+                where
+                  "asset_private"."assetId" = "folded"."primaryAssetId"
+              )
+          )
         )
       )
       and (
@@ -426,24 +444,44 @@ select
   "asset"."livePhotoVideoId",
   case
     when (
-      exists (
-        (
-          select
-            1 as "one"
-          from
-            "asset" as "member"
-          where
-            "member"."stackId" = "asset"."stackId"
-            and "member"."deletedAt" is null
-            and "member"."visibility" in ('timeline', 'archive')
-            and not not exists (
-              select
-                1 as "private"
-              from
-                "asset_private"
-              where
-                "asset_private"."assetId" = "member"."id"
-            )
+      (
+        exists (
+          (
+            select
+              1 as "one"
+            from
+              "asset" as "member"
+            where
+              "member"."stackId" = "asset"."stackId"
+              and "member"."deletedAt" is null
+              and "member"."visibility" in ('timeline', 'archive')
+              and not not exists (
+                select
+                  1 as "private"
+                from
+                  "asset_private"
+                where
+                  "asset_private"."assetId" = "member"."id"
+              )
+          )
+        )
+        or exists (
+          (
+            select
+              1 as "one"
+            from
+              "stack" as "folded"
+            where
+              "folded"."id" = "asset"."stackId"
+              and not not exists (
+                select
+                  1 as "private"
+                from
+                  "asset_private"
+                where
+                  "asset_private"."assetId" = "folded"."primaryAssetId"
+              )
+          )
         )
       )
       and (
@@ -547,24 +585,44 @@ select
   "asset"."livePhotoVideoId",
   case
     when (
-      exists (
-        (
-          select
-            1 as "one"
-          from
-            "asset" as "member"
-          where
-            "member"."stackId" = "asset"."stackId"
-            and "member"."deletedAt" is null
-            and "member"."visibility" in ('timeline', 'archive')
-            and not not exists (
-              select
-                1 as "private"
-              from
-                "asset_private"
-              where
-                "asset_private"."assetId" = "member"."id"
-            )
+      (
+        exists (
+          (
+            select
+              1 as "one"
+            from
+              "asset" as "member"
+            where
+              "member"."stackId" = "asset"."stackId"
+              and "member"."deletedAt" is null
+              and "member"."visibility" in ('timeline', 'archive')
+              and not not exists (
+                select
+                  1 as "private"
+                from
+                  "asset_private"
+                where
+                  "asset_private"."assetId" = "member"."id"
+              )
+          )
+        )
+        or exists (
+          (
+            select
+              1 as "one"
+            from
+              "stack" as "folded"
+            where
+              "folded"."id" = "asset"."stackId"
+              and not not exists (
+                select
+                  1 as "private"
+                from
+                  "asset_private"
+                where
+                  "asset_private"."assetId" = "folded"."primaryAssetId"
+              )
+          )
         )
       )
       and (
@@ -1015,24 +1073,44 @@ where
       )
     end
     and not (
-      exists (
-        (
-          select
-            1 as "one"
-          from
-            "asset" as "member"
-          where
-            "member"."stackId" = "stack"."id"
-            and "member"."deletedAt" is null
-            and "member"."visibility" in ('timeline', 'archive')
-            and not not exists (
-              select
-                1 as "private"
-              from
-                "asset_private"
-              where
-                "asset_private"."assetId" = "member"."id"
-            )
+      (
+        exists (
+          (
+            select
+              1 as "one"
+            from
+              "asset" as "member"
+            where
+              "member"."stackId" = "stack"."id"
+              and "member"."deletedAt" is null
+              and "member"."visibility" in ('timeline', 'archive')
+              and not not exists (
+                select
+                  1 as "private"
+                from
+                  "asset_private"
+                where
+                  "asset_private"."assetId" = "member"."id"
+              )
+          )
+        )
+        or exists (
+          (
+            select
+              1 as "one"
+            from
+              "stack" as "folded"
+            where
+              "folded"."id" = "stack"."id"
+              and not not exists (
+                select
+                  1 as "private"
+                from
+                  "asset_private"
+                where
+                  "asset_private"."assetId" = "folded"."primaryAssetId"
+              )
+          )
         )
       )
       and (
@@ -1185,24 +1263,44 @@ where
       )
     end
     and not (
-      exists (
-        (
-          select
-            1 as "one"
-          from
-            "asset" as "member"
-          where
-            "member"."stackId" = "stack"."id"
-            and "member"."deletedAt" is null
-            and "member"."visibility" in ('timeline', 'archive')
-            and not not exists (
-              select
-                1 as "private"
-              from
-                "asset_private"
-              where
-                "asset_private"."assetId" = "member"."id"
-            )
+      (
+        exists (
+          (
+            select
+              1 as "one"
+            from
+              "asset" as "member"
+            where
+              "member"."stackId" = "stack"."id"
+              and "member"."deletedAt" is null
+              and "member"."visibility" in ('timeline', 'archive')
+              and not not exists (
+                select
+                  1 as "private"
+                from
+                  "asset_private"
+                where
+                  "asset_private"."assetId" = "member"."id"
+              )
+          )
+        )
+        or exists (
+          (
+            select
+              1 as "one"
+            from
+              "stack" as "folded"
+            where
+              "folded"."id" = "stack"."id"
+              and not not exists (
+                select
+                  1 as "private"
+                from
+                  "asset_private"
+                where
+                  "asset_private"."assetId" = "folded"."primaryAssetId"
+              )
+          )
         )
       )
       and (
@@ -1320,24 +1418,44 @@ where
       )
     end
     and not (
-      exists (
-        (
-          select
-            1 as "one"
-          from
-            "asset" as "member"
-          where
-            "member"."stackId" = "stack"."id"
-            and "member"."deletedAt" is null
-            and "member"."visibility" in ('timeline', 'archive')
-            and not not exists (
-              select
-                1 as "private"
-              from
-                "asset_private"
-              where
-                "asset_private"."assetId" = "member"."id"
-            )
+      (
+        exists (
+          (
+            select
+              1 as "one"
+            from
+              "asset" as "member"
+            where
+              "member"."stackId" = "stack"."id"
+              and "member"."deletedAt" is null
+              and "member"."visibility" in ('timeline', 'archive')
+              and not not exists (
+                select
+                  1 as "private"
+                from
+                  "asset_private"
+                where
+                  "asset_private"."assetId" = "member"."id"
+              )
+          )
+        )
+        or exists (
+          (
+            select
+              1 as "one"
+            from
+              "stack" as "folded"
+            where
+              "folded"."id" = "stack"."id"
+              and not not exists (
+                select
+                  1 as "private"
+                from
+                  "asset_private"
+                where
+                  "asset_private"."assetId" = "folded"."primaryAssetId"
+              )
+          )
         )
       )
       and (
@@ -1465,24 +1583,44 @@ where
       )
     end
     and not (
-      exists (
-        (
-          select
-            1 as "one"
-          from
-            "asset" as "member"
-          where
-            "member"."stackId" = "stack"."id"
-            and "member"."deletedAt" is null
-            and "member"."visibility" in ('timeline', 'archive')
-            and not not exists (
-              select
-                1 as "private"
-              from
-                "asset_private"
-              where
-                "asset_private"."assetId" = "member"."id"
-            )
+      (
+        exists (
+          (
+            select
+              1 as "one"
+            from
+              "asset" as "member"
+            where
+              "member"."stackId" = "stack"."id"
+              and "member"."deletedAt" is null
+              and "member"."visibility" in ('timeline', 'archive')
+              and not not exists (
+                select
+                  1 as "private"
+                from
+                  "asset_private"
+                where
+                  "asset_private"."assetId" = "member"."id"
+              )
+          )
+        )
+        or exists (
+          (
+            select
+              1 as "one"
+            from
+              "stack" as "folded"
+            where
+              "folded"."id" = "stack"."id"
+              and not not exists (
+                select
+                  1 as "private"
+                from
+                  "asset_private"
+                where
+                  "asset_private"."assetId" = "folded"."primaryAssetId"
+              )
+          )
         )
       )
       and (
@@ -1619,24 +1757,44 @@ where
       )
     end
     and not (
-      exists (
-        (
-          select
-            1 as "one"
-          from
-            "asset" as "member"
-          where
-            "member"."stackId" = "stack"."id"
-            and "member"."deletedAt" is null
-            and "member"."visibility" in ('timeline', 'archive')
-            and not not exists (
-              select
-                1 as "private"
-              from
-                "asset_private"
-              where
-                "asset_private"."assetId" = "member"."id"
-            )
+      (
+        exists (
+          (
+            select
+              1 as "one"
+            from
+              "asset" as "member"
+            where
+              "member"."stackId" = "stack"."id"
+              and "member"."deletedAt" is null
+              and "member"."visibility" in ('timeline', 'archive')
+              and not not exists (
+                select
+                  1 as "private"
+                from
+                  "asset_private"
+                where
+                  "asset_private"."assetId" = "member"."id"
+              )
+          )
+        )
+        or exists (
+          (
+            select
+              1 as "one"
+            from
+              "stack" as "folded"
+            where
+              "folded"."id" = "stack"."id"
+              and not not exists (
+                select
+                  1 as "private"
+                from
+                  "asset_private"
+                where
+                  "asset_private"."assetId" = "folded"."primaryAssetId"
+              )
+          )
         )
       )
       and (
@@ -1774,24 +1932,44 @@ where
       )
     end
     and not (
-      exists (
-        (
-          select
-            1 as "one"
-          from
-            "asset" as "member"
-          where
-            "member"."stackId" = "stack"."id"
-            and "member"."deletedAt" is null
-            and "member"."visibility" in ('timeline', 'archive')
-            and not not exists (
-              select
-                1 as "private"
-              from
-                "asset_private"
-              where
-                "asset_private"."assetId" = "member"."id"
-            )
+      (
+        exists (
+          (
+            select
+              1 as "one"
+            from
+              "asset" as "member"
+            where
+              "member"."stackId" = "stack"."id"
+              and "member"."deletedAt" is null
+              and "member"."visibility" in ('timeline', 'archive')
+              and not not exists (
+                select
+                  1 as "private"
+                from
+                  "asset_private"
+                where
+                  "asset_private"."assetId" = "member"."id"
+              )
+          )
+        )
+        or exists (
+          (
+            select
+              1 as "one"
+            from
+              "stack" as "folded"
+            where
+              "folded"."id" = "stack"."id"
+              and not not exists (
+                select
+                  1 as "private"
+                from
+                  "asset_private"
+                where
+                  "asset_private"."assetId" = "folded"."primaryAssetId"
+              )
+          )
         )
       )
       and (
@@ -1896,24 +2074,44 @@ where
       )
     end
     and not (
-      exists (
-        (
-          select
-            1 as "one"
-          from
-            "asset" as "member"
-          where
-            "member"."stackId" = "stack"."id"
-            and "member"."deletedAt" is null
-            and "member"."visibility" in ('timeline', 'archive')
-            and not not exists (
-              select
-                1 as "private"
-              from
-                "asset_private"
-              where
-                "asset_private"."assetId" = "member"."id"
-            )
+      (
+        exists (
+          (
+            select
+              1 as "one"
+            from
+              "asset" as "member"
+            where
+              "member"."stackId" = "stack"."id"
+              and "member"."deletedAt" is null
+              and "member"."visibility" in ('timeline', 'archive')
+              and not not exists (
+                select
+                  1 as "private"
+                from
+                  "asset_private"
+                where
+                  "asset_private"."assetId" = "member"."id"
+              )
+          )
+        )
+        or exists (
+          (
+            select
+              1 as "one"
+            from
+              "stack" as "folded"
+            where
+              "folded"."id" = "stack"."id"
+              and not not exists (
+                select
+                  1 as "private"
+                from
+                  "asset_private"
+                where
+                  "asset_private"."assetId" = "folded"."primaryAssetId"
+              )
+          )
         )
       )
       and (
@@ -2019,24 +2217,44 @@ where
       )
     end
     and not (
-      exists (
-        (
-          select
-            1 as "one"
-          from
-            "asset" as "member"
-          where
-            "member"."stackId" = "stack"."id"
-            and "member"."deletedAt" is null
-            and "member"."visibility" in ('timeline', 'archive')
-            and not not exists (
-              select
-                1 as "private"
-              from
-                "asset_private"
-              where
-                "asset_private"."assetId" = "member"."id"
-            )
+      (
+        exists (
+          (
+            select
+              1 as "one"
+            from
+              "asset" as "member"
+            where
+              "member"."stackId" = "stack"."id"
+              and "member"."deletedAt" is null
+              and "member"."visibility" in ('timeline', 'archive')
+              and not not exists (
+                select
+                  1 as "private"
+                from
+                  "asset_private"
+                where
+                  "asset_private"."assetId" = "member"."id"
+              )
+          )
+        )
+        or exists (
+          (
+            select
+              1 as "one"
+            from
+              "stack" as "folded"
+            where
+              "folded"."id" = "stack"."id"
+              and not not exists (
+                select
+                  1 as "private"
+                from
+                  "asset_private"
+                where
+                  "asset_private"."assetId" = "folded"."primaryAssetId"
+              )
+          )
         )
       )
       and (
@@ -2157,24 +2375,44 @@ where
       )
     end
     and not (
-      exists (
-        (
-          select
-            1 as "one"
-          from
-            "asset" as "member"
-          where
-            "member"."stackId" = "stack"."id"
-            and "member"."deletedAt" is null
-            and "member"."visibility" in ('timeline', 'archive')
-            and not not exists (
-              select
-                1 as "private"
-              from
-                "asset_private"
-              where
-                "asset_private"."assetId" = "member"."id"
-            )
+      (
+        exists (
+          (
+            select
+              1 as "one"
+            from
+              "asset" as "member"
+            where
+              "member"."stackId" = "stack"."id"
+              and "member"."deletedAt" is null
+              and "member"."visibility" in ('timeline', 'archive')
+              and not not exists (
+                select
+                  1 as "private"
+                from
+                  "asset_private"
+                where
+                  "asset_private"."assetId" = "member"."id"
+              )
+          )
+        )
+        or exists (
+          (
+            select
+              1 as "one"
+            from
+              "stack" as "folded"
+            where
+              "folded"."id" = "stack"."id"
+              and not not exists (
+                select
+                  1 as "private"
+                from
+                  "asset_private"
+                where
+                  "asset_private"."assetId" = "folded"."primaryAssetId"
+              )
+          )
         )
       )
       and (
@@ -2345,24 +2583,44 @@ select
   "asset"."livePhotoVideoId",
   case
     when (
-      exists (
-        (
-          select
-            1 as "one"
-          from
-            "asset" as "member"
-          where
-            "member"."stackId" = "asset"."stackId"
-            and "member"."deletedAt" is null
-            and "member"."visibility" in ('timeline', 'archive')
-            and not not exists (
-              select
-                1 as "private"
-              from
-                "asset_private"
-              where
-                "asset_private"."assetId" = "member"."id"
-            )
+      (
+        exists (
+          (
+            select
+              1 as "one"
+            from
+              "asset" as "member"
+            where
+              "member"."stackId" = "asset"."stackId"
+              and "member"."deletedAt" is null
+              and "member"."visibility" in ('timeline', 'archive')
+              and not not exists (
+                select
+                  1 as "private"
+                from
+                  "asset_private"
+                where
+                  "asset_private"."assetId" = "member"."id"
+              )
+          )
+        )
+        or exists (
+          (
+            select
+              1 as "one"
+            from
+              "stack" as "folded"
+            where
+              "folded"."id" = "asset"."stackId"
+              and not not exists (
+                select
+                  1 as "private"
+                from
+                  "asset_private"
+                where
+                  "asset_private"."assetId" = "folded"."primaryAssetId"
+              )
+          )
         )
       )
       and (
@@ -2412,17 +2670,7 @@ where
   and (
     "asset"."ownerId" = $6
     or (
-      (
-        "asset"."visibility" in ($7, $8)
-        and not exists (
-          select
-            1 as "private"
-          from
-            "asset_private"
-          where
-            "asset_private"."assetId" = "asset"."id"
-        )
-      )
+      "asset"."visibility" in ($7, $8)
       and "asset"."deletedAt" is null
     )
   )
@@ -2465,24 +2713,44 @@ select
   "asset"."livePhotoVideoId",
   case
     when (
-      exists (
-        (
-          select
-            1 as "one"
-          from
-            "asset" as "member"
-          where
-            "member"."stackId" = "asset"."stackId"
-            and "member"."deletedAt" is null
-            and "member"."visibility" in ('timeline', 'archive')
-            and not not exists (
-              select
-                1 as "private"
-              from
-                "asset_private"
-              where
-                "asset_private"."assetId" = "member"."id"
-            )
+      (
+        exists (
+          (
+            select
+              1 as "one"
+            from
+              "asset" as "member"
+            where
+              "member"."stackId" = "asset"."stackId"
+              and "member"."deletedAt" is null
+              and "member"."visibility" in ('timeline', 'archive')
+              and not not exists (
+                select
+                  1 as "private"
+                from
+                  "asset_private"
+                where
+                  "asset_private"."assetId" = "member"."id"
+              )
+          )
+        )
+        or exists (
+          (
+            select
+              1 as "one"
+            from
+              "stack" as "folded"
+            where
+              "folded"."id" = "asset"."stackId"
+              and not not exists (
+                select
+                  1 as "private"
+                from
+                  "asset_private"
+                where
+                  "asset_private"."assetId" = "folded"."primaryAssetId"
+              )
+          )
         )
       )
       and (
@@ -2560,17 +2828,7 @@ where
   )
   and (
     "asset"."ownerId" = $7
-    or (
-      "asset"."visibility" in ($8, $9)
-      and not exists (
-        select
-          1 as "private"
-        from
-          "asset_private"
-        where
-          "asset_private"."assetId" = "asset"."id"
-      )
-    )
+    or "asset"."visibility" in ($8, $9)
   )
   and not exists (
     select
@@ -2714,17 +2972,7 @@ where
   and (
     "asset"."ownerId" = $5
     or (
-      (
-        "asset"."visibility" in ($6, $7)
-        and not exists (
-          select
-            1 as "private"
-          from
-            "asset_private"
-          where
-            "asset_private"."assetId" = "asset"."id"
-        )
-      )
+      "asset"."visibility" in ($6, $7)
       and "asset"."deletedAt" is null
     )
   )
@@ -2806,17 +3054,7 @@ where
   )
   and (
     "asset"."ownerId" = $6
-    or (
-      "asset"."visibility" in ($7, $8)
-      and not exists (
-        select
-          1 as "private"
-        from
-          "asset_private"
-        where
-          "asset_private"."assetId" = "asset"."id"
-      )
-    )
+    or "asset"."visibility" in ($7, $8)
   )
   and not exists (
     select
@@ -3565,24 +3803,44 @@ select
   "asset"."livePhotoVideoId",
   case
     when (
-      exists (
-        (
-          select
-            1 as "one"
-          from
-            "asset" as "member"
-          where
-            "member"."stackId" = "asset"."stackId"
-            and "member"."deletedAt" is null
-            and "member"."visibility" in ('timeline', 'archive')
-            and not not exists (
-              select
-                1 as "private"
-              from
-                "asset_private"
-              where
-                "asset_private"."assetId" = "member"."id"
-            )
+      (
+        exists (
+          (
+            select
+              1 as "one"
+            from
+              "asset" as "member"
+            where
+              "member"."stackId" = "asset"."stackId"
+              and "member"."deletedAt" is null
+              and "member"."visibility" in ('timeline', 'archive')
+              and not not exists (
+                select
+                  1 as "private"
+                from
+                  "asset_private"
+                where
+                  "asset_private"."assetId" = "member"."id"
+              )
+          )
+        )
+        or exists (
+          (
+            select
+              1 as "one"
+            from
+              "stack" as "folded"
+            where
+              "folded"."id" = "asset"."stackId"
+              and not not exists (
+                select
+                  1 as "private"
+                from
+                  "asset_private"
+                where
+                  "asset_private"."assetId" = "folded"."primaryAssetId"
+              )
+          )
         )
       )
       and (
@@ -3672,24 +3930,44 @@ select
   "asset"."livePhotoVideoId",
   case
     when (
-      exists (
-        (
-          select
-            1 as "one"
-          from
-            "asset" as "member"
-          where
-            "member"."stackId" = "asset"."stackId"
-            and "member"."deletedAt" is null
-            and "member"."visibility" in ('timeline', 'archive')
-            and not not exists (
-              select
-                1 as "private"
-              from
-                "asset_private"
-              where
-                "asset_private"."assetId" = "member"."id"
-            )
+      (
+        exists (
+          (
+            select
+              1 as "one"
+            from
+              "asset" as "member"
+            where
+              "member"."stackId" = "asset"."stackId"
+              and "member"."deletedAt" is null
+              and "member"."visibility" in ('timeline', 'archive')
+              and not not exists (
+                select
+                  1 as "private"
+                from
+                  "asset_private"
+                where
+                  "asset_private"."assetId" = "member"."id"
+              )
+          )
+        )
+        or exists (
+          (
+            select
+              1 as "one"
+            from
+              "stack" as "folded"
+            where
+              "folded"."id" = "asset"."stackId"
+              and not not exists (
+                select
+                  1 as "private"
+                from
+                  "asset_private"
+                where
+                  "asset_private"."assetId" = "folded"."primaryAssetId"
+              )
+          )
         )
       )
       and (
@@ -3793,24 +4071,44 @@ select
   "asset"."livePhotoVideoId",
   case
     when (
-      exists (
-        (
-          select
-            1 as "one"
-          from
-            "asset" as "member"
-          where
-            "member"."stackId" = "asset"."stackId"
-            and "member"."deletedAt" is null
-            and "member"."visibility" in ('timeline', 'archive')
-            and not not exists (
-              select
-                1 as "private"
-              from
-                "asset_private"
-              where
-                "asset_private"."assetId" = "member"."id"
-            )
+      (
+        exists (
+          (
+            select
+              1 as "one"
+            from
+              "asset" as "member"
+            where
+              "member"."stackId" = "asset"."stackId"
+              and "member"."deletedAt" is null
+              and "member"."visibility" in ('timeline', 'archive')
+              and not not exists (
+                select
+                  1 as "private"
+                from
+                  "asset_private"
+                where
+                  "asset_private"."assetId" = "member"."id"
+              )
+          )
+        )
+        or exists (
+          (
+            select
+              1 as "one"
+            from
+              "stack" as "folded"
+            where
+              "folded"."id" = "asset"."stackId"
+              and not not exists (
+                select
+                  1 as "private"
+                from
+                  "asset_private"
+                where
+                  "asset_private"."assetId" = "folded"."primaryAssetId"
+              )
+          )
         )
       )
       and (
@@ -3922,24 +4220,44 @@ select
   "asset"."livePhotoVideoId",
   case
     when (
-      exists (
-        (
-          select
-            1 as "one"
-          from
-            "asset" as "member"
-          where
-            "member"."stackId" = "asset"."stackId"
-            and "member"."deletedAt" is null
-            and "member"."visibility" in ('timeline', 'archive')
-            and not not exists (
-              select
-                1 as "private"
-              from
-                "asset_private"
-              where
-                "asset_private"."assetId" = "member"."id"
-            )
+      (
+        exists (
+          (
+            select
+              1 as "one"
+            from
+              "asset" as "member"
+            where
+              "member"."stackId" = "asset"."stackId"
+              and "member"."deletedAt" is null
+              and "member"."visibility" in ('timeline', 'archive')
+              and not not exists (
+                select
+                  1 as "private"
+                from
+                  "asset_private"
+                where
+                  "asset_private"."assetId" = "member"."id"
+              )
+          )
+        )
+        or exists (
+          (
+            select
+              1 as "one"
+            from
+              "stack" as "folded"
+            where
+              "folded"."id" = "asset"."stackId"
+              and not not exists (
+                select
+                  1 as "private"
+                from
+                  "asset_private"
+                where
+                  "asset_private"."assetId" = "folded"."primaryAssetId"
+              )
+          )
         )
       )
       and (
@@ -4065,24 +4383,44 @@ select
   "asset"."livePhotoVideoId",
   case
     when (
-      exists (
-        (
-          select
-            1 as "one"
-          from
-            "asset" as "member"
-          where
-            "member"."stackId" = "asset"."stackId"
-            and "member"."deletedAt" is null
-            and "member"."visibility" in ('timeline', 'archive')
-            and not not exists (
-              select
-                1 as "private"
-              from
-                "asset_private"
-              where
-                "asset_private"."assetId" = "member"."id"
-            )
+      (
+        exists (
+          (
+            select
+              1 as "one"
+            from
+              "asset" as "member"
+            where
+              "member"."stackId" = "asset"."stackId"
+              and "member"."deletedAt" is null
+              and "member"."visibility" in ('timeline', 'archive')
+              and not not exists (
+                select
+                  1 as "private"
+                from
+                  "asset_private"
+                where
+                  "asset_private"."assetId" = "member"."id"
+              )
+          )
+        )
+        or exists (
+          (
+            select
+              1 as "one"
+            from
+              "stack" as "folded"
+            where
+              "folded"."id" = "asset"."stackId"
+              and not not exists (
+                select
+                  1 as "private"
+                from
+                  "asset_private"
+                where
+                  "asset_private"."assetId" = "folded"."primaryAssetId"
+              )
+          )
         )
       )
       and (
@@ -4194,24 +4532,44 @@ select
   "asset"."livePhotoVideoId",
   case
     when (
-      exists (
-        (
-          select
-            1 as "one"
-          from
-            "asset" as "member"
-          where
-            "member"."stackId" = "asset"."stackId"
-            and "member"."deletedAt" is null
-            and "member"."visibility" in ('timeline', 'archive')
-            and not not exists (
-              select
-                1 as "private"
-              from
-                "asset_private"
-              where
-                "asset_private"."assetId" = "member"."id"
-            )
+      (
+        exists (
+          (
+            select
+              1 as "one"
+            from
+              "asset" as "member"
+            where
+              "member"."stackId" = "asset"."stackId"
+              and "member"."deletedAt" is null
+              and "member"."visibility" in ('timeline', 'archive')
+              and not not exists (
+                select
+                  1 as "private"
+                from
+                  "asset_private"
+                where
+                  "asset_private"."assetId" = "member"."id"
+              )
+          )
+        )
+        or exists (
+          (
+            select
+              1 as "one"
+            from
+              "stack" as "folded"
+            where
+              "folded"."id" = "asset"."stackId"
+              and not not exists (
+                select
+                  1 as "private"
+                from
+                  "asset_private"
+                where
+                  "asset_private"."assetId" = "folded"."primaryAssetId"
+              )
+          )
         )
       )
       and (
@@ -4798,6 +5156,8 @@ select
         and "asset_face"."deletedAt" is null
         and "asset_face"."isVisible" = $1
         and "asset"."deletedAt" is null
+        and "asset"."isOffline" = $2
+        and "asset"."visibility" in ($3, $4)
         and not exists (
           select
             1 as "private"
@@ -4815,7 +5175,7 @@ select
         "asset"."fileCreatedAt" desc,
         "asset_face"."id"
       limit
-        $2
+        $5
     )
     else "shared_space_person"."representativeFaceId"
   end as "representativeFaceId"
@@ -4833,19 +5193,19 @@ from
       inner join "shared_space_person_face" on "shared_space_person_face"."assetFaceId" = "asset_face"."id"
       inner join "shared_space_person" as "counted_person" on "counted_person"."id" = "shared_space_person_face"."personId"
     where
-      "counted_person"."spaceId" = $3
+      "counted_person"."spaceId" = $6
       and "asset_face"."deletedAt" is null
-      and "asset_face"."isVisible" = $4
+      and "asset_face"."isVisible" = $7
       and "asset"."deletedAt" is null
       and "asset"."visibility" = 'timeline'
     group by
       "shared_space_person_face"."personId"
   ) as "hidden" on "hidden"."personId" = "shared_space_person"."id"
 where
-  "shared_space_person"."updateId" < $5
-  and "shared_space_person"."updateId" <= $6
-  and "shared_space_person"."updateId" > $7
-  and "shared_space_person"."spaceId" = $8
+  "shared_space_person"."updateId" < $8
+  and "shared_space_person"."updateId" <= $9
+  and "shared_space_person"."updateId" > $10
+  and "shared_space_person"."spaceId" = $11
   and (
     not exists (
       select
@@ -4857,7 +5217,7 @@ where
       where
         "shared_space_person_face"."personId" = "shared_space_person"."id"
         and "asset_face"."deletedAt" is null
-        and "asset_face"."isVisible" = $9
+        and "asset_face"."isVisible" = $12
         and "asset"."deletedAt" is null
     )
     or exists (
@@ -4870,7 +5230,7 @@ where
       where
         "shared_space_person_face"."personId" = "shared_space_person"."id"
         and "asset_face"."deletedAt" is null
-        and "asset_face"."isVisible" = $10
+        and "asset_face"."isVisible" = $13
         and "asset"."deletedAt" is null
         and not exists (
           select
@@ -4966,6 +5326,8 @@ select
         and "asset_face"."deletedAt" is null
         and "asset_face"."isVisible" = $1
         and "asset"."deletedAt" is null
+        and "asset"."isOffline" = $2
+        and "asset"."visibility" in ($3, $4)
         and not exists (
           select
             1 as "private"
@@ -4983,7 +5345,7 @@ select
         "asset"."fileCreatedAt" desc,
         "asset_face"."id"
       limit
-        $2
+        $5
     )
     else "shared_space_person"."representativeFaceId"
   end as "representativeFaceId"
@@ -5007,39 +5369,39 @@ from
         from
           "shared_space"
         where
-          "shared_space"."createdById" = $3
+          "shared_space"."createdById" = $6
         union
         select
           "shared_space_member"."spaceId" as "id"
         from
           "shared_space_member"
         where
-          "shared_space_member"."userId" = $4
+          "shared_space_member"."userId" = $7
       )
       and "asset_face"."deletedAt" is null
-      and "asset_face"."isVisible" = $5
+      and "asset_face"."isVisible" = $8
       and "asset"."deletedAt" is null
       and "asset"."visibility" = 'timeline'
     group by
       "shared_space_person_face"."personId"
   ) as "hidden" on "hidden"."personId" = "shared_space_person"."id"
 where
-  "shared_space_person"."updateId" < $6
-  and "shared_space_person"."updateId" > $7
+  "shared_space_person"."updateId" < $9
+  and "shared_space_person"."updateId" > $10
   and "shared_space_person"."spaceId" in (
     select
       "shared_space"."id"
     from
       "shared_space"
     where
-      "shared_space"."createdById" = $8
+      "shared_space"."createdById" = $11
     union
     select
       "shared_space_member"."spaceId" as "id"
     from
       "shared_space_member"
     where
-      "shared_space_member"."userId" = $9
+      "shared_space_member"."userId" = $12
   )
   and (
     not exists (
@@ -5052,7 +5414,7 @@ where
       where
         "shared_space_person_face"."personId" = "shared_space_person"."id"
         and "asset_face"."deletedAt" is null
-        and "asset_face"."isVisible" = $10
+        and "asset_face"."isVisible" = $13
         and "asset"."deletedAt" is null
     )
     or exists (
@@ -5065,7 +5427,7 @@ where
       where
         "shared_space_person_face"."personId" = "shared_space_person"."id"
         and "asset_face"."deletedAt" is null
-        and "asset_face"."isVisible" = $11
+        and "asset_face"."isVisible" = $14
         and "asset"."deletedAt" is null
         and not exists (
           select

@@ -190,7 +190,7 @@ export class UserAdminService extends BaseService {
   }
 
   async getStatistics(auth: AuthDto, id: string, dto: AssetStatsDto): Promise<AssetStatsResponseDto> {
-    // Private photos count as Locked Folder photos do (never stricter than the Locked Folder).
+    // Private mode: private photos count as Locked Folder photos do (never stricter than the Locked Folder).
     const stats = await this.assetRepository.getStatistics(id, dto, PROCESSING);
     return mapStats(stats);
   }

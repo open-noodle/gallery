@@ -4,15 +4,12 @@
 import { Expression, ExpressionBuilder, SqlBool } from 'kysely';
 import type { AuthDto } from 'src/dtos/auth.dto.js';
 import { notPrivateFor, privateViewer, type PrivateViewer } from 'src/gallery/utils/asset-private.js';
+import type { PrivateViewerOption } from 'src/gallery/utils/person-private.js';
 import { DB } from 'src/schema/index.js';
 
+// Re-exported so an upstream file takes the hook in one import line (CLAUDE.md rule 5).
 export type { PrivateViewer } from 'src/gallery/utils/asset-private.js';
-
-/**
-Private mode in the search option types (mixed into upstream's through `SearchSpaceOptions`), so the viewer a search
-carries is typed end to end. Absent means no private photo (the strict form); a job passes `PROCESSING`.
-*/
-export type PrivateViewerOptions = { privateViewer?: PrivateViewer };
+export type { PrivateViewerOption } from 'src/gallery/utils/person-private.js';
 export { privateViewer } from 'src/gallery/utils/asset-private.js';
 
 /** True when `viewer` may see the photo at `assetIdRef`; no viewer means no private photo at all. */
@@ -31,7 +28,7 @@ export const privateViewerArgs = (auth: AuthDto): [] | [PrivateViewer] => viewer
 export const viewerArgs = (viewer: PrivateViewer | undefined): [] | [PrivateViewer] => (viewer ? [viewer] : []);
 
 /** `privateViewerArgs` for a method that takes the viewer in an options object: `[{ privateViewer }]`, or none. */
-export const privateViewerOptionArgs = (auth: AuthDto): [] | [PrivateViewerOptions] => {
+export const privateViewerOptionArgs = (auth: AuthDto): [] | [PrivateViewerOption] => {
   const viewer = privateViewer(auth);
   return viewer ? [{ privateViewer: viewer }] : [];
 };

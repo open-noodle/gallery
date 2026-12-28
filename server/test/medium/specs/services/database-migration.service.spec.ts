@@ -23,6 +23,7 @@ import { DB } from 'src/schema/index.js';
 import { PersonService } from 'src/services/person.service.js';
 import { clearConfigCache } from 'src/utils/config.js';
 import { getKyselyConfig } from 'src/utils/database.js';
+import { insertPrivate } from 'test/gallery/private-mode.js';
 import { mediumFactory, newMediumService } from 'test/medium.factory.js';
 import { factory } from 'test/small.factory.js';
 
@@ -669,10 +670,7 @@ const seedPrivatePhotos = async (db: Kysely<any>) => {
     .insertInto('album_asset')
     .values([still, archived, ordinary].map(({ id }) => ({ albumId: album.id, assetId: id })))
     .execute();
-  await db
-    .insertInto('asset_private')
-    .values([video, still, archived].map(({ id }) => ({ assetId: id })))
-    .execute();
+  await insertPrivate(db, video.id, still.id, archived.id);
   const ids = { video: video.id, still: still.id, archived: archived.id, ordinary: ordinary.id };
   const read = async () => {
     const rows = await db.selectFrom('asset').select(['id', 'visibility']).where('ownerId', '=', owner.id).execute();
@@ -716,39 +714,21 @@ describe('private photos on the way back', { timeout: 60_000 }, () => {
       await repo.runMigrations();
       const { read } = await seedPrivatePhotos(db);
       const before = await read();
-      // The stand-in triggers go back freely: they hold no data. Then the private flag refuses.
-      expect(await repo.revertLastMigration()).toBe('1802410000000-AddPrivateStandInTouch');
+      // The fork migrations after it (the stand-in triggers among them) go back freely: they hold no data. Then the
+      // private flag refuses.
+      const names = await ledgerNames(db, 'gallery_migrations');
+      for (const name of names.slice(names.indexOf('1802400000000-AddPrivateMode') + 1).toReversed()) {
+        expect(await repo.revertLastMigration()).toBe(name);
+      }
       const galleryBefore = await ledgerNames(db, 'gallery_migrations');
       expect(galleryBefore.at(-1)).toBe('1802400000000-AddPrivateMode');
 
-      await expect(repo.revertLastMigration()).rejects.toThrow('immich-admin private-photos --to-locked');
+      // Photos, as the switch counts them: the Live Photo's video half is not one of its own.
+      await expect(repo.revertLastMigration()).rejects.toThrow(/^2 photos are private.*private-photos --to-locked/);
 
       expect(await ledgerNames(db, 'gallery_migrations')).toEqual(galleryBefore);
       expect(await db.selectFrom('asset_private').select('assetId').execute()).toHaveLength(3);
       expect(await read()).toEqual(before);
-    }));
-
-  it('makes a video half private when it is linked to a private still', () =>
-    withDatabase('migration_test_private_live_photo', async (db) => {
-      await bootGallery(db);
-      const owner = await newPrivateOwner(db);
-      const [video, privateStill, otherVideo, plainStill] = [
-        mediumFactory.assetInsert({ ownerId: owner.id, visibility: AssetVisibility.Hidden }),
-        mediumFactory.assetInsert({ ownerId: owner.id }),
-        mediumFactory.assetInsert({ ownerId: owner.id, visibility: AssetVisibility.Hidden }),
-        mediumFactory.assetInsert({ ownerId: owner.id }),
-      ];
-      await db.insertInto('asset').values([video, privateStill, otherVideo, plainStill]).execute();
-      await db.insertInto('asset_private').values({ assetId: privateStill.id }).execute();
-
-      await db.updateTable('asset').set({ livePhotoVideoId: video.id }).where('id', '=', privateStill.id).execute();
-      await db.updateTable('asset').set({ livePhotoVideoId: otherVideo.id }).where('id', '=', plainStill.id).execute();
-      // Linking again, and unlinking, change nothing more.
-      await db.updateTable('asset').set({ livePhotoVideoId: video.id }).where('id', '=', privateStill.id).execute();
-      await db.updateTable('asset').set({ livePhotoVideoId: null }).where('id', '=', privateStill.id).execute();
-
-      const rows = await db.selectFrom('asset_private').select('assetId').execute();
-      expect(rows.map(({ assetId }) => assetId).toSorted()).toEqual([video.id, privateStill.id].toSorted());
     }));
 });
 

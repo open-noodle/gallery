@@ -18,13 +18,16 @@ partner, who sees the photos but never the people.
 | phones (SharedSpacePeopleV1)   | -                    | names `big`         | not sent, and deleted on marking        |
 
 Mutation-checked once: with the stand-in turned off (`PersonViewerReads.thumbnail` always serving the stored picture,
-`SharedSpaceService.isPrivateFaceFor` always answering no), all eight locked-owner and member cases of ada and zoe
-failed; the unlocked owner's still passed.
+`SharedSpaceService.getSpacePersonThumbnail` never taking the stand-in), all eight locked-owner and member cases of ada
+and zoe failed; the unlocked owner's still passed. The branch-by-branch cases were checked the same way: judging the
+reader's own stored thumbnail by the person's owner instead of the photo's failed the unlocked owner's bea, and letting
+the stand-in face be on an offline or Locked photo failed both agreement cases; without the not-found test in
+`getSpacePersonStatistics`, Space zoe's locked-owner and member cases failed.
 */
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Kysely } from 'kysely';
 import type { AuthDto } from 'src/dtos/auth.dto.js';
-import { SharedSpaceRole, SyncEntityType, SyncRequestType, SystemMetadataKey } from 'src/enum.js';
+import { AssetVisibility, SharedSpaceRole, SyncEntityType, SyncRequestType, SystemMetadataKey } from 'src/enum.js';
 import { FilterSuggestionRepository } from 'src/gallery/repositories/filter-suggestion.repository.js';
 import { GalleryAssetRepository } from 'src/gallery/repositories/gallery-asset.repository.js';
 import { GalleryPersonRepository } from 'src/gallery/repositories/gallery-person.repository.js';
@@ -53,7 +56,8 @@ import { DB } from 'src/schema/index.js';
 import { BaseService } from 'src/services/base.service.js';
 import { PersonService } from 'src/services/person.service.js';
 import { SharedSpaceService } from 'src/services/shared-space.service.js';
-import { MediumTestContext, SyncTestContext, newMediumService } from 'test/medium.factory.js';
+import { insertPrivate, unlockSessions } from 'test/gallery/private-mode.js';
+import { MediumTestContext, SyncTestContext, newMediumService, updatePersonForTest } from 'test/medium.factory.js';
 import { factory, newUuid } from 'test/small.factory.js';
 import { getKyselyDB } from 'test/utils.js';
 
@@ -78,7 +82,7 @@ const STORED = '/stored/person-thumbnail.jpeg';
 const seedPeople = async (ctx: MediumTestContext, owner: { id: string }, member: { id: string }) => {
   const db = ctx.database;
   const faces = {} as Record<Photo, string>;
-  const photoOf = new Map<string, Photo>();
+  const photoOf = new Map<string, string>();
   const { person: ada } = await ctx.newPerson({ ownerId: owner.id, name: 'Ada', thumbnailPath: STORED });
   const { person: zoe } = await ctx.newPerson({ ownerId: owner.id, name: 'Zoe', thumbnailPath: STORED });
   const { space } = await ctx.newSharedSpace({ createdById: owner.id, name: 'Family', faceRecognitionEnabled: true });
@@ -201,7 +205,7 @@ const seed = async () => {
 
   const { session: locked } = await ctx.newSession({ userId: owner.id });
   const { session: unlocked } = await ctx.newSession({ userId: owner.id });
-  await ctx.database.insertInto('session_private_unlock').values({ sessionId: unlocked.id, expiresAt: null }).execute();
+  await unlockSessions(ctx.database, unlocked.id);
   const { session: memberSession } = await ctx.newSession({ userId: member.id });
   const { session: partnerSession } = await ctx.newSession({ userId: partner.id });
   const auths = {
@@ -242,7 +246,13 @@ const picture = (request: Promise<unknown>) =>
           ? 'refused'
           : String(error),
     );
-const found = (request: Promise<unknown>) => request.then(() => 'found').catch(() => 'not found');
+/** Whether a by-id read answers: `found`, `not found` for a refusal, or any other error as it is. */
+const found = (request: Promise<unknown>) =>
+  request
+    .then(() => 'found')
+    .catch((error: unknown) =>
+      error instanceof NotFoundException || error instanceof BadRequestException ? 'not found' : String(error),
+    );
 
 type SyncRow = { type: string; data: unknown };
 const syncedPeople = (rows: SyncRow[]) =>
@@ -267,6 +277,7 @@ describe('person stand-ins', () => {
       .select(['personGroupId', 'faceAssetId', 'updatedAt'])
       .where('personGroupId', 'in', [world.ada.personGroupId, world.zoe.personGroupId])
       .execute();
+    expect(after).toHaveLength(2);
     for (const row of after) {
       const was = world.before.find(({ personGroupId }) => personGroupId === row.personGroupId)!;
       expect(row.faceAssetId).toBe(was.faceAssetId);
@@ -311,7 +322,7 @@ describe('person stand-ins', () => {
 
   it('takes the stand-in by size, then by date: with `big` private too, the newer `small`', async () => {
     const big = await world.assetOf('big');
-    await world.ctx.database.insertInto('asset_private').values({ assetId: big }).execute();
+    await insertPrivate(world.ctx.database, big);
     try {
       await expect(picture(world.people.getThumbnail(world.auths.member, world.ada.personGroupId))).resolves.toBe(
         'crop:small',
@@ -342,10 +353,10 @@ describe('person stand-ins', () => {
     }).toEqual(ZOE[actor]);
   });
 
-  const SPACE_ZOE: Partial<Record<Actor, { listed: boolean; byId: string; picture: string }>> = {
-    ownerUnlocked: { listed: true, byId: 'found', picture: 'crop:alone' },
-    ownerLocked: { listed: false, byId: 'not found', picture: 'not found' },
-    member: { listed: false, byId: 'not found', picture: 'not found' },
+  const SPACE_ZOE: Partial<Record<Actor, { listed: boolean; byId: string; statistics: string; picture: string }>> = {
+    ownerUnlocked: { listed: true, byId: 'found', statistics: 'found', picture: 'crop:alone' },
+    ownerLocked: { listed: false, byId: 'not found', statistics: 'not found', picture: 'not found' },
+    member: { listed: false, byId: 'not found', statistics: 'not found', picture: 'not found' },
   };
   it.each(Object.keys(SPACE_ZOE) as Actor[])('Space zoe, seen only on a private photo, as %s', async (actor) => {
     const auth = world.auths[actor];
@@ -353,6 +364,7 @@ describe('person stand-ins', () => {
     expect({
       listed: list.some(({ id }) => id === world.spaceZoe.id),
       byId: await found(world.spaces.getSpacePerson(auth, world.space.id, world.spaceZoe.id)),
+      statistics: await found(world.spaces.getSpacePersonStatistics(auth, world.space.id, world.spaceZoe.id)),
       picture: await picture(world.spaces.getSpacePersonThumbnail(auth, world.space.id, world.spaceZoe.id)),
     }).toEqual(SPACE_ZOE[actor]);
   });
@@ -376,6 +388,126 @@ describe('person stand-ins', () => {
   });
 });
 
+describe("a Space person's picture, branch by branch", () => {
+  let world: World;
+  let spaceBea: { id: string };
+
+  beforeAll(async () => {
+    world = await seed();
+    const db = world.ctx.database;
+    const newIdentity = () =>
+      db.insertInto('face_identity').values({ type: 'person' }).returningAll().executeTakeFirstOrThrow();
+
+    // The Space's ada is the owner's ada, whose stored thumbnail is cut from the owner's own private `secret`.
+    const adaIdentity = await newIdentity();
+    await updatePersonForTest(db, world.ada.personGroupId, { identityId: adaIdentity.id });
+    await db
+      .updateTable('shared_space_person')
+      .set({ identityId: adaIdentity.id })
+      .where('id', '=', world.spaceAda.id)
+      .execute();
+
+    // The owner's bea has her stored thumbnail cut from `theirs`, the member's private photo (a Space editor may tag a
+    // face on another member's photo), and is seen on the owner's `seen`, the Space's bea's chosen face.
+    const beaIdentity = await newIdentity();
+    const { person: bea } = await world.ctx.newPerson({ ownerId: world.owner.id, name: 'Bea', thumbnailPath: STORED });
+    await updatePersonForTest(db, bea.personGroupId, { identityId: beaIdentity.id });
+    spaceBea = await db
+      .insertInto('shared_space_person')
+      .values({ spaceId: world.space.id, name: 'Bea', identityId: beaIdentity.id, faceCount: 2, assetCount: 2 })
+      .returningAll()
+      .executeTakeFirstOrThrow();
+    const faces: Record<string, string> = {};
+    for (const [photo, ownerId] of [
+      ['theirs', world.member.id],
+      ['seen', world.owner.id],
+    ]) {
+      const { asset } = await world.ctx.newAsset({ ownerId });
+      await world.ctx.newSharedSpaceAsset({ spaceId: world.space.id, assetId: asset.id, addedById: ownerId });
+      const { assetFace } = await world.ctx.newAssetFace({ assetId: asset.id, personGroupId: bea.personGroupId });
+      await db
+        .insertInto('shared_space_person_face')
+        .values({ personId: spaceBea.id, assetFaceId: assetFace.id })
+        .execute();
+      world.photoOf.set(assetFace.id, photo);
+      faces[photo] = assetFace.id;
+    }
+    await updatePersonForTest(db, bea.personGroupId, { faceAssetId: faces.theirs });
+    await db
+      .updateTable('shared_space_person')
+      .set({ representativeFaceId: faces.seen })
+      .where('id', '=', spaceBea.id)
+      .execute();
+    const { assetId: theirs } = await db
+      .selectFrom('asset_face')
+      .select('assetId')
+      .where('id', '=', faces.theirs)
+      .executeTakeFirstOrThrow();
+    await world.ctx.get(PrivateModeRepository).markPrivate([theirs]);
+  });
+
+  const READERS: Actor[] = ['ownerUnlocked', 'ownerLocked', 'member'];
+  const thumbnail = (actor: Actor, personId: string) =>
+    picture(world.spaces.getSpacePersonThumbnail(world.auths[actor], world.space.id, personId));
+
+  const OWN_THUMBNAIL: Record<string, string> = {
+    ownerUnlocked: 'stored',
+    ownerLocked: 'crop:big',
+    member: 'crop:big',
+  };
+  it.each(READERS)("the reader's own stored thumbnail, cut from their own private photo, as %s", async (actor) => {
+    await expect(thumbnail(actor, world.spaceAda.id)).resolves.toBe(OWN_THUMBNAIL[actor]);
+  });
+
+  it.each(READERS)("never the reader's own stored thumbnail cut from another's private photo, as %s", async (actor) => {
+    await expect(thumbnail(actor, spaceBea.id)).resolves.toBe('crop:seen');
+  });
+
+  const CHOSEN: Record<string, string> = { ownerUnlocked: 'crop:secret', ownerLocked: 'crop:big', member: 'crop:big' };
+  it.each(READERS)('a face chosen by hand on a private photo, as %s', async (actor) => {
+    await world.ctx.database
+      .updateTable('shared_space_person')
+      .set({ representativeFaceSource: 'manual' })
+      .where('id', '=', world.spaceAda.id)
+      .execute();
+    try {
+      await expect(thumbnail(actor, world.spaceAda.id)).resolves.toBe(CHOSEN[actor]);
+    } finally {
+      await world.ctx.database
+        .updateTable('shared_space_person')
+        .set({ representativeFaceSource: 'auto' })
+        .where('id', '=', world.spaceAda.id)
+        .execute();
+    }
+  });
+
+  it.each([
+    ['offline', { isOffline: true }],
+    ['in the Locked Folder', { visibility: AssetVisibility.Locked }],
+  ] as const)(
+    'the picture and representativeFaceId agree when the largest face is %s: both `small`',
+    async (_, change) => {
+      const big = await world.assetOf('big');
+      await world.ctx.database.updateTable('asset').set(change).where('id', '=', big).execute();
+      try {
+        const { representativeFaceId } = await world.spaces.getSpacePerson(
+          world.auths.member,
+          world.space.id,
+          world.spaceAda.id,
+        );
+        expect(world.photoOf.get(representativeFaceId!)).toBe('small');
+        await expect(thumbnail('member', world.spaceAda.id)).resolves.toBe('crop:small');
+      } finally {
+        await world.ctx.database
+          .updateTable('asset')
+          .set({ isOffline: false, visibility: AssetVisibility.Timeline })
+          .where('id', '=', big)
+          .execute();
+      }
+    },
+  );
+});
+
 describe('Space people on the phones', () => {
   it('names a stand-in face, leaves out a person seen only on private photos, and deletes them on marking', async () => {
     const ctx = new SyncTestContext(database);
@@ -396,7 +528,7 @@ describe('Space people on the phones', () => {
     );
     await ctx.syncAckAll(memberAuth, first);
 
-    await new PrivateModeRepository(database).markPrivate(world.privateIds);
+    await ctx.get(PrivateModeRepository).markPrivate(world.privateIds);
     const second = await ctx.syncStream(memberAuth, types);
     expect(
       people(second).map(({ id, representativeFaceId }) => [id, world.photoOf.get(representativeFaceId!)]),

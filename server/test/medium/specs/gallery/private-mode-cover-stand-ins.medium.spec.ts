@@ -12,11 +12,14 @@ Expectations come from that section, not from the helpers:
 | Phone streams (album, Space)    | newest visible photo, crop cleared | no cover            |
 
 World: A owns `old`, `newer` and `secret` (newest, private); album X and Space P hold all three with `secret` as their
-cover; album `lone` holds only `secret`. C is a viewer of X, S a viewer of P, and a link shares X.
+cover; album `lone` and Space Q hold only `secret`, also as their cover. C is a viewer of X and `lone`, S a viewer of P
+and Q, and a link shares each album.
 
-Mutation-checked once: with `coverHidden` always false and `coversHiddenFor` always empty, every stand-in test below
-fails (11 of 15); the four that pass read the chosen cover. With the private check left out of the album names'
-count and dates, the three cases for a viewer who cannot see `secret` fail.
+Mutation-checked once: with `coverHidden` always false and `coversHiddenFor` always empty, 12 of the 25 cases fail
+(Spaces, the streams, album names); with an empty stand-in falling back to the stored cover (`chosenOrStandIn`,
+`spaceCoverFor`, `withAlbumCoverStandIns`, one at a time), every "nothing visible" case fails. With the private check
+left out of the album names' count and dates, the three cases for a viewer who cannot see `secret` fail. Without the id
+tie-break in the Space mosaic (`getAssetSummary`), the same-date case whose stand-in sorts first by id failed.
 */
 import { BadRequestException } from '@nestjs/common';
 import { Kysely } from 'kysely';
@@ -53,6 +56,7 @@ import { AlbumService } from 'src/services/album.service.js';
 import { BaseService } from 'src/services/base.service.js';
 import { SharedLinkService } from 'src/services/shared-link.service.js';
 import { SharedSpaceService } from 'src/services/shared-space.service.js';
+import { unlockSessions } from 'test/gallery/private-mode.js';
 import { SyncTestContext, newMediumService } from 'test/medium.factory.js';
 import { factory, newUuid } from 'test/small.factory.js';
 import { getKyselyDB } from 'test/utils.js';
@@ -119,6 +123,7 @@ const seed = async () => {
   const { album: lone } = await ctx.newAlbum({ ownerId: a.id, albumName: 'lone', albumThumbnailAssetId: secret }, [
     secret,
   ]);
+  await ctx.newAlbumUser({ albumId: lone.id, userId: c.id, role: AlbumUserRole.Viewer });
 
   const { space } = await ctx.newSharedSpace({
     name: 'P',
@@ -131,18 +136,24 @@ const seed = async () => {
   for (const assetId of [old, newer, secret]) {
     await ctx.newSharedSpaceAsset({ spaceId: space.id, assetId, addedById: a.id });
   }
+  const { space: lonely } = await ctx.newSharedSpace({ name: 'Q', createdById: a.id, thumbnailAssetId: secret });
+  await ctx.newSharedSpaceMember({ spaceId: lonely.id, userId: a.id, role: SharedSpaceRole.Owner });
+  await ctx.newSharedSpaceMember({ spaceId: lonely.id, userId: s.id, role: SharedSpaceRole.Viewer });
+  await ctx.newSharedSpaceAsset({ spaceId: lonely.id, assetId: secret, addedById: a.id });
 
   const { sharedLink } = await ctx.newSharedLink({ userId: a.id, type: SharedLinkType.Album, albumId: album.id });
+  const { sharedLink: loneLink } = await ctx.newSharedLink({
+    userId: a.id,
+    type: SharedLinkType.Album,
+    albumId: lone.id,
+  });
 
   const privateMode = ctx.get(PrivateModeRepository);
   await privateMode.markPrivate([secret]);
 
   const { session: lockedSession } = await ctx.newSession({ userId: a.id });
   const { session: unlockedSession } = await ctx.newSession({ userId: a.id });
-  await ctx.database
-    .insertInto('session_private_unlock')
-    .values({ sessionId: unlockedSession.id, expiresAt: null })
-    .execute();
+  await unlockSessions(ctx.database, unlockedSession.id);
   const { session: cSession } = await ctx.newSession({ userId: c.id });
   const { session: sSession } = await ctx.newSession({ userId: s.id });
 
@@ -155,6 +166,10 @@ const seed = async () => {
       user: { id: a.id },
       sharedLink: { id: sharedLink.id, albumId: album.id, userId: a.id },
     }),
+    loneLinkVisitor: factory.auth({
+      user: { id: a.id },
+      sharedLink: { id: loneLink.id, albumId: lone.id, userId: a.id },
+    }),
   };
 
   return {
@@ -162,7 +177,7 @@ const seed = async () => {
     sync,
     privateMode,
     auths,
-    ids: { old, newer, secret, album: album.id, lone: lone.id, space: space.id },
+    ids: { old, newer, secret, album: album.id, lone: lone.id, space: space.id, lonely: lonely.id },
     albums: ctx.getService(AlbumService),
     spaces: ctx.getService(SharedSpaceService),
     links: ctx.getService(SharedLinkService),
@@ -194,6 +209,10 @@ const syncedCover = async (world: World, auth: World['auths']['ownerLocked'], ty
 const albumRow = (response: Array<{ type: string; data: unknown }>, albumId: string) =>
   response.find((row) => row.type === SyncEntityType.AlbumV2 && (row.data as { id: string }).id === albumId)?.data as
     { thumbnailAssetId: string | null } | undefined;
+
+const spaceRow = (response: Array<{ type: string; data: unknown }>, spaceId: string) =>
+  response.find((row) => row.type === SyncEntityType.SharedSpaceV1 && (row.data as { id: string }).id === spaceId)
+    ?.data as { thumbnailAssetId: string | null; thumbnailCropY: number | null } | undefined;
 
 describe('private mode cover stand-ins', () => {
   it('marking keeps the stored covers', async () => {
@@ -227,9 +246,18 @@ describe('private mode cover stand-ins', () => {
     expect(listed.find(({ id }) => id === ids.album)?.albumThumbnailAssetId).toBe(ids.newer);
   });
 
-  it('an album with nothing visible has no cover', async () => {
-    const { albums, auths, ids } = await seed();
-    await expect(albums.get(auths.ownerLocked, ids.lone)).resolves.toMatchObject({ albumThumbnailAssetId: null });
+  it.each(['ownerLocked', 'albumMember'] as const)(
+    'an album with nothing visible has no cover for %s',
+    async (actor) => {
+      const { albums, auths, ids } = await seed();
+      await expect(albums.get(auths[actor], ids.lone)).resolves.toMatchObject({ albumThumbnailAssetId: null });
+    },
+  );
+
+  it('a link to an album with nothing visible shows no cover', async () => {
+    const { links, auths } = await seed();
+    const response = await links.getMine(auths.loneLinkVisitor, []);
+    expect(response.album?.albumThumbnailAssetId).toBeNull();
   });
 
   it.each(['ownerLocked', 'spaceMember'] as const)('a Space shows %s its newest visible photo', async (actor) => {
@@ -242,6 +270,38 @@ describe('private mode cover stand-ins', () => {
       thumbnailCropY: null,
     });
   });
+
+  it.each(['first', 'last'] as const)(
+    'two photos of the same date: the web and the phones take the same stand-in (%s by id)',
+    async (order) => {
+      const world = await seed();
+      const { ids } = world;
+      const [first, last] = [ids.old, ids.newer].toSorted();
+      // The other one takes the stand-in's date, so only the id tells them apart.
+      const [moved, kept] = order === 'first' ? [first, last] : [last, first];
+      const { fileCreatedAt } = await world.ctx.database
+        .selectFrom('asset')
+        .select('fileCreatedAt')
+        .where('id', '=', kept)
+        .executeTakeFirstOrThrow();
+      await world.ctx.database.updateTable('asset').set({ fileCreatedAt }).where('id', '=', moved).execute();
+
+      const response = await syncedCover(world, world.auths.spaceMember, [SyncRequestType.SharedSpacesV1]);
+      const space = await world.spaces.get(world.auths.spaceMember, ids.space);
+      expect([space.thumbnailAssetId, spaceRow(response, ids.space)?.thumbnailAssetId]).toEqual([first, first]);
+    },
+  );
+
+  it.each(['ownerLocked', 'spaceMember'] as const)(
+    'a Space with nothing visible has no cover for %s',
+    async (actor) => {
+      const { spaces, auths, ids } = await seed();
+      const space = await spaces.get(auths[actor], ids.lonely);
+      expect(space.thumbnailAssetId).toBeNull();
+      const cards = await spaces.getAll(auths[actor]);
+      expect(cards.find(({ id }) => id === ids.lonely)?.thumbnailAssetId).toBeNull();
+    },
+  );
 
   it('a Space detail read by a locked viewer leaves the stored cover alone', async () => {
     const world = await seed();
@@ -263,16 +323,17 @@ describe('private mode cover stand-ins', () => {
     const world = await seed();
     const response = await syncedCover(world, world.auths[actor], [SyncRequestType.AlbumsV2]);
     expect(albumRow(response, world.ids.album)?.thumbnailAssetId).toBe(world.ids.newer);
-    if (actor === 'ownerLocked') {
-      expect(albumRow(response, world.ids.lone)?.thumbnailAssetId).toBeNull();
-    }
+    expect(albumRow(response, world.ids.lone)?.thumbnailAssetId).toBeNull();
   });
 
   it('the Space stream sends the stand-in, uncropped', async () => {
     const world = await seed();
     const response = await syncedCover(world, world.auths.spaceMember, [SyncRequestType.SharedSpacesV1]);
-    const row = response.find(({ type }) => type === SyncEntityType.SharedSpaceV1)?.data;
-    expect(row).toMatchObject({ id: world.ids.space, thumbnailAssetId: world.ids.newer, thumbnailCropY: null });
+    expect(spaceRow(response, world.ids.space)).toMatchObject({
+      thumbnailAssetId: world.ids.newer,
+      thumbnailCropY: null,
+    });
+    expect(spaceRow(response, world.ids.lonely)?.thumbnailAssetId).toBeNull();
   });
 
   it('unmarking brings the chosen cover back and re-sends the rows', async () => {
@@ -290,7 +351,7 @@ describe('private mode cover stand-ins', () => {
     const albumsAgain = await syncedCover(world, auths.albumMember, [SyncRequestType.AlbumsV2]);
     expect(albumRow(albumsAgain, ids.album)?.thumbnailAssetId).toBe(ids.secret);
     const spacesAgain = await syncedCover(world, auths.spaceMember, [SyncRequestType.SharedSpacesV1]);
-    expect(spacesAgain.find(({ type }) => type === SyncEntityType.SharedSpaceV1)?.data).toMatchObject({
+    expect(spaceRow(spacesAgain, ids.space)).toMatchObject({
       thumbnailAssetId: ids.secret,
       thumbnailCropY: 40,
     });

@@ -7,7 +7,7 @@ type Options = { toLocked?: boolean; makeOrdinary?: boolean };
 /**
 `immich-admin private-photos`: lists who has private photos, or releases them all, for a downgrade to a Gallery release
 without private mode (the migration's down() refuses while any photo is private) or before switching back to Immich
-by hand. specs/2026-12-27-private-mode-design.md, "Switching back and downgrading".
+by hand. specs/2026-12-27-private-mode-design.md, "Switching back" (its "Downgrading." paragraph).
 */
 @Command({
   name: 'private-photos',
@@ -46,7 +46,7 @@ export class PrivatePhotosCommand extends CommandRunner {
       }
 
       const target = toLocked ? PrivateModeReleaseTarget.Locked : PrivateModeReleaseTarget.Ordinary;
-      const released = await this.service.releasePrivatePhotos(undefined, target);
+      const { released } = await this.service.releasePrivatePhotos(undefined, target);
       console.log(
         toLocked
           ? `${released} private photos moved to their owners' Locked Folders.`
@@ -55,7 +55,7 @@ export class PrivatePhotosCommand extends CommandRunner {
     } catch (error) {
       process.exitCode = 1;
       console.error(error);
-      console.error('\nNothing was released, unless the lines above say so.');
+      console.error('\nSome photos may already have been released. Run the command again to see what is left.');
     }
   }
 

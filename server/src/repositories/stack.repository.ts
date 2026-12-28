@@ -4,7 +4,8 @@ import { jsonArrayFrom } from 'kysely/helpers/postgres';
 import { InjectKysely } from 'nestjs-kysely';
 import { columns } from 'src/database.js';
 import { DummyValue, GenerateSql } from 'src/decorators.js';
-import { notPrivateFor, type PrivateViewer } from 'src/gallery/utils/asset-private.js';
+import type { PrivateViewer } from 'src/gallery/utils/asset-private.js';
+import { notPrivateWhere } from 'src/gallery/utils/private-where.js';
 import { projectedDuration } from 'src/gallery/utils/projected-duration.js';
 import {
   shownStack,
@@ -28,7 +29,6 @@ export interface StackSearch {
 // caller and the stack's ownerId are always the same user; still passed explicitly rather than
 // read off the entity, per the slice 1 caller-id convention). Optional and only used to project
 // `isFavoriteForUser` onto each stack asset for mapAsset (via stack.dto.ts's mapStack).
-// Private mode: `privateViewer` (absent: nobody) leaves out the children the viewer may not see.
 const withAssets = (
   eb: ExpressionBuilder<DB, 'stack'>,
   withTags = false,
@@ -73,7 +73,7 @@ const withAssets = (
       )
       .where('asset.deletedAt', 'is', null)
       .whereRef('asset.stackId', '=', 'stack.id')
-      .where((eb) => notPrivateFor(eb as unknown as ExpressionBuilder<DB, keyof DB>, privateViewer))
+      .where(notPrivateWhere(privateViewer))
       .$call(withDefaultVisibility)
       .orderBy('asset.fileCreatedAt', 'asc'),
   ).as('assets');
@@ -86,20 +86,21 @@ export class StackRepository {
   @GenerateSql(
     { params: [{ ownerId: DummyValue.UUID }] },
     { name: 'with authUserId', params: [{ ownerId: DummyValue.UUID }, DummyValue.UUID] },
+    {
+      name: 'with privateViewer',
+      params: [{ ownerId: DummyValue.UUID }, DummyValue.UUID, { userId: DummyValue.UUID, sessionId: DummyValue.UUID }],
+    },
   )
   search(query: StackSearch, authUserId?: string, privateViewer?: PrivateViewer) {
-    return (
-      this.db
-        .selectFrom('stack')
-        .selectAll('stack')
-        .select((eb) => withAssets(eb, false, authUserId, privateViewer))
-        .where('stack.ownerId', '=', query.ownerId)
-        // Private mode: a stand-in primary for a viewer who can't see the stored one (stack-stand-in.ts).
-        .select((eb) => stackPrivateFlags(eb, privateViewer))
-        .$if(!!query.primaryAssetId, (qb) => qb.where((eb) => stackHoldingAsset(eb, query.primaryAssetId!)))
-        .execute()
-        .then((stacks) => shownStacks(stacks, query.primaryAssetId))
-    );
+    return this.db
+      .selectFrom('stack')
+      .selectAll('stack')
+      .select((eb) => withAssets(eb, false, authUserId, privateViewer))
+      .select((eb) => stackPrivateFlags(eb, privateViewer))
+      .where('stack.ownerId', '=', query.ownerId)
+      .$if(!!query.primaryAssetId, (eb) => eb.where((eb) => stackHoldingAsset(eb, query.primaryAssetId!)))
+      .execute()
+      .then((stacks) => shownStacks(stacks, query.primaryAssetId));
   }
 
   async create(
@@ -112,7 +113,6 @@ export class StackRepository {
       const stacks = await tx
         .selectFrom('stack')
         .where('stack.ownerId', '=', entity.ownerId)
-        // Private mode: a stack is picked by the primary the caller is shown, a stand-in when the stored one is hidden.
         .where((eb) => stackShownBy(eb, assetIds, privateViewer))
         .select('stack.id')
         .select((eb) =>

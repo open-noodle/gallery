@@ -24,7 +24,6 @@ import {
   SystemMetadataKey,
   UserAvatarColor,
 } from 'src/enum.js';
-import { PROCESSING } from 'src/gallery/utils/asset-private.js';
 import {
   SHARED_SPACE_ALBUM_FOLDER_CAP_MESSAGE,
   SHARED_SPACE_ALBUM_FOLDER_MAX_PER_SPACE,
@@ -3821,7 +3820,7 @@ describe(SharedSpaceService.name, () => {
       const result = await sut.getMapMarkers(auth, spaceId);
 
       expect(result).toEqual([]);
-      expect(mocks.sharedSpace.getMapMarkers).toHaveBeenCalledWith(spaceId);
+      expect(mocks.sharedSpace.getMapMarkers).toHaveBeenCalledWith(spaceId, undefined);
     });
 
     it('should map marker fields correctly with null city/state/country', async () => {
@@ -7194,7 +7193,7 @@ describe(SharedSpaceService.name, () => {
       mocks.sharedSpace.getSpacePersonStatistics.mockResolvedValue({ assets: 5, faces: 8 });
 
       await expect(sut.getSpacePersonStatistics(auth, spaceId, personId)).resolves.toEqual({ assets: 5, faces: 8 });
-      expect(mocks.sharedSpace.getSpacePersonStatistics).toHaveBeenCalledWith(spaceId, personId);
+      expect(mocks.sharedSpace.getSpacePersonStatistics).toHaveBeenCalledWith(spaceId, personId, undefined);
     });
 
     it('rejects non-members before reading statistics', async () => {
@@ -7231,11 +7230,6 @@ describe(SharedSpaceService.name, () => {
   });
 
   describe('getSpacePerson', () => {
-    beforeEach(() => {
-      // Private mode: a person seen on photos the viewer may see (private-mode-person-stand-ins.medium.spec.ts).
-      mocks.sharedSpace.isSpacePersonHiddenFor.mockResolvedValue(false);
-    });
-
     it('should require membership', async () => {
       mocks.sharedSpace.getMember.mockResolvedValue(void 0);
 
@@ -7434,6 +7428,9 @@ describe(SharedSpaceService.name, () => {
       const cleanup = vi.fn();
       mocks.sharedSpace.getMember.mockResolvedValue(makeMemberResult({ role: SharedSpaceRole.Viewer }));
       mocks.sharedSpace.getPersonById.mockResolvedValue(person);
+      mocks.galleryPerson.getSpacePersonViewerFields.mockResolvedValue(
+        new Map([[personId, { faceCount: 1, assetCount: 1, representativeFaceId: faceId }]]),
+      );
       (mocks.sharedSpace as any).getSpaceRepresentativeFaceForUpdate = vi.fn().mockResolvedValue(face);
       mocks.asset.getForThumbnail.mockResolvedValue({ path: '/preview.jpg' } as any);
       mocks.sharedSpace.getPersonalThumbnailForSpacePerson.mockResolvedValue({
@@ -7452,7 +7449,6 @@ describe(SharedSpaceService.name, () => {
         spaceId,
         personId,
         assetFaceId: faceId,
-        privateViewer: PROCESSING,
       });
       expect(mocks.sharedSpace.getPersonalThumbnailForSpacePerson).not.toHaveBeenCalled();
       expect(mocks.person.getFaceById).not.toHaveBeenCalled();
@@ -8252,7 +8248,7 @@ describe(SharedSpaceService.name, () => {
         true,
       );
 
-      expect(mocks.facePersonVerdict.isFaceAssignableInSpace).toHaveBeenCalledWith('space-1', 'face-1');
+      expect(mocks.facePersonVerdict.isFaceAssignableInSpace).toHaveBeenCalledWith('space-1', 'face-1', undefined);
       expect(mocks.faceIdentity.ensureSpacePersonIdentity).toHaveBeenCalledWith('space-person-1', mocks.database, {
         adoptIdentityId: null,
       });
@@ -8776,7 +8772,7 @@ describe(SharedSpaceService.name, () => {
       await expect(
         sut.rejectSpacePersonFaceSuggestion(factory.auth(), 'space-1', 'space-person-1', 'face-1'),
       ).resolves.toBe(false);
-      expect(mocks.facePersonVerdict.isFaceReachableInSpace).toHaveBeenCalledWith('space-1', 'face-1');
+      expect(mocks.facePersonVerdict.isFaceReachableInSpace).toHaveBeenCalledWith('space-1', 'face-1', undefined);
       expect(mocks.facePersonVerdict.markRejectedForSpacePerson).not.toHaveBeenCalled();
       expect(mocks.facePersonVerdict.markIgnoredForSpacePerson).not.toHaveBeenCalled();
       expect(mocks.faceIdentity.ensureSpacePersonIdentity).not.toHaveBeenCalled();

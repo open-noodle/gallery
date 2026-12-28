@@ -59,7 +59,7 @@ where
     )
   )
 
--- GalleryPersonRepository.getFaceAssetId
+-- GalleryPersonRepository.getFaceAssetIdAnyState
 select
   "asset_face"."assetId"
 from
@@ -122,6 +122,8 @@ select
         and "asset_face"."deletedAt" is null
         and "asset_face"."isVisible" = $3
         and "asset"."deletedAt" is null
+        and "asset"."isOffline" = $4
+        and "asset"."visibility" in ($5, $6)
         and not exists (
           select
             1 as "private"
@@ -130,14 +132,14 @@ select
           where
             "asset_private"."assetId" = "asset_face"."assetId"
             and (
-              "asset"."ownerId" <> $4::uuid
+              "asset"."ownerId" <> $7::uuid
               or not exists (
                 select
                   1 as "unlocked"
                 from
                   "session_private_unlock"
                 where
-                  "session_private_unlock"."sessionId" = $5::uuid
+                  "session_private_unlock"."sessionId" = $8::uuid
                   and (
                     "session_private_unlock"."expiresAt" is null
                     or "session_private_unlock"."expiresAt" > now()
@@ -154,7 +156,7 @@ select
         "asset"."fileCreatedAt" desc,
         "asset_face"."id"
       limit
-        $6
+        $9
     )
     else "shared_space_person"."representativeFaceId"
   end as "representativeFaceId"
@@ -172,30 +174,30 @@ from
       inner join "shared_space_person_face" on "shared_space_person_face"."assetFaceId" = "asset_face"."id"
     where
       (
-        "asset"."ownerId" <> $7::uuid
+        "asset"."ownerId" <> $10::uuid
         or not exists (
           select
             1 as "unlocked"
           from
             "session_private_unlock"
           where
-            "session_private_unlock"."sessionId" = $8::uuid
+            "session_private_unlock"."sessionId" = $11::uuid
             and (
               "session_private_unlock"."expiresAt" is null
               or "session_private_unlock"."expiresAt" > now()
             )
         )
       )
-      and "shared_space_person_face"."personId" in ($9)
+      and "shared_space_person_face"."personId" in ($12)
       and "asset_face"."deletedAt" is null
-      and "asset_face"."isVisible" = $10
+      and "asset_face"."isVisible" = $13
       and "asset"."deletedAt" is null
       and "asset"."visibility" = 'timeline'
     group by
       "shared_space_person_face"."personId"
   ) as "hidden" on "hidden"."personId" = "shared_space_person"."id"
 where
-  "shared_space_person"."id" in ($11)
+  "shared_space_person"."id" in ($14)
 
 -- GalleryPersonRepository.getOwnedPersonAssetCounts
 select

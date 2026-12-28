@@ -20,8 +20,10 @@ Every test has a control on an ordinary photo, which the same call does change. 
 | Album email cover                   | the newest photo everyone sees                 | the stored cover                  |
 
 The lock (same file, "the lock"): changing how long an unlock lasts takes an unlocked session (while private mode is
-on); an API key gets no private count; a locked Undo unmarks only what it marked; a video half kept private under an
-ordinary still is counted, so private mode cannot be turned off over it.
+on); an API key gets no private count; another user's photo answers "only the owner" whether it was just marked or
+not; a locked Undo unmarks only what it marked; marking and unmarking tell the owner's partners, album users and Space
+members, and nobody else; a video half kept private under an ordinary still is counted, so private mode cannot be
+turned off over it.
 
 Mutation-checked once per row: with its hook removed, the row's private expectation fails.
 */
@@ -78,6 +80,7 @@ import { SharedSpaceService } from 'src/services/shared-space.service.js';
 import { StackService } from 'src/services/stack.service.js';
 import { TagService } from 'src/services/tag.service.js';
 import { TrashService } from 'src/services/trash.service.js';
+import { sessionAuth, unlockSessions } from 'test/gallery/private-mode.js';
 import { MediumTestContext, newMediumService } from 'test/medium.factory.js';
 import { factory, newUuid } from 'test/small.factory.js';
 import { getKyselyDB } from 'test/utils.js';
@@ -133,12 +136,14 @@ const markPrivate = (assetId: string, createdAt?: Date) =>
     .values({ assetId, ...(createdAt && { createdAt }) })
     .execute();
 
+const ownPhotos = (userId: string) => database.selectFrom('asset').select('id').where('ownerId', '=', userId);
+
 /** The owner with two sessions (one locked, one unlocked), an API key auth, and one ordinary and one private photo. */
 const ownerWorld = async (ctx: MediumTestContext) => {
   const { user } = await ctx.newUser();
   const { session: locked } = await ctx.newSession({ userId: user.id });
   const { session: unlocked } = await ctx.newSession({ userId: user.id });
-  await database.insertInto('session_private_unlock').values({ sessionId: unlocked.id, expiresAt: null }).execute();
+  await unlockSessions(database, unlocked.id);
   const { asset: open } = await ctx.newAsset({ ownerId: user.id });
   const { asset: secret } = await ctx.newAsset({ ownerId: user.id });
   // Shared links read their photos with EXIF (an inner join).
@@ -153,11 +158,6 @@ const ownerWorld = async (ctx: MediumTestContext) => {
     unlocked: factory.auth({ user: { id: user.id }, session: { id: unlocked.id } }),
     apiKey: factory.auth({ user: { id: user.id }, apiKey: {} }),
   };
-};
-
-const sessionAuth = async (ctx: MediumTestContext, userId: string) => {
-  const { session } = await ctx.newSession({ userId });
-  return factory.auth({ user: { id: userId }, session: { id: session.id } });
 };
 
 describe('shared links', () => {
@@ -313,6 +313,8 @@ describe('albums, tags and memories', () => {
       { id: open.id, success: true },
       { id: secret.id, success: false, error: 'not_found' },
     ]);
+    const left = await database.selectFrom('album_asset').select('assetId').where('albumId', '=', album.id).execute();
+    expect(left.map(({ assetId }) => assetId)).toEqual([secret.id]);
   });
 
   it('answer the same for several albums at once', async () => {
@@ -332,34 +334,77 @@ describe('albums, tags and memories', () => {
     });
   });
 
-  it('keep a private photo on its tag when a locked owner removes it', async () => {
+  it('answer a tag add of a private photo already on it as no permission, and a remove as not found', async () => {
     const { sut, ctx } = setup(TagService);
     const { user, locked, open, secret } = await ownerWorld(ctx);
     const { tag } = await ctx.newTag({ userId: user.id, value: 'tagged' });
     await ctx.newTagAsset({ tagIds: [tag.id], assetIds: [open.id, secret.id] });
 
+    await expect(sut.addAssets(locked, tag.id, { ids: [open.id, secret.id] })).resolves.toEqual([
+      { id: open.id, success: false, error: 'duplicate' },
+      { id: secret.id, success: false, error: 'no_permission' },
+    ]);
     await expect(sut.removeAssets(locked, tag.id, { ids: [open.id, secret.id] })).resolves.toEqual([
       { id: open.id, success: true },
       { id: secret.id, success: false, error: 'not_found' },
     ]);
+    const left = await database.selectFrom('tag_asset').select('assetId').where('tagId', '=', tag.id).execute();
+    expect(left.map(({ assetId }) => assetId)).toEqual([secret.id]);
   });
 
-  it('keep a private photo in its memory when a locked owner removes it', async () => {
+  it('answer a memory add of a private photo already in it as no permission, and a remove as not found', async () => {
     const { sut, ctx } = setup(MemoryService);
     const { user, locked, open, secret } = await ownerWorld(ctx);
     const { memory } = await ctx.newMemory({ ownerId: user.id });
     await ctx.newMemoryAsset({ memoryId: memory.id, assetId: open.id });
     await ctx.newMemoryAsset({ memoryId: memory.id, assetId: secret.id });
 
+    await expect(sut.addAssets(locked, memory.id, { ids: [open.id, secret.id] })).resolves.toEqual([
+      { id: open.id, success: false, error: 'duplicate' },
+      { id: secret.id, success: false, error: 'no_permission' },
+    ]);
     await expect(sut.removeAssets(locked, memory.id, { ids: [open.id, secret.id] })).resolves.toEqual([
       { id: open.id, success: true },
       { id: secret.id, success: false, error: 'not_found' },
     ]);
+    const left = await database
+      .selectFrom('memory_asset')
+      .select('assetId')
+      .where('memoriesId', '=', memory.id)
+      .execute();
+    expect(left.map(({ assetId }) => assetId)).toEqual([secret.id]);
   });
 });
 
 describe('album notifications', () => {
-  it('go to no one when every photo added is private', async () => {
+  it('go to no one, and the change only to the one who added them, when every photo added is private', async () => {
+    const { sut, ctx } = setup(AlbumService);
+    const { user, unlocked, open, secret } = await ownerWorld(ctx);
+    const { user: member } = await ctx.newUser();
+    const { album } = await ctx.newAlbum({ ownerId: user.id });
+    await ctx.newAlbumUser({ albumId: album.id, userId: member.id, role: AlbumUserRole.Viewer });
+    const emit = ctx.getMock(EventRepository).emit;
+    const send = ctx.getMock(ResourceRepository).send;
+
+    await sut.addAssets(unlocked, album.id, { ids: [secret.id] });
+    expect(emit).toHaveBeenCalledWith('AlbumUpdate', { id: album.id, userIds: [user.id], recipientIds: [] });
+    expect(send).toHaveBeenCalledWith({ userIds: [user.id], changed: [`/albums/${album.id}`] });
+
+    emit.mockClear();
+    send.mockClear();
+    await sut.addAssets(unlocked, album.id, { ids: [open.id] });
+    expect(emit).toHaveBeenCalledWith('AlbumUpdate', {
+      id: album.id,
+      userIds: expect.arrayContaining([user.id, member.id]),
+      recipientIds: [member.id],
+    });
+    expect(send).toHaveBeenCalledWith({
+      userIds: expect.arrayContaining([user.id, member.id]),
+      changed: [`/albums/${album.id}`],
+    });
+  });
+
+  it('go the same way when photos are added to several albums at once', async () => {
     const { sut, ctx } = setup(AlbumService);
     const { user, unlocked, open, secret } = await ownerWorld(ctx);
     const { user: member } = await ctx.newUser();
@@ -367,18 +412,27 @@ describe('album notifications', () => {
     await ctx.newAlbumUser({ albumId: album.id, userId: member.id, role: AlbumUserRole.Viewer });
     const emit = ctx.getMock(EventRepository).emit;
 
-    await sut.addAssets(unlocked, album.id, { ids: [secret.id] });
-    expect(emit).toHaveBeenCalledWith('AlbumUpdate', expect.objectContaining({ id: album.id, recipientIds: [] }));
+    await sut.addAssetsToAlbums(unlocked, { albumIds: [album.id], assetIds: [secret.id] });
+    expect(emit).toHaveBeenCalledWith('AlbumUpdate', { id: album.id, userIds: [user.id], recipientIds: [] });
 
     emit.mockClear();
-    await sut.addAssets(unlocked, album.id, { ids: [open.id] });
-    expect(emit).toHaveBeenCalledWith('AlbumUpdate', expect.objectContaining({ recipientIds: [member.id] }));
+    await sut.addAssetsToAlbums(unlocked, { albumIds: [album.id], assetIds: [open.id] });
+    expect(emit).toHaveBeenCalledWith('AlbumUpdate', {
+      id: album.id,
+      userIds: expect.arrayContaining([user.id, member.id]),
+      recipientIds: [member.id],
+    });
   });
 
-  it('put the newest photo everyone sees on an email, not a private cover', async () => {
+  it("swap a private album cover for the newest photo everyone sees, the email's cover", async () => {
     const { ctx } = setup(AlbumService);
     const { user, open, secret } = await ownerWorld(ctx);
-    const { album } = await ctx.newAlbum({ ownerId: user.id, albumThumbnailAssetId: secret.id }, [open.id, secret.id]);
+    const { asset: older } = await ctx.newAsset({ ownerId: user.id, fileCreatedAt: new Date('2000-01-01') });
+    const { album } = await ctx.newAlbum({ ownerId: user.id, albumThumbnailAssetId: secret.id }, [
+      older.id,
+      open.id,
+      secret.id,
+    ]);
     const repositories = [ctx.get(AccessRepository), ctx.get(SpaceAlbumRepository)] as const;
 
     await expect(
@@ -546,7 +600,7 @@ describe('the lock', () => {
       new ForbiddenException('Unlock private mode first'),
     );
     await expect(sut.update(apiKey, { unlockMinutes: null })).rejects.toThrow(
-      new ForbiddenException('Unlock private mode first'),
+      new BadRequestException('This endpoint can only be used with a session token'),
     );
     // The same choice again changes nothing, so it needs no PIN.
     await expect(sut.update(locked, { unlockMinutes: 15 })).resolves.toMatchObject({ unlockMinutes: 15 });
@@ -555,22 +609,50 @@ describe('the lock', () => {
 
   it('cannot be changed by turning private mode off and on again around it', async () => {
     const { sut, user, locked, apiKey } = await lockWorld();
-    await database.deleteFrom('asset_private').execute();
+    await database.deleteFrom('asset_private').where('assetId', 'in', ownPhotos(user.id)).execute();
     // Turning private mode on needs a PIN to exist, not to be typed.
     await database.updateTable('user').set({ pinCode: 'stored-hash' }).where('id', '=', user.id).execute();
 
     // With no private photos, a locked session may turn private mode off (the control) ...
     await expect(sut.update(locked, { enabled: false })).resolves.toMatchObject({ enabled: false });
     // ... but nothing is unlocked while it is off, so the choice cannot change, alone or while turning it on again.
-    for (const auth of [locked, apiKey]) {
-      await expect(sut.update(auth, { unlockMinutes: null })).rejects.toThrow(
-        new ForbiddenException('Unlock private mode first'),
-      );
-      await expect(sut.update(auth, { enabled: true, unlockMinutes: null })).rejects.toThrow(
-        new ForbiddenException('Unlock private mode first'),
-      );
+    for (const [auth, error] of [
+      [locked, new ForbiddenException('Unlock private mode first')],
+      [apiKey, new BadRequestException('This endpoint can only be used with a session token')],
+    ] as const) {
+      await expect(sut.update(auth, { unlockMinutes: null })).rejects.toThrow(error);
+      await expect(sut.update(auth, { enabled: true, unlockMinutes: null })).rejects.toThrow(error);
     }
     await expect(sut.update(locked, { enabled: true })).resolves.toMatchObject({ enabled: true, unlockMinutes: 15 });
+  });
+
+  it("answers another user's photo the same, whether it was just marked or not", async () => {
+    const { sut, ctx, user, locked, open, secret } = await lockWorld();
+    await database
+      .updateTable('asset_private')
+      .set({ createdAt: new Date(Date.now() - 3_600_000) })
+      .where('assetId', '=', secret.id)
+      .execute();
+    await sut.setPrivate(locked, { ids: [open.id], isPrivate: true });
+    const { user: other } = await ctx.newUser();
+    await ctx.get(PrivateModeRepository).upsertSettings(other.id, { enabled: true });
+    const otherLocked = await sessionAuth(ctx, other.id);
+
+    // The control: the owner's own locked session tells the two apart (Undo of the new mark, refusal of the old).
+    await expect(sut.setPrivate(locked, { ids: [secret.id], isPrivate: false })).rejects.toThrow(
+      new ForbiddenException('Unlock private mode first'),
+    );
+    for (const id of [open.id, secret.id]) {
+      await expect(sut.setPrivate(otherLocked, { ids: [id], isPrivate: false })).rejects.toThrow(
+        new ForbiddenException('Only the owner can mark a photo private'),
+      );
+    }
+    const flags = await database
+      .selectFrom('asset_private')
+      .select('assetId')
+      .where('assetId', 'in', ownPhotos(user.id))
+      .execute();
+    expect(flags.map(({ assetId }) => assetId).toSorted()).toEqual([open.id, secret.id].toSorted());
   });
 
   it('gives an API key no private count', async () => {
@@ -589,7 +671,11 @@ describe('the lock', () => {
     await sut.setPrivate(locked, { ids: [still.id], isPrivate: true });
     await sut.setPrivate(locked, { ids: [still.id], isPrivate: false });
 
-    const flags = await database.selectFrom('asset_private').select('assetId').execute();
+    const flags = await database
+      .selectFrom('asset_private')
+      .select('assetId')
+      .where('assetId', 'in', ownPhotos(user.id))
+      .execute();
     const flagged = new Set(flags.map(({ assetId }) => assetId));
     expect(flagged.has(still.id)).toBe(false);
     expect(flagged.has(video.id)).toBe(true);
@@ -597,7 +683,7 @@ describe('the lock', () => {
 
   it('counts a video half kept private under an ordinary still, so private mode cannot be turned off over it', async () => {
     const { sut, ctx, user, unlocked } = await lockWorld();
-    await database.deleteFrom('asset_private').execute();
+    await database.deleteFrom('asset_private').where('assetId', 'in', ownPhotos(user.id)).execute();
     const { asset: video } = await ctx.newAsset({ ownerId: user.id, visibility: AssetVisibility.Hidden });
     await ctx.newAsset({ ownerId: user.id, livePhotoVideoId: video.id });
     await markPrivate(video.id);
@@ -606,9 +692,35 @@ describe('the lock', () => {
     await expect(sut.update(unlocked, { enabled: false })).rejects.toThrow(BadRequestException);
   });
 
+  it('tells everyone who may see the photo, and nobody else', async () => {
+    const { sut, ctx, user, unlocked, open } = await lockWorld();
+    const [partner, albumUser, spaceMember, stranger] = await Promise.all(
+      [0, 1, 2, 3].map(async () => {
+        const { user } = await ctx.newUser();
+        return user;
+      }),
+    );
+    await ctx.newPartner({ sharedById: user.id, sharedWithId: partner.id });
+    const { album } = await ctx.newAlbum({ ownerId: user.id }, [open.id]);
+    await ctx.newAlbumUser({ albumId: album.id, userId: albumUser.id, role: AlbumUserRole.Editor });
+    const { space } = await ctx.newSharedSpace({ createdById: spaceMember.id });
+    await ctx.newSharedSpaceMember({ spaceId: space.id, userId: spaceMember.id, role: SharedSpaceRole.Owner });
+    await ctx.newSharedSpaceAsset({ spaceId: space.id, assetId: open.id, addedById: user.id });
+    const send = ctx.getMock(ResourceRepository).send;
+
+    for (const isPrivate of [true, false]) {
+      send.mockClear();
+      await sut.setPrivate(unlocked, { ids: [open.id], isPrivate });
+
+      const told = new Set(send.mock.calls.flatMap(([{ userIds }]) => userIds));
+      expect([...told].toSorted()).toEqual([user.id, partner.id, albumUser.id, spaceMember.id].toSorted());
+      expect(told.has(stranger.id)).toBe(false);
+    }
+  });
+
   it('counts a Live Photo marked as the mark endpoint does once', async () => {
     const { sut, ctx, user, unlocked } = await lockWorld();
-    await database.deleteFrom('asset_private').execute();
+    await database.deleteFrom('asset_private').where('assetId', 'in', ownPhotos(user.id)).execute();
     const { asset: video } = await ctx.newAsset({ ownerId: user.id, visibility: AssetVisibility.Hidden });
     const { asset: still } = await ctx.newAsset({ ownerId: user.id, livePhotoVideoId: video.id });
 

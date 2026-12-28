@@ -66,6 +66,18 @@ delete from "session_private_unlock"
 where
   "sessionId" = $1::uuid
 
+-- PrivateModeRepository.lockAll
+delete from "session_private_unlock"
+where
+  "sessionId" in (
+    select
+      "session"."id"
+    from
+      "session"
+    where
+      "session"."userId" = $1::uuid
+  )
+
 -- PrivateModeRepository.getMarkedSince
 select
   "assetId"
@@ -74,19 +86,6 @@ from
 where
   "assetId" in ($1)
   and "createdAt" > now() - make_interval(secs => $2)
-
--- PrivateModeRepository.getUnlockedSessionIds
-select
-  "session_private_unlock"."sessionId"
-from
-  "session_private_unlock"
-  inner join "session" on "session"."id" = "session_private_unlock"."sessionId"
-where
-  "session"."userId" = $1::uuid
-  and (
-    "session_private_unlock"."expiresAt" is null
-    or "session_private_unlock"."expiresAt" > now()
-  )
 
 -- PrivateModeRepository.countPrivate
 select
@@ -104,7 +103,7 @@ where
         "asset" as "still"
       where
         "still"."livePhotoVideoId" = "asset"."id"
-        and not not exists (
+        and exists (
           select
             1 as "private"
           from
@@ -114,7 +113,7 @@ where
         )
     )
   )
-  and not not exists (
+  and exists (
     select
       1 as "private"
     from
@@ -134,7 +133,7 @@ where
   and "asset"."ownerId" = $2::uuid
   and "asset"."deletedAt" is null
   and "asset"."visibility" in ($3, $4)
-  and not not exists (
+  and exists (
     select
       1 as "private"
     from
@@ -150,7 +149,7 @@ from
   "asset"
 where
   "asset"."ownerId" = $1::uuid
-  and not not exists (
+  and exists (
     select
       1 as "private"
     from
@@ -175,7 +174,7 @@ where
         "asset" as "still"
       where
         "still"."livePhotoVideoId" = "asset"."id"
-        and not not exists (
+        and exists (
           select
             1 as "private"
           from
@@ -185,7 +184,7 @@ where
         )
     )
   )
-  and not not exists (
+  and exists (
     select
       1 as "private"
     from
@@ -199,12 +198,73 @@ group by
 -- PrivateModeRepository.getOwnedWithVideoHalves
 select
   "asset"."id",
-  "asset"."livePhotoVideoId"
+  "video"."id" as "videoId"
 from
   "asset"
+  left join "asset" as "video" on "video"."id" = "asset"."livePhotoVideoId"
+  and "video"."ownerId" = "asset"."ownerId"
 where
   "asset"."id" in ($1)
   and "asset"."ownerId" = $2::uuid
+
+-- PrivateModeRepository.getUsersWhoSee
+SELECT
+  p."sharedWithId" AS "userId"
+FROM
+  "partner" p
+  INNER JOIN "asset" a ON a."ownerId" = p."sharedById"
+WHERE
+  a."id" = any ($1::uuid[])
+UNION
+SELECT
+  au."userId"
+FROM
+  "album_user" au
+  INNER JOIN "album_asset" aa ON aa."albumId" = au."albumId"
+WHERE
+  aa."assetId" = any ($2::uuid[])
+UNION
+SELECT
+  m."userId"
+FROM
+  "shared_space_member" m
+WHERE
+  m."spaceId" IN (
+    SELECT
+      "spaceId"
+    FROM
+      "shared_space_asset"
+    WHERE
+      "assetId" = any ($3::uuid[])
+    UNION
+    SELECT
+      "spaceId"
+    FROM
+      "album_space_asset"
+    WHERE
+      "assetId" = any ($4::uuid[])
+    UNION
+    SELECT
+      l."spaceId"
+    FROM
+      "shared_space_album" l
+      INNER JOIN "album_asset" aa ON aa."albumId" = l."albumId"
+    WHERE
+      aa."assetId" = any ($5::uuid[])
+    UNION
+    SELECT
+      l."spaceId"
+    FROM
+      "shared_space_library" l
+      INNER JOIN "asset" a ON a."libraryId" = l."libraryId"
+    WHERE
+      a."id" = any ($6::uuid[])
+  )
+
+-- PrivateModeRepository.removeFromSharedLinks
+delete from "shared_link_asset"
+where
+  "shared_link_asset"."assetId" = any ($1::uuid[])
 
 -- PrivateModeRepository.markPrivate
 begin

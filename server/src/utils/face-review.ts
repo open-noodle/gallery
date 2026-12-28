@@ -12,6 +12,10 @@ both are excluded so the predicate states the whole rule.
 Deliberately NOT applied to facial recognition itself (handleRecognizeFaces /
 handleQueueRecognizeFaces): recognition clustering Locked faces into the owner's own people is
 upstream behaviour and out of scope here. Pinned by S1.2 and S1.14.
+
+Private mode: the admin's console never reads a face on a private photo either, so every query that applies this
+predicate there also applies `notPrivateWhere(undefined)` (specs/2026-12-27-private-mode-design.md, "Counts and
+covers").
 */
 export const reviewableAssetVisibility = (
   eb: ExpressionBuilder<DB, keyof DB>,

@@ -436,6 +436,7 @@ export class WorkflowExecutionService extends BaseService {
     let data = readResult.data;
     const runId = crypto.randomUUID();
     const galleryHost = BaseService.create(GalleryWorkflowHostService, this);
+    const privateScope = workflowPrivateScope(type, readResult.entityId);
 
     for (const step of workflow.steps) {
       try {
@@ -445,7 +446,7 @@ export class WorkflowExecutionService extends BaseService {
           config: step.config ?? {},
           workflow: {
             id: workflowId,
-            authToken: this.sign(readResult.authUserId, workflowPrivateScope(type, readResult.entityId)),
+            authToken: this.sign(readResult.authUserId, privateScope),
             stepId: step.id,
           },
           data,
@@ -460,7 +461,7 @@ export class WorkflowExecutionService extends BaseService {
         }
 
         // Gallery fork: gallery-core steps run in TypeScript; the plugin's WASM exports are no-ops.
-        if (await galleryHost.runStep(step, readResult.authUserId, data)) {
+        if (await galleryHost.runStep(step, readResult.authUserId, data, privateScope)) {
           continue;
         }
 
@@ -482,7 +483,7 @@ export class WorkflowExecutionService extends BaseService {
                 id: DummyValue.UUID,
                 hasElevatedPermission: true,
               },
-              ...workflowPrivateScope(type, readResult.entityId),
+              ...privateScope,
             } as AuthDto,
             result.changes,
           );

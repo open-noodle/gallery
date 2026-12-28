@@ -164,10 +164,11 @@ describe('revert-to-immich.sql', () => {
       `DELETE FROM "asset_edit" WHERE "action" = 'trim'`,
       'FROM "asset_image_adjust"',
       `DELETE FROM "asset_edit" WHERE "action" = 'adjust'`,
-      'DELETE FROM "shared_link_asset"',
+      'DELETE FROM "shared_link_asset" sla',
       'DELETE FROM "shared_link" sl',
       'DELETE FROM "system_metadata"',
       'UPDATE "api_key"',
+      'CREATE TEMP TABLE conv_private',
     ];
     for (const step of steps) {
       const at = sql.indexOf(step);

@@ -239,12 +239,8 @@ export const resolveViewerScope = async <S extends ViewerSurface>(
     visibleSpaceIds,
     personIds: request.personIds,
     spacePersonIds: request.spacePersonIds,
+    privateViewer: privateViewer(auth),
   };
-
-  const viewerForPrivate = privateViewer(auth);
-  if (viewerForPrivate) {
-    scope.privateViewer = viewerForPrivate;
-  }
 
   if (surface === 'search' && request.withFavoriteSpaces && request.withSharedSpaces) {
     const ids = await getMemberSpaceIds();

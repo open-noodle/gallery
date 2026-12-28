@@ -18,7 +18,7 @@ import { AlbumMetadataScope, sharedLinkAlbumMetadataScope } from 'src/gallery/ut
 import {
   linkAssetIdsSeenBy,
   mapSharedLinksWithCovers,
-  withAlbumCovers,
+  sharedLinkCoverFor,
   withSharedLinkAlbumCovers,
   withoutPrivateLinkAssets,
 } from 'src/gallery/utils/album-private.js';
@@ -323,8 +323,7 @@ export class SharedLinkService extends BaseService {
 
     const config = await this.getConfig({ withCache: true });
     const sharedLink = await this.findOrFail(auth.sharedLink.userId, auth.sharedLink.id);
-    const [album] = sharedLink.album ? await withAlbumCovers(this.spaceAlbumRepository, auth, [sharedLink.album]) : [];
-    const assetId = album?.albumThumbnailAssetId || sharedLink.assets[0]?.id;
+    const assetId = await sharedLinkCoverFor(this.spaceAlbumRepository, auth, sharedLink);
     const [albumMetadata] = sharedLink.album
       ? await this.albumRepository.getMetadataForIds(
           [sharedLink.album.id],

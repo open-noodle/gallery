@@ -3,10 +3,9 @@ import { BulkIdsDto } from 'src/dtos/asset-ids.response.dto.js';
 import { AuthDto } from 'src/dtos/auth.dto.js';
 import { StackCreateDto, StackResponseDto, StackSearchDto, StackUpdateDto, mapStack } from 'src/dtos/stack.dto.js';
 import { Permission } from 'src/enum.js';
-import { privateAssetHidden } from 'src/gallery/utils/album-private.js';
-import { privateViewer, type PrivateViewer } from 'src/gallery/utils/asset-private.js';
-import { privateViewerArgs, viewerArgs } from 'src/gallery/utils/private-where.js';
-import { isStackPrimaryFor } from 'src/gallery/utils/stack-private.js';
+import type { PrivateViewer } from 'src/gallery/utils/asset-private.js';
+import { privateViewerArgs } from 'src/gallery/utils/private-where.js';
+import { stackForAssetRemoval } from 'src/gallery/utils/stack-private.js';
 import { Resource } from 'src/resource-paths.js';
 import { BaseService } from 'src/services/base.service.js';
 import { findOrFail } from 'src/utils/misc.js';
@@ -54,13 +53,13 @@ export class StackService extends BaseService {
 
   async get(auth: AuthDto, id: string): Promise<StackResponseDto> {
     await this.requireAccess({ auth, permission: Permission.StackRead, ids: [id] });
-    const stack = await this.findOrFail(id, auth.user.id, privateViewer(auth));
+    const stack = await this.findOrFail(id, auth.user.id, ...privateViewerArgs(auth));
     return mapStack(stack, { auth });
   }
 
   async update(auth: AuthDto, id: string, dto: StackUpdateDto): Promise<StackResponseDto> {
     await this.requireAccess({ auth, permission: Permission.StackUpdate, ids: [id] });
-    const stack = await this.findOrFail(id, auth.user.id, privateViewer(auth));
+    const stack = await this.findOrFail(id, auth.user.id, ...privateViewerArgs(auth));
     if (dto.primaryAssetId && stack.assets.every(({ id }) => id !== dto.primaryAssetId)) {
       throw new BadRequestException('Primary asset must be in the stack');
     }
@@ -96,17 +95,13 @@ export class StackService extends BaseService {
     const { id: stackId, assetId } = dto;
     await this.requireAccess({ auth, permission: Permission.StackUpdate, ids: [stackId] });
 
-    // Private mode: a photo the caller cannot see is not in the stack, as far as they can tell; it is not changed.
-    const stack = (await privateAssetHidden(this.accessRepository, auth, assetId))
-      ? undefined
-      : await this.stackRepository.getForAssetRemoval(assetId);
+    const stack = await stackForAssetRemoval(this.accessRepository, this.stackRepository, auth, assetId);
 
     if (!stack?.id || stack.id !== stackId) {
       throw new BadRequestException('Asset not in stack');
     }
 
-    const repositories = { access: this.accessRepository, stack: this.stackRepository };
-    if (await isStackPrimaryFor(repositories, auth, { id: stackId, primaryAssetId: stack.primaryAssetId }, assetId)) {
+    if (stack.primaryAssetId === assetId) {
       throw new BadRequestException("Cannot remove stack's primary asset");
     }
 
@@ -116,7 +111,7 @@ export class StackService extends BaseService {
   }
 
   // #763: authUserId is threaded into getById so mapStack's assets carry isFavoriteForUser.
-  private findOrFail(id: string, authUserId?: string, viewer?: PrivateViewer) {
-    return findOrFail(() => this.stackRepository.getById(id, authUserId, ...viewerArgs(viewer)), 'Asset stack');
+  private findOrFail(id: string, authUserId?: string, ...viewer: [] | [PrivateViewer]) {
+    return findOrFail(() => this.stackRepository.getById(id, authUserId, ...viewer), 'Asset stack');
   }
 }

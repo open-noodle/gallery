@@ -1883,7 +1883,7 @@
   "private_mode_unlock_capped": "Tu administrador ha desactivado las opciones más largas.",
   "private_mode_unlock_for": "Desbloquear durante",
   "private_mode_unlock_for_description": "Usa tu código PIN (el mismo que el de la carpeta protegida). Cada navegador se desbloquea por separado.",
-  "private_mode_unlock_prompt": "Introduce tu código PIN. Las fotos privadas seguirán visibles en este navegador durante {count, plural, one {# minuto} other {# minutos}}, o hasta que vuelvas a bloquear. Los demás dispositivos siguen bloqueados.",
+  "private_mode_unlock_prompt": "Introduce tu código PIN. Las fotos privadas seguirán visibles en este navegador durante {minutes, plural, one {# minuto} other {# minutos}}, o hasta que vuelvas a bloquear. Los demás dispositivos siguen bloqueados.",
   "private_mode_unlock_prompt_until_locked": "Introduce tu código PIN. Las fotos privadas seguirán visibles en este navegador hasta que vuelvas a bloquear. Los demás dispositivos siguen bloqueados.",
   "private_mode_unlocked_remaining": "Las fotos privadas son visibles {minutes} min más. Haz clic para ocultarlas.",
   "private_mode_unlocked_until_locked": "Las fotos privadas son visibles hasta que bloquees. Haz clic para ocultarlas.",

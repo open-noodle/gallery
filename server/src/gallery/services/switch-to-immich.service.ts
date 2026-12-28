@@ -101,7 +101,7 @@ export class SwitchToImmichService {
       `SET gallery.expected_migrations = '${expected.join(',')}';`,
       ...(keepSpaces ? ["SET gallery.convert_spaces = 'on';"] : []),
       ...(keepFavorites ? ["SET gallery.convert_favorites = 'on';"] : []),
-      // Section 0c moves private photos to the Locked Folder unless told otherwise.
+      // Section 0b moves private photos to the Locked Folder unless told otherwise.
       ...(privateAsOrdinary ? ["SET gallery.private_photos = 'ordinary';"] : []),
       script,
     ].join('\n');

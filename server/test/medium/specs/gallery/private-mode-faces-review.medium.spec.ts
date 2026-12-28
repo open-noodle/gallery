@@ -15,10 +15,10 @@ review queues (personal and Space): `pendingSecret` on a private photo, `pending
 | editor, member  | `pendingOpen`     | 2, 2, `big`                    | -                        | no `secret` link |
 | admin           | -                 | -                              | `big` and `small` only   | -                |
 
-Mutation-checked once per fix (see the report in the PR): each case below fails with its filter removed.
+Mutation-checked once per case: each fails with the private filter it covers removed.
 */
 import { NotFoundException } from '@nestjs/common';
-import { Kysely, sql } from 'kysely';
+import { CompiledQuery, Kysely } from 'kysely';
 import type { AuthDto } from 'src/dtos/auth.dto.js';
 import { SharedSpaceRole, SyncEntityType, SyncRequestType, SystemMetadataKey } from 'src/enum.js';
 import { SharedSpaceActivityType } from 'src/gallery/enum.js';
@@ -27,8 +27,7 @@ import { GalleryAssetRepository } from 'src/gallery/repositories/gallery-asset.r
 import { GalleryPersonRepository } from 'src/gallery/repositories/gallery-person.repository.js';
 import { PrivateModeRepository } from 'src/gallery/repositories/private-mode.repository.js';
 import { SpaceAlbumRepository } from 'src/gallery/repositories/space-album.repository.js';
-import { PROCESSING, type PrivateViewer } from 'src/gallery/utils/asset-private.js';
-import { hiddenSpacePersonCounts, viewerAssetCount } from 'src/gallery/utils/person-private.js';
+import { PROCESSING } from 'src/gallery/utils/asset-private.js';
 import { AccessRepository } from 'src/repositories/access.repository.js';
 import { AlbumRepository } from 'src/repositories/album.repository.js';
 import { AssetRepository } from 'src/repositories/asset.repository.js';
@@ -56,6 +55,7 @@ import { BaseService } from 'src/services/base.service.js';
 import { FaceSuggestionService } from 'src/services/face-suggestion.service.js';
 import { PersonService } from 'src/services/person.service.js';
 import { SharedSpaceService } from 'src/services/shared-space.service.js';
+import { unlockSessions } from 'test/gallery/private-mode.js';
 import { MediumTestContext, SyncTestContext, newMediumService } from 'test/medium.factory.js';
 import { factory, newEmbedding, newUuid } from 'test/small.factory.js';
 import { getKyselyDB } from 'test/utils.js';
@@ -199,7 +199,7 @@ const seed = async () => {
 
   const { session: locked } = await ctx.newSession({ userId: owner.id });
   const { session: unlocked } = await ctx.newSession({ userId: owner.id });
-  await ctx.database.insertInto('session_private_unlock').values({ sessionId: unlocked.id, expiresAt: null }).execute();
+  await unlockSessions(ctx.database, unlocked.id);
   const { session: editorSession } = await ctx.newSession({ userId: editor.id });
   const { session: memberSession } = await ctx.newSession({ userId: member.id });
   const auths = {
@@ -302,15 +302,21 @@ describe('faces on private photos', () => {
     ).resolves.toBe(true);
   });
 
-  it("the owner's locked session cannot claim a suggestion on a private photo", async () => {
+  it("the owner's locked session cannot claim a suggestion on a private photo; the unlocked one can", async () => {
     const verdicts = world.ctx.get(FacePersonVerdictRepository);
     const band = { maxDistance: 0.5, suggestionMaxDistance: 0.8 };
-    await expect(
+    const claim = (auth: AuthDto) =>
       verdicts.claimPending(world.ada.personGroupId, world.faces.pendingSecret, {
         ...band,
-        privateViewer: { userId: world.owner.id, sessionId: world.auths.ownerLocked.session!.id },
-      }),
-    ).resolves.toBe(0);
+        privateViewer: { userId: world.owner.id, sessionId: auth.session!.id },
+      });
+    await expect(claim(world.auths.ownerLocked)).resolves.toBe(0);
+    // Control: the same suggestion is claimable unlocked. Claiming deletes it, so it is put back.
+    await expect(claim(world.auths.ownerUnlocked)).resolves.toBe(1);
+    await world.ctx.database
+      .insertInto('face_person_verdict')
+      .values({ personGroupId: world.ada.personGroupId, assetFaceId: world.faces.pendingSecret, distance: 0.6 })
+      .execute();
   });
 
   it("the admin's face repair never reads the face on the private photo", async () => {
@@ -417,6 +423,7 @@ describe('faces on private photos', () => {
     // u1: faces on `secret` and `pendingSecret` (private) and `small`, so 3 photos stored, 1 for a member.
     // u2: faces on `big` and `pendingOpen`, so 2 photos for everyone.
     const extra: string[] = [];
+    const extraFaces: string[] = [];
     let u1: string;
     let u2: string;
 
@@ -431,6 +438,7 @@ describe('faces on private photos', () => {
         extra.push(person.id);
         for (const photo of photos) {
           const { assetFace } = await world.ctx.newAssetFace({ assetId: world.assets[photo], personGroupId: null });
+          extraFaces.push(assetFace.id);
           await db
             .insertInto('shared_space_person_face')
             .values({ personId: person.id, assetFaceId: assetFace.id })
@@ -444,6 +452,7 @@ describe('faces on private photos', () => {
 
     afterAll(async () => {
       await world.ctx.database.deleteFrom('shared_space_person').where('id', 'in', extra).execute();
+      await world.ctx.database.deleteFrom('asset_face').where('id', 'in', extraFaces).execute();
       await setFacesConfig(world, 1);
     });
 
@@ -466,30 +475,35 @@ describe('faces on private photos', () => {
       ['the unlocked owner', 'ownerUnlocked'],
     ] as const)('reads the private rows once per query, not once per person (%s)', async (_label, actor) => {
       const auth = world.auths[actor];
-      const viewer: PrivateViewer = { userId: auth.user.id, sessionId: auth.session!.id };
-      // The join the people list and both people counts use (SharedSpaceRepository).
-      const query = world.ctx.database
-        .selectFrom('shared_space_person')
-        .leftJoin(
-          (eb) => hiddenSpacePersonCounts(eb, viewer, { spaceId: world.space.id }).as('hidden'),
-          (join) => join.onRef('hidden.personId', '=', 'shared_space_person.id'),
-        )
-        .select(['shared_space_person.id', viewerAssetCount.as('assetCount')])
-        .where('shared_space_person.spaceId', '=', world.space.id)
-        .compile();
-      const { rows } = await sql<{ 'QUERY PLAN': [{ Plan: PlanNode }] }>`EXPLAIN (ANALYZE, FORMAT JSON) ${sql.raw(
-        query.sql.replaceAll(/\$(\d+)/g, (_, index) => `'${String(query.parameters[Number(index) - 1])}'`),
-      )}`.execute(world.ctx.database);
-      const plan = nodes(rows[0]['QUERY PLAN'][0].Plan);
-      // The grouped counts are built once for the whole list: what feeds the aggregate (below a Sort, if any) runs one
-      // loop; rescanning the aggregate's finished output is no re-read. No check runs per row: unlocking is an InitPlan.
+      // The production queries that join the hidden counts, as the service runs them: the people list and both people
+      // counts (SharedSpaceRepository), and the list's viewer fields (GalleryPersonRepository).
+      const executor = world.ctx.database.getExecutor();
+      const ran = vi.spyOn(executor, 'executeQuery');
+      await world.spaces.getSpacePeople(auth, world.space.id);
+      await world.spaces.getSpacePeopleStatistics(auth, world.space.id);
+      await world.spaces.getSpacePeopleFaceStatistics(auth, world.space.id);
+      const queries = ran.mock.calls.map(([query]) => query).filter(({ sql }) => /as "hidden"/i.test(sql));
+      ran.mockRestore();
+      expect(queries).toHaveLength(4);
+      // The grouped counts are built once for the whole list: what feeds their aggregate (below a Sort, if any) runs one
+      // loop; rescanning the aggregate's finished output is no re-read.
       const inputOf = (node: PlanNode): PlanNode => {
         const outer = (node.Plans ?? []).find((child) => !child['Subplan Name']) as PlanNode;
         return outer['Node Type'] === 'Sort' ? inputOf(outer) : outer;
       };
-      const grouped = plan.filter((node) => node['Node Type'] === 'Aggregate' && node['Group Key']);
-      expect(grouped.map((node) => inputOf(node)['Actual Loops'])).toEqual([1]);
-      expect(plan.filter((node) => node['Subplan Name']?.startsWith('SubPlan'))).toEqual([]);
+      for (const query of queries) {
+        const { rows } = await world.ctx.database.executeQuery<{ 'QUERY PLAN': [{ Plan: PlanNode }] }>(
+          CompiledQuery.raw(`EXPLAIN (ANALYZE, FORMAT JSON) ${query.sql}`, [...query.parameters]),
+        );
+        const counts = nodes(rows[0]['QUERY PLAN'][0].Plan).filter(
+          (node) =>
+            node['Node Type'] === 'Aggregate' &&
+            node['Group Key']?.some((key) => key.includes('shared_space_person_face')),
+        );
+        const loops = counts.map((node) => inputOf(node)['Actual Loops']);
+        expect(loops.length).toBeGreaterThan(0);
+        expect(loops.filter((count) => count !== 1)).toEqual([]);
+      }
     });
 
     it('orders them by the photos the viewer sees', async () => {
@@ -523,6 +537,7 @@ describe('faces on private photos', () => {
     const db = world.ctx.database;
     const spaces = world.ctx.get(SharedSpaceRepository);
     // zoe and zed: Space people whose only face is on `secret`.
+    const faces: string[] = [];
     const privateOnlyPerson = async (name: string) => {
       const person = await db
         .insertInto('shared_space_person')
@@ -530,6 +545,7 @@ describe('faces on private photos', () => {
         .returning('id')
         .executeTakeFirstOrThrow();
       const { assetFace } = await world.ctx.newAssetFace({ assetId: world.assets.secret, personGroupId: null });
+      faces.push(assetFace.id);
       await db
         .insertInto('shared_space_person_face')
         .values({ personId: person.id, assetFaceId: assetFace.id })
@@ -589,6 +605,7 @@ describe('faces on private photos', () => {
         )
         .execute();
       await db.deleteFrom('shared_space_person').where('id', 'in', [zoe, zed]).execute();
+      await db.deleteFrom('asset_face').where('id', 'in', faces).execute();
     }
   });
 
@@ -631,7 +648,7 @@ describe('Space person face links on the phones', () => {
     expect(linked(first)).toEqual(['big', 'secret', 'small']);
     await ctx.syncAckAll(memberAuth, first);
 
-    const privateMode = new PrivateModeRepository(database);
+    const privateMode = ctx.get(PrivateModeRepository);
     await privateMode.markPrivate([world.assets.secret]);
     const second = await ctx.syncStream(memberAuth, types);
     expect(links(second, SyncEntityType.SharedSpacePersonFaceDeleteV1).map((id) => world.photoOf.get(id))).toEqual([
@@ -676,7 +693,7 @@ describe('Space person counts on the phones', () => {
     expect(counted(first)).toEqual([{ faceCount: 3, assetCount: 3 }]);
     await ctx.syncAckAll(memberAuth, first);
 
-    const privateMode = new PrivateModeRepository(database);
+    const privateMode = ctx.get(PrivateModeRepository);
     await privateMode.markPrivate([world.assets.secret]);
     const second = await ctx.syncStream(memberAuth, types);
     expect(counted(second)).toEqual([{ faceCount: 2, assetCount: 2 }]);

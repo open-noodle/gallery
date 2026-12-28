@@ -14,6 +14,7 @@ import {
   PrivateModeUpdateDto,
 } from 'src/gallery/dtos/private-mode.dto.js';
 import { applyVisibilityTransitionSideEffects } from 'src/gallery/services/asset-visibility-transition.service.js';
+import { privateSessionId } from 'src/gallery/utils/asset-private.js';
 import type { ArgOf } from 'src/repositories/event.repository.js';
 import { Resource } from 'src/resource-paths.js';
 import { BaseService } from 'src/services/base.service.js';
@@ -21,8 +22,14 @@ import { BaseService } from 'src/services/base.service.js';
 /** How many photos one step of the way back releases (each statement names them a few times, under Postgres' limit). */
 const RELEASE_BATCH_SIZE = 5000;
 
+/** The state's path, as the web caches `GET /private-mode`. */
+const PRIVATE_MODE_RESOURCE = '/private-mode';
+
 /** How long after marking a locked session may still undo it. */
-export const UNDO_WINDOW_SECONDS = 120;
+const UNDO_WINDOW_SECONDS = 120;
+
+/** The lists a private photo is in or out of, for everyone who may see it. */
+const LIST_RESOURCES = [Resource.assets(), Resource.mapMarkers(), Resource.albums(), Resource.memories()];
 
 /** The unlock that applies: the user's choice, no longer than the admin allows. Null means until locked. */
 export const effectiveUnlockMinutes = (choice: number | null, cap: number | null): number | null => {
@@ -48,7 +55,7 @@ export class PrivateModeService extends BaseService {
       return;
     }
     await this.privateModeRepository.lock(currentSessionId);
-    this.notifyState({ user: { id: userId } }, true);
+    this.notifyState([userId], true);
   }
 
   /**
@@ -63,28 +70,26 @@ export class PrivateModeService extends BaseService {
     if (cap === null || (before !== null && cap >= before)) {
       return;
     }
-    const userIds = await this.privateModeRepository.capUnlocks(cap);
-    for (const userId of userIds) {
-      this.notifyState({ user: { id: userId } }, true);
-    }
+    this.notifyState(await this.privateModeRepository.capUnlocks(cap), true);
   }
 
   async getState(auth: AuthDto): Promise<PrivateModeResponseDto> {
-    const [settings, config, privateCount, pin] = await Promise.all([
+    const sessionId = privateSessionId(auth);
+    const [settings, config, pin, unlock, privateCount] = await Promise.all([
       this.privateModeRepository.getSettings(auth.user.id),
       this.getConfig({ withCache: true }),
-      this.privateModeRepository.countPrivate(auth.user.id),
       this.userRepository.getForPinCode(auth.user.id),
+      sessionId ? this.privateModeRepository.getUnlock(sessionId) : undefined,
+      // The count is for the user's own screens: a login session, locked or not. An API key gets none.
+      sessionId ? this.privateModeRepository.countPrivate(auth.user.id) : null,
     ]);
-    const unlock = this.isSessionUser(auth) ? await this.privateModeRepository.getUnlock(auth.session!.id) : undefined;
     return {
       enabled: settings.enabled,
       unlockMinutes: settings.unlockMinutes,
       maxUnlockMinutes: config.server.privateModeMaxUnlockMinutes,
       unlocked: !!unlock,
-      unlockedUntil: unlock?.expiresAt ? new Date(unlock.expiresAt).toISOString() : null,
-      // The count is for the user's own screens: a login session, locked or not. An API key gets none.
-      privateCount: this.isSessionUser(auth) ? privateCount : null,
+      unlockedUntil: unlock?.expiresAt?.toISOString() ?? null,
+      privateCount,
       hasPinCode: !!pin.pinCode,
     };
   }
@@ -95,6 +100,7 @@ export class PrivateModeService extends BaseService {
       throw new ForbiddenException('Shared links cannot change private mode');
     }
     const settings = await this.privateModeRepository.getSettings(auth.user.id);
+    const turningOff = dto.enabled === false && settings.enabled;
 
     if (dto.enabled === true && !settings.enabled) {
       const { pinCode } = await this.userRepository.getForPinCode(auth.user.id);
@@ -103,16 +109,10 @@ export class PrivateModeService extends BaseService {
       }
     }
 
-    if (dto.enabled === false && settings.enabled) {
-      const count = await this.privateModeRepository.countPrivate(auth.user.id);
-      if (count > 0) {
-        throw new BadRequestException(
-          'Private mode cannot be turned off while photos are private: mark them as not private or move them to the Locked Folder first',
-        );
-      }
-      if (this.isSessionUser(auth)) {
-        await this.privateModeRepository.lock(auth.session!.id);
-      }
+    if (turningOff && (await this.privateModeRepository.countPrivate(auth.user.id)) > 0) {
+      throw new BadRequestException(
+        'Private mode cannot be turned off while photos are private: mark them as not private or move them to the Locked Folder first',
+      );
     }
 
     if (dto.unlockMinutes !== undefined) {
@@ -133,7 +133,10 @@ export class PrivateModeService extends BaseService {
       ...(dto.enabled !== undefined && { enabled: dto.enabled }),
       ...(dto.unlockMinutes !== undefined && { unlockMinutes: dto.unlockMinutes }),
     });
-    this.notifyState(auth);
+    if (turningOff) {
+      await this.privateModeRepository.lockAll(auth.user.id);
+    }
+    this.notifyState([auth.user.id], turningOff);
     return this.getState(auth);
   }
 
@@ -156,14 +159,14 @@ export class PrivateModeService extends BaseService {
     const minutes = effectiveUnlockMinutes(settings.unlockMinutes, server.privateModeMaxUnlockMinutes);
     const expiresAt = minutes === null ? null : DateTime.now().plus({ minutes }).toJSDate();
     await this.privateModeRepository.unlock(sessionId, expiresAt);
-    this.notifyState(auth, true);
+    this.notifyState([auth.user.id], true);
     return this.getState(auth);
   }
 
   async lock(auth: AuthDto): Promise<PrivateModeResponseDto> {
     const sessionId = this.requireSession(auth);
     await this.privateModeRepository.lock(sessionId);
-    this.notifyState(auth, true);
+    this.notifyState([auth.user.id], true);
     return this.getState(auth);
   }
 
@@ -173,25 +176,21 @@ export class PrivateModeService extends BaseService {
   API keys and shared links get no count.
   */
   async getAlbumPrivateCount(auth: AuthDto, albumId: string): Promise<PrivateModeAlbumResponseDto> {
-    if (!this.isSessionUser(auth)) {
-      throw new ForbiddenException('Only a login session gets the private count');
-    }
+    this.requireSession(auth);
     await this.requireAccess({ auth, permission: Permission.AlbumRead, ids: [albumId] });
     return { privateCount: await this.privateModeRepository.countPrivateInAlbum(auth.user.id, albumId) };
   }
 
   /** "Mark all as not private" or "Move all to the Locked Folder", which turning private mode off needs first. */
   async release(auth: AuthDto, dto: PrivateModeReleaseDto): Promise<PrivateModeResponseDto> {
-    const sessionId = this.requireSession(auth);
     const settings = await this.privateModeRepository.getSettings(auth.user.id);
     if (!settings.enabled) {
       throw new BadRequestException('Private mode is off');
     }
-    if (!(await this.privateModeRepository.getUnlock(sessionId))) {
-      throw new ForbiddenException('Unlock private mode first');
-    }
-    await this.releasePrivatePhotos(auth.user.id, dto.to);
-    this.notifyState(auth, true);
+    await this.requireUnlocked(auth);
+    const { seenBy } = await this.releasePrivatePhotos(auth.user.id, dto.to);
+    this.notifyState([auth.user.id], true);
+    this.notifyOthers(auth, seenBy);
     return this.getState(auth);
   }
 
@@ -204,50 +203,47 @@ export class PrivateModeService extends BaseService {
       throw new BadRequestException('Private mode is off');
     }
 
+    // Ownership first: nothing below may answer differently for another user's photo.
     const requested = [...new Set(dto.ids)];
-
-    // Unmarking shows the photos to everyone they are shared with, so it takes the PIN: a session that is unlocked.
-    // Marking only hides, and works while locked; its Undo may unmark, locked, what was marked moments ago.
-    const isUndo = !dto.isPrivate && (await this.requireUnmarkAllowed(auth, requested)) === 'undo';
-
     const owned = await this.privateModeRepository.getOwnedWithVideoHalves(auth.user.id, requested);
     const ownedSet = new Set(owned);
     if (requested.some((id) => !ownedSet.has(id))) {
       throw new ForbiddenException('Only the owner can mark a photo private');
     }
 
+    const seenBy = await this.privateModeRepository.getUsersWhoSee(owned);
     if (dto.isPrivate) {
       await this.privateModeRepository.markPrivate(owned);
     } else {
-      await this.privateModeRepository.unmarkPrivate(isUndo ? await this.markedMomentsAgo(owned) : owned);
+      await this.privateModeRepository.unmarkPrivate(await this.unmarkable(auth, requested, owned));
     }
 
-    this.resourceRepository.send({
-      userIds: [auth.user.id],
-      changed: [
-        Resource.assets(),
-        Resource.mapMarkers(),
-        Resource.albums(),
-        Resource.memories(),
-        Resource.privateMode(),
-      ],
-    });
+    this.resourceRepository.send({ userIds: [auth.user.id], changed: [...LIST_RESOURCES, PRIVATE_MODE_RESOURCE] });
+    this.notifyOthers(auth, seenBy);
   }
 
   /**
   The way back, for one user or (no user) everyone: `immich-admin private-photos`, `switch-to-immich` and the
   settings page. Locked: each photo moves to its owner's Locked Folder as Immich's own move does (the still becomes
-  Locked and leaves every album; a Live Photo's hidden video half stays hidden), then the flag goes. Ordinary: the
-  flag goes. Returns how many photos (not video halves) were released.
+  Locked and leaves every album; a Live Photo's hidden video half stays hidden), and leaves every individual shared
+  link, as the switch script's move does (scripts/revert-to-immich.sql, section 0c), then the flag goes. Ordinary:
+  the flag goes. Returns how many photos (not video halves) were released, and who may have seen them.
   */
-  async releasePrivatePhotos(userId: string | undefined, to: PrivateModeReleaseTarget): Promise<number> {
+  async releasePrivatePhotos(
+    userId: string | undefined,
+    to: PrivateModeReleaseTarget,
+  ): Promise<{ released: number; seenBy: string[] }> {
     const ids = await this.privateModeRepository.getPrivateIds(userId);
     let released = 0;
+    const seenBy = new Set<string>();
     // In batches: the way back for a whole server can name more photos than one statement may.
     for (const batch of chunk(ids, RELEASE_BATCH_SIZE)) {
+      for (const id of await this.privateModeRepository.getUsersWhoSee(batch)) {
+        seenBy.add(id);
+      }
       released += await this.releaseBatch(batch, to);
     }
-    return released;
+    return { released, seenBy: [...seenBy] };
   }
 
   private async releaseBatch(ids: string[], to: PrivateModeReleaseTarget): Promise<number> {
@@ -264,6 +260,8 @@ export class PrivateModeService extends BaseService {
         AssetVisibility.Locked,
         prior,
       );
+      // Immich's own move leaves them on their links, and an individual link reads no visibility.
+      await this.privateModeRepository.removeFromSharedLinks(stillIds);
     }
 
     await this.privateModeRepository.unmarkPrivate(ids);
@@ -276,63 +274,52 @@ export class PrivateModeService extends BaseService {
   }
 
   /**
-  What an Undo unmarks: only what was marked moments ago, so a video half marked long before (under a still that was
-  not private when they were linked) stays private when its still's mark is undone.
+  What this unmark may release. Unmarking shows the photos to everyone they are shared with, so it takes the PIN: a
+  session that is unlocked. Marking only hides, and works while locked; its Undo may unmark, locked, what was marked
+  moments ago, and only that, so a video half marked long before (under a still that was not private when they were
+  linked) stays private when its still's mark is undone.
   */
-  private async markedMomentsAgo(ids: string[]): Promise<string[]> {
-    const recent = await this.privateModeRepository.getMarkedSince(ids, UNDO_WINDOW_SECONDS);
-    return ids.filter((id) => recent.has(id));
+  private async unmarkable(auth: AuthDto, requested: string[], owned: string[]): Promise<string[]> {
+    if (await this.privateModeRepository.getUnlock(this.requireSession(auth))) {
+      return owned;
+    }
+    const recent = await this.privateModeRepository.getMarkedSince(owned, UNDO_WINDOW_SECONDS);
+    if (requested.some((id) => !recent.has(id))) {
+      throw new ForbiddenException('Unlock private mode first');
+    }
+    return owned.filter((id) => recent.has(id));
   }
 
   private async requireUnlocked(auth: AuthDto) {
-    if (!this.isSessionUser(auth) || !(await this.privateModeRepository.getUnlock(auth.session!.id))) {
+    if (!(await this.privateModeRepository.getUnlock(this.requireSession(auth)))) {
       throw new ForbiddenException('Unlock private mode first');
     }
   }
 
-  /** Whether this unmark may run: on an unlocked session, or locked as the Undo of a mark made moments ago. */
-  private async requireUnmarkAllowed(auth: AuthDto, ids: string[]): Promise<'unlocked' | 'undo'> {
-    if (!this.isSessionUser(auth)) {
-      throw new ForbiddenException('Unlock private mode first');
-    }
-    if (await this.privateModeRepository.getUnlock(auth.session!.id)) {
-      return 'unlocked';
-    }
-    const recent = await this.privateModeRepository.getMarkedSince(ids, UNDO_WINDOW_SECONDS);
-    if (ids.some((id) => !recent.has(id))) {
-      throw new ForbiddenException('Unlock private mode first');
-    }
-    return 'undo';
-  }
-
-  private isSessionUser(auth: AuthDto) {
-    return !!auth.session && !auth.sharedLink && !auth.apiKey;
-  }
-
+  /** Only a login session unlocks, and sees its count: API keys, shared links and workflow runs are always locked. */
   private requireSession(auth: AuthDto): string {
-    if (!this.isSessionUser(auth)) {
-      throw new BadRequestException('Private mode can only be unlocked with a session token');
+    const sessionId = privateSessionId(auth);
+    if (!sessionId) {
+      throw new BadRequestException('This endpoint can only be used with a session token');
     }
-    return auth.session!.id;
+    return sessionId;
   }
 
   /**
   Every tab of the user re-reads the state; on a lock or unlock the auth status and the lists too. An unlock that runs
   out sends nothing: each tab knows `privateUnlockedUntil` and reloads when its countdown ends.
   */
-  private notifyState(auth: { user: { id: string } }, listsChanged = false) {
+  private notifyState(userIds: string[], listsChanged = false) {
     this.resourceRepository.send({
-      userIds: [auth.user.id],
+      userIds,
       changed: listsChanged
-        ? [
-            Resource.authStatus(),
-            Resource.privateMode(),
-            Resource.assets(),
-            Resource.mapMarkers(),
-            Resource.albums(),
-            Resource.memories(),
-          ]
-        : [Resource.privateMode()],
+        ? [Resource.authStatus(), PRIVATE_MODE_RESOURCE, ...LIST_RESOURCES]
+        : [PRIVATE_MODE_RESOURCE],
     });
+  }
+
+  /** Everyone else who may see the photos re-reads the lists: marking takes them away, unmarking gives them back. */
+  private notifyOthers(auth: AuthDto, seenBy: string[]) {
+    this.resourceRepository.send({ userIds: seenBy.filter((id) => id !== auth.user.id), changed: LIST_RESOURCES });
   }
 }

@@ -669,6 +669,7 @@ where
         "asset_face"."id"
       from
         "asset_face"
+        inner join "asset" on "asset"."id" = "asset_face"."assetId"
       where
         "asset_face"."personGroupId" = "person"."personGroupId"
         and "asset_face"."deletedAt" is null
@@ -679,6 +680,7 @@ where
         "asset_face"."id"
       from
         "asset_face"
+        inner join "asset" on "asset"."id" = "asset_face"."assetId"
       where
         "asset_face"."personGroupId" = "person"."personGroupId"
         and "asset_face"."deletedAt" is null
@@ -689,7 +691,7 @@ where
           from
             "asset_private"
           where
-            "asset_private"."assetId" = "asset_face"."assetId"
+            "asset_private"."assetId" = "asset"."id"
         )
     )
   )

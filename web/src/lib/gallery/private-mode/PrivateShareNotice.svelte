@@ -19,10 +19,7 @@
   let count = $state(0);
 
   $effect(() => {
-    const request = { albumId, assetIds };
-    void privateShareCount(request).then((value) => {
-      count = value;
-    });
+    void privateShareCount({ albumId, assetIds }).then((value) => (count = value));
   });
 
   const text = $derived.by(() => {

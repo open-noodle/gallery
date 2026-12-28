@@ -16,8 +16,9 @@ Private mode in the sync streams, across receivers (specs/2026-12-27-private-mod
   links and stacks only for photos the same batch delivers. Immich's app and the Flutter app keep foreign keys on, and
   one such row stops that phone's sync for good.
 
-Mutation-checked: with the private filter taken out of the partner EXIF stream (`PartnerAssetExifsSync`), the orphan
-test fails.
+Mutation-checked: with the private filter taken out of the partner EXIF stream (`PartnerAssetExifsSync`), of
+`AlbumToAssetSync.getUpserts` (the owner's own album rows), or with the stored primary in the phones' stack rows
+(`syncStackColumns`), the orphan test fails.
 */
 
 let defaultDatabase: Kysely<DB>;
@@ -51,7 +52,7 @@ const setup = async () => {
   await ctx.newStack({ ownerId: owner.user.id }, [other.id, asset.id, third.id]);
   const { album } = await ctx.newAlbum({ ownerId: owner.user.id }, [asset.id, other.id, third.id]);
   await ctx.newAlbumUser({ albumId: album.id, userId: member.user.id, role: AlbumUserRole.Viewer });
-  return { ctx, owner, partner, member, asset, privateMode: ctx.get(PrivateModeRepository) };
+  return { ctx, owner, partner, member, asset, other, privateMode: ctx.get(PrivateModeRepository) };
 };
 
 const ASSET_ROWS = new Set<string>([
@@ -91,6 +92,7 @@ describe('private mode sync, per receiver', () => {
       const gallery = await ctx.syncStream(auth, [...types, SyncRequestType.SharedSpacesV1]);
       const strip = (response: typeof stock) =>
         response.filter(({ type }) => type !== SyncEntityType.SyncCompleteV1).map(({ type, data }) => ({ type, data }));
+      expect(strip(stock)).not.toEqual([]);
       expect(strip(gallery)).toEqual(strip(stock));
     }
   });
@@ -118,15 +120,33 @@ describe('private mode sync, per receiver', () => {
   });
 
   it('a fresh phone gets no row naming a photo it lacks, for any receiver', async () => {
-    const { ctx, owner, partner, member, privateMode, asset } = await setup();
-    await privateMode.markPrivate([asset.id]);
+    const { ctx, owner, partner, member, privateMode, asset, other } = await setup();
+    // A second stack whose primary is the private photo: the phones get a stand-in primary.
+    const { asset: lead } = await ctx.newAsset({ ownerId: owner.user.id });
+    const { asset: second } = await ctx.newAsset({ ownerId: owner.user.id });
+    const { asset: last } = await ctx.newAsset({ ownerId: owner.user.id });
+    const { stack } = await ctx.newStack({ ownerId: owner.user.id }, [lead.id, second.id, last.id]);
+    await privateMode.markPrivate([asset.id, lead.id]);
 
     const batches = {
-      owner: await ctx.syncStream(owner.auth, [SyncRequestType.AssetsV2, SyncRequestType.AssetExifsV1, ...ALBUM]),
+      owner: await ctx.syncStream(owner.auth, [
+        SyncRequestType.AssetsV2,
+        SyncRequestType.AssetExifsV1,
+        SyncRequestType.StacksV1,
+        ...ALBUM,
+      ]),
       partner: await ctx.syncStream(partner.auth, PARTNER),
       member: await ctx.syncStream(member.auth, ALBUM),
     };
 
+    // The owner's phone has the private photo (as hidden), so the orphan check cannot see its album rows: none may
+    // name it, its owner's included.
+    const albumRowsOf = (batch: typeof batches.owner, id: string) =>
+      batch.filter(({ type, data }) => {
+        const { id: rowId, assetId = rowId } = data as { id?: string; assetId?: string };
+        return type.startsWith('Album') && !type.includes('Delete') && assetId === id;
+      });
+    expect(albumRowsOf(batches.owner, asset.id)).toEqual([]);
     expect(Object.fromEntries(Object.entries(batches).map(([name, batch]) => [name, orphans(batch)]))).toEqual({
       owner: [],
       partner: [],
@@ -134,5 +154,13 @@ describe('private mode sync, per receiver', () => {
     });
     // The rows are there for the photos it has: the check would find a leak.
     expect(batches.partner.some(({ type }) => type.startsWith('PartnerAssetExif'))).toBe(true);
+    for (const batch of [batches.owner, batches.member]) {
+      expect(albumRowsOf(batch, other.id).some(({ type }) => type === SyncEntityType.AlbumToAssetV1)).toBe(true);
+    }
+    expect(
+      batches.partner.filter(
+        ({ type, data }) => type === SyncEntityType.PartnerStackV1 && (data as { id: string }).id === stack.id,
+      ),
+    ).toHaveLength(1);
   });
 });

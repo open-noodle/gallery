@@ -193,10 +193,19 @@ WITH
         FROM
           shared_space_person_face
           INNER JOIN asset_face AS profile_face ON profile_face.id = shared_space_person_face."assetFaceId"
+          INNER JOIN asset ON asset.id = profile_face."assetId"
         WHERE
           shared_space_person_face."personId" = shared_space_person.id
           AND profile_face."deletedAt" IS NULL
           AND profile_face."isVisible" = true
+          AND not exists (
+            select
+              1 as "private"
+            from
+              "asset_private"
+            where
+              "asset_private"."assetId" = "asset"."id"
+          )
       )
       AND (
         shared_space_person.type <> 'pet'
@@ -535,10 +544,19 @@ WITH
         FROM
           shared_space_person_face
           INNER JOIN asset_face AS profile_face ON profile_face.id = shared_space_person_face."assetFaceId"
+          INNER JOIN asset ON asset.id = profile_face."assetId"
         WHERE
           shared_space_person_face."personId" = shared_space_person.id
           AND profile_face."deletedAt" IS NULL
           AND profile_face."isVisible" = true
+          AND not exists (
+            select
+              1 as "private"
+            from
+              "asset_private"
+            where
+              "asset_private"."assetId" = "asset"."id"
+          )
       )
       AND EXISTS (
         SELECT
@@ -820,10 +838,19 @@ WITH
         FROM
           shared_space_person_face
           INNER JOIN asset_face AS profile_face ON profile_face.id = shared_space_person_face."assetFaceId"
+          INNER JOIN asset ON asset.id = profile_face."assetId"
         WHERE
           shared_space_person_face."personId" = shared_space_person.id
           AND profile_face."deletedAt" IS NULL
           AND profile_face."isVisible" = true
+          AND not exists (
+            select
+              1 as "private"
+            from
+              "asset_private"
+            where
+              "asset_private"."assetId" = "asset"."id"
+          )
       )
       AND EXISTS (
         SELECT
@@ -1013,10 +1040,19 @@ WITH
         FROM
           shared_space_person_face
           INNER JOIN asset_face AS profile_face ON profile_face.id = shared_space_person_face."assetFaceId"
+          INNER JOIN asset ON asset.id = profile_face."assetId"
         WHERE
           shared_space_person_face."personId" = shared_space_person.id
           AND profile_face."deletedAt" IS NULL
           AND profile_face."isVisible" = true
+          AND not exists (
+            select
+              1 as "private"
+            from
+              "asset_private"
+            where
+              "asset_private"."assetId" = "asset"."id"
+          )
       )
       AND EXISTS (
         SELECT
@@ -1194,10 +1230,19 @@ WHERE
     FROM
       shared_space_person_face
       INNER JOIN asset_face AS profile_face ON profile_face.id = shared_space_person_face."assetFaceId"
+      INNER JOIN asset ON asset.id = profile_face."assetId"
     WHERE
       shared_space_person_face."personId" = shared_space_person.id
       AND profile_face."deletedAt" IS NULL
       AND profile_face."isVisible" = true
+      AND not exists (
+        select
+          1 as "private"
+        from
+          "asset_private"
+        where
+          "asset_private"."assetId" = "asset"."id"
+      )
   )
 LIMIT
   1
@@ -1787,10 +1832,19 @@ WITH
         FROM
           shared_space_person_face
           INNER JOIN asset_face AS profile_face ON profile_face.id = shared_space_person_face."assetFaceId"
+          INNER JOIN asset ON asset.id = profile_face."assetId"
         WHERE
           shared_space_person_face."personId" = shared_space_person.id
           AND profile_face."deletedAt" IS NULL
           AND profile_face."isVisible" = true
+          AND not exists (
+            select
+              1 as "private"
+            from
+              "asset_private"
+            where
+              "asset_private"."assetId" = "asset"."id"
+          )
       )
       AND EXISTS (
         SELECT
@@ -2186,10 +2240,19 @@ WITH
         FROM
           shared_space_person_face
           INNER JOIN asset_face AS profile_face ON profile_face.id = shared_space_person_face."assetFaceId"
+          INNER JOIN asset ON asset.id = profile_face."assetId"
         WHERE
           shared_space_person_face."personId" = shared_space_person.id
           AND profile_face."deletedAt" IS NULL
           AND profile_face."isVisible" = true
+          AND not exists (
+            select
+              1 as "private"
+            from
+              "asset_private"
+            where
+              "asset_private"."assetId" = "asset"."id"
+          )
       )
       AND EXISTS (
         SELECT
@@ -2601,10 +2664,19 @@ WITH
         FROM
           shared_space_person_face
           INNER JOIN asset_face AS profile_face ON profile_face.id = shared_space_person_face."assetFaceId"
+          INNER JOIN asset ON asset.id = profile_face."assetId"
         WHERE
           shared_space_person_face."personId" = shared_space_person.id
           AND profile_face."deletedAt" IS NULL
           AND profile_face."isVisible" = true
+          AND not exists (
+            select
+              1 as "private"
+            from
+              "asset_private"
+            where
+              "asset_private"."assetId" = "asset"."id"
+          )
       )
   ),
   ranked_profiles AS (

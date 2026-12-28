@@ -304,7 +304,8 @@ const VIS_ALLOWLIST: Record<string, string> = {
   // Private mode's writes (specs/2026-12-27-private-mode-design.md, "Sync"): they name Space tables to tombstone or
   // touch rows so phones converge, and serve no asset.
   'private-mode.repository.ts::unmarkPrivate': 'names shared_space_asset to bump its updateId on unmark; a write',
-  'private-mode.repository.ts::purgeSpaceEdges': 'writes #757 purge tombstones for a photo marked private; no read',
+  'private-mode.repository.ts::getUsersWhoSee':
+    'reads the member user ids of the Spaces holding a photo, to send them resource events; serves no asset',
   'private-mode.repository.ts::touchCoveredBy':
     'bumps updatedAt on the Spaces holding a photo marked or unmarked, so phones get the cover stand-in; a write',
   // — Membership / link-metadata lookups: return a spaceId, library id, album id, or
@@ -374,20 +375,20 @@ const VIS_ALLOWLIST: Record<string, string> = {
   // — Sync purge write-infra: INSERT ... SELECT that reads shared_space_asset JOIN
   //   ids (spaceId, assetId) into the audit tombstone table. No asset content read,
   //   and it fires precisely BECAUSE the asset left the visible set (purge event).
-  'shared-space.repository.ts::emitDirectAssetVisibilityPurge':
+  'shared-space.repository.ts::purgeSpaceAssetEdges':
     'reads join ids into audit tombstone (purge write-infra); no asset content returned',
   // — Album-path purge/restore write-infra (Slice 1): INSERT ... SELECT that reads
   //   album_asset (join ids) scoped to shared_space_album (space-linked filter), and
   //   UPDATE album_asset.updatedAt scoped to the same filter. No asset content served;
   //   these are write operations that fire on visibility transitions.
-  'shared-space.repository.ts::emitAlbumAssetVisibilityPurge':
+  'shared-space.repository.ts::purgeSpaceAlbumAssetEdges':
     'reads album_asset join ids into audit tombstone (purge write-infra); no asset content returned',
   'shared-space.repository.ts::emitAlbumAssetVisibilityRestore':
     'UPDATE album_asset.updatedAt scoped to space-linked albums (restore write-infra); no asset content returned',
   // — Library-path purge write-infra (Slice 2): INSERT ... SELECT that reads asset
   //   (libraryId, id) scoped to shared_space_library (space-linked filter). No asset
   //   content served; fires on visibility transitions to write tombstones.
-  'shared-space.repository.ts::emitLibraryAssetVisibilityPurge':
+  'shared-space.repository.ts::purgeSpaceLibraryAssetEdges':
     'reads asset library ids into audit tombstone (purge write-infra); no asset content returned',
   // — Library-path EXIF restore write-infra (Slice 7 / L4): bumps asset_exif.updatedAt for
   //   space-linked library assets so restored EXIF re-streams. Write-only; no asset content served.

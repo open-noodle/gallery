@@ -21,6 +21,17 @@ describe(withOwnedPersonAssetCounts.name, () => {
     ]);
   });
 
+  it('counts with the session as the private viewer', async () => {
+    const repository = { getOwnedPersonAssetCounts: vi.fn().mockResolvedValue(new Map()) };
+    const withSession = { ...auth(), session: { id: 'session' } } as AuthDto;
+
+    await withOwnedPersonAssetCounts(repository, withSession, [person('a')]);
+
+    expect(repository.getOwnedPersonAssetCounts).toHaveBeenCalledWith('owner', ['a'], {
+      privateViewer: { userId: 'owner', sessionId: 'session' },
+    });
+  });
+
   it('returns upstream’s list to a stock client without querying', async () => {
     const repository = { getOwnedPersonAssetCounts: vi.fn() };
     const list = [person('a')];

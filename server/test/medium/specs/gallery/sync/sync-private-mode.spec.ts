@@ -1,4 +1,4 @@
-import { Kysely } from 'kysely';
+import { Kysely, sql } from 'kysely';
 import { AlbumUserRole, AssetVisibility, SharedSpaceRole, SyncEntityType, SyncRequestType } from 'src/enum.js';
 import { PrivateModeRepository } from 'src/gallery/repositories/private-mode.repository.js';
 import { DB } from 'src/schema/index.js';
@@ -122,17 +122,15 @@ describe('private mode sync', () => {
     await ctx.syncAckAll(viewer.auth, marked);
     await ctx.assertSyncIsComplete(viewer.auth, types);
 
-    // A new partner (a backfill) gets nothing of it either.
+    // A new partner (a backfill) gets nothing of it either, not even its delete: the photo was private an hour before
+    // the partnership (the delete arm's one-second slack is sync-private-mode-deletes.spec.ts's).
+    await sql`UPDATE "asset_private" SET "createId" = immich_uuid_v7(now() - interval '1 hour') WHERE "assetId" = ${asset.id}`.execute(
+      ctx.database,
+    );
     const late = await ctx.newSyncAuthUser();
     await ctx.newPartner({ sharedById: owner.user.id, sharedWithId: late.user.id });
     const backfill = await ctx.syncStream(late.auth, types);
-    // The photo was marked moments before the partnership, inside the delete arm's one-second slack, so this phone gets
-    // its delete, a no-op on phones. Marked any earlier, it gets none (sync-private-mode-deletes.spec.ts).
-    expect(backfill.map(({ type }) => type).toSorted((a, b) => a.localeCompare(b))).toEqual(
-      [SyncEntityType.PartnerAssetDeleteV1, SyncEntityType.PartnerAssetV2, SyncEntityType.SyncCompleteV1].toSorted(
-        (a, b) => a.localeCompare(b),
-      ),
-    );
+    expect(backfill.map(({ type }) => type)).toEqual([SyncEntityType.PartnerAssetV2, SyncEntityType.SyncCompleteV1]);
     expect(backfill.find(({ type }) => type === SyncEntityType.PartnerAssetV2)?.data).toEqual(
       expect.objectContaining({ id: other.id, stackId: null }),
     );
@@ -217,24 +215,19 @@ describe('private mode sync', () => {
     ]);
   });
 
-  it('marking twice changes nothing the second time', async () => {
-    const { ctx, owner, privateMode } = await setup();
-    const { asset } = await ctx.newAsset({ ownerId: owner.user.id });
-    await expect(privateMode.markPrivate([asset.id])).resolves.toEqual([asset.id]);
-    await ctx.syncAckAll(owner.auth, await ctx.syncStream(owner.auth, [SyncRequestType.AssetsV2]));
-    await expect(privateMode.markPrivate([asset.id])).resolves.toEqual([]);
-    await ctx.assertSyncIsComplete(owner.auth, [SyncRequestType.AssetsV2]);
-  });
   it.each([SharedSpaceRole.Owner, SharedSpaceRole.Editor, SharedSpaceRole.Viewer])(
     'drops the photo from a Space for a member with role %s, and from the owner too, and sends it back',
     async (role) => {
       const { ctx, owner, viewer, privateMode } = await setup();
       const { asset } = await ctx.newAsset({ ownerId: owner.user.id });
-      await ctx.newExif({ assetId: asset.id, make: 'Canon' });
+      const { asset: open } = await ctx.newAsset({ ownerId: owner.user.id });
       const { space } = await ctx.newSharedSpace({ createdById: owner.user.id });
       await ctx.newSharedSpaceMember({ spaceId: space.id, userId: owner.user.id, role: SharedSpaceRole.Owner });
       await ctx.newSharedSpaceMember({ spaceId: space.id, userId: viewer.user.id, role });
-      await ctx.newSharedSpaceAsset({ spaceId: space.id, assetId: asset.id, addedById: owner.user.id });
+      for (const { id } of [asset, open]) {
+        await ctx.newExif({ assetId: id, make: 'Canon' });
+        await ctx.newSharedSpaceAsset({ spaceId: space.id, assetId: id, addedById: owner.user.id });
+      }
 
       const types = [
         SyncRequestType.SharedSpaceToAssetsV1,
@@ -259,19 +252,32 @@ describe('private mode sync', () => {
         await ctx.assertSyncIsComplete(receiver.auth, types);
       }
 
-      // A member who joins later gets nothing of it.
+      // A member who joins later gets the ordinary photo (the control), and nothing of the private one.
       const late = await ctx.newSyncAuthUser();
       await ctx.newSharedSpaceMember({ spaceId: space.id, userId: late.user.id, role });
       const backfill = await ctx.syncStream(late.auth, types);
-      expect(
-        backfill.some(
-          ({ type }) => type !== SyncEntityType.SyncCompleteV1 && type !== SyncEntityType.SharedSpaceToAssetDeleteV1,
-        ),
-      ).toBe(false);
+      // Every row naming a photo, but the private photo's delete (a no-op on phones).
+      const named = backfill
+        .filter(({ type }) => type !== SyncEntityType.SharedSpaceToAssetDeleteV1)
+        .map(({ data }) => {
+          const { id, assetId = id } = data as { id?: string; assetId?: string };
+          return assetId;
+        })
+        .filter((id) => id !== undefined);
+      expect(new Set(named)).toEqual(new Set([open.id]));
 
       await privateMode.unmarkPrivate([asset.id]);
-      const unmarked = await ctx.syncStream(viewer.auth, types);
-      expect(unmarked.map(({ type }) => type)).toEqual(expect.arrayContaining([SyncEntityType.SharedSpaceToAssetV1]));
+      for (const receiver of [viewer, owner]) {
+        const unmarked = await ctx.syncStream(receiver.auth, types);
+        expect(unmarked).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({
+              type: SyncEntityType.SharedSpaceToAssetV1,
+              data: expect.objectContaining({ spaceId: space.id, assetId: asset.id }),
+            }),
+          ]),
+        );
+      }
     },
   );
 

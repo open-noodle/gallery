@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { AssetOrder, AssetVisibility } from 'src/enum.js';
 import { FilterSuggestionRepository } from 'src/gallery/repositories/filter-suggestion.repository.js';
 import { SmartFacetRepository } from 'src/gallery/repositories/smart-facet.repository.js';
-import { withNotPrivate } from 'src/gallery/utils/asset-private.js';
+import { notPrivateWhere } from 'src/gallery/utils/private-where.js';
 import { buildSearchSmartQueries } from 'src/gallery/utils/smart-search.js';
 import { SearchRepository } from 'src/repositories/search.repository.js';
 import type { DB } from 'src/schema/index.js';
@@ -935,7 +935,7 @@ describe('searchAssetBuilderWithLocalTaken', () => {
     // upstream's builder unchanged, plus the private-mode check every search carries
     expect(sql).toBe(
       searchAssetBuilderLegacy(offlineKysely(), range as any)
-        .where(withNotPrivate(undefined))
+        .where(notPrivateWhere(undefined))
         .selectAll('asset')
         .compile().sql,
     );

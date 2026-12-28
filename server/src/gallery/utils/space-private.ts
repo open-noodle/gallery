@@ -4,6 +4,7 @@ import { BadRequestException } from '@nestjs/common';
 import { AuthDto } from 'src/dtos/auth.dto.js';
 import { SharedSpaceActivityType } from 'src/gallery/enum.js';
 import type { GalleryPersonRepository } from 'src/gallery/repositories/gallery-person.repository.js';
+import { privateAssetHidden } from 'src/gallery/utils/access-private.js';
 import { privateViewer } from 'src/gallery/utils/asset-private.js';
 import { AccessRepository } from 'src/repositories/access.repository.js';
 
@@ -12,11 +13,7 @@ Refuses an asset the caller may not see under private mode, with the same answer
 Space asset, a comment or like on an album photo. No asset id (an album-level comment) passes.
 */
 export const requireAssetNotPrivateFor = async (access: AccessRepository, auth: AuthDto, assetId?: string | null) => {
-  if (!assetId) {
-    return;
-  }
-  const denied = await access.assetPrivate.getDeniedIds(privateViewer(auth), 'asset', new Set([assetId]));
-  if (denied.size > 0) {
+  if (assetId && (await privateAssetHidden(access, auth, assetId))) {
     throw new BadRequestException('Asset not found');
   }
 };

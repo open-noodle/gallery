@@ -5,6 +5,7 @@ import { Permission } from 'src/enum.js';
 import type { GalleryPersonRepository } from 'src/gallery/repositories/gallery-person.repository.js';
 import { privateViewer } from 'src/gallery/utils/asset-private.js';
 import type { BackendMediaServer } from 'src/gallery/utils/backend-media-server.js';
+import { privateViewerOptionArgs } from 'src/gallery/utils/private-where.js';
 import {
   fillFromUploader,
   forOtherMember,
@@ -12,6 +13,7 @@ import {
   mayFillFromUploader,
 } from 'src/gallery/utils/uploader-person-details.js';
 import type { AccessRepository } from 'src/repositories/access.repository.js';
+import type { FaceIdentityRepository } from 'src/repositories/face-identity.repository.js';
 import type { SharedSpaceRepository } from 'src/repositories/shared-space.repository.js';
 import { checkAccess } from 'src/utils/access.js';
 import type { ImmichMediaResponse } from 'src/utils/file.js';
@@ -32,20 +34,38 @@ type FaceRow = { person?: { personGroupId: string; ownerId: string } | null };
 /** Built once per service by `GalleryBaseService.initGallery`, as `this.personViewerReads`. */
 export class PersonViewerReads {
   private access: AccessRepository;
+  private faceIdentity: FaceIdentityRepository;
   private galleryPerson: GalleryPersonRepository;
   private media: BackendMediaServer;
   private sharedSpace: SharedSpaceRepository;
 
   constructor(deps: {
     accessRepository: AccessRepository;
+    faceIdentityRepository: FaceIdentityRepository;
     galleryPersonRepository: GalleryPersonRepository;
     backendMedia: BackendMediaServer;
     sharedSpaceRepository: SharedSpaceRepository;
   }) {
     this.access = deps.accessRepository;
+    this.faceIdentity = deps.faceIdentityRepository;
     this.galleryPerson = deps.galleryPersonRepository;
     this.media = deps.backendMedia;
     this.sharedSpace = deps.sharedSpaceRepository;
+  }
+
+  /** The identity-wide person the reader holds a row for, counted and named for them under private mode. */
+  resolvedPerson(auth: AuthDto, identityId: string) {
+    return this.faceIdentity.getResolvedPersonByIdentityId(auth.user.id, identityId, ...privateViewerOptionArgs(auth));
+  }
+
+  /** The person a profile the reader may open shows, under private mode. */
+  accessiblePerson(auth: AuthDto, profileId: string) {
+    return this.faceIdentity.getAccessiblePersonByProfileId(auth.user.id, profileId, ...privateViewerOptionArgs(auth));
+  }
+
+  /** An identity's photo and face counts as the reader sees them, under private mode. */
+  accessibleStatistics(auth: AuthDto, identityId: string) {
+    return this.faceIdentity.getAccessiblePersonStatistics(auth.user.id, identityId, ...privateViewerOptionArgs(auth));
   }
 
   /**
@@ -160,7 +180,7 @@ export class PersonViewerReads {
       // The owner's own Locked Folder rules are requireThumbnailAccess's (#869); here only private mode decides. The
       // stored crop was cut from the face's photo whatever state that photo is in now (trashed, offline), so the
       // photo is read without those filters.
-      const coverAssetId = await this.galleryPerson.getFaceAssetId(person.faceAssetId);
+      const coverAssetId = await this.galleryPerson.getFaceAssetIdAnyState(person.faceAssetId);
       const hidden =
         coverAssetId && (await this.access.assetPrivate.getDeniedIds(viewer, 'asset', new Set([coverAssetId])));
       if (!hidden || hidden.size === 0) {

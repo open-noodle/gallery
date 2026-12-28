@@ -5,9 +5,10 @@ import { InjectKysely } from 'nestjs-kysely';
 import { columns } from 'src/database.js';
 import { Chunked, ChunkedArray, ChunkedSet, DummyValue, GenerateSql } from 'src/decorators.js';
 import { AlbumUserCreateDto, MapAlbumDto } from 'src/dtos/album.dto.js';
-import { AlbumUserRole, SharedSpaceRole } from 'src/enum.js';
+import { AlbumUserRole } from 'src/enum.js';
 import { albumCoverIsLiveContribution } from 'src/gallery/utils/album-cover.js';
-import { type PrivateViewer } from 'src/gallery/utils/asset-private.js';
+import type { AlbumMetadataScope } from 'src/gallery/utils/album-metadata-scope.js';
+import type { PrivateViewer } from 'src/gallery/utils/asset-private.js';
 import { notPrivateWhere } from 'src/gallery/utils/private-where.js';
 import { DB } from 'src/schema/index.js';
 import { AlbumTable } from 'src/schema/tables/album.table.js';
@@ -189,12 +190,7 @@ export class AlbumRepository {
     // `forUserId` belongs to, and `memberRole` requires that membership to hold one of those roles.
     // Both are set for shared-link reads, where widening would count another space's contributions,
     // or a demoted creator's, into a public link's total.
-    {
-      forUserId,
-      spaceId,
-      memberRole,
-      privateViewer,
-    }: { forUserId?: string; spaceId?: string; memberRole?: SharedSpaceRole[]; privateViewer?: PrivateViewer } = {},
+    { forUserId, spaceId, memberRole, privateViewer }: AlbumMetadataScope = {},
   ): Promise<AlbumAssetCount[]> {
     // Guard against running invalid query when ids list is empty.
     if (ids.length === 0) {

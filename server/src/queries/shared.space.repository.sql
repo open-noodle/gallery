@@ -405,7 +405,8 @@ where
   )
 order by
   "isCover" desc,
-  "asset"."fileCreatedAt" desc
+  "asset"."fileCreatedAt" desc,
+  "asset"."id"
 limit
   $11
 
@@ -2947,31 +2948,12 @@ select
 from
   "shared_space_person_face"
   inner join "face_search" on "face_search"."faceId" = "shared_space_person_face"."assetFaceId"
-  inner join "asset_face" on "asset_face"."id" = "shared_space_person_face"."assetFaceId"
 where
   "shared_space_person_face"."personId" = $1
 limit
   $2
 
 -- SharedSpaceRepository.isSpacePersonRepresentativeFaceValid
-select
-  "shared_space_person_face"."assetFaceId"
-from
-  "shared_space_person_face"
-where
-  "shared_space_person_face"."personId" = $1
-  and exists (
-    select
-      "asset_face"."id"
-    from
-      "asset_face"
-      inner join "asset" on "asset"."id" = "asset_face"."assetId"
-    where
-      "asset_face"."id" = "shared_space_person_face"."assetFaceId"
-      and "asset_face"."deletedAt" is null
-      and "asset_face"."isVisible" = $2
-      and "asset"."deletedAt" is null
-  )
 select
   "asset_face"."id"
 from
@@ -3110,7 +3092,6 @@ set
     from
       "shared_space_person_face"
       inner join "face_search" on "face_search"."faceId" = "shared_space_person_face"."assetFaceId"
-      inner join "asset_face" on "asset_face"."id" = "shared_space_person_face"."assetFaceId"
     where
       "shared_space_person_face"."personId" = "shared_space_person"."id"
     limit

@@ -39,6 +39,12 @@ describe('PrivateModeUnlockModal', () => {
     await expect.element(page.getByText('private_mode_unlock_prompt_until_locked')).toBeVisible();
   });
 
+  it('says how long the unlock lasts under the admin cap', async () => {
+    fake.reset(privateModeState({ unlockMinutes: null, maxUnlockMinutes: 15 }));
+    await render(PrivateModeUnlockModal, { onClose: vi.fn() });
+    await expect.element(page.getByText('private_mode_unlock_prompt', { exact: true })).toBeVisible();
+  });
+
   it('unlocks with the PIN and closes', async () => {
     const onClose = vi.fn();
     await render(PrivateModeUnlockModal, { onClose });
@@ -57,7 +63,61 @@ describe('PrivateModeUnlockModal', () => {
     await userEvent.keyboard('000000');
 
     await expect.element(page.getByRole('alert')).toHaveTextContent('wrong_pin_code');
+    await vi.waitFor(() => expect(fake.refresh).toHaveBeenCalled());
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('closes when private mode was turned off elsewhere, which also answers 400', async () => {
+    fake.unlock.mockRejectedValueOnce(Object.assign(new Error('Private mode is off'), { status: 400 }));
+    fake.refresh.mockImplementationOnce(() => {
+      fake.state = privateModeState({ enabled: false });
+      return Promise.resolve();
+    });
+    const onClose = vi.fn();
+    await render(PrivateModeUnlockModal, { onClose });
+
+    await userEvent.keyboard('123456');
+
+    await vi.waitFor(() => expect(onClose).toHaveBeenCalledWith());
+  });
+
+  it('offers to create a PIN when the PIN was removed elsewhere, which also answers 400', async () => {
+    fake.unlock.mockRejectedValueOnce(Object.assign(new Error('User does not have a PIN code'), { status: 400 }));
+    await render(PrivateModeUnlockModal, { onClose: vi.fn() });
+    await vi.waitFor(() => expect(sdkMock.getAuthStatus).toHaveBeenCalled());
+    sdkMock.getAuthStatus.mockResolvedValue({ ...factory.authStatus(), pinCode: false });
+
+    await userEvent.keyboard('123456');
+
+    await expect.element(page.getByText('private_mode_create_pin')).toBeVisible();
+  });
+
+  it('takes the next PIN after a wrong one, without a click', async () => {
+    // Answered after a while, so the input is rendered disabled meanwhile.
+    fake.unlock.mockImplementationOnce(() => new Promise((_, reject) => setTimeout(() => reject(wrongPin()), 100)));
+    const onClose = vi.fn();
+    await render(PrivateModeUnlockModal, { onClose });
+
+    await userEvent.keyboard('000000');
+    await expect.element(page.getByRole('alert')).toBeVisible();
+    await userEvent.keyboard('123456');
+
+    await vi.waitFor(() => expect(onClose).toHaveBeenCalledWith(true));
+    expect(fake.unlock.mock.calls).toEqual([['000000'], ['123456']]);
+  });
+
+  it('sends one PIN at a time', async () => {
+    const { promise, resolve } = Promise.withResolvers<void>();
+    fake.unlock.mockReturnValueOnce(promise);
+    const onClose = vi.fn();
+    await render(PrivateModeUnlockModal, { onClose });
+
+    await userEvent.keyboard('123456');
+    await userEvent.keyboard('{Backspace}6');
+    resolve();
+
+    await vi.waitFor(() => expect(onClose).toHaveBeenCalledWith(true));
+    expect(fake.unlock).toHaveBeenCalledTimes(1);
   });
 
   it('offers to create a PIN when there is none', async () => {

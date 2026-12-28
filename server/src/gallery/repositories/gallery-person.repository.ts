@@ -7,6 +7,7 @@ import { AssetFileType, AssetVisibility, SourceType } from 'src/enum.js';
 import { notPrivateFor, type PrivateViewer } from 'src/gallery/utils/asset-private.js';
 import { identityFavorite, reconcileIdentityFavorites } from 'src/gallery/utils/identity-favorite.js';
 import {
+  faceArea,
   hiddenSpacePersonCounts,
   notPrivateSql,
   spacePersonNotOnlyPrivate,
@@ -56,9 +57,6 @@ export interface PeopleFaceStatistics {
   assignedHiddenFaceCount: number;
   unassignedFaceCount: number;
 }
-
-/** A face's box in pixels of the image it was detected on: the biggest is the clearest stand-in picture. */
-const faceArea = sql<number>`("asset_face"."boundingBoxX2" - "asset_face"."boundingBoxX1") * ("asset_face"."boundingBoxY2" - "asset_face"."boundingBoxY1")`;
 
 export interface RepresentativeFaceListOptions {
   personId: string;
@@ -151,7 +149,7 @@ export class GalleryPersonRepository {
 
   /**
   Private mode: of `personIds`, the space people `privateViewer` may not see: they have faces, and every one is on a
-  photo hidden from that viewer (the rule of `SharedSpaceRepository.isSpacePersonHiddenFor`, for many at once).
+  photo hidden from that viewer (specs/2026-12-27-private-mode-design.md, "Counts and covers").
   */
   @GenerateSql({ params: [[DummyValue.UUID], { userId: DummyValue.UUID, sessionId: DummyValue.UUID }] })
   async getSpacePeopleHiddenFor(personIds: string[], privateViewer?: PrivateViewer): Promise<Set<string>> {
@@ -169,7 +167,7 @@ export class GalleryPersonRepository {
 
   /** The photo a face is on, in any state (trashed, offline, the face hidden or deleted); undefined with no face. */
   @GenerateSql({ params: [DummyValue.UUID] })
-  async getFaceAssetId(assetFaceId: string): Promise<string | undefined> {
+  async getFaceAssetIdAnyState(assetFaceId: string): Promise<string | undefined> {
     const row = await this.db
       .selectFrom('asset_face')
       .select('asset_face.assetId')

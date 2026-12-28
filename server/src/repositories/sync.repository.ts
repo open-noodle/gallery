@@ -417,7 +417,7 @@ class AssetSync extends BaseSync {
   @GenerateSql({ params: [dummyQueryOptions], stream: true })
   getUpserts(options: SyncQueryOptions) {
     return this.upsertQuery('asset', options)
-      .select(privateOwnerSyncAsset)
+      .$call(privateOwnerSyncAsset)
       .select('asset.updateId')
       .where('ownerId', '=', options.userId)
       .stream();

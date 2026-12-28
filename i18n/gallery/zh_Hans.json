@@ -1900,7 +1900,7 @@
   "private_mode_unlock_capped": "管理员已关闭较长的选项。",
   "private_mode_unlock_for": "解锁时长",
   "private_mode_unlock_for_description": "使用你的 PIN 码（与锁定文件夹相同）。每个浏览器单独解锁。",
-  "private_mode_unlock_prompt": "输入你的 PIN 码。私密照片将在此浏览器中保持可见 {count, plural, other {# 分钟}}，或直到你再次锁定。其他设备保持锁定。",
+  "private_mode_unlock_prompt": "输入你的 PIN 码。私密照片将在此浏览器中保持可见 {minutes, plural, other {# 分钟}}，或直到你再次锁定。其他设备保持锁定。",
   "private_mode_unlock_prompt_until_locked": "输入你的 PIN 码。私密照片将在此浏览器中保持可见，直到你再次锁定。其他设备保持锁定。",
   "private_mode_unlocked_remaining": "私密照片还将可见 {minutes} 分钟。点击以隐藏。",
   "private_mode_unlocked_until_locked": "私密照片在你锁定前一直可见。点击以隐藏。",

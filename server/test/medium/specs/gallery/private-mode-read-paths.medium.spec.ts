@@ -19,13 +19,11 @@ default excludes only Locked), which is why `liveVideo` shows in the unlocked ow
 
 Mutation-checked once: with `notPrivateFor` returning `true`, every "hidden" expectation below fails.
 */
+import { BadRequestException } from '@nestjs/common';
 import { Kysely } from 'kysely';
 import type { AssetResponseDto } from 'src/dtos/asset-response.dto.js';
 import { AlbumUserRole, AssetVisibility, Permission, TimeBucketSize } from 'src/enum.js';
-import { FilterSuggestionRepository } from 'src/gallery/repositories/filter-suggestion.repository.js';
 import { GalleryAssetRepository } from 'src/gallery/repositories/gallery-asset.repository.js';
-import { GalleryPersonRepository } from 'src/gallery/repositories/gallery-person.repository.js';
-import { SmartFacetRepository } from 'src/gallery/repositories/smart-facet.repository.js';
 import { SpaceAlbumRepository } from 'src/gallery/repositories/space-album.repository.js';
 import { AccessRepository } from 'src/repositories/access.repository.js';
 import { AlbumUserRepository } from 'src/repositories/album-user.repository.js';
@@ -37,19 +35,15 @@ import { ConfigRepository } from 'src/repositories/config.repository.js';
 import { CryptoRepository } from 'src/repositories/crypto.repository.js';
 import { DatabaseRepository } from 'src/repositories/database.repository.js';
 import { EventRepository } from 'src/repositories/event.repository.js';
-import { FaceIdentityRepository } from 'src/repositories/face-identity.repository.js';
 import { JobRepository } from 'src/repositories/job.repository.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
-import { MapRepository } from 'src/repositories/map.repository.js';
 import { PartnerRepository } from 'src/repositories/partner.repository.js';
-import { PersonRepository } from 'src/repositories/person.repository.js';
 import { ResourceRepository } from 'src/repositories/resource.repository.js';
 import { SearchRepository } from 'src/repositories/search.repository.js';
 import { SessionRepository } from 'src/repositories/session.repository.js';
 import { SharedSpaceRepository } from 'src/repositories/shared-space.repository.js';
 import { StorageRepository } from 'src/repositories/storage.repository.js';
 import { SystemMetadataRepository } from 'src/repositories/system-metadata.repository.js';
-import { TagRepository } from 'src/repositories/tag.repository.js';
 import { UserRepository } from 'src/repositories/user.repository.js';
 import { DB } from 'src/schema/index.js';
 import { AssetService } from 'src/services/asset.service.js';
@@ -57,6 +51,7 @@ import { BaseService } from 'src/services/base.service.js';
 import { SearchService } from 'src/services/search.service.js';
 import { TimelineService } from 'src/services/timeline.service.js';
 import { checkAccess } from 'src/utils/access.js';
+import { unlockSessions } from 'test/gallery/private-mode.js';
 import { newMediumService } from 'test/medium.factory.js';
 import { factory, newUuid } from 'test/small.factory.js';
 import { getKyselyDB } from 'test/utils.js';
@@ -133,20 +128,13 @@ const seed = async () => {
       ConfigRepository,
       CryptoRepository,
       DatabaseRepository,
-      FaceIdentityRepository,
-      FilterSuggestionRepository,
       GalleryAssetRepository,
-      GalleryPersonRepository,
-      MapRepository,
       PartnerRepository,
-      PersonRepository,
       SearchRepository,
       SessionRepository,
       SharedSpaceRepository,
-      SmartFacetRepository,
       SpaceAlbumRepository,
       SystemMetadataRepository,
-      TagRepository,
       UserRepository,
     ],
     mock: [EventRepository, JobRepository, LoggingRepository, ResourceRepository, StorageRepository],
@@ -201,10 +189,7 @@ const seed = async () => {
 
   const { session: lockedSession } = await ctx.newSession({ userId: a.id });
   const { session: unlockedSession } = await ctx.newSession({ userId: a.id });
-  await ctx.database
-    .insertInto('session_private_unlock')
-    .values({ sessionId: unlockedSession.id, expiresAt: null })
-    .execute();
+  await unlockSessions(ctx.database, unlockedSession.id);
   const { session: bSession } = await ctx.newSession({ userId: b.id });
   const { session: cSession } = await ctx.newSession({ userId: c.id });
 
@@ -247,8 +232,9 @@ const surfaces = (world: World): Record<keyof typeof expected, (auth: Auth) => P
     albumGrid: async (auth) => {
       try {
         return await readBuckets(auth, { albumId: world.albumId });
-      } catch {
+      } catch (error) {
         // no AlbumRead: the partner is not in the album
+        expect(error).toEqual(new BadRequestException('Not found or no album.read access'));
         return [];
       }
     },

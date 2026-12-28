@@ -127,7 +127,6 @@ export const getGalleryMocks = (loggerMock: { setContext: () => void }) => {
   mocks.galleryPerson.getOwnedPersonAssetCounts.mockResolvedValue(new Map());
   mocks.galleryPerson.getSpacePersonViewerFields.mockResolvedValue(new Map());
   mocks.galleryPerson.getSpacePeopleHiddenFor.mockResolvedValue(new Set());
-  mocks.sharedSpace.isSpacePersonHiddenFor.mockResolvedValue(false);
 
   return mocks;
 };

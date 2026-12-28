@@ -11,12 +11,6 @@ export type AlbumMetadataScope = {
   privateViewer?: PrivateViewer;
 };
 
-/** `{ privateViewer }` when the request has one, else nothing, so the scope stays as it was for everyone else. */
-export const albumPrivateViewer = (auth: AuthDto): Pick<AlbumMetadataScope, 'privateViewer'> => {
-  const viewer = privateViewer(auth);
-  return viewer ? { privateViewer: viewer } : {};
-};
-
 /**
 #1018: a shared link counts in the ONE space it was created from, and only while its creator may still publish
 there, so the total matches what the link serves (checkSharedLinkAccess). A link with no space counts owner rows
@@ -33,7 +27,7 @@ only for their unlocked owner.
 */
 export const albumListMetadataScope = (auth: AuthDto): AlbumMetadataScope => ({
   forUserId: auth.stockClient ? undefined : auth.user.id,
-  ...albumPrivateViewer(auth),
+  privateViewer: privateViewer(auth),
 });
 
 /**

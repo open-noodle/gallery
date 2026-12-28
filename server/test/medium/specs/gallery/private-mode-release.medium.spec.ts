@@ -3,18 +3,19 @@ Releasing every private photo at once (specs/2026-12-27-private-mode-design.md, 
 as not private" or "move all to the Locked Folder" before turning private mode off, and `immich-admin private-photos`,
 which does it for every user before a downgrade or a switch back by hand.
 
-- To the Locked Folder: each still becomes Locked and leaves every album, as Immich's own move does; a Live Photo's
-  video half stays hidden; every flag is removed.
+- To the Locked Folder: each still becomes Locked and leaves every album, as Immich's own move does, and every
+  individual shared link, which Immich's move leaves in place; a Live Photo's video half stays hidden; every flag is
+  removed.
 - Ordinary: the flags go, nothing else changes (visibility, albums).
 - For one user, nobody else's photos change.
 - The command lists without changing anything, refuses both answers at once, and releases with either.
-- `scripts/revert-to-immich.sql` has its own copy of the move (section 0c): the script runs on a database with no
-  Gallery server to call. Run on the same photos, it leaves the same visibility and album rows as the service. One
-  difference is deliberate and pinned here: the script also takes the photos out of individual shared links, which
-  Immich's own Locked move (and so the service) leaves in place, since Immich does not serve a Locked photo through a
-  link either.
+- `scripts/revert-to-immich.sql` has its own copy of the move (section 0b): the script runs on a database with no
+  Gallery server to call. Run on the same photos, it leaves the same visibility, album and link rows as the service.
+  One difference is deliberate and pinned here: the script also drops an individual link it leaves empty, as its other
+  link prune does; the service leaves the owner's link to them.
 
-Mutation-checked: with the album strip taken out of the script's section 0c, the comparison fails.
+Mutation-checked: with the album strip taken out of the script's move, the comparison fails; with the empty-link drop
+taken out, the dropped link stays; with the link strip taken out of the service's release, the link comparison fails.
 */
 import { Kysely, sql } from 'kysely';
 import { readFileSync } from 'node:fs';
@@ -109,9 +110,11 @@ const state = async (ctx: ReturnType<typeof setup>['ctx'], { album, ids }: Seede
 describe('releasing every private photo', () => {
   it('to the Locked Folder, for every user', async () => {
     const { sut, ctx } = setup();
+    // Every user's: start from no private photo, whichever test ran before.
+    await ctx.database.deleteFrom('asset_private').execute();
     const seeded = await seed(ctx);
 
-    const released = await sut.releasePrivatePhotos(undefined, PrivateModeReleaseTarget.Locked);
+    const { released } = await sut.releasePrivatePhotos(undefined, PrivateModeReleaseTarget.Locked);
 
     expect(released).toBe(4); // inAlbum, archived, still, othersPrivate; the video half is not a photo of its own
     expect(await state(ctx, seeded)).toEqual({
@@ -128,10 +131,17 @@ describe('releasing every private photo', () => {
     const { sut, ctx } = setup();
     const seeded = await seed(ctx);
 
-    await sut.releasePrivatePhotos(seeded.owner.id, PrivateModeReleaseTarget.Locked);
+    const { released } = await sut.releasePrivatePhotos(seeded.owner.id, PrivateModeReleaseTarget.Locked);
 
-    const after = await state(ctx, seeded);
-    expect(after.othersPrivate).toBe('timeline private');
+    expect(released).toBe(3);
+    expect(await state(ctx, seeded)).toEqual({
+      archived: 'locked',
+      inAlbum: 'locked',
+      ordinary: 'timeline in-album',
+      othersPrivate: 'timeline private',
+      still: 'locked',
+      videoHalf: 'hidden',
+    });
   });
 
   it('as ordinary photos', async () => {
@@ -179,8 +189,8 @@ describe('immich-admin private-photos', () => {
     const { out } = await run(new PrivatePhotosCommand(sut), {});
 
     // Photos, not files: the Live Photo's video half follows its still and is not counted.
-    expect(out).toContain(`  ${seeded.owner.id}: 3`);
-    expect(out).toContain(`  ${seeded.other.id}: 1`);
+    expect(out.split('\n')).toContain(`  ${seeded.owner.id}: 3`);
+    expect(out.split('\n')).toContain(`  ${seeded.other.id}: 1`);
     expect(await state(ctx, seeded)).toEqual(before);
   });
 
@@ -220,25 +230,33 @@ describe('immich-admin private-photos', () => {
   });
 });
 
-/** Section 0c of the revert script, the `DO` block that moves private photos, run on its own. */
+/** The revert script's move (section 0b), the `DO` block that moves private photos, run on its own. */
 const runScriptMove = async (db: Kysely<DB>) => {
   const script = readFileSync(join(process.cwd(), '../scripts/revert-to-immich.sql'), 'utf8');
   const start = script.indexOf('CREATE TEMP TABLE conv_private');
   const begin = script.lastIndexOf('DO $$', start);
   const end = script.indexOf('END $$;', start);
   if (start === -1 || begin === -1 || end === -1) {
-    throw new Error('section 0c not found in the revert script');
+    throw new Error("the private photos' move not found in the revert script");
   }
   await sql.raw(script.slice(begin, end + 'END $$;'.length)).execute(db);
 };
 
-/** The seed with an individual shared link holding `inAlbum` and `ordinary`, and the labels on that link. */
-const seedWithLink = async (ctx: ReturnType<typeof setup>['ctx']) => {
+/**
+The seed with an individual shared link holding `inAlbum` and `ordinary`, the labels on that link, and whether a second
+link, holding only `still`, is still there.
+*/
+const seedWithLinks = async (ctx: ReturnType<typeof setup>['ctx']) => {
   const seeded = await seed(ctx);
   const { sharedLink } = await ctx.newSharedLink({
     userId: seeded.owner.id,
     type: SharedLinkType.Individual,
     assetIds: [seeded.ids.inAlbum, seeded.ids.ordinary],
+  });
+  const { sharedLink: privateOnly } = await ctx.newSharedLink({
+    userId: seeded.owner.id,
+    type: SharedLinkType.Individual,
+    assetIds: [seeded.ids.still],
   });
   const onLink = async () => {
     const rows = await ctx.database
@@ -248,17 +266,19 @@ const seedWithLink = async (ctx: ReturnType<typeof setup>['ctx']) => {
       .execute();
     return rows.map(({ assetId }) => Object.entries(seeded.ids).find(([, id]) => id === assetId)![0]).toSorted();
   };
-  return { seeded, onLink };
+  const privateOnlyKept = async () =>
+    !!(await ctx.database.selectFrom('shared_link').select('id').where('id', '=', privateOnly.id).executeTakeFirst());
+  return { seeded, onLink, privateOnlyKept };
 };
 
 describe("the switch script's own move", () => {
-  it('ends where the service does, and also empties the links', async () => {
+  it('ends where the service does, links included, and also drops a link it leaves empty', async () => {
     const { sut, ctx } = setup();
-    const byService = await seedWithLink(ctx);
+    const byService = await seedWithLinks(ctx);
     await sut.releasePrivatePhotos(undefined, PrivateModeReleaseTarget.Locked);
     const serviceState = await state(ctx, byService.seeded);
 
-    const byScript = await seedWithLink(ctx);
+    const byScript = await seedWithLinks(ctx);
     await runScriptMove(ctx.database);
     // The script drops the flags later, with the table; compare everything else.
     const scriptState = Object.fromEntries(
@@ -270,7 +290,9 @@ describe("the switch script's own move", () => {
 
     expect(scriptState).toEqual(serviceState);
     expect(serviceState).toMatchObject({ inAlbum: 'locked', ordinary: 'timeline in-album', videoHalf: 'hidden' });
-    expect(await byService.onLink()).toEqual(['inAlbum', 'ordinary']);
+    expect(await byService.onLink()).toEqual(['ordinary']);
     expect(await byScript.onLink()).toEqual(['ordinary']);
+    expect(await byService.privateOnlyKept()).toBe(true);
+    expect(await byScript.privateOnlyKept()).toBe(false);
   });
 });

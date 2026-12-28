@@ -1,19 +1,13 @@
 import { Injectable } from '@nestjs/common';
-import {
-  sql,
-  type ExpressionBuilder,
-  type Kysely,
-  type NotNull,
-  type Selectable,
-  type ShallowDehydrateObject,
-} from 'kysely';
+import { sql, type Kysely, type NotNull, type Selectable, type ShallowDehydrateObject } from 'kysely';
 import { jsonArrayFrom } from 'kysely/helpers/postgres';
 import { InjectKysely } from 'nestjs-kysely';
 import { columns } from 'src/database.js';
 import { Chunked, DummyValue, GenerateSql } from 'src/decorators.js';
 import { MapAsset } from 'src/dtos/asset-response.dto.js';
 import { AssetType, VectorIndex } from 'src/enum.js';
-import { notPrivateFor, withNotPrivate, type PrivateViewer } from 'src/gallery/utils/asset-private.js';
+import type { PrivateViewer } from 'src/gallery/utils/asset-private.js';
+import { notPrivateWhere } from 'src/gallery/utils/private-where.js';
 import { projectedDuration } from 'src/gallery/utils/projected-duration.js';
 import { probes } from 'src/repositories/database.repository.js';
 import { DB } from 'src/schema/index.js';
@@ -90,7 +84,7 @@ export class DuplicateRepository {
             .$narrowType<{ duplicateId: NotNull }>()
             .where('asset.deletedAt', 'is', null)
             .where('asset.stackId', 'is', null)
-            .where((eb) => notPrivateFor(eb as unknown as ExpressionBuilder<DB, keyof DB>, privateViewer))
+            .where(notPrivateWhere(privateViewer))
             .groupBy('asset.duplicateId'),
         )
         .selectFrom('duplicates')
@@ -163,7 +157,7 @@ export class DuplicateRepository {
       .where('asset.duplicateId', '=', asUuid(duplicateId))
       .where('asset.deletedAt', 'is', null)
       .where('asset.stackId', 'is', null)
-      .where((eb) => notPrivateFor(eb as unknown as ExpressionBuilder<DB, keyof DB>, privateViewer))
+      .where(notPrivateWhere(privateViewer))
       .groupBy('asset.duplicateId')
       .executeTakeFirst();
 
@@ -174,15 +168,21 @@ export class DuplicateRepository {
     return { duplicateId: result.duplicateId, assets: result.assets };
   }
 
-  @GenerateSql({ params: [DummyValue.UUID, DummyValue.UUID] })
+  // Private mode: dismissing a group (delete, deleteAll) changes only the photos the caller sees in it.
+  @GenerateSql(
+    { params: [DummyValue.UUID, DummyValue.UUID] },
+    {
+      name: 'with privateViewer',
+      params: [DummyValue.UUID, DummyValue.UUID, { userId: DummyValue.UUID, sessionId: DummyValue.UUID }],
+    },
+  )
   async delete(userId: string, id: string, privateViewer?: PrivateViewer): Promise<void> {
     await this.db
       .updateTable('asset')
       .set({ duplicateId: null })
       .where('ownerId', '=', userId)
       .where('duplicateId', '=', id)
-      // Private mode: dismissing a group changes only the photos the caller sees in it.
-      .where(withNotPrivate(privateViewer))
+      .where(notPrivateWhere(privateViewer))
       .execute();
   }
 
@@ -198,7 +198,7 @@ export class DuplicateRepository {
       .set({ duplicateId: null })
       .where('ownerId', '=', userId)
       .where('duplicateId', 'in', ids)
-      .where(withNotPrivate(privateViewer))
+      .where(notPrivateWhere(privateViewer))
       .execute();
   }
 

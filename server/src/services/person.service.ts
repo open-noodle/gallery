@@ -42,11 +42,10 @@ import {
 import { FaceIdentityMaintenanceService } from 'src/gallery/services/face-identity-maintenance.service.js';
 import { requireThumbnailAccess } from 'src/gallery/services/gallery-people.service.js';
 import { requireAssetEditAccess } from 'src/gallery/utils/access-grants.js';
-import { privateViewer } from 'src/gallery/utils/asset-private.js';
 import { withOwnedPersonAssetCounts } from 'src/gallery/utils/owned-person-asset-counts.js';
 import { crossOwnerMergeAuthorizer, resolveMinimumFaceCount } from 'src/gallery/utils/people-config.js';
 import { updatePersonWithType } from 'src/gallery/utils/person-type.js';
-import { privateViewerArgs, privateViewerOptionArgs } from 'src/gallery/utils/private-where.js';
+import { privateViewer, privateViewerOptionArgs } from 'src/gallery/utils/private-where.js';
 import { PersonId } from 'src/repositories/person.repository.js';
 import { Resource } from 'src/resource-paths.js';
 import { DB } from 'src/schema/index.js';
@@ -285,8 +284,7 @@ export class PersonService extends BaseService {
     await applyResolvedIdentityMetadata({
       people: response.map((face) => face.person).filter((person) => person !== null),
       identityByPersonId,
-      resolve: (identityId) =>
-        this.faceIdentityRepository.getResolvedPersonByIdentityId(auth.user.id, identityId, ...privateViewerArgs(auth)),
+      resolve: (identityId) => this.personViewerReads.resolvedPerson(auth, identityId),
     });
 
     return response;
@@ -324,11 +322,7 @@ export class PersonService extends BaseService {
       // `person`). The owner accessing their own person short-circuits the resolver, so overlay the
       // identity-wide resolution here — otherwise they see the raw, often-empty `person.birthDate`.
       if (person.identityId) {
-        const resolved = await this.faceIdentityRepository.getResolvedPersonByIdentityId(
-          auth.user.id,
-          person.identityId,
-          ...privateViewerArgs(auth),
-        );
+        const resolved = await this.personViewerReads.resolvedPerson(auth, person.identityId);
         if (resolved) {
           response.name = resolved.name;
           response.birthDate = resolved.birthDate;
@@ -337,11 +331,7 @@ export class PersonService extends BaseService {
       return response;
     }
 
-    const accessiblePerson = await this.faceIdentityRepository.getAccessiblePersonByProfileId(
-      auth.user.id,
-      id,
-      ...privateViewerOptionArgs(auth),
-    );
+    const accessiblePerson = await this.personViewerReads.accessiblePerson(auth, id);
     if (accessiblePerson) {
       return accessiblePerson;
     }
@@ -355,11 +345,7 @@ export class PersonService extends BaseService {
       const person = await this.findOrFail(auth, id);
       await this.personViewerReads.requireShown(auth, person);
       if (person.identityId) {
-        return this.faceIdentityRepository.getAccessiblePersonStatistics(
-          auth.user.id,
-          person.identityId,
-          ...privateViewerOptionArgs(auth),
-        );
+        return this.personViewerReads.accessibleStatistics(auth, person.identityId);
       }
 
       // L3: a legacy (null-identityId) person's statistics are otherwise unscoped — fine for the
@@ -381,11 +367,7 @@ export class PersonService extends BaseService {
       throw new BadRequestException(`Not found or no ${Permission.PersonRead} access`);
     }
 
-    return this.faceIdentityRepository.getAccessiblePersonStatistics(
-      auth.user.id,
-      identityId,
-      ...privateViewerOptionArgs(auth),
-    );
+    return this.personViewerReads.accessibleStatistics(auth, identityId);
   }
 
   async getThumbnail(auth: AuthDto, personGroupId: string): Promise<ImmichMediaResponse> {

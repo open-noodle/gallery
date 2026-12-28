@@ -4,9 +4,10 @@ import { InjectKysely } from 'nestjs-kysely';
 import { DummyValue, GenerateSql } from 'src/decorators.js';
 import { AssetAspectClass, AssetType, AssetVisibility } from 'src/enum.js';
 import { ASPECT_CLASSES } from 'src/gallery/utils/aspect-class-sql.js';
-import { withNotPrivate, type PrivateViewer } from 'src/gallery/utils/asset-private.js';
+import type { PrivateViewer } from 'src/gallery/utils/asset-private.js';
 import { hasAnyTagOrChild } from 'src/gallery/utils/database.js';
 import { personIdentityId, personIsPet } from 'src/gallery/utils/person-sidecar.js';
+import { notPrivateWhere } from 'src/gallery/utils/private-where.js';
 import { inViewerAlbum } from 'src/gallery/utils/viewer-albums.js';
 import { DB } from 'src/schema/index.js';
 import { aspectClassCondition, withAssetFilter } from 'src/utils/asset-filter.js';
@@ -467,7 +468,7 @@ export class FilterSuggestionRepository {
           : qb.where('asset.visibility', '=', visibility!),
       )
       .where('asset.deletedAt', 'is', null)
-      .where(withNotPrivate(options?.privateViewer))
+      .where(notPrivateWhere(options?.privateViewer))
       .$if(!options?.spaceId && !options?.timelineSpaceIds, (qb) => qb.where('asset.ownerId', '=', anyUuid(userIds)))
       .$if(!!options?.spaceId && !options?.timelineSpaceIds, (qb) =>
         qb.where((eb) =>
@@ -730,7 +731,7 @@ export class FilterSuggestionRepository {
               : qb.where('asset.visibility', '=', visibility!),
           )
           .where('asset.deletedAt', 'is', null)
-          .where(withNotPrivate(options.privateViewer)),
+          .where(notPrivateWhere(options.privateViewer)),
         userIds,
         options,
         stopsEarly,

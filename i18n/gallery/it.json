@@ -1882,7 +1882,7 @@
   "private_mode_unlock_capped": "Il tuo amministratore ha disattivato le durate più lunghe.",
   "private_mode_unlock_for": "Sblocca per",
   "private_mode_unlock_for_description": "Usa il tuo PIN (lo stesso della cartella privata). Ogni browser si sblocca per conto suo.",
-  "private_mode_unlock_prompt": "Inserisci il tuo PIN. Le foto riservate restano visibili in questo browser per {count, plural, one {# minuto} other {# minuti}}, o finché non blocchi di nuovo. Gli altri dispositivi restano bloccati.",
+  "private_mode_unlock_prompt": "Inserisci il tuo PIN. Le foto riservate restano visibili in questo browser per {minutes, plural, one {# minuto} other {# minuti}}, o finché non blocchi di nuovo. Gli altri dispositivi restano bloccati.",
   "private_mode_unlock_prompt_until_locked": "Inserisci il tuo PIN. Le foto riservate restano visibili in questo browser finché non blocchi di nuovo. Gli altri dispositivi restano bloccati.",
   "private_mode_unlocked_remaining": "Le foto riservate sono visibili per altri {minutes} min. Fai clic per nasconderle.",
   "private_mode_unlocked_until_locked": "Le foto riservate sono visibili finché non blocchi. Fai clic per nasconderle.",

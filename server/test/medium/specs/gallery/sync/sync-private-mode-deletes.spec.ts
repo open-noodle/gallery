@@ -1,6 +1,8 @@
 import { Kysely, sql } from 'kysely';
+import { TransactionHandle } from 'src/database.js';
 import { AlbumUserRole, SharedSpaceRole, SyncEntityType, SyncRequestType } from 'src/enum.js';
 import { PrivateModeRepository } from 'src/gallery/repositories/private-mode.repository.js';
+import { partnerPrivateDeleteArm } from 'src/gallery/utils/private-sync.js';
 import { DB } from 'src/schema/index.js';
 import { SyncTestContext } from 'test/medium.factory.js';
 import { getKyselyDB } from 'test/utils.js';
@@ -34,6 +36,9 @@ const setup = async () => {
 };
 
 /** Moves a mark an hour back, as if the photo had been private that long. */
+const albumsOf = (events: Array<{ data: unknown }>) =>
+  events.map(({ data }) => (data as { albumId: string }).albumId).toSorted();
+
 const markedAgo = (db: Kysely<DB>, assetId: string) =>
   sql`UPDATE "asset_private" SET "createId" = immich_uuid_v7(now() - interval '1 hour') WHERE "assetId" = ${assetId}`.execute(
     db,
@@ -158,6 +163,58 @@ describe('private mode deletes', () => {
     const viewerEvents = await ctx.syncStream(viewer.auth, types);
     expect(deletedIds(viewerEvents, SyncEntityType.PartnerAssetDeleteV1)).toEqual([joined.id]);
     expect(deletedIds(viewerEvents, SyncEntityType.AlbumToAssetDeleteV1)).toEqual([joined.id]);
+  });
+
+  // Mutation-checked: with no floor when the session is missing, the call without one received the delete.
+  it('sends no delete without an ack or a session to put a floor under it', async () => {
+    const { ctx, owner, viewer, privateMode } = await setup();
+    const { asset } = await ctx.newAsset({ ownerId: owner.user.id });
+    await ctx.newPartner({ sharedById: owner.user.id, sharedWithId: viewer.user.id });
+    await createdAgo(defaultDatabase, 'partner', 'sharedById', owner.user.id);
+    await createdAgo(defaultDatabase, 'session', 'id', viewer.auth.session!.id);
+    await privateMode.markPrivate([asset.id]);
+    await markedAgo(defaultDatabase, asset.id);
+
+    const trx = new TransactionHandle(await defaultDatabase.startTransaction().execute());
+    const { nowId } = await sql<{ nowId: string }>`SELECT immich_uuid_v7() AS "nowId"`
+      .execute(trx.unwrap())
+      .then(({ rows }) => rows[0]);
+    const deletes = (sessionId?: string) =>
+      partnerPrivateDeleteArm({ trx, userId: viewer.user.id, nowId, sessionId })
+        .execute()
+        .then((rows) => rows.map(({ assetId }) => assetId));
+    // Control: the viewer's login predates the mark, so with it the delete goes.
+    await expect(deletes(viewer.auth.session!.id)).resolves.toEqual([asset.id]);
+    await expect(deletes()).resolves.toEqual([]);
+    await trx.rollback();
+  });
+
+  // Mutation-checked: with the album arm's id the flag's createId alone, the second link's delete was never sent.
+  it('gives each album link of a marked photo its own ack, so a sync cut between them sends the rest', async () => {
+    const { ctx, owner, viewer, privateMode } = await setup();
+    const { asset } = await ctx.newAsset({ ownerId: owner.user.id });
+    const albumIds: string[] = [];
+    for (let index = 0; index < 3; index++) {
+      const { album } = await ctx.newAlbum({ ownerId: owner.user.id }, [asset.id]);
+      await ctx.newAlbumUser({ albumId: album.id, userId: viewer.user.id, role: AlbumUserRole.Viewer });
+      albumIds.push(album.id);
+    }
+    const types = [SyncRequestType.AlbumToAssetsV1];
+    await ctx.syncAckAll(viewer.auth, await ctx.syncStream(viewer.auth, types));
+
+    await privateMode.markPrivate([asset.id]);
+    const events = await ctx.syncStream(viewer.auth, types);
+    const [first, ...rest] = events.filter(({ type }) => type === SyncEntityType.AlbumToAssetDeleteV1);
+    expect(rest).toHaveLength(2);
+    await ctx.syncAckAll(viewer.auth, [first]);
+    const resumed = await ctx.syncStream(viewer.auth, types);
+    expect(albumsOf(resumed.filter(({ type }) => type === SyncEntityType.AlbumToAssetDeleteV1))).toEqual(
+      albumsOf(rest),
+    );
+    expect(albumsOf([first, ...rest])).toEqual(albumIds.toSorted());
+    // Control: once all are acked, nothing more comes.
+    await ctx.syncAckAll(viewer.auth, resumed);
+    await ctx.assertSyncIsComplete(viewer.auth, types);
   });
 
   it("stamps the flag's createId and the photo's updateId after every other row the mark writes", async () => {

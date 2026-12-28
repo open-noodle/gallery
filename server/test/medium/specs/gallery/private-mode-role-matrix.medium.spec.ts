@@ -4,16 +4,17 @@ endpoints"; CLAUDE.md rule 7). Every call goes through the real PrivateModeServi
 
 World, seeded fresh for every cell: O owns three photos, `fresh` (not private), `earlier` (marked an hour ago) and
 `just` (marked now), all in a Space and in O's album. The Space belongs to S, with O as editor and E and V as editor
-and viewer; O's album is shared with A as editor; O shares their timeline with partner P; M is an admin who is in
-neither. Everyone has the PIN 123456. "Mode" is the actor's own private mode setting. O acts from a locked session,
-an unlocked session and an API key; the others from a session that is unlocked when their mode is on; the link
-visitor from a shared link of O's album, whose auth carries O as its user.
+and viewer; O's album is shared with A as editor and W as viewer; O shares their timeline with partner P; N is in
+neither, and M is an admin who is in neither. Everyone has the PIN 123456. "Mode" is the actor's own private mode
+setting. O acts from a locked session, an unlocked session and an API key; the others from a session that is unlocked
+when their mode is on (locked for "unlock, right PIN", so that cell shows the row written); the link visitor from a
+shared link of O's album, whose auth carries O as its user.
 
 Expectations come from the table below, not from the service. After each call the database is compared with what the
 table says the call does (`effect`); a refusal must leave it exactly as it was. The outcome grid is snapshotted.
 
 Mutation-checked once: with the owner check in `setPrivate` removed, every other actor's mark and unmark cell turned
-from refused to done; with the unlock check in `requireUnmarkAllowed` removed, O locked's "unmark earlier" turned too.
+from refused to done; with the unlock check in `unmarkable` removed, O locked's "unmark earlier" turned too.
 */
 import { Kysely } from 'kysely';
 import { AlbumUserRole, SharedLinkType, SharedSpaceRole } from 'src/enum.js';
@@ -47,7 +48,16 @@ beforeAll(async () => {
 const PIN = '123456';
 
 const OWNER_ACTORS = ['ownerLocked', 'ownerUnlocked', 'ownerApiKey'] as const;
-const OTHER_ACTORS = ['partner', 'spaceOwner', 'spaceEditor', 'spaceViewer', 'albumEditor', 'adminNotMember'] as const;
+const OTHER_ACTORS = [
+  'partner',
+  'spaceOwner',
+  'spaceEditor',
+  'spaceViewer',
+  'albumEditor',
+  'albumViewer',
+  'nonMember',
+  'adminNotMember',
+] as const;
 const ACTORS = [...OWNER_ACTORS, ...OTHER_ACTORS, 'sharedLink'] as const;
 const OPERATIONS = [
   'mark',
@@ -77,6 +87,8 @@ const TABLE: Record<Actor, Record<Mode, string>> = {
   spaceEditor: { on: 'nnnynyyy', off: 'nnnnnyny' },
   spaceViewer: { on: 'nnnynyyy', off: 'nnnnnyny' },
   albumEditor: { on: 'nnnynyyy', off: 'nnnnnyny' },
+  albumViewer: { on: 'nnnynyyy', off: 'nnnnnyny' },
+  nonMember: { on: 'nnnynyyy', off: 'nnnnnyny' },
   adminNotMember: { on: 'nnnynyyy', off: 'nnnnnyny' },
   sharedLink: { on: 'nnnnnnnn', off: 'nnnnnnnn' },
 };
@@ -129,7 +141,7 @@ const effect = (actor: Actor, operation: Operation, before: State): State => {
   }
 };
 
-const seed = async (actor: Actor, mode: Mode) => {
+const seed = async (actor: Actor, mode: Mode, operation: Operation) => {
   const { sut, ctx } = newMediumService(PrivateModeService, {
     database: defaultDatabase,
     real: [
@@ -176,6 +188,7 @@ const seed = async (actor: Actor, mode: Mode) => {
   }
   const { album } = await ctx.newAlbum({ ownerId, albumName: 'O' }, Object.values(photos));
   await ctx.newAlbumUser({ albumId: album.id, userId: users.albumEditor, role: AlbumUserRole.Editor });
+  await ctx.newAlbumUser({ albumId: album.id, userId: users.albumViewer, role: AlbumUserRole.Viewer });
   await ctx.newPartner({ sharedById: ownerId, sharedWithId: users.partner, inTimeline: true });
 
   // Each actor's private mode: the owner's for O's three ways in and the link, the actor's own otherwise.
@@ -190,7 +203,7 @@ const seed = async (actor: Actor, mode: Mode) => {
     const { session } = await ctx.newSession({ userId: users[name.startsWith('owner') ? 'owner' : name] });
     sessions[name] = session.id;
   }
-  const unlockedSessions = ['ownerUnlocked', ...(mode === 'on' ? [...OTHER_ACTORS] : [])];
+  const unlockedSessions = ['ownerUnlocked', ...(mode === 'on' && operation !== 'unlockRightPin' ? OTHER_ACTORS : [])];
   await ctx.database
     .insertInto('session_private_unlock')
     .values(unlockedSessions.map((name) => ({ sessionId: sessions[name], expiresAt: null })))
@@ -257,7 +270,7 @@ const outcomes: Record<string, string> = {};
 
 describe('private mode endpoint matrix', () => {
   it.each(cells)('$actor, mode $mode: $operation', async ({ actor, mode, operation }) => {
-    const { run, readState } = await seed(actor, mode);
+    const { run, readState } = await seed(actor, mode, operation);
     const before = await readState();
 
     let outcome = 'done';

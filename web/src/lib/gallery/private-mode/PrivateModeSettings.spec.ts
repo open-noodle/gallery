@@ -92,6 +92,12 @@ describe('PrivateModeSettings', () => {
     await radios.nth(1).click();
     await vi.waitFor(() => expect(fake.update).toHaveBeenCalledWith({ unlockMinutes: 15 }));
     expect(show).not.toHaveBeenCalled();
+
+    // The saved setting moves the selection, and a new cap the allowed choices.
+    fake.state = privateModeState({ unlocked: true, unlockMinutes: 15, maxUnlockMinutes: 60 });
+    await expect.element(radios.nth(1)).toHaveAttribute('aria-checked', 'true');
+    await expect.element(radios.nth(0)).toHaveAttribute('aria-checked', 'false');
+    await expect.element(radios.nth(2)).toBeEnabled();
   });
 
   it('asks for the PIN before changing the unlock length while locked', async () => {

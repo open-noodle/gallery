@@ -1,18 +1,22 @@
 import { Injectable } from '@nestjs/common';
-import { ExpressionBuilder, Kysely, Transaction, sql } from 'kysely';
+import { ExpressionBuilder, Kysely, sql } from 'kysely';
 import { InjectKysely } from 'nestjs-kysely';
 import { DummyValue, GenerateSql } from 'src/decorators.js';
 import { AssetVisibility } from 'src/enum.js';
-import { notPrivateFor } from 'src/gallery/utils/asset-private.js';
+import { isPrivate } from 'src/gallery/utils/asset-private.js';
 import { spacePersonNotOnlyPrivate } from 'src/gallery/utils/person-private.js';
+import {
+  purgeSpaceAlbumAssetEdges,
+  purgeSpaceAssetEdges,
+  purgeSpaceLibraryAssetEdges,
+} from 'src/repositories/shared-space.repository.js';
 import { DB } from 'src/schema/index.js';
-import { asUuid } from 'src/utils/database.js';
+import { anyUuid, asUuid } from 'src/utils/database.js';
+import { asBaseEb } from 'src/utils/shared-link-space-tether.js';
 
 export type PrivateModeSettings = { enabled: boolean; unlockMinutes: number | null };
 
 const DEFAULT_SETTINGS: PrivateModeSettings = { enabled: false, unlockMinutes: 15 };
-
-type Db = Kysely<DB> | Transaction<DB>;
 
 /**
 A private row the counts show: a photo, or a Live Photo's video half whose still is not private. Such a half's own
@@ -28,16 +32,7 @@ const countedPrivate = (eb: ExpressionBuilder<DB, 'asset'>) =>
           .selectFrom('asset as still')
           .select('still.id')
           .whereRef('still.livePhotoVideoId', '=', 'asset.id')
-          .where((still) =>
-            still.not(
-              notPrivateFor(
-                still as unknown as ExpressionBuilder<DB, keyof DB>,
-                undefined,
-                'still.id',
-                'still.ownerId',
-              ),
-            ),
-          ),
+          .where((still) => isPrivate(asBaseEb(still), 'still.id')),
       ),
     ),
   ]);
@@ -114,6 +109,17 @@ export class PrivateModeRepository {
     await this.db.deleteFrom('session_private_unlock').where('sessionId', '=', asUuid(sessionId)).execute();
   }
 
+  /** Locks every session of the user, as `SessionRepository.lockAll` does for the Locked Folder. */
+  @GenerateSql({ params: [DummyValue.UUID] })
+  async lockAll(userId: string): Promise<void> {
+    await this.db
+      .deleteFrom('session_private_unlock')
+      .where('sessionId', 'in', (eb) =>
+        eb.selectFrom('session').select('session.id').where('session.userId', '=', asUuid(userId)),
+      )
+      .execute();
+  }
+
   /** Of these ids, the private ones marked in the last `seconds` seconds, for an Undo while locked. */
   @GenerateSql({ params: [[DummyValue.UUID], 120] })
   async getMarkedSince(ids: string[], seconds: number): Promise<Set<string>> {
@@ -129,24 +135,6 @@ export class PrivateModeRepository {
     return new Set(rows.map(({ assetId }) => assetId));
   }
 
-  /** Every unlocked session of a user, for websocket pushes of a private photo. */
-  @GenerateSql({ params: [DummyValue.UUID] })
-  async getUnlockedSessionIds(userId: string): Promise<string[]> {
-    const rows = await this.db
-      .selectFrom('session_private_unlock')
-      .innerJoin('session', 'session.id', 'session_private_unlock.sessionId')
-      .select('session_private_unlock.sessionId')
-      .where('session.userId', '=', asUuid(userId))
-      .where((eb) =>
-        eb.or([
-          eb('session_private_unlock.expiresAt', 'is', null),
-          eb('session_private_unlock.expiresAt', '>', sql<Date>`now()`),
-        ]),
-      )
-      .execute();
-    return rows.map(({ sessionId }) => sessionId);
-  }
-
   @GenerateSql({ params: [DummyValue.UUID] })
   async countPrivate(userId: string): Promise<number> {
     const { count } = await this.db
@@ -154,7 +142,7 @@ export class PrivateModeRepository {
       .select((eb) => eb.fn.countAll<number>().as('count'))
       .where('asset.ownerId', '=', asUuid(userId))
       .where(countedPrivate)
-      .where((eb) => eb.not(notPrivateFor(eb, undefined)))
+      .where((eb) => isPrivate(eb))
       .executeTakeFirstOrThrow();
     return count;
   }
@@ -174,7 +162,7 @@ export class PrivateModeRepository {
       .where('asset.ownerId', '=', asUuid(userId))
       .where('asset.deletedAt', 'is', null)
       .where('asset.visibility', 'in', [AssetVisibility.Timeline, AssetVisibility.Archive])
-      .where((eb) => eb.not(notPrivateFor(eb, undefined)))
+      .where((eb) => isPrivate(eb))
       .executeTakeFirstOrThrow();
     return count;
   }
@@ -186,7 +174,7 @@ export class PrivateModeRepository {
       .selectFrom('asset')
       .select('asset.id')
       .$if(!!userId, (qb) => qb.where('asset.ownerId', '=', asUuid(userId!)))
-      .where((eb) => eb.not(notPrivateFor(eb, undefined)))
+      .where((eb) => isPrivate(eb))
       .execute();
     return rows.map(({ id }) => id);
   }
@@ -194,14 +182,13 @@ export class PrivateModeRepository {
   /** Users who have private photos, with how many (the photos, not their video halves). */
   @GenerateSql()
   async getOwnersWithPrivatePhotos(): Promise<Array<{ ownerId: string; count: number }>> {
-    const rows = await this.db
+    return this.db
       .selectFrom('asset')
       .select((eb) => ['asset.ownerId', eb.fn.countAll<number>().as('count')])
       .where(countedPrivate)
-      .where((eb) => eb.not(notPrivateFor(eb, undefined)))
+      .where((eb) => isPrivate(eb))
       .groupBy('asset.ownerId')
       .execute();
-    return rows.map(({ ownerId, count }) => ({ ownerId, count }));
   }
 
   /**
@@ -213,36 +200,49 @@ export class PrivateModeRepository {
     if (ids.length === 0) {
       return [];
     }
+    // A video half is the owner's too; joined on the owner so a foreign id can never ride along.
     const rows = await this.db
       .selectFrom('asset')
-      .select(['asset.id', 'asset.livePhotoVideoId'])
+      .leftJoin('asset as video', (join) =>
+        join.onRef('video.id', '=', 'asset.livePhotoVideoId').onRef('video.ownerId', '=', 'asset.ownerId'),
+      )
+      .select(['asset.id', 'video.id as videoId'])
       .where('asset.id', 'in', ids)
       .where('asset.ownerId', '=', asUuid(userId))
       .execute();
-    const owned = new Set<string>();
-    for (const { id, livePhotoVideoId } of rows) {
-      owned.add(id);
-      if (livePhotoVideoId) {
-        owned.add(livePhotoVideoId);
-      }
+    return [...new Set(rows.flatMap(({ id, videoId }) => [id, videoId]).filter((id) => id !== null))];
+  }
+
+  /**
+  Everyone who may see these photos, for the resource events of marking and releasing: the owners' partners, the
+  albums' users (their owners included), and the members of every Space that holds them (directly, through a Space album, a
+  contribution or a linked library). Read before a release to the Locked Folder takes the photos out of their albums.
+  */
+  @GenerateSql({ params: [[DummyValue.UUID]] })
+  async getUsersWhoSee(assetIds: string[]): Promise<string[]> {
+    if (assetIds.length === 0) {
+      return [];
     }
-    // A video half is the owner's too; checked again so a foreign id can never ride along.
-    const halves = [...owned].filter((id) => rows.every((row) => row.id !== id));
-    if (halves.length > 0) {
-      const ownedHalves = await this.db
-        .selectFrom('asset')
-        .select('asset.id')
-        .where('asset.id', 'in', halves)
-        .where('asset.ownerId', '=', asUuid(userId))
-        .execute();
-      const allowed = new Set(ownedHalves.map(({ id }) => id));
-      for (const id of halves) {
-        if (!allowed.has(id)) {
-          owned.delete(id);
-        }
-      }
-    }
-    return [...owned];
+    const ids = anyUuid(assetIds);
+    const { rows } = await sql<{ userId: string }>`
+      SELECT p."sharedWithId" AS "userId" FROM "partner" p INNER JOIN "asset" a ON a."ownerId" = p."sharedById"
+        WHERE a."id" = ${ids}
+      UNION SELECT au."userId" FROM "album_user" au INNER JOIN "album_asset" aa ON aa."albumId" = au."albumId"
+        WHERE aa."assetId" = ${ids}
+      UNION SELECT m."userId" FROM "shared_space_member" m WHERE m."spaceId" IN (
+        SELECT "spaceId" FROM "shared_space_asset" WHERE "assetId" = ${ids}
+        UNION SELECT "spaceId" FROM "album_space_asset" WHERE "assetId" = ${ids}
+        UNION SELECT l."spaceId" FROM "shared_space_album" l
+          INNER JOIN "album_asset" aa ON aa."albumId" = l."albumId" WHERE aa."assetId" = ${ids}
+        UNION SELECT l."spaceId" FROM "shared_space_library" l
+          INNER JOIN "asset" a ON a."libraryId" = l."libraryId" WHERE a."id" = ${ids})`.execute(this.db);
+    return rows.map(({ userId }) => userId);
+  }
+
+  /** Takes the photos out of every individual shared link, as the switch script's move to the Locked Folder does. */
+  @GenerateSql({ params: [[DummyValue.UUID]] })
+  async removeFromSharedLinks(assetIds: string[]): Promise<void> {
+    await this.db.deleteFrom('shared_link_asset').where('shared_link_asset.assetId', '=', anyUuid(assetIds)).execute();
   }
 
   /**
@@ -307,10 +307,6 @@ export class PrivateModeRepository {
         'album_space_asset',
         'shared_space_asset',
         'asset_face',
-        'memory_asset',
-        'asset_edit',
-        'asset_ocr',
-        'asset_metadata',
       ] as const) {
         await this.touch(tx, table, 'assetId', unmarked);
       }
@@ -326,10 +322,7 @@ export class PrivateModeRepository {
   who can't see it gets a stand-in picture of the same person, chosen when read (src/gallery/utils/person-viewer-reads.ts,
   `SharedSpaceService.getSpacePersonThumbnail`). Touching the rows re-sends them, so phones fetch the picture again.
   */
-  private async touchPeoplePicturedOn(db: Db, changed: string[]) {
-    if (changed.length === 0) {
-      return;
-    }
+  private async touchPeoplePicturedOn(db: Kysely<DB>, changed: string[]) {
     const faces = () => db.selectFrom('asset_face').select('asset_face.id').where('asset_face.assetId', 'in', changed);
     await db
       .updateTable('person')
@@ -355,10 +348,7 @@ export class PrivateModeRepository {
   stream (the stream no longer sends them: `spacePersonNotOnlyPrivate`). Unmarking sends them back
   (touchPeoplePicturedOn). Runs after the flag is written, in the same transaction.
   */
-  private async deleteSpacePeopleSeenOnlyOn(db: Db, marked: string[]) {
-    if (marked.length === 0) {
-      return;
-    }
+  private async deleteSpacePeopleSeenOnlyOn(db: Kysely<DB>, marked: string[]) {
     await db
       .insertInto('shared_space_person_audit')
       .columns(['spaceId', 'personId'])
@@ -383,7 +373,7 @@ export class PrivateModeRepository {
   space person face delete stream (the stream no longer sends them: `SharedSpacePersonFaceSync`). The links stay in
   the table; unmarking re-sends them (touchSpacePersonFaceLinksOn).
   */
-  private async deleteSpacePersonFaceLinksOn(db: Db, marked: string[]) {
+  private async deleteSpacePersonFaceLinksOn(db: Kysely<DB>, marked: string[]) {
     await db
       .insertInto('shared_space_person_face_audit')
       .columns(['spaceId', 'personId', 'assetFaceId'])
@@ -403,7 +393,7 @@ export class PrivateModeRepository {
   }
 
   /** Re-sends the space person face links of the unmarked photos: the no-op update moves their updateId (trigger). */
-  private async touchSpacePersonFaceLinksOn(db: Db, unmarked: string[]) {
+  private async touchSpacePersonFaceLinksOn(db: Kysely<DB>, unmarked: string[]) {
     await db
       .updateTable('shared_space_person_face')
       .set((eb) => ({ personId: eb.ref('shared_space_person_face.personId') }))
@@ -418,25 +408,26 @@ export class PrivateModeRepository {
   (src/gallery/utils/cover-stand-in.ts). The phones learn of a new stand-in only when the row changes, so this touches
   the albums and Spaces whose cover is one of `changed`, and those whose cover is private and that hold one of
   `changed` (their stand-in may be it). The Space arm follows every path a Space's stand-in can come from: its own
-  photos, its linked libraries, its Space albums and the album photos it holds.
+  photos, its linked libraries, its Space albums and the album photos it holds, as the asset_private_stand_in_touch
+  trigger does when a photo changes (src/schema/gallery-private-functions.ts).
   */
-  private async touchCoveredBy(db: Db, changed: string[]) {
-    const ids = changed.map((id) => asUuid(id));
+  private async touchCoveredBy(db: Kysely<DB>, changed: string[]) {
+    const ids = anyUuid(changed);
     await sql`UPDATE "album" SET "updatedAt" = clock_timestamp()
-      WHERE "albumThumbnailAssetId" IN (${sql.join(ids)})
+      WHERE "albumThumbnailAssetId" = ${ids}
         OR ("albumThumbnailAssetId" IN (SELECT "assetId" FROM "asset_private")
-          AND "id" IN (SELECT "albumId" FROM "album_asset" WHERE "assetId" IN (${sql.join(ids)})))`.execute(db);
+          AND "id" IN (SELECT "albumId" FROM "album_asset" WHERE "assetId" = ${ids}))`.execute(db);
     // Every path a Space's stand-in comes from (spaceCoverForSync): direct, a linked library, a Space album.
     await sql`UPDATE "shared_space" SET "updatedAt" = clock_timestamp()
-      WHERE "thumbnailAssetId" IN (${sql.join(ids)})
+      WHERE "thumbnailAssetId" = ${ids}
         OR ("thumbnailAssetId" IN (SELECT "assetId" FROM "asset_private")
           AND "id" IN (
-            SELECT "spaceId" FROM "shared_space_asset" WHERE "assetId" IN (${sql.join(ids)})
+            SELECT "spaceId" FROM "shared_space_asset" WHERE "assetId" = ${ids}
             UNION SELECT l."spaceId" FROM "shared_space_library" l
-              INNER JOIN "asset" a ON a."libraryId" = l."libraryId" WHERE a."id" IN (${sql.join(ids)})
+              INNER JOIN "asset" a ON a."libraryId" = l."libraryId" WHERE a."id" = ${ids}
             UNION SELECT l."spaceId" FROM "shared_space_album" l
-              INNER JOIN "album_asset" aa ON aa."albumId" = l."albumId" WHERE aa."assetId" IN (${sql.join(ids)})
-            UNION SELECT "spaceId" FROM "album_space_asset" WHERE "assetId" IN (${sql.join(ids)})))`.execute(db);
+              INNER JOIN "album_asset" aa ON aa."albumId" = l."albumId" WHERE aa."assetId" = ${ids}
+            UNION SELECT "spaceId" FROM "album_space_asset" WHERE "assetId" = ${ids}))`.execute(db);
   }
 
   /**
@@ -444,7 +435,7 @@ export class PrivateModeRepository {
   stack again when its stand-in changes, and the members again when the stack folds to one photo or unfolds
   (src/gallery/utils/stack-stand-in.ts). The stored primary is never changed.
   */
-  private async touchStacksOf(db: Db, ids: string[]) {
+  private async touchStacksOf(db: Kysely<DB>, ids: string[]) {
     const stackIds = db
       .selectFrom('asset')
       .select('asset.stackId')
@@ -455,11 +446,20 @@ export class PrivateModeRepository {
       .set({ updatedAt: sql`clock_timestamp()` })
       .where('stack.id', 'in', stackIds)
       .execute();
+    // A member another transaction is writing is skipped: its trigger waits for the stack touched above, and its own
+    // write re-sends it.
     await db
       .updateTable('asset')
       .set({ updatedAt: sql`clock_timestamp()` })
-      .where('asset.stackId', 'in', stackIds)
-      .where('asset.id', 'not in', ids)
+      .where('asset.id', 'in', (eb) =>
+        eb
+          .selectFrom('asset as member')
+          .select('member.id')
+          .where('member.stackId', 'in', stackIds)
+          .where('member.id', 'not in', ids)
+          .forNoKeyUpdate()
+          .skipLocked(),
+      )
       .execute();
   }
 
@@ -469,7 +469,7 @@ export class PrivateModeRepository {
   ack a later row of another writer; a watermark stamped early would then sit below that ack and never be sent. Stamping
   last leaves only the commit itself, as for Immich's own one-statement writes.
   */
-  private async stampLast(db: Db, ids: string[], marking: boolean) {
+  private async stampLast(db: Kysely<DB>, ids: string[], marking: boolean) {
     await this.touch(db, 'asset', 'id', ids);
     if (marking) {
       await db
@@ -481,77 +481,20 @@ export class PrivateModeRepository {
   }
 
   /** Bumps `updateId` through each table's updated_at trigger, so the sync streams send the rows again. */
-  private async touch(db: Db, table: TouchedTable, column: 'id' | 'assetId', ids: string[]) {
-    await sql`UPDATE ${sql.table(table)} SET "updatedAt" = clock_timestamp() WHERE ${sql.ref(column)} IN (${sql.join(
-      ids.map((id) => asUuid(id)),
-    )})`.execute(db);
+  private async touch(db: Kysely<DB>, table: keyof DB, column: 'id' | 'assetId', ids: string[]) {
+    await sql`UPDATE ${sql.table(table)} SET "updatedAt" = clock_timestamp() WHERE ${sql.ref(column)} = ${anyUuid(ids)}`.execute(
+      db,
+    );
   }
 
   /**
-The #757 purges (SharedSpaceRepository.emit*VisibilityPurge), written in the caller's transaction: one tombstone per
-Space, Space album and Space-linked library edge, so members' phones drop the photo. Idempotent; the getDeletes arms
-deliver them only to members who can see the edge.
-*/
-  private async purgeSpaceEdges(db: Db, assetIds: string[]) {
-    await db
-      .insertInto('shared_space_asset_audit')
-      .columns(['spaceId', 'assetId'])
-      .expression(
-        db
-          .selectFrom('shared_space_asset')
-          .select(['shared_space_asset.spaceId', 'shared_space_asset.assetId'])
-          .where('shared_space_asset.assetId', 'in', assetIds),
-      )
-      .execute();
-    await db
-      .insertInto('shared_space_album_asset_audit')
-      .columns(['albumId', 'assetId'])
-      .expression(
-        db
-          .selectFrom('album_asset')
-          .select(['album_asset.albumId', 'album_asset.assetId'])
-          .where('album_asset.assetId', 'in', assetIds)
-          .where('album_asset.albumId', 'in', (eb) =>
-            eb.selectFrom('shared_space_album').select('shared_space_album.albumId'),
-          ),
-      )
-      .execute();
-    await db
-      .insertInto('album_space_asset_audit')
-      .columns(['albumId', 'assetId'])
-      .expression(
-        db
-          .selectFrom('album_space_asset')
-          .select(['album_space_asset.albumId', 'album_space_asset.assetId'])
-          .where('album_space_asset.assetId', 'in', assetIds),
-      )
-      .execute();
-    await db
-      .insertInto('shared_space_library_asset_audit')
-      .columns(['libraryId', 'assetId'])
-      .expression(
-        db
-          .selectFrom('asset')
-          .select(['asset.libraryId as libraryId', 'asset.id as assetId'])
-          .where('asset.id', 'in', assetIds)
-          .where('asset.libraryId', 'is not', null)
-          .where('asset.libraryId', 'in', (eb) =>
-            eb.selectFrom('shared_space_library').select('shared_space_library.libraryId'),
-          ),
-      )
-      .$narrowType<{ libraryId: string }>()
-      .execute();
+  The #757 purges (`purgeSpace*Edges`), written in the caller's transaction: one tombstone per Space, Space album
+  and Space-linked library edge, so members' phones drop the photo. Idempotent; the getDeletes arms deliver them only
+  to members who can see the edge.
+  */
+  private async purgeSpaceEdges(db: Kysely<DB>, assetIds: string[]) {
+    for (const purge of [purgeSpaceAssetEdges, purgeSpaceAlbumAssetEdges, purgeSpaceLibraryAssetEdges]) {
+      await purge(db, assetIds);
+    }
   }
 }
-
-type TouchedTable =
-  | 'asset'
-  | 'asset_exif'
-  | 'album_asset'
-  | 'album_space_asset'
-  | 'shared_space_asset'
-  | 'asset_face'
-  | 'memory_asset'
-  | 'asset_edit'
-  | 'asset_ocr'
-  | 'asset_metadata';

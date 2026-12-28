@@ -6,7 +6,7 @@ import type { AuthDto } from 'src/dtos/auth.dto.js';
 import type { SystemConfig } from 'src/dtos/config.dto.js';
 import type { SpatialSceneRepository } from 'src/gallery/repositories/spatial-scene.repository.js';
 import { checkAssetEditAccess } from 'src/gallery/utils/access-grants.js';
-import { privateViewerArgs } from 'src/gallery/utils/private-where.js';
+import { privateViewerOptionArgs } from 'src/gallery/utils/private-where.js';
 import { isSpatialSceneEnabled, isSpatialSceneOffered } from 'src/gallery/utils/spatial-scene.js';
 import {
   fillFromUploader,
@@ -155,7 +155,7 @@ const applyResolvedPersonMetadata = async (
     people,
     identityByPersonId,
     resolve: (identityId) =>
-      deps.faceIdentity.getResolvedPersonByIdentityId(auth.user.id, identityId, ...privateViewerArgs(auth)),
+      deps.faceIdentity.getResolvedPersonByIdentityId(auth.user.id, identityId, ...privateViewerOptionArgs(auth)),
   });
 };
 

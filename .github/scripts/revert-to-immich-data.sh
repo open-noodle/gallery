@@ -233,7 +233,7 @@ seed() {
 
   # A private photo, in an album of the owner's and on a plain link of theirs. Gallery shows it to neither; Immich has
   # no private mode, so the revert moves it to the owner's Locked Folder and takes it out of both
-  # (scripts/revert-to-immich.sql, 0c; specs/2026-12-27-private-mode-design.md).
+  # (scripts/revert-to-immich.sql, 0b; specs/2026-12-27-private-mode-design.md).
   local private_photo private_album private_link_id private_link
   private_photo=$(upload "$owner" "$media/176x132.jpg")
   private_album=$(api POST /albums "$owner" "{\"albumName\":\"Private album\",\"assetIds\":[\"$private_photo\"]}" | jq -r .id)

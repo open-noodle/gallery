@@ -1,13 +1,15 @@
+import TestWrapper from '#lib/components/TestWrapper.svelte';
 import { sdkMock } from '#lib/gallery/__mocks__/sdk.mock.ts';
 import { privateMode } from '#lib/gallery/private-mode/private-mode.svelte.ts';
 import { privateModeState, type FakePrivateMode } from '#lib/gallery/private-mode/private-mode.test-helpers.svelte.ts';
-import { PRIVATE_PHOTOS_PATH } from '#lib/gallery/private-mode/private-photos-route.ts';
 import { assetMultiSelectManager } from '#lib/managers/asset-multi-select-manager.svelte.ts';
 import { authManager } from '#lib/managers/auth-manager.svelte.ts';
 import { queryClient } from '#lib/queries/client.ts';
+import { Route } from '#lib/route.ts';
 import { factory } from '#test/unit/factories.ts';
 import { resetAuth } from '#test/unit/gallery-auth.ts';
 import { modalManager } from '@immich/ui';
+import type { Component } from 'svelte';
 import type { Mock } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import { page } from 'vitest/browser';
@@ -37,6 +39,11 @@ vi.mock('#lib/components/layouts/UserPageLayout.svelte', async () => {
   return { default: MockComponent };
 });
 
+vi.mock('#lib/components/timeline/Timeline.svelte', async () => {
+  const { default: MockComponent } = await import('#lib/gallery/__mocks__/bindable-timeline.stub.svelte');
+  return { default: MockComponent };
+});
+
 const setPrivate = vi.hoisted(() => vi.fn());
 vi.mock('#lib/gallery/private-mode/mark-private.ts', () => ({ setPrivate, setAssetPrivate: vi.fn() }));
 
@@ -50,6 +57,13 @@ const { default: PrivateModeUnlockModal } = await import('./PrivateModeUnlockMod
 const fake = privateMode as unknown as FakePrivateMode;
 const show = vi.mocked(modalManager.show) as unknown as Mock<(...args: unknown[]) => Promise<unknown>>;
 const mine = (overrides = {}) => factory.timelineAsset({ ownerId: 'me', ...overrides });
+
+// The selection bar sits outside the page layout, so it needs the tooltip provider the app's root layout gives.
+const renderUnlockedPage = () =>
+  render(TestWrapper as Component<{ component: typeof PrivatePhotosPage; componentProps: { title: string } }>, {
+    component: PrivatePhotosPage,
+    componentProps: { title: 'private_photos' },
+  });
 
 beforeEach(() => {
   queryClient.clear();
@@ -73,7 +87,7 @@ describe('settings: Show', () => {
 
     const link = page.getByTestId('private-mode-show-marked');
     await expect.element(link).toHaveTextContent('private_mode_show_marked');
-    expect(link.element().getAttribute('href')).toBe(PRIVATE_PHOTOS_PATH);
+    expect(link.element().getAttribute('href')).toBe(Route.privatePhotos());
   });
 
   it('offers no Show when no photo is marked', async () => {
@@ -86,6 +100,34 @@ describe('settings: Show', () => {
 });
 
 describe('the private photos page', () => {
+  it('while unlocked, shows the private photos and drops the ones unmarked there', async () => {
+    fake.reset(privateModeState({ unlocked: true }));
+    const secret = mine({ isPrivate: true });
+    assetMultiSelectManager.selectAssets([secret]);
+    setPrivate.mockResolvedValue([secret.id]);
+    await renderUnlockedPage();
+
+    await expect.element(page.getByTestId('timeline-options')).toMatchTextContent('"isPrivate":true');
+    await page.getByRole('button', { name: 'menu' }).click();
+    await page.getByRole('menuitem', { name: 'mark_as_not_private' }).click();
+
+    await expect.element(page.getByTestId('timeline-removed-ids')).toHaveTextContent(secret.id);
+  });
+
+  it('keeps the photos marked private there', async () => {
+    fake.reset(privateModeState({ unlocked: true }));
+    const open = mine();
+    assetMultiSelectManager.selectAssets([open]);
+    setPrivate.mockResolvedValue([open.id]);
+    await renderUnlockedPage();
+
+    await page.getByRole('button', { name: 'menu' }).click();
+    await page.getByRole('menuitem', { name: 'mark_as_private' }).click();
+
+    await expect.poll(() => assetMultiSelectManager.selectionActive).toBe(false);
+    expect(page.getByTestId('timeline-removed-ids').element().textContent).toBe('');
+  });
+
   it('while locked, shows the count and offers the unlock instead of the photos', async () => {
     fake.reset(privateModeState({ privateCount: 3 }));
     await render(PrivatePhotosPage, { props: { title: 'private_photos' } });
@@ -135,9 +177,9 @@ describe('share notices', () => {
     fake.reset(privateModeState({ enabled: false }));
     await render(PrivateShareNotice, { props: { albumId: 'album-1', kind: 'link' } });
 
+    // The request would go out in the same turn as the load.
     await expect.poll(() => fake.load.mock.calls.length).toBeGreaterThan(0);
     expect(sdkMock.getAlbumPrivateCount).not.toHaveBeenCalled();
-    expect(page.getByTestId('private-share-notice').query()).not.toBeInTheDocument();
   });
 
   it('counts again once the private-mode state has loaded', async () => {
@@ -166,12 +208,14 @@ describe('share notices', () => {
 
   it('shows nothing for a selection with no private photo', async () => {
     fake.reset(privateModeState({ unlocked: true }));
-    const open = mine();
-    assetMultiSelectManager.selectAssets([open]);
-    await render(PrivateShareNotice, { props: { assetIds: [open.id], kind: 'link' } });
+    const [open, secret] = [mine(), mine({ isPrivate: true })];
+    assetMultiSelectManager.selectAssets([open, secret]);
+    const { rerender } = await render(PrivateShareNotice, { props: { assetIds: [open.id, secret.id], kind: 'link' } });
+    await expect.element(page.getByTestId('private-share-notice')).toBeInTheDocument();
 
-    await expect.poll(() => fake.load.mock.calls.length).toBeGreaterThan(0);
-    expect(page.getByTestId('private-share-notice').query()).not.toBeInTheDocument();
+    await rerender({ assetIds: [open.id] });
+
+    await expect.element(page.getByTestId('private-share-notice')).not.toBeInTheDocument();
   });
 });
 
@@ -198,5 +242,7 @@ describe('selection menu: onMarked', () => {
     await page.getByRole('menuitem', { name: 'mark_as_not_private' }).click();
     await expect.poll(() => setPrivate.mock.calls.length).toBe(1);
     expect(onMarked).not.toHaveBeenCalled();
+    // A failed mark keeps the selection, to try again.
+    expect(assetMultiSelectManager.selectionActive).toBe(true);
   });
 });

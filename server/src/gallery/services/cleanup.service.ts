@@ -115,21 +115,17 @@ export class CleanupService extends BaseService {
       }
 
       case 'space_hogs': {
-        return this.cleanupRepository.countQueue(
-          userId,
-          'space_hogs',
-          {
-            minSize: query.minSize ?? CLEANUP_SPACE_HOG_DEFAULT_MIN_SIZE,
-            type: query.type ?? 'all',
-          },
-          viewer,
-        );
+        return this.cleanupRepository.countQueue(userId, 'space_hogs', {
+          minSize: query.minSize ?? CLEANUP_SPACE_HOG_DEFAULT_MIN_SIZE,
+          type: query.type ?? 'all',
+          privateViewer: viewer,
+        });
       }
 
       case 'blurry':
       case 'screenshots': {
         const [totals, analysedPercent] = await Promise.all([
-          this.cleanupRepository.countQueue(userId, queue, query, viewer),
+          this.cleanupRepository.countQueue(userId, queue, { ...query, privateViewer: viewer }),
           this.cleanupRepository.getAnalysedPercent(userId, queue === 'blurry' ? 'image' : 'all', viewer),
         ]);
         return { ...totals, analysedPercent };
@@ -191,36 +187,30 @@ export class CleanupService extends BaseService {
     switch (queue) {
       case 'space_hogs': {
         const cursor = query.cursor ? decodeSizeIdCursor(query.cursor) : undefined;
-        page = await this.cleanupRepository.getSpaceHogs(
-          userId,
-          {
-            cursor,
-            limit,
-            type: query.type ?? 'all',
-            minSize: query.minSize ?? CLEANUP_SPACE_HOG_DEFAULT_MIN_SIZE,
-          },
-          viewer,
-        );
+        page = await this.cleanupRepository.getSpaceHogs(userId, {
+          cursor,
+          limit,
+          type: query.type ?? 'all',
+          minSize: query.minSize ?? CLEANUP_SPACE_HOG_DEFAULT_MIN_SIZE,
+          privateViewer: viewer,
+        });
         break;
       }
       case 'screenshots': {
         const cursor = query.cursor ? decodeDateIdCursor(query.cursor) : undefined;
-        page = await this.cleanupRepository.getScreenshots(userId, { cursor, limit }, viewer);
+        page = await this.cleanupRepository.getScreenshots(userId, { cursor, limit, privateViewer: viewer });
         break;
       }
       case 'blurry': {
         const cursor = query.cursor ? decodeDateIdCursor(query.cursor) : undefined;
-        page = await this.cleanupRepository.getBlurry(
-          userId,
-          {
-            cursor,
-            limit,
-            strictness: query.strictness ?? CLEANUP_BLURRY_DEFAULTS.strictness,
-            reason: query.reason ?? CLEANUP_BLURRY_DEFAULTS.reason,
-            hideFaces: query.hideFaces ?? CLEANUP_BLURRY_DEFAULTS.hideFaces,
-          },
-          viewer,
-        );
+        page = await this.cleanupRepository.getBlurry(userId, {
+          cursor,
+          limit,
+          strictness: query.strictness ?? CLEANUP_BLURRY_DEFAULTS.strictness,
+          reason: query.reason ?? CLEANUP_BLURRY_DEFAULTS.reason,
+          hideFaces: query.hideFaces ?? CLEANUP_BLURRY_DEFAULTS.hideFaces,
+          privateViewer: viewer,
+        });
         break;
       }
     }
@@ -257,11 +247,12 @@ export class CleanupService extends BaseService {
   ): Promise<{ rows: BurstRow[]; reachedEnd: boolean; lookahead?: BurstRow[] }> {
     const query = (options: { cursorT?: string; id?: string }) => {
       stats.queries++;
-      return this.cleanupRepository.getBurstWindow(
-        userId,
-        { afterLocalDateTime: options.cursorT, afterId: options.id, limit: CLEANUP_BURST_WINDOW },
-        viewer,
-      );
+      return this.cleanupRepository.getBurstWindow(userId, {
+        afterLocalDateTime: options.cursorT,
+        afterId: options.id,
+        limit: CLEANUP_BURST_WINDOW,
+        privateViewer: viewer,
+      });
     };
 
     let window = lookahead ?? (await query(after));

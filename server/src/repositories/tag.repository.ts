@@ -87,7 +87,8 @@ export class TagRepository {
   }
 
   // The tag explorer lists tags for assets a user can actually see: their own tags, plus tags on any
-  // asset shared with them through a space they are a member of (issue #647).
+  // asset shared with them through a space they are a member of (issue #647). Private mode: another
+  // member's tag is listed only through a photo that is not private.
   private ownedOrSpaceAccessible(eb: ExpressionBuilder<DB, 'tag'>, userId: string) {
     return eb.or([
       eb('tag.userId', '=', asUuid(userId)),
@@ -97,7 +98,6 @@ export class TagRepository {
           .innerJoin('asset', 'asset.id', 'tag_asset.assetId')
           .whereRef('tag_asset.tagId', '=', 'tag.id')
           .where((eb) => sharedWithViewer(eb, { scope: { memberUserId: userId }, albumTimelineGate: 'none' }))
-          // Private mode: another member's tag is listed only through a photo that is not private.
           .where(notPrivateWhere(undefined)),
       ),
     ]);

@@ -1,4 +1,4 @@
-import { Kysely } from 'kysely';
+import { Kysely, sql } from 'kysely';
 import { AlbumUserRole, AssetStatus, SharedSpaceRole, SyncEntityType, SyncRequestType } from 'src/enum.js';
 import { PrivateModeRepository } from 'src/gallery/repositories/private-mode.repository.js';
 import { DB } from 'src/schema/index.js';
@@ -14,7 +14,8 @@ the row is touched, whatever path the photo is in the Space by. Albums and Space
 Immich's own and are not touched (the controls).
 
 Mutation-checked once each: with the trigger's album arm, its Space library path, the before-delete trigger or the
-statement trigger's member touch removed, or the library path removed from `touchCoveredBy`, the case it covers failed.
+statement trigger's member touch removed, or the library path removed from `touchCoveredBy`, the case it covers failed;
+with the trigger waiting for members another transaction is writing (no SKIP LOCKED), the concurrent case failed.
 */
 
 let defaultDatabase: Kysely<DB>;
@@ -180,6 +181,50 @@ describe('cover stand-ins on phones', () => {
       .execute();
     const redated = await ctx.syncStream(viewer.auth, types);
     expect(spaceCovers(redated)).toEqual({ [space]: m });
+  });
+
+  it('two photos of a stack holding a private photo change at once: neither waits for the other, and the stack comes again', async () => {
+    const { ctx, owner, privateMode, photo } = await setup();
+    const [p, a, b] = [await photo(1), await photo(2), await photo(3)];
+    await ctx.newStack({ ownerId: owner.user.id }, [p, a, b]);
+    await privateMode.markPrivate([p]);
+    const types = [SyncRequestType.StacksV1, SyncRequestType.AssetsV2];
+    await ctx.syncAckAll(owner.auth, await ctx.syncStream(owner.auth, types));
+
+    // b is being written by another transaction, whose trigger will wait for the stack a's trigger touches. Waiting for
+    // b in turn would deadlock; the lock timeout turns that wait into a failure here.
+    let release!: () => void;
+    const released = new Promise<void>((resolve) => (release = resolve));
+    let hold!: () => void;
+    const held = new Promise<void>((resolve) => (hold = resolve));
+    const other = defaultDatabase.transaction().execute(async (tx) => {
+      await sql`SELECT 1 FROM "asset" WHERE "id" = ${b} FOR NO KEY UPDATE`.execute(tx);
+      hold();
+      await released;
+      await tx
+        .updateTable('asset')
+        .set({ fileCreatedAt: at(5) })
+        .where('id', '=', b)
+        .execute();
+    });
+    await held;
+    const first = defaultDatabase.transaction().execute(async (tx) => {
+      await sql`SET LOCAL lock_timeout = '5s'`.execute(tx);
+      await tx
+        .updateTable('asset')
+        .set({ fileCreatedAt: at(6) })
+        .where('id', '=', a)
+        .execute();
+    });
+    const results = await Promise.allSettled([first.finally(release), other]);
+    expect(results.map(({ status }) => status)).toEqual(['fulfilled', 'fulfilled']);
+
+    const events = await ctx.syncStream(owner.auth, types);
+    const assets = events
+      .filter(({ type }) => type === SyncEntityType.AssetV2)
+      .map(({ data }) => (data as { id: string }).id);
+    expect(assets.toSorted()).toEqual([p, a, b].toSorted());
+    expect(events.filter(({ type }) => type === SyncEntityType.StackV1)).toHaveLength(1);
   });
 
   it('deleting photos of a stack holding a private photo re-sends what is left of it; a stack with nothing private stays', async () => {

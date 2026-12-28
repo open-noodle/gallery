@@ -83,24 +83,44 @@ select
       "asset_private"."assetId" = "stack"."primaryAssetId"
   ) as "primaryShown",
   (
-    exists (
-      (
-        select
-          1 as "one"
-        from
-          "asset" as "member"
-        where
-          "member"."stackId" = "stack"."id"
-          and "member"."deletedAt" is null
-          and "member"."visibility" in ('timeline', 'archive')
-          and not not exists (
-            select
-              1 as "private"
-            from
-              "asset_private"
-            where
-              "asset_private"."assetId" = "member"."id"
-          )
+    (
+      exists (
+        (
+          select
+            1 as "one"
+          from
+            "asset" as "member"
+          where
+            "member"."stackId" = "stack"."id"
+            and "member"."deletedAt" is null
+            and "member"."visibility" in ('timeline', 'archive')
+            and not not exists (
+              select
+                1 as "private"
+              from
+                "asset_private"
+              where
+                "asset_private"."assetId" = "member"."id"
+            )
+        )
+      )
+      or exists (
+        (
+          select
+            1 as "one"
+          from
+            "stack" as "folded"
+          where
+            "folded"."id" = "stack"."id"
+            and not not exists (
+              select
+                1 as "private"
+              from
+                "asset_private"
+              where
+                "asset_private"."assetId" = "folded"."primaryAssetId"
+            )
+        )
       )
     )
     and (
@@ -269,24 +289,44 @@ select
       "asset_private"."assetId" = "stack"."primaryAssetId"
   ) as "primaryShown",
   (
-    exists (
-      (
-        select
-          1 as "one"
-        from
-          "asset" as "member"
-        where
-          "member"."stackId" = "stack"."id"
-          and "member"."deletedAt" is null
-          and "member"."visibility" in ('timeline', 'archive')
-          and not not exists (
-            select
-              1 as "private"
-            from
-              "asset_private"
-            where
-              "asset_private"."assetId" = "member"."id"
-          )
+    (
+      exists (
+        (
+          select
+            1 as "one"
+          from
+            "asset" as "member"
+          where
+            "member"."stackId" = "stack"."id"
+            and "member"."deletedAt" is null
+            and "member"."visibility" in ('timeline', 'archive')
+            and not not exists (
+              select
+                1 as "private"
+              from
+                "asset_private"
+              where
+                "asset_private"."assetId" = "member"."id"
+            )
+        )
+      )
+      or exists (
+        (
+          select
+            1 as "one"
+          from
+            "stack" as "folded"
+          where
+            "folded"."id" = "stack"."id"
+            and not not exists (
+              select
+                1 as "private"
+              from
+                "asset_private"
+              where
+                "asset_private"."assetId" = "folded"."primaryAssetId"
+            )
+        )
       )
     )
     and (
@@ -362,6 +402,317 @@ from
   "stack"
 where
   "stack"."ownerId" = $3
+
+-- StackRepository.search (with privateViewer)
+select
+  "stack".*,
+  (
+    select
+      coalesce(json_agg(agg), '[]')
+    from
+      (
+        select
+          "asset".*,
+          coalesce(
+            (
+              select
+                "asset_video_trim"."duration"
+              from
+                "asset_video_trim"
+              where
+                "asset_video_trim"."assetId" = "asset"."id"
+            ),
+            "asset"."duration"
+          ) as "duration",
+          to_json("exifInfo") as "exifInfo",
+          exists (
+            select
+              1 as "exists"
+            from
+              "asset_favorite"
+            where
+              "asset_favorite"."assetId" = "asset"."id"
+              and "asset_favorite"."userId" = $1::uuid
+          ) as "isFavoriteForUser"
+        from
+          "asset"
+          inner join lateral (
+            select
+              "asset_exif"."assetId",
+              "asset_exif"."autoStackId",
+              "asset_exif"."city",
+              "asset_exif"."country",
+              "asset_exif"."dateTimeOriginal",
+              "asset_exif"."description",
+              "asset_exif"."exifImageHeight",
+              "asset_exif"."exifImageWidth",
+              "asset_exif"."exposureTime",
+              "asset_exif"."fileSizeInByte",
+              "asset_exif"."fNumber",
+              "asset_exif"."focalLength",
+              "asset_exif"."fps",
+              "asset_exif"."iso",
+              "asset_exif"."latitude",
+              "asset_exif"."lensModel",
+              "asset_exif"."livePhotoCID",
+              "asset_exif"."longitude",
+              "asset_exif"."make",
+              "asset_exif"."model",
+              "asset_exif"."modifyDate",
+              "asset_exif"."orientation",
+              "asset_exif"."projectionType",
+              "asset_exif"."rating",
+              "asset_exif"."state",
+              "asset_exif"."tags",
+              "asset_exif"."timeZone"
+            from
+              "asset_exif"
+            where
+              "asset_exif"."assetId" = "asset"."id"
+          ) as "exifInfo" on true
+        where
+          "asset"."deletedAt" is null
+          and "asset"."stackId" = "stack"."id"
+          and not exists (
+            select
+              1 as "private"
+            from
+              "asset_private"
+            where
+              "asset_private"."assetId" = "asset"."id"
+              and (
+                "asset"."ownerId" <> $2::uuid
+                or not exists (
+                  select
+                    1 as "unlocked"
+                  from
+                    "session_private_unlock"
+                  where
+                    "session_private_unlock"."sessionId" = $3::uuid
+                    and (
+                      "session_private_unlock"."expiresAt" is null
+                      or "session_private_unlock"."expiresAt" > now()
+                    )
+                )
+              )
+          )
+          and "asset"."visibility" in ('archive', 'timeline')
+        order by
+          "asset"."fileCreatedAt" asc
+      ) as agg
+  ) as "assets",
+  not exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "stack"."primaryAssetId"
+      and (
+        "stack"."ownerId" <> $4::uuid
+        or not exists (
+          select
+            1 as "unlocked"
+          from
+            "session_private_unlock"
+          where
+            "session_private_unlock"."sessionId" = $5::uuid
+            and (
+              "session_private_unlock"."expiresAt" is null
+              or "session_private_unlock"."expiresAt" > now()
+            )
+        )
+      )
+  ) as "primaryShown",
+  (
+    (
+      exists (
+        (
+          select
+            1 as "one"
+          from
+            "asset" as "member"
+          where
+            "member"."stackId" = "stack"."id"
+            and "member"."deletedAt" is null
+            and "member"."visibility" in ('timeline', 'archive')
+            and not not exists (
+              select
+                1 as "private"
+              from
+                "asset_private"
+              where
+                "asset_private"."assetId" = "member"."id"
+                and (
+                  "member"."ownerId" <> $6::uuid
+                  or not exists (
+                    select
+                      1 as "unlocked"
+                    from
+                      "session_private_unlock"
+                    where
+                      "session_private_unlock"."sessionId" = $7::uuid
+                      and (
+                        "session_private_unlock"."expiresAt" is null
+                        or "session_private_unlock"."expiresAt" > now()
+                      )
+                  )
+                )
+            )
+        )
+      )
+      or exists (
+        (
+          select
+            1 as "one"
+          from
+            "stack" as "folded"
+          where
+            "folded"."id" = "stack"."id"
+            and not not exists (
+              select
+                1 as "private"
+              from
+                "asset_private"
+              where
+                "asset_private"."assetId" = "folded"."primaryAssetId"
+                and (
+                  "folded"."ownerId" <> $8::uuid
+                  or not exists (
+                    select
+                      1 as "unlocked"
+                    from
+                      "session_private_unlock"
+                    where
+                      "session_private_unlock"."sessionId" = $9::uuid
+                      and (
+                        "session_private_unlock"."expiresAt" is null
+                        or "session_private_unlock"."expiresAt" > now()
+                      )
+                  )
+                )
+            )
+        )
+      )
+    )
+    and (
+      (
+        select
+          count(*) as "count"
+        from
+          "asset" as "member"
+        where
+          "member"."stackId" = "stack"."id"
+          and "member"."deletedAt" is null
+          and "member"."visibility" in ('timeline', 'archive')
+          and not exists (
+            select
+              1 as "private"
+            from
+              "asset_private"
+            where
+              "asset_private"."assetId" = "member"."id"
+              and (
+                "member"."ownerId" <> $10::uuid
+                or not exists (
+                  select
+                    1 as "unlocked"
+                  from
+                    "session_private_unlock"
+                  where
+                    "session_private_unlock"."sessionId" = $11::uuid
+                    and (
+                      "session_private_unlock"."expiresAt" is null
+                      or "session_private_unlock"."expiresAt" > now()
+                    )
+                )
+              )
+          )
+      )
+    ) < 2
+  ) as "folded",
+  case
+    when not exists (
+      select
+        1 as "private"
+      from
+        "asset_private"
+      where
+        "asset_private"."assetId" = "stack"."primaryAssetId"
+        and (
+          "stack"."ownerId" <> $12::uuid
+          or not exists (
+            select
+              1 as "unlocked"
+            from
+              "session_private_unlock"
+            where
+              "session_private_unlock"."sessionId" = $13::uuid
+              and (
+                "session_private_unlock"."expiresAt" is null
+                or "session_private_unlock"."expiresAt" > now()
+              )
+          )
+        )
+    ) then "stack"."primaryAssetId"
+    else (
+      (
+        select
+          "member"."id"
+        from
+          "asset" as "member"
+        where
+          "member"."stackId" = "stack"."id"
+          and "member"."deletedAt" is null
+          and "member"."visibility" in ('timeline', 'archive')
+          and not exists (
+            select
+              1 as "private"
+            from
+              "asset_private"
+            where
+              "asset_private"."assetId" = "member"."id"
+              and (
+                "member"."ownerId" <> $14::uuid
+                or not exists (
+                  select
+                    1 as "unlocked"
+                  from
+                    "session_private_unlock"
+                  where
+                    "session_private_unlock"."sessionId" = $15::uuid
+                    and (
+                      "session_private_unlock"."expiresAt" is null
+                      or "session_private_unlock"."expiresAt" > now()
+                    )
+                )
+              )
+          )
+        order by
+          case
+            when "member"."visibility" = (
+              (
+                select
+                  "stored"."visibility"
+                from
+                  "asset" as "stored"
+                where
+                  "stored"."id" = "stack"."primaryAssetId"
+              )
+            ) then 0
+            else 1
+          end,
+          "member"."fileCreatedAt" asc,
+          "member"."id" asc
+        limit
+          $16
+      )
+    )
+  end as "standInId"
+from
+  "stack"
+where
+  "stack"."ownerId" = $17
 
 -- StackRepository.delete
 delete from "stack"
@@ -470,24 +821,44 @@ select
       "asset_private"."assetId" = "stack"."primaryAssetId"
   ) as "primaryShown",
   (
-    exists (
-      (
-        select
-          1 as "one"
-        from
-          "asset" as "member"
-        where
-          "member"."stackId" = "stack"."id"
-          and "member"."deletedAt" is null
-          and "member"."visibility" in ('timeline', 'archive')
-          and not not exists (
-            select
-              1 as "private"
-            from
-              "asset_private"
-            where
-              "asset_private"."assetId" = "member"."id"
-          )
+    (
+      exists (
+        (
+          select
+            1 as "one"
+          from
+            "asset" as "member"
+          where
+            "member"."stackId" = "stack"."id"
+            and "member"."deletedAt" is null
+            and "member"."visibility" in ('timeline', 'archive')
+            and not not exists (
+              select
+                1 as "private"
+              from
+                "asset_private"
+              where
+                "asset_private"."assetId" = "member"."id"
+            )
+        )
+      )
+      or exists (
+        (
+          select
+            1 as "one"
+          from
+            "stack" as "folded"
+          where
+            "folded"."id" = "stack"."id"
+            and not not exists (
+              select
+                1 as "private"
+              from
+                "asset_private"
+              where
+                "asset_private"."assetId" = "folded"."primaryAssetId"
+            )
+        )
       )
     )
     and (
@@ -675,24 +1046,44 @@ select
       "asset_private"."assetId" = "stack"."primaryAssetId"
   ) as "primaryShown",
   (
-    exists (
-      (
-        select
-          1 as "one"
-        from
-          "asset" as "member"
-        where
-          "member"."stackId" = "stack"."id"
-          and "member"."deletedAt" is null
-          and "member"."visibility" in ('timeline', 'archive')
-          and not not exists (
-            select
-              1 as "private"
-            from
-              "asset_private"
-            where
-              "asset_private"."assetId" = "member"."id"
-          )
+    (
+      exists (
+        (
+          select
+            1 as "one"
+          from
+            "asset" as "member"
+          where
+            "member"."stackId" = "stack"."id"
+            and "member"."deletedAt" is null
+            and "member"."visibility" in ('timeline', 'archive')
+            and not not exists (
+              select
+                1 as "private"
+              from
+                "asset_private"
+              where
+                "asset_private"."assetId" = "member"."id"
+            )
+        )
+      )
+      or exists (
+        (
+          select
+            1 as "one"
+          from
+            "stack" as "folded"
+          where
+            "folded"."id" = "stack"."id"
+            and not not exists (
+              select
+                1 as "private"
+              from
+                "asset_private"
+              where
+                "asset_private"."assetId" = "folded"."primaryAssetId"
+            )
+        )
       )
     )
     and (

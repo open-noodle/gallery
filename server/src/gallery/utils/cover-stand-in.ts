@@ -1,10 +1,8 @@
-/**
-Private mode: a stored cover (an album's `albumThumbnailAssetId`, a Space's `thumbnailAssetId`) keeps what was chosen,
-a private photo included; a viewer who cannot see the chosen photo gets a stand-in, chosen when read: the newest photo
-of the album or Space they can see (`fileCreatedAt` descending, then id), or none
-(specs/2026-12-27-private-mode-design.md, "Counts and covers"). The stand-in subquery sits behind a CASE, so Postgres
-runs it only for a row whose stored cover is hidden.
-*/
+// Private mode: a stored cover (an album's `albumThumbnailAssetId`, a Space's `thumbnailAssetId`) keeps what was
+// chosen, a private photo included; a viewer who cannot see the chosen photo gets a stand-in, chosen when read: the
+// newest photo of the album or Space they can see (`fileCreatedAt` descending, then id), or none
+// (specs/2026-12-27-private-mode-design.md, "Counts and covers"). The stand-in subquery sits behind a CASE, so Postgres
+// runs it only for a row whose stored cover is hidden.
 import { Expression, ExpressionBuilder, sql } from 'kysely';
 import type { AuthDto } from 'src/dtos/auth.dto.js';
 import { AssetType } from 'src/enum.js';

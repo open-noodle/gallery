@@ -1886,7 +1886,7 @@
   "private_mode_unlock_capped": "Administrator wyłączył dłuższe opcje.",
   "private_mode_unlock_for": "Odblokuj na",
   "private_mode_unlock_for_description": "Używa twojego kodu PIN (tego samego co dla folderu zablokowanego). Każda przeglądarka odblokowuje się osobno.",
-  "private_mode_unlock_prompt": "Wprowadź kod PIN. Prywatne zdjęcia pozostaną widoczne w tej przeglądarce przez {count, plural, one {# minutę} few {# minuty} other {# minut}} lub do ponownego zablokowania. Inne urządzenia pozostają zablokowane.",
+  "private_mode_unlock_prompt": "Wprowadź kod PIN. Prywatne zdjęcia pozostaną widoczne w tej przeglądarce przez {minutes, plural, one {# minutę} few {# minuty} other {# minut}} lub do ponownego zablokowania. Inne urządzenia pozostają zablokowane.",
   "private_mode_unlock_prompt_until_locked": "Wprowadź kod PIN. Prywatne zdjęcia pozostaną widoczne w tej przeglądarce do ponownego zablokowania. Inne urządzenia pozostają zablokowane.",
   "private_mode_unlocked_remaining": "Prywatne zdjęcia są widoczne jeszcze przez {minutes} min. Kliknij, aby je ukryć.",
   "private_mode_unlocked_until_locked": "Prywatne zdjęcia są widoczne do zablokowania. Kliknij, aby je ukryć.",

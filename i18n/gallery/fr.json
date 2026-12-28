@@ -1884,7 +1884,7 @@
   "private_mode_unlock_capped": "Votre administrateur a désactivé les durées plus longues.",
   "private_mode_unlock_for": "Déverrouiller pendant",
   "private_mode_unlock_for_description": "Utilise votre code PIN (le même que celui du dossier verrouillé). Chaque navigateur se déverrouille séparément.",
-  "private_mode_unlock_prompt": "Entrez votre code PIN. Les photos privées restent visibles dans ce navigateur pendant {count, plural, one {# minute} other {# minutes}}, ou jusqu’à ce que vous verrouilliez à nouveau. Les autres appareils restent verrouillés.",
+  "private_mode_unlock_prompt": "Entrez votre code PIN. Les photos privées restent visibles dans ce navigateur pendant {minutes, plural, one {# minute} other {# minutes}}, ou jusqu’à ce que vous verrouilliez à nouveau. Les autres appareils restent verrouillés.",
   "private_mode_unlock_prompt_until_locked": "Entrez votre code PIN. Les photos privées restent visibles dans ce navigateur jusqu’à ce que vous verrouilliez à nouveau. Les autres appareils restent verrouillés.",
   "private_mode_unlocked_remaining": "Les photos privées sont visibles encore {minutes} min. Cliquez pour les masquer.",
   "private_mode_unlocked_until_locked": "Les photos privées sont visibles jusqu’à ce que vous verrouilliez. Cliquez pour les masquer.",

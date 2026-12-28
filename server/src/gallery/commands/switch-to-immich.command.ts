@@ -1,5 +1,4 @@
 import { Command, CommandRunner, InquirerService, Option, Question, QuestionSet } from 'nest-commander';
-import { PrivatePhotosCommand } from 'src/gallery/commands/private-photos.command.js';
 import { GalleryDataCounts } from 'src/gallery/repositories/switch-to-immich.repository.js';
 import { SwitchRefusedError, SwitchToImmichService } from 'src/gallery/services/switch-to-immich.service.js';
 
@@ -14,7 +13,18 @@ type Options = {
   privateAsOrdinary?: boolean;
 };
 
-const describeCounts = (counts: GalleryDataCounts) => `
+const describePrivatePhotos = (count: number, asOrdinary: boolean) =>
+  asOrdinary
+    ? `
+Immich has no private mode: ${count} private photos stay as ordinary photos, and everyone they are shared with sees
+them again.
+`
+    : `
+Immich has no private mode: ${count} private photos go to their owners' Locked Folders, out of every
+album, unless you choose to leave them as ordinary photos that everyone they are shared with sees again.
+`;
+
+const describeCounts = (counts: GalleryDataCounts, privateAsOrdinary: boolean) => `
 This removes what only Gallery has:
   shared spaces: ${counts.spaces}
   user groups: ${counts.userGroups}
@@ -23,14 +33,7 @@ This removes what only Gallery has:
   photo adjustments: ${counts.imageAdjustments} (the original colours come back)
   and Gallery's own settings, such as classification categories.
 Full list: ${GUIDE}
-${
-  counts.privatePhotos > 0
-    ? `
-Immich has no private mode: ${counts.privatePhotos} private photos go to their owners' Locked Folders, out of every
-album, unless you choose to leave them as ordinary photos that everyone they are shared with sees again.
-`
-    : ''
-}
+${counts.privatePhotos > 0 ? describePrivatePhotos(counts.privatePhotos, privateAsOrdinary) : ''}
 Your ${counts.assets} photos and videos stay.
 `;
 
@@ -66,7 +69,7 @@ export class SwitchToImmichCommand extends CommandRunner {
   private async switch({ dryRun, yes, discardSpaces, keepFavorites = false, privateAsOrdinary = false }: Options) {
     const counts = await this.service.check();
     console.log('Checks passed: Gallery is stopped, and all files are on disk.');
-    console.log(describeCounts(counts));
+    console.log(describeCounts(counts, privateAsOrdinary));
     if (dryRun) {
       console.log('Dry run: nothing was changed.');
       return;
@@ -171,5 +174,4 @@ export const switchToImmichProviders = [
   PromptKeepSpacesQuestion,
   PromptPrivateToLockedQuestion,
   PromptLeaveGalleryQuestion,
-  PrivatePhotosCommand,
 ];

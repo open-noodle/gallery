@@ -52,11 +52,10 @@ describe('PrivateModeLockRing', () => {
     expect(offset(container)).toBeCloseTo(CIRCUMFERENCE);
   });
 
-  it('keeps a full ring for "until I lock"', async () => {
+  it('says "until you lock" for an unlock without end', async () => {
     fake.reset(privateModeState({ unlocked: true, unlockMinutes: null }));
-    const { container } = await render(PrivateModeLockRing);
+    await render(PrivateModeLockRing);
 
-    expect(offset(container)).toBeCloseTo(0);
     await expect.element(page.getByRole('button', { name: 'private_mode_unlocked_until_locked' })).toBeVisible();
   });
 

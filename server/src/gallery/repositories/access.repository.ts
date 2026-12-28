@@ -1,4 +1,4 @@
-import { sql, type ExpressionBuilder, type Kysely, type ReferenceExpression } from 'kysely';
+import { type ExpressionBuilder, type Kysely, type ReferenceExpression } from 'kysely';
 import { ChunkedSet, DummyValue, GenerateSql } from 'src/decorators.js';
 import { AssetVisibility, SharedSpaceRole } from 'src/enum.js';
 import { isPrivate, notPrivateFor, privateUnlocked, type PrivateViewer } from 'src/gallery/utils/asset-private.js';
@@ -662,29 +662,21 @@ export class AssetPrivateAccess {
       return { privateIds, ownedIds: new Set<string>(), sessionIds: [] as string[] };
     }
 
-    const [owned, sessions] = await Promise.all([
+    const [owned, unlocked] = await Promise.all([
       this.db
         .selectFrom('asset')
         .select('asset.id')
         .where('asset.id', 'in', [...privateIds])
         .where('asset.ownerId', '=', userId)
         .execute(),
-      this.db.selectFrom('session').select('session.id').where('session.userId', '=', userId).execute(),
+      this.db
+        .selectFrom('session')
+        .select('session.id')
+        .where('session.userId', '=', userId)
+        .where((eb) => privateUnlocked(asBaseEb(eb), eb.ref('session.id')))
+        .execute(),
     ]);
     const ownedIds = new Set(owned.map((row) => row.id));
-    if (ownedIds.size === 0 || sessions.length === 0) {
-      return { privateIds, ownedIds, sessionIds: [] as string[] };
-    }
-
-    const unlocked = (await this.db
-      .selectNoFrom((eb) =>
-        sessions.map(({ id }, index) => sql<boolean>`${privateUnlocked(asBaseEb(eb), id)}`.as(`s${index}`)),
-      )
-      .executeTakeFirstOrThrow()) as Record<string, boolean>;
-    return {
-      privateIds,
-      ownedIds,
-      sessionIds: sessions.filter((_, index) => unlocked[`s${index}`]).map(({ id }) => id),
-    };
+    return { privateIds, ownedIds, sessionIds: ownedIds.size === 0 ? [] : unlocked.map(({ id }) => id) };
   }
 }

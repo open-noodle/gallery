@@ -21,7 +21,6 @@
 
   let { onUndo, onMarked }: Props = $props();
 
-  // Pages without the top bar (an album, a person) have no lock ring to start it; once is enough, later calls do nothing.
   onMount(() => privateMode.load());
 
   const assets = $derived(assetMultiSelectManager.assets);
@@ -30,11 +29,10 @@
   const canUnmark = $derived(privateMode.unlocked && assets.some((asset) => privateMode.isPrivate(asset)));
 
   const mark = async (isPrivate: boolean) => {
-    const selected = [...assets];
-    assetMultiSelectManager.clear();
-    const ids = await setPrivate(selected, isPrivate, { onUndo });
+    const ids = await setPrivate([...assets], isPrivate, { onUndo });
     if (ids.length > 0) {
       onMarked?.(ids, isPrivate);
+      assetMultiSelectManager.clear();
     }
   };
 </script>

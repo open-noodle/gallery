@@ -1889,7 +1889,7 @@
   "private_mode_unlock_capped": "Your administrator has turned off the longer choices.",
   "private_mode_unlock_for": "Unlock for",
   "private_mode_unlock_for_description": "Uses your PIN (the same one as the Locked Folder). Each browser unlocks on its own.",
-  "private_mode_unlock_prompt": "Enter your PIN. Private photos stay visible in this browser for {count, plural, one {# minute} other {# minutes}}, or until you lock again. Other devices stay locked.",
+  "private_mode_unlock_prompt": "Enter your PIN. Private photos stay visible in this browser for {minutes, plural, one {# minute} other {# minutes}}, or until you lock again. Other devices stay locked.",
   "private_mode_unlock_prompt_until_locked": "Enter your PIN. Private photos stay visible in this browser until you lock again. Other devices stay locked.",
   "private_mode_unlocked_remaining": "Private photos are visible for {minutes} more min. Click to hide them.",
   "private_mode_unlocked_until_locked": "Private photos are visible until you lock. Click to hide them.",

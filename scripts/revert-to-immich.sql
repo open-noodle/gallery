@@ -36,6 +36,9 @@
 --   * Library Cleanup progress: keep decisions (cleanup_decision), reviewed
 --     dates (cleanup_day_review) and quality-analysis scores (asset_quality,
 --     asset_job_status_gallery.qualityAnalyzedAt)
+--   * Private mode: private photos move to their owners' Locked Folders and
+--     leave every album and link (or become ordinary photos, with
+--     gallery.private_photos = 'ordinary'); asset links left empty by that
 --
 -- Assets you uploaded through Gallery are preserved as long as they are stored
 -- in Immich-native rows (asset, asset_exif, asset_face, etc.). If an asset
@@ -323,37 +326,6 @@ BEGIN
 
   RAISE NOTICE 'convert-spaces: % space(s) became albums (% skipped: no live member), % album photo(s), % linked-album grant(s), % workflow step(s) moved to Add to Album(s), % favorite(s) kept, % person name(s) kept',
     n_spaces, n_skipped, n_assets, n_grants, coalesce(n_steps, 0), coalesce(n_favorites, 0), n_names;
-END $$;
-
--- -----------------------------------------------------------------------------
--- 0c. Private photos: to the Locked Folder, or ordinary photos.
---
--- Immich has no private mode: once asset_private is dropped, a private photo shows in the timeline, albums and links
--- like any other. Unless the session sets  SET gallery.private_photos = 'ordinary';  (immich-admin switch-to-immich
--- asks, or takes --private-as-ordinary), each private photo moves to its owner's Locked Folder, as Immich's own move
--- does: the still becomes Locked (the hidden video half of a Live Photo stays hidden), and it leaves every album and
--- individual shared link. An archived private photo is no longer archived: a visibility is one value.
--- -----------------------------------------------------------------------------
-DO $$
-DECLARE
-  n_locked integer := 0;
-  n_private integer := 0;
-BEGIN
-  IF to_regclass('public.asset_private') IS NULL THEN
-    RETURN;
-  END IF;
-  SELECT count(*) INTO n_private FROM "asset_private";
-  IF current_setting('gallery.private_photos', true) IS DISTINCT FROM 'ordinary' THEN
-    CREATE TEMP TABLE conv_private ON COMMIT DROP AS
-    SELECT a."id" FROM "asset" a JOIN "asset_private" p ON p."assetId" = a."id" WHERE a."visibility" <> 'hidden';
-    UPDATE "asset" SET "visibility" = 'locked' WHERE "id" IN (SELECT "id" FROM conv_private);
-    GET DIAGNOSTICS n_locked = ROW_COUNT;
-    DELETE FROM "album_asset" WHERE "assetId" IN (SELECT "id" FROM conv_private);
-    DELETE FROM "shared_link_asset" WHERE "assetId" IN (SELECT "id" FROM conv_private);
-    RAISE NOTICE 'private-photos: % private photo(s) moved to the Locked Folder', n_locked;
-  ELSE
-    RAISE NOTICE 'private-photos: % private photo(s) left as ordinary photos', n_private;
-  END IF;
 END $$;
 
 -- -----------------------------------------------------------------------------
@@ -649,14 +621,55 @@ DELETE FROM "session_sync_checkpoint"
     'SharedSpacePersonFaceV1', 'SharedSpacePersonV1'
  );
 
+-- Private photos. Immich has no private mode: once asset_private is dropped, a
+-- private photo shows in the timeline, albums and links like any other. Unless
+-- the session sets  SET gallery.private_photos = 'ordinary';  (immich-admin
+-- switch-to-immich asks, or takes --private-as-ordinary), each private photo
+-- moves to its owner's Locked Folder: the still becomes Locked (the hidden video
+-- half of a Live Photo stays hidden) and leaves every album, as Immich's own move
+-- does, and every individual shared link, which Immich's move leaves in place;
+-- asset links this leaves empty are dropped. An archived private photo is no
+-- longer archived: a visibility is one value. After 0a, so the albums made from
+-- spaces lose them too.
+DO $$
+DECLARE
+  n_locked integer := 0;
+  n_private integer := 0;
+  emptied uuid[];
+BEGIN
+  IF to_regclass('public.asset_private') IS NULL THEN
+    RETURN;
+  END IF;
+  IF current_setting('gallery.private_photos', true) IS DISTINCT FROM 'ordinary' THEN
+    CREATE TEMP TABLE conv_private ON COMMIT DROP AS
+    SELECT a."id" FROM "asset" a JOIN "asset_private" p ON p."assetId" = a."id" WHERE a."visibility" <> 'hidden';
+    UPDATE "asset" SET "visibility" = 'locked' WHERE "id" IN (SELECT "id" FROM conv_private);
+    GET DIAGNOSTICS n_locked = ROW_COUNT;
+    DELETE FROM "album_asset" WHERE "assetId" IN (SELECT "id" FROM conv_private);
+    WITH unlinked AS (
+      DELETE FROM "shared_link_asset" WHERE "assetId" IN (SELECT "id" FROM conv_private) RETURNING "sharedLinkId"
+    )
+    SELECT array_agg(DISTINCT "sharedLinkId") INTO emptied FROM unlinked;
+    DELETE FROM "shared_link" sl
+     WHERE sl."type" = 'INDIVIDUAL'
+       AND sl."id" = ANY(emptied)
+       AND NOT EXISTS (SELECT FROM "shared_link_asset" sla WHERE sla."sharedLinkId" = sl."id");
+    RAISE NOTICE 'private-photos: % private photo(s) moved to the Locked Folder', n_locked;
+  ELSE
+    SELECT count(*) INTO n_private
+      FROM "asset_private" p JOIN "asset" a ON a."id" = p."assetId" WHERE a."visibility" <> 'hidden';
+    RAISE NOTICE 'private-photos: % private photo(s) left as ordinary photos', n_private;
+  END IF;
+END $$;
+
 -- -----------------------------------------------------------------------------
 -- 1. Drop Gallery-only triggers on Immich-native tables.
 --
--- These triggers live on upstream tables (library, asset) but call functions
--- that Gallery defined. If we drop the functions first with CASCADE these
--- triggers disappear automatically — but being explicit makes the script
--- easier to audit and avoids surprises if a future Gallery migration adds a
--- trigger that CASCADE would miss.
+-- These triggers live on upstream tables (library, asset, album, user) but
+-- call functions that Gallery defined. If we drop the functions first with
+-- CASCADE these triggers disappear automatically — but being explicit makes the
+-- script easier to audit and avoids surprises if a future Gallery migration adds
+-- a trigger that CASCADE would miss.
 -- -----------------------------------------------------------------------------
 DROP TRIGGER IF EXISTS "library_after_insert" ON "library";
 DROP TRIGGER IF EXISTS "asset_library_delete_audit" ON "asset";
@@ -743,12 +756,15 @@ DROP TABLE IF EXISTS "shared_space_album" CASCADE;
 DROP TABLE IF EXISTS "shared_space_album_folder_audit" CASCADE;
 DROP TABLE IF EXISTS "shared_space_album_folder" CASCADE;
 DROP TABLE IF EXISTS "shared_space_withheld_names" CASCADE;
+DROP TABLE IF EXISTS "shared_space_member" CASCADE;
+DROP TABLE IF EXISTS "shared_space" CASCADE;
+
+-- Private mode (specs/2026-12-27-private-mode-design.md). The private photos
+-- were moved or left ordinary in 0b above.
 DROP TABLE IF EXISTS "asset_private" CASCADE;
 DROP TABLE IF EXISTS "asset_private_audit" CASCADE;
 DROP TABLE IF EXISTS "session_private_unlock" CASCADE;
 DROP TABLE IF EXISTS "user_private_mode" CASCADE;
-DROP TABLE IF EXISTS "shared_space_member" CASCADE;
-DROP TABLE IF EXISTS "shared_space" CASCADE;
 
 -- Face identities
 DROP TABLE IF EXISTS "person_cover" CASCADE;
@@ -1376,6 +1392,7 @@ DELETE FROM "kysely_migrations"
   '1802300000000-AddSharedSpaceWithheldNames',
   '1802400000000-AddPrivateMode',
   '1802410000000-AddPrivateStandInTouch',
+  '1802420000000-SkipLockedPrivateStandInMembers',
   -- Pre-rename name, recorded by builds from before the ledger split: this migration was
   -- renumbered off 1793000000000 when fork PR #1060 took that timestamp, but rolling RC instances
   -- had already recorded the pre-rename name. Drop that row too, or upstream's migrator aborts
@@ -1469,8 +1486,6 @@ BEGIN
        'shared_space_asset_audit', 'shared_space_member_audit',
        'shared_space_audit', 'shared_space_asset', 'shared_space_member',
        'shared_space_withheld_names',
-       'asset_private', 'asset_private_audit',
-       'session_private_unlock', 'user_private_mode',
        'shared_space_album', 'shared_space_album_audit',
        'shared_space_album_user', 'shared_space_album_user_audit',
        'shared_space_album_hidden', 'shared_space_album_hidden_audit',
@@ -1499,6 +1514,8 @@ BEGIN
        'person_pet',
        'person_group_split', 'person_group_split_share', 'person_group_split_person',
        'cleanup_decision', 'cleanup_day_review', 'asset_quality',
+       'asset_private', 'asset_private_audit',
+       'session_private_unlock', 'user_private_mode',
        'gallery_migrations', 'gallery_migrations_lock'
      );
   IF fork_tables_left > 0 THEN

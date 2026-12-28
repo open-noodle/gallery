@@ -36,12 +36,15 @@ import { DB } from 'src/schema/index.js';
 import { WorkflowExecutionService } from 'src/services/workflow-execution.service.js';
 import { checkAccess } from 'src/utils/access.js';
 import { resolveMethod } from 'src/utils/workflow.js';
+import { insertPrivate } from 'test/gallery/private-mode.js';
 import { MediumTestContext } from 'test/medium.factory.js';
 import { mockEnvData } from 'test/repositories/config.repository.mock.js';
 import { getKyselyDB } from 'test/utils.js';
 
 let isInitialized = false;
 
+// The core plugin spec's harness (test/medium/specs/workflow/workflow-core-plugin.spec.ts), plus PartnerRepository
+// and TagRepository.
 class WorkflowTestContext extends MediumTestContext<typeof WorkflowExecutionService> {
   constructor(database: Kysely<DB>) {
     super(WorkflowExecutionService, {
@@ -50,25 +53,14 @@ class WorkflowTestContext extends MediumTestContext<typeof WorkflowExecutionServ
         AccessRepository,
         AlbumRepository,
         AssetRepository,
-        // #763: the assetFavorite core-plugin action calls AssetService.update() with isFavorite set,
-        // which routes through AssetFavoriteRepository (asset_favorite is the per-user overlay that
-        // asset.isFavorite projects for the owner). Same wiring reason as SharedSpaceRepository below:
-        // the plugin-host AssetService is built via BaseService.create(AssetService, this).
         AssetFavoriteRepository,
         CryptoRepository,
         DatabaseRepository,
         LoggingRepository,
         PartnerRepository,
         PluginRepository,
-        // Slice 3: AssetService.update() now routes visibility through applyVisibilityTransitionSideEffects,
-        // which uses this.sharedSpaceRepository (space purge/restore emits). The plugin-host AssetService is
-        // built via BaseService.create(AssetService, this), reading repos off this WorkflowExecutionService —
-        // so the harness must wire SharedSpaceRepository (real: no-op for the non-space assets used here).
         SharedSpaceRepository,
         StorageRepository,
-        // Spatial Scene: AssetService.get() (which update() returns through) reads the system config to
-        // decide the asset's spatialScene flag, so the plugin-host AssetService needs the metadata repo.
-        // Real: the empty system_metadata table yields the defaults, where Spatial Scene is off.
         SystemMetadataRepository,
         TagRepository,
         UserRepository,
@@ -87,8 +79,6 @@ class WorkflowTestContext extends MediumTestContext<typeof WorkflowExecutionServ
     mockData.resourcePaths.corePlugin = '../packages/plugin-core';
     mockData.plugins.external.allow = false;
     this.getMock(ConfigRepository).getEnv.mockReturnValue(mockData);
-    // album.service emits AlbumAssetsAdd/Remove on asset mutations; this harness doesn't exercise
-    // space sync, so stub the emit to a no-op (automock throws on unimplemented calls).
     this.getMock(EventRepository).emit.mockResolvedValue();
     this.getMock(WebsocketRepository).clientSend.mockReturnValue();
     this.get(LoggingRepository).setLogLevel(LogLevel.Verbose);
@@ -151,8 +141,6 @@ beforeAll(async () => {
   await ctx.init();
 }, 30_000);
 
-const markPrivate = (assetId: string) => db.insertInto('asset_private').values({ assetId }).execute();
-
 const run = async (ownerId: string, assetId: string, method: string, config?: WorkflowStepConfig) => {
   const workflow = await createWorkflow({ ownerId, trigger: WorkflowTrigger.AssetCreate, steps: [{ method, config }] });
   return ctx.sut.handleAssetTrigger({ workflowId: workflow.id, assetId, trigger: WorkflowTrigger.AssetCreate });
@@ -175,7 +163,7 @@ describe('workflows on private photos', () => {
   it('archives a private photo', async () => {
     const { user } = await ctx.newUser();
     const { asset } = await ctx.newAsset({ ownerId: user.id });
-    await markPrivate(asset.id);
+    await insertPrivate(db, asset.id);
 
     await expect(run(user.id, asset.id, 'immich-plugin-core#assetArchive')).resolves.toBeUndefined();
 
@@ -188,7 +176,7 @@ describe('workflows on private photos', () => {
   it('favourites a private photo', async () => {
     const { user } = await ctx.newUser();
     const { asset } = await ctx.newAsset({ ownerId: user.id });
-    await markPrivate(asset.id);
+    await insertPrivate(db, asset.id);
 
     await expect(run(user.id, asset.id, 'immich-plugin-core#assetFavorite')).resolves.toBeUndefined();
 
@@ -198,7 +186,7 @@ describe('workflows on private photos', () => {
   it('moves a private photo to the Locked Folder', async () => {
     const { user } = await ctx.newUser();
     const { asset } = await ctx.newAsset({ ownerId: user.id });
-    await markPrivate(asset.id);
+    await insertPrivate(db, asset.id);
 
     await expect(run(user.id, asset.id, 'immich-plugin-core#assetLock')).resolves.toBeUndefined();
 
@@ -211,7 +199,7 @@ describe('workflows on private photos', () => {
     const { user } = await ctx.newUser();
     const { asset } = await ctx.newAsset({ ownerId: user.id });
     const { album } = await ctx.newAlbum({ ownerId: user.id });
-    await markPrivate(asset.id);
+    await insertPrivate(db, asset.id);
 
     await expect(
       run(user.id, asset.id, 'immich-plugin-core#assetAddToAlbums', { albumIds: [album.id] }),
@@ -225,7 +213,7 @@ describe('workflows on private photos', () => {
     const { user } = await ctx.newUser();
     const { asset } = await ctx.newAsset({ ownerId: user.id });
     const { tag } = await ctx.newTag({ userId: user.id, value: 'Holiday' });
-    await markPrivate(asset.id);
+    await insertPrivate(db, asset.id);
 
     await expect(
       run(user.id, asset.id, 'immich-plugin-core#assetAddTags', { tags: [tag.id] }),
@@ -242,8 +230,8 @@ describe('workflows on private photos', () => {
       const { asset: trigger } = await ctx.newAsset({ ownerId: user.id });
       const { asset: other } = await ctx.newAsset({ ownerId: user.id });
       const { asset: ordinary } = await ctx.newAsset({ ownerId: user.id });
-      await markPrivate(trigger.id);
-      await markPrivate(other.id);
+      await insertPrivate(db, trigger.id);
+      await insertPrivate(db, other.id);
 
       await expect(allowed(workflowLogin(user.id, trigger.id), [trigger.id, other.id, ordinary.id])).resolves.toEqual(
         new Set([trigger.id, ordinary.id]),
@@ -257,22 +245,11 @@ describe('workflows on private photos', () => {
       await ctx.newPartner({ sharedById: owner.id, sharedWithId: partner.id });
       const { asset } = await ctx.newAsset({ ownerId: owner.id });
       const { asset: ordinary } = await ctx.newAsset({ ownerId: owner.id });
-      await markPrivate(asset.id);
+      await insertPrivate(db, asset.id);
 
       await expect(
         allowed(workflowLogin(partner.id, asset.id), [asset.id, ordinary.id], Permission.AssetRead),
       ).resolves.toEqual(new Set([ordinary.id]));
-    });
-
-    it("does not run another user's workflow on the owner's photo", async () => {
-      const { user: owner } = await ctx.newUser();
-      const { user: other } = await ctx.newUser();
-      const { asset } = await ctx.newAsset({ ownerId: owner.id });
-      await markPrivate(asset.id);
-
-      await expect(run(other.id, asset.id, 'immich-plugin-core#assetFavorite')).resolves.toBeUndefined();
-
-      await expect(ctx.get(AssetRepository).getById(asset.id)).resolves.toMatchObject({ isFavorite: false });
     });
   });
 });

@@ -4,7 +4,7 @@ import { expect, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import { page } from 'vitest/browser';
 
-// Gallery private mode: sharing an album with users tells how many private photos they won't see
+// Gallery: sharing an album with users tells how many private photos they won't see
 // (web/src/lib/gallery/private-mode/PrivateShareNotice.svelte; its count is tested in private-mode-show.spec.ts).
 const privateShareCount = vi.hoisted(() => vi.fn(() => Promise.resolve(0)));
 vi.mock('#lib/gallery/private-mode/private-share-count.ts', () => ({ privateShareCount }));

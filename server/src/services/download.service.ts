@@ -77,12 +77,12 @@ class LazyS3Readable extends Readable {
 export class DownloadService extends BaseService {
   async getDownloadInfo(auth: AuthDto, dto: DownloadInfoDto): Promise<DownloadResponseDto> {
     let assets;
-    const viewer = privateViewerArgs(auth);
+    const viewerArgs = privateViewerArgs(auth);
 
     if (dto.assetIds) {
       const assetIds = dto.assetIds;
       await this.requireAccess({ auth, permission: Permission.AssetDownload, ids: assetIds });
-      assets = this.downloadRepository.downloadAssetIds(assetIds, ...viewer);
+      assets = this.downloadRepository.downloadAssetIds(assetIds, ...viewerArgs);
     } else if (dto.albumId) {
       const albumId = dto.albumId;
       await this.requireAccess({ auth, permission: Permission.AlbumDownload, ids: [albumId] });
@@ -90,15 +90,15 @@ export class DownloadService extends BaseService {
       // through a link created from the space (#1018). Scope the archive by the SAME space ids the
       // album browse resolves, or "download all" silently ships only the album owner's own photos.
       const albumSpaceIds = await getAlbumSpaceIds({ auth, albumId, repository: this.sharedSpaceRepository });
-      assets = this.downloadRepository.downloadAlbumId(albumId, albumSpaceIds, ...viewer);
+      assets = this.downloadRepository.downloadAlbumId(albumId, albumSpaceIds, ...viewerArgs);
     } else if (dto.userId) {
       const userId = dto.userId;
       await this.requireAccess({ auth, permission: Permission.TimelineDownload, ids: [userId] });
-      assets = this.downloadRepository.downloadUserId(userId, ...viewer);
+      assets = this.downloadRepository.downloadUserId(userId, ...viewerArgs);
     } else if (dto.spaceId) {
       const spaceId = dto.spaceId;
       await this.requireAccess({ auth, permission: Permission.SharedSpaceRead, ids: [spaceId] });
-      assets = this.downloadRepository.downloadSpaceId(spaceId, ...viewer);
+      assets = this.downloadRepository.downloadSpaceId(spaceId, ...viewerArgs);
     } else {
       throw new BadRequestException('assetIds, albumId, userId, or spaceId is required');
     }
@@ -132,7 +132,7 @@ export class DownloadService extends BaseService {
     }
 
     if (motionIds.size > 0) {
-      const motionAssets = this.downloadRepository.downloadMotionAssetIds([...motionIds], ...viewer);
+      const motionAssets = this.downloadRepository.downloadMotionAssetIds([...motionIds], ...viewerArgs);
       for await (const motionAsset of motionAssets) {
         if (StorageCore.isAndroidMotionPath(motionAsset.originalPath) && !preferences.download.includeEmbeddedVideos) {
           continue;

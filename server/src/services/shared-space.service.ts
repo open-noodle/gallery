@@ -69,12 +69,9 @@ import {
   UserAvatarColor,
 } from 'src/enum.js';
 import { requireSpaceShareAccess } from 'src/gallery/utils/access-grants.js';
-import { unhiddenAssetIds, withoutPrivateHidden } from 'src/gallery/utils/access-private.js';
-import { albumPrivateViewer } from 'src/gallery/utils/album-metadata-scope.js';
-import { privateAssetHidden } from 'src/gallery/utils/album-private.js';
-import { PROCESSING, privateViewer, type PrivateViewer } from 'src/gallery/utils/asset-private.js';
+import { privateAssetHidden, unhiddenAssetIds, withoutPrivateHidden } from 'src/gallery/utils/access-private.js';
+import { privateViewer, type PrivateViewer } from 'src/gallery/utils/asset-private.js';
 import { coversHiddenFor, spaceCoverFor } from 'src/gallery/utils/cover-stand-in.js';
-import { privateViewerArgs } from 'src/gallery/utils/private-where.js';
 import {
   resolveSpaceMemberManagement,
   type ServerMemberPermissionSettings,
@@ -1270,10 +1267,7 @@ export class SharedSpaceService extends BaseService {
     }
     const metadata = await this.albumRepository.getMetadataForIds(
       rows.map((row) => row.id),
-      {
-        forUserId: auth.user.id,
-        ...albumPrivateViewer(auth),
-      },
+      { forUserId: auth.user.id, privateViewer: privateViewer(auth) },
     );
     const byId: Record<string, AlbumAssetCount> = {};
     for (const m of metadata) {
@@ -1759,7 +1753,7 @@ export class SharedSpaceService extends BaseService {
   async getMapMarkers(auth: AuthDto, id: string) {
     await this.requireAccess({ auth, permission: Permission.SharedSpaceRead, ids: [id] });
 
-    const markers = await this.sharedSpaceRepository.getMapMarkers(id, ...privateViewerArgs(auth));
+    const markers = await this.sharedSpaceRepository.getMapMarkers(id, privateViewer(auth));
     return markers.map((marker) => ({
       id: marker.id,
       lat: marker.latitude!,
@@ -2217,13 +2211,7 @@ export class SharedSpaceService extends BaseService {
     await this.requireRole(auth, spaceId, SharedSpaceRole.Editor);
     const person = await this.requireSpacePersonInSpace(spaceId, personId);
 
-    if (
-      !(await this.facePersonVerdictRepository.isFaceAssignableInSpace(
-        spaceId,
-        assetFaceId,
-        ...privateViewerArgs(auth),
-      ))
-    ) {
+    if (!(await this.facePersonVerdictRepository.isFaceAssignableInSpace(spaceId, assetFaceId, privateViewer(auth)))) {
       throw new BadRequestException('Face not found');
     }
 
@@ -2329,13 +2317,7 @@ export class SharedSpaceService extends BaseService {
     await this.requireRole(auth, spaceId, SharedSpaceRole.Editor);
     const person = await this.requireSpacePersonInSpace(spaceId, personId);
 
-    if (
-      !(await this.facePersonVerdictRepository.isFaceAssignableInSpace(
-        spaceId,
-        assetFaceId,
-        ...privateViewerArgs(auth),
-      ))
-    ) {
+    if (!(await this.facePersonVerdictRepository.isFaceAssignableInSpace(spaceId, assetFaceId, privateViewer(auth)))) {
       throw new BadRequestException('Face not found');
     }
 
@@ -2441,13 +2423,7 @@ export class SharedSpaceService extends BaseService {
     }
 
     const assetFaceId = dto.assetFaceId;
-    if (
-      !(await this.facePersonVerdictRepository.isFaceAssignableInSpace(
-        spaceId,
-        assetFaceId,
-        ...privateViewerArgs(auth),
-      ))
-    ) {
+    if (!(await this.facePersonVerdictRepository.isFaceAssignableInSpace(spaceId, assetFaceId, privateViewer(auth)))) {
       throw new BadRequestException('Face not found');
     }
 
@@ -2672,9 +2648,7 @@ export class SharedSpaceService extends BaseService {
   async deleteSpaceAssetFace(auth: AuthDto, spaceId: string, assetFaceId: string): Promise<void> {
     await this.requireRole(auth, spaceId, SharedSpaceRole.Editor);
 
-    if (
-      !(await this.facePersonVerdictRepository.isFaceReachableInSpace(spaceId, assetFaceId, ...privateViewerArgs(auth)))
-    ) {
+    if (!(await this.facePersonVerdictRepository.isFaceReachableInSpace(spaceId, assetFaceId, privateViewer(auth)))) {
       // Deliberate non-disclosure, matching the sibling attach/detach/draw routes.
       throw new BadRequestException('Face not found');
     }
@@ -2715,7 +2689,7 @@ export class SharedSpaceService extends BaseService {
     const reachable = await this.facePersonVerdictRepository.isFaceReachableInSpace(
       spaceId,
       assetFaceId,
-      ...privateViewerArgs(auth),
+      privateViewer(auth),
     );
     if (!reachable) {
       return false;
@@ -2831,10 +2805,7 @@ export class SharedSpaceService extends BaseService {
       throw new BadRequestException('Person not found');
     }
 
-    // Private mode: a person seen only on photos this viewer may not see is not found.
-    if (await this.sharedSpaceRepository.isSpacePersonHiddenFor(personId, privateViewer(auth))) {
-      throw new BadRequestException('Person not found');
-    }
+    await this.requireSpacePersonShown(auth, personId);
 
     const alias = await this.sharedSpaceRepository.getAlias(personId, auth.user.id);
 
@@ -2862,7 +2833,16 @@ export class SharedSpaceService extends BaseService {
       throw new BadRequestException('Person not found');
     }
 
-    return this.sharedSpaceRepository.getSpacePersonStatistics(spaceId, personId, ...privateViewerArgs(auth));
+    await this.requireSpacePersonShown(auth, personId);
+    return this.sharedSpaceRepository.getSpacePersonStatistics(spaceId, personId, privateViewer(auth));
+  }
+
+  /** Private mode: a space person seen only on photos this viewer may not see is not found. */
+  private async requireSpacePersonShown(auth: AuthDto, personId: string) {
+    const hidden = await this.galleryPersonRepository.getSpacePeopleHiddenFor([personId], privateViewer(auth));
+    if (hidden.has(personId)) {
+      throw new BadRequestException('Person not found');
+    }
   }
 
   async getSpacePersonThumbnail(auth: AuthDto, spaceId: string, personId: string): Promise<ImmichMediaResponse> {
@@ -2875,30 +2855,7 @@ export class SharedSpaceService extends BaseService {
 
     const viewer = privateViewer(auth);
     if (person.representativeFaceSource === 'manual') {
-      if (!person.representativeFaceId) {
-        throw new NotFoundException();
-      }
-
-      const face = await this.sharedSpaceRepository.getSpaceRepresentativeFaceForUpdate({
-        spaceId,
-        personId: person.id,
-        assetFaceId: person.representativeFaceId,
-        // Only to find the chosen face; whether this viewer may see its photo is asked next.
-        privateViewer: PROCESSING,
-      });
-      if (!face) {
-        throw new NotFoundException();
-      }
-      if (await this.isPrivateFaceFor(viewer, face.assetId)) {
-        return this.spacePersonStandIn(viewer, spaceId, person.id);
-      }
-
-      const sourcePath = await this.backendMedia.getFaceThumbnailSource(face);
-      if (!sourcePath) {
-        throw new NotFoundException();
-      }
-
-      return this.backendMedia.generateFaceThumbnailResponse(face, sourcePath);
+      return this.spacePersonFaceThumbnail(viewer, spaceId, person.id);
     }
 
     if (person.identityId) {
@@ -2936,8 +2893,8 @@ export class SharedSpaceService extends BaseService {
     if (!face) {
       throw new NotFoundException();
     }
-    if (await this.isPrivateFaceFor(viewer, face.assetId)) {
-      return this.spacePersonStandIn(viewer, spaceId, person.id);
+    if (await privateAssetHidden(this.accessRepository, auth, face.assetId)) {
+      return this.spacePersonFaceThumbnail(viewer, spaceId, person.id);
     }
 
     const sourcePath = await this.backendMedia.getFaceThumbnailSource(face);
@@ -2948,24 +2905,21 @@ export class SharedSpaceService extends BaseService {
     return this.backendMedia.generateFaceThumbnailResponse(face, sourcePath);
   }
 
-  private async isPrivateFaceFor(viewer: PrivateViewer | undefined, assetId: string) {
-    const denied = await this.accessRepository.assetPrivate.getDeniedIds(viewer, 'asset', new Set([assetId]));
-    return denied.size > 0;
-  }
-
   /**
-  Private mode: the person's chosen face is on a photo this viewer may not see, so they get the same person's largest
-  face on a photo they may see, then the newest (specs/2026-12-27-private-mode-design.md, "Counts and covers").
+  Private mode: the crop of the face the space person names for this viewer (their `representativeFaceId`), the chosen
+  one or, when they may not see its photo, the stand-in (specs/2026-12-27-private-mode-design.md, "Counts and covers").
   */
-  private async spacePersonStandIn(viewer: PrivateViewer | undefined, spaceId: string, personId: string) {
-    const [face] = await this.sharedSpaceRepository.getSpaceRepresentativeFaces({
-      spaceId,
-      personId,
-      take: 1,
-      skip: 0,
-      privateViewer: viewer,
-      order: 'largest',
-    });
+  private async spacePersonFaceThumbnail(viewer: PrivateViewer | undefined, spaceId: string, personId: string) {
+    const seen = await this.galleryPersonRepository.getSpacePersonViewerFields([personId], viewer);
+    const assetFaceId = seen.get(personId)?.representativeFaceId;
+    const face = assetFaceId
+      ? await this.sharedSpaceRepository.getSpaceRepresentativeFaceForUpdate({
+          spaceId,
+          personId,
+          assetFaceId,
+          privateViewer: viewer,
+        })
+      : undefined;
     const sourcePath = face ? await this.backendMedia.getFaceThumbnailSource(face) : undefined;
     if (!face || !sourcePath) {
       throw new NotFoundException();
@@ -3016,7 +2970,7 @@ export class SharedSpaceService extends BaseService {
       // Private mode: a face on a photo the caller cannot see is not in the Space for them (as in
       // updateSpacePersonRepresentativeFace); its unlocked owner may still choose it.
       const assetId = isInSpace ? await this.sharedSpaceRepository.getAssetIdForFace(dto.representativeFaceId) : null;
-      if (!assetId || (await this.isPrivateFaceFor(privateViewer(auth), assetId))) {
+      if (!assetId || (await privateAssetHidden(this.accessRepository, auth, assetId))) {
         throw new BadRequestException('Representative face must belong to an asset in the space');
       }
     }
@@ -3095,7 +3049,8 @@ export class SharedSpaceService extends BaseService {
     }
 
     // Private mode: once deleted, a person seen only on private photos can't be looked up; the feed withholds its name.
-    const privateOnly = await this.sharedSpaceRepository.isSpacePersonHiddenFor(personId);
+    const hidden = await this.galleryPersonRepository.getSpacePeopleHiddenFor([personId]);
+    const privateOnly = hidden.has(personId);
     await this.sharedSpaceRepository.deletePerson(personId);
     if (person.identityId) {
       await this.queueSpacePersonMetadataBackfill(person.identityId);
@@ -3447,7 +3402,7 @@ export class SharedSpaceService extends BaseService {
       throw new BadRequestException('Person not found');
     }
 
-    const assets = await this.sharedSpaceRepository.getPersonAssetIds(personId, ...privateViewerArgs(auth));
+    const assets = await this.sharedSpaceRepository.getPersonAssetIds(personId, privateViewer(auth));
     return assets.map((a) => a.assetId);
   }
 

@@ -3,8 +3,6 @@ import { InjectKysely } from 'nestjs-kysely';
 import { PostgresError } from 'postgres';
 import { SourceType } from 'src/enum.js';
 import { personDisplayName, trimPersonDisplayName } from 'src/gallery/utils/person-display-name.js';
-// Private mode: wherever this console leaves out the Locked Folder (`reviewableAssetVisibility`), it leaves out
-// private photos too (`notPrivateWhere(undefined)`): the admin never reads a face on one.
 import { notPrivateWhere } from 'src/gallery/utils/private-where.js';
 import { DB } from 'src/schema/index.js';
 import { FaceRepairScanTable } from 'src/schema/tables/face-repair-scan.table.js';

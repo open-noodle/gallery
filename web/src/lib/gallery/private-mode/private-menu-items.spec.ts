@@ -95,12 +95,13 @@ describe('private-mode menu items', () => {
       const onUndo = vi.fn();
       const selected = [mine(), mine()];
       assetMultiSelectManager.selectAssets(selected);
+      setPrivate.mockResolvedValue(selected.map(({ id }) => id));
       await render(PrivateMarkMenuItems, { onUndo });
 
       await page.getByRole('menuitem', { name: 'mark_as_private' }).click();
 
       expect(setPrivate).toHaveBeenCalledWith(expect.arrayContaining(selected), true, { onUndo });
-      expect(assetMultiSelectManager.selectionActive).toBe(false);
+      await expect.poll(() => assetMultiSelectManager.selectionActive).toBe(false);
     });
   });
 
@@ -163,6 +164,16 @@ describe('private-mode menu items', () => {
       fake.reset(privateModeState());
       const { container } = await render(PrivateBadge, { asset: mine({ isPrivate: true }) });
       expect(container.querySelector('[data-testid="private-badge"]')).toBeNull();
+    });
+
+    it("sits above the owner's name an album shows in the same corner", async () => {
+      fake.reset(privateModeState({ unlocked: true }));
+      const { unmount } = await render(PrivateBadge, { asset: mine({ isPrivate: true }) });
+      await expect.element(page.getByTestId('private-badge')).toHaveClass('bottom-2');
+      await unmount();
+
+      await render(PrivateBadge, { asset: mine({ isPrivate: true }), aboveOwnerName: true });
+      await expect.element(page.getByTestId('private-badge')).toHaveClass('bottom-8');
     });
 
     it('says "Marked private" on my private photo', async () => {

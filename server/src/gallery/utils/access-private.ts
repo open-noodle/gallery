@@ -13,7 +13,7 @@ What a permission's ids name, when they name a photo. Every `asset.*` permission
 id) and statistics (no ids); `assetFile.*` takes file ids; `face.*`, person create and reassign take face ids.
 Everything else (albums, Spaces, people, stacks, memories, tags, ...) is narrowed where its contents are read.
 */
-export const privateIdKind = (permission: Permission): PrivateIdKind | undefined => {
+const privateIdKind = (permission: Permission): PrivateIdKind | undefined => {
   if (permission === Permission.AssetUpload || permission === Permission.AssetStatistics) {
     return undefined;
   }
@@ -57,7 +57,7 @@ export const withPrivateNarrowing = async (
 
 /** The ids of `ids` the caller may see as far as private mode goes, for fork checks that bypass checkAccess. */
 export const withoutPrivateDenied = async (
-  access: AccessRepository,
+  access: Pick<AccessRepository, 'assetPrivate'>,
   auth: AuthDto,
   ids: Set<string>,
   granted: Set<string>,
@@ -74,16 +74,17 @@ export const withoutPrivateDenied = async (
 `checkAccess` about each (removing from an album, a tag, a memory, a link; "already in it" answers). A hidden photo is
 as good as absent: the caller gets the answer a photo that is not there gets, and it is not changed.
 */
-export const withoutPrivateHidden = async (
+export const withoutPrivateHidden = (access: Pick<AccessRepository, 'assetPrivate'>, auth: AuthDto, ids: Set<string>) =>
+  withoutPrivateDenied(access, auth, ids, ids);
+
+/** Whether the one photo `assetId` is hidden from the caller by private mode. */
+export const privateAssetHidden = async (
   access: Pick<AccessRepository, 'assetPrivate'>,
   auth: AuthDto,
-  ids: Set<string>,
-): Promise<Set<string>> => {
-  if (ids.size === 0) {
-    return ids;
-  }
-  const denied = await access.assetPrivate.getDeniedIds(privateViewer(auth), 'asset', ids);
-  return denied.size === 0 ? ids : ids.difference(denied);
+  assetId: string,
+): Promise<boolean> => {
+  const shown = await withoutPrivateHidden(access, auth, new Set([assetId]));
+  return shown.size === 0;
 };
 
 /**

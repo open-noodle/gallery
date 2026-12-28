@@ -70,7 +70,7 @@ export const sharedLinkSpaceTether = (eb: ExpressionBuilder<DB, keyof DB>): Expr
 
 /**
 An asset is servable through a link when the creator owns it (always theirs to share) or the
-tether currently holds. Correlates on the outer `asset` row.
+tether currently holds, and it is not private. Correlates on the outer `asset` row.
 */
 export const sharedLinkAssetIsServable = (eb: ExpressionBuilder<DB, keyof DB>): Expression<SqlBool> =>
   eb.and([
@@ -79,10 +79,8 @@ export const sharedLinkAssetIsServable = (eb: ExpressionBuilder<DB, keyof DB>): 
   ]);
 
 /**
-Private mode: a link visitor is never the owner, so a link serves no private photo, whoever made it and whatever
-arm (individual, album, Space, contribution) reaches it. Correlates on the outer `asset` row. The album arm of
-`AssetAccess.checkSharedLinkAccess` needs it on its own: an album keeps its private photos (a Locked photo leaves
-its albums, a private one does not).
+Private mode: a link visitor is never the owner, so no arm serves a private photo. On its own in the album arm of
+`AssetAccess.checkSharedLinkAccess`: an album keeps its private photos (a Locked photo leaves its albums).
 */
 export const sharedLinkAssetNotPrivate = (eb: ExpressionBuilder<DB, keyof DB>): Expression<SqlBool> =>
   notPrivateFor(eb, undefined);

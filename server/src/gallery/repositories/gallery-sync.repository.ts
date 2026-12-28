@@ -24,7 +24,12 @@ import { DB } from 'src/schema/index.js';
 import type { SyncAck } from 'src/types.js';
 import { asUuid } from 'src/utils/database.js';
 import { favoriteExistsFor } from 'src/utils/favorite.js';
-import { accessibleSpaceAlbums, accessibleSpaces, spaceAssetPathBranches } from 'src/utils/shared-space-album-scope.js';
+import {
+  accessibleSpaceAlbums,
+  accessibleSpaces,
+  spaceAssetPathBranches,
+  spaceVisibilityGate,
+} from 'src/utils/shared-space-album-scope.js';
 
 // Same dummy arguments as sync.repository.ts, so the SQL docs render identical queries.
 const dummyBackfillOptions = {
@@ -584,7 +589,10 @@ export class LibraryAssetSync extends BaseSync {
         // M-2: the non-owner (space-link) branch also excludes trashed assets; the owner keeps their own
         // trashed library assets (owner branch unfiltered). getUpserts stays the convergence channel.
         .where((eb) =>
-          eb.or([eb('asset.ownerId', '=', userId), eb.and([spaceSyncGate(eb), eb('asset.deletedAt', 'is', null)])]),
+          eb.or([
+            eb('asset.ownerId', '=', userId),
+            eb.and([spaceVisibilityGate(eb), eb('asset.deletedAt', 'is', null)]),
+          ]),
         )
         // Private mode: the owner too; their phones get the row as hidden from AssetSync.
         .where(syncNotPrivate('asset.id'))
@@ -610,7 +618,7 @@ export class LibraryAssetSync extends BaseSync {
       .select('asset.updateId')
       .where('asset.libraryId', 'is not', null)
       .where('asset.libraryId', 'in', (eb) => accessibleLibraries(eb, userId))
-      .where((eb) => eb.or([eb('asset.ownerId', '=', userId), spaceSyncGate(eb)]))
+      .where((eb) => eb.or([eb('asset.ownerId', '=', userId), spaceVisibilityGate(eb)]))
       .where(syncNotPrivate('asset.id'))
       .stream();
   }
@@ -698,7 +706,10 @@ export class LibraryAssetExifSync extends BaseSync {
         // M-2: the non-owner (space-link) branch also excludes trashed assets; the owner keeps their own
         // trashed library assets (owner branch unfiltered). getUpserts stays the convergence channel.
         .where((eb) =>
-          eb.or([eb('asset.ownerId', '=', userId), eb.and([spaceSyncGate(eb), eb('asset.deletedAt', 'is', null)])]),
+          eb.or([
+            eb('asset.ownerId', '=', userId),
+            eb.and([spaceVisibilityGate(eb), eb('asset.deletedAt', 'is', null)]),
+          ]),
         )
         // Private mode: the owner too; their phones get the row as hidden from AssetSync.
         .where(syncNotPrivate('asset.id'))
@@ -721,7 +732,7 @@ export class LibraryAssetExifSync extends BaseSync {
       .select('asset_exif.updateId')
       .where('asset.libraryId', 'is not', null)
       .where('asset.libraryId', 'in', (eb) => accessibleLibraries(eb, options.userId))
-      .where((eb) => eb.or([eb('asset.ownerId', '=', options.userId), spaceSyncGate(eb)]))
+      .where((eb) => eb.or([eb('asset.ownerId', '=', options.userId), spaceVisibilityGate(eb)]))
       .where(syncNotPrivate('asset_exif.assetId'))
       .stream();
   }

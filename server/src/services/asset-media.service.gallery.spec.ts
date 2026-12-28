@@ -239,6 +239,15 @@ describe('AssetMediaService.uploadAsset through a shared link, private mode', ()
     expect(mocks.sharedLink.addAssets).not.toHaveBeenCalled();
   });
 
+  it("adds a duplicate that is not private to an album link's album, as upstream does", async () => {
+    mocks.album.getById.mockResolvedValue({ id: 'album-1', albumUsers: [] } as any);
+
+    await sut.uploadAsset(linkAuth('album-1'), createDto, newFile());
+
+    expect(mocks.album.addAssetIds).toHaveBeenCalledWith('album-1', [assetEntity.id]);
+    expect(mocks.event.emit).toHaveBeenCalledWith('AlbumUpdate', expect.anything());
+  });
+
   it("does not add a private duplicate to an album link's album", async () => {
     mocks.access.assetPrivate.getDeniedIds.mockResolvedValue(new Set([assetEntity.id]));
 

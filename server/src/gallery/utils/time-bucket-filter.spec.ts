@@ -26,8 +26,9 @@ describe('withTimeBucketAssetFilters album filters', () => {
 
     expect(sql).toContain('"album_asset"');
     expect(sql).toContain('exists');
-    // The private-mode check is a NOT EXISTS of its own; the album predicate must not be negated.
-    expect(sql).not.toContain('not exists (select from "album_asset"');
+    // The one negated EXISTS is private mode's check (src/gallery/utils/asset-private.ts), never the album membership.
+    expect(sql.match(/not exists/g)).toHaveLength(1);
+    expect(sql).toContain('not exists (select 1 as "private" from');
     expect(sql).toContain('"album_asset"."assetId" = "asset"."id"');
   });
 

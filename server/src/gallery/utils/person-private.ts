@@ -7,9 +7,12 @@ import { expressionBuilder, sql, type Expression, type ExpressionBuilder, type S
 import { AssetVisibility } from 'src/enum.js';
 import { notPrivateFor, privatePhotosHiddenFrom, type PrivateViewer } from 'src/gallery/utils/asset-private.js';
 import { DB } from 'src/schema/index.js';
-import { accessibleSpaces } from 'src/utils/shared-space-album-scope.js';
+import { accessibleSpaces, spaceVisibleAssetVisibilities } from 'src/utils/shared-space-album-scope.js';
 
-/** Who reads a people list or count, for the private check. Absent: no private photo counts at all. */
+/**
+Who reads, for the private check, in the option types of upstream's people and search reads (`SearchSpaceOptions`,
+`PersonSearchOptions`, ...). Absent means no private photo (the strict form); a job passes `PROCESSING`.
+*/
 export type PrivateViewerOption = { privateViewer?: PrivateViewer };
 
 /**
@@ -33,6 +36,7 @@ export const personNotOnlyPrivate = (
   const visibleFaces = () =>
     eb
       .selectFrom('asset_face')
+      .innerJoin('asset', 'asset.id', 'asset_face.assetId')
       .select('asset_face.id')
       .whereRef('asset_face.personGroupId', '=', 'person.personGroupId')
       .where('asset_face.deletedAt', 'is', null)
@@ -40,14 +44,7 @@ export const personNotOnlyPrivate = (
   return eb.or([
     eb.not(eb.exists(visibleFaces())),
     eb.exists(
-      visibleFaces().where((face) =>
-        notPrivateFor(
-          face as unknown as ExpressionBuilder<DB, keyof DB>,
-          viewer,
-          'asset_face.assetId',
-          'person.ownerId',
-        ),
-      ),
+      visibleFaces().where((face) => notPrivateFor(face as unknown as ExpressionBuilder<DB, keyof DB>, viewer)),
     ),
   ]);
 };
@@ -84,9 +81,13 @@ export const spacePersonNotOnlyPrivate = (
     ),
   ]);
 
+/** A face's box in pixels of the image it was detected on: the biggest is the clearest stand-in picture. */
+export const faceArea = sql<number>`("asset_face"."boundingBoxX2" - "asset_face"."boundingBoxX1") * ("asset_face"."boundingBoxY2" - "asset_face"."boundingBoxY1")`;
+
 /**
 The face a space person names for `viewer`: the chosen one, or, when its photo is one `viewer` may not see, the person's
-largest face on a photo they may, then the newest, then the face id; none such and null. Sync passes no viewer (strict,
+largest face on a photo they may, online and in a Space's view (Timeline or Archive), then the newest, then the face
+id; none such and null. Sync passes no viewer (strict,
 as every other member stream): phones hold no face on a private photo, so naming one would point at nothing. REST passes
 the request's viewer, so the web names the same face the phone does, and the unlocked owner their own choice.
 */
@@ -102,11 +103,10 @@ const spacePersonFaceIdFor = (eb: ExpressionBuilder<DB, 'shared_space_person'>, 
       ),
   );
   const standIn = spacePersonFaces(eb)
+    .where('asset.isOffline', '=', false)
+    .where('asset.visibility', 'in', spaceVisibleAssetVisibilities)
     .where((face) => notPrivateFor(face as unknown as ExpressionBuilder<DB, keyof DB>, viewer, 'asset_face.assetId'))
-    .orderBy(
-      sql`("asset_face"."boundingBoxX2" - "asset_face"."boundingBoxX1") * ("asset_face"."boundingBoxY2" - "asset_face"."boundingBoxY1")`,
-      'desc',
-    )
+    .orderBy(faceArea, 'desc')
     .orderBy('asset.fileCreatedAt', 'desc')
     .orderBy('asset_face.id')
     .limit(1);

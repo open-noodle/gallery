@@ -15,9 +15,12 @@ The truth table (the stacks are the owner's; `p` the stored primary, `m1`, `m2` 
 Mutation-checked once: with the stand-in turned off (`shownStackPrimary` and `shownStack` returning the stored primary
 unchanged), every locked case below failed.
 */
+import { BadRequestException } from '@nestjs/common';
 import { Kysely } from 'kysely';
 import type { AssetResponseDto } from 'src/dtos/asset-response.dto.js';
 import type { AuthDto } from 'src/dtos/auth.dto.js';
+import type { StackResponseDto } from 'src/dtos/stack.dto.js';
+import type { TimeBucketDto } from 'src/dtos/time-bucket.dto.js';
 import {
   AssetStatus,
   AssetVisibility,
@@ -62,6 +65,7 @@ import { AssetService } from 'src/services/asset.service.js';
 import { BaseService } from 'src/services/base.service.js';
 import { StackService } from 'src/services/stack.service.js';
 import { TimelineService } from 'src/services/timeline.service.js';
+import { insertPrivate, unlockSessions } from 'test/gallery/private-mode.js';
 import { MediumTestContext, SyncTestContext, newMediumService } from 'test/medium.factory.js';
 import { factory, newUuid } from 'test/small.factory.js';
 import { getKyselyDB } from 'test/utils.js';
@@ -165,7 +169,7 @@ const seed = async () => {
 
   const { session: locked } = await ctx.newSession({ userId: owner.id });
   const { session: unlocked } = await ctx.newSession({ userId: owner.id });
-  await ctx.database.insertInto('session_private_unlock').values({ sessionId: unlocked.id, expiresAt: null }).execute();
+  await unlockSessions(ctx.database, unlocked.id);
   const { session: partnerSession } = await ctx.newSession({ userId: partner.id });
   const auths: Record<'ownerUnlocked' | 'ownerLocked' | 'ownerStockClient' | 'partner', AuthDto> = {
     ownerUnlocked: factory.auth({ user: { id: owner.id }, session: { id: unlocked.id } }),
@@ -182,6 +186,30 @@ const seed = async () => {
 type World = Awaited<ReturnType<typeof seed>>;
 type Actor = keyof World['auths'];
 const expectedFor = (actor: Actor) => (actor === 'ownerUnlocked' ? UNLOCKED : LOCKED);
+
+/** Every row of the timeline `request` gives `auth`: the photo shown and its stack count, null for no stack. */
+const timelineRows = async (timeline: TimelineService, auth: AuthDto, request: TimeBucketDto) => {
+  const rows: Array<{ id: string; count: string | null }> = [];
+  for (const { timeBucket } of await timeline.getTimeBuckets(auth, request)) {
+    const bucket = JSON.parse(await timeline.getTimeBucket(auth, { ...request, timeBucket })) as {
+      id: string[];
+      stack: Array<[string, string] | null>;
+    };
+    for (const [index, id] of bucket.id.entries()) {
+      rows.push({ id, count: bucket.stack[index]?.[1] ?? null });
+    }
+  }
+  return rows;
+};
+
+/** A stack by id, or null when it is not found for the viewer; any other error fails the test. */
+const stackOrNull = (request: Promise<StackResponseDto>) =>
+  request.catch((error: unknown) => {
+    if (error instanceof BadRequestException) {
+      return null;
+    }
+    throw error;
+  });
 
 describe('stack stand-ins', () => {
   let world: World;
@@ -204,20 +232,13 @@ describe('stack stand-ins', () => {
         visibility: AssetVisibility.Timeline,
       };
       const seen = Object.fromEntries(CASES.map((stack) => [stack, null])) as Record<Case, Seen>;
-      for (const { timeBucket } of await timeline.getTimeBuckets(auth, request)) {
-        const bucket = JSON.parse(await timeline.getTimeBucket(auth, { ...request, timeBucket })) as {
-          id: string[];
-          stack: Array<[string, string] | null>;
-        };
-        for (const [index, id] of bucket.id.entries()) {
-          const label = world.labels.get(id);
-          if (!label) {
-            continue;
-          }
-          expect(seen[label.stack]).toBeNull();
-          const stack = bucket.stack[index];
-          seen[label.stack] = { shows: label.member, count: stack ? Number(stack[1]) : 'plain' };
+      for (const { id, count } of await timelineRows(timeline, auth, request)) {
+        const label = world.labels.get(id);
+        if (!label) {
+          continue;
         }
+        expect(seen[label.stack]).toBeNull();
+        seen[label.stack] = { shows: label.member, count: count === null ? 'plain' : Number(count) };
       }
       expect(seen).toEqual(expectedFor(actor));
     });
@@ -227,6 +248,9 @@ describe('stack stand-ins', () => {
       for (const stack of CASES) {
         const expected = expectedFor(actor)[stack];
         if (!expected) {
+          await expect(assets.get(world.auths[actor], world.stacks[stack].members.p)).rejects.toThrow(
+            'Not found or no asset.read access',
+          );
           continue;
         }
         const detail = (await assets.get(
@@ -252,7 +276,7 @@ describe('stack stand-ins', () => {
       for (const stack of CASES) {
         const expected = expectedFor(actor)[stack];
         const inSearch = found.find(({ id }) => id === world.stacks[stack].id);
-        const byId = await stacks.get(auth, world.stacks[stack].id).catch(() => null);
+        const byId = await stackOrNull(stacks.get(auth, world.stacks[stack].id));
         for (const response of [inSearch, byId]) {
           const shown = response
             ? { shows: name(response.primaryAssetId), count: response.assets.length as number | 'plain' }
@@ -267,22 +291,6 @@ describe('stack stand-ins', () => {
         }
       }
     });
-  });
-
-  it('the stored primary is never changed', async () => {
-    const rows = await database
-      .selectFrom('stack')
-      .select(['id', 'primaryAssetId'])
-      .where(
-        'id',
-        'in',
-        CASES.map((stack) => world.stacks[stack].id),
-      )
-      .execute();
-    for (const { id, primaryAssetId } of rows) {
-      expect(name(primaryAssetId)).toBe('p');
-      expect(id).toBeDefined();
-    }
   });
 
   it('unstacking, while locked, still acts on the whole stack', async () => {
@@ -323,7 +331,7 @@ describe('stack writes and search by primary', () => {
       const stacks = world.ctx.getService(StackService);
       const { id, members } = world.stacks[stack];
       const before = await stored();
-      for (const primaryAssetId of [undefined, members.p, members.m1, members.m2]) {
+      for (const primaryAssetId of [undefined, ...Object.values(members)]) {
         await expect(stacks.update(world.auths.ownerLocked, id, { primaryAssetId })).rejects.toThrow(
           'Asset stack not found',
         );
@@ -331,6 +339,14 @@ describe('stack writes and search by primary', () => {
       await expect(stored()).resolves.toEqual(before);
     },
   );
+
+  const storedPrimary = (id: string) =>
+    database
+      .selectFrom('stack')
+      .select('primaryAssetId')
+      .where('id', '=', id)
+      .executeTakeFirstOrThrow()
+      .then(({ primaryAssetId }) => name(primaryAssetId));
 
   it('PUT /stacks/:id refuses a private primary for the locked owner, and writes nothing', async () => {
     const stacks = world.ctx.getService(StackService);
@@ -340,9 +356,14 @@ describe('stack writes and search by primary', () => {
       'Primary asset must be in the stack',
     );
     await expect(stored()).resolves.toEqual(before);
+
+    // Control: the unlocked owner may make it the primary. Put back after.
+    await stacks.update(world.auths.ownerUnlocked, id, { primaryAssetId: members.m1 });
+    await expect(storedPrimary(id)).resolves.toBe('m1');
+    await stacks.update(world.auths.ownerUnlocked, id, { primaryAssetId: members.p });
   });
 
-  it('PUT /stacks/:id returns the stand-in view to the locked owner', async () => {
+  it('PUT /stacks/:id returns the stand-in view to the locked owner, and keeps the stored primary', async () => {
     const stacks = world.ctx.getService(StackService);
     const { id } = world.stacks.primary;
     const response = await stacks.update(world.auths.ownerLocked, id, {});
@@ -350,6 +371,7 @@ describe('stack writes and search by primary', () => {
       shows: 'm1',
       assets: ['m1', 'm2'],
     });
+    await expect(storedPrimary(id)).resolves.toBe('p');
   });
 
   it.each([
@@ -577,7 +599,7 @@ describe('stack stand-ins follow changes', () => {
     const { auth, user } = await ctx.newSyncAuthUser();
     const { stack, ids } = await seedOne(ctx, user.id);
     const control = await seedOne(ctx, user.id);
-    await ctx.database.insertInto('asset_private').values({ assetId: ids.p }).execute();
+    await insertPrivate(ctx.database, ids.p);
     const types = [SyncRequestType.AssetsV2, SyncRequestType.StacksV1];
     await ctx.syncAckAll(auth, await ctx.syncStream(auth, types));
 
@@ -593,10 +615,55 @@ describe('stack stand-ins follow changes', () => {
     expect(stacks).toEqual([expect.objectContaining({ id: stack.id, primaryAssetId: ids.b })]);
   });
 
+  // Mutation-checked: with `stackFolded` not testing the stored primary, both stacks are sent, one with no primary.
+  it('a stack whose private primary is trashed folds like any other: no stack row, and its last photo plain', async () => {
+    const ctx = new SyncTestContext(database);
+    const { auth, user } = await ctx.newSyncAuthUser();
+    const partner = await ctx.newSyncAuthUser();
+    await ctx.newPartner({ sharedById: user.id, sharedWithId: partner.user.id });
+    const gone = await seedOne(ctx, user.id);
+    const plain = await seedOne(ctx, user.id);
+    const control = await seedOne(ctx, user.id);
+    await ctx.database
+      .insertInto('asset_private')
+      .values([{ assetId: gone.ids.p }, { assetId: plain.ids.p }])
+      .execute();
+    await ctx.database
+      .updateTable('asset')
+      .set({ deletedAt: new Date(), status: AssetStatus.Trashed })
+      .where('id', 'in', [
+        ...Object.values(gone.ids),
+        plain.ids.p,
+        plain.ids.b,
+        plain.ids.c,
+        ...Object.values(control.ids),
+      ])
+      .execute();
+
+    const streams = [
+      { receiver: auth, types: [SyncRequestType.AssetsV2, SyncRequestType.StacksV1], stack: SyncEntityType.StackV1 },
+      {
+        receiver: partner.auth,
+        types: [SyncRequestType.PartnerAssetsV2, SyncRequestType.PartnerStacksV1],
+        stack: SyncEntityType.PartnerStackV1,
+      },
+    ];
+    for (const { receiver, types, stack } of streams) {
+      const events = await ctx.syncStream(receiver, types);
+      const stacks = events
+        .filter(({ type }) => type === stack)
+        .map(({ data }) => data as { id: string; primaryAssetId: string | null });
+      // Control: a stack with nothing private keeps Immich's row, its trashed primary included.
+      expect(stacks).toEqual([expect.objectContaining({ id: control.stack.id, primaryAssetId: control.ids.p })]);
+      const a = events.find(({ data }) => (data as { id?: string }).id === plain.ids.a);
+      expect(a?.data).toMatchObject({ stackId: null });
+    }
+  });
+
   it("the stand-in keeps the stack in its stored primary's view: an archived member is not picked for the timeline", async () => {
     const world = await seed();
     const { stack, ids } = await seedOne(world.ctx, world.owner.id, { a: AssetVisibility.Archive });
-    await world.ctx.database.insertInto('asset_private').values({ assetId: ids.p }).execute();
+    await insertPrivate(world.ctx.database, ids.p);
     const timeline = world.ctx.getService(TimelineService);
     const request = {
       bucketSize: TimeBucketSize.Month,
@@ -604,18 +671,8 @@ describe('stack stand-ins follow changes', () => {
       withStacked: true,
       visibility: AssetVisibility.Timeline,
     };
-    const shown: Array<{ id: string; count: string | null }> = [];
-    for (const { timeBucket } of await timeline.getTimeBuckets(world.auths.ownerLocked, request)) {
-      const bucket = JSON.parse(await timeline.getTimeBucket(world.auths.ownerLocked, { ...request, timeBucket })) as {
-        id: string[];
-        stack: Array<[string, string] | null>;
-      };
-      for (const [index, id] of bucket.id.entries()) {
-        if (Object.values(ids).includes(id)) {
-          shown.push({ id, count: bucket.stack[index]?.[1] ?? null });
-        }
-      }
-    }
+    const rows = await timelineRows(timeline, world.auths.ownerLocked, request);
+    const shown = rows.filter(({ id }) => Object.values(ids).includes(id));
     // b stands in (a is archived), with b and c to count.
     expect(shown).toEqual([{ id: ids.b, count: '2' }]);
     const byId = await world.ctx.getService(StackService).get(world.auths.ownerLocked, stack.id);
@@ -634,7 +691,7 @@ describe('stack stand-ins follow changes', () => {
         .then((rows) => rows.map(({ id }) => id).toSorted());
 
     const locked = await seedOne(world.ctx, world.owner.id);
-    await world.ctx.database.insertInto('asset_private').values({ assetId: locked.ids.p }).execute();
+    await insertPrivate(world.ctx.database, locked.ids.p);
     const { asset: x } = await world.ctx.newAsset({ ownerId: world.owner.id });
     const merged = await stacks.create(world.auths.ownerLocked, { assetIds: [locked.ids.a, x.id] });
     expect(await members(merged.id)).toEqual([...Object.values(locked.ids), x.id].toSorted());

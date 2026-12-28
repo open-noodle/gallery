@@ -32,7 +32,7 @@ import {
   TagSuggestionRequestDto,
   TagSuggestionResponseDto,
 } from 'src/gallery/dtos/search.dto.js';
-import { privateViewer, privateViewerArgs } from 'src/gallery/utils/private-where.js';
+import { PrivateViewer, privateViewer, privateViewerArgs } from 'src/gallery/utils/private-where.js';
 import { assertGallerySearchScope } from 'src/gallery/utils/search-scope.js';
 import { AssetSearchScope } from 'src/repositories/search.repository.js';
 import { BaseService } from 'src/services/base.service.js';
@@ -70,6 +70,7 @@ type ResolvedSmartSearch = {
     userIds?: string[];
     callerId?: string;
     authUserId: string;
+    privateViewer?: PrivateViewer;
     timelineSpaceIds?: string[];
     // #763: the widened space scope the hasFavorites facet runs under — see the note where it is
     // resolved in resolveSmartSearch. Declared here so it survives the trip to the repository

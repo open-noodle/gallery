@@ -12,8 +12,9 @@ import {
   getFilteredIdentityPeopleWithCounts,
 } from 'src/gallery/repositories/filter-suggestion.repository.js';
 import { ASPECT_CLASSES } from 'src/gallery/utils/aspect-class-sql.js';
-import { privateUnlocked, withNotPrivate, type PrivateViewer } from 'src/gallery/utils/asset-private.js';
+import type { PrivateViewer } from 'src/gallery/utils/asset-private.js';
 import { personIdentityId, personIsPet } from 'src/gallery/utils/person-sidecar.js';
+import { notPrivateWhere } from 'src/gallery/utils/private-where.js';
 import { SEARCH_OPTIONS_PROBE, isSearchOptionsProbeTimeout } from 'src/gallery/utils/search-options-probe.js';
 import { isActiveDistanceThreshold } from 'src/gallery/utils/smart-search.js';
 import { withTimeBucketAssetFilters } from 'src/gallery/utils/time-bucket-filter.js';
@@ -963,7 +964,7 @@ export class SmartFacetRepository {
       ratingIsMinimum: true,
     })
       .select('asset.id')
-      .where(withNotPrivate(options.privateViewer))
+      .where(notPrivateWhere(options.privateViewer))
       .innerJoin('smart_search', 'asset.id', 'smart_search.assetId')
       .$if(!!options.forceEmptyResult, (qb) => qb.where(sql<SqlBool>`false`))
       .$if(hasDistanceThreshold, (qb) =>
@@ -1336,23 +1337,5 @@ export class SmartFacetRepository {
 
     const [filed, unfiled] = await Promise.all([probe(true), probe(false)]);
     return { hasAssetsInAlbum: !!filed, hasAssetsNotInAlbum: !!unfiled };
-  }
-
-  /**
-  Private mode: whether the viewer's session is unlocked, so `/search/options` caches a locked and an unlocked answer
-  apart (an unlock or a lock moves no watermark). No viewer: never unlocked.
-  */
-  @GenerateSql({ params: [{ userId: DummyValue.UUID, sessionId: DummyValue.UUID }] })
-  async isPrivateUnlocked(viewer?: PrivateViewer): Promise<boolean> {
-    if (!viewer) {
-      return false;
-    }
-    if (!('sessionId' in viewer)) {
-      return false;
-    }
-    const row = await this.db
-      .selectNoFrom((eb) => sql<boolean>`${privateUnlocked(eb, viewer.sessionId)}`.as('unlocked'))
-      .executeTakeFirst();
-    return !!row?.unlocked;
   }
 }

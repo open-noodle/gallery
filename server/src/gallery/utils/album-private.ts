@@ -1,27 +1,27 @@
-// Private mode in album reads (specs/2026-12-27-private-mode-design.md, "Where it applies", Albums).
+// Private mode in album reads, the shared links that serve them and the album notification audience
+// (specs/2026-12-27-private-mode-design.md, "Where it applies", Albums and shared links).
 import type { AuthDto } from 'src/dtos/auth.dto.js';
 import { mapSharedLink } from 'src/dtos/shared-link.dto.js';
 import { SpaceAlbumRepository } from 'src/gallery/repositories/space-album.repository.js';
-import { unhiddenAssetIds } from 'src/gallery/utils/access-private.js';
+import { privateAssetHidden, unhiddenAssetIds } from 'src/gallery/utils/access-private.js';
 import { privateViewer } from 'src/gallery/utils/asset-private.js';
 import { withAlbumCoverStandIns } from 'src/gallery/utils/cover-stand-in.js';
 import { isPrivateForOthers } from 'src/gallery/utils/private-outbound.js';
 import { AccessRepository } from 'src/repositories/access.repository.js';
+import type { AlbumRepository } from 'src/repositories/album.repository.js';
 
 /**
-Whether the one photo `assetId` is hidden from the caller by private mode. For "Contained in" (`AlbumService.getAll`
-with an asset id), which answers for an asset id its caller did not authorize: a private photo must not say which
-albums it is in to anyone but its unlocked owner. Asked about the photo here, so `getByAssetId` stays Immich's query
+The caller's albums that hold `assetId`, for "Contained in" (`AlbumService.getAll` with an asset id), which answers
+for an asset id its caller did not authorize: a private photo must not say which albums it is in to anyone but its
+unlocked owner, so for anyone else it is in none. Asked about the photo here, so `getByAssetId` stays Immich's query
 and keeps Immich's meaning for its other caller, the storage template, which is processing.
 */
-export const privateAssetHidden = async (
+export const albumsByAssetIdFor = async (
   access: AccessRepository,
+  album: Pick<AlbumRepository, 'getByAssetId'>,
   auth: AuthDto,
   assetId: string,
-): Promise<boolean> => {
-  const denied = await access.assetPrivate.getDeniedIds(privateViewer(auth), 'asset', new Set([assetId]));
-  return denied.size > 0;
-};
+) => ((await privateAssetHidden(access, auth, assetId)) ? [] : album.getByAssetId(auth.user.id, assetId));
 
 /**
 Album responses with each cover the caller cannot see replaced by its stand-in, the album's newest photo they can see
@@ -33,6 +33,16 @@ export const withAlbumCovers = <T extends { id: string; albumThumbnailAssetId?: 
   albums: T[],
 ): Promise<T[]> =>
   withAlbumCoverStandIns((ids, viewer) => spaceAlbum.getCoverStandIns(ids, viewer), privateViewer(auth), albums);
+
+/** A shared link's cover (its metadata preview) as the caller is shown it: its album's cover, else its first photo. */
+export const sharedLinkCoverFor = async (
+  spaceAlbum: Pick<SpaceAlbumRepository, 'getCoverStandIns'>,
+  auth: AuthDto,
+  link: { album?: { id: string; albumThumbnailAssetId: string | null } | null; assets: Array<{ id: string }> },
+) => {
+  const [album] = link.album ? await withAlbumCovers(spaceAlbum, auth, [link.album]) : [];
+  return album?.albumThumbnailAssetId || link.assets[0]?.id;
+};
 
 /** `withAlbumCovers` for shared-link responses, whose album (when there is one) carries a cover. */
 export const withSharedLinkAlbumCovers = async <
@@ -52,24 +62,29 @@ export const withSharedLinkAlbumCovers = async <
 };
 
 /**
-Who gets the "new photos" notification when `senderId` adds photos (ids, or `addAssets` results) to an album: the
-album's other users (Immich's choice), unless every photo added is private, which none of them can see.
+Who hears that the caller added photos (ids, or `addAssets` results) to an album: the album users told it changed
+(`on_album_update` and the web's refresh) and the recipients of the "new photos" notification and email. Immich's
+choice is every user and every user but the caller; when every photo added is private, which no one else can see,
+only the caller is told and no one is notified.
 */
-export const albumUpdateRecipients = async (
+export const albumAddAudience = async (
   access: AccessRepository,
+  auth: AuthDto,
+  album: { albumUsers: Array<{ user: { id: string } }> },
   results: Array<string | { id: string; success: boolean }>,
-  userIds: string[],
-  senderId: string,
-): Promise<string[]> => {
-  const recipientIds = userIds.filter((userId) => userId !== senderId);
+): Promise<{ userIds: string[]; recipientIds: string[] }> => {
+  const userIds = album.albumUsers.map(({ user }) => user.id);
+  const recipientIds = userIds.filter((userId) => userId !== auth.user.id);
   if (recipientIds.length === 0) {
-    return recipientIds;
+    return { userIds, recipientIds };
   }
   const added = results
     .filter((result) => typeof result === 'string' || result.success)
     .map((result) => (typeof result === 'string' ? result : result.id));
   const shown = await unhiddenAssetIds(access, added);
-  return shown.length > 0 ? recipientIds : [];
+  return shown.length > 0
+    ? { userIds, recipientIds }
+    : { userIds: userIds.filter((userId) => userId === auth.user.id), recipientIds: [] };
 };
 
 /**

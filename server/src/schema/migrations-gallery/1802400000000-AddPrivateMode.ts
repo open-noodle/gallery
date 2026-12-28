@@ -107,10 +107,12 @@ export async function up(db: Kysely<any>): Promise<void> {
 // with. So this refuses while any photo is private, and the error names the two ways out. With none left, the
 // setting and the unlocks mean nothing to an older Gallery and go with their tables.
 export async function down(db: Kysely<any>): Promise<void> {
-  const { rows } = await sql<{ count: number }>`SELECT count(*)::int AS "count" FROM "asset_private"`.execute(db);
-  if (rows[0].count > 0) {
+  const { rows } = await sql<{ flags: number; photos: number }>`SELECT count(*)::int AS "flags",
+    (count(*) FILTER (WHERE a."visibility" <> 'hidden'))::int AS "photos"
+    FROM "asset_private" p INNER JOIN "asset" a ON a."id" = p."assetId"`.execute(db);
+  if (rows[0].flags > 0) {
     throw new Error(
-      `${rows[0].count} photos are private, and an older Gallery would show them to everyone they are shared with. ` +
+      `${rows[0].photos} photos are private, and an older Gallery would show them to everyone they are shared with. ` +
         'Run "immich-admin private-photos --to-locked" to move them to their owners\' Locked Folders, or ' +
         '"immich-admin private-photos --make-ordinary" to make them ordinary photos, then revert again ' +
         '(docs/docs/install/upgrading.md, "Rolling back to an earlier release").',

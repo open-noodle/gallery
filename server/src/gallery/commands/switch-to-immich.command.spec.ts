@@ -132,6 +132,15 @@ describe(SwitchToImmichCommand.name, () => {
     expect(ask).not.toHaveBeenCalledWith('prompt-private-to-locked', {});
   });
 
+  it.each([
+    [{ dryRun: true }, "go to their owners' Locked Folders"],
+    [{ dryRun: true, privateAsOrdinary: true }, 'stay as ordinary photos'],
+  ])('summarizes the private photos as %o will move them', async (options, text) => {
+    service.check.mockResolvedValue({ ...counts, privatePhotos: 3 });
+    await run(options);
+    expect(console.log).toHaveBeenCalledWith(expect.stringContaining(text));
+  });
+
   it('moves private photos to the Locked Folder when Enter is pressed', () => {
     const question = new PromptPrivateToLockedQuestion();
     expect([question.parse(''), question.parse('yes'), question.parse('n')]).toEqual([true, true, false]);

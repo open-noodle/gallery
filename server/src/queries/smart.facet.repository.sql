@@ -4232,18 +4232,3 @@ SELECT
         )
     )
   ) AS watermark
-
--- SmartFacetRepository.isPrivateUnlocked
-select
-  exists (
-    select
-      1 as "unlocked"
-    from
-      "session_private_unlock"
-    where
-      "session_private_unlock"."sessionId" = $1::uuid
-      and (
-        "session_private_unlock"."expiresAt" is null
-        or "session_private_unlock"."expiresAt" > now()
-      )
-  ) as "unlocked"

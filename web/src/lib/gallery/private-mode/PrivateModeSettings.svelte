@@ -9,9 +9,9 @@
     isUnlockChoiceAllowed,
     privateMode,
   } from '#lib/gallery/private-mode/private-mode.svelte.ts';
-  import { PRIVATE_PHOTOS_PATH } from '#lib/gallery/private-mode/private-photos-route.ts';
   import { getAuthStatusQuery } from '#lib/queries/auth.query.ts';
   import { createQuery } from '#lib/queries/client.ts';
+  import { Route } from '#lib/route.ts';
   import { handleError } from '#lib/utils/handle-error.ts';
   import { Icon, Text, modalManager } from '@immich/ui';
   import { mdiLockOutline, mdiShieldLockOutline } from '@mdi/js';
@@ -135,8 +135,8 @@
             <Text size="small" fontWeight="medium">{$t('private_mode_unlock_for')}</Text>
             <div class="flex flex-wrap gap-2" role="radiogroup" aria-label={$t('private_mode_unlock_for')}>
               {#each PRIVATE_MODE_UNLOCK_CHOICES as minutes (minutes ?? 'until-locked')}
-                {const selected = current.unlockMinutes === minutes}
-                {const allowed = isUnlockChoiceAllowed(minutes, current.maxUnlockMinutes)}
+                {const selected = $derived(current.unlockMinutes === minutes)}
+                {const allowed = $derived(isUnlockChoiceAllowed(minutes, current.maxUnlockMinutes))}
                 <button
                   type="button"
                   role="radio"
@@ -166,7 +166,7 @@
             </span>
             {#if current.privateCount > 0}
               <a
-                href={PRIVATE_PHOTOS_PATH}
+                href={Route.privatePhotos()}
                 class="font-medium text-primary hover:underline"
                 data-testid="private-mode-show-marked"
               >

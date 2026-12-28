@@ -17,7 +17,7 @@ import { MapAsset } from 'src/dtos/asset-response.dto.js';
 import { DEFAULT_SEARCH_ORDER, SearchFilter, SearchOrder } from 'src/dtos/search.dto.js';
 import { AssetOrder, AssetStatus, AssetType, AssetVisibility, SearchOrderField, VectorIndex } from 'src/enum.js';
 import type { LibraryViewOptions } from 'src/gallery/utils/library-view.js';
-import { notPrivateWhere, type PrivateViewer, type PrivateViewerOptions } from 'src/gallery/utils/private-where.js';
+import { notPrivateWhere, type PrivateViewer, type PrivateViewerOption } from 'src/gallery/utils/private-where.js';
 import { buildSearchSmartQueries } from 'src/gallery/utils/smart-search.js';
 import { notOtherFaceOfSameVideo } from 'src/gallery/utils/video-face-search.js';
 import { probes } from 'src/repositories/database.repository.js';
@@ -167,7 +167,7 @@ export interface SearchAlbumOptions {
   albumAccessIsBoundary?: boolean;
 }
 
-export interface SearchSpaceOptions extends LibraryViewOptions, PrivateViewerOptions {
+export interface SearchSpaceOptions extends LibraryViewOptions, PrivateViewerOption {
   spaceId?: string;
   spacePersonIds?: string[];
   timelineSpaceIds?: string[];

@@ -1,6 +1,8 @@
-// Private mode (specs/2026-12-27-private-mode-design.md, "The check"). The one place that reads `asset_private`:
-// src/gallery/utils/asset-private-gate.spec.ts fails on a read anywhere else. A photo marked private is left out of
-// everything served to anyone but its owner, and out of what the owner is served unless their session is unlocked.
+// Private mode (specs/2026-12-27-private-mode-design.md, "The check"). The one place that decides whether a photo is
+// private for a viewer: src/gallery/utils/asset-private-gate.spec.ts lists the few other files that may name
+// `asset_private` (the writes, the sync watermarks, the triggers) and fails on any more. A photo marked private is
+// left out of everything served to anyone but its owner, and out of what the owner is served unless their session is
+// unlocked.
 //
 // String references (`sql.ref`), as in src/utils/favorite.ts, so the helpers work on an aliased asset table and on
 // CTE columns the static `DB` type does not know (getTimeBucket's `.with('asset', ...)` chain).
@@ -44,15 +46,24 @@ export const privateViewer = (auth?: AuthDto): PrivateViewer | undefined => {
   return auth.session ? { userId: auth.user.id, sessionId: auth.session.id } : undefined;
 };
 
+/** The login session that may unlock private mode: none for a shared link, an API key or a workflow run. */
+export const privateSessionId = (auth?: AuthDto): string | undefined => {
+  const viewer = privateViewer(auth);
+  return viewer && 'sessionId' in viewer ? viewer.sessionId : undefined;
+};
+
 type AnyEb = ExpressionBuilder<DB, keyof DB>;
 
-/** True while the viewer's session is unlocked. Uncorrelated, so Postgres evaluates it once per query. */
-export const privateUnlocked = (eb: AnyEb, sessionId: string): Expression<SqlBool> =>
+/**
+True while the session is unlocked. Given an id it is uncorrelated, so Postgres evaluates it once per query; given a
+reference (`session.id`), once per row.
+*/
+export const privateUnlocked = (eb: AnyEb, sessionId: string | Expression<string>): Expression<SqlBool> =>
   eb.exists(
     eb
       .selectFrom('session_private_unlock')
       .select(eb.lit(1).as('unlocked'))
-      .where('session_private_unlock.sessionId', '=', asUuid(sessionId))
+      .where('session_private_unlock.sessionId', '=', typeof sessionId === 'string' ? asUuid(sessionId) : sessionId)
       .where((w) =>
         w.or([
           w('session_private_unlock.expiresAt', 'is', null),
@@ -67,7 +78,10 @@ const privateRows = (eb: AnyEb, assetIdRef: string) =>
     .select(eb.lit(1).as('private'))
     .whereRef('asset_private.assetId', '=', sql.ref(assetIdRef));
 
-/** Whether the photo is marked private, whoever asks. For the owner's `isPrivate` field, never for filtering. */
+/**
+Whether the photo is marked private, whoever asks. For the owner's `isPrivate` field and private mode's own counts
+and writes (private-mode.repository.ts), never for filtering what a viewer sees.
+*/
 export const isPrivate = (eb: AnyEb, assetIdRef = 'asset.id'): AliasableExpression<SqlBool> =>
   eb.exists(privateRows(eb, assetIdRef));
 
@@ -106,6 +120,18 @@ export const notPrivateFor = (
     ),
   );
 };
+
+/**
+For a phone stream whose rows may be the receiver's own: their own private photos pass (the phone holds them, as hidden
+rows), nobody else's do. One NOT EXISTS with the owner inside it, as above.
+*/
+export const notPrivateUnlessOwn = (
+  eb: AnyEb,
+  userId: string,
+  assetIdRef: string,
+  ownerIdRef: string,
+): Expression<SqlBool> =>
+  eb.not(eb.exists(privateRows(eb, assetIdRef).where((w) => w(sql.ref(ownerIdRef), '<>', asUuid(userId)))));
 
 /**
 The private photos `viewer` may not see, as rows of the private table joined to their `asset`: `notPrivateFor` turned
@@ -149,9 +175,3 @@ export const onlyOwnPrivateFor = (
     privateUnlocked(eb, viewer.sessionId),
   ]);
 };
-
-/** `notPrivateFor` for a query builder's `where`, when the asset is the main table. */
-export const withNotPrivate =
-  (viewer: PrivateViewer | undefined, assetIdRef = 'asset.id', ownerIdRef = 'asset.ownerId') =>
-  (eb: AnyEb) =>
-    notPrivateFor(eb, viewer, assetIdRef, ownerIdRef);

@@ -1895,7 +1895,7 @@
   "private_mode_unlock_capped": "管理員已關閉較長的選項。",
   "private_mode_unlock_for": "解鎖時長",
   "private_mode_unlock_for_description": "使用您的 PIN 碼（與「已上鎖的資料夾」相同）。每個瀏覽器分別解鎖。",
-  "private_mode_unlock_prompt": "輸入您的 PIN 碼。私密照片將在此瀏覽器中保持可見 {count, plural, other {# 分鐘}}，或直到您再次上鎖。其他裝置保持上鎖。",
+  "private_mode_unlock_prompt": "輸入您的 PIN 碼。私密照片將在此瀏覽器中保持可見 {minutes, plural, other {# 分鐘}}，或直到您再次上鎖。其他裝置保持上鎖。",
   "private_mode_unlock_prompt_until_locked": "輸入您的 PIN 碼。私密照片將在此瀏覽器中保持可見，直到您再次上鎖。其他裝置保持上鎖。",
   "private_mode_unlocked_remaining": "私密照片還將可見 {minutes} 分鐘。點擊以隱藏。",
   "private_mode_unlocked_until_locked": "私密照片在您上鎖前一直可見。點擊以隱藏。",

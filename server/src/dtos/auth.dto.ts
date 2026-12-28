@@ -25,7 +25,7 @@ export type AuthDto = {
   stockClient?: true;
   /** Gallery: a Gallery app before 5.8.0, which cannot decode a `birthday` memory (src/gallery/utils/client-version.ts). */
   legacyGalleryApp?: true;
-  /** Gallery private mode: the photo a workflow run is processing (src/gallery/utils/workflow-private.ts). */
+  /** Gallery: the photo a workflow run is processing, for private mode (src/gallery/utils/workflow-private.ts). */
   workflowAssetIds?: string[];
 };
 

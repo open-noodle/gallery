@@ -21,7 +21,7 @@ import { AlbumUserRole, Permission } from 'src/enum.js';
 import { hasDirectAlbumReadAccess } from 'src/gallery/utils/access-grants.js';
 import { withoutPrivateHidden } from 'src/gallery/utils/access-private.js';
 import { albumListMetadataScope, albumMetadataScope } from 'src/gallery/utils/album-metadata-scope.js';
-import { albumUpdateRecipients, privateAssetHidden, withAlbumCovers } from 'src/gallery/utils/album-private.js';
+import { albumAddAudience, albumsByAssetIdFor, withAlbumCovers } from 'src/gallery/utils/album-private.js';
 import { getAlbumResponseOverlay } from 'src/gallery/utils/album-response-overlay.js';
 import { privateViewerArgs } from 'src/gallery/utils/private-where.js';
 import {
@@ -89,12 +89,8 @@ export class AlbumService extends BaseService {
     const ownerId = auth.user.id;
     await this.albumRepository.updateThumbnails();
 
-    if (assetId && (await privateAssetHidden(this.accessRepository, auth, assetId))) {
-      return [];
-    }
-
     const albums = assetId
-      ? await this.albumRepository.getByAssetId(ownerId, assetId)
+      ? await albumsByAssetIdFor(this.accessRepository, this.albumRepository, auth, assetId)
       : await this.albumRepository.getAll(ownerId, rest);
 
     if (albums.length === 0) {
@@ -218,13 +214,12 @@ export class AlbumService extends BaseService {
     const album = await this.findOrFail(id, auth.user.id);
 
     if (dto.albumThumbnailAssetId) {
-      const results = await this.spaceAlbumRepository.getAlbumAssetIdsForViewer(
-        id,
-        [dto.albumThumbnailAssetId],
-        auth.user.id,
+      const results = await withoutPrivateHidden(
+        this.accessRepository,
+        auth,
+        await this.spaceAlbumRepository.getAlbumAssetIdsForViewer(id, [dto.albumThumbnailAssetId], auth.user.id),
       );
-      // Private mode: a cover is any photo the caller can see, a private one included for its unlocked owner.
-      if (results.size === 0 || (await privateAssetHidden(this.accessRepository, auth, dto.albumThumbnailAssetId))) {
+      if (results.size === 0) {
         throw new BadRequestException('Invalid album thumbnail');
       }
     }
@@ -287,9 +282,8 @@ export class AlbumService extends BaseService {
         auth.user.id,
       );
 
-      const userIds = getUserIds(album);
+      const { userIds, recipientIds } = await albumAddAudience(this.accessRepository, auth, album, results);
       this.resourceRepository.send({ userIds, changed: [Resource.album({ id })] });
-      const recipientIds = await albumUpdateRecipients(this.accessRepository, results, userIds, auth.user.id);
       await this.eventRepository.emit('AlbumUpdate', { id, userIds, recipientIds });
     }
 
@@ -386,13 +380,7 @@ export class AlbumService extends BaseService {
         },
         auth.user.id,
       );
-      const userIds = getUserIds(album);
-      const recipientIds = await albumUpdateRecipients(
-        this.accessRepository,
-        notPresentAssetIds,
-        userIds,
-        auth.user.id,
-      );
+      const { userIds, recipientIds } = await albumAddAudience(this.accessRepository, auth, album, notPresentAssetIds);
       events.push({ id: albumId, userIds, recipientIds });
     }
 

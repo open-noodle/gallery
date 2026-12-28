@@ -427,7 +427,9 @@ describe('runStep', () => {
     const dispatch = vi.spyOn(sut, 'dispatch').mockResolvedValue({ ok: true });
 
     await expect(
-      sut.runStep(step(GALLERY_PLUGIN_ID, 'addToSpace', { spaceIds: [SPACE_A] }), 'user-1', data),
+      sut.runStep(step(GALLERY_PLUGIN_ID, 'addToSpace', { spaceIds: [SPACE_A] }), 'user-1', data, {
+        workflowAssetIds: [ASSET],
+      }),
     ).resolves.toBe(true);
     expect(dispatch).toHaveBeenCalledWith(workflowAuth, 'addToSpace', { spaceIds: [SPACE_A], assetId: ASSET });
   });

@@ -1884,7 +1884,7 @@
   "private_mode_unlock_capped": "Je beheerder heeft de langere keuzes uitgeschakeld.",
   "private_mode_unlock_for": "Ontgrendelen voor",
   "private_mode_unlock_for_description": "Gebruikt je pincode (dezelfde als voor de vergrendelde map). Elke browser wordt apart ontgrendeld.",
-  "private_mode_unlock_prompt": "Voer je pincode in. Privéfoto's blijven {count, plural, one {# minuut} other {# minuten}} zichtbaar in deze browser, of totdat je weer vergrendelt. Andere apparaten blijven vergrendeld.",
+  "private_mode_unlock_prompt": "Voer je pincode in. Privéfoto's blijven {minutes, plural, one {# minuut} other {# minuten}} zichtbaar in deze browser, of totdat je weer vergrendelt. Andere apparaten blijven vergrendeld.",
   "private_mode_unlock_prompt_until_locked": "Voer je pincode in. Privéfoto's blijven zichtbaar in deze browser totdat je weer vergrendelt. Andere apparaten blijven vergrendeld.",
   "private_mode_unlocked_remaining": "Privéfoto's zijn nog {minutes} min zichtbaar. Klik om ze te verbergen.",
   "private_mode_unlocked_until_locked": "Privéfoto's zijn zichtbaar totdat je vergrendelt. Klik om ze te verbergen.",

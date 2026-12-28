@@ -1,4 +1,5 @@
 import { getPrivateModeQuery, privateModeQueryKey } from '#lib/gallery/private-mode/private-mode.query.ts';
+import { assetMultiSelectManager } from '#lib/managers/asset-multi-select-manager.svelte.ts';
 import { authManager } from '#lib/managers/auth-manager.svelte.ts';
 import { queryClient } from '#lib/queries/client.ts';
 import { QueryKeys } from '#lib/queries/query-keys.ts';
@@ -14,7 +15,9 @@ import {
   type PrivateModeUpdateDto,
 } from '@immich/sdk';
 import { QueryObserver, hashKey } from '@tanstack/svelte-query';
+import { noop } from 'lodash-es';
 import { SvelteMap } from 'svelte/reactivity';
+import { invalidateAll } from '$app/navigation';
 
 /** The unlock lengths the settings offer, in minutes; null is "until I lock". */
 export const PRIVATE_MODE_UNLOCK_CHOICES = [5, 15, 60, null] as const;
@@ -22,6 +25,14 @@ export const PRIVATE_MODE_UNLOCK_CHOICES = [5, 15, 60, null] as const;
 /** Whether an unlock length is allowed under the admin's cap (null cap: every choice). */
 export const isUnlockChoiceAllowed = (minutes: number | null, maxUnlockMinutes: number | null) =>
   maxUnlockMinutes === null || (minutes !== null && minutes <= maxUnlockMinutes);
+
+/** How long an unlock lasts, as the server grants it: the user's choice, no longer than the admin's cap. */
+export const effectiveUnlockMinutes = (minutes: number | null, maxUnlockMinutes: number | null) => {
+  if (maxUnlockMinutes === null) {
+    return minutes;
+  }
+  return minutes === null ? maxUnlockMinutes : Math.min(minutes, maxUnlockMinutes);
+};
 
 type PrivateAsset = { id: string; isPrivate?: boolean };
 
@@ -46,20 +57,32 @@ class PrivateModeManager {
   #lastUnlocked: boolean | undefined;
   #totalFor: string | null = null;
   #totalMs = 0;
-  #subscribed = false;
-  #observer:
-    | QueryObserver<
-        PrivateModeResponseDto,
-        Error,
-        PrivateModeResponseDto,
-        PrivateModeResponseDto,
-        typeof privateModeQueryKey
-      >
-    | undefined;
+  #unsubscribe: (() => void) | undefined;
   #listeners = new Set<() => void>();
 
   /** Marks made in this tab since the views last loaded; the loaded assets carry the rest. */
   readonly overrides = new SvelteMap<string, boolean>();
+
+  constructor() {
+    queryClient.getQueryCache().subscribe((event) => {
+      const { queryHash } = event.query;
+      if (queryHash === privateModeHash) {
+        if (event.type === 'removed') {
+          // Signed out: start again on the next load.
+          this.#unsubscribe?.();
+          this.#unsubscribe = undefined;
+          this.overrides.clear();
+          this.#setState(undefined);
+        } else if (event.type === 'updated' && event.action.type === 'success') {
+          this.#setState(event.query.state.data as PrivateModeResponseDto | undefined);
+        }
+        return;
+      }
+      if (queryHash === authStatusHash && event.type === 'updated' && event.action.type === 'success') {
+        this.#onAuthStatus(event.query.state.data as AuthStatusResponseDto | undefined);
+      }
+    });
+  }
 
   get state() {
     return this.#state;
@@ -123,22 +146,15 @@ class PrivateModeManager {
 
   /**
   Starts following the state, once: an observer keeps the query active, so the resource events of the other tabs and
-  `refresh` refetch it. Quiet on an older server (404) or a shared link.
+  `refresh` refetch it. Every piece that shows private mode calls it, since pages without the top bar (an album, a
+  person) have no lock ring to start it; later calls do nothing. Quiet on an older server (404) or a shared link, and
+  a failed refetch keeps the state it had.
   */
   load() {
-    this.#subscribe();
-    if (this.#observer || !authManager.authenticated || authManager.isSharedLink) {
+    if (this.#unsubscribe || !authManager.authenticated || authManager.isSharedLink) {
       return;
     }
-    const observer = new QueryObserver(queryClient, { ...getPrivateModeQuery(), retry: false });
-    this.#observer = observer;
-    observer.subscribe((result) => {
-      if (result.status === 'success') {
-        this.#setState(result.data);
-      } else if (result.status === 'error') {
-        this.#setState(undefined);
-      }
-    });
+    this.#unsubscribe = new QueryObserver(queryClient, getPrivateModeQuery()).subscribe(noop);
   }
 
   /** Runs `listener` whenever what this session may see changes. Returns the unsubscribe. */
@@ -148,19 +164,19 @@ class PrivateModeManager {
   }
 
   async unlock(pinCode: string) {
-    this.#store(await unlockPrivateMode({ privateModeUnlockDto: { pinCode } }));
+    await this.#store(await unlockPrivateMode({ privateModeUnlockDto: { pinCode } }));
   }
 
   async lock() {
-    this.#store(await lockPrivateMode());
+    await this.#store(await lockPrivateMode());
   }
 
   async update(privateModeUpdateDto: PrivateModeUpdateDto) {
-    this.#store(await updatePrivateMode({ privateModeUpdateDto }));
+    await this.#store(await updatePrivateMode({ privateModeUpdateDto }));
   }
 
   async release(to: PrivateModeReleaseTarget) {
-    this.#store(await releasePrivatePhotos({ privateModeReleaseDto: { to } }));
+    await this.#store(await releasePrivatePhotos({ privateModeReleaseDto: { to } }));
     this.reloadViews();
   }
 
@@ -179,37 +195,13 @@ class PrivateModeManager {
       predicate: ({ queryHash }) => queryHash !== privateModeHash && queryHash !== authStatusHash,
     });
     // Pages built from their route's `load` (the People page, an album, a person) read again too.
-    void import('$app/navigation').then(({ invalidateAll }) => invalidateAll());
+    void invalidateAll();
   }
 
-  #store(state: PrivateModeResponseDto) {
+  async #store(state: PrivateModeResponseDto) {
+    // A refetch started before this answer would otherwise land after it, with the state from before.
+    await queryClient.cancelQueries({ queryKey: privateModeQueryKey });
     queryClient.setQueryData(privateModeQueryKey, state);
-    // The cache subscription normally does this; tests and a missing subscription still get the state.
-    this.#setState(state);
-  }
-
-  #subscribe() {
-    if (this.#subscribed) {
-      return;
-    }
-    this.#subscribed = true;
-    queryClient.getQueryCache().subscribe((event) => {
-      const { queryHash } = event.query;
-      if (queryHash === privateModeHash) {
-        if (event.type === 'removed') {
-          // Signed out: start again on the next load.
-          this.#observer?.destroy();
-          this.#observer = undefined;
-          this.#setState(undefined);
-        } else if (event.type === 'updated' && event.action.type === 'success') {
-          this.#setState(event.query.state.data as PrivateModeResponseDto | undefined);
-        }
-        return;
-      }
-      if (queryHash === authStatusHash && event.type === 'updated' && event.action.type === 'success') {
-        this.#onAuthStatus(event.query.state.data as AuthStatusResponseDto | undefined);
-      }
-    });
   }
 
   /**
@@ -233,9 +225,6 @@ class PrivateModeManager {
     }
     this.#state = state;
     this.#now = Date.now();
-    if (state === undefined) {
-      this.#lastUnlocked = undefined;
-    }
     this.#trackTotal();
     this.#syncTimer();
     this.#checkTransition();
@@ -249,7 +238,7 @@ class PrivateModeManager {
     }
     this.#totalFor = until;
     const remaining = until ? Math.max(0, new Date(until).getTime() - this.#now) : 0;
-    const minutes = this.#state?.unlockMinutes;
+    const minutes = effectiveUnlockMinutes(this.#state?.unlockMinutes ?? null, this.#state?.maxUnlockMinutes ?? null);
     this.#totalMs = Math.max(remaining, minutes ? minutes * 60_000 : 0);
   }
 
@@ -267,23 +256,38 @@ class PrivateModeManager {
     this.#now = Date.now();
     const until = this.#state?.unlocked ? (this.#state.unlockedUntil ?? null) : null;
     if (until && !this.unlocked && this.#expiredFor !== until) {
-      // Expired: the server sends nothing, so lock the view here and confirm with the server, once per unlock.
+      // Expired: the server sends nothing, so ask it, once per unlock.
       this.#expiredFor = until;
       clearInterval(this.#timer);
       this.#timer = undefined;
-      this.#checkTransition();
-      void this.refresh();
+      void this.#expire(until);
     }
   }
 
+  /**
+  The countdown ran out on this browser's clock. A server that still counts the same unlock (this clock is ahead of
+  the server's) is locked from here, so the photos leave the screen when the countdown said they would.
+  */
+  async #expire(until: string) {
+    await this.refresh();
+    if (this.#state?.unlocked && this.#state.unlockedUntil === until) {
+      await this.lock();
+    }
+  }
+
+  /**
+  The views follow the server's answer, not the countdown: reloaded while the server still counts the unlock, they
+  would bring the private photos back. A lock also ends the selection, which may hold private photos.
+  */
   #checkTransition() {
-    const unlocked = this.unlocked;
     const previous = this.#lastUnlocked;
-    this.#lastUnlocked = this.#state === undefined ? undefined : unlocked;
-    if (previous === undefined || this.#state === undefined || previous === unlocked) {
+    const unlocked = this.#state?.unlocked;
+    this.#lastUnlocked = unlocked;
+    if (previous === undefined || unlocked === undefined || previous === unlocked) {
       return;
     }
     if (!unlocked) {
+      assetMultiSelectManager.clear();
       void this.#closePrivateViewer(new Map(this.overrides));
     }
     this.reloadViews();

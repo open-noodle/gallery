@@ -4,13 +4,16 @@ photo that is not there"). A comment or like names a photo of the album. A priva
 answers exactly as a photo that is not in the album, so the answer tells nobody which ids are private, and nothing is
 written.
 
-| Photo named                               | A member's comment    | Its unlocked owner's comment |
-| ----------------------------------------- | --------------------- | ---------------------------- |
-| an ordinary photo of the album (control)  | written               | written                      |
-| the owner's private photo in the album    | "Asset not found"     | written                      |
-| a photo that is not in the album          | "Asset not found"     | "Asset not found"            |
+| Photo named, by a comment or a like       | A member          | Its owner, locked | Its owner, unlocked |
+| ----------------------------------------- | ----------------- | ----------------- | ------------------- |
+| an ordinary photo of the album (control)  | written           | written           | written             |
+| the owner's private photo in the album    | "Asset not found" | "Asset not found" | written             |
+| a photo that is not in the album          | "Asset not found" | "Asset not found" | "Asset not found"   |
 
-Mutation-checked: with the album lookup taken out of `requireAlbumPhotoFor`, the "not in the album" rows fail.
+A second like of the private photo by its unlocked owner is a duplicate, as for any photo.
+
+Mutation-checked: with the album lookup taken out of `requireAlbumPhotoFor`, the "not in the album" rows fail; with
+the private viewer taken out of the like's duplicate search, the second like is written again.
 */
 import { Kysely } from 'kysely';
 import { ReactionType } from 'src/dtos/activity.dto.js';
@@ -26,6 +29,7 @@ import { SessionRepository } from 'src/repositories/session.repository.js';
 import { UserRepository } from 'src/repositories/user.repository.js';
 import { DB } from 'src/schema/index.js';
 import { ActivityService } from 'src/services/activity.service.js';
+import { insertPrivate } from 'test/gallery/private-mode.js';
 import { newMediumService } from 'test/medium.factory.js';
 import { factory } from 'test/small.factory.js';
 import { getKyselyDB } from 'test/utils.js';
@@ -53,7 +57,7 @@ const setup = async () => {
   const { album, asset: ordinary, owner, sharedWith } = await ctx.newSharedAlbum();
   const { asset: secret } = await ctx.newAsset({ ownerId: owner.id });
   await ctx.newAlbumAsset({ albumId: album.id, assetId: secret.id });
-  await database.insertInto('asset_private').values({ assetId: secret.id }).execute();
+  await insertPrivate(database, secret.id);
   const { asset: elsewhere } = await ctx.newAsset({ ownerId: owner.id });
 
   const { session } = await ctx.newSession({ userId: owner.id });
@@ -61,38 +65,58 @@ const setup = async () => {
     .insertInto('session_private_unlock')
     .values({ sessionId: session.id, expiresAt: new Date(Date.now() + 60_000) })
     .execute();
+  const { session: locked } = await ctx.newSession({ userId: owner.id });
   const unlockedOwner = factory.auth({ user: owner, session: { id: session.id } });
+  const lockedOwner = factory.auth({ user: owner, session: { id: locked.id } });
   const member = factory.auth({ user: sharedWith });
 
-  const comment = (auth: AuthDto, assetId: string) =>
-    sut.create(auth, { albumId: album.id, assetId, type: ReactionType.COMMENT, comment: 'hi' });
+  const react = (auth: AuthDto, assetId: string, type: ReactionType) =>
+    sut.create(auth, { albumId: album.id, assetId, type, ...(type === ReactionType.COMMENT && { comment: 'hi' }) });
   const written = () =>
     database.selectFrom('activity').select('assetId').where('albumId', '=', album.id).orderBy('createdAt').execute();
-  return { album, ordinary, secret, elsewhere, unlockedOwner, member, comment, written };
+  return { album, ordinary, secret, elsewhere, unlockedOwner, lockedOwner, member, react, written };
 };
 
 /** The answer to a request, as the caller sees it: its error's class and message, or that it was written. */
 const answer = (request: Promise<unknown>) =>
   request.then(() => 'written').catch((error: Error) => `${error.constructor.name}: ${error.message}`);
 
-describe('album comments under private mode', () => {
-  it("a member's comment on a private photo answers as one on a photo not in the album, and writes nothing", async () => {
-    const { ordinary, secret, elsewhere, member, comment, written } = await setup();
+describe('album comments and likes under private mode', () => {
+  it.each([ReactionType.COMMENT, ReactionType.LIKE])(
+    "a member's or the locked owner's %s on a private photo answers as one on a photo not in the album",
+    async (type) => {
+      const { ordinary, secret, elsewhere, member, lockedOwner, react, written } = await setup();
 
-    await expect(answer(comment(member, ordinary.id))).resolves.toBe('written');
-    const onSecret = await answer(comment(member, secret.id));
-    const onElsewhere = await answer(comment(member, elsewhere.id));
+      for (const auth of [member, lockedOwner]) {
+        await expect(answer(react(auth, ordinary.id, type))).resolves.toBe('written');
+        const onSecret = await answer(react(auth, secret.id, type));
+        const onElsewhere = await answer(react(auth, elsewhere.id, type));
 
-    expect(onSecret).toBe('BadRequestException: Asset not found');
-    expect(onElsewhere).toBe(onSecret);
-    await expect(written()).resolves.toEqual([{ assetId: ordinary.id }]);
-  });
+        expect(onSecret).toBe('BadRequestException: Asset not found');
+        expect(onElsewhere).toBe(onSecret);
+      }
+      await expect(written()).resolves.toEqual([{ assetId: ordinary.id }, { assetId: ordinary.id }]);
+    },
+  );
 
-  it('the unlocked owner may comment on the private photo, and not on a photo outside the album', async () => {
-    const { secret, elsewhere, unlockedOwner, comment, written } = await setup();
+  it.each([ReactionType.COMMENT, ReactionType.LIKE])(
+    'the unlocked owner may %s the private photo, and not a photo outside the album',
+    async (type) => {
+      const { secret, elsewhere, unlockedOwner, react, written } = await setup();
 
-    await expect(answer(comment(unlockedOwner, secret.id))).resolves.toBe('written');
-    await expect(answer(comment(unlockedOwner, elsewhere.id))).resolves.toBe('BadRequestException: Asset not found');
+      await expect(answer(react(unlockedOwner, secret.id, type))).resolves.toBe('written');
+      await expect(answer(react(unlockedOwner, elsewhere.id, type))).resolves.toBe(
+        'BadRequestException: Asset not found',
+      );
+      await expect(written()).resolves.toEqual([{ assetId: secret.id }]);
+    },
+  );
+
+  it("the unlocked owner's second like of the private photo is a duplicate", async () => {
+    const { secret, unlockedOwner, react, written } = await setup();
+
+    await expect(react(unlockedOwner, secret.id, ReactionType.LIKE)).resolves.toMatchObject({ duplicate: false });
+    await expect(react(unlockedOwner, secret.id, ReactionType.LIKE)).resolves.toMatchObject({ duplicate: true });
     await expect(written()).resolves.toEqual([{ assetId: secret.id }]);
   });
 });

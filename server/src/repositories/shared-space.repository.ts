@@ -1,15 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import {
-  ExpressionBuilder,
-  Insertable,
-  Kysely,
-  NotNull,
-  RawBuilder,
-  Transaction,
-  expressionBuilder,
-  sql,
-  type Updateable,
-} from 'kysely';
+import { Insertable, Kysely, NotNull, RawBuilder, Transaction, expressionBuilder, sql, type Updateable } from 'kysely';
 import { InjectKysely } from 'nestjs-kysely';
 import { ChunkedArray, ChunkedSet, DummyValue, GenerateSql } from 'src/decorators.js';
 import {
@@ -24,7 +14,7 @@ import {
 import type { PeopleFaceStatistics } from 'src/gallery/repositories/gallery-person.repository.js';
 import { notPrivateFor, type PrivateViewer } from 'src/gallery/utils/asset-private.js';
 import { identityFavorite } from 'src/gallery/utils/identity-favorite.js';
-import { hiddenSpacePersonCounts, viewerAssetCount } from 'src/gallery/utils/person-private.js';
+import { hiddenSpacePersonCounts, notPrivateSql, viewerAssetCount } from 'src/gallery/utils/person-private.js';
 import { personIdentityId, personIsPet, personSpecies, personType } from 'src/gallery/utils/person-sidecar.js';
 import { notPrivateWhere } from 'src/gallery/utils/private-where.js';
 import { probes } from 'src/repositories/database.repository.js';
@@ -236,19 +226,73 @@ const authorSharesHere = (spaceId: string, authorId: RawBuilder<unknown>) => sql
     AND author."sharePersonMetadata" = true
 )`;
 
-/** A face's box in pixels of the image it was detected on: the biggest is the clearest stand-in picture. */
-const spaceFaceArea = sql<number>`("asset_face"."boundingBoxX2" - "asset_face"."boundingBoxX1") * ("asset_face"."boundingBoxY2" - "asset_face"."boundingBoxY1")`;
+/**
+The bodies of the `SharedSpaceRepository.emit*AssetVisibilityPurge` below (documented there) on any handle, so a
+caller writes them in its own transaction (`PrivateModeRepository.markPrivate`).
+*/
+export async function purgeSpaceAssetEdges(db: Kysely<DB>, assetIds: string[]) {
+  await db
+    .insertInto('shared_space_asset_audit')
+    .columns(['spaceId', 'assetId'])
+    .expression(
+      db
+        .selectFrom('shared_space_asset')
+        .select(['shared_space_asset.spaceId', 'shared_space_asset.assetId'])
+        .where('shared_space_asset.assetId', 'in', assetIds),
+    )
+    .execute();
+}
 
-/** The live, visible face behind a space person's face row, on a photo not in the trash (correlated). */
-const spacePersonFaceOnLiveAsset = (eb: ExpressionBuilder<DB, 'shared_space_person_face'>) =>
-  eb
-    .selectFrom('asset_face')
-    .innerJoin('asset', 'asset.id', 'asset_face.assetId')
-    .select('asset_face.id')
-    .whereRef('asset_face.id', '=', 'shared_space_person_face.assetFaceId')
-    .where('asset_face.deletedAt', 'is', null)
-    .where('asset_face.isVisible', '=', true)
-    .where('asset.deletedAt', 'is', null);
+export async function purgeSpaceAlbumAssetEdges(db: Kysely<DB>, assetIds: string[]) {
+  await db
+    .insertInto('shared_space_album_asset_audit')
+    .columns(['albumId', 'assetId'])
+    .expression(
+      db
+        .selectFrom('album_asset')
+        .select(['album_asset.albumId', 'album_asset.assetId'])
+        .where('album_asset.assetId', 'in', assetIds)
+        .where('album_asset.albumId', 'in', (eb) =>
+          eb.selectFrom('shared_space_album').select('shared_space_album.albumId'),
+        ),
+    )
+    .execute();
+
+  // #764: contributions live in album_space_asset (not album_asset); tombstone the contributed
+  // (albumId, assetId) pairs too so SharedSpaceAlbumToAssetSync.getDeletes drops a now-Hidden
+  // contribution on member devices. Unlike the album_asset arm above there is NO space-link filter
+  // here — album_space_asset has no FK to shared_space_album, so we cannot (and need not) restrict to
+  // linked albums at write time. The safety is applied at READ time: getDeletes scopes these
+  // tombstones by accessibleSpaceAlbums, so only a member who can see the album ever receives the delete.
+  await db
+    .insertInto('album_space_asset_audit')
+    .columns(['albumId', 'assetId'])
+    .expression(
+      db
+        .selectFrom('album_space_asset')
+        .select(['album_space_asset.albumId', 'album_space_asset.assetId'])
+        .where('album_space_asset.assetId', 'in', assetIds),
+    )
+    .execute();
+}
+
+export async function purgeSpaceLibraryAssetEdges(db: Kysely<DB>, assetIds: string[]) {
+  await db
+    .insertInto('shared_space_library_asset_audit')
+    .columns(['libraryId', 'assetId'])
+    .expression(
+      db
+        .selectFrom('asset')
+        .select(['asset.libraryId as libraryId', 'asset.id as assetId'])
+        .where('asset.id', 'in', assetIds)
+        .where('asset.libraryId', 'is not', null)
+        .where('asset.libraryId', 'in', (eb) =>
+          eb.selectFrom('shared_space_library').select('shared_space_library.libraryId'),
+        ),
+    )
+    .$narrowType<{ libraryId: string }>()
+    .execute();
+}
 
 @Injectable()
 export class SharedSpaceRepository {
@@ -483,61 +527,56 @@ export class SharedSpaceRepository {
     assetIds: string[],
     privateViewer: PrivateViewer | undefined,
   ) {
-    return (
-      this.db
-        .selectFrom('shared_space_album as link')
-        .innerJoin('shared_space_member as m', (join) =>
+    return this.db
+      .selectFrom('shared_space_album as link')
+      .innerJoin('shared_space_member as m', (join) =>
+        join
+          .onRef('m.spaceId', '=', 'link.spaceId')
+          .on('m.userId', '=', userId)
+          .on('m.role', 'in', [SharedSpaceRole.Owner, SharedSpaceRole.Editor]),
+      )
+      .innerJoin(
+        'asset',
+        (join) =>
           join
-            .onRef('m.spaceId', '=', 'link.spaceId')
-            .on('m.userId', '=', userId)
-            .on('m.role', 'in', [SharedSpaceRole.Owner, SharedSpaceRole.Editor]),
-        )
-        .innerJoin(
-          'asset',
-          (join) =>
-            join
-              .on('asset.id', 'in', assetIds)
-              .on('asset.deletedAt', 'is', null)
-              .on('asset.ownerId', '!=', userId) // owned assets take the ordinary album_asset path
-              .on('asset.visibility', 'in', spaceVisibleAssetVisibilities), // gate out Hidden/Locked
-        )
-        .where('link.albumId', 'in', albumIds)
-        // Private mode: another member's private photo is one the caller cannot see, so not one to contribute.
-        .where(notPrivateFor(expressionBuilder<DB, keyof DB>(), privateViewer))
-        .where((eb) =>
-          eb.or([
-            // Directly shared into the space's pool.
-            eb.exists(
-              eb
-                .selectFrom('shared_space_asset as sd')
-                .select(sql`1`.as('x'))
-                .whereRef('sd.spaceId', '=', 'link.spaceId')
-                .whereRef('sd.assetId', '=', 'asset.id'),
-            ),
-            // In a library linked to the space.
-            eb.exists(
-              eb
-                .selectFrom('shared_space_library as sl')
-                .select(sql`1`.as('x'))
-                .whereRef('sl.spaceId', '=', 'link.spaceId')
-                .whereRef('sl.libraryId', '=', 'asset.libraryId')
-                .where('asset.isOffline', '=', false),
-            ),
-            // Already in another (non-deleted) album linked to the space.
-            eb.exists(
-              eb
-                .selectFrom('shared_space_album as sa2')
-                .innerJoin('album_asset as aa2', 'aa2.albumId', 'sa2.albumId')
-                .innerJoin('album as al2', (j2) =>
-                  j2.onRef('al2.id', '=', 'sa2.albumId').on('al2.deletedAt', 'is', null),
-                )
-                .select(sql`1`.as('x'))
-                .whereRef('sa2.spaceId', '=', 'link.spaceId')
-                .whereRef('aa2.assetId', '=', 'asset.id'),
-            ),
-          ]),
-        )
-    );
+            .on('asset.id', 'in', assetIds)
+            .on('asset.deletedAt', 'is', null)
+            .on('asset.ownerId', '!=', userId) // owned assets take the ordinary album_asset path
+            .on('asset.visibility', 'in', spaceVisibleAssetVisibilities), // gate out Hidden/Locked
+      )
+      .where('link.albumId', 'in', albumIds)
+      .where(notPrivateWhere(privateViewer))
+      .where((eb) =>
+        eb.or([
+          // Directly shared into the space's pool.
+          eb.exists(
+            eb
+              .selectFrom('shared_space_asset as sd')
+              .select(sql`1`.as('x'))
+              .whereRef('sd.spaceId', '=', 'link.spaceId')
+              .whereRef('sd.assetId', '=', 'asset.id'),
+          ),
+          // In a library linked to the space.
+          eb.exists(
+            eb
+              .selectFrom('shared_space_library as sl')
+              .select(sql`1`.as('x'))
+              .whereRef('sl.spaceId', '=', 'link.spaceId')
+              .whereRef('sl.libraryId', '=', 'asset.libraryId')
+              .where('asset.isOffline', '=', false),
+          ),
+          // Already in another (non-deleted) album linked to the space.
+          eb.exists(
+            eb
+              .selectFrom('shared_space_album as sa2')
+              .innerJoin('album_asset as aa2', 'aa2.albumId', 'sa2.albumId')
+              .innerJoin('album as al2', (j2) => j2.onRef('al2.id', '=', 'sa2.albumId').on('al2.deletedAt', 'is', null))
+              .select(sql`1`.as('x'))
+              .whereRef('sa2.spaceId', '=', 'link.spaceId')
+              .whereRef('aa2.assetId', '=', 'asset.id'),
+          ),
+        ]),
+      );
   }
 
   // #752 P0-2: spaces that CURRENTLY link `albumId` and have `userId` as a live member — the
@@ -787,27 +826,24 @@ export class SharedSpaceRepository {
   cross-owner contribution), joined from the space's own rows so the cost follows the space's size,
   not the server's (#1298). The id set is materialized: inlined, the planner turned it back into a
   walk over every asset on the server, for the top 4 a backward `fileCreatedAt` index scan probing
-  the set per row (5.7 s on a 66k-asset space).
+  the set per row (5.7 s on a 66k-asset space). A private photo is counted for its unlocked owner only.
   */
   private selectSpaceTimelineAssets(spaceId: string, privateViewer?: PrivateViewer) {
-    return (
-      this.db
-        .with(
-          (wb) => wb('space_asset_id').materialized(),
-          () =>
-            spaceAssetIdSource(expressionBuilder<DB, keyof DB>(), {
-              scope: { spaceId },
-              albumTimelineGate: 'space-tab',
-            }),
-        )
-        .selectFrom('space_asset_id')
-        .innerJoin('asset', 'asset.id', 'space_asset_id.assetId')
-        .where('asset.deletedAt', 'is', null)
-        .where('asset.isOffline', '=', false)
-        .where('asset.visibility', 'in', visibleSpaceAssetVisibilities)
-        // Private mode: counted for their unlocked owner only.
-        .where(notPrivateWhere(privateViewer))
-    );
+    return this.db
+      .with(
+        (wb) => wb('space_asset_id').materialized(),
+        () =>
+          spaceAssetIdSource(expressionBuilder<DB, keyof DB>(), {
+            scope: { spaceId },
+            albumTimelineGate: 'space-tab',
+          }),
+      )
+      .selectFrom('space_asset_id')
+      .innerJoin('asset', 'asset.id', 'space_asset_id.assetId')
+      .where('asset.deletedAt', 'is', null)
+      .where('asset.isOffline', '=', false)
+      .where('asset.visibility', 'in', visibleSpaceAssetVisibilities)
+      .where(notPrivateWhere(privateViewer));
   }
 
   @GenerateSql({ params: [DummyValue.UUID] })
@@ -821,9 +857,9 @@ export class SharedSpaceRepository {
   /**
   The space's asset count and its newest `limit` (at least 1) images with a thumbhash, the cover
   mosaic, in one pass over the space's assets. Both are the viewer's: they include their own private photos while
-  they are unlocked (private mode), and the mosaic is where a hidden cover's stand-in comes from. The count is a window over every row, so the sort
-  cannot stop early and fall back into the index walk above; cover images sort first, so the rows
-  after them are dropped here.
+  they are unlocked (private mode), and the mosaic is where a hidden cover's stand-in comes from (newest, then id, as
+  the phones' stand-in). The count is a window over every row, so the sort cannot stop early and fall back into the
+  index walk above; cover images sort first, so the rows after them are dropped here.
   */
   @GenerateSql({ params: [DummyValue.UUID, 4] })
   async getAssetSummary(
@@ -840,6 +876,7 @@ export class SharedSpaceRepository {
       ])
       .orderBy('isCover', 'desc')
       .orderBy('asset.fileCreatedAt', 'desc')
+      .orderBy('asset.id')
       .limit(Math.max(limit, 1))
       .execute();
     return {
@@ -1042,16 +1079,7 @@ export class SharedSpaceRepository {
       return;
     }
 
-    await this.db
-      .insertInto('shared_space_asset_audit')
-      .columns(['spaceId', 'assetId'])
-      .expression(
-        this.db
-          .selectFrom('shared_space_asset')
-          .select(['shared_space_asset.spaceId', 'shared_space_asset.assetId'])
-          .where('shared_space_asset.assetId', 'in', assetIds),
-      )
-      .execute();
+    await purgeSpaceAssetEdges(this.db, assetIds);
   }
 
   /**
@@ -1120,36 +1148,7 @@ export class SharedSpaceRepository {
       return;
     }
 
-    await this.db
-      .insertInto('shared_space_album_asset_audit')
-      .columns(['albumId', 'assetId'])
-      .expression(
-        this.db
-          .selectFrom('album_asset')
-          .select(['album_asset.albumId', 'album_asset.assetId'])
-          .where('album_asset.assetId', 'in', assetIds)
-          .where('album_asset.albumId', 'in', (eb) =>
-            eb.selectFrom('shared_space_album').select('shared_space_album.albumId'),
-          ),
-      )
-      .execute();
-
-    // #764: contributions live in album_space_asset (not album_asset); tombstone the contributed
-    // (albumId, assetId) pairs too so SharedSpaceAlbumToAssetSync.getDeletes drops a now-Hidden
-    // contribution on member devices. Unlike the album_asset arm above there is NO space-link filter
-    // here — album_space_asset has no FK to shared_space_album, so we cannot (and need not) restrict to
-    // linked albums at write time. The safety is applied at READ time: getDeletes scopes these
-    // tombstones by accessibleSpaceAlbums, so only a member who can see the album ever receives the delete.
-    await this.db
-      .insertInto('album_space_asset_audit')
-      .columns(['albumId', 'assetId'])
-      .expression(
-        this.db
-          .selectFrom('album_space_asset')
-          .select(['album_space_asset.albumId', 'album_space_asset.assetId'])
-          .where('album_space_asset.assetId', 'in', assetIds),
-      )
-      .execute();
+    await purgeSpaceAlbumAssetEdges(this.db, assetIds);
   }
 
   /**
@@ -1206,21 +1205,7 @@ export class SharedSpaceRepository {
       return;
     }
 
-    await this.db
-      .insertInto('shared_space_library_asset_audit')
-      .columns(['libraryId', 'assetId'])
-      .expression(
-        this.db
-          .selectFrom('asset')
-          .select(['asset.libraryId as libraryId', 'asset.id as assetId'])
-          .where('asset.id', 'in', assetIds)
-          .where('asset.libraryId', 'is not', null)
-          .where('asset.libraryId', 'in', (eb) =>
-            eb.selectFrom('shared_space_library').select('shared_space_library.libraryId'),
-          ),
-      )
-      .$narrowType<{ libraryId: string }>()
-      .execute();
+    await purgeSpaceLibraryAssetEdges(this.db, assetIds);
   }
 
   /**
@@ -2688,7 +2673,7 @@ export class SharedSpaceRepository {
     const minimumFaceCount = options.minimumFaceCount;
     const visibilityFilter = sql`"asset"."visibility" IN (${sql.join(visibleSpaceAssetVisibilities)})`;
     // Private mode: the counts leave out photos hidden from the viewer.
-    const privateFilter = notPrivateFor(expressionBuilder<DB, keyof DB>(), options.privateViewer);
+    const privateFilter = notPrivateSql(options.privateViewer);
     // ...and the people threshold counts only the photos the viewer may see, as the list does.
     const hiddenPersonCounts = hiddenSpacePersonCounts(expressionBuilder<DB, keyof DB>(), options.privateViewer, {
       spaceId,
@@ -2887,7 +2872,7 @@ export class SharedSpaceRepository {
     const minimumFaceCount = options.minimumFaceCount;
     const visibilityFilter = sql`"asset"."visibility" IN (${sql.join(visibleSpaceAssetVisibilities)})`;
     // Private mode: the counts leave out photos hidden from the viewer.
-    const privateFilter = notPrivateFor(expressionBuilder<DB, keyof DB>(), options.privateViewer);
+    const privateFilter = notPrivateSql(options.privateViewer);
     // ...and the people threshold counts only the photos the viewer may see, as the list does.
     const hiddenPersonCounts = hiddenSpacePersonCounts(expressionBuilder<DB, keyof DB>(), options.privateViewer, {
       spaceId,
@@ -3055,7 +3040,7 @@ export class SharedSpaceRepository {
     personId: string,
     privateViewer?: PrivateViewer,
   ): Promise<SpacePersonStatistics> {
-    const privateFilter = notPrivateFor(expressionBuilder<DB, keyof DB>(), privateViewer);
+    const privateFilter = notPrivateSql(privateViewer);
     const result = await sql<SpacePersonStatistics>`
       WITH "target_person" AS (
         SELECT
@@ -3136,50 +3121,48 @@ export class SharedSpaceRepository {
     spaceId: string;
     personId: string;
     assetFaceId: string;
+    /** Private mode: a face on a photo this viewer may see (the unlocked owner's private ones included). */
     privateViewer?: PrivateViewer;
   }) {
-    return (
-      this.db
-        .selectFrom('shared_space_person_face')
-        .innerJoin('shared_space_person', 'shared_space_person.id', 'shared_space_person_face.personId')
-        .innerJoin('asset_face', 'asset_face.id', 'shared_space_person_face.assetFaceId')
-        .innerJoin('asset', 'asset.id', 'asset_face.assetId')
-        .selectAll('asset_face')
-        .where('shared_space_person.spaceId', '=', input.spaceId)
-        .where('shared_space_person.id', '=', input.personId)
-        .where('asset_face.id', '=', input.assetFaceId)
-        .where('asset_face.deletedAt', 'is', null)
-        .where('asset_face.isVisible', '=', true)
-        .where('asset.deletedAt', 'is', null)
-        .where('asset.isOffline', '=', false)
-        .where('asset.visibility', 'in', visibleSpaceAssetVisibilities)
-        // Private mode: a face on a photo this viewer may see (the unlocked owner's private ones included).
-        .where(notPrivateWhere(input.privateViewer, 'asset_face.assetId'))
-        .where((eb) =>
-          eb.or([
-            eb.exists(
-              eb
-                .selectFrom('shared_space_asset')
-                .select('shared_space_asset.assetId')
-                .whereRef('shared_space_asset.assetId', '=', 'asset_face.assetId')
-                .whereRef('shared_space_asset.spaceId', '=', 'shared_space_person.spaceId'),
-            ),
-            eb.exists(
-              eb
-                .selectFrom('shared_space_library')
-                .select('shared_space_library.libraryId')
-                .whereRef('shared_space_library.libraryId', '=', 'asset.libraryId')
-                .whereRef('shared_space_library.spaceId', '=', 'shared_space_person.spaceId'),
-            ),
-            spaceAlbumAssetExists(eb, {
-              correlateAssetId: 'asset_face.assetId',
-              scope: { spaceIdRef: 'shared_space_person.spaceId' },
-              albumTimelineGate: 'none',
-            }),
-          ]),
-        )
-        .executeTakeFirst()
-    );
+    return this.db
+      .selectFrom('shared_space_person_face')
+      .innerJoin('shared_space_person', 'shared_space_person.id', 'shared_space_person_face.personId')
+      .innerJoin('asset_face', 'asset_face.id', 'shared_space_person_face.assetFaceId')
+      .innerJoin('asset', 'asset.id', 'asset_face.assetId')
+      .selectAll('asset_face')
+      .where('shared_space_person.spaceId', '=', input.spaceId)
+      .where('shared_space_person.id', '=', input.personId)
+      .where('asset_face.id', '=', input.assetFaceId)
+      .where('asset_face.deletedAt', 'is', null)
+      .where('asset_face.isVisible', '=', true)
+      .where('asset.deletedAt', 'is', null)
+      .where('asset.isOffline', '=', false)
+      .where('asset.visibility', 'in', visibleSpaceAssetVisibilities)
+      .where(notPrivateWhere(input.privateViewer, 'asset_face.assetId'))
+      .where((eb) =>
+        eb.or([
+          eb.exists(
+            eb
+              .selectFrom('shared_space_asset')
+              .select('shared_space_asset.assetId')
+              .whereRef('shared_space_asset.assetId', '=', 'asset_face.assetId')
+              .whereRef('shared_space_asset.spaceId', '=', 'shared_space_person.spaceId'),
+          ),
+          eb.exists(
+            eb
+              .selectFrom('shared_space_library')
+              .select('shared_space_library.libraryId')
+              .whereRef('shared_space_library.libraryId', '=', 'asset.libraryId')
+              .whereRef('shared_space_library.spaceId', '=', 'shared_space_person.spaceId'),
+          ),
+          spaceAlbumAssetExists(eb, {
+            correlateAssetId: 'asset_face.assetId',
+            scope: { spaceIdRef: 'shared_space_person.spaceId' },
+            albumTimelineGate: 'none',
+          }),
+        ]),
+      )
+      .executeTakeFirst();
   }
 
   @GenerateSql({ params: [{ spaceId: DummyValue.UUID, personId: DummyValue.UUID, take: 50, skip: 0 }] })
@@ -3188,57 +3171,52 @@ export class SharedSpaceRepository {
     personId: string;
     take: number;
     skip: number;
+    /** Private mode: faces on photos this viewer may see (the unlocked owner's private ones included). */
     privateViewer?: PrivateViewer;
-    order?: 'newest' | 'largest';
   }) {
-    return (
-      this.db
-        .selectFrom('shared_space_person_face')
-        .innerJoin('shared_space_person', 'shared_space_person.id', 'shared_space_person_face.personId')
-        .innerJoin('asset_face', 'asset_face.id', 'shared_space_person_face.assetFaceId')
-        .innerJoin('asset', 'asset.id', 'asset_face.assetId')
-        .selectAll('asset_face')
-        .select(['asset.fileCreatedAt', 'shared_space_person.representativeFaceId'])
-        .where('shared_space_person.spaceId', '=', input.spaceId)
-        .where('shared_space_person.id', '=', input.personId)
-        .where('asset_face.deletedAt', 'is', null)
-        .where('asset_face.isVisible', '=', true)
-        .where('asset.deletedAt', 'is', null)
-        .where('asset.isOffline', '=', false)
-        .where('asset.visibility', 'in', visibleSpaceAssetVisibilities)
-        // Private mode: faces on photos this viewer may see (the unlocked owner's private ones included).
-        .where(notPrivateWhere(input.privateViewer, 'asset_face.assetId'))
-        .where((eb) =>
-          eb.or([
-            eb.exists(
-              eb
-                .selectFrom('shared_space_asset')
-                .select('shared_space_asset.assetId')
-                .whereRef('shared_space_asset.assetId', '=', 'asset_face.assetId')
-                .whereRef('shared_space_asset.spaceId', '=', 'shared_space_person.spaceId'),
-            ),
-            eb.exists(
-              eb
-                .selectFrom('shared_space_library')
-                .select('shared_space_library.libraryId')
-                .whereRef('shared_space_library.libraryId', '=', 'asset.libraryId')
-                .whereRef('shared_space_library.spaceId', '=', 'shared_space_person.spaceId'),
-            ),
-            spaceAlbumAssetExists(eb, {
-              correlateAssetId: 'asset_face.assetId',
-              scope: { spaceIdRef: 'shared_space_person.spaceId' },
-              albumTimelineGate: 'none',
-            }),
-          ]),
-        )
-        // `largest`: the stand-in picture (specs/2026-12-27-private-mode-design.md, "Counts and covers").
-        .$if(input.order === 'largest', (qb) => qb.orderBy(spaceFaceArea, 'desc'))
-        .orderBy('asset.fileCreatedAt', 'desc')
-        .orderBy('asset_face.id')
-        .offset(input.skip)
-        .limit(input.take + 1)
-        .execute()
-    );
+    return this.db
+      .selectFrom('shared_space_person_face')
+      .innerJoin('shared_space_person', 'shared_space_person.id', 'shared_space_person_face.personId')
+      .innerJoin('asset_face', 'asset_face.id', 'shared_space_person_face.assetFaceId')
+      .innerJoin('asset', 'asset.id', 'asset_face.assetId')
+      .selectAll('asset_face')
+      .select(['asset.fileCreatedAt', 'shared_space_person.representativeFaceId'])
+      .where('shared_space_person.spaceId', '=', input.spaceId)
+      .where('shared_space_person.id', '=', input.personId)
+      .where('asset_face.deletedAt', 'is', null)
+      .where('asset_face.isVisible', '=', true)
+      .where('asset.deletedAt', 'is', null)
+      .where('asset.isOffline', '=', false)
+      .where('asset.visibility', 'in', visibleSpaceAssetVisibilities)
+      .where(notPrivateWhere(input.privateViewer, 'asset_face.assetId'))
+      .where((eb) =>
+        eb.or([
+          eb.exists(
+            eb
+              .selectFrom('shared_space_asset')
+              .select('shared_space_asset.assetId')
+              .whereRef('shared_space_asset.assetId', '=', 'asset_face.assetId')
+              .whereRef('shared_space_asset.spaceId', '=', 'shared_space_person.spaceId'),
+          ),
+          eb.exists(
+            eb
+              .selectFrom('shared_space_library')
+              .select('shared_space_library.libraryId')
+              .whereRef('shared_space_library.libraryId', '=', 'asset.libraryId')
+              .whereRef('shared_space_library.spaceId', '=', 'shared_space_person.spaceId'),
+          ),
+          spaceAlbumAssetExists(eb, {
+            correlateAssetId: 'asset_face.assetId',
+            scope: { spaceIdRef: 'shared_space_person.spaceId' },
+            albumTimelineGate: 'none',
+          }),
+        ]),
+      )
+      .orderBy('asset.fileCreatedAt', 'desc')
+      .orderBy('asset_face.id')
+      .offset(input.skip)
+      .limit(input.take + 1)
+      .execute();
   }
 
   createPerson(values: Insertable<SharedSpacePersonTable>, db: Kysely<DB> | Transaction<DB> = this.db) {
@@ -3301,11 +3279,10 @@ export class SharedSpaceRepository {
           eb.exists(
             eb
               .selectFrom('asset_face')
+              .innerJoin('asset', 'asset.id', 'asset_face.assetId')
               .select('asset_face.id')
               .whereRef('asset_face.id', '=', 'person.faceAssetId')
-              .where((face) =>
-                eb.not(notPrivateFor(face, input.privateViewer, 'asset_face.assetId', 'person.ownerId')),
-              ),
+              .where((face) => face.not(notPrivateFor(face, input.privateViewer))),
           ),
         ),
       )
@@ -3841,38 +3818,11 @@ export class SharedSpaceRepository {
     const result = await this.db
       .selectFrom('shared_space_person_face')
       .innerJoin('face_search', 'face_search.faceId', 'shared_space_person_face.assetFaceId')
-      .innerJoin('asset_face', 'asset_face.id', 'shared_space_person_face.assetFaceId')
       .select('shared_space_person_face.assetFaceId')
       .where('shared_space_person_face.personId', '=', personId)
       .limit(1)
       .executeTakeFirst();
     return result?.assetFaceId ?? null;
-  }
-
-  /**
-  Private mode: whether every face of the space person is on a photo `privateViewer` may not see. Such a person is
-  not listed for them nor found by id (specs/2026-12-27-private-mode-design.md, "Counts and covers"); a person with no
-  face at all reveals no photo and is left alone.
-  */
-  @GenerateSql({ params: [DummyValue.UUID, DummyValue.UUID] })
-  async isSpacePersonHiddenFor(personId: string, privateViewer?: PrivateViewer): Promise<boolean> {
-    const [any, visible] = await Promise.all([
-      this.db
-        .selectFrom('shared_space_person_face')
-        .select('shared_space_person_face.assetFaceId')
-        .where('shared_space_person_face.personId', '=', personId)
-        .where((eb) => eb.exists(spacePersonFaceOnLiveAsset(eb)))
-        .executeTakeFirst(),
-      this.db
-        .selectFrom('shared_space_person_face')
-        .select('shared_space_person_face.assetFaceId')
-        .where('shared_space_person_face.personId', '=', personId)
-        .where((eb) =>
-          eb.exists(spacePersonFaceOnLiveAsset(eb).where(notPrivateWhere(privateViewer, 'asset_face.assetId'))),
-        )
-        .executeTakeFirst(),
-    ]);
-    return !!any && !visible;
   }
 
   @GenerateSql({ params: [DummyValue.UUID, DummyValue.UUID] })
@@ -4002,7 +3952,6 @@ export class SharedSpaceRepository {
         representativeFaceId: eb
           .selectFrom('shared_space_person_face')
           .innerJoin('face_search', 'face_search.faceId', 'shared_space_person_face.assetFaceId')
-          .innerJoin('asset_face', 'asset_face.id', 'shared_space_person_face.assetFaceId')
           .select('shared_space_person_face.assetFaceId')
           .whereRef('shared_space_person_face.personId', '=', 'shared_space_person.id')
           .limit(1),

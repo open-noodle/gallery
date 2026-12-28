@@ -48,8 +48,8 @@ export const shownStackPrimary = (
 };
 
 /**
-True when `viewer` sees the stack as a plain photo or not at all: one of its live members is hidden from them and fewer
-than two are left. A stack with nothing hidden stays Immich's, however many members it has.
+True when `viewer` sees the stack as a plain photo or not at all: its stored primary or one of its live members is
+hidden from them and fewer than two are left. A stack with nothing hidden stays Immich's, however many members it has.
 */
 export const stackFolded = (
   eb: ExpressionBuilder<any, any>,
@@ -60,10 +60,15 @@ export const stackFolded = (
   const hidden = liveMembers(e, stackIdRef)
     .select(sql.lit(1).as('one'))
     .where((w) => w.not(memberShown(w as AnyEb, viewer)));
+  const primaryHidden = e
+    .selectFrom('stack as folded')
+    .select(sql.lit(1).as('one'))
+    .where((w) => w(sql.ref('folded.id'), '=', sql.ref(stackIdRef)))
+    .where((w) => w.not(notPrivateFor(w as AnyEb, viewer, 'folded.primaryAssetId', 'folded.ownerId')));
   const shown = liveMembers(e, stackIdRef)
     .select((w) => w.fn.countAll<number>().as('count'))
     .where((w) => memberShown(w as AnyEb, viewer));
-  return sql<boolean>`(exists (${hidden}) and (${shown}) < 2)`;
+  return sql<boolean>`((exists (${hidden}) or exists (${primaryHidden})) and (${shown}) < 2)`;
 };
 
 /** The flags {@link shownStack} reads, selected beside a stack row. */
@@ -132,7 +137,7 @@ export const withShownAssetStack = <R extends { stack?: unknown } | undefined>(r
   if (stack.folded) {
     return { ...row, stack: null };
   }
-  if (stack.primaryShown) {
+  if (stack.primaryShown !== false) {
     return { ...row, stack: strip(stack) };
   }
   // `assets` lists Timeline members only (Immich's detail); the stand-in may be an archived one, and counts as one.
@@ -156,20 +161,17 @@ export const syncStackShown = <D, T extends keyof D>(eb: ExpressionBuilder<D, T>
   (eb as unknown as AnyEb).not(stackFolded(eb, undefined));
 
 /** A synced asset row's `stackId`: none when its stack is folded on a phone, so the photo shows as a plain one. */
-export const syncAssetStackId = <D, T extends keyof D>(eb: ExpressionBuilder<D, T>) =>
+const syncAssetStackId = <D, T extends keyof D>(eb: ExpressionBuilder<D, T>) =>
   sql<string | null>`case when ${stackFolded(eb, undefined, 'asset.stackId')} then null else "asset"."stackId" end`;
-
-/** `columns.syncPartnerAsset` for the partner streams, with {@link syncAssetStackId}. */
-export const syncPartnerAssetColumns = <D, T extends keyof D>(eb: ExpressionBuilder<D, T>) =>
-  columns.syncPartnerAsset.map((column) =>
-    column === 'asset.stackId' ? syncAssetStackId(eb).as('stackId') : column,
-  ) as unknown as typeof columns.syncPartnerAsset;
 
 /** Any synced asset column list, with {@link syncAssetStackId} for `asset.stackId`. */
 export const syncFoldedStackIdColumns =
   <C extends readonly unknown[]>(list: C) =>
   <D, T extends keyof D>(eb: ExpressionBuilder<D, T>) =>
     list.map((column) => (column === 'asset.stackId' ? syncAssetStackId(eb).as('stackId') : column)) as unknown as C;
+
+/** `columns.syncPartnerAsset` for the partner streams, with {@link syncAssetStackId}. */
+export const syncPartnerAssetColumns = syncFoldedStackIdColumns(columns.syncPartnerAsset);
 
 /**
 `columns.syncStack` for a stream that has already joined `asset` on the shown primary ({@link isShownStackPrimary}): the
@@ -199,10 +201,16 @@ export const stackHoldingAsset = (eb: ExpressionBuilder<DB, 'stack'>, assetId: s
 /**
 `StackRepository.create`'s match: the stacks whose primary, as `viewer` is shown it, is among `assetIds`. Immich merges
 a stack when its primary is picked; a viewer shown a stand-in picks the stand-in, and the whole stack merges as it would
-have. For the unlocked owner, and every stack with nothing private in it, this is Immich's `primaryAssetId IN`.
+have. For the unlocked owner, and every stack with nothing private in it, this is Immich's `primaryAssetId IN`. Only
+the stacks holding one of `assetIds` are tested (a primary, stored or shown, is a member), found through the photos'
+`stackId`, so the stand-in is not worked out for each of the owner's stacks.
 */
 export const stackShownBy = (
   eb: ExpressionBuilder<DB, 'stack'>,
   assetIds: string[],
   viewer: PrivateViewer | undefined,
-) => eb.or([eb('stack.primaryAssetId', 'in', assetIds), eb(shownStackPrimary(eb, viewer), 'in', assetIds)]);
+) =>
+  eb.and([
+    eb('stack.id', 'in', eb.selectFrom('asset').select('asset.stackId').where('asset.id', 'in', assetIds)),
+    eb.or([eb('stack.primaryAssetId', 'in', assetIds), eb(shownStackPrimary(eb, viewer), 'in', assetIds)]),
+  ]);

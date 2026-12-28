@@ -1016,9 +1016,11 @@ export class FaceIdentityRepository {
             FROM shared_space_person_face
             INNER JOIN asset_face AS profile_face
               ON profile_face.id = shared_space_person_face."assetFaceId"
+            INNER JOIN asset ON asset.id = profile_face."assetId"
             WHERE shared_space_person_face."personId" = shared_space_person.id
               AND profile_face."deletedAt" IS NULL
               AND profile_face."isVisible" = true
+              AND ${notPrivateSql(options.privateViewer)}
           )
           AND EXISTS (
             SELECT 1 FROM accessible_faces WHERE accessible_faces."identityId" = shared_space_person."identityId"
@@ -1124,9 +1126,11 @@ export class FaceIdentityRepository {
             FROM shared_space_person_face
             INNER JOIN asset_face AS profile_face
               ON profile_face.id = shared_space_person_face."assetFaceId"
+            INNER JOIN asset ON asset.id = profile_face."assetId"
             WHERE shared_space_person_face."personId" = shared_space_person.id
               AND profile_face."deletedAt" IS NULL
               AND profile_face."isVisible" = true
+              AND ${notPrivateSql(options.privateViewer)}
           )
           AND EXISTS (
             SELECT 1 FROM accessible_faces WHERE accessible_faces."identityId" = shared_space_person."identityId"
@@ -1280,9 +1284,11 @@ export class FaceIdentityRepository {
           FROM shared_space_person_face
           INNER JOIN asset_face AS profile_face
             ON profile_face.id = shared_space_person_face."assetFaceId"
+          INNER JOIN asset ON asset.id = profile_face."assetId"
           WHERE shared_space_person_face."personId" = shared_space_person.id
             AND profile_face."deletedAt" IS NULL
             AND profile_face."isVisible" = true
+            AND ${notPrivateSql(privateViewer)}
         )
       LIMIT 1
     `.execute(this.db);
@@ -1312,7 +1318,7 @@ export class FaceIdentityRepository {
   async getResolvedPersonByIdentityId(
     userId: string,
     identityId: string,
-    privateViewer?: PrivateViewer,
+    { privateViewer }: PrivateViewerOption = {},
   ): Promise<PersonResponseDto | undefined> {
     const people = await this.hydrateAccessiblePeople({
       userId,
@@ -1826,7 +1832,6 @@ export class FaceIdentityRepository {
     minimumFaceCount: number;
     searchName?: string;
     hasTimelineSpaces?: boolean;
-    /** Private mode: who reads, for the private check. Absent: no private photo counts. */
     privateViewer?: PrivateViewer;
   }): Promise<AccessiblePeopleIdentityPageRow[]> {
     if (isNameFirstSearchTerm(input.searchName)) {
@@ -1856,7 +1861,6 @@ export class FaceIdentityRepository {
     searchName?: string;
     hasTimelineSpaces?: boolean;
     sortBy?: PeopleListSortBy;
-    /** Private mode: who reads, for the private check. Absent: no private photo counts. */
     privateViewer?: PrivateViewer;
   }): Promise<{ rows: AccessiblePeopleIdentityPageRow[]; total: number; hidden: number }> {
     const raw = await this.queryAccessiblePeoplePage({ ...input, withTotals: true });
@@ -1893,7 +1897,6 @@ export class FaceIdentityRepository {
     null and which carries only the totals.
     */
     withTotals?: boolean;
-    /** Private mode: who reads, for the private check. Absent: no private photo counts. */
     privateViewer?: PrivateViewer;
   }): Promise<AccessiblePeoplePageRawRow[]> {
     const searchName = input.searchName ?? '';
@@ -2027,9 +2030,11 @@ export class FaceIdentityRepository {
             FROM shared_space_person_face
             INNER JOIN asset_face AS profile_face
               ON profile_face.id = shared_space_person_face."assetFaceId"
+            INNER JOIN asset ON asset.id = profile_face."assetId"
             WHERE shared_space_person_face."personId" = shared_space_person.id
               AND profile_face."deletedAt" IS NULL
               AND profile_face."isVisible" = true
+              AND ${notPrivateSql(input.privateViewer)}
           )
           AND EXISTS (
             SELECT 1 FROM accessible_faces WHERE accessible_faces."identityId" = shared_space_person."identityId"
@@ -2131,7 +2136,6 @@ export class FaceIdentityRepository {
     offset: number;
     searchName: string;
     hasTimelineSpaces?: boolean;
-    /** Private mode: who reads, for the private check. Absent: no private photo counts. */
     privateViewer?: PrivateViewer;
   }): Promise<AccessiblePeopleIdentityPageRow[]> {
     const hasTimelineSpaces = input.hasTimelineSpaces ?? (await this.hasTimelineSpaces(input.userId));
@@ -2208,9 +2212,11 @@ export class FaceIdentityRepository {
             FROM shared_space_person_face
             INNER JOIN asset_face AS profile_face
               ON profile_face.id = shared_space_person_face."assetFaceId"
+            INNER JOIN asset ON asset.id = profile_face."assetId"
             WHERE shared_space_person_face."personId" = shared_space_person.id
               AND profile_face."deletedAt" IS NULL
               AND profile_face."isVisible" = true
+              AND ${notPrivateSql(input.privateViewer)}
           )
           AND (
             shared_space_person.type <> 'pet'
@@ -2298,7 +2304,6 @@ export class FaceIdentityRepository {
     assetCounts?: ReadonlyMap<string, number>;
     /** Resolved by the caller when it runs several of these queries, to avoid repeating the lookup. */
     hasTimelineSpaces?: boolean;
-    /** Private mode: who reads, for the private check. Absent: no private photo counts. */
     privateViewer?: PrivateViewer;
   }): Promise<PersonResponseDto[]> {
     const countedIdentities = input.assetCounts
@@ -2435,9 +2440,11 @@ export class FaceIdentityRepository {
             FROM shared_space_person_face
             INNER JOIN asset_face AS profile_face
               ON profile_face.id = shared_space_person_face."assetFaceId"
+            INNER JOIN asset ON asset.id = profile_face."assetId"
             WHERE shared_space_person_face."personId" = shared_space_person.id
               AND profile_face."deletedAt" IS NULL
               AND profile_face."isVisible" = true
+              AND ${notPrivateSql(input.privateViewer)}
           )
       ),
       ranked_profiles AS (

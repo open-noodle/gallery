@@ -2,20 +2,21 @@ import { Injectable } from '@nestjs/common';
 import { Kysely } from 'kysely';
 import { InjectKysely } from 'nestjs-kysely';
 import { AssetVisibility } from 'src/enum.js';
-import { withNotPrivate, type PrivateViewer } from 'src/gallery/utils/asset-private.js';
+import type { PrivateViewer } from 'src/gallery/utils/asset-private.js';
+import { notPrivateWhere } from 'src/gallery/utils/private-where.js';
 import { DB } from 'src/schema/index.js';
 import { anyUuid } from 'src/utils/database.js';
 import { albumMembership, spaceLinkedAlbumIds, spaceVisibilityGate } from 'src/utils/shared-space-album-scope.js';
 
-// Private mode: the manifest leaves out exactly what checkAccess's AssetDownload re-check drops (the same check, the
-// same viewer), because requireAccess on the zip is all-or-nothing.
+// Private mode: the manifest leaves out what checkAccess's AssetDownload re-check drops (the same check, the same
+// viewer), because requireAccess on the zip is all-or-nothing.
 const builder = (db: Kysely<DB>, privateViewer?: PrivateViewer) =>
   db
     .selectFrom('asset')
     .innerJoin('asset_exif', 'assetId', 'id')
     .select(['asset.id', 'asset.livePhotoVideoId', 'asset_exif.fileSizeInByte as size'])
     .where('asset.deletedAt', 'is', null)
-    .where(withNotPrivate(privateViewer));
+    .where(notPrivateWhere(privateViewer));
 
 @Injectable()
 export class DownloadRepository {

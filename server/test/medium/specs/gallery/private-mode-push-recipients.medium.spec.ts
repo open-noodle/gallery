@@ -19,6 +19,7 @@ import { Kysely } from 'kysely';
 import { AssetVisibility } from 'src/enum.js';
 import { AccessRepository } from 'src/repositories/access.repository.js';
 import { DB } from 'src/schema/index.js';
+import { insertPrivate } from 'test/gallery/private-mode.js';
 import { insertClusterGroup, mediumFactory } from 'test/medium.factory.js';
 import { getKyselyDB } from 'test/utils.js';
 
@@ -50,10 +51,7 @@ const seed = async () => {
   const still = mediumFactory.assetInsert({ ownerId: owner.id, livePhotoVideoId: null });
   const othersPrivate = mediumFactory.assetInsert({ ownerId: other.id });
   await db.insertInto('asset').values([ordinary, privatePhoto, videoHalf, still, othersPrivate]).execute();
-  await db
-    .insertInto('asset_private')
-    .values([privatePhoto, still, othersPrivate].map(({ id }) => ({ assetId: id })))
-    .execute();
+  await insertPrivate(db, privatePhoto.id, still.id, othersPrivate.id);
   // Linking a video half to a private still makes it private (the asset_live_photo_private trigger).
   await db.updateTable('asset').set({ livePhotoVideoId: videoHalf.id }).where('id', '=', still.id).execute();
 

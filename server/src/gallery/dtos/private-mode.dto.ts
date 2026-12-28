@@ -1,17 +1,14 @@
 import { createZodDto } from '@immich/nestjs-standard-schema/zod';
 import z from 'zod';
 import { pinCodeRegex } from 'src/dtos/auth.dto.js';
+import { PrivateUnlockMinutesSchema } from 'src/gallery/dtos/config.dto.js';
 
 // Private mode (specs/2026-12-27-private-mode-design.md, "Settings and API"). All fork endpoints and fields: no
 // upstream schema changes, and every field a client reads is additive (rule 6).
 
-/** The unlock choices, in minutes; null is "until I lock". */
-export const PRIVATE_UNLOCK_CHOICES = [5, 15, 60] as const;
-const UnlockMinutesSchema = z
-  .int()
-  .refine((value) => (PRIVATE_UNLOCK_CHOICES as readonly number[]).includes(value), 'Must be 5, 15 or 60')
-  .nullable()
-  .describe('How long an unlock lasts, in minutes (5, 15 or 60); null means until locked');
+const UnlockMinutesSchema = PrivateUnlockMinutesSchema.describe(
+  'How long an unlock lasts, in minutes (5, 15 or 60); null means until locked',
+);
 
 const AssetPrivateUpdateSchema = z
   .object({

@@ -1,4 +1,9 @@
-import { clientSendAsset, clientSendAssets, isPrivateForOthers } from 'src/gallery/utils/private-outbound.js';
+import {
+  clientSendAsset,
+  clientSendAssets,
+  clientSenderForAsset,
+  isPrivateForOthers,
+} from 'src/gallery/utils/private-outbound.js';
 import type { AccessRepository } from 'src/repositories/access.repository.js';
 import type { WebsocketRepository } from 'src/repositories/websocket.repository.js';
 import { JobService } from 'src/services/job.service.js';
@@ -96,6 +101,58 @@ describe(clientSendAssets.name, () => {
     await clientSendAssets(deps, 'on_asset_hidden', newUuid(), []);
 
     expect(mocks.access.assetPrivate.getPrivatePushRecipients).not.toHaveBeenCalled();
+    expect(mocks.websocket.clientSend).not.toHaveBeenCalled();
+  });
+});
+
+describe(clientSenderForAsset.name, () => {
+  it('sends every push about a photo that is not private to the user room, after one lookup', async () => {
+    const { mocks, access, deps } = setup();
+    const userId = newUuid();
+    const assetId = newUuid();
+
+    const send = await clientSenderForAsset(access, deps.websocket, userId, assetId);
+    send('on_asset_hidden', assetId);
+    send('on_asset_trash', [assetId]);
+
+    expect(mocks.access.assetPrivate.getPrivatePushRecipients).toHaveBeenCalledExactlyOnceWith(
+      userId,
+      new Set([assetId]),
+    );
+    expect(mocks.websocket.clientSend).toHaveBeenCalledWith('on_asset_hidden', userId, assetId);
+    expect(mocks.websocket.clientSend).toHaveBeenCalledWith('on_asset_trash', userId, [assetId]);
+    expect(mocks.websocket.clientSend).toHaveBeenCalledTimes(2);
+  });
+
+  it("sends the owner's private photo only to their unlocked sessions, and nothing while none is", async () => {
+    const { mocks, access, deps } = setup();
+    const userId = newUuid();
+    const assetId = newUuid();
+    const sessionIds = [newUuid()];
+    mocks.access.assetPrivate.getPrivatePushRecipients.mockResolvedValueOnce({
+      privateIds: new Set([assetId]),
+      ownedIds: new Set([assetId]),
+      sessionIds,
+    });
+
+    const send = await clientSenderForAsset(access, deps.websocket, userId, assetId);
+    send('on_asset_hidden', assetId);
+    send('on_asset_trash', [assetId]);
+
+    expect(mocks.websocket.clientSend).toHaveBeenCalledWith('on_asset_hidden', sessionIds, assetId);
+    expect(mocks.websocket.clientSend).toHaveBeenCalledWith('on_asset_trash', sessionIds, [assetId]);
+    expect(mocks.websocket.clientSend).toHaveBeenCalledTimes(2);
+
+    mocks.websocket.clientSend.mockClear();
+    mocks.access.assetPrivate.getPrivatePushRecipients.mockResolvedValueOnce({
+      privateIds: new Set([assetId]),
+      ownedIds: new Set([assetId]),
+      sessionIds: [],
+    });
+
+    const locked = await clientSenderForAsset(access, deps.websocket, userId, assetId);
+    locked('on_asset_hidden', assetId);
+
     expect(mocks.websocket.clientSend).not.toHaveBeenCalled();
   });
 });

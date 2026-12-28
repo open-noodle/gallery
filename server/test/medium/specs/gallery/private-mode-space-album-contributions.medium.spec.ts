@@ -41,8 +41,8 @@ import { DB } from 'src/schema/index.js';
 import { AlbumService } from 'src/services/album.service.js';
 import { BaseService } from 'src/services/base.service.js';
 import { SharedSpaceService } from 'src/services/shared-space.service.js';
+import { insertPrivate, sessionAuth } from 'test/gallery/private-mode.js';
 import { MediumTestContext, newMediumService } from 'test/medium.factory.js';
-import { factory } from 'test/small.factory.js';
 import { getKyselyDB } from 'test/utils.js';
 
 let database: Kysely<DB>;
@@ -77,14 +77,6 @@ const setup = <S extends typeof BaseService>(Service: S) => {
   return { sut, ctx };
 };
 
-const sessionAuth = async (ctx: MediumTestContext, userId: string, { unlocked = false } = {}) => {
-  const { session } = await ctx.newSession({ userId });
-  if (unlocked) {
-    await database.insertInto('session_private_unlock').values({ sessionId: session.id, expiresAt: null }).execute();
-  }
-  return factory.auth({ user: { id: userId }, session: { id: session.id } });
-};
-
 /**
 A Space with a member who shared two photos into it (one ordinary, one marked private) and an editor who owns an
 album linked to the Space. `contributedBefore` puts both photos in the album first, as contributions made before the
@@ -108,7 +100,7 @@ const world = async (ctx: MediumTestContext, { contributedBefore = false } = {})
       await ctx.newAlbumSpaceAsset({ albumId: album.id!, assetId, spaceId: space.id, addedById: editor.id });
     }
   }
-  await database.insertInto('asset_private').values({ assetId: secret.id }).execute();
+  await insertPrivate(database, secret.id);
   return {
     albumId: album.id!,
     spaceId: space.id,
@@ -177,8 +169,7 @@ describe('Space album contributions', () => {
   });
 
   it('name no linked album as holding it', async () => {
-    const { ctx } = setup(AlbumService);
-    const { sut } = setup(SharedSpaceService);
+    const { sut, ctx } = setup(SharedSpaceService);
     const { albumId, spaceId, open, secret, editor, owner } = await world(ctx, { contributedBefore: true });
     const albumName = expect.any(String);
 

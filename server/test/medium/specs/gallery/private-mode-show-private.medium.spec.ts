@@ -1,4 +1,4 @@
-/*
+/**
 Private mode: the settings page's "Show" (specs/2026-12-27-private-mode-design.md, "Web": "photos marked by hand with
 Show"). It opens a timeline of the caller's own private photos (`TimeBucketDto.isPrivate`), which only the owner's
 unlocked session is served. The truth table:
@@ -40,6 +40,7 @@ import { UserRepository } from 'src/repositories/user.repository.js';
 import { DB } from 'src/schema/index.js';
 import { BaseService } from 'src/services/base.service.js';
 import { TimelineService } from 'src/services/timeline.service.js';
+import { insertPrivate, unlockSessions } from 'test/gallery/private-mode.js';
 import { newMediumService } from 'test/medium.factory.js';
 import { factory, newUuid } from 'test/small.factory.js';
 import { getKyselyDB } from 'test/utils.js';
@@ -91,20 +92,14 @@ const seed = async () => {
   const partnerSecret = await newAsset('partnerSecret', partner.id);
   const viewerSecret = await newAsset('viewerSecret', viewer.id);
   const adminSecret = await newAsset('adminSecret', admin.id);
-  await ctx.database
-    .insertInto('asset_private')
-    .values([secret, partnerSecret, viewerSecret, adminSecret].map((assetId) => ({ assetId })))
-    .execute();
+  await insertPrivate(ctx.database, secret, partnerSecret, viewerSecret, adminSecret);
 
   const { album } = await ctx.newAlbum({ ownerId: owner.id, albumName: 'Shared' }, [open, secret]);
   await ctx.newAlbumUser({ albumId: album.id, userId: viewer.id, role: AlbumUserRole.Viewer });
 
   const newUnlocked = async (userId: string) => {
     const { session } = await ctx.newSession({ userId });
-    await ctx.database
-      .insertInto('session_private_unlock')
-      .values({ sessionId: session.id, expiresAt: null })
-      .execute();
+    await unlockSessions(ctx.database, session.id);
     return session.id;
   };
   const { session: locked } = await ctx.newSession({ userId: owner.id });
@@ -214,7 +209,7 @@ describe('private mode: Show my private photos (TimeBucketDto.isPrivate)', () =>
   });
 });
 
-/*
+/**
 The share notices: `GET /private-mode/albums/{id}` counts the caller's own private photos in an album they can read.
 
 | Who asks                                  | gets                                  |
@@ -238,10 +233,7 @@ describe('private mode: the private count of an album (share notices)', () => {
     await ctx.newAsset({ id: trashed, ownerId: owner.id, deletedAt: new Date(), status: AssetStatus.Trashed });
     const videoHalf = newUuid();
     await ctx.newAsset({ id: videoHalf, ownerId: owner.id, visibility: AssetVisibility.Hidden });
-    await ctx.database
-      .insertInto('asset_private')
-      .values([viewerInAlbum, trashed, videoHalf].map((assetId) => ({ assetId })))
-      .execute();
+    await insertPrivate(ctx.database, viewerInAlbum, trashed, videoHalf);
     await ctx.database
       .insertInto('album_asset')
       .values([viewerInAlbum, trashed, videoHalf].map((assetId) => ({ albumId, assetId })))
@@ -256,8 +248,14 @@ describe('private mode: the private count of an album (share notices)', () => {
     const { ctx, auths, albumId } = await seed();
     const service = ctx.getService(PrivateModeService);
 
-    await expect(service.getAlbumPrivateCount(auths.ownerApiKey, albumId)).rejects.toThrow('Only a login session');
-    await expect(service.getAlbumPrivateCount(auths.adminUnlocked, albumId)).rejects.toThrow();
-    await expect(service.getAlbumPrivateCount(auths.partnerUnlocked, albumId)).rejects.toThrow();
+    await expect(service.getAlbumPrivateCount(auths.ownerApiKey, albumId)).rejects.toThrow(
+      'This endpoint can only be used with a session token',
+    );
+    await expect(service.getAlbumPrivateCount(auths.adminUnlocked, albumId)).rejects.toThrow(
+      'Not found or no album.read access',
+    );
+    await expect(service.getAlbumPrivateCount(auths.partnerUnlocked, albumId)).rejects.toThrow(
+      'Not found or no album.read access',
+    );
   });
 });

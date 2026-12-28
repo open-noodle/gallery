@@ -4,7 +4,7 @@ import { InjectKysely } from 'nestjs-kysely';
 import { DummyValue, GenerateSql } from 'src/decorators.js';
 import { AssetFileType, AssetStatus, AssetType, AssetVisibility, CleanupDecisionType, CleanupQueue } from 'src/enum.js';
 import { CleanupAssetDto } from 'src/gallery/dtos/cleanup.dto.js';
-import { PROCESSING, notPrivateFor, type PrivateViewer } from 'src/gallery/utils/asset-private.js';
+import { PROCESSING, type PrivateViewer } from 'src/gallery/utils/asset-private.js';
 import { MONTH_DAY_SQL } from 'src/gallery/utils/cleanup-sql.js';
 import {
   BurstRow,
@@ -18,6 +18,7 @@ import {
   CleanupCursor,
   CleanupStrictnessValue,
 } from 'src/gallery/utils/cleanup.js';
+import { notPrivateWhere } from 'src/gallery/utils/private-where.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
 import { DB } from 'src/schema/index.js';
 import { anyUuid, withFilePath } from 'src/utils/database.js';
@@ -26,7 +27,12 @@ import { anyUuid, withFilePath } from 'src/utils/database.js';
 `afterLocalDateTime` is the previous window's last `cursorT` (full precision). A `Date` is accepted
 for convenience but only carries milliseconds.
 */
-export type BurstWindowOptions = { afterLocalDateTime?: string | Date; afterId?: string; limit: number };
+export type BurstWindowOptions = {
+  afterLocalDateTime?: string | Date;
+  afterId?: string;
+  limit: number;
+  privateViewer?: PrivateViewer;
+};
 
 export type CleanupAssetTypeFilter = 'all' | 'image' | 'video';
 export type CleanupBlurReason = 'all' | 'blurry' | 'dark' | 'bright';
@@ -51,7 +57,7 @@ export const withCleanupScope = <O>(
   options: { queue?: boolean; privateViewer?: PrivateViewer } = {},
 ) => {
   let q = qb
-    .where((eb) => notPrivateFor(eb as unknown as ExpressionBuilder<DB, keyof DB>, options.privateViewer))
+    .where(notPrivateWhere(options.privateViewer))
     .where('asset.deletedAt', 'is', null)
     .where('asset.visibility', 'in', [sql.lit(AssetVisibility.Timeline), sql.lit(AssetVisibility.Archive)])
     .where('asset.isOffline', '=', sql.lit(false));
@@ -625,7 +631,7 @@ export class CleanupRepository {
       .where('asset.deletedAt', 'is not', null)
       .where('asset.status', '=', AssetStatus.Trashed)
       // Private mode: the totals of what the trash shows the caller.
-      .where((eb) => notPrivateFor(eb as unknown as ExpressionBuilder<DB, keyof DB>, privateViewer))
+      .where(notPrivateWhere(privateViewer))
       .executeTakeFirstOrThrow();
 
     return { count: row.count, bytes: row.bytes };
@@ -743,10 +749,15 @@ export class CleanupRepository {
   })
   async getSpaceHogs(
     userId: string,
-    options: { cursor?: CleanupCursor; limit: number; type: CleanupAssetTypeFilter; minSize: number },
-    privateViewer?: PrivateViewer,
+    options: {
+      cursor?: CleanupCursor;
+      limit: number;
+      type: CleanupAssetTypeFilter;
+      minSize: number;
+      privateViewer?: PrivateViewer;
+    },
   ): Promise<{ items: CleanupAssetRow[]; next: CleanupCursor | null }> {
-    const { cursor, limit, type, minSize } = options;
+    const { cursor, limit, type, minSize, privateViewer } = options;
 
     let qb = this.db
       .selectFrom('asset')
@@ -791,10 +802,9 @@ export class CleanupRepository {
   @GenerateSql({ params: [DummyValue.UUID, { limit: DummyValue.NUMBER }] })
   async getScreenshots(
     userId: string,
-    options: { cursor?: CleanupCursor; limit: number },
-    privateViewer?: PrivateViewer,
+    options: { cursor?: CleanupCursor; limit: number; privateViewer?: PrivateViewer },
   ): Promise<{ items: CleanupAssetRow[]; next: CleanupCursor | null }> {
-    const { cursor, limit } = options;
+    const { cursor, limit, privateViewer } = options;
 
     let qb = this.db
       .selectFrom('asset')
@@ -826,10 +836,10 @@ export class CleanupRepository {
       strictness: CleanupStrictnessValue;
       reason: CleanupBlurReason;
       hideFaces: boolean;
+      privateViewer?: PrivateViewer;
     },
-    privateViewer?: PrivateViewer,
   ): Promise<{ items: CleanupAssetRow[]; next: CleanupCursor | null }> {
-    const { cursor, limit, strictness, reason, hideFaces } = options;
+    const { cursor, limit, strictness, reason, hideFaces, privateViewer } = options;
     const exprs = blurryExpressions(strictness);
 
     let qb = this.db
@@ -869,8 +879,7 @@ export class CleanupRepository {
 
   private async countSpaceHogs(
     userId: string,
-    options: { minSize?: number; type?: CleanupAssetTypeFilter },
-    privateViewer?: PrivateViewer,
+    options: { minSize?: number; type?: CleanupAssetTypeFilter; privateViewer?: PrivateViewer },
   ): Promise<{ count: number; bytes: number }> {
     const minSize = options.minSize ?? CLEANUP_SPACE_HOG_DEFAULT_MIN_SIZE;
 
@@ -884,7 +893,7 @@ export class CleanupRepository {
       .where('asset_exif.fileSizeInByte', 'is not', null)
       .where('asset_exif.fileSizeInByte', '>=', minSize);
 
-    qb = withCleanupScope(qb, userId, { queue: true, privateViewer });
+    qb = withCleanupScope(qb, userId, { queue: true, privateViewer: options.privateViewer });
     qb = qb.where((eb) => notKeptForQueue(eb, userId, CleanupQueue.SpaceHogs));
 
     if (options.type && options.type !== 'all') {
@@ -918,8 +927,12 @@ export class CleanupRepository {
 
   private async countBlurry(
     userId: string,
-    options: { strictness?: CleanupStrictnessValue; reason?: CleanupBlurReason; hideFaces?: boolean },
-    privateViewer?: PrivateViewer,
+    options: {
+      strictness?: CleanupStrictnessValue;
+      reason?: CleanupBlurReason;
+      hideFaces?: boolean;
+      privateViewer?: PrivateViewer;
+    },
   ): Promise<{ count: number; bytes: number }> {
     const strictness = options.strictness ?? CLEANUP_BLURRY_DEFAULTS.strictness;
     const reason = options.reason ?? CLEANUP_BLURRY_DEFAULTS.reason;
@@ -937,7 +950,7 @@ export class CleanupRepository {
       .where('asset.type', '=', sql.lit(AssetType.Image))
       .where(resolveReasonFilter(reason, exprs));
 
-    qb = withCleanupScope(qb, userId, { queue: true, privateViewer });
+    qb = withCleanupScope(qb, userId, { queue: true, privateViewer: options.privateViewer });
     qb = qb.where((eb) => notKeptForQueue(eb, userId, CleanupQueue.Blurry));
     qb = applyHideFaces(qb, hideFaces);
 
@@ -955,18 +968,18 @@ export class CleanupRepository {
       hideFaces?: boolean;
       minSize?: number;
       type?: CleanupAssetTypeFilter;
+      privateViewer?: PrivateViewer;
     } = {},
-    privateViewer?: PrivateViewer,
   ): Promise<{ count: number; bytes: number }> {
     switch (queue) {
       case 'space_hogs': {
-        return this.countSpaceHogs(userId, options, privateViewer);
+        return this.countSpaceHogs(userId, options);
       }
       case 'screenshots': {
-        return this.countScreenshots(userId, privateViewer);
+        return this.countScreenshots(userId, options.privateViewer);
       }
       case 'blurry': {
-        return this.countBlurry(userId, options, privateViewer);
+        return this.countBlurry(userId, options);
       }
     }
   }
@@ -985,7 +998,7 @@ export class CleanupRepository {
             ),
           ])
           .where('asset.ownerId', '=', userId)
-          .where((eb) => notPrivateFor(eb as unknown as ExpressionBuilder<DB, keyof DB>, privateViewer))
+          .where(notPrivateWhere(privateViewer))
           .where('asset.duplicateId', 'is not', null)
           .where('asset.deletedAt', 'is', null)
           .where('asset.visibility', 'in', [sql.lit(AssetVisibility.Archive), sql.lit(AssetVisibility.Timeline)])
@@ -1004,8 +1017,8 @@ export class CleanupRepository {
   }
 
   /** Public, undecorated builder — used by `getBurstWindow` and by the index-usage medium test. */
-  burstWindowQuery(userId: string, options: BurstWindowOptions, privateViewer?: PrivateViewer) {
-    const { afterLocalDateTime, afterId, limit } = options;
+  burstWindowQuery(userId: string, options: BurstWindowOptions) {
+    const { afterLocalDateTime, afterId, limit, privateViewer } = options;
 
     let qb = this.db
       .selectFrom('asset')
@@ -1038,12 +1051,8 @@ export class CleanupRepository {
   }
 
   @GenerateSql({ params: [DummyValue.UUID, { limit: DummyValue.NUMBER }] })
-  async getBurstWindow(
-    userId: string,
-    options: BurstWindowOptions,
-    privateViewer?: PrivateViewer,
-  ): Promise<BurstRow[]> {
-    const rows = await this.burstWindowQuery(userId, options, privateViewer).execute();
+  async getBurstWindow(userId: string, options: BurstWindowOptions): Promise<BurstRow[]> {
+    const rows = await this.burstWindowQuery(userId, options).execute();
     return rows.map((row) => ({
       id: row.id,
       localDateTime: row.localDateTime,

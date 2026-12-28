@@ -15,6 +15,7 @@ import { Kysely, sql } from 'kysely';
 import { AssetVisibility } from 'src/enum.js';
 import { notPrivateFor, type PrivateViewer } from 'src/gallery/utils/asset-private.js';
 import { DB } from 'src/schema/index.js';
+import { unlockSessions } from 'test/gallery/private-mode.js';
 import { mediumFactory } from 'test/medium.factory.js';
 import { getKyselyDB } from 'test/utils.js';
 
@@ -42,7 +43,7 @@ beforeAll(async () => {
     .returning('id')
     .executeTakeFirstOrThrow();
   sessionId = session.id;
-  await db.insertInto('session_private_unlock').values({ sessionId, expiresAt: null }).execute();
+  await unlockSessions(db, sessionId);
 
   const assets = Array.from({ length: 3000 }, () => mediumFactory.assetInsert({ ownerId }));
   for (let start = 0; start < assets.length; start += 500) {

@@ -31,6 +31,7 @@ import { ResourceRepository } from 'src/repositories/resource.repository.js';
 import { SessionRepository } from 'src/repositories/session.repository.js';
 import { UserRepository } from 'src/repositories/user.repository.js';
 import { DB } from 'src/schema/index.js';
+import { insertPrivate, unlockSessions } from 'test/gallery/private-mode.js';
 import { mediumFactory, newMediumService } from 'test/medium.factory.js';
 import { getKyselyDB } from 'test/utils.js';
 
@@ -55,10 +56,7 @@ const seed = async (ctx: ReturnType<typeof setup>['ctx']) => {
   const { session: current } = await ctx.newSession({ userId: user.id });
   const { session: second } = await ctx.newSession({ userId: user.id });
   const { session: control } = await ctx.newSession({ userId: other.id });
-  await ctx.database
-    .insertInto('session_private_unlock')
-    .values([current, second, control].map(({ id }) => ({ sessionId: id, expiresAt: null })))
-    .execute();
+  await unlockSessions(ctx.database, current.id, second.id, control.id);
   return { user, other, current, second, control };
 };
 
@@ -104,14 +102,13 @@ describe('what locks private mode', () => {
 
   it('a password change from a session that was not unlocked changes nothing', async () => {
     const { sut, ctx } = setup();
-    const { user, other, control } = await seed(ctx);
+    const { user, other, current, second, control } = await seed(ctx);
     const { session: lockedSession } = await ctx.newSession({ userId: other.id });
 
     await sut.onAuthChangePassword({ userId: other.id, currentSessionId: lockedSession.id });
     await sut.onAuthChangePassword({ userId: user.id });
 
-    const unlocked = await unlockedSessions(ctx, [user.id, other.id]);
-    expect(unlocked.has(control.id)).toBe(true);
+    expect(await unlockedSessions(ctx, [user.id, other.id])).toEqual(new Set([current.id, second.id, control.id]));
     expect(ctx.getMock(ResourceRepository).send).not.toHaveBeenCalled();
   });
 
@@ -161,7 +158,7 @@ const unlocks = async (ctx: ReturnType<typeof setup>['ctx']) => {
       .execute();
     ids[name as keyof typeof cases] = session.id;
   }
-  /** Minutes left on each unlock (rounded), `null` for "until locked". */
+  /** Minutes left on each unlock (rounded, 0 once ended), `null` for "until locked". */
   const left = async () => {
     const rows = await ctx.database
       .selectFrom('session_private_unlock')
@@ -172,7 +169,10 @@ const unlocks = async (ctx: ReturnType<typeof setup>['ctx']) => {
     return Object.fromEntries(
       Object.entries(ids).map(([name, id]) => {
         const expiresAt = byId.get(id);
-        return [name, expiresAt ? Math.round((new Date(expiresAt).getTime() - Date.now()) / 60_000) : null];
+        return [
+          name,
+          expiresAt ? Math.max(0, Math.round((new Date(expiresAt).getTime() - Date.now()) / 60_000)) : null,
+        ];
       }),
     );
   };
@@ -206,7 +206,7 @@ describe('lowering the admin cap', () => {
 const privatePhoto = async (ctx: ReturnType<typeof setup>['ctx'], userId: string) => {
   const asset = mediumFactory.assetInsert({ ownerId: userId });
   await ctx.database.insertInto('asset').values(asset).execute();
-  await ctx.database.insertInto('asset_private').values({ assetId: asset.id }).execute();
+  await insertPrivate(ctx.database, asset.id);
   return (sessionId: string) =>
     ctx.database
       .selectFrom('asset')

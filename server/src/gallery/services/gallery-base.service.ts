@@ -4,6 +4,7 @@ import { SystemConfig } from 'src/dtos/config.dto.js';
 import type { GalleryRepositories } from 'src/gallery/repositories/index.js';
 import type { IAssetEditJob } from 'src/gallery/types.js';
 import { assetEditJobData, sendAssetEditReady } from 'src/gallery/utils/asset-edit-ready.js';
+import { privateSessionId } from 'src/gallery/utils/asset-private.js';
 import type { AssetUpdateRepositories } from 'src/gallery/utils/asset-update-hooks.js';
 import { BackendMediaServer } from 'src/gallery/utils/backend-media-server.js';
 import { PersonViewerReads } from 'src/gallery/utils/person-viewer-reads.js';
@@ -53,17 +54,15 @@ export abstract class GalleryBaseService {
   protected async getPrivateUnlockStatus(
     auth: AuthDto,
   ): Promise<{ privateUnlocked?: boolean; privateUnlockedUntil?: string }> {
-    if (!auth.session || auth.sharedLink || auth.apiKey) {
-      return {};
-    }
-    const unlock = await this.galleryRepositories.privateModeRepository.getUnlock(auth.session.id);
+    const sessionId = privateSessionId(auth);
+    const unlock = sessionId ? await this.galleryRepositories.privateModeRepository.getUnlock(sessionId) : undefined;
     // Absent while locked, as from a server without private mode (rule 6), so a locked status reads as upstream's.
     if (!unlock) {
       return {};
     }
     return {
       privateUnlocked: true,
-      ...(unlock.expiresAt && { privateUnlockedUntil: new Date(unlock.expiresAt).toISOString() }),
+      ...(unlock.expiresAt && { privateUnlockedUntil: unlock.expiresAt.toISOString() }),
     };
   }
 
@@ -166,6 +165,7 @@ export abstract class GalleryBaseService {
     });
     this.personViewerReads = new PersonViewerReads({
       accessRepository: this.accessRepository,
+      faceIdentityRepository: this.faceIdentityRepository,
       galleryPersonRepository: this.galleryPersonRepository,
       backendMedia: this.backendMedia,
       sharedSpaceRepository: this.sharedSpaceRepository,

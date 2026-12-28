@@ -7,15 +7,16 @@
 
   /**
   The thumbnail's "Private" badge, while unlocked, on a photo the bucket's `isPrivate` (or a mark made in this tab)
-  says is private. Rendered by `Thumbnail.svelte`.
+  says is private. Rendered by `Thumbnail.svelte`, which says when the album shows the owner's name in the same
+  corner, so the badge sits above it.
   */
   type Props = {
     asset: { id: string; isPrivate?: boolean };
+    aboveOwnerName?: boolean;
   };
 
-  let { asset }: Props = $props();
+  let { asset, aboveOwnerName = false }: Props = $props();
 
-  // Pages without the top bar (an album, a person) have no lock ring to start it; once is enough, later calls do nothing.
   onMount(() => privateMode.load());
 
   const shown = $derived(privateMode.unlocked && privateMode.isPrivate(asset));
@@ -23,7 +24,10 @@
 
 {#if shown}
   <div
-    class="pointer-events-none absolute inset-e-2 bottom-2 z-2 flex items-center gap-1 rounded-full bg-black/60 px-2 py-0.5 text-xs font-medium text-white"
+    class={[
+      'pointer-events-none absolute inset-e-2 z-2 flex items-center gap-1 rounded-full bg-black/60 px-2 py-0.5 text-xs font-medium text-white',
+      aboveOwnerName ? 'bottom-8' : 'bottom-2',
+    ]}
     data-testid="private-badge"
   >
     <Icon icon={mdiLock} size="12" aria-hidden />

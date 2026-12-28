@@ -13,8 +13,9 @@ import { InjectKysely } from 'nestjs-kysely';
 import { Chunked, ChunkedSet, DummyValue, GenerateSql } from 'src/decorators.js';
 import { MemorySearchDto } from 'src/dtos/memory.dto.js';
 import { AssetFileType, AssetOrderWithRandom, AssetVisibility, MemoryType } from 'src/enum.js';
-import { withNotPrivate, type PrivateViewer } from 'src/gallery/utils/asset-private.js';
+import type { PrivateViewer } from 'src/gallery/utils/asset-private.js';
 import { memoryAccessibleTo, memoryNotOnlyPrivate } from 'src/gallery/utils/memory-access.js';
+import { notPrivateWhere } from 'src/gallery/utils/private-where.js';
 import { projectedDuration } from 'src/gallery/utils/projected-duration.js';
 import { type YearMonthDay } from 'src/repositories/asset.repository.js';
 import { DB } from 'src/schema/index.js';
@@ -275,7 +276,7 @@ export class MemoryRepository implements IBulkAsset {
               .whereRef('memory_asset.memoriesId', '=', 'memory.id')
               .where('asset.visibility', '=', sql.lit(AssetVisibility.Timeline))
               .where('asset.deletedAt', 'is', null)
-              .where(withNotPrivate(privateViewer))
+              .where(notPrivateWhere(privateViewer))
               .$if(!!hiddenScope && !timelineHiddenScopeIsEmpty(hiddenScope), (qb) =>
                 qb.where((eb) =>
                   eb.or([
@@ -443,7 +444,7 @@ export class MemoryRepository implements IBulkAsset {
             .orderBy('asset.localDateTime', 'asc')
             .where('asset.visibility', '=', sql.lit(AssetVisibility.Timeline))
             .where('asset.deletedAt', 'is', null)
-            .where(withNotPrivate(privateViewer))
+            .where(notPrivateWhere(privateViewer))
             .$if(!!viewerId && !!hiddenScope && !timelineHiddenScopeIsEmpty(hiddenScope), (qb) =>
               qb.where((eb) =>
                 eb.or([

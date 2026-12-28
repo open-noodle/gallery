@@ -161,6 +161,8 @@ export interface GalleryDB {
   asset_spatial_scene_offer: AssetSpatialSceneOfferTable;
   asset_face_video_frame: AssetFaceVideoFrameTable;
   asset_job_status_gallery: AssetJobStatusGalleryTable;
+  asset_private: AssetPrivateTable;
+  asset_private_audit: AssetPrivateAuditTable;
   asset_video_trim: AssetVideoTrimTable;
   face_identity: FaceIdentityTable;
   face_identity_face: FaceIdentityFaceTable;
@@ -187,10 +189,6 @@ export interface GalleryDB {
   shared_space_member: SharedSpaceMemberTable;
   shared_space_member_audit: SharedSpaceMemberAuditTable;
   shared_space_withheld_names: SharedSpaceWithheldNamesTable;
-  asset_private: AssetPrivateTable;
-  asset_private_audit: AssetPrivateAuditTable;
-  session_private_unlock: SessionPrivateUnlockTable;
-  user_private_mode: UserPrivateModeTable;
   shared_space_asset: SharedSpaceAssetTable;
   shared_space_asset_audit: SharedSpaceAssetAuditTable;
   shared_space_face_match_backfill_target: SharedSpaceFaceMatchBackfillTargetTable;
@@ -217,4 +215,6 @@ export interface GalleryDB {
   user_group: UserGroupTable;
   user_group_member: UserGroupMemberTable;
   storage_migration_log: StorageMigrationLogTable;
+  session_private_unlock: SessionPrivateUnlockTable;
+  user_private_mode: UserPrivateModeTable;
 }

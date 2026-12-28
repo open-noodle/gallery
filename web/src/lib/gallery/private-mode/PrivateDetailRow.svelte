@@ -14,7 +14,6 @@
 
   let { asset }: Props = $props();
 
-  // Pages without the top bar (an album, a person) have no lock ring to start it; once is enough, later calls do nothing.
   onMount(() => privateMode.load());
 
   const shown = $derived(

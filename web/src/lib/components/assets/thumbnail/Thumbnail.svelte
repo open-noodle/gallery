@@ -321,7 +321,7 @@
         {/if}
 
         <SpaceBadge assetId={asset.id} enabled={!readonly} covered={mouseOver || selected || selectionCandidate} />
-        <PrivateBadge {asset} />
+        <PrivateBadge {asset} aboveOwnerName={!!assetOwner} />
         <!-- Favorite asset star -->
         {#if !authManager.isSharedLink && asset.isFavorite}
           <div class="absolute inset-s-2 bottom-2 z-2">

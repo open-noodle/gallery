@@ -758,16 +758,12 @@ describe(CleanupService.name, () => {
 
       expect(mocks.cleanup.getBurstWindow).toHaveBeenCalledTimes(3);
       const lastOfWindow2 = window2.at(-1)!;
-      expect(mocks.cleanup.getBurstWindow).toHaveBeenNthCalledWith(
-        3,
-        authStub.user1.user.id,
-        {
-          afterLocalDateTime: lastOfWindow2.cursorT,
-          afterId: lastOfWindow2.id,
-          limit: CLEANUP_BURST_WINDOW,
-        },
-        privateViewer(authStub.user1),
-      );
+      expect(mocks.cleanup.getBurstWindow).toHaveBeenNthCalledWith(3, authStub.user1.user.id, {
+        afterLocalDateTime: lastOfWindow2.cursorT,
+        afterId: lastOfWindow2.id,
+        limit: CLEANUP_BURST_WINDOW,
+        privateViewer: privateViewer(authStub.user1),
+      });
       expect(res.groups.map((group) => group.assets.map((a) => a.id))).toEqual([['f', 'g']]);
     });
 
@@ -883,15 +879,12 @@ describe(CleanupService.name, () => {
     it('passes a microsecond cursor through to the repository unchanged', async () => {
       mocks.cleanup.getBurstWindow.mockResolvedValue([]);
       await sut.getQueue(authStub.user1, 'bursts', { cursor: cursor(['2024-01-01T00:00:00.123456Z', uuidAt(1)]) });
-      expect(mocks.cleanup.getBurstWindow).toHaveBeenCalledWith(
-        authStub.user1.user.id,
-        {
-          afterLocalDateTime: '2024-01-01T00:00:00.123456Z',
-          afterId: uuidAt(1),
-          limit: CLEANUP_BURST_WINDOW,
-        },
-        privateViewer(authStub.user1),
-      );
+      expect(mocks.cleanup.getBurstWindow).toHaveBeenCalledWith(authStub.user1.user.id, {
+        afterLocalDateTime: '2024-01-01T00:00:00.123456Z',
+        afterId: uuidAt(1),
+        limit: CLEANUP_BURST_WINDOW,
+        privateViewer: privateViewer(authStub.user1),
+      });
     });
 
     it('drops a member missing from hydration and drops a group left with fewer than 2 members', async () => {
@@ -991,8 +984,7 @@ describe(CleanupService.name, () => {
           await sut.getQueue(authStub.user1, 'space_hogs', { cursor: cursor([size, uuidAt(1)]) });
           expect(mocks.cleanup.getSpaceHogs).toHaveBeenLastCalledWith(
             authStub.user1.user.id,
-            expect.objectContaining({ cursor: { v: [size, uuidAt(1)] } }),
-            privateViewer(authStub.user1),
+            expect.objectContaining({ cursor: { v: [size, uuidAt(1)] }, privateViewer: privateViewer(authStub.user1) }),
           );
         }
       });
