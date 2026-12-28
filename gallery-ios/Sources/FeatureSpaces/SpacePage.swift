@@ -176,8 +176,9 @@ private struct SpacePageContentView: View {
       grid.selectable = !on
       if on { grid.view?.clearSelection() }
     }
-    // The bar goes from one to the other with its own animation, for which the change has to say that it is animated.
-    .onChange(of: peopleBelongOnBar) { _, now in withAnimation(policy.fade(Motion.base)) { peopleOnBar = now } }
+    // The bar goes from one to the other with its own animation, for which the change has to say that it is animated. That
+    // animation also moves and resizes, a short one too: with reduced motion none is asked for, and the change is at once.
+    .onChange(of: peopleBelongOnBar) { _, now in withAnimation(policy.reduced ? nil : policy.fade(Motion.base)) { peopleOnBar = now } }
     .onChange(of: phase) { if phase == .background { scene.keep() } }
     .onChange(of: model.content) { _, now in if now == .gone { closeGone() } }
     .task(id: phase == .background) { if phase != .background { await model.run() } }

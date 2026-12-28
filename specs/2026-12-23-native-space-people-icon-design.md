@@ -18,9 +18,10 @@ The Flutter app and the web are not changed.
 - It is there while the space's cover is. Once the cover has scrolled by, the bar says the name, and the button leaves its room to
   it. It goes when the name comes, in Years and Months too, and is back at the top. A space without photos has no cover to
   scroll: the button stays.
-- It comes and goes with a short fade, where it stands, while the name takes or gives back its room; the other buttons keep their
-  places. With reduced motion nothing travels. It goes where the name comes, but comes back only once the cover is 24 points (dp)
-  further back in view, so that a finger resting at the edge does not make it blink. In between the menu has the people.
+- It comes and goes while the name takes or gives back its room, and the other buttons end where they stand without it. How
+  the change looks, with and without reduced motion, is each system's (see Motion). It goes where the name comes, but comes back
+  only once the cover is 24 points (dp) further back in view, so that a finger resting at the edge does not make it blink. In
+  between the menu has the people.
 - While the space is searched it is not on the bar either, which has the search's count.
 - Whenever the button is not there, People is an entry of the "..." menu, and only then: always one way in, never two. One value
   decides both (`peopleOnBar` on iOS, `headerShown` on Android), so they cannot disagree.
@@ -39,11 +40,13 @@ older server or app.
 ## Room
 
 On an iPhone SE a long name was cut after a few letters beside the three buttons. As the button is there only while the bar has no
-name to say, the name has the room it had before. The button is the first one, so the others do not move when it goes.
+name to say, the name has the room it had before. The button is the first one, so the
+others stand in the same places with and without it.
 
 ## Motion
 
-|         | iOS                                                                                                   | Android                                                                                                             |
-| ------- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| Fade    | the change of `peopleOnBar` is animated (`MotionPolicy.fade(Motion.base)`): the system's bar moves with it | `AnimatedVisibility` with `MotionPolicy.fade` and `movement` of `Duration.Base`, as long as the cover's own fade     |
-| No blink | `CoverEdge.isPast(_:was:)`                                                                            | `BACK` in `PhotosPage`                                                                                              |
+|                | iOS                                                                                                                                                                                                                              | Android                                                                                                                                                                                    |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Change         | `withAnimation` on `peopleOnBar`: the system's bar fades the button and resizes its glass with it. On the way the glass swells and the other two buttons shift by a few points, then settle. This is the system's own transition | `AnimatedVisibility` with `MotionPolicy.fade` and `movement` of `Duration.Base`, as long as the cover's own fade: the button fades where it stands and the other buttons keep their places |
+| Reduced motion | no animation is asked for: the button and the glass change at once, without a fade. An animated change, however short, makes the system's bar slide the button and resize the glass                                              | the room is given back or taken at once (`movement` snaps), with a short fade                                                                                                              |
+| No blink       | `CoverEdge.isPast(_:was:)`                                                                                                                                                                                                       | `BACK` in `PhotosPage`                                                                                                                                                                     |
