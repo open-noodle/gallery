@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -39,7 +40,6 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.opennoodle.gallery.core.api.Age
@@ -56,9 +56,10 @@ import de.opennoodle.gallery.core.model.RowKey
 import de.opennoodle.gallery.ui.design.components.Icons
 import de.opennoodle.gallery.ui.design.components.LargePage
 import de.opennoodle.gallery.ui.design.components.RoundButton
-import de.opennoodle.gallery.ui.design.components.dockedListRoom
 import de.opennoodle.gallery.ui.design.components.largePageTop
+import de.opennoodle.gallery.ui.design.components.pageDock
 import de.opennoodle.gallery.ui.design.shell.LocalTitleSlot
+import de.opennoodle.gallery.ui.design.shell.PageDock
 import de.opennoodle.gallery.ui.design.strings.LocalStrings
 import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.tr
@@ -117,7 +118,7 @@ fun PersonScreen(
   var isHeaderGone by rememberSaveable { mutableStateOf(false) }
   val person = state.person
   val access = state.access(PersonOperation.EditName)
-  val dock = dockedListRoom(isSearched = false)
+  val dock = pageDock()
   // The header says the name while it is there; the title once it has gone.
   LargePage(
     if (person != null && isHeaderGone) nameOf(person) else "", actions::back, modifier,
@@ -145,7 +146,7 @@ fun PersonScreen(
 
 @Composable
 private fun Content(
-  state: PersonState, faces: FacePictures, grid: PersonGrid, actions: PersonActions, today: LocalDate, videos: PersonVideos?, dock: Dp,
+  state: PersonState, faces: FacePictures, grid: PersonGrid, actions: PersonActions, today: LocalDate, videos: PersonVideos?, dock: PageDock?,
   onHeader: (Boolean) -> Unit, onOpen: (Open) -> Unit,
 ) {
   val person = state.person
@@ -176,8 +177,9 @@ private fun Content(
   val photos = state.photos
   if (photos is PhotosState.Photos) {
     val shown = remember(photos.snapshot, photos.list, photos.source, actions) { PersonGridPhotos(photos.snapshot, photos.list, actions::details, photos.scope, photos.source) }
-    val bottom = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom).asPaddingValues().calculateBottomPadding()
-    grid.Photos(shown, header, bottom + if (dock > 0.dp) dock else 24.dp, onHeader, Modifier)
+    // Without the keyboard: it goes as a finger throws the photos, and a grid whose room changes stops.
+    val bottom = dock?.room ?: (WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 24.dp)
+    grid.Photos(shown, header, bottom, onHeader, Modifier)
   } else Column {
     LaunchedEffect(Unit) { onHeader(false) }
     header()

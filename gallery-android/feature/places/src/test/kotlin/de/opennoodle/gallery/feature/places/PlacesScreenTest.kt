@@ -26,6 +26,7 @@ import de.opennoodle.gallery.ui.design.shell.LocalPageDock
 import de.opennoodle.gallery.ui.design.shell.PageDock
 import de.opennoodle.gallery.ui.map.MapPosition
 import org.junit.Assert.assertEquals
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -179,6 +180,23 @@ class PlacesScreenTest {
     compose.waitForIdle()
     assertNotNull(dock.grouping)
     compose.onAllNodesWithTag("grouping:All").assertCountEquals(0)
+  }
+
+  /** Without a dock, as on a tablet: over one the room is the dock's. A grid whose room changes stops where a finger threw it. */
+  @Test
+  fun `the keyboard of a search takes no room from a place's photos`() {
+    var room: Dp? = null
+    compose.setContent {
+      Window { PlaceScreen(place, { _, _, _, bottom, _ -> room = bottom }, { emptyList() }, { shownAt += it }, { backs++ }) }
+    }
+    for (height in listOf(330, 200, 0)) {
+      compose.runOnIdle {
+        val insets = android.view.WindowInsets.Builder().setInsets(android.view.WindowInsets.Type.ime(), android.graphics.Insets.of(0, 0, 0, height)).build()
+        compose.activity.window.decorView.dispatchApplyWindowInsets(insets)
+      }
+      compose.waitForIdle()
+      assertEquals("keyboard $height", 84.dp, room)
+    }
   }
 
   @Test
