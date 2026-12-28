@@ -12,7 +12,7 @@ import { load } from '../../../routes/(user)/user-settings/+page.ts';
 const card = (name: string) => page.getByRole('group', { name, exact: true });
 const shareBack = (name: string) => card(name).getByRole('button', { name: 'partner_card_share_back', exact: true });
 const stopSharing = (name: string) =>
-  card(name).getByRole('button', { name: 'stop_sharing_photos_with_user', exact: true });
+  card(name).getByRole('button', { name: 'partner_card_stop_sharing', exact: true });
 const timelineSwitch = (name: string) => card(name).getByRole('switch', { name: 'show_in_timeline', exact: true });
 
 const { SharedBy, SharedWith } = PartnerDirection;

@@ -80,7 +80,6 @@
       color={sharedByMe ? 'secondary' : 'primary'}
       variant={sharedByMe ? 'outline' : 'filled'}
       class="shrink-0 self-start sm:self-center"
-      aria-label={sharedByMe ? $t('stop_sharing_photos_with_user') : undefined}
       onclick={handleToggleSharing}
     >
       {sharedByMe ? $t('partner_card_stop_sharing') : $t('partner_card_share_back')}
