@@ -1,4 +1,5 @@
 import { Route } from '#lib/route.ts';
+import { factory } from '#test/common/factories.ts';
 import { expect, test } from '#test/medium/fixtures.ts';
 import { restoreViewport } from '#test/medium/gallery/viewport.ts';
 import { DateTime } from 'luxon';
@@ -21,9 +22,8 @@ test.describe('timeline grouping', () => {
     await expect(page.getByTestId('active-filters-bar')).not.toBeVisible();
     expect(page.url()).not.toContain('selectedYear');
 
-    const firstMonthCard = page.getByTestId('timeline-bucket-card').first();
-    await expect(firstMonthCard).toBeVisible();
-    await firstMonthCard.click();
+    // The name opens the month; the photos beside it open themselves.
+    await page.getByTestId('timeline-bucket-card-title').first().click();
 
     await expect(page.getByTestId('timeline-grouping-day')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('[data-thumbnail-focus-container]').first()).toBeVisible();
@@ -59,7 +59,8 @@ test.describe('timeline grouping', () => {
     // Zooming the year anchors Months at that year within the full, unscoped archive.
     await page
       .getByTestId('timeline-bucket-card')
-      .filter({ hasText: taken.setLocale('en-US').toFormat('LLL yyyy') })
+      .filter({ hasText: taken.setLocale('en-US').toFormat('LLLL yyyy') })
+      .getByTestId('timeline-bucket-card-title')
       .click();
 
     await expect(page.getByTestId('timeline-grouping-day')).toHaveAttribute('aria-pressed', 'true');
@@ -68,6 +69,200 @@ test.describe('timeline grouping', () => {
     expect(page.url()).not.toContain('selectedMonth');
     await expect.poll(() => grid.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
     await expect(app.timeline.thumbnail(target)).toBeInViewport();
+  });
+
+  test('points out the month of a clicked bar, and the photo clicked on that month', async ({ page, data }) => {
+    data.addTimeline({ years: 3 });
+    await page.goto(Route.photos());
+    await page.getByTestId('timeline-grouping-year').click();
+
+    const oldestBar = page
+      .getByTestId('timeline-bucket-card')
+      .last()
+      .getByTestId(/^overview-bar-\d+$/)
+      .first();
+    const name = await oldestBar.getAttribute('aria-label');
+    await oldestBar.click();
+
+    const ring = page.getByTestId('overview-ring');
+    const month = page.locator('[data-period-month]').filter({ has: ring });
+    await expect(month).toBeInViewport({ ratio: 0.9 });
+    await expect(month.getByTestId('timeline-bucket-card-title')).toHaveText(name!.split(',', 1)[0]);
+
+    const photo = month.getByTestId('overview-photo').last();
+    const id = await photo.getAttribute('data-photo-id');
+    await photo.click();
+    await expect(page.locator(`[data-asset="${id}"]`).filter({ has: ring })).toBeInViewport({ ratio: 1 });
+    await expect(ring).toBeHidden();
+    await expect(page.getByTestId('timeline-grouping-day')).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  test('opens a month without waiting for the list of days or for its photos', async ({ page, data }) => {
+    data.addTimeline({ years: 2 });
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.goto(Route.photos());
+    await page.getByTestId('timeline-grouping-month').click();
+    const photo = page.getByTestId('overview-photo').nth(1);
+    await expect(photo).toBeVisible();
+    await expect(page.locator('.gallery-held-view')).toHaveCount(0);
+
+    const month = page.waitForRequest(/\/timeline\/bucket\?/);
+    await page.route(/\/timeline\/buckets\?/, async (route) => {
+      await month;
+      await route.fallback();
+    });
+    await page.route(/\/thumbnail/, () => {});
+    // Frames drawn between the photos being laid out and the zoom: time says little on a busy machine.
+    const wait = page.evaluate(
+      () =>
+        new Promise<number>((resolve) => {
+          let frames = 0;
+          const watch = () => {
+            const grid = document.querySelector('#asset-grid');
+            if (document.querySelector('.gallery-held-view') && grid?.querySelector('[data-asset]')) {
+              if (grid.getAnimations().length > 0) {
+                resolve(frames);
+                return;
+              }
+              frames++;
+            }
+            requestAnimationFrame(watch);
+          };
+          watch();
+        }),
+    );
+    await photo.click();
+
+    expect(await wait).toBeLessThan(15);
+    await expect(page.locator('.gallery-held-view')).toHaveCount(0);
+  });
+
+  test('takes no clicks for the view it is still loading, and opens without the photos of its cards', async ({
+    page,
+    data,
+  }) => {
+    data.addTimeline({ years: 2 });
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.goto(Route.photos());
+    await page.getByTestId('timeline-grouping-year').click();
+    const year = page.getByTestId('timeline-bucket-card').first();
+    await expect(year).toBeVisible();
+    const held = page.locator('.gallery-held-view');
+    await expect(held).toHaveCount(0);
+
+    await page.route(/\/timeline\/bucket-highlights/, () => {});
+    const { x, y, width, height } = (await year.boundingBox())!;
+    const point = { x: x + width / 2, y: y + height / 2 };
+    // Whether a click would reach a month while the years still cover it.
+    const isReached = page.evaluate(
+      ({ x, y }) =>
+        new Promise<boolean>((resolve) => {
+          const watch = () => {
+            const grid = document.querySelector('#asset-grid')!;
+            const isHeld = document.querySelector('.gallery-held-view') && grid.getAnimations().length === 0;
+            if (
+              isHeld &&
+              document.querySelector('#asset-grid [data-grouping="month"] [data-testid="timeline-bucket-card"]')
+            ) {
+              resolve(grid.contains(document.elementFromPoint(x, y)));
+              return;
+            }
+            requestAnimationFrame(watch);
+          };
+          watch();
+        }),
+      point,
+    );
+    await page.mouse.click(point.x, point.y);
+    expect(await isReached).toBe(false);
+
+    await expect(held).toHaveCount(0, { timeout: 3500 });
+    await expect(page.getByTestId('timeline-grouping-month')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('timeline-bucket-card').first()).toBeVisible();
+  });
+
+  test('changes how many cards share a row, and remembers it', async ({ page, data }) => {
+    data.addTimeline({ years: 2 });
+    await page.goto(Route.photos());
+    await page.getByTestId('timeline-grouping-month').click();
+    const overview = page.getByTestId('timeline-representative-buckets');
+    await expect(overview).toHaveAttribute('data-columns', '1');
+
+    await page.getByTestId('overview-size-smaller').click();
+    await page.getByTestId('overview-size-smaller').click();
+    await expect(overview).toHaveAttribute('data-columns', '3');
+
+    await page.reload();
+    await page.getByTestId('timeline-grouping-month').click();
+    await expect(overview).toHaveAttribute('data-columns', '3');
+  });
+
+  test('shows as much of the card size control as the toolbar has room for', async ({ page, data }) => {
+    data.addTimeline({ years: 2 });
+    await page.goto(Route.photos());
+    await page.getByTestId('timeline-grouping-month').click();
+    await page.getByTestId('expand-panel-btn').or(page.getByTestId('collapse-panel-btn')).first().waitFor();
+
+    await page.getByTestId('filter-toolbar-reopen').getByRole('button').click();
+    const toolbar = page.getByTestId('filter-toolbar-root');
+    // Room and controls read together: the sidebar and the panel are still easing to their widths after a resize.
+    const read = () =>
+      toolbar.evaluate((element) => {
+        const { paddingInlineStart, paddingInlineEnd } = getComputedStyle(element);
+        const px = (length: string) => Number(length.replace('px', ''));
+        const room = element.clientWidth - px(paddingInlineStart) - px(paddingInlineEnd);
+        const isShown = (testId: string) =>
+          (element.querySelector(`:scope [data-testid="${CSS.escape(testId)}"]`)?.getClientRects().length ?? 0) > 0;
+        const [buttons, slider] = [isShown('overview-size-smaller'), isShown('overview-size-slider')];
+        return { buttons, slider, fits: buttons === room >= 448 && slider === room >= 768 };
+      });
+
+    for (const [width, buttons, slider] of [
+      [768, false, false],
+      [1024, true, false],
+      [1600, true, true],
+    ] as const) {
+      await page.setViewportSize({ width, height: 800 });
+      await expect.poll(read).toEqual({ buttons, slider, fits: true });
+    }
+
+    await page.getByTestId('timeline-grouping-day').click();
+    await expect(page.getByTestId('overview-size-control')).toHaveCount(0);
+  });
+
+  test('hides the card size control while filters are on, and keeps the size', async ({ page, data, api }) => {
+    data.setPreferences(factory.preferences({ ratings: { enabled: true } }));
+    data.addTimeline({ years: 2 });
+    api.on({
+      getFilterSuggestions: () => ({
+        json: {
+          cameraMakes: [],
+          countries: [],
+          hasAssetsInAlbum: false,
+          hasAssetsNotInAlbum: false,
+          hasFavorites: false,
+          hasUnnamedPeople: false,
+          mediaTypes: ['IMAGE', 'VIDEO'],
+          people: [],
+          ratings: [3, 4, 5],
+          tags: [],
+        },
+      }),
+    });
+    await page.goto(Route.photos());
+    await page.getByTestId('timeline-grouping-month').click();
+    const overview = page.getByTestId('timeline-representative-buckets');
+    await page.getByTestId('overview-size-smaller').first().click();
+    await expect(overview).toHaveAttribute('data-columns', '2');
+    await page.getByTestId('filter-toggle-btn').click();
+    await page.getByTestId('rating-star-4').click();
+    await expect(page.getByTestId('active-chip')).toBeVisible();
+    await expect(page.getByTestId('overview-size-control')).toHaveCount(0);
+    await expect(overview).toHaveAttribute('data-columns', '2');
+
+    await page.getByTestId('clear-all-btn').click();
+    await expect(page.getByTestId('overview-size-smaller').first()).toBeVisible();
+    await expect(overview).toHaveAttribute('data-columns', '2');
   });
 
   test('shows the floating grouping control on mobile browse and hides it under the asset viewer', async ({

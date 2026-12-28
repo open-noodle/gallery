@@ -2424,6 +2424,8 @@
   "timeline_arriving_subtitle": "{count, plural, =0 {Первая синхронизация началась.} one {Получена # запись.} few {Получено # записи.} other {Получено # записей.}}",
   "timeline_arriving_title": "Ваши фото загружаются",
   "timeline_cards_larger": "Карточки крупнее",
+  "timeline_cards_per_row": "{count, plural, one {# в ряд} few {# в ряд} many {# в ряд} other {# в ряд}}",
+  "timeline_cards_size": "Размер карточек",
   "timeline_cards_smaller": "Карточки мельче",
   "timeline_day_headings": "Заголовки дней",
   "timeline_deselect": "Снять выбор",

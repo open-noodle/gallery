@@ -2435,6 +2435,8 @@
   "timeline_arriving_subtitle": "{count, plural, =0 {首次同步已開始。} other {已接收 # 筆。}}",
   "timeline_arriving_title": "相片正在載入",
   "timeline_cards_larger": "放大卡片",
+  "timeline_cards_per_row": "{count, plural, other {每列 # 張}}",
+  "timeline_cards_size": "卡片大小",
   "timeline_cards_smaller": "縮小卡片",
   "timeline_day_headings": "日期標題",
   "timeline_deselect": "取消選取",
