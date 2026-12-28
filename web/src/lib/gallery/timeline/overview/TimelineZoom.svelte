@@ -48,18 +48,22 @@
     stage: HTMLElement;
     copy: HTMLElement;
     was: Sighting;
+    /** The memories, held still from the start when both views will show them. */
+    strip?: HTMLElement;
+    scrolled: number;
     inwards: boolean;
     click?: { x: number; y: number };
   };
 
   let held: Held | undefined = $state.raw();
   let shown = untrack(() => grouping);
-  let pointer: { x: number; y: number; at: number } | undefined;
+  let pointer: { x: number; y: number; at: number; target: EventTarget | null } | undefined;
   let stop: (() => void) | undefined;
 
   const drop = () => {
     stop?.();
     held?.stage.remove();
+    held?.strip?.remove();
     held = undefined;
   };
   onDestroy(drop);
@@ -97,9 +101,9 @@
       }
       const { left, top } = view.getBoundingClientRect();
       const was = look(view, topDate());
-      const recent = pointer && performance.now() - pointer.at < CLICK_AGE_MS;
-      const point = recent && pointer ? { x: pointer.x - left, y: pointer.y - top } : undefined;
-      const click = point && point.x >= 0 && point.y >= 0 && point.y <= was.view.height ? point : undefined;
+      // Only a click in the view itself: the grouping control floats over it on phones.
+      const recent = pointer && performance.now() - pointer.at < CLICK_AGE_MS && view.contains(pointer.target as Node);
+      const click = recent && pointer ? { x: pointer.x - left, y: pointer.y - top } : undefined;
       const stage = stageOver(view, view.offsetHeight, 20);
       const copy = holdView(view, (copy) => {
         // Only its scroll position is copied after this, and that needs the size.
@@ -122,7 +126,9 @@
           { duration: DRIFT_MS, easing: ease.settle, fill: 'forwards' },
         );
       }
-      held = { stage, copy, was, inwards, click };
+      // Without a click and above the first period, the next view opens at the top as well.
+      const strip = click || topDate() || prefersReducedMotion() ? undefined : pinTop(view, was.contentTop);
+      held = { stage, copy, was, strip, scrolled: view.scrollTop, inwards, click };
     });
   });
 
@@ -136,7 +142,7 @@
   };
 
   /** The memories above both views stay put while what is below them zooms. */
-  const pinTop = (live: HTMLElement, height: number, drift: Move) => {
+  const pinTop = (live: HTMLElement, height: number, drift = STILL) => {
     const section = live.querySelector<HTMLElement>('[data-testid="timeline-top-section"]');
     if (!section || height <= 0) {
       return;
@@ -164,10 +170,18 @@
     return strip;
   };
 
-  const play = ({ stage, copy, was, inwards, click }: Held) => {
+  /** The next view opens at the very top, also when the memories were scrolled a little. */
+  const glideToTop = (strip: HTMLElement, distance: number, from: number, to: number) => {
+    const timing = { duration: duration.slow, easing: ease.settle, fill: 'both' as const };
+    strip.animate({ height: [`${from}px`, `${to}px`] }, timing);
+    strip.firstElementChild?.animate({ transform: ['none', `translateY(${distance}px)`] }, timing);
+  };
+
+  const play = ({ stage, copy, was, strip: early, scrolled, inwards, click }: Held) => {
     held = undefined;
     if (!view) {
       stage.remove();
+      early?.remove();
       return;
     }
     const live = view;
@@ -183,7 +197,7 @@
     const drift = driftOf(copy);
     // The memories, when both views show them in the same place.
     const tops = [was.contentTop, now.contentTop];
-    const pinned = Math.abs(tops[0] - tops[1]) < SAME_TOP_PX ? Math.min(...tops) : 0;
+    const pinned = early || Math.abs(tops[0] - tops[1]) < SAME_TOP_PX ? Math.min(...tops) : 0;
     const frames = zoomFrames({
       near,
       deep,
@@ -194,7 +208,12 @@
       top: pinned,
     });
 
-    const strip = pinned > 0 ? pinTop(live, pinned, drift) : undefined;
+    const strip = early ?? (pinned > 0 ? pinTop(live, pinned, drift) : undefined);
+    if (early && scrolled > 0) {
+      glideToTop(early, scrolled, was.contentTop, now.contentTop);
+    } else if (early) {
+      early.style.height = `${pinned}px`;
+    }
     // The nearer view is a sheet over the farther one, whichever of the two is the copy.
     const { position, zIndex, background } = live.style;
     if (inwards) {
@@ -284,5 +303,6 @@
 </script>
 
 <svelte:window
-  onpointerdowncapture={({ clientX, clientY }) => (pointer = { x: clientX, y: clientY, at: performance.now() })}
+  onpointerdowncapture={({ clientX, clientY, target }) =>
+    (pointer = { x: clientX, y: clientY, at: performance.now(), target })}
 />
