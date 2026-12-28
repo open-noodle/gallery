@@ -237,6 +237,10 @@ public struct Density: Sendable {
   public static let paged = 3
   public static let last = cells.count - 1
   public static let initial = 2
+  /// From this level on, past seven a row on a phone, photos touch each other, as in the system's Photos.
+  static let touching = 4
+  /// The space between two photos, in points.
+  static func gap(_ l: Int) -> Double { l >= touching ? 0 : 2 }
   static let groups: [Grouping] = [.day, .day, .day, .month, .month, .year, .year]
 
   /// Day headings, and gaps between years, instead of one filled grid.
@@ -258,7 +262,7 @@ public struct Density: Sendable {
 
   func layout(_ l: Int, _ index: TimelineIndex, width: Double, top: Double, bottom: Double, rtl: Bool, lead: Int) -> GridLayout {
     GridLayout(
-      index, width: width, cols: Density.columns(l, width: width), gap: l >= 4 ? 1 : 2,
+      index, width: width, cols: Density.columns(l, width: width), gap: Density.gap(l),
       group: gaps(l) ? .year : Density.groups[l], header: flows(l) ? 0 : gaps(l) ? 68 : 54, top: top, bottom: bottom, rtl: rtl,
       flow: flows(l), gaps: gaps(l), lead: lead
     )

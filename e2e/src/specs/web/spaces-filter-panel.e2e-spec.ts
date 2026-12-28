@@ -917,31 +917,25 @@ test.describe('Spaces FilterPanel', () => {
       const tags = await utils.upsertTags(admin.accessToken, ['Animals', 'Animals/Dogs']);
       const { space, assets } = await createPopulatedSpace('Tag Hierarchy');
       // Tag one asset with the child tag
-      const childTag = tags.find((t) => t.value === 'Animals/Dogs');
-      if (childTag) {
-        await utils.tagAssets(admin.accessToken, childTag.id, [assets[0].id]);
-      }
+      const childTag = tags.find((t) => t.value === 'Animals/Dogs')!;
+      await utils.tagAssets(admin.accessToken, childTag.id, [assets[0].id]);
 
       await gotoSpace(context, page, space.id);
 
-      // Select the parent tag — should include photos tagged with child tags via tag_closure
-      const parentTag = tags.find((t) => t.value === 'Animals');
-      if (parentTag) {
-        const parentItem = page.locator(`[data-testid="tags-item-${parentTag.id}"]`);
-        if (await parentItem.isVisible()) {
-          const bucketResponse = page.waitForResponse((r) => r.url().includes('/timeline/buckets'));
-          await parentItem.click();
-          await bucketResponse;
+      // The panel lists the parent although only the child tags a photo (#891), and picking it includes the child's
+      // photos via tag_closure. Before #891 the parent row never rendered, and this test asserted nothing.
+      const parentTag = tags.find((t) => t.value === 'Animals')!;
+      const parentItem = page.locator(`[data-testid="tags-item-${parentTag.id}"]`);
+      await expect(parentItem).toBeVisible();
+      await expect(page.locator(`[data-testid="tags-inside-${parentTag.id}"]`)).toHaveText('1 inside');
 
-          await expect(page.locator('[data-testid="active-filters-bar"]')).toBeVisible();
+      const bucketResponse = page.waitForResponse((r) => r.url().includes('/timeline/buckets'));
+      await parentItem.click();
+      await bucketResponse;
 
-          // Result count should show at least 1 (the child-tagged asset should be included)
-          const resultCount = page.locator('[data-testid="result-count"]');
-          await expect(resultCount).toBeVisible();
-          const countText = await resultCount.textContent();
-          expect(countText).toMatch(/\d+\s*result/);
-        }
-      }
+      await expect(page.locator('[data-testid="active-filters-bar"]')).toBeVisible();
+      await expect(page.locator('[data-testid="active-chip"]')).toContainText('Animals');
+      await expect(page.locator('[data-testid="result-count"]')).toContainText('1 result');
     });
   });
 

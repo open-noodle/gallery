@@ -133,7 +133,6 @@ struct PeopleStandIn: View {
     }
     .onAppear {
       book.hooks.open = { path.append($0) }
-      book.hooks.search = { _ in }
       if everybody == nil {
         everybody = PeopleModel(book)
         shelf = PeopleModel(book)
@@ -222,6 +221,22 @@ final class BenchPeople: PeopleServer, OwnPeople, FacePictures {
     return nil
   }
 
+  func faces(of ref: PersonRef, page: Int) async throws -> PersonFaces {
+    try await wait()
+    return PersonFaces((1...12).map { PersonFace(RemoteId(high: 8, low: UInt64($0)), isPicture: $0 == 1) })
+  }
+
+  func face(of ref: PersonRef, on asset: RemoteId) async throws -> RemoteId? {
+    try await wait()
+    return RemoteId(high: 8, low: asset.low % 12 + 1)
+  }
+
+  func setPicture(_ ref: PersonRef, to face: RemoteId) async throws -> Person? {
+    try await wait()
+    if refuse { throw AppError.forbidden }
+    return nil
+  }
+
   func people(of user: RemoteId, minimumFaces: Int) async throws -> [Person] { Self.people.filter { $0.ref.space == nil } }
 
   func people(on asset: RemoteId) async throws -> [Person] { Array(Self.people.filter { $0.ref.space == nil }.prefix(3)) }
@@ -230,10 +245,10 @@ final class BenchPeople: PeopleServer, OwnPeople, FacePictures {
   func people(in space: RemoteId, of user: RemoteId, minimumFaces: Int) async throws -> [Person]? { nil }
 
   /// A fixture photo stands for a face, where the fixtures are there.
-  func picture(of ref: PersonRef, version: String?) async -> Data? {
-    guard let url = Fixtures.url(Int(ref.id.low) * 7, big: false) else { return nil }
-    return try? Data(contentsOf: url)
-  }
+  func picture(of ref: PersonRef, version: String?) async -> Data? { Self.fixture(Int(ref.id.low) * 7) }
+  func picture(ofFace face: RemoteId, of ref: PersonRef) async -> Data? { Self.fixture(Int(face.low) * 5) }
+
+  private static func fixture(_ n: Int) -> Data? { Fixtures.url(n, big: false).flatMap { try? Data(contentsOf: $0) } }
 }
 
 /// The details' server: tags, a rating, text in every photo and what troubleshooting lists.

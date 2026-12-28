@@ -1,13 +1,11 @@
 <script lang="ts">
   import ImageThumbnail from '#lib/components/assets/thumbnail/ImageThumbnail.svelte';
   import LoadingSpinner from '#lib/components/shared-components/LoadingSpinner.svelte';
+  import SpacePersonPicker from '#lib/gallery/asset-viewer/SpacePersonPicker.svelte';
   import { type PickerCandidate } from '#lib/gallery/people/PersonPickerGrid.svelte';
-  import PersonPickerPanel from '#lib/gallery/people/PersonPickerPanel.svelte';
   import { assetViewerManager } from '#lib/managers/asset-viewer-manager.svelte.ts';
-  import { getSpacePersonThumbnailUrl } from '#lib/utils/global-person-route.ts';
   import { handleError } from '#lib/utils/handle-error.ts';
-  import { appendUniqueById, orderPickerCandidates, zoomImageToBase64 } from '#lib/utils/people-utils.ts';
-  import { normalizeSearchString } from '#lib/utils/string-utils.ts';
+  import { appendUniqueById, zoomImageToBase64 } from '#lib/utils/people-utils.ts';
   import {
     AssetTypeEnum,
     attachSpacePersonFace,
@@ -15,11 +13,9 @@
     deleteSpaceAssetFace,
     detachSpacePersonFace,
     getSpaceAssetFaces,
-    getSpacePeople,
-    type SharedSpacePersonResponseDto,
     type SpaceAssetFaceResponseDto,
   } from '@immich/sdk';
-  import { Button, IconButton, shortcut } from '@immich/ui';
+  import { IconButton, shortcut } from '@immich/ui';
   import { mdiArrowLeftThin, mdiCloseCircle, mdiPencil, mdiTrashCan } from '@mdi/js';
   import { onMount } from 'svelte';
   import { t } from 'svelte-i18n';
@@ -47,21 +43,6 @@
   let loadError = $state(false);
 
   let pickerFaceId: string | undefined = $state();
-  let spaceCandidates: SharedSpacePersonResponseDto[] = $state([]);
-  let candidatesLoaded = $state(false);
-  let isLoadingCandidates = $state(false);
-  /**
-  One field, two jobs: it filters the candidate list below AND names the person the create
-  button makes. The picker used to offer only the create half, so typing a name that already
-  existed matched nothing and the only way to reach that person was to scroll the whole space
-  -- reported on #992 as "assigning to an existing person is broken". Its two siblings both
-  search too (the owner's `AssignFaceSidePanel` against the server, space-mode `FaceEditor` over its
-  own loaded candidates), and the panel is too narrow to carry two text inputs.
-  
-  The field itself belongs to `PersonPickerPanel`, which is why this is bound rather than local:
-  the owner's picker needs the same field, and the create half is what only this one does with it.
-  */
-  let personQuery = $state('');
   let isSavingNewPerson = $state(false);
   let isAttaching = $state(false);
 
@@ -85,31 +66,7 @@
     void loadFaces();
   });
 
-  const loadCandidatesOnce = async () => {
-    if (candidatesLoaded) {
-      return;
-    }
-    isLoadingCandidates = true;
-    try {
-      spaceCandidates = await getSpacePeople({ id: spaceId, withHidden: false });
-      candidatesLoaded = true;
-    } catch (error) {
-      handleError(error, $t('errors.cant_get_faces'));
-    } finally {
-      isLoadingCandidates = false;
-    }
-  };
-
-  const openPicker = (faceId: string) => {
-    pickerFaceId = faceId;
-    personQuery = '';
-    void loadCandidatesOnce();
-  };
-
-  const closePicker = () => {
-    pickerFaceId = undefined;
-    personQuery = '';
-  };
+  const closePicker = () => (pickerFaceId = undefined);
 
   const updateFaceRow = (assetFaceId: string, spacePersonId: string | null, spacePersonName: string | null) => {
     faces = faces?.map((f) => (f.id === assetFaceId ? { ...f, spacePersonId, spacePersonName } : f));
@@ -133,11 +90,7 @@
     }
   };
 
-  const createAndAttach = async (face: SpaceAssetFaceResponseDto) => {
-    const name = personQuery.trim();
-    if (!name) {
-      return;
-    }
+  const createAndAttach = async (face: SpaceAssetFaceResponseDto, name: string) => {
     isSavingNewPerson = true;
     try {
       const person = await createSpacePerson({
@@ -180,31 +133,6 @@
       handleError(error, $t('errors.cant_apply_changes'));
     }
   };
-
-  // `getSpacePeople` already serves named people first, but ordering here too keeps this picker and
-  // the owner's reading identically off one helper rather than off the endpoint's ordering holding.
-  let pickerCandidates: PickerCandidate[] = $derived(
-    orderPickerCandidates(
-      spaceCandidates.map((person) => ({
-        id: person.id,
-        name: person.name,
-        isHidden: person.isHidden,
-        thumbnailUrl: getSpacePersonThumbnailUrl({ spaceId, id: person.id }, person.updatedAt),
-      })),
-    ),
-  );
-
-  // Filtered here rather than through the endpoint's own `name` parameter: `loadCandidatesOnce`
-  // already holds every candidate the space has, so a round trip per keystroke would buy nothing
-  // and cost a request on each one. Same matcher as the space-mode `FaceEditor`, so "angela" finds
-  // "Ángela".
-  let visibleCandidates: PickerCandidate[] = $derived.by(() => {
-    const query = normalizeSearchString(personQuery.trim());
-    if (!query) {
-      return pickerCandidates;
-    }
-    return pickerCandidates.filter((candidate) => normalizeSearchString(candidate.name).includes(query));
-  });
 </script>
 
 <svelte:document
@@ -277,7 +205,7 @@
                 aria-label={$t('select_new_face')}
                 size="small"
                 class="absolute inset-s-1/2 top-1/2 translate-[-50%] transform"
-                onclick={() => openPicker(face.id)}
+                onclick={() => (pickerFaceId = face.id)}
               />
             </div>
             {#if face.spacePersonId}
@@ -316,24 +244,14 @@
 {#if pickerFaceId && faces}
   {const activeFace = $derived(faces.find((f) => f.id === pickerFaceId))}
   {#if activeFace}
-    <PersonPickerPanel
-      candidates={visibleCandidates}
-      isLoading={isLoadingCandidates || isAttaching}
-      emptyLabel={$t('no_people_found')}
+    <SpacePersonPicker
+      {spaceId}
+      {assetType}
+      faceId={activeFace.id}
+      isSaving={isSavingNewPerson || isAttaching}
       onSelect={(candidate) => attachToPerson(activeFace, candidate)}
+      onCreate={(name) => createAndAttach(activeFace, name)}
       onClose={closePicker}
-      bind:query={personQuery}
-      videoFace={assetType === AssetTypeEnum.Video ? { id: activeFace.id, canEdit: false } : undefined}
-    >
-      {#snippet searchActions()}
-        <Button
-          size="small"
-          disabled={!personQuery.trim() || isSavingNewPerson}
-          onclick={() => createAndAttach(activeFace)}
-        >
-          {$t('create_person')}
-        </Button>
-      {/snippet}
-    </PersonPickerPanel>
+    />
   {/if}
 {/if}

@@ -36,11 +36,11 @@ interface PageGraphics<B : Any> {
 
 /** The pixels of one page. Cells never overlap, so different ones may be drawn at the same time. */
 interface PageCanvas<B : Any> {
-  fun photo(left: Float, top: Float, side: Float, picture: B)
+  fun photo(left: Float, top: Float, side: Float, tall: Float, picture: B)
 
-  fun fill(left: Float, top: Float, side: Float, argb: Int)
+  fun fill(left: Float, top: Float, side: Float, tall: Float, argb: Int)
 
-  fun hash(left: Float, top: Float, side: Float, pixels: HashPixels)
+  fun hash(left: Float, top: Float, side: Float, tall: Float, pixels: HashPixels)
 
   /** What there is so far, to be shown. Null when there is no memory for it. */
   fun snapshot(): B?
@@ -55,6 +55,9 @@ class PageGeometry(val id: Int, val cols: Int, val cell: Float, gap: Float, val 
   }
 
   val pitch = cell + gap
+
+  /** Nothing is between two photos. */
+  val isTouching = gap == 0f
 
   /** As much as a texture that is worth drawing at once. */
   val rowsPerPage = max(2, (512 / pitch).toInt())
@@ -86,6 +89,12 @@ class Page<B : Any> internal constructor(internal val content: PageContent, priv
   val rows = (size + geometry.cols - 1) / geometry.cols
   val width = ceil(geometry.cols * geometry.pitch).toInt()
   val height = ceil(rows * geometry.pitch).toInt()
+
+  /**
+   * How tall the cell of a slot is drawn. Where photos touch, the last row goes on to the page's own end, less than a pixel
+   * further: what is behind would show there as a line.
+   */
+  internal fun tall(slot: Int): Float = if (geometry.isTouching && slot / geometry.cols == rows - 1) height - geometry.top(slot) else geometry.cell
 
   /** One pixel per photo, ready at once and drawn scaled up until the page itself arrives. */
   val tiny: B = graphics.tiny(colors, geometry.cols, rows)

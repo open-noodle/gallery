@@ -3,7 +3,6 @@ import type { AuthDto } from 'src/dtos/auth.dto.js';
 import type { TimeBucketDto } from 'src/dtos/time-bucket.dto.js';
 import { AssetVisibility, Permission, TimeBucketSize } from 'src/enum.js';
 import type { GalleryBaseService } from 'src/gallery/services/gallery-base.service.js';
-import { isFavoritesAcrossScope } from 'src/gallery/utils/favorites-scope.js';
 import type { AccessRepository } from 'src/repositories/access.repository.js';
 import type { TimeBucketOptions } from 'src/repositories/asset.repository.js';
 import type { SharedSpaceRepository } from 'src/repositories/shared-space.repository.js';
@@ -61,9 +60,11 @@ export const galleryTimeBucketChecks = async (access: AccessRepository, auth: Au
 
   rejectSharedLinkFavoriteFilter(auth, dto.isFavorite);
 
+  // An unset visibility is allowed: the caller's own photos in timeline + archive, and the spaces' photos as the
+  // timeline shows them (withOwnArchiveOnly admits an archived photo only when the caller owns it). The Tags page
+  // relies on it (#1530). An explicit archive would be every member's archive, so it stays refused.
   if (dto.withSharedSpaces) {
-    const requestedArchived =
-      dto.visibility === AssetVisibility.Archive || (dto.visibility === undefined && !isFavoritesAcrossScope(dto));
+    const requestedArchived = dto.visibility === AssetVisibility.Archive;
     const requestedTrash = dto.isTrashed === true;
 
     if (requestedArchived || requestedTrash) {

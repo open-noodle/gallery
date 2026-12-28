@@ -223,6 +223,8 @@ struct UploadJobs {
 
   /// The record first: the job's request names it, and a job without one is cancelled.
   private func submit(_ record: UploadJobRecord, _ fields: JobRequest.Fields, _ resource: PHAssetResource, _ sender: Sender) async throws {
+    // An empty video leaves its whole Live Photo to the app, which asks the user.
+    guard record.sha1 != JobPlan.emptyChecksum else { return }
     guard let request = JobRequest.make(record, fields, grant: sender.grant, key: sender.key, identity: identity) else { return }
     try folder.add(record)
     nonisolated(unsafe) let resource = resource

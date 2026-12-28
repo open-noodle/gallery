@@ -22,6 +22,8 @@
     brokenAssetClass?: ClassValue;
     preload?: boolean;
     onComplete?: ((errored: boolean) => void) | undefined;
+    /** gallery-fork: ask again before reporting a failure */
+    autoRetry?: boolean;
   }
 
   let {
@@ -41,6 +43,7 @@
     class: imageClass = '',
     brokenAssetClass = '',
     preload = true,
+    autoRetry = true,
   }: Props = $props();
 
   let loaded = $state(false);
@@ -78,6 +81,7 @@
       src={url}
       onLoad={setLoaded}
       onError={setErrored}
+      {autoRetry}
       class={['bg-gray-300 object-cover dark:bg-gray-700', sharedClasses, imageClass]}
       {style}
       alt={loaded || errored ? altText : ''}

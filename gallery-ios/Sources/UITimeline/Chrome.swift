@@ -360,7 +360,7 @@ public struct GridSkeleton: View {
     GeometryReader { _ in
       TimelineView(.animation(paused: policy.reduced || !isOn)) { time in
         Canvas { c, size in
-          let columns = Density.columns(level, width: Double(size.width)), gap = 2.0
+          let columns = Density.columns(level, width: Double(size.width)), gap = Density.gap(level)
           let cell = (size.width - gap * Double(columns - 1)) / Double(columns)
           var squares = Path()
           var y = Double(head)

@@ -40,8 +40,8 @@ The numbers above are for **English** search. If your prompts are in another lan
 
 Because classification compares an asset's stored Smart Search embedding against your prompt embeddings, both must come from the **same** model. After changing the model you must re-encode your library, or every comparison is meaningless:
 
-1. Change the model in [Smart Search settings][smart-search-settings] and save
-2. Go to the [Job Status page][job-status-page] and click **All** next to **Smart Search**
+1. Change the model in Smart Search settings and save
+2. Go to **Administration > Jobs** and click **All** next to **Smart Search**
 3. Wait for Smart Search to finish. Classification skips any asset that has no embedding
 4. Go to **Administration** > **Settings** > **Classification** and click **Scan All Libraries**
 5. Re-tune your similarity thresholds (see below)
@@ -269,7 +269,7 @@ This is the most common complaint, and it is almost always a tuning problem. Wor
 
 1. **Check your similarity threshold first.** This is the usual culprit. Lower the value (e.g. 0.28 → 0.22) and rescan. Lower matches more; higher matches less. If a category matches nothing at all, its threshold is too high for your model.
 2. **Check your model.** The default `ViT-B-32__openai` is weak at this task. See [Choosing a CLIP model](#choosing-a-clip-model).
-3. **Confirm Smart Search has finished.** Classification only runs on assets that already have a Smart Search embedding. Assets still queued for Smart Search are skipped silently. Check the [Job Status page][job-status-page].
+3. **Confirm Smart Search has finished.** Classification only runs on assets that already have a Smart Search embedding. Assets still queued for Smart Search are skipped silently. Check **Administration > Jobs**.
 4. **If you recently changed the CLIP model**, re-run Smart Search on **All** before rescanning classification, then re-tune thresholds. See [Switching models](#switching-models).
 5. **Confirm the category and the global toggle are both enabled**, and that `classification.enabled` is `true`.
 6. **Check Face exclusion.** A category set to `named_people` skips any asset containing a named person, which can be far more of your library than you expect.
@@ -403,6 +403,3 @@ The snapshot is the bridge between the two paths. Both paths write it after runn
 - The global kill switch `classification.enabled: false` short-circuits both the queue-all job and individual classify jobs, processing no assets at all
 - Category names must be unique, enforced by DTO validation
 - If the ML service is down, individual classify jobs fail and BullMQ retries them. Failed encodes are not cached, so the next attempt re-tries the ML call.
-
-[smart-search-settings]: https://my.immich.app/admin/system-settings?isOpen=machine-learning+smart-search
-[job-status-page]: https://my.immich.app/admin/queues

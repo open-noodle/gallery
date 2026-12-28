@@ -5,7 +5,6 @@ import android.graphics.Color
 import android.os.Handler
 import android.os.Looper
 import android.view.PixelCopy
-import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
@@ -219,11 +218,11 @@ class VideoTurnTest {
   }
 
   /** The pixel in the middle of the window as it is drawn now; a capture would wait for the clock. */
-  private fun centre(): Int = compose.runOnUiThread {
+  private fun centre(down: Float = .5f): Int = compose.runOnUiThread {
     val view = compose.activity.window.decorView
     val picture = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
     PixelCopy.request(compose.activity.window, picture, { }, Handler(Looper.getMainLooper()))
-    picture.getPixel(view.width / 2, view.height / 2)
+    picture.getPixel(view.width / 2, (view.height * down).toInt())
   }
 
   private fun openDetails() {
@@ -251,6 +250,22 @@ class VideoTurnTest {
     compose.onNodeWithTag("viewer-details").assertDoesNotExist()
     assertEquals(0, clip.released)
     assertTrue(clip.playing)
+  }
+
+  @Test
+  fun `held by its details, it is above them on its first frame in the next window`() {
+    show(film)
+    openDetails()
+    val clip = clips.made.single()
+    turn(film)
+    compose.runOnUiThread {
+      clip.into!!.setBackgroundColor(Color.RED)
+      clip.listener!!.onFrame()
+    }
+    compose.waitForIdle()
+    // The details take 56% of the height, and the picture is in the middle of the rest.
+    assertEquals("seen above them", Integer.toHexString(Color.RED), Integer.toHexString(centre(down = .22f)))
+    assertFalse("they hold it", clip.playing)
   }
 
   @Test
@@ -408,7 +423,7 @@ class VideoTurnTest {
     assertTrue("nothing beneath is seen", scene.covers)
     compose.runOnUiThread {
       // The video's own picture is not drawn here: a color stands for it.
-      (clip.into!!.parent as View).setBackgroundColor(Color.RED)
+      clip.into!!.setBackgroundColor(Color.RED)
       clip.listener!!.onFrame()
     }
     repeat(3) { compose.mainClock.advanceTimeByFrame() }
