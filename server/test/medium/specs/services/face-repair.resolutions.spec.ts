@@ -18,6 +18,8 @@ import { FaceRepairService } from 'src/services/face-repair.service.js';
 import { newMediumService } from 'test/medium.factory.js';
 import { getKyselyDB } from 'test/utils.js';
 
+const VIEWER_ID = '00000000-0000-4000-a000-000000000001';
+
 let db: Kysely<DB>;
 
 const setup = () => {
@@ -94,7 +96,7 @@ describe('FaceRepairService.listResolutions', () => {
     await verdictRepo.markRejected(ownerA.personGroupId, fromCleanup, { source: 'cleanup', actorId: user.id });
     await verdictRepo.markIgnored(ownerB.personGroupId, fromSuggestion, { source: 'suggestion', actorId: user.id });
 
-    const { resolutions } = await sut.listResolutions({ page: 1, size: 50 });
+    const { resolutions } = await sut.listResolutions({ page: 1, size: 50 }, VIEWER_ID);
     expect(resolutions).toHaveLength(2);
 
     const cleanupRow = resolutions.find((r) => r.source === 'cleanup');
@@ -142,7 +144,7 @@ describe('FaceRepairService.listResolutions', () => {
 
     await verdictRepo.markRejectedForSpacePerson(spacePerson.id, faceId, { source: 'cleanup', actorId: user.id });
 
-    const { resolutions } = await sut.listResolutions({ page: 1, size: 50 });
+    const { resolutions } = await sut.listResolutions({ page: 1, size: 50 }, VIEWER_ID);
     expect(resolutions).toHaveLength(1);
     expect(resolutions[0]).toMatchObject({
       assetFaceId: faceId,
@@ -179,7 +181,7 @@ describe('FaceRepairService.listResolutions', () => {
     await ctx.get(PersonRepository).deleteEmptyGroups();
     await db.deleteFrom('face_identity').where('id', '=', identity.id).execute();
 
-    const { resolutions } = await sut.listResolutions({ page: 1, size: 50 });
+    const { resolutions } = await sut.listResolutions({ page: 1, size: 50 }, VIEWER_ID);
     expect(resolutions).toHaveLength(1);
     expect(resolutions[0]).toMatchObject({
       assetFaceId: faceId,
@@ -202,13 +204,13 @@ describe('FaceRepairService.listResolutions', () => {
       .get(FaceIdentityRepository)
       .replaceFaceIdentity({ assetFaceId: faceId, identityId: identity.id, source: 'manual' });
 
-    const { resolutions } = await sut.listResolutions({ page: 1, size: 50 });
+    const { resolutions } = await sut.listResolutions({ page: 1, size: 50 }, VIEWER_ID);
     expect(resolutions).toEqual([]);
   });
 
   it('returns an empty list when there is nothing recorded', async () => {
     const { sut } = setup();
-    const { resolutions } = await sut.listResolutions({ page: 1, size: 50 });
+    const { resolutions } = await sut.listResolutions({ page: 1, size: 50 }, VIEWER_ID);
     expect(resolutions).toEqual([]);
   });
 
@@ -224,11 +226,11 @@ describe('FaceRepairService.listResolutions', () => {
       await verdictRepo.markRejected(ownerA.personGroupId, faceId, { source: 'cleanup', actorId: user.id });
     }
 
-    const page1 = await sut.listResolutions({ page: 1, size: 2 });
+    const page1 = await sut.listResolutions({ page: 1, size: 2 }, VIEWER_ID);
     expect(page1.total).toBe(3);
     expect(page1.resolutions).toHaveLength(2);
 
-    const page2 = await sut.listResolutions({ page: 2, size: 2 });
+    const page2 = await sut.listResolutions({ page: 2, size: 2 }, VIEWER_ID);
     expect(page2.total).toBe(3);
     expect(page2.resolutions).toHaveLength(1);
   });
@@ -243,7 +245,7 @@ describe('FaceRepairService.removeResolutions', () => {
     const f1 = await seedFace(ctx, user.id, source.personGroupId);
     await verdictRepo.markRejected(ownerA.personGroupId, f1, { source: 'cleanup', actorId: user.id });
 
-    const [row] = await sut.listResolutions({ page: 1, size: 50 }).then((r) => r.resolutions);
+    const [row] = await sut.listResolutions({ page: 1, size: 50 }, VIEWER_ID).then((r) => r.resolutions);
     expect(row.id).toMatch(UUID_V7_RE);
 
     const before = await verdictRepo.getNegativeVerdictTokens([f1]);
@@ -266,9 +268,9 @@ describe('FaceRepairService.removeResolutions', () => {
       declinedBy: user.id,
     });
 
-    const [mute] = await declineRepo.listDeclines();
+    const [mute] = await declineRepo.listDeclines(VIEWER_ID);
     expect(await sut.removeResolutions({ clusterMuteIds: [mute.id] })).toEqual({ removed: 1 });
-    expect(await declineRepo.listDeclines()).toHaveLength(0);
+    expect(await declineRepo.listDeclines(VIEWER_ID)).toHaveLength(0);
   });
 
   it('removes a verdict and a cluster mute in the same call and sums the counts', async () => {
@@ -283,14 +285,14 @@ describe('FaceRepairService.removeResolutions', () => {
       declinedBy: user.id,
     });
 
-    const [verdict] = await sut.listResolutions({ page: 1, size: 50 }).then((r) => r.resolutions);
-    const [mute] = await declineRepo.listDeclines();
+    const [verdict] = await sut.listResolutions({ page: 1, size: 50 }, VIEWER_ID).then((r) => r.resolutions);
+    const [mute] = await declineRepo.listDeclines(VIEWER_ID);
 
     expect(await sut.removeResolutions({ verdictIds: [verdict.id], clusterMuteIds: [mute.id] })).toEqual({
       removed: 2,
     });
-    expect(await sut.listResolutions({ page: 1, size: 50 }).then((r) => r.resolutions)).toHaveLength(0);
-    expect(await declineRepo.listDeclines()).toHaveLength(0);
+    expect(await sut.listResolutions({ page: 1, size: 50 }, VIEWER_ID).then((r) => r.resolutions)).toHaveLength(0);
+    expect(await declineRepo.listDeclines(VIEWER_ID)).toHaveLength(0);
   });
 
   it('is a no-op (removed: 0) when called with nothing to remove', async () => {

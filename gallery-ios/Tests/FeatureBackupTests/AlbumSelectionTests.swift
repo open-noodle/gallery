@@ -70,6 +70,40 @@ final class FakeCatalog: DeviceCatalog {
 
   private let recents = album("Recents", .library)
 
+  @Test func anEmptyListDuringTheFirstReadIsNotNoAlbums() async throws {
+    try await following([]) { model, catalog in
+      #expect(model.listing == .reading(seen: 0, total: 0))
+      catalog.index.update { $0.phase = .scanning(seen: 200, total: 900) }
+      try await until { model.listing == .reading(seen: 200, total: 900) }
+      catalog.index.update { $0.phase = .upToDate; $0.completedAt = 1 }
+      try await until { model.listing == .albums([]) }
+    }
+  }
+
+  /// Right after access was given the phase is still the one without it.
+  @Test func accessJustGivenIsReading() async throws {
+    try await following([]) { model, catalog in
+      catalog.index.update { $0.access = .limited; $0.phase = .noAccess }
+      try await until { model.access == .limited }
+      #expect(model.listing == .reading(seen: 0, total: 0))
+    }
+  }
+
+  @Test func aLibraryThatCouldNotBeReadSaysSo() async throws {
+    try await following([]) { model, catalog in
+      catalog.index.update { $0.phase = .failed("no") }
+      try await until { model.listing == .unreadable }
+    }
+  }
+
+  @Test func storedAlbumsShowWhileTheLibraryIsReadAgain() async throws {
+    try await following([recents]) { model, catalog in
+      catalog.index.update { $0.phase = .scanning(seen: 0, total: 10) }
+      try await until { model.index.phase == .scanning(seen: 0, total: 10) }
+      #expect(model.listing == .albums([recents]))
+    }
+  }
+
   @Test func aTapIncludesAndTakesOffAgainAlsoFromExcluded() async throws {
     try await following([recents, Self.album("trip", .user, .excluded)]) { model, catalog in
       model.toggle(model.shown[1])

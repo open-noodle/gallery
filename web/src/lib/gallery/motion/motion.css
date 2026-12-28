@@ -180,7 +180,8 @@
  * absolute), so the photo always spilled out; what decided whether it covered a neighbour was paint
  * order. Each ancestor that clips or stacks is lifted while one of its photos is hovered: the image
  * grid (overflow-clip), the day section (contain: paint, a stacking context) and the month block
- * (transform, a stacking context).
+ * (contain: paint and a transform). The day is found by upstream's test id; if upstream renames it again,
+ * test/medium/specs/gallery/timeline-hover.spec.ts fails.
  *
  * The raise outlives the hover: thumbnail-lift.ts keeps `data-motion-settling` on the photo while it
  * shrinks back (400ms, SETTLE_MS), so it settles into place smoothly instead of being clipped and buried
@@ -204,7 +205,8 @@
  * so moving to the next photo never leaves the last one painted over it. Same at each raised ancestor. */
 [data-thumbnail-focus-container]:not([data-selected]):hover > div {
   z-index: 2;
-  scale: 1.1;
+  /* Less than 1.1 where thumbnail-lift.ts finds a date in the way. */
+  scale: var(--gallery-lift-scale, 1.1);
   /* Three layers read as a raised card: a tight contact shadow at the edge, a mid shadow, and a wide soft
    * one falling below. A hairline light edge keeps the outline in dark mode. */
   box-shadow:
@@ -221,28 +223,33 @@
   overflow: visible;
 }
 
-section[data-group]:has([data-thumbnail-focus-container]:not([data-selected]):is(:hover, [data-motion-settling])) {
+section[data-testid='timeline-day']:has(
+    [data-thumbnail-focus-container]:not([data-selected]):is(:hover, [data-motion-settling])
+  ) {
   contain: layout style;
   z-index: 1;
 }
 
 .timeline-month:has([data-thumbnail-focus-container]:not([data-selected]):is(:hover, [data-motion-settling])) {
+  contain: layout size;
   z-index: 1;
 }
 
-section[data-group]:has([data-thumbnail-focus-container]:not([data-selected]):hover),
+section[data-testid='timeline-day']:has([data-thumbnail-focus-container]:not([data-selected]):hover),
 .timeline-month:has([data-thumbnail-focus-container]:not([data-selected]):hover) {
   z-index: 2;
 }
 
-/* A photo in a day's first row grows up toward the day's date; the date moves up by the same amount
- * (`--gallery-title-lift`, set by thumbnail-lift.ts) so the gap between them holds. Only while set: a
- * translate at rest would make every date row a stacking context. */
-section[data-group] > div:first-child {
+/* A photo in a day's first row grows up toward the day's date; the date moves up out of its way
+ * (`--gallery-title-lift`, set by thumbnail-lift.ts), and back when the photo is left or selected, which
+ * drops its lift. Only while set: a translate at rest would make every date row a stacking context. */
+section[data-testid='timeline-day'] > div:first-child {
   transition: translate 500ms var(--ease-settle);
 }
 
-section[data-group][data-motion-title-lift] > div:first-child {
+.timeline-month:has([data-thumbnail-focus-container]:not([data-selected]):hover)
+  section[data-testid='timeline-day'][data-motion-title-lift]
+  > div:first-child {
   translate: 0 calc(-1 * var(--gallery-title-lift));
 }
 

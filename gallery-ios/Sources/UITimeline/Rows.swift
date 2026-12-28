@@ -98,7 +98,8 @@ public struct FaceView: View {
   }
 
   public var body: some View {
-    let key = key
+    let chosen = faces.chosen(ref, version)
+    let key = key + (chosen.map { "#\($0.turn)" } ?? "")
     ZStack {
       Circle().fill(.quaternary)
       if let picture = faces.face(key) ?? picture {
@@ -114,7 +115,9 @@ public struct FaceView: View {
     .task(id: key) {
       guard faces.face(key) == nil else { return }
       let px = Int(side * scale)
-      guard let data = await faces.files.data(ref, version) else { return }
+      var file = chosen?.data
+      if file == nil { file = await faces.files.data(ref, version) }
+      guard let data = file else { return }
       let decoded = await Task.detached(priority: .userInitiated) { PictureFile(data).decode(long: px) }.value
       guard !Task.isCancelled, let decoded else { return }
       faces.keep(key, decoded)

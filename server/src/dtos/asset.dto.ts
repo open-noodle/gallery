@@ -4,6 +4,7 @@ import { HistoryBuilder } from 'src/decorators.js';
 import { BulkIdsSchema } from 'src/dtos/asset-ids.response.dto.js';
 import { AssetType, AssetVisibilitySchema } from 'src/enum.js';
 import { GalleryAssetDownloadOriginalExtension, GalleryUpdateAssetBaseExtension } from 'src/gallery/dtos/asset.dto.js';
+import { clearsWholeLocation } from 'src/gallery/utils/cleared-location.js';
 import { AssetStats } from 'src/repositories/asset.repository.js';
 import {
   IsNotSiblingOf,
@@ -19,8 +20,8 @@ const UpdateAssetBaseSchema = z
     isFavorite: z.boolean().optional().describe('Mark as favorite'),
     visibility: AssetVisibilitySchema.optional(),
     dateTimeOriginal: z.string().optional().describe('Original date and time'),
-    latitude: latitudeSchema.optional().describe('Latitude coordinate'),
-    longitude: longitudeSchema.optional().describe('Longitude coordinate'),
+    latitude: latitudeSchema.nullish().describe('Latitude coordinate, or null to clear the location'),
+    longitude: longitudeSchema.nullish().describe('Longitude coordinate, or null to clear the location'),
     rating: z
       .int()
       .min(-1)
@@ -48,7 +49,8 @@ const UpdateAssetBaseSchema = z
       (data.latitude === undefined && data.longitude === undefined) ||
       (data.latitude !== undefined && data.longitude !== undefined),
     { message: 'Latitude and longitude must be provided together' },
-  );
+  )
+  .superRefine(clearsWholeLocation);
 
 const AssetBulkUpdateBaseSchema = UpdateAssetBaseSchema.extend({
   ids: z.array(z.uuidv4()).describe('Asset IDs to update'),

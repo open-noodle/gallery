@@ -4,6 +4,7 @@ import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import de.opennoodle.gallery.core.api.IndexSnapshot
 import de.opennoodle.gallery.core.api.LibraryView
 import de.opennoodle.gallery.core.api.MapFilter
+import de.opennoodle.gallery.core.api.TileFlags
 import de.opennoodle.gallery.core.api.TimelineScope
 import de.opennoodle.gallery.core.model.GeoBounds
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -27,6 +28,7 @@ class LeavingTest {
   @Test
   fun `what leaves is taken out of every index as if it were read anew`() {
     var taken = 0
+    var uncovered = 0
     for (seed in 1L..40L) runTest {
       val db = CoreDatabase.open(BundledSQLiteDriver(), folder.root.resolve("$seed.sqlite").path, context = StandardTestDispatcher(testScheduler))
       val world = World(db, "")
@@ -46,7 +48,15 @@ class LeavingTest {
       val jobs = feeds.map { (scope, feed) -> launch { feed.snapshots.collect { latest[scope] = it } } }
       runCurrent()
       val random = SplittableRandom(seed)
+      // Neither the viewer's nor a partner's, and standing for a file: when one leaves, the file shows and the index is read again (#1455).
+      suspend fun standingIn(): Set<Long> {
+        val main = latest.getValue(TimelineScope.Main())
+        val others = db.read { query("SELECT row_key FROM remote_asset WHERE owner_id IN (?1, ?2)", id("peer"), id("shy")) { it.long(0) } }.toSet()
+        return (0 until main.size).filter { main.flags[it] and TileFlags.ON_DEVICE != 0 }.map(main::keyLow).filter { it in others }.toSet()
+      }
+      var builds = 1
       repeat(6) { round ->
+        val before = standingIn()
         val ids = List(4) { id("asset ${random.nextInt(40)}") }
         db.write(urgent = true) {
           when (random.nextInt(4)) {
@@ -61,6 +71,10 @@ class LeavingTest {
         }
         advanceTimeBy(5_000)
         runCurrent()
+        if ((before - standingIn()).isNotEmpty()) {
+          builds++
+          uncovered++
+        }
         for ((scope, feed) in feeds) {
           val fresh = world.index(scope)
           val here = latest.getValue(scope)
@@ -69,7 +83,8 @@ class LeavingTest {
           if (scope == TimelineScope.Main()) taken += feed.patches
         }
       }
-      for (scope in listOf(TimelineScope.Main(), TimelineScope.RecentlyTaken, TimelineScope.Person(id("person 0")))) {
+      assertEquals("read again only for what comes back", builds, feeds.getValue(TimelineScope.Main()).builds)
+      for (scope in listOf(TimelineScope.RecentlyTaken, TimelineScope.Person(id("person 0")))) {
         assertEquals("$scope", 1, feeds.getValue(scope).builds)
       }
       jobs.forEach { it.cancel() }
@@ -77,6 +92,7 @@ class LeavingTest {
       db.close()
     }
     assertTrue("$taken", taken > 100)
+    assertTrue("$uncovered", uncovered > 5)
   }
 
   @Test

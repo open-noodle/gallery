@@ -561,6 +561,7 @@ DELETE FROM "system_metadata"
    'shared-space-face-job-cleanup-state',
    'face-suggestion-default-on-state',
    'person-suggestion-scan-job-cleanup-state',
+   'space-person-metadata-restore-state',
    'storage-template-s3-state'
  );
 
@@ -705,6 +706,7 @@ DROP TABLE IF EXISTS "shared_space_album_audit" CASCADE;
 DROP TABLE IF EXISTS "shared_space_album" CASCADE;
 DROP TABLE IF EXISTS "shared_space_album_folder_audit" CASCADE;
 DROP TABLE IF EXISTS "shared_space_album_folder" CASCADE;
+DROP TABLE IF EXISTS "shared_space_withheld_names" CASCADE;
 DROP TABLE IF EXISTS "shared_space_member" CASCADE;
 DROP TABLE IF EXISTS "shared_space" CASCADE;
 
@@ -1312,6 +1314,9 @@ DELETE FROM "kysely_migrations"
   '1801300000000-AddPersonIdentityManualLink',
   '1801400000000-AddSpacePersonMetadataAuthor',
   '1801500000000-AddSpacePeopleSync',
+  '1801650000000-RestoreSpacePersonMetadataAuthors',
+  '1802000000000-RaiseAspectClassPanoramaThreshold',
+  '1802300000000-AddSharedSpaceWithheldNames',
   -- Pre-rename name, recorded by builds from before the ledger split: this migration was
   -- renumbered off 1793000000000 when fork PR #1060 took that timestamp, but rolling RC instances
   -- had already recorded the pre-rename name. Drop that row too, or upstream's migrator aborts
@@ -1404,6 +1409,7 @@ BEGIN
        'shared_space_face_match_backfill_target',
        'shared_space_asset_audit', 'shared_space_member_audit',
        'shared_space_audit', 'shared_space_asset', 'shared_space_member',
+       'shared_space_withheld_names',
        'shared_space_album', 'shared_space_album_audit',
        'shared_space_album_user', 'shared_space_album_user_audit',
        'shared_space_album_hidden', 'shared_space_album_hidden_audit',
@@ -1446,6 +1452,28 @@ BEGIN
      );
   IF fork_triggers_left > 0 THEN
     RAISE EXCEPTION 'revert-to-immich: % Gallery trigger(s) still present on Immich tables after cleanup, aborting.', fork_triggers_left;
+  END IF;
+END $$;
+
+-- -----------------------------------------------------------------------------
+-- 10. Optional: check that stock Immich will accept the migration records.
+--
+-- `immich-admin switch-to-immich` sets gallery.expected_migrations to the names the
+-- target Immich ships, in order and separated by commas. Immich refuses to start when
+-- the records, sorted by time, differ from that list. A difference here undoes
+-- everything above.
+-- -----------------------------------------------------------------------------
+DO $$
+DECLARE
+  expected text := NULLIF(current_setting('gallery.expected_migrations', true), '');
+  recorded text;
+BEGIN
+  IF expected IS NOT NULL THEN
+    SELECT string_agg("name", ',' ORDER BY "timestamp"::timestamptz, "name" COLLATE "C") INTO recorded
+      FROM "kysely_migrations";
+    IF recorded IS DISTINCT FROM expected THEN
+      RAISE EXCEPTION 'revert-to-immich: the migration records do not match what Immich expects, so it would not start. Nothing was changed. Start your Gallery version once, stop it and try again.';
+    END IF;
   END IF;
   RAISE NOTICE 'revert-to-immich: cleanup finished. Switch your image to ghcr.io/immich-app/immich-server and start the stack.';
 END $$;

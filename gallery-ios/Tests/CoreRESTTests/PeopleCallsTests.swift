@@ -1,3 +1,4 @@
+import CoreAPI
 import CoreHTTP
 import CoreModel
 import Foundation
@@ -56,6 +57,32 @@ struct PeopleCallsTests {
     #expect(server.requests.count == PeopleCalls.mostPages)
   }
 
+  /// The web's picker: the same list and the same call, each at the endpoint of the profile.
+  @Test func facesAreReadAndChosenWhereThePersonIs() async throws {
+    let own = PersonRef(RemoteId(Self.a)!), spaced = PersonRef(RemoteId(Self.a)!, space: RemoteId(Self.s)), face = RemoteId(Self.b)!
+    let server = Server { r in
+      if r.method == "PUT" { return #"{"id":"\#(Self.a)","name":"Ann","updatedAt":"2026-01-01"}"# }
+      if r.path.first == "faces" { return #"[{"id":"\#(Self.s)","person":null},{"id":"\#(Self.b)","person":{"id":"\#(Self.a)"}}]"# }
+      if r.path.contains("assets") { return #"[{"id":"\#(Self.s)","spacePersonId":null},{"id":"\#(Self.b)","spacePersonId":"\#(Self.a)"}]"# }
+      return #"{"faces":[{"id":"\#(Self.b)","assetId":"\#(Self.s)","isRepresentative":true,"fileCreatedAt":"2026-01-01T00:00:00.000Z"},{"id":"x"}],"hasNextPage":true}"#
+    }
+    let calls = PeopleCalls(ApiCaller(server))
+    for ref in [own, spaced] {
+      let page = try await calls.faces(of: ref, page: 2)
+      #expect(page.faces == [PersonFace(face, takenAt: "2026-01-01T00:00:00.000Z", isPicture: true)] && page.hasMore)
+      #expect(try await calls.face(of: ref, on: Self.asset) == face)
+      #expect(try await calls.setPicture(ref, to: face)?.ref == ref)
+    }
+    let space = ["shared-spaces", Self.s]
+    #expect(
+      server.requests.map(\.path) == [
+        ["people", Self.a, "faces"], ["faces"], ["people", Self.a, "representative-face"],
+        space + ["people", Self.a, "faces"], space + ["assets", Self.asset.description, "faces"], space + ["people", Self.a, "representative-face"],
+      ])
+    #expect(Self.value(server.requests[0], "page") == ["2"] && Self.value(server.requests[1], "id") == [Self.asset.description])
+    #expect(try JSONDecoder().decode([String: String].self, from: server.requests[2].body ?? Data()) == ["assetFaceId": Self.b])
+  }
+
   /// `_toPerson`: a space profile carries its space; favorite, count, type and a missing date survive.
   @Test func aPersonIsReadAsTheServerNamesItsProfile() async throws {
     let answer = #"""
@@ -96,6 +123,14 @@ struct PeopleCallsTests {
     #expect(people.allSatisfy { $0.ref.space == RemoteId(Self.s) })
     #expect(server.requests.map { Self.value($0, "offset") ?? [] } == [["0"], ["100"]])
     #expect(server.requests.allSatisfy { $0.path == ["shared-spaces", Self.s, "people"] && Self.value($0, "type") == ["person"] })
+  }
+
+  @Test func thePhotosOfASpacesPersonAreAskedOfTheSpace() async throws {
+    let server = Server { _ in #"["\#(Self.a)","no id","\#(Self.b)"]"# }
+    let photos = try await PeopleCalls(ApiCaller(server)).photos(of: RemoteId(Self.b)!, in: RemoteId(Self.s)!)
+    #expect(photos == [RemoteId(Self.a)!, RemoteId(Self.b)!])
+    #expect(server.requests.map(\.method) == ["GET"])
+    #expect(server.requests.map(\.path) == [["shared-spaces", Self.s, "people", Self.b, "assets"]])
   }
 
   /// `getAssetPeople`: a space's person needs both its profile id and the space the photo came through.
