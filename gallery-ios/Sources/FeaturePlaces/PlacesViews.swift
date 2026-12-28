@@ -127,20 +127,25 @@ public struct PlacePage<Photos: View>: View {
   }
 
   public var body: some View {
-    photos
-      .navigationTitle(city)
-      .toolbar {
-        if let open = model.hooks.openMap, !model.services.styles().isOff {
-          ToolbarItem(placement: .topBarTrailing) {
-            Button(strings(S.view_in_map), systemImage: "map") { open(at) }
-          }
+    // The grid reaches into the safe area wherever it touches its edge; under a line of its own it starts below the bar.
+    VStack(spacing: 0) {
+      Color.clear.frame(height: 1).accessibilityHidden(true)
+      photos
+    }
+    .navigationTitle(city)
+    .inlineTitle()
+    .toolbar {
+      if let open = model.hooks.openMap, !model.services.styles().isOff {
+        ToolbarItem(placement: .topBarTrailing) {
+          Button(strings(S.view_in_map), systemImage: "map") { open(at) }
         }
       }
-      .task(id: city) {
-        // The newest photo of the city is where the map opens.
-        guard let cover = model.places.value?.first(where: { $0.city == city })?.cover else { return }
-        at = try? await model.services.library.location(of: cover)
-      }
+    }
+    .task(id: city) {
+      // The newest photo of the city is where the map opens.
+      guard let cover = model.places.value?.first(where: { $0.city == city })?.cover else { return }
+      at = try? await model.services.library.location(of: cover)
+    }
   }
 }
 

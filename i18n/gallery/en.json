@@ -1845,6 +1845,8 @@
   "pin_code_digits_entered": "{count} of {total} digits entered",
   "pin_code_setup_successfully_ios": "PIN code set up",
   "pin_codes_do_not_match": "The PIN codes do not match",
+  "place_search_body": "Open a place and tap Search at the bottom to search only its photos. On iPhone, the first row of a place's photos is no longer hidden behind the title.",
+  "place_search_title": "Search a place's photos",
   "places_empty_description": "Photos that know where they were taken appear here.",
   "preparing_assets": "Preparing assets...",
   "primary_color_cyan": "Cyan",

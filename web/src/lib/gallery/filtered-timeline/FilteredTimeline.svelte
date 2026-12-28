@@ -9,8 +9,8 @@
   import { assetMultiSelectManager } from '#lib/managers/asset-multi-select-manager.svelte.ts';
   import { globalSearchManager } from '#lib/managers/global-search-manager.svelte.ts';
   import { lang } from '#lib/stores/preferences.store.ts';
-  import { getTimelineManagerTimeBuckets } from '#lib/utils/timeline-zoom-navigation.ts';
   import type { ComponentProps, Snippet } from 'svelte';
+  import TimelineHold from './TimelineHold.svelte';
   import type { AssetPickerFilters } from './asset-picker-filters.svelte';
   import type { FilteredTimelineController } from './filtered-timeline-controller.svelte';
 
@@ -77,7 +77,7 @@
       <FilterPanel
         config={picker.config}
         bind:filters={picker.filters}
-        timeBuckets={getTimelineManagerTimeBuckets(controller.config.getTimelineManager())}
+        timeBuckets={controller.loadedTimeBuckets()}
         storageKey={controller.storageKey}
         hidden={controller.isLoadedEmpty && picker.activeCount === 0}
       />
@@ -164,34 +164,41 @@
           onSearch={searchButton ? () => globalSearchManager.open() : undefined}
         />
       {/if}
-      {#if controller.showSearchResults && !pickerOpen}
-        <SmartSearchResults
-          bind:isLoading={controller.isLoading}
-          bind:results={controller.searchResults}
-          reloadToken={controller.searchReloadToken}
-          searchQuery={controller.query}
-          filters={controller.filters}
-          language={$lang}
-          {...controller.config.scope()}
-          {...searchResults}
-          total={controller.smartFacetTotal}
-        />
-      {:else if filteredEmpty && isFilteredEmpty}
-        <div class="flex flex-1 flex-col items-center justify-center gap-2" data-testid="empty-state-message">
-          <p class="text-sm text-(--fg-muted)">{filteredEmpty.message}</p>
-          <button
-            type="button"
-            class="text-sm text-(--primary)"
-            onclick={pickerOpen ? picker?.onClearAll : controller.onClearAll}
-          >
-            {filteredEmpty.clearLabel}
-          </button>
-        </div>
-      {:else}
-        {#key controller.timelineReloadToken}
-          {@render children()}
-        {/key}
-      {/if}
+      <!-- A filter change rebuilds what is below: the old view stays up until the new one has loaded. -->
+      <TimelineHold
+        changeKey={controller.showSearchResults ? '' : JSON.stringify(controller.timelineQuery)}
+        scope={controller.config.entityKey?.() ?? ''}
+        loading={controller.isTimelineLoading}
+      >
+        {#if controller.showSearchResults && !pickerOpen}
+          <SmartSearchResults
+            bind:isLoading={controller.isLoading}
+            bind:results={controller.searchResults}
+            reloadToken={controller.searchReloadToken}
+            searchQuery={controller.query}
+            filters={controller.filters}
+            language={$lang}
+            {...controller.config.scope()}
+            {...searchResults}
+            total={controller.smartFacetTotal}
+          />
+        {:else if filteredEmpty && isFilteredEmpty}
+          <div class="flex flex-1 flex-col items-center justify-center gap-2" data-testid="empty-state-message">
+            <p class="text-sm text-(--fg-muted)">{filteredEmpty.message}</p>
+            <button
+              type="button"
+              class="text-sm text-(--primary)"
+              onclick={pickerOpen ? picker?.onClearAll : controller.onClearAll}
+            >
+              {filteredEmpty.clearLabel}
+            </button>
+          </div>
+        {:else}
+          {#key controller.timelineReloadToken}
+            {@render children()}
+          {/key}
+        {/if}
+      </TimelineHold>
     </div>
   </div>
 {/snippet}
