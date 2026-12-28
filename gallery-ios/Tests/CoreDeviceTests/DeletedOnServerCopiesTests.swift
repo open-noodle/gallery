@@ -71,6 +71,15 @@ struct DeletedOnServerCopiesTests {
     #expect(all.deleted == Set(ids.map { DeviceKey($0) }) && all.kept.isEmpty)
   }
 
+  @Test func underLimitedAccessTheCoverOfABurstStays() async throws {
+    let ids = phone.burst("cover", "b")
+    phone.change { state in state.photos[ids[1]]?.isPicked = false }
+    let cover = try await offer(ids[0], had: "bytes of cover")
+    phone.access(.limited)
+    let done = await DeletedOnServerCopies(phone, phone, remover: system).remove([cover])
+    #expect(done.deleted.isEmpty && done.kept == [DeviceKey(ids[0]): .unreadable])
+  }
+
   @Test func aDeclinedQuestionDeletesNothingAndOneThatIsGoneIsNotAsked() async throws {
     let a = phone.add("a")
     let offers = [try await offer(a, had: "bytes of a")]

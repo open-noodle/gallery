@@ -150,8 +150,11 @@ func stillAsChecked(
 }
 
 extension PhotoLibrary {
+  /// Every frame but the cover. Throws when not all of them can be seen: under limited access the system's picker gives out a
+  /// burst's cover alone, and deleting it still takes every frame.
   fileprivate func otherFrames(_ cover: DevicePhoto) async throws -> [DeviceKey] {
     guard let burst = cover.burst else { return [] }
+    guard access() == .full else { throw LibraryUnavailable("not every frame of a burst can be seen") }
     return try await frames(ofBurst: burst.id).filter { $0 != cover.key }
   }
 }

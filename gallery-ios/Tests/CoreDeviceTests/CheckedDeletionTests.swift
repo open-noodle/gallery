@@ -106,6 +106,20 @@ struct CheckedDeletionTests {
     #expect(await deletion().remove(again).kept == [ids[0]: .differs], "a frame nobody looked at")
   }
 
+  /// The system's picker gives out a burst's cover alone, and deleting it still takes every frame, also the unseen ones.
+  @Test func underLimitedAccessTheCoverOfABurstStays() async {
+    let ids = phone.burst("cover", "b", "c"), cover = DeviceKey(ids[0]), a = DeviceKey(phone.add("a"))
+    phone.change { state in for id in ids.dropFirst() { state.photos[id]?.isPicked = false } }
+    let safe = await deletion().check([cover])
+    #expect(Set(safe.sure.keys) == [cover])
+    phone.access(.limited)
+    // Also one that was checked while all could be seen.
+    let gone = await deletion().remove(safe)
+    #expect(gone.deleted.isEmpty && gone.kept == [cover: .unreadable] && remover.asked.isEmpty)
+    let checked = await deletion().check([cover, a])
+    #expect(Set(checked.sure.keys) == [a] && checked.kept == [cover: .unreadable])
+  }
+
   @Test func deletingEverywhereNeedsNoCheckAndDecliningIsSaid() async {
     let a = DeviceKey(phone.add("a"))
     #expect(await deletion().deleteEverywhere([a]).deleted == [a])
