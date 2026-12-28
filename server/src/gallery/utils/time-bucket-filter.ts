@@ -93,7 +93,8 @@ function ownerArmWithHiddenSubtraction(
 
 export function withTimeBucketAssetFilters<O>(
   qb: SelectQueryBuilder<DB, 'asset', O>,
-  options: TimeBucketOptions & PersonPageOptions,
+  // `probeAlbum`: look each asset up in the album, for a query that runs once per row and reads a few assets.
+  options: TimeBucketOptions & PersonPageOptions & { probeAlbum?: boolean },
   // Upstream (immich-30739) widens the owner check for person-scoped timelines so a viewer also sees
   // the person's faces on assets shared with them through an album. The fork normalises upstream's
   // single `personId` to `personIds` in timeline.service (see "Normalize deprecated single-value
@@ -157,21 +158,29 @@ export function withTimeBucketAssetFilters<O>(
           .where('asset.deletedAt', 'is', null)
           // #764: contributions come in only when the service resolved albumSpaceIds (the viewer's
           // live member-spaces linking this album); album_user shares and departed members resolve none.
-          .innerJoin(
-            (eb) =>
+          .$call((qb) => {
+            const members = (eb: ExpressionBuilder<DB, keyof DB>) =>
               albumMembership(
                 eb,
                 [options.albumId!],
                 options.albumSpaceIds?.length ? { spaceIds: options.albumSpaceIds } : undefined,
-              ).as('album_members'),
-            (join) => join.onRef('album_members.assetId', '=', 'asset.id'),
-          ),
+              ).as('album_members');
+            // IS TRUE keeps it a lookup: as a join Postgres 19 lists the whole album again for every row.
+            return options.probeAlbum
+              ? qb.where((eb) => {
+                  const member = eb.exists(eb.selectFrom(members).whereRef('album_members.assetId', '=', 'asset.id'));
+                  return sql<SqlBool>`(${member}) is true`;
+                })
+              : qb.innerJoin(members, (join) => join.onRef('album_members.assetId', '=', 'asset.id'));
+          }),
       )
       .$if(!!options.isNotInAlbum && !options.albumId, (qb) =>
         // #1162: albums the caller can see, not any album.
-        qb.where((eb) => eb.not(inViewerAlbum(eb, options.authUserId))),
+        qb.where((eb) => eb.not(inViewerAlbum(eb, options.authUserId, options.wholeScope))),
       )
-      .$if(!!options.isInAlbum && !options.albumId, (qb) => qb.where((eb) => inViewerAlbum(eb, options.authUserId)))
+      .$if(!!options.isInAlbum && !options.albumId, (qb) =>
+        qb.where((eb) => inViewerAlbum(eb, options.authUserId, options.wholeScope)),
+      )
       .$if(!!options.spaceId, (qb) =>
         qb.where((eb) =>
           // Fork RBAC (Fix A): the space-membership predicate is intersected with an

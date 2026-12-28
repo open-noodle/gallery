@@ -16,7 +16,8 @@
 
   let expandedMake = $state<string | undefined>(undefined);
   let models = $state<string[]>([]);
-  let loadingModels = $state(false);
+  // Whose models `models` holds. A refetch for the same make leaves them on screen.
+  let modelsMake = $state<string | undefined>(undefined);
 
   // Orphaned make: selected but not in current results
   let orphanedMake = $derived(selectedMake && !makes.includes(selectedMake) ? selectedMake : undefined);
@@ -35,16 +36,27 @@
   });
 
   $effect(() => {
-    if (expandedMake) {
-      const _context = context;
-      loadingModels = true;
-      void onModelFetch(expandedMake, _context).then((result) => {
-        models = result;
-        loadingModels = false;
-      });
-    } else {
+    const make = expandedMake;
+    if (!make) {
       models = [];
+      modelsMake = undefined;
+      return;
     }
+
+    const _context = context;
+    let superseded = false;
+    const show = (result: string[]) => {
+      if (!superseded) {
+        models = result;
+        modelsMake = make;
+      }
+    };
+    void onModelFetch(make, _context)
+      .then(show)
+      .catch(() => show([]));
+    return () => {
+      superseded = true;
+    };
   });
 
   /**
@@ -142,7 +154,7 @@
       </button>
 
       <!-- Models (indented when make is expanded) -->
-      {#if expandedMake === make && !loadingModels}
+      {#if expandedMake === make && modelsMake === make}
         {#each visibleModels as model (model)}
           {const isModelSelected = $derived(selectedModel === model && selectedMake === make)}
           <button

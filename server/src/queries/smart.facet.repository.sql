@@ -1122,6 +1122,49 @@ select
         END
       ) in ('panorama-tall')
   ) as "panorama-tall"
+select
+  exists (
+    select
+      "asset"."id"
+    from
+      "asset"
+      inner join (
+        select
+          "assetId"
+        from
+          "tag_asset"
+          inner join "tag_closure" on "tag_asset"."tagId" = "tag_closure"."id_descendant"
+        where
+          "tag_closure"."id_ancestor" = any ($1::uuid[])
+        group by
+          "assetId"
+        having
+          count(distinct "tag_closure"."id_ancestor") >= $2
+      ) as "has_tags" on "has_tags"."assetId" = "asset"."id"
+    where
+      "asset"."id" in (
+        select
+          "candidates"."id"
+        from
+          smart_search_facet_candidates as "candidates"
+      )
+      and "asset"."localDateTime" >= $3
+      and "asset"."localDateTime" < $4
+      and exists (
+        select
+        from
+          "asset_exif"
+        where
+          "asset_exif"."assetId" = "asset"."id"
+          and (
+            "asset_exif"."country" = $5
+            and "asset_exif"."make" = $6
+            and "asset_exif"."rating" >= $7
+          )
+      )
+      and false
+      and "asset"."type" = $8
+  ) as "hasUnidentifiedPeople"
 commit
 
 -- SmartFacetRepository.getSearchOptions

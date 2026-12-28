@@ -61,6 +61,7 @@ const emptySuggestions = () => ({
   hasAssetsInAlbum: false,
   hasAssetsNotInAlbum: false,
   aspectClasses: [],
+  hasUnidentifiedPeople: false,
 });
 
 const facets = (total: number) =>
@@ -639,5 +640,84 @@ describe('FilteredTimelineController', () => {
       flushSync();
       expect(sut.options).toMatchObject({ albumId: 'a1', withStacked: true, stackCountInAlbum: true });
     });
+  });
+});
+
+describe('temporal picker buckets while the timeline reloads', () => {
+  const june = { timeBucket: '2024-06-01', count: 3 };
+  const july = { timeBucket: '2024-07-01', count: 1 };
+
+  /** What TimelineManager does on a filter change: empty its buckets, then fill them again. */
+  const reloadingTimeline = () => {
+    const state = $state({ isInitialized: true, timelineBuckets: [june], assetCount: 3, months: [] });
+    return state;
+  };
+
+  it('keeps the last loaded buckets until the reload finishes', () => {
+    const manager = reloadingTimeline();
+    const controller = createController({ getTimelineManager: () => manager as unknown as TimelineManager });
+    expect(controller.panelTimeBuckets).toEqual([june]);
+
+    manager.isInitialized = false;
+    manager.timelineBuckets = [];
+    expect(controller.panelTimeBuckets).toEqual([june]);
+
+    manager.timelineBuckets = [july];
+    manager.isInitialized = true;
+    expect(controller.panelTimeBuckets).toEqual([july]);
+  });
+
+  it('never carries buckets over to another entity', () => {
+    const manager = reloadingTimeline();
+    let entity = $state('album-1');
+    const controller = createController({
+      getTimelineManager: () => manager as unknown as TimelineManager,
+      entityKey: () => entity,
+    });
+    expect(controller.panelTimeBuckets).toEqual([june]);
+
+    manager.isInitialized = false;
+    manager.timelineBuckets = [];
+    entity = 'album-2';
+
+    expect(controller.panelTimeBuckets).toEqual([]);
+  });
+});
+
+describe('the photo grid across a reload', () => {
+  const month = (isLoaded: boolean) => ({ isInOrNearViewport: true, isLoaded });
+  const reactiveTimeline = () => {
+    const state = $state({ isInitialized: true, assetCount: 3, months: [month(true)], timelineBuckets: [] });
+    return state;
+  };
+
+  it('keeps the result count instead of saying 0 while reloading', () => {
+    const manager = reactiveTimeline();
+    const controller = createController({ getTimelineManager: () => manager as unknown as TimelineManager });
+    expect(controller.resultCount).toBe(3);
+
+    manager.isInitialized = false;
+    manager.assetCount = 0;
+    expect(controller.resultCount).toBe(3);
+
+    manager.assetCount = 7;
+    manager.isInitialized = true;
+    expect(controller.resultCount).toBe(7);
+  });
+
+  it('is loading until the months in view have their photos', () => {
+    const manager = reactiveTimeline();
+    const controller = createController({ getTimelineManager: () => manager as unknown as TimelineManager });
+    expect(controller.isTimelineLoading).toBe(false);
+
+    manager.isInitialized = false;
+    expect(controller.isTimelineLoading).toBe(true);
+
+    manager.months = [month(false)];
+    manager.isInitialized = true;
+    expect(controller.isTimelineLoading).toBe(true);
+
+    manager.months = [month(true)];
+    expect(controller.isTimelineLoading).toBe(false);
   });
 });

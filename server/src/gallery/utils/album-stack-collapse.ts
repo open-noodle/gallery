@@ -18,6 +18,9 @@ excluded. Ranking across the whole album, not the bucket, keeps the choice the s
 Only the viewer's own stacks collapse: `getStack` is owner-only (`Permission.StackRead`), so in a shared album another
 user's stack could not be expanded in the viewer and its members would be unreachable. `getTimeBucket` badges the same
 set through {@link albumStackBadge}.
+
+The siblings are looked up in the album one by one (`probeAlbum`): joined to its members, Postgres 19 listed the whole
+album again for every stacked photo, 13 s for 5,000 photos contributed through a space.
 */
 export function withAlbumStackCollapse<O>(
   qb: SelectQueryBuilder<DB, 'asset', O>,
@@ -38,7 +41,7 @@ export function withAlbumStackCollapse<O>(
             .selectFrom(
               withTimeBucketAssetFilters(
                 eb.selectFrom('asset').select(['asset.id', 'asset.stackId', 'asset.fileCreatedAt']),
-                { ...options, withStacked: false },
+                { ...options, withStacked: false, probeAlbum: true },
                 viewerId,
               ).as('ahead'),
             )

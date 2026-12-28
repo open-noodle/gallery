@@ -1518,52 +1518,47 @@ WITH
       AND asset.visibility = $2
       AND (
         asset."ownerId" = $3
-        OR EXISTS (
+        OR asset.id IN (
           SELECT
-            1
-          FROM
-            shared_space_asset
-            INNER JOIN timeline_spaces ON timeline_spaces."spaceId" = shared_space_asset."spaceId"
-          WHERE
-            shared_space_asset."assetId" = asset.id
-        )
-        OR EXISTS (
-          SELECT
-            1
-          FROM
-            shared_space_library
-            INNER JOIN timeline_spaces ON timeline_spaces."spaceId" = shared_space_library."spaceId"
-          WHERE
-            shared_space_library."libraryId" = asset."libraryId"
-        )
-        OR (
-          EXISTS (
-            SELECT
-              1
-            FROM
-              shared_space_album
-              INNER JOIN timeline_spaces ON timeline_spaces."spaceId" = shared_space_album."spaceId"
-              INNER JOIN album ON album.id = shared_space_album."albumId"
-              AND album."deletedAt" IS NULL
-              INNER JOIN album_asset ON album_asset."albumId" = shared_space_album."albumId"
-            WHERE
-              album_asset."assetId" = asset.id
-              AND "shared_space_album"."showInTimeline" = true
-          )
-          OR EXISTS (
-            SELECT
-              1
-            FROM
-              shared_space_album
-              INNER JOIN timeline_spaces ON timeline_spaces."spaceId" = shared_space_album."spaceId"
-              INNER JOIN album ON album.id = shared_space_album."albumId"
-              AND album."deletedAt" IS NULL
-              INNER JOIN album_space_asset ON album_space_asset."albumId" = shared_space_album."albumId"
-              AND album_space_asset."spaceId" = shared_space_album."spaceId"
-            WHERE
-              album_space_asset."assetId" = asset.id
-              AND "shared_space_album"."showInTimeline" = true
-          )
+            unnest(
+              ARRAY(
+                SELECT
+                  shared_space_asset."assetId"
+                FROM
+                  shared_space_asset
+                  INNER JOIN timeline_spaces ON timeline_spaces."spaceId" = shared_space_asset."spaceId"
+                UNION
+                SELECT
+                  library_asset.id
+                FROM
+                  shared_space_library
+                  INNER JOIN timeline_spaces ON timeline_spaces."spaceId" = shared_space_library."spaceId"
+                  INNER JOIN asset AS library_asset ON library_asset."libraryId" = shared_space_library."libraryId"
+                UNION
+                SELECT
+                  album_asset."assetId"
+                FROM
+                  shared_space_album
+                  INNER JOIN timeline_spaces ON timeline_spaces."spaceId" = shared_space_album."spaceId"
+                  INNER JOIN album ON album.id = shared_space_album."albumId"
+                  AND album."deletedAt" IS NULL
+                  INNER JOIN album_asset ON album_asset."albumId" = shared_space_album."albumId"
+                WHERE
+                  shared_space_album."showInTimeline" = true
+                UNION
+                SELECT
+                  album_space_asset."assetId"
+                FROM
+                  shared_space_album
+                  INNER JOIN timeline_spaces ON timeline_spaces."spaceId" = shared_space_album."spaceId"
+                  INNER JOIN album ON album.id = shared_space_album."albumId"
+                  AND album."deletedAt" IS NULL
+                  INNER JOIN album_space_asset ON album_space_asset."albumId" = shared_space_album."albumId"
+                  AND album_space_asset."spaceId" = shared_space_album."spaceId"
+                WHERE
+                  shared_space_album."showInTimeline" = true
+              )
+            )
         )
       )
   ),
@@ -1909,52 +1904,47 @@ WITH
       AND asset.visibility = $2
       AND (
         asset."ownerId" = $3
-        OR EXISTS (
+        OR asset.id IN (
           SELECT
-            1
-          FROM
-            shared_space_asset
-            INNER JOIN timeline_spaces ON timeline_spaces."spaceId" = shared_space_asset."spaceId"
-          WHERE
-            shared_space_asset."assetId" = asset.id
-        )
-        OR EXISTS (
-          SELECT
-            1
-          FROM
-            shared_space_library
-            INNER JOIN timeline_spaces ON timeline_spaces."spaceId" = shared_space_library."spaceId"
-          WHERE
-            shared_space_library."libraryId" = asset."libraryId"
-        )
-        OR (
-          EXISTS (
-            SELECT
-              1
-            FROM
-              shared_space_album
-              INNER JOIN timeline_spaces ON timeline_spaces."spaceId" = shared_space_album."spaceId"
-              INNER JOIN album ON album.id = shared_space_album."albumId"
-              AND album."deletedAt" IS NULL
-              INNER JOIN album_asset ON album_asset."albumId" = shared_space_album."albumId"
-            WHERE
-              album_asset."assetId" = asset.id
-              AND "shared_space_album"."showInTimeline" = true
-          )
-          OR EXISTS (
-            SELECT
-              1
-            FROM
-              shared_space_album
-              INNER JOIN timeline_spaces ON timeline_spaces."spaceId" = shared_space_album."spaceId"
-              INNER JOIN album ON album.id = shared_space_album."albumId"
-              AND album."deletedAt" IS NULL
-              INNER JOIN album_space_asset ON album_space_asset."albumId" = shared_space_album."albumId"
-              AND album_space_asset."spaceId" = shared_space_album."spaceId"
-            WHERE
-              album_space_asset."assetId" = asset.id
-              AND "shared_space_album"."showInTimeline" = true
-          )
+            unnest(
+              ARRAY(
+                SELECT
+                  shared_space_asset."assetId"
+                FROM
+                  shared_space_asset
+                  INNER JOIN timeline_spaces ON timeline_spaces."spaceId" = shared_space_asset."spaceId"
+                UNION
+                SELECT
+                  library_asset.id
+                FROM
+                  shared_space_library
+                  INNER JOIN timeline_spaces ON timeline_spaces."spaceId" = shared_space_library."spaceId"
+                  INNER JOIN asset AS library_asset ON library_asset."libraryId" = shared_space_library."libraryId"
+                UNION
+                SELECT
+                  album_asset."assetId"
+                FROM
+                  shared_space_album
+                  INNER JOIN timeline_spaces ON timeline_spaces."spaceId" = shared_space_album."spaceId"
+                  INNER JOIN album ON album.id = shared_space_album."albumId"
+                  AND album."deletedAt" IS NULL
+                  INNER JOIN album_asset ON album_asset."albumId" = shared_space_album."albumId"
+                WHERE
+                  shared_space_album."showInTimeline" = true
+                UNION
+                SELECT
+                  album_space_asset."assetId"
+                FROM
+                  shared_space_album
+                  INNER JOIN timeline_spaces ON timeline_spaces."spaceId" = shared_space_album."spaceId"
+                  INNER JOIN album ON album.id = shared_space_album."albumId"
+                  AND album."deletedAt" IS NULL
+                  INNER JOIN album_space_asset ON album_space_asset."albumId" = shared_space_album."albumId"
+                  AND album_space_asset."spaceId" = shared_space_album."spaceId"
+                WHERE
+                  shared_space_album."showInTimeline" = true
+              )
+            )
         )
       )
   ),

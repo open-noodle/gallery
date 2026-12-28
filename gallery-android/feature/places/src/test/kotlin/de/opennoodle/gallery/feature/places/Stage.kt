@@ -252,7 +252,8 @@ class FakeTimelines : TimelinePort {
     override val changes: Flow<RowChange> = emptyFlow()
     var isClosed = false
     var refreshes = 0
-    override suspend fun details(rows: Collection<RowKey>): List<AssetDetails> = emptyList()
+    var photos: List<AssetDetails> = emptyList()
+    override suspend fun details(rows: Collection<RowKey>): List<AssetDetails> = photos.filter { it.ref.row in rows }
     override fun refresh() {
       refreshes++
     }
