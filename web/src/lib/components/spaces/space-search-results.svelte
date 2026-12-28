@@ -156,11 +156,13 @@
 
 <!-- `viewport.height` is the *visible* height of the scroll container (what GalleryViewer
      virtualizes against), while `viewport.width` is measured on the inner content div so it
-     excludes this section's padding. -->
+     excludes this section's padding.
+     Results take the timeline's place: no side padding of their own, and on the right, with a mouse, what the
+     timeline leaves for its scrubber (60 px, the scrollbar included), so nothing moves when a search is run. -->
 <section
   bind:this={scrollContainer}
   bind:clientHeight={viewport.height}
-  class="flex-1 immich-scrollbar overflow-y-auto p-4"
+  class={['flex-1 immich-scrollbar overflow-y-auto pb-4', results.length > 0 && 'pointer-fine:pe-12']}
   data-testid="search-results-scroller"
   onscroll={() => onScroll?.(scrollContainer?.scrollTop ?? 0)}
 >
@@ -174,7 +176,7 @@
       {$t('search_no_result')}
     </p>
   {:else}
-    <div class="mb-4 flex items-center gap-2">
+    <div class="my-4 flex items-center gap-2">
       <span class="text-sm text-gray-500 dark:text-gray-400" data-testid="result-count">
         {#if hasExactTotal}
           {$t('spaces_search_result_count', { values: { count: resultCount } })}

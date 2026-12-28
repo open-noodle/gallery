@@ -129,6 +129,26 @@ for (const [name, config] of Object.entries(pages)) {
       await expect(page.getByTestId('scoped-search-button')).toBeFocused();
     });
 
+    test('the results keep the side margins of the page', async ({ page, data, api }) => {
+      await setup({ page, data, api });
+      const thumbnail = page.locator('[data-thumbnail-focus-container]').first();
+      const title = page.getByRole('textbox', { name: 'Edit title' });
+      const left = async () => ({
+        thumbnail: Math.round((await thumbnail.boundingBox())!.x),
+        title: (await title.count()) > 0 ? Math.round((await title.boundingBox())!.x) : undefined,
+      });
+      await expect(thumbnail).toBeVisible();
+      const before = await left();
+
+      await page.getByTestId('scoped-search-button').click();
+      await page.getByTestId('scoped-search-input').fill('sunset');
+      await page.keyboard.press('Enter');
+
+      await expect(page.getByTestId('result-count')).toBeVisible();
+      await expect(thumbnail).toBeVisible();
+      expect(await left()).toEqual(before);
+    });
+
     test('a picked suggestion becomes a filter of the page', async ({ page, data, api }) => {
       await setup({ page, data, api });
       await page.getByTestId('scoped-search-button').click();
