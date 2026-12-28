@@ -247,10 +247,6 @@ Pre-built Docker images are published to GitHub Container Registry (GHCR) under 
 - `v6`: floats to the latest v6.x.x release. Set `IMMICH_VERSION=v6` to auto-update within the major version
 - `v6.0.0`: a pinned version, using [semantic versioning](https://semver.org/)
 
-### Publishing
-
-Gallery maintainers ship releases from manually triggered GitHub Actions workflows. [CONTRIBUTING.md](CONTRIBUTING.md#releases) documents the two-phase (mobile plus server) flow and the server-only fast path.
-
 ## Contributing
 
 Gallery is a community fork and contributions are welcome: bug fixes, features, docs, translations. Come say hi on [Discord](https://discord.gg/cxBfbuxyG4) if you want to talk an idea through first.
