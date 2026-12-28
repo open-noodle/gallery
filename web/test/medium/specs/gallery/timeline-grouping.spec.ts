@@ -146,7 +146,7 @@ test.describe('timeline grouping', () => {
     await expect(page.getByTestId('overview-size-control')).toHaveCount(0);
   });
 
-  test('does not push filter chips onto another line for the card size control', async ({ page, data, api }) => {
+  test('hides the card size control while filters are on, and keeps the size', async ({ page, data, api }) => {
     data.setPreferences(factory.preferences({ ratings: { enabled: true } }));
     data.addTimeline({ years: 2 });
     api.on({
@@ -167,42 +167,18 @@ test.describe('timeline grouping', () => {
     });
     await page.goto(Route.photos());
     await page.getByTestId('timeline-grouping-month').click();
+    const overview = page.getByTestId('timeline-representative-buckets');
+    await page.getByTestId('overview-size-smaller').first().click();
+    await expect(overview).toHaveAttribute('data-columns', '2');
     await page.getByTestId('filter-toggle-btn').click();
     await page.getByTestId('rating-star-4').click();
-    await page.getByTestId('collapse-panel-btn').click();
-    const addAll = page.getByTestId('add-all-to-collection');
-    await expect(addAll).toBeVisible();
+    await expect(page.getByTestId('active-chip')).toBeVisible();
+    await expect(page.getByTestId('overview-size-control')).toHaveCount(0);
+    await expect(overview).toHaveAttribute('data-columns', '2');
 
-    const toolbar = page.getByTestId('filter-toolbar-root');
-    // This suite shows translation keys, and what fits depends on the length of the words.
-    for (const [testId, words] of [
-      ['timeline-grouping-year', 'Years'],
-      ['timeline-grouping-month', 'Months'],
-      ['timeline-grouping-day', 'All'],
-      ['result-count', '486 results'],
-      ['active-chip', 'Rating 4+'],
-      ['add-all-to-collection', 'Add all 486 results to...'],
-      ['clear-all-btn', 'Clear all'],
-    ]) {
-      await toolbar.getByTestId(testId).evaluate((element, words) => {
-        (element.querySelector(':scope > span') ?? element).textContent = words;
-      }, words);
-    }
-    for (let width = 960; width <= 1440; width += 40) {
-      await page.setViewportSize({ width, height: 800 });
-      await expect(async () => {
-        const { control, extra } = await toolbar.evaluate((element) => {
-          const size = element.querySelector<HTMLElement>(':scope [data-testid="overview-size-control"]')!;
-          const shown = element.clientHeight;
-          const isShown = size.getClientRects().length > 0;
-          size.style.display = 'none';
-          const hidden = element.clientHeight;
-          size.style.display = '';
-          return { control: isShown, extra: shown - hidden };
-        });
-        expect({ width, control, extra }).toEqual({ width, control: true, extra: 0 });
-      }).toPass({ timeout: 5000 });
-    }
+    await page.getByTestId('clear-all-btn').click();
+    await expect(page.getByTestId('overview-size-smaller').first()).toBeVisible();
+    await expect(overview).toHaveAttribute('data-columns', '2');
   });
 
   test('shows the floating grouping control on mobile browse and hides it under the asset viewer', async ({

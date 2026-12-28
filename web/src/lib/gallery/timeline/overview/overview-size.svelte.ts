@@ -1,4 +1,5 @@
 import { PersistedLocalStorage } from '#lib/utils/persisted.ts';
+import { untrack } from 'svelte';
 import { mostColumns, resolveColumns, type OverviewGrouping } from './overview-layout';
 
 type ChosenColumns = Partial<Record<OverviewGrouping, number>>;
@@ -19,6 +20,9 @@ class OverviewSize {
   #chosen = $state.raw(this.#stored.current);
   /** The width of the overview on screen, which the size control's range follows. */
   width = $state(0);
+  #filtered = $state(0);
+  /** Whether the timeline is filtered: the size control then leaves its place to the filters. */
+  readonly isFiltered = $derived(this.#filtered > 0);
   readonly most = $derived(mostColumns(this.width));
 
   columns(grouping: OverviewGrouping, width = this.width) {
@@ -31,6 +35,12 @@ class OverviewSize {
       this.#chosen = { ...this.#chosen, [grouping]: next };
       this.#stored.current = this.#chosen;
     }
+  }
+
+  /** Call while filters are on; returns what to call when they are gone. */
+  holdFiltered() {
+    untrack(() => this.#filtered++);
+    return () => untrack(() => this.#filtered--);
   }
 
   reset() {

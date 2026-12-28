@@ -9,7 +9,7 @@
     grouping: OverviewGrouping;
     /** `toolbar` fits itself to the toolbar's width; `floating` is the phone's, beside the grouping pill. */
     variant?: 'toolbar' | 'floating';
-    /** Filter chips share the toolbar: the slider needs a wider one. */
+    /** Other things share the toolbar's end, such as "Add all": the slider needs a wider one. */
     crowded?: boolean;
     disabled?: boolean;
   }
@@ -38,36 +38,38 @@
   </button>
 {/snippet}
 
-<div
-  class={[
-    'items-center gap-1 text-gray-600 dark:text-gray-300',
-    variant === 'floating'
-      ? 'flex rounded-full bg-white/95 p-1 shadow-xl ring-1 ring-black/10 dark:bg-immich-dark-gray dark:ring-white/10'
-      : ['ms-auto hidden shrink-0', crowded ? 'md:@xl/toolbar:flex' : 'md:@md/toolbar:flex'],
-  ]}
-  role="group"
-  aria-label={$t('timeline_cards_size')}
-  data-testid="overview-size-control"
->
-  {@render step($t('timeline_cards_smaller'), mdiViewComfy, columns + 1)}
-  {#if variant === 'toolbar'}
-    <input
-      type="range"
-      class={[
-        'hidden h-4 w-24 cursor-pointer accent-primary disabled:cursor-default',
-        crowded ? '@6xl/toolbar:block' : '@3xl/toolbar:block',
-      ]}
-      min="1"
-      max={most}
-      step="1"
-      value={most + 1 - columns}
-      {disabled}
-      aria-label={$t('timeline_cards_size')}
-      aria-valuetext={perRow}
-      title={perRow}
-      data-testid="overview-size-slider"
-      oninput={(event) => overviewSize.set(grouping, most + 1 - event.currentTarget.valueAsNumber)}
-    />
-  {/if}
-  {@render step($t('timeline_cards_larger'), mdiViewAgenda, columns - 1)}
-</div>
+{#if !overviewSize.isFiltered}
+  <div
+    class={[
+      'items-center gap-1 text-gray-600 dark:text-gray-300',
+      variant === 'floating'
+        ? 'flex rounded-full bg-white/95 p-1 shadow-xl ring-1 ring-black/10 dark:bg-immich-dark-gray dark:ring-white/10'
+        : ['ms-auto hidden shrink-0', crowded ? 'md:@xl/toolbar:flex' : 'md:@md/toolbar:flex'],
+    ]}
+    role="group"
+    aria-label={$t('timeline_cards_size')}
+    data-testid="overview-size-control"
+  >
+    {@render step($t('timeline_cards_smaller'), mdiViewComfy, columns + 1)}
+    {#if variant === 'toolbar'}
+      <input
+        type="range"
+        class={[
+          'hidden h-4 w-24 cursor-pointer accent-primary disabled:cursor-default',
+          crowded ? '@6xl/toolbar:block' : '@3xl/toolbar:block',
+        ]}
+        min="1"
+        max={most}
+        step="1"
+        value={most + 1 - columns}
+        {disabled}
+        aria-label={$t('timeline_cards_size')}
+        aria-valuetext={perRow}
+        title={perRow}
+        data-testid="overview-size-slider"
+        oninput={(event) => overviewSize.set(grouping, most + 1 - event.currentTarget.valueAsNumber)}
+      />
+    {/if}
+    {@render step($t('timeline_cards_larger'), mdiViewAgenda, columns - 1)}
+  </div>
+{/if}

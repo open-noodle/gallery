@@ -345,18 +345,11 @@
     <!-- `sm:ms-auto` reproduces the `ml-auto` these two buttons used to carry individually: from
          `sm` up the chips are siblings again, so pushing the group right right-aligns the actions
          exactly as before. -->
-    <div
-      class={[
-        'flex items-center gap-2 sm:ms-auto',
-        showAddAll &&
-          'sm:group-data-tight/chips:min-w-0 sm:group-data-tight/chips:flex-1 sm:group-data-tight/chips:basis-41 sm:group-data-tight/chips:justify-end',
-      ]}
-    >
+    <div class="flex items-center gap-2 sm:ms-auto">
       {#if showAddAll}
         <button
           type="button"
           class="inline-flex min-w-0 items-center gap-1.5 rounded-full bg-immich-primary/10 py-1 ps-2.5 pe-3.5 text-xs font-semibold text-immich-primary transition-colors hover:bg-immich-primary/16 dark:bg-immich-dark-primary/10 dark:text-immich-dark-primary dark:hover:bg-immich-dark-primary/20"
-          title={$t('add_all_search_results', { values: { count: resultCount ?? 0 } })}
           onclick={() => onAddAllToCollection?.()}
           data-testid="add-all-to-collection"
         >

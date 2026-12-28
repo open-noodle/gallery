@@ -81,7 +81,8 @@ it appears. It adapts to the toolbar's own width, not the window's, because the 
 two buttons in a narrow bar, a slider between them in a wide one, and a wider threshold while chips share the row. It
 is not shown in All or while selecting. On phones the two buttons sit beside the floating Years / Months / All pill.
 
-With filters on, "Add all N to..." shortens before the chips wrap, so the control does not cost the toolbar a line.
+While filters are on, the control is hidden, on phones too: their chips need the room. The chosen size stays, and pinch
+and Ctrl + wheel still work.
 
 **With #1628.** Its `TimelineHold` keeps the old grid up on filter changes and does not watch the grouping;
 `TimelineZoom` watches only the grouping. They share `holdView`.

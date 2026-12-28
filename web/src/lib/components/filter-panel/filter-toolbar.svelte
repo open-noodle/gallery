@@ -3,6 +3,7 @@
   import ScopedSearchButton from '#lib/components/search/scoped-search-button.svelte';
   import TimelineGroupingControl from '#lib/components/timeline/TimelineGroupingControl.svelte';
   import OverviewSizeControl from '#lib/gallery/timeline/overview/OverviewSizeControl.svelte';
+  import { overviewSize } from '#lib/gallery/timeline/overview/overview-size.svelte.ts';
   import type { TimelineGrouping } from '#lib/managers/timeline-manager/types.ts';
   import type { Snippet } from 'svelte';
   import { twMerge } from 'tailwind-merge';
@@ -13,6 +14,8 @@
     groupingDisabled?: boolean;
     showGrouping?: boolean;
     showFilters?: boolean;
+    // Filters narrow the timeline: the card size control hides, here and on phones. `showFilters` is also on without any.
+    filtersActive?: boolean;
     filters?: Snippet;
     class?: string;
     // Header filter button (shown when the page's FilterPanel is collapsed via externalToggle).
@@ -32,6 +35,7 @@
     groupingDisabled = false,
     showGrouping = true,
     showFilters = false,
+    filtersActive = false,
     filters,
     class: className = '',
     showFilterButton = false,
@@ -40,6 +44,12 @@
     showSearchButton = false,
     onSearch,
   }: Props = $props();
+
+  $effect(() => {
+    if (filtersActive) {
+      return overviewSize.holdFiltered();
+    }
+  });
 
   const searchButtonVisible = $derived(showSearchButton && onSearch !== undefined);
 </script>
@@ -107,8 +117,7 @@
           aria-hidden="true"
         ></span>
       {/if}
-      <!-- `data-tight`: the card size control shares the row, so the bar shortens a label before it wraps. -->
-      <div class="group/chips min-w-0 flex-1" data-tight={(showGrouping && grouping !== 'day') || undefined}>
+      <div class="min-w-0 flex-1">
         {@render filters?.()}
       </div>
     {/if}
