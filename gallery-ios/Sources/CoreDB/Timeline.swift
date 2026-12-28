@@ -58,7 +58,7 @@ public struct MainTimeline: DatabaseTimeline {
     let viewer = account?.userId ?? Self.nobody
     let paths = try SpacePaths(sql, viewer, view)
     try Task.checkCancellation()
-    let device = try DevicePhotos(sql, viewer, account, view)
+    let device = try DevicePhotos(sql, viewer, account, view, paths)
     var out = IndexBuilder(expected: Int(try sql.long("SELECT count(*) FROM remote_asset")) + device.count)
     var next = 0
     var row = 0
@@ -87,6 +87,7 @@ public struct MainTimeline: DatabaseTimeline {
 
   fileprivate static let mine: Int64 = 0
   fileprivate static let partners: Int64 = 1
+  fileprivate static let others: Int64 = 2
 
   /// No user has the zero id.
   static let nobody = RemoteId(high: 0, low: 0)
@@ -173,14 +174,19 @@ public struct MainTimeline: DatabaseTimeline {
     """
 
   /// Device photos with the bytes of a server row, with that row, and the second of two photos with the same bytes, in the
-  /// order of the checksum. The last column: the photo does not show. A server row of the viewer or a partner stands for it
-  /// whatever its visibility, or the device copy of a locked photo would show; of two photos the first stored one shows.
+  /// order of the checksum. The third column: the photo does not show. A server row of the viewer or a partner stands for it
+  /// whatever its visibility, or the device copy of a locked photo would show; of two photos the first stored one shows. The last
+  /// column is the server row of anyone else that could show: it stands for the photo only where one of the viewer's spaces shows
+  /// it (#1455).
   static let copies = """
     SELECT d.row_key, r.row_key, r.owner_id = ?1 OR r.owner_id IN \(owners) OR EXISTS (
       SELECT 1 FROM device_asset e WHERE e.checksum = d.checksum AND e.row_key < d.row_key AND \(isSelectedForBackup("e"))
-    )
+    ),
+    CASE WHEN r.owner_id <> ?1 AND r.owner_id NOT IN \(owners) AND r.deleted_at IS NULL AND r.visibility = 'timeline'
+      AND \(coverOrFlat) THEN r.row_key END
     FROM device_asset d INDEXED BY device_asset_checksum
     LEFT JOIN remote_asset r ON r.checksum = d.checksum
+    LEFT JOIN stack s ON s.id = r.stack_id
     WHERE d.checksum IS NOT NULL
     """
 
@@ -303,12 +309,12 @@ private struct DevicePhotos {
 
   var count: Int { keys.count }
 
-  init(_ sql: Sql, _ viewer: RemoteId, _ account: AccountKey?, _ view: LibraryView) throws {
+  init(_ sql: Sql, _ viewer: RemoteId, _ account: AccountKey?, _ view: LibraryView, _ paths: SpacePaths) throws {
     let id = try account.flatMap { try sql.accountId($0) }
     var covered = RowSet()
     try sql.each(MainTimeline.copies, [viewer, id]) {
       if !$0.isNull(1) { copied.insert($0.long(1)) }
-      if $0.bool(2) { covered.insert($0.long(0)) }
+      if $0.bool(2) || !$0.isNull(3) && paths.shows($0.long(3), owner: MainTimeline.others) { covered.insert($0.long(0)) }
     }
     if view == .spaces { return }
     try sql.each(MainTimeline.excludedRows, [id]) { covered.insert($0.long(0)) }

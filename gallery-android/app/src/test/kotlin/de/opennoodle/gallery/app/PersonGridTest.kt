@@ -2,6 +2,10 @@ package de.opennoodle.gallery.app
 
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.unit.dp
@@ -18,10 +22,14 @@ import de.opennoodle.gallery.core.model.RowKey
 import de.opennoodle.gallery.feature.collections.GridPage
 import de.opennoodle.gallery.feature.collections.PhotoGrid
 import de.opennoodle.gallery.feature.people.PersonGridPhotos
+import de.opennoodle.gallery.ui.design.shell.Grouping
+import de.opennoodle.gallery.ui.design.shell.LocalPageDock
+import de.opennoodle.gallery.ui.design.shell.PageDock
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -62,5 +70,28 @@ class PersonGridTest {
     assertNull("nothing is selected on a person's page yet", page.selection)
     compose.runOnIdle { page.onOpen(RowKey(0, 2)) }
     assertEquals(listOf(scope to RowKey(0, 2)), opened)
+  }
+
+  @Test
+  fun `its Years, Months and All stand in the dock, leave with the page, and the bar says the name in Months`() {
+    val dock = PageDock()
+    var isThere by mutableStateOf(true)
+    var drawn: GridPage? = null
+    var isGone: Boolean? = null
+    val person = PersonTimelineGrid(PhotoGrid { page, _ -> drawn = page }) { _, _ -> }
+    compose.setContent {
+      CompositionLocalProvider(LocalPageDock provides dock) {
+        if (isThere) person.Photos(PersonGridPhotos(snapshot, "anna", { emptyList() }, scope, source), {}, 24.dp, { isGone = it }, Modifier)
+      }
+    }
+    compose.waitForIdle()
+    assertSame(drawn!!.overview, dock.grouping)
+    assertEquals(false, isGone)
+    compose.runOnIdle { dock.grouping!!.choose(Grouping.Months) }
+    compose.waitForIdle()
+    assertEquals(true, isGone)
+    isThere = false
+    compose.waitForIdle()
+    assertNull(dock.grouping)
   }
 }

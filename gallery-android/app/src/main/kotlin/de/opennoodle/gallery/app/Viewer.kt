@@ -38,7 +38,11 @@ import de.opennoodle.gallery.core.api.CollectionAccess
 import de.opennoodle.gallery.core.api.CollectionChange
 import de.opennoodle.gallery.core.api.SpaceOperation
 import de.opennoodle.gallery.core.api.ViewedAlbum
+import de.opennoodle.gallery.core.api.PersonOperation
+import de.opennoodle.gallery.core.api.PersonRef
+import de.opennoodle.gallery.core.api.ViewedPerson
 import de.opennoodle.gallery.core.api.ViewedSpace
+import de.opennoodle.gallery.core.api.personAccess
 import de.opennoodle.gallery.core.api.albumAccess
 import de.opennoodle.gallery.core.api.spaceAccess
 import de.opennoodle.gallery.feature.viewer.ViewerPlace
@@ -104,6 +108,9 @@ import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.Strings
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import okhttp3.Call
@@ -122,7 +129,7 @@ fun rememberViewer(core: AppCore, model: MainViewModel, activity: Activity, adds
       scope, core.pageTimelines.viewing(), AppViewerPictures(core), ExoClips(activity.applicationContext, SessionClips(activity.applicationContext, core)::sourceOf),
       AddingViewerActions(AppViewerActions(core, model, activity) { strings }, adds), online, settings, { min(metrics.widthPixels, metrics.heightPixels) },
       core.casting, { edit -> core.appSettings.change { it.copy(viewer = edit(it.viewer)) } }, AppViewerExtras(core),
-      PhotoTexts(core.collections::photoText), model.keptClip, activity::isChangingConfigurations,
+      PhotoTexts(core.collections::photoText), model.keptClip, activity::isChangingConfigurations, model.keptPicture,
     )
   }
   // The slideshow too: where it was, and whether it was paused.
@@ -229,6 +236,7 @@ private fun callsOf(connection: ServerConnection, session: Session, path: List<S
 }
 
 /** What the viewer's buttons do, with the rights of the action matrix. What a later slice builds says false in [handles]. */
+@kotlin.OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 private class AppViewerActions(
   private val core: AppCore,
   private val model: MainViewModel,
@@ -260,7 +268,32 @@ private class AppViewerActions(
     is TimelineScope.Space -> combine(core.collections.space(scope.space), core.collectionContext) { space, context ->
       space?.let { ViewerPlace(space = ViewedSpace(spaceAccess(SpaceOperation.SetCover, it.role, context, it.management, it.hasPeople) != CollectionAccess.Hidden)) }
     }
-    else -> flowOf(null)
+    else -> personPlace()
+  }
+
+  /** Whose page lies under the viewer, their photos or a search among them. */
+  private val personUnder: Flow<PersonRef?> = model.state.map { main ->
+    (main?.navigation?.pages?.lastOrNull()?.route as? Route.Person)?.let { PersonRef(it.id, it.space) }
+  }.distinctUntilChanged()
+
+  // As their name on that page: the viewer's own people, and a space's for its owners and editors.
+  private fun personPlace(): Flow<ViewerPlace?> = personUnder.flatMapLatest { under ->
+    if (under == null) flowOf(null) else combine(core.collections.people.person(under), core.collections.spaces, core.collectionContext) { details, spaces, context ->
+      details.person?.ref?.let { ref ->
+        ViewerPlace(person = ViewedPerson(personAccess(PersonOperation.EditPicture, ref, spaces.firstOrNull { it.id == ref.space }, context) != CollectionAccess.Hidden))
+      }
+    }
+  }
+
+  private suspend fun setPersonPicture(asset: RemoteId): ActOutcome {
+    val under = personUnder.first() ?: return ActOutcome.Done
+    // A link does not say whose profile it is; the person does.
+    val ref = core.collections.people.person(under).first { !it.isLoading }.person?.ref ?: return ActOutcome.Failed(AppError.Gone)
+    val result = core.collections.start(CollectionChange.SetPersonPicture(ref, asset = asset)).await()
+    val face = result.created
+    if (result.error != null || face == null) return ActOutcome.Told(strings().get(S.errors_unable_to_set_feature_photo))
+    core.faces.choose(ref, face, result.version)
+    return ActOutcome.Told(strings().get(S.feature_photo_updated))
   }
 
   override suspend fun act(act: ViewerAct, photo: AssetDetails, origin: ViewerOrigin, scope: TimelineScope?): ActOutcome {
@@ -272,6 +305,7 @@ private class AppViewerActions(
         val done = core.collections.start(CollectionChange.EditSpace(scope.space, cover = id)).await()
         done.error?.let { ActOutcome.Failed(it) } ?: ActOutcome.Told(strings().get(S.space_cover_updated))
       }
+      act.action == ViewerAction.SetPersonPicture -> setPersonPicture(id)
       else -> act(act, photo, origin)
     }
   }
@@ -418,7 +452,8 @@ private class AppViewerActions(
       ViewerAction.OpenInfo, ViewerAction.Share, ViewerAction.ShareLink, ViewerAction.Download, ViewerAction.OpenInBrowser, ViewerAction.ViewInTimeline,
       ViewerAction.Archive, ViewerAction.Unarchive, ViewerAction.Unstack, ViewerAction.RestoreFromTrash, ViewerAction.Delete, ViewerAction.Troubleshoot,
       ViewerAction.RemoveDeviceCopy,
-      ViewerAction.Slideshow, ViewerAction.SetAlbumCover, ViewerAction.SetSpaceCover, ViewerAction.SimilarPhotos,
+      ViewerAction.Slideshow, ViewerAction.SetAlbumCover, ViewerAction.SetSpaceCover, ViewerAction.SetPersonPicture,
+      ViewerAction.SimilarPhotos,
     )
     val BUTTONS = setOf(ViewerButton.Share, ViewerButton.Delete, ViewerButton.Restore, ViewerButton.Add, ViewerButton.Edit)
   }

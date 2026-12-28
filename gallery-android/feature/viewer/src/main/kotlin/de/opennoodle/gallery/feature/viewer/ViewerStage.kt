@@ -52,6 +52,8 @@ class ViewerStage(
   internal val kept: KeptClip? = null,
   /** The window goes only to be made again: the phone turned, or the theme or the language changed. */
   internal val isMadeAgain: () -> Boolean = { false },
+  /** Has the open photo's picture while the window is made again. */
+  internal val keptPicture: KeptPicture? = null,
 ) {
   /** The open photo; null when the viewer is closed. */
   var opened by mutableStateOf<OpenPhoto?>(null)
@@ -109,6 +111,7 @@ class ViewerStage(
     places = { null }
     ready.clear()
     kept?.release()
+    keptPicture?.release()
   }
 
   internal fun closed(visit: Int) {

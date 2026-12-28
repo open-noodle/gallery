@@ -82,8 +82,8 @@ sealed interface Question {
     override val action get() = AssetAction.Delete
   }
 
-  /** Files of this phone, into its trash, whatever the server has. */
-  data class DeleteFromDevice(val count: Int) : Question {
+  /** Files of this phone, into its trash, whatever the server has. [ofOthers]: what it has of them is someone else's. */
+  data class DeleteFromDevice(val count: Int, val ofOthers: Boolean = false) : Question {
     override val action get() = AssetAction.Delete
   }
 
@@ -205,7 +205,7 @@ class SelectionActions(
       }
       ActionVerb.DeleteForever -> questions.value =
         if (deletesCopies()) Question.DeleteForever(eligible.targets.size, 0, eligible.copies()) else Question.DeleteForever(eligible.targets.size, eligible.copies())
-      ActionVerb.DeleteFromDevice -> questions.value = Question.DeleteFromDevice(eligible.targets.size)
+      ActionVerb.DeleteFromDevice -> questions.value = Question.DeleteFromDevice(eligible.targets.size, eligible.targets.any { it.isServerPhoto })
       ActionVerb.RemoveDeviceCopy -> questions.value = Question.RemoveDeviceCopies(eligible.targets.size)
       else -> Unit
     }

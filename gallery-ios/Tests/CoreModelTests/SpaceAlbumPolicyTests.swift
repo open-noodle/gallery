@@ -5,7 +5,7 @@ import Testing
 /// Who is offered what with the albums of a space, every space role and somebody outside it against every role in the album
 /// and every control. Written here from the server, never from the code under test: `shared-space.service.ts` (`linkAlbum`: space
 /// editor and `AlbumUpdate`; `unlinkAlbum`: space editor or the album's owner, rbac-6; `updateAlbumLink`, `setAlbumFolder` and the
-/// folder calls: space editor; `getLinkedAlbums`, `getAlbumFolders`: any member) and `access-grants.ts` (`AlbumAssetCreate`,
+/// folder calls: space editor; `getLinkedAlbums`, `getAlbumFolders`, `updateAlbumTimelineForMember`: any member) and `access-grants.ts` (`AlbumAssetCreate`,
 /// `AlbumAssetDelete`: space editors of any space it is linked to, besides the album's own owner and editors). A link of the album
 /// scoped to the space: `shared-link.service.ts` `create` with `spaceId`, `requireSpaceEditor`, whatever the album role (#1387).
 struct SpaceAlbumPolicyTests {
@@ -16,6 +16,7 @@ struct SpaceAlbumPolicyTests {
     .createAlbum: "aaaa aaaa ---- ----",
     .unlink: "aaaa aaaa a--- ----",
     .showInSpace: "aaaa aaaa ---- ----",
+    .showInMyTimeline: "aaaa aaaa aaaa ----",
     .manageFolders: "aaaa aaaa ---- ----",
     .moveAlbum: "aaaa aaaa ---- ----",
     .addPhotos: "aaaa aaaa aa-- ----",
@@ -29,11 +30,12 @@ struct SpaceAlbumPolicyTests {
   private static let spaceRoles: [SpaceRole?] = [.owner, .editor, .viewer, nil]
   private static let albumRoles: [AlbumRole?] = [.owner, .editor, .viewer, nil]
 
-  private func context(spaces: Bool = true, albums: Bool = true, folders: Bool = true, online: Bool = true, readOnly: Bool = false) -> SpaceContext {
+  private func context(spaces: Bool = true, albums: Bool = true, folders: Bool = true, hiding: Bool = true, online: Bool = true, readOnly: Bool = false) -> SpaceContext {
     var all: Set<Capability> = []
     if spaces { all.insert(.sharedSpaces) }
     if albums { all.insert(.spaceAlbums) }
     if folders { all.insert(.spaceAlbumFolders) }
+    if hiding { all.insert(.spaceAlbumHiding) }
     return SpaceContext(Capabilities(all, loaded: true), readOnly: readOnly, isOnline: online)
   }
 
@@ -75,6 +77,11 @@ struct SpaceAlbumPolicyTests {
     }
     #expect(!context(albums: false, folders: true).hasAlbumFolders, "folders mean nothing without albums in spaces")
     #expect(!SpaceContext(.unknown).hasAlbumFolders, "not loaded is not there")
+    for operation in SpaceAlbumOperation.allCases {
+      let got = spaceAlbumAccess(operation, .owner, album: .owner, context(hiding: false))
+      #expect((got == .hidden) == (operation == .showInMyTimeline), "a server that cannot hide one album loses only that: \(operation)")
+    }
+    #expect(!context(albums: false, hiding: true).hasAlbumHiding)
   }
 
   @Test func onlyAlbumsTheViewerOwnsOrEditsCanBeLinked() {
