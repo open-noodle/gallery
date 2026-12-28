@@ -3,6 +3,8 @@ import { init, register, waitLocale } from 'svelte-i18n';
 import { render } from 'vitest-browser-svelte';
 import { userEvent } from 'vitest/browser';
 import CameraFilter from '../camera-filter.svelte';
+import { createFilterState, type FilterSuggestionsResponse } from '../filter-panel';
+import FilterPanel from '../filter-panel.svelte';
 import FilterSection from '../filter-section.svelte';
 import LocationFilter from '../location-filter.svelte';
 import TagsFilter from '../tags-filter.svelte';
@@ -215,5 +217,45 @@ describe('dimming while refetching', () => {
     await screen.rerender({ refetching: false });
 
     expect(getComputedStyle(content).transitionDelay).toBe('0s');
+  });
+});
+
+describe('a section emptied by a filter that is then removed', () => {
+  const suggestions = (people: Array<{ id: string; name: string }>): FilterSuggestionsResponse => ({
+    countries: [],
+    cameraMakes: [],
+    tags: [],
+    people,
+    ratings: [5],
+    mediaTypes: ['IMAGE'],
+    hasUnnamedPeople: false,
+    hasFavorites: false,
+    hasAssetsInAlbum: false,
+    hasAssetsNotInAlbum: false,
+  });
+  const alice = [{ id: 'p1', name: 'Alice' }];
+
+  it('stays collapsed until the new list arrives, never opening on "no people"', async () => {
+    let answer!: (value: FilterSuggestionsResponse) => void;
+    const config = {
+      sections: ['people' as const],
+      suggestionsProvider: vi
+        .fn()
+        .mockResolvedValueOnce(suggestions([]))
+        .mockReturnValue(new Promise<FilterSuggestionsResponse>((resolve) => (answer = resolve))),
+      baselineProvider: vi.fn().mockResolvedValue(suggestions(alice)),
+    };
+    const props = { config, timeBuckets: [] };
+    const screen = await render(FilterPanel, { ...props, filters: { ...createFilterState(), rating: 5 } });
+    await expect.element(screen.getByText('People (0)')).toBeInTheDocument();
+
+    await screen.rerender({ ...props, filters: createFilterState() });
+    await vi.waitFor(() => expect(config.suggestionsProvider).toHaveBeenCalledTimes(2));
+
+    expect(screen.getByText('People (0)').query()).not.toBeNull();
+    expect(screen.getByTestId('people-empty').query()).toBeNull();
+
+    answer(suggestions(alice));
+    await expect.element(screen.getByTestId('people-item-p1')).toBeInTheDocument();
   });
 });
