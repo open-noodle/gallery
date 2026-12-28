@@ -17,7 +17,11 @@ export type TimelineZoomActivationResult = {
 };
 
 type TemporalBucketSource = {
-  timelineBuckets?: Array<{ timeBucket: string; count: number }>;
+  timelineBuckets?: Array<{
+    timeBucket: string;
+    count: number;
+    months?: readonly { month: number; count: number }[];
+  }>;
   months?: Array<{ yearMonth: { year: number; month: number }; assetsCount: number }>;
 };
 
@@ -54,7 +58,15 @@ export function getTimelineManagerTimeBuckets(source: TemporalBucketSource | und
   }
 
   if (source.timelineBuckets && source.timelineBuckets.length > 0) {
-    return source.timelineBuckets.map(({ timeBucket, count }) => ({ timeBucket, count }));
+    // A year stands for its months: a date picker fed whole years would count them all as January.
+    return source.timelineBuckets.flatMap(({ timeBucket, count, months }) =>
+      months
+        ? months.map(({ month, count }) => ({
+            timeBucket: `${timeBucket.slice(0, 5)}${String(month).padStart(2, '0')}-01`,
+            count,
+          }))
+        : { timeBucket, count },
+    );
   }
 
   return (

@@ -71,6 +71,19 @@ describe('timeline zoom navigation helpers', () => {
     ]);
   });
 
+  it('reads a year as its months, so a date picker does not count it all as January', () => {
+    const months = [
+      { month: 12, count: 20 },
+      { month: 9, count: 41 },
+    ];
+    expect(
+      getTimelineManagerTimeBuckets({ timelineBuckets: [{ timeBucket: '2024-01-01', count: 61, months }], months: [] }),
+    ).toEqual([
+      { timeBucket: '2024-12-01', count: 20 },
+      { timeBucket: '2024-09-01', count: 41 },
+    ]);
+  });
+
   it('falls back to detailed month counts when generic buckets are not available yet', () => {
     const manager = {
       timelineBuckets: [],
