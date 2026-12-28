@@ -34,10 +34,14 @@ export const pinchSteps = (step: (direction: 1 | -1, at: Point) => void) => (ele
     if (event.touches.length !== 2) {
       distance = 0;
       scale = 1;
+      element.removeEventListener('touchmove', onTouch);
       return;
     }
-    // Not once the browser has taken the touch for a scroll.
-    if (event.cancelable) {
+    // Only while there are two fingers. A listener that may stop a scroll makes the browser wait for the page before
+    // each one, and most scrolls take one finger.
+    element.addEventListener('touchmove', onTouch, { passive: false });
+    // Keeps the page still under the pinch, unless the browser has already taken it for a scroll.
+    if (event.type === 'touchmove' && event.cancelable) {
       event.preventDefault();
     }
     const [a, b] = event.touches;
@@ -65,10 +69,14 @@ export const pinchSteps = (step: (direction: 1 | -1, at: Point) => void) => (ele
     gestureScale = event.scale;
   };
 
+  // Scrolling is the browser's, pinching is not: without this it would zoom the page.
+  const { touchAction } = element.style;
+  element.style.touchAction = 'pan-x pan-y';
+  // Has to be able to stop the page from zooming, which Ctrl and the wheel would do.
   element.addEventListener('wheel', onWheel, { passive: false });
-  element.addEventListener('touchstart', onTouch, { passive: false });
-  element.addEventListener('touchmove', onTouch, { passive: false });
+  element.addEventListener('touchstart', onTouch, { passive: true });
   element.addEventListener('touchend', onTouch);
+  element.addEventListener('touchcancel', onTouch);
   element.addEventListener('gesturestart', onGesture);
   element.addEventListener('gesturechange', onGesture);
   return () => {
@@ -77,6 +85,8 @@ export const pinchSteps = (step: (direction: 1 | -1, at: Point) => void) => (ele
     element.removeEventListener('touchstart', onTouch);
     element.removeEventListener('touchmove', onTouch);
     element.removeEventListener('touchend', onTouch);
+    element.removeEventListener('touchcancel', onTouch);
+    element.style.touchAction = touchAction;
     element.removeEventListener('gesturestart', onGesture);
     element.removeEventListener('gesturechange', onGesture);
   };

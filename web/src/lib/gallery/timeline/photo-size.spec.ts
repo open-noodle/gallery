@@ -1,4 +1,4 @@
-import { photoSize } from './photo-size.svelte';
+import { PhotoSize, photoSize } from './photo-size.svelte';
 
 describe('photoSize', () => {
   beforeEach(() => {
@@ -34,9 +34,21 @@ describe('photoSize', () => {
     expect(photoSize.rowHeight).toBe(235);
   });
 
-  it('remembers the choice', () => {
+  it('remembers the choice as a height, which still means the same when sizes are added', () => {
     photoSize.set(3);
-    expect(localStorage.getItem('gallery-photo-size')).toBe('3');
+    expect(localStorage.getItem('gallery-photo-size')).toBe('320');
+  });
+
+  it.each([
+    { stored: '320', rowHeight: 320 },
+    { stored: '300', rowHeight: 320 },
+    { stored: '3', rowHeight: 235 },
+    { stored: '"large"', rowHeight: 235 },
+  ])('reads $stored as $rowHeight', ({ stored, rowHeight }) => {
+    localStorage.setItem('gallery-photo-size', stored);
+    const next = new PhotoSize();
+    next.fit(1600, false);
+    expect(next.rowHeight).toBe(rowHeight);
   });
 
   it('knows where a pinch was, and forgets it with the next change', () => {

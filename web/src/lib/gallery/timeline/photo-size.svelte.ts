@@ -14,15 +14,23 @@ const LANDSCAPE = 3 / 2;
 /** A photo this wide has the row to itself: it is stretched to fill it, and a larger size would look the same. */
 const FILLS_ROW = 0.7;
 
-const isSize = (value: unknown): value is number =>
-  typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 && value <= LARGEST;
+const { desktop } = ROW_HEIGHTS;
+/** Kept as a height, not as a position in the list: the choice still means the same when a size is added. */
+const isStored = (value: unknown): value is number =>
+  typeof value === 'number' && value >= desktop[0] && value <= desktop[LARGEST];
+const sizeOf = (stored: number) => {
+  const distances = desktop.map((height) => Math.abs(height - stored));
+  return distances.indexOf(Math.min(...distances));
+};
 
 type Point = { x: number; y: number };
 
 /** How large the photos in All are, chosen per browser. 0 is the smallest. */
-class PhotoSize {
-  readonly #stored = new PersistedLocalStorage<number>('gallery-photo-size', DEFAULT_SIZE, { valid: isSize });
-  #chosen = $state(this.#stored.current);
+export class PhotoSize {
+  readonly #stored = new PersistedLocalStorage<number>('gallery-photo-size', desktop[DEFAULT_SIZE], {
+    valid: isStored,
+  });
+  #chosen = $state(sizeOf(this.#stored.current));
   #heights = $state.raw<readonly number[]>(ROW_HEIGHTS.desktop);
   #width = $state(0);
 
@@ -49,7 +57,7 @@ class PhotoSize {
     if (next !== this.size) {
       this.at = at;
       this.#chosen = next;
-      this.#stored.current = next;
+      this.#stored.current = desktop[next];
     }
   }
 
@@ -61,7 +69,7 @@ class PhotoSize {
 
   reset() {
     this.#chosen = DEFAULT_SIZE;
-    this.#stored.current = DEFAULT_SIZE;
+    this.#stored.current = desktop[DEFAULT_SIZE];
   }
 }
 

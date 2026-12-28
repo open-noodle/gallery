@@ -187,6 +187,7 @@
           rowHeight: 235,
           headerHeight: 48,
         };
+    // Gallery: photoSize sets the row height. Those above are Immich's lines, and have no effect.
     timelineManager.setLayoutOptions({ ...layoutOptions, rowHeight: photoSize.rowHeight });
   });
 
