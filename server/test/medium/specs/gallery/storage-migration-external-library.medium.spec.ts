@@ -288,3 +288,17 @@ describe.each([
     expect(bucket.has(key(path))).toBe(true);
   });
 });
+
+it('copies a file two photos name once, there and back, when their jobs run at the same time', async () => {
+  const { newLibrary, newPhoto, migrate } = setup();
+  await newFile('IMG_1.jpg');
+  await newPhoto(await newLibrary(), 'IMG_1.jpg');
+  await newPhoto(await newLibrary(), 'IMG_1.jpg');
+  const toS3 = vi.spyOn(StorageService.getS3Backend()!, 'put');
+  const toDisk = vi.spyOn(StorageService.getDiskBackend(), 'put');
+
+  await expect(migrate('toS3', true)).resolves.toEqual([JobStatus.Success, JobStatus.Success]);
+  expect(toS3).toHaveBeenCalledTimes(1);
+  await expect(migrate('toDisk', true)).resolves.toEqual([JobStatus.Success, JobStatus.Success]);
+  expect(toDisk).toHaveBeenCalledTimes(1);
+});

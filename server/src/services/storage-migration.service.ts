@@ -334,8 +334,8 @@ export class StorageMigrationService extends BaseService {
         return JobStatus.Failed;
       }
 
-      // Several photos can name one library file (see isLibraryFileInUse). Their jobs run one at a time, so that each
-      // finds the source and the last one deletes it.
+      // Several photos can name one library file (see isLibraryFileInUse, which keeps the source until the last one has
+      // moved). Their jobs run one at a time, so that the first copies the file and the others reuse the copy.
       await using _fileLock = library
         ? await this.lockRepository.lock(`library-file:${direction === 'toS3' ? targetPath : sourcePath}`)
         : undefined;
