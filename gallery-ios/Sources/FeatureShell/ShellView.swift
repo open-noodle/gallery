@@ -238,8 +238,7 @@ private struct GridBar: ViewModifier {
 }
 
 /// On the page a search started on, back ends the search and the page stays; the next back leaves it (selection, then search, then the page).
-/// The system's back button would leave at once, so it gives its place to one of ours, which a swipe from the edge does not
-/// reach either.
+/// The system's back button stays and only does something else: one of ours in its place is drawn anew as search opens, which showed.
 private struct SearchBack: ViewModifier {
   let model: ShellModel
   let route: Route
@@ -247,17 +246,64 @@ private struct SearchBack: ViewModifier {
   @Environment(\.strings) private var tr
 
   func body(content: Content) -> some View {
-    let isOn = model.isSearchStart(route, in: tab)
-    content
-      .navigationBarBackButtonHidden(isOn)
-      .toolbar {
-        if isOn {
-          ToolbarItem(placement: .topBarLeading) {
-            Button(tr(S.back), systemImage: "chevron.backward") { model.back(in: tab) }
-              .accessibilityIdentifier("search-back")
-          }
-        }
+    let model = model, tab = tab
+    content.background {
+      BackAction(title: tr(S.back), action: model.isSearchStart(route, in: tab) ? { model.back(in: tab) } : nil)
+        .accessibilityHidden(true)
+    }
+  }
+}
+
+/// What the back button of the page around it does, when that is not leaving the page. The stack's back swipes do not leave it then
+/// either; a page that zoomed open keeps its own.
+private struct BackAction: UIViewControllerRepresentable {
+  let title: String
+  let action: (() -> Void)?
+
+  func makeUIViewController(context: Context) -> Host { Host() }
+
+  func updateUIViewController(_ host: Host, context: Context) {
+    host.label = title
+    host.action = action
+    host.apply()
+  }
+
+  final class Host: UIViewController {
+    var label = ""
+    var action: (() -> Void)?
+    private weak var stack: UINavigationController?
+
+    override func didMove(toParent parent: UIViewController?) {
+      super.didMove(toParent: parent)
+      if parent == nil { swipes(true) } else { apply() }
+    }
+
+    override func viewIsAppearing(_ animated: Bool) {
+      super.viewIsAppearing(animated)
+      apply()
+    }
+
+    /// The stack is shared: a page opened over this one is left as any other.
+    override func viewWillDisappear(_ animated: Bool) {
+      super.viewWillDisappear(animated)
+      swipes(true)
+    }
+
+    func apply() {
+      var page: UIViewController = self
+      while let parent = page.parent, !(parent is UINavigationController) { page = parent }
+      guard page !== self, let stack = page.parent as? UINavigationController else { return }
+      if (page.navigationItem.backAction != nil) != (action != nil) {
+        page.navigationItem.backAction = action == nil ? nil : UIAction(title: label) { [weak self] _ in self?.action?() }
       }
+      guard stack.topViewController === page else { return }
+      self.stack = stack
+      swipes(action == nil)
+    }
+
+    private func swipes(_ isOn: Bool) {
+      for swipe in [stack?.interactivePopGestureRecognizer, stack?.interactiveContentPopGestureRecognizer] { swipe?.isEnabled = isOn }
+    }
   }
 }
 
