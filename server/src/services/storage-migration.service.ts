@@ -311,24 +311,34 @@ export class StorageMigrationService extends BaseService {
       await using _lock = isOriginal ? await this.lockRepository.lock(entityId) : undefined;
       const sourceBackend = this.resolveSourceBackend(direction);
       const targetBackend = this.resolveTargetBackend(direction);
-      // An external library's own files, its originals and their sidecars, go back to the library's folder
-      const isLibraryFile =
-        direction === 'toDisk' &&
-        (isOriginal || (entityType === 'assetFile' && fileType === AssetFileType.Sidecar)) &&
-        (await this.storageMigrationRepository.isExternalAssetFile(entityType, entityId));
-      const targetPath = this.computeTargetPath(sourcePath, direction, isLibraryFile);
+      // An external library's own files are its originals and their sidecars; its thumbnails are Gallery's
+      const library =
+        isOriginal || (entityType === 'assetFile' && fileType === AssetFileType.Sidecar)
+          ? await this.storageMigrationRepository.getExternalLibrary(entityType, entityId)
+          : undefined;
+      const targetPath = this.computeTargetPath(sourcePath, direction, !!library);
 
-      // A file outside the media location may belong to an external library, which stays on disk unless the admin asked
-      // for it: a job queued by a build without that choice must not copy it, re-point its row or delete the source
-      if (
-        direction === 'toS3' &&
-        !includeExternalLibraries &&
-        toS3Key(sourcePath, StorageCore.getMediaLocation()) === null &&
-        (await this.storageMigrationRepository.isExternalAssetFile(entityType, entityId))
-      ) {
+      // An external library stays on disk unless the admin asked for it: a job queued by a build without that choice
+      // must not copy its file, re-point its row or delete the source
+      if (library && direction === 'toS3' && !includeExternalLibraries) {
         this.logger.log(`Skipping a file of an external library: ${sourcePath}`);
         return JobStatus.Skipped;
       }
+
+      // The disk backend creates missing folders. For a library folder that is not mounted that is a folder inside the
+      // container, lost with it, and one outside the import paths is trashed by the next scan. The file stays on S3.
+      if (library && direction === 'toDisk' && !(await this.isInImportPath(targetPath, library.importPaths))) {
+        this.logger.error(
+          `Not migrating ${sourcePath} to ${targetPath}: it is not inside an import path of its library that exists on disk`,
+        );
+        return JobStatus.Failed;
+      }
+
+      // Several photos can name one library file (see isLibraryFileInUse). Their jobs run one at a time, so that each
+      // finds the source and the last one deletes it.
+      await using _fileLock = library
+        ? await this.lockRepository.lock(`library-file:${direction === 'toS3' ? targetPath : sourcePath}`)
+        : undefined;
 
       // Check source exists
       const sourceExists = await sourceBackend.exists(sourcePath);
@@ -389,7 +399,11 @@ export class StorageMigrationService extends BaseService {
       // Optionally delete source
       if (deleteSource) {
         try {
-          await sourceBackend.delete(sourcePath);
+          if (library && (await this.storageMigrationRepository.isLibraryFileInUse(sourcePath))) {
+            this.logger.debug(`Keeping ${sourcePath}: another photo still uses it`);
+          } else {
+            await sourceBackend.delete(sourcePath);
+          }
         } catch (error: any) {
           this.logger.warn(`Failed to delete source file after migration: ${sourcePath}: ${error.message}`);
         }
@@ -459,6 +473,17 @@ export class StorageMigrationService extends BaseService {
       return s3Backend;
     }
     return StorageService.getDiskBackend();
+  }
+
+  /** whether `path` is inside one of `importPaths`, and that folder is there */
+  private async isInImportPath(path: string, importPaths: string[]): Promise<boolean> {
+    for (const importPath of importPaths) {
+      const folder = join(importPath, '/');
+      if (path.startsWith(folder) && (await StorageService.getDiskBackend().exists(folder))) {
+        return true;
+      }
+    }
+    return false;
   }
 
   private computeTargetPath(sourcePath: string, direction: StorageMigrationDirection, isLibraryFile: boolean): string {

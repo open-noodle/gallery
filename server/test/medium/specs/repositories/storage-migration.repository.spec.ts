@@ -161,7 +161,7 @@ describe('StorageMigrationRepository external libraries', () => {
     expect(counts.sidecars).toBe(1);
   });
 
-  it('isExternalAssetFile is true for an external asset and its files, false for anything else', async () => {
+  it('getExternalLibrary finds the library of an external asset and its files, and none for anything else', async () => {
     const { sut, uploaded, external } = await seed();
     const externalFile = await defaultDatabase
       .selectFrom('asset_file')
@@ -174,11 +174,13 @@ describe('StorageMigrationRepository external libraries', () => {
       .where('assetId', '=', uploaded.id)
       .executeTakeFirstOrThrow();
 
-    await expect(sut.isExternalAssetFile('asset', external.id)).resolves.toBe(true);
-    await expect(sut.isExternalAssetFile('assetFile', externalFile.id)).resolves.toBe(true);
-    await expect(sut.isExternalAssetFile('asset', uploaded.id)).resolves.toBe(false);
-    await expect(sut.isExternalAssetFile('assetFile', uploadedFile.id)).resolves.toBe(false);
-    await expect(sut.isExternalAssetFile('person', external.id)).resolves.toBe(false);
+    await expect(sut.getExternalLibrary('asset', external.id)).resolves.toEqual({ importPaths: expect.any(Array) });
+    await expect(sut.getExternalLibrary('assetFile', externalFile.id)).resolves.toEqual({
+      importPaths: expect.any(Array),
+    });
+    await expect(sut.getExternalLibrary('asset', uploaded.id)).resolves.toBeUndefined();
+    await expect(sut.getExternalLibrary('assetFile', uploadedFile.id)).resolves.toBeUndefined();
+    await expect(sut.getExternalLibrary('person', external.id)).resolves.toBeUndefined();
   });
 
   it('counts and estimates only what the streams return', async () => {
