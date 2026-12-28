@@ -194,7 +194,13 @@ public struct SearchLayer: View {
       .padding(.bottom, Approved.Search.bottom)
     }
     .sheet(item: $sheet, onDismiss: typeOn) { shown in
-      if case let .picker(id) = shown { PickerSheet(model: model, widget: model.widget(id)) { sheet = nil } }
+      if case let .picker(id) = shown {
+        PickerSheet(model: model, widget: model.widget(id)) {
+          sheet = nil
+          // The keyboard rises as the sheet goes, not after it.
+          typeOn()
+        }
+      }
     }
     // The Filters page grows out of its button, and goes back into it.
     .fullScreenCover(item: $filtering, onDismiss: typeOn) { opening in
