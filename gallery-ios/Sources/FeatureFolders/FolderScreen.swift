@@ -11,6 +11,7 @@ public struct FolderPage: View {
   @State private var model: FolderPageModel
   @Environment(\.strings) private var tr
   @Environment(\.locale) private var locale
+  @Environment(ShellContext.self) private var shell: ShellContext?
 
   public init(_ browser: FolderBrowser, path: String) {
     _model = State(initialValue: FolderPageModel(browser, path: path))
@@ -41,6 +42,7 @@ public struct FolderPage: View {
       }
     }
     .task { await model.run() }
+    .onChange(of: shell?.typed(on: Route.folder(model.path)) ?? "", initial: true) { model.search = $1 }
   }
 
   @ViewBuilder private func photoSection(_ photos: FolderPageModel.Photos) -> some View {
@@ -72,6 +74,7 @@ public struct FolderPage: View {
       )
     case .notFound: EmptyMessage("questionmark.folder", tr(S.folder_not_found), "")
     case .empty: EmptyMessage("folder", tr(S.empty_folder), "")
+    case .noMatch: EmptyMessage("magnifyingglass", tr(S.no_results), "")
     case .ready: EmptyView()
     }
   }

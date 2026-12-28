@@ -97,6 +97,25 @@ class ViewerRulesTest {
   }
 
   @Test
+  fun `the window is HDR for a photo at rest that is, waits between photos, and is as before for everything else`() {
+    fun light(picture: SettledPicture?, on: Boolean = true, landed: Boolean = true, closing: Boolean = false, show: Boolean = false) =
+      windowLight(on, landed, closing, show, picture)
+    val hdr = SettledPicture(row(1), isKnown = true, hasGainmap = true)
+    val sdr = SettledPicture(row(1), isKnown = true, hasGainmap = false)
+    assertEquals(WindowLight.Full, light(hdr))
+    assertEquals("the small picture may have none", WindowLight.Full, light(hdr.copy(isKnown = false)))
+    assertEquals(WindowLight.Standard, light(sdr))
+    assertEquals("its preview is on its way", WindowLight.AsItIs, light(sdr.copy(isKnown = false)))
+    assertEquals("between two photos", WindowLight.AsItIs, light(null))
+    assertEquals(WindowLight.Standard, light(hdr, on = false))
+    assertEquals("it flies in: as it was before, also when the phone was turned", WindowLight.AsItIs, light(hdr, landed = false))
+    assertEquals("it flies in with a small picture", WindowLight.AsItIs, light(sdr, landed = false))
+    assertEquals(WindowLight.Standard, light(hdr, closing = true))
+    assertEquals(WindowLight.Standard, light(hdr, show = true))
+    assertEquals("closing between two photos", WindowLight.Standard, light(null, closing = true))
+  }
+
+  @Test
   fun `where the viewer is opened from decides its menu`() {
     assertEquals(ViewerOrigin.Main, originOf(TimelineScope.Main(LibraryView.Both)))
     assertEquals(ViewerOrigin.Trash, originOf(TimelineScope.Trash))

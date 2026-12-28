@@ -100,11 +100,13 @@ class PicturesTest {
   private fun map(
     name: String, size: DpSize = Phone, dark: Boolean = false, fontScale: Float = 1f, language: String = "en", online: Boolean = true, engine: FakeEngine = FakeEngine(),
     index: MarkerIndex = this.index, photos: PhotosState = shown(30, world), server: MapServer = this.server.copy(isOnline = online),
+    searched: String? = null, places: Set<String>? = null,
   ) {
     val clusters = index.clusters(GeoBounds.World, 5.0)
     picture(name, size, dark, fontScale, language, before = { compose.waitUntil(10_000) { server.isOff || engine.content.markers.let { m -> m.size == clusters.size && m.all { it.id.endsWith("+") } } } }) {
       MapScreen(
-        MapPageState(MapSettings(), server, index, clusters, photos), null, MapKit(engine, FakeWhereabouts(), { false }, { }), pictures, PlainPhotos(pictures), null, actions,
+        MapPageState(MapSettings(), server, index, clusters, photos, places), null, MapKit(engine, FakeWhereabouts(), { false }, { }), pictures, PlainPhotos(pictures), null, actions,
+        searched = searched, onSearchEverywhere = { },
       )
     }
   }
@@ -117,6 +119,7 @@ class PicturesTest {
   @Test fun mapLying() = map("map-lying", PhoneLying, dark = true)
   @Test fun mapOffline() = map("map-offline", online = false, engine = FakeEngine(isMissing = true))
   @Test fun mapEmpty() = map("map-empty", index = MarkerIndex(markers()), photos = shown(0, world))
+  @Test fun mapSearchedNone() = map("map-searched-none", index = MarkerIndex(markers()), photos = shown(0, world), searched = "dog", places = emptySet())
   @Test fun mapOff() = map("map-off", server = MapServer(isOff = true))
 
   @Composable

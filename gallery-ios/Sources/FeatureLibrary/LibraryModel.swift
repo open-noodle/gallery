@@ -52,6 +52,8 @@ public struct PinFace: Hashable, Sendable {
   public var open: (LibraryList) -> any TimelineSource
   /// The photo library's albums; nil before anyone signed in.
   public var deviceAlbums: () -> AsyncThrowingStream<[DeviceAlbum], any Error> = { AsyncThrowingStream { $0.finish() } }
+  /// How far the library has been read: it says what an empty list of those albums means.
+  public var deviceIndex = LiveValue(IndexStatus(access: .notAsked))
   /// Who shares their photos with the viewer, as synced.
   public var partners: () async -> [Partner] = { [] }
   public var pins: () -> [String]? = { nil }
@@ -92,12 +94,20 @@ public protocol LibraryTrash: Sendable {
   public private(set) var summaries: [LibraryList: ListSummary] = [:]
   /// Those with photos, Recents first, then by name; nil until they are known.
   public private(set) var deviceAlbums: [DeviceAlbum]?
+  public private(set) var deviceIndex: IndexStatus
   public private(set) var partners: [Partner] = []
   public private(set) var pins: [Route]
 
   public init(_ services: LibraryServices) {
     self.services = services
     pins = Pins.read(services.pins())
+    deviceIndex = services.deviceIndex.value
+  }
+
+  /// How many albums the tile says; nil while they are not known.
+  public var deviceAlbumCount: Int? {
+    guard let deviceAlbums, !deviceAlbums.isEmpty || deviceIndex.noAlbums == .none else { return nil }
+    return deviceAlbums.count
   }
 
   /// The lists the Library opens, in the order of its tiles (Android's `quickLists`).
@@ -122,7 +132,11 @@ public protocol LibraryTrash: Sendable {
         }
       }
     }
-    let albums = services.deviceAlbums()
+    let albums = services.deviceAlbums(), index = services.deviceIndex
+    deviceIndex = index.value
+    readers.append(Task { [weak self] in
+      for await status in index.values() { self?.deviceIndex = status }
+    })
     readers.append(Task { [weak self] in
       do {
         for try await all in albums { self?.deviceAlbums = Self.shown(all) }
@@ -264,6 +278,11 @@ public protocol LibraryTrash: Sendable {
 
   static func name(_ album: DeviceAlbum, _ s: Strings) -> String {
     album.name.isEmpty ? s(S.on_this_device) : album.name
+  }
+
+  /// The device albums' search: by the name a row shows, in the list's order.
+  static func matching(_ albums: [DeviceAlbum], _ typed: String, _ s: Strings) -> [DeviceAlbum] {
+    ListMatch.kept(albums, typed) { [name($0, s)] }
   }
 }
 

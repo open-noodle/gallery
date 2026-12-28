@@ -11,6 +11,8 @@ public enum FactEdit: String, CaseIterable, Sendable {
   case nameOnPhoto
   /// From the person's own page.
   case personName, personBirthday
+  /// Which of their faces is their picture.
+  case personPicture
 }
 
 public enum EditAccess: Hashable, Sendable {
@@ -79,6 +81,9 @@ public func editAccess(_ edit: FactEdit, _ f: EditFacts) -> EditAccess {
     } else {
       offered = f.hasSpaces && (f.spaceRole == nil || f.spaceRole == .owner || f.spaceRole == .editor)
     }
+  case .personPicture:
+    // Whoever names them chooses it, as on the web. Only a Gallery server lists their faces.
+    return f.hasSpaces ? editAccess(.personName, f) : .hidden
   }
   if !offered { return .hidden }
   return f.isOnline ? .allowed : .disabled(.offline)

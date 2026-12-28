@@ -127,6 +127,57 @@ class ModelsTest {
     assertEquals(ThemeChoice.Dark, settings.state.value.map.theme)
   }
 
+  private val travels = named(
+    Triple(GeoPoint(38.7, -9.1), "Lisbon", "Portugal"), Triple(GeoPoint(41.15, -8.6), "Porto", "Portugal"), Triple(GeoPoint(35.0, 135.8), "Kyoto", "Japan"),
+    Triple(GeoPoint(0.0, 0.0), null, null),
+  )
+
+  @Test
+  fun `a search narrows the pins, the clusters and the list to the same places, and ending it brings everything back`() = runTest {
+    val map = map()
+    places.marked.value = travels
+    map.shows(GeoBounds.World, 1.0)
+    rest()
+    assertNull(map.state.value.places)
+    assertEquals(4, map.state.value.index!!.markers.size)
+    map.search("")
+    rest()
+    assertEquals("opened, nothing changes yet", 1, timelines.opened.size)
+    map.search("portugl")
+    rest()
+    assertEquals(setOf("Portugal"), map.state.value.places)
+    assertEquals(2, map.state.value.index!!.markers.size)
+    assertEquals(2, map.state.value.clusters.sumOf { it.count })
+    assertEquals(TimelineScope.Map(GeoBounds.World, MapFilter(), setOf("Portugal")), timelines.opened.last().scope)
+    assertEquals("a search reads no photo's place anew", 1, places.filters.size)
+    val opened = timelines.opened.size
+    map.search("portugal")
+    rest()
+    assertEquals("letters that name the same places change nothing", opened, timelines.opened.size)
+    map.search("dog")
+    rest()
+    assertEquals("what is no place", emptySet<String>(), map.state.value.places)
+    assertEquals(0, map.state.value.index!!.markers.size)
+    map.search(null)
+    rest()
+    assertNull(map.state.value.places)
+    assertEquals(4, map.state.value.index!!.markers.size)
+    assertEquals(TimelineScope.Map(GeoBounds.World, MapFilter()), timelines.opened.last().scope)
+  }
+
+  @Test
+  fun `a search lasts over photos read again`() = runTest {
+    val map = map()
+    places.marked.value = travels
+    map.shows(GeoBounds.World, 1.0)
+    map.search("kyoto")
+    rest()
+    assertEquals(1, map.state.value.index!!.markers.size)
+    places.marked.value = named(Triple(GeoPoint(35.0, 135.8), "Kyoto", "Japan"), Triple(GeoPoint(35.1, 135.8), "Kyoto", "Japan"), Triple(berlin, "Berlin", "Germany"))
+    rest()
+    assertEquals(2, map.state.value.index!!.markers.size)
+  }
+
   @Test
   fun `a list that cannot be read says so`() = runTest {
     val map = map()

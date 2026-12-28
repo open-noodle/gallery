@@ -1,7 +1,5 @@
 # Hardware-accelerated machine learning
 
-import ComposeBuilder from '/docs/partials/_compose-builder.mdx';
-
 This feature allows you to use a GPU to accelerate machine learning tasks, such as Smart Search and Facial Recognition, while reducing CPU load.
 As this is a new feature, it is still experimental and may not work on all systems.
 
@@ -91,8 +89,6 @@ You do not need to redo any machine learning jobs after enabling hardware accele
 
 ## Setup
 
-<ComposeBuilder />
-
 1. If you do not already have it, download the latest [`hwaccel.ml.yml`][hw-file] file and ensure it's in the same folder as the `docker-compose.yml`.
 2. In `immich-machine-learning`, add one of `-[armnn, cuda, rocm, openvino, rknn]` to the `image` section's tag at the end of the line.
 3. Still in the `docker-compose.yml` under `immich-machine-learning`, uncomment the `extends` section and change `cpu` to the appropriate backend.
@@ -163,7 +159,7 @@ This approach can be used to simply specify a particular device as well. For exa
 
 Note that you should increase job concurrencies to increase overall utilization and more effectively distribute work across multiple GPUs. Additionally, each GPU must be able to load all models. It is not possible to distribute a single model to multiple GPUs that individually have insufficient VRAM, or to delegate a specific model to one GPU.
 
-[hw-file]: https://github.com/open-noodle/gallery/releases/latest/download/hwaccel.ml.yml
+[hw-file]: https://raw.githubusercontent.com/open-noodle/gallery/v6/docker/hwaccel.ml.yml
 [nvct]: https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html
 
 ## Tips

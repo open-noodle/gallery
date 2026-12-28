@@ -10,6 +10,7 @@ import de.opennoodle.gallery.core.model.RowKey
 import de.opennoodle.gallery.core.api.CollectionUser
 import de.opennoodle.gallery.core.api.Person
 import de.opennoodle.gallery.core.api.PersonRef
+import de.opennoodle.gallery.core.api.MapMarkers
 import de.opennoodle.gallery.core.api.Place
 import de.opennoodle.gallery.core.api.Space
 import de.opennoodle.gallery.core.api.SpaceMember
@@ -110,6 +111,24 @@ class ListListsTest {
     assertEquals(listOf("Kyoto"), placesMatching(all, "kyto").map { it.city })
     assertEquals(listOf("Zürich"), placesMatching(all, "zurich").map { it.city })
     assertEquals(4, placesMatching(all, "").size)
+  }
+
+  @Test
+  fun `the map finds the cities and countries of its photos, and keeps those taken there`() {
+    fun photos(vararg at: Pair<String?, String?>) = MapMarkers(
+      at.size, LongArray(at.size) { it + 1L }, DoubleArray(at.size), DoubleArray(at.size), BooleanArray(at.size), Array(at.size) { at[it].first }, Array(at.size) { at[it].second },
+    )
+    val all = photos("Lisbon" to "Portugal", "Porto" to "Portugal", "Kyoto" to "Japan", null to null, null to "Japan")
+    fun rows(typed: String) = markersIn(all, mapPlacesMatching(all, typed)).let { found -> List(found.size) { found.row(it).low } }
+    assertNull("nothing typed", mapPlacesMatching(all, "  "))
+    assertEquals("those without a place too", listOf(1L, 2L, 3L, 4L, 5L), rows(""))
+    assertEquals(setOf("Portugal"), mapPlacesMatching(all, "portugl"))
+    assertEquals(listOf(1L, 2L), rows("portugl"))
+    assertEquals("a country without its city", listOf(3L, 5L), rows("japan"))
+    assertEquals(listOf(3L), rows("kyto"))
+    assertEquals("no place is not the same as nothing typed", emptySet<String>(), mapPlacesMatching(all, "dog"))
+    assertEquals(emptyList<Long>(), rows("dog"))
+    assertEquals(listOf("Lisbon", "Porto"), markersIn(all, setOf("Portugal")).let { found -> List(found.size) { found.city(it) } })
   }
 
   @Test

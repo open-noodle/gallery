@@ -189,6 +189,56 @@ final class ListSearchTests: XCTestCase {
     XCTAssertTrue(shows("Paris"))
   }
 
+  // MARK: Pages that are no list of the bar
+
+  /// The map searches itself, drawn as its list of places in sight: a country far away brings its city into
+  /// sight; what is no place offers the whole Library; ✕ gives back the places seen before, still on the map. It starts beside
+  /// the date line, where a map that comes back by its bounds shows the whole earth.
+  func testMapNarrowsAndStays() {
+    launch(["-bar", "photos,places,library,search", "-placesList", "YES", "-mapList", "1"])
+    tap("Places")
+    XCTAssertTrue(shows("Lisbon", timeout: 10))
+    tap("Map")
+    XCTAssertTrue(app.navigationBars["Map"].waitToExist(timeout: 10), "the map opened")
+    settleScreen(2)
+    XCTAssertTrue(shows("Suva", timeout: 10) && gone("Lisbon"), "the map starts in Fiji")
+    openSearch("Search places")
+    field.typeText("portugal")
+    XCTAssertTrue(shows("Lisbon", timeout: 10) && gone("Suva"), "the map goes to the country")
+    XCTAssertTrue(app.navigationBars["Map"].exists, "still on the map")
+    XCTAssertFalse(id("map-search-everywhere").exists)
+    field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 8) + "zzzz")
+    XCTAssertTrue(id("map-search-everywhere").waitToExist(timeout: 5), "no place: the Library is offered")
+    close()
+    XCTAssertTrue(shows("Suva", timeout: 10) && gone("Lisbon"), "back where it was")
+    XCTAssertTrue(app.navigationBars["Map"].exists)
+  }
+
+  /// A space's albums search themselves with the same field; ✕ gives them back.
+  func testSpaceAlbumsFilter() {
+    launch([])
+    tap("Spaces")
+    // Further down the list than the first screen.
+    let family = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == 'space' AND label BEGINSWITH 'Family'")).firstMatch
+    XCTAssertTrue(family.waitToExist(timeout: 10), "no space to open")
+    for _ in 0..<4 where !family.isHittable { app.swipeUp() }
+    settleScreen(1)
+    family.tap()
+    let all = app.buttons["all-albums"].firstMatch
+    XCTAssertTrue(all.waitToExist(timeout: 15))
+    all.tapWhenStill()
+    let albums = app.descendants(matching: .any).matching(identifier: "space-album")
+    XCTAssertTrue(albums.firstMatch.waitToExist(timeout: 10))
+    let before = albums.count
+    openSearch("Search albums")
+    field.typeText("hike")
+    settleScreen(1)
+    XCTAssertTrue(shows("Hikes") && albums.count < before, "only the album named")
+    close()
+    settleScreen(1)
+    XCTAssertEqual(albums.count, before, "every album back")
+  }
+
   // MARK: ✕ gives the list back where it stood
 
   /// The albums of a long list, scrolled down: after a search and ✕ the same albums are at the top.

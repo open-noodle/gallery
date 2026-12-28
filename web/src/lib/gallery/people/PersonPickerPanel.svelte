@@ -25,6 +25,7 @@
   `onSelect`; only the presentation is shared.
   */
   type Props = {
+    title?: string;
     candidates: PickerCandidate[];
     isLoading?: boolean;
     emptyLabel: string;
@@ -55,6 +56,7 @@
   };
 
   let {
+    title = $t('select_face'),
     candidates,
     isLoading = false,
     emptyLabel,
@@ -101,7 +103,7 @@
         aria-label={$t('back')}
         onclick={onClose}
       />
-      <p class="flex text-lg text-immich-fg dark:text-immich-dark-fg">{$t('select_face')}</p>
+      <p class="flex text-lg text-immich-fg dark:text-immich-dark-fg">{title}</p>
     </div>
     {#if headerActions}
       <div class="flex justify-end gap-2">

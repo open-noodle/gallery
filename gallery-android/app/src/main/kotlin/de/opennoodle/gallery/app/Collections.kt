@@ -116,7 +116,7 @@ fun CollectionsDestination(route: Route, id: Int, core: AppCore, model: MainView
       // Leaving a space closes its page too, without reading it again.
       model.navigate { nav -> nav.leave(nav.pages.lastOrNull { it.route == Route.Space(route.space) }?.id ?: id) }
     }
-    is Route.SpaceAlbums -> SpaceAlbumsPage(space(route.space), route.folder, core.collections, core.appSettings, pictures, hooks, leave)
+    is Route.SpaceAlbums -> SpaceAlbumsPage(space(route.space), route.folder, core.collections, core.appSettings, pictures, hooks, core.listSearch, leave)
     is Route.SpaceAlbum -> {
       val photos = remember(core, route) { spaceAlbumPhotos(scope, port, route.space, route.album, core.accountKey, core.selections) }
       val shown = space(route.space)

@@ -67,6 +67,7 @@ import { StackService } from 'src/services/stack.service.js';
 import { TagService } from 'src/services/tag.service.js';
 import { TimelineService } from 'src/services/timeline.service.js';
 import { ViewService } from 'src/services/view.service.js';
+import { upsertTags } from 'src/utils/tag.js';
 import { newMediumService } from 'test/medium.factory.js';
 import { factory, newUuid } from 'test/small.factory.js';
 import { getKyselyDB } from 'test/utils.js';
@@ -285,6 +286,12 @@ const seed = async () => {
   const tagOwn = await newTag('tagOwn', owner.id, [ownAsset]);
   const tagSpace = await newTag('tagSpace', owner.id, [spaceAsset, spaceLocked, libraryAsset]);
   await newTag('tagEditor', spaceEditor.id, [editorAsset]);
+  // A tag one level down on a space photo (#891): the filter lists name its parent to whoever sees the photo, and the
+  // parent, which tags no photo itself, reaches no one else.
+  const [tagNested] = await upsertTags(ctx.get(TagRepository), { userId: owner.id, tags: ['tagParent/tagNested'] });
+  label('tagNested', tagNested.id);
+  label('tagParent', (await ctx.get(TagRepository).getByValue(owner.id, 'tagParent'))!.id);
+  await ctx.newTagAsset({ tagIds: [tagNested.id], assetIds: [spaceAsset] });
 
   const newMemory = async (name: string, ownerId: string, assetIds: string[], rule = false) => {
     const { memory } = await ctx.newMemory(
@@ -405,6 +412,8 @@ const sorted = (values: Iterable<string>) => [...values].toSorted();
 const labelsOf = (items: Array<{ id: string }>) => sorted(items.map(({ id }) => name(id)));
 const assetList = (items: Array<{ id: string; isFavorite?: boolean }>) =>
   sorted(items.map(({ id, isFavorite }) => `${name(id)}${isFavorite ? '*' : ''}`));
+// A timeline cell's asset list, or its refusal.
+const assetsOf = (cell: unknown) => (typeof cell === 'string' ? cell : (cell as { assets: string[] }).assets);
 // Fixture strings carry the asset label (`city-<label>`, `/oracle/<label>/...`), so they map back to labels.
 const fromFixture = (value: string | null) =>
   value?.replaceAll(/^(city|state|country|make|model)-|^\/oracle\/|\/$/g, '');
@@ -504,6 +513,10 @@ describe('viewer-scope RBAC oracle', () => {
         tagId: tagSpace,
         visibility: AssetVisibility.Timeline,
       }),
+      // What the Tags page sends since #1530: visibility unset, so the caller's own archived photos stay under a tag.
+      tagPageSpaceAnyVisibility: (auth: Auth) => ({ userId: me(auth), withSharedSpaces: true, tagId: tagSpace }),
+      shared: (auth: Auth) => ({ userId: me(auth), withSharedSpaces: true, visibility: AssetVisibility.Timeline }),
+      sharedAnyVisibility: (auth: Auth) => ({ userId: me(auth), withSharedSpaces: true }),
       partnerTimeline: () => ({ userId: owner, visibility: AssetVisibility.Timeline }),
       space: () => ({ spaceId: space }),
       spaceFavorites: () => ({ spaceId: space, isFavorite: true }),
@@ -528,6 +541,31 @@ describe('viewer-scope RBAC oracle', () => {
         ({ count, items }) => ({ count, assets: assetList(items) }),
       ),
     );
+
+    // #1530: with shared spaces and visibility unset, what the timeline-visibility request shows plus exactly the
+    // caller's own archived photos (the world's two archived photos are the owner's), never another owner's.
+    // #647: the Tags page still shows a member the space's photos under the owner's tag.
+    for (const [actor, cells] of Object.entries(result)) {
+      const auth = world.actors[actor as keyof typeof world.actors];
+      const ownsArchive = auth.user.id === owner && !auth.sharedLink;
+      const timeline = assetsOf(cells.shared);
+      const unset = assetsOf(cells.sharedAnyVisibility);
+      if (typeof timeline === 'string' || typeof unset === 'string') {
+        expect({ actor, unset }).toEqual({ actor, unset: timeline });
+      } else {
+        // `*` marks the caller's favourite; ownArchived is the owner's.
+        const added = unset.filter((asset) => !timeline.includes(asset)).map((asset) => asset.replace(/\*$/, ''));
+        expect({ actor, added }).toEqual({
+          actor,
+          added: ownsArchive ? ['ownArchived', 'spaceArchived'] : [],
+        });
+        expect({ actor, dropped: timeline.filter((asset) => !unset.includes(asset)) }).toEqual({ actor, dropped: [] });
+      }
+      expect({ actor, tagPage: assetsOf(cells.tagPageSpaceAnyVisibility) }).toEqual({
+        actor,
+        tagPage: assetsOf(cells.tagPageSpace),
+      });
+    }
     expect(result).toMatchSnapshot();
   });
 
@@ -666,7 +704,7 @@ describe('viewer-scope RBAC oracle', () => {
     const { owner, space, ownAlbum, spaceAlbum } = world.ids;
     const variants: Record<string, (auth: Auth) => SearchOptionsRequestDto> = {
       photos: () => ({ withSharedSpaces: true, withPartners: true, visibility: AssetVisibility.Timeline }),
-      // refused by /timeline/buckets (withSharedSpaces needs a visibility), so refused here too
+      // visibility unset: own archive plus the spaces as the timeline shows them, as /timeline/buckets does (#1530)
       shared: () => ({ withSharedSpaces: true }),
       sharedFavorites: () => ({ withSharedSpaces: true, visibility: AssetVisibility.Timeline, isFavorite: true }),
       favorites: () => ({ isFavorite: true }),

@@ -35,6 +35,15 @@ extension Transaction {
     try execute("UPDATE shared_space_album_link SET show_in_timeline = ?3 WHERE space_id = ?1 AND album_id = ?2", space, album, show)
   }
 
+  /// In the timeline of `user` alone.
+  public func patchAlbumShownInTimeline(space: RemoteId, album: RemoteId, of user: RemoteId, _ show: Bool) throws {
+    if show {
+      try execute("DELETE FROM shared_space_album_hidden WHERE space_id = ?1 AND album_id = ?2 AND user_id = ?3", space, album, user)
+    } else {
+      try upsert(.sharedSpaceAlbumHidden, space, album, user)
+    }
+  }
+
   /// Nil is the top.
   public func patchAlbumMoved(space: RemoteId, album: RemoteId, folder: RemoteId?) throws {
     try execute("UPDATE shared_space_album_link SET folder_id = ?3 WHERE space_id = ?1 AND album_id = ?2", space, album, folder)

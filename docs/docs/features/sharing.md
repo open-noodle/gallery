@@ -24,7 +24,8 @@ The **Add photos** picker has the same filters, so you can pick out a narrow set
 
 #### Mobile app
 
-<img src={require('./img/shared-album-mobile.webp').default} width='33%' title='Shared album option' />
+Open the album in the app and share it from there, inviting people as editors or viewers. See
+[Albums in the native apps](/features/native-apps/using-the-apps#albums).
 
 ### Partners
 
@@ -39,7 +40,7 @@ You can create a public link to share a group of photos or videos, or an album, 
 The public shared link is generated with a random URL, which acts as a secret to avoid the link being guessed by unwanted parties, for instance.
 
 ```
-https://my.immich.app/share/JUckRMxlgpo7F9BpyqGk_cZEwDzaU_U5LU5_oNZp1ETIBa9dpQ0b5ghNm_22QVJfn3k
+https://photos.example.com/share/JUckRMxlgpo7F9BpyqGk_cZEwDzaU_U5LU5_oNZp1ETIBa9dpQ0b5ghNm_22QVJfn3k
 ```
 
 ### Creating a public share link

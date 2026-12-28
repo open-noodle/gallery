@@ -40,6 +40,7 @@ describe('buildMapFilterConfig', () => {
       'media',
       'favorites',
       'albums',
+      'aspect',
       'text',
     ]);
   });

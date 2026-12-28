@@ -1,5 +1,6 @@
 package de.opennoodle.gallery.feature.memories
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.test.assertContentDescriptionEquals
@@ -18,6 +19,11 @@ import de.opennoodle.gallery.core.api.MemoryFacts
 import de.opennoodle.gallery.core.api.MemoryKind
 import de.opennoodle.gallery.core.api.MemoryPage
 import de.opennoodle.gallery.core.model.AppError
+import de.opennoodle.gallery.core.rest.search.ListQuery
+import de.opennoodle.gallery.core.rest.search.ListSearch
+import de.opennoodle.gallery.core.rest.search.SearchedList
+import de.opennoodle.gallery.ui.design.shell.LocalPageDock
+import de.opennoodle.gallery.ui.design.shell.PageDock
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -35,8 +41,9 @@ class MemoryListTest {
 
   private lateinit var world: World
   private var backs = 0
+  private val search = ListSearch()
 
-  private fun show(all: MemoryPage = MemoryPage(), saved: MemoryPage = MemoryPage(), restore: Boolean = false, online: Boolean = true): StateRestorationTester? {
+  private fun show(all: MemoryPage = MemoryPage(), saved: MemoryPage = MemoryPage(), restore: Boolean = false, online: Boolean = true, dock: PageDock? = null): StateRestorationTester? {
     val tester = if (restore) StateRestorationTester(compose) else null
     val content: @androidx.compose.runtime.Composable () -> Unit = {
       Window {
@@ -48,7 +55,7 @@ class MemoryListTest {
             it.online.value = online
           }
         }
-        MemoryListPage(world.memories, world.stage, { backs++ })
+        CompositionLocalProvider(LocalPageDock provides dock) { MemoryListPage(world.memories, world.stage, { backs++ }, search = search) }
       }
     }
     if (tester != null) tester.setContent(content) else compose.setContent(content)
@@ -59,6 +66,13 @@ class MemoryListTest {
   private fun card(name: String) = compose.onNodeWithTag("memory:${id(name)}")
   private fun shows(tag: String) = compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
   private val many = (0 until 60).map { memory("m$it", day = LocalDate.of(2025, 10, 7).minusDays(it.toLong())) }
+
+  @Test
+  fun `it stands over the dock, whose Search searches it`() {
+    val dock = PageDock()
+    show(dock = dock)
+    assertTrue(dock.wanted)
+  }
 
   @Test
   fun `each day is its date, a birthday its person, a rule its title`() {
@@ -77,6 +91,35 @@ class MemoryListTest {
     compose.waitForIdle()
     assertEquals(2 to 60, world.stage.play!!.let { it.at to it.memories.size })
     assertNotNull(world.stage.play!!.cards!!.rectOf(id("m2")))
+  }
+
+  @Test
+  fun `a search finds memories by the title a card shows, and looks through the pages not read yet`() {
+    val birthday = memory("b", facts = MemoryFacts(MemoryKind.Birthday, 1990, "Alice"))
+    val lots = (0 until 300).map { memory("m$it", day = LocalDate.of(2025, 10, 7).minusDays(it.toLong())) }
+    show(MemoryPage(lots + birthday, hasMore = true))
+    // Before anything is laid out the page counts as at its end, and asks once by itself.
+    world.memories.asked.clear()
+    search.follow(SearchedList.Memories)
+    compose.waitForIdle()
+    assertEquals("opened, nothing changes yet", emptyList<String>(), world.memories.asked.toList())
+    search.set(ListQuery("alice"))
+    compose.waitForIdle()
+    card("b").assertIsDisplayed()
+    assertTrue(!shows("memory:${id("m0")}"))
+    assertEquals(listOf("more false"), world.memories.asked.toList())
+    card("b").performClick()
+    compose.waitForIdle()
+    assertEquals("it plays among those found", 0 to 1, world.stage.play!!.let { it.at to it.memories.size })
+  }
+
+  @Test
+  fun `a search that finds no memory says so once all are read`() {
+    show(MemoryPage(many))
+    search.follow(SearchedList.Memories)
+    search.set(ListQuery("xyz"))
+    compose.waitForIdle()
+    assertTrue(shows("memories-none"))
   }
 
   @Test

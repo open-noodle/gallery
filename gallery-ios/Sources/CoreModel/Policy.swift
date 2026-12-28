@@ -7,6 +7,8 @@ public enum Capability: CaseIterable, Sendable {
   case albumEditors
   /// Folders for the albums of a space. Declared only: an older Gallery takes a link into a folder and puts it at the top.
   case spaceAlbumFolders
+  /// A member hides one album of a space from their own timeline.
+  case spaceAlbumHiding
   /// Photos that only a PIN shows, from Immich 1.133 on.
   case lockedFolder
   /// An album's owner pins it, and pinned albums are listed first: Immich 4's feature level 4 (`ServerFeatureLevel.albumPinning`).

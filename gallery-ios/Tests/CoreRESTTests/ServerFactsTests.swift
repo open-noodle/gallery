@@ -22,7 +22,7 @@ struct ServerFactsTests {
     #expect(
       try can(facts("gallery-5.11.1")) == [
         .memories, .trash, .map, .declaredSyncTypes, .sharedSpaces, .spaceAlbums, .viewerFavorites, .albumEditors, .spaceAlbumFolders,
-        .lockedFolder,
+        .spaceAlbumHiding, .lockedFolder,
       ])
     #expect(
       try can(facts("gallery-5.2.0")) == [.memories, .trash, .map, .sharedSpaces, .spaceAlbums, .albumEditors, .lockedFolder],
@@ -52,6 +52,16 @@ struct ServerFactsTests {
     #expect(!folders(ServerVersion(5, 11, 1), ["SharedSpacesV1", "SharedSpaceAlbumsV1"]))
     let noAlbums = ServerFacts(version: ServerVersion(5, 11, 1), features: ServerFeatures(syncRequestTypes: ["SharedSpacesV1", "SharedSpaceAlbumFoldersV1"]))
     #expect(!SpaceContext(noAlbums.capabilities).hasAlbumFolders, "folders without albums in spaces lead nowhere")
+  }
+
+  /// As the sync asks for them (`requestTypes`): a server that takes the call and never says what is hidden would undo it.
+  @Test func anAlbumOfASpaceCanBeHiddenWhereDeclaredAndFrom56WhereNothingIs() {
+    func hiding(_ version: ServerVersion, _ types: Set<String>?) -> Bool {
+      ServerFacts(version: version, features: ServerFeatures(syncRequestTypes: types)).capabilities.contains(.spaceAlbumHiding)
+    }
+    #expect(hiding(ServerVersion(5, 6, 0), nil) && !hiding(ServerVersion(5, 5, 9), nil))
+    #expect(hiding(ServerVersion(5, 3, 0), ["SharedSpaceAlbumHiddensV1"]) && !hiding(ServerVersion(5, 11, 1), ["SharedSpaceAlbumsV1"]))
+    #expect(!hiding(ServerVersion(4, 0, 0), nil), "stock Immich")
   }
 
   @Test func aDeclarationBeatsTheVersionBothWaysAndAnEmptyOneIsOne() {

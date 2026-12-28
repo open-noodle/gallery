@@ -127,6 +127,31 @@ import Testing
     #expect(LibraryModel.shown(albums).map(\.id) == ["r", "a", "b"])
   }
 
+  @Test func noDeviceAlbumsAreCountedBeforeTheFirstReadEnded() async {
+    var s = LibraryServices(open: { _ in Source(state: .loading) }, strings: strings)
+    let index = LiveValue(IndexStatus(access: .full))
+    s.deviceAlbums = { AsyncThrowingStream { $0.yield([]); $0.finish() } }
+    s.deviceIndex = index
+    let model = LibraryModel(s)
+    let task = Task { await model.run() }
+    for _ in 0..<200 where model.deviceAlbums == nil { try? await Task.sleep(for: .milliseconds(5)) }
+    #expect(model.deviceAlbumCount == nil)
+    index.update { $0.phase = .upToDate; $0.completedAt = 1 }
+    for _ in 0..<200 where model.deviceAlbumCount == nil { try? await Task.sleep(for: .milliseconds(5)) }
+    #expect(model.deviceAlbumCount == 0)
+    task.cancel()
+    await task.value
+  }
+
+  /// The device albums' search, by the name a row shows.
+  @Test func deviceAlbumsAreFoundByName() {
+    let s = StringCatalog.shared.strings(.english)
+    let albums = [DeviceAlbum(id: "r", name: "", kind: .library, count: 9), DeviceAlbum(id: "b", name: "Beach", kind: .user, count: 2)]
+    #expect(LibraryModel.matching(albums, "", s).map(\.id) == ["r", "b"])
+    #expect(LibraryModel.matching(albums, "beech", s).map(\.id) == ["b"])
+    #expect(LibraryModel.matching(albums, "device", s).map(\.id) == ["r"])
+  }
+
   /// The trash is there where the server keeps one; unknown is absent.
   @Test func theTrashOnlyWhereTheServerKeepsOne() {
     let box = Box()

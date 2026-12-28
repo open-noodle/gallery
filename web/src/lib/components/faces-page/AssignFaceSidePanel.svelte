@@ -1,5 +1,6 @@
 <script lang="ts">
   import { maximumLengthSearchPeople, timeBeforeShowLoadingSpinner } from '#lib/constants.ts';
+  import CreateNamedPersonButton from '#lib/gallery/people/CreateNamedPersonButton.svelte';
   import { type PickerCandidate } from '#lib/gallery/people/PersonPickerGrid.svelte';
   import PersonPickerPanel from '#lib/gallery/people/PersonPickerPanel.svelte';
   import { loadOwnedPickerPeople, searchOwnedPickerPeople } from '#lib/gallery/people/owned-picker-people.ts';
@@ -19,11 +20,13 @@
     assetId: string;
     assetType: AssetTypeEnum;
     onClose: () => void;
-    onCreatePerson: (featurePhoto: string | null) => void;
+    onCreatePerson: (featurePhoto: string | null, name?: string) => void;
     onReassign: (person: PersonResponseDto) => void;
+    /** Gallery: opened from "Add a name" in the info panel, for a face or for the whole unnamed person. */
+    naming?: 'face' | 'person';
   }
 
-  let { editedFace, assetId, assetType, onClose, onCreatePerson, onReassign }: Props = $props();
+  let { editedFace, assetId, assetType, onClose, onCreatePerson, onReassign, naming }: Props = $props();
 
   let allPeople: PersonResponseDto[] = $state([]);
 
@@ -151,20 +154,21 @@
     handlePromiseError(loadPeople());
   });
 
-  const handleCreatePerson = async () => {
+  const handleCreatePerson = async (name?: string) => {
     const timeout = setTimeout(() => (isShowLoadingNewPerson = true), timeBeforeShowLoadingSpinner);
 
     const newFeaturePhoto = await zoomImageToBase64(editedFace, assetId, assetType, assetViewerManager.imgRef);
 
-    onCreatePerson(newFeaturePhoto);
+    onCreatePerson(newFeaturePhoto, name);
 
     clearTimeout(timeout);
     isShowLoadingNewPerson = false;
-    onCreatePerson(newFeaturePhoto);
+    onCreatePerson(newFeaturePhoto, name);
   };
 </script>
 
 <PersonPickerPanel
+  title={naming && $t('add_a_name')}
   candidates={showPeopleCandidates}
   isLoading={isShowLoadingPeople || isShowLoadingSearch}
   emptyLabel={$t('no_people_found')}
@@ -175,19 +179,28 @@
   onQueryChange={(query) => handlePromiseError(runSearch(query))}
 >
   {#snippet headerActions()}
-    {#if !isShowLoadingNewPerson}
+    {#if naming}
+      <!-- Naming always takes a name, so there is no "create without one". -->
+    {:else if !isShowLoadingNewPerson}
       <IconButton
         color="secondary"
         variant="ghost"
         shape="round"
         icon={mdiPlus}
         aria-label={$t('create_new_person')}
-        onclick={handleCreatePerson}
+        onclick={() => handleCreatePerson()}
       />
     {:else}
       <div class="flex place-content-center place-items-center">
         <LoadingSpinner />
       </div>
     {/if}
+  {/snippet}
+  {#snippet searchActions()}
+    <CreateNamedPersonButton
+      name={searchName}
+      label={naming === 'person' ? $t('save') : undefined}
+      onCreate={(name) => handleCreatePerson(name)}
+    />
   {/snippet}
 </PersonPickerPanel>

@@ -229,4 +229,75 @@ import UIMotion
     model.endSearch()
     #expect(!model.isSearching && model.search.isEmpty && model.shown == before)
   }
+
+  // MARK: the map's search
+
+  private static func marker(_ n: Int64, _ lat: Double, _ lon: Double, _ city: String?, _ country: String?) -> MapMarker {
+    MapMarker(
+      row: RowKey(low: n), asset: RemoteId(high: 5, low: UInt64(n)), latitude: lat, longitude: lon, city: city, country: country)
+  }
+
+  private static let travels = [
+    marker(1, 38.7, -9.1, "Lisbon", "Portugal"), marker(2, 41.15, -8.6, "Porto", "Portugal"), marker(3, 35, 135.8, "Kyoto", "Japan"),
+    marker(4, 0, 0, nil, nil),
+  ]
+
+  /// Given the map searched, then its pins, the count, the places in sight and the places listed are of what was found, and the
+  /// map goes there; ended, everything is back and so is the map.
+  @Test func aSearchNarrowsTheWholeMapAndEndingItBringsItBack() async {
+    let library = Library(markers: Self.travels)
+    let map = MapModel(services(library))
+    map.appear()
+    let start = MapBounds(south: 30, west: 100, north: 60, east: 150)
+    await until("read") { map.markers.value?.count == 4 }
+    map.show(start, zoom: 3)
+    map.startSearch()
+    #expect(map.isSearching && map.places == nil && map.markers.value?.count == 4, "opened, nothing changes yet")
+    map.search = "portugl"
+    await until("narrowed") { map.places == ["Portugal"] }
+    #expect(map.markers.value?.map(\.row.low) == [1, 2])
+    #expect(map.clusters.isEmpty, "none of them is in sight yet")
+    await until("the map goes to them") { map.aim?.at == .found(MapBounds(south: 38.7, west: -9.1, north: 41.15, east: -8.6)) }
+    map.show(.world, zoom: 1)
+    await until("listed") { map.areaCount == 2 }
+    #expect(map.groups.map(\.city) == ["Lisbon", "Porto"])
+    #expect(library.asked.withLock { $0.count } == 1, "a search reads nothing anew")
+    map.endSearch()
+    await until("all of them again") { map.markers.value?.count == 4 }
+    #expect(map.aim?.at == .back && !map.isSearching && map.search.isEmpty && map.places == nil)
+  }
+
+  /// Given a word that is no place, then the map says that no place matches and offers the Library, with what was typed; it stays
+  /// where it is.
+  @Test func whatIsNoPlaceIsOfferedToTheLibrary() async {
+    var s = services(Library(markers: Self.travels))
+    s.styles = { MapStyles(light: "https://tiles.example/l.json", dark: nil, isOff: false) }
+    let map = MapModel(s)
+    var asked: [String] = []
+    map.hooks.searchEverywhere = { asked.append($0) }
+    map.appear()
+    await until("read") { map.markers.value?.count == 4 }
+    map.startSearch()
+    #expect(!map.offersEverywhere)
+    map.search = "dog"
+    await until("nothing found") { map.places == [] }
+    #expect(map.note == "No places match" && map.offersEverywhere && map.markers.value?.isEmpty == true)
+    try? await Task.sleep(for: MapModel.rest + .milliseconds(100))
+    #expect(map.aim == nil)
+    map.hooks.searchEverywhere?(map.search)
+    #expect(asked == ["dog"])
+  }
+
+  /// Given a search, when the photos are read again, then what was typed still narrows them.
+  @Test func aSearchLastsOverANewRead() async {
+    let map = MapModel(services(Library(markers: Self.travels)))
+    map.appear()
+    await until("read") { map.markers.value?.count == 4 }
+    map.startSearch()
+    map.search = "kyoto"
+    await until("narrowed") { map.markers.value?.count == 1 }
+    map.choose { $0.withPartners = true }
+    await until("read again") { map.markers.value?.count == 1 }
+    #expect(map.places == ["Kyoto"])
+  }
 }

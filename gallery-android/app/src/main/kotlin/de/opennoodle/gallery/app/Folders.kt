@@ -41,5 +41,5 @@ fun FolderDestination(route: Route.Folder, core: AppCore, model: MainViewModel, 
       { id: RemoteId -> model.navigate { it.push(Route.Asset(id)) } }.takeIf { Registry.canOpen(Route.Asset(RemoteId(0, 0))) },
     )
   }
-  FolderPage(folder, pictures, actions, leave)
+  FolderPage(folder, pictures, actions, leave, search = core.listSearch)
 }

@@ -37,6 +37,7 @@ import { SmartFacetRepository } from 'src/gallery/repositories/smart-facet.repos
 import { SpaceAlbumRepository } from 'src/gallery/repositories/space-album.repository.js';
 import { SpatialSceneRepository } from 'src/gallery/repositories/spatial-scene.repository.js';
 import { StorageUsageRepository } from 'src/gallery/repositories/storage-usage.repository.js';
+import { SwitchToImmichRepository } from 'src/gallery/repositories/switch-to-immich.repository.js';
 import { VideoFaceRepository } from 'src/gallery/repositories/video-face.repository.js';
 import { VideoTrimRepository } from 'src/gallery/repositories/video-trim.repository.js';
 import { AssetVisibilityTransitionService } from 'src/gallery/services/asset-visibility-transition.service.js';
@@ -54,6 +55,7 @@ import { RuleMemoryService } from 'src/gallery/services/rule-memory.service.js';
 import { SpatialSceneService } from 'src/gallery/services/spatial-scene.service.js';
 import { StorageTemplateS3Service } from 'src/gallery/services/storage-template-s3.service.js';
 import { StorageUsageService } from 'src/gallery/services/storage-usage.service.js';
+import { SwitchToImmichService } from 'src/gallery/services/switch-to-immich.service.js';
 import { VideoFaceService } from 'src/gallery/services/video-face.service.js';
 import { VideoTrimService } from 'src/gallery/services/video-trim.service.js';
 import { BackupStoreResolver } from 'src/gallery/utils/backup-store.js';
@@ -134,6 +136,7 @@ export const galleryRepositories = [
   CleanupRepository,
   SpatialSceneRepository,
   StorageUsageRepository,
+  SwitchToImmichRepository,
   GalleryDuplicateRepository,
   GalleryAssetRepository,
   GalleryPersonRepository,
@@ -170,6 +173,7 @@ export const galleryServices = [
   StorageMigrationService,
   StorageTemplateS3Service,
   StorageUsageService,
+  SwitchToImmichService,
   UserGroupService,
   RuleMemoryService,
   VideoTrimService,

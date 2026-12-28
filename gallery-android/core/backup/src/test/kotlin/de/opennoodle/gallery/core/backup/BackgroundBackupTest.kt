@@ -83,13 +83,19 @@ class BackgroundBackupTest : BackupTest() {
     setUp(me)
     index()
     syncs()
+    val holds = CountDownLatch(1)
     cloud.before = {
-      if (it.isUpload()) Thread.sleep(20)
+      if (it.isUpload()) {
+        holds.awaitLong()
+        Thread.sleep(20)
+      }
       null
     }
     show(true)
     begin(visible = true)
-    ticking("the job runs") { RunKind.Upload in background.running.value }
+    // Begun is not enough: it looks at the phone and the network first, and left before it holds the uploader, the upload stops.
+    ticking("the job holds the uploader") { RunReason.Job in engine.heldFor.value }
+    holds.countDown()
     until("some") { names().size in 1..20 }
     val before = uploads().size
     show(false)

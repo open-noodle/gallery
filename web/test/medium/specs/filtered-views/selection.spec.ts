@@ -46,7 +46,7 @@ const actions = {
 } satisfies Record<string, Action>;
 
 const rows: Array<{ page: FilteredPage; action: keyof typeof actions; expected: Expected }> = [
-  // Gallery: favorites and tags list the timeline only, with the spaces' photos.
+  // Gallery: favorites lists the timeline only, with the spaces' photos.
   { page: 'favorites', action: 'archive', expected: 'leaves' },
   { page: 'favorites', action: 'trash', expected: 'leaves' },
   { page: 'favorites', action: 'lock', expected: 'leaves' },
@@ -58,7 +58,7 @@ const rows: Array<{ page: FilteredPage; action: keyof typeof actions; expected: 
   { page: 'person', action: 'trash', expected: 'leaves' },
   { page: 'person', action: 'lock', expected: 'leaves' },
   { page: 'tag', action: 'favorite', expected: 'stays' },
-  { page: 'tag', action: 'archive', expected: 'leaves' },
+  { page: 'tag', action: 'archive', expected: 'stays' },
   { page: 'tag', action: 'trash', expected: 'leaves' },
   { page: 'tag', action: 'lock', expected: 'leaves' },
   { page: 'folder', action: 'favorite', expected: 'stays' },

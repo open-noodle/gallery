@@ -55,6 +55,9 @@ import de.opennoodle.gallery.core.api.linkAccess
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.rest.links.SharedLink
 import de.opennoodle.gallery.core.rest.links.SharedLinks
+import de.opennoodle.gallery.core.rest.search.ListMatch
+import de.opennoodle.gallery.core.rest.search.ListSearch
+import de.opennoodle.gallery.core.rest.search.SearchedList
 import de.opennoodle.gallery.feature.sharing.Content
 import de.opennoodle.gallery.feature.sharing.LastKnown
 import de.opennoodle.gallery.feature.sharing.MissingNote
@@ -70,12 +73,15 @@ import de.opennoodle.gallery.feature.sharing.content
 import de.opennoodle.gallery.feature.sharing.now
 import de.opennoodle.gallery.ui.design.components.Confirm
 import de.opennoodle.gallery.ui.design.components.Icons
+import de.opennoodle.gallery.ui.design.components.aboveDock
+import de.opennoodle.gallery.ui.design.components.dockedListRoom
 import de.opennoodle.gallery.ui.design.components.Press
 import de.opennoodle.gallery.ui.design.components.RoundButton
 import de.opennoodle.gallery.ui.design.components.focusRing
 import de.opennoodle.gallery.ui.design.components.pressed
 import de.opennoodle.gallery.ui.design.strings.LocalStrings
 import de.opennoodle.gallery.ui.design.strings.S
+import de.opennoodle.gallery.ui.design.strings.Strings
 import de.opennoodle.gallery.ui.design.strings.tr
 import de.opennoodle.gallery.ui.motion.Haptic
 import de.opennoodle.gallery.ui.motion.LocalHaptics
@@ -90,10 +96,14 @@ interface LinkOutlet {
   fun share(address: String)
 }
 
+/** [search]: the dock's Search, which narrows the links by the title a card shows and by the description. */
 @Composable
 fun SharedLinksScreen(
   links: SharedLinks, context: CollectionContext, outlet: LinkOutlet, pictures: SharingPictures, onOpen: (RemoteId) -> Unit, onBack: () -> Unit, modifier: Modifier = Modifier,
+  search: ListSearch? = null,
 ) {
+  val searched = search?.open?.collectAsStateWithLifecycle()?.value?.takeIf { it.list == SearchedList.SharedLinks }?.query?.text
+  val room = dockedListRoom(searched != null)
   val state by links.all.state.collectAsStateWithLifecycle()
   val messages = remember { SnackbarHostState() }
   val scope = rememberCoroutineScope()
@@ -118,19 +128,21 @@ fun SharedLinksScreen(
       say(strings.get(S.shared_link_clipboard_copied_massage))
     }
   }
-  SharingPage(tr(S.shared_link_app_bar_title), onBack, modifier, messages = messages) {
+  SharingPage(tr(S.shared_link_app_bar_title), onBack, modifier, messages = messages, room = room) {
     when (val content = state.content(context.isOnline)) {
       Content.Loading -> SkeletonRows(124.dp)
       is Content.Missing -> MissingNote(content.error, S.shared_links_load_failed, { scope.launch { links.all.refresh() } })
       is Content.Shown -> if (content.value.isEmpty()) {
         Note(SharingIcons.Link, tr(S.you_dont_have_any_shared_links), null, "empty")
       } else {
-        LazyVerticalGrid(
-          GridCells.Adaptive(330.dp), Modifier.fillMaxSize().testTag("links"), contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 4.dp, bottom = bottomRoom()),
+        val found = remember(content.value, searched, strings) { ListMatch.kept(content.value, searched.orEmpty()) { listOf(titleOf(it, strings), it.description) } }
+        if (found.isEmpty()) Note(Icons.Search, tr(S.no_results), null, "links-none", Modifier.aboveDock(room))
+        else LazyVerticalGrid(
+          GridCells.Adaptive(330.dp), Modifier.fillMaxSize().testTag("links"), contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 4.dp, bottom = bottomRoom() + room),
           horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
           content.staleSince?.let { since -> item("last known", span = { GridItemSpan(maxLineSpan) }) { LastKnown(since) } }
-          items(content.value, key = { "${it.id}" }) { link ->
+          items(found, key = { "${it.id}" }) { link ->
             LinkCard(
               link, linkAccess(context) == CollectionAccess.Allowed, pictures, { onOpen(link.id) }, { copy(link) },
               { outlet.addressOf(link)?.let(outlet::share) ?: copy(link) }, { deleting = "${link.id}" },
@@ -159,9 +171,11 @@ internal fun DeleteLink(onDismiss: () -> Unit, onDelete: () -> Unit) =
 
 /** The name of what is shared. */
 @Composable
-internal fun titleOf(link: SharedLink): String = when {
-  link.isOfAlbum -> link.album ?: tr(S.public_album)
-  else -> tr(S.shared_link_individual_shared)
+internal fun titleOf(link: SharedLink): String = titleOf(link, LocalStrings.current)
+
+private fun titleOf(link: SharedLink, strings: Strings): String = when {
+  link.isOfAlbum -> link.album ?: strings.get(S.public_album)
+  else -> strings.get(S.shared_link_individual_shared)
 }
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)

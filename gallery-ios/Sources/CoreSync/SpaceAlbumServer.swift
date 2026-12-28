@@ -19,6 +19,10 @@ struct SpaceAlbumServer: Sendable {
     try await call("PATCH", ["shared-spaces", "\(space)", "albums", "\(album)"], ["showInTimeline": show])
   }
 
+  func showInMyTimeline(_ album: RemoteId, in space: RemoteId, _ show: Bool) async throws {
+    try await call("PATCH", ["shared-spaces", "\(space)", "albums", "\(album)", "me", "timeline"], ["showInTimeline": show])
+  }
+
   /// The folder as the server made it; nil when the answer cannot be read, and the next sync brings it.
   func createFolder(in space: RemoteId, name: String, parent: RemoteId?) async throws -> (id: RemoteId, name: String, createdAt: Int64?)? {
     var body: [String: Any] = ["name": name]

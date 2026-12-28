@@ -1,6 +1,6 @@
 ---
 sidebar_position: 1
-title: Native apps (beta)
+title: Native apps
 ---
 
 export const Shots = ({ children }) => <div className="flex flex-wrap gap-6 items-start my-4">{children}</div>;
@@ -12,16 +12,15 @@ export const Shot = ({ src, caption }) => (
   </figure>
 );
 
-# The native iPhone and Android apps (beta)
+# The native iPhone and Android apps
 
-Gallery has new mobile apps: one written for iPhone and iPad in Swift, and one written for Android in Kotlin. They do what
-the current [mobile app](/features/mobile-app) does, and they are built to stay fast with very large libraries, to back up
+Gallery's mobile apps are native: one written for iPhone and iPad in Swift, and one written for Android in Kotlin. They
+replace the [previous mobile app](/features/mobile-app), and they are built to stay fast with very large libraries, to back up
 reliably in the background, and to tell you plainly when something needs you.
 
-:::info Beta
-The native apps are in beta. They are handed to testers through TestFlight (iPhone and iPad) and Google Play's testing
-track (Android). The versions in the App Store and on Google Play are still the current mobile app, which stays available
-until the native apps replace it.
+:::info In the stores since v6.0.0
+**Noodle Gallery** in the App Store and on Google Play is the native app. If you had the previous app, the update replaces
+it on that device.
 :::
 
 These pages describe the native apps:
@@ -30,30 +29,27 @@ These pages describe the native apps:
 - [Search](/features/native-apps/search): the search field, quick filters and the Filters page.
 - [Backup](/features/native-apps/backup): what is backed up, when, and what the app tells you.
 - [Settings and customising](/features/native-apps/settings): every settings page, and what you can arrange.
-- [FAQ](/features/native-apps/faq): questions from people switching from the current app or from Immich.
+- [FAQ](/features/native-apps/faq): questions from people switching from the previous app or from Immich.
 
 <Shots>
   <Shot src={require('./img/ios-library.webp').default} caption="iPhone: Library" />
   <Shot src={require('./img/android-library.webp').default} caption="Android: Library" />
 </Shots>
 
-## Getting the beta
+## Getting the apps
 
-The native apps are released into the same store apps as the current mobile app, **Noodle Gallery**. When you are a
-tester, your next update from TestFlight or from Google Play's testing track is the native app, and it replaces the current
-app on that device.
-
-- **iPhone and iPad:** join the TestFlight beta: **[TestFlight invitation link to be added]**.
-- **Android:** join the testing track on Google Play: **[Google Play testing link to be added]**.
+- **iPhone and iPad:** [Noodle Gallery on the App Store](https://apps.apple.com/us/app/noodle-gallery/id6761776289).
+- **Android:** [Noodle Gallery on Google Play](https://play.google.com/store/apps/details?id=de.opennoodle.gallery), or the
+  APK attached to each [GitHub release](https://github.com/open-noodle/gallery/releases) that includes one.
 
 |                 | Needs                                                                                                                                      |
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
 | iPhone and iPad | iOS 26.5 or later. Uploads that iOS runs while the app is closed need iOS 27 (see [Backup](/features/native-apps/backup#iphone-and-ipad)). |
 | Android         | Android 11 or later.                                                                                                                       |
 
-## Switching from the current app
+## Switching from the previous app
 
-The native app is a new app inside, so nothing is carried over from the current app on your phone:
+The native app is a new app inside, so nothing is carried over from the previous app on your phone:
 
 1. **Sign in again.** Enter your server address and sign in, as on a new phone. Your photos, albums and Spaces are on the
    server and appear as soon as the app has synced.
@@ -66,13 +62,15 @@ The native app is a new app inside, so nothing is carried over from the current 
 
 Settings such as the theme or the photo grid are also new, so set them again in [Settings](/features/native-apps/settings).
 
-### Going back to the current app
+### Going back to the previous app
 
-Nothing on your server changes when you switch, so you can go back at any time:
+Nothing on your server changes when you switch. The stores no longer offer the previous app, so whether you can go back
+depends on the phone:
 
-- **iPhone and iPad:** delete the beta app, then install Noodle Gallery from the App Store.
-- **Android:** leave the testing programme on the app's Google Play page, uninstall the app, then install Noodle Gallery
-  from Google Play again. Android does not install an older build over a newer one, so the uninstall is needed.
+- **iPhone and iPad:** there is no way back to the previous app.
+- **Android:** uninstall the app, then install the APK from [v5.11.1](https://github.com/open-noodle/gallery/releases/tag/v5.11.1), the last release that came with the previous
+  app. Android does not install an older build over a newer one, so the uninstall is needed. The previous app gets no more
+  updates.
 
 Deleting the app removes only what it kept on the phone (its sign-in, its settings and its cached thumbnails). The photos in
 your phone's own library stay where they are.

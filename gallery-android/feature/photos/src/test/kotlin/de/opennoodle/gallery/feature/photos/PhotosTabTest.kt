@@ -9,6 +9,8 @@ import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -259,6 +261,21 @@ class PhotosTabTest {
     compose.waitForIdle()
     assertFalse(host.selecting)
     assertNull(back.next)
+  }
+
+  @Test fun `the memories stay while photos are selected, so holding one of the first row selects it alone`() {
+    hooks = PhotosHooks(lane = { Box(Modifier.fillMaxWidth().height(160.dp).testTag("lane")) })
+    show()
+    frames(5)
+    compose.onNodeWithTag("grid").performTouchInput { down(Offset(50f, 300f)) }
+    shadowOf(Looper.getMainLooper()).idleFor(700, TimeUnit.MILLISECONDS)
+    compose.waitForIdle()
+    assertEquals("1 selected", host.title?.text)
+    compose.onNodeWithTag("lane").assertExists()
+    // A finger never rests quite still.
+    compose.onNodeWithTag("grid").performTouchInput { moveBy(Offset(0f, 4f)); up() }
+    compose.waitForIdle()
+    assertEquals("1 selected", host.title?.text)
   }
 
   @Test fun `back ends the selection`() {

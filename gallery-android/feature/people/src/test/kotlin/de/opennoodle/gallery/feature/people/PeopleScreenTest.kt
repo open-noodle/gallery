@@ -1,6 +1,7 @@
 package de.opennoodle.gallery.feature.people
 
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -41,6 +42,8 @@ import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.Capabilities
 import de.opennoodle.gallery.core.model.SpaceRole
 import de.opennoodle.gallery.core.model.collections.CardDensity
+import de.opennoodle.gallery.ui.design.shell.LocalPageDock
+import de.opennoodle.gallery.ui.design.shell.PageDock
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -122,6 +125,14 @@ class PeopleScreenTest {
   private fun actionsOf(person: Person) = face(person).fetchSemanticsNode().config.getOrNull(SemanticsActions.CustomActions).orEmpty().map { it.label }
 
   // Who is there
+
+  @Test
+  fun `it stands over the dock, whose Search searches it`() {
+    val dock = PageDock()
+    compose.setContent { CompositionLocalProvider(LocalPageDock provides dock) { Window { PeopleScreen(state, faces, actions, ofSpace = false) } } }
+    compose.waitForIdle()
+    assertTrue(dock.wanted)
+  }
 
   @Test
   fun `everybody has their own picture, and opens by the profile they are of`() {

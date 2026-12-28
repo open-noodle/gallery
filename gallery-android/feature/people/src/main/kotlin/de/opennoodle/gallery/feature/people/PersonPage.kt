@@ -39,21 +39,26 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.opennoodle.gallery.core.api.Age
 import de.opennoodle.gallery.core.api.AssetDetails
 import de.opennoodle.gallery.core.api.CollectionAccess
 import de.opennoodle.gallery.core.api.Person
+import de.opennoodle.gallery.core.api.PersonFaces
 import de.opennoodle.gallery.core.api.PersonOperation
 import de.opennoodle.gallery.core.api.PersonRef
 import de.opennoodle.gallery.core.api.ageAt
 import de.opennoodle.gallery.core.model.AppError
+import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.RowKey
 import de.opennoodle.gallery.ui.design.components.Icons
 import de.opennoodle.gallery.ui.design.components.LargePage
 import de.opennoodle.gallery.ui.design.components.RoundButton
+import de.opennoodle.gallery.ui.design.components.dockedListRoom
 import de.opennoodle.gallery.ui.design.components.largePageTop
+import de.opennoodle.gallery.ui.design.shell.LocalTitleSlot
 import de.opennoodle.gallery.ui.design.strings.LocalStrings
 import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.tr
@@ -63,7 +68,7 @@ import java.time.format.FormatStyle
 
 /** Somebody: who they are and their photos. */
 @Composable
-fun PersonPage(model: PersonModel, faces: FacePictures, grid: PersonGrid, onBack: () -> Unit, modifier: Modifier = Modifier, onSearch: ((Person) -> Unit)? = null, videos: PersonVideos? = null) {
+fun PersonPage(model: PersonModel, faces: FacePictures, grid: PersonGrid, onBack: () -> Unit, modifier: Modifier = Modifier, videos: PersonVideos? = null) {
   val state by model.state.collectAsStateWithLifecycle()
   PersonScreen(
     state, faces, grid,
@@ -71,13 +76,11 @@ fun PersonPage(model: PersonModel, faces: FacePictures, grid: PersonGrid, onBack
       object : PersonActions {
         override suspend fun name(person: PersonRef, name: String) = model.edits.name(person, name)
         override suspend fun birthday(person: PersonRef, day: LocalDate) = model.edits.birthday(person, day)
+        override suspend fun faces(person: PersonRef, page: Int) = model.edits.faces(person, page)
+        override suspend fun picture(person: PersonRef, face: RemoteId) = model.edits.picture(person, face, faces)
         override suspend fun details(rows: List<RowKey>) = model.photoDetails(rows)
         override fun retry() = model.retry()
         override fun back() = onBack()
-        override fun search(person: Person) {
-          onSearch?.invoke(person)
-        }
-        override val canSearch get() = onSearch != null
       }
     },
     modifier,
@@ -89,16 +92,16 @@ interface PersonActions {
   /** Null when it was done. */
   suspend fun name(person: PersonRef, name: String): AppError?
   suspend fun birthday(person: PersonRef, day: LocalDate): AppError?
+
+  /** Their faces, a page at a time from 1, and one of them made their picture. */
+  suspend fun faces(person: PersonRef, page: Int): PersonFaces = PersonFaces(error = AppError.Unsupported)
+  suspend fun picture(person: PersonRef, face: RemoteId): AppError? = AppError.Unsupported
   suspend fun details(rows: List<RowKey>): List<AssetDetails>
   fun retry()
   fun back()
-
-  /** Search among this person's photos, where [canSearch]. */
-  fun search(person: Person) = Unit
-  val canSearch: Boolean get() = false
 }
 
-private enum class Open { Nothing, Options, Name, Birthday }
+private enum class Open { Nothing, Options, Name, Birthday, Picture }
 
 @Composable
 fun PersonScreen(
@@ -114,17 +117,17 @@ fun PersonScreen(
   var isHeaderGone by rememberSaveable { mutableStateOf(false) }
   val person = state.person
   val access = state.access(PersonOperation.EditName)
+  val dock = dockedListRoom(isSearched = false)
   // The header says the name while it is there; the title once it has gone.
   LargePage(
     if (person != null && isHeaderGone) nameOf(person) else "", actions::back, modifier,
     actions = {
       if (!state.rules.isOnline || isAway(state.details.error)) OfflineMark()
-      if (person != null && actions.canSearch && state.rules.isOnline) RoundButton(Icons.Search, tr(S.search), "person-search") { actions.search(person) }
       if (person != null && access != CollectionAccess.Hidden) RoundButton(PeopleIcons.More, tr(S.show_person_options), "person-more") { open = Open.Options }
     },
   ) {
     Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) {
-      Content(state, faces, grid, actions, today, videos, { isHeaderGone = it }) { open = it }
+      Content(state, faces, grid, actions, today, videos, dock, { isHeaderGone = it }) { open = it }
     }
   }
   // Nothing stays open for somebody who may not any more.
@@ -132,16 +135,18 @@ fun PersonScreen(
     Open.Nothing -> Unit
     Open.Options -> OptionsSheet(
       nameOf(person), person.birthDate != null, access == CollectionAccess.Allowed, { open = Open.Name }, { open = Open.Birthday }, { open = Open.Nothing },
+      onPicture = if (state.access(PersonOperation.EditPicture) == CollectionAccess.Hidden) null else ({ open = Open.Picture }),
     )
     Open.Name -> NameDialog(person.name, { actions.name(person.ref, it) }) { open = Open.Nothing }
     Open.Birthday -> BirthdayDialog(person.birthDate, { actions.birthday(person.ref, it) }, { open = Open.Nothing }, today)
+    Open.Picture -> PictureSheet(person.ref, faces, actions) { open = Open.Nothing }
   }
 }
 
 @Composable
 private fun Content(
-  state: PersonState, faces: FacePictures, grid: PersonGrid, actions: PersonActions, today: LocalDate, videos: PersonVideos?, onHeader: (Boolean) -> Unit,
-  onOpen: (Open) -> Unit,
+  state: PersonState, faces: FacePictures, grid: PersonGrid, actions: PersonActions, today: LocalDate, videos: PersonVideos?, dock: Dp,
+  onHeader: (Boolean) -> Unit, onOpen: (Open) -> Unit,
 ) {
   val person = state.person
   if (person == null) {
@@ -156,19 +161,23 @@ private fun Content(
     }
     return
   }
+  // It stays while the page is searched, as on iOS: nothing moves when Search opens. The title holds the search's count.
+  val isSearched = LocalTitleSlot.current != null
+  // The grid leaves the system's bar free itself.
+  val system = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding()
   val header: @Composable () -> Unit = {
+    val photos = state.photos
     Column {
-      Spacer(Modifier.height(largePageTop()))
+      Spacer(Modifier.height(if (photos is PhotosState.Photos) largePageTop() - system else largePageTop()))
       Header(person, state, faces, today, onOpen)
-      val photos = state.photos
-      if (videos != null && photos is PhotosState.Photos) VideosShelf(person.ref, photos, videos, actions::details)
+      if (videos != null && photos is PhotosState.Photos) VideosShelf(person.ref, photos, videos, actions::details, isSearched)
     }
   }
   val photos = state.photos
   if (photos is PhotosState.Photos) {
     val shown = remember(photos.snapshot, photos.list, photos.source, actions) { PersonGridPhotos(photos.snapshot, photos.list, actions::details, photos.scope, photos.source) }
     val bottom = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom).asPaddingValues().calculateBottomPadding()
-    grid.Photos(shown, header, bottom + 24.dp, onHeader, Modifier)
+    grid.Photos(shown, header, bottom + if (dock > 0.dp) dock else 24.dp, onHeader, Modifier)
   } else Column {
     LaunchedEffect(Unit) { onHeader(false) }
     header()
@@ -188,7 +197,7 @@ private fun Header(person: Person, state: PersonState, faces: FacePictures, toda
   val birthday = state.access(PersonOperation.EditBirthday)
   val colors = MaterialTheme.colorScheme
   Row(
-    Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 20.dp).testTag("person-header"),
+    Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 20.dp).testTag("person-header"),
     Arrangement.spacedBy(16.dp), Alignment.CenterVertically,
   ) {
     Face(person, 96.dp, faces, isOnline = state.rules.isOnline)

@@ -96,6 +96,16 @@ class DatabasePlacesTest {
   }
 
   @Test
+  fun `a marker says its city and country, for the map's search`() = world {
+    asset("named")
+    city("named", "Kyoto", GeoPoint(35.0, 135.8), country = "Japan")
+    asset("unnamed")
+    taken("unnamed", 1.0, 1.0)
+    val found = markers()
+    assertEquals(setOf("Kyoto" to "Japan", null to null), (0 until found.size).map { found.city(it) to found.country(it) }.toSet())
+  }
+
+  @Test
   fun `coordinates there are none of are no markers`() = world {
     for ((name, at) in listOf("fine" to (90.0 to -180.0), "too far north" to (90.1 to 0.0), "too far west" to (0.0 to -180.5), "endless" to (Double.POSITIVE_INFINITY to 0.0))) {
       asset(name)

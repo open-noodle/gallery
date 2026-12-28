@@ -125,6 +125,8 @@ data class CleanupFilterChoice(
 data class ViewerSettings(
   /** The original whenever a photo is open, not only when it is zoomed beyond its preview. */
   val loadOriginal: Boolean = false,
+  /** HDR photos at their full brightness, brighter than the rest of the screen; off, as bright as everything else. Off as on iOS. */
+  val hdr: Boolean = false,
   /** A tap on the outer quarters of a photo goes to the one before or after. */
   val tapToNavigate: Boolean = false,
   val autoplay: Boolean = true,

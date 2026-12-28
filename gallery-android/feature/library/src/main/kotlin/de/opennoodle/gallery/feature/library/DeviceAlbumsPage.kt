@@ -36,7 +36,12 @@ import de.opennoodle.gallery.core.api.DeviceAlbum
 import de.opennoodle.gallery.core.api.MediaAccess
 import de.opennoodle.gallery.core.api.TimelineScope
 import de.opennoodle.gallery.core.model.Route
+import de.opennoodle.gallery.core.rest.search.ListMatch
+import de.opennoodle.gallery.core.rest.search.ListSearch
+import de.opennoodle.gallery.core.rest.search.SearchedList
 import de.opennoodle.gallery.ui.design.components.EmptyState
+import de.opennoodle.gallery.ui.design.components.aboveDock
+import de.opennoodle.gallery.ui.design.components.dockedListRoom
 import de.opennoodle.gallery.ui.design.components.LargePage
 import de.opennoodle.gallery.ui.design.components.largePageBottom
 import de.opennoodle.gallery.ui.design.components.largePageTop
@@ -50,23 +55,28 @@ import kotlinx.coroutines.flow.StateFlow
 
 /**
  * On this device: every album of the phone with photos, backed up or not, the camera first (`local_album.page.dart`). Works
- * without a server and without an account. [askAccess] where the phone's photos may not be read.
+ * without a server and without an account. [askAccess] where the phone's photos may not be read. [search]: the dock's
+ * Search, which narrows them by name.
  */
 @Composable
-fun DeviceAlbumsPage(model: LibraryModel, access: StateFlow<DeviceAccess>, pictures: LibraryPictures, open: (Route) -> Unit, askAccess: () -> Unit, onBack: () -> Unit) {
+fun DeviceAlbumsPage(model: LibraryModel, access: StateFlow<DeviceAccess>, pictures: LibraryPictures, open: (Route) -> Unit, askAccess: () -> Unit, onBack: () -> Unit, search: ListSearch? = null) {
+  val searched = search?.open?.collectAsStateWithLifecycle()?.value?.takeIf { it.list == SearchedList.DeviceAlbums }?.query?.text
+  val room = dockedListRoom(searched != null)
+  val unnamed = tr(S.on_this_device)
   val albums by model.deviceAlbums.collectAsStateWithLifecycle()
   val allowed by access.collectAsStateWithLifecycle()
   LargePage(tr(S.on_this_device), onBack, Modifier.testTag("device-albums")) {
-    val shown = albums
+    // By the name a card shows, in the list's order.
+    val shown = remember(albums, searched, unnamed) { albums?.let { all -> ListMatch.kept(all, searched.orEmpty()) { listOf(it.name ?: unnamed) } } }
     when {
       allowed.media == MediaAccess.None -> EmptyState(
         LibraryIcons.Phone, tr(S.permission), null, action = tr(S.grant_permission), actionTag = "grant", onAction = askAccess,
       )
       shown == null -> Unit
-      shown.isEmpty() -> EmptyState(Icons.PhotosOutline, tr(S.no_albums_found), null)
+      shown.isEmpty() -> EmptyState(if (searched.isNullOrBlank()) Icons.PhotosOutline else Icons.Search, tr(S.no_albums_found), null, Modifier.aboveDock(room))
       else -> LazyVerticalGrid(
         GridCells.Adaptive(150.dp), Modifier.fillMaxSize().testTag("device-album-grid").windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
-        contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = largePageTop(), bottom = largePageBottom()),
+        contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = largePageTop(), bottom = largePageBottom() + room),
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(16.dp),
       ) {
         items(shown, { "${it.id.volume}/${it.id.bucketId}" }) { album -> AlbumCard(model, album, pictures) { open(Route.DeviceAlbum(album.id.volume, album.id.bucketId)) } }

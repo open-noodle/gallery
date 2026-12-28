@@ -16,6 +16,7 @@ extension Features {
       open: { list in timelines.open(.main(.both)) { LibraryListTimeline(list, viewer: $0) } }, strings: main.strings
     )
     s.deviceAlbums = { core.library.device.albums(session.account) }
+    s.deviceIndex = core.library.device.index
     s.partners = { (try? await DatabasePartners(db).partners(of: user).sharedBy) ?? [] }
     // What another account pinned on this device is neither shown nor built on.
     let owner = "\(session.account.userId)/\(session.account.local)"

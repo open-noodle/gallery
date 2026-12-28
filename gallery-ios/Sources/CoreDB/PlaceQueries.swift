@@ -55,10 +55,13 @@ public struct DatabasePlaces: PlacesLibrary {
 public struct MapTimeline: DatabaseTimeline {
   private let filter: MapFilter
   private let bounds: MapBounds
+  private let places: Set<String>?
 
-  public init(viewer: RemoteId, options: MapOptions, bounds: MapBounds, now: Int64) {
+  /// `places`: only photos taken in one of these cities or countries, as the map's search found them; nil is anywhere.
+  public init(viewer: RemoteId, options: MapOptions, bounds: MapBounds, places: Set<String>? = nil, now: Int64) {
     filter = MapFilter(viewer, options, now)
     self.bounds = bounds
+    self.places = places
   }
 
   public var statements: [String] { [Self.photos] + MapFilter.paths }
@@ -66,7 +69,7 @@ public struct MapTimeline: DatabaseTimeline {
   public func snapshot(_ sql: Sql, version: Int64) throws -> IndexSnapshot {
     let paths = try SpacePaths(sql, filter.viewer, .both)
     var out = IndexBuilder(expected: 0)
-    try sql.each(Self.photos, filter.arguments(bounds)) {
+    try sql.each(Self.photos, filter.arguments(bounds, places)) {
       let key = $0.long(0)
       guard paths.shows(key, owner: filter.owner($0.long(3))) else { return }
       out.add(key, Tile($0.long(1)), more: ($0.bool(2) ? TileFlags.onDevice.rawValue : 0) | paths.badges.flags(key))
@@ -112,7 +115,7 @@ public struct PlaceTimeline: DatabaseTimeline {
 }
 
 /// The map's options as SQL. Arguments: ?1 viewer, ?2 archived too, ?3 favorites only, ?4 from, ?5 to, and with bounds ?6
-/// south, ?7 north, ?8 west, ?9 east, ?10 whether they cross the 180th meridian.
+/// south, ?7 north, ?8 west, ?9 east, ?10 whether they cross the 180th meridian, ?11 the places searched as a JSON list.
 struct MapFilter: Sendable {
   let viewer: RemoteId
   let options: MapOptions
@@ -152,14 +155,20 @@ struct MapFilter: Sendable {
   static let inBounds = """
     AND e.latitude BETWEEN ?6 AND ?7
     AND (CASE WHEN ?10 THEN e.longitude >= ?8 OR e.longitude <= ?9 ELSE e.longitude BETWEEN ?8 AND ?9 END)
+    AND (?11 IS NULL OR e.city IN (SELECT value FROM json_each(?11)) OR e.country IN (SELECT value FROM json_each(?11)))
     """
 
   var arguments: [(any Bindable)?] {
     [viewer, options.includeArchived, options.onlyFavorites, from, to]
   }
 
-  func arguments(_ b: MapBounds) -> [(any Bindable)?] {
-    arguments + [b.south, b.north, b.west, b.east, b.crossesAntimeridian]
+  func arguments(_ b: MapBounds, _ places: Set<String>?) -> [(any Bindable)?] {
+    arguments + [b.south, b.north, b.west, b.east, b.crossesAntimeridian, places.map(Self.json)]
+  }
+
+  private static func json(_ places: Set<String>) -> String {
+    // A list of strings always encodes.
+    String(decoding: (try? JSONEncoder().encode(places.sorted())) ?? Data("[]".utf8), as: UTF8.self)
   }
 
   func markers(_ sql: Sql) throws -> [MapMarker] {

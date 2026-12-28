@@ -22,6 +22,9 @@ data class SearchStart(val state: SearchState, val from: SearchScope? = null) {
     /** The viewer's Similar photos: photos like it, photos only, by relevance; the field shows two tokens. */
     fun similar(photo: String) = SearchStart(SearchState().similarTo(photo))
 
+    /** Words that named nothing where they were typed (the map), as a search of the Library. */
+    fun words(typed: String) = SearchStart(SearchState().submit(typed))
+
     /** A tag chip of a photo's details: that tag alone. */
     fun tag(id: String, value: String) = SearchStart(SearchState(Filters(tags = listOf(TagPick(id, value)))))
 

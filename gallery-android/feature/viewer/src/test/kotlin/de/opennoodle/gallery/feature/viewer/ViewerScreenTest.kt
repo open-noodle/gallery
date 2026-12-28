@@ -8,6 +8,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -67,6 +68,98 @@ class ViewerScreenTest {
   private fun back() {
     compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }
     compose.waitForIdle()
+  }
+
+  /** The viewer as it comes back after the window was made again or the process restarted: [saved], over [photos], its grid there. */
+  private fun restore(vararg photos: de.opennoodle.gallery.core.api.AssetDetails, saved: OpenPhoto) {
+    compose.setContent {
+      val scope = rememberCoroutineScope()
+      Window {
+        val made = androidx.compose.runtime.remember { Scene(scope, casting, clips).also { scene = it } }
+        ViewerOverlay(made.stage, { made.covers = it })
+      }
+    }
+    compose.runOnIdle {
+      scene.timelines.show(*photos)
+      val places = scene.places
+      scene.stage.restore(saved)
+      scene.stage.attach(saved.scope) { places }
+    }
+    compose.waitForIdle()
+  }
+
+  @Test
+  fun `a viewer restored on a photo its list no longer has closes, and shows no other photo`() {
+    restore(photo(1), photo(2), saved = OpenPhoto(TimelineScope.Main(), RowKey(7, 7), ViewerOrigin.Main))
+    assertNull(scene.stage.opened)
+    compose.onNodeWithTag("viewer").assertDoesNotExist()
+    assertTrue("no photo was shown in its place: ${scene.places.hiddenSeen}", scene.places.hiddenSeen.filterNotNull().isEmpty())
+  }
+
+  @Test
+  fun `a viewer restored on a photo its list has opens on it`() {
+    restore(photo(1), photo(2), saved = OpenPhoto(TimelineScope.Main(), row(2), ViewerOrigin.Main))
+    compose.onNodeWithTag("viewer").assertIsDisplayed()
+    assertEquals(row(2), scene.places.hidden)
+  }
+
+  @Test
+  fun `a photo opened by a tap that its list lacks opens where it did before`() {
+    show(photo(1), photo(2), open = 7)
+    compose.onNodeWithTag("viewer").assertIsDisplayed()
+    assertEquals(row(1), scene.places.hidden)
+  }
+
+  private val restoration by lazy { StateRestorationTester(compose) }
+
+  /** Like [show], in a window that [remade] can make again. */
+  private fun showRemakeable(vararg photos: de.opennoodle.gallery.core.api.AssetDetails, open: Long) {
+    restoration.setContent {
+      val scope = rememberCoroutineScope()
+      Window {
+        val made = androidx.compose.runtime.remember { Scene(scope, casting, clips).also { scene = it } }
+        ViewerOverlay(made.stage, { made.covers = it })
+      }
+    }
+    compose.runOnIdle {
+      scene.timelines.show(*photos)
+      val places = scene.places
+      scene.stage.open(TimelineScope.Main(), row(open), { places })
+    }
+    compose.waitForIdle()
+  }
+
+  /** The window made again, as after a turn or a restart: the viewer comes back from what it saved, over [photos]. */
+  private fun remade(vararg photos: de.opennoodle.gallery.core.api.AssetDetails) {
+    val saved = compose.runOnIdle { scene.stage.opened!!.save() }
+    restoration.emulateSavedInstanceStateRestore()
+    compose.runOnIdle {
+      scene.timelines.show(*photos)
+      val places = scene.places
+      val restored = OpenPhoto.restore(saved)
+      scene.stage.restore(restored)
+      scene.stage.attach(restored!!.scope) { places }
+    }
+    compose.waitForIdle()
+  }
+
+  @Test
+  fun `a viewer made again opens on its photo, though photos came before it meanwhile`() {
+    showRemakeable(photo(1), photo(2), photo(3), open = 2)
+    assertEquals(row(2), scene.places.hidden)
+    remade(photo(8), photo(9), photo(1), photo(2), photo(3))
+    compose.onNodeWithTag("viewer").assertIsDisplayed()
+    assertEquals(row(2), scene.stage.opened?.row)
+    assertTrue("no other photo was shown: ${scene.places.hiddenSeen}", scene.places.hiddenSeen.filterNotNull().all { it == row(2) })
+  }
+
+  @Test
+  fun `a photo opened by a tap that its list lacks stays where it opened when the window is made again`() {
+    showRemakeable(photo(1), photo(2), open = 7)
+    assertEquals(row(1), scene.places.hidden)
+    remade(photo(1), photo(2))
+    compose.onNodeWithTag("viewer").assertIsDisplayed()
+    assertEquals(row(1), scene.places.hidden)
   }
 
   @Test

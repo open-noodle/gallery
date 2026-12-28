@@ -11,6 +11,8 @@ public enum SpaceAlbumOperation: CaseIterable, Sendable {
   case unlink
   /// Whether the album shows in the space's own photos, for everyone.
   case showInSpace
+  /// Whether the album shows in the viewer's own timeline, for nobody but them (#1461).
+  case showInMyTimeline
   /// Create, rename, move and delete folders.
   case manageFolders
   case moveAlbum
@@ -29,6 +31,8 @@ public func spaceAlbumAccess(
   let offered = switch operation {
   case .view: true
   case .link, .createAlbum, .showInSpace: isEditor
+  // Any member's own choice (`updateAlbumTimelineForMember`).
+  case .showInMyTimeline: context.hasAlbumHiding
   // The server asks for the space role only (`requireSpaceEditor`), whatever the viewer is in the album.
   case .shareLink: isEditor
   // The album's owner may always take it back out (`unlinkAlbum`, rbac-6).

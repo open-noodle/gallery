@@ -14,6 +14,8 @@ public struct MapPage: View {
   let at: Coordinate?
   let photos: (MapBounds) -> AnyView
   @State private var control = MapControl()
+  /// Where the map was before its search moved it, and its zoom.
+  @State private var before: (Coordinate, Double)?
   @State private var settings = false
   @State private var expanded = false
   @State private var asking: LocateStep?
@@ -21,6 +23,8 @@ public struct MapPage: View {
   @State private var placed = false
   @State private var credits: [MapCredit] = []
   @State private var crediting = false
+  /// The most the bars took at the bottom, and the height of the page they were on: turned, it is another page.
+  @State private var bars: (most: CGFloat, page: CGFloat) = (0, 0)
   @Environment(\.strings) private var strings
   @Environment(\.colorScheme) private var scheme
   @Environment(\.horizontalSizeClass) private var width
@@ -43,23 +47,10 @@ public struct MapPage: View {
       if model.styles.isOff {
         ContentUnavailableView(strings(S.map_turned_off), systemImage: "map")
       } else {
-        GeometryReader { space in
-          if width == .regular && space.size.width >= 700 {
-            HStack(spacing: 0) {
-              surface(bottom: 0)
-              Divider()
-              panel.frame(width: min(max(space.size.width * 0.42, 320), 420))
-            }
-          } else {
-            let peek = max(space.size.height * 0.25, 148), tall = space.size.height * 0.75
-            let height = expanded ? tall : peek
-            ZStack(alignment: .bottom) {
-              // The map keeps the room of the panel as it peeks: pulled up, it lies over the map, which stays where it was, and
-              // so do the photos listed.
-              surface(bottom: peek)
-              panel.frame(height: height).background(.background, in: .rect(cornerRadius: Corner.medium)).shadow(radius: 3)
-            }
-          }
+        GeometryReader { whole in
+          GeometryReader { space in page(space, keyboard: whole.safeAreaInsets.bottom) }
+            // The keyboard lies over the page: it neither moves the map nor lifts the sheet.
+            .ignoresSafeArea(.keyboard)
         }
       }
     }
@@ -107,18 +98,43 @@ public struct MapPage: View {
     .onDisappear { model.cover(true) }
   }
 
+  @ViewBuilder private func page(_ space: GeometryProxy, keyboard: CGFloat) -> some View {
+    let below = space.safeAreaInsets.bottom, whole = space.size.height + below
+    let room = MapRoom(
+      height: space.size.height, below: below, bars: abs(bars.page - whole) < 1 ? max(bars.most, below) : below, keyboard: keyboard,
+      isSearching: model.isSearching)
+    Group {
+      if width == .regular && space.size.width >= 700 {
+        HStack(spacing: 0) {
+          surface(inset: 0, over: room.field)
+          Divider()
+          panel.frame(width: min(max(space.size.width * 0.42, 320), 420))
+        }
+      } else {
+        ZStack(alignment: .bottom) {
+          // The map keeps the room of the panel as it peeks: pulled up, it lies over the map, which stays where it was, and
+          // so do the photos listed.
+          surface(inset: room.peek, over: room.buttons)
+          panel.frame(height: room.sheet(expanded: expanded)).background(.background, in: .rect(cornerRadius: Corner.medium)).shadow(radius: 3)
+        }
+      }
+    }
+    .onChange(of: [room.bars, whole], initial: true) { _, now in bars = (now[0], now[1]) }
+  }
+
   private var alertTitle: String {
     strings(S.map_location_disclosure_title)
   }
 
   // MARK: the map
 
-  @ViewBuilder private func surface(bottom: CGFloat) -> some View {
+  /// `inset`: what of the map is covered at the bottom; `over`: how high what lies on it stands.
+  @ViewBuilder private func surface(inset: CGFloat, over: CGFloat) -> some View {
     ZStack {
       if let style = model.styles.style(dark: model.options.theme.isDark(systemIsDark: scheme == .dark)) {
         MapCanvas(
           style: style, clusters: model.clusters, marker: { model.marker($0) }, picture: model.services.picture, control: control,
-          start: nil, startAt: at.map { ($0, Self.atZoom) }, bottomInset: bottom,
+          start: nil, startAt: at.map { ($0, Self.atZoom) }, bottomInset: inset,
           onRest: { model.show($0, zoom: $1) },
           onTap: { cluster in if let bounds = model.tapped(cluster) { control.show(bounds, animated: !motion.reduced) } },
           onStyle: { model.styleLoaded($0) }, onCredits: { credits = $0 }
@@ -131,25 +147,40 @@ public struct MapPage: View {
       } else {
         Color(uiColor: .secondarySystemBackground).ignoresSafeArea()
       }
-      if model.showsList { PlacesInSight(model: model, control: control).padding(.bottom, bottom) }
+      if model.showsList { PlacesInSight(model: model, control: control).padding(.bottom, over) }
       VStack {
         if let note = model.note {
           Text(note).font(.callout).multilineTextAlignment(.center).padding(.horizontal, 14).padding(.vertical, 8)
             .background(.regularMaterial, in: .capsule).padding(.top, 8).padding(.horizontal)
             .accessibilityAddTraits(.updatesFrequently)
         }
+        if model.offersEverywhere {
+          Button(strings(S.search_everywhere), systemImage: "magnifyingglass") { model.hooks.searchEverywhere?(model.search) }
+            .button(.secondary).accessibilityIdentifier("map-search-everywhere")
+        }
         Spacer()
-        if !model.showsList { buttons.padding(.bottom, bottom + 12) }
+        if !model.showsList { buttons.padding(.bottom, over + 12) }
       }
       if !credits.isEmpty && !model.showsList && model.ground == .shown {
         Button { crediting = true } label: { Image(systemName: "info.circle") }
           .buttonStyle(.plain).padding(8).background(.regularMaterial, in: .circle)
           .accessibilityLabel(strings(S.info)).accessibilityIdentifier("map-credits")
           .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
-          .padding(.leading, 12).padding(.bottom, bottom + 12)
+          .padding(.leading, 12).padding(.bottom, over + 12)
       }
     }
     .onChange(of: model.index?.markers.count) { _, _ in placeOnce() }
+    .onChange(of: model.aim?.number) { _, _ in
+      switch model.aim?.at {
+      case let .found(bounds):
+        if before == nil { before = control.position }
+        control.show(bounds, animated: !motion.reduced)
+      case .back:
+        if let (place, zoom) = before { control.move(to: place, zoom: zoom, animated: !motion.reduced) }
+        before = nil
+      case nil: break
+      }
+    }
   }
 
   /// Where it starts, once: then where it is stays the user's.
@@ -248,7 +279,7 @@ struct PlacesInSight: View {
   var body: some View {
     let groups = model.groups
     if groups.isEmpty {
-      ContentUnavailableView(strings(S.map_no_photos), systemImage: "mappin.slash")
+      ContentUnavailableView(strings(model.places?.isEmpty == true ? S.search_mode_places_none : S.map_no_photos), systemImage: "mappin.slash")
         .background(Color(uiColor: .systemBackground))
     } else {
       List(groups) { group in

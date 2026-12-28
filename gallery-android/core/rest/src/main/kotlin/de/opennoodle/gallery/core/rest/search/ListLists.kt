@@ -1,6 +1,7 @@
 package de.opennoodle.gallery.core.rest.search
 
 import de.opennoodle.gallery.core.api.Album
+import de.opennoodle.gallery.core.api.MapMarkers
 import de.opennoodle.gallery.core.api.Person
 import de.opennoodle.gallery.core.api.Place
 import de.opennoodle.gallery.core.api.Space
@@ -59,12 +60,40 @@ fun peopleMatching(people: List<Person>, typed: String): List<Person> =
 /** Cities by their own name or their country's, in the list's order. */
 fun placesMatching(places: List<Place>, typed: String): List<Place> = ListMatch.kept(places, typed) { listOfNotNull(it.city, it.country) }
 
-/** The list a list search searches: a tab's, or a page's. A space's People is that space's. */
+/**
+ * The map's search (iOS `mapPlacesMatching`): which cities and countries of [markers] what is [typed] names, matched as the Places
+ * page matches them. Null with nothing typed: every photo shows, those the server named no place for too. The pins and the photos
+ * listed below them are both narrowed by these names, so they are always the same photos.
+ */
+fun mapPlacesMatching(markers: MapMarkers, typed: String): Set<String>? {
+  if (Fuzzy.isBlank(typed)) return null
+  val names = LinkedHashSet<String>()
+  for (i in 0 until markers.size) {
+    markers.city(i)?.let(names::add)
+    markers.country(i)?.let(names::add)
+  }
+  return ListMatch.kept(names.toList(), typed) { listOf(it) }.toSet()
+}
+
+/** The photos taken in one of [places], by the city or the country; null is all of them. */
+fun markersIn(markers: MapMarkers, places: Set<String>?): MapMarkers =
+  if (places == null) markers else markers.only { markers.city(it) in places || markers.country(it) in places }
+
+/** The list a list search searches: a tab's, or a page's. A space's People is that space's, a folder's that folder's. */
 sealed interface SearchedList {
   data object Albums : SearchedList
   data object Spaces : SearchedList
   data class People(val space: String? = null) : SearchedList
   data object Places : SearchedList
+
+  /** The photos of the map, by the city or country they were taken in. */
+  data object Map : SearchedList
+  data class SpaceAlbums(val space: String, val folder: String? = null) : SearchedList
+  data object Memories : SearchedList
+  data object SharedLinks : SearchedList
+  data object Partners : SearchedList
+  data class Folder(val path: String) : SearchedList
+  data object DeviceAlbums : SearchedList
 }
 
 /** The list searched now, and what its field holds. */

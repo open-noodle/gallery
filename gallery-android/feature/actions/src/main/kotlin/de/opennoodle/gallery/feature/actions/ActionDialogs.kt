@@ -87,7 +87,7 @@ fun ActionQuestions(actions: SelectionActions) {
       tr(S.delete_permanently), { actions.answer(yes = true) }, { actions.answer(yes = false) }, danger = true,
     )
     is Question.DeleteFromDevice -> Confirm(
-      tr(S.control_bottom_app_bar_delete_from_local), tr(S.actions_delete_device_text, "count" to question.count),
+      tr(S.control_bottom_app_bar_delete_from_local), tr(if (question.ofOthers) S.actions_delete_device_others_text else S.actions_delete_device_text, "count" to question.count),
       tr(S.delete), { actions.answer(yes = true) }, { actions.answer(yes = false) }, danger = true,
     )
     is Question.RemoveDeviceCopies -> Confirm(

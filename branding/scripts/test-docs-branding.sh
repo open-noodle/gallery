@@ -40,24 +40,20 @@ DOCS_DIR="docs/docs"
 
 # Pages that are legitimately ABOUT upstream. Anything not listed here must be brand-free.
 ALLOWED_BRAND_FILES=(
-  "docs/docs/administration/oauth.md"
-  "docs/docs/administration/system-integrity.md"
   "docs/docs/developer/img/app-architecture.drawio.xml"
   "docs/docs/developer/releases.md"
   "docs/docs/developer/setup.md"
   "docs/docs/developer/ubiquitous-language.md"
   "docs/docs/developer/upstream-rebase-process.md"
-  "docs/docs/features/duplicates-utility.md"
-  "docs/docs/features/google-photos-import.md"
   "docs/docs/features/native-apps/index.mdx"
   "docs/docs/features/s3-storage.md"
-  "docs/docs/guides/smtp-microsoft365.md"
   "docs/docs/guides/switch-back-to-immich.md"
   "docs/docs/guides/switch-to-gallery.md"
   "docs/docs/install/config-file.md"
-  "docs/docs/install/requirements.md"
+  "docs/docs/install/kubernetes.md"
   "docs/docs/install/unraid.md"
   "docs/docs/overview/release-notes.md"
+  "docs/docs/partials/_faq-switching.md"
 )
 
 # Upstream commercial funnels — never acceptable in Gallery's own docs.
