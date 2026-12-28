@@ -29,7 +29,7 @@ Before enabling OAuth in Gallery, a new client application needs to be configure
 2. Configure Redirect URIs/Origins
 
    The **Sign-in redirect URIs** should include:
-   - `app.immich:///oauth-callback` - for logging in with OAuth from the [Mobile App](/features/mobile-app.mdx)
+   - `app.immich:///oauth-callback` - for logging in with OAuth from the [mobile apps](/features/native-apps)
    - `de.opennoodle.gallery:///oauth-callback` - the branded mobile callback. Register it now as well: a future app release will switch to it, and that release will then work without you touching the provider again.
    - `http://DOMAIN:PORT/auth/login` - for logging in with OAuth from the Web Client
    - `http://DOMAIN:PORT/user-settings` - for manually linking OAuth in the Web Client
@@ -83,7 +83,7 @@ Once you have a new OAuth client application configured, Gallery can be configur
 
 :::note Claim Options [1]
 
-Claims are applied when a user is first registered. On subsequent logins, claims present in the OAuth profile are synchronized to the Immich user profile. Claims that are absent from the profile are left unchanged.
+Claims are applied when a user is first registered. On subsequent logins, claims present in the OAuth profile are synchronized to the Gallery user profile. Claims that are absent from the profile are left unchanged.
 
 The storage label is an exception: with the default claim (`preferred_username`), it is only set at registration and is not updated on later logins. To keep the storage label in sync with the IdP, configure a different Storage Label Claim (for example `uid`).
 
@@ -107,19 +107,19 @@ Auto Launch can also be enabled on a per-request basis by navigating to `/auth/l
 
 ## Mobile redirect URI
 
-The mobile app currently sends `app.immich:///oauth-callback` as its redirect URI, which is a [Custom Scheme](https://developer.apple.com/documentation/xcode/defining-a-custom-url-scheme-for-your-app). If this custom scheme is an invalid redirect URI for your OAuth Provider, you can work around this by doing the following:
+The mobile apps send `app.immich:///oauth-callback` as its redirect URI, which is a [Custom Scheme](https://developer.apple.com/documentation/xcode/defining-a-custom-url-scheme-for-your-app). If this custom scheme is an invalid redirect URI for your OAuth Provider, you can work around this by doing the following:
 
 1. Configure an http(s) endpoint to forwards requests to `app.immich:///oauth-callback`
 2. Whitelist the new endpoint as a valid redirect URI with your provider.
 3. Specify the new endpoint as the `Mobile Redirect URI Override`, in the OAuth settings.
 
-With these steps in place, you should be able to use OAuth from the [Mobile App](/features/mobile-app.mdx) without a custom scheme redirect URI.
+With these steps in place, you should be able to use OAuth from the [mobile apps](/features/native-apps) without a custom scheme redirect URI.
 
 :::info
 Gallery has a route (`/api/oauth/mobile-redirect`) that is already configured to forward requests to `app.immich:///oauth-callback`, and can be used for step 1.
 :::
 
-The Android app registers both `app.immich` and `de.opennoodle.gallery` as callback schemes, and the server accepts a callback on either, so both redirect URIs work. The app still sends `app.immich:///oauth-callback`. If you enable **Mobile Redirect URI Override**, the server bounces the browser back to that same URI.
+The server accepts a callback on both `app.immich` and `de.opennoodle.gallery`. The apps still send `app.immich:///oauth-callback`. If you enable **Mobile Redirect URI Override**, the server bounces the browser back to that same URI.
 
 ## Example Configuration
 
@@ -160,15 +160,15 @@ identity_providers:
 
     clients:
       - client_id: 'immich'
-        client_name: 'Immich'
+        client_name: 'Gallery'
         # https://www.authelia.com/integration/openid-connect/frequently-asked-questions/#how-do-i-generate-a-client-identifier-or-client-secret
         client_secret: '$pbkdf2-sha512$310000$c8p78n7pUMln0jzvd4aK4Q$JNRBzwAo0ek5qKn50cFzzvE9RXV88h1wJn5KGiHrD0YKtZaR/nCb2CJPOsKaPK0hjf.9yHxzQGZziziccp6Yng'
         public: false
         require_pkce: true
         pkce_challenge_method: 'S256'
         redirect_uris:
-          - 'https://example.immich.app/auth/login'
-          - 'https://example.immich.app/user-settings'
+          - 'https://photos.example.com/auth/login'
+          - 'https://photos.example.com/user-settings'
           - 'app.immich:///oauth-callback'
           - 'de.opennoodle.gallery:///oauth-callback'
         scopes:
@@ -267,7 +267,7 @@ Configuration of OAuth in Gallery System Settings
 | Auto Register                | Enabled (optional)                                                           |
 | Auto Launch                  | Enabled                                                                      |
 | Mobile Redirect URI Override | Enabled (required)                                                           |
-| Mobile Redirect URI          | `https://example.immich.app/api/oauth/mobile-redirect`                       |
+| Mobile Redirect URI          | `https://photos.example.com/api/oauth/mobile-redirect`                       |
 
 </details>
 
@@ -284,7 +284,7 @@ Create your `immich` client on your Keycloak Realm.
 <img src={require('./img/keycloak-access-settings.webp').default} width='100%' title="Keycloak Client Access Settings" />
 <img src={require('./img/keycloak-capability-config.webp').default} width='100%' title="Keycloak Client Capability Configuration" />
 
-Configuration of OAuth in Immich System Settings
+Configuration of OAuth in Gallery System Settings
 
 | Setting                      | Value                                                   |
 | ---------------------------- | ------------------------------------------------------- |

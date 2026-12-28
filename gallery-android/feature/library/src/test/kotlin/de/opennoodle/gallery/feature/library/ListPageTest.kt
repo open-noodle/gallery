@@ -1,6 +1,8 @@
 package de.opennoodle.gallery.feature.library
 
 import androidx.activity.ComponentActivity
+import androidx.compose.material3.Text
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -25,10 +27,22 @@ import de.opennoodle.gallery.core.api.TimelineScope
 import de.opennoodle.gallery.core.api.TimelineState
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.PhotoList
+import de.opennoodle.gallery.core.model.Tab
+import androidx.compose.ui.unit.dp
+import de.opennoodle.gallery.ui.design.shell.DockFold
+import de.opennoodle.gallery.ui.design.shell.LocalPageDock
+import de.opennoodle.gallery.ui.design.shell.LocalTabRoot
+import de.opennoodle.gallery.ui.design.shell.LocalTitleSlot
+import de.opennoodle.gallery.ui.design.shell.PageDock
+import de.opennoodle.gallery.ui.design.shell.ShellRoom
+import de.opennoodle.gallery.ui.design.shell.TabHost
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Deferred
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -59,6 +73,11 @@ class ListPageTest {
   private val opened = ArrayList<RowKey>()
   private var barFor: de.opennoodle.gallery.core.api.Selection? = null
 
+  private var dock: PageDock? = null
+  private var root: TabHost? = null
+  private var searched by mutableStateOf(false)
+  private var isThere by mutableStateOf(true)
+
   private fun show(list: PhotoList, photos: Int?, selectable: Boolean = false) {
     if (photos != null) timelines.lists[list.scope] = TimelineState.Ready(snapshot(photos))
     if (selectable) context = ListPageContext(context.isOnline, context.trashDays, context.trash, open = { opened += it }, actions = { barFor = it })
@@ -67,7 +86,9 @@ class ListPageTest {
     compose.setContent {
       Window {
         scheme = androidx.compose.material3.MaterialTheme.colorScheme
-        ListPage(list, model, pictures, context, { left++ })
+        CompositionLocalProvider(LocalPageDock provides dock, LocalTabRoot provides root, LocalTitleSlot provides if (searched) ({ Text("3 photos") }) else null) {
+          if (isThere) ListPage(list, model, pictures, context, { left++ })
+        }
       }
     }
     compose.waitForIdle()
@@ -114,6 +135,66 @@ class ListPageTest {
     show(PhotoList.Favorites, 3)
     compose.onNodeWithTag("back").performClick()
     assertEquals(1, left)
+  }
+
+  // ---- the dock
+
+  @Test
+  fun `a list the server can search stands over the dock, which has its Years, Months and All`() {
+    val over = PageDock().apply { tabs = 90.dp; row = 60.dp }
+    dock = over
+    show(PhotoList.Videos, 30, selectable = true)
+    assertTrue(over.wanted)
+    assertNotNull(over.grouping)
+    compose.onNodeWithTag("grouping").assertDoesNotExist()
+    hold()
+    assertTrue("a selection's bar takes its place", over.selecting)
+    compose.onNodeWithTag("stop-selecting").performClick()
+    compose.waitForIdle()
+    assertFalse(over.selecting)
+    isThere = false
+    compose.waitForIdle()
+    assertFalse(over.wanted)
+    assertNull(over.grouping)
+  }
+
+  @Test
+  fun `searched, the title has the search's count and not the list's`() {
+    dock = PageDock().apply { tabs = 90.dp }
+    show(PhotoList.Favorites, 30)
+    compose.onNodeWithText("30 items").assertExists()
+    searched = true
+    compose.waitForIdle()
+    compose.onNodeWithText("3 photos").assertIsDisplayed()
+    compose.onNodeWithText("30 items").assertDoesNotExist()
+  }
+
+  @Test
+  fun `the trash, which nothing can search, has no dock and its own row`() {
+    val over = PageDock().apply { tabs = 90.dp }
+    dock = over
+    show(PhotoList.Trash, 30)
+    assertFalse(over.wanted)
+    compose.onNodeWithTag("grouping").assertIsDisplayed()
+  }
+
+  @Test
+  fun `where there is no dock, as on a phone lying down, it has its own row`() {
+    dock = PageDock()
+    show(PhotoList.Favorites, 30)
+    compose.onNodeWithTag("grouping").assertIsDisplayed()
+  }
+
+  @Test
+  fun `as a tab of the bar its Years, Months and All stand in the shell's dock`() {
+    val tab = TabHost(Tab.Favorites, DockFold(1f)).apply { room = ShellRoom(84.dp, 160.dp) }
+    root = tab
+    show(PhotoList.Favorites, 30)
+    assertNotNull(tab.grouping)
+    compose.onNodeWithTag("grouping").assertDoesNotExist()
+    isThere = false
+    compose.waitForIdle()
+    assertNull(tab.grouping)
   }
 
   // ---- the trash

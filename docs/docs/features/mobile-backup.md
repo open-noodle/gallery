@@ -1,8 +1,9 @@
 ---
-sidebar_position: 1
+sidebar_position: 91
+sidebar_label: 'Previous app: backup'
 ---
 
-# Mobile backup
+# Backup in the previous mobile app
 
 :::info Previous mobile app
 This page describes the previous mobile app, which the native iPhone, iPad and Android apps replaced in v6.0.0. The native apps back up differently: see [Backup in the native apps](/features/native-apps/backup).

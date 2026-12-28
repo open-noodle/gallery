@@ -363,7 +363,8 @@ const checkBrowseRequest = (filters: SearchOptionsFilters, albumIds: string[] | 
   if (withPartners && (archiveOrUnset || visibility === AssetVisibility.Locked)) {
     throw new BadRequestException('withPartners is only supported for non-archived, non-trashed, non-locked assets');
   }
-  if (withSharedSpaces && archiveOrUnset) {
+  // an unset visibility is allowed, as on /timeline/buckets (see galleryTimeBucketChecks)
+  if (withSharedSpaces && visibility === AssetVisibility.Archive) {
     throw new BadRequestException('withSharedSpaces is only supported for non-archived, non-trashed assets');
   }
 };

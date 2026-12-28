@@ -506,7 +506,7 @@ Album downloads, selection downloads and shared-link archives all work with both
 
 When a user is permanently deleted, Gallery removes their files from both backends:
 
-- **On disk**, the folders `library/<storage label or user id>`, `upload/<user id>`, `profile/<user id>`, `thumbs/<user id>` and `encoded-video/<user id>` in the media location, as Immich does.
+- **On disk**, the folders `library/<storage label or user id>`, `upload/<user id>`, `profile/<user id>`, `thumbs/<user id>` and `encoded-video/<user id>` in the media location.
 - **In S3**, every object under the same five prefixes: `library/<storage label or user id>/`, `upload/<user id>/`, `profile/<user id>/`, `thumbs/<user id>/` and `encoded-video/<user id>/`. This happens whenever S3 is configured (`IMMICH_S3_BUCKET` is set), whatever `IMMICH_STORAGE_BACKEND` says, so objects left in the bucket after switching back to disk are removed too.
 
 The `library/` folder is named after the user's storage label at the time of deletion, or their user ID when they have none. Files the user left under an earlier storage label are not removed. If another user's files are stored under the `library/` prefix in S3, Gallery skips that prefix and logs a warning. This happens when a storage label was changed without running the **Storage template migration** job, so the files stayed under the old label, and another user was later given that label. On disk, Gallery removes the library folder as Immich does, without this check, so run the **Storage template migration** job after changing a storage label.

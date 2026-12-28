@@ -59,7 +59,10 @@ object Levels {
     else -> null
   }
 
-  fun gap(level: Int, dp: Float): Float = if (level >= 4) dp else 2.5f * dp
+  /** From here on, past seven a row on a phone, photos touch each other, as in Apple's Photos (iOS `Density.touching`). */
+  const val TOUCHING = 4
+
+  fun gap(level: Int, dp: Float): Float = if (level >= TOUCHING) 0f else 2.5f * dp
 
   /** The corners of a photo [cell] pixels wide: square when small, 8 dp from 108 dp. */
   fun radius(cell: Float, dp: Float): Float = ((cell / dp - 48f) / 60f).coerceIn(0f, 1f) * 8 * dp
