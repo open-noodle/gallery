@@ -74,6 +74,12 @@ the other timeline reads, and the query goes through `withTimeBucketAssetFilters
 
 No schema change.
 
+**Cost.** A year can hold tens of thousands of photos, and the Years view asks for all years at once. So the query
+chooses the days first and sorts only the photos of those days, and it names the places from about 3,000 photos of each
+bucket (all of them when there are fewer). `withPlaces=false` skips the places; the bars ask that way. For one person
+with 500,000 photos over 20 years, on Postgres 14 and 19: all years 0.4 s (1.3 s before these three), 60 months of bars
+0.09 s (0.47 s), against 0.3 s for `bucket-covers` of all years.
+
 ## Web
 
 New code is in `web/src/lib/gallery/timeline/overview/`:
@@ -85,9 +91,12 @@ New code is in `web/src/lib/gallery/timeline/overview/`:
 - `OverviewSizeControl.svelte`, `OverviewRail.svelte`, `TimelineZoom.svelte`, `ring.ts`.
 - `surroundings.ts`: the page's own background and scroller, which the pinned year has to match.
 
-Years are summed from month buckets, so the bars need no request of their own. `GalleryViewer` (search, folders,
+Years are summed from month buckets, so the heights of the bars need no request of their own; their colours do. `GalleryViewer` (search, folders,
 memories, shared links) already holds its photos and builds the same periods from them. Search results can come by relevance;
 their months are put in date order first, because a year has one heading.
+
+Only the cards near the screen are drawn. The timeline says which part is on screen; elsewhere the overview follows the
+scrolling itself, and keeps an empty place for every other card, because the page scrolls to a card by looking for it.
 
 **The toolbar.** The size control sits at the right end of `FilterToolbar`, after the chips, so nothing else moves when
 it appears. It adapts to the toolbar's own width, not the window's, because the filter panel can take a third of it:
