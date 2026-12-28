@@ -57,6 +57,9 @@ export const requestEarly = (options: TimelineManagerOptions, months: string[]) 
   }
 };
 
+/** Once the timeline is open: what it did not need by then may be out of date when it does. */
+export const dropEarly = () => early.clear();
+
 /** The answer to exactly this request, once. */
 export const takeEarly = async (params: AssetApiGetTimeBucketRequest) => {
   const key = hashKey([params]);

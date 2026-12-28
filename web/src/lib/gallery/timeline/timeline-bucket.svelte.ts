@@ -272,7 +272,8 @@ export class TimelineBucketLayout {
       (highlights) => {
         for (const bucket of buckets) {
           const found = highlights.get(bucket.timeBucket);
-          if (!found) {
+          // An answer for a small card may come after the one for a full row.
+          if (!found || (bucket.photos && bucket.photos.length > found.assets.length)) {
             continue;
           }
           bucket.photos = found.assets;

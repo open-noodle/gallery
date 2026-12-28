@@ -778,6 +778,24 @@ describe('TimelineBucketLayout.loadHighlights', () => {
     expect(limits[1]).toBeGreaterThan(limits[0]);
   });
 
+  it('keeps the photos for a full row when the answer for a small card comes after them', async () => {
+    const timelineManager = await managerOf({ grouping: 'month' });
+    const answer = (...ids: string[]) => [
+      { timeBucket: '2024-01-01', assets: ids.map((id) => photo(id)), places: ['Berlin'] },
+    ];
+    const small = createDeferred<TimeBucketHighlightsResponseDto[]>();
+    sdkMock.getTimeBucketHighlights.mockReturnValueOnce(small.promise).mockResolvedValueOnce(answer('a', 'b', 'c'));
+    overviewSize.width = 1200;
+    overviewSize.set('month', 4);
+    const first = timelineManager.bucketLayout.loadHighlights([january]);
+    overviewSize.set('month', 1);
+    await timelineManager.bucketLayout.loadHighlights([january]);
+    small.resolve(answer('a'));
+    await first;
+
+    expect(timelineManager.timelineBuckets[0].photos).toHaveLength(3);
+  });
+
   it('colors the bars of a year from its months, unless the cards are too small for bars', async () => {
     const timelineManager = await managerOf({ grouping: 'year' });
     await timelineManager.bucketLayout.loadHighlights([january]);

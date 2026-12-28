@@ -45,6 +45,9 @@
   /** Pinch distance that adds or removes a card per row. */
   const PINCH_STEP = 1.25;
 
+  /** Dragging along the rail passes hundreds of cards. */
+  const ASK_EVERY_MS = 150;
+
   /** The bar fixed over the pages that scroll as a whole. */
   const PAGE_BAR_HEIGHT = 72;
 
@@ -69,13 +72,25 @@
     overviewSize.width = width;
   });
 
+  let askedAt = -Infinity;
   $effect(() => {
     const visible = drawn.map(({ period }) => period);
     // Also when a size with more photos per card is chosen.
     void layout.columns;
-    if (visible.length > 0) {
-      untrack(() => onVisible?.(visible));
+    if (visible.length === 0) {
+      return;
     }
+    const ask = () => {
+      askedAt = performance.now();
+      untrack(() => onVisible?.(visible));
+    };
+    const wait = askedAt + ASK_EVERY_MS - performance.now();
+    if (wait <= 0) {
+      ask();
+      return;
+    }
+    const timeout = setTimeout(ask, wait);
+    return () => clearTimeout(timeout);
   });
 
   const activate = (bucket: ActivatableTimelineBucket) => {
@@ -265,7 +280,7 @@
   {#each drawn as { period, place } (period.viewId)}
     <div
       class="absolute"
-      style:left="{place.left}px"
+      style:inset-inline-start="{place.left}px"
       style:top="{place.top}px"
       style:width="{place.width}px"
       style:height="{place.height}px"

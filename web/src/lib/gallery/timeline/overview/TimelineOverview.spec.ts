@@ -51,6 +51,21 @@ describe('TimelineOverview', () => {
     expect(titles()).toEqual(['August 2024']);
   });
 
+  it('asks for the photos of the cards on screen, and not at every step of a fast scroll', async () => {
+    const periods = Array.from({ length: 12 }, (_, index) => month(2024, 12 - index, [1]));
+    const layout = layoutOverview('month', periods, 1000, 1);
+    const onVisible = vi.fn();
+    const props = { grouping: 'month' as const, periods, layout, width: 1000, onVisible };
+    const at = (top: number) => ({ top, bottom: top + 100 });
+    const { rerender } = await render(TimelineOverview, { ...props, window: at(0) });
+    const last = layout.height - 100;
+    for (let step = 1; step <= 5; step++) {
+      await rerender({ window: at((last * step) / 5) });
+    }
+    expect(onVisible.mock.calls.length).toBeLessThan(5);
+    await expect.poll(() => onVisible.mock.lastCall![0].at(-1)).toBe(periods.at(-1));
+  });
+
   it('leaves the year to the heading in grids', async () => {
     await setup('month', [month(2024, 8, [1]), month(2024, 7, [1])], 1000, 2);
     expect(titles()).toEqual(['August', 'July']);

@@ -59,7 +59,7 @@
   data-testid="timeline-bucket-card"
 >
   {#if cover}
-    <div class="overview-drift absolute inset-x-0 inset-y-[-11%]">
+    <div class="absolute inset-x-0 inset-y-[-11%]">
       <OverviewPhotoTile photo={cover} large />
     </div>
   {/if}
@@ -166,24 +166,8 @@
       transform: scaleY(0);
     }
   }
-  /* The cover drifts against the scroll, where the browser can tie an animation to it. */
-  @supports (animation-timeline: view()) {
-    .overview-drift {
-      animation: overview-drift linear both;
-      animation-timeline: view();
-    }
-  }
-  @keyframes overview-drift {
-    from {
-      transform: translateY(-8%);
-    }
-    to {
-      transform: translateY(8%);
-    }
-  }
   @media (prefers-reduced-motion: reduce) {
-    .overview-bar,
-    .overview-drift {
+    .overview-bar {
       animation: none;
     }
   }

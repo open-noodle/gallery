@@ -112,19 +112,19 @@ test.describe('timeline grouping', () => {
       await route.fallback();
     });
     await page.route(/\/thumbnail/, () => {});
-    // From the photos being laid out to the zoom.
+    // Frames drawn between the photos being laid out and the zoom: time says little on a busy machine.
     const wait = page.evaluate(
       () =>
         new Promise<number>((resolve) => {
-          let laidOut: number | undefined;
+          let frames = 0;
           const watch = () => {
             const grid = document.querySelector('#asset-grid');
             if (document.querySelector('.gallery-held-view') && grid?.querySelector('[data-asset]')) {
-              laidOut ??= performance.now();
               if (grid.getAnimations().length > 0) {
-                resolve(performance.now() - laidOut);
+                resolve(frames);
                 return;
               }
+              frames++;
             }
             requestAnimationFrame(watch);
           };
@@ -133,8 +133,52 @@ test.describe('timeline grouping', () => {
     );
     await photo.click();
 
-    expect(await wait).toBeLessThan(500);
+    expect(await wait).toBeLessThan(15);
     await expect(page.locator('.gallery-held-view')).toHaveCount(0);
+  });
+
+  test('takes no clicks for the view it is still loading, and opens without the photos of its cards', async ({
+    page,
+    data,
+  }) => {
+    data.addTimeline({ years: 2 });
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.goto(Route.photos());
+    await page.getByTestId('timeline-grouping-year').click();
+    const year = page.getByTestId('timeline-bucket-card').first();
+    await expect(year).toBeVisible();
+    const held = page.locator('.gallery-held-view');
+    await expect(held).toHaveCount(0);
+
+    await page.route(/\/timeline\/bucket-highlights/, () => {});
+    const { x, y, width, height } = (await year.boundingBox())!;
+    const point = { x: x + width / 2, y: y + height / 2 };
+    // Whether a click would reach a month while the years still cover it.
+    const isReached = page.evaluate(
+      ({ x, y }) =>
+        new Promise<boolean>((resolve) => {
+          const watch = () => {
+            const grid = document.querySelector('#asset-grid')!;
+            const isHeld = document.querySelector('.gallery-held-view') && grid.getAnimations().length === 0;
+            if (
+              isHeld &&
+              document.querySelector('#asset-grid [data-grouping="month"] [data-testid="timeline-bucket-card"]')
+            ) {
+              resolve(grid.contains(document.elementFromPoint(x, y)));
+              return;
+            }
+            requestAnimationFrame(watch);
+          };
+          watch();
+        }),
+      point,
+    );
+    await page.mouse.click(point.x, point.y);
+    expect(await isReached).toBe(false);
+
+    await expect(held).toHaveCount(0, { timeout: 3500 });
+    await expect(page.getByTestId('timeline-grouping-month')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('timeline-bucket-card').first()).toBeVisible();
   });
 
   test('changes how many cards share a row, and remembers it', async ({ page, data }) => {

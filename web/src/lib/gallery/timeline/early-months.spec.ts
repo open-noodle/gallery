@@ -1,6 +1,6 @@
 import { sdkMock } from '#lib/gallery/__mocks__/sdk.mock.ts';
 import { TimeBucketSize, type TimeBucketAssetResponseDto } from '@immich/sdk';
-import { getOpeningMonths, requestEarly, takeEarly } from './early-months';
+import { dropEarly, getOpeningMonths, requestEarly, takeEarly } from './early-months';
 import { toTimeBucketRequest } from './request-options';
 
 // Hoisted so the module gets sdk.mock.ts's spied SDK; see timeline-manager-grouping.svelte.spec.ts.
@@ -61,6 +61,12 @@ describe('takeEarly', () => {
 
   it('gives nothing for other filters', async () => {
     requestEarly({ isFavorite: true }, ['2024-05-01']);
+    expect(await takeEarly(params())).toBeUndefined();
+  });
+
+  it('gives nothing once the timeline is open', async () => {
+    requestEarly({}, ['2024-05-01']);
+    dropEarly();
     expect(await takeEarly(params())).toBeUndefined();
   });
 

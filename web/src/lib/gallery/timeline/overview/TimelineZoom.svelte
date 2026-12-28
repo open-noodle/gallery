@@ -4,6 +4,7 @@
   import type { TimelineManager } from '#lib/managers/timeline-manager/timeline-manager.svelte.ts';
   import type { TimelineGrouping, TimelineTemporalAnchor } from '#lib/managers/timeline-manager/types.ts';
   import { onDestroy, untrack } from 'svelte';
+  import { dropEarly } from '../early-months';
   import { getTimelineTopVisibleAnchor } from '../timeline-anchor';
   import { colorBehind } from './surroundings';
   import { findAnchor, look, type Sighting } from './zoom-anchor';
@@ -42,6 +43,8 @@
   const REST_MS = 400;
   /** A load that never ends must not leave the old photos on screen. */
   const MAX_HOLD_MS = 4000;
+  /** How long the photos on the cards get to be named; without them the cards still open their periods. */
+  const MAX_CARD_WAIT_MS = 600;
   const DRIFT_MS = 1400;
   /** The views leave slightly different gaps under the memories. */
   const SAME_TOP_PX = 48;
@@ -113,6 +116,8 @@
       const recent = pointer && performance.now() - pointer.at < CLICK_AGE_MS && view.contains(pointer.target as Node);
       const click = recent && pointer ? { x: pointer.x - left, y: pointer.y - top } : undefined;
       const stage = stageOver(view, view.offsetHeight, 20);
+      // What is under it is not what the user sees.
+      stage.style.pointerEvents = 'auto';
       const copy = holdView(view, (copy) => {
         // Only its scroll position is copied after this, and that needs the size.
         Object.assign(copy.style, {
@@ -187,6 +192,8 @@
 
   const play = ({ stage, copy, was, strip: early, scrolled, inwards, click }: Held) => {
     held = undefined;
+    stage.style.pointerEvents = 'none';
+    dropEarly();
     if (!view) {
       stage.remove();
       early?.remove();
@@ -276,6 +283,7 @@
     if (!current || !ready) {
       return;
     }
+    const since = performance.now();
     let frames = 0;
     let frame = 0;
     let layout: string | undefined;
@@ -283,7 +291,8 @@
       // The reload starts a tick after the change, so at first `ready` may still speak of the old view.
       const before = layout;
       layout = view && layoutOf(view);
-      if (++frames > 2 && layout === before && (!view || isLaidOut(view))) {
+      const isNamed = !timelineManager.bucketLayout.isLoading || performance.now() - since > MAX_CARD_WAIT_MS;
+      if (++frames > 2 && isNamed && layout === before && (!view || isLaidOut(view))) {
         play(current);
       } else {
         frame = requestAnimationFrame(check);
@@ -307,3 +316,11 @@
   onpointerdowncapture={({ clientX, clientY, target }) =>
     (pointer = { x: clientX, y: clientY, at: performance.now(), target })}
 />
+
+<style>
+  /* A copy starts its animations over, such as the bars of a year. */
+  :global(.gallery-zooming-view *) {
+    animation: none !important;
+    transition: none !important;
+  }
+</style>

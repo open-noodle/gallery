@@ -752,10 +752,7 @@
   view={scrollableElement}
   {timelineManager}
   opensAt={temporalAnchor}
-  ready={timelineManager.isInitialized &&
-    timelineManager.grouping === activeGrouping &&
-    !temporalAnchor &&
-    !timelineManager.bucketLayout.isLoading}
+  ready={timelineManager.isInitialized && timelineManager.grouping === activeGrouping && !temporalAnchor}
 />
 
 <!-- Right margin MUST be equal to the width of scrubber -->

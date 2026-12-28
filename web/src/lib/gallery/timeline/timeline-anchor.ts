@@ -138,7 +138,7 @@ const scrollTimelineToPhoto = async (
 
 /**
 Scrolls to the anchor, and points out the photo or month the user clicked in the view before. False while the target
-is not laid out yet. A photo that is no longer there leaves the timeline at its month.
+is not laid out yet, or when it was cancelled. A photo that is no longer there leaves the timeline at its month.
 */
 export async function resolveTemporalAnchor(
   timelineManager: TimelineManager,
@@ -150,7 +150,12 @@ export async function resolveTemporalAnchor(
     return false;
   }
   const { year, month, assetId, mark } = anchor;
-  if ((await scrollTimelineToPhoto(timelineManager, anchor, isCancelled)) && scope) {
+  const isAtPhoto = await scrollTimelineToPhoto(timelineManager, anchor, isCancelled);
+  if (isCancelled()) {
+    // The view has moved on: its next anchor must not be taken for this one, reached.
+    return false;
+  }
+  if (isAtPhoto && scope) {
     ringPhoto(scope, assetId!);
   } else if (mark && month !== undefined && scope) {
     ringMonth(scope, { year, month });

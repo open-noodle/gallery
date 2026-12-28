@@ -277,7 +277,8 @@ describe('resolveTemporalAnchor', () => {
 
   it('does not scroll on once it was cancelled while the month loaded', async () => {
     const timelineManager = inDays(() => ({ top: 800, height: 235 }));
-    await resolveTemporalAnchor(timelineManager, anchor, undefined, () => true);
+    // Not reached, or the timeline would drop the anchor of the view that is next.
+    expect(await resolveTemporalAnchor(timelineManager, anchor, undefined, () => true)).toBe(false);
     expect(timelineManager.scrollTop).toBe(360);
   });
 
