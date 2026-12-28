@@ -13,7 +13,7 @@ export const STILL: Move = { scale: 1, x: 0, y: 0 };
 /** Less than this does not read as a zoom. */
 const LEAST_ZOOM = 1.3;
 const MOST_ZOOM = 5;
-const STEPS = 30;
+const STEPS = 40;
 
 const middle = ({ left, top, width, height }: Rect) => ({ x: left + width / 2, y: top + height / 2 });
 
@@ -58,8 +58,8 @@ const css = ({ scale, x, y }: Move) => `matrix(${scale}, 0, 0, ${scale}, ${x}, $
 export type ZoomFrames = { farther: Keyframe[]; nearer: Keyframe[] };
 
 /**
-The frames of both views. The farther view (Years beside Months) lies below and is never see-through, so there is
-always something behind the nearer one, which grows out of `near` or shrinks into it.
+The frames of both views. The farther view (Years beside Months) lies below the nearer one, which grows out of `near` or
+shrinks into it. The farther view fades where the nearer one covers almost everything, or its cards would show as a thin line around.
 */
 export const zoomFrames = ({
   near,
@@ -67,7 +67,6 @@ export const zoomFrames = ({
   view,
   inwards,
   drift = STILL,
-  offsets,
   radius = 20,
   top: pinned = 0,
 }: {
@@ -77,8 +76,6 @@ export const zoomFrames = ({
   inwards: boolean;
   /** Where the old view has drifted to while the new one was loading. */
   drift?: Move;
-  /** How far each view is scrolled: transforms and clips are laid out from the top of what scrolls. */
-  offsets: { farther: number; nearer: number };
   radius?: number;
   /** Height of what stays put above both views. */
   top?: number;
@@ -95,26 +92,32 @@ export const zoomFrames = ({
     const camera = partOf(full, depth);
     const [far, close] = [camera, compose(camera, invert(full))].map((move) => compose(drifted, move));
 
-    farther.push({ offset, transformOrigin: `0 ${offsets.farther}px`, transform: css(far) });
+    // Larger than its place while zoomed in, so cut to it.
+    const { scale, x, y } = far;
+    farther.push({
+      offset,
+      transformOrigin: '0 0',
+      transform: css(far),
+      opacity: clamp((1 - depth) / 0.35),
+      clipPath: `path("${roundedRect(-x / scale, -y / scale, (view.width - x) / scale, (view.height - y) / scale, 0)}")`,
+    });
 
     const top = mix(deep.top, pinned, depth);
     const bottom = mix(deep.top + deep.height, view.height, depth);
     const left = mix(deep.left, 0, depth);
     const right = mix(deep.left + deep.width, view.width, depth);
-    const [clipTop, clipBottom] = [offsets.nearer + top, offsets.nearer + bottom];
     const corner = mix(radius, 0, clamp((depth - 0.7) / 0.3));
     nearer.push({
       offset,
-      transformOrigin: `0 ${offsets.nearer}px`,
+      transformOrigin: '0 0',
       transform: css(close),
       opacity: clamp(depth / 0.4),
-      clipPath: `path("${roundedRect(left, clipTop, right, clipBottom, corner)}")`,
+      clipPath: `path("${roundedRect(left, top, right, bottom, corner)}")`,
     });
   }
   return { farther, nearer };
 };
 
-/** A path, because `inset()` would need the height of everything that scrolls. */
 const roundedRect = (left: number, top: number, right: number, bottom: number, radius: number) => {
   const r = Math.max(0, Math.min(radius, (right - left) / 2, (bottom - top) / 2));
   const arc = (x: number, y: number) => `A${r} ${r} 0 0 1 ${x} ${y}`;

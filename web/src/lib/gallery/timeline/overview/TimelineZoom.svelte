@@ -10,10 +10,13 @@
   // One camera between Years, Months and All: the card or photo that was clicked grows into the next view, and going
   // back the view shrinks into its card. A still copy of the old view stays up, drifting slightly, until the new one
   // is in place with its photos. Filter changes are TimelineHold's.
+  //
+  // What moves is the scrolling element, not the page inside it: months above that finish loading change how far that
+  // page is scrolled, and a zoom laid out on the page would nudge everything when they do.
 
   interface Props {
     grouping: TimelineGrouping;
-    /** The scrolling element, whose first child is what zooms. */
+    /** The scrolling element, which is what zooms. */
     view?: HTMLElement;
     /** The new view is loaded and scrolled to its place. */
     ready: boolean;
@@ -25,6 +28,11 @@
 
   const DEPTH: Record<TimelineGrouping, number> = { year: 0, month: 1, day: 2 };
   const ZOOM_MS = 620;
+  /**
+  The end is held this much longer, and taken away during it. Without a GPU, Chromium shows the first clip again for a
+  frame when an animation runs out.
+  */
+  const REST_MS = 400;
   /** A load that never ends must not leave the old photos on screen. */
   const MAX_HOLD_MS = 4000;
   /** How long the photos get to arrive once the view is there; they come in over their colors after that. */
@@ -36,9 +44,10 @@
   const CLICK_AGE_MS = 1000;
 
   type Held = {
+    /** Holds the copy in the place of the view, and cuts off what grows out of it. */
+    stage: HTMLElement;
     copy: HTMLElement;
     was: Sighting;
-    scrollTop: number;
     inwards: boolean;
     click?: { x: number; y: number };
   };
@@ -50,12 +59,28 @@
 
   const drop = () => {
     stop?.();
-    held?.copy.remove();
+    held?.stage.remove();
     held = undefined;
   };
   onDestroy(drop);
 
-  const contentOf = (element: HTMLElement) => element.firstElementChild as HTMLElement | null;
+  const css = ({ scale, x, y }: Move) => `matrix(${scale}, 0, 0, ${scale}, ${x}, ${y})`;
+
+  /** An empty box over the top of the view, `height` high. */
+  const stageOver = (view: HTMLElement, height: number, zIndex: number) => {
+    const stage = document.createElement('div');
+    stage.setAttribute('aria-hidden', 'true');
+    stage.className = 'pointer-events-none absolute overflow-hidden';
+    Object.assign(stage.style, {
+      left: `${view.offsetLeft}px`,
+      top: `${view.offsetTop}px`,
+      width: `${view.offsetWidth}px`,
+      height: `${height}px`,
+      zIndex: String(zIndex),
+      background: colorBehind(view),
+    });
+    return stage;
+  };
 
   // Before the DOM updates, so the copy is of what was on screen.
   $effect.pre(() => {
@@ -75,33 +100,24 @@
       const recent = pointer && performance.now() - pointer.at < CLICK_AGE_MS;
       const point = recent && pointer ? { x: pointer.x - left, y: pointer.y - top } : undefined;
       const click = point && point.x >= 0 && point.y >= 0 && point.y <= was.view.height ? point : undefined;
-      const { offsetLeft, offsetTop, offsetWidth, offsetHeight, scrollTop } = view;
-      const copy = holdView(view);
-      copy.classList.add('gallery-zooming-view');
-      Object.assign(copy.style, {
-        inset: 'auto',
-        left: `${offsetLeft}px`,
-        top: `${offsetTop}px`,
-        width: `${offsetWidth}px`,
-        height: `${offsetHeight}px`,
-        margin: '0',
-        pointerEvents: 'none',
-        background: colorBehind(view),
+      const stage = stageOver(view, view.offsetHeight, 20);
+      const copy = holdView(view, (copy) => {
+        // Only its scroll position is copied after this, and that needs the size.
+        Object.assign(copy.style, { inset: '0', margin: '0', background: stage.style.background });
+        stage.append(copy);
+        view?.after(stage);
       });
-      copy.scrollTop = scrollTop;
+      copy.classList.add('gallery-zooming-view');
       if (!prefersReducedMotion()) {
         // Moves off at once in the direction it will zoom, so the wait for the server does not feel like one.
         const focus = click ?? { x: was.view.width / 2, y: was.view.height / 2 };
-        const { scale, x, y } = zoomAround(focus, inwards ? 1.045 : 0.985);
-        contentOf(copy)?.animate(
-          [{ transform: 'none' }, { transform: `matrix(${scale}, 0, 0, ${scale}, ${x}, ${y})` }].map((frame) => ({
-            ...frame,
-            transformOrigin: `0 ${scrollTop}px`,
-          })),
+        const move = zoomAround(focus, inwards ? 1.045 : 0.985);
+        copy.animate(
+          { transformOrigin: ['0 0', '0 0'], transform: ['none', css(move)] },
           { duration: DRIFT_MS, easing: ease.settle, fill: 'forwards' },
         );
       }
-      held = { copy, was, scrollTop, inwards, click };
+      held = { stage, copy, was, inwards, click };
     });
   });
 
@@ -115,59 +131,51 @@
   };
 
   /** The memories above both views stay put while what is below them zooms. */
-  const pinTop = (live: HTMLElement, height: number, background: string, drift: Move) => {
+  const pinTop = (live: HTMLElement, height: number, drift: Move) => {
     const section = live.querySelector<HTMLElement>('[data-testid="timeline-top-section"]');
     if (!section || height <= 0) {
       return;
     }
-    const strip = document.createElement('div');
-    strip.setAttribute('aria-hidden', 'true');
-    strip.className = 'pointer-events-none absolute overflow-hidden';
-    Object.assign(strip.style, {
-      left: `${live.offsetLeft}px`,
-      top: `${live.offsetTop}px`,
-      width: `${live.clientWidth}px`,
-      height: `${height}px`,
-      zIndex: '22',
-      background,
-    });
+    const strip = stageOver(live, height, 22);
     const top = section.getBoundingClientRect().top - live.getBoundingClientRect().top;
     const copy = holdView(section, (copy) => {
       strip.append(copy);
       live.after(strip);
     });
     copy.classList.add('gallery-zooming-view');
-    Object.assign(copy.style, { inset: 'auto', left: '0', right: '0', top: `${top}px`, transform: 'none' });
+    Object.assign(copy.style, {
+      inset: 'auto',
+      left: '0',
+      width: `${live.clientWidth}px`,
+      top: `${top}px`,
+      transform: 'none',
+    });
     // From where the old view had drifted to, so taking over from it does not show.
-    const { scale, x, y } = drift;
+    const origin = `0 ${-top}px`;
     copy.animate(
-      [{ transform: `matrix(${scale}, 0, 0, ${scale}, ${x}, ${y})` }, { transform: 'none' }].map((frame) => ({
-        ...frame,
-        transformOrigin: `0 ${-top}px`,
-      })),
+      { transformOrigin: [origin, origin], transform: [css(drift), 'none'] },
       { duration: duration.slow, easing: ease.settle, fill: 'both' },
     );
     return strip;
   };
 
-  const play = ({ copy, was, scrollTop, inwards, click }: Held) => {
+  const play = ({ stage, copy, was, inwards, click }: Held) => {
     held = undefined;
-    const old = contentOf(copy);
-    const live = view && contentOf(view);
-    if (!view || !old || !live) {
-      copy.remove();
+    if (!view) {
+      stage.remove();
       return;
     }
+    const live = view;
     if (prefersReducedMotion()) {
-      const fade = copy.animate({ opacity: [1, 0] }, { duration: duration.quick, easing: ease.standard });
-      void fade.finished.catch(() => {}).then(() => copy.remove());
+      const fade = stage.animate({ opacity: [1, 0] }, { duration: duration.quick, easing: ease.standard });
+      void fade.finished.catch(() => {}).then(() => stage.remove());
       return;
     }
 
-    const now = look(view, topDate());
+    const now = look(live, topDate());
     const [farther, nearer] = inwards ? [was, now] : [now, was];
     const { near, deep, photo } = findAnchor(farther, nearer, inwards ? click : undefined);
-    const drift = driftOf(old);
+    const drift = driftOf(copy);
     // The memories, when both views show them in the same place.
     const tops = [was.contentTop, now.contentTop];
     const pinned = Math.abs(tops[0] - tops[1]) < SAME_TOP_PX ? Math.min(...tops) : 0;
@@ -177,48 +185,41 @@
       view: now.view,
       inwards,
       drift,
-      offsets: inwards
-        ? { farther: scrollTop, nearer: view.scrollTop }
-        : { farther: view.scrollTop, nearer: scrollTop },
       radius: photo ? 4 : 20,
       top: pinned,
     });
 
-    const background = colorBehind(view);
-    const top = inwards ? view : copy;
-    const topContent = inwards ? live : old;
-    const strip = pinned > 0 ? pinTop(view, pinned, background, drift) : undefined;
+    const strip = pinned > 0 ? pinTop(live, pinned, drift) : undefined;
     // The nearer view is a sheet over the farther one, whichever of the two is the copy.
-    const before = { position: view.style.position, zIndex: view.style.zIndex, background: live.style.background };
+    const { position, zIndex, background } = live.style;
     if (inwards) {
-      Object.assign(view.style, { position: 'relative', zIndex: '21' });
+      Object.assign(live.style, { position: 'relative', zIndex: '21', background: colorBehind(live) });
     } else {
-      copy.style.background = 'transparent';
+      stage.style.zIndex = '21';
+      stage.style.background = 'transparent';
     }
-    copy.style.zIndex = top === copy ? '21' : '20';
-    topContent.style.background = background;
 
-    const timing = { duration: ZOOM_MS, fill: 'both' as const };
-    const animations = [
-      (inwards ? old : live).animate(frames.farther, timing),
-      topContent.animate(frames.nearer, timing),
-    ];
+    const animate = (element: HTMLElement, keyframes: Keyframe[]) =>
+      element.animate(
+        [
+          ...keyframes.map((frame) => ({ ...frame, offset: (Number(frame.offset) * ZOOM_MS) / (ZOOM_MS + REST_MS) })),
+          { ...keyframes.at(-1), offset: 1 },
+        ],
+        { duration: ZOOM_MS + REST_MS, fill: 'both' },
+      );
+    const animations = [animate(inwards ? copy : live, frames.farther), animate(inwards ? live : copy, frames.nearer)];
     const finish = () => {
       stop = undefined;
-      copy.remove();
+      clearTimeout(timeout);
+      stage.remove();
       strip?.remove();
       for (const animation of animations) {
         animation.cancel();
       }
-      if (view) {
-        Object.assign(view.style, { position: before.position, zIndex: before.zIndex });
-      }
-      live.style.background = before.background;
+      Object.assign(live.style, { position, zIndex, background });
     };
+    const timeout = setTimeout(finish, ZOOM_MS + REST_MS / 4);
     stop = finish;
-    void Promise.all(animations.map(({ finished }) => finished))
-      .then(() => stop === finish && finish())
-      .catch(() => {});
   };
 
   /** Nothing on screen is still a placeholder. */
@@ -235,6 +236,12 @@
     };
   };
 
+  /** Where the photos and cards are: the same twice in a row once the layout has come to rest. */
+  const layoutOf = (element: HTMLElement) => {
+    const items = [...element.querySelectorAll('[data-asset], [data-period-year]')];
+    return [element.scrollTop, ...items.map((item) => Math.round(item.getBoundingClientRect().top))].join(',');
+  };
+
   $effect(() => {
     const current = held;
     if (!current || !ready) {
@@ -243,11 +250,14 @@
     let laidOutAt: number | undefined;
     let frames = 0;
     let frame = 0;
+    let layout: string | undefined;
     const check = () => {
       const { laidOut, photos } = view ? isFilled(view) : { laidOut: true, photos: true };
       laidOutAt = laidOut ? (laidOutAt ?? performance.now()) : undefined;
       // The reload starts a tick after the change, so at first `ready` may still speak of the old view.
-      const isSettled = ++frames > 2 && laidOutAt !== undefined;
+      const before = layout;
+      layout = view && layoutOf(view);
+      const isSettled = ++frames > 2 && laidOutAt !== undefined && layout === before;
       if (isSettled && (photos || performance.now() - laidOutAt! > MAX_PHOTO_WAIT_MS)) {
         play(current);
       } else {

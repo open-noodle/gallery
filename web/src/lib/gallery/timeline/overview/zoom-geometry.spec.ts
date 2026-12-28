@@ -40,7 +40,7 @@ describe('zoom geometry', () => {
   });
 
   it.each([true, false])('keeps the card in both views on top of itself (inwards: %s)', (inwards) => {
-    const { farther, nearer } = zoomFrames({ near, deep, view, inwards, offsets: { farther: 0, nearer: 0 } });
+    const { farther, nearer } = zoomFrames({ near, deep, view, inwards });
 
     for (const [index, frame] of farther.entries()) {
       const card = place(moveOf(frame), near);
@@ -51,7 +51,7 @@ describe('zoom geometry', () => {
   });
 
   it.each([true, false])('ends with the new view in place and in full (inwards: %s)', (inwards) => {
-    const { farther, nearer } = zoomFrames({ near, deep, view, inwards, offsets: { farther: 0, nearer: 0 } });
+    const { farther, nearer } = zoomFrames({ near, deep, view, inwards });
 
     expectMove(moveOf((inwards ? nearer : farther).at(-1)!), STILL);
     expect(nearer.at(-1)!.opacity).toBe(inwards ? 1 : 0);
@@ -59,8 +59,15 @@ describe('zoom geometry', () => {
 
   it('starts from where the old view has drifted to', () => {
     const drift = { scale: 1.04, x: -10, y: -20 };
-    const { farther } = zoomFrames({ near, deep, view, inwards: true, drift, offsets: { farther: 0, nearer: 0 } });
+    const { farther } = zoomFrames({ near, deep, view, inwards: true, drift });
 
     expectMove(moveOf(farther[0]), drift);
+  });
+
+  it.each([true, false])('hides the farther view while the nearer one covers it (inwards: %s)', (inwards) => {
+    const { farther } = zoomFrames({ near, deep, view, inwards });
+
+    expect(farther.at(inwards ? -1 : 0)!.opacity).toBe(0);
+    expect(farther.at(inwards ? 0 : -1)!.opacity).toBe(1);
   });
 });
