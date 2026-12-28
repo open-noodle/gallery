@@ -2,6 +2,7 @@ import SpaceSearchResults from '#lib/components/spaces/space-search-results.svel
 import { getViewerSpace, type ViewerSpace } from '#lib/gallery/viewer-space.ts';
 import { assetViewerManager } from '#lib/managers/asset-viewer-manager.svelte.ts';
 import type { AssetResponseDto } from '@immich/sdk';
+import { createRawSnippet } from 'svelte';
 import { init, register, waitLocale } from 'svelte-i18n';
 import { render } from 'vitest-browser-svelte';
 import { page, userEvent } from 'vitest/browser';
@@ -241,6 +242,25 @@ describe('SpaceSearchResults', () => {
       },
     });
     expect(page.getByTestId('search-loading').element()).toBeInTheDocument();
+  });
+
+  it("keeps the page's title block above the results, found or not", async () => {
+    const header = createRawSnippet(() => ({ render: () => '<h1>Italy 2025</h1>' }));
+    const { rerender } = await render(SpaceSearchResults, {
+      props: {
+        results: mockAssets,
+        isLoading: false,
+        hasMore: false,
+        totalLoaded: mockAssets.length,
+        onLoadMore: vi.fn(),
+        sortMode: 'relevance',
+        isShared: false,
+        header,
+      },
+    });
+    await expect.element(page.getByRole('heading', { name: 'Italy 2025' })).toBeInTheDocument();
+    await rerender({ results: [], totalLoaded: 0 });
+    await expect.element(page.getByRole('heading', { name: 'Italy 2025' })).toBeInTheDocument();
   });
 
   it('should show empty state when no results and not loading', async () => {
