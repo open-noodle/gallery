@@ -239,6 +239,17 @@
   const { AddAssets, Upload } = $derived(getAlbumAssetsActions($t, album, pickerMultiSelectManager.assets));
 </script>
 
+<!-- Also above the results of a text search: searching keeps the page as it is. -->
+{#snippet albumHeader()}
+  <section class="pt-2">
+    <AlbumTitle id={album.id} albumName={album.albumName} isEditor={isAlbumEditor} />
+    {#if album.assetCount > 0}
+      <AlbumSummary {album} />
+    {/if}
+    <AlbumDescription id={album.id} isEditor={isAlbumEditor} description={album.description} />
+  </section>
+{/snippet}
+
 <!-- Header shows the space (context/breadcrumb); the album name lives in the editable AlbumTitle in the
      timeline below, mirroring the regular album page (which has no page-header title). -->
 <AlbumStackEvents albumId={album.id} {timelineManager} />
@@ -333,9 +344,12 @@
                 onExpand={() => (filtered.filterCollapsed = false)}
               />
             {/if}
-            <div class="hidden md:flex md:items-center" data-testid="timeline-desktop-grouping-control">
-              <TimelineGroupingControl grouping={filtered.grouping} onGroupingChange={filtered.onGroupingChange} />
-            </div>
+            <!-- Text results are sorted by relevance: nothing to group. -->
+            {#if !filtered.showSearchResults}
+              <div class="hidden md:flex md:items-center" data-testid="timeline-desktop-grouping-control">
+                <TimelineGroupingControl grouping={filtered.grouping} onGroupingChange={filtered.onGroupingChange} />
+              </div>
+            {/if}
             <!-- #1051: the "search here" field, grown in place from the magnifier. -->
             <div class="hidden md:flex md:items-center" data-testid="space-album-toolbar-search">
               <ScopedSearch
@@ -377,6 +391,7 @@
             space={{ id: space.id, canWrite: isSpaceEditor }}
             isShared={album.shared}
             total={filtered.smartFacetTotal}
+            header={albumHeader}
           />
         {:else if showBrowseFilteredEmpty}
           <div class="flex flex-1 flex-col items-center justify-center gap-2" data-testid="browse-filtered-empty">
@@ -407,13 +422,7 @@
                  album so it can be named). Album-editor-gated (owner or album editor), mirroring the regular
                  album page and the server's Permission.AlbumUpdate; a Space role alone does not grant it. Unlike that
                  page, the header + period control already sit above, so it needs almost no top padding. -->
-            <section class="pt-2">
-              <AlbumTitle id={album.id} albumName={album.albumName} isEditor={isAlbumEditor} />
-              {#if album.assetCount > 0}
-                <AlbumSummary {album} />
-              {/if}
-              <AlbumDescription id={album.id} isEditor={isAlbumEditor} description={album.description} />
-            </section>
+            {@render albumHeader()}
 
             {#snippet empty()}
               <section class="mt-50 flex place-content-center place-items-center">

@@ -14,7 +14,7 @@
   import type { AssetPickerFilters } from './asset-picker-filters.svelte';
   import type { FilteredTimelineController } from './filtered-timeline-controller.svelte';
 
-  type ResultsProps = Pick<ComponentProps<typeof SmartSearchResults>, 'isShared' | 'space' | 'onScroll'>;
+  type ResultsProps = Pick<ComponentProps<typeof SmartSearchResults>, 'isShared' | 'space' | 'onScroll' | 'header'>;
 
   interface Props {
     controller: FilteredTimelineController;

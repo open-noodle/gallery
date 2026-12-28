@@ -340,6 +340,63 @@
   });
 </script>
 
+<!-- Above the timeline, and above the results of a text search: searching keeps the page as it is. -->
+{#snippet albumHeader()}
+  <!-- ALBUM TITLE -->
+  <section class="pt-8 md:pt-24">
+    <AlbumTitle id={album.id} albumName={album.albumName} {isEditor} />
+
+    {#if album.assetCount > 0}
+      <AlbumSummary {album} />
+    {/if}
+
+    <!-- rbac-6: owner-only — the server populates album.sharedSpaceLinks only for
+         the album owner, so this self-hides for every other caller. -->
+    <AlbumSharedSpaceLinks {album} />
+
+    <!-- ALBUM SHARING -->
+    {#if album.albumUsers.length > 1 || (album.hasSharedLink && isOwned)}
+      <div class="my-3 flex gap-x-1">
+        <button
+          class="flex gap-x-1"
+          type="button"
+          onclick={(event) => Actions.Options.onAction({ event, action: Actions.Options })}
+        >
+          <!-- owner & users with write access (collaborators) -->
+          {#each album.albumUsers.filter(({ role }) => role === AlbumUserRole.Editor || role === AlbumUserRole.Owner) as { user } (user.id)}
+            <UserAvatar {user} size="md" />
+          {/each}
+
+          <!-- display ellipsis if there are readonly users too -->
+          {#if albumHasViewers}
+            <IconButton
+              shape="round"
+              aria-label={$t('view_all_users')}
+              color="secondary"
+              size="medium"
+              icon={mdiDotsHorizontal}
+            />
+          {/if}
+
+          {#if album.hasSharedLink && isOwned}
+            <IconButton
+              aria-label={$t('shared_link_manage_links')}
+              color="secondary"
+              size="medium"
+              shape="round"
+              icon={mdiLink}
+            />
+          {/if}
+        </button>
+
+        <ActionButton action={Actions.Share} />
+      </div>
+    {/if}
+
+    <AlbumDescription id={album.id} {isEditor} description={album.description} />
+  </section>
+{/snippet}
+
 <OnEvents
   {onAlbumAddAssets}
   {onAlbumRemoveAssets}
@@ -358,7 +415,7 @@
       surface
       {picker}
       picking={viewMode === AlbumPageViewMode.SELECT_ASSETS}
-      searchResults={{ isShared }}
+      searchResults={{ isShared, header: albumHeader }}
       searchScope={album.albumName}
       filteredEmpty={{
         message:
@@ -388,59 +445,7 @@
       >
         {#if viewMode !== AlbumPageViewMode.SELECT_ASSETS}
           {#if viewMode !== AlbumPageViewMode.SELECT_THUMBNAIL}
-            <!-- ALBUM TITLE -->
-            <section class="pt-8 md:pt-24">
-              <AlbumTitle id={album.id} albumName={album.albumName} {isEditor} />
-
-              {#if album.assetCount > 0}
-                <AlbumSummary {album} />
-              {/if}
-
-              <!-- rbac-6: owner-only — the server populates album.sharedSpaceLinks only for
-                   the album owner, so this self-hides for every other caller. -->
-              <AlbumSharedSpaceLinks {album} />
-
-              <!-- ALBUM SHARING -->
-              {#if album.albumUsers.length > 1 || (album.hasSharedLink && isOwned)}
-                <div class="my-3 flex gap-x-1">
-                  <button
-                    class="flex gap-x-1"
-                    type="button"
-                    onclick={(event) => Actions.Options.onAction({ event, action: Actions.Options })}
-                  >
-                    <!-- owner & users with write access (collaborators) -->
-                    {#each album.albumUsers.filter(({ role }) => role === AlbumUserRole.Editor || role === AlbumUserRole.Owner) as { user } (user.id)}
-                      <UserAvatar {user} size="md" />
-                    {/each}
-
-                    <!-- display ellipsis if there are readonly users too -->
-                    {#if albumHasViewers}
-                      <IconButton
-                        shape="round"
-                        aria-label={$t('view_all_users')}
-                        color="secondary"
-                        size="medium"
-                        icon={mdiDotsHorizontal}
-                      />
-                    {/if}
-
-                    {#if album.hasSharedLink && isOwned}
-                      <IconButton
-                        aria-label={$t('shared_link_manage_links')}
-                        color="secondary"
-                        size="medium"
-                        shape="round"
-                        icon={mdiLink}
-                      />
-                    {/if}
-                  </button>
-
-                  <ActionButton action={Actions.Share} />
-                </div>
-              {/if}
-
-              <AlbumDescription id={album.id} {isEditor} description={album.description} />
-            </section>
+            {@render albumHeader()}
           {/if}
 
           {#if album.assetCount === 0}
