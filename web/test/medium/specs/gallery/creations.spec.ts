@@ -260,14 +260,27 @@ test('a film opens in the film maker, and is answered once it is sent', async ({
   await expect(item).toContainText('creation_when_trip · Oslo');
   const art = item.getByTestId('creation-art');
   await expect.poll(() => countColors(art)).toBeGreaterThan(4);
-  // Most of the photos are upright, and so is the film. The mark to play it is in the middle.
-  const [ratio, middle] = await art.evaluate((element) => {
+  // Most of the photos are upright, and so is the film. A strip of film marks it, and nothing in the middle asks to be played.
+  const [ratio, middle, mark, around] = await art.evaluate((element) => {
     const canvas = element as HTMLCanvasElement;
-    const [x, y] = [Math.round(canvas.width / 2), Math.round(canvas.height / 2)];
-    return [canvas.width / canvas.height, [...canvas.getContext('2d')!.getImageData(x, y, 1, 1).data]];
+    const side = Math.min(canvas.width, canvas.height) * 0.16;
+    const at = (x: number, y: number) => [
+      ...canvas.getContext('2d')!.getImageData(Math.round(x), Math.round(y), 1, 1).data.slice(0, 3),
+    ];
+    const [left, top] = [canvas.width - side * 1.35, side * 0.35];
+    return [
+      canvas.width / canvas.height,
+      at(canvas.width * 0.6, canvas.height * 0.6),
+      at(left + side * 0.5, top + side * 0.34),
+      at(left + side * 0.5, top + side * 0.1),
+    ] as const;
   });
   expect(ratio).toBeCloseTo(9 / 16, 1);
-  expect(middle).toEqual([255, 255, 255, 255]);
+  // The first photo is red.
+  expect(middle[0]).toBeGreaterThan(200);
+  expect(Math.max(middle[1], middle[2])).toBeLessThan(60);
+  expect(mark).toEqual([255, 255, 255]);
+  expect(Math.max(...around)).toBeLessThan(100);
   await expect(item.getByRole('button', { name: 'save', exact: true })).toHaveCount(0);
 
   await item.getByRole('link', { name: 'create_film' }).click();

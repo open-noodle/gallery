@@ -41,6 +41,25 @@ export const designOf = ({ make, place }: { make: PageMake; place: string | null
   }
 };
 
+/** A strip of film in a square of 1 by 1: two frames above each other, between two rows of holes. */
+const FILM_STRIP = [
+  ...[0.2, 0.7].flatMap((x) => [0.2, 0.36, 0.52, 0.68].map((y) => [x, y, 0.1, 0.12])),
+  ...[0.2, 0.52].map((y) => [0.36, y, 0.28, 0.28]),
+];
+
+/** The mark on the picture of a film: a square in its upper right corner, and the light parts in it. */
+export const filmMark = ({ width, height }: Size) => {
+  const side = Math.min(width, height) * 0.16;
+  const [left, top] = [width - side * 1.35, side * 0.35];
+  const strip = FILM_STRIP.map(([x, y, width, height]) => ({
+    x: left + x * side,
+    y: top + y * side,
+    width: width * side,
+    height: height * side,
+  }));
+  return { x: left, y: top, side, strip };
+};
+
 /** Pixels on the longer side of a flipbook: a GIF is a large file for what it shows. */
 const FLIPBOOK_SIDE = 800;
 /** Hundredths of a second one of its photos stands: long enough to see each. */

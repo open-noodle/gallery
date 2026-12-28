@@ -4,7 +4,6 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
-import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Typeface
 import androidx.core.graphics.createBitmap
@@ -70,26 +69,19 @@ internal class CreationDrawing private constructor(
     return page
   }
 
-  /** The first picture of a film, with the mark of something to play. */
+  /** The first picture of a film, with a strip of film in its upper right corner: nothing plays here. */
   private suspend fun poster(shape: Film.Shape, load: suspend (photo: Int, side: Int) -> Bitmap): Bitmap {
-    val side = ceil(max(shape.size.width, shape.size.height) * FilmDrawing.PREVIEW).toInt()
-    val frame = FilmDrawing.frame(load(0, side), shape)
-    val x = frame.width / 2f
-    val y = frame.height / 2f
-    val radius = min(frame.width, frame.height) * .13f
-    // A little to the right, where a triangle looks centred.
-    val mark = Path().apply {
-      moveTo(x - radius * .3f, y - radius * .48f)
-      lineTo(x + radius * .54f, y)
-      lineTo(x - radius * .3f, y + radius * .48f)
-      close()
-    }
+    val pixels = ceil(max(shape.size.width, shape.size.height) * FilmDrawing.PREVIEW).toInt()
+    val frame = FilmDrawing.frame(load(0, pixels), shape)
+    val side = min(frame.width, frame.height) * .16f
+    val left = frame.width - side * 1.35f
+    val top = side * .35f
     val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     val canvas = Canvas(frame)
     paint.color = Color.argb(153, 0, 0, 0)
-    canvas.drawCircle(x, y, radius, paint)
+    canvas.drawRoundRect(left, top, left + side, top + side, side * .22f, side * .22f, paint)
     paint.color = Color.WHITE
-    canvas.drawPath(mark, paint)
+    for (part in FILM_STRIP) canvas.drawRect(left + part.left * side, top + part.top * side, left + part.right * side, top + part.bottom * side, paint)
     return frame
   }
 
@@ -154,6 +146,10 @@ internal class CreationDrawing private constructor(
   }
 
   companion object {
+    /** A strip of film in a square of 1 by 1, as in the web's `creation-design.ts`: two frames above each other, between two rows of holes. */
+    private val FILM_STRIP = listOf(.2f, .7f).flatMap { x -> listOf(.2f, .36f, .52f, .68f).map { RectF(x, it, x + .1f, it + .12f) } } +
+      listOf(.2f, .52f).map { RectF(.36f, it, .64f, it + .28f) }
+
     /** [sizes] are the photos' shapes, of pictures at any scale. Null without one for every photo. */
     fun of(picture: CreationPicture, sizes: List<CollageSize>): CreationDrawing? {
       if (sizes.isEmpty() || sizes.size != picture.drawn.size || sizes.any { it.width <= 0 || it.height <= 0 }) return null

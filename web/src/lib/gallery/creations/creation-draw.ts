@@ -16,6 +16,7 @@ import {
   FLIPBOOK_DELAY,
   PAPER,
   designOf,
+  filmMark,
   flipbookOrder,
   flipbookSize,
 } from '#lib/gallery/creations/creation-design.ts';
@@ -111,7 +112,7 @@ export const playFlipbook = (canvas: HTMLCanvasElement, frames: HTMLCanvasElemen
   return () => clearInterval(timer);
 };
 
-/** The first picture of a film, in the shape the film maker will suggest, with the mark of something to play. */
+/** The first picture of a film, in the shape the film maker will suggest, with a strip of film in its corner: nothing plays here. */
 const drawFilmPoster = (
   canvas: HTMLCanvasElement,
   photos: CreationPhotoDto[],
@@ -123,18 +124,15 @@ const drawFilmPoster = (
   canvas.height = Math.round((canvas.width * shape.height) / shape.width);
   drawFrame(image, canvas, canvas);
   const context = canvas.getContext('2d')!;
-  const [x, y, radius] = [canvas.width / 2, canvas.height / 2, Math.min(canvas.width, canvas.height) * 0.13];
+  const mark = filmMark(canvas);
   context.fillStyle = 'rgba(0, 0, 0, 0.6)';
   context.beginPath();
-  context.arc(x, y, radius, 0, Math.PI * 2);
+  context.roundRect(mark.x, mark.y, mark.side, mark.side, mark.side * 0.22);
   context.fill();
   context.fillStyle = PAPER;
-  context.beginPath();
-  // A little to the right, where a triangle looks centered.
-  context.moveTo(x - radius * 0.3, y - radius * 0.48);
-  context.lineTo(x + radius * 0.54, y);
-  context.lineTo(x - radius * 0.3, y + radius * 0.48);
-  context.fill();
+  for (const { x, y, width, height } of mark.strip) {
+    context.fillRect(x, y, width, height);
+  }
 };
 
 /** Draws a creation from its loaded photos, which are in the order of `drawnPhotos`. */

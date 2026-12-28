@@ -106,7 +106,7 @@ class CreationDrawingTest {
   }
 
   @Test
-  fun `a film shows its first photo, in its shape and with the mark to play it`() {
+  fun `a film shows its first photo, in its shape and with a strip of film in its corner`() {
     for ((width, height) in listOf(300 to 400, 400 to 300)) {
       val photos = List(8) { CreationPhoto(RemoteId(0, it + 1L), 2026, width = width, height = height) }
       val film = CreationPicture(CreationMake.Film, CreationLook.None, photos)
@@ -120,10 +120,15 @@ class CreationDrawingTest {
       }
       assertEquals(if (width < height) 540 to 960 else 960 to 540, poster.width to poster.height)
       assertEquals(listOf(0), asked)
-      fun at(x: Int, y: Int) = poster.getPixel(poster.width / 2 + x, poster.height / 2 + y).let { listOf(Color.red(it), Color.green(it), Color.blue(it)) }
-      assertTrue("${at(0, 0)}", at(0, 0).all { it > 240 })
-      assertTrue("dark around the mark: ${at(0, -56)}", at(0, -56).all { it < 110 })
-      assertTrue("the photo beside it: ${at(0, -110)}", at(0, -110).let { it[0] > 150 && it[1] < 80 })
+      fun at(x: Float, y: Float) = poster.getPixel(x.toInt(), y.toInt()).let { listOf(Color.red(it), Color.green(it), Color.blue(it)) }
+      val side = 540 * .16f
+      val left = poster.width - side * 1.35f
+      val top = side * .35f
+      for ((x, y) in listOf(.5f to .34f, .25f to .26f)) assertTrue("the strip", at(left + side * x, top + side * y).all { it > 240 })
+      val around = at(left + side * .5f, top + side * .1f)
+      assertTrue("dark around it: $around", around.all { it < 110 })
+      val middle = at(poster.width / 2f, poster.height / 2f)
+      assertTrue("nothing asks to be played: $middle", middle[0] > 150 && middle[1] < 80)
     }
   }
 

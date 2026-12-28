@@ -41,7 +41,7 @@ struct CreationDrawingTests {
     }
   }
 
-  @Test(arguments: [(300, 400, 540, 960), (400, 300, 960, 540)]) func aFilmIsItsFirstPhotoWithAMarkToPlayIt(_ width: Int, _ height: Int, _ wide: Int, _ high: Int) async throws {
+  @Test(arguments: [(300, 400, 540, 960), (400, 300, 960, 540)]) func aFilmIsItsFirstPhotoWithAStripOfFilmInItsCorner(_ width: Int, _ height: Int, _ wide: Int, _ high: Int) async throws {
     let photos = (1...8).map { Creation.Photo(id: remote($0), year: 2026, width: width, height: height) }
     let drawing = try #require(CreationDrawing(.init(make: .film, look: .none, photos: photos), sizes: [Collage.Size(Double(width), Double(height))]))
     let asked = Shared<[Int]>([]), first = picture(width, height, red, lower: blue)
@@ -53,9 +53,10 @@ struct CreationDrawingTests {
     // Places are those of a page, which is so many wide.
     let pixels = try Pixels(image), unit = Collage.pageWidth / Double(wide), x = Collage.pageWidth / 2, y = Double(high) / 2 * unit
     #expect(pixels.isNear(x, 160 * unit, red) && pixels.isNear(x, (Double(high) - 160) * unit, blue), "the right way up")
-    #expect(pixels.isNear(x, y, 0xFFFFFF))
-    let mark = pixels.color(x - 540 * 0.13 * 0.8 * unit, y - 4 * unit)
-    #expect(mark.allSatisfy { $0 < 100 }, "a dark circle around it")
+    #expect(!pixels.isNear(x, y, 0xFFFFFF), "nothing asks to be played")
+    let side = 540 * 0.16 * unit, left = Collage.pageWidth - side * 1.35, top = side * 0.35
+    #expect(pixels.isNear(left + side * 0.5, top + side * 0.34, 0xFFFFFF) && pixels.isNear(left + side * 0.25, top + side * 0.26, 0xFFFFFF))
+    #expect(pixels.color(left + side * 0.5, top + side * 0.1).allSatisfy { $0 < 100 }, "dark around it")
   }
 
   @Test func aStripIsOnPink() async throws {

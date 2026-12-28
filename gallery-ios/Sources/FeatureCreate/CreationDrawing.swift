@@ -59,18 +59,24 @@ public struct CreationDrawing: Sendable {
     return image
   }
 
-  /// The first picture of a film, with the mark of something to play.
+  /// A strip of film in a square of 1 by 1, as in the web's `creation-design.ts`: two frames above each other, between two rows of holes.
+  private static let filmStrip =
+    [0.2, 0.7].flatMap { x in [0.2, 0.36, 0.52, 0.68].map { CGRect(x: x, y: $0, width: 0.1, height: 0.12) } }
+    + [0.2, 0.52].map { CGRect(x: 0.36, y: $0, width: 0.28, height: 0.28) }
+
+  /// The first picture of a film, with a strip of film in its upper right corner: nothing plays here.
   private func poster(_ shape: Film.Shape, _ load: Load) async throws -> CGImage {
-    let side = Int((max(shape.size.width, shape.size.height) * FilmDrawing.preview).rounded(.up))
-    let frame = try await FilmDrawing.frame(try await load(0, side), shape), context = try Self.context(frame.width, frame.height)
-    let width = Double(frame.width), height = Double(frame.height), radius = min(width, height) * 0.13
+    let pixels = Int((max(shape.size.width, shape.size.height) * FilmDrawing.preview).rounded(.up))
+    let frame = try await FilmDrawing.frame(try await load(0, pixels), shape), context = try Self.context(frame.width, frame.height)
+    let width = Double(frame.width), height = Double(frame.height), side = min(width, height) * 0.16
     context.draw(frame, in: CGRect(x: 0, y: 0, width: width, height: height))
     context.setFillColor(CGColor(srgbRed: 0, green: 0, blue: 0, alpha: 0.6))
-    context.fillEllipse(in: CGRect(x: width / 2 - radius, y: height / 2 - radius, width: radius * 2, height: radius * 2))
-    context.setFillColor(CollageDrawing.color(0xFFFFFF))
-    // A little to the right, where a triangle looks centred.
-    context.addLines(between: [(-0.3, -0.48), (0.54, 0), (-0.3, 0.48)].map { CGPoint(x: width / 2 + radius * $0.0, y: height / 2 + radius * $0.1) })
+    // Upwards from the lower edge. The strip is the same upside down.
+    let mark = CGRect(x: width - side * 1.35, y: height - side * 1.35, width: side, height: side)
+    context.addPath(CGPath(roundedRect: mark, cornerWidth: side * 0.22, cornerHeight: side * 0.22, transform: nil))
     context.fillPath()
+    context.setFillColor(CollageDrawing.color(0xFFFFFF))
+    context.fill(Self.filmStrip.map { CGRect(x: mark.minX + $0.minX * side, y: mark.minY + $0.minY * side, width: $0.width * side, height: $0.height * side) })
     guard let image = context.makeImage() else { throw CollageDrawing.NoPicture() }
     return image
   }

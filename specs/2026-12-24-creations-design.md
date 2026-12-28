@@ -36,13 +36,15 @@ original and stands by itself, on the day it was saved.
 ### A film is a head start, not a finished film
 
 A film is the one creation the client cannot draw: the server makes the video, which takes minutes and space. Making it at
-night for somebody who may never look would cost both for nothing. So the suggestion is the first photo with a play mark, and
-its button opens the film maker ([Films](2026-12-25-films-design.md)) with the photos, the videos and the place as the title.
-There it can be played at once, changed and given music.
+night for somebody who may never look would cost both for nothing. So the suggestion is the first photo with a strip of film in its
+corner, and its button opens the film maker ([Films](2026-12-25-films-design.md)) with the photos, the videos and the place as
+the title. There it can be played at once, changed and given music.
 
 The suggestion is answered when the film is sent, not when the film maker opens: who goes back finds it where it was. The
 server answers it without a photo id, because the film does not exist yet. It keeps no link from the one to the other. A
 second film from the same page is one's own and answers nothing.
+
+The mark was a play button in the middle at first. People tapped it, and nothing played.
 
 A film has 8 to 20 photos, evenly from the whole trip, and has no look. It is the only creation with videos: the others are
 still pictures. "Trip films" runs once a month and "Trip collages" stays, so a trip can bring either. A burst is a flipbook,
