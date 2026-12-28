@@ -12456,7 +12456,7 @@ export function getTimeBucketCovers({ albumId, aspectClasses, bbox, bucketSize, 
 /**
  * Get time bucket highlights
  */
-export function getTimeBucketHighlights({ albumId, aspectClasses, bbox, bucketSize, city, country, description, hasCoordinates, hasUnidentifiedPeople, isFavorite, isInAlbum, isNotInAlbum, isPersonPage, isTrashed, key, lensModel, libraryView, limit, make, model, ocr, order, orderBy, originalFileName, ownerId, personId, personIds, rating, slug, spaceId, spacePersonId, spacePersonIds, stackCountInAlbum, state, tagId, tagIds, takenAfter, takenBefore, timeBuckets, $type, userId, visibility, withCoordinates, withPartners, withPlaces, withSharedSpaces, withStacked }: {
+export function getTimeBucketHighlights({ albumId, aspectClasses, bbox, bucketSize, city, country, description, hasCoordinates, hasUnidentifiedPeople, isFavorite, isInAlbum, isNotInAlbum, isPersonPage, isTrashed, key, lensModel, libraryView, limit, make, model, ocr, order, orderBy, originalFileName, ownerId, personId, personIds, rating, slug, spaceId, spacePersonId, spacePersonIds, stackCountInAlbum, state, tagId, tagIds, takenAfter, takenBefore, timeBuckets, $type, userId, visibility, withCoordinates, withPartners, withPlaces, withSharedFavorites, withSharedSpaces, withStacked }: {
     albumId?: string;
     aspectClasses?: AssetAspectClass[];
     bbox?: string;
@@ -12502,6 +12502,7 @@ export function getTimeBucketHighlights({ albumId, aspectClasses, bbox, bucketSi
     withCoordinates?: boolean;
     withPartners?: boolean;
     withPlaces?: boolean;
+    withSharedFavorites?: boolean;
     withSharedSpaces?: boolean;
     withStacked?: boolean;
 }, opts?: Oazapfts.RequestOpts) {
@@ -12554,6 +12555,7 @@ export function getTimeBucketHighlights({ albumId, aspectClasses, bbox, bucketSi
         withCoordinates,
         withPartners,
         withPlaces,
+        withSharedFavorites,
         withSharedSpaces,
         withStacked
     }))}`, {
