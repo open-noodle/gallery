@@ -3,7 +3,7 @@
 Gallery supports many image and video formats. The most common ones are listed here.
 
 :::note
-For the full list, refer to the [source code](https://github.com/immich-app/immich/blob/main/server/src/utils/mime-types.ts).
+For the full list, refer to the [source code](https://github.com/open-noodle/gallery/blob/main/server/src/utils/mime-types.ts).
 :::
 
 ## Image formats

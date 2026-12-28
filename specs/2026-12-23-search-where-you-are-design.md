@@ -46,7 +46,10 @@ instead.
 While the keyboard is up, what stands in the middle of a page ("No results") moves to the middle of what is left of it (`aboveDock`), and
 the map's zoom and location buttons go where the map is too short for them; they would cover the settings button.
 
-A person's page and a place's page have their own Search button in the bar at the top on Android, and keep it.
+Pages of photos ask through `dockedPhotosRoom` (same file), which also puts their Years, Months and All in the dock: Favorites, Videos,
+Archive, Recently added, Recently taken and a place. A person's page asks for the dock too. The search icon a person's page had at the top
+in both apps is gone: it searched the Library with that person chosen, beside a Search that searches the page. The person's header and
+videos stay while the page is searched, so nothing moves when Search opens.
 
 Both `PageSearch` functions now name every route and have no default branch, so a new page does not compile until somebody decides.
 

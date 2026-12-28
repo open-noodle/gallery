@@ -14,6 +14,8 @@ enum FeatureHighlight {
   // gallery-fork (#931): the Spaces-in-nav card. Upstream's members above are kept as the
   // catalogue/type; the BATCH that actually renders is galleryFeatureMessageHighlights.
   spacesInNav(image: 'assets/feature_message/spaces_in_nav.webp'),
+  personPicture(image: 'assets/feature_message/person_picture.webp'),
+  personSearch(image: 'assets/feature_message/person_search.webp'),
   yearRecaps(image: 'assets/feature_message/year_recaps.webp'),
   createCollages(image: 'assets/feature_message/create_collages.webp'),
   filmsWithMusic(image: 'assets/feature_message/films_with_music.webp');
@@ -34,6 +36,8 @@ enum FeatureHighlight {
     FeatureHighlight.openInImmich => t.open_in_immich_title,
     FeatureHighlight.uploadToAlbum => t.upload_to_album_title,
     FeatureHighlight.spacesInNav => t.spaces_in_nav_title,
+    FeatureHighlight.personPicture => t.person_picture_title,
+    FeatureHighlight.personSearch => t.person_search_title,
     FeatureHighlight.yearRecaps => t.year_recaps_title,
     FeatureHighlight.createCollages => t.create_collages_title,
     FeatureHighlight.filmsWithMusic => t.films_with_music_title,
@@ -47,6 +51,8 @@ enum FeatureHighlight {
     FeatureHighlight.openInImmich => t.open_in_immich_body,
     FeatureHighlight.uploadToAlbum => t.upload_to_album_body,
     FeatureHighlight.spacesInNav => t.spaces_in_nav_body,
+    FeatureHighlight.personPicture => t.person_picture_body,
+    FeatureHighlight.personSearch => t.person_search_body,
     FeatureHighlight.yearRecaps => t.year_recaps_body,
     FeatureHighlight.createCollages => t.create_collages_body,
     FeatureHighlight.filmsWithMusic => t.films_with_music_body,

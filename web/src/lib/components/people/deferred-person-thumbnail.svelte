@@ -124,6 +124,7 @@
 
 <div bind:this={element}>
   {#if started}
+    <!-- no retry: a failure gives the queue slot to the next face at once -->
     <ImageThumbnail
       {url}
       {altText}
@@ -140,6 +141,7 @@
       class={imageClass}
       {brokenAssetClass}
       preload={false}
+      autoRetry={false}
       onComplete={release}
     />
   {:else}
