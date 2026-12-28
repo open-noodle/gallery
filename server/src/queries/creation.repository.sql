@@ -8,7 +8,9 @@ select
   "asset_exif"."country",
   "asset_exif"."city",
   "asset_exif"."latitude",
-  "asset_exif"."longitude"
+  "asset_exif"."longitude",
+  "asset_exif"."make",
+  "asset_exif"."model"
 from
   "asset"
   left join "asset_exif" on "asset_exif"."assetId" = "asset"."id"
@@ -66,7 +68,9 @@ select
   "asset_exif"."country",
   "asset_exif"."city",
   "asset_exif"."latitude",
-  "asset_exif"."longitude"
+  "asset_exif"."longitude",
+  "asset_exif"."make",
+  "asset_exif"."model"
 from
   "asset"
   left join "asset_exif" on "asset_exif"."assetId" = "asset"."id"
@@ -121,7 +125,9 @@ select
   "asset_exif"."country",
   "asset_exif"."city",
   "asset_exif"."latitude",
-  "asset_exif"."longitude"
+  "asset_exif"."longitude",
+  "asset_exif"."make",
+  "asset_exif"."model"
 from
   "asset"
   left join "asset_exif" on "asset_exif"."assetId" = "asset"."id"
@@ -198,7 +204,9 @@ select
   "asset_exif"."country",
   "asset_exif"."city",
   "asset_exif"."latitude",
-  "asset_exif"."longitude"
+  "asset_exif"."longitude",
+  "asset_exif"."make",
+  "asset_exif"."model"
 from
   "asset"
   left join "asset_exif" on "asset_exif"."assetId" = "asset"."id"
@@ -271,7 +279,9 @@ select
   "asset_exif"."country",
   "asset_exif"."city",
   "asset_exif"."latitude",
-  "asset_exif"."longitude"
+  "asset_exif"."longitude",
+  "asset_exif"."make",
+  "asset_exif"."model"
 from
   "asset"
   left join "asset_exif" on "asset_exif"."assetId" = "asset"."id"
@@ -334,7 +344,9 @@ select
   "asset_exif"."country",
   "asset_exif"."city",
   "asset_exif"."latitude",
-  "asset_exif"."longitude"
+  "asset_exif"."longitude",
+  "asset_exif"."make",
+  "asset_exif"."model"
 from
   "asset"
   left join "asset_exif" on "asset_exif"."assetId" = "asset"."id"

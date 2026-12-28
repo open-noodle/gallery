@@ -60,6 +60,9 @@ export type CreationPhoto = {
   city: string | null;
   latitude: number | null;
   longitude: number | null;
+  /** The camera. */
+  make: string | null;
+  model: string | null;
 };
 
 // What a camera or a scanner writes when it has no clock.
@@ -103,6 +106,8 @@ export class CreationRepository {
         'asset_exif.city',
         'asset_exif.latitude',
         'asset_exif.longitude',
+        'asset_exif.make',
+        'asset_exif.model',
       ])
       .where('asset.ownerId', '=', owner.id)
       .where('asset.type', '=', AssetType.Image)

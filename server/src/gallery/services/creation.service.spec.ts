@@ -28,6 +28,8 @@ const photo = (localDateTime = now): CreationPhoto => ({
   city: null,
   latitude: null,
   longitude: null,
+  make: 'Apple',
+  model: 'iPhone 17',
 });
 
 const rule = (more: object = {}) => ({

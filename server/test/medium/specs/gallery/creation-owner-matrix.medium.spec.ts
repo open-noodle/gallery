@@ -375,8 +375,12 @@ describe('what the rules find', () => {
     const favorite = await newPhoto(ctx, userId, daysAgo(8));
     await ctx.get(AssetFavoriteRepository).addAll(userId, [favorite]);
     const burst: string[] = [];
+    const exif = { make: 'Apple', model: 'iPhone 17' };
     for (let index = 0; index < 7; index++) {
-      burst.push(await newPhoto(ctx, userId, daysAgo(7, index * 1000)));
+      burst.push(await newPhoto(ctx, userId, daysAgo(7, index * 1000), { exif }));
+      // Saved together, longer than the burst, but taken by no camera.
+      await newPhoto(ctx, userId, daysAgo(6, index * 2000));
+      await newPhoto(ctx, userId, daysAgo(6, index * 2000 + 1000), { exif: { make: null, model: null } });
     }
     const make = CreationMake.Styled;
     await expect(found(sut, auth, { when: CreationWhen.Pet, make, look })).resolves.toMatchObject({ ids: [pet] });

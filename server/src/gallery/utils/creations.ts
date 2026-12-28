@@ -106,14 +106,28 @@ export const recipeProblem = ({ when, make, personId, words }: Omit<CreationReci
 };
 
 type Timed = { id: string; localDateTime: Date };
+type Shot = Timed & { make: string | null; model: string | null };
 
-/** Photos taken within a few seconds of each other, the longest run of them. */
-export const findBurst = <T extends Timed>(photos: T[], { gapMs = 3000, min = 5 } = {}): T[] => {
+/**
+Photos one camera took within a few seconds of each other, the longest run of them. Files of another origin that were
+saved together have times as close as a burst, but no camera. And a run ends after `spanMs`: photos taken one after another for
+minutes do not show one thing that moves.
+*/
+export const findBurst = <T extends Shot>(photos: T[], { gapMs = 3000, spanMs = 15_000, min = 5 } = {}): T[] => {
   let best: T[] = [];
-  let run: T[] = [];
+  // Of each camera: two people may photograph the same moment.
+  const runs = new Map<string, T[]>();
   for (const photo of photos) {
-    const last = run.at(-1);
-    run = last && photo.localDateTime.getTime() - last.localDateTime.getTime() <= gapMs ? [...run, photo] : [photo];
+    if (!photo.make && !photo.model) {
+      continue;
+    }
+    const camera = JSON.stringify([photo.make, photo.model]);
+    const at = photo.localDateTime.getTime();
+    const before = runs.get(camera) ?? [];
+    const last = before.at(-1);
+    const isNext = last && at - last.localDateTime.getTime() <= gapMs;
+    const run = isNext ? [...before.filter((other) => at - other.localDateTime.getTime() <= spanMs), photo] : [photo];
+    runs.set(camera, run);
     // On a tie the later one, which is the newer.
     if (run.length >= Math.max(min, best.length)) {
       best = run;
