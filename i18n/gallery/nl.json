@@ -488,6 +488,8 @@
     "storage_migration_disk_to_s3": "Schijf → S3",
     "storage_migration_estimate": "Schatting",
     "storage_migration_estimated_size": "Geschatte grootte",
+    "storage_migration_external_libraries": "Externe bibliotheken meenemen",
+    "storage_migration_external_libraries_help": "Verplaatst ook de originele foto's en video's van externe bibliotheken naar S3. Als je bronbestanden verwijdert, worden ze ook uit je eigen mappen verwijderd.",
     "storage_migration_fetch_estimate_failed": "Ophalen van de schatting mislukt",
     "storage_migration_fetch_status_failed": "Ophalen van de status mislukt",
     "storage_migration_file_type_encoded_videos": "Gecodeerde video's",

@@ -490,6 +490,8 @@
     "storage_migration_disk_to_s3": "Festplatte → S3",
     "storage_migration_estimate": "Schätzung",
     "storage_migration_estimated_size": "Geschätzte Größe",
+    "storage_migration_external_libraries": "Externe Bibliotheken einschließen",
+    "storage_migration_external_libraries_help": "Verschiebt auch die Originalfotos und -videos externer Bibliotheken nach S3. Wenn du Quelldateien löschst, werden sie auch aus deinen eigenen Ordnern gelöscht.",
     "storage_migration_fetch_estimate_failed": "Schätzung konnte nicht abgerufen werden",
     "storage_migration_fetch_status_failed": "Status konnte nicht abgerufen werden",
     "storage_migration_file_type_encoded_videos": "Kodierte Videos",

@@ -413,7 +413,7 @@ export class AssetUploadService extends BaseService {
 
   private async getCurrentOffset(path: string): Promise<number> {
     try {
-      const stat = await this.storageRepository.stat(path);
+      const stat = await this.backendMedia.stat(path);
       return stat.size;
     } catch (error: any) {
       if ((error as NodeJS.ErrnoException)?.code === 'ENOENT') {

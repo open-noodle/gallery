@@ -497,6 +497,8 @@
     "storage_migration_disk_to_s3": "磁碟 → S3",
     "storage_migration_estimate": "預估",
     "storage_migration_estimated_size": "預估大小",
+    "storage_migration_external_libraries": "包含外部媒體庫",
+    "storage_migration_external_libraries_help": "同時將外部媒體庫中的原始照片和影片遷移到 S3。如果刪除來源檔案，它們也會從你自己的資料夾中刪除。",
     "storage_migration_fetch_estimate_failed": "取得預估失敗",
     "storage_migration_fetch_status_failed": "取得狀態失敗",
     "storage_migration_file_type_encoded_videos": "轉碼影片",

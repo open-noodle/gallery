@@ -488,6 +488,8 @@
     "storage_migration_disk_to_s3": "Диск → S3",
     "storage_migration_estimate": "Оценка",
     "storage_migration_estimated_size": "Оценочный размер",
+    "storage_migration_external_libraries": "Включить внешние библиотеки",
+    "storage_migration_external_libraries_help": "Также переносит в S3 оригиналы фото и видео из внешних библиотек. Если вы удаляете исходные файлы, они удаляются и из ваших собственных папок.",
     "storage_migration_fetch_estimate_failed": "Не удалось получить оценку",
     "storage_migration_fetch_status_failed": "Не удалось получить статус",
     "storage_migration_file_type_encoded_videos": "Перекодированные видео",
