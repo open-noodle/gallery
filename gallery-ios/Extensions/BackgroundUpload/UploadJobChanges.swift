@@ -310,9 +310,9 @@ private struct Photo {
     )
   }
 
-  /// A frame of a burst that Photos shows only inside of it is in the albums the burst's cover is in, as in the app's index.
+  /// A frame of a burst is also in the albums the burst's cover is in, as in the app's index.
   private static func cover(of asset: PHAsset) -> PHAsset? {
-    guard let burst = asset.burstIdentifier, !asset.representsBurst, asset.burstSelectionTypes.isEmpty else { return nil }
+    guard let burst = asset.burstIdentifier, !asset.representsBurst else { return nil }
     var cover: PHAsset?
     PHAsset.fetchAssets(withBurstIdentifier: burst, options: nil).enumerateObjects { frame, _, stop in
       guard frame.representsBurst else { return }

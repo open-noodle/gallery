@@ -148,11 +148,11 @@ public actor SystemPhotoLibrary: PhotoLibrary {
   }
 
   /// The frames that are where the cover `asset` is; none under any other photo. PhotoKit lists only the cover in an album,
-  /// whatever it is asked for.
+  /// whatever it is asked for. Picked frames too, or choosing an album would back up the others and leave them out.
   private static func frames(under asset: PHAsset) -> [PHAsset] {
     guard asset.representsBurst, let burst = asset.burstIdentifier else { return [] }
     let frames = PHAsset.fetchAssets(withBurstIdentifier: burst, options: options())
-    return frames.objects(at: IndexSet(integersIn: 0..<frames.count)).filter { $0.burst?.role == .rest }
+    return frames.objects(at: IndexSet(integersIn: 0..<frames.count)).filter { !$0.representsBurst }
   }
 
   public func albums() throws -> [LibraryAlbum] {
@@ -218,7 +218,7 @@ public actor SystemPhotoLibrary: PhotoLibrary {
   private func withCovers(_ keys: [DeviceKey]) throws -> [String] {
     var ids = Set(keys.map(\.localIdentifier)), bursts = Set<String>()
     try each(PHAsset.named(Array(ids), Self.options())) { asset in
-      if let burst = asset.burst, burst.role == .rest { bursts.insert(burst.id) }
+      if let burst = asset.burst, burst.role != .cover { bursts.insert(burst.id) }
     }
     for burst in bursts {
       try each(PHAsset.fetchAssets(withBurstIdentifier: burst, options: Self.options())) { asset in
