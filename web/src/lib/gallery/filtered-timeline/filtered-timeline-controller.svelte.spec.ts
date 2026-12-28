@@ -682,3 +682,41 @@ describe('temporal picker buckets while the timeline reloads', () => {
     expect(controller.panelTimeBuckets).toEqual([]);
   });
 });
+
+describe('the photo grid across a reload', () => {
+  const month = (isLoaded: boolean) => ({ isInOrNearViewport: true, isLoaded });
+  const reactiveTimeline = () => {
+    const state = $state({ isInitialized: true, assetCount: 3, months: [month(true)], timelineBuckets: [] });
+    return state;
+  };
+
+  it('keeps the result count instead of saying 0 while reloading', () => {
+    const manager = reactiveTimeline();
+    const controller = createController({ getTimelineManager: () => manager as unknown as TimelineManager });
+    expect(controller.resultCount).toBe(3);
+
+    manager.isInitialized = false;
+    manager.assetCount = 0;
+    expect(controller.resultCount).toBe(3);
+
+    manager.assetCount = 7;
+    manager.isInitialized = true;
+    expect(controller.resultCount).toBe(7);
+  });
+
+  it('is loading until the months in view have their photos', () => {
+    const manager = reactiveTimeline();
+    const controller = createController({ getTimelineManager: () => manager as unknown as TimelineManager });
+    expect(controller.isTimelineLoading).toBe(false);
+
+    manager.isInitialized = false;
+    expect(controller.isTimelineLoading).toBe(true);
+
+    manager.months = [month(false)];
+    manager.isInitialized = true;
+    expect(controller.isTimelineLoading).toBe(true);
+
+    manager.months = [month(true)];
+    expect(controller.isTimelineLoading).toBe(false);
+  });
+});
