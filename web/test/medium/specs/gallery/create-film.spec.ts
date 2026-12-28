@@ -119,7 +119,14 @@ test('sends the film to the server and shows when it is ready', async ({ page, d
 
 test('keeps an unfinished film until it is made', async ({ page, data, api }) => {
   const assets = addPhotos(data, 4);
-  api.on({ createFilm: () => ({ status: 202, json: FILM }), getFilms: () => ({ json: [] }) });
+  let films: FilmResponseDto[] = [];
+  api.on({
+    createFilm: () => {
+      films = [FILM];
+      return { status: 202, json: FILM };
+    },
+    getFilms: () => ({ json: films }),
+  });
   const title = page.getByLabel('collage_title');
   const chosen = page.getByTestId('film-strip').getByRole('button', { pressed: true });
   await open(page, assets, 'Oslo');
