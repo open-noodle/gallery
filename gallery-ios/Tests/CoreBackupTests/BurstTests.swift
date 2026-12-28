@@ -143,6 +143,40 @@ struct BurstTests {
     }
   }
 
+  /// A frame that went from the server, or into its locked folder, since the last sync makes it refuse the whole request.
+  @Test func aStackTheServerRefusedIsAskedForAgain() async throws {
+    try await app { app, cloud async throws in
+      _ = app.phone.burst("cover.HEIC", "b.HEIC", "c.HEIC")
+      try await app.scan()
+      cloud.before.value = {
+        $0.path == "/api/stacks" ? .json(#"{"message":"Not found or no asset.update access"}"#, 400) : nil
+      }
+      #expect(try await app.run().uploaded == 3)
+      #expect(cloud.stacks.isEmpty)
+      cloud.before.value = { _ in nil }
+      app.later(Backoff.longest)
+      try await app.run()
+      #expect(cloud.stacks == [["cover.HEIC", "b.HEIC", "c.HEIC"]])
+      #expect(try await app.journal.followups(app.account).isEmpty)
+    }
+  }
+
+  @Test func aStackTheServerAlwaysRefusesIsGivenUp() async throws {
+    try await app { app, cloud async throws in
+      _ = app.phone.burst("cover.HEIC", "b.HEIC")
+      try await app.scan()
+      cloud.before.value = {
+        $0.path == "/api/stacks" ? .json(#"{"message":"Not found or no asset.update access"}"#, 400) : nil
+      }
+      for _ in 0..<12 {
+        try await app.run()
+        app.later(Backoff.longest)
+      }
+      #expect(try await app.journal.followups(app.account).isEmpty)
+      #expect(try await app.totals().backedUp == 2)
+    }
+  }
+
   /// The upload extension sends frames while the app does not run, also of a burst no scan has seen yet.
   @Test func whatTheExtensionSentIsGroupedToo() async throws {
     try await app { app, cloud async throws in

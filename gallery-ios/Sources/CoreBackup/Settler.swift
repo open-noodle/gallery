@@ -19,6 +19,8 @@ struct Settler: Sendable {
   private static let asks = 200
   /// At a day each, in the end.
   private static let giveUp = 30
+  /// How often a stack the server refused is asked for again, over some days.
+  private static let refusals = 10
 
   /// What the server has under each id, for these bytes: from sync where sync knows it, else asked.
   func resolve(_ session: Session, _ server: BackupServer, _ found: [(sha1: Data, id: RemoteId, isTrashed: Bool)]) async throws
@@ -115,8 +117,8 @@ struct Settler: Sendable {
     return true
   }
 
-  /// Photos that wait to go into albums, or into the stack of their burst, until there are this many, unless `everything`: one request then takes them all, as
-  /// Flutter's background worker does every ten uploads.
+  /// Photos that wait to go into albums, or into the stack of their burst, until there are this many, unless `everything`:
+  /// one request then takes them all, as Flutter's background worker does every ten uploads.
   static let albumBatch = 10
   /// Photos in one request.
   static let albumStep = 500
@@ -228,12 +230,17 @@ struct Settler: Sendable {
       try await journal.followupDone(todo.row)
       return true
     default:
-      if todo.tries + 1 >= Self.giveUp {
-        try await journal.followupDone(todo.row)
-      } else {
-        try await journal.followupFailed(todo.row, now: now(), nextAt: now() + Backoff.wait(todo.tries + 1))
-      }
+      try await later(todo, atMost: Self.giveUp)
       return false
+    }
+  }
+
+  /// Kept for another try, or dropped after `most`.
+  private func later(_ todo: PendingFollowup, atMost most: Int) async throws {
+    if todo.tries + 1 >= most {
+      try await journal.followupDone(todo.row)
+    } else {
+      try await journal.followupFailed(todo.row, now: now(), nextAt: now() + Backoff.wait(todo.tries + 1))
     }
   }
 
@@ -298,11 +305,7 @@ struct Settler: Sendable {
       guard let frames = try await facts.burst(session, of: key) else {
         // Not scanned yet, or gone from the device: looked at again, not forever.
         left.removeFirst()
-        if todo.tries + 1 >= Self.giveUp {
-          try await journal.followupDone(todo.row)
-        } else {
-          try await journal.followupFailed(todo.row, now: now(), nextAt: now() + Backoff.wait(todo.tries + 1))
-        }
+        try await later(todo, atMost: Self.giveUp)
         continue
       }
       let devices = Set(frames.map(\.device)).union([key])
@@ -322,6 +325,11 @@ struct Settler: Sendable {
           await steps("burst: after")
         }
         for todo in here { try await journal.followupDone(todo.row) }
+      } catch let error as AppError where Self.isRefusal(error) {
+        // One frame may be why, deleted or locked there since the last sync: asked again once a sync has told, or the
+        // others would never be one stack.
+        log("refused: a stack", error)
+        for todo in here { try await later(todo, atMost: Self.refusals) }
       } catch let error as AppError {
         var goesOn = true
         for todo in here where try await !failed(todo, error) { goesOn = false }
