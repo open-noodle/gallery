@@ -332,6 +332,12 @@ export class FilteredTimelineController {
     }
   };
 
+  /** The no-match screen's button: the text goes too, or nothing would come back. */
+  clearSearchAndFilters = () => {
+    this.onClearAll();
+    this.clearSearch();
+  };
+
   clearSearch = () => {
     this.isLoading = false;
     const nextUrl = clearSearchablePageSearch(currentPageUrl(), this.filters.sortOrder, this.filters);

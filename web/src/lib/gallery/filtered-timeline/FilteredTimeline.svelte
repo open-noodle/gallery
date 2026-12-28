@@ -212,6 +212,7 @@
             {...controller.config.scope()}
             {...searchResults}
             total={controller.smartFacetTotal}
+            onClear={controller.clearSearchAndFilters}
           />
         {:else}
           {#if ownEmptyState}

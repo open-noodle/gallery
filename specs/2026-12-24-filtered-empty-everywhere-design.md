@@ -12,11 +12,12 @@ When the filters match nothing, each page said it differently, or not at all:
 ## Decisions
 
 1. Every page with the filter panel shows the same thing in the centre: an icon, "No photos match your filters", a hint
-   to clear them, and a "Clear filters" button. It is `FilteredEmptyState`, the component the similar photos page
-   already uses. No second component.
+   to clear them, and a "Clear filters" button. It is one new component, `FilteredEmptyState`.
 2. The button removes every filter, like "Clear all", and the photos come back. It stays on the page or album.
 3. With no filter and no photo, each page keeps its own screen (upload invitation, empty album, and so on).
-4. No new string: the three of the similar photos page are reused.
+4. A text search that finds nothing shows the same screen, on Photos, in a space and in both album pages. There the
+   button also clears the text.
+5. One new string, the hint (`filtered_empty_clear_hint`). The title and the button reuse existing ones.
 
 ## Cause of the blank centre
 
