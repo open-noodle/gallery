@@ -14,6 +14,11 @@ export const STILL: Move = { scale: 1, x: 0, y: 0 };
 const LEAST_ZOOM = 1.3;
 const MOST_ZOOM = 5;
 const STEPS = 40;
+/**
+Cut off the top of both views as they zoom. What ends right above the screen, a row of photos or a card, otherwise
+shows through as a flickering line: scaled, it reaches a fraction of a pixel into view.
+*/
+export const TOP_TRIM = 2;
 
 const middle = ({ left, top, width, height }: Rect) => ({ x: left + width / 2, y: top + height / 2 });
 
@@ -98,11 +103,11 @@ export const zoomFrames = ({
       offset,
       transformOrigin: '0 0',
       transform: css(far),
-      opacity: clamp((1 - depth) / 0.35),
-      clipPath: `path("${roundedRect(-x / scale, -y / scale, (view.width - x) / scale, (view.height - y) / scale, 0)}")`,
+      opacity: clamp((0.92 - depth) / 0.3),
+      clipPath: `path("${roundedRect(-x / scale, Math.max(TOP_TRIM, -y / scale), (view.width - x) / scale, (view.height - y) / scale, 0)}")`,
     });
 
-    const top = mix(deep.top, pinned, depth);
+    const top = mix(Math.max(TOP_TRIM, deep.top), Math.max(TOP_TRIM, pinned), depth);
     const bottom = mix(deep.top + deep.height, view.height, depth);
     const left = mix(deep.left, 0, depth);
     const right = mix(deep.left + deep.width, view.width, depth);

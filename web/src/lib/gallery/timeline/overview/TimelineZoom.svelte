@@ -5,7 +5,7 @@
   import { onDestroy, untrack } from 'svelte';
   import { colorBehind } from './surroundings';
   import { findAnchor, look, type Sighting } from './zoom-anchor';
-  import { STILL, zoomAround, zoomFrames, type Move } from './zoom-geometry';
+  import { STILL, TOP_TRIM, zoomAround, zoomFrames, type Move } from './zoom-geometry';
 
   // One camera between Years, Months and All: the card or photo that was clicked grows into the next view, and going
   // back the view shrinks into its card. A still copy of the old view stays up, drifting slightly, until the new one
@@ -103,7 +103,12 @@
       const stage = stageOver(view, view.offsetHeight, 20);
       const copy = holdView(view, (copy) => {
         // Only its scroll position is copied after this, and that needs the size.
-        Object.assign(copy.style, { inset: '0', margin: '0', background: stage.style.background });
+        Object.assign(copy.style, {
+          inset: '0',
+          margin: '0',
+          background: stage.style.background,
+          clipPath: `inset(${TOP_TRIM}px 0 0 0)`,
+        });
         stage.append(copy);
         view?.after(stage);
       });
