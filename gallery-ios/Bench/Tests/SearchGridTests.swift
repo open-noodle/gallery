@@ -89,4 +89,49 @@ import XCTest
     XCTAssertFalse(search.isTyping)
     grid.onDrag()
   }
+
+  /// Given the keyboard up, when a filter's picker is opened and closed, then the keyboard is up again; hidden before, or the search
+  /// ended or moved meanwhile, it stays away. A picker opened from another's place counts as one.
+  func testTheKeyboardComesBackWhenAFilterCloses() {
+    let t = Timeline(Options())
+    let server = BenchSearchServer(t.index.snapshot, albums: BenchAlbums(t).library, spaces: BenchSpaces(t).library)
+    let search = SearchSessionModel(SearchFeature(SearchPorts(results: server, options: server, local: server, rows: ServerRows())))
+    var session = SearchSession(place: "photos", depth: 0, scope: .photos())
+    search.follow(session, grid: t.model)
+
+    search.isTyping = true
+    search.filtersOpened()
+    XCTAssertFalse(search.isTyping, "it makes way")
+    session.state.filters.favoritesOnly = true
+    search.follow(session, grid: t.model)
+    search.filtersOpened()
+    search.filtersClosed()
+    XCTAssertTrue(search.isTyping, "and comes back, a filter picked")
+
+    search.isTyping = false
+    search.filtersOpened()
+    search.filtersClosed()
+    XCTAssertFalse(search.isTyping, "hidden before, hidden after")
+
+    // Brought back and hidden by hand while a picker is open.
+    search.isTyping = true
+    search.filtersOpened()
+    search.isTyping = true
+    search.isTyping = false
+    search.filtersClosed()
+    XCTAssertFalse(search.isTyping)
+
+    search.isTyping = true
+    search.filtersOpened()
+    session.depth = 1
+    search.follow(session, grid: t.model)
+    search.filtersClosed()
+    XCTAssertFalse(search.isTyping, "the search moved to another page")
+
+    search.isTyping = true
+    search.filtersOpened()
+    search.follow(nil, grid: t.model)
+    search.filtersClosed()
+    XCTAssertFalse(search.isTyping, "the search ended")
+  }
 }

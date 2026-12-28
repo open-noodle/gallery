@@ -170,16 +170,16 @@ public struct SearchLayer: View {
           bar(grid).transition(.opacity)
         } else if !isSelecting, !model.isTyping || model.typing.isUntouched, let bar = model.quickBar {
           // Above the keyboard too, until something is typed: the suggestions then take its place. A toggle leaves the keyboard
-          // up; a picker and the Filters page put it away first.
+          // up; a picker and the Filters page put it away while they are open.
           QuickFilterBar(model: model, bar: bar, zoom: zoom, open: { shown in
-            model.isTyping = false
+            model.filtersOpened()
             if shown == .filters {
               filtering = .browse
             } else {
               sheet = shown
             }
           }, edit: {
-            model.isTyping = false
+            model.filtersOpened()
             sheet = nil
             filtering = .edit
           })
@@ -195,11 +195,11 @@ public struct SearchLayer: View {
       .padding(.horizontal, 20)
       .padding(.bottom, Approved.Search.bottom)
     }
-    .sheet(item: $sheet) { shown in
+    .sheet(item: $sheet, onDismiss: typeOn) { shown in
       if case let .picker(id) = shown { PickerSheet(model: model, widget: id.descriptor) { sheet = nil } }
     }
     // The Filters page grows out of its button, and goes back into it.
-    .fullScreenCover(item: $filtering) { opening in
+    .fullScreenCover(item: $filtering, onDismiss: typeOn) { opening in
       FiltersPage(model: model, startsEditing: opening == .edit) { filtering = nil }.zoomPage(SearchSheet.filters, in: zoom)
     }
     .animation(policy.fade(Motion.quick), value: model.isNothing)
@@ -239,6 +239,11 @@ public struct SearchLayer: View {
     case .none: break
     }
     return shown
+  }
+
+  /// Closed for another one that opens in its place, a picker is not the last.
+  private func typeOn() {
+    if sheet == nil, filtering == nil { model.filtersClosed() }
   }
 
   private var field: some View {
