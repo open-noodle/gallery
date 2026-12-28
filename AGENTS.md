@@ -231,6 +231,25 @@ Tested from this layout down to `v5.8.0-rc.1` on a seeded database and back up a
 
 ## Commit messages and PR descriptions
 
+Write PR descriptions in simple English, using the headings in `.github/pull_request_template.md`
+(`gh pr create --body` skips the template, so copy them in). Keep each section short.
+
+- **Always:** what you built, why (the problem it solves), and how it was tested.
+- **When it applies, otherwise delete the heading:** screenshots or video (anything visible; test data
+  only), a Mermaid architecture diagram (the change spans several parts, e.g. server and app), upstream
+  files, compatibility, risk and undo, linked issue.
+- **Testing** says what ran (automated, by hand, large library with its size, web, mobile), who checked it
+  (a person or only an agent) and what was not tested. An agent never says a person tested something
+  unless that person said so.
+- **Upstream files:** how many changed, why each could not live in the fork directories, and whether the
+  diff against the upstream tag grew or shrank. This counts them:
+
+```bash
+git diff --name-only origin/main...HEAD | while read -r f; do git cat-file -e "refs/upstream/vX.Y.Z:$f" 2>/dev/null && echo "$f"; done
+```
+
+### Upstream references
+
 **Never refer to an upstream Immich PR with a form GitHub autolinks.** This repo is a **fork of
 `immich-app/immich`**, so GitHub resolves a bare `#30881` against the **parent** repo and files an
 "added a commit that referenced this pull request" event on Immich's PR. The rolling rebase branch
