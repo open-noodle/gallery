@@ -43,8 +43,8 @@ export const designOf = (
 
 /** Pixels on the longer side of a flipbook: a GIF is a large file for what it shows. */
 const FLIPBOOK_SIDE = 800;
-/** Hundredths of a second one of its photos stands. */
-export const FLIPBOOK_DELAY = 14;
+/** Hundredths of a second one of its photos stands: long enough to see each. */
+export const FLIPBOOK_DELAY = 40;
 
 /** A flipbook has the shape of its first photo; the others are cut to it. */
 export const flipbookSize = ({ width, height }: Size): Size => {

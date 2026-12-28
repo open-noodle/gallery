@@ -29,7 +29,7 @@ public struct Creation: Hashable, Sendable, Identifiable {
   /// A burst that moves, saved as an animated GIF.
   public enum Flipbook {
     /// Hundredths of a second one of its photos stands.
-    public static let delay = 14
+    public static let delay = 40
     /// Pixels on the longer side: a GIF is a large file for what it shows.
     private static let side = 800.0
 

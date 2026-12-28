@@ -81,7 +81,7 @@ object Flipbook {
   private const val SIDE = 800
 
   /** Hundredths of a second one of its photos stands. */
-  const val DELAY = 14
+  const val DELAY = 40
 
   /** Width and height. It has the shape of its [first] photo; the others are cut to it. */
   fun size(first: CollageSize): Pair<Int, Int> {
