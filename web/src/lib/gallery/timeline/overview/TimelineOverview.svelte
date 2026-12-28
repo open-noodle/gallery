@@ -19,7 +19,7 @@
     width: number;
     /** Where the overview starts, in the coordinates of its container. */
     top?: number;
-    /** The part on screen, in the coordinates of the layout. Without it every card is drawn. */
+    /** The part on screen, in the coordinates of the layout. Without it the overview keeps track of that itself. */
     window?: { top: number; bottom: number };
     /** For a container that keeps track of its own scrolling. */
     onScrollBy?: (delta: number) => void;
@@ -34,7 +34,7 @@
     layout,
     width,
     top = 0,
-    window: visibleWindow,
+    window: givenWindow,
     onScrollBy,
     disabled = false,
     onActivate,
@@ -59,13 +59,43 @@
     return root && colorBehind(root);
   });
 
+  /** How far a scroll may go before the cards are looked at again. Well inside the overscan. */
+  const SCROLL_STEP_PX = 200;
+
+  let ownWindow = $state.raw({ top: 0, bottom: innerHeight });
+  const visibleWindow = $derived(givenWindow ?? ownWindow);
+
+  const measureWindow = () => {
+    if (!root || givenWindow) {
+      return;
+    }
+    const top = -root.getBoundingClientRect().top;
+    const bottom = top + innerHeight;
+    if (Math.abs(top - ownWindow.top) > SCROLL_STEP_PX || Math.abs(bottom - ownWindow.bottom) > SCROLL_STEP_PX) {
+      ownWindow = { top, bottom };
+    }
+  };
+
+  $effect(() => {
+    // Whatever moves the overview: its size, and what is above it with new results.
+    void layout;
+    untrack(measureWindow);
+  });
+
   const isDrawn = (place: Pick<Box, 'top' | 'height'>) =>
-    !visibleWindow ||
-    (place.top + place.height >= visibleWindow.top - OVERSCAN_PX && place.top <= visibleWindow.bottom + OVERSCAN_PX);
+    place.top + place.height >= visibleWindow.top - OVERSCAN_PX && place.top <= visibleWindow.bottom + OVERSCAN_PX;
   const drawn = $derived(
     periods
       .map((period, index) => ({ period, place: layout.places[index] }))
       .filter(({ place }) => place && isDrawn(place)),
+  );
+
+  // Without a window of its own, the page around looks for the card to scroll to: every place is there, the card in it
+  // only near the screen.
+  const shells = $derived(
+    givenWindow
+      ? drawn
+      : periods.map((period, index) => ({ period, place: layout.places[index] })).filter(({ place }) => place),
   );
 
   $effect(() => {
@@ -144,6 +174,7 @@
       } else {
         (scroller ?? document.scrollingElement)?.scrollBy({ top: delta });
       }
+      measureWindow();
       await tick();
     }
     if (before.columns !== layout.columns && !prefersReducedMotion()) {
@@ -246,6 +277,10 @@
   };
 </script>
 
+<svelte:window onresize={measureWindow} />
+<!-- Scrolling does not bubble, and the overview may scroll with the page or in a container. -->
+<svelte:document onscrollcapture={measureWindow} />
+
 <!-- Placed by `top`, not by a transform: the pinned years would be off by it. -->
 <div
   bind:this={root}
@@ -277,7 +312,7 @@
     {/if}
   {/each}
 
-  {#each drawn as { period, place } (period.viewId)}
+  {#each shells as { period, place } (period.viewId)}
     <div
       class="absolute"
       style:inset-inline-start="{place.left}px"
@@ -290,7 +325,9 @@
       data-period-year={period.date.year}
       data-period-month={period.date.month ?? null}
     >
-      {#if grouping === 'year'}
+      {#if !isDrawn(place)}
+        <!-- Off screen. -->
+      {:else if grouping === 'year'}
         <YearCard
           {period}
           width={place.width}

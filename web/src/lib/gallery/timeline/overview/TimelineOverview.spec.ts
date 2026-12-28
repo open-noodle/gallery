@@ -134,6 +134,37 @@ describe('TimelineOverview', () => {
     expect(onVisible.mock.calls[0][0]).toHaveLength(drawn);
   });
 
+  it('keeps track of the scrolling itself when it is not given a window, with a place for every card', async () => {
+    const months = Array.from({ length: 120 }, (_, index) =>
+      month(2024 - Math.floor(index / 12), 12 - (index % 12), [1]),
+    );
+    const layout = layoutOverview('month', months, 1000, 1);
+    const scroller = document.createElement('div');
+    scroller.style.cssText = 'position: relative; height: 400px; overflow-y: auto';
+    document.body.append(scroller);
+    onTestFinished(() => scroller.remove());
+    await render(
+      TimelineOverview,
+      { grouping: 'month', periods: months, layout, width: 1000 },
+      { baseElement: scroller },
+    );
+    const root = page.getByTestId('timeline-representative-buckets').element() as HTMLElement;
+    root.style.position = 'absolute';
+    const cards = () => page.getByTestId('timeline-bucket-card').elements().length;
+    const isDrawn = ({ timeBucket }: OverviewPeriod) =>
+      page.getByTestId(`timeline-bucket-shell-${timeBucket}`).element().children.length > 0;
+
+    expect(page.getByTestId(/^timeline-bucket-shell-/).elements()).toHaveLength(120);
+    expect(cards()).toBeLessThan(20);
+    expect(isDrawn(months[0])).toBe(true);
+    expect(isDrawn(months[119])).toBe(false);
+
+    scroller.scrollTop = scroller.scrollHeight;
+    await expect.poll(() => isDrawn(months[119])).toBe(true);
+    expect(isDrawn(months[0])).toBe(false);
+    expect(cards()).toBeLessThan(20);
+  });
+
   it('changes the size with Ctrl and the wheel, and leaves plain scrolling alone', async () => {
     await setup('month', [month(2024, 8, [2])]);
     const element = page.getByTestId('timeline-representative-buckets').element();
