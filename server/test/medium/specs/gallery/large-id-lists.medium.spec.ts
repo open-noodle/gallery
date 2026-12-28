@@ -80,7 +80,7 @@ describe('lists longer than the parameter limit', { timeout: 60_000 }, () => {
 
   // An array is one parameter whatever its length, and Postgres plans a reused statement for ten ids: an edit check of
   // 10,000 photos took several times as long from the sixth call on a connection.
-  it('names each photo of an access check, so the plan is made for that many', async () => {
+  it('names each photo of an access or space path check, so the plan is made for that many', async () => {
     const parameterCounts: number[] = [];
     const { rows } = await sql<{ name: string }>`SELECT current_database() AS name`.execute(db);
     const url = new URL(process.env.IMMICH_TEST_POSTGRES_URL!);
@@ -95,9 +95,10 @@ describe('lists longer than the parameter limit', { timeout: 60_000 }, () => {
     await spaceAsset.checkSpaceAccess(userId, requested);
     await spaceAsset.checkSpaceAccessForSpace(userId, spaceId, requested);
     await spaceAsset.checkSpaceEditAccess(userId, requested);
+    await new SharedSpaceRepository(recorded).getAssetIdsWithoutOtherSpacePath(spaceId, [...requested]);
     await recorded.destroy();
 
-    expect(parameterCounts).toHaveLength(3);
+    expect(parameterCounts).toHaveLength(4);
     for (const count of parameterCounts) {
       expect(count).toBeGreaterThanOrEqual(requested.size);
     }

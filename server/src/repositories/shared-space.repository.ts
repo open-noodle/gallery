@@ -4118,6 +4118,7 @@ export class SharedSpaceRepository {
   // rows for the removed assets are deleted, so "any linked album" already excludes the album
   // they were removed from. Returns the subset of assetIds with NO remaining space path.
   @GenerateSql({ params: [DummyValue.UUID, [DummyValue.UUID]] })
+  @ChunkedArray({ paramIndex: 1 })
   async getAssetIdsWithoutOtherSpacePath(spaceId: string, assetIds: string[]): Promise<string[]> {
     if (assetIds.length === 0) {
       return [];
@@ -4125,7 +4126,7 @@ export class SharedSpaceRepository {
     const rows = await this.db
       .selectFrom('asset')
       .select('asset.id')
-      .where('asset.id', '=', anyUuid(assetIds))
+      .where('asset.id', 'in', assetIds)
       .where((eb) =>
         eb.not(
           eb.exists(

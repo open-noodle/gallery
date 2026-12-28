@@ -2850,7 +2850,7 @@ select
 from
   "asset"
 where
-  "asset"."id" = any ($1::uuid[])
+  "asset"."id" in ($1)
   and not exists (
     select
     from
