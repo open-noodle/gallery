@@ -49,7 +49,7 @@ class WhatsNewTest {
   fun `once, of a later release than was seen`() {
     assertTrue(WhatsNew.isDue("", gallery))
     assertTrue(WhatsNew.isDue("3.0.0", gallery))
-    assertTrue(WhatsNew.isDue("5.5.9", gallery))
+    assertTrue(WhatsNew.isDue("6.0.1", gallery))
     assertFalse(WhatsNew.isDue(WhatsNew.RELEASE, gallery))
     assertFalse("an older app after a newer one", WhatsNew.isDue("99.0.0", gallery))
     for ((one, other, newer) in listOf(Triple("5.10.0", "5.9.0", true), Triple("5.6", "5.6.0", false), Triple("5.6.0.1", "5.6.0", true), Triple("5.6.0", "nonsense", true))) {
@@ -61,7 +61,8 @@ class WhatsNewTest {
   @Test
   fun `not before it is known what the server can do, nor about what it cannot`() {
     assertFalse(WhatsNew.isDue("", Capabilities(setOf(Capability.SharedSpaces), loaded = false)))
-    assertFalse(WhatsNew.isDue("", Capabilities(emptySet(), loaded = true)))
-    assertEquals(emptyList<Highlight>(), WhatsNew.of(Capabilities.Unknown))
+    val stock = Capabilities(emptySet(), loaded = true)
+    assertEquals(emptyList<Highlight>(), WhatsNew.of(stock, listOf(Highlight.SpacesInNav)))
+    assertEquals(listOf(Highlight.PersonSearch), WhatsNew.of(stock, listOf(Highlight.SpacesInNav, Highlight.PersonSearch)))
   }
 }

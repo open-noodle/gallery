@@ -77,22 +77,53 @@ class ReachabilityTest {
     assertEquals(ServerState.Reachable, server.state.value)
   }
 
+  /** Every 5 s at most for two minutes (#1571), then with growing pauses. */
   @Test
-  fun `after one failure requests fail at once, and probes come with growing pauses, up to a minute`() = runTest {
+  fun `after one failure requests fail at once, and probes come often for two minutes, then with pauses up to a minute`() = runTest {
     val server = reachability()
     runCurrent()
     probes.clear()
     answer = { false }
     server.failed()
     assertFalse(server.mayTry())
-    advanceTimeBy(200_000)
-    assertEquals(listOf(1L, 3, 7, 15, 31, 63, 123, 183).map { it * 1000 }, probes)
+    advanceTimeBy(320_000)
+    assertEquals((listOf(1L, 3) + (7L..122 step 5) + listOf(132L, 152, 192, 252, 312)).map { it * 1000 }, probes)
     answer = { true }
     advanceTimeBy(60_000)
     assertEquals(ServerState.Reachable, server.state.value)
     probes.clear()
     advanceTimeBy(600_000)
     assertEquals("no probe while it answers", emptyList<Long>(), probes)
+  }
+
+  /** Behind a VPN that needs a while after the phone woke up: no network change says that it is back. */
+  @Test
+  fun `a server that comes back is noticed within one short pause and one try`() {
+    for (away in listOf(20_000L, 50_000, 79_000, 110_000)) runTest {
+      val server = reachability()
+      runCurrent()
+      answer = { awaitCancellation() }
+      server.failed()
+      advanceTimeBy(away)
+      assertEquals(ServerState.Unreachable, server.state.value)
+      answer = { true }
+      advanceTimeBy(8_001)
+      assertEquals("back after $away ms", ServerState.Reachable, server.state.value)
+    }
+  }
+
+  @Test
+  fun `coming back to the app starts the short pauses over`() = runTest {
+    answer = { false }
+    reachability()
+    advanceTimeBy(400_000)
+    foreground.value = false
+    advanceTimeBy(400_000)
+    probes.clear()
+    val back = testScheduler.currentTime
+    foreground.value = true
+    advanceTimeBy(17_001)
+    assertEquals(listOf(0L, 1, 3, 7, 12, 17).map { it * 1000 }, probes.map { it - back })
   }
 
   @Test

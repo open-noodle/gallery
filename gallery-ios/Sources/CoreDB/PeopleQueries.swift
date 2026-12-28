@@ -157,13 +157,25 @@ extension Int64 {
 }
 
 /// The last complete stream brought the people of spaces in full, into this account's database.
-private let spacePeopleSynced = """
+let spacePeopleSynced = """
   SELECT count(*) FROM sync_state s JOIN account a ON a.id = s.account WHERE a.user_id = ?1 AND s.space_people = 1
   """
 
+/// The photo `r` is in the space ?2, by any of the three ways its timeline has (`SpaceTimeline`).
+let isInSpace = """
+  (
+    EXISTS (SELECT 1 FROM shared_space_asset sa WHERE sa.space_id = ?2 AND sa.asset_id = r.id)
+    OR EXISTS (SELECT 1 FROM shared_space_library sl WHERE sl.space_id = ?2 AND sl.library_id = r.library_id)
+    OR EXISTS (
+      SELECT 1 FROM shared_space_album_asset aa CROSS JOIN shared_space_album_link k ON k.album_id = aa.album_id
+      WHERE aa.asset_id = r.id AND k.space_id = ?2 AND k.show_in_timeline = 1
+    )
+  )
+  """
+
 // The viewer's favorite of an identity: their own person linked to it says so, else a favorite of the identity itself
-// (`identity-favorite.ts`). A photo is in the space by the three ways its timeline has (`SpaceTimeline`), in its timeline or
-// archive and not in the trash. Ordered as `getPersonsBySpaceId`, favorites first as `getSpacePeople`.
+// (`identity-favorite.ts`). Their photos are those in the space's timeline or archive and not in the
+// trash. Ordered as `getPersonsBySpaceId`, favorites first as `getSpacePeople`.
 private let spacePeople = """
   SELECT sp.id, CASE WHEN trim(a.alias) <> '' THEN a.alias ELSE sp.name END, sp.birth_date, sp.updated_at, sp.asset_count,
     coalesce(
@@ -180,14 +192,7 @@ private let spacePeople = """
     SELECT 1 FROM shared_space_person_face l CROSS JOIN asset_face f ON f.id = l.asset_face_id
     CROSS JOIN remote_asset r ON r.id = f.asset_id
     WHERE l.person_id = sp.id AND f.is_visible = 1 AND f.deleted_at IS NULL
-    AND r.deleted_at IS NULL AND r.visibility IN ('timeline', 'archive') AND (
-      EXISTS (SELECT 1 FROM shared_space_asset sa WHERE sa.space_id = ?2 AND sa.asset_id = r.id)
-      OR EXISTS (SELECT 1 FROM shared_space_library sl WHERE sl.space_id = ?2 AND sl.library_id = r.library_id)
-      OR EXISTS (
-        SELECT 1 FROM shared_space_album_asset aa CROSS JOIN shared_space_album_link k ON k.album_id = aa.album_id
-        WHERE aa.asset_id = r.id AND k.space_id = ?2 AND k.show_in_timeline = 1
-      )
-    )
+    AND r.deleted_at IS NULL AND r.visibility IN ('timeline', 'archive') AND \(isInSpace)
   )
   ORDER BY favorite DESC, trim(sp.name) = '', trim(sp.name), CASE WHEN trim(sp.name) = '' THEN sp.asset_count END DESC, sp.id
   """

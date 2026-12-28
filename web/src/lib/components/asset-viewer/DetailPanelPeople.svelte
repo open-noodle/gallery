@@ -1,6 +1,7 @@
 <script lang="ts">
   import AvatarSourceToggle from '#lib/gallery/asset-viewer/AvatarSourceToggle.svelte';
   import PersonTile from '#lib/gallery/asset-viewer/PersonTile.svelte';
+  import UngroupedFaces from '#lib/gallery/asset-viewer/UngroupedFaces.svelte';
   import VideoPersonMoments from '#lib/gallery/asset-viewer/VideoPersonMoments.svelte';
   import { assetViewerManager } from '#lib/managers/asset-viewer-manager.svelte.ts';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
@@ -165,8 +166,17 @@
           {canFilter}
           {previousRoute}
           compact={visiblePeople.length > 6}
+          {canEditSpacePeople}
         />
       {/each}
+      <UngroupedFaces
+        {asset}
+        {assetFaces}
+        {isOwner}
+        {canEditSpacePeople}
+        {spaceId}
+        compact={visiblePeople.length > 6}
+      />
     </div>
     <VideoPersonMoments {asset} canEdit={isOwner} />
   </section>

@@ -28,6 +28,20 @@ class ZoomBox(val width: Float, val height: Float, val fitWidth: Float, val fitH
     return from + inside + (by - inside) * RUBBER
   }
 
+  /**
+   * Zoomed by two fingers from scale [s0] to [s1] around the [spot] between them, from the screen's middle, and moved [by] with them. It
+   * stays within its edges, and so in the middle while it is smaller than the screen; already past an edge, it goes no further.
+   */
+  fun pinchedX(from: Float, spot: Float, by: Float, s0: Float, s1: Float): Float = pinched(from, spot, by, s1 / s0, roomX(s0), roomX(s1))
+  fun pinchedY(from: Float, spot: Float, by: Float, s0: Float, s1: Float): Float = pinched(from, spot, by, s1 / s0, roomY(s0), roomY(s1))
+
+  private fun pinched(from: Float, spot: Float, by: Float, factor: Float, room: Float, roomNow: Float): Float {
+    // What it is past one edge gives it nothing at the other.
+    val low = -roomNow - max(0f, -from - room)
+    val high = roomNow + max(0f, from - room)
+    return ((from - spot) * factor + spot + by).coerceIn(low, high)
+  }
+
   /** What fills the screen: the photo's larger scale to cover it. */
   val fill: Float get() = if (fitWidth <= 0f || fitHeight <= 0f) 1f else max(width / fitWidth, height / fitHeight)
 

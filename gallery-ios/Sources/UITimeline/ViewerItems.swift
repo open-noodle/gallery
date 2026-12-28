@@ -11,6 +11,8 @@ public enum ViewerItemID: Hashable, Sendable {
   case spatialScene
   /// The photo becomes the cover of the space whose page the viewer was opened from; Flutter has no such action, the web does.
   case spaceCover
+  /// The photo becomes the picture of the person whose page the viewer was opened from, as on the web.
+  case personPicture
   case action(ViewerAction)
 }
 

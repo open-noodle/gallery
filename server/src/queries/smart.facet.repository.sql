@@ -378,35 +378,42 @@ select distinct
   "tag"."value"
 from
   "tag"
-  inner join "tag_asset" on "tag"."id" = "tag_asset"."tagId"
+  inner join "tag_closure" on "tag_closure"."id_ancestor" = "tag"."id"
 where
-  "tag_asset"."assetId" in (
+  "tag_closure"."id_descendant" in (
     select
-      "asset"."id"
+      "tag_asset"."tagId"
     from
-      "asset"
+      "tag_asset"
     where
-      "asset"."id" in (
+      "tag_asset"."assetId" in (
         select
-          "candidates"."id"
+          "asset"."id"
         from
-          smart_search_facet_candidates as "candidates"
-      )
-      and "asset"."localDateTime" >= $1
-      and "asset"."localDateTime" < $2
-      and exists (
-        select
-        from
-          "asset_exif"
+          "asset"
         where
-          "asset_exif"."assetId" = "asset"."id"
-          and (
-            "asset_exif"."country" = $3
-            and "asset_exif"."make" = $4
-            and "asset_exif"."rating" >= $5
+          "asset"."id" in (
+            select
+              "candidates"."id"
+            from
+              smart_search_facet_candidates as "candidates"
           )
+          and "asset"."localDateTime" >= $1
+          and "asset"."localDateTime" < $2
+          and exists (
+            select
+            from
+              "asset_exif"
+            where
+              "asset_exif"."assetId" = "asset"."id"
+              and (
+                "asset_exif"."country" = $3
+                and "asset_exif"."make" = $4
+                and "asset_exif"."rating" >= $5
+              )
+          )
+          and "asset"."type" = $6
       )
-      and "asset"."type" = $6
   )
 order by
   "tag"."value"
@@ -882,7 +889,7 @@ select
           WHEN "asset"."width" <= 0
           OR "asset"."height" <= 0 THEN NULL
           WHEN 50 * GREATEST("asset"."width"::bigint, "asset"."height"::bigint) <= 51 * LEAST("asset"."width"::bigint, "asset"."height"::bigint) THEN 'square'
-          WHEN GREATEST("asset"."width"::bigint, "asset"."height"::bigint) >= 2 * LEAST("asset"."width"::bigint, "asset"."height"::bigint) THEN CASE
+          WHEN 2 * GREATEST("asset"."width"::bigint, "asset"."height"::bigint) >= 5 * LEAST("asset"."width"::bigint, "asset"."height"::bigint) THEN CASE
             WHEN "asset"."width" > "asset"."height" THEN 'panorama-wide'
             ELSE 'panorama-tall'
           END
@@ -938,7 +945,7 @@ select
           WHEN "asset"."width" <= 0
           OR "asset"."height" <= 0 THEN NULL
           WHEN 50 * GREATEST("asset"."width"::bigint, "asset"."height"::bigint) <= 51 * LEAST("asset"."width"::bigint, "asset"."height"::bigint) THEN 'square'
-          WHEN GREATEST("asset"."width"::bigint, "asset"."height"::bigint) >= 2 * LEAST("asset"."width"::bigint, "asset"."height"::bigint) THEN CASE
+          WHEN 2 * GREATEST("asset"."width"::bigint, "asset"."height"::bigint) >= 5 * LEAST("asset"."width"::bigint, "asset"."height"::bigint) THEN CASE
             WHEN "asset"."width" > "asset"."height" THEN 'panorama-wide'
             ELSE 'panorama-tall'
           END
@@ -994,7 +1001,7 @@ select
           WHEN "asset"."width" <= 0
           OR "asset"."height" <= 0 THEN NULL
           WHEN 50 * GREATEST("asset"."width"::bigint, "asset"."height"::bigint) <= 51 * LEAST("asset"."width"::bigint, "asset"."height"::bigint) THEN 'square'
-          WHEN GREATEST("asset"."width"::bigint, "asset"."height"::bigint) >= 2 * LEAST("asset"."width"::bigint, "asset"."height"::bigint) THEN CASE
+          WHEN 2 * GREATEST("asset"."width"::bigint, "asset"."height"::bigint) >= 5 * LEAST("asset"."width"::bigint, "asset"."height"::bigint) THEN CASE
             WHEN "asset"."width" > "asset"."height" THEN 'panorama-wide'
             ELSE 'panorama-tall'
           END
@@ -1050,7 +1057,7 @@ select
           WHEN "asset"."width" <= 0
           OR "asset"."height" <= 0 THEN NULL
           WHEN 50 * GREATEST("asset"."width"::bigint, "asset"."height"::bigint) <= 51 * LEAST("asset"."width"::bigint, "asset"."height"::bigint) THEN 'square'
-          WHEN GREATEST("asset"."width"::bigint, "asset"."height"::bigint) >= 2 * LEAST("asset"."width"::bigint, "asset"."height"::bigint) THEN CASE
+          WHEN 2 * GREATEST("asset"."width"::bigint, "asset"."height"::bigint) >= 5 * LEAST("asset"."width"::bigint, "asset"."height"::bigint) THEN CASE
             WHEN "asset"."width" > "asset"."height" THEN 'panorama-wide'
             ELSE 'panorama-tall'
           END
@@ -1106,7 +1113,7 @@ select
           WHEN "asset"."width" <= 0
           OR "asset"."height" <= 0 THEN NULL
           WHEN 50 * GREATEST("asset"."width"::bigint, "asset"."height"::bigint) <= 51 * LEAST("asset"."width"::bigint, "asset"."height"::bigint) THEN 'square'
-          WHEN GREATEST("asset"."width"::bigint, "asset"."height"::bigint) >= 2 * LEAST("asset"."width"::bigint, "asset"."height"::bigint) THEN CASE
+          WHEN 2 * GREATEST("asset"."width"::bigint, "asset"."height"::bigint) >= 5 * LEAST("asset"."width"::bigint, "asset"."height"::bigint) THEN CASE
             WHEN "asset"."width" > "asset"."height" THEN 'panorama-wide'
             ELSE 'panorama-tall'
           END

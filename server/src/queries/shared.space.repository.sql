@@ -85,10 +85,27 @@ returning
   *
 
 -- SharedSpaceRepository.removeMember
-delete from "shared_space_member"
+with
+  "removed" as (
+    delete from "shared_space_member"
+    where
+      "spaceId" = $1
+      and "userId" = $2
+    returning
+      "spaceId",
+      "userId",
+      "sharePersonMetadata"
+  )
+insert into
+  "shared_space_withheld_names" ("spaceId", "userId")
+select
+  "removed"."spaceId",
+  "removed"."userId"
+from
+  "removed"
 where
-  "spaceId" = $1
-  and "userId" = $2
+  "removed"."sharePersonMetadata" = $3
+on conflict do nothing
 
 -- SharedSpaceRepository.getContributableAssetSpaces
 select distinct
@@ -3664,3 +3681,82 @@ order by
   "combined"."spaceId" asc
 limit
   $8
+
+-- SharedSpaceRepository.isUploaderWithholdingNames
+select
+  "shared_space_member"."spaceId"
+from
+  "asset"
+  inner join "shared_space_member" on "shared_space_member"."userId" = $1
+where
+  "asset"."id" = $2
+  and (
+    exists (
+      select
+        "uploader"."userId"
+      from
+        "shared_space_member" as "uploader"
+      where
+        "uploader"."spaceId" = "shared_space_member"."spaceId"
+        and "uploader"."userId" = "asset"."ownerId"
+        and "uploader"."sharePersonMetadata" = $3
+    )
+    or exists (
+      select
+        "former"."userId"
+      from
+        "shared_space_withheld_names" as "former"
+      where
+        "former"."spaceId" = "shared_space_member"."spaceId"
+        and "former"."userId" = "asset"."ownerId"
+    )
+  )
+  and (
+    exists (
+      select
+        1 as "exists"
+      from
+        "shared_space_asset"
+      where
+        "shared_space_asset"."assetId" = "asset"."id"
+        and "shared_space_asset"."spaceId" = "shared_space_member"."spaceId"
+    )
+    or exists (
+      select
+        1 as "exists"
+      from
+        "shared_space_library"
+      where
+        "shared_space_library"."libraryId" = "asset"."libraryId"
+        and "shared_space_library"."spaceId" = "shared_space_member"."spaceId"
+    )
+    or (
+      exists (
+        select
+          1 as "exists"
+        from
+          "shared_space_album"
+          inner join "album_asset" on "album_asset"."albumId" = "shared_space_album"."albumId"
+          inner join "album" as "linked_album" on "linked_album"."id" = "shared_space_album"."albumId"
+          and "linked_album"."deletedAt" is null
+        where
+          "album_asset"."assetId" = "asset"."id"
+          and "shared_space_album"."spaceId" = "shared_space_member"."spaceId"
+      )
+      or exists (
+        select
+          1 as "exists"
+        from
+          "shared_space_album"
+          inner join "album_space_asset" on "album_space_asset"."albumId" = "shared_space_album"."albumId"
+          and "album_space_asset"."spaceId" = "shared_space_album"."spaceId"
+          inner join "album" as "linked_album" on "linked_album"."id" = "shared_space_album"."albumId"
+          and "linked_album"."deletedAt" is null
+        where
+          "album_space_asset"."assetId" = "asset"."id"
+          and "shared_space_album"."spaceId" = "shared_space_member"."spaceId"
+      )
+    )
+  )
+limit
+  $4

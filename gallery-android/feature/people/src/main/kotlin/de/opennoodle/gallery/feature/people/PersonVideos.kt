@@ -68,9 +68,12 @@ class PersonVideos(
 /** Of a long list, the first: the newest, as the page lists them. */
 private const val MOST = 40
 
-/** The person's videos from what is synced, newest first, each opening with their moments. Nothing where they have none. */
+/**
+ * The person's videos from what is synced, newest first, each opening with their moments. Nothing where they have none, nor where a
+ * search has left only videos ([isSearched]), which the photos below show already.
+ */
 @Composable
-internal fun VideosShelf(person: PersonRef, photos: PhotosState.Photos, videos: PersonVideos, details: suspend (List<RowKey>) -> List<AssetDetails>) {
+internal fun VideosShelf(person: PersonRef, photos: PhotosState.Photos, videos: PersonVideos, details: suspend (List<RowKey>) -> List<AssetDetails>, isSearched: Boolean = false) {
   val scope = photos.scope ?: return
   if (person.space != null || !videos.mayShow(person)) return
   val snapshot = photos.snapshot
@@ -82,7 +85,7 @@ internal fun VideosShelf(person: PersonRef, photos: PhotosState.Photos, videos: 
       }
     }
   }
-  if (rows.isEmpty()) return
+  if (rows.isEmpty() || isSearched && rows.size == minOf(snapshot.size, MOST)) return
   val known = remember(snapshot) { mutableStateMapOf<RowKey, AssetDetails>() }
   LaunchedEffect(snapshot) { for (one in details(rows.map(snapshot::key))) known[one.ref.row] = one }
   Column(Modifier.padding(bottom = 16.dp).testTag("person-videos")) {

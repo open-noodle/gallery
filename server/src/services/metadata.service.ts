@@ -20,6 +20,7 @@ import {
   QueueName,
   SourceType,
 } from 'src/enum.js';
+import { withoutClearedLocation } from 'src/gallery/utils/cleared-location.js';
 import { resolveAssumedUtcVideoZone, resolveDatelessFileDates } from 'src/gallery/utils/metadata-time-zone.js';
 import { isExtractedMotionPath } from 'src/gallery/utils/motion-path.js';
 import { getMotionVideoPath } from 'src/gallery/utils/storage-keys.js';
@@ -648,7 +649,7 @@ export class MetadataService extends BaseService {
     }
 
     return {
-      tags: { ...mediaTags, ...videoResult?.tags, ...sidecarTags },
+      tags: withoutClearedLocation({ ...mediaTags, ...videoResult?.tags, ...sidecarTags }, sidecarTags),
       audio: videoResult?.audio,
       video: videoResult?.video,
       packets: videoResult?.packets,
