@@ -2429,6 +2429,8 @@
   "timeline_arriving_subtitle": "{count, plural, =0 {The first sync has begun.} one {# entry received so far.} other {# entries received so far.}}",
   "timeline_arriving_title": "Your photos are on their way",
   "timeline_cards_larger": "Larger cards",
+  "timeline_cards_per_row": "{count, plural, one {One per row} other {# per row}}",
+  "timeline_cards_size": "Card size",
   "timeline_cards_smaller": "Smaller cards",
   "timeline_day_headings": "Day headings",
   "timeline_deselect": "Deselect",

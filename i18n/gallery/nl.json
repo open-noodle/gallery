@@ -2425,6 +2425,8 @@
   "timeline_arriving_subtitle": "{count, plural, =0 {De eerste synchronisatie is begonnen.} one {# item tot nu toe ontvangen.} other {# items tot nu toe ontvangen.}}",
   "timeline_arriving_title": "Je foto’s zijn onderweg",
   "timeline_cards_larger": "Grotere kaarten",
+  "timeline_cards_per_row": "{count, plural, one {Eén per rij} other {# per rij}}",
+  "timeline_cards_size": "Kaartgrootte",
   "timeline_cards_smaller": "Kleinere kaarten",
   "timeline_day_headings": "Dagkoppen",
   "timeline_deselect": "Deselecteren",

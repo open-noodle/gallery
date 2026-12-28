@@ -7,6 +7,8 @@ export type ActivatableTimelineBucket = {
     month?: number;
     day?: number;
   };
+  /** A photo of the bucket: zooms to the photo rather than to the start of the bucket. */
+  assetId?: string;
 };
 
 export type TimelineZoomActivationResult = {
@@ -23,9 +25,10 @@ export function getTimelineBucketZoomTarget(
   bucket: ActivatableTimelineBucket,
 ): TimelineZoomActivationResult | undefined {
   if (bucket.grouping === 'year') {
+    const { year, month } = bucket.date;
     return {
       grouping: 'month',
-      anchor: { year: bucket.date.year },
+      anchor: month === undefined ? { year } : { year, month, mark: true },
     };
   }
 
@@ -36,7 +39,11 @@ export function getTimelineBucketZoomTarget(
 
     return {
       grouping: 'day',
-      anchor: { year: bucket.date.year, month: bucket.date.month },
+      anchor: {
+        year: bucket.date.year,
+        month: bucket.date.month,
+        ...(bucket.assetId && { assetId: bucket.assetId }),
+      },
     };
   }
 }

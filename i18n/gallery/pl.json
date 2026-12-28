@@ -2427,6 +2427,8 @@
   "timeline_arriving_subtitle": "{count, plural, =0 {Rozpoczęto pierwszą synchronizację.} one {Odebrano # wpis.} few {Odebrano # wpisy.} other {Odebrano # wpisów.}}",
   "timeline_arriving_title": "Twoje zdjęcia są w drodze",
   "timeline_cards_larger": "Większe karty",
+  "timeline_cards_per_row": "{count, plural, one {Jedna w rzędzie} few {# w rzędzie} many {# w rzędzie} other {# w rzędzie}}",
+  "timeline_cards_size": "Rozmiar kart",
   "timeline_cards_smaller": "Mniejsze karty",
   "timeline_day_headings": "Nagłówki dni",
   "timeline_deselect": "Odznacz",

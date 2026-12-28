@@ -5,13 +5,16 @@
   import Scrubber from '#lib/components/timeline/Scrubber.svelte';
   import TimelineAssetViewer from '#lib/components/timeline/TimelineAssetViewer.svelte';
   import TimelineGroupingControl from '#lib/components/timeline/TimelineGroupingControl.svelte';
-  import TimelineRepresentativeBuckets from '#lib/components/timeline/TimelineRepresentativeBuckets.svelte';
   import TimelineKeyboardActions from '#lib/components/timeline/actions/TimelineKeyboardActions.svelte';
   import { focusAsset } from '#lib/components/timeline/actions/focus-actions.ts';
   import HotModuleReload from '#lib/elements/HotModuleReload.svelte';
   import Portal from '#lib/elements/Portal.svelte';
   import Skeleton from '#lib/elements/Skeleton.svelte';
-  import { retryOnAnimationFrames, scrollTimelineToTemporalAnchor } from '#lib/gallery/timeline/timeline-anchor.ts';
+  import OverviewRail from '#lib/gallery/timeline/overview/OverviewRail.svelte';
+  import OverviewSizeControl from '#lib/gallery/timeline/overview/OverviewSizeControl.svelte';
+  import TimelineOverview from '#lib/gallery/timeline/overview/TimelineOverview.svelte';
+  import TimelineZoom from '#lib/gallery/timeline/overview/TimelineZoom.svelte';
+  import { resolveTemporalAnchor, retryOnAnimationFrames } from '#lib/gallery/timeline/timeline-anchor.ts';
   import type { AssetMultiSelectManager } from '#lib/managers/asset-multi-select-manager.svelte.ts';
   import { assetViewerManager } from '#lib/managers/asset-viewer-manager.svelte.ts';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
@@ -31,7 +34,6 @@
   import { queryClient } from '#lib/queries/client.ts';
   import { keyboardManager } from '#lib/stores/keyboard-manager.svelte.ts';
   import { mediaQueryManager } from '#lib/stores/media-query-manager.svelte.ts';
-  import { lang } from '#lib/stores/preferences.store.ts';
   import { isAssetViewerRoute, navigate } from '#lib/utils/navigation.ts';
   import { getTimes, toTimelineAsset, type ScrubberListener } from '#lib/utils/timeline-util.ts';
   import type { ActivatableTimelineBucket } from '#lib/utils/timeline-zoom-navigation.ts';
@@ -214,7 +216,7 @@
         return true;
       }
 
-      if (!scrollTimelineToTemporalAnchor(timelineManager, anchor)) {
+      if (!(await resolveTemporalAnchor(timelineManager, anchor, scrollableElement, isCancelled))) {
         return false;
       }
       onTemporalAnchorResolved?.();
@@ -733,7 +735,18 @@
       }
     }}
   />
+{:else if activeGrouping !== 'day'}
+  <OverviewRail {timelineManager} grouping={activeGrouping} bind:scrubberWidth />
 {/if}
+
+<TimelineZoom
+  grouping={activeGrouping}
+  view={scrollableElement}
+  ready={timelineManager.isInitialized &&
+    timelineManager.grouping === activeGrouping &&
+    !temporalAnchor &&
+    !timelineManager.bucketLayout.isLoading}
+/>
 
 <!-- Right margin MUST be equal to the width of scrubber -->
 <section
@@ -775,15 +788,20 @@
     </section>
 
     {#if activeGrouping !== 'day'}
-      <TimelineRepresentativeBuckets
+      <TimelineOverview
         grouping={activeGrouping}
-        buckets={timelineManager.timelineBuckets}
-        visibleWindow={timelineManager.visibleWindow}
-        renderOffset={timelineManager.renderOffset}
-        locale={$lang}
+        periods={timelineManager.timelineBuckets}
+        layout={timelineManager.bucketLayout.overview}
+        width={timelineManager.viewportWidth}
+        top={timelineManager.topSectionHeight + timelineManager.renderOffset}
+        window={{
+          top: timelineManager.visibleWindow.top - timelineManager.topSectionHeight,
+          bottom: timelineManager.visibleWindow.bottom - timelineManager.topSectionHeight,
+        }}
+        onScrollBy={(delta) => timelineManager.scrollTo(timelineManager.scrollTop + delta)}
         disabled={isSelectionMode || assetInteraction.selectionActive}
-        {onTimelineBucketActivate}
-        onRequestCovers={(timeBuckets) => void timelineManager.bucketLayout.loadCovers(timeBuckets)}
+        onActivate={onTimelineBucketActivate}
+        onVisible={(periods) => void timelineManager.bucketLayout.loadHighlights(periods)}
       />
     {/if}
     <!-- Keyed on the month object, not its year-month: a reload rebuilds every month, so the month DOM remounts
@@ -873,7 +891,7 @@
 
 {#if showMobileGroupingControl}
   <div
-    class="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+1rem)] z-20 flex justify-center px-4 md:hidden"
+    class="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+1rem)] z-20 flex justify-center gap-2 px-4 md:hidden"
     data-testid="timeline-mobile-grouping-control-shell"
   >
     <TimelineGroupingControl
@@ -882,6 +900,9 @@
       grouping={activeGrouping}
       onGroupingChange={(nextGrouping) => onGroupingChange?.(nextGrouping)}
     />
+    {#if activeGrouping !== 'day'}
+      <div class="pointer-events-auto"><OverviewSizeControl variant="floating" grouping={activeGrouping} /></div>
+    {/if}
   </div>
 {/if}
 

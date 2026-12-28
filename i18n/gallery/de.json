@@ -2426,6 +2426,8 @@
   "timeline_arriving_subtitle": "{count, plural, =0 {Der erste Abgleich hat begonnen.} one {# Eintrag bisher empfangen.} other {# Einträge bisher empfangen.}}",
   "timeline_arriving_title": "Deine Fotos sind unterwegs",
   "timeline_cards_larger": "Größere Karten",
+  "timeline_cards_per_row": "{count, plural, one {Eine pro Reihe} other {# pro Reihe}}",
+  "timeline_cards_size": "Kartengröße",
   "timeline_cards_smaller": "Kleinere Karten",
   "timeline_day_headings": "Tagesüberschriften",
   "timeline_deselect": "Auswahl aufheben",

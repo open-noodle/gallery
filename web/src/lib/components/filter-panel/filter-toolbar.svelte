@@ -2,6 +2,7 @@
   import FilterToggleButton from '#lib/components/filter-panel/filter-toggle-button.svelte';
   import ScopedSearchButton from '#lib/components/search/scoped-search-button.svelte';
   import TimelineGroupingControl from '#lib/components/timeline/TimelineGroupingControl.svelte';
+  import OverviewSizeControl from '#lib/gallery/timeline/overview/OverviewSizeControl.svelte';
   import type { TimelineGrouping } from '#lib/managers/timeline-manager/types.ts';
   import type { Snippet } from 'svelte';
   import { twMerge } from 'tailwind-merge';
@@ -59,7 +60,7 @@
       // pointer-fine:pe-15 (60px) reserves the timeline Scrubber's DESKTOP_WIDTH on the right so the
       // bar's right-aligned actions (Clear all, Add-all-to-collection) don't sit under the scrubber and
       // stay fully clickable. Matches Scrubber's own `pointer: coarse` gate (no scrubber margin on touch).
-      'shrink-0 items-center gap-3 bg-transparent py-2 pe-4 dark:bg-transparent pointer-fine:pe-15',
+      '@container/toolbar shrink-0 items-center gap-3 bg-transparent py-2 pe-4 dark:bg-transparent pointer-fine:pe-15',
       // The compact filter button leads the row when shown — tighten the leading inset so it sits
       // closer to the edge; grouping-only usages keep the standard ps-4.
       showFilterButton ? 'ps-2' : 'ps-4',
@@ -106,9 +107,15 @@
           aria-hidden="true"
         ></span>
       {/if}
-      <div class="min-w-0 flex-1">
+      <!-- `data-tight`: the card size control shares the row, so the bar shortens a label before it wraps. -->
+      <div class="group/chips min-w-0 flex-1" data-tight={(showGrouping && grouping !== 'day') || undefined}>
         {@render filters?.()}
       </div>
+    {/if}
+
+    {#if showGrouping && grouping !== 'day'}
+      <!-- Last in the row, so nothing moves when it comes and goes. It fits itself to the toolbar, not the window. -->
+      <OverviewSizeControl {grouping} crowded={showFilters} disabled={groupingDisabled} />
     {/if}
   </div>
 {/if}

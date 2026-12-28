@@ -2425,6 +2425,8 @@
   "timeline_arriving_subtitle": "{count, plural, =0 {La première synchronisation a commencé.} one {# élément reçu.} other {# éléments reçus.}}",
   "timeline_arriving_title": "Vos photos arrivent",
   "timeline_cards_larger": "Cartes plus grandes",
+  "timeline_cards_per_row": "{count, plural, one {Une par ligne} other {# par ligne}}",
+  "timeline_cards_size": "Taille des cartes",
   "timeline_cards_smaller": "Cartes plus petites",
   "timeline_day_headings": "Titres des jours",
   "timeline_deselect": "Désélectionner",

@@ -1,5 +1,10 @@
 import type { TimelineManager } from '#lib/managers/timeline-manager/timeline-manager.svelte.ts';
 import type { TimelineBucketDate, TimelineTemporalAnchor } from '#lib/managers/timeline-manager/types.ts';
+import { HEADING_HEIGHT } from './overview/overview-layout';
+import { ringMonth, ringPhoto } from './overview/ring';
+
+/** Keeps the day title above a photo in view. */
+const PHOTO_MARGIN = 72;
 
 type TimelineTemporalAnchorTarget = {
   top: number;
@@ -30,10 +35,8 @@ export function getTimelineTemporalAnchorTarget(
   timelineManager: TimelineManager,
   anchor: TimelineTemporalAnchor,
 ): TimelineTemporalAnchorTarget | undefined {
-  if (timelineManager.grouping === 'day' && anchor.month !== undefined) {
-    const month = timelineManager.months.find(
-      (month) => month.yearMonth.year === anchor.year && month.yearMonth.month === anchor.month,
-    );
+  if (timelineManager.grouping === 'day') {
+    const month = timelineManager.months.find(({ yearMonth }) => matchesAnchorDate(yearMonth, anchor));
 
     if (!month) {
       return;
@@ -47,7 +50,9 @@ export function getTimelineTemporalAnchorTarget(
     return;
   }
 
-  return { top: bucket.top, height: bucket.height };
+  // The year stays pinned above its months.
+  const covered = timelineManager.grouping === 'month' ? HEADING_HEIGHT : 0;
+  return { top: Math.max(0, bucket.top - covered), height: bucket.height + covered };
 }
 
 /**
@@ -84,12 +89,12 @@ export function getTimelineTopVisibleAnchor(timelineManager: TimelineManager): T
   if (!buckets || buckets.length === 0) {
     return undefined;
   }
-  const bucket =
-    buckets.find((bucket) => scrollTop >= bucket.top && scrollTop < bucket.top + bucket.height) ??
-    (scrollTop < buckets[0].top ? undefined : buckets[0]);
-  if (!bucket) {
+  const visibleTop = scrollTop + (timelineManager.grouping === 'month' ? HEADING_HEIGHT : 0);
+  if (visibleTop < buckets[0].top) {
     return undefined;
   }
+  // Cards leave gaps between them: the first one still reaching below the top, not the one exactly at it.
+  const bucket = buckets.find((bucket) => bucket.top + bucket.height > visibleTop) ?? buckets.at(-1)!;
 
   return bucket.date.month === undefined
     ? { year: bucket.date.year }
@@ -107,6 +112,50 @@ export function scrollTimelineToTemporalAnchor(
 
   timelineManager.scrollTo(getScrollTopForTarget(timelineManager, target));
   return targetIsInViewport(timelineManager, target);
+}
+
+const scrollTimelineToPhoto = async (
+  timelineManager: TimelineManager,
+  { year, month, assetId }: TimelineTemporalAnchor,
+  isCancelled: () => boolean,
+) => {
+  if (!assetId || month === undefined || timelineManager.grouping !== 'day') {
+    return false;
+  }
+  await timelineManager.loadTimelineMonth({ year, month }, { cancelable: false });
+  if (isCancelled()) {
+    return false;
+  }
+  const position = timelineManager.months
+    .find(({ yearMonth }) => yearMonth.year === year && yearMonth.month === month)
+    ?.findAssetAbsolutePosition(assetId);
+  if (!position) {
+    return false;
+  }
+  timelineManager.scrollTo(Math.min(Math.max(0, position.top - PHOTO_MARGIN), Math.max(0, timelineManager.maxScroll)));
+  return true;
+};
+
+/**
+Scrolls to the anchor, and points out the photo or month the user clicked in the view before. False while the target
+is not laid out yet. A photo that is no longer there leaves the timeline at its month.
+*/
+export async function resolveTemporalAnchor(
+  timelineManager: TimelineManager,
+  anchor: TimelineTemporalAnchor,
+  scope: ParentNode | undefined,
+  isCancelled: () => boolean,
+): Promise<boolean> {
+  if (!scrollTimelineToTemporalAnchor(timelineManager, anchor)) {
+    return false;
+  }
+  const { year, month, assetId, mark } = anchor;
+  if ((await scrollTimelineToPhoto(timelineManager, anchor, isCancelled)) && scope) {
+    ringPhoto(scope, assetId!);
+  } else if (mark && month !== undefined && scope) {
+    ringMonth(scope, { year, month });
+  }
+  return true;
 }
 
 /**

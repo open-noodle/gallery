@@ -25,6 +25,19 @@ describe('timeline zoom navigation helpers', () => {
     });
   });
 
+  it('zooms a bar of a year to its month, which is pointed out', () => {
+    expect(getTimelineBucketZoomTarget({ grouping: 'year', date: { year: 2015, month: 8 } })).toEqual({
+      grouping: 'month',
+      anchor: { year: 2015, month: 8, mark: true },
+    });
+  });
+
+  it('zooms a photo of a month to that photo', () => {
+    expect(
+      getTimelineBucketZoomTarget({ grouping: 'month', date: { year: 2015, month: 8 }, assetId: 'photo' }),
+    ).toEqual({ grouping: 'day', anchor: { year: 2015, month: 8, assetId: 'photo' } });
+  });
+
   it('does not zoom day buckets', () => {
     expect(
       getTimelineBucketZoomTarget({
