@@ -29,6 +29,8 @@ const photo = (localDateTime = now, more: Partial<CreationPhoto> = {}): Creation
   city: null,
   latitude: null,
   longitude: null,
+  make: 'Apple',
+  model: 'iPhone 17',
   type: AssetType.Image,
   width: 4000,
   height: 3000,

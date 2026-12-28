@@ -41,6 +41,17 @@ describe('recipeProblem', () => {
 });
 
 describe('findBurst', () => {
+  const phone = { make: 'Apple', model: 'iPhone 17' };
+  const at = (id: string, time: string, camera: { make: string | null; model: string | null } = phone) => ({
+    id,
+    localDateTime: new Date(`${time}Z`),
+    ...camera,
+  });
+  /** `count` photos, one every `gapMs`. */
+  const series = (count: number, gapMs: number, camera?: Parameters<typeof at>[2]) =>
+    Array.from({ length: count }, (_, index) =>
+      at(`${index},`, new Date(Date.UTC(2026, 5, 1, 12) + index * gapMs).toISOString().slice(0, -1), camera),
+    );
   const five = ['00', '01', '02', '04', '07'].map((second, index) => at(String(index), `2026-06-01T12:00:${second}`));
 
   it('finds photos taken within seconds of each other', () => {
@@ -57,6 +68,30 @@ describe('findBurst', () => {
     const later = five.map(({ id }, index) => at(id.toUpperCase() + 'x', `2026-06-02T12:00:0${index}`));
     expect(ids(findBurst([...five, ...later]))).toBe('0x1x2x3x4x');
     expect(ids(findBurst([...five, at('5', '2026-06-01T12:00:08'), ...later]))).toBe('012345');
+  });
+
+  it('is nothing without a camera: files that were saved together are no burst', () => {
+    expect(findBurst(series(40, 2000, { make: null, model: null }))).toEqual([]);
+    expect(findBurst(series(40, 2000, { make: '', model: '' }))).toEqual([]);
+    expect(findBurst(series(6, 1000, { make: null, model: 'Pixel 11' }))).toHaveLength(6);
+  });
+
+  it('is of one camera, also when two took photos at the same time', () => {
+    const other = { make: 'Google', model: 'Pixel 11' };
+    const mine = five.slice(0, 4);
+    expect(findBurst([...mine, at('x', '2026-06-01T12:00:05', other)])).toEqual([]);
+    const theirs = five.map(({ id, localDateTime }) => ({ id: `${id}x`, localDateTime, ...other }));
+    const both = [...five, at('5', '2026-06-01T12:00:08'), ...theirs].toSorted(
+      (left, right) => left.localDateTime.getTime() - right.localDateTime.getTime(),
+    );
+    expect(ids(findBurst(both))).toBe('012345');
+  });
+
+  it('ends after 15 seconds, however long the photos go on', () => {
+    // The last ones, which are the newest.
+    expect(ids(findBurst(series(40, 2000)))).toBe('32,33,34,35,36,37,38,39,');
+    expect(findBurst(series(16, 1000))).toHaveLength(16);
+    expect(findBurst(series(17, 1000))).toHaveLength(16);
   });
 });
 

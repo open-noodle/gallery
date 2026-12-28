@@ -63,6 +63,9 @@ export type CreationPhoto = {
   city: string | null;
   latitude: number | null;
   longitude: number | null;
+  /** The camera. */
+  make: string | null;
+  model: string | null;
   width: number | null;
   height: number | null;
   type: AssetType;
@@ -111,6 +114,8 @@ export class CreationRepository {
         'asset_exif.city',
         'asset_exif.latitude',
         'asset_exif.longitude',
+        'asset_exif.make',
+        'asset_exif.model',
         'asset.type',
         'asset.width',
         'asset.height',

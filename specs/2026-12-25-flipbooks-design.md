@@ -11,6 +11,12 @@ Photos taken within seconds of each other show the same thing moving. Those of a
 `flipbook` goes with `burst` only, on the server (`recipeProblem`) and in the forms (`makesFor`). It takes 5 to 10 photos,
 spread over the burst.
 
+A burst is what one camera took within 15 seconds, with no more than 3 seconds between two photos (`findBurst`). Both limits came
+from a real library: files that were imported together have times as close as a burst, and became a flipbook of unrelated
+photos. They name no camera, and go on for longer. What the photos show is not compared.
+
+Each photo stands for 0.4 seconds, on the card and in the file. At 0.14 seconds, as it was first, it looked frantic.
+
 It plays forwards and then backwards. Where a loop starts over, the picture would otherwise jump.
 
 ### A GIF

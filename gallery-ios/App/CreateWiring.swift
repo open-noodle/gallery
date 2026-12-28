@@ -87,15 +87,21 @@ extension Features {
       sheets.present(AnyView(CreationsFlow(creations, start: id) { sheets.dismiss() }))
     }
     followCreations()
-    await withTaskGroup(of: Void.self) { group in
-      group.addTask { @MainActor in for await _ in self.core.memories.isOn.values() { await self.loadCreations() } }
-      group.addTask { @MainActor in
-        var wasReadOnly = self.core.appSettings.value.readOnly
-        for await now in self.core.appSettings.state.values() where now.readOnly != wasReadOnly {
-          wasReadOnly = now.readOnly
-          await self.loadCreations()
-        }
-      }
+    // Not a task group: Xcode 27.3 does not compile one with these closures in Release.
+    async let switched: Void = followMemories()
+    async let handedOver: Void = followReadOnly()
+    _ = await (switched, handedOver)
+  }
+
+  private func followMemories() async {
+    for await _ in core.memories.isOn.values() { await loadCreations() }
+  }
+
+  private func followReadOnly() async {
+    var wasReadOnly = core.appSettings.value.readOnly
+    for await now in core.appSettings.state.values() where now.readOnly != wasReadOnly {
+      wasReadOnly = now.readOnly
+      await loadCreations()
     }
   }
 
