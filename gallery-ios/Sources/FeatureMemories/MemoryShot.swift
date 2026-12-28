@@ -5,18 +5,21 @@ import CoreModel
 import UIKit
 import UIMotion
 
-/// One photo of a memory: on its own color, drifting while it is up. A video does not drift: it plays over its poster, which
+/// One photo of a memory, alone on its page or in its place on one it shares: on its own color, drifting while it is up. A video does not drift: it plays over its poster, which
 /// stands still, and fades in where the poster is (issue 1422), as on Android.
 final class MemoryShot: UIView {
   let photo: MemoryPhoto
   private let pictures: MemoryPictures
   private let video: @Sendable (MemoryPhoto) async -> MemoryVideo?
-  private let tone = CAGradientLayer(), shade = CAGradientLayer()
+  private let tone = CAGradientLayer(), shade = CAGradientLayer(), veil = CALayer()
   /// Larger by the drift, about one corner; the picture in it is laid out.
   private let drifter = CALayer(), picture = CALayer()
   private let anchor: CGPoint
   private var ratio: Double
   private var isDrifted = false
+  private var kind = CollagePage.Kind.single, cell = CollagePlace.whole
+  /// It has its place, and it is the last one that came.
+  private var isHere = true, isLast = true
   private var screen = CGSize.zero
   private var load: Task<Void, Never>?
   private var player: MemoryClip?
@@ -58,7 +61,9 @@ final class MemoryShot: UIView {
     picture.masksToBounds = true
     drifter.anchorPoint = anchor
     drifter.addSublayer(picture)
-    for part in [tone, drifter, shade] { layer.addSublayer(part) }
+    veil.backgroundColor = UIColor(white: 0, alpha: MemoryShape.veil).cgColor
+    veil.opacity = 0
+    for part in [tone, drifter, shade, veil] { layer.addSublayer(part) }
     show(pictures.peek(photo, .screen), softly: false)
   }
 
@@ -84,9 +89,48 @@ final class MemoryShot: UIView {
     self.screen = screen
     CATransaction.begin()
     CATransaction.setDisableActions(true)
-    self.frame = frame
+    // Not the frame: one of a pile is turned.
+    bounds.size = frame.size
+    center = CGPoint(x: frame.midX, y: frame.midY)
     if !isSame { arrange() }
     CATransaction.commit()
+  }
+
+  /// Its place on a page it shares.
+  func share(_ kind: CollagePage.Kind, _ cell: CollagePlace, isHere: Bool) {
+    guard kind != .single else { return }
+    self.kind = kind
+    self.cell = cell
+    self.isHere = isHere
+    // The writing stands on the page: only what touches its top or bottom is darker there.
+    let clear = UIColor.clear.cgColor, isPile = kind == .pile
+    shade.colors = [
+      UIColor(white: 0, alpha: !isPile && cell.y < 0.01 ? 0.45 : 0).cgColor, clear, clear,
+      UIColor(white: 0, alpha: !isPile && cell.y + cell.height > 0.99 ? 0.6 : 0).cgColor,
+    ]
+    layer.cornerRadius = isPile ? MemoryShape.pileCorner : 0
+    layer.cornerCurve = .continuous
+    settle(isHere: isHere, isLast: isLast)
+  }
+
+  /// It comes to its place, or leaves it again; those that came before the last are a little darker.
+  func set(isHere: Bool, isLast: Bool, reduced: Bool) {
+    guard kind != .single, self.isHere != isHere || self.isLast != isLast else { return }
+    (self.isHere, self.isLast) = (isHere, isLast)
+    if reduced { return settle(isHere: isHere, isLast: isLast) }
+    LayerMotion.arriving { self.settle(isHere: isHere, isLast: isLast) }
+  }
+
+  private func settle(isHere: Bool, isLast: Bool) {
+    veil.opacity = isHere && !isLast ? 1 : 0
+    if kind == .pile {
+      alpha = isHere ? 1 : 0
+      let scale = isHere || UIAccessibility.isReduceMotionEnabled ? 1 : MemoryShape.arrival
+      transform = CGAffineTransform(rotationAngle: UIAccessibility.isReduceMotionEnabled ? 0 : cell.turn * .pi / 180).scaledBy(x: scale, y: scale)
+    } else {
+      // Its color alone holds its place until it comes.
+      drifter.opacity = isHere ? 1 : 0
+    }
   }
 
   override func layoutSubviews() {
@@ -100,10 +144,11 @@ final class MemoryShot: UIView {
   private func arrange() {
     tone.frame = bounds
     shade.frame = bounds
+    veil.frame = bounds
     drifter.bounds.size = bounds.size
     drifter.position = CGPoint(x: bounds.width * anchor.x, y: bounds.height * anchor.y)
     guard ratio > 0, bounds.height > 0 else { return }
-    let size = MemoryStage.picture(ratio, in: bounds.size, screen: screen)
+    let size = kind == .single ? MemoryStage.picture(ratio, in: bounds.size, screen: screen) : MemoryStage.cover(ratio, bounds.size)
     let frame = CGRect(x: (bounds.width - size.width) / 2, y: (bounds.height - size.height) / 2, width: size.width, height: size.height)
     picture.frame = frame
     player?.layer.frame = frame

@@ -20,6 +20,8 @@ export const galleryReadOperations: OperationId[] = [
 // (test/common/dispatcher.ts); a spec can override any of them with `api.on(...)`.
 export const galleryHandlers = (data: MockData): Handlers => ({
   ...galleryTimeBucketHandlers(data),
+  // The Memories page starts with the recaps; none here.
+  getRecaps: () => ({ json: { years: [], allTimeCount: 0, since: null } }),
   getAllGroups: () => ({ json: [] }),
   getAllSpaces: () => ({ json: [] }),
   // The editor loads the stored image adjustment, and the person page its face suggestions; neither here.

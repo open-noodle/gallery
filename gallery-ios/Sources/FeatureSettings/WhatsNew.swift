@@ -20,7 +20,8 @@ public enum WhatsNew {
 
   static let highlights = [
     Highlight(id: "person-picture", title: S.person_picture_title, body: S.person_picture_body, symbol: "person.crop.circle"),
-    Highlight(id: "person-search", title: S.person_search_title, body: S.person_search_body, symbol: "magnifyingglass")
+    Highlight(id: "person-search", title: S.person_search_title, body: S.person_search_body, symbol: "magnifyingglass"),
+    Highlight(id: "year-recaps", title: S.year_recaps_title, body: S.year_recaps_body, symbol: "calendar")
   ]
 
   /// Whether the dialog shows now; marks the batch seen either way. A fresh sign-in has nothing to catch up on, so it only

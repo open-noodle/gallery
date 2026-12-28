@@ -542,6 +542,7 @@ features:
       - server/src/schema/gallery-migration-ledger.ts
       - server/src/schema/gallery.ts
       - tools/upstream-preflight/**
+      - tools/recap-music/**
       - scripts/spec-citation-check.sh
       - scripts/upstream-review-pr.sh
       - Template/**

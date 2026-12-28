@@ -11,6 +11,8 @@ import UITimeline
 public struct MemoryListScreen: View {
   private let model: MemoriesModel
   @State private var list: MemoryListModel
+  @State private var recaps: RecapShelfModel?
+  @State private var openRecap: OpenRecap?
   @State private var cards = MemoryCards()
   @State private var scroll = ScrollPosition(idType: RemoteId.self)
   @Environment(ShellContext.self) private var shell: ShellContext?
@@ -20,6 +22,7 @@ public struct MemoryListScreen: View {
   public init(_ model: MemoriesModel) {
     self.model = model
     _list = State(initialValue: MemoryListModel(model.ports.memories))
+    _recaps = State(initialValue: model.ports.recaps.map { RecapShelfModel($0.recaps) })
   }
 
   public var body: some View {
@@ -37,15 +40,32 @@ public struct MemoryListScreen: View {
         }
       }
       .task { await list.load() }
+      .task { await recaps?.load() }
       // As after a return in the Flutter app.
       .onChange(of: phase) { if phase == .active { Task { await list.load() } } }
+      .fullScreenCover(item: $openRecap) { open in
+        if let ports = model.ports.recaps {
+          RecapScreen(ports, year: open.year, strings: model.ports.strings, pictures: model.ports.pictures).statusBarHidden()
+        }
+      }
+  }
+
+  /// Above all memories, and not above the saved ones or what a search finds, which are a choice of them.
+  @ViewBuilder private var shelf: some View {
+    if let recaps, !list.isSaved, typed.isEmpty {
+      RecapShelf(list: recaps.list, words: RecapWords(model.ports.strings, year: nil), pictures: model.ports.pictures) { openRecap = OpenRecap(year: $0) }
+    }
   }
 
   @ViewBuilder private var content: some View {
     switch list.content {
     case .loading: MemorySkeleton()
     case .empty:
-      EmptyMessage("sparkles", tr(list.isSaved ? S.memories_saved_empty : S.memories_empty), "").accessibilityIdentifier("memories-empty")
+      VStack(spacing: 0) {
+        shelf
+        EmptyMessage("sparkles", tr(list.isSaved ? S.memories_saved_empty : S.memories_empty), "").accessibilityIdentifier("memories-empty")
+          .frame(maxHeight: .infinity)
+      }
     case .failed:
       EmptyMessage(
         "icloud.slash", tr(S.timeline_unreachable_title), tr(S.memories_offline_own), action: (tr(S.retry), { Task { await list.load() } })
@@ -63,6 +83,7 @@ public struct MemoryListScreen: View {
   private var grid: some View {
     let shown = shown
     return ScrollView {
+      shelf
       if list.isLocal {
         Text(tr(S.memories_offline_own)).font(.subheadline).foregroundStyle(.secondary)
           .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16).padding(.top, 8)
@@ -84,7 +105,10 @@ public struct MemoryListScreen: View {
     .scrollPosition($scroll)
     // A search looks through every memory, so the pages not read yet are read.
     .task(id: typed.isEmpty) { if !typed.isEmpty { await list.all() } }
-    .refreshable { await list.load() }
+    .refreshable {
+      await list.load()
+      await recaps?.load()
+    }
     .onAppear { cards.scroll = { scroll.scrollTo(id: $0) } }
   }
 }

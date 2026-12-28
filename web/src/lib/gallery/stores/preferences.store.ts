@@ -41,6 +41,9 @@ export const cropFacesFromAsset = persisted<boolean>('crop-faces-from-asset', tr
 /** Whether timeline thumbnails mark photos that are in one of the user's spaces (SpaceBadge). On by default. */
 export const showSpaceBadges = persisted<boolean>('show-space-badges', true, {});
 
+/** Whether photos of a memory share pages in the player. Off, they are shown one at a time. */
+export const memoryCollages = persisted<boolean>('memory-collages', true, {});
+
 export const recentSpacesDropdown = persisted<boolean>('recent-spaces-open', true, {});
 
 export const recentSpaceAlbumsExpanded = persisted<Record<string, boolean>>('recent-space-albums-open', {}, {});

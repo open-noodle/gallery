@@ -45,6 +45,10 @@ public struct MemoryPorts {
   public var isFavorite: (@MainActor (MemoryPhoto) async -> Bool?)?
   /// Makes it a favourite or not, as the viewer's heart does; false when that did not happen.
   public var setFavorite: (@MainActor (MemoryPhoto, Bool) async -> Bool)?
+  /// Whether photos share pages in a memory that opens now.
+  public var isCollage: @MainActor () -> Bool = { true }
+  /// Nil: no recaps above the memories.
+  public var recaps: RecapPorts?
 
   public init(_ memories: any Memories, _ pictures: MemoryPictures, strings: Strings) {
     self.memories = memories
@@ -103,7 +107,7 @@ public final class MemoriesModel {
 
   public func open(_ memories: [Memory], at index: Int, photo: Int = 0, from places: (any MemoryPlaces)? = nil) {
     guard open == nil, memories.indices.contains(index) else { return }
-    open = OpenMemories(MemoryPlay(memories, at: index, photo: photo), from: places)
+    open = OpenMemories(MemoryPlay(memories, at: index, photo: photo, isCollage: ports.isCollage()), from: places)
   }
 
   /// A link: one memory by its id, which is always the viewer's own and here, or today's lane.
