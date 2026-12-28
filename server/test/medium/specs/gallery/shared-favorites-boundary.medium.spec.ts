@@ -205,6 +205,12 @@ const readAll = async (
     bucketSize: TimeBucketSize.Month,
     timeBuckets: [BUCKET],
   } as never);
+  const highlights = await timeline.getTimeBucketHighlights(auth, {
+    ...browse,
+    bucketSize: TimeBucketSize.Month,
+    timeBuckets: [BUCKET],
+    limit: 100,
+  } as never);
   const metadata = await search.searchMetadata(auth, { ...request, size: 1000 });
   const random = await search.searchRandom(auth, { ...request, size: 1000 });
   const large = await search.searchLargeAssets(auth, { ...request, size: 1000, minFileSize: 0 });
@@ -217,6 +223,7 @@ const readAll = async (
   return {
     lists: {
       bucket: label(bucket.id),
+      highlights: label(highlights.flatMap(({ assets }) => assets.map(({ id }) => id))),
       metadata: label(metadata.assets.items.map(({ id }) => id)),
       random: label(random.map(({ id }) => id)),
       large: label(large.map(({ id }) => id)),
