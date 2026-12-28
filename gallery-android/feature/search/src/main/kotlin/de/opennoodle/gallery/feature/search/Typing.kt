@@ -48,7 +48,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -150,9 +149,6 @@ internal class TypingUi(val model: TypingModel) {
   val field = TextFieldState("$MARK${model.text.value}", TextRange(1 + model.text.value.length))
 
   val focus = FocusRequester()
-
-  /** How high the keyboard stood, in pixels, while a filter opened from above it covers the field: the field waits there for it. */
-  var held by mutableIntStateOf(0)
 
   /** A picked suggestion on its way into the field. */
   var flight by mutableStateOf<Flight?>(null)

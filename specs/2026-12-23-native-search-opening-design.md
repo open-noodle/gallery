@@ -20,8 +20,8 @@ The lists (Albums, Spaces, People, Places) already open the keyboard at once in 
 2. **The quick filters stay until something is typed.** Given the keyboard up and an empty field, then they stand between the
    panel and the field. Text typed, the suggestions take their place; the text deleted, they come back.
    - A toggle (Favorites) flips and the keyboard stays. A picker or the Filters page puts the keyboard away while it is open.
-   - The keyboard comes back once that filter is closed, whether something was picked or it was pulled down, and the field is where
-     it was. With the keyboard down before, it stays down. A picker opened from the Filters page closes onto that page, without it.
+   - The keyboard comes back once that filter is closed, whether something was picked or it was pulled down, and the field
+     rises with it. With the keyboard down before, it stays down. A picker opened from the Filters page closes onto that page, without it.
    - iOS: it stays away too where the search ended or moved to another page meanwhile.
    - With photos selected they stay away, as before.
    - Android: in a window too low for the bar, the field and the keyboard together (a phone lying down), the bar gives way.
@@ -52,16 +52,16 @@ room until the keyboard goes; Return, scrolling the photos or picking a filter g
 | ------------- | ---------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Keyboard      | `ShellModel.searchStarted`, called by `startSearch` only where it opens a session; the app sets `isTyping` | `PageSearch.typing` around the dock's start: `TypingModel.want()` only where a session opened. Asked for on a list's page it would stay set, and the next search of photos would take it |
 | Quick filters | `SearchLayer`, by `TypingModel.isUntouched`                                                                | `SearchControls`                                                                                                                                                                         |
-| After a filter | `SearchSessionModel.filtersOpened` and `filtersClosed`, from the sheet's and the page's `onDismiss` | not part of this change |
+| After a filter | `SearchSessionModel.filtersOpened` and `filtersClosed`, from the sheet's and the page's `onDismiss` | `SearchControls`, from their `onLeave` (below) |
 | Scrolling     | `TimelineModel.onDrag`, told by the grid's `scrollViewWillBeginDragging`, by the scroll phase of Months and Years and by the scrubber; `SearchSessionModel.scrolled` | `LocalTimelineDrag`, told by `TimelineLayers`, which watches the finger and takes nothing; `TypingModel.scrolled` |
 | Round button  | `SearchSessionModel.leavesAtOnce`                                                                          | `SearchBar`                                                                                                                                                                              |
 | Entrance      | the transition moves to `SearchOverlay`, animated on the session being there                               | `Modifier.rising()`, shared with `ListSearchBar`                                                                                                                                         |
 
 On Android:
 
-- `SearchControls` remembers that typing was open when a filter was opened, and asks for the focus and the keyboard again when the last
-  one has closed. Meanwhile the field keeps the keyboard's height as its own (`TypingUi.held`), for a second at most after the
-  filter closed, so that it does not go down and up again.
+- `SearchControls` remembers that typing was open when a filter was opened, and asks for the focus and the keyboard again as soon as the
+  last one starts to leave (`onLeave` of `PullUpSheet` and of the Filters page), not once it has gone: the wait was felt on a phone. The
+  field always stands on the keyboard: it goes down with it behind the filter, and comes up with it.
 - A grid whose room changes is laid out anew and stops. A person's page counted the keyboard in the room below its photos
   (`WindowInsets.safeDrawing` has it), so a keyboard that went stopped them after a row or two. Albums and spaces took the dock's
   room, except where there is no dock (a tablet, a phone lying down), and so did places. All of them now leave the keyboard out.
