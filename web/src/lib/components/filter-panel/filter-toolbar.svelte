@@ -122,7 +122,7 @@
       </div>
     {/if}
 
-    {#if showGrouping && grouping !== 'day'}
+    {#if showGrouping}
       <!-- Last in the row, so nothing moves when it comes and goes. It fits itself to the toolbar, not the window. -->
       <OverviewSizeControl {grouping} crowded={showFilters} disabled={groupingDisabled} />
     {/if}

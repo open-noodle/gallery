@@ -74,6 +74,7 @@ export const zoomFrames = ({
   drift = STILL,
   radius = 20,
   top: pinned = 0,
+  whole = false,
 }: {
   near: Rect;
   deep: Rect;
@@ -84,8 +85,11 @@ export const zoomFrames = ({
   radius?: number;
   /** Height of what stays put above both views. */
   top?: number;
+  /** The nearer view is never cut to `deep`: for the same view at another size. */
+  whole?: boolean;
 }): ZoomFrames => {
   const full = moveBetween(near, deep);
+  const start = whole ? { left: 0, top: pinned, ...view } : deep;
   const farther: Keyframe[] = [];
   const nearer: Keyframe[] = [];
   for (let step = 0; step <= STEPS; step++) {
@@ -107,10 +111,10 @@ export const zoomFrames = ({
       clipPath: `path("${roundedRect(-x / scale, Math.max(TOP_TRIM, -y / scale), (view.width - x) / scale, (view.height - y) / scale, 0)}")`,
     });
 
-    const top = mix(Math.max(TOP_TRIM, deep.top), Math.max(TOP_TRIM, pinned), depth);
-    const bottom = mix(deep.top + deep.height, view.height, depth);
-    const left = mix(deep.left, 0, depth);
-    const right = mix(deep.left + deep.width, view.width, depth);
+    const top = mix(Math.max(TOP_TRIM, start.top), Math.max(TOP_TRIM, pinned), depth);
+    const bottom = mix(start.top + start.height, view.height, depth);
+    const left = mix(start.left, 0, depth);
+    const right = mix(start.left + start.width, view.width, depth);
     const corner = mix(radius, 0, clamp((depth - 0.7) / 0.3));
     nearer.push({
       offset,

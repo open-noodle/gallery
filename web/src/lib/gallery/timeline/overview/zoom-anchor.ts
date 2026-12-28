@@ -13,7 +13,7 @@ export type Sighting = {
 
 type Point = { x: number; y: number };
 
-const contains = ({ left, top, width, height }: Rect, { x, y }: Point) =>
+export const contains = ({ left, top, width, height }: Rect, { x, y }: Point) =>
   x >= left && x <= left + width && y >= top && y <= top + height;
 
 export const look = (view: HTMLElement, date: Sighting['date']): Sighting => {
@@ -51,7 +51,7 @@ export const look = (view: HTMLElement, date: Sighting['date']): Sighting => {
   };
 };
 
-const nearestToMiddle = (ids: string[], { photos, view }: Sighting) => {
+export const nearestToMiddle = (ids: string[], { photos, view }: Sighting) => {
   const distance = (id: string) => {
     const { left, top, width, height } = photos.get(id)!;
     return Math.hypot(left + width / 2 - view.width / 2, top + height / 2 - view.height / 2);
@@ -67,17 +67,19 @@ const nearestToMiddle = (ids: string[], { photos, view }: Sighting) => {
 
 /**
 The same thing in both views: the photo that was clicked, else a photo both show, else the card of the period the
-nearer view opened at and the start of what that view shows.
+nearer view opened at and the start of what that view shows. `held` is a photo that was kept in place.
 */
 export const findAnchor = (
   farther: Sighting,
   nearer: Sighting,
   click?: Point,
+  held?: string,
 ): { near: Rect; deep: Rect; photo: boolean } => {
   const shared = [...farther.photos.keys()].filter((id) => nearer.photos.has(id));
   const clicked = click && shared.find((id) => contains(farther.photos.get(id)!, click));
   const clickedPeriod = click && farther.periods.find(({ rect }) => contains(rect, click));
-  const photo = clicked ?? (clickedPeriod ? undefined : nearestToMiddle(shared, nearer));
+  const kept = held && shared.includes(held) ? held : undefined;
+  const photo = kept ?? clicked ?? (clickedPeriod ? undefined : nearestToMiddle(shared, nearer));
   if (photo) {
     return { near: farther.photos.get(photo)!, deep: nearer.photos.get(photo)!, photo: true };
   }

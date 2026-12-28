@@ -46,6 +46,16 @@ was clicked grows into the next view, and going back the view shrinks into its c
 - The memories stay still where both views show them.
 - Closing a photo leaves the timeline at the height it was opened at.
 
+**Photo size in All.** Five row heights, 100 to 420 px (56 to 220 px on phones); the middle one is Immich's and the
+default. Same control, pinch and Ctrl + wheel, kept per browser (`photo-size.svelte.ts`).
+
+- The photo under the pointer, or the one nearest the middle, keeps its height on screen. The new row height and the new
+  scroll position are set in one step: applied one after the other, the list of photos to draw was made for the old
+  position and the grid could stay blank.
+- Thumbnails are 250 px high, so photos shown larger than that load the preview over the thumbnail (`SharpPhoto.svelte`),
+  once they have been on screen for a moment.
+- With filters on, the control shows where the toolbar has room.
+
 ## Approaches
 
 1. **Load whole months and pick in the browser.** No server change, but opening Months on a large library would
