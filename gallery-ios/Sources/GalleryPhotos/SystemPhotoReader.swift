@@ -14,7 +14,7 @@ public struct SystemPhotoReader: PhotoReader {
   ) async throws {
     let status = PHPhotoLibrary.authorizationStatus(for: .readWrite)
     guard status == .authorized || status == .limited else { throw PhotoReadError.noAccess }
-    guard let asset = PHAsset.fetchAssets(withLocalIdentifiers: [key.localIdentifier], options: nil).firstObject,
+    guard let asset = PHAsset.named(key),
           let resource = Self.resource(asset, part)
     else { throw PhotoReadError.gone }
     let request = Request()

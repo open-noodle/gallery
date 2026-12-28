@@ -20,7 +20,9 @@ public enum WhatsNew {
 
   static let highlights = [
     Highlight(id: "person-picture", title: S.person_picture_title, body: S.person_picture_body, symbol: "person.crop.circle"),
-    Highlight(id: "person-search", title: S.person_search_title, body: S.person_search_body, symbol: "magnifyingglass")
+    Highlight(id: "person-search", title: S.person_search_title, body: S.person_search_body, symbol: "magnifyingglass"),
+    // Not on Android, whose library lists every frame of a burst.
+    Highlight(id: "burst-backup", title: S.burst_backup_title, body: S.burst_backup_body, symbol: "square.stack.3d.down.right"),
   ]
 
   /// Whether the dialog shows now; marks the batch seen either way. A fresh sign-in has nothing to catch up on, so it only

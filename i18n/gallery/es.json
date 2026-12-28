@@ -950,6 +950,8 @@
   "biometric_turn_off": "Desactivar el desbloqueo biométrico",
   "bulk_add_confirmation": "Esto añadirá todas las fotos de tu biblioteca a este Space. Se ejecuta en segundo plano y puede tardar unos minutos en bibliotecas grandes.",
   "bulk_add_started": "Añadiendo todas tus fotos a este Space... Te avisaremos cuando termine.",
+  "burst_backup_body": "Ahora se sube cada foto de una ráfaga, no solo la que muestra Fotos, y se apilan en tu servidor. Las ráfagas que ya tenías guardadas se completan en la próxima copia de seguridad.",
+  "burst_backup_title": "Las ráfagas se guardan completas",
   "cast_connect_failed": "No se pudo conectar con {name}",
   "cast_connecting": "Conectando…",
   "cast_needs_server": "La transmisión necesita el servidor. Conéctate y vuelve a intentarlo.",

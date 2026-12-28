@@ -952,6 +952,8 @@
   "biometric_turn_off": "Biometrisches Entsperren ausschalten",
   "bulk_add_confirmation": "Dadurch werden alle Fotos aus deiner Bibliothek zu diesem Space hinzugefügt. Dies läuft im Hintergrund und kann bei großen Bibliotheken einige Minuten dauern.",
   "bulk_add_started": "Alle deine Fotos werden zu diesem Space hinzugefügt... Du wirst benachrichtigt, sobald es fertig ist.",
+  "burst_backup_body": "Jedes Foto einer Serienaufnahme wird jetzt hochgeladen, nicht nur das, was Fotos zeigt, und auf deinem Server gestapelt. Schon gesicherte Serienaufnahmen werden bei der nächsten Sicherung ergänzt.",
+  "burst_backup_title": "Serienaufnahmen werden ganz gesichert",
   "cast_connect_failed": "Keine Verbindung zu {name} möglich",
   "cast_connecting": "Verbinden…",
   "cast_needs_server": "Übertragen braucht den Server. Verbinde dich und versuch es noch einmal.",

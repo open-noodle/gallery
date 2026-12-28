@@ -950,6 +950,8 @@
   "biometric_turn_off": "Désactiver le déverrouillage biométrique",
   "bulk_add_confirmation": "Ceci ajoutera toutes les photos de votre bibliothèque à cet espace. L'opération s'exécute en arrière-plan et peut prendre quelques minutes pour les grandes bibliothèques.",
   "bulk_add_started": "Ajout de toutes vos photos à cet espace... Vous serez notifié une fois l'opération terminée.",
+  "burst_backup_body": "Chaque photo d’une rafale est désormais envoyée, et pas seulement celle que Photos affiche, puis elles sont empilées sur votre serveur. Les rafales déjà sauvegardées sont complétées à la prochaine sauvegarde.",
+  "burst_backup_title": "Les rafales sont sauvegardées en entier",
   "cast_connect_failed": "Impossible de se connecter à {name}",
   "cast_connecting": "Connexion…",
   "cast_needs_server": "La diffusion a besoin du serveur. Connectez-vous et réessayez.",

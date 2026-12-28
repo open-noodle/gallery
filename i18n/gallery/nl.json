@@ -951,6 +951,8 @@
   "biometric_turn_off": "Biometrisch ontgrendelen uitschakelen",
   "bulk_add_confirmation": "Hiermee worden alle foto's uit je bibliotheek aan deze Space toegevoegd. Dit gebeurt op de achtergrond en kan bij grote bibliotheken enkele minuten duren.",
   "bulk_add_started": "Al je foto's worden aan deze Space toegevoegd... Je krijgt bericht zodra dit klaar is.",
+  "burst_backup_body": "Elke foto van een burst wordt nu geüpload, niet alleen de foto die Foto’s toont, en ze worden gestapeld op je server. Bursts die al geback-upt waren, worden bij de volgende back-up aangevuld.",
+  "burst_backup_title": "Bursts worden volledig geback-upt",
   "cast_connect_failed": "Kan geen verbinding maken met {name}",
   "cast_connecting": "Verbinden…",
   "cast_needs_server": "Casten heeft de server nodig. Maak verbinding en probeer het opnieuw.",

@@ -26,24 +26,46 @@ extension Sql {
   }
 }
 
+/// The untrashed asset of the user's (?1) with the bytes of a photo, with its video if it is a Live Photo.
+private func wholeOnServer(_ photo: String) -> String {
+  """
+  (
+    SELECT min(o.row_key) FROM remote_asset o
+    WHERE o.checksum = \(photo).checksum AND o.owner_id = ?1 AND o.deleted_at IS NULL AND o.library_id IS NULL AND o.mark = \(mark)
+    AND (\(photo).playback_style <> 'livePhoto' OR o.live_photo_video_id IS NOT NULL)
+  )
+  """
+}
+
+/// The other frames of the burst `d` is the cover of; none for any other photo.
+private let otherFrames = """
+  device_asset f WHERE d.burst_role = \(BurstPlace.Role.cover.rawValue) AND f.burst_id = d.burst_id AND f.row_key <> d.row_key
+  """
+
+/// Here or on the server.
+private func isFavorite(_ photo: String) -> String {
+  """
+  (\(photo).is_favorite = 1 OR EXISTS (
+    SELECT 1 FROM remote_asset s
+    WHERE s.checksum = \(photo).checksum AND s.owner_id = ?1 AND s.is_favorite = 1 AND s.deleted_at IS NULL
+  ))
+  """
+}
+
 /// Photos of this device taken at or before ?2, and with them the untrashed asset of the user's (?1) that has their bytes as last
 /// hashed here, with its video if it is a Live Photo; one without such an asset is counted, not offered. Not those only in
 /// iCloud, in iCloud shared albums or that cannot be read now; not favorites here or on the server while they are kept (?3), not
 /// of the kind kept (?4), not in a kept album (?5, ids as JSON). Column 5 says whether parts of it are never uploaded, which
-/// keeps it too, counted; column 6 whether the server lacks it.
+/// keeps it too, counted; column 6 whether the server lacks it. Deleting the cover of a burst deletes every frame, so what
+/// keeps a frame keeps the cover.
 let freeUpStatement = """
-  SELECT d.id, d.row_key, d.name, d.created_at, (SELECT e.file_size FROM remote_exif e WHERE e.asset_id = r.id), d.other_parts,
-    r.row_key IS NULL
-  FROM device_asset d LEFT JOIN remote_asset r ON d.state = 'hashed' AND r.row_key = (
-    SELECT min(o.row_key) FROM remote_asset o
-    WHERE o.checksum = d.checksum AND o.owner_id = ?1 AND o.deleted_at IS NULL AND o.library_id IS NULL AND o.mark = \(mark)
-    AND (d.playback_style <> 'livePhoto' OR o.live_photo_video_id IS NOT NULL)
-  )
+  SELECT d.id, d.row_key, d.name, d.created_at, (SELECT e.file_size FROM remote_exif e WHERE e.asset_id = r.id),
+    d.other_parts <> 0 OR EXISTS (SELECT 1 FROM \(otherFrames) AND f.other_parts <> 0),
+    r.row_key IS NULL OR EXISTS (SELECT 1 FROM \(otherFrames) AND (f.state <> 'hashed' OR \(wholeOnServer("f")) IS NULL))
+  FROM device_asset d LEFT JOIN remote_asset r ON d.state = 'hashed' AND r.row_key = \(wholeOnServer("d"))
   WHERE d.available = 1 AND d.in_cloud = 0 AND d.is_shared = 0
   AND d.created_at <= ?2
-  AND NOT (?3 AND (d.is_favorite = 1 OR EXISTS (
-    SELECT 1 FROM remote_asset f WHERE f.checksum = d.checksum AND f.owner_id = ?1 AND f.is_favorite = 1 AND f.deleted_at IS NULL
-  )))
+  AND NOT (?3 AND (\(isFavorite("d")) OR EXISTS (SELECT 1 FROM \(otherFrames) AND \(isFavorite("f")))))
   AND NOT (?4 = 'photos' AND d.type = 'image') AND NOT (?4 = 'videos' AND d.type = 'video')
   AND NOT EXISTS (
     SELECT 1 FROM device_album_asset m CROSS JOIN device_album a ON a.album_key = m.album_key

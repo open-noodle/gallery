@@ -144,7 +144,7 @@ public struct DeviceAlbumTimeline: DatabaseTimeline {
     """
 
   private static let rest = """
-    NOT EXISTS (
+    \(isShownByPhotos("d")) AND NOT EXISTS (
       SELECT 1 FROM remote_asset r WHERE r.checksum = d.checksum AND r.owner_id = ?1 AND r.visibility = 'locked'
     )
     ORDER BY d.group_day DESC, d.created_at DESC, d.row_key DESC

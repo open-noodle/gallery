@@ -51,28 +51,47 @@ public final class CheckedDeletion: DeviceDeletion {
 
   public func check(_ copies: [DeviceKey]) async -> CheckedCopies {
     guard allowed else { return CheckedCopies() }
-    var out = CheckedCopies(), digests: [DeviceKey: CopyDigest] = [:]
-    let photos = Dictionary(((try? await library.photos(copies)) ?? []).map { ($0.key, $0) }) { a, _ in a }
+    var out = CheckedCopies(), digests: [DeviceKey: CopyDigest] = [:], versions: [DeviceKey: DeviceVersion] = [:]
+    var photos = Dictionary(((try? await library.photos(copies)) ?? []).map { ($0.key, $0) }) { a, _ in a }
+    // Deleting the cover of a burst deletes every frame of it.
+    var frames: [DeviceKey: [DeviceKey]] = [:]
     for key in copies {
+      guard let photo = photos[key], photo.burst?.role == .cover else { continue }
+      do {
+        let others = try await library.otherFrames(photo)
+        frames[key] = others
+        for frame in try await library.photos(others.filter { photos[$0] == nil }) { photos[frame.key] = frame }
+      } catch {
+        photos[key] = nil
+        out.kept[key] = .unreadable
+      }
+    }
+    var refused = out.kept, seen = Set<DeviceKey>()
+    for key in copies + frames.values.joined() where refused[key] == nil && seen.insert(key).inserted {
       guard let photo = photos[key] else {
-        out.kept[key] = .gone
+        refused[key] = .gone
         continue
       }
       switch await files.readNow(photo) {
       case let .success(digest):
         if photo.playbackStyle == .livePhoto, digest.video == nil {
-          out.kept[key] = .incomplete
+          refused[key] = .incomplete
         } else {
           digests[key] = digest
-          out.sure[key] = photo.version
+          versions[key] = photo.version
         }
-      case let .failure(refusal): out.kept[key] = refusal.reason
+      case let .failure(refusal): refused[key] = refusal.reason
       }
     }
-    if digests.isEmpty { return out }
-    for (key, refusal) in await server.refusals(digests) {
-      out.sure[key] = nil
-      out.kept[key] = refusal
+    if !digests.isEmpty { refused.merge(await server.refusals(digests)) { a, _ in a } }
+    for key in copies {
+      let others = frames[key] ?? []
+      if let why = refused[key] ?? others.lazy.compactMap({ refused[$0] }).first {
+        out.kept[key] = why
+      } else if let version = versions[key] {
+        out.sure[key] = version
+        if frames[key] != nil { out.frames[key] = versions.filter { others.contains($0.key) } }
+      }
     }
     return out
   }
@@ -80,7 +99,10 @@ public final class CheckedDeletion: DeviceDeletion {
   public func remove(_ checked: CheckedCopies) async -> CopyDeletion {
     guard allowed, !checked.sure.isEmpty else { return CopyDeletion(kept: checked.kept) }
     var kept = checked.kept
-    let sure = await stillAsChecked(library, checked.sure, kept: &kept)
+    let same = await stillAsChecked(library, checked.sure, kept: &kept)
+    let sure = await withWholeBursts(library, same, kept: &kept, else: .differs) { cover, frame in
+      checked.frames[cover]?[frame.key] == frame.version
+    }
     if sure.isEmpty { return CopyDeletion(kept: kept) }
     return await remove(sure, kept: kept)
   }
@@ -125,4 +147,35 @@ func stillAsChecked(
     if now[key] == version { sure.append(key) } else { kept[key] = now[key] == nil ? .gone : .differs }
   }
   return sure
+}
+
+extension PhotoLibrary {
+  fileprivate func otherFrames(_ cover: DevicePhoto) async throws -> [DeviceKey] {
+    guard let burst = cover.burst else { return [] }
+    return try await frames(ofBurst: burst.id).filter { $0 != cover.key }
+  }
+}
+
+/// `keys` without the covers of bursts that have a frame that is not safe to lose, now: the system deletes every frame with the
+/// cover. Those go to `kept`, for the reason `why`.
+func withWholeBursts(
+  _ library: any PhotoLibrary, _ keys: [DeviceKey], kept: inout [DeviceKey: CopyRefusal], else why: CopyRefusal,
+  isSafe: (_ cover: DeviceKey, _ frame: DevicePhoto) -> Bool
+) async -> [DeviceKey] {
+  guard !keys.isEmpty else { return [] }
+  guard let photos = try? await library.photos(keys) else {
+    for key in keys { kept[key] = .unreadable }
+    return []
+  }
+  var unsafe: [DeviceKey: CopyRefusal] = [:]
+  for photo in photos where photo.burst?.role == .cover {
+    do {
+      let others = try await library.otherFrames(photo), there = try await library.photos(others)
+      if there.count < others.count || !there.allSatisfy({ isSafe(photo.key, $0) }) { unsafe[photo.key] = why }
+    } catch {
+      unsafe[photo.key] = .unreadable
+    }
+  }
+  kept.merge(unsafe) { _, now in now }
+  return keys.filter { unsafe[$0] == nil }
 }

@@ -88,6 +88,24 @@ struct CheckedDeletionTests {
     #expect(remover.asked == [[b]])
   }
 
+  /// With it every frame goes, so each is read and asked about like the cover itself, up to the end.
+  @Test func theCoverOfABurstStaysUntilEveryFrameIsSafe() async {
+    let ids = phone.burst("cover", "b", "c").map { DeviceKey($0) }
+    server.state.withLock { $0.answer = [ids[2]: .notOnServer] }
+    let checked = await deletion().check([ids[0], ids[1]])
+    #expect(Set(server.state.withLock { $0.asked }.keys) == Set(ids))
+    #expect(Set(checked.sure.keys) == [ids[1]] && checked.kept == [ids[0]: .notOnServer])
+    server.state.withLock { $0.answer = [:] }
+    let safe = await deletion().check([ids[0]])
+    #expect(Set(safe.sure.keys) == [ids[0]] && safe.kept.isEmpty)
+    phone.edit(ids[2].localIdentifier, "other bytes")
+    let gone = await deletion().remove(safe)
+    #expect(gone.deleted.isEmpty && gone.kept == [ids[0]: .differs] && remover.asked.isEmpty)
+    let again = await deletion().check([ids[0]])
+    _ = phone.frames(of: ids[0].localIdentifier, "d")
+    #expect(await deletion().remove(again).kept == [ids[0]: .differs], "a frame nobody looked at")
+  }
+
   @Test func deletingEverywhereNeedsNoCheckAndDecliningIsSaid() async {
     let a = DeviceKey(phone.add("a"))
     #expect(await deletion().deleteEverywhere([a]).deleted == [a])
