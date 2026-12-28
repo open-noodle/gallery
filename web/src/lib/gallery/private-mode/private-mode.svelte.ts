@@ -35,7 +35,8 @@ auth status that disagrees all land here. A server without private mode answers 
 every control stays hidden (rule 6).
 
 When what the session may see changes (unlock, lock, or the countdown running out, which the server does not announce),
-the timelines reload through `onViewChange`, every other query is refetched, and an open private photo is closed.
+the timelines reload through `onViewChange`, every other query is refetched, the page's route data is loaded again
+(`invalidateAll`), and an open private photo is closed.
 */
 class PrivateModeManager {
   #state = $state.raw<PrivateModeResponseDto | undefined>();
@@ -177,6 +178,8 @@ class PrivateModeManager {
     void queryClient.invalidateQueries({
       predicate: ({ queryHash }) => queryHash !== privateModeHash && queryHash !== authStatusHash,
     });
+    // Pages built from their route's `load` (the People page, an album, a person) read again too.
+    void import('$app/navigation').then(({ invalidateAll }) => invalidateAll());
   }
 
   #store(state: PrivateModeResponseDto) {

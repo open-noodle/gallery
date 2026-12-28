@@ -122,6 +122,14 @@ from
   and "asset"."visibility" in ($6, $7)
 where
   "link"."albumId" in ($8)
+  and not exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "asset"."id"
+  )
   and (
     exists (
       select
@@ -173,6 +181,14 @@ from
   and "asset"."visibility" in ($6, $7)
 where
   "link"."albumId" in ($8)
+  and not exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "asset"."id"
+  )
   and (
     exists (
       select
@@ -1480,12 +1496,35 @@ select
   "shared_space_person".*
 from
   "shared_space_person"
+  left join (
+    select
+      "shared_space_person_face"."personId",
+      count(*) as "faces",
+      count(distinct ("asset_face"."assetId")) as "assets"
+    from
+      "asset_private"
+      inner join "asset" on "asset"."id" = "asset_private"."assetId"
+      inner join "asset_face" on "asset_face"."assetId" = "asset"."id"
+      inner join "shared_space_person_face" on "shared_space_person_face"."assetFaceId" = "asset_face"."id"
+      inner join "shared_space_person" as "counted_person" on "counted_person"."id" = "shared_space_person_face"."personId"
+    where
+      "counted_person"."spaceId" = $1
+      and "asset_face"."deletedAt" is null
+      and "asset_face"."isVisible" = $2
+      and "asset"."deletedAt" is null
+      and "asset"."visibility" = 'timeline'
+    group by
+      "shared_space_person_face"."personId"
+  ) as "hidden" on "hidden"."personId" = "shared_space_person"."id"
 where
-  "shared_space_person"."spaceId" = $1
-  and "shared_space_person"."isHidden" = $2
+  "shared_space_person"."spaceId" = $3
+  and "shared_space_person"."isHidden" = $4
   and (
-    "shared_space_person"."name" != $3
-    or "shared_space_person"."assetCount" >= $4
+    "shared_space_person"."name" != $5
+    or greatest(
+      0,
+      "shared_space_person"."assetCount" - coalesce("hidden"."assets", 0)
+    ) >= $6
   )
   and exists (
     select
@@ -1496,10 +1535,10 @@ where
     where
       "spf2"."personId" = "shared_space_person"."id"
       and "af2"."deletedAt" is null
-      and "af2"."isVisible" = $5
+      and "af2"."isVisible" = $7
       and "asset"."deletedAt" is null
-      and "asset"."isOffline" = $6
-      and "asset"."visibility" in ($7, $8)
+      and "asset"."isOffline" = $8
+      and "asset"."visibility" in ($9, $10)
       and not exists (
         select
           1 as "private"
@@ -1516,7 +1555,7 @@ where
             "shared_space_asset"
           where
             "shared_space_asset"."assetId" = "asset"."id"
-            and "shared_space_asset"."spaceId" = $9
+            and "shared_space_asset"."spaceId" = $11
         )
         or exists (
           select
@@ -1525,7 +1564,7 @@ where
             "shared_space_library"
           where
             "shared_space_library"."libraryId" = "asset"."libraryId"
-            and "shared_space_library"."spaceId" = $10
+            and "shared_space_library"."spaceId" = $12
         )
         or exists (
           select
@@ -1537,7 +1576,7 @@ where
             inner join "album_asset" on "album_asset"."albumId" = "shared_space_album"."albumId"
           where
             "album_asset"."assetId" = "asset"."id"
-            and "shared_space_album"."spaceId" = $11
+            and "shared_space_album"."spaceId" = $13
         )
       )
   )
@@ -1545,21 +1584,44 @@ order by
   "shared_space_person"."isHidden" asc,
   NULLIF(BTRIM(shared_space_person.name), '') asc nulls last,
   CASE
-    WHEN NULLIF(BTRIM(shared_space_person.name), '') IS NULL THEN "shared_space_person"."assetCount"
+    WHEN NULLIF(BTRIM(shared_space_person.name), '') IS NULL THEN greatest(
+      0,
+      "shared_space_person"."assetCount" - coalesce("hidden"."assets", 0)
+    )
   END desc nulls last,
   "shared_space_person"."id"
 limit
-  $12
+  $14
 
 -- SharedSpaceRepository.getPersonsBySpaceId (type: pet)
 select
   "shared_space_person".*
 from
   "shared_space_person"
+  left join (
+    select
+      "shared_space_person_face"."personId",
+      count(*) as "faces",
+      count(distinct ("asset_face"."assetId")) as "assets"
+    from
+      "asset_private"
+      inner join "asset" on "asset"."id" = "asset_private"."assetId"
+      inner join "asset_face" on "asset_face"."assetId" = "asset"."id"
+      inner join "shared_space_person_face" on "shared_space_person_face"."assetFaceId" = "asset_face"."id"
+      inner join "shared_space_person" as "counted_person" on "counted_person"."id" = "shared_space_person_face"."personId"
+    where
+      "counted_person"."spaceId" = $1
+      and "asset_face"."deletedAt" is null
+      and "asset_face"."isVisible" = $2
+      and "asset"."deletedAt" is null
+      and "asset"."visibility" = 'timeline'
+    group by
+      "shared_space_person_face"."personId"
+  ) as "hidden" on "hidden"."personId" = "shared_space_person"."id"
 where
-  "shared_space_person"."spaceId" = $1
-  and "shared_space_person"."isHidden" = $2
-  and "shared_space_person"."type" = $3
+  "shared_space_person"."spaceId" = $3
+  and "shared_space_person"."isHidden" = $4
+  and "shared_space_person"."type" = $5
   and (
     exists (
       select
@@ -1581,8 +1643,11 @@ where
     )
   )
   and (
-    "shared_space_person"."name" != $4
-    or "shared_space_person"."assetCount" >= $5
+    "shared_space_person"."name" != $6
+    or greatest(
+      0,
+      "shared_space_person"."assetCount" - coalesce("hidden"."assets", 0)
+    ) >= $7
     or "shared_space_person"."type" = 'pet'
   )
   and exists (
@@ -1594,10 +1659,10 @@ where
     where
       "spf2"."personId" = "shared_space_person"."id"
       and "af2"."deletedAt" is null
-      and "af2"."isVisible" = $6
+      and "af2"."isVisible" = $8
       and "asset"."deletedAt" is null
-      and "asset"."isOffline" = $7
-      and "asset"."visibility" in ($8, $9)
+      and "asset"."isOffline" = $9
+      and "asset"."visibility" in ($10, $11)
       and not exists (
         select
           1 as "private"
@@ -1614,7 +1679,7 @@ where
             "shared_space_asset"
           where
             "shared_space_asset"."assetId" = "asset"."id"
-            and "shared_space_asset"."spaceId" = $10
+            and "shared_space_asset"."spaceId" = $12
         )
         or exists (
           select
@@ -1623,7 +1688,7 @@ where
             "shared_space_library"
           where
             "shared_space_library"."libraryId" = "asset"."libraryId"
-            and "shared_space_library"."spaceId" = $11
+            and "shared_space_library"."spaceId" = $13
         )
         or exists (
           select
@@ -1635,7 +1700,7 @@ where
             inner join "album_asset" on "album_asset"."albumId" = "shared_space_album"."albumId"
           where
             "album_asset"."assetId" = "asset"."id"
-            and "shared_space_album"."spaceId" = $12
+            and "shared_space_album"."spaceId" = $14
         )
       )
   )
@@ -1643,11 +1708,14 @@ order by
   "shared_space_person"."isHidden" asc,
   NULLIF(BTRIM(shared_space_person.name), '') asc nulls last,
   CASE
-    WHEN NULLIF(BTRIM(shared_space_person.name), '') IS NULL THEN "shared_space_person"."assetCount"
+    WHEN NULLIF(BTRIM(shared_space_person.name), '') IS NULL THEN greatest(
+      0,
+      "shared_space_person"."assetCount" - coalesce("hidden"."assets", 0)
+    )
   END desc nulls last,
   "shared_space_person"."id"
 limit
-  $13
+  $15
 
 -- SharedSpaceRepository.countPersonsBySpaceId
 WITH
@@ -1721,12 +1789,37 @@ WITH
       "shared_space_person"."isHidden"
     FROM
       "shared_space_person"
+      LEFT JOIN (
+        (
+          select
+            "shared_space_person_face"."personId",
+            count(*) as "faces",
+            count(distinct ("asset_face"."assetId")) as "assets"
+          from
+            "asset_private"
+            inner join "asset" on "asset"."id" = "asset_private"."assetId"
+            inner join "asset_face" on "asset_face"."assetId" = "asset"."id"
+            inner join "shared_space_person_face" on "shared_space_person_face"."assetFaceId" = "asset_face"."id"
+            inner join "shared_space_person" as "counted_person" on "counted_person"."id" = "shared_space_person_face"."personId"
+          where
+            "counted_person"."spaceId" = $10
+            and "asset_face"."deletedAt" is null
+            and "asset_face"."isVisible" = $11
+            and "asset"."deletedAt" is null
+            and "asset"."visibility" = 'timeline'
+          group by
+            "shared_space_person_face"."personId"
+        )
+      ) AS "hidden" ON "hidden"."personId" = "shared_space_person"."id"
     WHERE
-      "shared_space_person"."spaceId" = $10
-      AND f_unaccent ("shared_space_person"."name") ILIKE f_unaccent ($11) ESCAPE '\'
+      "shared_space_person"."spaceId" = $12
+      AND f_unaccent ("shared_space_person"."name") ILIKE f_unaccent ($13) ESCAPE '\'
       AND (
         "shared_space_person"."name" != ''
-        OR "shared_space_person"."assetCount" >= $12
+        OR greatest(
+          0,
+          "shared_space_person"."assetCount" - coalesce("hidden"."assets", 0)
+        ) >= $14
       )
       AND EXISTS (
         SELECT
@@ -1777,8 +1870,8 @@ WITH
           INNER JOIN "shared_space_person" ON "shared_space_person"."id" = "shared_space_person_face"."personId"
         WHERE
           "shared_space_person_face"."assetFaceId" = "asset_face"."id"
-          AND "shared_space_person"."spaceId" = $13
-          AND f_unaccent ("shared_space_person"."name") ILIKE f_unaccent ($14) ESCAPE '\'
+          AND "shared_space_person"."spaceId" = $15
+          AND f_unaccent ("shared_space_person"."name") ILIKE f_unaccent ($16) ESCAPE '\'
       )
   )
 SELECT
@@ -1861,9 +1954,31 @@ WITH
       "shared_space_person"."isHidden"
     FROM
       "shared_space_person"
+      LEFT JOIN (
+        (
+          select
+            "shared_space_person_face"."personId",
+            count(*) as "faces",
+            count(distinct ("asset_face"."assetId")) as "assets"
+          from
+            "asset_private"
+            inner join "asset" on "asset"."id" = "asset_private"."assetId"
+            inner join "asset_face" on "asset_face"."assetId" = "asset"."id"
+            inner join "shared_space_person_face" on "shared_space_person_face"."assetFaceId" = "asset_face"."id"
+            inner join "shared_space_person" as "counted_person" on "counted_person"."id" = "shared_space_person_face"."personId"
+          where
+            "counted_person"."spaceId" = $10
+            and "asset_face"."deletedAt" is null
+            and "asset_face"."isVisible" = $11
+            and "asset"."deletedAt" is null
+            and "asset"."visibility" = 'timeline'
+          group by
+            "shared_space_person_face"."personId"
+        )
+      ) AS "hidden" ON "hidden"."personId" = "shared_space_person"."id"
     WHERE
-      "shared_space_person"."spaceId" = $10
-      AND "shared_space_person"."type" = $11
+      "shared_space_person"."spaceId" = $12
+      AND "shared_space_person"."type" = $13
       AND (
         EXISTS (
           SELECT
@@ -1884,10 +1999,13 @@ WITH
             "spf"."personId" = "shared_space_person"."id"
         )
       )
-      AND f_unaccent ("shared_space_person"."name") ILIKE f_unaccent ($12) ESCAPE '\'
+      AND f_unaccent ("shared_space_person"."name") ILIKE f_unaccent ($14) ESCAPE '\'
       AND (
         "shared_space_person"."name" != ''
-        OR "shared_space_person"."assetCount" >= $13
+        OR greatest(
+          0,
+          "shared_space_person"."assetCount" - coalesce("hidden"."assets", 0)
+        ) >= $15
         OR "shared_space_person"."type" = 'pet'
       )
       AND EXISTS (
@@ -1939,8 +2057,8 @@ WITH
           INNER JOIN "shared_space_person" ON "shared_space_person"."id" = "shared_space_person_face"."personId"
         WHERE
           "shared_space_person_face"."assetFaceId" = "asset_face"."id"
-          AND "shared_space_person"."spaceId" = $14
-          AND f_unaccent ("shared_space_person"."name") ILIKE f_unaccent ($15) ESCAPE '\'
+          AND "shared_space_person"."spaceId" = $16
+          AND f_unaccent ("shared_space_person"."name") ILIKE f_unaccent ($17) ESCAPE '\'
       )
   )
 SELECT
@@ -2037,7 +2155,10 @@ WITH
           AND f_unaccent ("shared_space_person"."name") ILIKE f_unaccent ($10) ESCAPE '\'
           AND (
             "shared_space_person"."name" != ''
-            OR "shared_space_person"."assetCount" >= $11
+            OR greatest(
+              0,
+              "shared_space_person"."assetCount" - coalesce("hidden"."assets", 0)
+            ) >= $11
           )
         ),
         false
@@ -2048,7 +2169,10 @@ WITH
           AND f_unaccent ("shared_space_person"."name") ILIKE f_unaccent ($12) ESCAPE '\'
           AND (
             "shared_space_person"."name" != ''
-            OR "shared_space_person"."assetCount" >= $13
+            OR greatest(
+              0,
+              "shared_space_person"."assetCount" - coalesce("hidden"."assets", 0)
+            ) >= $13
           )
         ),
         false
@@ -2059,7 +2183,10 @@ WITH
           AND f_unaccent ("shared_space_person"."name") ILIKE f_unaccent ($14) ESCAPE '\'
           AND (
             "shared_space_person"."name" != ''
-            OR "shared_space_person"."assetCount" >= $15
+            OR greatest(
+              0,
+              "shared_space_person"."assetCount" - coalesce("hidden"."assets", 0)
+            ) >= $15
           )
         ),
         false
@@ -2069,6 +2196,28 @@ WITH
       LEFT JOIN "shared_space_person_face" ON "shared_space_person_face"."assetFaceId" = "detected_faces"."assetFaceId"
       LEFT JOIN "shared_space_person" ON "shared_space_person"."id" = "shared_space_person_face"."personId"
       AND "shared_space_person"."spaceId" = $16
+      LEFT JOIN (
+        (
+          select
+            "shared_space_person_face"."personId",
+            count(*) as "faces",
+            count(distinct ("asset_face"."assetId")) as "assets"
+          from
+            "asset_private"
+            inner join "asset" on "asset"."id" = "asset_private"."assetId"
+            inner join "asset_face" on "asset_face"."assetId" = "asset"."id"
+            inner join "shared_space_person_face" on "shared_space_person_face"."assetFaceId" = "asset_face"."id"
+            inner join "shared_space_person" as "counted_person" on "counted_person"."id" = "shared_space_person_face"."personId"
+          where
+            "counted_person"."spaceId" = $17
+            and "asset_face"."deletedAt" is null
+            and "asset_face"."isVisible" = $18
+            and "asset"."deletedAt" is null
+            and "asset"."visibility" = 'timeline'
+          group by
+            "shared_space_person_face"."personId"
+        )
+      ) AS "hidden" ON "hidden"."personId" = "shared_space_person"."id"
     GROUP BY
       "detected_faces"."assetFaceId"
   ),
@@ -2092,10 +2241,10 @@ WITH
       "detected_faces"
       INNER JOIN "shared_space_person_face" ON "shared_space_person_face"."assetFaceId" = "detected_faces"."assetFaceId"
       INNER JOIN "shared_space_person" ON "shared_space_person"."id" = "shared_space_person_face"."personId"
-      AND "shared_space_person"."spaceId" = $17
+      AND "shared_space_person"."spaceId" = $19
     WHERE
       true
-      AND f_unaccent ("shared_space_person"."name") ILIKE f_unaccent ($18) ESCAPE '\'
+      AND f_unaccent ("shared_space_person"."name") ILIKE f_unaccent ($20) ESCAPE '\'
   ),
   "matching_person_keys" AS (
     SELECT

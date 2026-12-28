@@ -59,17 +59,17 @@ A photo that fails it is left out, exactly as if the viewer had no access to it:
 changed (a request that names it by id is refused, as for any photo the viewer cannot reach). Nothing is ever shown in a
 reduced form; private photos are simply not there.
 
-| Part of the system                                                                                                                | Before                                                                 | After                                                                                                                                                                                                                                                                        |
-| --------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Data                                                                                                                              | `asset.visibility` and the access tables decide                        | plus `asset_private` (one row per private photo), `session_private_unlock` (which sessions are unlocked, until when), `user_private_mode` (the setting). Immich's tables are unchanged; two triggers on them (a PIN change locks; a Live Photo video half follows its still) |
-| Lists and searches (timeline, albums, Spaces, people, map, memories, search, explore, statistics, folders, duplicates, downloads) | every photo the viewer may access                                      | the same, minus the private photos the viewer may not see now. Added at the shared filters the fork already routes these through (timeline filter, viewer scope, search scope), and with one hook line where a query had no shared filter                                    |
-| Opening one photo by id (thumbnail, original, video, download, edit, add to album or Space)                                       | `checkAccess` grants by access                                         | `checkAccess` then drops private photos the viewer may not see: one narrowing step, so every by-id path is covered at once                                                                                                                                                   |
-| Shared links                                                                                                                      | the link's photos                                                      | the link's photos minus every private one, for every visitor, always                                                                                                                                                                                                         |
-| Stored covers (album, Space, person)                                                                                              | any photo                                                              | never a private photo, because a cover is shown to everyone; marking a photo re-picks a cover that was it                                                                                                                                                                    |
-| Phones (sync)                                                                                                                     | each stream sends every photo it covers; the apps filter by visibility | the owner's own stream sends a private photo as _hidden_ (kept on the phone, never shown); every other stream leaves it out; marking sends the other phones a delete, unmarking sends everything back. A phone's own files are never touched                                 |
-| Live pushes (websocket)                                                                                                           | to the user's room                                                     | a private photo only to the owner's unlocked sessions                                                                                                                                                                                                                        |
-| New actions                                                                                                                       | none                                                                   | mark and unmark (owner only; unmarking needs an unlocked session, but for Undo), unlock with the PIN, lock, the setting, and "release all" before turning it off                                                                                                             |
-| Switching back to Immich, downgrading                                                                                             | the revert script drops fork tables                                    | the script first moves private photos to the Locked Folder (or leaves them ordinary, when asked); the migration's `down()` refuses while any photo is private                                                                                                                |
+| Part of the system                                                                                                                | Before                                                                 | After                                                                                                                                                                                                                                                                                                                                                                                             |
+| --------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Data                                                                                                                              | `asset.visibility` and the access tables decide                        | plus `asset_private` (one row per private photo), `session_private_unlock` (which sessions are unlocked, until when), `user_private_mode` (the setting). Immich's tables are unchanged; five triggers on them (on `user`: a PIN change locks; on `asset`: a Live Photo video half follows its still, and three that refresh stand-ins on phones when the photo standing in is changed or deleted) |
+| Lists and searches (timeline, albums, Spaces, people, map, memories, search, explore, statistics, folders, duplicates, downloads) | every photo the viewer may access                                      | the same, minus the private photos the viewer may not see now. Added at the shared filters the fork already routes these through (timeline filter, viewer scope, search scope), and with a hook where a query had no shared filter (the lines are counted under "Where it applies")                                                                                                               |
+| Opening one photo by id (thumbnail, original, video, download, edit, add to album or Space)                                       | `checkAccess` grants by access                                         | `checkAccess` then drops private photos the viewer may not see: one narrowing step, so every by-id path is covered at once                                                                                                                                                                                                                                                                        |
+| Shared links                                                                                                                      | the link's photos                                                      | the link's photos minus every private one, for every visitor, always                                                                                                                                                                                                                                                                                                                              |
+| Stored covers (album, Space, person)                                                                                              | any photo                                                              | kept as chosen, a private photo included; whoever may not see it gets a stand-in chosen at read time ("Counts and covers")                                                                                                                                                                                                                                                                        |
+| Phones (sync)                                                                                                                     | each stream sends every photo it covers; the apps filter by visibility | the owner's own stream sends a private photo as _hidden_ (kept on the phone, never shown); every other stream leaves it out; marking sends the other phones a delete, unmarking sends everything back. A phone's own files are never touched                                                                                                                                                      |
+| Live pushes (websocket)                                                                                                           | to the user's room                                                     | a private photo only to the owner's unlocked sessions                                                                                                                                                                                                                                                                                                                                             |
+| New actions                                                                                                                       | none                                                                   | mark and unmark (owner only; unmarking needs an unlocked session, but for Undo), unlock with the PIN, lock, the setting, and "release all" before turning it off                                                                                                                                                                                                                                  |
+| Switching back to Immich, downgrading                                                                                             | the revert script drops fork tables                                    | the script first moves private photos to the Locked Folder (or leaves them ordinary, when asked); the migration's `down()` refuses while any photo is private                                                                                                                                                                                                                                     |
 
 **What does not change.** Private mode is about what is _shown_, not what a photo _goes through_. Every background job
 treats a private photo like any other: metadata extraction, thumbnails, smart search, OCR, face and pet detection and
@@ -122,8 +122,9 @@ case.
 and silently wrong elsewhere: a job that reuses a display query loses the owner's private photos (themed memories did),
 and a request path hides them from the unlocked owner. The types cannot tell the two apart, so
 `src/gallery/utils/private-viewer-gate.spec.ts` reads the program with the TypeScript checker and lists every call in
-`server/src` that leaves the viewer out, each with one of seven reasons (shown to everyone, for others only, private
-mode's own bookkeeping, stack members not read, result not read, an admin reading another user, option not read). A
+`server/src` that leaves the viewer out, each with one of ten reasons (shown to everyone, for others only, private
+mode's own bookkeeping, stack members not read, result not read, option not read, the viewer passed another way, the
+phone album and Space streams, phone stacks, the admin's face repair console as the Locked Folder). A
 new call fails the gate until it passes `privateViewer(auth)` or `PROCESSING`, or is listed with its reason. When the
 gate was written it found three processing reads that hid private photos (themed memories; the storage template's album
 dates, so marking a photo could move the album's files to another folder; the stack repair after a trash, which skipped
@@ -136,7 +137,15 @@ user's library (`GET /admin/users/{id}/library-manifest`) therefore lists privat
 (the canary sweep requires it); the calendar heatmap counts them, for the owner and the admin, as it counts the Locked
 Folder (Immich's query, unchanged; the RBAC oracle); and the admin's per-user counts include them, as the admin can count
 the Locked Folder (`UserAdminService.getStatistics` passes `PROCESSING`;
-`test/medium/specs/gallery/private-mode-like-locked-folder.medium.spec.ts`). Stricter on purpose: the owner's own phone
+`test/medium/specs/gallery/private-mode-like-locked-folder.medium.spec.ts`). The same rule keeps, for the admin, the
+file of an integrity report (`GET /admin/integrity/report/{id}/file`, served whatever the photo's visibility) and the
+face-repair writes that take bare face ids (`unconfirmFaces`, the rest-of-cluster moves); and, for the owner, the
+websocket events that carry only ids (`on_asset_trash`, `on_asset_delete`, `on_asset_restore`, `on_asset_hidden`, to
+the user's own sockets, as for Locked photos, and phones need the delete) and the tag list, which lists a tag used
+only on private photos as it lists one used only in the Locked Folder. Where the Locked Folder is left out, so are
+private photos: the face-repair scan, lists and counts (`face-repair.repository.ts`, `face-repair-scan.repository.ts`)
+take the strict check beside each `reviewableAssetVisibility`, and the face-suggestion queues take the viewer (only
+the owner's unlocked session sees or confirms a suggestion on a private photo). Stricter on purpose: the owner's own phone
 gets the Locked Folder behind its PIN screen, but a private photo hidden, because today's apps have no way to lock again
 and would show it in the timeline (until PR 4).
 
@@ -184,7 +193,7 @@ flowchart LR
 | Phones until PR 4           | Show no private photo, whatever the app, but for the two limits under Sync. The owner's phones keep the row, sent as hidden, without its album links; everyone else's never get it |
 | Owner downloads and exports | Include private photos while unlocked, not while locked                                                                                                                            |
 | Albums                      | A private photo stays in its albums. The owner sees it there while unlocked; nobody else does                                                                                      |
-| Stored covers               | An album or Space cover, or a person's face, is never a private photo                                                                                                              |
+| Stored covers               | An album or Space cover, a stack's primary or a person's face is kept as chosen, private or not; whoever may not see it gets a stand-in at read time (owner, 2026-12-27)           |
 | Turning private mode off    | Not while photos are private: settings offer "Mark all as not private" or "Move all to the Locked Folder"                                                                          |
 | Switching back to Immich    | `immich-admin switch-to-immich` warns and offers to move private photos to the Locked Folder                                                                                       |
 | Downgrading Gallery         | The migration's `down()` refuses while photos are private and names the two ways out; the admin chooses                                                                            |
@@ -240,8 +249,11 @@ apps map a visibility they do not know to hidden, with the comment "may well be 
 `server/src/gallery/utils/asset-private.ts`, in the shape of `favoriteExistsFor` (`server/src/utils/favorite.ts`: string
 references, so CTE aliases work):
 
-- `isPrivate(eb, assetIdRef)`: the only code that names `asset_private` (a gate in the style of
-  `favorite-grep-gate.spec.ts` keeps it so). PR 3 ORs the tag-rule branch in here.
+- `isPrivate(eb, assetIdRef)`: the only read helper that names `asset_private`. A gate in the style of
+  `favorite-grep-gate.spec.ts` (`asset-private-gate.spec.ts`) lets nine files name the table, each with its reason:
+  this one, the sync gate and delete arms (`private-sync.ts`), private mode's writes and owner counts
+  (`private-mode.repository.ts`), the switch's count (`switch-to-immich.repository.ts`), the table, the trigger bodies,
+  the schema registration and the two migrations. PR 3 ORs the tag-rule branch in here.
 - `notPrivateFor(eb, viewer?, assetIdRef, ownerIdRef)`: one `NOT EXISTS` on `asset_private` with the viewer inside it,
   "no row for this asset that the viewer may not see" (`owner <> viewer OR NOT unlocked`). No viewer means "never
   private". The obvious form, `NOT isPrivate OR (owner = viewer AND unlocked)`, returns the same rows, but the `OR` keeps
@@ -273,40 +285,74 @@ covers reads (view, download, thumbnail, original, playback, files, faces), writ
 it. A phone session is never unlocked before PR 4, so a phone that re-adds a photo to a linked album is refused and
 nothing changes. A Live Photo's video half is judged through its still.
 
+**A photo the caller cannot see is a photo that is not there**, for writes too: it fails the way a missing photo or a
+missing link fails, with the same error, and nothing is changed. Adding to or removing from an album, a tag or a
+memory (`asset.util.ts` `addAssets`/`removeAssets`), removing from a stack (`DELETE /stacks/{id}/assets/{assetId}`),
+removing from a Space (hidden stack siblings are dropped after the stack is expanded), clearing duplicates, a
+Space-scoped individual link (another member's private photo is dropped), "add all my photos" to a Space (strict: it
+runs as a job), restoring or emptying the trash (only what the trash shows, so a locked session leaves private photos there for the usual 30-day cleanup; the Cleanup trash totals match; owner's decision 2026-12-28: act on what is on the screen, with no count of hidden ones, though Immich's "Restore all" and "Empty trash" also act on trashed Locked photos the trash does not show), and the
+responses of creating and editing a shared link (`withoutPrivateLinkAssets`; the stored rows stay). Counts that
+others read follow the same rule: a Space activity counts only the photos everyone can see, and logs nothing when all
+were private; an album's "new photos" notification, email and `on_album_update` go to nobody when every added photo is
+private; an album email whose stored cover is private carries the strict stand-in, or no picture. In a Space, an
+editor cannot add another member's private photo to a linked album (`contributableAssetsQuery` takes the viewer, and
+so do the picker's counts), re-adding one says nothing about whether it is there and removing it is refused
+(`getContributedAssetIds`), the linked albums that hold a photo are listed only for photos the caller can see
+(`getAssetLinkedAlbums`), and a face on a private photo cannot become a Space person, be attached, detached, deleted,
+rejected, ignored or chosen as a person's picture (`isFaceAssignableInSpace`, `isFaceReachableInSpace`,
+`updateSpacePerson`), except by the photo's owner while unlocked. A comment or like naming a private photo the caller
+may not see answers 400 "Asset not found", exactly as one naming a photo that is not in the album
+(`requireAlbumPhotoFor`, which looks the photo up in `album_asset` as the activity foreign key would; Immich lets that
+key refuse it, with a 500). Removing from a stack the primary a caller sees in place of a private one is refused as
+removing the primary is (`isStackPrimaryFor`, `stack-private.ts`), or the two answers would tell them the stack holds a
+hidden photo. The unlocked owner adding a private photo already on an individual link is told "duplicate", as for any
+photo already there (`linkAssetIdsSeenBy`: link reads leave out every private photo, so the add also looks at the
+stored rows the caller may see); locked, they get "no permission", as before. A Space activity row written before a
+photo was marked keeps its count ("added 3" while two are visible), as it does when one of them moves to the Locked
+Folder: no activity row is ever rewritten; its photo ids are taken out when read. One gap remains: the album's
+`lastActivityAt` still moves on a private-only add.
+Undo (unmarking within two minutes while locked) checks the time on every photo it would unmark, video halves
+included, and is open to any of the owner's locked sessions, not only the one that marked.
+
 ### Where it applies
 
 Read paths from a code map of `main` `4f571ac220c` (v6.0.1-6). "Upstream" marks files outside the fork namespaces, which
-take one hook line each (rule 5).
+carry hooks only (rule 5); what they cost in lines is under the table.
 
-| Surface                                                                                                          | How the check gets in                                                                                                                                                                                                                                                                                                                                          |
-| ---------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Timeline buckets and covers (personal, partner, archive, favourites, album, Space, person, tag, album-link grid) | `withTimeBucketAssetFilters`                                                                                                                                                                                                                                                                                                                                   |
-| Search: metadata, smart, OCR, statistics, random, large; search V3; `/search/options`; smart facets              | the legacy wrapper and the V3 hooks; smart-facet query mode calls the legacy builder directly (upstream line)                                                                                                                                                                                                                                                  |
-| Filter suggestions and suggestion values                                                                         | `filter-suggestion.repository.ts` (fork), beside its inline Locked checks                                                                                                                                                                                                                                                                                      |
-| Map markers, album map, filtered map                                                                             | `map.repository.ts` `mapMarkersQuery` (upstream); the filtered map through the legacy builder                                                                                                                                                                                                                                                                  |
-| Memories (list, get, statistics)                                                                                 | `memory.repository.ts` (upstream), three builders; a memory left with no photo is not listed                                                                                                                                                                                                                                                                   |
-| People: list, counts, cover, thumbnail, face crops, face search                                                  | `person.repository.ts` (upstream, recorded divergence), `face-identity.repository.ts`, `gallery-person.repository.ts`, `person-cover.repository.ts`                                                                                                                                                                                                            |
-| Albums: list counts, contributor counts, date ranges, cover pick                                                 | `album.repository.ts` (upstream), `updateThumbnailBuilder` included                                                                                                                                                                                                                                                                                            |
-| Spaces: card count and cover, people, statistics, activity                                                       | `shared-space.repository.ts` (fork)                                                                                                                                                                                                                                                                                                                            |
-| Explore (cities, recently added), places                                                                         | `asset.repository.ts`, `search.repository.ts` (upstream)                                                                                                                                                                                                                                                                                                       |
-| Asset detail: stack children, bucket stack counts                                                                | `asset.repository.ts` (upstream)                                                                                                                                                                                                                                                                                                                               |
-| `/assets/statistics`, calendar heatmap                                                                           | `asset.repository.ts` (upstream). `/assets/statistics` follows the viewer. The heatmap is Immich's query unchanged: it counts the caller's Locked Folder photos, so it counts their private photos too, locked or not                                                                                                                                          |
-| Trash, folders view, activity, duplicates, stacks                                                                | the trash timeline through `withTimeBucketAssetFilters`; `view-repository.ts`, `activity.repository.ts`, `duplicate.repository.ts`, `stack.repository.ts` (upstream)                                                                                                                                                                                           |
-| Downloads: info and zip                                                                                          | `download.repository.ts` (upstream) takes the viewer; the zip re-checks `AssetDownload` in `checkAccess`, and both use the same check, because `requireAccess` is all-or-nothing                                                                                                                                                                               |
-| Shared links: payload, cover, asset access (individual, album, Space, contribution arms)                         | `sharedLinkAssetIsServable`; the album arm of `checkSharedLinkAccess`, which reads no visibility today (a Locked photo leaves its albums, a private one does not)                                                                                                                                                                                              |
-| Websocket pushes of asset objects (`on_asset_update`, `AssetUploadReadyV2`, `AssetEditReadyV2`)                  | sent to the owner's unlocked sessions only, through the session rooms every socket joins (`websocket.repository.ts` `handleConnection`), never to the user's room. The phones write these payloads straight into their database, so a hidden row would be undone; they get the row through sync                                                                |
-| Video streaming (HLS)                                                                                            | `hls.service.ts` (upstream) checks the asset in the URL, but `getSegment` never compares it with the streaming session's asset, so a session id from while the photo was allowed keeps serving segments through any viewable asset id. One upstream condition (`session.assetId` must match); Locked videos have the same gap, so it is worth sending upstream |
-| Upload duplicate checks (`bulkUploadCheck`, the DUPLICATE answer)                                                | the owner's own checks answer as today (backup needs them); a shared-link upload of a matching file does not add the private photo to the link                                                                                                                                                                                                                 |
-| Workflows, album emails                                                                                          | private photos are not named in album emails to other people. A workflow run acts on the photo that triggered it, private or not, and on no other private photo (see "Who may see or act on a private photo", case 2)                                                                                                                                          |
-| The badge (`isPrivate` on the asset detail and in the time buckets)                                              | the owner only, on a session: `applyAssetResponseOverlay` (fork) for the detail; in the buckets a column next to `isFavorite`, two spreads in `getTimeBucket` (`gallery/utils/private-bucket.ts`), sent only to a viewer on a session, as an added field (rule 6)                                                                                              |
-| By-id reads and writes                                                                                           | `checkAccess`                                                                                                                                                                                                                                                                                                                                                  |
-| Sync                                                                                                             | see Sync                                                                                                                                                                                                                                                                                                                                                       |
+| Surface                                                                                                          | How the check gets in                                                                                                                                                                                                                                                                                                                                                                                       |
+| ---------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Timeline buckets and covers (personal, partner, archive, favourites, album, Space, person, tag, album-link grid) | `withTimeBucketAssetFilters`                                                                                                                                                                                                                                                                                                                                                                                |
+| Search: metadata, smart, OCR, statistics, random, large; search V3; `/search/options`; smart facets              | the legacy wrapper and the V3 hooks; smart-facet query mode calls the legacy builder directly, with the check added in the fork file (`smart-facet.repository.ts`)                                                                                                                                                                                                                                          |
+| Filter suggestions and suggestion values                                                                         | `filter-suggestion.repository.ts` (fork), beside its inline Locked checks                                                                                                                                                                                                                                                                                                                                   |
+| Map markers, album map, filtered map                                                                             | `map.repository.ts` `mapMarkersQuery` (upstream); the filtered map through the legacy builder                                                                                                                                                                                                                                                                                                               |
+| Memories (list, get, statistics)                                                                                 | `memory.repository.ts` (upstream), three builders; a memory left with no photo is not listed                                                                                                                                                                                                                                                                                                                |
+| People: list, counts, cover, thumbnail, face crops, face search                                                  | `person.repository.ts` (upstream, recorded divergence), `face-identity.repository.ts`, `gallery-person.repository.ts` (the stored cover, chosen by `person-cover.repository.ts` whether private or not, is swapped for a stand-in at read time)                                                                                                                                                             |
+| Albums: list counts, contributor counts, date ranges, cover pick                                                 | `album.repository.ts` (upstream) for the counts and dates; the automatic cover pick (`updateThumbnailBuilder`) is Immich's unchanged, and a private cover is swapped for a stand-in at read time                                                                                                                                                                                                            |
+| Spaces: card count and cover, people, statistics, activity                                                       | `shared-space.repository.ts` (fork)                                                                                                                                                                                                                                                                                                                                                                         |
+| Explore (cities, recently added), places                                                                         | `asset.repository.ts`, `search.repository.ts` (upstream)                                                                                                                                                                                                                                                                                                                                                    |
+| Asset detail: stack children, bucket stack counts                                                                | `asset.repository.ts` (upstream)                                                                                                                                                                                                                                                                                                                                                                            |
+| `/assets/statistics`, calendar heatmap                                                                           | `asset.repository.ts` (upstream). `/assets/statistics` follows the viewer. The heatmap is Immich's query unchanged: it counts the caller's Locked Folder photos, so it counts their private photos too, locked or not                                                                                                                                                                                       |
+| Trash, folders view, activity, duplicates, stacks                                                                | the trash timeline through `withTimeBucketAssetFilters`; `view-repository.ts`, `activity.repository.ts`, `duplicate.repository.ts`, `stack.repository.ts` (upstream)                                                                                                                                                                                                                                        |
+| Downloads: info and zip                                                                                          | `download.repository.ts` (upstream) takes the viewer; the zip re-checks `AssetDownload` in `checkAccess`, and both use the same check, because `requireAccess` is all-or-nothing                                                                                                                                                                                                                            |
+| Shared links: payload, cover, asset access (individual, album, Space, contribution arms)                         | `sharedLinkAssetIsServable`; the album arm of `checkSharedLinkAccess`, which reads no visibility today (a Locked photo leaves its albums, a private one does not)                                                                                                                                                                                                                                           |
+| Websocket pushes of asset objects (`on_asset_update`, `AssetUploadReadyV2`, `AssetEditReadyV2`)                  | sent to the owner's unlocked sessions only, through the session rooms every socket joins (`websocket.repository.ts` `handleConnection`), never to the user's room. The phones write these payloads straight into their database, so a hidden row would be undone; they get the row through sync                                                                                                             |
+| Video streaming (HLS)                                                                                            | `hls.service.ts` (upstream) checks the asset in the URL, but `getSegment` never compares it with the streaming session's asset, so a session id from while the photo was allowed keeps serving segments through any viewable asset id. One upstream condition (`session.assetId` must match); Locked videos have the same gap, so it is worth sending upstream                                              |
+| Upload duplicate checks (`bulkUploadCheck`, the DUPLICATE answer)                                                | the owner's own checks answer as today (backup needs them); a shared-link upload of a matching file does not add the private photo to the link (`addToSharedLink`, `base.service.ts`), but the DUPLICATE answer still gives that visitor its id, as Immich gives a Locked photo's (`getUploadAssetIdByChecksum` has no visibility filter): the Locked Folder's rule, and the visitor already holds the file |
+| Workflows, album emails                                                                                          | private photos are not named in album emails to other people. A workflow run acts on the photo that triggered it, private or not, and on no other private photo (see "Who may see or act on a private photo", case 2)                                                                                                                                                                                       |
+| The badge (`isPrivate` on the asset detail and in the time buckets)                                              | the owner only, on a session: `applyAssetResponseOverlay` (fork) for the detail; in the buckets a column next to `isFavorite`, two spreads in `getTimeBucket` (`gallery/utils/private-bucket.ts`), sent only to a viewer on a session, as an added field (rule 6)                                                                                                                                           |
+| By-id reads and writes                                                                                           | `checkAccess`                                                                                                                                                                                                                                                                                                                                                                                               |
+| Sync                                                                                                             | see Sync                                                                                                                                                                                                                                                                                                                                                                                                    |
 
 The code map counted about 20 upstream files and 45 to 55 hook lines, sync included: more than the proposal said. Built,
-it is more again: 53 upstream source files (40 server, 13 web) whose diff against `refs/upstream/v4.0.1` grew by 441
-lines in all (added plus removed, measured per file as rule 5 asks), and 4 upstream test files by 7. The largest are
-`stack.repository.ts` and `sync.repository.ts` (+30 each), `asset.repository.ts` (+25), `download.repository.ts`,
-`album.service.ts` and `asset.service.ts` (+22 each). Most of it is because the
+it is more again: 62 upstream source files (43 server, 19 web) whose diff against `refs/upstream/v4.0.1` grew by 634
+lines in all (595 server, 39 web), and 7 upstream test files by 26. The largest are `sync.repository.ts` (+54),
+`stack.repository.ts` (+48), `album.service.ts` (+46), `asset.table.ts` (+40, the triggers declared on the table),
+`shared-link.service.ts` (+29), `duplicate.repository.ts` (+27), `asset.repository.ts` (+24), `asset.service.ts` and
+`download.repository.ts` (+22 each); no upstream file shrank. Method (2026-12-28, the working tree on `a4949b315f3`):
+for each file changed since `4f571ac220c` that exists at `refs/upstream/v4.0.1`, the added plus removed lines of
+`git diff --numstat refs/upstream/v4.0.1 -- <file>` now, minus the same at `4f571ac220c`; generated SQL
+(`server/src/queries/`), the OpenAPI spec, the generated SDK (`packages/sdk/`), `docs/` and lock files left out; a
+test file is a `.spec.` file or one under `test/`. Most of it is because the
 Locked Folder is kept out of albums by a write (going Locked removes the photo from every album,
 `asset-visibility-transition.service.ts`), so album paths never needed a read-time check, and out of phones by the apps
 themselves. The PR lists every hook and reports the diff against the upstream tag.
@@ -323,7 +369,9 @@ themselves. The PR lists every hook and reports the diff against the upstream ta
 - **Who sees the choice:** a viewer who can see the chosen photo. Anyone else, the owner while locked included, gets a
   stand-in, the same one on every read so nothing flickers:
   - an album or a Space: its newest photo the viewer can see (`fileCreatedAt` descending, then id); none, no cover;
-  - a stack: its first member the viewer can see, in Immich's member order (`fileCreatedAt`, then id), with a count of
+  - a stack: its first member the viewer can see, preferring members in the stored primary's view (Timeline or
+    Archive) so the stack stays where Immich shows it, then Immich's member order (`fileCreatedAt`, then id), chosen
+    once in SQL (`standInId`) so every read path, phones included, agrees, with a count of
     only what they can see; one member left shows as a plain photo (no stack), none and the stack is gone, also for
     writes (`PUT /stacks/{id}` is refused as not found) and for `GET /stacks?primaryAssetId=`, which matches the
     primary the viewer is shown; unstacking and deleting still act on the whole stack, for the owner; a stand-in may be
@@ -337,14 +385,48 @@ themselves. The PR lists every hook and reports the diff against the upstream ta
     the same way (#869), and this is never stricter than that. Marking touches the people pictured on the photo, so
     phones fetch the picture again, and deletes from members' phones a Space person now seen only on private photos
     (`shared_space_person_audit`). Immich's automatic face picks no longer skip private photos.
+  - a Space person's counts and face, in REST as on phones: `faceCount` and `assetCount` are the stored counts less
+    the faces and photos hidden from this viewer, counted as the stored counts are (`GalleryPersonRepository.getSpacePersonViewerFields`, built from `hiddenSpacePersonCounts`,
+    `viewerFaceCount`, `viewerAssetCount` and `spacePersonViewerFaceId` in
+    `person-private.ts`), and `representativeFaceId` is the same stand-in face sync sends. The list's
+    `minimumFaceCount` threshold, its sort of unnamed people by photo count, and the Space's people totals and face
+    statistics use the viewer's counts too, in SQL, so paging stays right. The hidden part is computed once per query
+    from `privatePhotosHiddenFrom` (`asset-private.ts`, the same rule turned round), not once per row. Phones get the
+    strict form of the same counts in `SharedSpacePersonV1` (`syncedSpacePersonCounts`, the hidden part joined once for
+    the Spaces of the phone's user in the upserts, once for the Space in a backfill); marking and unmarking touch every
+    Space person pictured on the photos, so phones get the new counts.
+  - a Space person's face links (`SharedSpacePersonFaceSync`): faces on private photos are not sent; marking writes
+    `shared_space_person_face_audit` rows so phones drop the links, and unmarking touches them so they come back.
+  - Space activity: the name of a person seen only on photos hidden from this viewer is removed from update, delete,
+    merge, face-assign and face-detach rows at read time (the rows stay, so paging is unchanged); a person deleted
+    while seen only on private photos is marked `privateOnly` on the row, and their name is withheld from everyone.
+  - the admin's Face cleanup console: a person takes no name from a Space profile whose faces are all on private
+    photos, in the person page (`personDisplayName`) as in its person search (`searchOwnerPeople`), as it reads no
+    Locked photo.
+  - face suggestions (`face-person-verdict.repository.ts`, the one eligibility predicate every queue uses, personal
+    and Space, reads and claims): only the owner's unlocked session sees or confirms a suggestion on a private photo.
 - **Phones get the stand-in.** A synced row naming a photo the phone lacks breaks Immich's app (foreign keys, above), so
   the album, Space, stack and Space person streams send the stand-in id, computed for the strict form, as every album
   stream is (the owner's own album streams leave private photos out too): a phone always gets the locked view, the
   owner's included. A folded stack sends no stack row, and its last visible photo comes without `stackId`, on the
-  owner's, partner, Space, Space album and library streams. Marking and unmarking touch the albums and Spaces whose
+  owner's, partner, album (`syncAlbumAssetColumns`), Space, Space album and library streams. Marking and unmarking touch the albums and Spaces whose
   stored cover is the photo or which hold it while their cover is hidden, and the stack and its other members, so
-  phones receive the change; a Space cover's stand-in that comes through a library or album is re-sent the next time the
-  Space row changes. Unmarking brings the chosen one back.
+  phones receive the change; that includes the Spaces holding the photo through a linked library or a Space album.
+  Unmarking brings the chosen one back. A stand-in also changes when the photo standing in, or another candidate, is
+  trashed, restored, moved between views, re-dated, restacked, moved to another library, goes offline, gets its
+  thumbnail, or is deleted: migration `1802410000000-AddPrivateStandInTouch` adds three depth-guarded fork triggers on
+  `asset`. `asset_private_stand_in_update` (AFTER UPDATE of `deletedAt`, `status`, `visibility`, `fileCreatedAt`,
+  `stackId`, `libraryId`, `isOffline` or whether `thumbhash` is set) and `asset_private_stand_in_delete` (BEFORE DELETE,
+  while the photo's links still exist) touch the stack holding a private photo, and the albums and Spaces whose stored
+  cover is private that hold the photo (directly, through a library or through a Space album);
+  `asset_private_stand_in_deleted` (AFTER DELETE, per statement) touches the stack and its remaining members, since a
+  row trigger may not change rows its own statement deletes. Immich's delete job removes rows without trashing them
+  first (emptying the trash, library removal), so the delete arms are needed. Nothing runs on a server with no private
+  photo. A user's deletion cascades into their photos below depth 0, as Immich's own audit trigger does, so it touches
+  nothing: their stacks go with them, and an album or Space whose stored cover was theirs loses it through the foreign
+  key, which re-sends the row. Left open: another user's album or Space with a private cover whose stand-in was one of
+  the deleted user's photos keeps that stand-in on phones until its row next changes (a trigger at that depth could
+  touch rows the same cascade deletes, which would make the user's deletion fail).
 - **Where a stored cover id is shown:** album responses (`withAlbumCoverStandIns`, `src/gallery/utils/cover-stand-in.ts`),
   `GET /albums/names` (whose counts and dates also follow the viewer), Space cards, detail and mosaic, linked albums,
   shared-link responses and the link preview image (a public URL, so the strict form). Naming a cover the caller cannot
@@ -366,19 +448,27 @@ themselves. The PR lists every hook and reports the diff against the upstream ta
 ## Sync
 
 Until PR 4, phones show no private photo. Everything is decided on the server, in the two writes of
-`PrivateModeRepository` (`markPrivate(ids)`, `unmarkPrivate(ids)`) and a predicate on the streams. They take asset ids,
+`PrivateModeRepository` (`markPrivate(ids)`, `unmarkPrivate(ids)`) and a predicate on the streams. One other write
+makes a photo private: the `asset_live_photo_private` trigger marks a video half when it is linked to a private
+still. It writes no touches or Space tombstones. A video half is hidden, so no app shows it on its own; a partner's or
+member's phone that already received the half before the link keeps that hidden row, as it keeps the hidden half of
+a Locked photo, and gets nothing more. They take asset ids,
 so PR 3 calls them when a tag write, a tag move or a rule change makes photos private or public. Each runs its sync
 side (the tombstones, the `updatedAt` touches) in the same transaction as the `asset_private` write (one fork
 repository, so the #595 reason against a transaction in `asset-visibility-transition.service.ts` does not apply), and
 each acts only on the photos whose flag it changed, so running it again changes nothing.
 
-- **The owner's streams** (`AssetSync`, `AssetExifSync` and the owner's other arms in `sync.repository.ts`): the row is
+- **The owner's streams** (`AssetSync` in `sync.repository.ts`, projected by `privateOwnerSyncAsset`): the row is
   sent with `visibility = 'hidden'`, no thumbhash and no `stackId` while it is private (a Locked photo stays `locked`).
   Marking bumps the asset's `updateId`, so the phones receive the hidden row; unmarking bumps it again with the real
   values. No delete, no device trash, no new upload, no child row without its asset. Without the stack id, the stack
   viewers that do not filter hidden (Immich's and the Flutter app's stack children, `remote_asset.repository.dart`; the
-  Android app's stack strip, `DatabaseTimelines.kt`) leave it out. The cost: the row's metadata, and EXIF already synced,
-  stay in the owner's own phone database. Thumbnails and originals are refused by `checkAccess`.
+  Android app's stack strip, `DatabaseTimelines.kt`) leave it out. The owner's other streams (`AssetExifSync`, the owner's own faces through `AssetFaceSync`,
+  `AssetEditSync`, `AssetOcrSync`, `AssetMetadataSync`, `MemoryToAssetSync`, `PersonSync`) send their rows for a private
+  photo unchanged, before its first sync too: Immich sends them for a Locked photo the same way (no stream at
+  `refs/upstream/v4.0.1` filters by visibility; the apps hide by the asset row), so this is the Locked Folder's rule
+  (the canary sweep allows exactly these). The cost: the row's metadata, EXIF, faces and text stay in the owner's own
+  phone database. Thumbnails and originals are refused by `checkAccess`.
 - **Album streams leave it out for every receiver, the owner too.** `AlbumAssetSync` and `AlbumAssetExifSync` send the
   owner's own photos as well, with their real visibility (`sync.repository.ts`, no owner filter), which would undo the
   hidden row; and the album pages of Immich's app and the Flutter app list every linked row whatever its visibility
@@ -386,8 +476,8 @@ each acts only on the photos whose flag it changed, so running it again changes 
   `AlbumToAssetSync` leave a private photo out for everyone, and marking deletes its album links (below). The owner's
   phones keep the photo through `AssetSync` alone. The native apps filter albums, and get the same streams.
 - **Everyone else's streams** (partners, Spaces, libraries, Space albums): every upsert and backfill arm leaves private
-  assets out, together with the rows tied to them (EXIF, links, faces, stacks, memory links, edits, OCR, metadata,
-  covers). Immich's app and the Flutter app keep foreign keys on (`mobile/lib/data/db/main/database.dart`, `PRAGMA
+  assets out, together with the rows tied to them (EXIF, album and Space links, faces, stacks, covers). Memory links,
+  edits, OCR and metadata go only to the owner, so they have no arm for anyone else. Immich's app and the Flutter app keep foreign keys on (`mobile/lib/data/db/main/database.dart`, `PRAGMA
 foreign_keys = ON`): a batch holding a row whose asset the phone lacks fails, is never acked, and that phone's sync
   stops there on every retry. An album row whose `thumbnailAssetId` is a private photo would do it, so the album, Space
   and stack streams send the stand-in ("Counts and covers"). The native apps have no foreign keys between synced tables and would store an
@@ -396,16 +486,33 @@ foreign_keys = ON`): a batch holding a row whose asset the phone lacks fails, is
   holds for the cluster-group faces (`AssetFaceSync`, which sends faces on other owners' photos: the owner's own still
   come, through `syncNotPrivateUnlessOwn`) and the favourites stream (a user's favourite on someone else's private photo
   is left out; on their own it is sent, beside the hidden row). The Space streams use `spaceSyncGate`, which is
-  `spaceVisibilityGate` and this filter together, in all 40 places, so a new Space arm cannot take one without the
-  other.
+  `spaceVisibilityGate` and this filter together, in all 40 places. Nothing static forces a new Space arm to use it:
+  the Space guard accepts either name, so an arm with `spaceVisibilityGate` alone passes it, and only the canary sweep
+  and the sync specs would catch the leak.
 - **Marking deletes it from their phones.** Partners: a union arm in `PartnerAssetsSync.getDeletes`; plain albums: a
   union arm in `AlbumToAssetSync.getDeletes`, under its one `ORDER BY id` and its own `album_user` audience, so every
   member and the owner drop the link. Both arms read the flag itself: `asset_private.createId` is a v7 uuid like an
   audit id, so a photo marked since the phone's ack is deleted, and one marked, unmarked and marked again gets a new
   `createId` and is deleted again. No tombstone table is needed, because the flag row stays as long as the photo is
-  private (`src/gallery/utils/private-sync.ts`, one upstream hook line per arm). `PartnerAssetDeleteV1` only deletes
-  rows on the phone; every app's `AlbumToAssetDeleteV1` handler deletes only the link row, and a photo left with no
-  path is pruned at the end of the sync. A phone that never had the photo gets the delete too, a no-op. Spaces,
+  private (`src/gallery/utils/private-sync.ts`; three upstream lines per arm: `.clearOrderBy()`, `.union(...)` and `.orderBy(...)`). `PartnerAssetDeleteV1` only deletes
+  rows on the phone; every app's `AlbumToAssetDeleteV1` handler deletes only the link row. Gallery's apps then prune a
+  photo left with no path at the end of the sync; stock Immich's app does not (its prune is commented out at
+  `refs/upstream/v4.0.1`, `sync_stream.service.dart`), so an album member who is not the owner also gets a
+  `PartnerAssetDeleteV1` for the photo itself, a type every app already requests and applies to the asset row. The
+  owner gets none (they keep the hidden row), and on unmark the album streams send the photo back.
+- **Only to phones that could have had it.** A delete names the photo and, through the v7 `createId`, when it was
+  marked, so it goes only where the photo could have arrived: the partnership, or the album membership and the album
+  link, existed before the mark, and without an ack the phone's login (`SyncQueryOptions.sessionId`) predates it too,
+  with one second of slack for the commit. A fresh install or a reset therefore learns nothing from these two arms
+  about photos marked before it. The Space, Space-album and library deletes are different: they reuse the visibility
+  purge tombstones (`shared_space_asset_audit`, `shared_space_album_asset_audit`, `shared_space_library_asset_audit`)
+  that a flip to Locked or Hidden writes the same way, and their arms have no such floor, so a phone with no ack, or
+  a member who joined later, receives a delete naming the photo's id, for a Locked photo as for a private one. That is
+  the Locked Folder's rule; the sync spec allows `SharedSpaceToAssetDeleteV1` for a late joiner. With an ack, a photo uploaded and marked between two syncs still gets its delete, as Immich's own
+  deletes do.
+- **Stamped last.** `markPrivate` and `unmarkPrivate` write the flag's `createId` and touch the photo's `updateId` as
+  their last statements (`PrivateModeRepository.stampLast`), so a sync running during the transaction cannot ack a
+  later row and skip them: the window is the commit, as for Immich's own single-statement writes. Spaces,
   libraries and Space albums: the purge tombstones the Locked Folder uses (#757, `shared-space.repository.ts`,
   `2026-07-07-space-album-library-visibility-purge-design.md`), written by `PrivateModeRepository.markPrivate` in the
   same transaction as the flag.
@@ -440,9 +547,11 @@ Android home-screen widget keeps its picture until its next refresh. PR 4 clears
 ## Unlock
 
 - **Data.** `session_private_unlock`: `sessionId` (primary key, foreign key to `session.id`, cascade), `expiresAt` (null
-  = until locked), `createdAt`. A new `session_pkey` group in `gallery-upstream-fks.json`. Logout, password change,
-  session cleanup and user deletion remove it through the cascade. A child session (`session.parentId`) does not inherit
-  it.
+  = until locked), `createdAt`. A new `session_pkey` group in `gallery-upstream-fks.json`. Logout, session cleanup and
+  user deletion remove it through the cascade. A password change signs out the user's other sessions (upstream), which
+  removes theirs, and `PrivateModeService.onAuthChangePassword` locks the session that changed it. A child session
+  (`session.parentId`, e.g. casting) does not inherit it, so casting a private photo fails while unlocked (it fails
+  closed). Tested in `test/medium/specs/gallery/private-mode-lock.medium.spec.ts`.
 - **Endpoints** (fork controller `private-mode.controller.ts`, tagged Authentication beside the Locked Folder's):
   `GET /private-mode` (the setting, the admin cap, whether this session is unlocked and until when, the number of
   private photos, whether a PIN exists), `PUT /private-mode` (the setting), `POST /private-mode/unlock` with the PIN
@@ -454,13 +563,26 @@ Android home-screen widget keeps its picture until its next refresh. PR 4 clears
   as the Locked Folder's does: API keys and shared links are refused, and are always locked.
 - **Duration.** The owner's setting, fixed at unlock; no top-up, so no write on every request and a countdown that is
   true. "Until I lock" lasts until the owner locks, the session ends or the PIN changes. An admin may cap the longest
-  unlock (`GalleryServerExtension`, rule 5); by default every choice is allowed.
+  unlock (`GalleryServerExtension`, rule 5); by default every choice is allowed. Lowering the cap shortens the
+  unlocks already granted to what the new cap allows from when each began, and ends one already past it
+  (`PrivateModeService.onConfigUpdate`, `capUnlocks`); raising or removing it changes none.
 - **PIN change and reset.** A trigger on `user.pinCode` deletes the user's unlock rows, as `resetPinCode` locks every
-  Locked Folder session: no upstream line. A reset by password lets the password holder set a new PIN, and so unlock
+  Locked Folder session: no upstream service line; the trigger is declared on the table, which adds 12 lines to
+  `user.table.ts` against the upstream tag. A reset by password lets the password holder set a new PIN, and so unlock
   private photos; the settings page says so.
 - **Live updates.** Lock and unlock send the existing auth-status resource event, with `/private-mode` and the asset
   lists, so the owner's other tabs on that session follow. Expiry sends nothing: no job runs at the moment an unlock
-  ends, and each tab knows `privateUnlockedUntil` and reloads when its countdown ends.
+  ends, and each tab knows `privateUnlockedUntil` and reloads when its countdown ends. The countdown runs on the
+  browser's clock; the server decides on its own, so a skewed clock only delays the reload.
+- **Who may change what** (owner, 2026-12-27). Marking is open to every caller that may update the photo: a locked
+  session and an API key too, because marking only hides. Unmarking, and changing how long an unlock lasts, take an
+  unlocked session. That holds while private mode is off too, when nothing is unlocked, so the length cannot change
+  then: otherwise a locked session could turn it off (allowed with no private photos), choose "until I lock" and turn
+  it on again. An API key does not get the count of private photos.
+- **Limits kept as the Locked Folder's** (owner, 2026-12-27). No limit on wrong PIN tries, as the Locked Folder's
+  unlock has none; one could come later for both. An admin can set a user's password and PIN
+  (`PUT /admin/users/{id}`), then sign in as them and unlock: the Locked Folder has the same limit, and an admin who
+  runs the server can read its database anyway. Private mode is visibility, not encryption.
 
 ## Settings and API
 
@@ -515,21 +637,26 @@ A refusal changes nothing: no flag, unlock or setting row is written.
 
 Screens: https://wormangel.github.io/gallery-private-mode/design/.
 
-| Where                           | What                                                                                                                                             |
-| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Top bar                         | Nothing while locked. While unlocked, an open lock in a ring that empties as the unlock runs out; clicking it locks                              |
-| Account menu                    | "Show private photos" (the PIN in a dialog) / "Hide private photos · 14 min"                                                                     |
-| Photo menu                      | "Mark as private" next to "Move to locked folder", with "Hidden while private mode is locked"; "Mark as not private" on a private photo          |
-| Selection menu                  | "Mark as private" and "Mark as not private"                                                                                                      |
-| Marking while locked            | The photos leave the view at once, with an Undo toast                                                                                            |
-| Thumbnails while unlocked       | A small "Private" badge                                                                                                                          |
-| Info panel                      | "Marked private" (PR 3: "Private because of tag …", a link)                                                                                      |
-| Creating a shared link          | "N private photos in this album won't be shown on the link", in the excluded-count notice the modal already has                                  |
-| Account settings → Private mode | On/off, "Unlock for" (5 min, 15 min, 1 hour, Until I lock), photos marked by hand with "Show", one line on how it differs from the Locked Folder |
-| Lock, unlock, expiry            | The timeline and every open list reload (`timelineReloadToken`); the viewer closes on a photo no longer allowed                                  |
+The state (`GET /private-mode`) is loaded once per tab by whichever piece shows first: the lock ring, the account
+button, Settings, the private photos page, the share notices, a thumbnail's badge, the info row or a menu. Pages with no
+top bar (an album, a person) opened by their URL get it from the badge and the menus (`private-menu-items.spec.ts`).
+
+| Where                                         | What                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Top bar                                       | Nothing while locked. While unlocked, an open lock in a ring that empties as the unlock runs out; clicking it locks                                                                                                                                                                                                                                                                                                                                                            |
+| Account menu                                  | "Show private photos" (the PIN in a dialog) / "Hide private photos · 14 min"                                                                                                                                                                                                                                                                                                                                                                                                   |
+| Photo menu                                    | "Mark as private" next to "Move to locked folder", with "Hidden while private mode is locked"; "Mark as not private" on a private photo                                                                                                                                                                                                                                                                                                                                        |
+| Selection menu                                | "Mark as private" and "Mark as not private", on the timeline, albums, Spaces, favourites, archive and a person's page                                                                                                                                                                                                                                                                                                                                                          |
+| Marking while locked                          | The photos leave the view at once, with an Undo toast                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| Thumbnails while unlocked                     | A small "Private" badge                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| Info panel                                    | "Marked private" (PR 3: "Private because of tag …", a link)                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| Sharing                                       | "N private photos in this album won't be shown on the link" when creating a link to an album or a selection, and "… won't be shown to them" when sharing an album with users: a line beside the excluded-count notice. Albums ask `GET /private-mode/albums/{id}` (the caller's own private photos in it, not trashed, no video halves; a login session with read access only); a selection is counted in the browser, since only an unlocked owner can select a private photo |
+| Account settings → Private mode               | On/off; "Unlock for" (5 min, 15 min, 1 hour, Until I lock), which asks for the PIN first while locked; the count of private photos with "Show"; one line on how it differs from the Locked Folder                                                                                                                                                                                                                                                                              |
+| Private photos page (`/private`, from "Show") | Unlocked: a timeline of the user's own private photos (select all, download, "Mark as not private", after which they leave the page). Locked: the count and "Show private photos". Served by an optional `isPrivate` filter on the timeline routes, which returns the caller's own private photos only on their own unlocked session and nothing to anyone else (`onlyOwnPrivateFor`, `asset-private.ts`)                                                                      |
+| Lock, unlock, expiry                          | Every timeline reloads (`privateMode.onViewChange`, wired into `TimelineManager` by `reloadOnPrivateViewChange`), every other open query is refetched, the page's route data is loaded again (`invalidateAll`: the People page, an album, a person), and the viewer closes on a photo no longer allowed                                                                                                                                                                        |
 
 The PIN prompt today is a full page (`routes/auth/pin-prompt`); private mode needs a dialog, so the page stays where it
-is. The countdown comes from `privateUnlockedUntil`, re-read after each status fetch. Strings go in `i18n/gallery/` (en
+is. The countdown comes from `unlockedUntil` on `GET /private-mode`, and each auth-status fetch updates it from `privateUnlockedUntil`. Strings go in `i18n/gallery/` (en
 and the nine maintained locales).
 
 **Media after a lock.** Thumbnails, originals and video segments are sent `private, max-age=86400`, with
@@ -573,21 +700,28 @@ database and its thumbnail cache. Both native apps in the same PR, with a What's
 
 `immich-admin switch-to-immich` counts private photos in its `check()`, before it changes anything, and `--dry-run`
 reports the count. If there are any, it says so: Immich has no private mode, so they will show in the timeline, albums
-and links like any other photo. Then it asks "Move the N private photos to the Locked Folder? [Y/n]", as it asks about
-Spaces (`switch-to-immich.command.ts`). Yes moves them, as the Locked Folder's own move does
+and links like any other photo. Its summary gives the count, then it asks "Move the private photos to the Locked Folder? [Y/n]", as it asks
+about Spaces (`switch-to-immich.command.ts`). Yes moves them, as the Locked Folder's own move does
 (`asset-visibility-transition.service.ts`): out of their albums, and out of the archive, since a visibility is one
 value. No leaves them as ordinary photos. `--yes` takes the default; `--private-as-ordinary`, beside `--discard-spaces`
 and `--keep-favorites`, takes the other. The answer reaches the script as a `gallery.private_photos` session setting, as
 `gallery.convert_spaces` does. The switching guide in `docs/docs/guides/` says the same. `scripts/revert-to-immich.sql`
-drops `asset_private`, `asset_private_audit`, `session_private_unlock`, `user_private_mode`,
-the `user.pinCode` trigger and PR 3's `tag_private`.
+drops `asset_private`, `asset_private_audit`, `session_private_unlock`, `user_private_mode`, the five triggers (the
+`user.pinCode` lock, the Live Photo pairing, the three stand-in touches) and their functions; PR 3 adds `tag_private`
+to the list. The move itself is the script's own copy (section 0c), not a call to the server: the script runs on a
+database with no Gallery server to call. On the same photos it ends in the same visibility and album rows as
+`PrivateModeService.releasePrivatePhotos`, and it also takes the photos out of individual shared links, which
+Immich's own Locked move leaves in place (Immich does not serve a Locked photo through a link). A medium test in
+`private-mode-release.medium.spec.ts` runs both on the same seed and pins that one difference.
 
 **Downgrading.** A migration's `down()` cannot ask (`gallery-migrations.ts` takes `run` or `revert`, no options), and an
 older Gallery has nowhere to put "private". So `down()` refuses while any photo is private, as
-`1790900000000-SplitSharedPersonGroups` refuses while split groups exist: nothing changes, and the error gives the
-count and the two ways out. `immich-admin private-photos --to-locked` moves them all to their owners' Locked Folders, as
-above; `--make-ordinary` unmarks them, and they show to everyone they are shared with. The switch command uses the same
-code. Each owner can do either beforehand in Settings → Private mode. With no private photo left, `down()` drops the
+`1790900000000-SplitSharedPersonGroups` refuses while split groups exist: the error gives the count and the two ways
+out, and the private flags, settings and unlocks stay. Reverts go newest first, so the stand-in triggers
+(`1802410000000-AddPrivateStandInTouch`, which hold no data) are undone before `AddPrivateMode` refuses; the migration
+spec checks both. `immich-admin private-photos --to-locked` moves them all to their owners' Locked Folders, as
+above; `--make-ordinary` unmarks them, and they show to everyone they are shared with. `switch-to-immich` does not call
+this code: it passes the answer to the script, which moves the photos itself (above). Each owner can do either beforehand in Settings → Private mode. With no private photo left, `down()` drops the
 tables: the settings and unlocks left mean nothing to an older Gallery. `docs/docs/install/upgrading.md`, "Rolling back
 to an earlier release", gets the step.
 
@@ -595,7 +729,9 @@ to an earlier release", gets the step.
 
 Measured on `main` `4f571ac220c` with a medium probe in the shape of #1605's: the real `getTimeBuckets`,
 `getTimeBucket` (one month) and `searchMetadata` (first page) SQL, the check added after `deletedAt is null`, run with
-`EXPLAIN ANALYZE`, best of three, on one owner's library with 1,000 other sessions in the session table. Every form
+`EXPLAIN ANALYZE`, best of three, on one owner's library with 1,000 other sessions in the session table. The probe
+was kept outside the repository (in the job folder, 2026-12-27), so these numbers cannot be reproduced from the tree;
+the guard below pins the plan shape they depend on. Every form
 returned the same rows as the baseline when unlocked, and the right rows when locked. Milliseconds, baseline → locked
 (unlocked within 15% of locked):
 
@@ -619,9 +755,12 @@ returned the same rows as the baseline when unlocked, and the right rows when lo
   for every row. The build alone took 10 ms on one search page at 100,000 private photos. Rejected.
 - One month and search pages use the asset index and read few rows; 50% private is a stress case, not an expected one.
 
-The guard reads plans, not timings, as `filter-parent-tags-query-cost.medium.spec.ts` counts rows read: on the 20,000
-case with 100 private photos it fails when any of the three queries runs `asset_private` as a per-row subplan instead of
-an anti-join.
+The guard (`private-mode-query-cost.medium.spec.ts`) reads plans, not timings, as
+`filter-parent-tags-query-cost.medium.spec.ts` counts rows read: on 3,000 photos, 300 of them private, one
+timeline-shaped query (not the three production queries) is planned for three viewers (strict, the
+unlocked owner, another user on a session), and it fails when `asset_private` runs as a per-row subplan instead of an anti-join. The rejected `OR`
+form is planned beside it as a control and must show the subplan, so the test proves it can tell the two apart. The Space
+people counts have their own plan test in `private-mode-faces-review.medium.spec.ts`.
 
 ## Tests
 
@@ -651,34 +790,55 @@ for a photo the viewer cannot see).
   album, in an individual link, a contribution, a stack primary and member, a video half) and an `ownerPrivateUnlocked`
   actor. Only that actor's snapshot may gain the private labels. The RBAC oracle also gets the surfaces it lacks today:
   people, smart search and smart facets, bucket covers, the heatmap, activity, album covers, Space cards, stack children.
-- A canary sweep (medium): one private photo with unique markers (id, file name, city, tag, person, description); every
+- A canary sweep (medium): one private photo with unique markers (id, file name, city, tag, person, description), and
+  three more private photos swept by their ids: one in the trash, and a Live Photo's still and video half (Hidden, with
+  a thumbhash, so the owner's phones must get the half as hidden with none); every
   GET route, found by reflection as `controllers/index.spec.ts` finds them, and every sync stream, called as each actor;
   no marker may appear where the truth table says hidden. A route the sweep can't call must be listed with its reason.
   Built as `test/medium/specs/gallery/private-mode-canary-sweep.medium.spec.ts`: real HTTP through the production
-  controllers and guard, 14 actors, 179 of 196 GET routes and all 51 sync request types; it also fails if the unlocked
-  owner misses a marker or an actor with access misses the ordinary photo beside the canary.
+  controllers and guard, 14 actors, 178 of the 195 GET routes (the 17 others are listed with their reasons; the
+  sweep takes only routes with `@Authenticated`, which every GET route has, 2026-12-28) and all 51 sync request types; it also fails if the unlocked
+  owner misses a marker or an actor with access misses the ordinary photo beside the canary. It calls GET routes only;
+  writes (POST, PUT, PATCH, DELETE) are covered case by case, each with a control: `private-mode-writes`,
+  `private-mode-activity`, `private-mode-space-album-contributions`, `private-mode-space-face-writes` and
+  `private-mode-faces-review` (`test/medium/specs/gallery/`).
 - `src/gallery/utils/private-viewer-gate.spec.ts`: every call that leaves a viewer out, or an options object that
   carries one, is listed with its reason (see "A forgotten viewer cannot pass for a strict one").
-- A static gate extending `shared-space-album-scope.guard.spec.ts`: every asset read in the scanned files references the
-  check or is allowlisted (`file::function`, with a reason); the `asset_private` literal appears only in
-  `asset-private.ts`, in the style of `favorite-grep-gate.spec.ts`.
-- Sync specs per stream and receiver (owner, partner, album member, Space member, library member, stock client): mark,
-  unmark, and running the emitter twice; no batch holds a row whose asset the receiver lacks; the owner never gets
-  `AssetDeleteV1` for a mark; no album stream carries a private photo to anyone, its owner included; the owner's row
-  has no `stackId` or thumbhash; websocket pushes reach only unlocked session rooms.
+- The photo-read gate, `src/gallery/utils/private-read-gate.spec.ts`: with the TypeScript checker it finds every
+  function in `server/src` that reads a table about a photo (one with a photo or face column, found from the schema),
+  follows its calls, and lists those that never reach the check. Each is allowlisted (`file::function`) with one of
+  nine reasons and, above it, the evidence from its callers; classifying the first 696 found eight gaps, fixed. It
+  shows the check is on the path, not that it is used right; the tests above show that. Beside it,
+  `asset-private-gate.spec.ts` keeps the `asset_private` table to the nine files listed under "The check". The older
+  Space guard (`shared-space-album-scope.guard.spec.ts`) only gained the `spaceSyncGate` marker.
+- Sync specs per stream and receiver (`sync-private-mode.spec.ts`, `-deletes`, `-stand-in-touch` and `-receivers`):
+  mark and unmark for the owner, a partner, an album member, a Space member of each role and a library member; marking
+  twice sends nothing more to the owner, a partner or an album member; a stock app and a Gallery app (a request naming
+  a fork type) get the same rows; a fresh phone of the owner, a partner or an album member gets no EXIF, album link or
+  stack naming a photo the batch does not deliver (the Space and library receivers are not in that check); the owner
+  never gets `AssetDeleteV1` for a mark; no album stream carries a private photo to anyone, its owner included; the owner's row
+  has no `stackId` or thumbhash; websocket pushes reach only unlocked session rooms (the routing in
+  `private-outbound.spec.ts`, its query against the database in `private-mode-push-recipients.medium.spec.ts`).
   **What the safety nets found** (2026-12-27, all fixed unless marked): the canary sweep found Space members reading a
   tag used only on another member's private photo; the photos of a Space person including private ones, for Space
   members, the locked owner and an API key; every Cleanup view (rewind, calendar, queues, counts) reading the owner's
   private photos while locked, and Cleanup's commit acting on them; and the admin's face-repair crop and preview of a
   face in a private photo. The RBAC oracle found person statistics leaving out the unlocked owner's own private photos,
-  and a stack's detail giving the locked owner and partners the id of a private primary and counting it (open: the stack
-  design below). The canary also confirms the person cover and name gap (open) and lists the admin library manifest,
+  and a stack's detail giving the locked owner and partners the id of a private primary and counting it (closed by the
+  stand-ins). The canary also confirmed the person cover and name gap (closed by the person stand-in) and lists the admin library manifest,
   which includes private photos as it includes the Locked Folder (kept: "Never stricter than the Locked Folder"). Widening the viewer gate to
   options objects found the person statistics and the person lookup by Space profile.
 
-- The way back: `down()` refuses with private photos and changes nothing; `private-photos --to-locked` and
-  `--make-ordinary`, and both answers of `switch-to-immich`, leave the expected rows (the revert spec and the Revert
-  Validation workflow seed private photos).
+- The way back: `down()` refuses with private photos and changes nothing, and both answers of the switch script leave
+  the expected rows (`database-migration.service.spec.ts`, "private photos on the way back"); `private-photos
+--to-locked` and `--make-ordinary` through the command, and the script's own move against the service's
+  (`private-mode-release.medium.spec.ts`). The Revert Validation workflow seeds a private photo and checks only the
+  default answer (moved to the Locked Folder, out of its album and link).
 - A role matrix (model `shared-space-hide-timeline-role-matrix.spec.ts`) for marking, unmarking, unlocking, locking and
-  turning private mode off: every actor × private mode on/off × operation, checking the database after a refusal.
-- The cost guard. Each new test is mutation-checked once with the check removed.
+  turning private mode off: every actor × private mode on/off × operation, checking the database after a refusal. The
+  two settings gates it does not vary, turning on without a PIN and an "unlock for" past the admin's cap, are in
+  `private-mode-settings-gates.medium.spec.ts`, which also checks that a refusal writes nothing.
+- The cost guard ("Query cost"); it plans the rejected `OR` form as its own negative control.
+- Mutation checks: each spec that records one in its header was run once with the code it guards changed (the check,
+  a filter, a gate or a projection) and failed. `private-mode-like-locked-folder`, `-query-cost` and `-show-private`
+  record none.

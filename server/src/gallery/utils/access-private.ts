@@ -68,3 +68,34 @@ export const withoutPrivateDenied = async (
   const denied = await access.assetPrivate.getDeniedIds(privateViewer(auth), 'asset', ids);
   return denied.size === 0 ? granted : granted.difference(denied);
 };
+
+/**
+`ids` without the photos private mode hides from the caller, for writes that act on a parent's photos without asking
+`checkAccess` about each (removing from an album, a tag, a memory, a link; "already in it" answers). A hidden photo is
+as good as absent: the caller gets the answer a photo that is not there gets, and it is not changed.
+*/
+export const withoutPrivateHidden = async (
+  access: Pick<AccessRepository, 'assetPrivate'>,
+  auth: AuthDto,
+  ids: Set<string>,
+): Promise<Set<string>> => {
+  if (ids.size === 0) {
+    return ids;
+  }
+  const denied = await access.assetPrivate.getDeniedIds(privateViewer(auth), 'asset', ids);
+  return denied.size === 0 ? ids : ids.difference(denied);
+};
+
+/**
+The photos of `assetIds` no one is kept from (none is private), in their order, for what a write tells everyone it
+reaches: a Space activity row (the feed is shared, so a private photo is neither counted nor named in it; a Locked
+one cannot be in a Space at all; asked when the row is written, as it keeps only a count and four ids), an album's
+"new photos" notification.
+*/
+export const unhiddenAssetIds = async (access: AccessRepository, assetIds: string[]): Promise<string[]> => {
+  if (assetIds.length === 0) {
+    return assetIds;
+  }
+  const denied = await access.assetPrivate.getDeniedIds(undefined, 'asset', new Set(assetIds));
+  return denied.size === 0 ? assetIds : assetIds.filter((id) => !denied.has(id));
+};

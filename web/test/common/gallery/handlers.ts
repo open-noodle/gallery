@@ -27,6 +27,20 @@ export const galleryHandlers = (data: MockData): Handlers => ({
   // Gallery merges through the endpoint that asks before a cross-owner merge.
   mergePersonLegacy: ({ params, body }) => ({ json: data.mergePeople([params.id, ...body.ids]) }),
   getPersonFaceSuggestions: () => ({ json: { items: [], total: 0 } }),
+  // The top bar's lock ring and the account menu read private mode; off here, so they show nothing.
+  getPrivateMode: () => ({
+    json: {
+      enabled: false,
+      hasPinCode: false,
+      maxUnlockMinutes: null,
+      privateCount: 0,
+      unlockMinutes: 15,
+      unlocked: false,
+      unlockedUntil: null,
+    },
+  }),
+  // The share notices count the private photos of an album; none here.
+  getAlbumPrivateCount: () => ({ json: { privateCount: 0 } }),
   // The machine learning settings show how many Spatial Scene choices are stored; none here.
   getSpatialSceneChoices: () => ({ json: { count: 0 } }),
   // Every mounted thumbnail asks which spaces hold its asset (the space badge); none here.

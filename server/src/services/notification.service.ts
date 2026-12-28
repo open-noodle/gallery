@@ -22,7 +22,8 @@ import {
   Permission,
   QueueName,
 } from 'src/enum.js';
-import { clientSendAsset, isPrivateForOthers } from 'src/gallery/utils/private-outbound.js';
+import { albumCoverForEveryone } from 'src/gallery/utils/album-private.js';
+import { clientSendAsset } from 'src/gallery/utils/private-outbound.js';
 import { EmailTemplate } from 'src/repositories/email.repository.js';
 import type { ArgOf } from 'src/repositories/event.repository.js';
 import { Resource } from 'src/resource-paths.js';
@@ -547,17 +548,17 @@ export class NotificationService extends BaseService {
   }
 
   private async getAlbumThumbnailAttachment(album: {
+    id: string;
     albumThumbnailAssetId: string | null;
   }): Promise<EmailImageAttachment | undefined> {
-    if (
-      !album.albumThumbnailAssetId ||
-      (await isPrivateForOthers(this.accessRepository, album.albumThumbnailAssetId))
-    ) {
+    // Private mode: an email is read outside any session, so a private cover gives way to a photo everyone sees.
+    const albumThumbnailAssetId = await albumCoverForEveryone(this.accessRepository, this.spaceAlbumRepository, album);
+    if (!albumThumbnailAssetId) {
       return;
     }
 
     const albumThumbnailFiles = await this.assetJobRepository.getAlbumThumbnailFiles(
-      album.albumThumbnailAssetId,
+      albumThumbnailAssetId,
       AssetFileType.Thumbnail,
     );
 

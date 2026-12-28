@@ -24,6 +24,8 @@ import {
   asset_is_favorite_after_write,
   asset_library_delete_audit,
   asset_live_photo_private,
+  asset_private_stand_in_deleted,
+  asset_private_stand_in_touch,
 } from 'src/schema/functions.js';
 import { LibraryTable } from 'src/schema/tables/library.table.js';
 import { StackTable } from 'src/schema/tables/stack.table.js';
@@ -72,6 +74,34 @@ import { ASSET_CHECKSUM_CONSTRAINT } from 'src/utils/database.js';
   scope: 'row',
   function: asset_live_photo_private,
   when: 'NEW."livePhotoVideoId" IS NOT NULL AND OLD."livePhotoVideoId" IS DISTINCT FROM NEW."livePhotoVideoId"',
+})
+// Gallery-fork: the stacks, albums and Spaces a photo may stand in for are sent again when its trash state, visibility,
+// date, stack, library, offline state or thumbnail changes, or when it is deleted (specs/2026-12-27-private-mode-design.md).
+// Before delete for albums and Spaces, so the photo's links are still there to follow; after the statement for stacks.
+@TriggerFunction({
+  name: 'asset_private_stand_in_update',
+  timing: 'after',
+  actions: ['update'],
+  scope: 'row',
+  function: asset_private_stand_in_touch,
+  when: 'pg_trigger_depth() = 0 AND ((OLD."deletedAt", OLD."status", OLD."visibility", OLD."fileCreatedAt", OLD."stackId", OLD."libraryId", OLD."isOffline") IS DISTINCT FROM (NEW."deletedAt", NEW."status", NEW."visibility", NEW."fileCreatedAt", NEW."stackId", NEW."libraryId", NEW."isOffline") OR (OLD."thumbhash" IS NULL) <> (NEW."thumbhash" IS NULL))',
+})
+@TriggerFunction({
+  name: 'asset_private_stand_in_delete',
+  timing: 'before',
+  actions: ['delete'],
+  scope: 'row',
+  function: asset_private_stand_in_touch,
+  when: 'pg_trigger_depth() = 0',
+})
+@TriggerFunction({
+  name: 'asset_private_stand_in_deleted',
+  timing: 'after',
+  actions: ['delete'],
+  scope: 'statement',
+  function: asset_private_stand_in_deleted,
+  referencingOldTableAs: 'old',
+  when: 'pg_trigger_depth() = 0',
 })
 // Checksums must be unique per user and library
 @Index({

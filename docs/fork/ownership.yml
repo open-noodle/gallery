@@ -26,6 +26,8 @@ fork_surface:
       - web/src/lib/gallery/**
       # FUTO Backups is hidden: its pages redirect (web/src/lib/gallery/futo-backups.ts)
       - web/src/routes/admin/backups/+layout.ts
+      # private mode's Show page (web/src/lib/gallery/private-mode/PrivatePhotosPage.svelte)
+      - web/src/routes/(user)/private/**
       - web/src/**/*.gallery.spec.ts
       # the i18n overlay; web and mobile both read it, i18n/*.json stay upstream's
       - i18n/gallery/**
@@ -725,6 +727,38 @@ features:
       server/Dockerfile:
         - revert-to-immich.sql
     required_checks: [ci-invariants-check, fork-patches-check]
+
+  private-mode:
+    title: Private Mode (private photos behind the PIN)
+    aliases:
+      - private-photos
+      - cover-stand-ins
+    risk: high
+    domains: [server, web, database, ci]
+    owned_paths:
+      - server/src/gallery/utils/asset-private.ts
+      - server/src/gallery/utils/*private*.ts
+      - server/src/gallery/utils/*stand-in*.ts
+      - server/src/gallery/services/private-mode.service*.ts
+      - server/src/gallery/repositories/private-mode.repository.ts
+      - server/src/gallery/controllers/private-mode.controller.ts
+      - server/src/gallery/dtos/private-mode.dto.ts
+      - server/src/gallery/commands/private-photos.command.ts
+      - server/src/schema/gallery-private-functions.ts
+      - server/src/schema/tables/asset-private*.ts
+      - server/src/schema/tables/session-private-unlock.table.ts
+      - server/src/schema/tables/user-private-mode.table.ts
+      - server/src/queries/private.mode.repository.sql
+      - server/test/medium/specs/gallery/private-mode-*.ts
+      - server/test/medium/specs/gallery/sync/sync-private-mode*.ts
+      - web/src/lib/gallery/private-mode/**
+      - web/src/lib/gallery/components/admin/private-mode-settings.svelte
+      - web/src/routes/(user)/private/**
+      - docs/docs/features/private-mode.md
+    database:
+      tables: [asset_private, asset_private_audit, session_private_unlock, user_private_mode]
+      migration_globs:
+        - server/src/schema/migrations-gallery/*Private*.ts
 
 checks:
   e2e-rebase-smoke:

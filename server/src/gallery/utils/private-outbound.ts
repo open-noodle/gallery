@@ -47,8 +47,8 @@ export const clientSendAsset = <T extends keyof ClientEventMap>(
 
 /**
 Whether a photo is private, for what goes out to people who are never its viewer (album emails to members, an
-album's stored thumbnail in a notification). A stored cover is never private (the mark endpoint clears it, the
-cover pickers skip private photos); this keeps an email from attaching one if a cover ever is.
+album's stored thumbnail in a notification). A stored cover may be private (it is kept as the owner chose it), so
+what goes out to others gets a stand-in or nothing, never the stored one.
 */
 export const isPrivateForOthers = async (access: Pick<AccessRepository, 'assetPrivate'>, assetId: string) => {
   const denied = await access.assetPrivate.getDeniedIds(undefined, 'asset', new Set([assetId]));

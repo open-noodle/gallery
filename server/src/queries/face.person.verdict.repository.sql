@@ -59,6 +59,14 @@ where
       and "asset"."visibility" in ($6, $7)
       and not exists (
         select
+          1 as "private"
+        from
+          "asset_private"
+        where
+          "asset_private"."assetId" = "asset"."id"
+      )
+      and not exists (
+        select
         from
           "face_identity_face" as "fif"
         where
@@ -109,6 +117,14 @@ where
       and "asset"."deletedAt" is null
       and "asset"."isOffline" is false
       and "asset"."visibility" in ($6, $7)
+      and not exists (
+        select
+          1 as "private"
+        from
+          "asset_private"
+        where
+          "asset_private"."assetId" = "asset"."id"
+      )
       and not exists (
         select
         from
@@ -383,6 +399,14 @@ select
                   )
                 )
               )
+              AND not exists (
+                select
+                  1 as "private"
+                from
+                  "asset_private"
+                where
+                  "asset_private"."assetId" = "asset"."id"
+              )
           )
         ORDER BY
           lower(
@@ -581,6 +605,14 @@ where
   and "asset"."visibility" in ($13, $14)
   and not exists (
     select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "asset"."id"
+  )
+  and not exists (
+    select
     from
       "face_identity_face" as "fif"
     where
@@ -613,6 +645,14 @@ where
   and "asset"."deletedAt" is null
   and "asset"."isOffline" is false
   and "asset"."visibility" in ($2, $3)
+  and not exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "asset"."id"
+  )
   and (
     exists (
       select
@@ -675,6 +715,14 @@ where
   and "asset"."deletedAt" is null
   and "asset"."isOffline" is false
   and "asset"."visibility" in ($2, $3)
+  and not exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "asset"."id"
+  )
   and (
     "person"."personGroupId" is null
     or "person"."isHidden" = $4

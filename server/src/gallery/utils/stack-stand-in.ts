@@ -1,6 +1,8 @@
 // Private mode and stacks (specs/2026-12-27-private-mode-design.md, "Counts and covers"). A stack's stored primary is
-// never changed by private mode. A viewer who can't see it gets a stand-in: the stack's first member they can see, by
-// `fileCreatedAt` then id (the order Immich lists members in, with a tie-break so every surface picks the same one).
+// never changed by private mode. A viewer who can't see it gets a stand-in: the stack's first member they can see with
+// the stored primary's visibility (so the stack stays in the view it was in: a stack shows where its primary is), then
+// any other, each by `fileCreatedAt` then id (the order Immich lists members in, with a tie-break). One SQL expression
+// picks it, and every surface reads that pick ({@link shownStackPrimary}, `standInId`).
 // Its count is only what they can see; with fewer than two left it is a plain photo, with none it is gone. The
 // unlocked owner, and every stack with nothing private in it, is Immich's own.
 import { AliasedExpression, Expression, ExpressionBuilder, SqlBool, sql } from 'kysely';
@@ -29,9 +31,14 @@ export const shownStackPrimary = (
   stackRef = 'stack',
 ) => {
   const e = eb as AnyEb;
+  const storedVisibility = e
+    .selectFrom('asset as stored')
+    .select('stored.visibility')
+    .where((w) => w(sql.ref('stored.id'), '=', sql.ref(`${stackRef}.primaryAssetId`)));
   const standIn = liveMembers(e, `${stackRef}.id`)
     .select('member.id')
     .where((w) => memberShown(w as AnyEb, viewer))
+    .orderBy(sql`case when "member"."visibility" = (${storedVisibility}) then 0 else 1 end`)
     .orderBy('member.fileCreatedAt', 'asc')
     .orderBy('member.id', 'asc')
     .limit(1);
@@ -64,23 +71,23 @@ export const stackPrivateFlags = (
   eb: ExpressionBuilder<any, any>,
   viewer: PrivateViewer | undefined,
   stackRef = 'stack',
-): [AliasedExpression<SqlBool, 'primaryShown'>, AliasedExpression<SqlBool, 'folded'>] => [
+): [
+  AliasedExpression<SqlBool, 'primaryShown'>,
+  AliasedExpression<SqlBool, 'folded'>,
+  AliasedExpression<string | null, 'standInId'>,
+] => [
   sql<boolean>`${notPrivateFor(eb as AnyEb, viewer, `${stackRef}.primaryAssetId`, `${stackRef}.ownerId`)}`.as(
     'primaryShown',
   ),
   sql<boolean>`${stackFolded(eb, viewer, `${stackRef}.id`)}`.as('folded'),
+  shownStackPrimary(eb, viewer, stackRef).as('standInId'),
 ];
 
-type Flags = { primaryShown?: SqlBool; folded?: SqlBool };
-type Member = { id: string; fileCreatedAt: Date | string };
+type Flags = { primaryShown?: SqlBool; folded?: SqlBool; standInId?: string | null };
+type Member = { id: string };
 
-const byStackOrder = (a: Member, b: Member) => {
-  const at = new Date(a.fileCreatedAt).getTime();
-  const bt = new Date(b.fileCreatedAt).getTime();
-  return at === bt ? a.id.localeCompare(b.id) : at - bt;
-};
-
-const strip = <S extends Flags>({ primaryShown: _primaryShown, folded: _folded, ...stack }: S) => stack;
+const strip = <S extends Flags>({ primaryShown: _primaryShown, folded: _folded, standInId: _standInId, ...stack }: S) =>
+  stack;
 
 /**
 A stack read with {@link stackPrivateFlags}, whose `assets` are already the members the viewer can see, as the viewer
@@ -98,8 +105,7 @@ export const shownStack = <S extends Flags & { primaryAssetId: string; assets: M
   if (stack.primaryShown !== false) {
     return strip(stack);
   }
-  const [standIn] = stack.assets.toSorted(byStackOrder);
-  return standIn ? strip({ ...stack, primaryAssetId: standIn.id }) : undefined;
+  return stack.standInId ? strip({ ...stack, primaryAssetId: stack.standInId }) : undefined;
 };
 
 /** `shownStack` over a list, keeping only those whose shown primary is `primaryAssetId` when one is asked for. */
@@ -129,11 +135,12 @@ export const withShownAssetStack = <R extends { stack?: unknown } | undefined>(r
   if (stack.primaryShown) {
     return { ...row, stack: strip(stack) };
   }
-  const [standIn, ...rest] = stack.assets.toSorted(byStackOrder);
-  if (!standIn || rest.length === 0) {
+  // `assets` lists Timeline members only (Immich's detail); the stand-in may be an archived one, and counts as one.
+  const rest = stack.assets.filter(({ id }) => id !== stack.standInId);
+  if (!stack.standInId || rest.length === 0) {
     return { ...row, stack: null };
   }
-  return { ...row, stack: strip({ ...stack, primaryAssetId: standIn.id, assets: rest }) };
+  return { ...row, stack: strip({ ...stack, primaryAssetId: stack.standInId, assets: rest }) };
 };
 
 // The phone streams use the strict form: a phone is never unlocked (until PR 4), the owner's included.
@@ -188,3 +195,14 @@ primary the viewer is shown, so a private id finds nothing and a stand-in's id f
 */
 export const stackHoldingAsset = (eb: ExpressionBuilder<DB, 'stack'>, assetId: string) =>
   eb('stack.id', '=', eb.selectFrom('asset').select('asset.stackId').where('asset.id', '=', assetId));
+
+/**
+`StackRepository.create`'s match: the stacks whose primary, as `viewer` is shown it, is among `assetIds`. Immich merges
+a stack when its primary is picked; a viewer shown a stand-in picks the stand-in, and the whole stack merges as it would
+have. For the unlocked owner, and every stack with nothing private in it, this is Immich's `primaryAssetId IN`.
+*/
+export const stackShownBy = (
+  eb: ExpressionBuilder<DB, 'stack'>,
+  assetIds: string[],
+  viewer: PrivateViewer | undefined,
+) => eb.or([eb('stack.primaryAssetId', 'in', assetIds), eb(shownStackPrimary(eb, viewer), 'in', assetIds)]);

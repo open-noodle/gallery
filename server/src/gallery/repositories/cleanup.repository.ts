@@ -613,7 +613,7 @@ export class CleanupRepository {
   }
 
   @GenerateSql({ params: [DummyValue.UUID] })
-  async getTrashTotals(userId: string): Promise<{ count: number; bytes: number }> {
+  async getTrashTotals(userId: string, privateViewer?: PrivateViewer): Promise<{ count: number; bytes: number }> {
     const row = await this.db
       .selectFrom('asset')
       .leftJoin('asset_exif', 'asset_exif.assetId', 'asset.id')
@@ -624,6 +624,8 @@ export class CleanupRepository {
       .where('asset.ownerId', '=', userId)
       .where('asset.deletedAt', 'is not', null)
       .where('asset.status', '=', AssetStatus.Trashed)
+      // Private mode: the totals of what the trash shows the caller.
+      .where((eb) => notPrivateFor(eb as unknown as ExpressionBuilder<DB, keyof DB>, privateViewer))
       .executeTakeFirstOrThrow();
 
     return { count: row.count, bytes: row.bytes };

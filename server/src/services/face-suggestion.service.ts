@@ -4,6 +4,7 @@ import { OnJob } from 'src/decorators.js';
 import { AuthDto } from 'src/dtos/auth.dto.js';
 import { PersonFaceSuggestionPageQueryDto, PersonFaceSuggestionPageResponseDto } from 'src/dtos/person.dto.js';
 import { JobName, JobStatus, Permission, QueueName, SystemMetadataKey } from 'src/enum.js';
+import { privateViewer } from 'src/gallery/utils/asset-private.js';
 import { frameTimeForPlayer } from 'src/gallery/utils/video-faces.js';
 import { PersonId } from 'src/repositories/person.repository.js';
 import { BaseService } from 'src/services/base.service.js';
@@ -83,6 +84,7 @@ export class FaceSuggestionService extends BaseService {
       suggestionMaxDistance: suggestions.maxDistance,
       page: dto.page,
       size: dto.size,
+      privateViewer: privateViewer(auth),
     });
 
     return {
@@ -137,7 +139,7 @@ export class FaceSuggestionService extends BaseService {
       const claimed = await this.facePersonVerdictRepository.claimPending(
         personId,
         assetFaceId,
-        { maxDistance, suggestionMaxDistance: suggestions.maxDistance },
+        { maxDistance, suggestionMaxDistance: suggestions.maxDistance, privateViewer: privateViewer(auth) },
         trx,
       );
       if (claimed === 0) {

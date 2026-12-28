@@ -170,19 +170,28 @@ export class SpaceAlbumRepository {
   // A contribution is a bookmark of a space photo the contributor does not own; it lives OUTSIDE
   // `album_asset` so it can never become a permanent `checkAlbumAccess` grant for the album owner.
 
-  /** Which of `assetIds` already exist as contributions in the album (for DUPLICATE detection). */
+  /**
+  Which of `assetIds` already exist as contributions in the album (for DUPLICATE detection, and the ones a remove
+  takes out). A photo private mode hides from the viewer is not among them: it is answered as not there.
+  */
   @GenerateSql({ params: [DummyValue.UUID, [DummyValue.UUID]] })
   @ChunkedSet({ paramIndex: 1 })
-  async getContributedAssetIds(albumId: string, assetIds: string[]): Promise<Set<string>> {
+  async getContributedAssetIds(
+    albumId: string,
+    assetIds: string[],
+    privateViewer?: PrivateViewer,
+  ): Promise<Set<string>> {
     if (assetIds.length === 0) {
       return new Set();
     }
 
     return this.db
       .selectFrom('album_space_asset')
+      .innerJoin('asset', 'asset.id', 'album_space_asset.assetId')
       .select('album_space_asset.assetId')
       .where('album_space_asset.albumId', '=', albumId)
       .where('album_space_asset.assetId', 'in', assetIds)
+      .where((eb) => notPrivateFor(eb, privateViewer))
       .execute()
       .then((results) => new Set(results.map(({ assetId }) => assetId)));
   }

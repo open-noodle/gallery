@@ -85,13 +85,13 @@ export class DuplicateService extends BaseService {
 
   async delete(auth: AuthDto, id: string): Promise<void> {
     await this.requireAccess({ auth, permission: Permission.DuplicateDelete, ids: [id] });
-    await this.duplicateRepository.delete(auth.user.id, id);
+    await this.duplicateRepository.delete(auth.user.id, id, ...privateViewerArgs(auth));
     this.resourceRepository.send({ userIds: [auth.user.id], changed: [Resource.duplicates()] });
   }
 
   async deleteAll(auth: AuthDto, dto: BulkIdsDto) {
     await this.requireAccess({ auth, permission: Permission.DuplicateDelete, ids: dto.ids });
-    await this.duplicateRepository.deleteAll(auth.user.id, dto.ids);
+    await this.duplicateRepository.deleteAll(auth.user.id, dto.ids, ...privateViewerArgs(auth));
     this.resourceRepository.send({ userIds: [auth.user.id], changed: [Resource.duplicates()] });
   }
 

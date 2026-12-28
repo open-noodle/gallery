@@ -1,5 +1,8 @@
 import { sdkMock } from '#lib/gallery/__mocks__/sdk.mock.ts';
 
+const navigation = vi.hoisted(() => ({ invalidateAll: vi.fn(() => Promise.resolve()) }));
+vi.mock('$app/navigation', async () => ({ ...(await import('#test/unit/mocks/app-navigation.ts')), ...navigation }));
+
 // Loaded after sdk.mock.ts: browser mode links static imports in order, so a static import of a module that imports
 // @immich/sdk ahead of sdk.mock.ts would bind the real SDK for the whole file.
 const { privateModeQueryKey } = await import('#lib/gallery/private-mode/private-mode.query.ts');
@@ -107,11 +110,14 @@ describe('privateMode', () => {
     sdkMock.unlockPrivateMode.mockResolvedValue(privateModeState({ unlocked: true, unlockMinutes: null }));
     sdkMock.lockPrivateMode.mockResolvedValue(privateModeState());
 
+    navigation.invalidateAll.mockClear();
     await privateMode.unlock('123456');
     await privateMode.lock();
 
     expect(loaded).toHaveBeenCalledTimes(2);
     expect(loading).not.toHaveBeenCalled();
+    // Pages built from a route's `load` (the People page) read again on each change.
+    await vi.waitFor(() => expect(navigation.invalidateAll).toHaveBeenCalledTimes(2));
     for (const unsubscribe of unsubscribes) {
       unsubscribe();
     }

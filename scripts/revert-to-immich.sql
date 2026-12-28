@@ -667,6 +667,9 @@ DROP TRIGGER IF EXISTS "album_soft_delete_shared_space_album" ON "album";
 DROP TRIGGER IF EXISTS "asset_is_favorite_after_write" ON "asset";
 DROP TRIGGER IF EXISTS "user_pin_code_private_lock" ON "user";
 DROP TRIGGER IF EXISTS "asset_live_photo_private" ON "asset";
+DROP TRIGGER IF EXISTS "asset_private_stand_in_update" ON "asset";
+DROP TRIGGER IF EXISTS "asset_private_stand_in_delete" ON "asset";
+DROP TRIGGER IF EXISTS "asset_private_stand_in_deleted" ON "asset";
 
 -- -----------------------------------------------------------------------------
 -- 1b. Restore upstream columns Gallery removed.
@@ -853,6 +856,8 @@ DROP FUNCTION IF EXISTS asset_is_favorite_after_write() CASCADE;
 DROP FUNCTION IF EXISTS asset_private_delete_audit() CASCADE;
 DROP FUNCTION IF EXISTS user_pin_code_private_lock() CASCADE;
 DROP FUNCTION IF EXISTS asset_live_photo_private() CASCADE;
+DROP FUNCTION IF EXISTS asset_private_stand_in_touch() CASCADE;
+DROP FUNCTION IF EXISTS asset_private_stand_in_deleted() CASCADE;
 DROP FUNCTION IF EXISTS gallery_bump_update_id() CASCADE;
 DROP FUNCTION IF EXISTS shared_space_person_delete_audit() CASCADE;
 DROP FUNCTION IF EXISTS shared_space_person_face_delete_audit() CASCADE;
@@ -963,9 +968,14 @@ DELETE FROM "migration_overrides"
    'function_asset_private_delete_audit',
    'function_user_pin_code_private_lock',
    'function_asset_live_photo_private',
+   'function_asset_private_stand_in_touch',
+   'function_asset_private_stand_in_deleted',
    'trigger_asset_private_delete_audit',
    'trigger_user_pin_code_private_lock',
    'trigger_asset_live_photo_private',
+   'trigger_asset_private_stand_in_update',
+   'trigger_asset_private_stand_in_delete',
+   'trigger_asset_private_stand_in_deleted',
    'function_gallery_bump_update_id',
    'function_shared_space_person_delete_audit',
    'function_shared_space_person_face_delete_audit',
@@ -1365,6 +1375,7 @@ DELETE FROM "kysely_migrations"
   '1802000000000-RaiseAspectClassPanoramaThreshold',
   '1802300000000-AddSharedSpaceWithheldNames',
   '1802400000000-AddPrivateMode',
+  '1802410000000-AddPrivateStandInTouch',
   -- Pre-rename name, recorded by builds from before the ledger split: this migration was
   -- renumbered off 1793000000000 when fork PR #1060 took that timestamp, but rolling RC instances
   -- had already recorded the pre-rename name. Drop that row too, or upstream's migrator aborts
@@ -1498,7 +1509,8 @@ BEGIN
     FROM pg_trigger
    WHERE tgname IN (
        'asset_library_delete_audit', 'asset_is_favorite_after_write', 'user_pin_code_private_lock',
-       'asset_live_photo_private',
+       'asset_live_photo_private', 'asset_private_stand_in_update',
+       'asset_private_stand_in_delete', 'asset_private_stand_in_deleted',
        'library_after_insert', 'album_soft_delete_shared_space_album'
      );
   IF fork_triggers_left > 0 THEN

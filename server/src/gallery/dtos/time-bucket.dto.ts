@@ -30,6 +30,9 @@ export const GalleryTimeBucketQueryExtension = {
     .describe('Timeline bucket granularity. Defaults to month for backwards compatibility'),
   isNotInAlbum: stringToBool.optional().describe('Filter assets not in any album'),
   isInAlbum: stringToBool.optional().describe('Filter assets in at least one album'),
+  isPrivate: stringToBool
+    .optional()
+    .describe("Private mode: only the caller's own private photos; empty unless this session is unlocked"),
   aspectClasses: aspectClassesQuery,
   withSharedSpaces: stringToBool
     .optional()

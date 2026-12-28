@@ -182,6 +182,14 @@ set
 where
   "ownerId" = $2
   and "duplicateId" = $3
+  and not exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "asset"."id"
+  )
 
 -- DuplicateRepository.deleteAll
 update "asset"
@@ -190,6 +198,14 @@ set
 where
   "ownerId" = $2
   and "duplicateId" in ($3)
+  and not exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "asset"."id"
+  )
 
 -- DuplicateRepository.search
 begin

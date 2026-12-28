@@ -22,6 +22,8 @@ const ALLOWED: Record<string, string> = {
   'src/schema/gallery-private-functions.ts': 'the trigger bodies (unmark tombstone, Live Photo pairing)',
   'src/schema/gallery.ts': 'the schema registration',
   'src/schema/migrations-gallery/1802400000000-AddPrivateMode.ts': 'the migration',
+  'src/schema/migrations-gallery/1802410000000-AddPrivateStandInTouch.ts':
+    'the stand-in triggers (stacks, albums and Spaces with something private chosen)',
 };
 
 const isSource = (name: string) => name.endsWith('.ts') && !name.endsWith('.spec.ts');

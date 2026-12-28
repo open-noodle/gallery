@@ -123,11 +123,59 @@ select
           )
       )
     ) < 2
-  ) as "folded"
+  ) as "folded",
+  case
+    when not exists (
+      select
+        1 as "private"
+      from
+        "asset_private"
+      where
+        "asset_private"."assetId" = "stack"."primaryAssetId"
+    ) then "stack"."primaryAssetId"
+    else (
+      (
+        select
+          "member"."id"
+        from
+          "asset" as "member"
+        where
+          "member"."stackId" = "stack"."id"
+          and "member"."deletedAt" is null
+          and "member"."visibility" in ('timeline', 'archive')
+          and not exists (
+            select
+              1 as "private"
+            from
+              "asset_private"
+            where
+              "asset_private"."assetId" = "member"."id"
+          )
+        order by
+          case
+            when "member"."visibility" = (
+              (
+                select
+                  "stored"."visibility"
+                from
+                  "asset" as "stored"
+                where
+                  "stored"."id" = "stack"."primaryAssetId"
+              )
+            ) then 0
+            else 1
+          end,
+          "member"."fileCreatedAt" asc,
+          "member"."id" asc
+        limit
+          $1
+      )
+    )
+  end as "standInId"
 from
   "stack"
 where
-  "stack"."ownerId" = $1
+  "stack"."ownerId" = $2
 
 -- StackRepository.search (with authUserId)
 select
@@ -261,11 +309,59 @@ select
           )
       )
     ) < 2
-  ) as "folded"
+  ) as "folded",
+  case
+    when not exists (
+      select
+        1 as "private"
+      from
+        "asset_private"
+      where
+        "asset_private"."assetId" = "stack"."primaryAssetId"
+    ) then "stack"."primaryAssetId"
+    else (
+      (
+        select
+          "member"."id"
+        from
+          "asset" as "member"
+        where
+          "member"."stackId" = "stack"."id"
+          and "member"."deletedAt" is null
+          and "member"."visibility" in ('timeline', 'archive')
+          and not exists (
+            select
+              1 as "private"
+            from
+              "asset_private"
+            where
+              "asset_private"."assetId" = "member"."id"
+          )
+        order by
+          case
+            when "member"."visibility" = (
+              (
+                select
+                  "stored"."visibility"
+                from
+                  "asset" as "stored"
+                where
+                  "stored"."id" = "stack"."primaryAssetId"
+              )
+            ) then 0
+            else 1
+          end,
+          "member"."fileCreatedAt" asc,
+          "member"."id" asc
+        limit
+          $2
+      )
+    )
+  end as "standInId"
 from
   "stack"
 where
-  "stack"."ownerId" = $2
+  "stack"."ownerId" = $3
 
 -- StackRepository.delete
 delete from "stack"
@@ -414,11 +510,59 @@ select
           )
       )
     ) < 2
-  ) as "folded"
+  ) as "folded",
+  case
+    when not exists (
+      select
+        1 as "private"
+      from
+        "asset_private"
+      where
+        "asset_private"."assetId" = "stack"."primaryAssetId"
+    ) then "stack"."primaryAssetId"
+    else (
+      (
+        select
+          "member"."id"
+        from
+          "asset" as "member"
+        where
+          "member"."stackId" = "stack"."id"
+          and "member"."deletedAt" is null
+          and "member"."visibility" in ('timeline', 'archive')
+          and not exists (
+            select
+              1 as "private"
+            from
+              "asset_private"
+            where
+              "asset_private"."assetId" = "member"."id"
+          )
+        order by
+          case
+            when "member"."visibility" = (
+              (
+                select
+                  "stored"."visibility"
+                from
+                  "asset" as "stored"
+                where
+                  "stored"."id" = "stack"."primaryAssetId"
+              )
+            ) then 0
+            else 1
+          end,
+          "member"."fileCreatedAt" asc,
+          "member"."id" asc
+        limit
+          $1
+      )
+    )
+  end as "standInId"
 from
   "stack"
 where
-  "id" = $1::uuid
+  "id" = $2::uuid
 
 -- StackRepository.getById (with authUserId)
 select
@@ -571,11 +715,59 @@ select
           )
       )
     ) < 2
-  ) as "folded"
+  ) as "folded",
+  case
+    when not exists (
+      select
+        1 as "private"
+      from
+        "asset_private"
+      where
+        "asset_private"."assetId" = "stack"."primaryAssetId"
+    ) then "stack"."primaryAssetId"
+    else (
+      (
+        select
+          "member"."id"
+        from
+          "asset" as "member"
+        where
+          "member"."stackId" = "stack"."id"
+          and "member"."deletedAt" is null
+          and "member"."visibility" in ('timeline', 'archive')
+          and not exists (
+            select
+              1 as "private"
+            from
+              "asset_private"
+            where
+              "asset_private"."assetId" = "member"."id"
+          )
+        order by
+          case
+            when "member"."visibility" = (
+              (
+                select
+                  "stored"."visibility"
+                from
+                  "asset" as "stored"
+                where
+                  "stored"."id" = "stack"."primaryAssetId"
+              )
+            ) then 0
+            else 1
+          end,
+          "member"."fileCreatedAt" asc,
+          "member"."id" asc
+        limit
+          $2
+      )
+    )
+  end as "standInId"
 from
   "stack"
 where
-  "id" = $2::uuid
+  "id" = $3::uuid
 
 -- StackRepository.getForAssetRemoval
 select

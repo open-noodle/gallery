@@ -3,6 +3,9 @@ import { InjectKysely } from 'nestjs-kysely';
 import { AssetVisibility, SourceType } from 'src/enum.js';
 import { personDisplayName, trimmedPersonDisplayName } from 'src/gallery/utils/person-display-name.js';
 import { personType } from 'src/gallery/utils/person-sidecar.js';
+// Private mode: wherever this console leaves out the Locked Folder (`reviewableAssetVisibility`), it leaves out
+// private photos too (`notPrivateWhere(undefined)`): the admin never reads a face on one.
+import { notPrivateWhere } from 'src/gallery/utils/private-where.js';
 import { DB } from 'src/schema/index.js';
 import { FaceWithPhotoContext, reviewableAssetVisibility } from 'src/utils/face-review.js';
 import { accessibleTimelineAssetPredicate } from 'src/utils/shared-space-album-scope.js';
@@ -111,6 +114,7 @@ export class FaceRepairRepository {
                     .where('asset.deletedAt', 'is', null)
                     .where('asset.isOffline', '=', false)
                     .where('asset.visibility', '=', AssetVisibility.Timeline)
+                    .where(notPrivateWhere(undefined))
                     .where(
                       sql<boolean>`(${accessibleTimelineAssetPredicate({ userId: viewerId, hasTimelineSpaces: true })})`,
                     ),
@@ -237,6 +241,7 @@ export class FaceRepairRepository {
       .where('asset_face.isVisible', '=', true)
       .where('asset.deletedAt', 'is', null)
       .where((eb) => reviewableAssetVisibility(eb))
+      .where(notPrivateWhere(undefined))
       .$if(!!options.ownerId, (qb) => qb.where('asset.ownerId', '=', options.ownerId!))
       .$if(!!options.personGroupId, (qb) => qb.where('asset_face.personGroupId', '=', options.personGroupId!))
       .$if(!!options.personGroupIds && options.personGroupIds.length > 0, (qb) =>
@@ -274,6 +279,7 @@ export class FaceRepairRepository {
       .where('asset_face.isVisible', '=', true)
       .where('asset.deletedAt', 'is', null)
       .where((eb) => reviewableAssetVisibility(eb))
+      .where(notPrivateWhere(undefined))
       .$if(!!options.ownerId, (qb) => qb.where('asset.ownerId', '=', options.ownerId!))
       .$if(!!options.personGroupId, (qb) => qb.where('asset_face.personGroupId', '=', options.personGroupId!))
       .$if(!!options.personGroupIds && options.personGroupIds.length > 0, (qb) =>
@@ -298,6 +304,7 @@ export class FaceRepairRepository {
       .where('asset_face.isVisible', '=', true)
       .where('asset.deletedAt', 'is', null)
       .where((eb) => reviewableAssetVisibility(eb))
+      .where(notPrivateWhere(undefined))
       .$if(!!options.ownerId, (qb) => qb.where('asset.ownerId', '=', options.ownerId!))
       .$if(!!options.personGroupId, (qb) => qb.where('asset_face.personGroupId', '=', options.personGroupId!))
       .executeTakeFirstOrThrow();
@@ -337,6 +344,7 @@ export class FaceRepairRepository {
       .where('asset_face.isVisible', '=', true)
       .where('asset.deletedAt', 'is', null)
       .where((eb) => reviewableAssetVisibility(eb))
+      .where(notPrivateWhere(undefined))
       .$if(options.excludeFaceIds.length > 0, (qb) => qb.where('asset_face.id', 'not in', options.excludeFaceIds));
 
     const { count } = await base.select((eb) => eb.fn.countAll().as('count')).executeTakeFirstOrThrow();
@@ -388,6 +396,7 @@ export class FaceRepairRepository {
       .where('asset_face.isVisible', '=', true)
       .where('asset.deletedAt', 'is', null)
       .where((eb) => reviewableAssetVisibility(eb))
+      .where(notPrivateWhere(undefined))
       .execute();
     return new Set(rows.map((row) => row.assetFaceId));
   }

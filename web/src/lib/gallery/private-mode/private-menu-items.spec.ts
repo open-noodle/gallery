@@ -37,6 +37,8 @@ describe('private-mode menu items', () => {
     authManager.setUser(factory.user({ id: 'me' }));
     authManager.setPreferences(factory.preferences());
     setPrivate.mockReset();
+    // setPrivate returns the ids it changed; the selection menu hands them to `onMarked`.
+    setPrivate.mockResolvedValue([]);
     setAssetPrivate.mockReset();
   });
 
@@ -132,6 +134,23 @@ describe('private-mode menu items', () => {
         await unmount();
       }
     });
+  });
+
+  // An album or person page opened by its URL has no top bar, so no lock ring starts the state: each of these must.
+  it('starts loading the state itself, on a page with no lock ring', async () => {
+    const asset = { ...factory.asset({ ownerId: 'me' }), isPrivate: true };
+    const cases = [
+      () => render(PrivateBadge, { asset: mine({ isPrivate: true }) }),
+      () => render(PrivateDetailRow, { asset }),
+      () => render(PrivateMarkMenuItems),
+      () => render(PrivateViewerMenuItems, { asset }),
+    ];
+    for (const show of cases) {
+      fake.reset();
+      const { unmount } = await show();
+      expect(fake.load).toHaveBeenCalled();
+      await unmount();
+    }
   });
 
   describe('badge and info panel', () => {

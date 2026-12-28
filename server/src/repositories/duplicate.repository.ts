@@ -13,7 +13,7 @@ import { columns } from 'src/database.js';
 import { Chunked, DummyValue, GenerateSql } from 'src/decorators.js';
 import { MapAsset } from 'src/dtos/asset-response.dto.js';
 import { AssetType, VectorIndex } from 'src/enum.js';
-import { notPrivateFor, type PrivateViewer } from 'src/gallery/utils/asset-private.js';
+import { notPrivateFor, withNotPrivate, type PrivateViewer } from 'src/gallery/utils/asset-private.js';
 import { projectedDuration } from 'src/gallery/utils/projected-duration.js';
 import { probes } from 'src/repositories/database.repository.js';
 import { DB } from 'src/schema/index.js';
@@ -175,18 +175,20 @@ export class DuplicateRepository {
   }
 
   @GenerateSql({ params: [DummyValue.UUID, DummyValue.UUID] })
-  async delete(userId: string, id: string): Promise<void> {
+  async delete(userId: string, id: string, privateViewer?: PrivateViewer): Promise<void> {
     await this.db
       .updateTable('asset')
       .set({ duplicateId: null })
       .where('ownerId', '=', userId)
       .where('duplicateId', '=', id)
+      // Private mode: dismissing a group changes only the photos the caller sees in it.
+      .where(withNotPrivate(privateViewer))
       .execute();
   }
 
   @GenerateSql({ params: [DummyValue.UUID, [DummyValue.UUID]] })
   @Chunked({ paramIndex: 1 })
-  async deleteAll(userId: string, ids: string[]): Promise<void> {
+  async deleteAll(userId: string, ids: string[], privateViewer?: PrivateViewer): Promise<void> {
     if (ids.length === 0) {
       return;
     }
@@ -196,6 +198,7 @@ export class DuplicateRepository {
       .set({ duplicateId: null })
       .where('ownerId', '=', userId)
       .where('duplicateId', 'in', ids)
+      .where(withNotPrivate(privateViewer))
       .execute();
   }
 

@@ -15,7 +15,7 @@ import { AuthDto } from 'src/dtos/auth.dto.js';
 import { Permission } from 'src/enum.js';
 import { hasDirectAlbumReadAccess } from 'src/gallery/utils/access-grants.js';
 import { privateViewer } from 'src/gallery/utils/asset-private.js';
-import { requireAssetNotPrivateFor } from 'src/gallery/utils/space-private.js';
+import { requireAlbumPhotoFor } from 'src/gallery/utils/space-private.js';
 import { Resource } from 'src/resource-paths.js';
 import { BaseService } from 'src/services/base.service.js';
 
@@ -76,7 +76,7 @@ export class ActivityService extends BaseService {
 
   async create(auth: AuthDto, dto: ActivityCreateDto): Promise<MaybeDuplicate<ActivityResponseDto>> {
     await this.requireAccess({ auth, permission: Permission.ActivityCreate, ids: [dto.albumId] });
-    await requireAssetNotPrivateFor(this.accessRepository, auth, dto.assetId);
+    await requireAlbumPhotoFor(this.accessRepository, auth, dto.albumId, dto.assetId);
 
     const common = {
       userId: auth.user.id,

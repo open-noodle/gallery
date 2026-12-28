@@ -36,7 +36,7 @@ export class TrashService extends BaseService {
   }
 
   async restore(auth: AuthDto): Promise<TrashResponseDto> {
-    const count = await this.trashRepository.restore(auth.user.id);
+    const count = await this.trashRepository.restore(auth.user.id, ...privateViewerArgs(auth));
     if (count > 0) {
       await this.galleryDuplicateRepository.deleteConflictingTombstonesForUser(auth.user.id);
       this.resourceRepository.send({

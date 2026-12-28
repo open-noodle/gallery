@@ -2,6 +2,7 @@ import { BulkIdErrorReason, BulkIdResponseDto } from 'src/dtos/asset-ids.respons
 import type { AuthDto } from 'src/dtos/auth.dto.js';
 import { JobName } from 'src/enum.js';
 import type { SpaceAlbumRepository } from 'src/gallery/repositories/space-album.repository.js';
+import { privateViewer } from 'src/gallery/utils/asset-private.js';
 import type { EventRepository } from 'src/repositories/event.repository.js';
 import type { JobRepository } from 'src/repositories/job.repository.js';
 import type { SharedSpaceRepository } from 'src/repositories/shared-space.repository.js';
@@ -55,8 +56,8 @@ export const tryContributeDeniedAssets = async (
   }
 
   const [contributable, alreadyContributed] = await Promise.all([
-    deps.sharedSpace.getContributableAssetSpaces(auth.user.id, albumId, deniedIds),
-    deps.spaceAlbum.getContributedAssetIds(albumId, deniedIds),
+    deps.sharedSpace.getContributableAssetSpaces(auth.user.id, albumId, deniedIds, privateViewer(auth)),
+    deps.spaceAlbum.getContributedAssetIds(albumId, deniedIds, privateViewer(auth)),
   ]);
   const spaceByAsset = new Map(contributable.map(({ assetId, spaceId }) => [assetId, spaceId]));
 
@@ -104,11 +105,12 @@ export const tryContributeDeniedAssets = async (
 Runs right after upstream's removeAssets util in AlbumService.removeAssets, before upstream counts what was removed.
 #764: a contribution is never in `album_asset`, so the util reports it NOT_FOUND. The caller already passed
 AlbumAssetDelete, so removing it (deleting the `album_space_asset` row) is authorized; the underlying asset is
-untouched. Face/sync cleanup (AlbumAssetsRemove) only applies to real album_asset rows, not contributions.
+untouched. Face/sync cleanup (AlbumAssetsRemove) only applies to real album_asset rows, not contributions. A photo
+private mode hides from the caller stays NOT_FOUND and stays in the album.
 */
 export const removeAlbumAssetContributions = async (
   deps: Pick<SpaceAlbumContributionDependencies, 'event' | 'spaceAlbum'>,
-  { albumId, results }: { albumId: string; results: BulkIdResponseDto[] },
+  { auth, albumId, results }: { auth: AuthDto; albumId: string; results: BulkIdResponseDto[] },
 ): Promise<void> => {
   const albumAssetRemovedIds = results.filter(({ success }) => success).map(({ id }) => id);
 
@@ -116,7 +118,7 @@ export const removeAlbumAssetContributions = async (
     .filter(({ success, error }) => !success && error === BulkIdErrorReason.NOT_FOUND)
     .map(({ id: assetId }) => assetId);
   if (notFoundIds.length > 0) {
-    const contributed = await deps.spaceAlbum.getContributedAssetIds(albumId, notFoundIds);
+    const contributed = await deps.spaceAlbum.getContributedAssetIds(albumId, notFoundIds, privateViewer(auth));
     if (contributed.size > 0) {
       await deps.spaceAlbum.removeContributedAssetIds(albumId, [...contributed]);
       for (const result of results) {

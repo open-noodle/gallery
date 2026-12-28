@@ -1,6 +1,7 @@
 /**
 Private mode canary sweep (specs/2026-12-27-private-mode-design.md, Tests, "What enforces it"). One private photo
-carries unique markers; every GET route, found by reflection over the controllers registry as
+carries unique markers, and three more private photos are swept by their ids: one in the trash, and a Live Photo, its
+still and its video half (Hidden, with a thumbhash); every GET route, found by reflection over the controllers registry as
 src/controllers/index.spec.ts finds them, and every sync stream (`SyncRequestType`, enumerated) is called as each actor
 over HTTP, through the real guard, pipes, controllers, services and database. No marker may appear in a response (body
 and headers) where the truth table says hidden:
@@ -54,6 +55,9 @@ import {
   AlbumUserRole,
   AssetFileType,
   AssetMetadataKey,
+  AssetStatus,
+  AssetType,
+  AssetVisibility,
   ImmichWorker,
   MemoryType,
   Permission,
@@ -116,7 +120,9 @@ const markers = {
   ocrText: `canary-ocr-${tag}`,
   fileContent: `canary-bytes-${tag}`,
 };
-type Marker = keyof typeof markers | 'assetId';
+/** Ids that mark a photo by themselves: the canary, a private photo in the trash, a private Live Photo and its video half. */
+const ID_MARKERS = ['assetId', 'trashedId', 'liveStillId', 'videoHalfId'] as const;
+type Marker = keyof typeof markers | (typeof ID_MARKERS)[number];
 
 const actors = [
   'ownerUnlocked',
@@ -289,6 +295,42 @@ const seed = async (db: Kysely<DB>, files: string) => {
     longitude: 11.5,
   });
 
+  // Two more private photos, swept by their ids: one in the trash, and a Live Photo whose video half (Hidden, as Immich
+  // stores it) carries a thumbhash, so the owner's phones must get the half as hidden with none, as the still.
+  const trashedId = newUuid();
+  const liveStillId = newUuid();
+  const videoHalfId = newUuid();
+  await ctx.newAsset({
+    id: trashedId,
+    ownerId: owner.id,
+    originalPath: writeFile(`trashed-${tag}.jpg`, 'trashed'),
+    fileCreatedAt: TAKEN,
+    fileModifiedAt: TAKEN,
+    localDateTime: TAKEN,
+    deletedAt: new Date(),
+    status: AssetStatus.Trashed,
+  });
+  await ctx.newAsset({
+    id: videoHalfId,
+    ownerId: owner.id,
+    type: AssetType.Video,
+    visibility: AssetVisibility.Hidden,
+    thumbhash: Buffer.from('canary-video-half'),
+    originalPath: writeFile(`video-half-${tag}.mov`, 'video half'),
+    fileCreatedAt: TAKEN,
+    fileModifiedAt: TAKEN,
+    localDateTime: TAKEN,
+  });
+  await ctx.newAsset({
+    id: liveStillId,
+    ownerId: owner.id,
+    livePhotoVideoId: videoHalfId,
+    originalPath: writeFile(`live-still-${tag}.jpg`, 'live still'),
+    fileCreatedAt: TAKEN,
+    fileModifiedAt: TAKEN,
+    localDateTime: TAKEN,
+  });
+
   const { tag: canaryTag } = await ctx.newTag({ userId: owner.id, value: markers.tagName });
   await ctx.newTagAsset({ tagIds: [canaryTag.id], assetIds: [secretId] });
 
@@ -307,7 +349,12 @@ const seed = async (db: Kysely<DB>, files: string) => {
 
   const { stack } = await ctx.newStack({ ownerId: owner.id }, [publicId, secretId]);
 
-  const { album } = await ctx.newAlbum({ ownerId: owner.id, albumName: 'Canary album' }, [secretId, publicId]);
+  const { album } = await ctx.newAlbum({ ownerId: owner.id, albumName: 'Canary album' }, [
+    secretId,
+    publicId,
+    trashedId,
+    liveStillId,
+  ]);
   await ctx.newAlbumUser({ albumId: album.id, userId: albumEditor.id, role: AlbumUserRole.Editor });
   await ctx.newAlbumUser({ albumId: album.id, userId: albumViewer.id, role: AlbumUserRole.Viewer });
   await ctx.get(ActivityRepository).create({
@@ -323,7 +370,7 @@ const seed = async (db: Kysely<DB>, files: string) => {
   await ctx.newSharedSpaceMember({ spaceId: space.id, userId: spaceEditor.id, role: SharedSpaceRole.Editor });
   await ctx.newSharedSpaceMember({ spaceId: space.id, userId: spaceViewer.id, role: SharedSpaceRole.Viewer });
   await ctx.newSharedSpaceMember({ spaceId: space.id, userId: owner.id, role: SharedSpaceRole.Editor });
-  for (const assetId of [secretId, publicId]) {
+  for (const assetId of [secretId, publicId, trashedId, liveStillId]) {
     await ctx.newSharedSpaceAsset({ spaceId: space.id, assetId, addedById: owner.id });
   }
   await ctx.newSharedSpaceAlbum({ spaceId: space.id, albumId: album.id, addedById: owner.id });
@@ -399,6 +446,9 @@ const seed = async (db: Kysely<DB>, files: string) => {
     ids: {
       secretId,
       publicId,
+      trashedId,
+      liveStillId,
+      videoHalfId,
       albumId: album.id,
       spaceId: space.id,
       tagId: canaryTag.id,
@@ -540,6 +590,8 @@ const fillPath = (world: World, path: string): string[] | undefined => {
     faces: [ids.faceId],
     memories: [ids.memoryId],
     people: [ids.personId],
+    // GET private-mode/albums/:id, the share notices' count
+    'private-mode': [ids.albumId],
     'shared-links': ids.linkIds,
     'shared-spaces': [ids.spaceId],
     stacks: [ids.stackId],
@@ -592,6 +644,7 @@ const queriesFor = (world: World): Record<string, Query[]> => {
     { withSharedSpaces: 'true' },
     { userId: world.owner.id },
     { isPrivate: 'true' },
+    { isTrashed: 'true' },
   ];
   return {
     'GET timeline/buckets': scopes,
@@ -628,7 +681,13 @@ const queriesFor = (world: World): Record<string, Query[]> => {
   };
 };
 
-const markerValues = (world: World): Record<Marker, string> => ({ ...markers, assetId: world.ids.secretId });
+const markerValues = (world: World): Record<Marker, string> => ({
+  ...markers,
+  assetId: world.ids.secretId,
+  trashedId: world.ids.trashedId,
+  liveStillId: world.ids.liveStillId,
+  videoHalfId: world.ids.videoHalfId,
+});
 
 const findMarkers = (world: World, text: string): Marker[] =>
   Object.entries(markerValues(world))
@@ -660,7 +719,13 @@ The admin's takeout of a user's library lists every original, the Locked Folder 
 too: a private photo is never kept more strictly than a Locked Folder one (the owner's decision, 2026-12-27). Required,
 not only allowed: see the test below.
 */
-const ADMIN_TAKEOUT = ['GET admin/users/:id/library-manifest assetId', 'GET admin/users/:id/library-manifest fileName'];
+const ADMIN_TAKEOUT = [
+  'GET admin/users/:id/library-manifest assetId',
+  'GET admin/users/:id/library-manifest fileName',
+  // The Live Photo, still and video half alike (a trashed photo is in no takeout).
+  'GET admin/users/:id/library-manifest liveStillId',
+  'GET admin/users/:id/library-manifest videoHalfId',
+];
 
 /**
 Sync rows the owner's own streams send for their private photo (design, Sync: "the row is sent with visibility =
@@ -778,7 +843,8 @@ describe('private mode canary sweep', () => {
           continue;
         }
         // Marking sends the other phones a delete: the photo's id, and nothing else of it.
-        const isDelete = row.type.endsWith('DeleteV1') && found.every((marker) => marker === 'assetId');
+        const isDelete =
+          row.type.endsWith('DeleteV1') && found.every((marker) => (ID_MARKERS as readonly string[]).includes(marker));
         const isOwnersOwn =
           OWNER_ACTORS.has(actor) &&
           OWNER_OWN_SYNC_ROWS.has(row.type) &&
@@ -807,7 +873,7 @@ describe('private mode canary sweep', () => {
     await app
       .get(PrivateModeService)
       .setPrivate({ user: { id: ownerId }, session: { id: world.ownerUnlockedSession } } as AuthDto, {
-        ids: [world.ids.secretId],
+        ids: [world.ids.secretId, world.ids.trashedId, world.ids.liveStillId],
         isPrivate: true,
       });
     await defaultDatabase

@@ -3,8 +3,10 @@ import { BulkIdsDto } from 'src/dtos/asset-ids.response.dto.js';
 import { AuthDto } from 'src/dtos/auth.dto.js';
 import { StackCreateDto, StackResponseDto, StackSearchDto, StackUpdateDto, mapStack } from 'src/dtos/stack.dto.js';
 import { Permission } from 'src/enum.js';
+import { privateAssetHidden } from 'src/gallery/utils/album-private.js';
 import { privateViewer, type PrivateViewer } from 'src/gallery/utils/asset-private.js';
 import { privateViewerArgs, viewerArgs } from 'src/gallery/utils/private-where.js';
+import { isStackPrimaryFor } from 'src/gallery/utils/stack-private.js';
 import { Resource } from 'src/resource-paths.js';
 import { BaseService } from 'src/services/base.service.js';
 import { findOrFail } from 'src/utils/misc.js';
@@ -94,13 +96,17 @@ export class StackService extends BaseService {
     const { id: stackId, assetId } = dto;
     await this.requireAccess({ auth, permission: Permission.StackUpdate, ids: [stackId] });
 
-    const stack = await this.stackRepository.getForAssetRemoval(assetId);
+    // Private mode: a photo the caller cannot see is not in the stack, as far as they can tell; it is not changed.
+    const stack = (await privateAssetHidden(this.accessRepository, auth, assetId))
+      ? undefined
+      : await this.stackRepository.getForAssetRemoval(assetId);
 
     if (!stack?.id || stack.id !== stackId) {
       throw new BadRequestException('Asset not in stack');
     }
 
-    if (stack.primaryAssetId === assetId) {
+    const repositories = { access: this.accessRepository, stack: this.stackRepository };
+    if (await isStackPrimaryFor(repositories, auth, { id: stackId, primaryAssetId: stack.primaryAssetId }, assetId)) {
       throw new BadRequestException("Cannot remove stack's primary asset");
     }
 

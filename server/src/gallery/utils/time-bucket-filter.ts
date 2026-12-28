@@ -1,7 +1,7 @@
 import { Expression, ExpressionBuilder, SelectQueryBuilder, SqlBool, sql } from 'kysely';
 import { AssetStatus, TimeBucketSize } from 'src/enum.js';
 import { withAlbumStackCollapse } from 'src/gallery/utils/album-stack-collapse.js';
-import { withNotPrivate } from 'src/gallery/utils/asset-private.js';
+import { onlyOwnPrivateFor, withNotPrivate } from 'src/gallery/utils/asset-private.js';
 import { withOwnArchiveOnly } from 'src/gallery/utils/favorites-scope.js';
 import { withLibraryView } from 'src/gallery/utils/library-view.js';
 import { shownStackPrimary } from 'src/gallery/utils/stack-stand-in.js';
@@ -114,6 +114,9 @@ export function withTimeBucketAssetFilters<O>(
       // aware, so an unlocked owner keeps their own private photos (in their albums and Spaces too); everyone else,
       // and every request that did not thread `privateViewer`, gets none.
       .where(withNotPrivate(options.privateViewer))
+      .$if(!!options.isPrivate, (qb) =>
+        qb.where((eb) => onlyOwnPrivateFor(eb as unknown as ExpressionBuilder<DB, keyof DB>, options.privateViewer)),
+      )
       .$if(!!options.bbox || !!options.description, (qb) => {
         let q = qb.innerJoin('asset_exif', 'asset.id', 'asset_exif.assetId');
 

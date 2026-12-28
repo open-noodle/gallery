@@ -13,11 +13,14 @@ import {
   mapSharedLink,
 } from 'src/dtos/shared-link.dto.js';
 import { Permission, SharedLinkType, SharedSpaceRole } from 'src/enum.js';
+import { withoutPrivateDenied, withoutPrivateHidden } from 'src/gallery/utils/access-private.js';
 import { AlbumMetadataScope, sharedLinkAlbumMetadataScope } from 'src/gallery/utils/album-metadata-scope.js';
 import {
+  linkAssetIdsSeenBy,
   mapSharedLinksWithCovers,
   withAlbumCovers,
   withSharedLinkAlbumCovers,
+  withoutPrivateLinkAssets,
 } from 'src/gallery/utils/album-private.js';
 import { Resource } from 'src/resource-paths.js';
 import { BaseService } from 'src/services/base.service.js';
@@ -129,10 +132,15 @@ export class SharedLinkService extends BaseService {
           // linked library, linked album, cross-owner contribution). Deliberately NOT unioned
           // with `AssetShare`: a link that claims to come from a space must contain only that
           // space's assets, or the tether on the read side would have nothing to re-derive.
-          const allowed = await this.accessRepository.spaceAsset.checkSpaceAccessForSpace(
-            auth.user.id,
-            dto.spaceId,
+          const allowed = await withoutPrivateDenied(
+            this.accessRepository,
+            auth,
             new Set(dto.assetIds),
+            await this.accessRepository.spaceAsset.checkSpaceAccessForSpace(
+              auth.user.id,
+              dto.spaceId,
+              new Set(dto.assetIds),
+            ),
           );
           const denied = dto.assetIds.filter((assetId) => !allowed.has(assetId));
           if (denied.length > 0) {
@@ -171,7 +179,7 @@ export class SharedLinkService extends BaseService {
         });
       }
 
-      return mapSharedLink(sharedLink, { auth });
+      return mapSharedLink(await withoutPrivateLinkAssets(this.accessRepository, sharedLink), { auth });
     } catch (error) {
       this.handleError(error);
     }
@@ -212,7 +220,7 @@ export class SharedLinkService extends BaseService {
         slug: dto.slug || null,
       });
       this.resourceRepository.send({ userIds: [auth.user.id], changed: [Resource.sharedLink({ id })] });
-      return mapSharedLink(sharedLink, { auth });
+      return mapSharedLink(await withoutPrivateLinkAssets(this.accessRepository, sharedLink), { auth });
     } catch (error) {
       this.handleError(error);
     }
@@ -244,7 +252,7 @@ export class SharedLinkService extends BaseService {
       throw new BadRequestException('Invalid shared link type');
     }
 
-    const existingAssetIds = new Set(sharedLink.assets.map((asset) => asset.id));
+    const existingAssetIds = await linkAssetIdsSeenBy(this.accessRepository, auth, sharedLink, dto.assetIds);
     const notPresentAssetIds = dto.assetIds.filter((assetId) => !existingAssetIds.has(assetId));
     const allowedAssetIds = await this.checkAccess({
       auth,
@@ -285,7 +293,8 @@ export class SharedLinkService extends BaseService {
       throw new BadRequestException('Invalid shared link type');
     }
 
-    const removedAssetIds = await this.sharedLinkAssetRepository.remove(id, dto.assetIds);
+    const visibleIds = await withoutPrivateHidden(this.accessRepository, auth, new Set(dto.assetIds));
+    const removedAssetIds = await this.sharedLinkAssetRepository.remove(id, [...visibleIds]);
 
     const results: AssetIdsResponseDto[] = [];
     for (const assetId of dto.assetIds) {

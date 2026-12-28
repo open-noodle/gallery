@@ -30,13 +30,23 @@ const REASON = {
     'case 3 for phones: the album and Space streams send no private photo to anyone, its owner included, because today’s apps cannot hide one (until PR 4)',
   phoneStacks:
     'case 3 for phones: stacks are drawn as a locked viewer sees them, the owner’s phone included, because a phone is never unlocked (until PR 4)',
+  adminLikeLocked:
+    "case 3 for the admin's face repair console: it leaves out every private photo where it leaves out the Locked Folder (reviewableAssetVisibility), never laxer and never stricter",
 } as const;
 
 const ALLOWED: Record<string, string> = {
   'src/gallery/repositories/access.repository.ts::AssetPrivateAccess.getPrivatePushRecipients -> getDeniedIds':
     REASON.forOthers,
+  'src/gallery/repositories/private-mode.repository.ts::PrivateModeRepository.countPrivateInAlbum -> notPrivateFor':
+    REASON.findsPrivate,
   'src/gallery/repositories/private-mode.repository.ts::PrivateModeRepository.countPrivate -> notPrivateFor':
     REASON.findsPrivate,
+  'src/gallery/repositories/private-mode.repository.ts::countedPrivate -> notPrivateFor': REASON.findsPrivate,
+  'src/gallery/utils/access-private.ts::unhiddenAssetIds -> getDeniedIds': REASON.forEveryone,
+  'src/gallery/utils/album-private.ts::albumCoverForEveryone -> getCoverStandIns': REASON.forEveryone,
+  'src/gallery/utils/album-private.ts::withoutPrivateLinkAssets -> getDeniedIds': REASON.forOthers,
+  'src/repositories/shared-space.repository.ts::SharedSpaceRepository.bulkAddUserAssets -> notPrivateWhere':
+    REASON.forEveryone,
   'src/gallery/repositories/private-mode.repository.ts::PrivateModeRepository.deleteSpacePeopleSeenOnlyOn -> spacePersonNotOnlyPrivate':
     REASON.phoneStreams,
   'src/gallery/repositories/private-mode.repository.ts::PrivateModeRepository.getOwnersWithPrivatePhotos -> notPrivateFor':
@@ -45,12 +55,37 @@ const ALLOWED: Record<string, string> = {
     REASON.findsPrivate,
   'src/gallery/services/gallery-stack.service.ts::GalleryStackService.onAssetsTrash -> update': REASON.resultUnread,
   'src/gallery/services/rule-memory.service.ts::RuleMemoryService.createRuleMemories -> create': REASON.resultUnread,
+  'src/gallery/repositories/space-people-sync.repository.ts::SharedSpacePersonSync.getBackfill -> hiddenSpacePersonCounts':
+    REASON.phoneStreams,
   'src/gallery/repositories/space-people-sync.repository.ts::SharedSpacePersonSync.getBackfill -> spacePersonNotOnlyPrivate':
+    REASON.phoneStreams,
+  'src/gallery/repositories/space-people-sync.repository.ts::SharedSpacePersonSync.getUpserts -> hiddenSpacePersonCounts':
     REASON.phoneStreams,
   'src/gallery/repositories/space-people-sync.repository.ts::SharedSpacePersonSync.getUpserts -> spacePersonNotOnlyPrivate':
     REASON.phoneStreams,
+  'src/gallery/repositories/space-people-sync.repository.ts::SharedSpacePersonFaceSync.getBackfill -> notPrivateWhere':
+    REASON.phoneStreams,
+  'src/gallery/repositories/space-people-sync.repository.ts::SharedSpacePersonFaceSync.getUpserts -> notPrivateWhere':
+    REASON.phoneStreams,
+  'src/gallery/utils/person-display-name.ts::personDisplayName -> notPrivateSql': REASON.adminLikeLocked,
+  'src/repositories/face-repair-scan.repository.ts::FaceRepairScanRepository.getScanFlaggedFaces -> notPrivateWhere':
+    REASON.adminLikeLocked,
+  'src/repositories/face-repair-scan.repository.ts::FaceRepairScanRepository.getScanFlaggedFacesForPersons -> notPrivateWhere':
+    REASON.adminLikeLocked,
+  'src/repositories/face-repair.repository.ts::FaceRepairRepository.countEligibleFaces -> notPrivateWhere':
+    REASON.adminLikeLocked,
+  // The person search's named-profile step: an inherited name, like the console's other reads, skips Locked photos.
+  'src/repositories/face-repair.repository.ts::resolvedBase -> notPrivateWhere': REASON.adminLikeLocked,
+  'src/repositories/face-repair.repository.ts::FaceRepairRepository.getClusterFacePage -> notPrivateWhere':
+    REASON.adminLikeLocked,
+  'src/repositories/face-repair.repository.ts::FaceRepairRepository.getEligibleFaceIdsForPerson -> notPrivateWhere':
+    REASON.adminLikeLocked,
+  'src/repositories/face-repair.repository.ts::FaceRepairRepository.getEligibleFacePage -> notPrivateWhere':
+    REASON.adminLikeLocked,
+  'src/repositories/face-repair.repository.ts::FaceRepairRepository.streamEligibleFaces -> notPrivateWhere':
+    REASON.adminLikeLocked,
   'src/gallery/utils/asset-update-hooks.ts::beforeAssetUpdate -> getById': REASON.stackMembersUnread,
-  'src/gallery/utils/person-private.ts::spacePersonSyncFaceId -> notPrivateFor': REASON.phoneStreams,
+  'src/gallery/utils/person-private.ts::spacePersonSyncFaceId -> spacePersonFaceIdFor': REASON.phoneStreams,
   'src/gallery/utils/private-outbound.ts::isPrivateForOthers -> getDeniedIds': REASON.forOthers,
   'src/gallery/utils/private-sync.ts::privateOwnerSyncAsset -> stackFolded': REASON.phoneStacks,
   'src/gallery/utils/private-sync.ts::spaceSyncGate -> notPrivateFor': REASON.forOthers,
@@ -80,6 +115,9 @@ const ALLOWED: Record<string, string> = {
   'src/services/metadata.service.ts::MetadataService.applyTaggedFaces -> getDistinctNames': REASON.optionIgnored,
   'src/services/person.service.ts::PersonService.createFace -> getById': REASON.stackMembersUnread,
   'src/services/shared-space.service.ts::SharedSpaceService.createSpaceAssetFace -> getById': REASON.stackMembersUnread,
+  // Hidden from everyone: stored on the deleted person's activity, which every member reads.
+  'src/services/shared-space.service.ts::SharedSpaceService.deleteSpacePerson -> isSpacePersonHiddenFor':
+    REASON.forEveryone,
   'src/services/shared-space.service.ts::SharedSpaceService.getSpaceAssetFaces -> getById': REASON.stackMembersUnread,
   'src/utils/asset.util.ts::onBeforeLink -> getById': REASON.stackMembersUnread,
   'src/utils/asset.util.ts::onBeforeUnlink -> getById': REASON.stackMembersUnread,

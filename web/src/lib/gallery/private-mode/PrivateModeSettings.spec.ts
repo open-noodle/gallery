@@ -77,7 +77,7 @@ describe('PrivateModeSettings', () => {
   });
 
   it('sets the unlock length, with the choices above the cap disabled', async () => {
-    fake.reset(privateModeState({ unlockMinutes: 5, maxUnlockMinutes: 15 }));
+    fake.reset(privateModeState({ unlocked: true, unlockMinutes: 5, maxUnlockMinutes: 15 }));
     await renderOpen();
 
     const radios = page.getByRole('radio');
@@ -90,7 +90,22 @@ describe('PrivateModeSettings', () => {
     await expect.element(page.getByText('private_mode_unlock_capped')).toBeVisible();
 
     await radios.nth(1).click();
-    expect(fake.update).toHaveBeenCalledWith({ unlockMinutes: 15 });
+    await vi.waitFor(() => expect(fake.update).toHaveBeenCalledWith({ unlockMinutes: 15 }));
+    expect(show).not.toHaveBeenCalled();
+  });
+
+  it('asks for the PIN before changing the unlock length while locked', async () => {
+    fake.reset(privateModeState({ unlocked: false, unlockMinutes: 5 }));
+    await renderOpen();
+
+    show.mockResolvedValueOnce(false);
+    await choice('private_mode_until_locked').click();
+    await vi.waitFor(() => expect(show).toHaveBeenCalledWith(PrivateModeUnlockModal, {}));
+    expect(fake.update).not.toHaveBeenCalled();
+
+    show.mockResolvedValueOnce(true);
+    await choice('private_mode_until_locked').click();
+    await vi.waitFor(() => expect(fake.update).toHaveBeenCalledWith({ unlockMinutes: null }));
   });
 
   it('allows every choice without a cap', async () => {

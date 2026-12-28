@@ -6,7 +6,13 @@ import { columns } from 'src/database.js';
 import { DummyValue, GenerateSql } from 'src/decorators.js';
 import { notPrivateFor, type PrivateViewer } from 'src/gallery/utils/asset-private.js';
 import { projectedDuration } from 'src/gallery/utils/projected-duration.js';
-import { shownStack, shownStacks, stackHoldingAsset, stackPrivateFlags } from 'src/gallery/utils/stack-stand-in.js';
+import {
+  shownStack,
+  shownStacks,
+  stackHoldingAsset,
+  stackPrivateFlags,
+  stackShownBy,
+} from 'src/gallery/utils/stack-stand-in.js';
 import { DB } from 'src/schema/index.js';
 import { StackTable } from 'src/schema/tables/stack.table.js';
 import { asUuid, withDefaultVisibility } from 'src/utils/database.js';
@@ -106,7 +112,8 @@ export class StackRepository {
       const stacks = await tx
         .selectFrom('stack')
         .where('stack.ownerId', '=', entity.ownerId)
-        .where('stack.primaryAssetId', 'in', assetIds)
+        // Private mode: a stack is picked by the primary the caller is shown, a stand-in when the stored one is hidden.
+        .where((eb) => stackShownBy(eb, assetIds, privateViewer))
         .select('stack.id')
         .select((eb) =>
           jsonArrayFrom(

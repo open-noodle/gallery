@@ -1,8 +1,14 @@
 import { sql } from 'kysely';
 import { columns } from 'src/database.js';
 import { DummyValue, GenerateSql } from 'src/decorators.js';
-import { spacePersonNotOnlyPrivate, spacePersonSyncFaceId } from 'src/gallery/utils/person-private.js';
+import {
+  hiddenSpacePersonCounts,
+  spacePersonNotOnlyPrivate,
+  spacePersonSyncFaceId,
+  syncedSpacePersonCounts,
+} from 'src/gallery/utils/person-private.js';
 import { spaceSyncGate } from 'src/gallery/utils/private-sync.js';
+import { notPrivateWhere } from 'src/gallery/utils/private-where.js';
 import { BaseSync, type SyncBackfillOptions, type SyncQueryOptions } from 'src/repositories/sync.repository.js';
 import type { SyncAck } from 'src/types.js';
 import { accessibleSpaces } from 'src/utils/shared-space-album-scope.js';
@@ -35,8 +41,6 @@ const SHARED_SPACE_PERSON_SYNC_COLUMNS = [
   'shared_space_person.isHidden',
   'shared_space_person.type',
   'shared_space_person.identityId',
-  'shared_space_person.faceCount',
-  'shared_space_person.assetCount',
   'shared_space_person.createdAt',
   'shared_space_person.updatedAt',
   'shared_space_person.updateId',
@@ -47,7 +51,12 @@ export class SharedSpacePersonSync extends BaseSync {
   @GenerateSql({ params: [dummyBackfillOptions, DummyValue.UUID], stream: true })
   getBackfill(options: SyncBackfillOptions, spaceId: string) {
     return this.backfillQuery('shared_space_person', options)
+      .leftJoin(
+        (eb) => hiddenSpacePersonCounts(eb, undefined, { spaceId }).as('hidden'),
+        (join) => join.onRef('hidden.personId', '=', 'shared_space_person.id'),
+      )
       .select(SHARED_SPACE_PERSON_SYNC_COLUMNS)
+      .select(syncedSpacePersonCounts)
       .select((eb) => spacePersonSyncFaceId(eb))
       .where('shared_space_person.spaceId', '=', spaceId)
       .where((eb) => spacePersonNotOnlyPrivate(eb, undefined))
@@ -70,7 +79,15 @@ export class SharedSpacePersonSync extends BaseSync {
   getUpserts(options: SyncQueryOptions) {
     return (
       this.upsertQuery('shared_space_person', options)
+        // Private mode: the counts leave out the faces and photos on private photos, as the REST answers do for a
+        // member (`hiddenSpacePersonCounts`, computed once for the viewer's Spaces). Marking touches every person
+        // pictured on the photos, so phones get the new counts.
+        .leftJoin(
+          (eb) => hiddenSpacePersonCounts(eb, undefined, { spacesOf: options.userId }).as('hidden'),
+          (join) => join.onRef('hidden.personId', '=', 'shared_space_person.id'),
+        )
         .select(SHARED_SPACE_PERSON_SYNC_COLUMNS)
+        .select(syncedSpacePersonCounts)
         .select((eb) => spacePersonSyncFaceId(eb))
         .where('shared_space_person.spaceId', 'in', (eb) => accessibleSpaces(eb, options.userId))
         // Private mode (specs/2026-12-27-private-mode-design.md, "Counts and covers"): a person seen only in private
@@ -175,16 +192,22 @@ export class SharedSpaceAssetFaceSync extends BaseSync {
 export class SharedSpacePersonFaceSync extends BaseSync {
   @GenerateSql({ params: [dummyBackfillOptions, DummyValue.UUID], stream: true })
   getBackfill(options: SyncBackfillOptions, spaceId: string) {
-    return this.backfillQuery('shared_space_person_face', options)
-      .innerJoin('shared_space_person', 'shared_space_person.id', 'shared_space_person_face.personId')
-      .select([
-        'shared_space_person.spaceId',
-        'shared_space_person_face.personId',
-        'shared_space_person_face.assetFaceId',
-        'shared_space_person_face.updateId',
-      ])
-      .where('shared_space_person.spaceId', '=', spaceId)
-      .stream();
+    return (
+      this.backfillQuery('shared_space_person_face', options)
+        .innerJoin('shared_space_person', 'shared_space_person.id', 'shared_space_person_face.personId')
+        // Private mode: no link to a face on a private photo, as no such face is sent (SharedSpaceAssetFaceSync);
+        // marking deletes the links from the phones and unmarking re-sends them (PrivateModeRepository).
+        .innerJoin('asset_face', 'asset_face.id', 'shared_space_person_face.assetFaceId')
+        .where(notPrivateWhere(undefined, 'asset_face.assetId'))
+        .select([
+          'shared_space_person.spaceId',
+          'shared_space_person_face.personId',
+          'shared_space_person_face.assetFaceId',
+          'shared_space_person_face.updateId',
+        ])
+        .where('shared_space_person.spaceId', '=', spaceId)
+        .stream()
+    );
   }
 
   @GenerateSql({ params: [dummyQueryOptions], stream: true })
@@ -201,16 +224,22 @@ export class SharedSpacePersonFaceSync extends BaseSync {
 
   @GenerateSql({ params: [dummyQueryOptions], stream: true })
   getUpserts(options: SyncQueryOptions) {
-    return this.upsertQuery('shared_space_person_face', options)
-      .innerJoin('shared_space_person', 'shared_space_person.id', 'shared_space_person_face.personId')
-      .select([
-        'shared_space_person.spaceId',
-        'shared_space_person_face.personId',
-        'shared_space_person_face.assetFaceId',
-        'shared_space_person_face.updateId',
-      ])
-      .where('shared_space_person.spaceId', 'in', (eb) => accessibleSpaces(eb, options.userId))
-      .stream();
+    return (
+      this.upsertQuery('shared_space_person_face', options)
+        .innerJoin('shared_space_person', 'shared_space_person.id', 'shared_space_person_face.personId')
+        // Private mode: no link to a face on a private photo, as no such face is sent (SharedSpaceAssetFaceSync);
+        // marking deletes the links from the phones and unmarking re-sends them (PrivateModeRepository).
+        .innerJoin('asset_face', 'asset_face.id', 'shared_space_person_face.assetFaceId')
+        .where(notPrivateWhere(undefined, 'asset_face.assetId'))
+        .select([
+          'shared_space_person.spaceId',
+          'shared_space_person_face.personId',
+          'shared_space_person_face.assetFaceId',
+          'shared_space_person_face.updateId',
+        ])
+        .where('shared_space_person.spaceId', 'in', (eb) => accessibleSpaces(eb, options.userId))
+        .stream()
+    );
   }
 }
 

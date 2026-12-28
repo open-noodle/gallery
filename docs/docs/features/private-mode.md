@@ -16,19 +16,19 @@ Neither is encryption: the files and the database are as readable as before. For
 
 ## Turning it on
 
-Open **Account Settings → Private mode** and turn it on. Private mode uses your Locked Folder PIN; if you have none, Gallery asks you to create one. Choose how long an unlock lasts under **Unlock for**. An administrator can limit the longest choice.
+Open **Account Settings → Private mode** and turn it on. Private mode uses your Locked Folder PIN; if you have none, Gallery asks you to create one. Choose how long an unlock lasts under **Unlock for**; changing it asks for your PIN. An administrator can limit the longest choice, and lowering that limit also shortens unlocks already running.
 
 ## Marking photos
 
 Select one or more photos, open the menu and choose **Mark as private**. While you are locked, the photos leave the view at once; **Undo** puts them back. While you are unlocked, they stay and show a small **Private** badge. Only the owner of a photo can mark it, and a Live Photo's video goes with it.
 
-To unmark, unlock, open the photo or select photos, and choose **Mark as not private**. The settings page lists the photos you marked, with **Show**.
+To unmark, unlock, open the photo or select photos, and choose **Mark as not private**. In **Account settings → Private mode**, the count of your private photos has a **Show** link, which opens a page of just your private photos: there you can select them all and mark them as not private.
 
 ## Unlocking
 
-Choose **Show private photos** in the account menu and enter your PIN. The unlock lasts for the time you chose, in that browser only, and an open lock in the top bar shows that private photos are visible, in a ring that empties as the time runs out. Click it, or choose **Hide private photos**, to lock again at once. Signing out, changing your password and changing or resetting your PIN also lock it. Someone who knows your password can reset your PIN and so unlock your private photos.
+Choose **Show private photos** in the account menu and enter your PIN. The unlock lasts for the time you chose, in that browser only, and an open lock in the top bar shows that private photos are visible, in a ring that empties as the time runs out. Click it, or choose **Hide private photos**, to lock again at once. Signing out, changing your password and changing or resetting your PIN also lock it. Someone who knows your password can reset your PIN and so unlock your private photos, and so can a server admin, who can set your password and PIN. The Locked Folder works the same way.
 
-Share links, API keys and other people never see private photos. When you share an album that holds private photos, Gallery tells you how many the link will leave out.
+Share links, API keys and other people never see private photos. When you share an album or a selection that holds private photos, with a link or with other users, Gallery tells you how many of them won't be shown.
 
 ## Turning it off
 

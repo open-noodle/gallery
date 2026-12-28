@@ -19,8 +19,9 @@ import { AuthDto, isMetadataHidden } from 'src/dtos/auth.dto.js';
 import { MapMarkerResponseDto } from 'src/dtos/map.dto.js';
 import { AlbumUserRole, Permission } from 'src/enum.js';
 import { hasDirectAlbumReadAccess } from 'src/gallery/utils/access-grants.js';
+import { withoutPrivateHidden } from 'src/gallery/utils/access-private.js';
 import { albumListMetadataScope, albumMetadataScope } from 'src/gallery/utils/album-metadata-scope.js';
-import { privateAssetHidden, withAlbumCovers } from 'src/gallery/utils/album-private.js';
+import { albumUpdateRecipients, privateAssetHidden, withAlbumCovers } from 'src/gallery/utils/album-private.js';
 import { getAlbumResponseOverlay } from 'src/gallery/utils/album-response-overlay.js';
 import { privateViewerArgs } from 'src/gallery/utils/private-where.js';
 import {
@@ -288,7 +289,7 @@ export class AlbumService extends BaseService {
 
       const userIds = getUserIds(album);
       this.resourceRepository.send({ userIds, changed: [Resource.album({ id })] });
-      const recipientIds = userIds.filter((userId) => userId !== auth.user.id);
+      const recipientIds = await albumUpdateRecipients(this.accessRepository, results, userIds, auth.user.id);
       await this.eventRepository.emit('AlbumUpdate', { id, userIds, recipientIds });
     }
 
@@ -333,7 +334,11 @@ export class AlbumService extends BaseService {
     const events: { id: string; userIds: string[]; recipientIds: string[] }[] = [];
     for (const albumId of allowedAlbumIds) {
       if (deniedAssetIds.length > 0) {
-        const presentIds = await this.albumRepository.getAssetIds(albumId, deniedAssetIds);
+        const presentIds = await withoutPrivateHidden(
+          this.accessRepository,
+          auth,
+          await this.albumRepository.getAssetIds(albumId, deniedAssetIds),
+        );
         const attempts: BulkIdResponseDto[] = deniedAssetIds
           .filter((assetId) => !presentIds.has(assetId))
           .map((assetId) => ({ id: assetId, success: false, error: BulkIdErrorReason.NO_PERMISSION }));
@@ -382,7 +387,12 @@ export class AlbumService extends BaseService {
         auth.user.id,
       );
       const userIds = getUserIds(album);
-      const recipientIds = userIds.filter((userId) => userId !== auth.user.id);
+      const recipientIds = await albumUpdateRecipients(
+        this.accessRepository,
+        notPresentAssetIds,
+        userIds,
+        auth.user.id,
+      );
       events.push({ id: albumId, userIds, recipientIds });
     }
 
@@ -411,7 +421,7 @@ export class AlbumService extends BaseService {
     );
     await removeAlbumAssetContributions(
       { event: this.eventRepository, spaceAlbum: this.spaceAlbumRepository },
-      { albumId: id, results },
+      { auth, albumId: id, results },
     );
 
     const removedIds = results.filter(({ success }) => success).map(({ id }) => id);

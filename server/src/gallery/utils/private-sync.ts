@@ -14,7 +14,7 @@
 import { Expression, ExpressionBuilder, SqlBool, sql } from 'kysely';
 import { TransactionHandle, columns } from 'src/database.js';
 import { isPrivate, notPrivateFor } from 'src/gallery/utils/asset-private.js';
-import { stackFolded } from 'src/gallery/utils/stack-stand-in.js';
+import { stackFolded, syncFoldedStackIdColumns } from 'src/gallery/utils/stack-stand-in.js';
 import { DB } from 'src/schema/index.js';
 import { asUuid } from 'src/utils/database.js';
 import { spaceVisibilityGate } from 'src/utils/shared-space-album-scope.js';
@@ -41,6 +41,13 @@ export const syncNotPrivateUnlessOwn =
     const e = eb as unknown as AnyEb;
     return e.or([e(sql.ref(ownerIdRef), '=', asUuid(userId)), notPrivateFor(e, undefined, assetIdRef)]);
   };
+
+/**
+`columns.syncAlbumAsset` for the album asset streams, with the folded-stack `stackId` the other streams send: the album
+stream writes the same asset row on a phone as AssetSync, so a real `stackId` for a stack folded to one photo (whose
+stack row is withheld) would drop the photo from the phone's timeline.
+*/
+export const syncAlbumAssetColumns = syncFoldedStackIdColumns(columns.syncAlbumAsset);
 
 /**
 The owner's projection of `columns.syncAsset` for AssetSync: a private photo goes as `hidden` (a Locked one stays
@@ -74,38 +81,109 @@ export const privateOwnerSyncAsset = <D, T extends keyof D>(eb: ExpressionBuilde
   }) as unknown as typeof columns.syncAsset;
 };
 
-type DeleteArmOptions = { trx: TransactionHandle; userId: string; nowId: string; ack?: { updateId: string } };
+type DeleteArmOptions = {
+  trx: TransactionHandle;
+  userId: string;
+  nowId: string;
+  ack?: { updateId: string };
+  sessionId?: string;
+};
 
 /**
-`PartnerAssetsSync.getDeletes`' second arm: a partner's photo marked private since the ack. The flag's `createId` is
-its watermark (a v7 uuid, like an audit id), so one ORDER BY id runs over both arms. A photo marked, unmarked and
-marked again gets a new createId, so it is deleted again.
+Slack for the floors below, for the mark's commit: the flag's `createId` is stamped by the mark's last statement
+(`PrivateModeRepository.stampLast`), so a phone could have read the photo as not private only before that stamp plus
+the commit. A photo marked up to this long before a path existed still gets its delete.
 */
-export const partnerPrivateDeleteArm = ({ trx, userId, nowId, ack }: DeleteArmOptions) =>
-  trx
+const FLOOR_SLACK = sql.raw("interval '1 second'");
+
+/**
+The phone could have had the photo only if the path it came by (a partnership, an album membership and the album
+link) existed before the photo was marked, and only if this session did: a sync reads the photo as not private only
+before the mark commits, and only through a path that is already there. Without these floors, a phone with no ack yet
+(a new login, a reset) would be sent a delete for every private photo the owner has, each with its asset id and when
+it was marked. The flag's `createId` is a v7 uuid, so it compares with one made from the path's `createdAt`. The
+session floor applies only without an ack: with one, the ack is the floor.
+*/
+const markedAfter = (eb: AnyEb, createdAtRef: string) =>
+  eb(sql.ref('asset_private.createId'), '>', sql<string>`immich_uuid_v7(${sql.ref(createdAtRef)} - ${FLOOR_SLACK})`);
+
+const markedAfterSession = (eb: AnyEb, { ack, sessionId }: DeleteArmOptions) =>
+  ack || !sessionId
+    ? sql<boolean>`true`
+    : eb(
+        sql.ref('asset_private.createId'),
+        '>',
+        eb
+          .selectFrom('session')
+          .select(sql<string>`immich_uuid_v7("session"."createdAt" - ${FLOOR_SLACK})`.as('floor'))
+          .where('session.id', '=', asUuid(sessionId)),
+      );
+
+/**
+`PartnerAssetsSync.getDeletes`' second arm: a photo marked private since the ack, for a partner of its owner, and for
+anyone else it reached through an album they are in. The flag's `createId` is its watermark (a v7 uuid, like an audit
+id), so one ORDER BY id runs over both arms. A photo marked, unmarked and marked again gets a new createId, so it is
+deleted again.
+
+The album arm below only drops the album link, and Immich's app keeps a photo that loses its last link (its prune at
+the end of a sync is commented out, mobile `sync_stream.service.dart`): the row, its EXIF and thumbhash would stay. So
+an album member who is not the owner gets this asset delete too, which every app applies to the asset row itself. A
+private photo reaches nobody but its owner by any stream, so no one who still sees it loses it.
+*/
+export const partnerPrivateDeleteArm = (options: DeleteArmOptions) => {
+  const { trx, userId, nowId, ack } = options;
+  return trx
     .unwrap()
     .selectFrom('asset_private')
     .innerJoin('asset', 'asset.id', 'asset_private.assetId')
     .select(['asset_private.createId as id', 'asset_private.assetId as assetId'])
     .where('asset_private.createId', '<', nowId)
     .$if(!!ack, (qb) => qb.where('asset_private.createId', '>', ack!.updateId))
-    .where('asset.ownerId', 'in', (eb) =>
-      eb.selectFrom('partner').select(['sharedById']).where('sharedWithId', '=', userId),
+    .where('asset.ownerId', '!=', asUuid(userId))
+    .where((eb) => markedAfterSession(eb as unknown as AnyEb, options))
+    .where((eb) =>
+      eb.or([
+        eb.exists(
+          eb
+            .selectFrom('partner')
+            .select(sql.lit(1).as('one'))
+            .whereRef('partner.sharedById', '=', 'asset.ownerId')
+            .where('partner.sharedWithId', '=', asUuid(userId))
+            .where((w) => markedAfter(w as unknown as AnyEb, 'partner.createdAt')),
+        ),
+        eb.exists(
+          eb
+            .selectFrom('album_asset')
+            .innerJoin('album_user', 'album_user.albumId', 'album_asset.albumId')
+            .select(sql.lit(1).as('one'))
+            .whereRef('album_asset.assetId', '=', 'asset_private.assetId')
+            .where('album_user.userId', '=', asUuid(userId))
+            .where((w) => markedAfter(w as unknown as AnyEb, 'album_asset.createdAt'))
+            .where((w) => markedAfter(w as unknown as AnyEb, 'album_user.createdAt')),
+        ),
+      ]),
     );
+};
 
 /**
 `AlbumToAssetSync.getDeletes`' second arm: every album link of a photo marked private since the ack, to every member,
-the owner included (album streams leave private photos out for everyone). Not rows in `album_asset_audit`: after a
-switch back, a stock server would read them as real deletes while the links are still there.
+the owner included (album streams leave private photos out for everyone), when the member and the link were there
+before the mark. Not rows in `album_asset_audit`: after a switch back, a stock server would read them as real deletes
+while the links are still there.
 */
-export const albumPrivateDeleteArm = ({ trx, userId, nowId, ack }: DeleteArmOptions) =>
-  trx
+export const albumPrivateDeleteArm = (options: DeleteArmOptions) => {
+  const { trx, userId, nowId, ack } = options;
+  return trx
     .unwrap()
     .selectFrom('asset_private')
     .innerJoin('album_asset', 'album_asset.assetId', 'asset_private.assetId')
+    .innerJoin('album_user', (join) =>
+      join.onRef('album_user.albumId', '=', 'album_asset.albumId').on('album_user.userId', '=', asUuid(userId)),
+    )
     .select(['asset_private.createId as id', 'album_asset.assetId as assetId', 'album_asset.albumId as albumId'])
     .where('asset_private.createId', '<', nowId)
     .$if(!!ack, (qb) => qb.where('asset_private.createId', '>', ack!.updateId))
-    .where('album_asset.albumId', 'in', (eb) =>
-      eb.selectFrom('album_user').select(['album_user.albumId as id']).where('album_user.userId', '=', userId),
-    );
+    .where((eb) => markedAfterSession(eb as unknown as AnyEb, options))
+    .where((eb) => markedAfter(eb as unknown as AnyEb, 'album_asset.createdAt'))
+    .where((eb) => markedAfter(eb as unknown as AnyEb, 'album_user.createdAt'));
+};

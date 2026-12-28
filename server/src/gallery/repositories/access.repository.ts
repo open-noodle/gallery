@@ -561,6 +561,47 @@ export class AssetPrivateAccess {
   }
 
   /**
+  Of `ids`, those already on the individual link that the viewer may see. Link reads leave out every private photo, even
+  for its unlocked owner (a visitor is never the owner), so an add checks the stored rows too: the unlocked owner is told
+  "duplicate" rather than the insert failing, and anyone else gets the answer a photo they may not share gets.
+  */
+  @GenerateSql({
+    params: [DummyValue.UUID, { userId: DummyValue.UUID, sessionId: DummyValue.UUID }, [DummyValue.UUID]],
+  })
+  async getLinkAssetIdsSeenBy(sharedLinkId: string, viewer: PrivateViewer | undefined, ids: string[]) {
+    if (ids.length === 0) {
+      return new Set<string>();
+    }
+    const rows = await this.db
+      .selectFrom('shared_link_asset')
+      .innerJoin('asset', 'asset.id', 'shared_link_asset.assetId')
+      .select('shared_link_asset.assetId')
+      .where('shared_link_asset.sharedLinkId', '=', sharedLinkId)
+      .where('shared_link_asset.assetId', 'in', ids)
+      .where((eb) => notPrivateFor(eb, viewer))
+      .execute();
+    return new Set(rows.map(({ assetId }) => assetId));
+  }
+
+  /**
+  Whether a comment or like may name the photo in the album: it is in the album (what the activity foreign key onto
+  `album_asset` accepts) and the viewer may see it. A private photo the viewer may not see answers as one that is not
+  in the album.
+  */
+  @GenerateSql({ params: [{ userId: DummyValue.UUID, sessionId: DummyValue.UUID }, DummyValue.UUID, DummyValue.UUID] })
+  async isAlbumPhotoFor(viewer: PrivateViewer | undefined, albumId: string, assetId: string): Promise<boolean> {
+    const row = await this.db
+      .selectFrom('album_asset')
+      .innerJoin('asset', 'asset.id', 'album_asset.assetId')
+      .select('album_asset.assetId')
+      .where('album_asset.albumId', '=', albumId)
+      .where('album_asset.assetId', '=', assetId)
+      .where((eb) => notPrivateFor(eb, viewer))
+      .executeTakeFirst();
+    return !!row;
+  }
+
+  /**
   The ids whose photo the viewer may not see: a private photo that is not the viewer's own while their session is
   unlocked (no viewer: every private photo), or a Live Photo video half whose still is such a photo. checkAccess drops
   them from what it grants. Ids of rows that do not exist are not returned; nothing grants those anyway.

@@ -107,6 +107,49 @@ export const notPrivateFor = (
   );
 };
 
+/**
+The private photos `viewer` may not see, as rows of the private table joined to their `asset`: `notPrivateFor` turned
+round, for a query that starts from the private photos (what a viewer loses from a count) instead of testing each row
+of a bigger one. Its unlock look-up is uncorrelated, so Postgres runs it once.
+*/
+export const privatePhotosHiddenFrom = (eb: ExpressionBuilder<DB, any>, viewer: PrivateViewer | undefined) => {
+  const rows = eb.selectFrom('asset_private').innerJoin('asset', 'asset.id', 'asset_private.assetId');
+  if (!viewer) {
+    return rows;
+  }
+  if ('processing' in viewer) {
+    return rows.where(sql<boolean>`false`);
+  }
+  const notOwn = (w: AnyEb) => w(sql.ref('asset.ownerId'), '<>', asUuid(viewer.userId));
+  if ('workflowAssetIds' in viewer) {
+    return rows.where((w) =>
+      w.or([notOwn(w as AnyEb), w.not(w(sql.ref('asset_private.assetId'), '=', anyUuid(viewer.workflowAssetIds)))]),
+    );
+  }
+  return rows.where((w) => w.or([notOwn(w as AnyEb), w.not(privateUnlocked(w as AnyEb, viewer.sessionId))]));
+};
+
+/**
+"Only my private photos" (the settings page's Show, `TimeBucketDto.isPrivate`): the viewer's own private photos while
+their session is unlocked, and nothing for anyone else (no viewer, a job, a workflow run, a key or a link). Strict on
+its own, so it cannot widen a query; used beside `notPrivateFor`, never in its place.
+*/
+export const onlyOwnPrivateFor = (
+  eb: AnyEb,
+  viewer: PrivateViewer | undefined,
+  assetIdRef = 'asset.id',
+  ownerIdRef = 'asset.ownerId',
+): Expression<SqlBool> => {
+  if (!viewer || !('sessionId' in viewer)) {
+    return sql<boolean>`false`;
+  }
+  return eb.and([
+    eb(sql.ref(ownerIdRef), '=', asUuid(viewer.userId)),
+    isPrivate(eb, assetIdRef),
+    privateUnlocked(eb, viewer.sessionId),
+  ]);
+};
+
 /** `notPrivateFor` for a query builder's `where`, when the asset is the main table. */
 export const withNotPrivate =
   (viewer: PrivateViewer | undefined, assetIdRef = 'asset.id', ownerIdRef = 'asset.ownerId') =>

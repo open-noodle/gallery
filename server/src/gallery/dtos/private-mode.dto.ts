@@ -32,7 +32,11 @@ const PrivateModeResponseSchema = z
       .string()
       .nullable()
       .describe('When this session locks again (ISO 8601); null while locked or when unlocked until locked'),
-    privateCount: z.int().min(0).describe("Number of the user's photos marked private"),
+    privateCount: z
+      .int()
+      .min(0)
+      .nullable()
+      .describe("Number of the user's photos marked private; null for an API key, which gets no count"),
     hasPinCode: z.boolean().describe('Whether the user has a PIN, which turning private mode on and unlocking need'),
   })
   .meta({ id: 'PrivateModeResponseDto' });
@@ -66,7 +70,19 @@ const PrivateModeReleaseSchema = z
   })
   .meta({ id: 'PrivateModeReleaseDto' });
 
+const PrivateModeAlbumResponseSchema = z
+  .object({
+    privateCount: z
+      .int()
+      .min(0)
+      .describe(
+        "How many of the caller's own private photos are in the album: a shared link to it, and the users it is shared with, never see them",
+      ),
+  })
+  .meta({ id: 'PrivateModeAlbumResponseDto' });
+
 export class AssetPrivateUpdateDto extends createZodDto(AssetPrivateUpdateSchema) {}
+export class PrivateModeAlbumResponseDto extends createZodDto(PrivateModeAlbumResponseSchema) {}
 export class PrivateModeResponseDto extends createZodDto(PrivateModeResponseSchema) {}
 export class PrivateModeUpdateDto extends createZodDto(PrivateModeUpdateSchema) {}
 export class PrivateModeUnlockDto extends createZodDto(PrivateModeUnlockSchema) {}

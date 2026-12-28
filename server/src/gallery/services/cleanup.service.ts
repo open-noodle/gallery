@@ -138,7 +138,7 @@ export class CleanupService extends BaseService {
   }
 
   async getTrash(auth: AuthDto): Promise<CleanupTrashResponseDto> {
-    return this.cleanupRepository.getTrashTotals(auth.user.id);
+    return this.cleanupRepository.getTrashTotals(auth.user.id, privateViewer(auth));
   }
 
   async getCalendar(auth: AuthDto, tz: string): Promise<CleanupCalendarResponseDto> {

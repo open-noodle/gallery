@@ -53,7 +53,8 @@ const toCandidate = <
 
 // The face and asset rules every candidate meets (specs/2026-11-21-person-cover-quality-design.md, "Candidates"):
 // a visible photo face with an embedding, not a video face, on a timeline image that is neither deleted nor offline,
-// nor private (everyone who sees the person sees its cover; specs/2026-12-27-private-mode-design.md).
+// whether private or not: a viewer who may not see the chosen face gets a stand-in (specs/2026-12-27-private-mode-design.md,
+// "Counts and covers").
 const candidateFaces = (db: Kysely<DB>) =>
   db
     .selectFrom('asset_face')

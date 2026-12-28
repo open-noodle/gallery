@@ -14503,7 +14503,7 @@ describe(SharedSpaceService.name, () => {
         spaceId,
         userId: auth.user.id,
         type: SharedSpaceActivityType.PersonMerge,
-        data: { personName: 'Alice', count: 1 },
+        data: { personId: targetId, personName: 'Alice', count: 1 },
       });
     });
 

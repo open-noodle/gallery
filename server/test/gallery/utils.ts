@@ -125,6 +125,9 @@ export const getGalleryMocks = (loggerMock: { setContext: () => void }) => {
   mocks.petFace.getPetFramePaths.mockResolvedValue([]);
   // PersonService.getAll adds photo counts to the owner-only list (#1232).
   mocks.galleryPerson.getOwnedPersonAssetCounts.mockResolvedValue(new Map());
+  mocks.galleryPerson.getSpacePersonViewerFields.mockResolvedValue(new Map());
+  mocks.galleryPerson.getSpacePeopleHiddenFor.mockResolvedValue(new Set());
+  mocks.sharedSpace.isSpacePersonHiddenFor.mockResolvedValue(false);
 
   return mocks;
 };

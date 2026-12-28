@@ -13,11 +13,13 @@ export class TrashRepository {
   }
 
   @GenerateSql({ params: [DummyValue.UUID] })
-  async restore(userId: string): Promise<number> {
+  async restore(userId: string, privateViewer?: PrivateViewer): Promise<number> {
     const { numUpdatedRows } = await this.db
       .updateTable('asset')
       .where('ownerId', '=', userId)
       .where('status', '=', AssetStatus.Trashed)
+      // Private mode: as `empty`, restoring everything restores only what the trash shows.
+      .where(withNotPrivate(privateViewer))
       .set({ status: AssetStatus.Active, deletedAt: null })
       .executeTakeFirst();
 

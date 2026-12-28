@@ -754,6 +754,19 @@ with
                   "asset_private"."assetId" = "member"."id"
               )
             order by
+              case
+                when "member"."visibility" = (
+                  (
+                    select
+                      "stored"."visibility"
+                    from
+                      "asset" as "stored"
+                    where
+                      "stored"."id" = "stack"."primaryAssetId"
+                  )
+                ) then 0
+                else 1
+              end,
               "member"."fileCreatedAt" asc,
               "member"."id" asc
             limit

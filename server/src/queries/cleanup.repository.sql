@@ -332,6 +332,14 @@ where
   "asset"."ownerId" = $1
   and "asset"."deletedAt" is not null
   and "asset"."status" = $2
+  and not exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "asset"."id"
+  )
 
 -- CleanupRepository.getAssetIdsInSpaces
 select

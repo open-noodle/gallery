@@ -2,6 +2,7 @@
   import { privateMode } from '#lib/gallery/private-mode/private-mode.svelte.ts';
   import { Icon } from '@immich/ui';
   import { mdiLock } from '@mdi/js';
+  import { onMount } from 'svelte';
   import { t } from 'svelte-i18n';
 
   /**
@@ -13,6 +14,9 @@
   };
 
   let { asset }: Props = $props();
+
+  // Pages without the top bar (an album, a person) have no lock ring to start it; once is enough, later calls do nothing.
+  onMount(() => privateMode.load());
 
   const shown = $derived(privateMode.unlocked && privateMode.isPrivate(asset));
 </script>

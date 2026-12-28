@@ -53,6 +53,7 @@ export class GalleryAlbumService extends BaseService {
         auth.user.id,
         [...allowedAlbumIds],
         deniedIds,
+        privateViewer(auth),
       );
       for (const { albumId, count } of contributable) {
         acceptedByAlbum.set(albumId, (acceptedByAlbum.get(albumId) ?? 0) + count);

@@ -118,6 +118,8 @@ export const newAccessRepositoryMock = (): IAccessRepositoryMock => {
 
     assetPrivate: {
       isMarked: vitest.fn().mockResolvedValue(false),
+      isAlbumPhotoFor: vitest.fn().mockResolvedValue(true),
+      getLinkAssetIdsSeenBy: vitest.fn().mockResolvedValue(new Set()),
       getDeniedIds: vitest.fn().mockResolvedValue(new Set()),
       getPrivatePushRecipients: vitest
         .fn()

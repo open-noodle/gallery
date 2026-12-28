@@ -18,7 +18,14 @@ unchanged), every locked case below failed.
 import { Kysely } from 'kysely';
 import type { AssetResponseDto } from 'src/dtos/asset-response.dto.js';
 import type { AuthDto } from 'src/dtos/auth.dto.js';
-import { AssetVisibility, SharedSpaceRole, SyncEntityType, SyncRequestType, TimeBucketSize } from 'src/enum.js';
+import {
+  AssetStatus,
+  AssetVisibility,
+  SharedSpaceRole,
+  SyncEntityType,
+  SyncRequestType,
+  TimeBucketSize,
+} from 'src/enum.js';
 import { FilterSuggestionRepository } from 'src/gallery/repositories/filter-suggestion.repository.js';
 import { GalleryAssetRepository } from 'src/gallery/repositories/gallery-asset.repository.js';
 import { GalleryPersonRepository } from 'src/gallery/repositories/gallery-person.repository.js';
@@ -468,6 +475,34 @@ describe('stack stand-ins on phones', () => {
     expect(response.some(({ type }) => SPACE_STACKS.includes(type))).toBe(false);
   });
 
+  // Mutation-checked: with `syncAlbumAssetColumns` the plain `columns.syncAlbumAsset`, this fails.
+  it("the owner's album streams follow a mark too: the stack's last photo comes back plain", async () => {
+    const { ctx, ownerAuth, world } = await sync();
+    const { members } = world.stacks.member;
+    await ctx.newAlbum({ ownerId: ownerAuth.user.id }, [members.p, members.m1, members.m2]);
+    const types = [SyncRequestType.AssetsV2, SyncRequestType.StacksV1, SyncRequestType.AlbumAssetsV2];
+    await ctx.syncAckAll(ownerAuth, await ctx.syncStream(ownerAuth, types));
+
+    await ctx.get(PrivateModeRepository).markPrivate([members.p]);
+    const response = await ctx.syncStream(ownerAuth, types);
+
+    // The album stream writes the same asset row on the phone as AssetSync: if it sent the stack id of a stack the
+    // phone no longer has, the photo would drop out of the phone's timeline.
+    const ALBUM_ASSETS = new Set<string>([
+      SyncEntityType.AlbumAssetCreateV2,
+      SyncEntityType.AlbumAssetUpdateV2,
+      SyncEntityType.AlbumAssetBackfillV2,
+    ]);
+    const albumRows = response.filter(
+      ({ type, data }) => ALBUM_ASSETS.has(type) && (data as { id: string }).id === members.m2,
+    );
+    expect(albumRows.length).toBeGreaterThan(0);
+    for (const { data } of albumRows) {
+      expect(data).toMatchObject({ stackId: null });
+    }
+    expect(response.some(({ type }) => type === SyncEntityType.StackV1)).toBe(false);
+  });
+
   it('marking and unmarking re-send the stack and its members, and leave the stored primary', async () => {
     const { ctx, ownerAuth, world, name } = await sync();
     const types = [SyncRequestType.AssetsV2, SyncRequestType.StacksV1];
@@ -503,5 +538,115 @@ describe('stack stand-ins on phones', () => {
       .where('id', '=', id)
       .executeTakeFirstOrThrow();
     expect(name(stored.primaryAssetId)).toBe('p');
+  });
+});
+
+/*
+The stand-in follows the stack: when a member's trash state, visibility or date changes in a stack holding a private
+photo, phones get the stack again (the `asset_private_stand_in_update` trigger); the stand-in keeps the stack in the view
+its stored primary is in; and stacking from a stand-in merges the whole stack, as stacking from a primary does in
+Immich. Each mutation-checked once (trigger body emptied; visibility preference removed; `stackShownBy` reduced to
+Immich's `primaryAssetId IN`): the case below failed and its control passed.
+*/
+/** A stack of p (stored primary, private) and members a, b, c, an hour apart, all the owner's. */
+const seedOne = async (
+  ctx: MediumTestContext,
+  ownerId: string,
+  visibility: Partial<Record<string, AssetVisibility>> = {},
+) => {
+  const ids: Record<'p' | 'a' | 'b' | 'c', string> = { p: newUuid(), a: newUuid(), b: newUuid(), c: newUuid() };
+  let hour = 0;
+  for (const [label, id] of Object.entries(ids)) {
+    const taken = new Date(Date.UTC(2023, 5, 1, hour++));
+    await ctx.newAsset({
+      id,
+      ownerId,
+      fileCreatedAt: taken,
+      localDateTime: taken,
+      visibility: visibility[label] ?? AssetVisibility.Timeline,
+    });
+    await ctx.newExif({ assetId: id, make: 'Canon' });
+  }
+  const { stack } = await ctx.newStack({ ownerId }, [ids.p, ids.a, ids.b, ids.c]);
+  return { stack, ids };
+};
+
+describe('stack stand-ins follow changes', () => {
+  it('a trashed stand-in sends the stack again with the next one; a stack with nothing private is not sent', async () => {
+    const ctx = new SyncTestContext(database);
+    const { auth, user } = await ctx.newSyncAuthUser();
+    const { stack, ids } = await seedOne(ctx, user.id);
+    const control = await seedOne(ctx, user.id);
+    await ctx.database.insertInto('asset_private').values({ assetId: ids.p }).execute();
+    const types = [SyncRequestType.AssetsV2, SyncRequestType.StacksV1];
+    await ctx.syncAckAll(auth, await ctx.syncStream(auth, types));
+
+    await ctx.database
+      .updateTable('asset')
+      .set({ deletedAt: new Date(), status: AssetStatus.Trashed })
+      .where('id', 'in', [ids.a, control.ids.a])
+      .execute();
+    const events = await ctx.syncStream(auth, types);
+    const stacks = events
+      .filter(({ type }) => type === SyncEntityType.StackV1)
+      .map(({ data }) => data as { id: string; primaryAssetId: string });
+    expect(stacks).toEqual([expect.objectContaining({ id: stack.id, primaryAssetId: ids.b })]);
+  });
+
+  it("the stand-in keeps the stack in its stored primary's view: an archived member is not picked for the timeline", async () => {
+    const world = await seed();
+    const { stack, ids } = await seedOne(world.ctx, world.owner.id, { a: AssetVisibility.Archive });
+    await world.ctx.database.insertInto('asset_private').values({ assetId: ids.p }).execute();
+    const timeline = world.ctx.getService(TimelineService);
+    const request = {
+      bucketSize: TimeBucketSize.Month,
+      userId: world.owner.id,
+      withStacked: true,
+      visibility: AssetVisibility.Timeline,
+    };
+    const shown: Array<{ id: string; count: string | null }> = [];
+    for (const { timeBucket } of await timeline.getTimeBuckets(world.auths.ownerLocked, request)) {
+      const bucket = JSON.parse(await timeline.getTimeBucket(world.auths.ownerLocked, { ...request, timeBucket })) as {
+        id: string[];
+        stack: Array<[string, string] | null>;
+      };
+      for (const [index, id] of bucket.id.entries()) {
+        if (Object.values(ids).includes(id)) {
+          shown.push({ id, count: bucket.stack[index]?.[1] ?? null });
+        }
+      }
+    }
+    // b stands in (a is archived), with b and c to count.
+    expect(shown).toEqual([{ id: ids.b, count: '2' }]);
+    const byId = await world.ctx.getService(StackService).get(world.auths.ownerLocked, stack.id);
+    expect(byId.primaryAssetId).toBe(ids.b);
+  });
+
+  it('stacking a stand-in while locked merges its whole stack; stacking a member while unlocked takes only it', async () => {
+    const world = await seed();
+    const stacks = world.ctx.getService(StackService);
+    const members = async (stackId: string) =>
+      world.ctx.database
+        .selectFrom('asset')
+        .select('id')
+        .where('stackId', '=', stackId)
+        .execute()
+        .then((rows) => rows.map(({ id }) => id).toSorted());
+
+    const locked = await seedOne(world.ctx, world.owner.id);
+    await world.ctx.database.insertInto('asset_private').values({ assetId: locked.ids.p }).execute();
+    const { asset: x } = await world.ctx.newAsset({ ownerId: world.owner.id });
+    const merged = await stacks.create(world.auths.ownerLocked, { assetIds: [locked.ids.a, x.id] });
+    expect(await members(merged.id)).toEqual([...Object.values(locked.ids), x.id].toSorted());
+    await expect(members(locked.stack.id)).resolves.toEqual([]);
+
+    // Control: p is not private, so a is an ordinary member, and Immich takes it alone into the new stack.
+    const unlocked = await seedOne(world.ctx, world.owner.id);
+    const { asset: y } = await world.ctx.newAsset({ ownerId: world.owner.id });
+    const taken = await stacks.create(world.auths.ownerUnlocked, { assetIds: [unlocked.ids.a, y.id] });
+    expect(await members(taken.id)).toEqual([unlocked.ids.a, y.id].toSorted());
+    await expect(members(unlocked.stack.id)).resolves.toEqual(
+      [unlocked.ids.p, unlocked.ids.b, unlocked.ids.c].toSorted(),
+    );
   });
 });

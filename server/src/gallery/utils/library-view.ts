@@ -21,6 +21,8 @@ export type TimelineScopeOptions = LibraryViewOptions & {
   rows (`spaceAssetIdIn`, #1466). Set by `galleryTimeBucketOptions`.
   */
   wholeScope?: boolean;
+  /** Private mode: only the viewer's own private photos (the settings page's Show); none unless unlocked. */
+  isPrivate?: boolean;
 };
 
 /** #1038: the view narrows the caller's own photos: on the timeline, their own `userId` (album and space pages send none). */

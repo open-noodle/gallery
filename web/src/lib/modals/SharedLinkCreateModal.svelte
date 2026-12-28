@@ -1,5 +1,6 @@
 <script lang="ts">
   import SharedLinkFormFields from '#lib/components/SharedLinkFormFields.svelte';
+  import PrivateShareNotice from '#lib/gallery/private-mode/PrivateShareNotice.svelte';
   import { executeMutation } from '#lib/queries/client.ts';
   import { createSharedLinkMutation } from '#lib/queries/shared-link.query.ts';
   import { showSharedLinkQrCode } from '#lib/services/shared-link.service.ts';
@@ -96,6 +97,8 @@
       {$t('shared_link_excludes_other_owners', { values: { count: excludedCount } })}
     </div>
   {/if}
+
+  <PrivateShareNotice {albumId} {assetIds} kind="link" />
 
   <!--
     #1018: publishing someone else's photo is the caller's decision to make on their behalf, so it

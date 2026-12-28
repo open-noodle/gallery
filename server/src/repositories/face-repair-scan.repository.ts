@@ -3,6 +3,9 @@ import { InjectKysely } from 'nestjs-kysely';
 import { PostgresError } from 'postgres';
 import { SourceType } from 'src/enum.js';
 import { personDisplayName, trimPersonDisplayName } from 'src/gallery/utils/person-display-name.js';
+// Private mode: wherever this console leaves out the Locked Folder (`reviewableAssetVisibility`), it leaves out
+// private photos too (`notPrivateWhere(undefined)`): the admin never reads a face on one.
+import { notPrivateWhere } from 'src/gallery/utils/private-where.js';
 import { DB } from 'src/schema/index.js';
 import { FaceRepairScanTable } from 'src/schema/tables/face-repair-scan.table.js';
 import { FaceWithPhotoContext, reviewableAssetVisibility } from 'src/utils/face-review.js';
@@ -342,6 +345,7 @@ export class FaceRepairScanRepository {
         // eligibility read excludes locked/hidden assets; this read has to agree, or the policy holds only
         // until someone locks a photo.
         .where((eb) => reviewableAssetVisibility(eb as unknown as ExpressionBuilder<DB, keyof DB>))
+        .where(notPrivateWhere(undefined))
         .orderBy('ff.assetFaceId')
         .execute()
     );
@@ -382,6 +386,7 @@ export class FaceRepairScanRepository {
         // it a resolve could act on a face whose asset was locked after the scan. Dropping it silently is the
         // same self-correcting behaviour this query already applies to a face moved off its recorded person.
         .where((eb) => reviewableAssetVisibility(eb as unknown as ExpressionBuilder<DB, keyof DB>))
+        .where(notPrivateWhere(undefined))
         .orderBy('ff.assetFaceId')
         .execute()
     );

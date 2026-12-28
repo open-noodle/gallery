@@ -1,9 +1,10 @@
-import { Body, Controller, Get, Post, Put } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Put } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { Endpoint, HistoryBuilder } from 'src/decorators.js';
 import type { AuthDto } from 'src/dtos/auth.dto.js';
 import { ApiTag, Permission } from 'src/enum.js';
 import {
+  PrivateModeAlbumResponseDto,
   PrivateModeReleaseDto,
   PrivateModeResponseDto,
   PrivateModeUnlockDto,
@@ -11,6 +12,7 @@ import {
 } from 'src/gallery/dtos/private-mode.dto.js';
 import { PrivateModeService } from 'src/gallery/services/private-mode.service.js';
 import { Auth, Authenticated } from 'src/middleware/auth.guard.js';
+import { UUIDParamDto } from 'src/validation.js';
 
 // Private mode's own state (specs/2026-12-27-private-mode-design.md). Marking photos is `PUT /assets/private` in
 // GalleryAssetController.
@@ -64,6 +66,18 @@ export class PrivateModeController {
   })
   lockPrivateMode(@Auth() auth: AuthDto): Promise<PrivateModeResponseDto> {
     return this.service.lock(auth);
+  }
+
+  @Get('albums/:id')
+  @Authenticated({ permission: Permission.AlbumRead })
+  @Endpoint({
+    summary: 'Count private photos in an album',
+    description:
+      "How many of the user's own private photos are in the album, which a shared link to it and the users it is shared with never see. Only a login session gets it.",
+    history: new HistoryBuilder().added('v1').beta('v1'),
+  })
+  getAlbumPrivateCount(@Auth() auth: AuthDto, @Param() { id }: UUIDParamDto): Promise<PrivateModeAlbumResponseDto> {
+    return this.service.getAlbumPrivateCount(auth, id);
   }
 
   @Post('release')

@@ -1064,6 +1064,72 @@ from
 where
   "asset"."id" = $1
 
+-- AccessRepository.assetPrivate.getLinkAssetIdsSeenBy
+select
+  "shared_link_asset"."assetId"
+from
+  "shared_link_asset"
+  inner join "asset" on "asset"."id" = "shared_link_asset"."assetId"
+where
+  "shared_link_asset"."sharedLinkId" = $1
+  and "shared_link_asset"."assetId" in ($2)
+  and not exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "asset"."id"
+      and (
+        "asset"."ownerId" <> $3::uuid
+        or not exists (
+          select
+            1 as "unlocked"
+          from
+            "session_private_unlock"
+          where
+            "session_private_unlock"."sessionId" = $4::uuid
+            and (
+              "session_private_unlock"."expiresAt" is null
+              or "session_private_unlock"."expiresAt" > now()
+            )
+        )
+      )
+  )
+
+-- AccessRepository.assetPrivate.isAlbumPhotoFor
+select
+  "album_asset"."assetId"
+from
+  "album_asset"
+  inner join "asset" on "asset"."id" = "album_asset"."assetId"
+where
+  "album_asset"."albumId" = $1
+  and "album_asset"."assetId" = $2
+  and not exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "asset"."id"
+      and (
+        "asset"."ownerId" <> $3::uuid
+        or not exists (
+          select
+            1 as "unlocked"
+          from
+            "session_private_unlock"
+          where
+            "session_private_unlock"."sessionId" = $4::uuid
+            and (
+              "session_private_unlock"."expiresAt" is null
+              or "session_private_unlock"."expiresAt" > now()
+            )
+        )
+      )
+  )
+
 -- AccessRepository.assetPrivate.getDeniedIds
 select
   "asset"."id"

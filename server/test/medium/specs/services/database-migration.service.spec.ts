@@ -716,6 +716,8 @@ describe('private photos on the way back', { timeout: 60_000 }, () => {
       await repo.runMigrations();
       const { read } = await seedPrivatePhotos(db);
       const before = await read();
+      // The stand-in triggers go back freely: they hold no data. Then the private flag refuses.
+      expect(await repo.revertLastMigration()).toBe('1802410000000-AddPrivateStandInTouch');
       const galleryBefore = await ledgerNames(db, 'gallery_migrations');
       expect(galleryBefore.at(-1)).toBe('1802400000000-AddPrivateMode');
 

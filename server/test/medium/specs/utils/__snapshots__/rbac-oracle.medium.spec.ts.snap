@@ -33452,6 +33452,194 @@ exports[`viewer-scope RBAC oracle > stack children: asset detail and stacks by i
 }
 `;
 
+exports[`viewer-scope RBAC oracle > stack children: asset detail and stacks by id 2`] = `
+{
+  "albumEditor": {
+    "byId": {
+      "stack": "error:BadRequestException",
+      "withPrivateMember": "error:BadRequestException",
+      "withPrivatePrimary": "error:BadRequestException",
+    },
+    "detail": [
+      "ownAsset in stack: primary stackAsset of 2",
+    ],
+  },
+  "albumLink": {
+    "byId": {
+      "stack": "error:BadRequestException",
+      "withPrivateMember": "error:BadRequestException",
+      "withPrivatePrimary": "error:BadRequestException",
+    },
+    "detail": [
+      "ownAsset in stack: primary stackAsset of 2",
+    ],
+  },
+  "albumViewer": {
+    "byId": {
+      "stack": "error:BadRequestException",
+      "withPrivateMember": "error:BadRequestException",
+      "withPrivatePrimary": "error:BadRequestException",
+    },
+    "detail": [
+      "ownAsset in stack: primary stackAsset of 2",
+    ],
+  },
+  "individualLink": {
+    "byId": {
+      "stack": "error:BadRequestException",
+      "withPrivateMember": "error:BadRequestException",
+      "withPrivatePrimary": "error:BadRequestException",
+    },
+    "detail": [
+      "ownAsset in stack: primary stackAsset of 2",
+    ],
+  },
+  "owner": {
+    "byId": {
+      "stack": {
+        "assets": [
+          "ownAsset*",
+          "stackAsset",
+        ],
+        "primary": "stackAsset",
+      },
+      "withPrivateMember": "error:BadRequestException",
+      "withPrivatePrimary": "error:BadRequestException",
+    },
+    "detail": [
+      "ownAsset in stack: primary stackAsset of 2",
+      "stackAsset in stack: primary stackAsset of 2",
+    ],
+  },
+  "ownerElevated": {
+    "byId": {
+      "stack": {
+        "assets": [
+          "ownAsset*",
+          "stackAsset",
+        ],
+        "primary": "stackAsset",
+      },
+      "withPrivateMember": "error:BadRequestException",
+      "withPrivatePrimary": "error:BadRequestException",
+    },
+    "detail": [
+      "ownAsset in stack: primary stackAsset of 2",
+      "stackAsset in stack: primary stackAsset of 2",
+    ],
+  },
+  "ownerPrivateUnlocked": {
+    "byId": {
+      "stack": {
+        "assets": [
+          "ownAsset*",
+          "stackAsset",
+        ],
+        "primary": "stackAsset",
+      },
+      "withPrivateMember": {
+        "assets": [
+          "openStackPrimary",
+          "privateModeStackMember",
+        ],
+        "primary": "openStackPrimary",
+      },
+      "withPrivatePrimary": {
+        "assets": [
+          "openStackMember",
+          "privateModeStackPrimary",
+        ],
+        "primary": "privateModeStackPrimary",
+      },
+    },
+    "detail": [
+      "openStackMember in privatePrimaryStack: primary privateModeStackPrimary of 2",
+      "openStackPrimary in privateMemberStack: primary openStackPrimary of 2",
+      "ownAsset in stack: primary stackAsset of 2",
+      "privateModeStackMember in privateMemberStack: primary openStackPrimary of 2",
+      "privateModeStackPrimary in privatePrimaryStack: primary privateModeStackPrimary of 2",
+      "stackAsset in stack: primary stackAsset of 2",
+    ],
+  },
+  "partner": {
+    "byId": {
+      "stack": "error:BadRequestException",
+      "withPrivateMember": "error:BadRequestException",
+      "withPrivatePrimary": "error:BadRequestException",
+    },
+    "detail": [
+      "ownAsset in stack: primary stackAsset of 2",
+      "stackAsset in stack: primary stackAsset of 2",
+    ],
+  },
+  "spaceAlbumLink": {
+    "byId": {
+      "stack": "error:BadRequestException",
+      "withPrivateMember": "error:BadRequestException",
+      "withPrivatePrimary": "error:BadRequestException",
+    },
+    "detail": [],
+  },
+  "spaceEditor": {
+    "byId": {
+      "stack": "error:BadRequestException",
+      "withPrivateMember": "error:BadRequestException",
+      "withPrivatePrimary": "error:BadRequestException",
+    },
+    "detail": [],
+  },
+  "spaceLink": {
+    "byId": {
+      "stack": "error:BadRequestException",
+      "withPrivateMember": "error:BadRequestException",
+      "withPrivatePrimary": "error:BadRequestException",
+    },
+    "detail": [],
+  },
+  "spaceViewer": {
+    "byId": {
+      "stack": "error:BadRequestException",
+      "withPrivateMember": "error:BadRequestException",
+      "withPrivatePrimary": "error:BadRequestException",
+    },
+    "detail": [],
+  },
+  "spaceViewerOff": {
+    "byId": {
+      "stack": "error:BadRequestException",
+      "withPrivateMember": "error:BadRequestException",
+      "withPrivatePrimary": "error:BadRequestException",
+    },
+    "detail": [],
+  },
+  "stockOwner": {
+    "byId": {
+      "stack": {
+        "assets": [
+          "ownAsset*",
+          "stackAsset",
+        ],
+        "primary": "stackAsset",
+      },
+      "withPrivateMember": "error:BadRequestException",
+      "withPrivatePrimary": "error:BadRequestException",
+    },
+    "detail": [
+      "ownAsset in stack: primary stackAsset of 2",
+      "stackAsset in stack: primary stackAsset of 2",
+    ],
+  },
+  "stranger": {
+    "byId": {
+      "stack": "error:BadRequestException",
+      "withPrivateMember": "error:BadRequestException",
+      "withPrivatePrimary": "error:BadRequestException",
+    },
+    "detail": [],
+  },
+}
+`;
+
 exports[`viewer-scope RBAC oracle > tag writes 1`] = `
 {
   "albumEditor": {

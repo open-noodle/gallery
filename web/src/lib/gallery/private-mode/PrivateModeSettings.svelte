@@ -9,6 +9,7 @@
     isUnlockChoiceAllowed,
     privateMode,
   } from '#lib/gallery/private-mode/private-mode.svelte.ts';
+  import { PRIVATE_PHOTOS_PATH } from '#lib/gallery/private-mode/private-photos-route.ts';
   import { getAuthStatusQuery } from '#lib/queries/auth.query.ts';
   import { createQuery } from '#lib/queries/client.ts';
   import { handleError } from '#lib/utils/handle-error.ts';
@@ -96,7 +97,13 @@
     return minutes === 60 ? $t('private_mode_one_hour') : $t('private_mode_minutes_short', { values: { minutes } });
   };
 
-  const setUnlockMinutes = (unlockMinutes: number | null) => run(() => privateMode.update({ unlockMinutes }));
+  // How long an unlock lasts is part of the lock, so changing it takes the PIN, like turning private mode off.
+  const setUnlockMinutes = async (unlockMinutes: number | null) => {
+    if (!privateMode.unlocked && !(await modalManager.show(PrivateModeUnlockModal, {}))) {
+      return;
+    }
+    await run(() => privateMode.update({ unlockMinutes }));
+  };
 </script>
 
 {#if current}
@@ -152,12 +159,20 @@
             {/if}
           </div>
 
-          <div
-            class="flex items-center gap-2 rounded-full bg-gray-200 px-4 py-2 text-sm dark:bg-gray-700"
-            data-testid="private-mode-count"
-          >
+          <div class="flex items-center gap-2 rounded-full bg-gray-200 px-4 py-2 text-sm dark:bg-gray-700">
             <Icon icon={mdiLockOutline} size="16" aria-hidden />
-            {$t('private_mode_marked_count', { values: { count: current.privateCount } })}
+            <span class="grow" data-testid="private-mode-count">
+              {$t('private_mode_marked_count', { values: { count: current.privateCount } })}
+            </span>
+            {#if current.privateCount > 0}
+              <a
+                href={PRIVATE_PHOTOS_PATH}
+                class="font-medium text-primary hover:underline"
+                data-testid="private-mode-show-marked"
+              >
+                {$t('private_mode_show_marked')}
+              </a>
+            {/if}
           </div>
 
           <Text size="tiny" color="muted" class="rounded-xl border px-3 py-2">

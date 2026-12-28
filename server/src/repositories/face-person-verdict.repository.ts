@@ -4,6 +4,7 @@ import { InjectKysely } from 'nestjs-kysely';
 import { DummyValue, GenerateSql } from 'src/decorators.js';
 import { personDisplayName } from 'src/gallery/utils/person-display-name.js';
 import { personIdentityId, personIsPet } from 'src/gallery/utils/person-sidecar.js';
+import { notPrivateWhere, type PrivateViewer } from 'src/gallery/utils/private-where.js';
 import { DB } from 'src/schema/index.js';
 import { FacePersonVerdictSource } from 'src/schema/tables/face-person-verdict.table.js';
 import { reviewableAssetVisibility } from 'src/utils/face-review.js';
@@ -117,7 +118,7 @@ export class FacePersonVerdictRepository {
   // is scoped to this one private helper.
   private applyPendingEligibility<T extends SelectQueryBuilder<any, any, any>>(
     qb: T,
-    opts: { maxDistance: number; suggestionMaxDistance: number },
+    opts: { maxDistance: number; suggestionMaxDistance: number; privateViewer?: PrivateViewer },
   ): T {
     // Cast at the return edge, not the parameter: TypeScript resolves `.where()` on a bare `T` via its
     // constraint, collapsing the result to `SelectQueryBuilder<any, any, any>` — chaining `.where()` never
@@ -132,6 +133,9 @@ export class FacePersonVerdictRepository {
         .where('asset.deletedAt', 'is', null)
         .where('asset.isOffline', 'is', false)
         .where((eb) => reviewableAssetVisibility(eb as unknown as ExpressionBuilder<DB, keyof DB>))
+        // Private mode: a face on a private photo is suggested only to its owner's unlocked session, as the
+        // Locked Folder's are never suggested (no viewer: none at all).
+        .where(notPrivateWhere(opts.privateViewer))
         // D3 self-heal: a face already placed by a human (any identity — owner-agnostic) never stays pending,
         // even if the write path that settled it didn't drain this row.
         .where((eb) =>
@@ -187,7 +191,7 @@ export class FacePersonVerdictRepository {
   async claimPending(
     personGroupId: string,
     assetFaceId: string,
-    opts: { maxDistance: number; suggestionMaxDistance: number },
+    opts: { maxDistance: number; suggestionMaxDistance: number; privateViewer?: PrivateViewer },
     db: Kysely<DB> | Transaction<DB> = this.db,
   ): Promise<number> {
     const eligibleIds = this.excludeNegativeVerdict(
@@ -221,7 +225,7 @@ export class FacePersonVerdictRepository {
   async claimPendingForSpacePerson(
     spacePersonId: string,
     assetFaceId: string,
-    opts: { maxDistance: number; suggestionMaxDistance: number },
+    opts: { maxDistance: number; suggestionMaxDistance: number; privateViewer?: PrivateViewer },
     db: Kysely<DB> | Transaction<DB> = this.db,
   ): Promise<number> {
     const eligibleIds = this.excludeNegativeVerdict(
@@ -648,7 +652,13 @@ export class FacePersonVerdictRepository {
   })
   async getPendingForPerson(
     personGroupId: string,
-    opts: { maxDistance: number; suggestionMaxDistance: number; page: number; size: number },
+    opts: {
+      maxDistance: number;
+      suggestionMaxDistance: number;
+      page: number;
+      size: number;
+      privateViewer?: PrivateViewer;
+    },
   ) {
     // Read gate: feature disabled when suggestion band is empty
     if (opts.suggestionMaxDistance <= opts.maxDistance) {
@@ -733,7 +743,13 @@ export class FacePersonVerdictRepository {
   async getPendingForSpacePerson(
     spaceId: string,
     spacePersonId: string,
-    opts: { maxDistance: number; suggestionMaxDistance: number; page: number; size: number },
+    opts: {
+      maxDistance: number;
+      suggestionMaxDistance: number;
+      page: number;
+      size: number;
+      privateViewer?: PrivateViewer;
+    },
   ) {
     if (opts.suggestionMaxDistance <= opts.maxDistance) {
       return { total: 0, items: [] };
@@ -834,7 +850,7 @@ export class FacePersonVerdictRepository {
     spaceId: string,
     spacePersonId: string,
     assetFaceId: string,
-    opts: { maxDistance: number; suggestionMaxDistance: number },
+    opts: { maxDistance: number; suggestionMaxDistance: number; privateViewer?: PrivateViewer },
   ): Promise<boolean> {
     if (opts.suggestionMaxDistance <= opts.maxDistance) {
       return false;
@@ -894,8 +910,10 @@ export class FacePersonVerdictRepository {
   // row itself is not currently shown (tombstoned, invisible) must not be a valid verdict target either.
   // Used to gate space reject/ignore so a drained-but-still-reachable face can still be resolved (no silent
   // no-op), while a face whose asset has genuinely left the space, or is no longer reviewable, is refused.
+  // Private mode: a face on a private photo is reachable only for its owner's unlocked session (no viewer: never),
+  // as one on a Locked photo is for no one.
   @GenerateSql({ params: [DummyValue.UUID, DummyValue.UUID] })
-  async isFaceReachableInSpace(spaceId: string, assetFaceId: string): Promise<boolean> {
+  async isFaceReachableInSpace(spaceId: string, assetFaceId: string, privateViewer?: PrivateViewer): Promise<boolean> {
     const row = await this.db
       .selectFrom('asset_face')
       .innerJoin('asset', 'asset.id', 'asset_face.assetId')
@@ -906,6 +924,7 @@ export class FacePersonVerdictRepository {
       .where('asset.deletedAt', 'is', null)
       .where('asset.isOffline', 'is', false)
       .where((eb) => reviewableAssetVisibility(eb))
+      .where(notPrivateWhere(privateViewer))
       .where((eb) =>
         eb.or(
           spaceAssetPathBranches(eb as unknown as ExpressionBuilder<DB, keyof DB>, {
@@ -930,9 +949,12 @@ export class FacePersonVerdictRepository {
   
   Scoped to the OWNER's `person.isHidden`. A space person's own `isHidden` is a separate
   concern handled by the read's projection filter.
+
+  Private mode: a face on a private photo is assignable only by its owner's unlocked session, as
+  `isFaceReachableInSpace`.
   */
   @GenerateSql({ params: [DummyValue.UUID, DummyValue.UUID] })
-  async isFaceAssignableInSpace(spaceId: string, assetFaceId: string): Promise<boolean> {
+  async isFaceAssignableInSpace(spaceId: string, assetFaceId: string, privateViewer?: PrivateViewer): Promise<boolean> {
     const row = await this.db
       .selectFrom('asset_face')
       .innerJoin('asset', 'asset.id', 'asset_face.assetId')
@@ -944,6 +966,7 @@ export class FacePersonVerdictRepository {
       .where('asset.deletedAt', 'is', null)
       .where('asset.isOffline', 'is', false)
       .where((eb) => reviewableAssetVisibility(eb))
+      .where(notPrivateWhere(privateViewer))
       .where((eb) => eb.or([eb('person.personGroupId', 'is', null), eb('person.isHidden', '=', false)]))
       .where((eb) =>
         eb.or(

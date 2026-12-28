@@ -40,6 +40,27 @@ set
   "expiresAt" = $3,
   "createdAt" = now()
 
+-- PrivateModeRepository.capUnlocks
+update "session_private_unlock"
+set
+  "expiresAt" = greatest(
+    "session_private_unlock"."createdAt" + make_interval(mins => $1),
+    now()
+  )
+from
+  "session"
+where
+  "session"."id" = "session_private_unlock"."sessionId"
+  and (
+    "session_private_unlock"."expiresAt" is null
+    or "session_private_unlock"."expiresAt" > greatest(
+      "session_private_unlock"."createdAt" + make_interval(mins => $2),
+      now()
+    )
+  )
+returning
+  "session"."userId"
+
 -- PrivateModeRepository.lock
 delete from "session_private_unlock"
 where
@@ -74,7 +95,45 @@ from
   "asset"
 where
   "asset"."ownerId" = $1::uuid
-  and "asset"."visibility" != $2
+  and (
+    "asset"."visibility" != $2
+    or not exists (
+      select
+        "still"."id"
+      from
+        "asset" as "still"
+      where
+        "still"."livePhotoVideoId" = "asset"."id"
+        and not not exists (
+          select
+            1 as "private"
+          from
+            "asset_private"
+          where
+            "asset_private"."assetId" = "still"."id"
+        )
+    )
+  )
+  and not not exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "asset"."id"
+  )
+
+-- PrivateModeRepository.countPrivateInAlbum
+select
+  count(*) as "count"
+from
+  "album_asset"
+  inner join "asset" on "asset"."id" = "album_asset"."assetId"
+where
+  "album_asset"."albumId" = $1::uuid
+  and "asset"."ownerId" = $2::uuid
+  and "asset"."deletedAt" is null
+  and "asset"."visibility" in ($3, $4)
   and not not exists (
     select
       1 as "private"
@@ -107,7 +166,25 @@ select
 from
   "asset"
 where
-  "asset"."visibility" != $1
+  (
+    "asset"."visibility" != $1
+    or not exists (
+      select
+        "still"."id"
+      from
+        "asset" as "still"
+      where
+        "still"."livePhotoVideoId" = "asset"."id"
+        and not not exists (
+          select
+            1 as "private"
+          from
+            "asset_private"
+          where
+            "asset_private"."assetId" = "still"."id"
+        )
+    )
+  )
   and not not exists (
     select
       1 as "private"

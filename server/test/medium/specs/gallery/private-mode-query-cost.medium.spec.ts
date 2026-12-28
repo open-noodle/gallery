@@ -7,6 +7,9 @@ check on a timeline-shaped query, so a rewrite of the helper that loses the anti
 
 The session lookup inside the viewer form is uncorrelated, so it plans as an InitPlan, run once per query; an InitPlan
 is fine, a SubPlan is not.
+
+A control plans the rejected `OR` form on the same query and must find the per-row SubPlan, so the test can tell the
+two shapes apart: it is what a rewrite of the helper into that form would show.
 */
 import { Kysely, sql } from 'kysely';
 import { AssetVisibility } from 'src/enum.js';
@@ -55,14 +58,18 @@ beforeAll(async () => {
   await sql`ANALYZE "asset", "asset_private", "session_private_unlock"`.execute(db);
 });
 
-const planFor = async (viewer: PrivateViewer | undefined) => {
+/** The rejected form: not private, OR the owner on an unlocked session. Same rows, a per-row subplan. */
+const orForm = (viewer: { userId: string; sessionId: string }) =>
+  sql<boolean>`(NOT EXISTS (SELECT 1 FROM "asset_private" p WHERE p."assetId" = "asset"."id") OR ("asset"."ownerId" = ${viewer.userId} AND EXISTS (SELECT 1 FROM "session_private_unlock" u WHERE u."sessionId" = ${viewer.sessionId})))`;
+
+const planFor = async (viewer: PrivateViewer | undefined, form: 'check' | 'or' = 'check') => {
   const query = db
     .selectFrom('asset')
     .select(['asset.id', 'asset.fileCreatedAt'])
     .where('asset.ownerId', '=', ownerId)
     .where('asset.visibility', '=', AssetVisibility.Timeline)
     .where('asset.deletedAt', 'is', null)
-    .where((eb) => notPrivateFor(eb, viewer))
+    .where((eb) => (form === 'or' && viewer && 'sessionId' in viewer ? orForm(viewer) : notPrivateFor(eb, viewer)))
     .orderBy('asset.fileCreatedAt', 'desc')
     .compile();
   const { rows } = await sql<{ 'QUERY PLAN': [{ Plan: PlanNode }] }>`EXPLAIN (FORMAT JSON) ${sql.raw(
@@ -85,5 +92,11 @@ describe('private check plan shape', () => {
     const plan = await planFor(viewers[viewer]());
     expect(plan.some((node) => node['Join Type'] === 'Anti')).toBe(true);
     expect(plan.filter((node) => node['Subplan Name']?.startsWith('SubPlan'))).toEqual([]);
+  });
+
+  it('the rejected OR form, as a control: a per-row subplan, no anti-join', async () => {
+    const plan = await planFor(viewers.owner(), 'or');
+    expect(plan.some((node) => node['Join Type'] === 'Anti')).toBe(false);
+    expect(plan.some((node) => node['Subplan Name']?.startsWith('SubPlan'))).toBe(true);
   });
 });

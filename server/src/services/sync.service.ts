@@ -156,7 +156,7 @@ export class SyncService extends BaseService {
 
     const { nowId } = await this.syncCheckpointRepository.getNow(trx);
     const forkAwareClient = GallerySyncStreams.isForkAwareClient(dto);
-    const options: SyncQueryOptions = { trx, nowId, userId: auth.user.id, forkAwareClient };
+    const options: SyncQueryOptions = { trx, nowId, userId: auth.user.id, forkAwareClient, sessionId };
 
     const handlers: Record<SyncRequestType, () => Promise<void>> = {
       [SyncRequestType.AuthUsersV1]: () => this.syncAuthUsersV1(options, response, checkpointMap),

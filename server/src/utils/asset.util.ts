@@ -6,6 +6,7 @@ import { UploadFieldName } from 'src/dtos/asset-media.dto.js';
 import { AuthDto } from 'src/dtos/auth.dto.js';
 import { AssetEditActionItem } from 'src/dtos/editing.dto.js';
 import { AssetFileType, AssetType, AssetVisibility, Permission } from 'src/enum.js';
+import { withoutPrivateHidden } from 'src/gallery/utils/access-private.js';
 import { AuthRequest } from 'src/middleware/auth.guard.js';
 import { AccessRepository } from 'src/repositories/access.repository.js';
 import { AssetRepository } from 'src/repositories/asset.repository.js';
@@ -38,7 +39,7 @@ export const addAssets = async (
   dto: { parentId: string; assetIds: string[]; permission: Permission },
 ) => {
   const { access, bulk } = repositories;
-  const existingAssetIds = await bulk.getAssetIds(dto.parentId, dto.assetIds);
+  const existingAssetIds = await withoutPrivateHidden(access, auth, await bulk.getAssetIds(dto.parentId, dto.assetIds));
   const notPresentAssetIds = dto.assetIds.filter((id) => !existingAssetIds.has(id));
   const allowedAssetIds = await checkAccess(access, {
     auth,
@@ -81,7 +82,7 @@ export const removeAssets = async (
 
   // check if the user can always remove from the parent album, memory, etc.
   const canAlwaysRemove = await checkAccess(access, { auth, permission: dto.canAlwaysRemove, ids: [dto.parentId] });
-  const existingAssetIds = await bulk.getAssetIds(dto.parentId, dto.assetIds);
+  const existingAssetIds = await withoutPrivateHidden(access, auth, await bulk.getAssetIds(dto.parentId, dto.assetIds));
   const allowedAssetIds = canAlwaysRemove.has(dto.parentId)
     ? existingAssetIds
     : await checkAccess(access, { auth, permission: Permission.AssetShare, ids: existingAssetIds });

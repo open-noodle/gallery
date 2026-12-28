@@ -116,7 +116,51 @@ select
     "asset"."duration"
   ) as "duration",
   "asset"."livePhotoVideoId",
-  "asset"."stackId",
+  case
+    when (
+      exists (
+        (
+          select
+            1 as "one"
+          from
+            "asset" as "member"
+          where
+            "member"."stackId" = "asset"."stackId"
+            and "member"."deletedAt" is null
+            and "member"."visibility" in ('timeline', 'archive')
+            and not not exists (
+              select
+                1 as "private"
+              from
+                "asset_private"
+              where
+                "asset_private"."assetId" = "member"."id"
+            )
+        )
+      )
+      and (
+        (
+          select
+            count(*) as "count"
+          from
+            "asset" as "member"
+          where
+            "member"."stackId" = "asset"."stackId"
+            and "member"."deletedAt" is null
+            and "member"."visibility" in ('timeline', 'archive')
+            and not exists (
+              select
+                1 as "private"
+              from
+                "asset_private"
+              where
+                "asset_private"."assetId" = "member"."id"
+            )
+        )
+      ) < 2
+    ) then null
+    else "asset"."stackId"
+  end as "stackId",
   "asset"."libraryId",
   "asset"."width",
   "asset"."height",
@@ -171,7 +215,51 @@ select
     "asset"."duration"
   ) as "duration",
   "asset"."livePhotoVideoId",
-  "asset"."stackId",
+  case
+    when (
+      exists (
+        (
+          select
+            1 as "one"
+          from
+            "asset" as "member"
+          where
+            "member"."stackId" = "asset"."stackId"
+            and "member"."deletedAt" is null
+            and "member"."visibility" in ('timeline', 'archive')
+            and not not exists (
+              select
+                1 as "private"
+              from
+                "asset_private"
+              where
+                "asset_private"."assetId" = "member"."id"
+            )
+        )
+      )
+      and (
+        (
+          select
+            count(*) as "count"
+          from
+            "asset" as "member"
+          where
+            "member"."stackId" = "asset"."stackId"
+            and "member"."deletedAt" is null
+            and "member"."visibility" in ('timeline', 'archive')
+            and not exists (
+              select
+                1 as "private"
+              from
+                "asset_private"
+              where
+                "asset_private"."assetId" = "member"."id"
+            )
+        )
+      ) < 2
+    ) then null
+    else "asset"."stackId"
+  end as "stackId",
   "asset"."libraryId",
   "asset"."width",
   "asset"."height",
@@ -228,7 +316,51 @@ select
     "asset"."duration"
   ) as "duration",
   "asset"."livePhotoVideoId",
-  "asset"."stackId",
+  case
+    when (
+      exists (
+        (
+          select
+            1 as "one"
+          from
+            "asset" as "member"
+          where
+            "member"."stackId" = "asset"."stackId"
+            and "member"."deletedAt" is null
+            and "member"."visibility" in ('timeline', 'archive')
+            and not not exists (
+              select
+                1 as "private"
+              from
+                "asset_private"
+              where
+                "asset_private"."assetId" = "member"."id"
+            )
+        )
+      )
+      and (
+        (
+          select
+            count(*) as "count"
+          from
+            "asset" as "member"
+          where
+            "member"."stackId" = "asset"."stackId"
+            and "member"."deletedAt" is null
+            and "member"."visibility" in ('timeline', 'archive')
+            and not exists (
+              select
+                1 as "private"
+              from
+                "asset_private"
+              where
+                "asset_private"."assetId" = "member"."id"
+            )
+        )
+      ) < 2
+    ) then null
+    else "asset"."stackId"
+  end as "stackId",
   "asset"."libraryId",
   "asset"."width",
   "asset"."height",
@@ -448,17 +580,14 @@ select
 from
   "asset_private"
   inner join "album_asset" on "album_asset"."assetId" = "asset_private"."assetId"
+  inner join "album_user" on "album_user"."albumId" = "album_asset"."albumId"
+  and "album_user"."userId" = $4::uuid
 where
-  "asset_private"."createId" < $4
-  and "asset_private"."createId" > $5
-  and "album_asset"."albumId" in (
-    select
-      "album_user"."albumId" as "id"
-    from
-      "album_user"
-    where
-      "album_user"."userId" = $6
-  )
+  "asset_private"."createId" < $5
+  and "asset_private"."createId" > $6
+  and true
+  and "asset_private"."createId" > immich_uuid_v7 ("album_asset"."createdAt" - interval '1 second')
+  and "asset_private"."createId" > immich_uuid_v7 ("album_user"."createdAt" - interval '1 second')
 order by
   "id" asc
 
@@ -1247,13 +1376,31 @@ from
 where
   "asset_private"."createId" < $4
   and "asset_private"."createId" > $5
-  and "asset"."ownerId" in (
-    select
-      "sharedById"
-    from
-      "partner"
-    where
-      "sharedWithId" = $6
+  and "asset"."ownerId" != $6::uuid
+  and true
+  and (
+    exists (
+      select
+        1 as "one"
+      from
+        "partner"
+      where
+        "partner"."sharedById" = "asset"."ownerId"
+        and "partner"."sharedWithId" = $7::uuid
+        and "asset_private"."createId" > immich_uuid_v7 ("partner"."createdAt" - interval '1 second')
+    )
+    or exists (
+      select
+        1 as "one"
+      from
+        "album_asset"
+        inner join "album_user" on "album_user"."albumId" = "album_asset"."albumId"
+      where
+        "album_asset"."assetId" = "asset_private"."assetId"
+        and "album_user"."userId" = $8::uuid
+        and "asset_private"."createId" > immich_uuid_v7 ("album_asset"."createdAt" - interval '1 second')
+        and "asset_private"."createId" > immich_uuid_v7 ("album_user"."createdAt" - interval '1 second')
+    )
   )
 order by
   "id" asc
@@ -1521,6 +1668,19 @@ select
               "asset_private"."assetId" = "member"."id"
           )
         order by
+          case
+            when "member"."visibility" = (
+              (
+                select
+                  "stored"."visibility"
+                from
+                  "asset" as "stored"
+                where
+                  "stored"."id" = "stack"."primaryAssetId"
+              )
+            ) then 0
+            else 1
+          end,
           "member"."fileCreatedAt" asc,
           "member"."id" asc
         limit
@@ -1615,6 +1775,19 @@ select
               "asset_private"."assetId" = "member"."id"
           )
         order by
+          case
+            when "member"."visibility" = (
+              (
+                select
+                  "stored"."visibility"
+                from
+                  "asset" as "stored"
+                where
+                  "stored"."id" = "stack"."primaryAssetId"
+              )
+            ) then 0
+            else 1
+          end,
           "member"."fileCreatedAt" asc,
           "member"."id" asc
         limit
@@ -1763,6 +1936,19 @@ select
               "asset_private"."assetId" = "member"."id"
           )
         order by
+          case
+            when "member"."visibility" = (
+              (
+                select
+                  "stored"."visibility"
+                from
+                  "asset" as "stored"
+                where
+                  "stored"."id" = "stack"."primaryAssetId"
+              )
+            ) then 0
+            else 1
+          end,
           "member"."fileCreatedAt" asc,
           "member"."id" asc
         limit

@@ -4,6 +4,7 @@
   import type { AssetResponseDto } from '@immich/sdk';
   import { Icon, Text } from '@immich/ui';
   import { mdiLock } from '@mdi/js';
+  import { onMount } from 'svelte';
   import { t } from 'svelte-i18n';
 
   /** The info panel's "Marked private" on the owner's private photo. Rendered by `DetailPanel.svelte`. */
@@ -12,6 +13,9 @@
   };
 
   let { asset }: Props = $props();
+
+  // Pages without the top bar (an album, a person) have no lock ring to start it; once is enough, later calls do nothing.
+  onMount(() => privateMode.load());
 
   const shown = $derived(
     privateMode.available &&

@@ -326,6 +326,8 @@ const VIS_ALLOWLIST: Record<string, string> = {
   // person fields only; the faces themselves go through SharedSpaceAssetFaceSync, which is gated.
   'space-people-sync.repository.ts::getUpserts':
     'space person rows and { spaceId, personId, assetFaceId } links; no asset data',
+  'space-people-sync.repository.ts::getDeletes':
+    'audit rows (the ids of a removed space person, face link or alias); no asset data',
   // #1041: resolves WHICH spaces/albums/libraries the caller has hidden from their own timeline.
   // Returns id lists used to build a subtraction predicate; it never selects from `asset`, so
   // there is no asset content for a visibility gate to protect. The gate belongs on the timeline

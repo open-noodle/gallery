@@ -47,3 +47,76 @@ export const user_pin_code_private_lock = registerFunction({
       RETURN NULL;
     END`,
 });
+
+// Stand-ins on phones follow the photos they are chosen from (specs/2026-12-27-private-mode-design.md, "Counts and
+// covers"). A stack holding a private photo shows a stand-in primary, an album or Space whose stored cover is private a
+// stand-in cover, each chosen when read from the members' trash state, visibility, date and so on. Phones re-read a row
+// only when its updateId moves, so when one of those changes on a photo, or the photo is deleted, the rows it may stand
+// in for are touched: the stack and its other members (the stack may fold or unfold), the albums and Spaces holding it,
+// directly, through a linked library or through a Space album. Nothing is done on a server with no private photo, nor
+// for stacks, albums and Spaces with nothing private chosen in them: those are Immich's own. On delete (before it, while
+// the links are still there) other photos are not touched: a statement deleting several photos would then delete rows
+// its own trigger had changed, which Postgres refuses: asset_private_stand_in_deleted does that after the statement.
+export const asset_private_stand_in_touch = registerFunction({
+  name: 'asset_private_stand_in_touch',
+  returnType: 'TRIGGER',
+  language: 'PLPGSQL',
+  body: `
+    DECLARE
+      photo uuid := OLD."id";
+      stacks uuid[] := ARRAY[OLD."stackId"];
+      libraries uuid[] := ARRAY[OLD."libraryId"];
+    BEGIN
+      IF EXISTS (SELECT 1 FROM "asset_private") THEN
+        IF TG_OP = 'UPDATE' THEN
+          stacks := stacks || NEW."stackId";
+          libraries := libraries || NEW."libraryId";
+        END IF;
+        WITH touched AS (
+          UPDATE "stack" s SET "updatedAt" = clock_timestamp()
+          WHERE s."id" = ANY(stacks)
+            AND EXISTS (SELECT 1 FROM "asset" m INNER JOIN "asset_private" p ON p."assetId" = m."id" WHERE m."stackId" = s."id")
+          RETURNING s."id"
+        )
+        UPDATE "asset" SET "updatedAt" = clock_timestamp()
+        WHERE TG_OP = 'UPDATE' AND "stackId" IN (SELECT "id" FROM touched) AND "id" <> photo;
+        UPDATE "album" SET "updatedAt" = clock_timestamp()
+        WHERE "albumThumbnailAssetId" IN (SELECT "assetId" FROM "asset_private")
+          AND "id" IN (SELECT "albumId" FROM "album_asset" WHERE "assetId" = photo);
+        UPDATE "shared_space" SET "updatedAt" = clock_timestamp()
+        WHERE "thumbnailAssetId" IN (SELECT "assetId" FROM "asset_private")
+          AND "id" IN (
+            SELECT "spaceId" FROM "shared_space_asset" WHERE "assetId" = photo
+            UNION SELECT "spaceId" FROM "shared_space_library" WHERE "libraryId" = ANY(libraries)
+            UNION SELECT l."spaceId" FROM "shared_space_album" l
+              INNER JOIN "album_asset" a ON a."albumId" = l."albumId" WHERE a."assetId" = photo
+            UNION SELECT "spaceId" FROM "album_space_asset" WHERE "assetId" = photo
+          );
+      END IF;
+      IF TG_OP = 'DELETE' THEN
+        RETURN OLD;
+      END IF;
+      RETURN NULL;
+    END`,
+});
+
+// After a delete statement, the stacks that lost photos and still hold a private one, and their remaining photos: the
+// stand-in may have been deleted, or the stack folded to one photo (Immich keeps a stack while it has two photos).
+export const asset_private_stand_in_deleted = registerFunction({
+  name: 'asset_private_stand_in_deleted',
+  returnType: 'TRIGGER',
+  language: 'PLPGSQL',
+  body: `
+    BEGIN
+      IF EXISTS (SELECT 1 FROM "asset_private") THEN
+        WITH touched AS (
+          UPDATE "stack" s SET "updatedAt" = clock_timestamp()
+          WHERE s."id" IN (SELECT "stackId" FROM OLD)
+            AND EXISTS (SELECT 1 FROM "asset" m INNER JOIN "asset_private" p ON p."assetId" = m."id" WHERE m."stackId" = s."id")
+          RETURNING s."id"
+        )
+        UPDATE "asset" SET "updatedAt" = clock_timestamp() WHERE "stackId" IN (SELECT "id" FROM touched);
+      END IF;
+      RETURN NULL;
+    END`,
+});

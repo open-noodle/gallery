@@ -7,6 +7,7 @@
   import { toTimelineAsset } from '#lib/utils/timeline-util.ts';
   import { AssetVisibility, type AssetResponseDto } from '@immich/sdk';
   import { mdiLockOpenVariantOutline, mdiLockOutline } from '@mdi/js';
+  import { onMount } from 'svelte';
   import { t } from 'svelte-i18n';
 
   /**
@@ -19,6 +20,9 @@
   };
 
   let { asset }: Props = $props();
+
+  // Pages without the top bar (an album, a person) have no lock ring to start it; once is enough, later calls do nothing.
+  onMount(() => privateMode.load());
 
   const isOwner = $derived(authManager.authenticated && authManager.user.id === asset.ownerId);
   const shown = $derived(

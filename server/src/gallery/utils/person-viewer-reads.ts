@@ -3,7 +3,7 @@ import { AuthDto } from 'src/dtos/auth.dto.js';
 import type { AssetFaceResponseDto, PersonResponseDto } from 'src/dtos/person.dto.js';
 import { Permission } from 'src/enum.js';
 import type { GalleryPersonRepository } from 'src/gallery/repositories/gallery-person.repository.js';
-import { PROCESSING, privateViewer } from 'src/gallery/utils/asset-private.js';
+import { privateViewer } from 'src/gallery/utils/asset-private.js';
 import type { BackendMediaServer } from 'src/gallery/utils/backend-media-server.js';
 import {
   fillFromUploader,
@@ -157,15 +157,12 @@ export class PersonViewerReads {
     const personId = person.personGroupId;
     const viewer = privateViewer(auth);
     if (isOwner) {
-      // The owner's own Locked Folder rules are requireThumbnailAccess's (#869); here only private mode decides.
-      const cover = await this.galleryPerson.getRepresentativeFaceForUpdate({
-        personId,
-        assetFaceId: person.faceAssetId,
-        viewerId,
-        // Only to learn which photo the stored face is on; whether it may be shown is asked next.
-        privateViewer: PROCESSING,
-      });
-      const hidden = cover && (await this.access.assetPrivate.getDeniedIds(viewer, 'asset', new Set([cover.assetId])));
+      // The owner's own Locked Folder rules are requireThumbnailAccess's (#869); here only private mode decides. The
+      // stored crop was cut from the face's photo whatever state that photo is in now (trashed, offline), so the
+      // photo is read without those filters.
+      const coverAssetId = await this.galleryPerson.getFaceAssetId(person.faceAssetId);
+      const hidden =
+        coverAssetId && (await this.access.assetPrivate.getDeniedIds(viewer, 'asset', new Set([coverAssetId])));
       if (!hidden || hidden.size === 0) {
         return;
       }

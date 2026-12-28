@@ -10,6 +10,7 @@ import {
   albumPrivateDeleteArm,
   partnerPrivateDeleteArm,
   privateOwnerSyncAsset,
+  syncAlbumAssetColumns,
   syncNotPrivate,
   syncNotPrivateUnlessOwn,
 } from 'src/gallery/utils/private-sync.js';
@@ -56,6 +57,8 @@ export type SyncQueryOptions = {
   ack?: SyncAck;
   /** Gallery: `GallerySyncStreams.isForkAwareClient` for the request, see `syncFavoriteFor`. */
   forkAwareClient?: boolean;
+  /** Gallery: the syncing session, the floor of the private-mode delete arms (src/gallery/utils/private-sync.ts). */
+  sessionId?: string;
 };
 
 const dummyQueryOptions = {
@@ -226,7 +229,7 @@ class AlbumAssetSync extends BaseSync {
   getBackfill(options: SyncBackfillOptions, albumId: string, userId: string) {
     return this.backfillQuery('album_asset', options)
       .innerJoin('asset', 'asset.id', 'album_asset.assetId')
-      .select(columns.syncAlbumAsset)
+      .select(syncAlbumAssetColumns)
       .select((eb) => syncFavoriteFor(eb, userId, options.forkAwareClient).as('isFavorite'))
       .select('album_asset.updateId')
       .where('album_asset.albumId', '=', albumId)
@@ -240,7 +243,7 @@ class AlbumAssetSync extends BaseSync {
     return this.upsertQuery('asset', options)
       .innerJoin('album_asset', 'album_asset.assetId', 'asset.id')
       .where(syncNotPrivate('asset.id'))
-      .select(columns.syncAlbumAsset)
+      .select(syncAlbumAssetColumns)
       .select((eb) => syncFavoriteFor(eb, userId, options.forkAwareClient).as('isFavorite'))
       .select('asset.updateId')
       .where('album_asset.updateId', '<=', albumToAssetAck.updateId) // Ensure we only send updates for assets that the client already knows about
@@ -256,7 +259,7 @@ class AlbumAssetSync extends BaseSync {
       .select('album_asset.updateId')
       .innerJoin('asset', 'asset.id', 'album_asset.assetId')
       .where(syncNotPrivate('album_asset.assetId'))
-      .select(columns.syncAlbumAsset)
+      .select(syncAlbumAssetColumns)
       .select((eb) => syncFavoriteFor(eb, userId, options.forkAwareClient).as('isFavorite'))
       .innerJoin('album_user', 'album_user.albumId', 'album_asset.albumId')
       .where('album_user.userId', '=', userId)

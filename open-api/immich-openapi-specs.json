@@ -16613,6 +16613,63 @@
         "x-immich-state": "Beta"
       }
     },
+    "/private-mode/albums/{id}": {
+      "get": {
+        "description": "How many of the user's own private photos are in the album, which a shared link to it and the users it is shared with never see. Only a login session gets it.",
+        "operationId": "getAlbumPrivateCount",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateModeAlbumResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Count private photos in an album",
+        "tags": [
+          "Authentication"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v1"
+          },
+          {
+            "state": "Beta",
+            "version": "v1"
+          }
+        ],
+        "x-immich-permission": "album.read",
+        "x-immich-state": "Beta"
+      }
+    },
     "/private-mode/lock": {
       "post": {
         "description": "Hide private photos in this session again.",
@@ -27393,6 +27450,15 @@
             }
           },
           {
+            "description": "Private mode: only the caller's own private photos; empty unless this session is unlocked",
+            "in": "query",
+            "name": "isPrivate",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "description": "Filter by trash status (true for trashed assets only, false for non-trashed only)",
             "in": "query",
             "name": "isTrashed",
@@ -27864,6 +27930,15 @@
             "description": "With personIds: list the photos the person is counted with, including those hidden from the caller's timeline",
             "in": "query",
             "name": "isPersonPage",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Private mode: only the caller's own private photos; empty unless this session is unlocked",
+            "in": "query",
+            "name": "isPrivate",
             "required": false,
             "schema": {
               "type": "boolean"
@@ -28346,6 +28421,15 @@
             "description": "With personIds: list the photos the person is counted with, including those hidden from the caller's timeline",
             "in": "query",
             "name": "isPersonPage",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Private mode: only the caller's own private photos; empty unless this session is unlocked",
+            "in": "query",
+            "name": "isPrivate",
             "required": false,
             "schema": {
               "type": "boolean"
@@ -43531,6 +43615,20 @@
         ],
         "type": "object"
       },
+      "PrivateModeAlbumResponseDto": {
+        "properties": {
+          "privateCount": {
+            "description": "How many of the caller's own private photos are in the album: a shared link to it, and the users it is shared with, never see them",
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "privateCount"
+        ],
+        "type": "object"
+      },
       "PrivateModeReleaseDto": {
         "properties": {
           "to": {
@@ -43570,10 +43668,13 @@
             ]
           },
           "privateCount": {
-            "description": "Number of the user's photos marked private",
+            "description": "Number of the user's photos marked private; null for an API key, which gets no count",
             "maximum": 9007199254740991,
             "minimum": 0,
-            "type": "integer"
+            "type": [
+              "integer",
+              "null"
+            ]
           },
           "unlockMinutes": {
             "description": "How long an unlock lasts, in minutes (5, 15 or 60); null means until locked",

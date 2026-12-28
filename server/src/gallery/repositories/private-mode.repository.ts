@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Kysely, Transaction, sql } from 'kysely';
+import { ExpressionBuilder, Kysely, Transaction, sql } from 'kysely';
 import { InjectKysely } from 'nestjs-kysely';
 import { DummyValue, GenerateSql } from 'src/decorators.js';
 import { AssetVisibility } from 'src/enum.js';
@@ -13,6 +13,34 @@ export type PrivateModeSettings = { enabled: boolean; unlockMinutes: number | nu
 const DEFAULT_SETTINGS: PrivateModeSettings = { enabled: false, unlockMinutes: 15 };
 
 type Db = Kysely<DB> | Transaction<DB>;
+
+/**
+A private row the counts show: a photo, or a Live Photo's video half whose still is not private. Such a half's own
+flag (left from before the two were linked) is all that keeps it private, so it is counted, and "Mark all as not
+private" releases it; a half under a private still is the still's, counted once.
+*/
+const countedPrivate = (eb: ExpressionBuilder<DB, 'asset'>) =>
+  eb.or([
+    eb('asset.visibility', '!=', AssetVisibility.Hidden),
+    eb.not(
+      eb.exists(
+        eb
+          .selectFrom('asset as still')
+          .select('still.id')
+          .whereRef('still.livePhotoVideoId', '=', 'asset.id')
+          .where((still) =>
+            still.not(
+              notPrivateFor(
+                still as unknown as ExpressionBuilder<DB, keyof DB>,
+                undefined,
+                'still.id',
+                'still.ownerId',
+              ),
+            ),
+          ),
+      ),
+    ),
+  ]);
 
 /**
 Private mode's writes (specs/2026-12-27-private-mode-design.md): the flag, the unlock, the setting, and what marking
@@ -61,6 +89,26 @@ export class PrivateModeRepository {
       .execute();
   }
 
+  /**
+  Ends every unlock that outlasts `minutes` from when it began (`createdAt`, reset by each unlock), at that moment, or
+  now if it has passed. Returns the users whose unlock changed, so their screens can follow.
+  */
+  @GenerateSql({ params: [15] })
+  async capUnlocks(minutes: number): Promise<string[]> {
+    const end = sql<Date>`greatest("session_private_unlock"."createdAt" + make_interval(mins => ${minutes}), now())`;
+    const rows = await this.db
+      .updateTable('session_private_unlock')
+      .from('session')
+      .set({ expiresAt: end })
+      .whereRef('session.id', '=', 'session_private_unlock.sessionId')
+      .where((eb) =>
+        eb.or([eb('session_private_unlock.expiresAt', 'is', null), eb('session_private_unlock.expiresAt', '>', end)]),
+      )
+      .returning('session.userId')
+      .execute();
+    return [...new Set(rows.map(({ userId }) => userId))];
+  }
+
   @GenerateSql({ params: [DummyValue.UUID] })
   async lock(sessionId: string): Promise<void> {
     await this.db.deleteFrom('session_private_unlock').where('sessionId', '=', asUuid(sessionId)).execute();
@@ -105,7 +153,27 @@ export class PrivateModeRepository {
       .selectFrom('asset')
       .select((eb) => eb.fn.countAll<number>().as('count'))
       .where('asset.ownerId', '=', asUuid(userId))
-      .where('asset.visibility', '!=', AssetVisibility.Hidden)
+      .where(countedPrivate)
+      .where((eb) => eb.not(notPrivateFor(eb, undefined)))
+      .executeTakeFirstOrThrow();
+    return count;
+  }
+
+  /**
+  How many of the user's own private photos are in an album, as its grid shows them (not trashed, not a Live Photo's
+  video half): the count the share-link and share-with-users notices give. Others' photos are never counted, so the
+  caller learns nothing about another member's private photos.
+  */
+  @GenerateSql({ params: [DummyValue.UUID, DummyValue.UUID] })
+  async countPrivateInAlbum(userId: string, albumId: string): Promise<number> {
+    const { count } = await this.db
+      .selectFrom('album_asset')
+      .innerJoin('asset', 'asset.id', 'album_asset.assetId')
+      .select((eb) => eb.fn.countAll<number>().as('count'))
+      .where('album_asset.albumId', '=', asUuid(albumId))
+      .where('asset.ownerId', '=', asUuid(userId))
+      .where('asset.deletedAt', 'is', null)
+      .where('asset.visibility', 'in', [AssetVisibility.Timeline, AssetVisibility.Archive])
       .where((eb) => eb.not(notPrivateFor(eb, undefined)))
       .executeTakeFirstOrThrow();
     return count;
@@ -129,7 +197,7 @@ export class PrivateModeRepository {
     const rows = await this.db
       .selectFrom('asset')
       .select((eb) => ['asset.ownerId', eb.fn.countAll<number>().as('count')])
-      .where('asset.visibility', '!=', AssetVisibility.Hidden)
+      .where(countedPrivate)
       .where((eb) => eb.not(notPrivateFor(eb, undefined)))
       .groupBy('asset.ownerId')
       .execute();
@@ -200,12 +268,13 @@ export class PrivateModeRepository {
       if (marked.length === 0) {
         return marked;
       }
-      await this.touch(tx, 'asset', 'id', marked);
       await this.touchPeoplePicturedOn(tx, marked);
       await this.deleteSpacePeopleSeenOnlyOn(tx, marked);
+      await this.deleteSpacePersonFaceLinksOn(tx, marked);
       await this.touchStacksOf(tx, marked);
       await this.purgeSpaceEdges(tx, marked);
       await this.touchCoveredBy(tx, marked);
+      await this.stampLast(tx, marked, true);
       return marked;
     });
   }
@@ -230,8 +299,8 @@ export class PrivateModeRepository {
       if (unmarked.length === 0) {
         return unmarked;
       }
-      await this.touch(tx, 'asset', 'id', unmarked);
       await this.touchPeoplePicturedOn(tx, unmarked);
+      await this.touchSpacePersonFaceLinksOn(tx, unmarked);
       for (const table of [
         'asset_exif',
         'album_asset',
@@ -247,6 +316,7 @@ export class PrivateModeRepository {
       }
       await this.touchStacksOf(tx, unmarked);
       await this.touchCoveredBy(tx, unmarked);
+      await this.stampLast(tx, unmarked, false);
       return unmarked;
     });
   }
@@ -309,11 +379,46 @@ export class PrivateModeRepository {
   }
 
   /**
+  The links between space people and the faces on the marked photos are deleted from the members' phones, through the
+  space person face delete stream (the stream no longer sends them: `SharedSpacePersonFaceSync`). The links stay in
+  the table; unmarking re-sends them (touchSpacePersonFaceLinksOn).
+  */
+  private async deleteSpacePersonFaceLinksOn(db: Db, marked: string[]) {
+    await db
+      .insertInto('shared_space_person_face_audit')
+      .columns(['spaceId', 'personId', 'assetFaceId'])
+      .expression((eb) =>
+        eb
+          .selectFrom('shared_space_person_face')
+          .innerJoin('shared_space_person', 'shared_space_person.id', 'shared_space_person_face.personId')
+          .innerJoin('asset_face', 'asset_face.id', 'shared_space_person_face.assetFaceId')
+          .select([
+            'shared_space_person.spaceId',
+            'shared_space_person_face.personId',
+            'shared_space_person_face.assetFaceId',
+          ])
+          .where('asset_face.assetId', 'in', marked),
+      )
+      .execute();
+  }
+
+  /** Re-sends the space person face links of the unmarked photos: the no-op update moves their updateId (trigger). */
+  private async touchSpacePersonFaceLinksOn(db: Db, unmarked: string[]) {
+    await db
+      .updateTable('shared_space_person_face')
+      .set((eb) => ({ personId: eb.ref('shared_space_person_face.personId') }))
+      .where('shared_space_person_face.assetFaceId', 'in', (eb) =>
+        eb.selectFrom('asset_face').select('asset_face.id').where('asset_face.assetId', 'in', unmarked),
+      )
+      .execute();
+  }
+
+  /**
   Private mode never changes a stored cover; a viewer who can't see it gets a stand-in, chosen when read
   (src/gallery/utils/cover-stand-in.ts). The phones learn of a new stand-in only when the row changes, so this touches
   the albums and Spaces whose cover is one of `changed`, and those whose cover is private and that hold one of
-  `changed` (their stand-in may be it). The Space arm reads the Space's own photos (`shared_space_asset`), not the
-  library and album paths: a stand-in from those is re-sent the next time the Space row changes.
+  `changed` (their stand-in may be it). The Space arm follows every path a Space's stand-in can come from: its own
+  photos, its linked libraries, its Space albums and the album photos it holds.
   */
   private async touchCoveredBy(db: Db, changed: string[]) {
     const ids = changed.map((id) => asUuid(id));
@@ -321,10 +426,17 @@ export class PrivateModeRepository {
       WHERE "albumThumbnailAssetId" IN (${sql.join(ids)})
         OR ("albumThumbnailAssetId" IN (SELECT "assetId" FROM "asset_private")
           AND "id" IN (SELECT "albumId" FROM "album_asset" WHERE "assetId" IN (${sql.join(ids)})))`.execute(db);
+    // Every path a Space's stand-in comes from (spaceCoverForSync): direct, a linked library, a Space album.
     await sql`UPDATE "shared_space" SET "updatedAt" = clock_timestamp()
       WHERE "thumbnailAssetId" IN (${sql.join(ids)})
         OR ("thumbnailAssetId" IN (SELECT "assetId" FROM "asset_private")
-          AND "id" IN (SELECT "spaceId" FROM "shared_space_asset" WHERE "assetId" IN (${sql.join(ids)})))`.execute(db);
+          AND "id" IN (
+            SELECT "spaceId" FROM "shared_space_asset" WHERE "assetId" IN (${sql.join(ids)})
+            UNION SELECT l."spaceId" FROM "shared_space_library" l
+              INNER JOIN "asset" a ON a."libraryId" = l."libraryId" WHERE a."id" IN (${sql.join(ids)})
+            UNION SELECT l."spaceId" FROM "shared_space_album" l
+              INNER JOIN "album_asset" aa ON aa."albumId" = l."albumId" WHERE aa."assetId" IN (${sql.join(ids)})
+            UNION SELECT "spaceId" FROM "album_space_asset" WHERE "assetId" IN (${sql.join(ids)})))`.execute(db);
   }
 
   /**
@@ -349,6 +461,23 @@ export class PrivateModeRepository {
       .where('asset.stackId', 'in', stackIds)
       .where('asset.id', 'not in', ids)
       .execute();
+  }
+
+  /**
+  The watermarks phones read first (the asset's `updateId`, and on marking the flag's `createId`), stamped by the
+  transaction's last statements. A sync that runs while the transaction is still open does not see its rows, but may
+  ack a later row of another writer; a watermark stamped early would then sit below that ack and never be sent. Stamping
+  last leaves only the commit itself, as for Immich's own one-statement writes.
+  */
+  private async stampLast(db: Db, ids: string[], marking: boolean) {
+    await this.touch(db, 'asset', 'id', ids);
+    if (marking) {
+      await db
+        .updateTable('asset_private')
+        .set({ createId: sql`immich_uuid_v7()` })
+        .where('assetId', 'in', ids)
+        .execute();
+    }
   }
 
   /** Bumps `updateId` through each table's updated_at trigger, so the sync streams send the rows again. */

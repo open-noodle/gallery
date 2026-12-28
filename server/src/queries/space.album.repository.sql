@@ -263,9 +263,18 @@ select
   "album_space_asset"."assetId"
 from
   "album_space_asset"
+  inner join "asset" on "asset"."id" = "album_space_asset"."assetId"
 where
   "album_space_asset"."albumId" = $1
   and "album_space_asset"."assetId" in ($2)
+  and not exists (
+    select
+      1 as "private"
+    from
+      "asset_private"
+    where
+      "asset_private"."assetId" = "asset"."id"
+  )
 
 -- SpaceAlbumRepository.getAlbumAssetIdsForViewer
 select

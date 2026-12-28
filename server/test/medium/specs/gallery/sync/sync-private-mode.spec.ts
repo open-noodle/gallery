@@ -7,6 +7,8 @@ import { getKyselyDB } from 'test/utils.js';
 
 // Private mode in the sync streams (specs/2026-12-27-private-mode-design.md, "Sync"): until the phone apps learn
 // private mode, the owner's phones keep the row as hidden, and every other phone drops the photo.
+// Mutation-checked: with the owner's projection (`privateOwnerSyncAsset`) sending the thumbhash of a marked photo,
+// the first test fails.
 
 let defaultDatabase: Kysely<DB>;
 
@@ -36,7 +38,13 @@ describe('private mode sync', () => {
 
     await privateMode.markPrivate([asset.id]);
     const marked = await ctx.syncStream(owner.auth, [SyncRequestType.AssetsV2]);
+    // The marked photo comes last: its updateId is stamped by the mark's last statement (PrivateModeRepository.stampLast).
     expect(marked).toEqual([
+      // The stack folds on the phone (one photo left to show), so the other photo comes again without it.
+      expect.objectContaining({
+        type: SyncEntityType.AssetV2,
+        data: expect.objectContaining({ id: other.id, stackId: null }),
+      }),
       expect.objectContaining({
         type: SyncEntityType.AssetV2,
         data: expect.objectContaining({
@@ -45,11 +53,6 @@ describe('private mode sync', () => {
           thumbhash: null,
           stackId: null,
         }),
-      }),
-      // The stack folds on the phone (one photo left to show), so the other photo comes again without it.
-      expect.objectContaining({
-        type: SyncEntityType.AssetV2,
-        data: expect.objectContaining({ id: other.id, stackId: null }),
       }),
       expect.objectContaining({ type: SyncEntityType.SyncCompleteV1 }),
     ]);
@@ -60,16 +63,16 @@ describe('private mode sync', () => {
     expect(unmarked).toEqual([
       expect.objectContaining({
         type: SyncEntityType.AssetV2,
+        data: expect.objectContaining({ id: other.id, stackId: stack.id }),
+      }),
+      expect.objectContaining({
+        type: SyncEntityType.AssetV2,
         data: expect.objectContaining({
           id: asset.id,
           visibility: AssetVisibility.Timeline,
           thumbhash: thumbhash.toString('base64'),
           stackId: stack.id,
         }),
-      }),
-      expect.objectContaining({
-        type: SyncEntityType.AssetV2,
-        data: expect.objectContaining({ id: other.id, stackId: stack.id }),
       }),
       expect.objectContaining({ type: SyncEntityType.SyncCompleteV1 }),
     ]);
@@ -123,7 +126,8 @@ describe('private mode sync', () => {
     const late = await ctx.newSyncAuthUser();
     await ctx.newPartner({ sharedById: owner.user.id, sharedWithId: late.user.id });
     const backfill = await ctx.syncStream(late.auth, types);
-    // The delete arm reaches a phone that never had the photo too; a delete of a missing row is a no-op on phones.
+    // The photo was marked moments before the partnership, inside the delete arm's one-second slack, so this phone gets
+    // its delete, a no-op on phones. Marked any earlier, it gets none (sync-private-mode-deletes.spec.ts).
     expect(backfill.map(({ type }) => type).toSorted((a, b) => a.localeCompare(b))).toEqual(
       [SyncEntityType.PartnerAssetDeleteV1, SyncEntityType.PartnerAssetV2, SyncEntityType.SyncCompleteV1].toSorted(
         (a, b) => a.localeCompare(b),
